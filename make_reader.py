@@ -1,0 +1,670 @@
+#!/Users/myilm/Agent-Works/00_Ortak/python3
+# -*- coding: utf-8 -*-
+"""make_reader.py — Finder'da secilen .docx .md .txt .pdf dosyasini ceviri ve ajan olmadan TEK DILLI okuma dosyasina
+(HTML) cevirir (30.10.2026). Hizli Islem "Okuma dosyası yap" (kisayol Shift Control Option R) bunu cagirir.
+
+  .md / .markdown  metin oldugu gibi; baslik seviyeleri okuma dosyasinin yapisina uydurulur (tablo -> liste satiri,
+                   numarali liste -> ayri paragraf, resim atilir)
+  .txt             paragraflar bos satirla; bos satir hic yoksa her satir bir paragraf
+  .docx            pandoc ile Markdown'a (baslik, liste, tablo); sonra .md gibi
+  .pdf             metin katmani (pdftotext); metni olmayan sayfa icerik-cikarma skill'inin `ocr` araciyla (Apple Vision);
+                   satirlar paragraflara toplanir (kisa satir = paragraf sonu, tek basina kisa satir = ara baslik)
+
+Dil kendiliginden bulunur (macOS NaturalLanguage; tr de en es nl). Kaynak klasor (meta.json + <dil>.md) gecici dizinde
+hazirlanir, okuma dosyasini html-okuma-dosyasi skill'inin build_reader.py'si uretir (degistirilmeden cagrilir).
+Cikti: <kaynak dosyanin klasoru>/<ad>/<ad>.html + meta.json + <dil>.md (kullanici karari 31.10.2026); o klasore yazilamazsa
+~/Downloads/<ad>/. Klasor varsa <ad>-2, <ad>-3 ... (uzerine yazilmaz).
+
+Kullanim:  make_reader.py DOSYA... [--hedef KLASOR] [--json]
+           make_reader.py --metin GECICI_DOSYA [--hedef KLASOR] [--json]
+Secili metin (01.12.2026): Hizli Islem "Seçili metinden okuma dosyası yap" (ayni kisayol) secili metni gecici bir dosyaya
+yazip --metin ile verir; betik o dosyayi okuyup siler. Ad ve baslik metnin ilk satirindan; cikti ~/Downloads/<ad>/.
+PDF: sayfadaki "Save as PDF".
+Ortam: OKUMA_SESSIZ=1 (bildirim yok, Finder acilmaz, gunluk yazilmaz; testler), OKUMA_HEDEF=<klasor> (--hedef gibi),
+OKUMA_YEDEK=<klasor> (yalniz testler: kaynak klasorune yazilamazsa ~/Downloads yerine)."""
+import datetime, json, os, re, shutil, subprocess, sys, tempfile, time, unicodedata, signal
+
+
+class Durduruldu(Exception):
+    """Pencereden Durdur (SIGTERM): acilan bos klasor ve gecici dosyalar okuma_dosyasi'nin temizligiyle silinir."""
+
+
+HOME = os.path.expanduser("~")
+WORK = os.path.dirname(os.path.abspath(__file__))
+PY = "/Users/myilm/Agent-Works/00_Ortak/python3"
+SKILLS = os.path.join(HOME, ".agent-skills")
+READER = os.path.join(SKILLS, "html-okuma-dosyasi", "scripts")
+OCR = os.path.join(SKILLS, "icerik-cikarma", "scripts", "ocr")
+LANGS = ("tr", "de", "en", "es", "nl", "ar")
+LANG_TR = {"tr": "Türkçe", "de": "Almanca", "en": "İngilizce", "es": "İspanyolca", "nl": "Hollandaca", "ar": "Arapça"}
+TUR = {".md": "md", ".markdown": "md", ".txt": "txt", ".text": "txt", ".docx": "docx", ".pdf": "pdf"}
+SESSIZ = os.environ.get("OKUMA_SESSIZ") == "1"
+BASLIK = "Okuma dosyası yap"
+
+
+def arac(ad):
+    """Hizli Islem dar PATH ile calisir (/usr/bin:/bin): Homebrew araclari sabit yoldan aranir."""
+    for p in ("/opt/homebrew/bin/" + ad, "/usr/local/bin/" + ad):
+        if os.access(p, os.X_OK):
+            return p
+    return shutil.which(ad)
+
+
+PANDOC, PDFTOTEXT, PDFINFO = arac("pandoc"), arac("pdftotext"), arac("pdfinfo")
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Yardimcilar: bildirim, gunluk, calistirma
+
+def bildir(metin, baslik=BASLIK):
+    if SESSIZ:
+        return
+    k = lambda s: s.replace("\\", "\\\\").replace('"', '\\"')
+    subprocess.run(["/usr/bin/osascript", "-e", 'display notification "%s" with title "%s"' % (k(metin), k(baslik))],
+                   capture_output=True)
+
+
+def gunluk(*alan):
+    if SESSIZ:
+        return
+    try:
+        with open(os.path.join(WORK, "gunluk.tsv"), "a", encoding="utf-8") as f:
+            f.write("\t".join([time.strftime("%Y-%m-%d %H:%M:%S")] + [str(a).replace("\t", " ") for a in alan]) + "\n")
+    except OSError:
+        pass
+
+
+def calistir(komut, sure=600, girdi=None):
+    r = subprocess.run(komut, capture_output=True, text=True, timeout=sure, input=girdi)
+    if r.returncode != 0:
+        satir = (r.stderr or r.stdout or "hata").strip().splitlines()
+        raise RuntimeError("%s: %s" % (os.path.basename(komut[0]), (satir[-1] if satir else "hata")[:200]))
+    return r.stdout
+
+
+def oku_metin(yol):
+    """Duz metin dosyasi: UTF-8 (BOM'lu da), UTF-16 (BOM ile), olmazsa Windows-1252."""
+    ham = open(yol, "rb").read()
+    if ham.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return ham.decode("utf-16")
+    for kod in ("utf-8-sig", "cp1252"):
+        try:
+            return ham.decode(kod)
+        except UnicodeDecodeError:
+            continue
+    return ham.decode("latin-1")
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Markdown'i okuma dosyasinin yapisina uydurma. build_reader.py: "# " bolum, "## " metin (icindekilerde gorunur),
+# "### " ve alti metin ici baslik, paragraflar bos satirla, "- " liste. Tablo, resim, numarali liste, alinti desteklenmez.
+
+FENCE = re.compile(r"^\s*(```|~~~)")
+
+
+def on_bilgi(md):
+    """YAML on bilgisi (--- ... ---) atilir; icindeki title dondurulur."""
+    m = re.match(r"\A---\s*\n(.*?)\n(---|\.\.\.)\s*(\n|\Z)", md, re.S)
+    if not m:
+        return md, None
+    t = re.search(r"^title:\s*(.+?)\s*$", m.group(1), re.M)
+    baslik = t.group(1).strip().strip("'\"") if t else None
+    return md[m.end():], baslik
+
+
+def satir_temizle(s):
+    """Satir ici: resim atilir, tek yildizli/alt cizgili egik yazi sadelesir (sayfa yalniz **kalin** tanir),
+    pandoc'un ters bolu kacislari cozulur, HTML satir sonu atilir."""
+    s = re.sub(r"!\[([^\]]*)\]\([^)]*\)(\{[^}]*\})?", "", s)
+    s = re.sub(r"<br\s*/?>", " ", s)
+    s = re.sub(r"__(\S(?:.*?\S)?)__", r"**\1**", s)
+    s = re.sub(r"(?<![*\w\\])\*(?![\s*])([^*\n]+?)(?<![\s\\])\*(?![*\w])", r"\1", s)
+    s = re.sub(r"(?<![\w\\])_(?![\s_])([^_\n]+?)(?<!\s)_(?!\w)", r"\1", s)
+    s = re.sub(r"\\([\\`*_{}\[\]()#+\-.!|<>~\"'$&^=:;,?@])", r"\1", s)
+    return s
+
+
+def tablo_satiri(s):
+    return s.strip().startswith("|") and s.strip().endswith("|") and s.count("|") >= 2
+
+
+def md_duzenle(md):
+    """Markdown -> okuma dosyasi Markdown'i. Dondurur (metin, belge basligi ya da None)."""
+    md = md.replace("\r\n", "\n").replace("\r", "\n")
+    md, baslik = on_bilgi(md)
+    satirlar, out, kod, onceki_bos = md.split("\n"), [], False, True
+    i = 0
+    while i < len(satirlar):
+        s = satirlar[i]
+        if FENCE.match(s):
+            kod = not kod
+            out.append("```")
+            i += 1
+            continue
+        if kod:
+            out.append(s)
+            i += 1
+            continue
+        # Girintili kod blogu (pandoc boyle yazar): bos satirdan sonra 4 bosluk, liste icinde degil
+        if onceki_bos and s.startswith("    ") and s.strip() and not re.match(r"\s*([-*+]|\d+[.)])\s", s):
+            blok = []
+            while i < len(satirlar) and (satirlar[i].startswith("    ") or not satirlar[i].strip()):
+                blok.append(satirlar[i][4:])
+                i += 1
+            while blok and not blok[-1].strip():
+                blok.pop()
+            out += ["```"] + blok + ["```", ""]
+            onceki_bos = True
+            continue
+        if tablo_satiri(s):
+            while i < len(satirlar) and tablo_satiri(satirlar[i]):
+                hucre = [h.strip() for h in satirlar[i].strip().strip("|").split("|")]
+                if not all(re.fullmatch(r":?-{2,}:?", h) for h in hucre if h):
+                    out.append("- " + satir_temizle(" · ".join(h for h in hucre if h)))
+                i += 1
+            out.append("")
+            onceki_bos = True
+            continue
+        t = s.strip()
+        if re.fullmatch(r"([-*_])\s*(\1\s*){2,}", t):          # yatay cizgi
+            out.append("")
+        elif re.match(r"^<!--.*-->$", t):                       # HTML yorumu
+            pass
+        elif m := re.match(r"^(#{1,6})\s+(.*?)\s*#*\s*$", t):
+            out += ["", m.group(1) + " " + satir_temizle(m.group(2)), ""]
+        elif m := re.match(r"^(\s*)(?:[-*+•])\s+(.*)", s):
+            out.append("- " + satir_temizle(m.group(2)))
+        elif m := re.match(r"^\s*(\d{1,3}[.)])\s+(.*)", s):           # numarali liste: her madde ayri paragraf
+            out += ["", m.group(1) + " " + satir_temizle(m.group(2)), ""]
+        elif t.startswith(">"):
+            out.append(satir_temizle(re.sub(r"^(>\s?)+", "", t)))
+        else:
+            out.append(satir_temizle(s) if t else "")
+        onceki_bos = not t
+        i += 1
+    if kod:
+        out.append("```")
+    return basliklari_uydur("\n".join(out), baslik)
+
+
+def basliklari_uydur(md, baslik):
+    """Tek bir '#' belge basligiysa (ilk baslik ve baska '#' yok) basliga alinir. Kalan en ust seviye '##' (metin,
+    icindekilerde) olur, daha alttakiler '###' ve alti. Boylece icindekiler belgenin bolumlerini gosterir."""
+    satirlar, kod, seviye = md.split("\n"), False, []
+    for j, s in enumerate(satirlar):
+        if s.startswith("```"):
+            kod = not kod
+        elif not kod and (m := re.match(r"^(#{1,6}) ", s)):
+            seviye.append((j, len(m.group(1))))
+    if seviye and seviye[0][1] == 1 and sum(1 for _, l in seviye if l == 1) == 1:
+        j0 = seviye[0][0]
+        on = "\n".join(satirlar[:j0]).strip()
+        if not on:                                           # baslik metnin basinda
+            baslik = baslik or satirlar[j0][2:].strip()
+            satirlar[j0] = ""
+            seviye = seviye[1:]
+    if seviye:
+        ust = min(l for _, l in seviye)
+        for j, l in seviye:
+            yeni = min(l - ust + 2, 6)
+            satirlar[j] = "#" * yeni + satirlar[j][l:]
+    metin = re.sub(r"\n{3,}", "\n\n", "\n".join(satirlar)).strip() + "\n"
+    return metin, baslik
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Bicimlere gore metin
+
+def txt_md(yol):
+    t = oku_metin(yol).replace("\r\n", "\n").replace("\r", "\n").replace("\f", "\n\n")
+    t = "\n".join(s.rstrip() for s in t.split("\n")).strip()
+    if "\n\n" not in t:                                   # bos satir yok: her satir bir paragraf
+        t = "\n\n".join(s for s in t.split("\n") if s.strip())
+    out = []
+    for s in t.split("\n"):
+        k = s.strip()
+        if re.match(r"^[•·▪◦‣–]\s+", k):
+            out.append("- " + re.sub(r"^[•·▪◦‣–]\s+", "", k))
+        elif k.startswith("- "):
+            out.append(k)
+        elif re.match(r"^#{1,6}\s", k) or k == "```":      # duz metindeki # ve ``` isaret sayilmasin
+            out.append("​" + k)
+        else:
+            out.append(k)
+    return "\n".join(out).strip() + "\n", None
+
+
+def docx_md(yol):
+    if not PANDOC:
+        raise RuntimeError("pandoc kurulu değil (brew install pandoc)")
+    md = calistir([PANDOC, yol, "-f", "docx", "-t", "gfm-raw_html", "-s", "--wrap=none"], sure=300)
+    return md_duzenle(md)
+
+
+def sayfa_sayisi(pdf):
+    try:
+        return int(re.search(r"Pages:\s+(\d+)", calistir([PDFINFO, pdf], sure=60)).group(1))
+    except Exception:
+        return 0
+
+
+def pdf_basligi(pdf):
+    try:
+        m = re.search(r"^Title:\s+(.+?)\s*$", calistir([PDFINFO, pdf], sure=60), re.M)
+    except Exception:
+        return None
+    t = m.group(1) if m else ""
+    # Uretici programin koydugu anlamsiz basliklar ("Microsoft Word - x.docx", "untitled") alinmaz
+    if not t or re.search(r"(?i)untitled|\.(docx?|pdf|txt|rtf)$|^microsoft|^\s*$", t) or len(t) > 120:
+        return None
+    return t
+
+
+def kelime(s):
+    return len(re.findall(r"\w{2,}", s))
+
+
+SAYFA_NO = re.compile(r"(?i)^\s*(\d{1,4}|[-–]\s*\d{1,4}\s*[-–]|(seite|page|sayfa|pagina|página)\s+\d+(\s*(von|of|/|de|van)\s*\d+)?|\d+\s*/\s*\d+)\s*$")
+
+
+def pdf_sayfalari(pdf):
+    """Her sayfanin satirlari. Metin katmani once (pdftotext); metni olmayan sayfa varsa belge OCR'lanir
+    (icerik-cikarma `ocr`, Apple Vision tr/de/en) ve o sayfalarin OCR metni alinir. Dondurur (sayfalar, ocr_sayisi)."""
+    if not PDFTOTEXT:
+        raise RuntimeError("pdftotext kurulu değil (brew install poppler)")
+    n = sayfa_sayisi(pdf)
+    ham = calistir([PDFTOTEXT, "-enc", "UTF-8", pdf, "-"], sure=600).split("\f")
+    sayfalar = [p.split("\n") for p in ham][: max(n, 1)] if n else [p.split("\n") for p in ham if p.strip()]
+    eksik = [k for k, p in enumerate(sayfalar) if kelime("\n".join(p)) < 5]
+    if eksik:
+        if not os.access(OCR, os.X_OK):
+            if len(eksik) == len(sayfalar):
+                raise RuntimeError("PDF'te metin katmanı yok ve OCR aracı bulunamadı (%s)" % OCR)
+            return sayfalar, 0
+        if len(eksik) >= 3:
+            bildir("%s: %d sayfa OCR ile okunuyor" % (os.path.basename(pdf), len(eksik)))
+        ocr = calistir([OCR, pdf, str(max(n, len(sayfalar)))], sure=6 * 3600)
+        parca = re.split(r"^--- sayfa (\d+) ---$", ocr, flags=re.M)
+        ocr_s = {int(parca[k]) - 1: parca[k + 1].strip("\n").split("\n") for k in range(1, len(parca) - 1, 2)}
+        for k in eksik:
+            if k in ocr_s:
+                sayfalar[k] = ocr_s[k]
+    return sayfalar, len(eksik)
+
+
+def pdf_md(yol):
+    sayfalar, ocr_n = pdf_sayfalari(yol)
+    # Her sayfada tekrar eden ust/alt bilgi (3+ sayfali belgede sayfalarin yarisinda ayni satir) ve sayfa numarasi atilir
+    tekrar = set()
+    if len(sayfalar) >= 3:
+        say = {}
+        for p in sayfalar:
+            for s in {x.strip() for x in p if x.strip()}:
+                say[s] = say.get(s, 0) + 1
+        tekrar = {s for s, c in say.items() if c >= max(3, len(sayfalar) / 2) and len(s) < 120}
+    satirlar = []                                          # (metin, sayfa sonu mu)
+    for p in sayfalar:
+        temiz = [s.rstrip() for s in p]
+        temiz = [s for s in temiz if not SAYFA_NO.match(s) and s.strip() not in tekrar]
+        for j, s in enumerate(temiz):
+            satirlar.append(s.strip())
+        satirlar.append(None)                              # sayfa siniri
+    dolu = sorted(len(s) for s in satirlar if s and len(s) > 20)
+    L = dolu[int(len(dolu) * 0.9)] if dolu else 80        # tam satirin uzunlugu (90. yuzdelik)
+    kisa = 0.75 * L
+
+    def sonraki(j):
+        for k in range(j + 1, len(satirlar)):
+            if satirlar[k]:
+                return satirlar[k]
+        return None
+
+    paras, cur, onceki_bitti = [], [], True
+    for j, s in enumerate(satirlar):
+        if s is None or s == "":
+            # Bos satir: paragraf sonu. Sayfa siniri: son satir cumle sonuyla bitiyorsa paragraf biter, yoksa surer.
+            if cur and (s == "" or re.search(r"[.!?:…\"”»]$", cur[-1])):
+                paras.append(" ".join(cur)); cur = []; onceki_bitti = True
+            continue
+        nx = sonraki(j)
+        cumle_bitti = bool(cur) and re.search(r"[.!?:…\"”»]$", cur[-1]) is not None
+        baslik_gibi = ((onceki_bitti and not cur) or cumle_bitti) and (len(s) <= 80 and len(s) < kisa and len(s.split()) <= 10
+                       and not re.search(r"[.,;:!?…\"”»)\-]$", s) and re.match(r"[\w(\"„“«]", s)
+                       and nx is not None and len(nx) >= kisa and re.match(r"[A-ZÄÖÜÇĞİŞÁÉÍÓÚÑ0-9„“\"«(]", nx))
+        if baslik_gibi:
+            if cur:
+                paras.append(" ".join(cur)); cur = []
+            paras.append("### " + s); onceki_bitti = True
+            continue
+        if cur and cur[-1].endswith("-") and re.match(r"[a-zäöüßçğıöşáéíóúñ]", s) and re.search(r"\w-$", cur[-1]):
+            cur[-1] = cur[-1][:-1] + s                     # satir sonu heceleme: kelime birlesir
+        else:
+            cur.append(s)
+        if len(s) < kisa:                                  # kisa satir: paragraf burada biter
+            paras.append(" ".join(cur)); cur = []; onceki_bitti = True
+        else:
+            onceki_bitti = False
+    if cur:
+        paras.append(" ".join(cur))
+    out = []
+    for p in paras:
+        p = re.sub(r"\s{2,}", " ", p).strip()
+        if not p:
+            continue
+        if re.match(r"^[•·▪◦‣]\s*", p):
+            p = "- " + re.sub(r"^[•·▪◦‣]\s*", "", p)
+        elif re.match(r"^(#{1,6}\s|```)", p) and not p.startswith("### "):
+            p = "​" + p
+        out.append(p)
+    # Ara basliklar icindekilere girsin: en ust seviye "##" olur (basliklari_uydur)
+    md, _ = basliklari_uydur("\n\n".join(out) + "\n", None)
+    return md, pdf_basligi(yol), ocr_n
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Dil
+
+NL_JS = r"""
+ObjC.import('NaturalLanguage');
+function run(argv) {
+  var d = $.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile;
+  var s = $.NSString.alloc.initWithDataEncoding(d, $.NSUTF8StringEncoding);
+  var r = $.NLLanguageRecognizer.alloc.init;
+  r.languageConstraints = $(["tr","de","en","es","nl","ar"]);
+  r.processString(s);
+  return JSON.stringify(ObjC.deepUnwrap(r.languageHypothesesWithMaximum(5)));
+}
+"""
+
+KOK = {
+    "tr": "ve bir bu da de için ile çok ne gibi daha olarak olan ama var değil ben sen o biz şu kadar sonra",
+    "de": "der die das und ist nicht ein eine zu den mit von sich auch auf für es im dem wir ich sie werden",
+    "en": "the and is of to in that it for with as are this be was on not you have by from they we",
+    "es": "el la los las y es de que en un una por con para no se del al lo como más pero su",
+    "nl": "de het een en is van dat niet in op te zijn met voor ook maar er aan dit die wordt bij",
+}
+
+
+def dil_bul(metin):
+    """macOS NaturalLanguage (tr de en es nl ile sinirli); olmazsa sik kelime sayimi. Dondurur (dil, yontem)."""
+    ornek = re.sub(r"```.*?```", " ", metin, flags=re.S)[:8000]
+    try:
+        r = subprocess.run(["/usr/bin/osascript", "-l", "JavaScript", "-e", NL_JS], input=ornek, capture_output=True,
+                           text=True, timeout=60)
+        h = json.loads(r.stdout.strip() or "{}")
+        if h:
+            dil, p = max(h.items(), key=lambda x: x[1])
+            if dil in LANGS and p >= 0.5:
+                return dil, "NaturalLanguage %.2f" % p
+    except Exception:
+        pass
+    kel = re.findall(r"\w+", ornek.lower())
+    puan = {d: sum(1 for k in kel if k in set(v.split())) for d, v in KOK.items()}
+    dil = max(puan, key=puan.get)
+    return (dil if puan[dil] else "en"), "kelime sayımı"
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Tek dosya
+
+def slug(ad):
+    sys.path.insert(0, READER)
+    from prepare_source import slug as s     # html-okuma-dosyasi ile ayni ad kurali (ASCII, tireli)
+    return s(ad)
+
+
+def hedef_klasor():
+    """Sabit hedef (--hedef, OKUMA_HEDEF; testler); yoksa None: her dosya kendi klasorune."""
+    h = os.environ.get("OKUMA_HEDEF")
+    return os.path.expanduser(h) if h else None
+
+
+def yedek_klasor():
+    # OKUMA_YEDEK: yalniz testler (yazilamayan kaynak klasorunde ~/Downloads'a dokunmadan denemek icin)
+    if os.environ.get("OKUMA_YEDEK"):
+        return os.path.expanduser(os.environ["OKUMA_YEDEK"])
+    d = os.path.join(HOME, "Downloads")
+    return d if os.path.isdir(d) else os.getcwd()
+
+
+def cikti_klasoru(kaynak, sabit, ad):
+    """Okuma dosyasinin klasoru (kullanici karari 31.10.2026): once kaynak dosyanin klasorunde <ad>/; oraya yazilamazsa
+    (salt okunur birim, izin yok) ~/Downloads/<ad>/. Klasor burada acilir; varsa <ad>-2 ..."""
+    for kok in ([sabit] if sabit else [os.path.dirname(kaynak), yedek_klasor()]):
+        a = bos_ad(kok, ad)
+        try:
+            os.makedirs(os.path.join(kok, a))
+            return kok, a
+        except OSError:
+            continue
+    raise RuntimeError("çıktı klasörü açılamadı (%s)" % (sabit or os.path.dirname(kaynak)))
+
+
+def bos_ad(kok, ad):
+    if not os.path.exists(os.path.join(kok, ad)):
+        return ad
+    n = 2
+    while os.path.exists(os.path.join(kok, "%s-%d" % (ad, n))):
+        n += 1
+    return "%s-%d" % (ad, n)
+
+
+def okuma_dosyasi(kaynak, hedef, dipnot=None, ceviri=None, emit=lambda e: None):
+    uz = os.path.splitext(kaynak)[1].lower()
+    tur = TUR.get(uz)
+    if not tur:
+        raise RuntimeError("bu tür desteklenmiyor (%s); .docx .md .txt .pdf" % (uz or "uzantısız"))
+    if not os.path.isfile(os.path.join(READER, "build_reader.py")):
+        raise RuntimeError("html-okuma-dosyasi skill'i bulunamadı (%s)" % READER)
+    ocr_n = 0
+    if tur == "md":
+        md, baslik = md_duzenle(oku_metin(kaynak))
+    elif tur == "txt":
+        md, baslik = txt_md(kaynak)
+    elif tur == "docx":
+        md, baslik = docx_md(kaynak)
+    else:
+        md, baslik, ocr_n = pdf_md(kaynak)
+    if kelime(md) == 0:
+        raise RuntimeError("dosyada okunacak metin bulunamadı")
+    stem = os.path.splitext(os.path.basename(kaynak))[0]
+    baslik = (baslik or stem).strip()
+    dil, yontem = dil_bul(md)
+    if ceviri and ceviri.get("source_lang"):
+        dil, yontem = ceviri["source_lang"], "elle"
+    hedefler = [l for l in (ceviri or {}).get("langs", []) if l != dil]
+    hedef, ad = cikti_klasoru(kaynak, hedef or (yedek_klasor() if dipnot else None), slug(stem))
+    od = os.path.join(hedef, ad)
+    tmp = tempfile.mkdtemp(prefix="okuma-")
+    try:
+        meta = {"title": baslik, "name": ad, "source_lang": dil, "origin": "file",
+                "footer": dipnot or "Source file: %s" % os.path.basename(kaynak)}
+        with open(os.path.join(tmp, "meta.json"), "w", encoding="utf-8") as f:
+            f.write(json.dumps(meta, ensure_ascii=False, indent=1) + "\n")
+        with open(os.path.join(tmp, dil + ".md"), "w", encoding="utf-8") as f:
+            f.write(md)
+        env = dict(os.environ, PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin")
+        rapor = None
+        if hedefler:
+            # Ceviri (Faz 1, 03.12.2026): translate_doc.py ayni yapida <dil>.md uretir; build_reader --check sart
+            # (yoksa uyumsuz dil sayfadan sessizce duser)
+            import translate_doc
+            mdler, rapor = translate_doc.translate_markdown(md, dil, hedefler, ceviri["engines"], emit,
+                                                            claude={"host": ceviri.get("claude_host")} if ceviri.get("claude_host") is not None else {})
+            for l, m in mdler.items():
+                with open(os.path.join(tmp, l + ".md"), "w", encoding="utf-8") as f:
+                    f.write(m)
+            meta["settings"] = {"langs": [dil] + hedefler, "engines": ceviri["engines"], "audio": ceviri.get("audio", "none"),
+                                "report": rapor}
+            with open(os.path.join(tmp, "meta.json"), "w", encoding="utf-8") as f:
+                f.write(json.dumps(meta, ensure_ascii=False, indent=1) + "\n")
+            emit({"event": "progress", "stage": "check"})
+            ck = subprocess.run([PY, os.path.join(READER, "build_reader.py"), tmp, "--check"], capture_output=True,
+                                text=True, timeout=600, env=env)
+            if ck.returncode != 0:
+                uyumsuz = [s for s in ck.stdout.splitlines() if s.startswith("UYUMSUZ")]
+                raise RuntimeError("çeviri yapısı kaynağa uymuyor: " + "; ".join(uyumsuz[:3]))
+        # build_reader.py: --out-dir ile yalniz HTML yazar; kaynaklar (meta.json, <dil>.md) burada yanina kopyalanir.
+        # Terim karsiliklari yalniz istenirse ve Almanca varsa (--terms).
+        komut = [PY, os.path.join(READER, "build_reader.py"), tmp, "--out-dir", od, "--name", ad]
+        if not ((ceviri or {}).get("terms") and "de" in [dil] + hedefler):
+            komut.append("--no-glossary")
+        ses = (ceviri or {}).get("audio", "none")
+        if ses in ("mac", "microsoft"):
+            komut += ["--audio"] + (["local"] if ses == "mac" else [])
+            for v in (ceviri or {}).get("voices", []):
+                komut += ["--voice", v]
+        emit({"event": "progress", "stage": "page"})
+        r = subprocess.run(komut, capture_output=True, text=True, timeout=3600, env=env)
+        html = os.path.join(od, ad + ".html")
+        if r.returncode != 0 or not os.path.isfile(html):
+            satir = (r.stderr or r.stdout or "hata").strip().splitlines()
+            raise RuntimeError("build_reader.py: " + (satir[-1] if satir else "hata")[:200])
+        for f in ["meta.json"] + [l + ".md" for l in [dil] + hedefler]:
+            shutil.copy2(os.path.join(tmp, f), os.path.join(od, f))
+    except Exception:
+        # Kurulamadiysa acilan klasor bossa silinir (ÖNERİ-35, 03.11.2026): yoksa sonraki deneme <ad>-2 klasorune yaziyordu
+        if os.path.isdir(od) and not os.listdir(od):
+            subprocess.run(["/usr/bin/trash", od], capture_output=True)
+        raise
+    finally:
+        subprocess.run(["/usr/bin/trash", tmp], capture_output=True)
+    bloklar = len([p for p in re.split(r"\n\s*\n", md) if p.strip()])
+    return {"kaynak": kaynak, "html": html, "klasor": od, "dil": dil, "dil_yontemi": yontem, "baslik": baslik,
+            "blok": bloklar, "kelime": kelime(md), "ocr_sayfa": ocr_n, "diller": [dil] + hedefler,
+            "ceviri": rapor}
+
+
+def metin_ad(metin):
+    """Secili metnin adi: ilk dolu satirin en fazla 60 harfi, kelime ortasinda kesilmez; dosya adina giremeyen isaretler atilir."""
+    ilk = next((s.strip() for s in metin.splitlines() if s.strip()), "")
+    ilk = re.sub(r"[/\\:*?\"<>|\x00-\x1f]+", " ", ilk).strip(" .-#")
+    if len(ilk) > 60:
+        ilk = ilk[:60].rsplit(" ", 1)[0] if " " in ilk[:60] else ilk[:60]
+    return re.sub(r"\s+", " ", ilk).strip() or "Seçili metin"
+
+
+def secili_metin(gecici, hedef, ceviri=None, emit=lambda e: None):
+    """Hizli Islemin yazdigi gecici dosyadaki secili metni <ilk satir>.txt olarak okuma dosyasina cevirir; gecici dosya
+    her durumda silinir (cop kutusuna)."""
+    tmp = tempfile.mkdtemp(prefix="okuma-metin-")
+    try:
+        metin = oku_metin(gecici) if os.path.isfile(gecici) else ""
+        if not metin.strip():
+            raise RuntimeError("seçili metin boş")
+        kaynak = os.path.join(tmp, metin_ad(metin) + ".txt")
+        with open(kaynak, "w", encoding="utf-8") as f:
+            f.write(metin)
+        return okuma_dosyasi(kaynak, hedef, dipnot="Source: selected text, %s" % time.strftime("%d.%m.%Y"),
+                             ceviri=ceviri, emit=emit)
+    finally:
+        for y in (tmp, gecici):
+            if os.path.exists(y):
+                subprocess.run(["/usr/bin/trash", y], capture_output=True)
+
+
+def main(argv):
+    hedef, js, metin = hedef_klasor(), False, False
+    dosyalar, i = [], 0
+    # Ceviri secenekleri (Faz 1): --langs tr,en --engine groq --fallback apple|none --audio none|mac|microsoft
+    # --voice de=Anna (tekrar) --terms --source-lang de --claude-host HOST --events (NDJSON olaylar, stdout)
+    cv = {"langs": [], "engine": "groq", "fallback": "apple", "audio": "none", "voices": [], "terms": False,
+          "claude_host": os.environ.get("OKUMA_CLAUDE_HOST"), "source_lang": None}
+    olay = False
+    while i < len(argv):
+        a = argv[i]
+        if a == "--hedef" and i + 1 < len(argv):
+            hedef = os.path.expanduser(argv[i + 1]); i += 2; continue
+        deger = argv[i + 1] if i + 1 < len(argv) else None
+        if a in ("--langs", "--engine", "--fallback", "--audio", "--voice", "--source-lang", "--claude-host") and deger is not None:
+            k = {"--langs": "langs", "--engine": "engine", "--fallback": "fallback", "--audio": "audio",
+                 "--voice": "voices", "--source-lang": "source_lang", "--claude-host": "claude_host"}[a]
+            if k == "langs":
+                cv[k] = [x.strip() for x in deger.split(",") if x.strip()]
+            elif k == "voices":
+                cv[k].append(deger)
+            else:
+                cv[k] = deger
+            i += 2; continue
+        if a == "--terms":
+            cv["terms"] = True
+        elif a == "--events":
+            olay = True
+        elif a == "--json":
+            js = True
+        elif a == "--metin":
+            metin = True
+        elif a in ("-h", "--help"):
+            print(__doc__); return 0
+        else:
+            dosyalar.append(a)
+        i += 1
+    if not dosyalar:
+        print(__doc__)
+        return 2
+    if hedef:
+        os.makedirs(hedef, exist_ok=True)
+    bilinmeyen = [l for l in cv["langs"] if l not in LANGS]
+    if bilinmeyen:
+        print("HATA bilinmeyen dil: %s (%s)" % (",".join(bilinmeyen), " ".join(LANGS))); return 2
+    cv["engines"] = [cv["engine"]] + [e for e in cv["fallback"].split(",") if e and e != "none" and e != cv["engine"]]
+    ceviri = cv if cv["langs"] or cv["audio"] != "none" or cv["terms"] else None
+
+    def emit(e):
+        if olay:
+            print(json.dumps(e, ensure_ascii=False), flush=True)
+    if olay:
+        # Pencere sureci grubuyla durdurur (kill -TERM -pgid): alt surecler (claude, ssh, build_reader) de durur
+        os.setpgrp()
+
+        def dur(*_):
+            raise Durduruldu("durduruldu")
+        signal.signal(signal.SIGTERM, dur)
+    tamam, hata = [], []
+    for k in dosyalar:
+        k = os.path.abspath(k)
+        t0 = time.time()
+        try:
+            if metin:
+                r = secili_metin(k, hedef, ceviri, emit); k = "seçili metin"
+            elif not os.path.isfile(k):
+                raise RuntimeError("dosya yok")
+            else:
+                r = okuma_dosyasi(k, hedef, ceviri=ceviri, emit=emit)
+            r["sure"] = round(time.time() - t0, 1)
+            tamam.append(r)
+            gunluk("tamam", k, r["html"], r["dil"], "%s blok" % r["blok"], "%s OCR sayfa" % r["ocr_sayfa"], "%.1f sn" % r["sure"])
+            if olay:
+                emit({"event": "summary", "html": r["html"], "folder": r["klasor"], "langs": r["diller"],
+                      "seconds": r["sure"], "report": r["ceviri"]})
+            else:
+                print(json.dumps(r, ensure_ascii=False) if js else "%s  dil=%s (%s) blok=%d ocr_sayfa=%d diller=%s" % (
+                    r["html"], r["dil"], r["dil_yontemi"], r["blok"], r["ocr_sayfa"], ",".join(r["diller"])))
+        except Durduruldu:
+            gunluk("durduruldu", k)
+            emit({"event": "stopped", "source": k})
+            return 143
+        except Exception as e:
+            hata.append((k, str(e)))
+            gunluk("hata", k, str(e))
+            if olay:
+                emit({"event": "error", "source": k, "detail": str(e)})
+            else:
+                print(json.dumps({"kaynak": k, "hata": str(e)}, ensure_ascii=False) if js else "HATA %s: %s" % (k, e))
+            bildir("%s: %s" % (os.path.basename(k), e), BASLIK + ": yapılamadı")
+    if tamam and not SESSIZ:
+        if len(tamam) == 1:
+            r = tamam[0]
+            bildir("%s hazır (%s). Klasör açılıyor." % (os.path.basename(r["html"]), LANG_TR.get(r["dil"], r["dil"])))
+            subprocess.run(["/usr/bin/open", r["klasor"]], capture_output=True)
+        else:
+            bildir("%d okuma dosyası hazır%s." % (len(tamam), ", %d hata" % len(hata) if hata else ""))
+            for r in tamam[:3]:
+                subprocess.run(["/usr/bin/open", r["klasor"]], capture_output=True)
+            if len(tamam) > 3:
+                subprocess.run(["/usr/bin/open", os.path.dirname(tamam[3]["klasor"])], capture_output=True)
+    return 1 if hata else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

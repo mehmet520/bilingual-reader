@@ -1,0 +1,13 @@
+#!/bin/bash
+# render.sh - off-screen PNGs of the window (light and dark). Usage: bash render.sh <out dir>
+set -euo pipefail
+K="$(cd "$(dirname "$0")/.." && pwd)"; OUT="${1:-$(mktemp -d)}"; T="$(mktemp -d)"
+SDK="$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.*.sdk | sort -V | tail -1)"
+for f in "$K"/src/app/*.swift; do sed 's/^@main$//' "$f" > "$T/$(basename "$f")"; done
+cp "$K/tests/render_main.swift" "$T/main.swift"
+/usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK" -o "$T/render" "$T"/*.swift
+mkdir -p "$T/R.app/Contents/MacOS" "$T/R.app/Contents/Resources"; mv "$T/render" "$T/R.app/Contents/MacOS/"
+cp -R "$K"/src/app/Resources/*.lproj "$T/R.app/Contents/Resources/"
+printf '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>render</string><key>CFBundleIdentifier</key><string>com.myilm.okumadosyasi.render</string><key>CFBundleDevelopmentRegion</key><string>en</string></dict></plist>' > "$T/R.app/Contents/Info.plist"
+OKUMA_SETTINGS="$T/settings.json" "$T/R.app/Contents/MacOS/render" "$OUT" -AppleLanguages "(${LANG_UI:-en})"
+rm -rf "$T"

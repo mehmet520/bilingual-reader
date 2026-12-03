@@ -1,0 +1,10 @@
+gunluk.tsv
+Bilingual-Reader.app/
+bin/
+archive/
+__pycache__/
+.DS_Store
+PLAN.md
+DURUM.md
+docs/
+tests/faz0/

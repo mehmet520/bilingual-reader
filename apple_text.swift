@@ -1,0 +1,65 @@
+// apple_text.swift - on-device text helper for the reading-file worker (macOS 26+).
+//   apple-text status SRC TGT          -> installed | supported | unsupported
+//   apple-text split   < {"lang":"de","paras":["...", ...]}            -> [["sentence", ...], ...]
+//   apple-text translate < {"src":"de","tgt":"tr","items":[{"id":"a","t":"..."}]} -> {"items":[{"id":"a","t":"..."}]}
+//   apple-text voices                 -> "<name as in say -v ?>\t<male|female|unspecified>" per installed voice
+// Errors: {"error":"..."} on stdout, exit 1. Build: swiftc -O -target arm64-apple-macos26.0 apple_text.swift -o bin/apple-text
+import Foundation
+import NaturalLanguage
+import Translation
+import AVFoundation
+
+struct Item: Codable { let id: String; let t: String }
+struct TranslateIn: Codable { let src: String; let tgt: String; let items: [Item] }
+struct SplitIn: Codable { let lang: String?; let paras: [String] }
+
+func out<T: Encodable>(_ v: T) {
+  let e = JSONEncoder(); e.outputFormatting = [.withoutEscapingSlashes]
+  FileHandle.standardOutput.write(try! e.encode(v)); FileHandle.standardOutput.write("\n".data(using: .utf8)!)
+}
+func fail(_ m: String) -> Never { out(["error": m]); exit(1) }
+func stdinData() -> Data { FileHandle.standardInput.readDataToEndOfFile() }
+
+let args = CommandLine.arguments
+guard args.count >= 2 else { fail("usage: apple-text status|split|translate|voices") }
+
+switch args[1] {
+case "status":
+  guard args.count >= 4 else { fail("usage: apple-text status SRC TGT") }
+  let s = await LanguageAvailability().status(from: Locale.Language(identifier: args[2]), to: Locale.Language(identifier: args[3]))
+  switch s {
+  case .installed: print("installed")
+  case .supported: print("supported")
+  case .unsupported: print("unsupported")
+  @unknown default: print("unknown")
+  }
+case "split":
+  guard let req = try? JSONDecoder().decode(SplitIn.self, from: stdinData()) else { fail("bad split input") }
+  var result: [[String]] = []
+  for p in req.paras {
+    let tok = NLTokenizer(unit: .sentence); tok.string = p
+    if let l = req.lang { tok.setLanguage(NLLanguage(rawValue: l)) }
+    var s: [String] = []
+    tok.enumerateTokens(in: p.startIndex..<p.endIndex) { r, _ in
+      let x = p[r].trimmingCharacters(in: .whitespacesAndNewlines); if !x.isEmpty { s.append(x) }; return true
+    }
+    result.append(s.isEmpty ? [p] : s)
+  }
+  out(result)
+case "translate":
+  guard let req = try? JSONDecoder().decode(TranslateIn.self, from: stdinData()) else { fail("bad translate input") }
+  let src = Locale.Language(identifier: req.src), tgt = Locale.Language(identifier: req.tgt)
+  let st = await LanguageAvailability().status(from: src, to: tgt)
+  guard st == .installed else { fail("not installed: \(req.src)>\(req.tgt)") }
+  do {
+    let ses = TranslationSession(installedSource: src, target: tgt)
+    let rs = try await ses.translations(from: req.items.map { TranslationSession.Request(sourceText: $0.t, clientIdentifier: $0.id) })
+    out(["items": rs.map { Item(id: $0.clientIdentifier ?? "", t: $0.targetText) }])
+  } catch { fail("\(error)") }
+case "voices":
+  for v in AVSpeechSynthesisVoice.speechVoices() {
+    print("\(v.name)\t\(v.gender == .male ? "male" : v.gender == .female ? "female" : "unspecified")")
+  }
+default:
+  fail("unknown mode \(args[1])")
+}

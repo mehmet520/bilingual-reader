@@ -1,0 +1,416 @@
+// MainView.swift - the main window: form, progress, result.
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct MainView: View {
+  @ObservedObject var m: Model
+  @ObservedObject var w: Worker
+  @State private var showInfo = false
+
+  var body: some View {
+    VStack(spacing: 0) {
+      switch w.phase {
+      case .idle: FormView(m: m, w: w)
+      case .running: ProgressPane(m: m, w: w)
+      case .done, .failed, .stopped: ResultPane(m: m, w: w)
+      }
+    }
+    .frame(minWidth: 620, idealWidth: 720, minHeight: 520)
+    .toolbar {
+      ToolbarItemGroup(placement: .primaryAction) {
+        Button { showInfo.toggle() } label: { Image(systemName: "info.circle") }
+          .help(L("Shows what this tool does and where the text goes"))
+          .popover(isPresented: $showInfo, arrowEdge: .bottom) { InfoView() }
+        SettingsLink { Image(systemName: "gearshape") }.help(L("Opens the settings (⌘,)"))
+      }
+    }
+    .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+      for p in providers {
+        _ = p.loadObject(ofClass: URL.self) { url, _ in
+          if let url { DispatchQueue.main.async { if !m.files.contains(url) { m.files.append(url) }; m.kind = .file } }
+        }
+      }
+      return true
+    }
+  }
+}
+
+// MARK: - Form
+
+struct Label2: View {
+  let text: String
+  var body: some View {
+    // uppercased with the interface language: Turkish needs dotted capital İ ("ÇEVİRİ", not "ÇEVIRI")
+    Text(text.uppercased(with: Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")))
+      .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+      .frame(width: 128, alignment: .leading)
+  }
+}
+
+struct FormView: View {
+  @ObservedObject var m: Model
+  @ObservedObject var w: Worker
+
+  var body: some View {
+    ScrollView {
+      Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 14) {
+        GridRow {
+          Label2(text: L("Source"))
+          Picker("", selection: $m.kind) {
+            Text(L("File")).tag(SourceKind.file)
+            Text(L("Clipboard")).tag(SourceKind.clipboard)
+            Text(L("Text")).tag(SourceKind.text)
+          }
+          .pickerStyle(.segmented).labelsHidden().fixedSize().leadingCell()
+          .onChange(of: m.kind) { _, k in if k == .clipboard { m.refreshClipboard() } }
+        }
+        GridRow { Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]); SourceBox(m: m) }
+        GridRow {
+          Label2(text: L("Text language"))
+          Picker("", selection: $m.manualLang) {
+            Text(m.detected.isEmpty ? L("Automatic") : LF("Automatic: %@", langName(m.detected))).tag("auto")
+            Divider()
+            ForEach(allLangs, id: \.self) { Text(langName($0)).tag($0) }
+          }.labelsHidden().fixedSize().leadingCell()
+        }
+        GridRow {
+          Label2(text: L("Languages"))
+          HStack(spacing: 8) {
+            ForEach(allLangs, id: \.self) { l in LangChip(m: m, code: l) }
+          }
+        }
+        GridRow {
+          Label2(text: L("Translation"))
+          VStack(alignment: .leading, spacing: 6) {
+            Picker("", selection: $m.engine) {
+              Text("Groq").tag("groq"); Text("Claude").tag("claude"); Text(L("Apple (on this Mac)")).tag("apple")
+            }.pickerStyle(.segmented).labelsHidden().fixedSize()
+            EngineNote(m: m)
+          }
+        }
+        GridRow {
+          Label2(text: L("Audio"))
+          VStack(alignment: .leading, spacing: 6) {
+            Picker("", selection: $m.audio) {
+              Text(L("None")).tag("none"); Text(L("Mac voice (offline)")).tag("mac"); Text(L("Microsoft voice (online)")).tag("microsoft")
+            }.pickerStyle(.segmented).labelsHidden().fixedSize()
+              .help(L("Mac voice: the text stays on this Mac. Microsoft voice: the text is sent to Microsoft to create the audio."))
+            if m.audio == "microsoft" { Note(L("The text is sent to Microsoft's speech service; if it fails, Mac voices are used.")) }
+            if m.audio == "mac" { Note(L("Only high-quality voices installed on this Mac are used; nothing leaves the Mac.")) }
+            MacVoiceWarning(m: m)
+          }
+        }
+        if m.termsAvailable {
+          GridRow {
+            Label2(text: L("Terms"))
+            Toggle(L("Add English–German term equivalents"), isOn: $m.terms).toggleStyle(.switch)
+          }
+        }
+        GridRow {
+          Label2(text: L("Output"))
+          OutputMenu(m: m)
+        }
+        GridRow {
+          Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+          Toggle(L("Use as default for ⌃ ⌥ ⇧ R and ⌃ ⌥ ⇧ T"), isOn: $m.makeDefault)
+            .help(L("The quick shortcuts work without this window; they use the choices saved here"))
+        }
+      }
+      .padding(20)
+      .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    Divider()
+    HStack {
+      Text(m.hasInput && m.source.isEmpty ? L("Choose the text language.") : "").font(.callout).foregroundStyle(.orange)
+      Spacer()
+      Button(L("Make Reading File")) { start() }
+        .keyboardShortcut(.return, modifiers: .command)
+        .buttonStyle(.borderedProminent).controlSize(.large)
+        .disabled(!m.canStart)
+        .help(L("Builds the reading file with these choices (⌘ ↩)"))
+    }
+    .padding(16)
+  }
+
+  func start() {
+    guard let (py, args) = m.command() else { return }
+    m.remember()
+    w.start(python: py, arguments: args, targets: m.targets)
+  }
+}
+
+/// Mac voice chosen: one orange line per language that gets no audio or only a basic voice. Information only, the choice stays.
+struct MacVoiceWarning: View {
+  @ObservedObject var m: Model
+  @ObservedObject var c = VoiceCatalog.shared
+  var body: some View {
+    let ps = m.macVoiceProblems(c)
+    if !ps.isEmpty {
+      VStack(alignment: .leading, spacing: 4) {
+        ForEach(ps, id: \.lang) { p in
+          Text(p.chosen == nil ? LF("%@: no high-quality Mac voice; this language gets no audio.", langName(p.lang))
+                               : LF("%@: %@ is a basic voice and sounds mechanical.", langName(p.lang), p.chosen!))
+            .font(.callout).foregroundStyle(.orange)
+        }
+        HStack(spacing: 12) {
+          Button(L("Download a Better Voice…")) { openVoiceDownload() }
+            .help(L("Opens System Settings > Accessibility > Read and Speak"))
+          Button(L("Use Microsoft Voice")) { m.audio = "microsoft" }.help(L("The text is sent to Microsoft to create the audio"))
+        }.controlSize(.small)
+        Text(voiceDownloadPath(ps.map { $0.lang })).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+      }
+    }
+  }
+}
+
+/// Where to click after the page opens; names as System Settings shows them (English macOS).
+func voiceDownloadPath(_ langs: [String]) -> String {
+  let names = langs.map { Locale(identifier: "en").localizedString(forLanguageCode: $0) ?? $0 }.joined(separator: " / ")
+  return LF("In System Settings: Read and Speak > System voice > ⓘ > %@ > a Premium or Enhanced voice", names)
+}
+
+func openVoiceDownload() {
+  NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.universalaccess?SpokenContent")!)
+}
+
+struct Note: View {
+  let text: String
+  init(_ t: String) { text = t }
+  var body: some View { Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+}
+
+struct SourceBox: View {
+  @ObservedObject var m: Model
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      switch m.kind {
+      case .text:
+        TextEditor(text: $m.typed).font(.body).frame(minHeight: 110, maxHeight: 180)
+          .overlay(alignment: .topLeading) {
+            if m.typed.isEmpty { Text(L("Type or paste text here, or drop a file")).foregroundStyle(.tertiary).padding(6).allowsHitTesting(false) }
+          }
+          .overlay(RoundedRectangle(cornerRadius: 6).stroke(.separator))
+      case .clipboard:
+        Group {
+          if m.clip.isEmpty { Text(L("The clipboard has no text. Copy some text and press Refresh.")).foregroundStyle(.secondary) }
+          else { Text(m.sample).lineLimit(2) }
+        }
+        .frame(maxWidth: .infinity, minHeight: 50, alignment: .topLeading).padding(8)
+        .background(RoundedRectangle(cornerRadius: 6).fill(.quaternary.opacity(0.5)))
+        Button(L("Refresh")) { m.refreshClipboard() }.help(L("Reads the clipboard again"))
+      case .file:
+        Group {
+          if m.files.isEmpty { Text(L("Drop a file here (.docx .md .txt .pdf) or choose one.")).foregroundStyle(.secondary) }
+          else {
+            VStack(alignment: .leading, spacing: 2) {
+              ForEach(m.files, id: \.self) { u in
+                Text(u.lastPathComponent).fontWeight(.medium)
+                Text(u.deletingLastPathComponent().path).font(.system(size: 11)).foregroundStyle(Color.brown)
+              }
+              if !m.sample.isEmpty { Text(m.sample).lineLimit(2).foregroundStyle(.secondary).padding(.top, 4) }
+            }
+          }
+        }
+        .frame(maxWidth: .infinity, minHeight: 50, alignment: .topLeading).padding(8)
+        .background(RoundedRectangle(cornerRadius: 6).fill(.quaternary.opacity(0.5)))
+        Button(L("Choose File…")) { choose() }.help(L("Opens a file dialog"))
+      }
+      if m.hasInput {
+        Text(LF("%d words", m.words) + (m.detected.isEmpty ? "" : " · " + langName(m.detected)))
+          .font(.caption).foregroundStyle(.secondary)
+      }
+    }
+  }
+  func choose() {
+    let p = NSOpenPanel()
+    p.allowsMultipleSelection = true
+    p.allowedContentTypes = ["md", "markdown", "txt", "docx", "pdf"].compactMap { UTType(filenameExtension: $0) }
+    if p.runModal() == .OK { m.files = p.urls; m.kind = .file }
+  }
+}
+
+struct LangChip: View {
+  @ObservedObject var m: Model
+  let code: String
+  var body: some View {
+    let isSource = code == m.source
+    let on = isSource || m.targets.contains(code)
+    Button { m.toggle(code) } label: {
+      HStack(spacing: 4) {
+        Text(code.uppercased()).fontWeight(.semibold)
+        if isSource { Text(L("source")).font(.caption2) }
+        else if on && m.engine == "apple" && m.appleReady[code] == false { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow) }
+      }
+      .fixedSize()
+      .padding(.horizontal, 10).padding(.vertical, 6)
+      .frame(minWidth: 44, minHeight: 30)
+      .background(RoundedRectangle(cornerRadius: 8).fill(on ? Color.accentColor.opacity(isSource ? 0.15 : 0.85) : Color.clear))
+      .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.accentColor, lineWidth: 1))
+      .foregroundStyle(on && !isSource ? Color.white : Color.primary)
+    }
+    .buttonStyle(.plain)
+    .disabled(isSource)
+    .help(isSource ? LF("%@ is the language of the text", langName(code))
+                   : (on ? LF("Removes %@ from the reading file", langName(code)) : LF("Adds a %@ translation", langName(code))))
+  }
+}
+
+struct EngineNote: View {
+  @ObservedObject var m: Model
+  var body: some View {
+    let missingApple = m.targets.filter { m.appleReady[$0] == false }
+    VStack(alignment: .leading, spacing: 4) {
+      switch m.engine {
+      case "groq":
+        Note(LF("The text is sent to Groq. About %d s.", m.secondsEstimate))
+        if !m.groqKey { Warn(L("No Groq key in the Keychain. Add it in Settings > Translation.")) }
+      case "claude":
+        Note(LF("The text is sent to Anthropic (Claude runs on %@). Best quality, slowest: about %d s.",
+                m.store.claudeHost.isEmpty ? L("this Mac") : m.store.claudeHost, m.secondsEstimate))
+      default:
+        Note(LF("The text stays on this Mac. About %d s.", m.secondsEstimate))
+        if !missingApple.isEmpty {
+          Warn(LF("Language pack missing: %@. Download it in Settings > Translation.", missingApple.map { langName($0) }.joined(separator: ", ")))
+        }
+      }
+    }
+  }
+}
+
+struct Warn: View {
+  let text: String
+  init(_ t: String) { text = t }
+  var body: some View {
+    Label(text, systemImage: "exclamationmark.triangle.fill").font(.callout)
+      .foregroundStyle(.primary).symbolRenderingMode(.multicolor)
+  }
+}
+
+struct OutputMenu: View {
+  @ObservedObject var m: Model
+  var body: some View {
+    Menu(m.outputLabel) {
+      Button(m.hasSourceFolder ? L("Next to the source file") : L("Next to the source file (no file: Downloads)")) { m.output = "source" }
+      Button(L("Downloads")) { m.output = "downloads" }
+      if !m.store.recentFolders.isEmpty {
+        Divider()
+        ForEach(m.store.recentFolders, id: \.self) { f in Button((f as NSString).lastPathComponent) { m.output = f }.help(f) }
+      }
+      Divider()
+      Button(L("Choose Folder…")) {
+        let p = NSOpenPanel(); p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true
+        if p.runModal() == .OK, let u = p.url { m.output = u.path }
+      }
+    }
+    .fixedSize().leadingCell()
+    .help(L("Where the reading file folder is created"))
+  }
+}
+
+// MARK: - Progress and result
+
+struct ProgressPane: View {
+  @ObservedObject var m: Model
+  @ObservedObject var w: Worker
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      Text(L("Making the reading file…")).font(.title3.weight(.semibold))
+      StepRow(title: L("Reading the text and finding sentences"), state: w.stage.isEmpty || w.stage == "split" ? .active : .done)
+      ForEach(w.langOrder, id: \.self) { l in
+        let p = w.langs[l] ?? LangProgress(id: l)
+        VStack(alignment: .leading, spacing: 4) {
+          StepRow(title: LF("Translating into %@", langName(l)) + (p.engine.isEmpty ? "" : " · \(p.engine)"),
+                  state: p.total > 0 && p.done >= p.total ? .done : (w.stage == "translate" ? .active : .waiting),
+                  detail: p.total > 0 ? "\(p.done)/\(p.total)" : "")
+          if p.total > 0 { ProgressView(value: Double(p.done), total: Double(max(p.total, 1))).padding(.leading, 26) }
+        }
+      }
+      StepRow(title: L("Checking the structure"), state: w.stage == "check" ? .active : (w.stage == "page" ? .done : .waiting))
+      StepRow(title: m.audio == "none" ? L("Building the page") : L("Building the page and recording audio"),
+              state: w.stage == "page" ? .active : .waiting)
+      ForEach(w.warnings, id: \.self) { Warn($0) }
+      Spacer()
+      HStack { Spacer(); Button(L("Stop")) { w.stop() }.controlSize(.large).help(L("Stops the work; nothing is left behind (⌘ .)")).keyboardShortcut(".", modifiers: .command) }
+    }
+    .padding(24)
+  }
+}
+
+enum StepState { case waiting, active, done }
+struct StepRow: View {
+  let title: String; let state: StepState; var detail = ""
+  var body: some View {
+    HStack(spacing: 10) {
+      Group {
+        switch state {
+        case .waiting: Image(systemName: "circle").foregroundStyle(.tertiary)
+        case .active: ProgressView().controlSize(.small)
+        case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+        }
+      }.frame(width: 16)
+      Text(title).foregroundStyle(state == .waiting ? .secondary : .primary)
+      Spacer()
+      Text(detail).monospacedDigit().foregroundStyle(.secondary)
+    }
+  }
+}
+
+struct ResultPane: View {
+  @ObservedObject var m: Model
+  @ObservedObject var w: Worker
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      switch w.phase {
+      case .done:
+        Label(L("Reading file ready"), systemImage: "checkmark.circle.fill").font(.title3.weight(.semibold)).foregroundStyle(.green)
+        Text((w.resultHTML as NSString).lastPathComponent).fontWeight(.medium)
+        Text(w.resultFolder).font(.system(size: 11)).foregroundStyle(Color.brown).textSelection(.enabled)
+        Text(LF("%.0f s", w.seconds)).foregroundStyle(.secondary)
+        ForEach(w.warnings, id: \.self) { Warn($0) }
+        HStack {
+          Button(L("Open")) { NSWorkspace.shared.open(URL(fileURLWithPath: w.resultHTML)) }
+            .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).help(L("Opens the reading file in the browser"))
+          Button(L("Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: w.resultHTML)]) }
+            .help(L("Selects the reading file in Finder"))
+        }
+      case .stopped:
+        Label(L("Stopped"), systemImage: "stop.circle").font(.title3.weight(.semibold))
+        Note(L("Nothing was left behind. Translated sentences are kept in the cache, so a new attempt is faster."))
+      default:
+        Label(L("The reading file could not be made"), systemImage: "xmark.octagon.fill").font(.title3.weight(.semibold)).foregroundStyle(.red)
+        Text(w.error).textSelection(.enabled)
+        ForEach(w.warnings, id: \.self) { Warn($0) }
+      }
+      Spacer()
+      HStack { Spacer(); Button(L("New Reading File")) { w.phase = .idle }.controlSize(.large).help(L("Back to the form; your choices stay")) }
+    }
+    .padding(24)
+    .onAppear {
+      guard w.phase == .done else { return }
+      switch m.store.openAfter {
+      case "browser": NSWorkspace.shared.open(URL(fileURLWithPath: w.resultHTML))
+      case "finder": NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: w.resultHTML)])
+      default: break
+      }
+    }
+  }
+}
+
+struct InfoView: View {
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Text(L("Make Reading File")).font(.headline)
+      Text(L("Turns a file, the clipboard or typed text into a reading file: the text and its translations side by side, sentence by sentence, optionally with recorded audio."))
+      Text(L("Steps")).font(.subheadline.weight(.semibold))
+      Text(L("1. The text is read and split into sentences.\n2. Each sentence is translated; bad answers are asked again, then the fallback engine (Apple) is used.\n3. The structure is checked and the HTML page is built (with audio if chosen)."))
+      Text(L("Where the text goes")).font(.subheadline.weight(.semibold))
+      Text(L("Groq: Groq's servers. Claude: Anthropic. Apple: stays on this Mac. Microsoft voice: Microsoft's speech service."))
+    }
+    .frame(width: 380).padding(16)
+  }
+}
+
+extension View {
+  /// Grid cell content that keeps its natural width and sits on the left.
+  func leadingCell() -> some View { frame(maxWidth: .infinity, alignment: .leading) }
+}
