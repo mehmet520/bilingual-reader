@@ -17,6 +17,8 @@ struct Choices: Codable, Equatable {
   var audio = "none"          // none | mac | microsoft
   var terms = false
   var output = "source"       // source | downloads | <absolute folder>
+  var punctuate: Bool?        // YouTube automatic captions: fix punctuation first (nil = yes)
+  var audioOff: [String]?     // languages without recorded audio (nil = every language gets audio)
 }
 
 /// settings.json in ~/Library/Application Support/com.myilm.okumadosyasi/. Unknown keys are kept (written by newer

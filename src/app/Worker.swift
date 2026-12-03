@@ -16,11 +16,13 @@ final class Worker: ObservableObject {
   @Published var resultFolder = ""
   @Published var report: [String: Any] = [:]
   @Published var seconds = 0.0
+  @Published var punctDone = 0
+  @Published var punctTotal = 0
   private var proc: Process?
   private var buffer = Data()
 
   func start(python: String, arguments: [String], targets: [String]) {
-    phase = .running; stage = ""; warnings = []; error = ""; resultHTML = ""; resultFolder = ""; report = [:]
+    phase = .running; stage = ""; punctDone = 0; punctTotal = 0; warnings = []; error = ""; resultHTML = ""; resultFolder = ""; report = [:]
     langOrder = targets; langs = Dictionary(uniqueKeysWithValues: targets.map { ($0, LangProgress(id: $0)) })
     buffer = Data()
     let p = Process()
@@ -76,6 +78,7 @@ final class Worker: ObservableObject {
     switch e["event"] as? String {
     case "progress":
       stage = e["stage"] as? String ?? stage
+      if stage == "punctuate" { punctDone = e["done"] as? Int ?? punctDone; punctTotal = e["total"] as? Int ?? punctTotal }
       if stage == "translate", let l = e["lang"] as? String {
         var p = langs[l] ?? LangProgress(id: l)
         p.done = e["done"] as? Int ?? p.done; p.total = e["total"] as? Int ?? p.total; p.engine = e["engine"] as? String ?? p.engine
@@ -86,6 +89,10 @@ final class Worker: ObservableObject {
       switch e["code"] as? String {
       case "untranslated_sentences":
         warnings.append(LF("%@: %d sentences stayed in the source language.", lang, e["count"] as? Int ?? 0))
+      case "punctuation_engine_failed":
+        warnings.append(LF("Punctuation: %@ failed (%@); trying the next model.", e["engine"] as? String ?? "", e["detail"] as? String ?? ""))
+      case "punctuation_skipped":
+        warnings.append(L("Punctuation could not be fixed; the captions are used as they are."))
       case "engine_failed":
         warnings.append(LF("%@: %@ failed (%@); the next engine took over.", lang, e["engine"] as? String ?? "", e["detail"] as? String ?? ""))
       default:

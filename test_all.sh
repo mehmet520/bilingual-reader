@@ -183,6 +183,22 @@ ag = "Programm:\n9:30 Begrüßung\n10:00 Vortrag\n10:45 Pause\n11:00 Vortrag\n12
 ok &= y(ag) == ag
 sys.exit(0 if ok else 1)
 PY
+echo "9c) YouTube linki ve noktalama (ÖNERİ-25 B)"
+"$PY" - "$K" <<'PY' && gec "YouTube linki tanınır; noktalama yalnız işaret ve büyük harf taşır, değişen sözcük kalır; noktalanmış altyazı atlanır" || kal "YouTube/noktalama birim testi"
+import sys; sys.path[:0] = [sys.argv[1]]; import youtube_source as Y, punctuate as P
+ok = all(Y.is_youtube(u) for u in ("https://www.youtube.com/watch?v=GB_ZIlKsHSs", "youtu.be/jNQXAC9IVRw", "https://youtube.com/shorts/abcdefghijk"))
+ok &= not any(Y.is_youtube(u) for u in ("https://example.com/watch?v=abc", "Bir metin youtu.be/jNQXAC9IVRw içinde", ""))
+f, s = P.transfer("merhaba arkadaşlar önce git nedir ona bakalım sonra hesap açacağız",
+                  "Merhaba arkadaşlar, öncelikle Git nedir, ona bakalım. Sonra hesap açacağız.", "tr")
+ok &= f == "Merhaba arkadaşlar, önce Git nedir, ona bakalım. Sonra hesap açacağız." and s > 0.8
+ok &= P.transfer("ilk iş bu sonra ikinci iş", "İlk iş bu. Sonra ikinci iş.", "tr")[0] == "İlk iş bu. Sonra ikinci iş."
+ok &= P.transfer("x y z", "Could you please clarify what you mean?", "en")[1] < 0.7
+r, rep = P.punctuate(["Bu bir cümle. Bu da ikinci. Ve üçüncü."], "tr", "mock")
+ok &= rep.get("skipped") == "already punctuated" and r == ["Bu bir cümle. Bu da ikinci. Ve üçüncü."]
+sys.exit(0 if ok else 1)
+PY
+r=$("$PY" "$K/youtube_source.py" info "https://youtu.be/jNQXAC9IVRw" 2>/dev/null)
+if [[ "$r" == *'"captions": "manual"'* && "$r" == *'"title": "Me at the zoo"'* ]]; then gec "YouTube bilgisi okundu (başlık, altyazı türü)"; else bilgi "YouTube bilgisi okunamadı (internet?): ${r:0:120}"; fi
 echo "10) ceviri hatti (sahte motor; internet ve kota kullanmaz)"
 T10="$(mktemp -d)"; export OKUMA_CACHE="$T10/cache.sqlite"
 printf '# Mein Weg\n\n## Anfang\n\nDr. Müller kam am 3. Oktober zu uns. Er sagte z.B. nichts. Siehe [Seite](https://example.com/a) und `code x`.\n\n- Erster **wichtiger** Punkt.\n- Zweiter Punkt.\n\n```\nbleibt so\n```\n\nDas ist alles. Danke!\n' > "$T10/weg.md"
@@ -205,6 +221,10 @@ out=$(OKUMA_MOCK_FAULT=drop OKUMA_MOCK_FAULT_ALL=1 C "$T10/a.md" --hedef "$T10/f
 grep -q '"code": "untranslated_sentences", "lang": "tr", "count": 1' <<<"$out" && grep -q 'Vierter Satz steht allein da.' "$T10/f-x/a/tr.md" && gec "hep eksik gelen cümle kaynak dilde kaldı ve sayısıyla bildirildi" || kal "eksik cümle: $out"
 out=$(OKUMA_MOCK_FAULT=fail OKUMA_MOCK_FAULT_ALL=1 C "$T10/a.md" --hedef "$T10/f-y" --langs tr --engine mock --fallback none)
 grep -q '"event": "error"' <<<"$out" && [ ! -e "$T10/f-y/a" ] && gec "hiçbir motor çeviremezse hata, boş klasör kalmaz" || kal "motor yok: $out"
+printf 'Bugün hava çok güzel. Yarın denize gideceğiz.\n' > "$T10/ses.txt"
+C "$T10/ses.txt" --hedef "$T10/s1" --langs de --engine mock --fallback none --audio mac --audio-langs tr >/dev/null
+h=$(ls "$T10"/s1/*/*.html 2>/dev/null | head -1); a=$(grep -o 'id="aud-[a-z]*"' "$h" 2>/dev/null | tr '\n' ' ')
+[ "$a" = 'id="aud-tr" ' ] && gec "--audio-langs tr: yalnız Türkçe ses gömüldü (ÖNERİ-30)" || kal "--audio-langs: $a"
 r=$("$PY" "$K/make_reader.py" "$T10/a.md" --hedef "$T10/f-z" --langs tr,fr 2>&1); [[ "$r" == *"bilinmeyen dil: fr"* ]] && gec "desteklenmeyen hedef dil reddedildi" || kal "fr: $r"
 "$PY" - "$K" <<'PY' && gec "cümle onarımı: Prof. Dr., Av., A. Demir, 2. kattaki" || kal "cümle onarımı"
 import sys; sys.path.insert(0, sys.argv[1]); import translate_doc as T

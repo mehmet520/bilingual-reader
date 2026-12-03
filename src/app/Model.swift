@@ -24,10 +24,18 @@ final class Model: ObservableObject {
   @Published var makeDefault = false
   @Published var appleReady: [String: Bool] = [:]   // target -> pack installed (for the current source)
   @Published var groqKey = false
+  @Published var ytURL = ""                    // YouTube link in the clipboard or the text box
+  @Published var yt: YTInfo?
+  @Published var ytLoading = false
+  @Published var ytError = ""
+  @Published var punctuate = true
+  @Published var audioOff: Set<String> = []     // ONERI-30: languages of the job without recorded audio
 
   init() {
     let c = store.last
     engine = c.engine; audio = c.audio; terms = c.terms; output = c.output; targets = c.targets
+    punctuate = c.punctuate ?? true
+    audioOff = Set(c.audioOff ?? [])
     groqKey = Keychain.hasKey(service: store.groqKeychainService)
     refreshClipboard()
     kind = clip.isEmpty ? .text : .clipboard
@@ -36,7 +44,12 @@ final class Model: ObservableObject {
 
   var source: String { manualLang == "auto" ? detected : manualLang }
   var hasInput: Bool {
-    switch kind { case .file: return !files.isEmpty; case .clipboard: return words > 0; case .text: return words > 0 }
+    switch kind {
+    case .file: return !files.isEmpty
+    case .clipboard, .text:
+      if !ytURL.isEmpty { return yt.map { $0.supported && $0.captions != "none" } ?? false }
+      return words > 0
+    }
   }
   var canStart: Bool { hasInput && !source.isEmpty }
   var hasSourceFolder: Bool { kind == .file && !files.isEmpty }
@@ -80,6 +93,11 @@ final class Model: ObservableObject {
     r.processString(String(t.prefix(8000)))
     let best = r.languageHypotheses(withMaximum: 1).first
     detected = (best?.value ?? 0) >= 0.5 ? (best?.key.rawValue ?? "") : ""
+    checkYouTube(kind == .file ? "" : t)
+    if !ytURL.isEmpty {                                // the video decides, not the text of the link
+      words = yt.map { max(1, ($0.seconds ?? 0) * 13 / 6) } ?? 0
+      detected = yt.map { $0.supported ? $0.lang : "" } ?? ""
+    }
     syncTargets()
   }
 
@@ -119,9 +137,18 @@ final class Model: ObservableObject {
     }
   }
 
+  /// Languages of the reading file (source first) and those that get recorded audio.
+  var jobLangs: [String] { ([source] + targets).filter { !$0.isEmpty } }
+  var audioLangs: [String] { jobLangs.filter { !audioOff.contains($0) } }
+
   var termsAvailable: Bool { ([source] + targets).contains("de") }
   var sentencesEstimate: Int { max(1, words / 15) }
   var secondsEstimate: Int {
+    // YouTube: about 5 s for the captions, punctuation about 1 s per 50 words (Apple Intelligence, 03.12.2026)
+    let yt = ytURL.isEmpty ? 0 : 5 + (self.yt?.captions == "auto" && punctuate ? words / 50 : 0)
+    return yt + translationSeconds
+  }
+  var translationSeconds: Int {
     let batches = Double(sentencesEstimate) / 20.0 * Double(max(1, targets.count))
     switch engine {
     case "claude": return Int(10 + batches * 4)
@@ -144,6 +171,8 @@ final class Model: ObservableObject {
     var a = [store.workerScript]
     switch kind {
     case .file: a += files.map { $0.path }
+    case .clipboard where !ytURL.isEmpty, .text where !ytURL.isEmpty:
+      a += [ytURL, "--punctuate", punctuate && punctuationEngine != nil ? "on" : "off"]
     case .clipboard, .text:
       let t = kind == .text ? typed : clip
       let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("okuma-\(UUID().uuidString).txt")
@@ -152,7 +181,8 @@ final class Model: ObservableObject {
     }
     a += ["--langs", targets.joined(separator: ","), "--engine", engine,
           "--fallback", store.fallback.filter { $0 != engine }.joined(separator: ",").isEmpty ? "none" : store.fallback.filter { $0 != engine }.joined(separator: ","),
-          "--audio", audio, "--claude-host", store.claudeHost]
+          "--audio", audioLangs.isEmpty ? "none" : audio, "--claude-host", store.claudeHost]
+    if audio != "none" && audioLangs.count < jobLangs.count && !audioLangs.isEmpty { a += ["--audio-langs", audioLangs.joined(separator: ",")] }
     if manualLang != "auto" { a += ["--source-lang", manualLang] }
     if terms && termsAvailable { a.append("--terms") }
     let chosen = audio == "microsoft" ? store.msVoices : store.macVoices   // Auto: no --voice, reader_audio.py decides
@@ -167,7 +197,8 @@ final class Model: ObservableObject {
   }
 
   func remember() {
-    let c = Choices(targets: targets, engine: engine, audio: audio, terms: terms, output: output)
+    let c = Choices(targets: targets, engine: engine, audio: audio, terms: terms, output: output, punctuate: punctuate,
+                    audioOff: audioOff.sorted())
     store.last = c
     if makeDefault { store.defaults = c }
     if output != "source" && output != "downloads" { store.rememberFolder(output) }

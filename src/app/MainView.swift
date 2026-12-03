@@ -24,10 +24,22 @@ struct MainView: View {
         SettingsLink { Image(systemName: "gearshape") }.help(L("Opens the settings (⌘,)"))
       }
     }
-    .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+    .onDrop(of: [.fileURL, .url, .plainText], isTargeted: nil) { providers in
       for p in providers {
+        // ONERI-29: the browser offers dragged text and a dragged video as plain text only
+        if !p.hasItemConformingToTypeIdentifier(UTType.url.identifier), p.canLoadObject(ofClass: String.self) {
+          _ = p.loadObject(ofClass: String.self) { s, _ in
+            guard let s, !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            DispatchQueue.main.async { m.typed = youtubeLink(s) ?? s; m.kind = .text }
+          }
+          continue
+        }
         _ = p.loadObject(ofClass: URL.self) { url, _ in
-          if let url { DispatchQueue.main.async { if !m.files.contains(url) { m.files.append(url) }; m.kind = .file } }
+          guard let url else { return }
+          DispatchQueue.main.async {
+            if url.isFileURL { if !m.files.contains(url) { m.files.append(url) }; m.kind = .file }
+            else { m.typed = url.absoluteString; m.kind = .text }      // a web link (YouTube) dropped from the browser
+          }
         }
       }
       return true
@@ -97,6 +109,7 @@ struct FormView: View {
               .help(L("Mac voice: the text stays on this Mac. Microsoft voice: the text is sent to Microsoft to create the audio."))
             if m.audio == "microsoft" { Note(L("The text is sent to Microsoft's speech service; if it fails, Mac voices are used.")) }
             if m.audio == "mac" { Note(L("Only high-quality voices installed on this Mac are used; nothing leaves the Mac.")) }
+            if m.audio != "none" && m.jobLangs.count > 1 { AudioLangs(m: m) }
             MacVoiceWarning(m: m)
           }
         }
@@ -136,6 +149,31 @@ struct FormView: View {
     guard let (py, args) = m.command() else { return }
     m.remember()
     w.start(python: py, arguments: args, targets: m.targets)
+  }
+}
+
+/// ONERI-30: which languages get recorded audio. A language without it is read by the browser's own voice.
+struct AudioLangs: View {
+  @ObservedObject var m: Model
+  var body: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      HStack(spacing: 6) {
+        Text(L("Record audio for:")).font(.callout).foregroundStyle(.secondary)
+        ForEach(m.jobLangs, id: \.self) { l in
+          let on = !m.audioOff.contains(l)
+          Button { if on { m.audioOff.insert(l) } else { m.audioOff.remove(l) } } label: {
+            Text(l.uppercased()).font(.caption.weight(.semibold))
+              .padding(.horizontal, 8).padding(.vertical, 3)
+              .background(RoundedRectangle(cornerRadius: 6).fill(on ? Color.accentColor.opacity(0.85) : Color.clear))
+              .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.accentColor, lineWidth: 1))
+              .foregroundStyle(on ? Color.white : Color.primary)
+          }
+          .buttonStyle(.plain)
+          .help(LF("Records %@ audio into the file; without it the browser's voice reads it, but not while the screen is locked", langName(l)))
+        }
+      }
+      if m.audioLangs.isEmpty { Text(L("No language chosen: no audio is recorded.")).font(.callout).foregroundStyle(.orange) }
+    }
   }
 }
 
@@ -215,7 +253,8 @@ struct SourceBox: View {
         .background(RoundedRectangle(cornerRadius: 6).fill(.quaternary.opacity(0.5)))
         Button(L("Choose File…")) { choose() }.help(L("Opens a file dialog"))
       }
-      if m.hasInput {
+      if !m.ytURL.isEmpty { YouTubeBox(m: m) }
+      if m.hasInput && m.ytURL.isEmpty {
         Text(LF("%d words", m.words) + (m.detected.isEmpty ? "" : " · " + langName(m.detected)))
           .font(.caption).foregroundStyle(.secondary)
       }
@@ -315,7 +354,15 @@ struct ProgressPane: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       Text(L("Making the reading file…")).font(.title3.weight(.semibold))
-      StepRow(title: L("Reading the text and finding sentences"), state: w.stage.isEmpty || w.stage == "split" ? .active : .done)
+      if !m.ytURL.isEmpty {
+        StepRow(title: L("Getting the captions from YouTube"), state: w.stage.isEmpty || w.stage == "captions" ? .active : .done)
+        if m.yt?.captions == "auto" && m.punctuate, let e = m.punctuationEngine {
+          StepRow(title: LF("Fixing punctuation · %@", e), state: w.stage == "punctuate" ? .active : (["", "captions"].contains(w.stage) ? .waiting : .done),
+                  detail: w.punctTotal > 0 ? "\(w.punctDone)/\(w.punctTotal)" : "")
+        }
+      }
+      StepRow(title: L("Reading the text and finding sentences"),
+              state: w.stage == "split" ? .active : (["", "captions", "punctuate"].contains(w.stage) ? (m.ytURL.isEmpty ? .active : .waiting) : .done))
       ForEach(w.langOrder, id: \.self) { l in
         let p = w.langs[l] ?? LangProgress(id: l)
         VStack(alignment: .leading, spacing: 4) {

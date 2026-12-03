@@ -3,15 +3,18 @@
 //   apple-text split   < {"lang":"de","paras":["...", ...]}            -> [["sentence", ...], ...]
 //   apple-text translate < {"src":"de","tgt":"tr","items":[{"id":"a","t":"..."}]} -> {"items":[{"id":"a","t":"..."}]}
 //   apple-text voices                 -> "<name as in say -v ?>\t<male|female|unspecified>" per installed voice
+//   apple-text punctuate LANG < {"t":"...","instructions":"..."}  -> {"t":"..."} (Apple Intelligence, on this Mac)
 // Errors: {"error":"..."} on stdout, exit 1. Build: swiftc -O -target arm64-apple-macos26.0 apple_text.swift -o bin/apple-text
 import Foundation
 import NaturalLanguage
 import Translation
 import AVFoundation
+import FoundationModels
 
 struct Item: Codable { let id: String; let t: String }
 struct TranslateIn: Codable { let src: String; let tgt: String; let items: [Item] }
 struct SplitIn: Codable { let lang: String?; let paras: [String] }
+struct PunctIn: Codable { let t: String; let instructions: String }
 
 func out<T: Encodable>(_ v: T) {
   let e = JSONEncoder(); e.outputFormatting = [.withoutEscapingSlashes]
@@ -21,7 +24,7 @@ func fail(_ m: String) -> Never { out(["error": m]); exit(1) }
 func stdinData() -> Data { FileHandle.standardInput.readDataToEndOfFile() }
 
 let args = CommandLine.arguments
-guard args.count >= 2 else { fail("usage: apple-text status|split|translate|voices") }
+guard args.count >= 2 else { fail("usage: apple-text status|split|translate|voices|punctuate") }
 
 switch args[1] {
 case "status":
@@ -55,6 +58,15 @@ case "translate":
     let ses = TranslationSession(installedSource: src, target: tgt)
     let rs = try await ses.translations(from: req.items.map { TranslationSession.Request(sourceText: $0.t, clientIdentifier: $0.id) })
     out(["items": rs.map { Item(id: $0.clientIdentifier ?? "", t: $0.targetText) }])
+  } catch { fail("\(error)") }
+case "punctuate":
+  guard let req = try? JSONDecoder().decode(PunctIn.self, from: stdinData()) else { fail("bad punctuate input") }
+  let model = SystemLanguageModel.default
+  guard case .available = model.availability else { fail("Apple Intelligence not available (\(model.availability))") }
+  if args.count >= 3, !model.supportsLocale(Locale(identifier: args[2])) { fail("language not supported: \(args[2])") }
+  do {
+    let r = try await LanguageModelSession(instructions: req.instructions).respond(to: req.t)
+    out(["t": r.content])
   } catch { fail("\(error)") }
 case "voices":
   for v in AVSpeechSynthesisVoice.speechVoices() {

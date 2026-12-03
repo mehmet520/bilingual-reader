@@ -64,6 +64,18 @@ Gerekenler: `~/Agent-Works/00_Ortak/python3`, `pandoc` (Word), `pdftotext` ve `p
 Hizmetler → **Seçili metinden okuma dosyası yap**. Çıktı `~/Downloads/<ad>/`; ad ve başlık metnin ilk satırından
 (en fazla 60 harf). Seçim düz metin olarak gelir: web sayfasındaki başlık biçimi kaybolur, paragraflar boş satırdan ayrılır.
 
+**YouTube:** Linki kopyalayıp pencereyi açın (Pano), pencereye bırakın ya da linki seçip **⌃⌥⇧T**. Altyazı alınır
+(`youtube_source.py`): videoyu yükleyenin yazdığı, yoksa otomatik altyazı. Otomatik altyazıda noktalama yoksa önce seçili
+motor (Claude, Groq) ya da Apple Intelligence düzeltir (`punctuate.py`); sözcükler değişmez, model bir sözcüğü değiştirirse
+o sözcük altyazıdaki hâliyle kalır. YouTube altyazıyı zaten noktalamışsa (100 sözcükte en az 3 cümle sonu) bu adım atlanır.
+Kopyalanan transkript metni (zaman damgalı) da tanınır, zamanlar atılır.
+
+**Sürükle-bırak:** Pencereye dosya, link, düz metin ya da tarayıcıdaki bir video bırakılabilir; metin ve link Metin
+sekmesine yazılır (oradaki metnin yerine geçer).
+
+**Ses dilleri:** Ses açıkken "Ses kaydedilecek diller" düğmeleriyle hangi dillerin sesinin dosyaya kaydedileceği seçilir
+(`--audio-langs`, `build_reader.py`). Kaydedilmeyen dili sayfa tarayıcının sesiyle okur; ekran kilitliyken okumaz.
+
 ## 4. Adım adım ne oluyor
 
 | Biçim | Metin nasıl alınır | Yapı |
@@ -101,6 +113,8 @@ olasılık 0,5'in altındaysa sık kelime sayımı.
 ```bash
 ~/Agent-Works/00_Ortak/python3 ~/Agent-Works/41_Okuma-Dosyasi-Hizli-Islem/make_reader.py DOSYA... [--hedef KLASOR] [--json]
 ~/Agent-Works/00_Ortak/python3 ~/Agent-Works/41_Okuma-Dosyasi-Hizli-Islem/make_reader.py --metin GECICI.txt   # seçili metin; dosya okunup silinir
+~/Agent-Works/00_Ortak/python3 ~/Agent-Works/41_Okuma-Dosyasi-Hizli-Islem/make_reader.py https://youtu.be/jNQXAC9IVRw --langs de [--punctuate off]
+~/Agent-Works/00_Ortak/python3 ~/Agent-Works/41_Okuma-Dosyasi-Hizli-Islem/youtube_source.py info https://youtu.be/jNQXAC9IVRw   # başlık, süre, altyazı türü (JSON)
 ```
 
 | Ortam değişkeni | Ne yapar |
@@ -182,6 +196,8 @@ bilgi olarak yazar.
 | Dosya | Ne |
 |---|---|
 | `make_reader.py` | asıl betik: metin çıkarma, Markdown'a uydurma, dil, `build_reader.py` çağrısı, bildirim |
+| `youtube_source.py` | YouTube linki: video bilgisi (`info`) ve altyazı paragrafları; `html-okuma-dosyasi` skill'inin `fetch_youtube.py` ve `prepare_source.py`'sini kullanır |
+| `punctuate.py` | otomatik altyazıya noktalama: Claude, Groq ya da Apple Intelligence (`bin/apple-text punctuate`); sözcük sözcük hizalar, yalnız işaret ve büyük harf alır |
 | `install.sh` | kur / `--uninstall`; iki Hızlı İşlem (dosya, seçili metin) |
 | `Okuma-Dosyasi.workflow.sablon` | Automator iskeleti (`33_Markdown-Donustur`'dan kopya; `install.sh` ilk kurulumda üretir). Kurulu kopyayı elle düzenlemeyin: `install.sh` yeniden yazar |
 | `test_all.sh` | test takımı |

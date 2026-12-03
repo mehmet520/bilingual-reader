@@ -45,8 +45,15 @@ let until = Date(timeIntervalSinceNow: 30)
 while vc.langs.isEmpty && Date() < until { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2)) }
 UserDefaults.standard.set("audio", forKey: "settingsTab")
 for dark in [false, true] { shot(SettingsView(), "6-settings-audio", dark: dark, size: NSSize(width: 680, height: 820)) }
-w.phase = .idle; m.targets = ["tr", "es"]; m.audio = "mac"
+w.phase = .idle; m.targets = ["tr", "es"]; m.audio = "mac"; m.audioOff = ["es"]
 for dark in [false, true] { shot(MainView(m: m, w: w), "7-form-mac-voice", dark: dark, size: NSSize(width: 720, height: 760)) }
+// YouTube link (ONERI-25 B): real video facts from youtube_source.py info (network), Apple engine -> Apple Intelligence
+m.audio = "none"; m.targets = ["de"]; m.engine = "apple"; m.kind = .text; m.typed = "https://www.youtube.com/watch?v=GB_ZIlKsHSs"
+let until2 = Date(timeIntervalSinceNow: 40)
+while m.yt == nil && m.ytError.isEmpty && Date() < until2 { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2)) }
+for dark in [false, true] { shot(MainView(m: m, w: w), "8-form-youtube", dark: dark, size: NSSize(width: 720, height: 760)) }
+w.phase = .running; w.stage = "punctuate"; w.punctDone = 5; w.punctTotal = 12; w.langOrder = ["de"]; w.langs = ["de": LangProgress(id: "de")]
+for dark in [false, true] { shot(MainView(m: m, w: w), "9-progress-youtube", dark: dark, size: NSSize(width: 720, height: 560)) }
 UserDefaults.standard.set("general", forKey: "settingsTab")
 print("ok \(outDir)")
 exit(0)

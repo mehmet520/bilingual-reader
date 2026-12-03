@@ -551,6 +551,8 @@ def okuma_dosyasi(kaynak, hedef, dipnot=None, ceviri=None, emit=lambda e: None):
             komut += ["--audio"] + (["local"] if ses == "mac" else [])
             for v in (ceviri or {}).get("voices", []):
                 komut += ["--voice", v]
+            if (ceviri or {}).get("audio_langs"):        # ONERI-30: yalniz secilen dillere kayitli ses
+                komut += ["--audio-langs", ",".join(ceviri["audio_langs"])]
         emit({"event": "progress", "stage": "page"})
         r = subprocess.run(komut, capture_output=True, text=True, timeout=3600, env=env)
         html = os.path.join(od, ad + ".html")
@@ -581,7 +583,7 @@ def metin_ad(metin):
     return re.sub(r"\s+", " ", ilk).strip() or "Seçili metin"
 
 
-def secili_metin(gecici, hedef, ceviri=None, emit=lambda e: None):
+def secili_metin(gecici, hedef, ceviri=None, emit=lambda e: None, noktalama=True):
     """Hizli Islemin yazdigi gecici dosyadaki secili metni <ilk satir>.txt olarak okuma dosyasina cevirir; gecici dosya
     her durumda silinir (cop kutusuna)."""
     tmp = tempfile.mkdtemp(prefix="okuma-metin-")
@@ -589,6 +591,9 @@ def secili_metin(gecici, hedef, ceviri=None, emit=lambda e: None):
         metin = oku_metin(gecici) if os.path.isfile(gecici) else ""
         if not metin.strip():
             raise RuntimeError("seçili metin boş")
+        import youtube_source
+        if youtube_source.is_youtube(metin):                # secilen ya da kopyalanan YouTube linki
+            return youtube_kaynak(metin.strip(), hedef, ceviri, emit, noktalama)
         kaynak = os.path.join(tmp, metin_ad(metin) + ".txt")
         with open(kaynak, "w", encoding="utf-8") as f:
             f.write(metin)
@@ -600,29 +605,74 @@ def secili_metin(gecici, hedef, ceviri=None, emit=lambda e: None):
                 subprocess.run(["/usr/bin/trash", y], capture_output=True)
 
 
+def youtube_kaynak(url, hedef, ceviri=None, emit=lambda e: None, noktalama=True):
+    """YouTube linki (ONERI-25 B): altyazi youtube_source.py ile alinir; otomatik altyaziysa ve noktalama aciksa once
+    punctuate.py noktalamayi duzeltir (sozcukler degismez), sonra okuma dosyasi her zamanki gibi kurulur. Cikti
+    ~/Downloads/<baslik>/ (ya da --hedef)."""
+    import youtube_source as Y
+    import punctuate as P
+    emit({"event": "progress", "stage": "captions"})
+    try:
+        v = Y.fetch(url, (ceviri or {}).get("source_lang"))
+    except Durduruldu:
+        raise
+    except BaseException as e:                              # fetch_youtube/yt-dlp sys.exit ile de cikabiliyor
+        raise RuntimeError("YouTube: %s" % (str(e).strip()[-300:] or type(e).__name__))
+    if v["lang"] not in LANGS:
+        raise RuntimeError("videonun dili %s; okuma dosyası %s ile çalışır" % (v["lang"], " ".join(LANGS)))
+    paras, nok = v["paras"], None
+    if v["auto"]:                                           # otomatik altyazidaki [müzik], [Musik], [Applause] isaretleri
+        paras = [q for q in (re.sub(r"\s*\[[^\]\n]{1,30}\]\s*", " ", x).strip() for x in paras) if q]
+    if v["auto"] and noktalama:
+        paras, nok = P.punctuate(paras, v["lang"], (ceviri or {}).get("engine", "apple"), emit,
+                                 claude_host=(ceviri or {}).get("claude_host"))
+        if not nok["engine"] and nok["failed"]:
+            emit({"event": "warning", "code": "punctuation_skipped", "detail": "; ".join(nok["failed"])})
+    tmp = tempfile.mkdtemp(prefix="okuma-yt-")
+    try:
+        kaynak = os.path.join(tmp, metin_ad(v["title"]) + ".md")
+        with open(kaynak, "w", encoding="utf-8") as f:
+            f.write("# %s\n\n%s\n" % (v["title"].replace("#", "").strip(), "\n\n".join(paras)))
+        tur = "automatic subtitles" if v["auto"] else "subtitles by the uploader"
+        if nok and nok["engine"]:
+            tur += ", punctuation: %s" % {"apple": "Apple Intelligence", "claude": "Claude", "groq": "Groq"}[nok["engine"]]
+        dipnot = "YouTube: %s · %s" % (", ".join(x for x in (v["channel"], v["date"], v["url"]) if x), tur)
+        cv = dict(ceviri) if ceviri else None
+        if cv is not None and not cv.get("source_lang"):
+            cv["source_lang"] = v["lang"]
+        r = okuma_dosyasi(kaynak, hedef, dipnot=dipnot, ceviri=cv, emit=emit)
+        r["noktalama"] = nok
+        return r
+    finally:
+        subprocess.run(["/usr/bin/trash", tmp], capture_output=True)
+
+
 def main(argv):
     hedef, js, metin = hedef_klasor(), False, False
     dosyalar, i = [], 0
     # Ceviri secenekleri (Faz 1): --langs tr,en --engine groq --fallback apple|none --audio none|mac|microsoft
+    # --audio-langs tr,de (yalniz bu dillere kayitli ses)
     # --voice de=Anna (tekrar) --terms --source-lang de --claude-host HOST --events (NDJSON olaylar, stdout)
-    cv = {"langs": [], "engine": "groq", "fallback": "apple", "audio": "none", "voices": [], "terms": False,
+    cv = {"langs": [], "engine": "groq", "fallback": "apple", "audio": "none", "voices": [], "terms": False, "audio_langs": [],
           "claude_host": os.environ.get("OKUMA_CLAUDE_HOST"), "source_lang": None}
-    olay = False
+    olay, noktalama = False, True
     while i < len(argv):
         a = argv[i]
         if a == "--hedef" and i + 1 < len(argv):
             hedef = os.path.expanduser(argv[i + 1]); i += 2; continue
         deger = argv[i + 1] if i + 1 < len(argv) else None
-        if a in ("--langs", "--engine", "--fallback", "--audio", "--voice", "--source-lang", "--claude-host") and deger is not None:
-            k = {"--langs": "langs", "--engine": "engine", "--fallback": "fallback", "--audio": "audio",
+        if a in ("--langs", "--engine", "--fallback", "--audio", "--voice", "--source-lang", "--claude-host", "--audio-langs") and deger is not None:
+            k = {"--langs": "langs", "--engine": "engine", "--fallback": "fallback", "--audio": "audio", "--audio-langs": "audio_langs",
                  "--voice": "voices", "--source-lang": "source_lang", "--claude-host": "claude_host"}[a]
-            if k == "langs":
+            if k in ("langs", "audio_langs"):
                 cv[k] = [x.strip() for x in deger.split(",") if x.strip()]
             elif k == "voices":
                 cv[k].append(deger)
             else:
                 cv[k] = deger
             i += 2; continue
+        if a == "--punctuate" and deger in ("on", "off"):
+            noktalama = deger == "on"; i += 2; continue
         if a == "--terms":
             cv["terms"] = True
         elif a == "--events":
@@ -658,12 +708,16 @@ def main(argv):
             raise Durduruldu("durduruldu")
         signal.signal(signal.SIGTERM, dur)
     tamam, hata = [], []
+    import youtube_source
     for k in dosyalar:
-        k = os.path.abspath(k)
+        link = youtube_source.is_youtube(k)
+        k = k.strip() if link else os.path.abspath(k)
         t0 = time.time()
         try:
-            if metin:
-                r = secili_metin(k, hedef, ceviri, emit); k = "seçili metin"
+            if link:
+                r = youtube_kaynak(k, hedef, ceviri, emit, noktalama)
+            elif metin:
+                r = secili_metin(k, hedef, ceviri, emit, noktalama); k = "seçili metin"
             elif not os.path.isfile(k):
                 raise RuntimeError("dosya yok")
             else:
@@ -673,6 +727,7 @@ def main(argv):
             gunluk("tamam", k, r["html"], r["dil"], "%s blok" % r["blok"], "%s OCR sayfa" % r["ocr_sayfa"], "%.1f sn" % r["sure"])
             if olay:
                 emit({"event": "summary", "html": r["html"], "folder": r["klasor"], "langs": r["diller"],
+                      "punctuation": r.get("noktalama"),
                       "seconds": r["sure"], "report": r["ceviri"]})
             else:
                 print(json.dumps(r, ensure_ascii=False) if js else "%s  dil=%s (%s) blok=%d ocr_sayfa=%d diller=%s" % (
