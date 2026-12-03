@@ -172,6 +172,17 @@ try:
 except RuntimeError:
     sys.exit(0 if not os.listdir(os.path.join(sys.argv[2], "out")) else 1)
 PY
+echo "9b) kopyalanan YouTube transkripti (ÖNERİ-24)"
+"$PY" - "$K" <<'PY' && gec "transkript: zaman ve okunuşu atıldı, satırlar cümle oldu (yapışık, çok satırlı, Türkçe); ajanda değişmedi" || kal "YouTube transkripti temizlenmedi"
+import sys; sys.path.insert(0, sys.argv[1]); import make_reader as M
+y = M.yt_transkript
+ok = y("Başlık burada.\n0:099 SekundenHoca Efendiyi tanıdıktan\n0:1717 Sekundensonra ömrü geçmiş.\n1:051 Minute, 5 SekundenÖnce İzmir.\n") == "Başlık burada. Hoca Efendiyi tanıdıktan sonra ömrü geçmiş. Önce İzmir.\n"
+ok &= y("0:00\n0 seconds\nHello and welcome\nto this video.\n0:05\n5 seconds\nToday we talk\n1:05\n1 minute, 5 seconds\nabout git.\n") == "Hello and welcome to this video. Today we talk about git.\n"
+ok &= y("0:12\n12 saniye\nmerhaba\n1:03\n1 dakika 3 saniye\nbugün başlıyoruz.\n2:00\n2 dakika\n5 dakika sonra bitti.\n") == "merhaba bugün başlıyoruz. 5 dakika sonra bitti.\n"
+ag = "Programm:\n9:30 Begrüßung\n10:00 Vortrag\n10:45 Pause\n11:00 Vortrag\n12:00 Mittag\n"
+ok &= y(ag) == ag
+sys.exit(0 if ok else 1)
+PY
 echo "10) ceviri hatti (sahte motor; internet ve kota kullanmaz)"
 T10="$(mktemp -d)"; export OKUMA_CACHE="$T10/cache.sqlite"
 printf '# Mein Weg\n\n## Anfang\n\nDr. Müller kam am 3. Oktober zu uns. Er sagte z.B. nichts. Siehe [Seite](https://example.com/a) und `code x`.\n\n- Erster **wichtiger** Punkt.\n- Zweiter Punkt.\n\n```\nbleibt so\n```\n\nDas ist alles. Danke!\n' > "$T10/weg.md"

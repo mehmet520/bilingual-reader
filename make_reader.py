@@ -213,10 +213,47 @@ def basliklari_uydur(md, baslik):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
+# YouTube'un "Transkripti goster" panelinden kopyalanan metin (ONERI-24): her satirin basinda zaman (0:09) ve ekran
+# okuyucu icin okunusu (9 Sekunden / 1 minute, 5 seconds / 1 dakika 5 saniye) var, satirlar cumle ortasinda bolunur.
+# Satirlarin cogu zamanla basliyorsa zaman ve okunus atilir, satirlar birlestirilir, ~4 cumlelik paragraflar kurulur.
+
+YT_BIRIM = ("Stunden|Stunde|Minuten|Minute|Sekunden|Sekunde|hours|hour|minutes|minute|seconds|second|saat|dakika|"
+            "saniye|horas|hora|minutos|minuto|segundos|segundo|uur|minuten|minuut|seconden|seconde")
+YT_ZAMAN = re.compile(r"^\s*(?:\d{1,2}:)?\d{1,2}:\d{2}\s*(?:\d+\s*(?:%s)\s*,?\s*(?:(?:und|and|ve|y|en)\s+)?)*" % YT_BIRIM)
+YT_SAAT = re.compile(r"^\s*(?:\d{1,2}:)?\d{1,2}:\d{2}")
+YT_ETIKET = re.compile(r"\s*\d+\s*(?:%s)" % YT_BIRIM)
+YT_OKUNUS = re.compile(r"^\s*(?:\d+\s*(?:%s)\s*,?\s*(?:(?:und|and|ve|y|en)\s+)?)+\s*$" % YT_BIRIM)
+
+
+def yt_transkript(metin):
+    """Kopyalanmis YouTube transkriptini duz metne cevirir; transkript degilse metni oldugu gibi dondurur."""
+    satirlar = [s for s in metin.replace("\r\n", "\n").replace("\r", "\n").split("\n") if s.strip()]
+    # Tanima: zamanin hemen arkasinda (ayni ya da sonraki satirda) okunusu olan en az 3 satir ve zamanli satirlarin
+    # yarisi boyle; okunussuz kopyada en az 3 yalniz-zaman satiri ve satirlarin dortte biri. Program ya da ajandadaki
+    # "9:30 Toplanti" satirlari okunus tasimadigi icin metin degismez.
+    zaman = [i for i, s in enumerate(satirlar) if YT_SAAT.match(s)]
+    def okunuslu(i):
+        kalan = YT_SAAT.sub("", satirlar[i], count=1)
+        return bool(YT_ETIKET.match(kalan)) or (not kalan.strip() and i + 1 < len(satirlar)
+                                                and bool(YT_OKUNUS.match(satirlar[i + 1])))
+    n_ok = sum(1 for i in zaman if okunuslu(i))
+    n_yalniz = sum(1 for i in zaman if not YT_SAAT.sub("", satirlar[i], count=1).strip())
+    if not ((n_ok >= 3 and n_ok * 2 >= len(zaman)) or (n_yalniz >= 3 and n_yalniz * 4 >= len(satirlar))):
+        return metin
+    parca = []
+    for s in satirlar:
+        s = YT_ZAMAN.sub("", s, count=1).strip()
+        if s and not YT_OKUNUS.match(s):
+            parca.append(s)
+    cumleler = re.split(r"(?<=[.!?…])\s+(?=[\"'„“«(]?[A-ZÄÖÜÇĞİŞÂÎÛÁÉÍÓÚÑ0-9])", re.sub(r"\s+", " ", " ".join(parca)).strip())
+    return "\n\n".join(" ".join(cumleler[i:i + 4]) for i in range(0, len(cumleler), 4)) + "\n"
+
+
+# ---------------------------------------------------------------------------------------------------------------------
 # Bicimlere gore metin
 
 def txt_md(yol):
-    t = oku_metin(yol).replace("\r\n", "\n").replace("\r", "\n").replace("\f", "\n\n")
+    t = yt_transkript(oku_metin(yol)).replace("\r\n", "\n").replace("\r", "\n").replace("\f", "\n\n")
     t = "\n".join(s.rstrip() for s in t.split("\n")).strip()
     if "\n\n" not in t:                                   # bos satir yok: her satir bir paragraf
         t = "\n\n".join(s for s in t.split("\n") if s.strip())
@@ -458,7 +495,7 @@ def okuma_dosyasi(kaynak, hedef, dipnot=None, ceviri=None, emit=lambda e: None):
         raise RuntimeError("html-okuma-dosyasi skill'i bulunamadı (%s)" % READER)
     ocr_n = 0
     if tur == "md":
-        md, baslik = md_duzenle(oku_metin(kaynak))
+        md, baslik = md_duzenle(yt_transkript(oku_metin(kaynak)))
     elif tur == "txt":
         md, baslik = txt_md(kaynak)
     elif tur == "docx":
