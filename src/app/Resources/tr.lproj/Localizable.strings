@@ -6,10 +6,11 @@
 "File" = "Dosya";
 "Clipboard" = "Pano";
 "Text" = "Metin";
-"Text language" = "Metnin dili";
-"Automatic" = "Otomatik";
-"Automatic: %@" = "Otomatik: %@";
-"Languages" = "Diller";
+"Source language" = "Kaynak dil";
+"Detect automatically" = "Kendiliğinden tanı";
+"Detected: %@" = "Tanınan: %@";
+"Detected: %@, not used" = "Tanınan: %@, kullanılmıyor";
+"Reading file languages" = "Okuma dosyasının dilleri";
 "Translation" = "Çeviri";
 "Apple (on this Mac)" = "Apple (bu Mac'te)";
 "Audio" = "Ses";
@@ -74,7 +75,7 @@
 "Interface language" = "Arayüz dili";
 "Takes effect after a restart." = "Yeniden başlatınca geçerli olur.";
 "Restart Now" = "Şimdi Yeniden Başlat";
-"Default target" = "Varsayılan hedef dil";
+"Target language when none is chosen" = "Seçim yoksa hedef dil";
 "When the text is already in that language" = "Metin zaten o dildeyse";
 "Used when the window opens for the first time and when your last choice is the language of the new text." = "Pencere ilk kez açılınca ve son seçiminiz yeni metnin diliyse kullanılır.";
 "When finished" = "Bitince";

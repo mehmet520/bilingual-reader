@@ -30,7 +30,7 @@ struct GeneralTab: View {
       if restart {
         HStack { Text(L("Takes effect after a restart.")).foregroundStyle(.secondary); Button(L("Restart Now")) { relaunch() } }
       }
-      Picker(L("Default target"), selection: Binding(get: { s.targetOrder.first ?? "de" }, set: { fixOrder(first: $0) })) {
+      Picker(L("Target language when none is chosen"), selection: Binding(get: { s.targetOrder.first ?? "de" }, set: { fixOrder(first: $0) })) {
         ForEach(allLangs, id: \.self) { Text(langName($0)).tag($0) }
       }
       Picker(L("When the text is already in that language"), selection: Binding(get: { s.targetOrder.count > 1 ? s.targetOrder[1] : "tr" }, set: { fixOrder(second: $0) })) {

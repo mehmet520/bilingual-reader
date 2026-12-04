@@ -96,15 +96,21 @@ struct FormView: View {
         }
         GridRow { Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]); SourceBox(m: m) }
         GridRow {
-          Label2(text: L("Text language"))
-          Picker("", selection: $m.manualLang) {
-            Text(m.detected.isEmpty ? L("Automatic") : LF("Automatic: %@", langName(m.detected))).tag("auto")
-            Divider()
-            ForEach(allLangs, id: \.self) { Text(langName($0)).tag($0) }
-          }.labelsHidden().fixedSize().leadingCell()
+          Label2(text: L("Source language"))
+          HStack(spacing: 10) {
+            Picker("", selection: $m.manualLang) {
+              Text(L("Detect automatically")).tag("auto")
+              Divider()
+              ForEach(allLangs, id: \.self) { Text(langName($0)).tag($0) }
+            }.labelsHidden().fixedSize()
+            if !m.detected.isEmpty {
+              Text(m.manualLang == "auto" ? LF("Detected: %@", langName(m.detected)) : LF("Detected: %@, not used", langName(m.detected)))
+                .font(.callout).foregroundStyle(.secondary)
+            }
+          }.leadingCell()
         }
         GridRow {
-          Label2(text: L("Languages"))
+          Label2(text: L("Reading file languages"))
           HStack(spacing: 8) {
             ForEach(allLangs, id: \.self) { l in LangChip(m: m, code: l) }
           }

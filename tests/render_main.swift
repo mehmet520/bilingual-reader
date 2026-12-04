@@ -27,6 +27,9 @@ m.typed = "Mein Weg in die IT: ein Rückblick\nNach zwanzig Jahren als Lehrer ha
 m.analyse()
 let w = Worker()
 for dark in [false, true] { shot(MainView(m: m, w: w), "1-form", dark: dark) }
+let keep = m.targets; m.manualLang = "tr"                  // chosen by hand: the button shows it, the note says "not used"
+for dark in [false, true] { shot(MainView(m: m, w: w), "1b-form-manual-language", dark: dark) }
+m.manualLang = "auto"; m.targets = keep
 w.phase = .running; w.stage = "translate"; w.langOrder = m.targets
 for (i, l) in m.targets.enumerated() { w.langs[l] = LangProgress(id: l, done: i == 0 ? 34 : 0, total: 120, engine: "groq") }
 w.warnings = []
