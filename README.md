@@ -5,7 +5,7 @@ yazı boyu, sesli okuma, arama, ⚑ işareti, içindekiler. **Ajan ve çeviri yo
 Kaynak dosyaya dokunulmaz; çıktı kaynak dosyanın yanında açılan `<ad>/` klasörüne yazılır (oraya yazılamazsa `~/Downloads/<ad>/`).
 Her uygulamada **seçili metin** de okuma dosyası olur (ikinci Hızlı İşlem, kısa yol ⌃⌥⇧T; çıktı `~/Downloads/<ad>/`).
 
-Okuma sayfasını `html-okuma-dosyasi` skill'inin `build_reader.py`'si üretir; bu araç yalnız metni çıkarır, okuma
+Okuma sayfasını `bilingual-reader` skill'inin `build_reader.py`'si üretir; bu araç yalnız metni çıkarır, okuma
 dosyası biçimine sokar ve onu **değiştirmeden çağırır**. Görevin kaydı ve kararları: `DURUM.md`.
 
 **Konular:** 1. Kullanıcının kararları · 2. Kurulum ve kaldırma · 3. Nasıl kullanılır · 4. Adım adım ne oluyor ·
@@ -45,7 +45,7 @@ Kaldırma Hızlı İşlemi çöp kutusuna atar ve kısa yol kaydını siler; bu 
 `install.sh` yeniden çalıştırılır (yol Hızlı İşlem'e kurulumda yazılır).
 
 Gerekenler: `~/Agent-Works/00_Ortak/python3`, `pandoc` (Word), `pdftotext` ve `pdfinfo` (`brew install poppler`),
-`~/.agent-skills/html-okuma-dosyasi/`, taranmış PDF için `~/.agent-skills/icerik-cikarma/scripts/ocr`.
+`~/.agent-skills/bilingual-reader/`, taranmış PDF için `~/.agent-skills/icerik-cikarma/scripts/ocr`.
 `install.sh` bunları denetler; eksik varsa kurmaz ve `brew install` komutunu yazar.
 
 ## 3. Nasıl kullanılır
@@ -205,7 +205,7 @@ bilgi olarak yazar.
 | Dosya | Ne |
 |---|---|
 | `make_reader.py` | asıl betik: metin çıkarma, Markdown'a uydurma, dil, `build_reader.py` çağrısı, bildirim |
-| `youtube_source.py` | YouTube linki: video bilgisi (`info`) ve altyazı paragrafları; `html-okuma-dosyasi` skill'inin `fetch_youtube.py` ve `prepare_source.py`'sini kullanır |
+| `youtube_source.py` | YouTube linki: video bilgisi (`info`) ve altyazı paragrafları; `bilingual-reader` skill'inin `fetch_youtube.py` ve `prepare_source.py`'sini kullanır |
 | `punctuate.py` | otomatik altyazıya noktalama: Claude, Groq ya da Apple Intelligence (`bin/apple-text punctuate`); sözcük sözcük hizalar, yalnız işaret ve büyük harf alır |
 | `install.sh` | kur / `--uninstall`; iki Hızlı İşlem (dosya, seçili metin) |
 | `Okuma-Dosyasi.workflow.sablon` | Automator iskeleti (`33_Markdown-Donustur`'dan kopya; `install.sh` ilk kurulumda üretir). Kurulu kopyayı elle düzenlemeyin: `install.sh` yeniden yazar |

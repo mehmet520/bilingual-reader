@@ -5,14 +5,14 @@
   youtube_source.py info URL     -> JSON for the window: title, duration, lang, captions (manual | auto | none), key
   fetch(url, lang=None)          -> (title, paragraphs, info dict) for make_reader.py
 
-Both use the html-okuma-dosyasi skill: fetch_youtube.py finds or installs yt-dlp, prepare_source.py turns the VTT
+Both use the bilingual-reader skill: fetch_youtube.py finds or installs yt-dlp, prepare_source.py turns the VTT
 captions into paragraphs. Caption choice is the skill's: captions written by the uploader in the video's language,
 else the automatic captions in the original language (<lang>-orig), else the automatic captions.
 """
 import json, os, re, sys, tempfile, pathlib
 
 HOME = os.path.expanduser("~")
-sys.path.insert(0, os.path.join(HOME, ".agent-skills", "html-okuma-dosyasi", "scripts"))
+sys.path.insert(0, os.path.join(HOME, ".agent-skills", "bilingual-reader", "scripts"))
 
 LANGS = ("de", "tr", "en", "es", "nl", "ar")
 URL = re.compile(r"^\s*(https?://)?(www\.|m\.|music\.)?(youtube\.com/(watch\?\S*v=|shorts/|live/|embed/)|youtu\.be/)[\w-]{6,}\S*\s*$")

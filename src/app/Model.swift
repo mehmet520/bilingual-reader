@@ -200,6 +200,8 @@ final class Model: ObservableObject {
     if audio != "none" && audioLangs.count < jobLangs.count && !audioLangs.isEmpty { a += ["--audio-langs", audioLangs.joined(separator: ",")] }
     // the language shown in the window, also when detected: the worker reads pictures too and could decide otherwise
     if !source.isEmpty { a += ["--source-lang", source] }
+    // the worker's messages in the window's interface language (the same setting as in SettingsView)
+    a += ["--ui-lang", (UserDefaults.standard.array(forKey: "AppleLanguages") as? [String])?.first.map { String($0.prefix(2)) } ?? "en"]
     if hasPDF && !pictureText { a.append("--no-picture-text") }
     if terms && termsAvailable { a.append("--terms") }
     let chosen = audio == "microsoft" ? store.msVoices : store.macVoices   // Auto: no --voice, reader_audio.py decides

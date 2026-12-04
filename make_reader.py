@@ -12,7 +12,7 @@
   .png .jpg .heic  text read with the same `ocr` tool
 
 The language is detected (macOS NaturalLanguage). The source folder (meta.json + <lang>.md) is prepared in a temporary
-directory; build_reader.py of the html-okuma-dosyasi skill builds the reading file (called unchanged). With --langs the
+directory; build_reader.py of the bilingual-reader skill builds the reading file (called unchanged). With --langs the
 text is translated first (translate_doc.py).
 Output: <folder of the source file>/<name>/<name>.html + meta.json + <lang>.md (user decision 31.10.2026); if that folder
 is not writable, ~/Downloads/<name>/. An existing folder is never overwritten: <name>-2, <name>-3 ...
@@ -22,8 +22,11 @@ Usage:  make_reader.py FILE... [--hedef FOLDER] [--json]
 Selected text (01.12.2026): the Quick Action "Seçili metinden okuma dosyası yap" (same shortcut) writes the selected text
 to a temporary file and passes it with --metin; the script reads and deletes it. Name and title come from the first
 line; output ~/Downloads/<name>/. PDF: "Save as PDF" on the page.
+Messages: in the interface language (--ui-lang de|tr|en; otherwise OKUMA_UI_LANG, then the Bilingual Reader app's own
+language setting, then the macOS language); English text in the code, German and Turkish in messages.json.
 Environment: OKUMA_SESSIZ=1 (no notification, Finder does not open, no log line; tests), OKUMA_HEDEF=<folder> (like
---hedef), OKUMA_YEDEK=<folder> (tests only: used instead of ~/Downloads when the source folder is not writable)."""
+--hedef), OKUMA_YEDEK=<folder> (tests only: used instead of ~/Downloads when the source folder is not writable),
+OKUMA_UI_LANG=de|tr|en (message language when --ui-lang is not given; tests)."""
 import datetime, html, json, os, re, shutil, subprocess, sys, tempfile, time, unicodedata, signal
 
 
@@ -35,18 +38,58 @@ HOME = os.path.expanduser("~")
 WORK = os.path.dirname(os.path.abspath(__file__))
 PY = "/Users/myilm/Agent-Works/00_Ortak/python3"
 SKILLS = os.path.join(HOME, ".agent-skills")
-READER = os.path.join(SKILLS, "html-okuma-dosyasi", "scripts")
+READER = os.path.join(SKILLS, "bilingual-reader", "scripts")
 # Page image as JPEG: a scanned page at 300 dpi took 3.0 s as PNG, 0.31 s as JPEG; the lines read were the same (04.12.2026)
 JPEG = ["-jpeg", "-jpegopt", "quality=92"]
 PICTURE_TEXT = True          # --no-picture-text: pictures on PDF pages that have text are not read (photo-heavy magazines)
 LANGS = ("tr", "de", "en", "es", "nl", "ar")
-LANG_TR = {"tr": "Türkçe", "de": "Almanca", "en": "İngilizce", "es": "İspanyolca", "nl": "Hollandaca", "ar": "Arapça"}
 KINDS = {".md": "md", ".markdown": "md", ".txt": "txt", ".text": "txt", ".docx": "docx", ".pdf": "pdf",
          ".png": "image", ".jpg": "image", ".jpeg": "image", ".heic": "image", ".heif": "image", ".tif": "image",
          ".tiff": "image", ".webp": "image"}
 OCR = os.path.join(SKILLS, "icerik-cikarma", "scripts", "ocr")   # shared reader: line reading, Arabic when needed, --json
 QUIET = os.environ.get("OKUMA_SESSIZ") == "1"
-TITLE = "Okuma dosyası yap"
+APP_ID = "com.myilm.okumadosyasi"                 # bundle id of the Bilingual Reader app (build_app.sh)
+UI_LANGS = ("en", "de", "tr")
+UI_LANG = None                                     # set by --ui-lang or found on first use (ui_lang)
+
+
+def _defaults_lang(*args):
+    """First entry of an AppleLanguages list (`defaults read ... AppleLanguages`), two letters; None if unset."""
+    r = subprocess.run(["/usr/bin/defaults", "read"] + list(args) + ["AppleLanguages"], capture_output=True, text=True)
+    m = re.search(r"[A-Za-z]{2}", r.stdout) if r.returncode == 0 else None
+    return m.group().lower() if m else None
+
+
+def ui_lang():
+    """Message language: --ui-lang, OKUMA_UI_LANG, the app's own setting, the macOS language; English if not de/tr/en."""
+    global UI_LANG
+    if UI_LANG is None:
+        lang = os.environ.get("OKUMA_UI_LANG") or _defaults_lang(APP_ID) or _defaults_lang("-g") or "en"
+        UI_LANG = lang[:2].lower() if lang[:2].lower() in UI_LANGS else "en"
+    return UI_LANG
+
+
+_MESSAGES = None
+
+
+def _(text):
+    """The message in the interface language (messages.json: {"English": {"de": ..., "tr": ...}}); English if missing."""
+    global _MESSAGES
+    lang = ui_lang()
+    if lang == "en":
+        return text
+    if _MESSAGES is None:
+        try:
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "messages.json"), encoding="utf-8") as f:
+                _MESSAGES = json.load(f)
+        except (OSError, ValueError):
+            _MESSAGES = {}
+    return _MESSAGES.get(text, {}).get(lang) or text
+
+
+def lang_name(code):
+    return {"tr": _("Turkish"), "de": _("German"), "en": _("English"), "es": _("Spanish"), "nl": _("Dutch"),
+            "ar": _("Arabic")}.get(code, code)
 
 
 def tool_path(name):
@@ -63,9 +106,10 @@ PANDOC, PDFTOTEXT, PDFINFO = tool_path("pandoc"), tool_path("pdftotext"), tool_p
 # ---------------------------------------------------------------------------------------------------------------------
 # Helpers: notification, log, running commands
 
-def notify(text, title=TITLE):
+def notify(text, title=None):
     if QUIET:
         return
+    title = title or _("Make reading file")
     q = lambda s: s.replace("\\", "\\\\").replace('"', '\\"')
     subprocess.run(["/usr/bin/osascript", "-e", 'display notification "%s" with title "%s"' % (q(text), q(title))],
                    capture_output=True)
@@ -84,8 +128,8 @@ def log(*fields):
 def run(cmd, timeout=600, stdin=None):
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, input=stdin)
     if r.returncode != 0:
-        lines = (r.stderr or r.stdout or "hata").strip().splitlines()
-        raise RuntimeError("%s: %s" % (os.path.basename(cmd[0]), (lines[-1] if lines else "hata")[:200]))
+        lines = (r.stderr or r.stdout or _("error")).strip().splitlines()
+        raise RuntimeError("%s: %s" % (os.path.basename(cmd[0]), (lines[-1] if lines else _("error"))[:200]))
     return r.stdout
 
 
@@ -282,7 +326,7 @@ def txt_md(path):
 
 def docx_md(path):
     if not PANDOC:
-        raise RuntimeError("pandoc kurulu değil (brew install pandoc)")
+        raise RuntimeError(_("pandoc is not installed (brew install pandoc)"))
     md = run([PANDOC, path, "-f", "docx", "-t", "gfm-raw_html", "-s", "--wrap=none"], timeout=300)
     return normalize_md(md)
 
@@ -320,7 +364,7 @@ def pdf_pages(pdf):
     04.12.2026). Pictures on pages with text are read by page_picture_lines when PICTURE_TEXT is on.
     Returns (pages, number of pages read by OCR)."""
     if not PDFTOTEXT:
-        raise RuntimeError("pdftotext kurulu değil (brew install poppler)")
+        raise RuntimeError(_("pdftotext is not installed (brew install poppler)"))
     n = page_count(pdf)
     raw = run([PDFTOTEXT, "-enc", "UTF-8", pdf, "-"], timeout=600).split("\f")
     pages = [p.split("\n") for p in raw][: max(n, 1)] if n else [p.split("\n") for p in raw if p.strip()]
@@ -329,10 +373,10 @@ def pdf_pages(pdf):
         pdftoppm = tool_path("pdftoppm")
         if not (pdftoppm and os.access(OCR, os.X_OK)):
             if len(missing) == len(pages):
-                raise RuntimeError("PDF'te metin katmanı yok ve resim okuyucu bulunamadı (%s)" % OCR)
+                raise RuntimeError(_("the PDF has no text layer and the image reader was not found (%s)") % OCR)
             return pages, 0
         if len(missing) >= 3:
-            notify("%s: %d sayfa OCR ile okunuyor" % (os.path.basename(pdf), len(missing)))
+            notify(_("%s: reading %d pages with OCR") % (os.path.basename(pdf), len(missing)))
         tmp = tempfile.mkdtemp(prefix="okuma-tarama-")
         try:
             for k in missing:
@@ -444,7 +488,7 @@ def page_picture_lines(pdf, k, lines):
         ordered.append((y, 0.0, s, False))
     merged = sorted(ordered + from_picture, key=lambda x: (round(x[0], 1), x[1]))
     out, prev = [], None
-    for _, _, s, pic in merged:
+    for _y, _x, s, pic in merged:
         if prev is not None and pic != prev and out and out[-1] != "":
             out.append("")                                # a block from a picture is a separate paragraph
         out.append(s); prev = pic
@@ -454,12 +498,12 @@ def page_picture_lines(pdf, k, lines):
 def image_ocr(path):
     """Lines of an image (icerik-cikarma `ocr --json`): {"t","x","y","w","h","c","arabic"}, boxes in pixels, top left."""
     if not os.access(OCR, os.X_OK):
-        raise RuntimeError("resim okuyucu bulunamadı (%s)" % OCR)
+        raise RuntimeError(_("image reader not found (%s)") % OCR)
     r = subprocess.run([OCR, "--json", path], capture_output=True, text=True, timeout=600)
     try:
         d = json.loads(r.stdout)
     except ValueError:
-        raise RuntimeError("resim okunamadı: %s" % (r.stderr or r.stdout)[-200:])
+        raise RuntimeError(_("the image could not be read: %s") % (r.stderr or r.stdout)[-200:])
     return (d.get("pages") or [{}])[0].get("lines", [])
 
 
@@ -510,7 +554,7 @@ def clipboard_image(temp, target, translation=None, emit=lambda e: None):
     try:
         paras = image_paragraphs(temp) if os.path.isfile(temp) else []
         if not paras:
-            raise RuntimeError("panodaki resimde okunacak metin bulunamadı")
+            raise RuntimeError(_("no text to read in the clipboard image"))
         source = os.path.join(tmp, text_name(paras[0]) + ".txt")
         with open(source, "w", encoding="utf-8") as f:
             f.write("\n\n".join(paras) + "\n")
@@ -593,7 +637,7 @@ def pdf_md(path):
             p = "​" + p
         out.append(p)
     # Subheadings go into the contents: the top level becomes "##" (fit_headings)
-    md, _ = fit_headings("\n\n".join(out) + "\n", None)
+    md, _unused = fit_headings("\n\n".join(out) + "\n", None)
     return md, pdf_title(path), ocr_n
 
 
@@ -637,7 +681,7 @@ def detect_language(text):
     words = re.findall(r"\w+", sample.lower())
     score = {d: sum(1 for w in words if w in set(v.split())) for d, v in COMMON_WORDS.items()}
     lang = max(score, key=score.get)
-    return (lang if score[lang] else "en"), "kelime sayımı"
+    return (lang if score[lang] else "en"), _("word count")
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -645,7 +689,7 @@ def detect_language(text):
 
 def slug(name):
     sys.path.insert(0, READER)
-    from prepare_source import slug as s     # the same name rule as html-okuma-dosyasi (ASCII, hyphens)
+    from prepare_source import slug as s     # the same name rule as bilingual-reader (ASCII, hyphens)
     return s(name)
 
 
@@ -673,7 +717,7 @@ def output_folder(source, fixed, name):
             return root, a
         except OSError:
             continue
-    raise RuntimeError("çıktı klasörü açılamadı (%s)" % (fixed or os.path.dirname(source)))
+    raise RuntimeError(_("could not create the output folder (%s)") % (fixed or os.path.dirname(source)))
 
 
 def free_name(root, name):
@@ -689,9 +733,9 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
     ext = os.path.splitext(source)[1].lower()
     kind = KINDS.get(ext)
     if not kind:
-        raise RuntimeError("bu tür desteklenmiyor (%s); .docx .md .txt .pdf .png .jpg .heic .tiff .webp" % (ext or "uzantısız"))
+        raise RuntimeError(_("this file type is not supported (%s); .docx .md .txt .pdf .png .jpg .heic .tiff .webp") % (ext or _("no extension")))
     if not os.path.isfile(os.path.join(READER, "build_reader.py")):
-        raise RuntimeError("html-okuma-dosyasi skill'i bulunamadı (%s)" % READER)
+        raise RuntimeError(_("the bilingual-reader skill was not found (%s)") % READER)
     ocr_n = 0
     if kind == "md":
         md, title = normalize_md(yt_transcript(read_text(source)))
@@ -704,12 +748,12 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
     else:
         md, title, ocr_n = pdf_md(source)
     if word_count(md) == 0:
-        raise RuntimeError("dosyada okunacak metin bulunamadı")
+        raise RuntimeError(_("no text to read in the file"))
     stem = os.path.splitext(os.path.basename(source))[0]
     title = (title or stem).strip()
     lang, method = detect_language(md)
     if translation and translation.get("source_lang"):
-        lang, method = translation["source_lang"], "elle"
+        lang, method = translation["source_lang"], _("chosen by hand")
     targets = [l for l in (translation or {}).get("langs", []) if l != lang]
     target, name = output_folder(source, target or (fallback_folder() if footer else None), slug(stem))
     od = os.path.join(target, name)
@@ -727,7 +771,8 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
             f.write(json.dumps(meta, ensure_ascii=False, indent=1) + "\n")
         with open(os.path.join(tmp, lang + ".md"), "w", encoding="utf-8") as f:
             f.write(md)
-        env = dict(os.environ, PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin")
+        # READER_UI_LANG: the skill's messages (passed on as errors) in the same language as ours
+        env = dict(os.environ, PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", READER_UI_LANG=ui_lang())
         report = None
         if targets:
             # Translation (phase 1, 03.12.2026): translate_doc.py writes <lang>.md with the same structure; build_reader
@@ -746,8 +791,8 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
             ck = subprocess.run([PY, os.path.join(READER, "build_reader.py"), tmp, "--check"], capture_output=True,
                                 text=True, timeout=600, env=env)
             if ck.returncode != 0:
-                mismatch = [s for s in ck.stdout.splitlines() if s.startswith("UYUMSUZ")]
-                raise RuntimeError("çeviri yapısı kaynağa uymuyor: " + "; ".join(mismatch[:3]))
+                mismatch = [s for s in ck.stdout.splitlines() if s.startswith("MISMATCH")]
+                raise RuntimeError(_("the translation's structure does not match the source: %s") % "; ".join(mismatch[:3]))
         # build_reader.py writes only the HTML with --out-dir; the sources (meta.json, <lang>.md) are copied beside it here.
         # Term equivalents only on request and when German is present (--terms).
         cmd = [PY, os.path.join(READER, "build_reader.py"), tmp, "--out-dir", od, "--name", name]
@@ -764,8 +809,8 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=3600, env=env)
         html_path = os.path.join(od, name + ".html")
         if r.returncode != 0 or not os.path.isfile(html_path):
-            lines = (r.stderr or r.stdout or "hata").strip().splitlines()
-            raise RuntimeError("build_reader.py: " + (lines[-1] if lines else "hata")[:200])
+            lines = (r.stderr or r.stdout or _("error")).strip().splitlines()
+            raise RuntimeError("build_reader.py: " + (lines[-1] if lines else _("error"))[:200])
         for f in ["meta.json"] + [l + ".md" for l in [lang] + targets]:
             shutil.copy2(os.path.join(tmp, f), os.path.join(od, f))
     except Exception:
@@ -789,7 +834,7 @@ def text_name(text):
     first = re.sub(r"[/\\:*?\"<>|\x00-\x1f]+", " ", first).strip(" .-#")
     if len(first) > 60:
         first = first[:60].rsplit(" ", 1)[0] if " " in first[:60] else first[:60]
-    return re.sub(r"\s+", " ", first).strip() or "Seçili metin"
+    return re.sub(r"\s+", " ", first).strip() or _("Selected text")
 
 
 def selected_text(temp, target, translation=None, emit=lambda e: None, punctuation=True):
@@ -799,7 +844,7 @@ def selected_text(temp, target, translation=None, emit=lambda e: None, punctuati
     try:
         text = read_text(temp) if os.path.isfile(temp) else ""
         if not text.strip():
-            raise RuntimeError("seçili metin boş")
+            raise RuntimeError(_("the selected text is empty"))
         import youtube_source
         if youtube_source.is_youtube(text):                 # a selected or copied YouTube link
             return from_youtube(text.strip(), target, translation, emit, punctuation)
@@ -828,7 +873,7 @@ def from_youtube(url, target, translation=None, emit=lambda e: None, punctuation
     except BaseException as e:                              # fetch_youtube/yt-dlp can also leave with sys.exit
         raise RuntimeError("YouTube: %s" % (str(e).strip()[-300:] or type(e).__name__))
     if v["lang"] not in LANGS:
-        raise RuntimeError("videonun dili %s; okuma dosyası %s ile çalışır" % (v["lang"], " ".join(LANGS)))
+        raise RuntimeError(_("the video's language is %s; reading files work with %s") % (v["lang"], " ".join(LANGS)))
     paras, punct = v["paras"], None
     if v["auto"]:                                           # marks in automatic captions: [müzik], [Musik], [Applause]
         paras = [q for q in (re.sub(r"\s*\[[^\]\n]{1,30}\]\s*", " ", x).strip() for x in paras) if q]
@@ -870,6 +915,9 @@ def main(argv):
         if a == "--hedef" and i + 1 < len(argv):
             target = os.path.expanduser(argv[i + 1]); i += 2; continue
         value = argv[i + 1] if i + 1 < len(argv) else None
+        if a == "--ui-lang" and value is not None:
+            global UI_LANG
+            UI_LANG = value[:2].lower() if value[:2].lower() in UI_LANGS else "en"; i += 2; continue
         if a in ("--langs", "--engine", "--fallback", "--audio", "--voice", "--source-lang", "--claude-host", "--audio-langs") and value is not None:
             k = {"--langs": "langs", "--engine": "engine", "--fallback": "fallback", "--audio": "audio", "--audio-langs": "audio_langs",
                  "--voice": "voices", "--source-lang": "source_lang", "--claude-host": "claude_host"}[a]
@@ -907,10 +955,11 @@ def main(argv):
         os.makedirs(target, exist_ok=True)
     unknown = [l for l in cv["langs"] if l not in LANGS]
     if unknown:
-        print("HATA bilinmeyen dil: %s (%s)" % (",".join(unknown), " ".join(LANGS))); return 2
+        print(_("ERROR unknown language: %s (%s)") % (",".join(unknown), " ".join(LANGS))); return 2
     cv["engines"] = [cv["engine"]] + [e for e in cv["fallback"].split(",") if e and e != "none" and e != cv["engine"]]
     # a chosen source language counts also without translation (the window always sends it)
     translation = cv if cv["langs"] or cv["audio"] != "none" or cv["terms"] or cv.get("source_lang") else None
+    os.environ["READER_UI_LANG"] = ui_lang()      # skill scripts run in this process too (youtube_source imports fetch_youtube)
 
     def emit(e):
         if events:
@@ -919,8 +968,8 @@ def main(argv):
         # The window stops the process group (kill -TERM -pgid): child processes (claude, ssh, build_reader) stop too
         os.setpgrp()
 
-        def stop(*_):
-            raise Stopped("durduruldu")
+        def stop(*args):                        # not *_: _ is the message function
+            raise Stopped(_("stopped"))
         signal.signal(signal.SIGTERM, stop)
     done, failed = [], []
     import youtube_source
@@ -932,11 +981,11 @@ def main(argv):
             if link:
                 r = from_youtube(k, target, translation, emit, punctuation)
             elif text_mode == "image":
-                r = clipboard_image(k, target, translation, emit); k = "panodaki resim"
+                r = clipboard_image(k, target, translation, emit); k = _("clipboard image")
             elif text_mode:
-                r = selected_text(k, target, translation, emit, punctuation); k = "seçili metin"
+                r = selected_text(k, target, translation, emit, punctuation); k = _("selected text")
             elif not os.path.isfile(k):
-                raise RuntimeError("dosya yok")
+                raise RuntimeError(_("file not found"))
             else:
                 r = make_reading_file(k, target, translation=translation, emit=emit)
             r["sure"] = round(time.time() - t0, 1)
@@ -947,7 +996,7 @@ def main(argv):
                       "punctuation": r.get("noktalama"),
                       "seconds": r["sure"], "report": r["ceviri"]})
             else:
-                print(json.dumps(r, ensure_ascii=False) if as_json else "%s  dil=%s (%s) blok=%d ocr_sayfa=%d diller=%s" % (
+                print(json.dumps(r, ensure_ascii=False) if as_json else _("%s  lang=%s (%s) blocks=%d ocr_pages=%d langs=%s") % (
                     r["html"], r["dil"], r["dil_yontemi"], r["blok"], r["ocr_sayfa"], ",".join(r["diller"])))
         except Stopped:
             log("stopped", k)
@@ -959,15 +1008,15 @@ def main(argv):
             if events:
                 emit({"event": "error", "source": k, "detail": str(e)})
             else:
-                print(json.dumps({"kaynak": k, "hata": str(e)}, ensure_ascii=False) if as_json else "HATA %s: %s" % (k, e))
-            notify("%s: %s" % (os.path.basename(k), e), TITLE + ": yapılamadı")
+                print(json.dumps({"kaynak": k, "hata": str(e)}, ensure_ascii=False) if as_json else _("ERROR %s: %s") % (k, e))
+            notify("%s: %s" % (os.path.basename(k), e), _("%s: failed") % _("Make reading file"))
     if done and not QUIET:
         if len(done) == 1:
             r = done[0]
-            notify("%s hazır (%s). Klasör açılıyor." % (os.path.basename(r["html"]), LANG_TR.get(r["dil"], r["dil"])))
+            notify(_("%s is ready (%s). Opening the folder.") % (os.path.basename(r["html"]), lang_name(r["dil"])))
             subprocess.run(["/usr/bin/open", r["klasor"]], capture_output=True)
         else:
-            notify("%d okuma dosyası hazır%s." % (len(done), ", %d hata" % len(failed) if failed else ""))
+            notify(_("%d reading files ready%s.") % (len(done), _(", %d errors") % len(failed) if failed else ""))
             for r in done[:3]:
                 subprocess.run(["/usr/bin/open", r["klasor"]], capture_output=True)
             if len(done) > 3:

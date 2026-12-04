@@ -6,7 +6,7 @@
   voice_catalog.py play de "Anna (Premium)"      plays a sample sentence (Mac voice, `say`)
   voice_catalog.py play de de-DE-ChristophNeural    plays a sample sentence (Microsoft, edge-tts, online)
 
-Secim kurallari html-okuma-dosyasi skill'inin reader_audio.py'sindedir (kullanici karari 29.10.2026): Microsoft'ta
+Secim kurallari bilingual-reader skill'inin reader_audio.py'sindedir (kullanici karari 29.10.2026): Microsoft'ta
 dilin erkek sesi (EDGE_VOICE), olmazsa kadin sesi (EDGE_ALT), olmazsa Mac; Mac'te yalniz Premium/Enhanced, once erkek. Burada
 yalniz okunur, tekrarlanmaz: Auto'nun gosterdigi ses okuma dosyasini ureten kodun sectigi sestir.
 """
@@ -14,7 +14,7 @@ import asyncio, json, os, subprocess, sys, tempfile, time
 
 HOME = os.path.expanduser("~")
 WORK = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HOME, ".agent-skills", "html-okuma-dosyasi", "scripts"))
+sys.path.insert(0, os.path.join(HOME, ".agent-skills", "bilingual-reader", "scripts"))
 import reader_audio as ra  # noqa: E402
 
 LANGS = ("de", "tr", "en", "es", "nl", "ar")

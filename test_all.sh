@@ -11,7 +11,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 K="$(cd "$(dirname "$0")" && pwd)"; T="$(mktemp -d)"; PASSED=0; FAILED=0
 PY=/Users/myilm/Agent-Works/00_Ortak/python3
 pass() { PASSED=$((PASSED+1)); echo "  ✓ $1"; }; fail() { FAILED=$((FAILED+1)); echo "  ✗ $1"; }; info() { echo "  · $1"; }
-export OKUMA_SESSIZ=1 OKUMA_HEDEF="$T/out"
+export OKUMA_SESSIZ=1 OKUMA_HEDEF="$T/out" OKUMA_UI_LANG=en   # English messages, whatever the Mac or app language
 B() { "$PY" "$K/make_reader.py" "$@"; }
 J() { "$PY" -c 'import json,sys; d=json.loads(sys.argv[1]); print(d.get(sys.argv[2], ""))' "$1" "$2"; }
 
@@ -61,14 +61,56 @@ env -u OKUMA_HEDEF OKUMA_YEDEK="$T/home/Downloads" "$PY" "$K/make_reader.py" "$T
 chmod 755 "$T/ro"
 
 echo "4) errors"
-echo x > "$T/o/z.xyz"; out=$(B "$T/o/z.xyz"); [ $? = 1 ] && echo "$out" | grep -q "desteklenmiyor" && pass "unsupported type: error, exit 1" || fail "unsupported type: $out"
-printf '\n\n  \n' > "$T/o/bos.txt"; out=$(B "$T/o/bos.txt"); echo "$out" | grep -q "metin bulunamadı" && [ ! -e "$O/bos" ] && pass "empty file: 'metin bulunamadı', no folder created" || fail "empty file: $out"
+echo x > "$T/o/z.xyz"; out=$(B "$T/o/z.xyz"); [ $? = 1 ] && echo "$out" | grep -q "is not supported" && pass "unsupported type: error, exit 1" || fail "unsupported type: $out"
+printf '\n\n  \n' > "$T/o/bos.txt"; out=$(B "$T/o/bos.txt"); echo "$out" | grep -q "no text to read in the file" && [ ! -e "$O/bos" ] && pass "empty file: 'no text to read', no folder created" || fail "empty file: $out"
+r_de=$(B --ui-lang de "$T/o/bos.txt"); r_tr=$(B --ui-lang tr "$T/o/bos.txt"); r_env=$(OKUMA_UI_LANG=de B "$T/o/bos.txt")
+grep -q "^FEHLER .*: in der Datei wurde kein lesbarer Text gefunden$" <<<"$r_de" && grep -q "^HATA .*: dosyada okunacak metin bulunamadı$" <<<"$r_tr" \
+  && grep -q "^ERROR .*: no text to read in the file$" <<<"$out" && grep -q "^FEHLER " <<<"$r_env" \
+  && pass "message language: --ui-lang de and tr, OKUMA_UI_LANG=de, English when forced" || fail "message language: $r_de | $r_tr | $out | $r_env"
+"$PY" - "$K" <<'PY' && pass "every message of make_reader.py has German and Turkish in messages.json, with the same placeholders" || fail "messages.json incomplete"
+import json, re, sys
+k = sys.argv[1]; src = open(k + "/make_reader.py", encoding="utf-8").read(); msgs = json.load(open(k + "/messages.json", encoding="utf-8"))
+used = set(re.findall(r'\b_\("((?:[^"\\]|\\.)*)"\)', src))
+ph = lambda t: sorted(re.findall(r"%[sd]", t))
+bad = [m for m in used if m not in msgs or any(not msgs[m].get(l) or ph(msgs[m][l]) != ph(m) for l in ("de", "tr"))]
+print("\n".join(bad)); sys.exit(0 if used and not bad else 1)
+PY
 /usr/bin/sips -s format pdf "$K/make_samples.sh" --out "$T/o/x.pdf" >/dev/null 2>&1 || cp /dev/null "$T/o/x.pdf"
 out=$(B "$T/o/x.pdf"); [ $? = 1 ] && pass "broken PDF: error, exit 1 ($(echo "$out" | cut -c1-60)…)" || fail "broken PDF: $out"
 out=$(B "$T/o/notlar.md" "$T/o/z.xyz"); [ $? = 1 ] && [ -s "$O/notlar-3/notlar-3.html" ] && pass "several files: one fails, the other is still made" || fail "several files: $out"
 printf 'Merhaba d\xfcnya, bu bir Windows-1252 metnidir ve T\xfcrk\xe7e harfleri vard\xfdr.\n' > "$T/o/eski.txt"
 B "$T/o/eski.txt" >/dev/null && [ -s "$O/eski/eski.html" ] && pass "non-UTF-8 txt (cp1252) read" || fail "cp1252 txt"
 LOG1=$(cat "$K/gunluk.tsv" 2>/dev/null | wc -l); [ "$LOG0" = "$LOG1" ] && pass "test runs write no log line (OKUMA_SESSIZ)" || fail "a test run wrote a log line"
+
+SK="$HOME/.agent-skills/bilingual-reader/scripts"
+"$PY" - "$SK" <<'PY' && pass "every message of the bilingual-reader skill has German and Turkish in its messages.json" || fail "skill messages.json incomplete"
+import ast, json, pathlib, re, sys
+d = pathlib.Path(sys.argv[1]); msgs = json.loads((d / "messages.json").read_text(encoding="utf-8")); used = set()
+for f in list(d.glob("*.py")) + list(d.glob("collection/*.py")):
+    for n in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):     # AST: joins implicitly concatenated strings
+        if isinstance(n, ast.Call) and getattr(n.func, "id", None) == "msg" and n.args and isinstance(n.args[0], ast.Constant):
+            used.add(n.args[0].value)
+for f in d.glob("*.mjs"):
+    used |= set(re.findall(r"\bmsg\('((?:[^'\\]|\\.)*)'\)", f.read_text(encoding="utf-8")))
+ph = lambda t: sorted(re.findall(r"%[sd]|%\.\d+f", t))
+bad = [m for m in used if m not in msgs or any(not msgs[m].get(l) or ph(msgs[m][l]) != ph(m) for l in ("de", "tr"))]
+print("\n".join(bad)); sys.exit(0 if used and not bad else 1)
+PY
+printf '<!doctype html><title>x</title><p>x</p>\n' > "$T/noaudio.html"
+r_de=$(READER_UI_LANG=de "$PY" "$SK/strip_audio.py" "$T/noaudio.html"); r_en=$(env -u READER_UI_LANG "$PY" "$SK/strip_audio.py" "$T/noaudio.html")
+[[ "$r_de" == *"keine aufgenommene Audiospur, Datei unverändert."* && "$r_en" == *"no recorded audio, file unchanged."* ]] \
+  && pass "skill message: German with READER_UI_LANG=de, English by default" || fail "skill message language: $r_de | $r_en"
+mkdir -p "$T/k81/fake"; printf 'import os, sys\nif __name__ == "__main__":\n    print(os.environ.get("READER_UI_LANG", "-"), file=sys.stderr); sys.exit(1)\n' > "$T/k81/fake/build_reader.py"
+printf '# Baslik\n\nBir iki uc dort bes alti.\n' > "$T/k81/deneme.md"
+"$PY" - "$K" "$T/k81" <<'PY' && pass "make_reader.py gives the skill its message language (READER_UI_LANG=tr)" || fail "READER_UI_LANG not passed"
+import os, sys
+sys.path[:0] = [sys.argv[1], os.path.expanduser("~/.agent-skills/bilingual-reader/scripts")]; import make_reader as M
+M.READER, M.UI_LANG = os.path.join(sys.argv[2], "fake"), "tr"
+try:
+    M.make_reading_file(os.path.join(sys.argv[2], "deneme.md"), os.path.join(sys.argv[2], "out")); sys.exit(1)
+except RuntimeError as e:
+    sys.exit(0 if str(e) == "build_reader.py: tr" else print(e) or 1)
+PY
 
 echo "5) narrow PATH (Finder environment)"
 env -i HOME="$HOME" PATH=/usr/bin:/bin OKUMA_SESSIZ=1 OKUMA_HEDEF="$T/dar" "$PY" "$K/make_reader.py" "$T/o/belge.docx" "$T/o/metin.pdf" "$T/o/taranmis.pdf" >/dev/null \
@@ -77,13 +119,13 @@ env -i HOME="$HOME" PATH=/usr/bin:/bin OKUMA_SESSIZ=1 OKUMA_HEDEF="$T/dar" "$PY"
 echo "5b) selected text (--metin; the Quick Action writes a temporary file, the script reads and deletes it)"
 printf 'Mein Weg in die IT: ein Rückblick\n\nIch habe lange als Lehrer gearbeitet und wollte danach etwas Neues lernen. Deshalb habe ich eine Weiterbildung angefangen.\n\nHeute schreibe ich jeden Tag Programme und lerne dabei sehr viel.\n' > "$T/sec.txt"
 out=$(B --json --metin "$T/sec.txt"); h=$(J "$out" html); k=$(J "$out" klasor)
-[ -s "$h" ] && [ "$(J "$out" dil)" = de ] && [ "$(basename "$k")" = "$(B_SLUG="Mein Weg in die IT ein Rückblick" "$PY" -c 'import os,sys; sys.path.insert(0, os.path.expanduser("~/.agent-skills/html-okuma-dosyasi/scripts")); from prepare_source import slug; print(slug("Mein Weg in die IT ein Rückblick"))')" ] \
+[ -s "$h" ] && [ "$(J "$out" dil)" = de ] && [ "$(basename "$k")" = "$(B_SLUG="Mein Weg in die IT ein Rückblick" "$PY" -c 'import os,sys; sys.path.insert(0, os.path.expanduser("~/.agent-skills/bilingual-reader/scripts")); from prepare_source import slug; print(slug("Mein Weg in die IT ein Rückblick"))')" ] \
   && pass "selected text → $(basename "$k")/ (de), name from the first line" || fail "selected text: $out"
 grep -q '"title": "Mein Weg in die IT ein Rückblick"' "$k/meta.json" && grep -q 'Source: selected text' "$h" && pass "title from the first line, 'selected text' in the footer" || fail "selected text title / footer"
 [ ! -e "$T/sec.txt" ] && pass "temporary input file deleted" || fail "temporary input file left"
 printf 'Kurz.\n' > "$T/sec2.txt"; env -u OKUMA_HEDEF OKUMA_YEDEK="$T/home/Downloads" "$PY" "$K/make_reader.py" --metin "$T/sec2.txt" >/dev/null 2>&1
 [ -s "$T/home/Downloads/kurz/kurz.html" ] && pass "default output place Downloads (no source folder)" || fail "selected text not written to Downloads: $(ls "$T/home/Downloads")"
-printf '  \n\n' > "$T/sec3.txt"; out=$(B --metin "$T/sec3.txt"); [ $? = 1 ] && echo "$out" | grep -q "seçili metin boş" && [ ! -e "$T/sec3.txt" ] && pass "empty selection: error, exit 1, input deleted" || fail "empty selection: $out"
+printf '  \n\n' > "$T/sec3.txt"; out=$(B --metin "$T/sec3.txt"); [ $? = 1 ] && echo "$out" | grep -q "the selected text is empty" && [ ! -e "$T/sec3.txt" ] && pass "empty selection: error, exit 1, input deleted" || fail "empty selection: $out"
 
 echo "6) installation"
 WF="$HOME/Library/Services/Okuma-Dosyasi.workflow"
@@ -166,7 +208,7 @@ echo "9) a failed build leaves no empty folder"
 mkdir -p "$T/k9/fake" "$T/k9/out"; printf 'import sys\nif __name__ == "__main__":\n    sys.exit(1)\n' > "$T/k9/fake/build_reader.py"; printf '# Baslik\n\nBir iki uc dort bes alti.\n' > "$T/k9/deneme.md"
 "$PY" - "$K" "$T/k9" <<'PY' && pass "build_reader failed: the new empty folder was removed" || fail "empty folder left"
 import sys, os
-sys.path[:0] = [sys.argv[1], os.path.expanduser("~/.agent-skills/html-okuma-dosyasi/scripts")]; import make_reader as M
+sys.path[:0] = [sys.argv[1], os.path.expanduser("~/.agent-skills/bilingual-reader/scripts")]; import make_reader as M
 M.READER = os.path.join(sys.argv[2], "fake")
 try:
     M.make_reading_file(os.path.join(sys.argv[2], "deneme.md"), os.path.join(sys.argv[2], "out")); sys.exit(1)
@@ -272,7 +314,7 @@ printf 'Bugün hava çok güzel. Yarın denize gideceğiz.\n' > "$T10/sira.txt"
 C "$T10/sira.txt" --hedef "$T10/s2" --langs ar,en,de --engine mock --fallback none >/dev/null
 s=$(grep -o 'data-v="[a-z]*"' "$T10"/s2/*/*.html 2>/dev/null | head -4 | cut -d'"' -f2 | tr '\n' ' ')
 [ "$s" = "tr de en ar " ] && pass "tab order: source first, then DE TR EN ES NL AR" || fail "tab order: $s"
-r=$("$PY" "$K/make_reader.py" "$T10/a.md" --hedef "$T10/f-z" --langs tr,fr 2>&1); [[ "$r" == *"bilinmeyen dil: fr"* ]] && pass "unsupported target language refused" || fail "fr: $r"
+r=$("$PY" "$K/make_reader.py" "$T10/a.md" --hedef "$T10/f-z" --langs tr,fr 2>&1); [[ "$r" == *"unknown language: fr"* ]] && pass "unsupported target language refused" || fail "fr: $r"
 "$PY" - "$K" <<'PY' && pass "sentence repair: Prof. Dr., Av., A. Demir, 2. kattaki" || fail "sentence repair"
 import sys; sys.path.insert(0, sys.argv[1]); import translate_doc as T
 r = T.repair(["Prof.", "Dr.", "Ahmet Bey 2.", "kattaki odada.", "Sayın Av.", "Mehmet geldi.", "A.", "Demir sagte das."], "tr")
@@ -312,7 +354,7 @@ PY
 ); [ -z "$missing" ] && pass "every interface text has German and Turkish" || fail "translation missing: $missing"
 mkdir "$T11/c"; for f in "$K"/src/app/*.swift; do sed 's/^@main$//' "$f" > "$T11/c/$(basename "$f")"; done; cp "$K/tests/command_test.swift" "$T11/c/main.swift"
 /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/ct" "$T11"/c/*.swift 2>/dev/null
-r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/ct" 2>/dev/null); [ "$r" = "de tr" ] && pass "the source language shown in the window goes to the worker (detected de, chosen tr)" || fail "source language command: $r"
+r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/ct" 2>/dev/null); [ "$r" = "de tr ui" ] && pass "the window passes the source language (detected de, chosen tr) and its interface language to the worker" || fail "source language command: $r"
 cp "$K/tests/worker_test.swift" "$T11/main.swift"
 /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/wt" "$K/src/app/Worker.swift" "$K/src/app/Store.swift" "$T11/main.swift" 2>/dev/null
 printf 'Erster Satz hier ist lang genug. Zweiter Satz ist auch lang genug.\n\nDritter Satz ist hier.\n' > "$T11/a.md"; mkdir -p "$T11/o1" "$T11/o2"
