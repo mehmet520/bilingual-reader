@@ -245,6 +245,9 @@ out=$(OKUMA_MOCK_FAULT=drop OKUMA_MOCK_FAULT_ALL=1 C "$T10/a.md" --hedef "$T10/f
 grep -q '"code": "untranslated_sentences", "lang": "tr", "count": 1' <<<"$out" && grep -q 'Vierter Satz steht allein da.' "$T10/f-x/a/tr.md" && gec "hep eksik gelen cümle kaynak dilde kaldı ve sayısıyla bildirildi" || kal "eksik cümle: $out"
 out=$(OKUMA_MOCK_FAULT=fail OKUMA_MOCK_FAULT_ALL=1 C "$T10/a.md" --hedef "$T10/f-y" --langs tr --engine mock --fallback none)
 grep -q '"event": "error"' <<<"$out" && [ ! -e "$T10/f-y/a" ] && gec "hiçbir motor çeviremezse hata, boş klasör kalmaz" || kal "motor yok: $out"
+printf 'Heute gehen wir in den Park und spielen Fußball. The weather is really nice today, so we stay outside. Danach essen wir zusammen zu Abend.\n' > "$T10/karisik.md"
+s=$(S "$(C "$T10/karisik.md" --hedef "$T10/k" --langs en,tr --engine mock --fallback none)")
+grep -q '"en": {"engines": {"kept": 1, "mock": 2}, "untranslated": 0}' <<<"$s" && grep -q ' The weather is really nice today, so we stay outside. \[en\]' "$T10/k/karisik/en.md" && grep -q '\[tr\] The weather' "$T10/k/karisik/tr.md" && gec "hedef dilde yazılı cümle olduğu gibi kaldı, çevrilmedi sayılmadı" || kal "hedef dilde cümle: $s"
 printf 'Bugün hava çok güzel. Yarın denize gideceğiz.\n' > "$T10/ses.txt"
 C "$T10/ses.txt" --hedef "$T10/s1" --langs de --engine mock --fallback none --audio mac --audio-langs tr >/dev/null
 h=$(ls "$T10"/s1/*/*.html 2>/dev/null | head -1); a=$(grep -o 'id="aud-[a-z]*"' "$h" 2>/dev/null | tr '\n' ' ')
@@ -258,6 +261,21 @@ r=$("$PY" "$K/make_reader.py" "$T10/a.md" --hedef "$T10/f-z" --langs tr,fr 2>&1)
 import sys; sys.path.insert(0, sys.argv[1]); import translate_doc as T
 r = T.repair(["Prof.", "Dr.", "Ahmet Bey 2.", "kattaki odada.", "Sayın Av.", "Mehmet geldi.", "A.", "Demir sagte das."], "tr")
 sys.exit(0 if r == ["Prof. Dr. Ahmet Bey 2. kattaki odada.", "Sayın Av. Mehmet geldi.", "A. Demir sagte das."] else print(r) or 1)
+PY
+"$PY" - "$K" <<'PY' && gec "her cümle kendi dilinden çevrildi (Arapça afişte Türkçe paragraf), hedef dilde olan kaldı" || kal "cümle başına kaynak dil"
+import sys; sys.path.insert(0, sys.argv[1]); import translate_doc as T, translate_engines as E
+calls = []
+class R:
+    name, batch = "r", 5
+    def translate(self, src, tgt, items, before=(), after=()):
+        calls.append((src, tgt, [i["id"] for i in items])); return {i["id"]: "X " + i["t"] for i in items}
+    def close(self): pass
+E.make = lambda n, **kw: R()
+md = "اللَّهُمَّ إِنَّا نُقَدِّمُ إِلَيْكَ بَيْنَ يَدَيْ كُلَّ نَفَسِ وَلَمْحَةٍ\n\nŞahitlik ederim ki Allah'tan başka ilah yoktur. O tektir, ortağı yoktur.\n"
+out, rep = T.translate_markdown(md, "ar", ["de", "tr"], ["r"], cache_path="off")
+ok = (calls == [("ar", "de", ["u1s1"]), ("tr", "de", ["u2s1", "u2s2"]), ("ar", "tr", ["u1s1"])]
+      and rep["langs"]["tr"]["engines"] == {"kept": 2, "r": 1} and "O tektir, ortağı yoktur." in out["tr"])
+sys.exit(0 if ok else print(calls, rep) or 1)
 PY
 unset OKUMA_CACHE; /usr/bin/trash "$T10"
 echo "11) pencere uygulamasi (derleme, isci baglantisi, Durdur, uc dil metni)"

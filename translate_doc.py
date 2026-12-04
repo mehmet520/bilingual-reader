@@ -12,6 +12,10 @@ Pipeline per target language:
      03.12.2026)
   3. cache: SQLite, key = engine, model, prompt version, languages and sentence
   4. batches to the engine; every reply is validated (ids, empty, unchanged, length, placeholders, ** markers)
+  4a. every sentence gets its own language (Apple NLLanguageRecognizer over the six languages; p >= SURE_P and >= 4 words
+     of 2+ letters; a shorter or unsure sentence takes its paragraph's language, then the document language). A sentence already in the target language is kept as it is (the
+     engine returned it unchanged and it was counted as untranslated); the others are sent with their own source
+     language, so a Turkish paragraph in an Arabic poster is translated from Turkish
   5. bad items: asked again up to 2 times, then the fallback engine, then the sentence stays in the source language
      and is counted (no silent loss)
 Progress is reported through emit(dict) (NDJSON events in make_reader.py --events).
@@ -23,6 +27,7 @@ import translate_engines as E
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.environ.get("OKUMA_CACHE", os.path.expanduser("~/Library/Caches/com.myilm.okumadosyasi/translations.sqlite"))
 FENCE = re.compile(r"^\s*```")
+SURE_P = 0.9
 
 ABBREV = {
     "de": "Dr Prof Nr Str Std ca bzw usw evtl ggf inkl vgl z.B u.a d.h s.o s.u u.U o.ä Hr Fr Abs Abb Kap Jh Mio Mrd Tel",
@@ -119,6 +124,30 @@ def repair(sents, lang):
     return out
 
 
+def detect_langs(items, langs, helper=None):
+    """{id: (lang, probability)} for items [{id, t}]; {} if the helper is missing or fails."""
+    helper = helper or os.path.join(HERE, "bin", "apple-text")
+    if not (os.access(helper, os.X_OK) and items):
+        return {}
+    try:
+        r = subprocess.run([helper, "detect"], input=json.dumps({"langs": langs, "items": items}, ensure_ascii=False),
+                           capture_output=True, text=True, timeout=120)
+        return {d["id"]: (d["lang"], d["p"]) for d in json.loads(r.stdout)["items"]}
+    except (ValueError, KeyError, TypeError, subprocess.SubprocessError):
+        return {}
+
+
+def sure_lang(text, lang_p):
+    """The sentence's own language if the recognizer is sure, else None."""
+    words = [w for w in text.split() if len(re.sub(r"[\W\d_]", "", w)) >= 2]    # emoji, dashes, "(f)" do not count
+    return lang_p[0] if lang_p and lang_p[1] >= SURE_P and len(words) >= 4 else None
+
+
+def in_target(text, lang_p, tgt):
+    """True if the sentence is already written in the target language."""
+    return sure_lang(text, lang_p) == tgt
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # Validation
 
@@ -176,13 +205,22 @@ class Cache:
 
 # ---------------------------------------------------------------------------------------------------------------------
 
-def translate_items(items, src, tgt, engines, cache, emit, label):
-    """items [{id, t}] -> ({id: text}, {id: engine name}, untranslated ids). engines: list in fallback order."""
-    done, by = {}, {}
+def translate_items(items, src, tgt, engines, cache, emit, label, detected=None):
+    """items [{id, t}] -> ({id: text}, {id: engine name}, untranslated ids). engines: list in fallback order.
+    detected: {id: (lang, p)} for sentences ("u3s2") and paragraphs ("u3"). A sentence's language: its own when the
+    recognizer is sure, else its paragraph's, else src. Already in tgt: kept (engine name "kept"); the others are sent
+    in batches of one source language each."""
+    done, by, own = {}, {}, {}
     todo = []
     first = engines[0]
     for it in items:
-        k = Cache.key(first.name, getattr(first, "model", ""), src, tgt, it["t"])
+        det = detected or {}
+        lang = sure_lang(it["t"], det.get(it["id"])) or det.get("para:" + it["id"].split("s")[0])
+        if lang == tgt:
+            done[it["id"]], by[it["id"]] = it["t"], "kept"
+            continue
+        own[it["id"]] = lang or src
+        k = Cache.key(first.name, getattr(first, "model", ""), own[it["id"]], tgt, it["t"])
         v = cache.get(k)
         if v is not None:
             done[it["id"]], by[it["id"]] = v, first.name + " (cache)"
@@ -194,37 +232,37 @@ def translate_items(items, src, tgt, engines, cache, emit, label):
         if not todo:
             break
         model = getattr(eng, "model", "")
-        pending, unusable = todo, False
+        pending, failed = todo, set()                  # failed: source languages this engine cannot do
         for attempt in range(3):                       # first try + 2 retries for the items that came back bad
             if not pending:
                 break
             bad = []
-            for b in range(0, len(pending), eng.batch):
-                batch = pending[b:b + eng.batch]
-                i0, i1 = pos[batch[0]["id"]], pos[batch[-1]["id"]] + 1
-                before = [x["t"] for x in items[max(0, i0 - 2):i0]]
-                after = [x["t"] for x in items[i1:i1 + 2]]
-                try:
-                    got = eng.translate(src, tgt, batch, before, after)
-                except E.EngineError as e:
-                    emit({"event": "warning", "code": "engine_failed", "engine": eng.name, "lang": tgt, "detail": str(e)})
-                    unusable = True
-                    break
-                except (ValueError, KeyError, TypeError):
-                    got = {}
-                for it in batch:
-                    if problems(it["t"], got.get(it["id"])):
-                        bad.append(it)
-                    else:
-                        done[it["id"]] = got[it["id"]].strip().replace("\n", " ")
-                        by[it["id"]] = eng.name
-                        cache.put(Cache.key(eng.name, model, src, tgt, it["t"]), done[it["id"]], eng.name)
-                emit({"event": "progress", "stage": "translate", "lang": tgt, "done": len(done), "total": total,
-                      "engine": eng.name})
-            if unusable:
-                break
-            pending = bad
-        todo = [it for it in pending if it["id"] not in done]   # left for the next engine
+            for s in dict.fromkeys(own[it["id"]] for it in pending):
+                group = [it for it in pending if own[it["id"]] == s]
+                for b in range(0, len(group), eng.batch):
+                    batch = group[b:b + eng.batch]
+                    i0, i1 = pos[batch[0]["id"]], pos[batch[-1]["id"]] + 1
+                    before = [x["t"] for x in items[max(0, i0 - 2):i0]]
+                    after = [x["t"] for x in items[i1:i1 + 2]]
+                    try:
+                        got = eng.translate(s, tgt, batch, before, after)
+                    except E.EngineError as e:
+                        emit({"event": "warning", "code": "engine_failed", "engine": eng.name, "lang": tgt, "detail": str(e)})
+                        failed.add(s)
+                        break
+                    except (ValueError, KeyError, TypeError):
+                        got = {}
+                    for it in batch:
+                        if problems(it["t"], got.get(it["id"])):
+                            bad.append(it)
+                        else:
+                            done[it["id"]] = got[it["id"]].strip().replace("\n", " ")
+                            by[it["id"]] = eng.name
+                            cache.put(Cache.key(eng.name, model, s, tgt, it["t"]), done[it["id"]], eng.name)
+                    emit({"event": "progress", "stage": "translate", "lang": tgt, "done": len(done), "total": total,
+                          "engine": eng.name})
+            pending = [it for it in bad if own[it["id"]] not in failed]
+        todo = [it for it in todo if it["id"] not in done]     # left for the next engine
     missing = [it["id"] for it in items if it["id"] not in done]
     return done, by, missing
 
@@ -247,6 +285,10 @@ def translate_markdown(md, src, targets, engine_names, emit=lambda e: None, cach
             items.append({"id": f"u{ui + 1}s{si + 1}", "t": s})
     emit({"event": "progress", "stage": "split", "done": len(trans_units), "total": len(trans_units),
           "sentences": len(items)})
+    # all six languages: a paragraph may be in none of the chosen ones
+    detected = detect_langs(items + [{"id": f"u{ui + 1}", "t": t} for ui, t in enumerate(paras)], list(ABBREV))
+    for ui, t in enumerate(paras):
+        detected["para:" + f"u{ui + 1}"] = sure_lang(t, detected.pop(f"u{ui + 1}", None))
     result, report = {}, {"sentences": len(items), "langs": {}}
     for tgt in targets:
         engines = []
@@ -254,7 +296,7 @@ def translate_markdown(md, src, targets, engine_names, emit=lambda e: None, cach
             kw = engine_kw.get(n, {})
             engines.append(E.make(n, **kw))
         try:
-            done, by, missing = translate_items(items, src, tgt, engines, cache, emit, tgt)
+            done, by, missing = translate_items(items, src, tgt, engines, cache, emit, tgt, detected)
         finally:
             for e in engines:
                 e.close()

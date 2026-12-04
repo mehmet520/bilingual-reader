@@ -2,6 +2,7 @@
 //   apple-text status SRC TGT          -> installed | supported | unsupported
 //   apple-text split   < {"lang":"de","paras":["...", ...]}            -> [["sentence", ...], ...]
 //   apple-text translate < {"src":"de","tgt":"tr","items":[{"id":"a","t":"..."}]} -> {"items":[{"id":"a","t":"..."}]}
+//   apple-text detect < {"langs":["de","en"],"items":[{"id":"a","t":"..."}]} -> {"items":[{"id":"a","lang":"en","p":0.98}]}
 //   apple-text voices                 -> "<name as in say -v ?>\t<male|female|unspecified>" per installed voice
 //   apple-text punctuate LANG < {"t":"...","instructions":"..."}  -> {"t":"..."} (Apple Intelligence, on this Mac)
 // Errors: {"error":"..."} on stdout, exit 1. Build: swiftc -O -target arm64-apple-macos26.0 apple_text.swift -o bin/apple-text
@@ -15,6 +16,8 @@ struct Item: Codable { let id: String; let t: String }
 struct TranslateIn: Codable { let src: String; let tgt: String; let items: [Item] }
 struct SplitIn: Codable { let lang: String?; let paras: [String] }
 struct PunctIn: Codable { let t: String; let instructions: String }
+struct DetectIn: Codable { let langs: [String]; let items: [Item] }
+struct Detected: Codable { let id: String; let lang: String; let p: Double }
 
 func out<T: Encodable>(_ v: T) {
   let e = JSONEncoder(); e.outputFormatting = [.withoutEscapingSlashes]
@@ -24,7 +27,7 @@ func fail(_ m: String) -> Never { out(["error": m]); exit(1) }
 func stdinData() -> Data { FileHandle.standardInput.readDataToEndOfFile() }
 
 let args = CommandLine.arguments
-guard args.count >= 2 else { fail("usage: apple-text status|split|translate|voices|punctuate") }
+guard args.count >= 2 else { fail("usage: apple-text status|split|translate|detect|voices|punctuate") }
 
 switch args[1] {
 case "status":
@@ -59,6 +62,16 @@ case "translate":
     let rs = try await ses.translations(from: req.items.map { TranslationSession.Request(sourceText: $0.t, clientIdentifier: $0.id) })
     out(["items": rs.map { Item(id: $0.clientIdentifier ?? "", t: $0.targetText) }])
   } catch { fail("\(error)") }
+case "detect":
+  // language of each sentence, limited to the document's languages (NLLanguageRecognizer, on this Mac)
+  guard let req = try? JSONDecoder().decode(DetectIn.self, from: stdinData()) else { fail("bad detect input") }
+  let rec = NLLanguageRecognizer(), only = req.langs.map { NLLanguage(rawValue: $0) }
+  var res: [Detected] = []
+  for it in req.items {
+    rec.reset(); rec.languageConstraints = only; rec.processString(it.t)   // reset() also clears the constraints
+    if let (l, p) = rec.languageHypotheses(withMaximum: 1).first { res.append(Detected(id: it.id, lang: l.rawValue, p: p)) }
+  }
+  out(["items": res])
 case "punctuate":
   guard let req = try? JSONDecoder().decode(PunctIn.self, from: stdinData()) else { fail("bad punctuate input") }
   let model = SystemLanguageModel.default
