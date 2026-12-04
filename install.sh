@@ -53,8 +53,8 @@ for a in pandoc:pandoc pdftotext:poppler pdfinfo:poppler; do
   ad=${a%%:*}; paket=${a##*:}; p=$(find_bin "$ad")
   [ -n "$p" ] && ok "$ad: $p" || { err "$ad yok (brew install $paket)"; FATAL=1; }
 done
-R="$HOME/.agent-skills/html-okuma-dosyasi/scripts/build_reader.py"
-[ -f "$R" ] && ok "okuma sayfası: $R" || { err "html-okuma-dosyasi skill'i yok ($R)"; FATAL=1; }
+R="$HOME/.agent-skills/bilingual-reader/scripts/build_reader.py"
+[ -f "$R" ] && ok "okuma sayfası: $R" || { err "bilingual-reader skill'i yok ($R)"; FATAL=1; }
 O="$HOME/.agent-skills/icerik-cikarma/scripts/ocr"
 [ -x "$O" ] && ok "OCR (taranmış PDF): $O" || warn "OCR aracı yok ($O): taranmış PDF okunamaz, öteki biçimler çalışır"
 [ "$FATAL" = 0 ] || { err "eksikler var, kurulum yapılmadı"; exit 1; }
