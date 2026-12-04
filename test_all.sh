@@ -161,7 +161,7 @@ else
 fi
 
 /usr/bin/trash "$T"
-echo "9) kurulamazsa bos klasor kalmaz (ÖNERİ-35)"
+echo "9) kurulamazsa bos klasor kalmaz"
 mkdir -p "$T/k9/fake" "$T/k9/out"; printf 'import sys\nsys.exit(1)\n' > "$T/k9/fake/build_reader.py"; printf '# Baslik\n\nBir iki uc dort bes alti.\n' > "$T/k9/deneme.md"
 "$PY" - "$K" "$T/k9" <<'PY' && gec "build_reader hata verince açılan boş klasör silindi" || kal "boş klasör kaldı"
 import sys, os
@@ -172,7 +172,7 @@ try:
 except RuntimeError:
     sys.exit(0 if not os.listdir(os.path.join(sys.argv[2], "out")) else 1)
 PY
-echo "9b) kopyalanan YouTube transkripti (ÖNERİ-24)"
+echo "9b) kopyalanan YouTube transkripti"
 "$PY" - "$K" <<'PY' && gec "transkript: zaman ve okunuşu atıldı, satırlar cümle oldu (yapışık, çok satırlı, Türkçe); ajanda değişmedi" || kal "YouTube transkripti temizlenmedi"
 import sys; sys.path.insert(0, sys.argv[1]); import make_reader as M
 y = M.yt_transkript
@@ -183,7 +183,7 @@ ag = "Programm:\n9:30 Begrüßung\n10:00 Vortrag\n10:45 Pause\n11:00 Vortrag\n12
 ok &= y(ag) == ag
 sys.exit(0 if ok else 1)
 PY
-echo "9c) YouTube linki ve noktalama (ÖNERİ-25 B)"
+echo "9c) YouTube linki ve noktalama"
 "$PY" - "$K" <<'PY' && gec "YouTube linki tanınır; noktalama yalnız işaret ve büyük harf taşır, değişen sözcük kalır; noktalanmış altyazı atlanır" || kal "YouTube/noktalama birim testi"
 import sys; sys.path[:0] = [sys.argv[1]]; import youtube_source as Y, punctuate as P
 ok = all(Y.is_youtube(u) for u in ("https://www.youtube.com/watch?v=GB_ZIlKsHSs", "youtu.be/jNQXAC9IVRw", "https://youtube.com/shorts/abcdefghijk"))
@@ -199,6 +199,25 @@ sys.exit(0 if ok else 1)
 PY
 r=$("$PY" "$K/youtube_source.py" info "https://youtu.be/jNQXAC9IVRw" 2>/dev/null)
 if [[ "$r" == *'"captions": "manual"'* && "$r" == *'"title": "Me at the zoo"'* ]]; then gec "YouTube bilgisi okundu (başlık, altyazı türü)"; else bilgi "YouTube bilgisi okunamadı (internet?): ${r:0:120}"; fi
+echo "9d) resim kaynagi (Apple Vision; resimler tests/make_ocr_image.swift ile cizilir)"
+T9="$(mktemp -d)"; export OKUMA_CACHE=off
+swift "$K/tests/make_ocr_image.swift" "$T9/es.png" "Cómo escribir una carta" "La carta de presentación debe ser breve y clara. Menciona el puesto en la primera frase y explica por qué te interesa la empresa." "Al final, revisa la ortografía. Un error pequeño puede causar una mala impresión en el lector." 2>/dev/null
+swift "$K/tests/make_ocr_image.swift" "$T9/ar.png" "دعاء" "اللهم إنا نستعينك ونستغفرك ونستهديك ونؤمن بك ونتوب إليك" "Allah'ım! Senden yardım dileriz, bağışlanma dileriz." 2>/dev/null
+sips -s format heic "$T9/es.png" --out "$T9/es-kopya.heic" >/dev/null 2>&1
+"$PY" "$K/make_reader.py" "$T9/es.png" --hedef "$T9/o1" --langs de --engine mock --fallback none --events >/dev/null 2>&1
+d=$(ls -d "$T9"/o1/*/ 2>/dev/null | head -1)
+[ -s "$d/es.md" ] && [ "$(awk 'BEGIN{RS=""}END{print NR}' "$d/es.md")" = 3 ] && grep -q '^Cómo escribir una carta$' "$d/es.md" && gec "PNG: İspanyolca tanındı, başlık ve iki paragraf" || kal "PNG: $(ls "$d" 2>&1 | head -3)"
+"$PY" - "$K" "$T9" <<'PY' && gec "Arapça ve Türkçe satır aynı resimde: ikisi de doğru yazıyla, ayrı paragrafta; HEIC okunur" || kal "Arapça/HEIC OCR"
+import sys; sys.path.insert(0, sys.argv[1]); import make_reader as M
+p = M.resim_paragraflar(sys.argv[2] + "/ar.png")
+ok = len(p) == 3 and "نستعينك" in p[1] and "Senden yardım dileriz" in p[2]
+ok &= M.resim_paragraflar(sys.argv[2] + "/es-kopya.heic")[0] == "Cómo escribir una carta"
+sys.exit(0 if ok else 1)
+PY
+cp "$T9/es.png" "$T9/pano.png"
+"$PY" "$K/make_reader.py" --pano-resim "$T9/pano.png" --hedef "$T9/o2" --langs de --engine mock --fallback none --events >/dev/null 2>&1
+[ -d "$T9/o2/como-escribir-una-carta" ] && [ ! -e "$T9/pano.png" ] && gec "panodaki resim: ad ilk satırdan, geçici dosya çöpte" || kal "pano resmi: $(ls "$T9/o2" 2>&1)"
+/usr/bin/trash "$T9"
 echo "10) ceviri hatti (sahte motor; internet ve kota kullanmaz)"
 T10="$(mktemp -d)"; export OKUMA_CACHE="$T10/cache.sqlite"
 printf '# Mein Weg\n\n## Anfang\n\nDr. Müller kam am 3. Oktober zu uns. Er sagte z.B. nichts. Siehe [Seite](https://example.com/a) und `code x`.\n\n- Erster **wichtiger** Punkt.\n- Zweiter Punkt.\n\n```\nbleibt so\n```\n\nDas ist alles. Danke!\n' > "$T10/weg.md"
@@ -224,7 +243,11 @@ grep -q '"event": "error"' <<<"$out" && [ ! -e "$T10/f-y/a" ] && gec "hiçbir mo
 printf 'Bugün hava çok güzel. Yarın denize gideceğiz.\n' > "$T10/ses.txt"
 C "$T10/ses.txt" --hedef "$T10/s1" --langs de --engine mock --fallback none --audio mac --audio-langs tr >/dev/null
 h=$(ls "$T10"/s1/*/*.html 2>/dev/null | head -1); a=$(grep -o 'id="aud-[a-z]*"' "$h" 2>/dev/null | tr '\n' ' ')
-[ "$a" = 'id="aud-tr" ' ] && gec "--audio-langs tr: yalnız Türkçe ses gömüldü (ÖNERİ-30)" || kal "--audio-langs: $a"
+[ "$a" = 'id="aud-tr" ' ] && gec "--audio-langs tr: yalnız Türkçe ses gömüldü" || kal "--audio-langs: $a"
+printf 'Bugün hava çok güzel. Yarın denize gideceğiz.\n' > "$T10/sira.txt"
+C "$T10/sira.txt" --hedef "$T10/s2" --langs ar,en,de --engine mock --fallback none >/dev/null
+s=$(grep -o 'data-v="[a-z]*"' "$T10"/s2/*/*.html 2>/dev/null | head -4 | cut -d'"' -f2 | tr '\n' ' ')
+[ "$s" = "tr de en ar " ] && gec "sekme sırası: kaynak başta, sonra DE TR EN ES NL AR" || kal "sekme sırası: $s"
 r=$("$PY" "$K/make_reader.py" "$T10/a.md" --hedef "$T10/f-z" --langs tr,fr 2>&1); [[ "$r" == *"bilinmeyen dil: fr"* ]] && gec "desteklenmeyen hedef dil reddedildi" || kal "fr: $r"
 "$PY" - "$K" <<'PY' && gec "cümle onarımı: Prof. Dr., Av., A. Demir, 2. kattaki" || kal "cümle onarımı"
 import sys; sys.path.insert(0, sys.argv[1]); import translate_doc as T

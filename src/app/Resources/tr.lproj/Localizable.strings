@@ -27,7 +27,6 @@
 "The clipboard has no text. Copy some text and press Refresh." = "Panoda metin yok. Bir metin kopyalayıp Yenile'ye basın.";
 "Refresh" = "Yenile";
 "Reads the clipboard again" = "Panoyu yeniden okur";
-"Drop a file here (.docx .md .txt .pdf) or choose one." = "Bir dosyayı buraya bırakın (.docx .md .txt .pdf) ya da seçin.";
 "Choose File…" = "Dosya Seç…";
 "Opens a file dialog" = "Dosya seçme penceresini açar";
 "%d words" = "%d kelime";
@@ -169,3 +168,7 @@
 "Record audio for:" = "Ses kaydedilecek diller:";
 "Records %@ audio into the file; without it the browser's voice reads it, but not while the screen is locked" = "%@ sesini dosyaya kaydeder; kaydedilmezse tarayıcının sesi okur, ama ekran kilitliyken okumaz";
 "No language chosen: no audio is recorded." = "Dil seçilmedi: ses kaydedilmez.";
+"Punctuation: YouTube had already punctuated the captions; skipped" = "Noktalama: YouTube altyazıyı zaten noktalamış; atlandı";
+"Image in the clipboard; its text is read on this Mac" = "Panoda resim var; metni bu Mac'te okunuyor";
+"No text found in the image." = "Resimde metin bulunamadı.";
+"Drop a file here (.docx .md .txt .pdf or an image) or choose one." = "Dosyayı buraya bırakın (.docx .md .txt .pdf ya da resim) veya seçin.";

@@ -37,7 +37,10 @@ READER = os.path.join(SKILLS, "html-okuma-dosyasi", "scripts")
 OCR = os.path.join(SKILLS, "icerik-cikarma", "scripts", "ocr")
 LANGS = ("tr", "de", "en", "es", "nl", "ar")
 LANG_TR = {"tr": "Türkçe", "de": "Almanca", "en": "İngilizce", "es": "İspanyolca", "nl": "Hollandaca", "ar": "Arapça"}
-TUR = {".md": "md", ".markdown": "md", ".txt": "txt", ".text": "txt", ".docx": "docx", ".pdf": "pdf"}
+TUR = {".md": "md", ".markdown": "md", ".txt": "txt", ".text": "txt", ".docx": "docx", ".pdf": "pdf",
+       ".png": "resim", ".jpg": "resim", ".jpeg": "resim", ".heic": "resim", ".heif": "resim", ".tif": "resim",
+       ".tiff": "resim", ".webp": "resim"}
+APPLE_TEXT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bin", "apple-text")
 SESSIZ = os.environ.get("OKUMA_SESSIZ") == "1"
 BASLIK = "Okuma dosyası yap"
 
@@ -213,7 +216,7 @@ def basliklari_uydur(md, baslik):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# YouTube'un "Transkripti goster" panelinden kopyalanan metin (ONERI-24): her satirin basinda zaman (0:09) ve ekran
+# YouTube'un "Transkripti goster" panelinden kopyalanan metin: her satirin basinda zaman (0:09) ve ekran
 # okuyucu icin okunusu (9 Sekunden / 1 minute, 5 seconds / 1 dakika 5 saniye) var, satirlar cumle ortasinda bolunur.
 # Satirlarin cogu zamanla basliyorsa zaman ve okunus atilir, satirlar birlestirilir, ~4 cumlelik paragraflar kurulur.
 
@@ -327,6 +330,68 @@ def pdf_sayfalari(pdf):
             if k in ocr_s:
                 sayfalar[k] = ocr_s[k]
     return sayfalar, len(eksik)
+
+
+def resim_paragraflar(yol):
+    """Resimdeki metin (bin/apple-text ocr: Apple Vision, Latin dilleri ve Arapca ayri gecis). Satirlar yukaridan asagi;
+    aradaki bosluk satir yuksekliginin 0,9 katindan buyukse, punto belirgin degisirse (baslik) ya da yazi (Arapca/Latin)
+    degisirse yeni paragraf. Satir sonu
+    tirelemesi (Ver- / wendung) birlestirilir."""
+    if not os.access(APPLE_TEXT, os.X_OK):
+        raise RuntimeError("resim okuyucu bulunamadı (%s)" % APPLE_TEXT)
+    r = subprocess.run([APPLE_TEXT, "ocr", yol], capture_output=True, text=True, timeout=600)
+    try:
+        d = json.loads(r.stdout)
+    except ValueError:
+        raise RuntimeError("resim okunamadı: %s" % (r.stderr or r.stdout)[-200:])
+    if "error" in d:
+        raise RuntimeError("resim okunamadı: %s" % d["error"])
+    satirlar = d.get("lines", [])
+    if not satirlar:
+        return []
+    yuks = sorted(s["h"] for s in satirlar)[len(satirlar) // 2]
+    paras, cur, onceki = [], "", None
+    for s in satirlar:
+        m = s["t"].strip()
+        yeni = (onceki is None or s["arabic"] != onceki["arabic"] or s["y"] - (onceki["y"] + onceki["h"]) > 0.9 * yuks
+                or (s["h"] > 1.35 * yuks) != (onceki["h"] > 1.35 * yuks))      # baslik (ortancadan iri) basladi ya da bitti
+        if yeni:
+            if cur:
+                paras.append(cur)
+            cur = m
+        elif re.search(r"\w-$", cur) and m[:1].islower():
+            cur = cur[:-1] + m
+        else:
+            cur += " " + m
+        onceki = s
+    if cur:
+        paras.append(cur)
+    return paras
+
+
+def resim_md(yol):
+    paras = resim_paragraflar(yol)
+    # duz metindeki # ve ``` isaret sayilmasin (txt_md gibi)
+    out = ["​" + q if re.match(r"^(#{1,6}\s|```)", q) else q for q in paras]
+    return "\n\n".join(out) + "\n", None
+
+
+def pano_resmi(gecici, hedef, ceviri=None, emit=lambda e: None):
+    """Panodaki resim (pencere gecici PNG olarak verir): metni okunur, adi ilk satirindan; gecici dosya cop kutusuna."""
+    tmp = tempfile.mkdtemp(prefix="okuma-pano-")
+    try:
+        paras = resim_paragraflar(gecici) if os.path.isfile(gecici) else []
+        if not paras:
+            raise RuntimeError("panodaki resimde okunacak metin bulunamadı")
+        kaynak = os.path.join(tmp, metin_ad(paras[0]) + ".txt")
+        with open(kaynak, "w", encoding="utf-8") as f:
+            f.write("\n\n".join(paras) + "\n")
+        return okuma_dosyasi(kaynak, hedef, dipnot="Source: clipboard image, %s" % time.strftime("%d.%m.%Y"),
+                             ceviri=ceviri, emit=emit)
+    finally:
+        for y in (tmp, gecici):
+            if os.path.exists(y):
+                subprocess.run(["/usr/bin/trash", y], capture_output=True)
 
 
 def pdf_md(yol):
@@ -490,7 +555,7 @@ def okuma_dosyasi(kaynak, hedef, dipnot=None, ceviri=None, emit=lambda e: None):
     uz = os.path.splitext(kaynak)[1].lower()
     tur = TUR.get(uz)
     if not tur:
-        raise RuntimeError("bu tür desteklenmiyor (%s); .docx .md .txt .pdf" % (uz or "uzantısız"))
+        raise RuntimeError("bu tür desteklenmiyor (%s); .docx .md .txt .pdf .png .jpg .heic .tiff .webp" % (uz or "uzantısız"))
     if not os.path.isfile(os.path.join(READER, "build_reader.py")):
         raise RuntimeError("html-okuma-dosyasi skill'i bulunamadı (%s)" % READER)
     ocr_n = 0
@@ -500,6 +565,8 @@ def okuma_dosyasi(kaynak, hedef, dipnot=None, ceviri=None, emit=lambda e: None):
         md, baslik = txt_md(kaynak)
     elif tur == "docx":
         md, baslik = docx_md(kaynak)
+    elif tur == "resim":
+        md, baslik = resim_md(kaynak); ocr_n = 1
     else:
         md, baslik, ocr_n = pdf_md(kaynak)
     if kelime(md) == 0:
@@ -551,7 +618,7 @@ def okuma_dosyasi(kaynak, hedef, dipnot=None, ceviri=None, emit=lambda e: None):
             komut += ["--audio"] + (["local"] if ses == "mac" else [])
             for v in (ceviri or {}).get("voices", []):
                 komut += ["--voice", v]
-            if (ceviri or {}).get("audio_langs"):        # ONERI-30: yalniz secilen dillere kayitli ses
+            if (ceviri or {}).get("audio_langs"):        # yalniz secilen dillere kayitli ses
                 komut += ["--audio-langs", ",".join(ceviri["audio_langs"])]
         emit({"event": "progress", "stage": "page"})
         r = subprocess.run(komut, capture_output=True, text=True, timeout=3600, env=env)
@@ -562,7 +629,7 @@ def okuma_dosyasi(kaynak, hedef, dipnot=None, ceviri=None, emit=lambda e: None):
         for f in ["meta.json"] + [l + ".md" for l in [dil] + hedefler]:
             shutil.copy2(os.path.join(tmp, f), os.path.join(od, f))
     except Exception:
-        # Kurulamadiysa acilan klasor bossa silinir (ÖNERİ-35, 03.11.2026): yoksa sonraki deneme <ad>-2 klasorune yaziyordu
+        # Kurulamadiysa acilan klasor bossa silinir (03.11.2026): yoksa sonraki deneme <ad>-2 klasorune yaziyordu
         if os.path.isdir(od) and not os.listdir(od):
             subprocess.run(["/usr/bin/trash", od], capture_output=True)
         raise
@@ -606,7 +673,7 @@ def secili_metin(gecici, hedef, ceviri=None, emit=lambda e: None, noktalama=True
 
 
 def youtube_kaynak(url, hedef, ceviri=None, emit=lambda e: None, noktalama=True):
-    """YouTube linki (ONERI-25 B): altyazi youtube_source.py ile alinir; otomatik altyaziysa ve noktalama aciksa once
+    """YouTube linki: altyazi youtube_source.py ile alinir; otomatik altyaziysa ve noktalama aciksa once
     punctuate.py noktalamayi duzeltir (sozcukler degismez), sonra okuma dosyasi her zamanki gibi kurulur. Cikti
     ~/Downloads/<baslik>/ (ya da --hedef)."""
     import youtube_source as Y
@@ -681,6 +748,8 @@ def main(argv):
             js = True
         elif a == "--metin":
             metin = True
+        elif a == "--pano-resim":
+            metin = "resim"
         elif a in ("-h", "--help"):
             print(__doc__); return 0
         else:
@@ -716,6 +785,8 @@ def main(argv):
         try:
             if link:
                 r = youtube_kaynak(k, hedef, ceviri, emit, noktalama)
+            elif metin == "resim":
+                r = pano_resmi(k, hedef, ceviri, emit); k = "panodaki resim"
             elif metin:
                 r = secili_metin(k, hedef, ceviri, emit, noktalama); k = "seçili metin"
             elif not os.path.isfile(k):

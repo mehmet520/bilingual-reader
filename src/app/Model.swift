@@ -29,7 +29,12 @@ final class Model: ObservableObject {
   @Published var ytLoading = false
   @Published var ytError = ""
   @Published var punctuate = true
-  @Published var audioOff: Set<String> = []     // ONERI-30: languages of the job without recorded audio
+  @Published var clipImage: URL?               // image in the clipboard, saved as a temporary PNG
+  @Published var ocrLoading = false
+  var clipChange = -1
+  var ocrCache: [String: String] = [:]
+  var ocrBusy: Set<String> = []
+  @Published var audioOff: Set<String> = []     // languages of the job without recorded audio
 
   init() {
     let c = store.last
@@ -38,7 +43,7 @@ final class Model: ObservableObject {
     audioOff = Set(c.audioOff ?? [])
     groqKey = Keychain.hasKey(service: store.groqKeychainService)
     refreshClipboard()
-    kind = clip.isEmpty ? .text : .clipboard
+    kind = clip.isEmpty && clipImage == nil ? .text : .clipboard
     analyse()
   }
 
@@ -60,6 +65,7 @@ final class Model: ObservableObject {
       files = urls; kind = .file; clip = ""; return
     }
     clip = pb.string(forType: .string) ?? ""
+    if clip.isEmpty { _ = takeClipboardImage(pb) } else { clipImage = nil }
     if kind == .clipboard { analyse() }
   }
 
@@ -67,7 +73,7 @@ final class Model: ObservableObject {
   func previewText() -> String {
     switch kind {
     case .text: return typed
-    case .clipboard: return clip
+    case .clipboard: return clipImage.map { ocrText($0) } ?? clip
     case .file:
       guard let u = files.first else { return "" }
       switch u.pathExtension.lowercased() {
@@ -76,6 +82,7 @@ final class Model: ObservableObject {
         let s = try? NSAttributedString(url: u, options: [.documentType: NSAttributedString.DocumentType.officeOpenXML],
                                         documentAttributes: nil)
         return String((s?.string ?? "").prefix(8000))
+      case let e where imageExts.contains(e): return ocrText(u)
       default:
         guard let d = try? Data(contentsOf: u) else { return "" }
         return String((String(data: d.prefix(16000), encoding: .utf8) ?? String(decoding: d.prefix(16000), as: UTF8.self)).prefix(8000))
@@ -171,6 +178,11 @@ final class Model: ObservableObject {
     var a = [store.workerScript]
     switch kind {
     case .file: a += files.map { $0.path }
+    case .clipboard where clipImage != nil:
+      // a fresh copy per job: the worker moves its input to the Trash
+      let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("okuma-\(UUID().uuidString).png")
+      guard (try? FileManager.default.copyItem(at: clipImage!, to: tmp)) != nil else { return nil }
+      a += ["--pano-resim", tmp.path]
     case .clipboard where !ytURL.isEmpty, .text where !ytURL.isEmpty:
       a += [ytURL, "--punctuate", punctuate && punctuationEngine != nil ? "on" : "off"]
     case .clipboard, .text:
@@ -219,7 +231,7 @@ final class Model: ObservableObject {
     var err: NSDictionary?
     guard let r = NSAppleScript(source: src)?.executeAndReturnError(&err).stringValue else { return }
     let urls = r.split(separator: "\n").map { URL(fileURLWithPath: String($0)) }
-      .filter { ["md", "markdown", "txt", "text", "docx", "pdf"].contains($0.pathExtension.lowercased()) }
+      .filter { sourceExts.contains($0.pathExtension.lowercased()) }
     if !urls.isEmpty { files = urls; kind = .file }
   }
 }

@@ -1,6 +1,41 @@
 // MainView.swift - the main window: form, progress, result.
 import SwiftUI
 import UniformTypeIdentifiers
+import os
+
+/// Drops on the whole window, read from the drag pasteboard (AppKit). SwiftUI's onDrop lost the link of a video thumbnail
+/// dragged from Edge: Edge offers public.url (the watch link) plus a promised image file (drop probe, 03.12.2026).
+/// Order: Finder files, then a web link, then plain text. The text box takes its own text drops.
+struct DropCatcher: NSViewRepresentable {
+  let files: ([URL]) -> Void
+  let text: (String) -> Void
+  func makeNSView(context: Context) -> DropView { let v = DropView(); v.files = files; v.text = text; return v }
+  func updateNSView(_ v: DropView, context: Context) { v.files = files; v.text = text }
+
+  final class DropView: NSView {
+    var files: ([URL]) -> Void = { _ in }
+    var text: (String) -> Void = { _ in }
+    private let log = Logger(subsystem: "com.myilm.okumadosyasi", category: "drop")
+    override init(frame: NSRect) { super.init(frame: frame); registerForDraggedTypes([.fileURL, .URL, .string]) }
+    required init?(coder: NSCoder) { fatalError() }
+    override func draggingEntered(_ s: NSDraggingInfo) -> NSDragOperation { .copy }
+    override func performDragOperation(_ s: NSDraggingInfo) -> Bool {
+      let pb = s.draggingPasteboard
+      let types = (pb.types ?? []).map(\.rawValue)
+      log.info("drop types: \(types.joined(separator: " "), privacy: .public)")
+      if types.contains(NSPasteboard.PasteboardType.fileURL.rawValue),
+         let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty {
+        files(urls); return true
+      }
+      if let s = pb.string(forType: .URL) ?? (pb.readObjects(forClasses: [NSURL.self]) as? [URL])?.first?.absoluteString,
+         !s.isEmpty, !s.hasPrefix("file:") {
+        log.info("drop link: \(s, privacy: .public)"); text(s); return true
+      }
+      if let s = pb.string(forType: .string), !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { text(s); return true }
+      log.info("drop: nothing usable"); return false
+    }
+  }
+}
 
 struct MainView: View {
   @ObservedObject var m: Model
@@ -24,26 +59,9 @@ struct MainView: View {
         SettingsLink { Image(systemName: "gearshape") }.help(L("Opens the settings (⌘,)"))
       }
     }
-    .onDrop(of: [.fileURL, .url, .plainText], isTargeted: nil) { providers in
-      for p in providers {
-        // ONERI-29: the browser offers dragged text and a dragged video as plain text only
-        if !p.hasItemConformingToTypeIdentifier(UTType.url.identifier), p.canLoadObject(ofClass: String.self) {
-          _ = p.loadObject(ofClass: String.self) { s, _ in
-            guard let s, !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-            DispatchQueue.main.async { m.typed = youtubeLink(s) ?? s; m.kind = .text }
-          }
-          continue
-        }
-        _ = p.loadObject(ofClass: URL.self) { url, _ in
-          guard let url else { return }
-          DispatchQueue.main.async {
-            if url.isFileURL { if !m.files.contains(url) { m.files.append(url) }; m.kind = .file }
-            else { m.typed = url.absoluteString; m.kind = .text }      // a web link (YouTube) dropped from the browser
-          }
-        }
-      }
-      return true
-    }
+    .background(DropCatcher(
+      files: { urls in for u in urls where !m.files.contains(u) { m.files.append(u) }; m.kind = .file },
+      text: { s in m.typed = youtubeLink(s) ?? s; m.kind = .text }))
   }
 }
 
@@ -152,7 +170,7 @@ struct FormView: View {
   }
 }
 
-/// ONERI-30: which languages get recorded audio. A language without it is read by the browser's own voice.
+/// Which languages get recorded audio. A language without it is read by the browser's own voice.
 struct AudioLangs: View {
   @ObservedObject var m: Model
   var body: some View {
@@ -230,7 +248,15 @@ struct SourceBox: View {
           .overlay(RoundedRectangle(cornerRadius: 6).stroke(.separator))
       case .clipboard:
         Group {
-          if m.clip.isEmpty { Text(L("The clipboard has no text. Copy some text and press Refresh.")).foregroundStyle(.secondary) }
+          if m.clipImage != nil {
+            VStack(alignment: .leading, spacing: 4) {
+              Label(L("Image in the clipboard; its text is read on this Mac"), systemImage: "photo").font(.callout).foregroundStyle(.secondary)
+              if m.ocrLoading { ProgressView().controlSize(.small) }
+              else if m.sample.isEmpty { Text(L("No text found in the image.")).foregroundStyle(.orange) }
+              else { Text(m.sample).lineLimit(2) }
+            }
+          }
+          else if m.clip.isEmpty { Text(L("The clipboard has no text. Copy some text and press Refresh.")).foregroundStyle(.secondary) }
           else { Text(m.sample).lineLimit(2) }
         }
         .frame(maxWidth: .infinity, minHeight: 50, alignment: .topLeading).padding(8)
@@ -238,14 +264,16 @@ struct SourceBox: View {
         Button(L("Refresh")) { m.refreshClipboard() }.help(L("Reads the clipboard again"))
       case .file:
         Group {
-          if m.files.isEmpty { Text(L("Drop a file here (.docx .md .txt .pdf) or choose one.")).foregroundStyle(.secondary) }
+          if m.files.isEmpty { Text(L("Drop a file here (.docx .md .txt .pdf or an image) or choose one.")).foregroundStyle(.secondary) }
           else {
             VStack(alignment: .leading, spacing: 2) {
               ForEach(m.files, id: \.self) { u in
                 Text(u.lastPathComponent).fontWeight(.medium)
                 Text(u.deletingLastPathComponent().path).font(.system(size: 11)).foregroundStyle(Color.brown)
               }
-              if !m.sample.isEmpty { Text(m.sample).lineLimit(2).foregroundStyle(.secondary).padding(.top, 4) }
+              if m.ocrLoading { ProgressView().controlSize(.small).padding(.top, 4) }
+              else if !m.sample.isEmpty { Text(m.sample).lineLimit(2).foregroundStyle(.secondary).padding(.top, 4) }
+              else if m.files.first.map(isImage) == true { Text(L("No text found in the image.")).foregroundStyle(.orange).padding(.top, 4) }
             }
           }
         }
@@ -263,7 +291,7 @@ struct SourceBox: View {
   func choose() {
     let p = NSOpenPanel()
     p.allowsMultipleSelection = true
-    p.allowedContentTypes = ["md", "markdown", "txt", "docx", "pdf"].compactMap { UTType(filenameExtension: $0) }
+    p.allowedContentTypes = sourceExts.compactMap { UTType(filenameExtension: $0) }
     if p.runModal() == .OK { m.files = p.urls; m.kind = .file }
   }
 }
@@ -357,7 +385,8 @@ struct ProgressPane: View {
       if !m.ytURL.isEmpty {
         StepRow(title: L("Getting the captions from YouTube"), state: w.stage.isEmpty || w.stage == "captions" ? .active : .done)
         if m.yt?.captions == "auto" && m.punctuate, let e = m.punctuationEngine {
-          StepRow(title: LF("Fixing punctuation · %@", e), state: w.stage == "punctuate" ? .active : (["", "captions"].contains(w.stage) ? .waiting : .done),
+          StepRow(title: w.punctSkipped ? L("Punctuation: YouTube had already punctuated the captions; skipped") : LF("Fixing punctuation · %@", e),
+                  state: w.punctSkipped ? .done : (w.stage == "punctuate" ? .active : (["", "captions"].contains(w.stage) ? .waiting : .done)),
                   detail: w.punctTotal > 0 ? "\(w.punctDone)/\(w.punctTotal)" : "")
         }
       }

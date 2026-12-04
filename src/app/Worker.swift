@@ -18,11 +18,12 @@ final class Worker: ObservableObject {
   @Published var seconds = 0.0
   @Published var punctDone = 0
   @Published var punctTotal = 0
+  @Published var punctSkipped = false          // YouTube had already punctuated the captions
   private var proc: Process?
   private var buffer = Data()
 
   func start(python: String, arguments: [String], targets: [String]) {
-    phase = .running; stage = ""; punctDone = 0; punctTotal = 0; warnings = []; error = ""; resultHTML = ""; resultFolder = ""; report = [:]
+    phase = .running; stage = ""; punctDone = 0; punctTotal = 0; punctSkipped = false; warnings = []; error = ""; resultHTML = ""; resultFolder = ""; report = [:]
     langOrder = targets; langs = Dictionary(uniqueKeysWithValues: targets.map { ($0, LangProgress(id: $0)) })
     buffer = Data()
     let p = Process()
@@ -78,6 +79,7 @@ final class Worker: ObservableObject {
     switch e["event"] as? String {
     case "progress":
       stage = e["stage"] as? String ?? stage
+      if stage == "punctuate" && e["skipped"] != nil { punctSkipped = true }
       if stage == "punctuate" { punctDone = e["done"] as? Int ?? punctDone; punctTotal = e["total"] as? Int ?? punctTotal }
       if stage == "translate", let l = e["lang"] as? String {
         var p = langs[l] ?? LangProgress(id: l)

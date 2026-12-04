@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""punctuate.py - punctuation and capitals for automatic YouTube captions before translation (ONERI-25 B).
+"""punctuate.py - punctuation and capitals for automatic YouTube captions before translation.
 
 The chosen translation engine does it when it is Claude or Groq; Apple Intelligence (on this Mac, bin/apple-text
 punctuate) when the engine is Apple or Claude/Groq fail; else the captions stay as they are.
@@ -134,6 +134,7 @@ def punctuate(paras, lang, engine, emit=lambda e: None, claude_host=None):
     ends = sum(len(re.findall(r"[.!?…](?:\s|$)", p)) for p in paras)
     if words and ends * 100 >= words * 3:      # YouTube already punctuates (03.12.2026: Turkish auto captions, 12 per 100 words)
         report["skipped"] = "already punctuated"
+        emit({"event": "progress", "stage": "punctuate", "skipped": "already punctuated"})
         return paras, report
     for name in names:
         eng = make(name, claude_host)

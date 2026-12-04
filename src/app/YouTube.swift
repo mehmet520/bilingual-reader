@@ -1,4 +1,4 @@
-// YouTube.swift - a YouTube link as the source (ONERI-25 B): recognise the link, read the video's facts with
+// YouTube.swift - a YouTube link as the source: recognise the link, read the video's facts with
 // youtube_source.py info (title, duration, caption type; about 3-6 s), show them in the source box with the
 // "Fix punctuation first" choice. The worker gets the link and --punctuate on|off.
 import SwiftUI

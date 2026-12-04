@@ -1,0 +1,48 @@
+// Images.swift - images as the source: png jpg heic tiff webp files and an image in the clipboard (a screenshot taken
+// with Control Shift Command 4). The text is read with bin/apple-text ocr (Apple Vision); the window uses it for the
+// preview and the language, the worker reads the image again and builds paragraphs.
+import AppKit
+
+let imageExts: Set<String> = ["png", "jpg", "jpeg", "heic", "heif", "tif", "tiff", "webp"]
+let sourceExts: [String] = ["md", "markdown", "txt", "text", "docx", "pdf"] + imageExts.sorted()
+
+func isImage(_ u: URL) -> Bool { imageExts.contains(u.pathExtension.lowercased()) }
+
+extension Model {
+  var appleText: String { (store.workerScript as NSString).deletingLastPathComponent + "/bin/apple-text" }
+
+  /// Text of an image for the preview; "" while it is being read (analyse() runs again when it is ready).
+  func ocrText(_ u: URL) -> String {
+    if let t = ocrCache[u.path] { return t }
+    if ocrBusy.contains(u.path) { return "" }
+    ocrBusy.insert(u.path); ocrLoading = true
+    let tool = appleText, path = u.path
+    DispatchQueue.global().async {
+      let p = Process(); let o = Pipe(); p.standardOutput = o; p.standardError = Pipe()
+      p.executableURL = URL(fileURLWithPath: tool); p.arguments = ["ocr", path]
+      var text = ""
+      if (try? p.run()) != nil {
+        let d = o.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
+        if let j = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any], let lines = j["lines"] as? [[String: Any]] {
+          text = lines.compactMap { $0["t"] as? String }.joined(separator: "\n")
+        }
+      }
+      DispatchQueue.main.async {
+        self.ocrCache[path] = text; self.ocrBusy.remove(path); self.ocrLoading = !self.ocrBusy.isEmpty
+        self.analyse()
+      }
+    }
+    return ""
+  }
+
+  /// An image in the clipboard (and no text) is kept as a temporary PNG; written again only when the clipboard changed.
+  func takeClipboardImage(_ pb: NSPasteboard) -> Bool {
+    if pb.changeCount == clipChange, clipImage != nil { return true }
+    guard let img = NSImage(pasteboard: pb), let tiff = img.tiffRepresentation,
+          let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { clipImage = nil; return false }
+    let u = FileManager.default.temporaryDirectory.appendingPathComponent("okuma-clip-\(pb.changeCount).png")
+    guard (try? png.write(to: u)) != nil else { clipImage = nil; return false }
+    clipImage = u; clipChange = pb.changeCount
+    return true
+  }
+}

@@ -1,6 +1,6 @@
 #!/Users/myilm/Agent-Works/00_Ortak/python3
 # -*- coding: utf-8 -*-
-"""youtube_source.py - a YouTube link as the source of a reading file (ONERI-25, 03.12.2026).
+"""youtube_source.py - a YouTube link as the source of a reading file (03.12.2026).
 
   youtube_source.py info URL     -> JSON for the window: title, duration, lang, captions (manual | auto | none), key
   fetch(url, lang=None)          -> (title, paragraphs, info dict) for make_reader.py

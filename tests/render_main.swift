@@ -47,13 +47,33 @@ UserDefaults.standard.set("audio", forKey: "settingsTab")
 for dark in [false, true] { shot(SettingsView(), "6-settings-audio", dark: dark, size: NSSize(width: 680, height: 820)) }
 w.phase = .idle; m.targets = ["tr", "es"]; m.audio = "mac"; m.audioOff = ["es"]
 for dark in [false, true] { shot(MainView(m: m, w: w), "7-form-mac-voice", dark: dark, size: NSSize(width: 720, height: 760)) }
-// YouTube link (ONERI-25 B): real video facts from youtube_source.py info (network), Apple engine -> Apple Intelligence
+// YouTube link: real video facts from youtube_source.py info (network), Apple engine -> Apple Intelligence
 m.audio = "none"; m.targets = ["de"]; m.engine = "apple"; m.kind = .text; m.typed = "https://www.youtube.com/watch?v=GB_ZIlKsHSs"
 let until2 = Date(timeIntervalSinceNow: 40)
 while m.yt == nil && m.ytError.isEmpty && Date() < until2 { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2)) }
 for dark in [false, true] { shot(MainView(m: m, w: w), "8-form-youtube", dark: dark, size: NSSize(width: 720, height: 760)) }
 w.phase = .running; w.stage = "punctuate"; w.punctDone = 5; w.punctTotal = 12; w.langOrder = ["de"]; w.langs = ["de": LangProgress(id: "de")]
 for dark in [false, true] { shot(MainView(m: m, w: w), "9-progress-youtube", dark: dark, size: NSSize(width: 720, height: 560)) }
+// Image source: a drawn Spanish page as a file, then the same image as the clipboard image (text read with bin/apple-text ocr)
+let imgURL = FileManager.default.temporaryDirectory.appendingPathComponent("render-ocr-\(getpid()).png")
+do {
+  let im = NSImage(size: NSSize(width: 1200, height: 500)); im.lockFocus()
+  NSColor.white.setFill(); NSRect(x: 0, y: 0, width: 1200, height: 500).fill()
+  ("Cómo escribir una carta" as NSString).draw(at: NSPoint(x: 50, y: 400), withAttributes: [.font: NSFont.boldSystemFont(ofSize: 44)])
+  ("La carta de presentación debe ser breve y clara.\nAl final, revisa la ortografía." as NSString).draw(in: NSRect(x: 50, y: 150, width: 1100, height: 200), withAttributes: [.font: NSFont.systemFont(ofSize: 30)])
+  im.unlockFocus()
+  try? NSBitmapImageRep(data: im.tiffRepresentation!)!.representation(using: .png, properties: [:])!.write(to: imgURL)
+}
+w.phase = .idle; m.typed = ""; m.ytURL = ""; m.yt = nil; m.engine = "groq"; m.manualLang = "auto"; m.targets = []
+m.files = [imgURL]; m.kind = .file
+let until3 = Date(timeIntervalSinceNow: 30)
+while m.sample.isEmpty && Date() < until3 { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2)) }
+for dark in [false, true] { shot(MainView(m: m, w: w), "10-form-image", dark: dark, size: NSSize(width: 720, height: 640)) }
+m.kind = .clipboard                                  // earlier views read the real clipboard on this change
+RunLoop.main.run(until: Date(timeIntervalSinceNow: 1))
+m.clipImage = imgURL; m.clip = ""; m.analyse()   // then the clipboard image, without touching the user's clipboard
+for dark in [false, true] { shot(MainView(m: m, w: w), "11-form-clipboard-image", dark: dark, size: NSSize(width: 720, height: 640)) }
+try? FileManager.default.removeItem(at: imgURL)
 UserDefaults.standard.set("general", forKey: "settingsTab")
 print("ok \(outDir)")
 exit(0)

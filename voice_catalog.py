@@ -6,7 +6,7 @@
   voice_catalog.py play de "Anna (Premium)"      plays a sample sentence (Mac voice, `say`)
   voice_catalog.py play de de-DE-ChristophNeural    plays a sample sentence (Microsoft, edge-tts, online)
 
-Secim kurallari html-okuma-dosyasi skill'inin reader_audio.py'sindedir (kullanici karari 29.10.2026, ÖNERİ-230): Microsoft'ta
+Secim kurallari html-okuma-dosyasi skill'inin reader_audio.py'sindedir (kullanici karari 29.10.2026): Microsoft'ta
 dilin erkek sesi (EDGE_VOICE), olmazsa kadin sesi (EDGE_ALT), olmazsa Mac; Mac'te yalniz Premium/Enhanced, once erkek. Burada
 yalniz okunur, tekrarlanmaz: Auto'nun gosterdigi ses okuma dosyasini ureten kodun sectigi sestir.
 """

@@ -19,7 +19,7 @@ dosyası biçimine sokar ve onu **değiştirmeden çağırır**. Görevin kaydı
 | Karar | Ayrıntı |
 |---|---|
 | Kısa yol | ⌃⌥⇧R (Control Option Shift R) |
-| Seçili metin | Seçili metin de okuma dosyası olur; kısa yol ⌃⌥⇧T (Control Option Shift T). Aynı kısa yol (ÖNERİ-5 A) Finder'da dosya hizmetini durdurdu, 02.12.2026'da ayrıldı |
+| Seçili metin | Seçili metin de okuma dosyası olur; kısa yol ⌃⌥⇧T (Control Option Shift T). Aynı kısa yol Finder'da dosya hizmetini durdurdu, 02.12.2026'da ayrıldı |
 | Eski betikler değişmez | `build_reader.py`, `reader_page.py`, `icerik-cikarma` araçları yalnız çağrılır. `reader_page.py`'de tek dilli dosyaya özgü hata bulunursa önce kullanıcıya bildirilir (`DURUM.md` bölüm 5) |
 | Metin çıkarma | `.md`, `.txt` olduğu gibi; `.docx` başlık ve listeleriyle; `.pdf` metin katmanı, yoksa OCR; yeni OCR aracı yazılmaz |
 | Dil | Kendiliğinden bulunur (tr, de, en, es, nl) |
@@ -69,6 +69,11 @@ Hizmetler → **Seçili metinden okuma dosyası yap**. Çıktı `~/Downloads/<ad
 motor (Claude, Groq) ya da Apple Intelligence düzeltir (`punctuate.py`); sözcükler değişmez, model bir sözcüğü değiştirirse
 o sözcük altyazıdaki hâliyle kalır. YouTube altyazıyı zaten noktalamışsa (100 sözcükte en az 3 cümle sonu) bu adım atlanır.
 Kopyalanan transkript metni (zaman damgalı) da tanınır, zamanlar atılır.
+
+**Resim:** `.png .jpg .heic .tiff .webp` da kaynak olur (Dosya sekmesi, bırakma, Finder). ⌃⇧⌘4 ile panoya alınan ekran
+resmi Pano sekmesine gelir; ad ilk satırdan. Metin Apple Vision ile bu Mac'te okunur (`bin/apple-text ocr`; Latin dilleri ve
+Arapça iki ayrı geçişte, satır kendi yazısının geçişinden alınır). Satırlar boşluğa, punto değişimine ve yazıya göre paragraf
+olur. Uygulama penceresinin ekran resminde menü ve düğme yazıları da metne girer; yalnız metin bölgesini seçin.
 
 **Sürükle-bırak:** Pencereye dosya, link, düz metin ya da tarayıcıdaki bir video bırakılabilir; metin ve link Metin
 sekmesine yazılır (oradaki metnin yerine geçer).
@@ -201,6 +206,7 @@ bilgi olarak yazar.
 | `install.sh` | kur / `--uninstall`; iki Hızlı İşlem (dosya, seçili metin) |
 | `Okuma-Dosyasi.workflow.sablon` | Automator iskeleti (`33_Markdown-Donustur`'dan kopya; `install.sh` ilk kurulumda üretir). Kurulu kopyayı elle düzenlemeyin: `install.sh` yeniden yazar |
 | `test_all.sh` | test takımı |
+| `tests/make_ocr_image.swift` | OCR testleri için başlıklı, iki paragraflı test resmi çizer |
 | `make_samples.sh` | test örneklerini üretir |
 | `single_lang_test.mjs` | tek dilli okuma sayfasının görünmez Edge testi |
 | `gunluk.tsv` | çalışma günlüğü (betik yazar) |

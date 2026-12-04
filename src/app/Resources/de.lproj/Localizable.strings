@@ -27,7 +27,6 @@
 "The clipboard has no text. Copy some text and press Refresh." = "Die Zwischenablage enthält keinen Text. Text kopieren und „Aktualisieren“ drücken.";
 "Refresh" = "Aktualisieren";
 "Reads the clipboard again" = "Liest die Zwischenablage erneut";
-"Drop a file here (.docx .md .txt .pdf) or choose one." = "Datei hierher ziehen (.docx .md .txt .pdf) oder auswählen.";
 "Choose File…" = "Datei auswählen …";
 "Opens a file dialog" = "Öffnet einen Dateidialog";
 "%d words" = "%d Wörter";
@@ -169,3 +168,7 @@
 "Record audio for:" = "Aufnehmen für:";
 "Records %@ audio into the file; without it the browser's voice reads it, but not while the screen is locked" = "Nimmt %@ in die Datei auf; ohne Aufnahme liest die Stimme des Browsers, aber nicht bei gesperrtem Bildschirm";
 "No language chosen: no audio is recorded." = "Keine Sprache gewählt: Es wird kein Ton aufgenommen.";
+"Punctuation: YouTube had already punctuated the captions; skipped" = "Zeichensetzung: YouTube hatte die Untertitel schon mit Satzzeichen versehen; übersprungen";
+"Image in the clipboard; its text is read on this Mac" = "Bild in der Zwischenablage; der Text wird auf diesem Mac gelesen";
+"No text found in the image." = "Im Bild wurde kein Text gefunden.";
+"Drop a file here (.docx .md .txt .pdf or an image) or choose one." = "Datei hierher ziehen (.docx .md .txt .pdf oder ein Bild) oder auswählen.";
