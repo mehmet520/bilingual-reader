@@ -162,7 +162,7 @@ fi
 
 /usr/bin/trash "$T"
 echo "9) kurulamazsa bos klasor kalmaz"
-mkdir -p "$T/k9/fake" "$T/k9/out"; printf 'import sys\nsys.exit(1)\n' > "$T/k9/fake/build_reader.py"; printf '# Baslik\n\nBir iki uc dort bes alti.\n' > "$T/k9/deneme.md"
+mkdir -p "$T/k9/fake" "$T/k9/out"; printf 'import sys\nif __name__ == "__main__":\n    sys.exit(1)\n' > "$T/k9/fake/build_reader.py"; printf '# Baslik\n\nBir iki uc dort bes alti.\n' > "$T/k9/deneme.md"
 "$PY" - "$K" "$T/k9" <<'PY' && gec "build_reader hata verince açılan boş klasör silindi" || kal "boş klasör kaldı"
 import sys, os
 sys.path[:0] = [sys.argv[1], os.path.expanduser("~/.agent-skills/html-okuma-dosyasi/scripts")]; import make_reader as M
@@ -235,6 +235,17 @@ grep -q '^- \[tr\] Erster \*\*wichtiger\*\* Punkt\.$' "$T10/o1/weg/tr.md" && gre
 grep -q '\[tr\] Dr. Müller kam am 3. Oktober zu uns. \[tr\] Er sagte z.B. nichts.' "$T10/o1/weg/tr.md" && gec "cümle bölme: Dr., 3. Oktober, z.B. bölünmedi" || kal "cümle bölme: $(sed -n 3p "$T10/o1/weg/tr.md")"
 "$PY" -c 'import json,sys; m=json.load(open(sys.argv[1])); s=m["settings"]; sys.exit(0 if s["langs"]==["de","tr","en"] and s["report"]["langs"]["tr"]["engines"]=={"mock":8} else 1)' "$T10/o1/weg/meta.json" && gec "meta.json: diller ve motor raporu" || kal "meta.json settings"
 grep -q 'data-v="tr"' "$T10/o1/weg/weg.html" && grep -q 'data-v="en"' "$T10/o1/weg/weg.html" && gec "sayfada üç dil" || kal "sayfada dil sekmeleri yok"
+printf '## Dua\n\nBu dua her sabah okunur ve çok faydalıdır. Das ist ein ganz kurzer deutscher Satz hier. Sonra بسم الله deriz ve بسم الله الرحمن الرحيم yazarız.\n\nاللهم إني أسألك العفو والعافية في الدنيا والآخرة\n\nThis whole paragraph is written in English for testing purposes.\n' > "$T10/karisik.md"
+C "$T10/karisik.md" --hedef "$T10/o3" --source-lang tr >/dev/null
+"$PY" - "$T10/o3/karisik" <<'PY' && gec "karışık kaynak: blok dili (ar, en), paragraf içi Almanca cümle italik, Arapça ibare satır içinde, uzun Arapça kendi satırında" || kal "karışık kaynak işaretleri"
+import json, re, sys
+d = sys.argv[1]; m = json.load(open(d + "/meta.json")); h = open(d + "/karisik.html", encoding="utf-8").read()
+want = {"0-0": {"0": {"s": [["Das ist ein ganz kurzer deutscher Satz hier.", "de"]]}, "1": {"l": "ar"}, "2": {"l": "en"}}}
+ok = (m.get("block_langs") == want and '<p data-p="1" lang="ar">' in h and '<p data-p="2" lang="en">' in h
+      and '<span lang="de" class="ol">Das ist' in h and '<span lang="ar" dir="rtl">بسم الله</span> deriz' in h
+      and '<span lang="ar" dir="rtl" class="arl">بسم الله الرحمن الرحيم</span>' in h and 'id="fsam"' in h and "@font-face" in h)
+sys.exit(0 if ok else 1)
+PY
 out=$(C "$T10/weg.md" --hedef "$T10/o2" --langs tr,en --engine mock --fallback none); grep -q '"mock (cache)": 8' <<<"$(S "$out")" && gec "ikinci üretim önbellekten (motor çağrısı yok)" || kal "önbellek: $(S "$out" | head -c 300)"
 export OKUMA_CACHE=off
 for f in drop merge badjson same; do

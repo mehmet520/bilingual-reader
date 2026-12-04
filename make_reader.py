@@ -356,6 +356,35 @@ def arapca(s):
     return bool(h) and sum(1 for c in h if "\u0600" <= c <= "\u06ff" or "\ufb50" <= c <= "\ufeff") * 2 > len(h)
 
 
+def blok_dilleri(md, dil):
+    """meta.json "block_langs": blocks of the source tab in another language than the tab (l) and sentences in another
+    language inside a paragraph (s), {"<section>-<text>": {"<block>": {"l": "ar", "s": [["sentence", "de"]]}}}. Blocks are
+    counted by the skill's own functions, so the numbers match the page. Arabic is known by its script, the other languages
+    by the same certainty rule as the translation (sure_lang)."""
+    sys.path.insert(0, READER)
+    from build_reader import parse
+    from reader_page import blocks_of
+    import translate_doc as td
+    bloklar = [(f"{si}-{ai}", str(i), b["s"]) for si, sec in enumerate(parse(md)) for ai, art in enumerate(sec[1])
+               for i, b in enumerate(blocks_of("\n".join(art[1]))) if b["t"] != "pre"]
+    cumleler = td.split_sentences([t for _, _, t in bloklar], dil) if bloklar else []
+    items = [{"id": f"b{k}", "t": t} for k, (_, _, t) in enumerate(bloklar)]
+    items += [{"id": f"b{k}s{j}", "t": c} for k, cs in enumerate(cumleler) for j, c in enumerate(cs)]
+    bul = td.detect_langs(items, list(td.ABBREV))
+    sonuc = {}
+    for k, (anahtar, i, t) in enumerate(bloklar):
+        bl = "ar" if arapca(t) else td.sure_lang(t, bul.get(f"b{k}")) or dil
+        e = {"l": bl} if bl != dil else {}
+        if bl != "ar":                                  # the skill marks Arabic-script sentences itself
+            ss = [[c, l] for j, c in enumerate(cumleler[k]) if not arapca(c)
+                  for l in [td.sure_lang(c, bul.get(f"b{k}s{j}"))] if l and l not in (bl, "ar")]
+            if ss and len(cumleler[k]) > 1:
+                e["s"] = ss
+        if e:
+            sonuc.setdefault(anahtar, {})[i] = e
+    return sonuc
+
+
 def resimli_sayfa(pdf, k, satirlar):
     """Metni olan sayfadaki resimlerin yazisi. Sayfada 20.000 pikselden buyuk resim varsa sayfa 300 dpi resme cevrilir ve
     okunur (bin/apple-text ocr); metin katmaninin satirlariyla ustuste gelmeyen satirlar resimden gelmistir ve sayfadaki
@@ -681,6 +710,12 @@ def okuma_dosyasi(kaynak, hedef, dipnot=None, ceviri=None, emit=lambda e: None):
     try:
         meta = {"title": baslik, "name": ad, "source_lang": dil, "origin": "file",
                 "footer": dipnot or "Source file: %s" % os.path.basename(kaynak)}
+        try:
+            bd = blok_dilleri(md, dil)
+        except Exception as e:                          # marks only; without them the page is built as before
+            gunluk("block_langs", repr(e)); bd = {}
+        if bd:
+            meta["block_langs"] = bd
         with open(os.path.join(tmp, "meta.json"), "w", encoding="utf-8") as f:
             f.write(json.dumps(meta, ensure_ascii=False, indent=1) + "\n")
         with open(os.path.join(tmp, dil + ".md"), "w", encoding="utf-8") as f:
@@ -865,7 +900,8 @@ def main(argv):
     if bilinmeyen:
         print("HATA bilinmeyen dil: %s (%s)" % (",".join(bilinmeyen), " ".join(LANGS))); return 2
     cv["engines"] = [cv["engine"]] + [e for e in cv["fallback"].split(",") if e and e != "none" and e != cv["engine"]]
-    ceviri = cv if cv["langs"] or cv["audio"] != "none" or cv["terms"] else None
+    # a chosen source language counts also without translation (the window always sends it)
+    ceviri = cv if cv["langs"] or cv["audio"] != "none" or cv["terms"] or cv.get("source_lang") else None
 
     def emit(e):
         if olay:
