@@ -1,5 +1,5 @@
 // Images.swift - images as the source: png jpg heic tiff webp files and an image in the clipboard (a screenshot taken
-// with Control Shift Command 4). The text is read with bin/apple-text ocr (Apple Vision); the window uses it for the
+// with Control Shift Command 4). The text is read with the icerik-cikarma skill's ocr (Apple Vision); the window uses it for the
 // preview and the language, the worker reads the image again and builds paragraphs.
 import AppKit
 
@@ -9,21 +9,23 @@ let sourceExts: [String] = ["md", "markdown", "txt", "text", "docx", "pdf"] + im
 func isImage(_ u: URL) -> Bool { imageExts.contains(u.pathExtension.lowercased()) }
 
 extension Model {
-  var appleText: String { (store.workerScript as NSString).deletingLastPathComponent + "/bin/apple-text" }
+  /// The shared reader of the icerik-cikarma skill (line reading, Arabic when found); the worker uses the same.
+  var ocrTool: String { NSHomeDirectory() + "/.agent-skills/icerik-cikarma/scripts/ocr" }
 
   /// Text of an image for the preview; "" while it is being read (analyse() runs again when it is ready).
   func ocrText(_ u: URL) -> String {
     if let t = ocrCache[u.path] { return t }
     if ocrBusy.contains(u.path) { return "" }
     ocrBusy.insert(u.path); ocrLoading = true
-    let tool = appleText, path = u.path
+    let tool = ocrTool, path = u.path
     DispatchQueue.global().async {
       let p = Process(); let o = Pipe(); p.standardOutput = o; p.standardError = Pipe()
-      p.executableURL = URL(fileURLWithPath: tool); p.arguments = ["ocr", path]
+      p.executableURL = URL(fileURLWithPath: tool); p.arguments = ["--json", path]
       var text = ""
       if (try? p.run()) != nil {
         let d = o.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
-        if let j = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any], let lines = j["lines"] as? [[String: Any]] {
+        if let j = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any], let pages = j["pages"] as? [[String: Any]],
+           let lines = pages.first?["lines"] as? [[String: Any]] {
           text = lines.compactMap { $0["t"] as? String }.joined(separator: "\n")
         }
       }

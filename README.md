@@ -71,7 +71,7 @@ o sözcük altyazıdaki hâliyle kalır. YouTube altyazıyı zaten noktalamışs
 Kopyalanan transkript metni (zaman damgalı) da tanınır, zamanlar atılır.
 
 **Resim:** `.png .jpg .heic .tiff .webp` da kaynak olur (Dosya sekmesi, bırakma, Finder). ⌃⇧⌘4 ile panoya alınan ekran
-resmi Pano sekmesine gelir; ad ilk satırdan. Metin Apple Vision ile bu Mac'te okunur (`bin/apple-text ocr`; Latin dilleri ve
+resmi Pano sekmesine gelir; ad ilk satırdan. Metin Apple Vision ile bu Mac'te okunur (`icerik-cikarma` skill'inin `ocr` aracı (`--json`); Latin dilleri ve
 Arapça iki ayrı geçişte, satır kendi yazısının geçişinden alınır). Satırlar boşluğa, punto değişimine ve yazıya göre paragraf
 olur. Uygulama penceresinin ekran resminde menü ve düğme yazıları da metne girer; yalnız metin bölgesini seçin.
 

@@ -42,7 +42,7 @@ LANG_TR = {"tr": "Türkçe", "de": "Almanca", "en": "İngilizce", "es": "İspany
 TUR = {".md": "md", ".markdown": "md", ".txt": "txt", ".text": "txt", ".docx": "docx", ".pdf": "pdf",
        ".png": "resim", ".jpg": "resim", ".jpeg": "resim", ".heic": "resim", ".heif": "resim", ".tif": "resim",
        ".tiff": "resim", ".webp": "resim"}
-APPLE_TEXT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bin", "apple-text")
+OCR = os.path.join(SKILLS, "icerik-cikarma", "scripts", "ocr")   # ortak okuyucu: satir okuma + gerekince Arapca, --json
 SESSIZ = os.environ.get("OKUMA_SESSIZ") == "1"
 BASLIK = "Okuma dosyası yap"
 
@@ -323,9 +323,9 @@ def pdf_sayfalari(pdf):
     eksik = [k for k, p in enumerate(sayfalar) if kelime("\n".join(p)) < 5]
     if eksik:
         pdftoppm = arac("pdftoppm")
-        if not (pdftoppm and os.access(APPLE_TEXT, os.X_OK)):
+        if not (pdftoppm and os.access(OCR, os.X_OK)):
             if len(eksik) == len(sayfalar):
-                raise RuntimeError("PDF'te metin katmanı yok ve resim okuyucu bulunamadı (%s)" % APPLE_TEXT)
+                raise RuntimeError("PDF'te metin katmanı yok ve resim okuyucu bulunamadı (%s)" % OCR)
             return sayfalar, 0
         if len(eksik) >= 3:
             bildir("%s: %d sayfa OCR ile okunuyor" % (os.path.basename(pdf), len(eksik)))
@@ -362,7 +362,7 @@ def resimli_sayfa(pdf, k, satirlar):
     yerlerine gore metnin arasina girer. Metin katmani oldugu gibi kalir (yeri -bbox-layout satirlarindan, bosluksuz metin
     eslestirerek: harf aralikli basliklar orada harf harf gelir). 150 dpida resim icindeki kucuk Arapca satirlar hicn gorulmedi, 200 ve 300 dpida okundu (04.12.2026). Resim yoksa ya da resimde yazi yoksa None."""
     pdfimages, pdftoppm = arac("pdfimages"), arac("pdftoppm")
-    if not (pdfimages and pdftoppm and PDFTOTEXT and os.access(APPLE_TEXT, os.X_OK)):
+    if not (pdfimages and pdftoppm and PDFTOTEXT and os.access(OCR, os.X_OK)):
         return None
     no = str(k + 1)
     liste = calistir([pdfimages, "-list", "-f", no, "-l", no, pdf], sure=120).splitlines()[2:]
@@ -380,8 +380,7 @@ def resimli_sayfa(pdf, k, satirlar):
         png = next((os.path.join(tmp, f) for f in os.listdir(tmp) if f.endswith(".jpg")), None)
         if not png:
             return None
-        r = subprocess.run([APPLE_TEXT, "ocr", png], capture_output=True, text=True, timeout=600)
-        okunan = json.loads(r.stdout).get("lines", []) if r.stdout.strip().startswith("{") else []
+        okunan = resim_ocr(png)
     finally:
         subprocess.run(["/usr/bin/trash", tmp], capture_output=True)
     o = 72 / 300                                           # piksel -> punto
@@ -418,16 +417,15 @@ def resimli_sayfa(pdf, k, satirlar):
 
 
 def resim_ocr(yol):
-    if not os.access(APPLE_TEXT, os.X_OK):
-        raise RuntimeError("resim okuyucu bulunamadı (%s)" % APPLE_TEXT)
-    r = subprocess.run([APPLE_TEXT, "ocr", yol], capture_output=True, text=True, timeout=600)
+    """Resmin satirlari (icerik-cikarma `ocr --json`): {"t","x","y","w","h","c","arabic"}, kutular piksel, sol ust."""
+    if not os.access(OCR, os.X_OK):
+        raise RuntimeError("resim okuyucu bulunamadı (%s)" % OCR)
+    r = subprocess.run([OCR, "--json", yol], capture_output=True, text=True, timeout=600)
     try:
         d = json.loads(r.stdout)
     except ValueError:
         raise RuntimeError("resim okunamadı: %s" % (r.stderr or r.stdout)[-200:])
-    if "error" in d:
-        raise RuntimeError("resim okunamadı: %s" % d["error"])
-    return d.get("lines", [])
+    return (d.get("pages") or [{}])[0].get("lines", [])
 
 
 def resim_satirlari(yol):
