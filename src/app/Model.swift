@@ -198,7 +198,8 @@ final class Model: ObservableObject {
           "--fallback", store.fallback.filter { $0 != engine }.joined(separator: ",").isEmpty ? "none" : store.fallback.filter { $0 != engine }.joined(separator: ","),
           "--audio", audioLangs.isEmpty ? "none" : audio, "--claude-host", store.claudeHost]
     if audio != "none" && audioLangs.count < jobLangs.count && !audioLangs.isEmpty { a += ["--audio-langs", audioLangs.joined(separator: ",")] }
-    if manualLang != "auto" { a += ["--source-lang", manualLang] }
+    // the language shown in the window, also when detected: the worker reads pictures too and could decide otherwise
+    if !source.isEmpty { a += ["--source-lang", source] }
     if hasPDF && !pictureText { a.append("--no-picture-text") }
     if terms && termsAvailable { a.append("--terms") }
     let chosen = audio == "microsoft" ? store.msVoices : store.macVoices   // Auto: no --voice, reader_audio.py decides
