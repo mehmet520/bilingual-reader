@@ -264,6 +264,10 @@ printf 'Bugün hava çok güzel. Yarın denize gideceğiz.\n' > "$T10/ses.txt"
 C "$T10/ses.txt" --hedef "$T10/s1" --langs de --engine mock --fallback none --audio mac --audio-langs tr >/dev/null
 h=$(ls "$T10"/s1/*/*.html 2>/dev/null | head -1); a=$(grep -o 'id="aud-[a-z]*"' "$h" 2>/dev/null | tr '\n' ' ')
 [ "$a" = 'id="aud-tr" ' ] && pass "--audio-langs tr: only Turkish audio embedded" || fail "--audio-langs: $a"
+printf 'Bugün hava çok güzel ve biz dışarıda kalıyoruz.\n\nاللهم إني أسألك العفو والعافية في الدنيا والآخرة\n' > "$T10/ses2.txt"
+C "$T10/ses2.txt" --hedef "$T10/s1b" --source-lang tr --langs de --engine mock --fallback none --audio microsoft --audio-langs tr >/dev/null
+h=$(ls "$T10"/s1b/*/*.html 2>/dev/null | head -1); a=$(grep -o 'id="aud-[a-z]*"' "$h" 2>/dev/null | sort | tr '\n' ' ')
+[ "$a" = 'id="aud-ar" id="aud-tr" ' ] && pass "recorded tab: an Arabic paragraph in the Turkish tab is recorded with an Arabic voice, German tab not recorded (online)" || fail "audio by sentence language: $a"
 printf 'Bugün hava çok güzel. Yarın denize gideceğiz.\n' > "$T10/sira.txt"
 C "$T10/sira.txt" --hedef "$T10/s2" --langs ar,en,de --engine mock --fallback none >/dev/null
 s=$(grep -o 'data-v="[a-z]*"' "$T10"/s2/*/*.html 2>/dev/null | head -4 | cut -d'"' -f2 | tr '\n' ' ')
