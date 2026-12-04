@@ -29,6 +29,7 @@ final class Model: ObservableObject {
   @Published var ytLoading = false
   @Published var ytError = ""
   @Published var punctuate = true
+  @Published var pictureText = true            // PDF: also read text in pictures on pages that have text
   @Published var clipImage: URL?               // image in the clipboard, saved as a temporary PNG
   @Published var ocrLoading = false
   var clipChange = -1
@@ -40,6 +41,7 @@ final class Model: ObservableObject {
     let c = store.last
     engine = c.engine; audio = c.audio; terms = c.terms; output = c.output; targets = c.targets
     punctuate = c.punctuate ?? true
+    pictureText = c.pictureText ?? true
     audioOff = Set(c.audioOff ?? [])
     groqKey = Keychain.hasKey(service: store.groqKeychainService)
     refreshClipboard()
@@ -57,6 +59,7 @@ final class Model: ObservableObject {
     }
   }
   var canStart: Bool { hasInput && !source.isEmpty }
+  var hasPDF: Bool { kind == .file && files.contains { $0.pathExtension.lowercased() == "pdf" } }
   var hasSourceFolder: Bool { kind == .file && !files.isEmpty }
 
   func refreshClipboard() {
@@ -196,6 +199,7 @@ final class Model: ObservableObject {
           "--audio", audioLangs.isEmpty ? "none" : audio, "--claude-host", store.claudeHost]
     if audio != "none" && audioLangs.count < jobLangs.count && !audioLangs.isEmpty { a += ["--audio-langs", audioLangs.joined(separator: ",")] }
     if manualLang != "auto" { a += ["--source-lang", manualLang] }
+    if hasPDF && !pictureText { a.append("--no-picture-text") }
     if terms && termsAvailable { a.append("--terms") }
     let chosen = audio == "microsoft" ? store.msVoices : store.macVoices   // Auto: no --voice, reader_audio.py decides
     if audio != "none" { for l in [source] + targets { if let v = chosen[l], !v.isEmpty { a += ["--voice", "\(l)=\(v)"] } } }
@@ -210,7 +214,7 @@ final class Model: ObservableObject {
 
   func remember() {
     let c = Choices(targets: targets, engine: engine, audio: audio, terms: terms, output: output, punctuate: punctuate,
-                    audioOff: audioOff.sorted())
+                    pictureText: pictureText, audioOff: audioOff.sorted())
     store.last = c
     if makeDefault { store.defaults = c }
     if output != "source" && output != "downloads" { store.rememberFolder(output) }

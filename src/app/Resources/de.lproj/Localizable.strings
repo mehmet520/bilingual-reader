@@ -175,3 +175,5 @@
 "Removes the file from this list; the file itself stays" = "Entfernt die Datei aus dieser Liste; die Datei selbst bleibt";
 "Clear All" = "Alle entfernen";
 "Removes all files from this list; the files themselves stay" = "Entfernt alle Dateien aus dieser Liste; die Dateien selbst bleiben";
+"Read text in pictures" = "Text in Bildern lesen";
+"Also reads text inside pictures on PDF pages that have text, e.g. lines printed as images. Turn off for magazines with many photos: faster, and no text from signs or logos. Scanned pages are always read." = "Liest auch Text in Bildern auf PDF-Seiten mit Text, z. B. als Bild gedruckte Zeilen. Für Zeitschriften mit vielen Fotos ausschalten: schneller, kein Text von Schildern oder Logos. Gescannte Seiten werden immer gelesen.";

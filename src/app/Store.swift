@@ -18,6 +18,7 @@ struct Choices: Codable, Equatable {
   var terms = false
   var output = "source"       // source | downloads | <absolute folder>
   var punctuate: Bool?        // YouTube automatic captions: fix punctuation first (nil = yes)
+  var pictureText: Bool?      // PDF: read text in pictures on pages with text (nil = yes)
   var audioOff: [String]?     // languages without recorded audio (nil = every language gets audio)
 }
 

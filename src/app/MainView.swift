@@ -287,6 +287,10 @@ struct SourceBox: View {
         }
         .frame(maxWidth: .infinity, minHeight: 50, alignment: .topLeading).padding(8)
         .background(RoundedRectangle(cornerRadius: 6).fill(.quaternary.opacity(0.5)))
+        if m.hasPDF {
+          Toggle(L("Read text in pictures"), isOn: $m.pictureText)
+            .help(L("Also reads text inside pictures on PDF pages that have text, e.g. lines printed as images. Turn off for magazines with many photos: faster, and no text from signs or logos. Scanned pages are always read."))
+        }
         HStack {
           Button(L("Choose File…")) { choose() }.help(L("Opens a file dialog"))
           if m.files.count > 1 {

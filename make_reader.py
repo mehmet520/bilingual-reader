@@ -34,7 +34,9 @@ WORK = os.path.dirname(os.path.abspath(__file__))
 PY = "/Users/myilm/Agent-Works/00_Ortak/python3"
 SKILLS = os.path.join(HOME, ".agent-skills")
 READER = os.path.join(SKILLS, "html-okuma-dosyasi", "scripts")
-OCR = os.path.join(SKILLS, "icerik-cikarma", "scripts", "ocr")
+# Sayfa resmi JPEG: 300 dpi PNG taranmis bir sayfada 3,0 sn, JPEG 0,31 sn; okunan satirlar ayni (04.12.2026)
+JPEG = ["-jpeg", "-jpegopt", "quality=92"]
+RESIM_YAZISI = True          # --no-picture-text: metni olan PDF sayfalarindaki resimlere bakilmaz (dergi gibi fotografli belge)
 LANGS = ("tr", "de", "en", "es", "nl", "ar")
 LANG_TR = {"tr": "Türkçe", "de": "Almanca", "en": "İngilizce", "es": "İspanyolca", "nl": "Hollandaca", "ar": "Arapça"}
 TUR = {".md": "md", ".markdown": "md", ".txt": "txt", ".text": "txt", ".docx": "docx", ".pdf": "pdf",
@@ -308,8 +310,11 @@ SAYFA_NO = re.compile(r"(?i)^\s*(\d{1,4}|[-–]\s*\d{1,4}\s*[-–]|(seite|page|s
 
 
 def pdf_sayfalari(pdf):
-    """Her sayfanin satirlari. Metin katmani once (pdftotext); metni olmayan sayfa varsa belge OCR'lanir
-    (icerik-cikarma `ocr`, Apple Vision tr/de/en) ve o sayfalarin OCR metni alinir. Dondurur (sayfalar, ocr_sayisi)."""
+    """Her sayfanin satirlari. Metin katmani once (pdftotext). Metni olmayan sayfa (tarama) 300 dpi resme cevrilip
+    bin/apple-text ocr ile okunur (Latin dilleri ve gerekirse Arapca); yalniz satirlar alinir, paragraflari pdf_md'nin
+    metin katmani icin denenmis kurallari kurar (resim kaynaginin bosluk kurali tarama ornekte basligi ve paragraflari
+    birlestirdi, 04.12.2026). Metni olan sayfadaki resimler RESIM_YAZISI aciksa resimli_sayfa ile.
+    Dondurur (sayfalar, okunan sayfa sayisi)."""
     if not PDFTOTEXT:
         raise RuntimeError("pdftotext kurulu değil (brew install poppler)")
     n = sayfa_sayisi(pdf)
@@ -317,20 +322,25 @@ def pdf_sayfalari(pdf):
     sayfalar = [p.split("\n") for p in ham][: max(n, 1)] if n else [p.split("\n") for p in ham if p.strip()]
     eksik = [k for k, p in enumerate(sayfalar) if kelime("\n".join(p)) < 5]
     if eksik:
-        if not os.access(OCR, os.X_OK):
+        pdftoppm = arac("pdftoppm")
+        if not (pdftoppm and os.access(APPLE_TEXT, os.X_OK)):
             if len(eksik) == len(sayfalar):
-                raise RuntimeError("PDF'te metin katmanı yok ve OCR aracı bulunamadı (%s)" % OCR)
+                raise RuntimeError("PDF'te metin katmanı yok ve resim okuyucu bulunamadı (%s)" % APPLE_TEXT)
             return sayfalar, 0
         if len(eksik) >= 3:
             bildir("%s: %d sayfa OCR ile okunuyor" % (os.path.basename(pdf), len(eksik)))
-        ocr = calistir([OCR, pdf, str(max(n, len(sayfalar)))], sure=6 * 3600)
-        parca = re.split(r"^--- sayfa (\d+) ---$", ocr, flags=re.M)
-        ocr_s = {int(parca[k]) - 1: parca[k + 1].strip("\n").split("\n") for k in range(1, len(parca) - 1, 2)}
-        for k in eksik:
-            if k in ocr_s:
-                sayfalar[k] = ocr_s[k]
+        tmp = tempfile.mkdtemp(prefix="okuma-tarama-")
+        try:
+            for k in eksik:
+                no = str(k + 1)
+                calistir([pdftoppm, "-r", "300", "-f", no, "-l", no] + JPEG + [pdf, os.path.join(tmp, "s%s" % no)], sure=300)
+                png = next((os.path.join(tmp, f) for f in os.listdir(tmp) if f.startswith("s%s-" % no)), None)
+                if png:
+                    sayfalar[k] = resim_satirlari(png)
+        finally:
+            subprocess.run(["/usr/bin/trash", tmp], capture_output=True)
     resimli = 0
-    for k in range(len(sayfalar)):
+    for k in range(len(sayfalar) if RESIM_YAZISI else 0):
         if k not in eksik:
             try:
                 yeni = resimli_sayfa(pdf, k, sayfalar[k])
@@ -366,8 +376,8 @@ def resimli_sayfa(pdf, k, satirlar):
                         re.sub(r"[\W_]+", "", html.unescape("".join(kelimeler)))))
     tmp = tempfile.mkdtemp(prefix="okuma-sayfa-")
     try:
-        calistir([pdftoppm, "-r", "300", "-f", no, "-l", no, "-png", pdf, os.path.join(tmp, "s")], sure=300)
-        png = next((os.path.join(tmp, f) for f in os.listdir(tmp) if f.endswith(".png")), None)
+        calistir([pdftoppm, "-r", "300", "-f", no, "-l", no] + JPEG + [pdf, os.path.join(tmp, "s")], sure=300)
+        png = next((os.path.join(tmp, f) for f in os.listdir(tmp) if f.endswith(".jpg")), None)
         if not png:
             return None
         r = subprocess.run([APPLE_TEXT, "ocr", png], capture_output=True, text=True, timeout=600)
@@ -407,11 +417,7 @@ def resimli_sayfa(pdf, k, satirlar):
     return out
 
 
-def resim_paragraflar(yol):
-    """Resimdeki metin (bin/apple-text ocr: Apple Vision, Latin dilleri ve Arapca ayri gecis). Satirlar yukaridan asagi;
-    aradaki bosluk satir yuksekliginin 0,9 katindan buyukse, punto belirgin degisirse (baslik) ya da yazi (Arapca/Latin)
-    degisirse yeni paragraf. Satir sonu
-    tirelemesi (Ver- / wendung) birlestirilir."""
+def resim_ocr(yol):
     if not os.access(APPLE_TEXT, os.X_OK):
         raise RuntimeError("resim okuyucu bulunamadı (%s)" % APPLE_TEXT)
     r = subprocess.run([APPLE_TEXT, "ocr", yol], capture_output=True, text=True, timeout=600)
@@ -421,7 +427,20 @@ def resim_paragraflar(yol):
         raise RuntimeError("resim okunamadı: %s" % (r.stderr or r.stdout)[-200:])
     if "error" in d:
         raise RuntimeError("resim okunamadı: %s" % d["error"])
-    satirlar = d.get("lines", [])
+    return d.get("lines", [])
+
+
+def resim_satirlari(yol):
+    """Taranmis sayfanin satirlari, yukaridan asagi (dusuk guvenli Latin satir atilir: imza, muhur)."""
+    return [s["t"].strip() for s in resim_ocr(yol) if s["arabic"] or s.get("c", 1) >= 0.5]
+
+
+def resim_paragraflar(yol):
+    """Resimdeki metin (bin/apple-text ocr: Apple Vision, Latin dilleri ve Arapca ayri gecis). Satirlar yukaridan asagi;
+    aradaki bosluk satir yuksekliginin 0,9 katindan buyukse, punto belirgin degisirse (baslik) ya da yazi (Arapca/Latin)
+    degisirse yeni paragraf. Satir sonu
+    tirelemesi (Ver- / wendung) birlestirilir."""
+    satirlar = resim_ocr(yol)
     if not satirlar:
         return []
     yuks = sorted(s["h"] for s in satirlar)[len(satirlar) // 2]
@@ -429,6 +448,7 @@ def resim_paragraflar(yol):
     for s in satirlar:
         m = s["t"].strip()
         yeni = (onceki is None or s["arabic"] != onceki["arabic"] or s["y"] - (onceki["y"] + onceki["h"]) > 0.9 * yuks
+                or s["y"] < onceki["y"] - 0.5 * yuks                                  # yukari sicradi: yeni sutun ya da blok
                 or (s["h"] > 1.35 * yuks) != (onceki["h"] > 1.35 * yuks))      # baslik (ortancadan iri) basladi ya da bitti
         if yeni:
             if cur:
@@ -828,6 +848,9 @@ def main(argv):
             js = True
         elif a == "--metin":
             metin = True
+        elif a == "--no-picture-text":
+            global RESIM_YAZISI
+            RESIM_YAZISI = False
         elif a == "--pano-resim":
             metin = "resim"
         elif a in ("-h", "--help"):

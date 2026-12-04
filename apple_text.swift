@@ -10,7 +10,8 @@
 //     Latin line covers (at 150 and 250 dpi Arabic lines came back neither as text nor as low-confidence lines); Arabic
 //     lines are taken from that pass. One pass for both spoils one of them; the Arabic pass took 8.5 s on a narrow German
 //     screenshot (measured 04.12.2026).
-//     Boxes in pixels, origin top left; png jpg heic tiff webp.
+//     Lines in Vision's reading order (by height when Arabic lines are merged in). Boxes in pixels, origin top left;
+//     png jpg heic tiff webp.
 // Errors: {"error":"..."} on stdout, exit 1. Build: swiftc -O -target arm64-apple-macos26.0 apple_text.swift -o bin/apple-text
 import Foundation
 import NaturalLanguage
@@ -114,7 +115,9 @@ case "ocr":
   let arabic = latinAll.contains { $0.c < 0.5 } || uncoveredText() ? pass(["ar-SA"]).filter { $0.arabic } : []
   let latin = latinAll.filter { l in !l.arabic && !arabic.contains { overlaps($0, l) } }
   struct OcrOut: Codable { let width: Double; let height: Double; let lines: [Line] }
-  out(OcrOut(width: W, height: H, lines: (arabic + latin).sorted { ($0.y, $0.x) < ($1.y, $1.x) }))
+  // Vision's own order keeps columns and blocks together (a form: logo block, then address); sorting by height mixed the
+  // columns (measured 04.12.2026). Only when Arabic lines join are both passes merged by height.
+  out(OcrOut(width: W, height: H, lines: arabic.isEmpty ? latin : (arabic + latin).sorted { ($0.y, $0.x) < ($1.y, $1.x) }))
 case "voices":
   for v in AVSpeechSynthesisVoice.speechVoices() {
     print("\(v.name)\t\(v.gender == .male ? "male" : v.gender == .female ? "female" : "unspecified")")
