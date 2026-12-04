@@ -172,3 +172,6 @@
 "Image in the clipboard; its text is read on this Mac" = "Bild in der Zwischenablage; der Text wird auf diesem Mac gelesen";
 "No text found in the image." = "Im Bild wurde kein Text gefunden.";
 "Drop a file here (.docx .md .txt .pdf or an image) or choose one." = "Datei hierher ziehen (.docx .md .txt .pdf oder ein Bild) oder auswählen.";
+"Removes the file from this list; the file itself stays" = "Entfernt die Datei aus dieser Liste; die Datei selbst bleibt";
+"Clear All" = "Alle entfernen";
+"Removes all files from this list; the files themselves stay" = "Entfernt alle Dateien aus dieser Liste; die Dateien selbst bleiben";

@@ -268,8 +268,16 @@ struct SourceBox: View {
           else {
             VStack(alignment: .leading, spacing: 2) {
               ForEach(m.files, id: \.self) { u in
-                Text(u.lastPathComponent).fontWeight(.medium)
-                Text(u.deletingLastPathComponent().path).font(.system(size: 11)).foregroundStyle(Color.brown)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                  VStack(alignment: .leading, spacing: 1) {
+                    Text(u.lastPathComponent).fontWeight(.medium)
+                    Text(u.deletingLastPathComponent().path).font(.system(size: 11)).foregroundStyle(Color.brown)
+                  }
+                  Spacer()
+                  Button { m.files.removeAll { $0 == u } } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.borderless).foregroundStyle(.secondary)
+                    .help(L("Removes the file from this list; the file itself stays"))
+                }
               }
               if m.ocrLoading { ProgressView().controlSize(.small).padding(.top, 4) }
               else if !m.sample.isEmpty { Text(m.sample).lineLimit(2).foregroundStyle(.secondary).padding(.top, 4) }
@@ -279,7 +287,12 @@ struct SourceBox: View {
         }
         .frame(maxWidth: .infinity, minHeight: 50, alignment: .topLeading).padding(8)
         .background(RoundedRectangle(cornerRadius: 6).fill(.quaternary.opacity(0.5)))
-        Button(L("Choose File…")) { choose() }.help(L("Opens a file dialog"))
+        HStack {
+          Button(L("Choose File…")) { choose() }.help(L("Opens a file dialog"))
+          if m.files.count > 1 {
+            Button(L("Clear All")) { m.files = [] }.help(L("Removes all files from this list; the files themselves stay"))
+          }
+        }
       }
       if !m.ytURL.isEmpty { YouTubeBox(m: m) }
       if m.hasInput && m.ytURL.isEmpty {

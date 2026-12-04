@@ -65,7 +65,7 @@ do {
   try? NSBitmapImageRep(data: im.tiffRepresentation!)!.representation(using: .png, properties: [:])!.write(to: imgURL)
 }
 w.phase = .idle; m.typed = ""; m.ytURL = ""; m.yt = nil; m.engine = "groq"; m.manualLang = "auto"; m.targets = []
-m.files = [imgURL]; m.kind = .file
+m.files = [imgURL, URL(fileURLWithPath: "/tmp/ornek.pdf")]; m.kind = .file
 let until3 = Date(timeIntervalSinceNow: 30)
 while m.sample.isEmpty && Date() < until3 { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2)) }
 for dark in [false, true] { shot(MainView(m: m, w: w), "10-form-image", dark: dark, size: NSSize(width: 720, height: 640)) }
