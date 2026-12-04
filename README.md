@@ -75,6 +75,10 @@ resmi Pano sekmesine gelir; ad ilk satırdan. Metin Apple Vision ile bu Mac'te o
 Arapça iki ayrı geçişte, satır kendi yazısının geçişinden alınır). Satırlar boşluğa, punto değişimine ve yazıya göre paragraf
 olur. Uygulama penceresinin ekran resminde menü ve düğme yazıları da metne girer; yalnız metin bölgesini seçin.
 
+**PDF'teki resimler:** Metni olan bir PDF sayfasında büyük bir resim varsa sayfa 300 dpi resme çevrilip okunur; metin
+katmanıyla üst üste gelmeyen satırlar (resimdeki yazı, metin katmanında eksik kalmış satırlar) sayfadaki yerlerine göre
+eklenir. Güveni düşük satırlar (imza, mühür) atılır. Resimli sayfa başına yaklaşık 1–3 sn.
+
 **Sürükle-bırak:** Pencereye dosya, link, düz metin ya da tarayıcıdaki bir video bırakılabilir; metin ve link Metin
 sekmesine yazılır (oradaki metnin yerine geçer).
 
@@ -207,6 +211,7 @@ bilgi olarak yazar.
 | `Okuma-Dosyasi.workflow.sablon` | Automator iskeleti (`33_Markdown-Donustur`'dan kopya; `install.sh` ilk kurulumda üretir). Kurulu kopyayı elle düzenlemeyin: `install.sh` yeniden yazar |
 | `test_all.sh` | test takımı |
 | `tests/make_ocr_image.swift` | OCR testleri için başlıklı, iki paragraflı test resmi çizer |
+| `tests/make_pdf_with_image.swift` | metin katmanı ve yalnız resim olarak duran yazı içeren test PDF'i üretir |
 | `make_samples.sh` | test örneklerini üretir |
 | `single_lang_test.mjs` | tek dilli okuma sayfasının görünmez Edge testi |
 | `gunluk.tsv` | çalışma günlüğü (betik yazar) |

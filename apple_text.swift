@@ -5,9 +5,11 @@
 //   apple-text voices                 -> "<name as in say -v ?>\t<male|female|unspecified>" per installed voice
 //   apple-text punctuate LANG < {"t":"...","instructions":"..."}  -> {"t":"..."} (Apple Intelligence, on this Mac)
 //   apple-text ocr IMAGE              -> {"width":W,"height":H,"lines":[{"t":"...","x":..,"y":..,"w":..,"h":..,"arabic":bool}]}
-//     Apple Vision: Latin languages (de tr en es nl) first; only if a line comes back with confidence < 0.5 (Arabic read as
-//     Latin: 0.30, Latin text: 1.00) an Arabic pass follows and Arabic lines are taken from it (one pass for both spoils
-//     one of them; the Arabic pass took 8.5 s on a narrow German screenshot: measured 04.12.2026).
+//     Apple Vision: Latin languages (de tr en es nl) first. An Arabic pass follows only if a line came back with confidence
+//     < 0.5 (Arabic read as Latin: 0.30, Latin text: 1.00) or Vision's text-box detection (no language) finds text that no
+//     Latin line covers (at 150 and 250 dpi Arabic lines came back neither as text nor as low-confidence lines); Arabic
+//     lines are taken from that pass. One pass for both spoils one of them; the Arabic pass took 8.5 s on a narrow German
+//     screenshot (measured 04.12.2026).
 //     Boxes in pixels, origin top left; png jpg heic tiff webp.
 // Errors: {"error":"..."} on stdout, exit 1. Build: swiftc -O -target arm64-apple-macos26.0 apple_text.swift -o bin/apple-text
 import Foundation
@@ -99,7 +101,17 @@ case "ocr":
     return ix * iy > 0.3 * min(a.w * a.h, b.w * b.h)
   }
   let latinAll = pass(["tr-TR", "de-DE", "en-US", "es-ES", "nl-NL"])
-  let arabic = latinAll.contains { $0.c < 0.5 } ? pass(["ar-SA"]).filter { $0.arabic } : []
+  func uncoveredText() -> Bool {
+    let r = VNDetectTextRectanglesRequest()
+    try? VNImageRequestHandler(cgImage: img).perform([r])
+    let good = latinAll.filter { $0.c >= 0.5 }
+    return (r.results ?? []).contains { o in
+      let b = o.boundingBox
+      let box = Line(t: "", x: b.minX * W, y: (1 - b.maxY) * H, w: b.width * W, h: b.height * H, arabic: false, c: 1)
+      return box.w * box.h > 0.0005 * W * H && !good.contains { overlaps($0, box) }
+    }
+  }
+  let arabic = latinAll.contains { $0.c < 0.5 } || uncoveredText() ? pass(["ar-SA"]).filter { $0.arabic } : []
   let latin = latinAll.filter { l in !l.arabic && !arabic.contains { overlaps($0, l) } }
   struct OcrOut: Codable { let width: Double; let height: Double; let lines: [Line] }
   out(OcrOut(width: W, height: H, lines: (arabic + latin).sorted { ($0.y, $0.x) < ($1.y, $1.x) }))

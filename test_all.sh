@@ -217,6 +217,11 @@ PY
 cp "$T9/es.png" "$T9/pano.png"
 "$PY" "$K/make_reader.py" --pano-resim "$T9/pano.png" --hedef "$T9/o2" --langs de --engine mock --fallback none --events >/dev/null 2>&1
 [ -d "$T9/o2/como-escribir-una-carta" ] && [ ! -e "$T9/pano.png" ] && gec "panodaki resim: ad ilk satırdan, geçici dosya çöpte" || kal "pano resmi: $(ls "$T9/o2" 2>&1)"
+swift "$K/tests/make_pdf_with_image.swift" "$T9/afis.pdf" "$T9/ar.png" "Allah'ım! Senden yardım dileriz." "Sana inanır, sana döneriz." 2>/dev/null
+"$PY" "$K/make_reader.py" "$T9/afis.pdf" --hedef "$T9/o3" --langs de --engine mock --fallback none --events >/dev/null 2>&1
+d=$(ls -d "$T9"/o3/*/ 2>/dev/null | head -1); m="$d/$(J "$(cat "$d/meta.json" 2>/dev/null)" source_lang).md"
+o=$(awk 'BEGIN{RS=""} /نستعينك/{a=NR} /Senden yardım/{b=NR} /Sana inanır/{c=NR} END{print (a&&b&&c&&a<b&&b<c)?"ok":a" "b" "c}' "$m" 2>/dev/null)
+[ "$o" = ok ] && gec "PDF: resimdeki Arapça yazı okundu, metin katmanıyla yerine göre sıralandı" || kal "PDF resim yazısı: $o $(head -c 300 "$m" 2>/dev/null)"
 /usr/bin/trash "$T9"
 echo "10) ceviri hatti (sahte motor; internet ve kota kullanmaz)"
 T10="$(mktemp -d)"; export OKUMA_CACHE="$T10/cache.sqlite"

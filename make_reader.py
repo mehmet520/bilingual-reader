@@ -22,7 +22,7 @@ yazip --metin ile verir; betik o dosyayi okuyup siler. Ad ve baslik metnin ilk s
 PDF: sayfadaki "Save as PDF".
 Ortam: OKUMA_SESSIZ=1 (bildirim yok, Finder acilmaz, gunluk yazilmaz; testler), OKUMA_HEDEF=<klasor> (--hedef gibi),
 OKUMA_YEDEK=<klasor> (yalniz testler: kaynak klasorune yazilamazsa ~/Downloads yerine)."""
-import datetime, json, os, re, shutil, subprocess, sys, tempfile, time, unicodedata, signal
+import datetime, html, json, os, re, shutil, subprocess, sys, tempfile, time, unicodedata, signal
 
 
 class Durduruldu(Exception):
@@ -329,7 +329,82 @@ def pdf_sayfalari(pdf):
         for k in eksik:
             if k in ocr_s:
                 sayfalar[k] = ocr_s[k]
-    return sayfalar, len(eksik)
+    resimli = 0
+    for k in range(len(sayfalar)):
+        if k not in eksik:
+            try:
+                yeni = resimli_sayfa(pdf, k, sayfalar[k])
+            except Exception:                              # resim okunamazsa sayfa metin katmaniyla kalir
+                yeni = None
+            if yeni:
+                sayfalar[k] = yeni; resimli += 1
+    return sayfalar, len(eksik) + resimli
+
+
+def arapca(s):
+    h = [c for c in s if c.isalpha()]
+    return bool(h) and sum(1 for c in h if "\u0600" <= c <= "\u06ff" or "\ufb50" <= c <= "\ufeff") * 2 > len(h)
+
+
+def resimli_sayfa(pdf, k, satirlar):
+    """Metni olan sayfadaki resimlerin yazisi. Sayfada 20.000 pikselden buyuk resim varsa sayfa 300 dpi resme cevrilir ve
+    okunur (bin/apple-text ocr); metin katmaninin satirlariyla ustuste gelmeyen satirlar resimden gelmistir ve sayfadaki
+    yerlerine gore metnin arasina girer. Metin katmani oldugu gibi kalir (yeri -bbox-layout satirlarindan, bosluksuz metin
+    eslestirerek: harf aralikli basliklar orada harf harf gelir). 150 dpida resim icindeki kucuk Arapca satirlar hicn gorulmedi, 200 ve 300 dpida okundu (04.12.2026). Resim yoksa ya da resimde yazi yoksa None."""
+    pdfimages, pdftoppm = arac("pdfimages"), arac("pdftoppm")
+    if not (pdfimages and pdftoppm and PDFTOTEXT and os.access(APPLE_TEXT, os.X_OK)):
+        return None
+    no = str(k + 1)
+    liste = calistir([pdfimages, "-list", "-f", no, "-l", no, pdf], sure=120).splitlines()[2:]
+    if not any(len(c) > 4 and c[2] == "image" and int(c[3]) * int(c[4]) >= 20000 for c in (x.split() for x in liste)):
+        return None
+    bbox = calistir([PDFTOTEXT, "-f", no, "-l", no, "-bbox-layout", pdf, "-"], sure=120)
+    kutular = []                                           # metin katmaninin satirlari: (x0, y0, x1, y1, bosluksuz metin)
+    for m in re.finditer(r'<line xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">(.*?)</line>', bbox, re.S):
+        kelimeler = re.findall(r">([^<]*)</word>", m.group(5))
+        kutular.append((float(m.group(1)), float(m.group(2)), float(m.group(3)), float(m.group(4)),
+                        re.sub(r"[\W_]+", "", html.unescape("".join(kelimeler)))))
+    tmp = tempfile.mkdtemp(prefix="okuma-sayfa-")
+    try:
+        calistir([pdftoppm, "-r", "300", "-f", no, "-l", no, "-png", pdf, os.path.join(tmp, "s")], sure=300)
+        png = next((os.path.join(tmp, f) for f in os.listdir(tmp) if f.endswith(".png")), None)
+        if not png:
+            return None
+        r = subprocess.run([APPLE_TEXT, "ocr", png], capture_output=True, text=True, timeout=600)
+        okunan = json.loads(r.stdout).get("lines", []) if r.stdout.strip().startswith("{") else []
+    finally:
+        subprocess.run(["/usr/bin/trash", tmp], capture_output=True)
+    o = 72 / 300                                           # piksel -> punto
+
+    def ustuste(a, b):
+        ix = max(0, min(a[2], b[2]) - max(a[0], b[0])); iy = max(0, min(a[3], b[3]) - max(a[1], b[1]))
+        return ix * iy > 0.3 * min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1]))
+    resimden = []
+    for s in okunan:
+        r_ = (s["x"] * o, s["y"] * o, (s["x"] + s["w"]) * o, (s["y"] + s["h"]) * o)
+        # dusuk guvenli Latin satir cogu zaman imza ya da muhurdur ("petunapts", 0,30)
+        if not any(ustuste(r_, q[:4]) for q in kutular) and (s["arabic"] or s.get("c", 1) >= 0.5):
+            resimden.append((r_[1], r_[0], s["t"].strip(), True))
+    if not resimden:
+        return None
+    # metin katmaninin satirlarina yer: sirayla bosluksuz metni ayni olan kutu; bulunamazsa bir oncekinin hemen alti
+    sirali, i, y = [], 0, 0.0
+    for s in satirlar:
+        anahtar = re.sub(r"[\W_]+", "", s)                  # yalniz harf ve rakam: bbox ciktisi ' isaretini &apos; yaziyor
+        if anahtar:
+            for j in range(i, len(kutular)):
+                if kutular[j][4] == anahtar:
+                    y, i = kutular[j][1], j + 1
+                    break
+        y += 0.001
+        sirali.append((y, 0.0, s, False))
+    hepsi = sorted(sirali + resimden, key=lambda x: (round(x[0], 1), x[1]))
+    out, onceki = [], None
+    for _, _, s, res in hepsi:
+        if onceki is not None and res != onceki and out and out[-1] != "":
+            out.append("")                                # resimden gelen blok ayri paragraf
+        out.append(s); onceki = res
+    return out
 
 
 def resim_paragraflar(yol):
@@ -411,9 +486,11 @@ def pdf_md(yol):
         for j, s in enumerate(temiz):
             satirlar.append(s.strip())
         satirlar.append(None)                              # sayfa siniri
-    dolu = sorted(len(s) for s in satirlar if s and len(s) > 20)
-    L = dolu[int(len(dolu) * 0.9)] if dolu else 80        # tam satirin uzunlugu (90. yuzdelik)
-    kisa = 0.75 * L
+    # tam satirin uzunlugu (90. yuzdelik), Arapca ve Latin satirlar icin ayri: Arapca satirlar Latin satirlari kisa gosteriyordu
+    kisa_y = {}
+    for ar in (False, True):
+        dolu = sorted(len(s) for s in satirlar if s and len(s) > 20 and arapca(s) == ar)
+        kisa_y[ar] = 0.75 * (dolu[int(len(dolu) * 0.9)] if dolu else 80)
 
     def sonraki(j):
         for k in range(j + 1, len(satirlar)):
@@ -428,6 +505,9 @@ def pdf_md(yol):
             if cur and (s == "" or re.search(r"[.!?:…\"”»]$", cur[-1])):
                 paras.append(" ".join(cur)); cur = []; onceki_bitti = True
             continue
+        if cur and arapca(s) != arapca(cur[-1]):               # yazi degisti (Arapca / Latin): yeni paragraf
+            paras.append(" ".join(cur)); cur = []; onceki_bitti = True
+        kisa = kisa_y[arapca(s)]
         nx = sonraki(j)
         cumle_bitti = bool(cur) and re.search(r"[.!?:…\"”»]$", cur[-1]) is not None
         baslik_gibi = ((onceki_bitti and not cur) or cumle_bitti) and (len(s) <= 80 and len(s) < kisa and len(s.split()) <= 10
