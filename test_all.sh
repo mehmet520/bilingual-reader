@@ -364,6 +364,15 @@ PY
 mkdir "$T11/c"; for f in "$K"/src/app/*.swift; do sed 's/^@main$//' "$f" > "$T11/c/$(basename "$f")"; done; cp "$K/tests/command_test.swift" "$T11/c/main.swift"
 /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/ct" "$T11"/c/*.swift 2>/dev/null
 r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/ct" 2>/dev/null); [ "$r" = "de tr ui skip defaults keep notify migrate" ] && pass "the window passes the source language (detected de, chosen tr) and its interface language; a skipped component is remembered; a service uses the saved defaults; \"Use as default\" saves and updates them without a job; the notification payload (Open, Show in Finder, Open Log); the first version's folders move to the new bundle id" || fail "source language command: $r"
+# Developer mode: devScripts (here OKUMA_DEV_SCRIPTS, the test override) points to a copy of the repository
+D11="$T11/devcopy"; mkdir -p "$D11"; cp "$K"/*.py "$K/messages.json" "$D11/"; cp -R "$K/bin" "$D11/"
+s_dev=$(OKUMA_DEV_SCRIPTS="$D11" OKUMA_SETTINGS="$T11/s.json" "$T11/ct" --script 2>/dev/null)
+s_none=$(OKUMA_DEV_SCRIPTS="$T11/no-such-folder" OKUMA_SETTINGS="$T11/s.json" "$T11/ct" --script 2>/dev/null)
+printf 'Ein kurzer Satz für den Entwicklertest. Noch ein Satz.\n' > "$T11/dev.md"
+r_dev=$(OKUMA_SESSIZ=1 "$PY" "$s_dev" "$T11/dev.md" --hedef "$T11/devout" --json 2>&1)
+[ "$s_dev" = "$D11/make_reader.py" ] && [ -s "$(J "$r_dev" html)" ] && [ "$s_none" = "$HOME/Agent-Works/41_Okuma-Dosyasi-Hizli-Islem/make_reader.py" ] \
+  && pass "developer mode: the command path runs the scripts of the given folder; a folder without make_reader.py is ignored" \
+  || fail "developer mode: $s_dev | $s_none | $(echo "$r_dev" | tail -1)"
 cp "$K/tests/worker_test.swift" "$T11/main.swift"
 /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/wt" "$K/src/app/Worker.swift" "$K/src/app/Store.swift" "$T11/main.swift" 2>/dev/null
 printf 'Erster Satz hier ist lang genug. Zweiter Satz ist auch lang genug.\n\nDritter Satz ist hier.\n' > "$T11/a.md"; mkdir -p "$T11/o1" "$T11/o2"

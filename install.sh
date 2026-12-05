@@ -1,12 +1,14 @@
 #!/bin/bash
-# install.sh - developer tool: puts the built Bilingual-Reader.app into ~/Applications and lets macOS read its Services.
-#   bash build_app.sh && bash install.sh     install or update (running it again is harmless)
+# install.sh - developer tool: builds Bilingual-Reader.app in a temporary folder, installs it into ~/Applications (the only
+# copy on this Mac) and lets macOS read its Services; the temporary copy goes to the Trash.
+#   bash install.sh                          build and install (running it again is harmless)
+#   bash install.sh path/to/Bilingual-Reader.app   install an app built elsewhere (it is left where it is)
 #   bash install.sh --uninstall              the app to the Trash, its shortcut entries removed
 # The shortcuts are the app's own Services (Info.plist NSServices, src/app/Services.swift): ⌃⌥⇧R file, ⌃⌥⇧T selected
 # text, ⌃⌥⌘R window. The app writes its default keys on first launch. The Automator workflows of the first version
 # (Okuma-Dosyasi*.workflow) are removed here when found: a key bound to two services reaches only one.
 set -u
-K="$(cd "$(dirname "$0")" && pwd)"; SRC="$K/Bilingual-Reader.app"; DEST="$HOME/Applications/Bilingual-Reader.app"
+K="$(cd "$(dirname "$0")" && pwd)"; DEST="$HOME/Applications/Bilingual-Reader.app"
 LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 ok() { echo "  ✓ $*"; }; err() { echo "  ✗ $*"; }
 pbs_remove() {   # removes NSServicesStatus entries whose name contains one of the arguments
@@ -39,7 +41,9 @@ if [ "${1:-}" = "--uninstall" ]; then
   exit 0
 fi
 
-[ -x "$SRC/Contents/MacOS/Bilingual-Reader" ] || { err "no built app: run bash build_app.sh first ($SRC)"; exit 1; }
+if [ -n "${1:-}" ]; then SRC="$1"; BUILT=""                     # an app built elsewhere
+else SRC="$(bash "$K/build_app.sh" | tail -1)"; BUILT="$(dirname "$SRC")"; fi
+[ -x "$SRC/Contents/MacOS/Bilingual-Reader" ] || { err "no built app ($SRC)"; exit 1; }
 mkdir -p "$HOME/Applications"
 [ -d "$DEST" ] && /usr/bin/trash "$DEST"
 /usr/bin/ditto "$SRC" "$DEST" && ok "installed: $DEST"
@@ -47,4 +51,6 @@ mkdir -p "$HOME/Applications"
 old_workflows
 /System/Library/CoreServices/pbs -flush; /System/Library/CoreServices/pbs -update
 /System/Library/CoreServices/pbs -dump 2>/dev/null | grep -c "NSBundlePath = \"$DEST\"" | sed 's/^/  ✓ services registered: /'
+# the temporary build goes; Launch Services forgets it, so Spotlight lists only ~/Applications
+if [ -n "$BUILT" ]; then "$LSREG" -u "$SRC" 2>/dev/null; /usr/bin/trash "$BUILT" && ok "temporary build to the Trash"; fi
 echo "Open the app once: it writes the default keys (⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T, ⌃ ⌥ ⌘ R) and shows the Components sheet."

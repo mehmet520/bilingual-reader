@@ -232,3 +232,4 @@
 "Done" = "Fertig";
 "You can open this again in Settings > Components (⌘ ,)." = "Sie können das jederzeit in Einstellungen > Komponenten (⌘ ,) wieder öffnen.";
 "If a shortcut does not work, check it in System Settings > Keyboard > Keyboard Shortcuts… > Services: both reading-file commands are under Text, Open Bilingual Reader under General." = "Wenn ein Tastenkürzel nicht funktioniert, prüfen Sie es in Systemeinstellungen > Tastatur > Tastaturkurzbefehle … > Dienste: beide Lesedatei-Befehle stehen unter „Text“, Bilingual Reader öffnen unter „Allgemein“.";
+"Using scripts from: %@" = "Skripte aus: %@";

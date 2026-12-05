@@ -163,9 +163,22 @@ Requirements:
   `~/.agent-skills/icerik-cikarma`.
 
 ```bash
-bash build_app.sh            # builds Bilingual-Reader.app in this folder
-bash install.sh              # copies it to ~/Applications and registers its Services
+bash install.sh              # builds the app in a temporary folder, installs it into ~/Applications, registers its Services
 ```
+
+`install.sh` keeps one copy of the app on the Mac: the build happens in a temporary folder, which goes to the Trash after
+the app is copied to `~/Applications` (about 15 seconds). `bash build_app.sh <folder>` builds into a folder of your choice
+without installing; the tests use it.
+
+**Developer mode.** To run the installed app with the worker scripts of your working copy (the bundled Python stays):
+
+```bash
+defaults write io.github.mehmet520.bilingual-reader devScripts /path/to/bilingual-reader
+defaults delete io.github.mehmet520.bilingual-reader devScripts      # back to the bundled scripts
+```
+
+Changes to the Python scripts then take effect with the next job. Settings > Advanced shows the folder in orange while
+this is on. Changes to the Swift code still need `install.sh`.
 
 `build_app.sh`:
 

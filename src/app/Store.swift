@@ -1,5 +1,6 @@
 // Store.swift - settings.json (shared with the worker and the quick actions), Keychain, localisation helper.
 import Foundation
+import os
 import Security
 
 func L(_ key: String) -> String { NSLocalizedString(key, comment: "") }
@@ -154,7 +155,16 @@ enum AppPaths {
       && FileManager.default.fileExists(atPath: resources + "/scripts/make_reader.py")
   }
   static var python: String { bundled ? resources + "/python/bin/python3" : devPython }
-  static var script: String { bundled ? resources + "/scripts/make_reader.py" : devScript }
+  static var script: String { devScripts.map { $0 + "/make_reader.py" } ?? (bundled ? resources + "/scripts/make_reader.py" : devScript) }
+  /// Developer mode, this Mac only: `defaults write <bundle id> devScripts <repo folder>` runs the worker scripts from the
+  /// repository (the bundled Python stays); OKUMA_DEV_SCRIPTS overrides it in tests. A folder without make_reader.py is ignored.
+  static var devScripts: String? {
+    guard let d = ProcessInfo.processInfo.environment["OKUMA_DEV_SCRIPTS"] ?? UserDefaults.standard.string(forKey: "devScripts"), !d.isEmpty else { return nil }
+    let dir = (d as NSString).expandingTildeInPath
+    if FileManager.default.fileExists(atPath: dir + "/make_reader.py") { return dir }
+    Logger(subsystem: appID, category: "paths").warning("devScripts ignored, no make_reader.py in \(dir, privacy: .public)")
+    return nil
+  }
   /// The icerik-cikarma skill's ocr tool: the app's copy, else the skill on this Mac
   static var ocr: String {
     let b = resources + "/scripts/bin/ocr"

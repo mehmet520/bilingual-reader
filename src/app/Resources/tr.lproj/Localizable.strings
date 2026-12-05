@@ -232,3 +232,4 @@
 "Done" = "Bitti";
 "You can open this again in Settings > Components (⌘ ,)." = "Bunu Ayarlar > Bileşenler'de (⌘ ,) yeniden açabilirsiniz.";
 "If a shortcut does not work, check it in System Settings > Keyboard > Keyboard Shortcuts… > Services: both reading-file commands are under Text, Open Bilingual Reader under General." = "Bir kısayol çalışmıyorsa Sistem Ayarları > Klavye > Klavye Kestirmeleri… > Hizmetler'de denetleyin: iki okuma dosyası komutu da Metin, Bilingual Reader'ı aç ise Genel altındadır.";
+"Using scripts from: %@" = "Betikler şuradan: %@";

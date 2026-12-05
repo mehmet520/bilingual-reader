@@ -3,6 +3,8 @@
 // passed with de, tr or en, then "skip" if a skipped component is remembered, then "defaults" if a service uses the saved defaults, then "keep" if
 // "Use as default" saves and updates the defaults without a job, then "notify" if the notification payload is right, then "migrate" if the first version's folders move.
 import Foundation
+// --script: the worker script the app's command path chooses (developer mode test), then nothing else
+if CommandLine.arguments.contains("--script") { print(Model().command()?.1.first ?? "-"); exit(0) }
 let m = Model()
 m.kind = .text
 m.typed = "Wer eine neue Sprache lernt, braucht vor allem Geduld und jeden Tag ein wenig Zeit. Das war eine gute Entscheidung."

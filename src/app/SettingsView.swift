@@ -262,11 +262,13 @@ struct PlayButton: View {
 
 struct AdvancedTab: View {
   @ObservedObject var s: Store
+  let dev = AppPaths.devScripts
   @State private var cacheSize = ""
   let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
     .appendingPathComponent(AppPaths.appID + "/translations.sqlite")
   var body: some View {
     Form {
+      if let d = dev { Text(LF("Using scripts from: %@", d)).foregroundStyle(.orange) }   // developer mode (devScripts)
       Section(L("Translation cache")) {
         LabeledContent(L("Size"), value: cacheSize)
         Button(L("Move Cache to Trash")) {
