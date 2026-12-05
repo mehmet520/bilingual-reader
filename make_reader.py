@@ -34,6 +34,26 @@ class Stopped(Exception):
     """Stop in the window (SIGTERM): the empty output folder and temporary files are removed by make_reading_file's cleanup."""
 
 
+class MissingComponent(RuntimeError):
+    """External components the job needs and does not find (app_paths.path_of). The window gets one "missing" event each and
+    asks Download or Skip; without the window a notification points to Bilingual Reader > Components. Nothing is installed here."""
+    def __init__(self, components):
+        self.components = components
+        super().__init__(" ".join(_("%s is missing (%s). Open Bilingual Reader > Components.") % (component_name(c), component_use(c))
+                                  for c in components))
+
+
+def component_name(c):
+    return {"pandoc": "pandoc", "poppler": "Poppler", "yt-dlp": "yt-dlp", "edge-tts": "edge-tts", "node": "Node.js",
+            "browser": _("Chrome or Edge")}[c]
+
+
+def component_use(c):
+    return {"pandoc": _("needed for .docx files"), "poppler": _("needed for PDF files"), "yt-dlp": _("needed for YouTube links"),
+            "edge-tts": _("needed for Microsoft voices"), "node": _("needed for recorded audio"),
+            "browser": _("needed for recorded audio")}[c]
+
+
 import app_paths
 
 HOME = os.path.expanduser("~")
@@ -48,6 +68,7 @@ KINDS = {".md": "md", ".markdown": "md", ".txt": "txt", ".text": "txt", ".docx":
          ".tiff": "image", ".webp": "image"}
 OCR = app_paths.OCR                               # shared reader: line reading, Arabic when needed, --json
 QUIET = os.environ.get("OKUMA_SESSIZ") == "1"
+WINDOW = False                                     # --events: the window runs the job and asks for missing components
 APP_ID = "com.myilm.okumadosyasi"                 # bundle id of the Bilingual Reader app (build_app.sh)
 UI_LANGS = ("en", "de", "tr")
 UI_LANG = None                                     # set by --ui-lang or found on first use (ui_lang)
@@ -93,11 +114,8 @@ def lang_name(code):
 
 
 def tool_path(name):
-    """The Quick Action runs with a narrow PATH (/usr/bin:/bin): Homebrew tools are looked up at fixed paths."""
-    for p in ("/opt/homebrew/bin/" + name, "/usr/local/bin/" + name):
-        if os.access(p, os.X_OK):
-            return p
-    return shutil.which(name)
+    """An external program: the app's tools folder, Homebrew, the PATH (app_paths.program); the Quick Action's PATH is narrow."""
+    return app_paths.program(name)
 
 
 PANDOC, PDFTOTEXT, PDFINFO = tool_path("pandoc"), tool_path("pdftotext"), tool_path("pdfinfo")
@@ -327,7 +345,7 @@ def txt_md(path):
 
 def docx_md(path):
     if not PANDOC:
-        raise RuntimeError(_("pandoc is not installed (brew install pandoc)"))
+        raise MissingComponent(["pandoc"])
     md = run([PANDOC, path, "-f", "docx", "-t", "gfm-raw_html", "-s", "--wrap=none"], timeout=300)
     return normalize_md(md)
 
@@ -365,7 +383,7 @@ def pdf_pages(pdf):
     04.12.2026). Pictures on pages with text are read by page_picture_lines when PICTURE_TEXT is on.
     Returns (pages, number of pages read by OCR)."""
     if not PDFTOTEXT:
-        raise RuntimeError(_("pdftotext is not installed (brew install poppler)"))
+        raise MissingComponent(["poppler"])
     n = page_count(pdf)
     raw = run([PDFTOTEXT, "-enc", "UTF-8", pdf, "-"], timeout=600).split("\f")
     pages = [p.split("\n") for p in raw][: max(n, 1)] if n else [p.split("\n") for p in raw if p.strip()]
@@ -773,8 +791,10 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
         with open(os.path.join(tmp, lang + ".md"), "w", encoding="utf-8") as f:
             f.write(md)
         # READER_UI_LANG: the skill's messages (passed on as errors) in the same language as ours
-        env = dict(os.environ, PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", READER_UI_LANG=ui_lang(),
-                   READER_APPLE_TEXT=app_paths.APPLE_TEXT)   # the skill reads voice genders with it
+        env = dict(os.environ, PATH=app_paths.env_path(), READER_UI_LANG=ui_lang(),
+                   READER_APPLE_TEXT=app_paths.APPLE_TEXT,   # the skill reads voice genders with it
+                   READER_BROWSER=app_paths.browser() or "",
+                   PYTHONPATH=os.pathsep.join(d for d in (app_paths.module_dir("edge_tts"), os.environ.get("PYTHONPATH")) if d))
         report = None
         if targets:
             # Translation (phase 1, 03.12.2026): translate_doc.py writes <lang>.md with the same structure; build_reader
@@ -801,6 +821,14 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
         if not ((translation or {}).get("terms") and "de" in [lang] + targets):
             cmd.append("--no-glossary")
         audio = (translation or {}).get("audio", "none")
+        if audio in ("mac", "microsoft"):
+            need = ["node", "browser"] + (["edge-tts"] if audio == "microsoft" else [])
+            missing = [c for c in need if not app_paths.path_of(c)]
+            if missing and WINDOW:
+                raise MissingComponent(missing)            # the window asks, then runs the job again
+            if missing:                                    # no window: the reading file is made anyway, with less audio
+                notify(str(MissingComponent(missing)))
+                audio = "none" if {"node", "browser"} & set(missing) else "mac"
         if audio in ("mac", "microsoft"):
             cmd += ["--audio"] + (["local"] if audio == "mac" else [])
             for v in (translation or {}).get("voices", []):
@@ -868,6 +896,10 @@ def from_youtube(url, target, translation=None, emit=lambda e: None, punctuation
     import youtube_source as Y
     import punctuate as P
     emit({"event": "progress", "stage": "captions"})
+    if not app_paths.path_of("yt-dlp"):
+        raise MissingComponent(["yt-dlp"])
+    if app_paths.module_dir("yt_dlp"):
+        sys.path.insert(0, app_paths.module_dir("yt_dlp"))
     try:
         v = Y.fetch(url, (translation or {}).get("source_lang"))
     except Stopped:
@@ -936,6 +968,8 @@ def main(argv):
             cv["terms"] = True
         elif a == "--events":
             events = True
+            global WINDOW
+            WINDOW = True
         elif a == "--json":
             as_json = True
         elif a == "--metin":
@@ -961,6 +995,7 @@ def main(argv):
     cv["engines"] = [cv["engine"]] + [e for e in cv["fallback"].split(",") if e and e != "none" and e != cv["engine"]]
     # a chosen source language counts also without translation (the window always sends it)
     translation = cv if cv["langs"] or cv["audio"] != "none" or cv["terms"] or cv.get("source_lang") else None
+    os.environ["PATH"] = app_paths.env_path() + ":" + os.environ.get("PATH", "")   # the skill finds yt-dlp, node too
     os.environ["READER_UI_LANG"] = ui_lang()      # skill scripts run in this process too (youtube_source imports fetch_youtube)
 
     def emit(e):
@@ -1007,6 +1042,8 @@ def main(argv):
         except Exception as e:
             failed.append((k, str(e)))
             log("error", k, str(e))
+            for c in getattr(e, "components", []):
+                emit({"event": "missing", "component": c})
             if events:
                 emit({"event": "error", "source": k, "detail": str(e)})
             else:

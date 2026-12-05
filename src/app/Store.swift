@@ -37,6 +37,8 @@ final class Store: ObservableObject {
   @Published var groqModel = "openai/gpt-oss-120b"
   @Published var openAfter = "browser"             // browser | finder | none
   @Published var recentFolders: [String] = []
+  @Published var skippedComponents: [String] = []   // shown as "Skipped"; still asked again when a job needs one
+  @Published var componentsShown = false             // the Components window opens once, on the first launch
   @Published var macVoices: [String: String] = [:]     // lang -> Mac voice ("" or missing = Auto)
   @Published var msVoices: [String: String] = [:]      // lang -> Microsoft voice ("" or missing = Auto)
   @Published var workerPython = AppPaths.python
@@ -71,6 +73,8 @@ final class Store: ObservableObject {
     groqModel = g["groqModel"] as? String ?? groqModel
     openAfter = g["openAfter"] as? String ?? openAfter
     recentFolders = g["recentFolders"] as? [String] ?? []
+    skippedComponents = g["skippedComponents"] as? [String] ?? []
+    componentsShown = g["componentsShown"] as? Bool ?? false
     macVoices = g["macVoices"] as? [String: String] ?? [:]
     msVoices = g["msVoices"] as? [String: String] ?? [:]
     // a saved path counts only when it was set in Settings (not a default) and still exists
@@ -86,6 +90,7 @@ final class Store: ObservableObject {
     var g = raw["general"] as? [String: Any] ?? [:]
     g["targetOrder"] = targetOrder; g["fallback"] = fallback; g["claudeHost"] = claudeHost; g["groqModel"] = groqModel
     g["openAfter"] = openAfter; g["recentFolders"] = recentFolders
+    g["skippedComponents"] = skippedComponents; g["componentsShown"] = componentsShown
     g["macVoices"] = macVoices; g["msVoices"] = msVoices; g.removeValue(forKey: "voices")
     g["workerPython"] = workerPython == AppPaths.python ? nil : workerPython
     g["workerScript"] = workerScript == AppPaths.script ? nil : workerScript

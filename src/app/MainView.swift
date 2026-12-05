@@ -41,13 +41,20 @@ struct MainView: View {
   @ObservedObject var m: Model
   @ObservedObject var w: Worker
   @State private var showInfo = false
+  @Environment(\.openWindow) private var openWindow
+
+  /// Runs the job with the current choices (again after a missing component was added or skipped)
+  func run() {
+    guard let (py, args) = m.command() else { return }
+    w.start(python: py, arguments: args, targets: m.targets)
+  }
 
   var body: some View {
     VStack(spacing: 0) {
       switch w.phase {
       case .idle: FormView(m: m, w: w)
       case .running: ProgressPane(m: m, w: w)
-      case .done, .failed, .stopped: ResultPane(m: m, w: w)
+      case .done, .failed, .stopped: ResultPane(m: m, w: w, rerun: run)
       }
     }
     .frame(minWidth: 620, idealWidth: 720, minHeight: 520)
@@ -59,6 +66,13 @@ struct MainView: View {
         SettingsLink { Image(systemName: "gearshape") }.help(L("Opens the settings (⌘,)"))
       }
     }
+    .onAppear {
+      Components.shared.refresh()
+      if !m.store.componentsShown && !Components.shared.frozen {      // first launch: show what is there and what is missing
+        m.store.componentsShown = true; m.store.save(); openWindow(id: "components")
+      }
+    }
+    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Components.shared.refresh() }
     .background(DropCatcher(
       files: { urls in for u in urls where !m.files.contains(u) { m.files.append(u) }; m.kind = .file },
       text: { s in m.typed = youtubeLink(s) ?? s; m.kind = .text }))
@@ -78,6 +92,8 @@ struct Label2: View {
 }
 
 struct FormView: View {
+  @ObservedObject var comps = Components.shared
+  @Environment(\.openWindow) private var openWindow
   @ObservedObject var m: Model
   @ObservedObject var w: Worker
 
@@ -129,12 +145,20 @@ struct FormView: View {
           VStack(alignment: .leading, spacing: 6) {
             Picker("", selection: $m.audio) {
               Text(L("None")).tag("none"); Text(L("Mac voice (offline)")).tag("mac"); Text(L("Microsoft voice (online)")).tag("microsoft")
-            }.pickerStyle(.segmented).labelsHidden().fixedSize()
+            }.pickerStyle(.segmented).labelsHidden().fixedSize().disabled(!comps.audioReady)
               .help(L("Mac voice: the text stays on this Mac. Microsoft voice: the text is sent to Microsoft to create the audio."))
-            if m.audio == "microsoft" { Note(L("The text is sent to Microsoft's speech service; if it fails, Mac voices are used.")) }
-            if m.audio == "mac" { Note(L("Only high-quality voices installed on this Mac are used; nothing leaves the Mac.")) }
-            if m.audio != "none" && m.jobLangs.count > 1 { AudioLangs(m: m) }
-            MacVoiceWarning(m: m)
+            if !comps.audioReady {
+              HStack {
+                Note(L("Recorded audio needs Node.js and Chrome or Edge."))
+                Button(L("Components…")) { openWindow(id: "components") }.help(L("Shows the programs the app uses and adds missing ones"))
+              }
+            }
+            if comps.audioReady {                                // dimmed: no audio is recorded, so no notes about it
+              if m.audio == "microsoft" { Note(L("The text is sent to Microsoft's speech service; if it fails, Mac voices are used.")) }
+              if m.audio == "mac" { Note(L("Only high-quality voices installed on this Mac are used; nothing leaves the Mac.")) }
+              if m.audio != "none" && m.jobLangs.count > 1 { AudioLangs(m: m) }
+              MacVoiceWarning(m: m)
+            }
           }
         }
         if m.termsAvailable {
@@ -457,6 +481,14 @@ struct StepRow: View {
 struct ResultPane: View {
   @ObservedObject var m: Model
   @ObservedObject var w: Worker
+  var rerun: () -> Void = {}
+  /// Skip: a required component ends the job (its message stays); without an optional one the job runs again with less audio
+  func skip(_ id: String) {
+    w.missing.removeAll { $0 == id }
+    if Components.shared.info(id)?.required == true { w.missing = []; return }
+    if id == "edge-tts" { m.audio = "mac" } else { m.audio = "none"; w.missing.removeAll { ["node", "browser", "edge-tts"].contains($0) } }
+    if w.missing.isEmpty { rerun() }
+  }
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       switch w.phase {
@@ -475,6 +507,8 @@ struct ResultPane: View {
       case .stopped:
         Label(L("Stopped"), systemImage: "stop.circle").font(.title3.weight(.semibold))
         Note(L("Nothing was left behind. Translated sentences are kept in the cache, so a new attempt is faster."))
+      case .failed where !w.missing.isEmpty && Components.shared.info(w.missing[0]) != nil:
+        MissingPane(id: w.missing[0], skip: { skip(w.missing[0]) }, rerun: rerun)
       default:
         Label(L("The reading file could not be made"), systemImage: "xmark.octagon.fill").font(.title3.weight(.semibold)).foregroundStyle(.red)
         Text(w.error).textSelection(.enabled)

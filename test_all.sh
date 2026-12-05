@@ -112,6 +112,26 @@ except RuntimeError as e:
     sys.exit(0 if str(e) == "build_reader.py: tr" else print(e) or 1)
 PY
 
+echo "4b) missing components (OKUMA_HIDE_TOOLS acts as if they were missing)"
+r=$(OKUMA_HIDE_TOOLS=pandoc B "$T/o/belge.docx" --events); r2=$(OKUMA_HIDE_TOOLS=poppler B "$T/o/metin.pdf" --events)
+grep -q '{"event": "missing", "component": "pandoc"}' <<<"$r" && grep -q '{"event": "missing", "component": "poppler"}' <<<"$r2" \
+  && grep -q 'pandoc is missing (needed for .docx files). Open Bilingual Reader > Components.' <<<"$r" \
+  && pass "missing pandoc and Poppler: a \"missing\" event for the window, the error names Components" || fail "missing event: $r | $r2"
+r=$(OKUMA_HIDE_TOOLS=node,browser B "$T/o/mektup.txt" --hedef "$T/m1" --langs de --engine mock --fallback none --audio mac --events)
+grep -q '"component": "node"' <<<"$r" && grep -q '"component": "browser"' <<<"$r" && [ ! -e "$T/m1/mektup/mektup.html" ] \
+  && pass "recorded audio without Node.js and a browser: the window is asked first (two events, no file yet)" || fail "audio missing: $r"
+r=$(OKUMA_HIDE_TOOLS=node B "$T/o/mektup.txt" --hedef "$T/m2" --langs de --engine mock --fallback none --audio mac)
+[ -s "$T/m2/mektup/mektup.html" ] && ! grep -q 'id="aud-' "$T/m2/mektup/mektup.html" \
+  && pass "without the window (Quick Action): the reading file is made without recorded audio" || fail "no-window fallback: $r"
+r=$(OKUMA_HIDE_TOOLS=yt-dlp "$PY" "$K/youtube_source.py" info "https://youtu.be/jNQXAC9IVRw")
+[ "$r" = '{"error": "yt-dlp is missing", "missing": "yt-dlp"}' ] && pass "YouTube without yt-dlp: no silent install, the window is told" || fail "yt-dlp: $r"
+r=$(OKUMA_HIDE_TOOLS=pandoc,poppler,node,yt-dlp,edge-tts,browser "$PY" "$K/components.py" status); r_all=$("$PY" "$K/components.py" status)
+"$PY" -c 'import json,sys; a=json.loads(sys.argv[1]); b=json.loads(sys.argv[2]); c=("pandoc","poppler","yt-dlp","edge-tts","node","browser"); sys.exit(0 if all(a[x] is None for x in c) and all(b[x] for x in c) else 1)' "$r" "$r_all" \
+  && pass "components.py status: all six found on this Mac, all null when hidden" || fail "status: $r | $r_all"
+r=$(OKUMA_COMPONENTS_DRY=1 "$PY" "$K/components.py" install poppler); r2=$(OKUMA_HIDE_TOOLS=homebrew OKUMA_COMPONENTS_DRY=1 "$PY" "$K/components.py" install poppler)
+[[ "$r" == '{"event": "dry", "command": ["/opt/homebrew/bin/brew", "install", "poppler"]}' && "$r2" =~ \"/usr/bin/open\",\ \"https://github.com/Homebrew/brew/releases/download/[^\"]+\.pkg\" ]] \
+  && pass "Poppler: brew install poppler; without Homebrew its .pkg from GitHub is opened (both only built, not run)" || fail "poppler install: $r | $r2"
+
 echo "5) narrow PATH (Finder environment)"
 env -i HOME="$HOME" PATH=/usr/bin:/bin OKUMA_SESSIZ=1 OKUMA_HEDEF="$T/dar" "$PY" "$K/make_reader.py" "$T/o/belge.docx" "$T/o/metin.pdf" "$T/o/taranmis.pdf" >/dev/null \
   && [ -s "$T/dar/belge/belge.html" ] && [ -s "$T/dar/metin/metin.html" ] && [ -s "$T/dar/taranmis/taranmis.html" ] && pass "docx, pdf and OCR work with a narrow PATH" || fail "narrow PATH"
@@ -127,65 +147,27 @@ printf 'Kurz.\n' > "$T/sec2.txt"; env -u OKUMA_HEDEF OKUMA_YEDEK="$T/home/Downlo
 [ -s "$T/home/Downloads/kurz/kurz.html" ] && pass "default output place Downloads (no source folder)" || fail "selected text not written to Downloads: $(ls "$T/home/Downloads")"
 printf '  \n\n' > "$T/sec3.txt"; out=$(B --metin "$T/sec3.txt"); [ $? = 1 ] && echo "$out" | grep -q "the selected text is empty" && [ ! -e "$T/sec3.txt" ] && pass "empty selection: error, exit 1, input deleted" || fail "empty selection: $out"
 
-echo "6) installation"
-WF="$HOME/Library/Services/Okuma-Dosyasi.workflow"
-if [ -d "$WF" ]; then
-  /usr/bin/plutil -lint "$WF/Contents/Info.plist" "$WF/Contents/document.wflow" >/dev/null && pass "plists valid" || fail "plist broken"
-  "$PY" - "$WF" "$K" <<'PY' && pass "menu name, file types, command (make_reader.py in this folder)" || fail "Quick Action content"
-import plistlib, sys
-wf, k = sys.argv[1:3]
-svc = plistlib.load(open(wf + "/Contents/Info.plist", "rb"))["NSServices"][0]
-ap = plistlib.load(open(wf + "/Contents/document.wflow", "rb"))["actions"][0]["action"]["ActionParameters"]
-ok = svc["NSMenuItem"]["default"] == "Okuma dosyası yap" and "public.item" not in svc["NSSendFileTypes"] \
-    and {"com.adobe.pdf", "org.openxmlformats.wordprocessingml.document", "net.daringfireball.markdown", "public.plain-text"} <= set(svc["NSSendFileTypes"]) \
-    and ('"%s/make_reader.py"' % k) in ap["COMMAND_STRING"] and "/Agent-Works/00_Ortak/python3" in ap["COMMAND_STRING"] and ap["inputMethod"] == 1
-sys.exit(0 if ok else 1)
+echo "6) services (the shortcuts are the app's own NSServices)"
+"$PY" - "$K" <<'PY' && pass "three services: build_app.sh messages = Services.swift handlers, German and Turkish menu names" || fail "services declaration"
+import re, sys
+k = sys.argv[1]; b = open(k + "/build_app.sh").read(); sw = open(k + "/src/app/Services.swift").read()
+msgs = re.findall(r"<key>NSMessage</key><string>(\w+)</string>", b)
+names = re.findall(r"<key>default</key><string>([^<]+)</string>", b)
+ok = msgs == ["makeReadingFile", "makeReadingFileFromSelection", "openBilingualReader"] and all(("@objc func %s(" % m) in sw for m in msgs)
+for l in ("de", "tr"):
+    t = open(f"{k}/src/app/Resources/{l}.lproj/ServicesMenu.strings").read()
+    ok &= all(('"%s" =' % n) in t for n in names)
+sys.exit(0 if ok and len(names) == 3 else 1)
 PY
-  "$PY" - <<'PY' && pass "shortcuts: file ⌃ ⌥ ⇧ R (^~\$r), selected text ⌃ ⌥ ⇧ T (^~\$t), no other service uses them" || fail "shortcut registration"
+"$PY" - <<'PY' && pass "this Mac: ⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T and ⌃ ⌥ ⌘ R each bound to one Bilingual Reader service only" || info "the default keys are not (yet) written on this Mac: open the app once"
 import plistlib, subprocess, sys
 st = plistlib.loads(subprocess.run(["/usr/bin/defaults", "export", "pbs", "-"], capture_output=True).stdout).get("NSServicesStatus", {})
-mine = st.get("(null) - Okuma dosyası yap - runWorkflowAsService", {}).get("key_equivalent")
-text = st.get("(null) - Seçili metinden okuma dosyası yap - runWorkflowAsService", {}).get("key_equivalent")
-others = [k for k, v in st.items() if v.get("key_equivalent") in ("^~$r", "^~$t") and "okuma dosyası yap" not in k.lower()]
-sys.exit(0 if mine == "^~$r" and text == "^~$t" and not others else 1)
+want = {"^~$r": "Make Bilingual Reading File - makeReadingFile", "^~$t": "Make Bilingual Reading File from Selection - makeReadingFileFromSelection",
+        "@~^r": "Open Bilingual Reader - openBilingualReader"}
+sys.exit(0 if all([k for k, v in st.items() if v.get("key_equivalent") == key] == ["com.myilm.okumadosyasi - " + n] for key, n in want.items()) else 1)
 PY
-  WM="$HOME/Library/Services/Okuma-Dosyasi-Metin.workflow"
-  "$PY" - "$WM" "$K" <<'PY' && pass "selected text Quick Action: menu name, text input, command" || fail "selected text Quick Action content"
-import plistlib, sys
-wf, k = sys.argv[1:3]
-svc = plistlib.load(open(wf + "/Contents/Info.plist", "rb"))["NSServices"][0]
-d = plistlib.load(open(wf + "/Contents/document.wflow", "rb")); ap = d["actions"][0]["action"]["ActionParameters"]
-ok = svc["NSMenuItem"]["default"] == "Seçili metinden okuma dosyası yap" and svc.get("NSSendTypes") == ["public.utf8-plain-text"] \
-    and "NSSendFileTypes" not in svc and ('"%s/make_reader.py" --metin' % k) in ap["COMMAND_STRING"] and ap["inputMethod"] == 0 \
-    and d["workflowMetaData"]["serviceInputTypeIdentifier"] == "com.apple.Automator.text"
-sys.exit(0 if ok else 1)
-PY
-  # End to end: a copy of the installed workflow with the test environment added to its command (Automator passes no environment)
-  cp -R "$WF" "$T/Test.workflow"
-  "$PY" - "$T/Test.workflow" "$T/auto" <<'PY'
-import plistlib, sys
-wf, target = sys.argv[1:3]; p = wf + "/Contents/document.wflow"; d = plistlib.load(open(p, "rb"))
-ap = d["actions"][0]["action"]["ActionParameters"]
-ap["COMMAND_STRING"] = ap["COMMAND_STRING"].replace("/usr/bin/nohup ", "OKUMA_SESSIZ=1 OKUMA_HEDEF=%s /usr/bin/nohup " % target)
-plistlib.dump(d, open(p, "wb"))
-PY
-  /usr/bin/automator -i "$T/o/mektup.txt" "$T/Test.workflow" >/dev/null 2>&1
-  for i in $(seq 1 20); do [ -s "$T/auto/mektup/mektup.html" ] && break; sleep 0.5; done
-  [ -s "$T/auto/mektup/mektup.html" ] && pass "Quick Action end to end (automator, in the background) made a reading file" || fail "Quick Action end to end"
-  cp -R "$WM" "$T/TestMetin.workflow"
-  "$PY" - "$T/TestMetin.workflow" "$T/auto2" <<'PY'
-import plistlib, sys
-wf, target = sys.argv[1:3]; p = wf + "/Contents/document.wflow"; d = plistlib.load(open(p, "rb"))
-ap = d["actions"][0]["action"]["ActionParameters"]
-ap["COMMAND_STRING"] = ap["COMMAND_STRING"].replace("/usr/bin/nohup ", "OKUMA_SESSIZ=1 OKUMA_HEDEF=%s /usr/bin/nohup " % target)
-plistlib.dump(d, open(p, "wb"))
-PY
-  /usr/bin/automator -i "Bugün hava çok güzel ve parkta uzun bir yürüyüş yaptık. Akşam da kitap okuduk." "$T/TestMetin.workflow" >/dev/null 2>&1
-  for i in $(seq 1 20); do ls "$T/auto2"/*/*.html >/dev/null 2>&1 && break; sleep 0.5; done
-  ls "$T/auto2"/*/*.html >/dev/null 2>&1 && grep -q '"source_lang": "tr"' "$T/auto2"/*/meta.json && pass "selected text Quick Action end to end (automator, text input, tr)" || fail "selected text end to end: $(ls -R "$T/auto2" 2>&1 | head -3)"
-else
-  fail "Quick Action not installed ($WF), run bash install.sh first"
-fi
+[ ! -e "$HOME/Library/Services/Okuma-Dosyasi.workflow" ] && [ ! -e "$HOME/Library/Services/Okuma-Dosyasi-Metin.workflow" ] && bash -n "$K/install.sh" \
+  && pass "the old Automator workflows are gone; install.sh is valid" || fail "old workflows still installed"
 
 echo "7) reading page (hidden Edge)"
 if [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ] && command -v node >/dev/null; then
@@ -341,8 +323,9 @@ T11="$(mktemp -d)"; SDK11="$(ls -d /Library/Developer/CommandLineTools/SDKs/MacO
 bash "$K/build_app.sh" "$T11" >/dev/null 2>&1 && [ -x "$T11/Bilingual-Reader.app/Contents/MacOS/Bilingual-Reader" ] && pass "app built (Command Line Tools, SDK $(basename "$SDK11"))" || fail "app not built"
 A11="$T11/Bilingual-Reader.app"; R11="$A11/Contents/Resources"; E11="$(mktemp -d)"
 /usr/bin/codesign --verify --deep --strict "$A11" 2>/dev/null && [ -x "$R11/python/bin/python3" ] && [ -x "$R11/scripts/bin/ocr" ] && [ -x "$R11/scripts/bin/apple-text" ] \
-  && [ -s "$R11/scripts/bilingual-reader/scripts/build_reader.py" ] && [ ! -e "$R11/scripts/bilingual-reader/scripts/terms" ] \
-  && pass "the app carries python, the scripts, the bilingual-reader skill, ocr and apple-text, and its signature is valid ($(du -sh "$A11" | cut -f1))" \
+  && [ -s "$R11/scripts/bilingual-reader/scripts/build_reader.py" ] && [ -s "$R11/scripts/components.py" ] && [ -s "$R11/AppIcon.icns" ] && [ "$(/usr/bin/plutil -extract CFBundleIconFile raw "$A11/Contents/Info.plist")" = AppIcon ] \
+  && [ "$(/usr/bin/plutil -extract NSServices raw "$A11/Contents/Info.plist")" = 3 ] && [ -s "$R11/de.lproj/ServicesMenu.strings" ] && [ ! -e "$R11/scripts/bilingual-reader/scripts/terms" ] \
+  && pass "the app carries python, the scripts, the bilingual-reader skill, ocr, apple-text, the icon and three services, and its signature is valid ($(du -sh "$A11" | cut -f1))" \
   || fail "app contents or signature"
 # A Mac without ~/Agent-Works, ~/.agent-skills or Homebrew Python: empty HOME, narrow PATH, only the app's own python
 printf '# Test\n\nDas ist ein kurzer deutscher Text. Er hat zwei Saetze.\n' > "$E11/a.md"
@@ -371,7 +354,7 @@ PY
 ); [ -z "$missing" ] && pass "every interface text has German and Turkish" || fail "translation missing: $missing"
 mkdir "$T11/c"; for f in "$K"/src/app/*.swift; do sed 's/^@main$//' "$f" > "$T11/c/$(basename "$f")"; done; cp "$K/tests/command_test.swift" "$T11/c/main.swift"
 /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/ct" "$T11"/c/*.swift 2>/dev/null
-r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/ct" 2>/dev/null); [ "$r" = "de tr ui" ] && pass "the window passes the source language (detected de, chosen tr) and its interface language to the worker" || fail "source language command: $r"
+r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/ct" 2>/dev/null); [ "$r" = "de tr ui skip defaults" ] && pass "the window passes the source language (detected de, chosen tr) and its interface language; a skipped component is remembered; a service uses the saved defaults" || fail "source language command: $r"
 cp "$K/tests/worker_test.swift" "$T11/main.swift"
 /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/wt" "$K/src/app/Worker.swift" "$K/src/app/Store.swift" "$T11/main.swift" 2>/dev/null
 printf 'Erster Satz hier ist lang genug. Zweiter Satz ist auch lang genug.\n\nDritter Satz ist hier.\n' > "$T11/a.md"; mkdir -p "$T11/o1" "$T11/o2"

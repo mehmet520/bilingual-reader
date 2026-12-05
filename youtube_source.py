@@ -67,6 +67,11 @@ def fetch(url, lang=None):
 
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "info":
+        if not app_paths.path_of("yt-dlp"):              # the window asks for it (Components); never installed silently
+            print(json.dumps({"error": "yt-dlp is missing", "missing": "yt-dlp"}))
+            sys.exit(1)
+        if app_paths.module_dir("yt_dlp"):
+            sys.path.insert(0, app_paths.module_dir("yt_dlp"))
         try:
             print(json.dumps(info(sys.argv[2]), ensure_ascii=False))
         except BaseException as e:                        # yt-dlp exits with SystemExit on errors

@@ -1,10 +1,18 @@
-// App.swift - Bilingual Reader (Bilingual-Reader.app): one main window + Settings scene.
-// Launch arguments: --front <bundle id> (set by the ⌃⌥⌘R quick action: the app that was in front; Finder -> its
-// selection becomes the source) and file paths. Files dropped on the Dock icon arrive through the app delegate.
+// App.swift - Bilingual Reader (Bilingual-Reader.app): the main window, the Components window and the Settings scene.
+// The shortcuts are the app's own Services (Services.swift). Launch arguments: file paths. Files dropped on the Dock icon
+// arrive through the app delegate.
 import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
   static var model: Model?
+  static var pendingFinder = false              // "Open Bilingual Reader" came from Finder before the window was there
+  static let services = ServiceProvider()
+  func applicationDidFinishLaunching(_ n: Notification) {
+    _ = ServiceProvider.launchedAt
+    NSApp.servicesProvider = AppDelegate.services
+    NSUpdateDynamicServices()
+    ServiceProvider.registerDefaultKeys()
+  }
   func application(_ sender: NSApplication, open urls: [URL]) {
     guard let m = AppDelegate.model else { return }
     m.files = urls.filter { $0.isFileURL }; m.kind = .file
@@ -25,7 +33,7 @@ struct ReadingFileApp: App {
           AppDelegate.model = model
           VoiceCatalog.shared.load()
           let a = CommandLine.arguments
-          if let i = a.firstIndex(of: "--front"), i + 1 < a.count, a[i + 1] == "com.apple.finder" { model.takeFinderSelection() }
+          if AppDelegate.pendingFinder { AppDelegate.pendingFinder = false; model.takeFinderSelection() }
           let paths = a.dropFirst().filter { $0.hasPrefix("/") && FileManager.default.fileExists(atPath: $0) }
           if !paths.isEmpty { model.files = paths.map { URL(fileURLWithPath: $0) }; model.kind = .file }
         }
@@ -35,6 +43,8 @@ struct ReadingFileApp: App {
     }
     .windowResizability(.contentMinSize)
     .commands { CommandGroup(replacing: .newItem) {} }
+    Window(L("Components"), id: "components") { ComponentsView() }
+      .windowResizability(.contentMinSize)
     Settings { SettingsView() }
   }
 }

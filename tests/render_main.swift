@@ -21,6 +21,13 @@ func shot<V: View>(_ v: V, _ name: String, dark: Bool, size: NSSize = NSSize(wid
   w.orderOut(nil)
 }
 
+// Components: a fixed status (no python run, no first-launch window); every component found for the earlier shots
+let comps = Components.shared; comps.frozen = true; comps.loaded = true
+let found = ["pandoc": "/opt/homebrew/bin/pandoc", "poppler": "/opt/homebrew/bin/pdftotext", "yt-dlp": "/opt/homebrew/bin/yt-dlp",
+             "edge-tts": NSHomeDirectory() + "/Library/Application Support/com.myilm.okumadosyasi/tools/python/edge_tts",
+             "node": NSHomeDirectory() + "/Library/Application Support/com.myilm.okumadosyasi/tools/node/bin/node",
+             "browser": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"]
+comps.paths = found; comps.homebrew = "/opt/homebrew/bin/brew"; Store.shared.componentsShown = true
 let m = Model()
 m.kind = .text
 m.typed = "Mein Weg in die IT: ein Rückblick\nNach zwanzig Jahren als Lehrer habe ich 2024 eine Umschulung zum Fachinformatiker begonnen. Dr. Müller hat mich am 3. Oktober beraten."
@@ -77,6 +84,18 @@ RunLoop.main.run(until: Date(timeIntervalSinceNow: 1))
 m.clipImage = imgURL; m.clip = ""; m.analyse()   // then the clipboard image, without touching the user's clipboard
 for dark in [false, true] { shot(MainView(m: m, w: w), "11-form-clipboard-image", dark: dark, size: NSSize(width: 720, height: 640)) }
 try? FileManager.default.removeItem(at: imgURL)
+// Components window: Poppler (and Homebrew) and the browser missing, edge-tts skipped
+comps.paths = found.filter { !["poppler", "browser", "edge-tts"].contains($0.key) }; comps.homebrew = ""
+Store.shared.skippedComponents = ["edge-tts"]
+for dark in [false, true] { shot(ComponentsView(), "12-components", dark: dark, size: NSSize(width: 640, height: 900)) }
+// Node.js missing: the audio choices are dimmed with a note
+comps.paths = found.filter { $0.key != "node" }; Store.shared.skippedComponents = []
+w.phase = .idle; m.files = []; m.kind = .text; m.typed = "Mein Weg in die IT: ein Rückblick. Nach zwanzig Jahren als Lehrer habe ich eine Umschulung begonnen."
+m.targets = ["tr"]; m.audio = "mac"; m.analyse()
+for dark in [false, true] { shot(MainView(m: m, w: w), "13-form-audio-dimmed", dark: dark, size: NSSize(width: 720, height: 700)) }
+// A job found Node.js missing: the question in the window
+w.phase = .failed; w.missing = ["node"]; w.error = "Node.js is missing (needed for recorded audio). Open Bilingual Reader > Components."
+for dark in [false, true] { shot(MainView(m: m, w: w), "14-missing-node", dark: dark, size: NSSize(width: 720, height: 420)) }
 UserDefaults.standard.set("general", forKey: "settingsTab")
 print("ok \(outDir)")
 exit(0)

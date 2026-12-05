@@ -19,6 +19,7 @@ struct SettingsView: View {
 
 struct GeneralTab: View {
   @ObservedObject var s: Store
+  @Environment(\.openWindow) private var openWindow
   @State private var ui = (UserDefaults.standard.array(forKey: "AppleLanguages") as? [String])?.first.map { String($0.prefix(2)) } ?? "en"
   @State private var restart = false
   var body: some View {
@@ -39,6 +40,11 @@ struct GeneralTab: View {
       Text(L("Used when the window opens for the first time and when your last choice is the language of the new text.")).font(.callout).foregroundStyle(.secondary)
       Picker(L("When finished"), selection: $s.openAfter) {
         Text(L("Open in the browser")).tag("browser"); Text(L("Show in Finder")).tag("finder"); Text(L("Do nothing")).tag("none")
+      }
+      HStack {
+        Text(L("Programs the app uses: pandoc, Poppler, yt-dlp, edge-tts, Node.js, Chrome or Edge")).foregroundStyle(.secondary)
+        Spacer()
+        Button(L("Components…")) { openWindow(id: "components") }.help(L("Shows the programs the app uses and adds missing ones"))
       }
     }
     .formStyle(.grouped).onChange(of: s.openAfter) { _, _ in s.save() }

@@ -1,12 +1,14 @@
 #!/bin/bash
 # build_app.sh - builds Bilingual-Reader.app (SwiftUI) with the Command Line Tools only (no Xcode).
 # Usage: bash build_app.sh [output dir]   -> <dir>/Bilingual-Reader.app (default: this folder)
+# Services (NSServices): the shortcuts ⌃⌥⇧R, ⌃⌥⇧T and ⌃⌥⌘R; menu names in ServicesMenu.strings, keys in Services.swift.
 # The deployment target is explicit: an old swiftc computed macOS 28 on macOS 27 and the app did not open (03.12.2026).
 # The app carries its worker, so it runs on a Mac without ~/Agent-Works, ~/.agent-skills or Homebrew Python:
 #   Contents/Resources/python   Python from python-build-standalone (no IDLE, Tk, ensurepip; pip stays for edge-tts, yt-dlp)
 #   Contents/Resources/scripts  make_reader.py and its modules, bin/apple-text, bin/ocr (icerik-cikarma skill),
 #                               bilingual-reader/scripts (the skill's page scripts and fonts)
-# pandoc and Poppler stay outside the app (.docx and PDF).
+# pandoc, Poppler, yt-dlp, edge-tts, Node.js and the browser stay outside: components.py finds them or installs them into
+# ~/Library/Application Support/com.myilm.okumadosyasi/tools when the user agrees (Components window).
 set -euo pipefail
 K="$(cd "$(dirname "$0")" && pwd)"; OUT="${1:-$K}"; SRC="$K/src/app"
 # SDK 27 (CLT 27.2): SwiftUI @State is a macro whose plugin ships only with Xcode; the 26.x SDK has the property wrapper
@@ -35,7 +37,7 @@ for x in idlelib tkinter ensurepip turtledemo __phello__ pydoc_data; do /bin/rm 
 
 # Worker scripts, helpers and the bilingual-reader skill
 S="$R/scripts"; SK="$HOME/.agent-skills"; mkdir -p "$S/bin"
-cp "$K"/{make_reader,app_paths,translate_doc,translate_engines,punctuate,youtube_source,voice_catalog}.py "$K/messages.json" "$S/"
+cp "$K"/{make_reader,app_paths,components,translate_doc,translate_engines,punctuate,youtube_source,voice_catalog}.py "$K/messages.json" "$S/"
 [ "$K/bin/apple-text" -nt "$K/apple_text.swift" ] || /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK" -o "$K/bin/apple-text" "$K/apple_text.swift"
 cp "$K/bin/apple-text" "$SK/icerik-cikarma/scripts/ocr" "$S/bin/"
 /usr/bin/rsync -a --exclude terms --exclude __pycache__ --exclude 'test_*' "$SK/bilingual-reader/scripts/" "$S/bilingual-reader/scripts/"
@@ -58,6 +60,17 @@ cat > "$T/Contents/Info.plist" <<PL
   <key>LSMinimumSystemVersion</key><string>26.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSAppleEventsUsageDescription</key><string>Reads the files selected in Finder when you press Control Option Command R.</string>
+  <key>NSServices</key><array>
+    <dict><key>NSMenuItem</key><dict><key>default</key><string>Make Bilingual Reading File</string></dict>
+      <key>NSMessage</key><string>makeReadingFile</string><key>NSPortName</key><string>Bilingual Reader</string>
+      <key>NSSendFileTypes</key><array><string>net.daringfireball.markdown</string><string>public.plain-text</string>
+        <string>org.openxmlformats.wordprocessingml.document</string><string>com.adobe.pdf</string><string>public.image</string></array></dict>
+    <dict><key>NSMenuItem</key><dict><key>default</key><string>Make Bilingual Reading File from Selection</string></dict>
+      <key>NSMessage</key><string>makeReadingFileFromSelection</string><key>NSPortName</key><string>Bilingual Reader</string>
+      <key>NSSendTypes</key><array><string>public.utf8-plain-text</string></array></dict>
+    <dict><key>NSMenuItem</key><dict><key>default</key><string>Open Bilingual Reader</string></dict>
+      <key>NSMessage</key><string>openBilingualReader</string><key>NSPortName</key><string>Bilingual Reader</string></dict>
+  </array>
   <key>CFBundleDocumentTypes</key><array><dict>
     <key>CFBundleTypeRole</key><string>Viewer</string>
     <key>LSItemContentTypes</key><array><string>public.plain-text</string><string>net.daringfireball.markdown</string>

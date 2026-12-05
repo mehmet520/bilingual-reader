@@ -19,11 +19,12 @@ final class Worker: ObservableObject {
   @Published var punctDone = 0
   @Published var punctTotal = 0
   @Published var punctSkipped = false          // YouTube had already punctuated the captions
+  @Published var missing: [String] = []         // components the job did not find ("missing" events); the window asks
   private var proc: Process?
   private var buffer = Data()
 
   func start(python: String, arguments: [String], targets: [String]) {
-    phase = .running; stage = ""; punctDone = 0; punctTotal = 0; punctSkipped = false; warnings = []; error = ""; resultHTML = ""; resultFolder = ""; report = [:]
+    phase = .running; stage = ""; missing = []; punctDone = 0; punctTotal = 0; punctSkipped = false; warnings = []; error = ""; resultHTML = ""; resultFolder = ""; report = [:]
     langOrder = targets; langs = Dictionary(uniqueKeysWithValues: targets.map { ($0, LangProgress(id: $0)) })
     buffer = Data()
     let p = Process()
@@ -107,6 +108,8 @@ final class Worker: ObservableObject {
       phase = .done
     case "error":
       error = e["detail"] as? String ?? ""; phase = .failed
+    case "missing":
+      if let c = e["component"] as? String, !missing.contains(c) { missing.append(c) }
     case "stopped":
       phase = .stopped
     default: break

@@ -1,6 +1,6 @@
 // command_test.swift - the worker command built by the window (test_all.sh, part 11).
 // Prints the --source-lang value for a detected German text, then for Turkish chosen by hand, then "ui" if --ui-lang is
-// passed with de, tr or en.
+// passed with de, tr or en, then "skip" if a skipped component is remembered, then "defaults" if a service uses the saved defaults.
 import Foundation
 let m = Model()
 m.kind = .text
@@ -13,5 +13,11 @@ func src() -> String {
 let auto = src(); m.manualLang = "tr"
 let a = m.command()?.1 ?? [], u = a.firstIndex(of: "--ui-lang")
 let ui = u != nil && u! + 1 < a.count && ["de", "tr", "en"].contains(a[u! + 1]) ? "ui" : "no-ui"
-print(auto, src(), ui)
+Components.shared.skip("node")                       // saved in settings.json, read again by a new Store
+// A service (no window) builds its command from the saved defaults, not from the last choices
+Store.shared.defaults = Choices(targets: ["es"], engine: "apple", audio: "none", terms: false, output: "downloads")
+let sm = ServiceProvider.modelWithDefaults(); sm.files = [URL(fileURLWithPath: "/tmp/x.md")]; sm.kind = .file
+let sa = sm.command()?.1.joined(separator: " ") ?? ""
+let defaults = sa.contains("--langs es --engine apple") && sa.contains("--audio none") && sa.contains("--hedef") ? "defaults" : "no-defaults"
+print(auto, src(), ui, Store().skippedComponents.contains("node") ? "skip" : "no-skip", defaults)
 exit(0)

@@ -30,7 +30,7 @@ extension Model {
   func checkYouTube(_ text: String) {
     let link = youtubeLink(text) ?? ""
     if link == ytURL { return }
-    ytURL = link; yt = nil; ytError = ""
+    ytURL = link; yt = nil; ytError = ""; ytMissing = false
     guard !link.isEmpty else { ytLoading = false; return }
     ytLoading = true
     let py = store.workerPython
@@ -41,17 +41,18 @@ extension Model {
       var env = ProcessInfo.processInfo.environment
       env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"; env["PYTHONDONTWRITEBYTECODE"] = "1"
       p.environment = env
-      var info: YTInfo?; var err = L("The video could not be read.")
+      var info: YTInfo?; var err = L("The video could not be read."); var missing = false
       if (try? p.run()) != nil {
         let d = o.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
         info = try? JSONDecoder().decode(YTInfo.self, from: d)
         if info == nil, let e = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any], let s = e["error"] as? String {
           err = LF("The video could not be read: %@", String(s.suffix(160)))
+          if e["missing"] as? String == "yt-dlp" { missing = true; err = L("YouTube links need yt-dlp, which is missing.") }
         }
       }
       DispatchQueue.main.async {
         guard self.ytURL == link else { return }            // the link changed meanwhile
-        self.ytLoading = false; self.yt = info; self.ytError = info == nil ? err : ""
+        self.ytLoading = false; self.yt = info; self.ytError = info == nil ? err : ""; self.ytMissing = missing
         if let i = info { self.words = max(1, (i.seconds ?? 0) * 13 / 6); self.detected = i.supported ? i.lang : "" }
         self.syncTargets()
       }
@@ -101,6 +102,13 @@ struct YouTubeBox: View {
         }
       } else if !m.ytError.isEmpty {
         Text(m.ytError).font(.callout).foregroundStyle(.orange)
+        if m.ytMissing, let info = Components.shared.info("yt-dlp") {
+          Text(info.purpose).font(.callout).foregroundStyle(.secondary)
+          HStack {
+            ComponentButtons(info: info) { ok in if ok { let u = m.ytURL; m.ytURL = ""; m.checkYouTube(u) } }
+            Button(L("Skip")) { Components.shared.skip("yt-dlp") }.help(L("YouTube links can't be used without it"))
+          }
+        }
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading).padding(8)

@@ -28,6 +28,7 @@ final class Model: ObservableObject {
   @Published var yt: YTInfo?
   @Published var ytLoading = false
   @Published var ytError = ""
+  @Published var ytMissing = false             // yt-dlp is missing: the YouTube box offers to download it
   @Published var punctuate = true
   @Published var pictureText = true            // PDF: also read text in pictures on pages that have text
   @Published var clipImage: URL?               // image in the clipboard, saved as a temporary PNG
@@ -196,7 +197,7 @@ final class Model: ObservableObject {
     }
     a += ["--langs", targets.joined(separator: ","), "--engine", engine,
           "--fallback", store.fallback.filter { $0 != engine }.joined(separator: ",").isEmpty ? "none" : store.fallback.filter { $0 != engine }.joined(separator: ","),
-          "--audio", audioLangs.isEmpty ? "none" : audio, "--claude-host", store.claudeHost]
+          "--audio", audioLangs.isEmpty || !Components.shared.audioReady ? "none" : audio, "--claude-host", store.claudeHost]
     if audio != "none" && audioLangs.count < jobLangs.count && !audioLangs.isEmpty { a += ["--audio-langs", audioLangs.joined(separator: ",")] }
     // the language shown in the window, also when detected: the worker reads pictures too and could decide otherwise
     if !source.isEmpty { a += ["--source-lang", source] }
