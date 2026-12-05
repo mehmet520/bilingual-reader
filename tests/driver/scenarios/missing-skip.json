@@ -1,0 +1,84 @@
+{
+ "name": "missing-skip",
+ "steps": [
+  {
+   "do": "quit",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "optional": true
+  },
+  {
+   "do": "launch",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "env": {
+    "OKUMA_HIDE_TOOLS": "edge-tts",
+    "OKUMA_TOOLS": "/tmp/br-driver/no-tools"
+   }
+  },
+  {
+   "do": "waitWindow",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "title": "Bilingual Reader",
+   "timeout": 30
+  },
+  {
+   "do": "click",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "title": "Done",
+   "optional": true,
+   "timeout": 3
+  },
+  {
+   "do": "click",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "title": "Text"
+  },
+  {
+   "do": "setText",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "text": "Skip test sample\n\nEin kurzer synthetischer Satz. Noch ein Satz."
+  },
+  {
+   "do": "click",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "title": "Microsoft voice (online)"
+  },
+  {
+   "do": "click",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "title": "Make Reading File"
+  },
+  {
+   "do": "waitText",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "text": "edge-tts is missing",
+   "timeout": 300
+  },
+  {
+   "do": "screenshot",
+   "name": "asked"
+  },
+  {
+   "do": "click",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "title": "Skip"
+  },
+  {
+   "do": "waitText",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "text": "Reading file ready",
+   "timeout": 300
+  },
+  {
+   "do": "screenshot",
+   "name": "done"
+  },
+  {
+   "do": "quit",
+   "app": "io.github.mehmet520.bilingual-reader"
+  },
+  {
+   "do": "trash",
+   "glob": "~/Downloads/skip-test-sample*"
+  }
+ ]
+}

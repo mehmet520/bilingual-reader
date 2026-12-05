@@ -8,7 +8,7 @@
 #   Contents/Resources/scripts  make_reader.py and its modules, bin/apple-text, bin/ocr (icerik-cikarma skill),
 #                               bilingual-reader/scripts (the skill's page scripts and fonts)
 # pandoc, Poppler, yt-dlp, edge-tts, Node.js and the browser stay outside: components.py finds them or installs them into
-# ~/Library/Application Support/com.myilm.okumadosyasi/tools when the user agrees (Components window).
+# ~/Library/Application Support/io.github.mehmet520.bilingual-reader/tools when the user agrees (Components).
 set -euo pipefail
 K="$(cd "$(dirname "$0")" && pwd)"; OUT="${1:-$K}"; SRC="$K/src/app"
 # SDK 27 (CLT 27.2): SwiftUI @State is a macro whose plugin ships only with Xcode; the 26.x SDK has the property wrapper
@@ -22,7 +22,7 @@ for l in "$SRC"/Resources/*.lproj; do cp -R "$l" "$T/Contents/Resources/"; done
 # Python: downloaded once into the cache, checked against the release's SHA256SUMS
 PY_REL=20261201; PY_TAR="cpython-3.14.10+$PY_REL-aarch64-apple-darwin-install_only_stripped.tar.gz"
 PY_URL="https://github.com/astral-sh/python-build-standalone/releases/download/$PY_REL"
-CACHE="$HOME/Library/Caches/com.myilm.okumadosyasi"; mkdir -p "$CACHE"
+CACHE="$HOME/Library/Caches/io.github.mehmet520.bilingual-reader"; mkdir -p "$CACHE"
 [ -s "$CACHE/SHA256SUMS-$PY_REL" ] || /usr/bin/curl -sSfL -o "$CACHE/SHA256SUMS-$PY_REL" "$PY_URL/SHA256SUMS"
 [ -s "$CACHE/$PY_TAR" ] || { /usr/bin/curl -sSfL -o "$CACHE/$PY_TAR.part" "$PY_URL/$PY_TAR" && mv "$CACHE/$PY_TAR.part" "$CACHE/$PY_TAR"; }
 want="$(awk -v f="$PY_TAR" '$2 == f {print $1}' "$CACHE/SHA256SUMS-$PY_REL")"
@@ -50,7 +50,7 @@ cat > "$T/Contents/Info.plist" <<PL
   <key>CFBundleName</key><string>Bilingual Reader</string>
   <key>CFBundleDisplayName</key><string>Bilingual Reader</string>
   <key>CFBundleExecutable</key><string>Bilingual-Reader</string>
-  <key>CFBundleIdentifier</key><string>com.myilm.okumadosyasi</string>
+  <key>CFBundleIdentifier</key><string>io.github.mehmet520.bilingual-reader</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>2.0</string>
   <key>CFBundleVersion</key><string>1</string>

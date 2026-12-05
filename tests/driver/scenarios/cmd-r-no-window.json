@@ -1,0 +1,62 @@
+{
+ "name": "cmd-r-no-window",
+ "steps": [
+  {
+   "do": "quit",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "optional": true
+  },
+  {
+   "do": "launch",
+   "app": "io.github.mehmet520.bilingual-reader"
+  },
+  {
+   "do": "waitWindow",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "title": "Bilingual Reader",
+   "timeout": 30
+  },
+  {
+   "do": "click",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "title": "Done",
+   "optional": true,
+   "timeout": 3
+  },
+  {
+   "do": "keys",
+   "combo": "cmd+,"
+  },
+  {
+   "do": "sleep",
+   "seconds": 1
+  },
+  {
+   "do": "closeWindow",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "title": "Bilingual Reader"
+  },
+  {
+   "do": "sleep",
+   "seconds": 1
+  },
+  {
+   "do": "activate",
+   "app": "com.apple.finder"
+  },
+  {
+   "do": "keys",
+   "combo": "ctrl+opt+cmd+r"
+  },
+  {
+   "do": "waitWindow",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "title": "Bilingual Reader",
+   "timeout": 20
+  },
+  {
+   "do": "screenshot",
+   "name": "window-back"
+  }
+ ]
+}

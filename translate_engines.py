@@ -5,11 +5,11 @@ Every engine translates a batch of items [{"id", "t"}] from one language to anot
 Engines may return wrong or missing items; the caller (translate_doc.py) validates and retries.
 
   groq    Groq API, openai/gpt-oss-120b, json_schema strict, reasoning_effort low (measured 03.12.2026: half the tokens
-          of medium, 0.4 s for 2 sentences). Key from the Keychain (service Dosya-Adlandirma-Groq, shared with the file
-          naming tool). Limits of the free tier: 8,000 tokens/min, 1,000 requests/day.
+          of medium, 0.4 s for 2 sentences). Key from the Keychain: service bilingual-reader-groq (Settings > Translation
+          saves it there); an older install's service Dosya-Adlandirma-Groq is still read. Limits of the free tier: 8,000 tokens/min, 1,000 requests/day.
   claude  `claude -p` in ONE long-lived session per document (stream-json input): every batch is a new message in the
-          same conversation, so earlier sentences stay in context. Runs on this Mac or over SSH on another machine
-          (default here: giesing; the Mac's own CLI is not logged in). The first turn is expensive (system prompt),
+          same conversation, so earlier sentences stay in context. Runs on this Mac (default) or over SSH on another
+          machine (Settings > Translation > Claude). The first turn is expensive (system prompt),
           later turns are cheap (measured 03.12.2026).
   apple   on-device Apple Translation through bin/apple-text (language packs must be installed).
   mock    deterministic fake for tests; faults are injected with OKUMA_MOCK_FAULT (drop, merge, badjson, same, fail).
@@ -63,15 +63,20 @@ class Groq:
 
     def __init__(self, model=None, keychain_service=None, timeout=120):
         self.model = model or os.environ.get("OKUMA_GROQ_MODEL", "openai/gpt-oss-120b")
-        self.service = keychain_service or os.environ.get("OKUMA_GROQ_KEYCHAIN", "Dosya-Adlandirma-Groq")
+        # the app's service, then the one an older install used (the key keeps working without being moved)
+        self.services = [keychain_service or os.environ.get("OKUMA_GROQ_KEYCHAIN") or "bilingual-reader-groq", "Dosya-Adlandirma-Groq"]
+        self.service = self.services[0]
         self.timeout = timeout
         self._key = None
 
     def key(self):
         if self._key is None:
-            r = subprocess.run(["/usr/bin/security", "find-generic-password", "-s", self.service, "-w"],
-                               capture_output=True, text=True)
-            self._key = r.stdout.strip()
+            for service in self.services:
+                r = subprocess.run(["/usr/bin/security", "find-generic-password", "-s", service, "-w"],
+                                   capture_output=True, text=True)
+                self._key = r.stdout.strip()
+                if self._key:
+                    break
             if not self._key:
                 raise EngineError(f"Groq key not found in the Keychain (service {self.service})")
         return self._key
@@ -85,7 +90,7 @@ class Groq:
                              {"role": "user", "content": payload(items, before, after)}],
                 "response_format": {"type": "json_schema", "json_schema": {"name": "translation", "strict": True,
                                                                            "schema": schema}}}
-        # Groq's CDN answers 403 to Python's default User-Agent (measured, 12_Dosya-Adlandirma)
+        # Groq's CDN answers 403 to Python's default User-Agent (measured)
         headers = {"Authorization": f"Bearer {self.key()}", "Content-Type": "application/json",
                    "User-Agent": "okuma-dosyasi/1.0"}
         for attempt in range(4):

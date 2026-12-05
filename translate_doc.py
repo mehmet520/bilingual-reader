@@ -25,7 +25,8 @@ import hashlib, json, os, re, sqlite3, subprocess, time
 import translate_engines as E
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CACHE = os.environ.get("OKUMA_CACHE", os.path.expanduser("~/Library/Caches/com.myilm.okumadosyasi/translations.sqlite"))
+import app_paths  # noqa: E402
+CACHE = os.environ.get("OKUMA_CACHE", os.path.join(os.path.expanduser("~/Library/Caches"), app_paths.APP_ID, "translations.sqlite"))
 FENCE = re.compile(r"^\s*```")
 SURE_P = 0.9
 

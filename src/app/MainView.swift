@@ -15,7 +15,7 @@ struct DropCatcher: NSViewRepresentable {
   final class DropView: NSView {
     var files: ([URL]) -> Void = { _ in }
     var text: (String) -> Void = { _ in }
-    private let log = Logger(subsystem: "com.myilm.okumadosyasi", category: "drop")
+    private let log = Logger(subsystem: AppPaths.appID, category: "drop")
     override init(frame: NSRect) { super.init(frame: frame); registerForDraggedTypes([.fileURL, .URL, .string]) }
     required init?(coder: NSCoder) { fatalError() }
     override func draggingEntered(_ s: NSDraggingInfo) -> NSDragOperation { .copy }

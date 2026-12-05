@@ -33,7 +33,7 @@ old_workflows() {
 
 if [ "${1:-}" = "--uninstall" ]; then
   [ -d "$DEST" ] && /usr/bin/trash "$DEST" && ok "app to the Trash: $DEST"
-  ok "shortcut entries removed: $(pbs_remove "com.myilm.okumadosyasi - ")"
+  ok "shortcut entries removed: $(pbs_remove "io.github.mehmet520.bilingual-reader - " "com.myilm.okumadosyasi - ")"
   old_workflows
   /System/Library/CoreServices/pbs -flush; /System/Library/CoreServices/pbs -update
   exit 0

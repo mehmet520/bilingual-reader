@@ -9,7 +9,7 @@
 set -uo pipefail
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 K="$(cd "$(dirname "$0")" && pwd)"; T="$(mktemp -d)"; PASSED=0; FAILED=0
-PY=/Users/myilm/Agent-Works/00_Ortak/python3
+PY="${OKUMA_PYTHON:-$HOME/Agent-Works/00_Ortak/python3}"   # the development Python; OKUMA_PYTHON for another
 pass() { PASSED=$((PASSED+1)); echo "  ✓ $1"; }; fail() { FAILED=$((FAILED+1)); echo "  ✗ $1"; }; info() { echo "  · $1"; }
 export OKUMA_SESSIZ=1 OKUMA_HEDEF="$T/out" OKUMA_UI_LANG=en   # English messages, whatever the Mac or app language
 B() { "$PY" "$K/make_reader.py" "$@"; }
@@ -113,6 +113,7 @@ except RuntimeError as e:
 PY
 
 echo "4b) missing components (OKUMA_HIDE_TOOLS acts as if they were missing)"
+export OKUMA_TOOLS="$T/no-tools"                # an empty tools folder: hidden components stay hidden
 r=$(OKUMA_HIDE_TOOLS=pandoc B "$T/o/belge.docx" --events); r2=$(OKUMA_HIDE_TOOLS=poppler B "$T/o/metin.pdf" --events)
 grep -q '{"event": "missing", "component": "pandoc"}' <<<"$r" && grep -q '{"event": "missing", "component": "poppler"}' <<<"$r2" \
   && grep -q 'pandoc is missing (needed for .docx files). Open Bilingual Reader > Components.' <<<"$r" \
@@ -132,16 +133,17 @@ r=$(OKUMA_COMPONENTS_DRY=1 "$PY" "$K/components.py" install poppler); r2=$(OKUMA
 [[ "$r" == '{"event": "dry", "command": ["/opt/homebrew/bin/brew", "install", "poppler"]}' && "$r2" =~ \"/usr/bin/open\",\ \"https://github.com/Homebrew/brew/releases/download/[^\"]+\.pkg\" ]] \
   && pass "Poppler: brew install poppler; without Homebrew its .pkg from GitHub is opened (both only built, not run)" || fail "poppler install: $r | $r2"
 
+unset OKUMA_TOOLS
 echo "5) narrow PATH (Finder environment)"
 env -i HOME="$HOME" PATH=/usr/bin:/bin OKUMA_SESSIZ=1 OKUMA_HEDEF="$T/dar" "$PY" "$K/make_reader.py" "$T/o/belge.docx" "$T/o/metin.pdf" "$T/o/taranmis.pdf" >/dev/null \
   && [ -s "$T/dar/belge/belge.html" ] && [ -s "$T/dar/metin/metin.html" ] && [ -s "$T/dar/taranmis/taranmis.html" ] && pass "docx, pdf and OCR work with a narrow PATH" || fail "narrow PATH"
 
 echo "5b) selected text (--metin; the Quick Action writes a temporary file, the script reads and deletes it)"
-printf 'Mein Weg in die IT: ein Rückblick\n\nIch habe lange als Lehrer gearbeitet und wollte danach etwas Neues lernen. Deshalb habe ich eine Weiterbildung angefangen.\n\nHeute schreibe ich jeden Tag Programme und lerne dabei sehr viel.\n' > "$T/sec.txt"
+printf 'Ein Tag am See: kurze Notizen\n\nAm Morgen war das Wasser ganz ruhig, und nur wenige Boote fuhren hinaus. Später kamen viele Familien mit ihren Kindern.\n\nAm Abend wurde es kühl, und alle gingen langsam nach Hause.\n' > "$T/sec.txt"
 out=$(B --json --metin "$T/sec.txt"); h=$(J "$out" html); k=$(J "$out" klasor)
-[ -s "$h" ] && [ "$(J "$out" dil)" = de ] && [ "$(basename "$k")" = "$(B_SLUG="Mein Weg in die IT ein Rückblick" "$PY" -c 'import os,sys; sys.path.insert(0, os.path.expanduser("~/.agent-skills/bilingual-reader/scripts")); from prepare_source import slug; print(slug("Mein Weg in die IT ein Rückblick"))')" ] \
+[ -s "$h" ] && [ "$(J "$out" dil)" = de ] && [ "$(basename "$k")" = "$(B_SLUG="Ein Tag am See kurze Notizen" "$PY" -c 'import os,sys; sys.path.insert(0, os.path.expanduser("~/.agent-skills/bilingual-reader/scripts")); from prepare_source import slug; print(slug("Ein Tag am See kurze Notizen"))')" ] \
   && pass "selected text → $(basename "$k")/ (de), name from the first line" || fail "selected text: $out"
-grep -q '"title": "Mein Weg in die IT ein Rückblick"' "$k/meta.json" && grep -q 'Source: selected text' "$h" && pass "title from the first line, 'selected text' in the footer" || fail "selected text title / footer"
+grep -q '"title": "Ein Tag am See kurze Notizen"' "$k/meta.json" && grep -q 'Source: selected text' "$h" && pass "title from the first line, 'selected text' in the footer" || fail "selected text title / footer"
 [ ! -e "$T/sec.txt" ] && pass "temporary input file deleted" || fail "temporary input file left"
 printf 'Kurz.\n' > "$T/sec2.txt"; env -u OKUMA_HEDEF OKUMA_YEDEK="$T/home/Downloads" "$PY" "$K/make_reader.py" --metin "$T/sec2.txt" >/dev/null 2>&1
 [ -s "$T/home/Downloads/kurz/kurz.html" ] && pass "default output place Downloads (no source folder)" || fail "selected text not written to Downloads: $(ls "$T/home/Downloads")"
@@ -164,7 +166,7 @@ import plistlib, subprocess, sys
 st = plistlib.loads(subprocess.run(["/usr/bin/defaults", "export", "pbs", "-"], capture_output=True).stdout).get("NSServicesStatus", {})
 want = {"^~$r": "Make Bilingual Reading File - makeReadingFile", "^~$t": "Make Bilingual Reading File from Selection - makeReadingFileFromSelection",
         "@~^r": "Open Bilingual Reader - openBilingualReader"}
-sys.exit(0 if all([k for k, v in st.items() if v.get("key_equivalent") == key] == ["com.myilm.okumadosyasi - " + n] for key, n in want.items()) else 1)
+sys.exit(0 if all([k for k, v in st.items() if v.get("key_equivalent") == key] == ["io.github.mehmet520.bilingual-reader - " + n] for key, n in want.items()) else 1)
 PY
 [ ! -e "$HOME/Library/Services/Okuma-Dosyasi.workflow" ] && [ ! -e "$HOME/Library/Services/Okuma-Dosyasi-Metin.workflow" ] && bash -n "$K/install.sh" \
   && pass "the old Automator workflows are gone; install.sh is valid" || fail "old workflows still installed"
@@ -299,8 +301,8 @@ s=$(grep -o 'data-v="[a-z]*"' "$T10"/s2/*/*.html 2>/dev/null | head -4 | cut -d'
 r=$("$PY" "$K/make_reader.py" "$T10/a.md" --hedef "$T10/f-z" --langs tr,fr 2>&1); [[ "$r" == *"unknown language: fr"* ]] && pass "unsupported target language refused" || fail "fr: $r"
 "$PY" - "$K" <<'PY' && pass "sentence repair: Prof. Dr., Av., A. Demir, 2. kattaki" || fail "sentence repair"
 import sys; sys.path.insert(0, sys.argv[1]); import translate_doc as T
-r = T.repair(["Prof.", "Dr.", "Ahmet Bey 2.", "kattaki odada.", "Sayın Av.", "Mehmet geldi.", "A.", "Demir sagte das."], "tr")
-sys.exit(0 if r == ["Prof. Dr. Ahmet Bey 2. kattaki odada.", "Sayın Av. Mehmet geldi.", "A. Demir sagte das."] else print(r) or 1)
+r = T.repair(["Prof.", "Dr.", "Ahmet Bey 2.", "kattaki odada.", "Sayın Av.", "Kemal geldi.", "A.", "Demir sagte das."], "tr")
+sys.exit(0 if r == ["Prof. Dr. Ahmet Bey 2. kattaki odada.", "Sayın Av. Kemal geldi.", "A. Demir sagte das."] else print(r) or 1)
 PY
 "$PY" - "$K" <<'PY' && pass "every sentence translated from its own language (Turkish paragraph on an Arabic poster), target-language one kept" || fail "source language per sentence"
 import sys; sys.path.insert(0, sys.argv[1]); import translate_doc as T, translate_engines as E
@@ -361,7 +363,7 @@ PY
 ); [ -z "$missing" ] && pass "every interface text has German and Turkish" || fail "translation missing: $missing"
 mkdir "$T11/c"; for f in "$K"/src/app/*.swift; do sed 's/^@main$//' "$f" > "$T11/c/$(basename "$f")"; done; cp "$K/tests/command_test.swift" "$T11/c/main.swift"
 /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/ct" "$T11"/c/*.swift 2>/dev/null
-r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/ct" 2>/dev/null); [ "$r" = "de tr ui skip defaults keep notify" ] && pass "the window passes the source language (detected de, chosen tr) and its interface language; a skipped component is remembered; a service uses the saved defaults; \"Use as default\" saves and updates them without a job; the notification payload (Open, Show in Finder, Open Log)" || fail "source language command: $r"
+r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/ct" 2>/dev/null); [ "$r" = "de tr ui skip defaults keep notify migrate" ] && pass "the window passes the source language (detected de, chosen tr) and its interface language; a skipped component is remembered; a service uses the saved defaults; \"Use as default\" saves and updates them without a job; the notification payload (Open, Show in Finder, Open Log); the first version's folders move to the new bundle id" || fail "source language command: $r"
 cp "$K/tests/worker_test.swift" "$T11/main.swift"
 /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/wt" "$K/src/app/Worker.swift" "$K/src/app/Store.swift" "$T11/main.swift" 2>/dev/null
 printf 'Erster Satz hier ist lang genug. Zweiter Satz ist auch lang genug.\n\nDritter Satz ist hier.\n' > "$T11/a.md"; mkdir -p "$T11/o1" "$T11/o2"

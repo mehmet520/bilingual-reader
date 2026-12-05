@@ -1,4 +1,4 @@
-#!/Users/myilm/Agent-Works/00_Ortak/python3
+#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """make_reader.py - turns a .docx .md .txt .pdf file chosen in Finder into a reading file (HTML), without an agent
 (30.10.2026). The Quick Action "Okuma dosyası yap" (shortcut Shift Control Option R) and the Bilingual Reader window call it.
@@ -69,7 +69,7 @@ KINDS = {".md": "md", ".markdown": "md", ".txt": "txt", ".text": "txt", ".docx":
 OCR = app_paths.OCR                               # shared reader: line reading, Arabic when needed, --json
 QUIET = os.environ.get("OKUMA_SESSIZ") == "1"
 WINDOW = False                                     # --events: the window runs the job and asks for missing components
-APP_ID = "com.myilm.okumadosyasi"                 # bundle id of the Bilingual Reader app (build_app.sh)
+APP_ID = app_paths.APP_ID                          # bundle id of the Bilingual Reader app
 UI_LANGS = ("en", "de", "tr")
 UI_LANG = None                                     # set by --ui-lang or found on first use (ui_lang)
 

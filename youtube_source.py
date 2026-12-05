@@ -1,4 +1,4 @@
-#!/Users/myilm/Agent-Works/00_Ortak/python3
+#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """youtube_source.py - a YouTube link as the source of a reading file (03.12.2026).
 

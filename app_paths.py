@@ -11,6 +11,7 @@ import importlib.util, os, shutil, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOME = os.path.expanduser("~")
 BUNDLED = ".app/Contents/Resources/" in HERE + os.sep
+APP_ID = "io.github.mehmet520.bilingual-reader"          # bundle id; also the name of the app's folders in ~/Library
 
 
 def _first(*paths):
@@ -22,12 +23,13 @@ READER = _first(os.path.join(HERE, "bilingual-reader", "scripts"), os.path.join(
 OCR = _first(os.path.join(HERE, "bin", "ocr"), os.path.join(HOME, ".agent-skills", "icerik-cikarma", "scripts", "ocr"))
 APPLE_TEXT = os.path.join(HERE, "bin", "apple-text")
 # The log stays outside the app: writing into the bundle would break its signature
-LOG = (os.path.join(HOME, "Library", "Logs", "com.myilm.okumadosyasi", "gunluk.tsv") if BUNDLED
+LOG = (os.path.join(HOME, "Library", "Logs", APP_ID, "gunluk.tsv") if BUNDLED
        else os.path.join(HERE, "gunluk.tsv"))
 
 # External components ----------------------------------------------------------------------------------------------------
-# OKUMA_TOOLS: another tools folder (tests); OKUMA_HIDE_TOOLS=pandoc,poppler,...: act as if these were missing (tests)
-TOOLS = os.environ.get("OKUMA_TOOLS") or os.path.join(HOME, "Library", "Application Support", "com.myilm.okumadosyasi", "tools")
+# OKUMA_TOOLS: another tools folder (tests); OKUMA_HIDE_TOOLS=pandoc,poppler,...: act as if these were not installed
+# outside the tools folder (Homebrew, PATH, an agent's copy); a copy the app downloaded into the tools folder is still found
+TOOLS = os.environ.get("OKUMA_TOOLS") or os.path.join(HOME, "Library", "Application Support", APP_ID, "tools")
 PYLIB = os.path.join(TOOLS, "python")                  # pip --target for yt-dlp and edge-tts
 HIDDEN = {x.strip() for x in os.environ.get("OKUMA_HIDE_TOOLS", "").split(",") if x.strip()}
 COMPONENTS = ("pandoc", "poppler", "yt-dlp", "edge-tts", "node", "browser")
@@ -43,13 +45,13 @@ MODULE_DIRS = {"yt_dlp": [PYLIB, os.path.join(tempfile.gettempdir(), "reader-yt-
 
 def program(name):
     """Path of an external program (pandoc, pdftotext, node, brew ...), or None."""
-    if PROGRAMS.get(name) in HIDDEN:
-        return None
-    for d in BIN_DIRS:
+    for i, d in enumerate(BIN_DIRS):
+        if i >= 2 and PROGRAMS.get(name) in HIDDEN:       # the first two are the tools folder
+            return None
         p = os.path.join(d, name)
         if os.access(p, os.X_OK):
             return p
-    return shutil.which(name)
+    return None if PROGRAMS.get(name) in HIDDEN else shutil.which(name)
 
 
 def browser():
@@ -64,6 +66,8 @@ def browser():
 
 def module_dir(module):
     """Folder that holds a Python package (yt_dlp, edge_tts): "" if importable as it is, None if missing."""
+    if os.path.isdir(os.path.join(PYLIB, module)):
+        return PYLIB
     if {"yt_dlp": "yt-dlp", "edge_tts": "edge-tts"}[module] in HIDDEN:
         return None
     for d in MODULE_DIRS[module]:

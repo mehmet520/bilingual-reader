@@ -1,0 +1,56 @@
+{
+ "name": "safari-shift-t",
+ "steps": [
+  {
+   "do": "write",
+   "path": "/tmp/br-driver/t-page.html",
+   "text": "<!doctype html><title>Driver test</title><p>Driver test from Safari</p><p>This is a short synthetic text. It has two sentences.</p>"
+  },
+  {
+   "do": "open",
+   "path": "/tmp/br-driver/t-page.html",
+   "app": "com.apple.Safari"
+  },
+  {
+   "do": "activate",
+   "app": "com.apple.Safari"
+  },
+  {
+   "do": "sleep",
+   "seconds": 2
+  },
+  {
+   "do": "keys",
+   "combo": "cmd+a"
+  },
+  {
+   "do": "keys",
+   "combo": "ctrl+opt+shift+t"
+  },
+  {
+   "do": "waitFile",
+   "glob": "~/Downloads/driver-test-from-safari*/*.html",
+   "timeout": 300
+  },
+  {
+   "do": "sleep",
+   "seconds": 2
+  },
+  {
+   "do": "screenshot",
+   "name": "banner"
+  },
+  {
+   "do": "keys",
+   "combo": "cmd+w"
+  },
+  {
+   "do": "trash",
+   "glob": "~/Downloads/driver-test-from-safari*"
+  },
+  {
+   "do": "trash",
+   "glob": "/tmp/br-driver"
+  }
+ ]
+}

@@ -1,0 +1,59 @@
+{
+ "name": "services-menu",
+ "steps": [
+  {
+   "do": "write",
+   "path": "/tmp/br-driver/menu-test.md",
+   "text": "# Menu test\n\nA short synthetic sentence for the Services menu.\n"
+  },
+  {
+   "do": "reveal",
+   "path": "/tmp/br-driver/menu-test.md"
+  },
+  {
+   "do": "activate",
+   "app": "com.apple.finder"
+  },
+  {
+   "do": "servicesMenu",
+   "app": "com.apple.finder",
+   "expect": [
+    "Make Bilingual Reading File",
+    "Open Bilingual Reader"
+   ]
+  },
+  {
+   "do": "open",
+   "path": "/tmp/br-driver/menu-test.md",
+   "app": "com.apple.TextEdit"
+  },
+  {
+   "do": "activate",
+   "app": "com.apple.TextEdit"
+  },
+  {
+   "do": "keys",
+   "combo": "cmd+a"
+  },
+  {
+   "do": "servicesMenu",
+   "app": "com.apple.TextEdit",
+   "expect": [
+    "Make Bilingual Reading File from Selection",
+    "Open Bilingual Reader"
+   ]
+  },
+  {
+   "do": "screenshot",
+   "name": "textedit"
+  },
+  {
+   "do": "keys",
+   "combo": "cmd+w"
+  },
+  {
+   "do": "trash",
+   "glob": "/tmp/br-driver"
+  }
+ ]
+}

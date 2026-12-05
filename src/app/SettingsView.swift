@@ -60,6 +60,7 @@ struct GeneralTab: View {
 
 struct TranslationTab: View {
   @ObservedObject var s: Store
+  @State private var ssh = false                 // "Another computer" chosen, host not typed yet
   @State private var key = ""
   @State private var keyState = ""
   @State private var claudeState = ""
@@ -88,11 +89,11 @@ struct TranslationTab: View {
         TextField(L("Model"), text: $s.groqModel).onSubmit { s.save() }
       }
       Section("Claude") {
-        Picker(L("Runs on"), selection: Binding(get: { s.claudeHost.isEmpty ? "local" : "ssh" },
-                                               set: { s.claudeHost = $0 == "local" ? "" : (s.claudeHost.isEmpty ? "giesing" : s.claudeHost); s.save() })) {
+        Picker(L("Runs on"), selection: Binding(get: { ssh || !s.claudeHost.isEmpty ? "ssh" : "local" },
+                                               set: { ssh = $0 == "ssh"; if !ssh { s.claudeHost = ""; s.save() } })) {
           Text(L("This Mac")).tag("local"); Text(L("Another computer (SSH)")).tag("ssh")
         }
-        if !s.claudeHost.isEmpty { TextField(L("SSH host"), text: $s.claudeHost).onSubmit { s.save() } }
+        if ssh || !s.claudeHost.isEmpty { TextField(L("SSH host"), text: $s.claudeHost).onSubmit { s.save() } }
         HStack {
           Button(L("Test")) { testClaude() }.help(L("Asks Claude for its version on the chosen computer"))
           Text(claudeState).foregroundStyle(.secondary).lineLimit(2)
@@ -263,7 +264,7 @@ struct AdvancedTab: View {
   @ObservedObject var s: Store
   @State private var cacheSize = ""
   let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-    .appendingPathComponent("com.myilm.okumadosyasi/translations.sqlite")
+    .appendingPathComponent(AppPaths.appID + "/translations.sqlite")
   var body: some View {
     Form {
       Section(L("Translation cache")) {

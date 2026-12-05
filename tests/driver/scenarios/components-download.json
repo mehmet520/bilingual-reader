@@ -1,0 +1,77 @@
+{
+ "name": "components-download",
+ "steps": [
+  {
+   "do": "quit",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "optional": true
+  },
+  {
+   "do": "launch",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "env": {
+    "OKUMA_HIDE_TOOLS": "edge-tts",
+    "OKUMA_TOOLS": "/tmp/br-driver/tools"
+   }
+  },
+  {
+   "do": "waitWindow",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "title": "Bilingual Reader",
+   "timeout": 30
+  },
+  {
+   "do": "click",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "title": "Done",
+   "optional": true,
+   "timeout": 3
+  },
+  {
+   "do": "keys",
+   "combo": "cmd+,"
+  },
+  {
+   "do": "click",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "title": "Components",
+   "timeout": 10
+  },
+  {
+   "do": "waitText",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "text": "Missing",
+   "timeout": 20
+  },
+  {
+   "do": "screenshot",
+   "name": "before"
+  },
+  {
+   "do": "click",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "title": "Download"
+  },
+  {
+   "do": "waitFile",
+   "glob": "/tmp/br-driver/tools/python/edge_tts",
+   "timeout": 180
+  },
+  {
+   "do": "sleep",
+   "seconds": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "after"
+  },
+  {
+   "do": "quit",
+   "app": "io.github.mehmet520.bilingual-reader"
+  },
+  {
+   "do": "trash",
+   "glob": "/tmp/br-driver"
+  }
+ ]
+}

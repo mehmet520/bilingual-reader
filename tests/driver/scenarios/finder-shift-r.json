@@ -1,0 +1,39 @@
+{
+ "name": "finder-shift-r",
+ "steps": [
+  {
+   "do": "write",
+   "path": "/tmp/br-driver/r-test.md",
+   "text": "# Ein kurzer Test\n\nDas ist ein kurzer Satz für den Test. Er hat keine Bedeutung.\n"
+  },
+  {
+   "do": "reveal",
+   "path": "/tmp/br-driver/r-test.md"
+  },
+  {
+   "do": "activate",
+   "app": "com.apple.finder"
+  },
+  {
+   "do": "keys",
+   "combo": "ctrl+opt+shift+r"
+  },
+  {
+   "do": "waitFile",
+   "glob": "/tmp/br-driver/r-test/r-test.html",
+   "timeout": 300
+  },
+  {
+   "do": "sleep",
+   "seconds": 2
+  },
+  {
+   "do": "screenshot",
+   "name": "banner"
+  },
+  {
+   "do": "trash",
+   "glob": "/tmp/br-driver"
+  }
+ ]
+}

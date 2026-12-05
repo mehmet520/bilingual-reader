@@ -22,7 +22,7 @@ struct Choices: Codable, Equatable {
   var audioOff: [String]?     // languages without recorded audio (nil = every language gets audio)
 }
 
-/// settings.json in ~/Library/Application Support/com.myilm.okumadosyasi/. Unknown keys are kept (written by newer
+/// settings.json in ~/Library/Application Support/<bundle id>/. Unknown keys are kept (written by newer
 /// versions or by the worker); every write is atomic (temporary file + rename).
 final class Store: ObservableObject {
   static let shared = Store()
@@ -33,7 +33,7 @@ final class Store: ObservableObject {
   @Published var defaults = Choices()
   @Published var targetOrder = ["de", "tr"]        // default target: 1st, or 2nd when the source is the 1st
   @Published var fallback = ["apple"]
-  @Published var claudeHost = "giesing"            // "" = this Mac
+  @Published var claudeHost = ""                   // "" = this Mac; else an SSH host with Claude Code
   @Published var groqModel = "openai/gpt-oss-120b"
   @Published var openAfter = "browser"             // browser | finder | none
   @Published var recentFolders: [String] = []
@@ -44,14 +44,16 @@ final class Store: ObservableObject {
   @Published var msVoices: [String: String] = [:]      // lang -> Microsoft voice ("" or missing = Auto)
   @Published var workerPython = AppPaths.python
   @Published var workerScript = AppPaths.script
-  @Published var groqKeychainService = "Dosya-Adlandirma-Groq"
+  @Published var groqKeychainService = Keychain.groqService
 
   init() {
     let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-      .appendingPathComponent("com.myilm.okumadosyasi")
-    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+      .appendingPathComponent(AppPaths.appID)
     // OKUMA_SETTINGS: tests and the off-screen renderer use their own file, never the user's settings
-    url = ProcessInfo.processInfo.environment["OKUMA_SETTINGS"].map { URL(fileURLWithPath: $0) } ?? dir.appendingPathComponent("settings.json")
+    let test = ProcessInfo.processInfo.environment["OKUMA_SETTINGS"]
+    if test == nil { AppPaths.migrate(home: NSHomeDirectory()) }   // folders of the first version (old bundle id)
+    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    url = test.map { URL(fileURLWithPath: $0) } ?? dir.appendingPathComponent("settings.json")
     load()
   }
 
@@ -83,6 +85,7 @@ final class Store: ObservableObject {
     if let p = g["workerPython"] as? String, p != AppPaths.devPython, FileManager.default.fileExists(atPath: p) { workerPython = p }
     if let p = g["workerScript"] as? String, p != AppPaths.devScript, FileManager.default.fileExists(atPath: p) { workerScript = p }
     groqKeychainService = g["groqKeychainService"] as? String ?? groqKeychainService
+    if groqKeychainService == Keychain.groqLegacy { groqKeychainService = Keychain.groqService }   // read with a fallback
   }
 
   func save() {
@@ -118,10 +121,15 @@ final class Store: ObservableObject {
 }
 
 enum Keychain {
+  static let groqService = "bilingual-reader-groq"
+  static let groqLegacy = "Dosya-Adlandirma-Groq"     // an older install kept the Groq key here; still read
   static func hasKey(service: String) -> Bool {
-    let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
-                            kSecReturnAttributes as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
-    return SecItemCopyMatching(q as CFDictionary, nil) == errSecSuccess
+    let found = { (s: String) -> Bool in
+      let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: s,
+                              kSecReturnAttributes as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
+      return SecItemCopyMatching(q as CFDictionary, nil) == errSecSuccess
+    }
+    return found(service) || (service == groqService && found(groqLegacy))
   }
   @discardableResult
   static func setKey(service: String, value: String) -> Bool {
@@ -136,6 +144,8 @@ enum Keychain {
 /// Where the worker's parts are: inside the app (Contents/Resources/python and Contents/Resources/scripts, put there by
 /// build_app.sh) when it carries them, else the development layout on this Mac. A path set in Settings overrides both.
 enum AppPaths {
+  static let appID = "io.github.mehmet520.bilingual-reader"   // bundle id; the name of the app's folders in ~/Library
+  static let oldID = "com.myilm.okumadosyasi"            // the first version's id: its folders move once
   static let resources = Bundle.main.resourcePath ?? ""
   static let devPython = NSHomeDirectory() + "/Agent-Works/00_Ortak/python3"
   static let devScript = NSHomeDirectory() + "/Agent-Works/41_Okuma-Dosyasi-Hizli-Islem/make_reader.py"
@@ -152,7 +162,26 @@ enum AppPaths {
   }
   /// The worker's log (app_paths.py LOG): outside the app when the script is inside it, else next to the script
   static func log(script: String) -> String {
-    script.contains(".app/Contents/Resources/") ? NSHomeDirectory() + "/Library/Logs/com.myilm.okumadosyasi/gunluk.tsv"
+    script.contains(".app/Contents/Resources/") ? NSHomeDirectory() + "/Library/Logs/\(appID)/gunluk.tsv"
       : (script as NSString).deletingLastPathComponent + "/gunluk.tsv"
+  }
+}
+
+extension AppPaths {
+  /// Moves the first version's folders (old bundle id) to the new ones, once: settings.json and tools/ in Application
+  /// Support, the caches (translations, Python download, voice list) and the log. An item that is already in the new
+  /// folder stays; what is left of the old folder goes to the Trash.
+  static func migrate(home: String) {
+    let fm = FileManager.default
+    for base in ["Library/Application Support", "Library/Caches", "Library/Logs"] {
+      let old = URL(fileURLWithPath: home).appendingPathComponent(base).appendingPathComponent(oldID)
+      let new = URL(fileURLWithPath: home).appendingPathComponent(base).appendingPathComponent(appID)
+      guard fm.fileExists(atPath: old.path) else { continue }
+      if !fm.fileExists(atPath: new.path) { try? fm.moveItem(at: old, to: new); continue }
+      for item in (try? fm.contentsOfDirectory(atPath: old.path)) ?? [] where !fm.fileExists(atPath: new.appendingPathComponent(item).path) {
+        try? fm.moveItem(at: old.appendingPathComponent(item), to: new.appendingPathComponent(item))
+      }
+      try? fm.trashItem(at: old, resultingItemURL: nil)
+    }
   }
 }

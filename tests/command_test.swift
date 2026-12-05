@@ -1,11 +1,11 @@
 // command_test.swift - the worker command built by the window (test_all.sh, part 11).
 // Prints the --source-lang value for a detected German text, then for Turkish chosen by hand, then "ui" if --ui-lang is
 // passed with de, tr or en, then "skip" if a skipped component is remembered, then "defaults" if a service uses the saved defaults, then "keep" if
-// "Use as default" saves and updates the defaults without a job, then "notify" if the notification payload is right.
+// "Use as default" saves and updates the defaults without a job, then "notify" if the notification payload is right, then "migrate" if the first version's folders move.
 import Foundation
 let m = Model()
 m.kind = .text
-m.typed = "Nach zwanzig Jahren als Lehrer habe ich eine Umschulung zum Fachinformatiker begonnen. Das war eine gute Entscheidung."
+m.typed = "Wer eine neue Sprache lernt, braucht vor allem Geduld und jeden Tag ein wenig Zeit. Das war eine gute Entscheidung."
 m.analyse()
 func src() -> String {
   guard let a = m.command()?.1, let i = a.firstIndex(of: "--source-lang"), i + 1 < a.count else { return "-" }
@@ -30,5 +30,19 @@ let ok1 = Notifier.content(for: nw); nw.phase = .failed; nw.error = "pandoc is m
 let ok2 = Notifier.content(for: nw)
 let notified = ok1.categoryIdentifier == "done" && ok1.userInfo["html"] as? String == "/tmp/x/x.html" && ok1.body.hasPrefix("x.html")
   && ok2.categoryIdentifier == "failed" && ok2.body == "pandoc is missing" && ok2.userInfo["log"] != nil
-print(auto, src(), ui, Store().skippedComponents.contains("node") ? "skip" : "no-skip", defaults, kept ? "keep" : "no-keep", notified ? "notify" : "no-notify")
+// Migration of the first version's folders (old bundle id) in a temporary home folder
+let fm = FileManager.default, mh = fm.temporaryDirectory.appendingPathComponent("migrate-\(getpid())").path
+func put(_ p: String, _ s: String) {
+  let u = URL(fileURLWithPath: mh + "/" + p)
+  try? fm.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true); try? s.write(to: u, atomically: true, encoding: .utf8)
+}
+let oldAS = "Library/Application Support/\(AppPaths.oldID)", oldC = "Library/Caches/\(AppPaths.oldID)", newC = "Library/Caches/\(AppPaths.appID)"
+put(oldAS + "/settings.json", "{\"general\":{\"claudeHost\":\"h\"}}"); put(oldAS + "/tools/node/bin/node", "n")
+put(oldC + "/translations.sqlite", "old"); put(oldC + "/SHA256SUMS-1", "s"); put(newC + "/translations.sqlite", "new")
+AppPaths.migrate(home: mh)
+let rd = { (p: String) in (try? String(contentsOfFile: mh + "/" + p, encoding: .utf8)) ?? "-" }
+let migrated = rd("Library/Application Support/\(AppPaths.appID)/settings.json").contains("claudeHost") && rd("Library/Application Support/\(AppPaths.appID)/tools/node/bin/node") == "n"
+  && rd(newC + "/translations.sqlite") == "new" && rd(newC + "/SHA256SUMS-1") == "s" && !fm.fileExists(atPath: mh + "/" + oldAS) && !fm.fileExists(atPath: mh + "/" + oldC)
+try? fm.trashItem(at: URL(fileURLWithPath: mh), resultingItemURL: nil)
+print(auto, src(), ui, Store().skippedComponents.contains("node") ? "skip" : "no-skip", defaults, kept ? "keep" : "no-keep", notified ? "notify" : "no-notify", migrated ? "migrate" : "no-migrate")
 exit(0)

@@ -13,7 +13,7 @@ final class ServiceProvider: NSObject {
   static var previousApp: String?                     // the app in front before this one (AppDelegate keeps it)
   static var startedForService = false
   static var jobs: [Worker] = []                      // window-less jobs that are running
-  static let log = Logger(subsystem: "com.myilm.okumadosyasi", category: "services")
+  static let log = Logger(subsystem: AppPaths.appID, category: "services")
   static let menu = (file: "Make Bilingual Reading File", text: "Make Bilingual Reading File from Selection", window: "Open Bilingual Reader")
   static let keys = [("Make Bilingual Reading File", "makeReadingFile", "^~$r"),
                      ("Make Bilingual Reading File from Selection", "makeReadingFileFromSelection", "^~$t"),
@@ -78,16 +78,18 @@ final class ServiceProvider: NSObject {
 
   /// The default keys, written once into the user's Services settings; then pbs reads the services again.
   static func registerDefaultKeys() {
-    let id = Bundle.main.bundleIdentifier ?? "com.myilm.okumadosyasi"
+    let id = Bundle.main.bundleIdentifier ?? AppPaths.appID
     guard let pbs = UserDefaults(suiteName: "pbs") else { return }
     var status = pbs.dictionary(forKey: "NSServicesStatus") ?? [:]
     var changed = false
     for (title, message, key) in keys {
-      let k = "\(id) - \(title) - \(message)"
+      let k = "\(id) - \(title) - \(message)", old = "\(AppPaths.oldID) - \(title) - \(message)"
       if status[k] == nil {
-        status[k] = ["key_equivalent": key, "presentation_modes": ["ContextMenu": true, "ServicesMenu": true, "FinderPreview": true, "TouchBar": true]]
+        // a key the user set for the first version's service carries over; the old entry goes
+        status[k] = status[old] ?? ["key_equivalent": key, "presentation_modes": ["ContextMenu": true, "ServicesMenu": true, "FinderPreview": true, "TouchBar": true]]
         changed = true
       }
+      if status.removeValue(forKey: old) != nil { changed = true }
     }
     guard changed else { return }
     pbs.set(status, forKey: "NSServicesStatus"); pbs.synchronize()
