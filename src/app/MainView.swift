@@ -42,6 +42,7 @@ struct MainView: View {
   @ObservedObject var w: Worker
   @State private var showInfo = false
   @State private var firstLaunch = false        // the Components sheet, once
+  @Environment(\.openWindow) private var openWindow
 
   /// Runs the job with the current choices (again after a missing component was added or skipped)
   func run() {
@@ -67,6 +68,8 @@ struct MainView: View {
       }
     }
     .onAppear {
+      AppDelegate.openMain = { openWindow(id: "main") }
+      w.onFinish = { w in if !NSApp.isActive { Notifier.shared.post(w) } }   // a job in the window: a banner when you are elsewhere
       Components.shared.refresh()
       if !m.store.componentsShown && !Components.shared.frozen {      // first launch: show what is there and what is missing
         m.store.componentsShown = true; m.store.save(); firstLaunch = true

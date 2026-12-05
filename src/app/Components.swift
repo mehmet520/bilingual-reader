@@ -181,7 +181,7 @@ struct ComponentsView: View {
         Text(L("Shortcuts")).fontWeight(.semibold)
         Text(L("⌃ ⌥ ⇧ R: a reading file from the files selected in Finder | ⌃ ⌥ ⇧ T: from the selected text | ⌃ ⌥ ⌘ R: this window"))
           .font(.callout).fixedSize(horizontal: false, vertical: true)
-        Text(L("If a shortcut does not work, check it in System Settings > Keyboard > Keyboard Shortcuts… > Services: the file command is under Files and Folders, the selection command under Text, Open Bilingual Reader under General."))
+        Text(L("If a shortcut does not work, check it in System Settings > Keyboard > Keyboard Shortcuts… > Services: both reading-file commands are under Text, Open Bilingual Reader under General."))
           .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       }
       HStack {
@@ -231,7 +231,11 @@ struct ComponentsSheet: View {
     VStack(spacing: 0) {
       ComponentsView()
       Divider()
-      HStack { Spacer(); Button(L("Done"), action: done).keyboardShortcut(.defaultAction) }.padding(16)
+      HStack {
+        Text(L("You can open this again in Settings > Components (⌘ ,).")).font(.callout).foregroundStyle(.secondary)
+        Spacer()
+        Button(L("Done"), action: done).keyboardShortcut(.defaultAction)
+      }.padding(16)
     }
     .frame(width: 640, height: 720)
   }

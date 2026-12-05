@@ -332,12 +332,19 @@ printf '# Test\n\nDas ist ein kurzer deutscher Text. Er hat zwei Saetze.\n' > "$
 printf 'Bugün hava çok güzel ve parkta uzun bir yürüyüş yaptık.\n\nAkşam da birlikte kitap okuduk.\n' > "$E11/b.txt"
 swift "$K/tests/make_ocr_image.swift" "$E11/c.png" "Cómo escribir una carta" "La carta de presentación debe ser breve y clara." "Al final, revisa la ortografía." 2>/dev/null
 mkdir "$E11/home"; ok11=""
+snap() { /usr/bin/find "$A11" -print0 | /usr/bin/xargs -0 /usr/bin/stat -f '%m %z %N' | /usr/bin/sort; }
+snap > "$E11/before.txt"
 for f in a.md b.txt c.png; do
-  r=$(env -i HOME="$E11/home" PATH=/usr/bin:/bin OKUMA_SESSIZ=1 OKUMA_UI_LANG=en PYTHONDONTWRITEBYTECODE=1 "$R11/python/bin/python3" "$R11/scripts/make_reader.py" "$E11/$f" --hedef "$E11/out" --json 2>&1)
+  extra=(); [ "$f" = a.md ] && extra=(--audio mac)     # recorded audio: node and the hidden browser run too
+  r=$(env -i HOME="$E11/home" PATH=/usr/bin:/bin OKUMA_SESSIZ=1 OKUMA_UI_LANG=en PYTHONDONTWRITEBYTECODE=1 "$R11/python/bin/python3" "$R11/scripts/make_reader.py" "$E11/$f" --hedef "$E11/out" --json ${extra[@]+"${extra[@]}"} 2>&1)
   h=$(J "$r" html); [ -s "$h" ] && grep -q 'data-p="0"' "$h" && ok11="$ok11 ${f##*.}:$(J "$r" dil)" || ok11="$ok11 ${f##*.}:FAIL"
 done
 [ "$ok11" = " md:de txt:tr png:es" ] && [ ! -e "$E11/home/Agent-Works" ] && ! find "$R11" -name __pycache__ -newer "$A11/Contents/Info.plist" | grep -q . \
   && pass "the app alone (empty HOME, its own python) made reading files from .md, .txt and an image:$ok11" || fail "app alone:$ok11"
+snap > "$E11/after.txt"
+cmp -s "$E11/before.txt" "$E11/after.txt" && [ "$(pgrep -f reader-edge-audio | wc -l | tr -d ' ')" = 0 ] && grep -q 'id="aud-de"' "$E11"/out/a/a.html \
+  && pass "a job with recorded audio leaves the app bundle unchanged (file list, sizes, times) and no hidden browser behind" \
+  || fail "bundle changed or browser left: $(diff "$E11/before.txt" "$E11/after.txt" | head -3)"
 /usr/bin/trash "$E11"
 m=$(vtool -show-build "$T11/Bilingual-Reader.app/Contents/MacOS/Bilingual-Reader" 2>/dev/null | awk '/minos/{print $2}'); [ "$m" = "26.0" ] && pass "minimum macOS 26.0 (target written explicitly)" || fail "minos $m"
 for l in de tr; do plutil -lint "$K/src/app/Resources/$l.lproj/Localizable.strings" >/dev/null && pass "$l interface texts valid" || fail "$l .strings"; done
@@ -354,7 +361,7 @@ PY
 ); [ -z "$missing" ] && pass "every interface text has German and Turkish" || fail "translation missing: $missing"
 mkdir "$T11/c"; for f in "$K"/src/app/*.swift; do sed 's/^@main$//' "$f" > "$T11/c/$(basename "$f")"; done; cp "$K/tests/command_test.swift" "$T11/c/main.swift"
 /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/ct" "$T11"/c/*.swift 2>/dev/null
-r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/ct" 2>/dev/null); [ "$r" = "de tr ui skip defaults keep" ] && pass "the window passes the source language (detected de, chosen tr) and its interface language; a skipped component is remembered; a service uses the saved defaults; \"Use as default\" saves and updates them without a job" || fail "source language command: $r"
+r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/ct" 2>/dev/null); [ "$r" = "de tr ui skip defaults keep notify" ] && pass "the window passes the source language (detected de, chosen tr) and its interface language; a skipped component is remembered; a service uses the saved defaults; \"Use as default\" saves and updates them without a job; the notification payload (Open, Show in Finder, Open Log)" || fail "source language command: $r"
 cp "$K/tests/worker_test.swift" "$T11/main.swift"
 /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/wt" "$K/src/app/Worker.swift" "$K/src/app/Store.swift" "$T11/main.swift" 2>/dev/null
 printf 'Erster Satz hier ist lang genug. Zweiter Satz ist auch lang genug.\n\nDritter Satz ist hier.\n' > "$T11/a.md"; mkdir -p "$T11/o1" "$T11/o2"

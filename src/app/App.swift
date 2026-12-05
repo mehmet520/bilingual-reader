@@ -7,6 +7,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   static var model: Model?
   static var pendingFinder = false              // "Open Bilingual Reader" came from Finder before the window was there
   static let services = ServiceProvider()
+  static var openMain: (() -> Void)?             // opens the main window again (set by the window's view)
+  func applicationWillFinishLaunching(_ n: Notification) {
+    // the app in front before this one became active: "Open Bilingual Reader" from Finder needs it when it starts the app
+    let me = Bundle.main.bundleIdentifier
+    if let f = NSWorkspace.shared.frontmostApplication?.bundleIdentifier, f != me { ServiceProvider.previousApp = f }
+    NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { n in
+      let a = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+      if let id = a?.bundleIdentifier, id != me { ServiceProvider.previousApp = id }
+    }
+    Notifier.shared.setUp()
+  }
   func applicationDidFinishLaunching(_ n: Notification) {
     _ = ServiceProvider.launchedAt
     NSApp.servicesProvider = AppDelegate.services

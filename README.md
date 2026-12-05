@@ -112,8 +112,8 @@ Quick Actions.
 | ⌃⌥⌘R | Open Bilingual Reader | opens the window; in Finder, the selected files become the source |
 
 The menu names follow the interface language (English, German, Turkish). If a shortcut does not work, check it in
-**System Settings > Keyboard > Keyboard Shortcuts… > Services**: the file command is under Files and Folders, the
-selection command under Text, Open Bilingual Reader under General. **Settings > Components** has a button that opens
+**System Settings > Keyboard > Keyboard Shortcuts… > Services**: both reading-file commands are under Text, Open
+Bilingual Reader under General. **Settings > Components** has a button that opens
 this page.
 
 ### Output

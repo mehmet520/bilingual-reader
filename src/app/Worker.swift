@@ -20,6 +20,7 @@ final class Worker: ObservableObject {
   @Published var punctTotal = 0
   @Published var punctSkipped = false          // YouTube had already punctuated the captions
   @Published var missing: [String] = []         // components the job did not find ("missing" events); the window asks
+  var onFinish: ((Worker) -> Void)?             // called once when the job has ended (done or failed): notification
   private var proc: Process?
   private var buffer = Data()
 
@@ -54,6 +55,7 @@ final class Worker: ObservableObject {
           else { self.phase = .failed; if self.error.isEmpty { self.error = L("The worker stopped without a result.") } }
         }
         self.proc = nil
+        if self.phase == .done || self.phase == .failed { self.onFinish?(self) }
       }
     }
     do { try p.run(); proc = p } catch { phase = .failed; self.error = error.localizedDescription }
