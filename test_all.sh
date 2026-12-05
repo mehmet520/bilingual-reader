@@ -354,7 +354,7 @@ PY
 ); [ -z "$missing" ] && pass "every interface text has German and Turkish" || fail "translation missing: $missing"
 mkdir "$T11/c"; for f in "$K"/src/app/*.swift; do sed 's/^@main$//' "$f" > "$T11/c/$(basename "$f")"; done; cp "$K/tests/command_test.swift" "$T11/c/main.swift"
 /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/ct" "$T11"/c/*.swift 2>/dev/null
-r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/ct" 2>/dev/null); [ "$r" = "de tr ui skip defaults" ] && pass "the window passes the source language (detected de, chosen tr) and its interface language; a skipped component is remembered; a service uses the saved defaults" || fail "source language command: $r"
+r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/ct" 2>/dev/null); [ "$r" = "de tr ui skip defaults keep" ] && pass "the window passes the source language (detected de, chosen tr) and its interface language; a skipped component is remembered; a service uses the saved defaults; \"Use as default\" saves and updates them without a job" || fail "source language command: $r"
 cp "$K/tests/worker_test.swift" "$T11/main.swift"
 /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/wt" "$K/src/app/Worker.swift" "$K/src/app/Store.swift" "$T11/main.swift" 2>/dev/null
 printf 'Erster Satz hier ist lang genug. Zweiter Satz ist auch lang genug.\n\nDritter Satz ist hier.\n' > "$T11/a.md"; mkdir -p "$T11/o1" "$T11/o2"

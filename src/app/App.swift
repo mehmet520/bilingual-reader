@@ -1,4 +1,4 @@
-// App.swift - Bilingual Reader (Bilingual-Reader.app): the main window, the Components window and the Settings scene.
+// App.swift - Bilingual Reader (Bilingual-Reader.app): the main window and the Settings scene (Components is one of its tabs).
 // The shortcuts are the app's own Services (Services.swift). Launch arguments: file paths. Files dropped on the Dock icon
 // arrive through the app delegate.
 import SwiftUI
@@ -43,8 +43,6 @@ struct ReadingFileApp: App {
     }
     .windowResizability(.contentMinSize)
     .commands { CommandGroup(replacing: .newItem) {} }
-    Window(L("Components"), id: "components") { ComponentsView() }
-      .windowResizability(.contentMinSize)
     Settings { SettingsView() }
   }
 }

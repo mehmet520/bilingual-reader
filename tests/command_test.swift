@@ -1,6 +1,7 @@
 // command_test.swift - the worker command built by the window (test_all.sh, part 11).
 // Prints the --source-lang value for a detected German text, then for Turkish chosen by hand, then "ui" if --ui-lang is
-// passed with de, tr or en, then "skip" if a skipped component is remembered, then "defaults" if a service uses the saved defaults.
+// passed with de, tr or en, then "skip" if a skipped component is remembered, then "defaults" if a service uses the saved defaults, then "keep" if
+// "Use as default" saves and updates the defaults without a job.
 import Foundation
 let m = Model()
 m.kind = .text
@@ -19,5 +20,9 @@ Store.shared.defaults = Choices(targets: ["es"], engine: "apple", audio: "none",
 let sm = ServiceProvider.modelWithDefaults(); sm.files = [URL(fileURLWithPath: "/tmp/x.md")]; sm.kind = .file
 let sa = sm.command()?.1.joined(separator: " ") ?? ""
 let defaults = sa.contains("--langs es --engine apple") && sa.contains("--audio none") && sa.contains("--hedef") ? "defaults" : "no-defaults"
-print(auto, src(), ui, Store().skippedComponents.contains("node") ? "skip" : "no-skip", defaults)
+// "Use as default": turning it on saves the choices at once (no job), a later change updates them, the toggle is kept
+let dm = Model(); dm.targets = ["de", "ar"]; dm.engine = "groq"; dm.audio = "none"; dm.makeDefault = true
+let s1 = Store(); dm.targets = ["en"]; let s2 = Store(); dm.makeDefault = false; let s3 = Store()
+let kept = s1.defaults.targets == ["de", "ar"] && s1.defaults.engine == "groq" && s1.useAsDefault && s2.defaults.targets == ["en"] && !s3.useAsDefault
+print(auto, src(), ui, Store().skippedComponents.contains("node") ? "skip" : "no-skip", defaults, kept ? "keep" : "no-keep")
 exit(0)

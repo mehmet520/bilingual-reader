@@ -160,11 +160,14 @@ struct ComponentButtons: View {
 
 struct ComponentsView: View {
   @ObservedObject var c = Components.shared
+  var header = true                                 // the Settings tab has its own label
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      HStack(spacing: 12) {
-        Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 48, height: 48)
-        Text(L("Components")).font(.title2.weight(.semibold))
+      if header {
+        HStack(spacing: 12) {
+          Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 48, height: 48)
+          Text(L("Components")).font(.title2.weight(.semibold))
+        }
       }
       Text(L("Bilingual Reader uses these programs. Found ones are used as they are; a missing one is asked for when a reading file needs it."))
         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -178,7 +181,7 @@ struct ComponentsView: View {
         Text(L("Shortcuts")).fontWeight(.semibold)
         Text(L("⌃ ⌥ ⇧ R: a reading file from the files selected in Finder | ⌃ ⌥ ⇧ T: from the selected text | ⌃ ⌥ ⌘ R: this window"))
           .font(.callout).fixedSize(horizontal: false, vertical: true)
-        Text(L("If a key does nothing, check it under Keyboard Shortcuts > Services in System Settings."))
+        Text(L("If a shortcut does not work, check it in System Settings > Keyboard > Keyboard Shortcuts… > Services: the file command is under Files and Folders, the selection command under Text, Open Bilingual Reader under General."))
           .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       }
       HStack {
@@ -218,5 +221,18 @@ struct MissingPane: View {
         if !info.installable { Button(L("Check Again")) { c.refresh { if c.paths[id] != nil { rerun() } } } }
       }
     }
+  }
+}
+
+/// First launch: the same content as the Settings tab, as a sheet on the main window
+struct ComponentsSheet: View {
+  let done: () -> Void
+  var body: some View {
+    VStack(spacing: 0) {
+      ComponentsView()
+      Divider()
+      HStack { Spacer(); Button(L("Done"), action: done).keyboardShortcut(.defaultAction) }.padding(16)
+    }
+    .frame(width: 640, height: 720)
   }
 }

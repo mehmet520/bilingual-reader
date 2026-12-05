@@ -41,7 +41,7 @@ struct MainView: View {
   @ObservedObject var m: Model
   @ObservedObject var w: Worker
   @State private var showInfo = false
-  @Environment(\.openWindow) private var openWindow
+  @State private var firstLaunch = false        // the Components sheet, once
 
   /// Runs the job with the current choices (again after a missing component was added or skipped)
   func run() {
@@ -69,10 +69,11 @@ struct MainView: View {
     .onAppear {
       Components.shared.refresh()
       if !m.store.componentsShown && !Components.shared.frozen {      // first launch: show what is there and what is missing
-        m.store.componentsShown = true; m.store.save(); openWindow(id: "components")
+        m.store.componentsShown = true; m.store.save(); firstLaunch = true
       }
     }
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Components.shared.refresh() }
+    .sheet(isPresented: $firstLaunch) { ComponentsSheet { firstLaunch = false } }
     .background(DropCatcher(
       files: { urls in for u in urls where !m.files.contains(u) { m.files.append(u) }; m.kind = .file },
       text: { s in m.typed = youtubeLink(s) ?? s; m.kind = .text }))
@@ -93,7 +94,7 @@ struct Label2: View {
 
 struct FormView: View {
   @ObservedObject var comps = Components.shared
-  @Environment(\.openWindow) private var openWindow
+  @Environment(\.openSettings) private var openSettings
   @ObservedObject var m: Model
   @ObservedObject var w: Worker
 
@@ -150,7 +151,8 @@ struct FormView: View {
             if !comps.audioReady {
               HStack {
                 Note(L("Recorded audio needs Node.js and Chrome or Edge."))
-                Button(L("Components…")) { openWindow(id: "components") }.help(L("Shows the programs the app uses and adds missing ones"))
+                Button(L("Components…")) { UserDefaults.standard.set("components", forKey: "settingsTab"); openSettings() }
+                  .help(L("Shows the programs the app uses and adds missing ones"))
               }
             }
             if comps.audioReady {                                // dimmed: no audio is recorded, so no notes about it
@@ -173,8 +175,11 @@ struct FormView: View {
         }
         GridRow {
           Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
-          Toggle(L("Use as default for ⌃ ⌥ ⇧ R and ⌃ ⌥ ⇧ T"), isOn: $m.makeDefault)
-            .help(L("The quick shortcuts work without this window; they use the choices saved here"))
+          VStack(alignment: .leading, spacing: 4) {
+            Toggle(L("Use as default for ⌃ ⌥ ⇧ R and ⌃ ⌥ ⇧ T"), isOn: $m.makeDefault)
+              .help(L("While this is on, every change here is saved at once for the shortcuts, which work without this window"))
+            Note(m.shortcutSummary)
+          }
         }
       }
       .padding(20)

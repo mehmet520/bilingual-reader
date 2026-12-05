@@ -21,7 +21,6 @@
 "Add English–German term equivalents" = "İngilizce–Almanca terim karşılıklarını ekle";
 "Output" = "Çıktı";
 "Use as default for ⌃ ⌥ ⇧ R and ⌃ ⌥ ⇧ T" = "⌃ ⌥ ⇧ R ve ⌃ ⌥ ⇧ T için varsayılan yap";
-"The quick shortcuts work without this window; they use the choices saved here" = "Hızlı kısayollar bu pencereyi açmaz; burada kaydedilen seçimleri kullanır";
 "Choose the text language." = "Metnin dilini seçin.";
 "Builds the reading file with these choices (⌘ ↩)" = "Okuma dosyasını bu seçimlerle yapar (⌘ ↩)";
 "Type or paste text here, or drop a file" = "Metni buraya yazın ya da yapıştırın veya bir dosya bırakın";
@@ -200,7 +199,6 @@
 "Needed to record audio: it reads the page the way the browser will read it aloud." = "Ses kaydı için gerekli: sayfayı tarayıcının sesli okuyacağı gibi okur.";
 "Opens the download page: %@" = "İndirme sayfasını açar: %@";
 "Poppler is installed with Homebrew, which is missing too: Install opens Homebrew's installer first (it asks for your password)." = "Poppler Homebrew ile kurulur, o da eksik: Kur önce Homebrew'un kurucusunu açar (parolanızı sorar).";
-"Programs the app uses: pandoc, Poppler, yt-dlp, edge-tts, Node.js, Chrome or Edge" = "Uygulamanın kullandığı programlar: pandoc, Poppler, yt-dlp, edge-tts, Node.js, Chrome ya da Edge";
 "Reads .docx files." = ".docx dosyalarını okur.";
 "Reads the text of PDF files." = "PDF dosyalarının metnini okur.";
 "Recorded audio can't be made. The browser still reads the file aloud, but not with a natural voice and not while the screen is locked. Install Chrome or Edge and the next reading file gets recorded audio too." = "Kayıtlı ses yapılamaz. Tarayıcı dosyayı yine sesli okur, ama doğal sesle değil ve ekran kilitliyken değil. Chrome ya da Edge kurulunca bir sonraki okuma dosyasında kayıtlı ses de olur.";
@@ -221,6 +219,15 @@
 "Get Edge" = "Edge'i indir";
 "Shortcuts" = "Kısayollar";
 "⌃ ⌥ ⇧ R: a reading file from the files selected in Finder | ⌃ ⌥ ⇧ T: from the selected text | ⌃ ⌥ ⌘ R: this window" = "⌃ ⌥ ⇧ R: Finder'da seçili dosyalardan okuma dosyası | ⌃ ⌥ ⇧ T: seçili metinden | ⌃ ⌥ ⌘ R: bu pencere";
-"If a key does nothing, check it under Keyboard Shortcuts > Services in System Settings." = "Bir tuş bir şey yapmıyorsa Sistem Ayarları'nda Klavye Kestirmeleri > Hizmetler altında denetleyin.";
 "Keyboard Shortcuts…" = "Klavye Kestirmeleri…";
 "Opens System Settings > Keyboard; the Services shortcuts are under Keyboard Shortcuts" = "Sistem Ayarları > Klavye'yi açar; hizmet kısayolları Klavye Kestirmeleri altındadır";
+"If a shortcut does not work, check it in System Settings > Keyboard > Keyboard Shortcuts… > Services: the file command is under Files and Folders, the selection command under Text, Open Bilingual Reader under General." = "Bir kısayol çalışmıyorsa Sistem Ayarları > Klavye > Klavye Kestirmeleri… > Hizmetler'de denetleyin: dosya komutu Dosyalar ve Klasörler, seçim komutu Metin, Bilingual Reader'ı aç ise Genel altındadır.";
+"While this is on, every change here is saved at once for the shortcuts, which work without this window" = "Bu açıkken buradaki her değişiklik, bu pencere olmadan çalışan kısayollar için hemen kaydedilir";
+"Shortcuts use: %@" = "Kısayollar şunu kullanır: %@";
+"the usual languages" = "her zamanki diller";
+"Mac voice" = "Mac sesi";
+"Microsoft voice" = "Microsoft sesi";
+"no audio" = "ses yok";
+"next to the source" = "kaynağın yanında";
+"in Downloads" = "İndirilenler'de";
+"Done" = "Bitti";

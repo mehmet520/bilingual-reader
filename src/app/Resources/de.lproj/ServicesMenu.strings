@@ -1,0 +1,4 @@
+/* Services menu names (Info.plist NSServices) */
+"Make Bilingual Reading File" = "Zweisprachige Lesedatei erstellen";
+"Make Bilingual Reading File from Selection" = "Zweisprachige Lesedatei aus Auswahl erstellen";
+"Open Bilingual Reader" = "Bilingual Reader öffnen";

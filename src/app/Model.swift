@@ -16,12 +16,15 @@ final class Model: ObservableObject {
   @Published var words = 0
   @Published var detected = ""                // language code found in the text
   @Published var manualLang = "auto" { didSet { syncTargets() } }
-  @Published var targets: [String] = []
-  @Published var engine = "groq"
-  @Published var audio = "none"
-  @Published var terms = false
-  @Published var output = "source"
-  @Published var makeDefault = false
+  @Published var targets: [String] = [] { didSet { keepDefaults() } }
+  @Published var engine = "groq" { didSet { keepDefaults() } }
+  @Published var audio = "none" { didSet { keepDefaults() } }
+  @Published var terms = false { didSet { keepDefaults() } }
+  @Published var output = "source" { didSet { keepDefaults() } }
+  /// "Use as default for the shortcuts": while on, every change of the choices is the shortcuts' default at once
+  @Published var makeDefault = false {
+    didSet { guard ready else { return }; store.useAsDefault = makeDefault; store.save(); keepDefaults(force: true) }
+  }
   @Published var appleReady: [String: Bool] = [:]   // target -> pack installed (for the current source)
   @Published var groqKey = false
   @Published var ytURL = ""                    // YouTube link in the clipboard or the text box
@@ -29,17 +32,17 @@ final class Model: ObservableObject {
   @Published var ytLoading = false
   @Published var ytError = ""
   @Published var ytMissing = false             // yt-dlp is missing: the YouTube box offers to download it
-  @Published var punctuate = true
-  @Published var pictureText = true            // PDF: also read text in pictures on pages that have text
+  @Published var punctuate = true { didSet { keepDefaults() } }
+  @Published var pictureText = true { didSet { keepDefaults() } }   // PDF: also read text in pictures on pages that have text
   @Published var clipImage: URL?               // image in the clipboard, saved as a temporary PNG
   @Published var ocrLoading = false
   var clipChange = -1
   var ocrCache: [String: String] = [:]
   var ocrBusy: Set<String> = []
-  @Published var audioOff: Set<String> = []     // languages of the job without recorded audio
+  @Published var audioOff: Set<String> = [] { didSet { keepDefaults() } }   // languages of the job without recorded audio
 
   init() {
-    let c = store.last
+    let c = store.useAsDefault ? store.defaults : store.last   // the toggle is on: the window shows the shortcuts' choices
     engine = c.engine; audio = c.audio; terms = c.terms; output = c.output; targets = c.targets
     punctuate = c.punctuate ?? true
     pictureText = c.pictureText ?? true
@@ -48,6 +51,19 @@ final class Model: ObservableObject {
     refreshClipboard()
     kind = clip.isEmpty && clipImage == nil ? .text : .clipboard
     analyse()
+    makeDefault = store.useAsDefault
+    ready = true
+  }
+
+  private var ready = false                       // set at the end of init: loading the last choices saves nothing
+  var choices: Choices {
+    Choices(targets: targets, engine: engine, audio: audio, terms: terms, output: output, punctuate: punctuate,
+            pictureText: pictureText, audioOff: audioOff.sorted())
+  }
+  /// While "Use as default" is on, the current choices are the shortcuts' defaults (saved without starting a job)
+  func keepDefaults(force: Bool = false) {
+    guard ready, makeDefault, force || store.defaults != choices else { return }
+    store.defaults = choices; store.save()
   }
 
   var source: String { manualLang == "auto" ? detected : manualLang }
@@ -217,8 +233,7 @@ final class Model: ObservableObject {
   }
 
   func remember() {
-    let c = Choices(targets: targets, engine: engine, audio: audio, terms: terms, output: output, punctuate: punctuate,
-                    pictureText: pictureText, audioOff: audioOff.sorted())
+    let c = choices
     store.last = c
     if makeDefault { store.defaults = c }
     if output != "source" && output != "downloads" { store.rememberFolder(output) }
@@ -241,5 +256,17 @@ final class Model: ObservableObject {
     let urls = r.split(separator: "\n").map { URL(fileURLWithPath: String($0)) }
       .filter { sourceExts.contains($0.pathExtension.lowercased()) }
     if !urls.isEmpty { files = urls; kind = .file }
+  }
+}
+
+extension Model {
+  /// One line under the toggle: what ⌃⌥⇧R and ⌃⌥⇧T will use (the saved defaults)
+  var shortcutSummary: String {
+    let d = store.defaults
+    let langs = d.targets.isEmpty ? L("the usual languages") : d.targets.map { $0.uppercased() }.joined(separator: ", ")
+    let engine = ["groq": "Groq", "claude": "Claude", "apple": "Apple"][d.engine] ?? d.engine
+    let audio = d.audio == "mac" ? L("Mac voice") : d.audio == "microsoft" ? L("Microsoft voice") : L("no audio")
+    let out = d.output == "source" ? L("next to the source") : d.output == "downloads" ? L("in Downloads") : (d.output as NSString).lastPathComponent
+    return LF("Shortcuts use: %@", [langs, engine, audio, out].joined(separator: " · "))
   }
 }

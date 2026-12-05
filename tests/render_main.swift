@@ -24,13 +24,12 @@ func shot<V: View>(_ v: V, _ name: String, dark: Bool, size: NSSize = NSSize(wid
 // Components: a fixed status (no python run, no first-launch window); every component found for the earlier shots
 let comps = Components.shared; comps.frozen = true; comps.loaded = true
 let found = ["pandoc": "/opt/homebrew/bin/pandoc", "poppler": "/opt/homebrew/bin/pdftotext", "yt-dlp": "/opt/homebrew/bin/yt-dlp",
-             "edge-tts": NSHomeDirectory() + "/Library/Application Support/com.myilm.okumadosyasi/tools/python/edge_tts",
-             "node": NSHomeDirectory() + "/Library/Application Support/com.myilm.okumadosyasi/tools/node/bin/node",
+             "edge-tts": "/opt/homebrew/lib/python3.14/site-packages/edge_tts", "node": "/opt/homebrew/bin/node",   // no home folder in screenshots
              "browser": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"]
 comps.paths = found; comps.homebrew = "/opt/homebrew/bin/brew"; Store.shared.componentsShown = true
 let m = Model()
 m.kind = .text
-m.typed = "Mein Weg in die IT: ein Rückblick\nNach zwanzig Jahren als Lehrer habe ich 2024 eine Umschulung zum Fachinformatiker begonnen. Dr. Müller hat mich am 3. Oktober beraten."
+m.typed = "Eine neue Sprache lernen\nWer eine neue Sprache lernt, braucht vor allem Geduld. Es hilft, jeden Tag ein wenig zu lesen; Dr. Weber empfiehlt kurze Texte über bekannte Themen."
 m.analyse()
 let w = Worker()
 for dark in [false, true] { shot(MainView(m: m, w: w), "1-form", dark: dark) }
@@ -87,10 +86,12 @@ try? FileManager.default.removeItem(at: imgURL)
 // Components window: Poppler (and Homebrew) and the browser missing, edge-tts skipped
 comps.paths = found.filter { !["poppler", "browser", "edge-tts"].contains($0.key) }; comps.homebrew = ""
 Store.shared.skippedComponents = ["edge-tts"]
-for dark in [false, true] { shot(ComponentsView(), "12-components", dark: dark, size: NSSize(width: 640, height: 900)) }
+UserDefaults.standard.set("components", forKey: "settingsTab")
+for dark in [false, true] { shot(SettingsView(), "12-settings-components", dark: dark, size: NSSize(width: 680, height: 900)) }
+for dark in [false, true] { shot(ComponentsSheet {}, "15-first-launch-sheet", dark: dark, size: NSSize(width: 640, height: 720)) }
 // Node.js missing: the audio choices are dimmed with a note
 comps.paths = found.filter { $0.key != "node" }; Store.shared.skippedComponents = []
-w.phase = .idle; m.files = []; m.kind = .text; m.typed = "Mein Weg in die IT: ein Rückblick. Nach zwanzig Jahren als Lehrer habe ich eine Umschulung begonnen."
+w.phase = .idle; m.files = []; m.kind = .text; m.typed = "Eine neue Sprache lernen. Wer eine neue Sprache lernt, braucht vor allem Geduld und jeden Tag ein wenig Zeit."
 m.targets = ["tr"]; m.audio = "mac"; m.analyse()
 for dark in [false, true] { shot(MainView(m: m, w: w), "13-form-audio-dimmed", dark: dark, size: NSSize(width: 720, height: 700)) }
 // A job found Node.js missing: the question in the window
