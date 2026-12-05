@@ -14,7 +14,8 @@ import asyncio, json, os, subprocess, sys, tempfile, time
 
 HOME = os.path.expanduser("~")
 WORK = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HOME, ".agent-skills", "bilingual-reader", "scripts"))
+import app_paths  # noqa: E402
+sys.path.insert(0, app_paths.READER)
 import reader_audio as ra  # noqa: E402
 
 LANGS = ("de", "tr", "en", "es", "nl", "ar")

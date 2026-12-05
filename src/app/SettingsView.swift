@@ -275,7 +275,7 @@ struct AdvancedTab: View {
         TextField("Python", text: $s.workerPython).onSubmit { s.save() }
         TextField(L("Script"), text: $s.workerScript).onSubmit { s.save() }
         Button(L("Open Log")) {
-          NSWorkspace.shared.open(URL(fileURLWithPath: (s.workerScript as NSString).deletingLastPathComponent + "/gunluk.tsv"))
+          NSWorkspace.shared.open(URL(fileURLWithPath: AppPaths.log(script: s.workerScript)))
         }
       }
     }

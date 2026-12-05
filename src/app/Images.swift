@@ -10,7 +10,7 @@ func isImage(_ u: URL) -> Bool { imageExts.contains(u.pathExtension.lowercased()
 
 extension Model {
   /// The shared reader of the icerik-cikarma skill (line reading, Arabic when found); the worker uses the same.
-  var ocrTool: String { NSHomeDirectory() + "/.agent-skills/icerik-cikarma/scripts/ocr" }
+  var ocrTool: String { AppPaths.ocr }
 
   /// Text of an image for the preview; "" while it is being read (analyse() runs again when it is ready).
   func ocrText(_ u: URL) -> String {

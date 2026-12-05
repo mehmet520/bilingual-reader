@@ -26,7 +26,7 @@ final class VoiceCatalog: ObservableObject {
     let py = Store.shared.workerPython, sc = script
     DispatchQueue.global().async {
       let p = Process(); let o = Pipe(); p.standardOutput = o; p.standardError = Pipe()
-      p.executableURL = URL(fileURLWithPath: py); p.arguments = [sc, "list"]
+      p.executableURL = URL(fileURLWithPath: py); p.arguments = ["-B", sc, "list"]   // -B: no __pycache__ in the app
       var r: [String: LangVoices] = [:]
       if (try? p.run()) != nil {
         let d = o.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
@@ -43,7 +43,7 @@ final class VoiceCatalog: ObservableObject {
     stop()
     if was == key { return }
     let p = Process(); p.executableURL = URL(fileURLWithPath: Store.shared.workerPython)
-    p.arguments = [script, "play", lang, voice]; p.standardOutput = Pipe(); p.standardError = Pipe()
+    p.arguments = ["-B", script, "play", lang, voice]; p.standardOutput = Pipe(); p.standardError = Pipe()
     p.terminationHandler = { [weak self] _ in DispatchQueue.main.async { if self?.playing == key { self?.playing = "" } } }
     if (try? p.run()) != nil { player = p; playing = key }
   }

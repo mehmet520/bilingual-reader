@@ -339,6 +339,23 @@ unset OKUMA_CACHE; /usr/bin/trash "$T10"
 echo "11) window app (build, worker link, Stop, texts in three languages)"
 T11="$(mktemp -d)"; SDK11="$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.*.sdk | sort -V | tail -1)"
 bash "$K/build_app.sh" "$T11" >/dev/null 2>&1 && [ -x "$T11/Bilingual-Reader.app/Contents/MacOS/Bilingual-Reader" ] && pass "app built (Command Line Tools, SDK $(basename "$SDK11"))" || fail "app not built"
+A11="$T11/Bilingual-Reader.app"; R11="$A11/Contents/Resources"; E11="$(mktemp -d)"
+/usr/bin/codesign --verify --deep --strict "$A11" 2>/dev/null && [ -x "$R11/python/bin/python3" ] && [ -x "$R11/scripts/bin/ocr" ] && [ -x "$R11/scripts/bin/apple-text" ] \
+  && [ -s "$R11/scripts/bilingual-reader/scripts/build_reader.py" ] && [ ! -e "$R11/scripts/bilingual-reader/scripts/terms" ] \
+  && pass "the app carries python, the scripts, the bilingual-reader skill, ocr and apple-text, and its signature is valid ($(du -sh "$A11" | cut -f1))" \
+  || fail "app contents or signature"
+# A Mac without ~/Agent-Works, ~/.agent-skills or Homebrew Python: empty HOME, narrow PATH, only the app's own python
+printf '# Test\n\nDas ist ein kurzer deutscher Text. Er hat zwei Saetze.\n' > "$E11/a.md"
+printf 'Bugün hava çok güzel ve parkta uzun bir yürüyüş yaptık.\n\nAkşam da birlikte kitap okuduk.\n' > "$E11/b.txt"
+swift "$K/tests/make_ocr_image.swift" "$E11/c.png" "Cómo escribir una carta" "La carta de presentación debe ser breve y clara." "Al final, revisa la ortografía." 2>/dev/null
+mkdir "$E11/home"; ok11=""
+for f in a.md b.txt c.png; do
+  r=$(env -i HOME="$E11/home" PATH=/usr/bin:/bin OKUMA_SESSIZ=1 OKUMA_UI_LANG=en PYTHONDONTWRITEBYTECODE=1 "$R11/python/bin/python3" "$R11/scripts/make_reader.py" "$E11/$f" --hedef "$E11/out" --json 2>&1)
+  h=$(J "$r" html); [ -s "$h" ] && grep -q 'data-p="0"' "$h" && ok11="$ok11 ${f##*.}:$(J "$r" dil)" || ok11="$ok11 ${f##*.}:FAIL"
+done
+[ "$ok11" = " md:de txt:tr png:es" ] && [ ! -e "$E11/home/Agent-Works" ] && ! find "$R11" -name __pycache__ -newer "$A11/Contents/Info.plist" | grep -q . \
+  && pass "the app alone (empty HOME, its own python) made reading files from .md, .txt and an image:$ok11" || fail "app alone:$ok11"
+/usr/bin/trash "$E11"
 m=$(vtool -show-build "$T11/Bilingual-Reader.app/Contents/MacOS/Bilingual-Reader" 2>/dev/null | awk '/minos/{print $2}'); [ "$m" = "26.0" ] && pass "minimum macOS 26.0 (target written explicitly)" || fail "minos $m"
 for l in de tr; do plutil -lint "$K/src/app/Resources/$l.lproj/Localizable.strings" >/dev/null && pass "$l interface texts valid" || fail "$l .strings"; done
 missing=$("$PY" - "$K" <<'PY'

@@ -31,6 +31,7 @@ final class Worker: ObservableObject {
     p.arguments = arguments + ["--events"]
     var env = ProcessInfo.processInfo.environment
     env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+    env["PYTHONDONTWRITEBYTECODE"] = "1"          // never write __pycache__ into the signed app
     env["OKUMA_SESSIZ"] = "1"                     // the window reports; no notification, no Finder window
     p.environment = env
     let out = Pipe(); p.standardOutput = out; p.standardError = Pipe()

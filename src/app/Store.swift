@@ -39,8 +39,8 @@ final class Store: ObservableObject {
   @Published var recentFolders: [String] = []
   @Published var macVoices: [String: String] = [:]     // lang -> Mac voice ("" or missing = Auto)
   @Published var msVoices: [String: String] = [:]      // lang -> Microsoft voice ("" or missing = Auto)
-  @Published var workerPython = NSHomeDirectory() + "/Agent-Works/00_Ortak/python3"
-  @Published var workerScript = NSHomeDirectory() + "/Agent-Works/41_Okuma-Dosyasi-Hizli-Islem/make_reader.py"
+  @Published var workerPython = AppPaths.python
+  @Published var workerScript = AppPaths.script
   @Published var groqKeychainService = "Dosya-Adlandirma-Groq"
 
   init() {
@@ -73,8 +73,9 @@ final class Store: ObservableObject {
     recentFolders = g["recentFolders"] as? [String] ?? []
     macVoices = g["macVoices"] as? [String: String] ?? [:]
     msVoices = g["msVoices"] as? [String: String] ?? [:]
-    workerPython = g["workerPython"] as? String ?? workerPython
-    workerScript = g["workerScript"] as? String ?? workerScript
+    // a saved path counts only when it was set in Settings (not a default) and still exists
+    if let p = g["workerPython"] as? String, p != AppPaths.devPython, FileManager.default.fileExists(atPath: p) { workerPython = p }
+    if let p = g["workerScript"] as? String, p != AppPaths.devScript, FileManager.default.fileExists(atPath: p) { workerScript = p }
     groqKeychainService = g["groqKeychainService"] as? String ?? groqKeychainService
   }
 
@@ -86,7 +87,9 @@ final class Store: ObservableObject {
     g["targetOrder"] = targetOrder; g["fallback"] = fallback; g["claudeHost"] = claudeHost; g["groqModel"] = groqModel
     g["openAfter"] = openAfter; g["recentFolders"] = recentFolders
     g["macVoices"] = macVoices; g["msVoices"] = msVoices; g.removeValue(forKey: "voices")
-    g["workerPython"] = workerPython; g["workerScript"] = workerScript; g["groqKeychainService"] = groqKeychainService
+    g["workerPython"] = workerPython == AppPaths.python ? nil : workerPython
+    g["workerScript"] = workerScript == AppPaths.script ? nil : workerScript
+    g["groqKeychainService"] = groqKeychainService
     raw["general"] = g
     guard let d = try? JSONSerialization.data(withJSONObject: raw, options: [.prettyPrinted, .sortedKeys]) else { return }
     let tmp = url.deletingLastPathComponent().appendingPathComponent(".settings.\(getpid()).tmp")
@@ -120,5 +123,29 @@ enum Keychain {
     if SecItemUpdate(base as CFDictionary, [kSecValueData as String: data] as CFDictionary) == errSecSuccess { return true }
     var add = base; add[kSecValueData as String] = data; add[kSecAttrAccount as String] = NSUserName()
     return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
+  }
+}
+
+/// Where the worker's parts are: inside the app (Contents/Resources/python and Contents/Resources/scripts, put there by
+/// build_app.sh) when it carries them, else the development layout on this Mac. A path set in Settings overrides both.
+enum AppPaths {
+  static let resources = Bundle.main.resourcePath ?? ""
+  static let devPython = NSHomeDirectory() + "/Agent-Works/00_Ortak/python3"
+  static let devScript = NSHomeDirectory() + "/Agent-Works/41_Okuma-Dosyasi-Hizli-Islem/make_reader.py"
+  static var bundled: Bool {
+    FileManager.default.isExecutableFile(atPath: resources + "/python/bin/python3")
+      && FileManager.default.fileExists(atPath: resources + "/scripts/make_reader.py")
+  }
+  static var python: String { bundled ? resources + "/python/bin/python3" : devPython }
+  static var script: String { bundled ? resources + "/scripts/make_reader.py" : devScript }
+  /// The icerik-cikarma skill's ocr tool: the app's copy, else the skill on this Mac
+  static var ocr: String {
+    let b = resources + "/scripts/bin/ocr"
+    return FileManager.default.isExecutableFile(atPath: b) ? b : NSHomeDirectory() + "/.agent-skills/icerik-cikarma/scripts/ocr"
+  }
+  /// The worker's log (app_paths.py LOG): outside the app when the script is inside it, else next to the script
+  static func log(script: String) -> String {
+    script.contains(".app/Contents/Resources/") ? NSHomeDirectory() + "/Library/Logs/com.myilm.okumadosyasi/gunluk.tsv"
+      : (script as NSString).deletingLastPathComponent + "/gunluk.tsv"
   }
 }

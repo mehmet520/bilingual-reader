@@ -34,11 +34,11 @@ class Stopped(Exception):
     """Stop in the window (SIGTERM): the empty output folder and temporary files are removed by make_reading_file's cleanup."""
 
 
+import app_paths
+
 HOME = os.path.expanduser("~")
-WORK = os.path.dirname(os.path.abspath(__file__))
-PY = "/Users/myilm/Agent-Works/00_Ortak/python3"
-SKILLS = os.path.join(HOME, ".agent-skills")
-READER = os.path.join(SKILLS, "bilingual-reader", "scripts")
+PY = sys.executable                               # the python that runs this script: the app's own or the development one
+READER = app_paths.READER
 # Page image as JPEG: a scanned page at 300 dpi took 3.0 s as PNG, 0.31 s as JPEG; the lines read were the same (04.12.2026)
 JPEG = ["-jpeg", "-jpegopt", "quality=92"]
 PICTURE_TEXT = True          # --no-picture-text: pictures on PDF pages that have text are not read (photo-heavy magazines)
@@ -46,7 +46,7 @@ LANGS = ("tr", "de", "en", "es", "nl", "ar")
 KINDS = {".md": "md", ".markdown": "md", ".txt": "txt", ".text": "txt", ".docx": "docx", ".pdf": "pdf",
          ".png": "image", ".jpg": "image", ".jpeg": "image", ".heic": "image", ".heif": "image", ".tif": "image",
          ".tiff": "image", ".webp": "image"}
-OCR = os.path.join(SKILLS, "icerik-cikarma", "scripts", "ocr")   # shared reader: line reading, Arabic when needed, --json
+OCR = app_paths.OCR                               # shared reader: line reading, Arabic when needed, --json
 QUIET = os.environ.get("OKUMA_SESSIZ") == "1"
 APP_ID = "com.myilm.okumadosyasi"                 # bundle id of the Bilingual Reader app (build_app.sh)
 UI_LANGS = ("en", "de", "tr")
@@ -119,7 +119,8 @@ def log(*fields):
     if QUIET:
         return
     try:
-        with open(os.path.join(WORK, "gunluk.tsv"), "a", encoding="utf-8") as f:
+        os.makedirs(os.path.dirname(app_paths.LOG), exist_ok=True)
+        with open(app_paths.LOG, "a", encoding="utf-8") as f:
             f.write("\t".join([time.strftime("%Y-%m-%d %H:%M:%S")] + [str(a).replace("\t", " ") for a in fields]) + "\n")
     except OSError:
         pass
@@ -772,7 +773,8 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
         with open(os.path.join(tmp, lang + ".md"), "w", encoding="utf-8") as f:
             f.write(md)
         # READER_UI_LANG: the skill's messages (passed on as errors) in the same language as ours
-        env = dict(os.environ, PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", READER_UI_LANG=ui_lang())
+        env = dict(os.environ, PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", READER_UI_LANG=ui_lang(),
+                   READER_APPLE_TEXT=app_paths.APPLE_TEXT)   # the skill reads voice genders with it
         report = None
         if targets:
             # Translation (phase 1, 03.12.2026): translate_doc.py writes <lang>.md with the same structure; build_reader

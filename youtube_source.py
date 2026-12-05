@@ -12,7 +12,8 @@ else the automatic captions in the original language (<lang>-orig), else the aut
 import json, os, re, sys, tempfile, pathlib
 
 HOME = os.path.expanduser("~")
-sys.path.insert(0, os.path.join(HOME, ".agent-skills", "bilingual-reader", "scripts"))
+import app_paths  # noqa: E402
+sys.path.insert(0, app_paths.READER)
 
 LANGS = ("de", "tr", "en", "es", "nl", "ar")
 URL = re.compile(r"^\s*(https?://)?(www\.|m\.|music\.)?(youtube\.com/(watch\?\S*v=|shorts/|live/|embed/)|youtu\.be/)[\w-]{6,}\S*\s*$")

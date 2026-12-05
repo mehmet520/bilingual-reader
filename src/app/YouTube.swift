@@ -39,7 +39,8 @@ extension Model {
       let p = Process(); let o = Pipe(); p.standardOutput = o; p.standardError = Pipe()
       p.executableURL = URL(fileURLWithPath: py); p.arguments = [script, "info", link]
       var env = ProcessInfo.processInfo.environment
-      env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"; p.environment = env
+      env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"; env["PYTHONDONTWRITEBYTECODE"] = "1"
+      p.environment = env
       var info: YTInfo?; var err = L("The video could not be read.")
       if (try? p.run()) != nil {
         let d = o.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()

@@ -2,6 +2,11 @@
 # build_app.sh - builds Bilingual-Reader.app (SwiftUI) with the Command Line Tools only (no Xcode).
 # Usage: bash build_app.sh [output dir]   -> <dir>/Bilingual-Reader.app (default: this folder)
 # The deployment target is explicit: an old swiftc computed macOS 28 on macOS 27 and the app did not open (03.12.2026).
+# The app carries its worker, so it runs on a Mac without ~/Agent-Works, ~/.agent-skills or Homebrew Python:
+#   Contents/Resources/python   Python from python-build-standalone (no IDLE, Tk, ensurepip; pip stays for edge-tts, yt-dlp)
+#   Contents/Resources/scripts  make_reader.py and its modules, bin/apple-text, bin/ocr (icerik-cikarma skill),
+#                               bilingual-reader/scripts (the skill's page scripts and fonts)
+# pandoc and Poppler stay outside the app (.docx and PDF).
 set -euo pipefail
 K="$(cd "$(dirname "$0")" && pwd)"; OUT="${1:-$K}"; SRC="$K/src/app"
 # SDK 27 (CLT 27.2): SwiftUI @State is a macro whose plugin ships only with Xcode; the 26.x SDK has the property wrapper
@@ -11,6 +16,31 @@ mkdir -p "$T/Contents/MacOS" "$T/Contents/Resources"
 /usr/bin/swiftc -O -parse-as-library -target arm64-apple-macos26.0 -sdk "$SDK" -o "$T/Contents/MacOS/Bilingual-Reader" "$SRC"/*.swift
 for l in "$SRC"/Resources/*.lproj; do cp -R "$l" "$T/Contents/Resources/"; done
 [ -f "$SRC/Resources/AppIcon.icns" ] && cp "$SRC/Resources/AppIcon.icns" "$T/Contents/Resources/"
+
+# Python: downloaded once into the cache, checked against the release's SHA256SUMS
+PY_REL=20261201; PY_TAR="cpython-3.14.10+$PY_REL-aarch64-apple-darwin-install_only_stripped.tar.gz"
+PY_URL="https://github.com/astral-sh/python-build-standalone/releases/download/$PY_REL"
+CACHE="$HOME/Library/Caches/com.myilm.okumadosyasi"; mkdir -p "$CACHE"
+[ -s "$CACHE/SHA256SUMS-$PY_REL" ] || /usr/bin/curl -sSfL -o "$CACHE/SHA256SUMS-$PY_REL" "$PY_URL/SHA256SUMS"
+[ -s "$CACHE/$PY_TAR" ] || { /usr/bin/curl -sSfL -o "$CACHE/$PY_TAR.part" "$PY_URL/$PY_TAR" && mv "$CACHE/$PY_TAR.part" "$CACHE/$PY_TAR"; }
+want="$(awk -v f="$PY_TAR" '$2 == f {print $1}' "$CACHE/SHA256SUMS-$PY_REL")"
+got="$(/usr/bin/shasum -a 256 "$CACHE/$PY_TAR" | cut -d' ' -f1)"
+[ -n "$want" ] && [ "$want" = "$got" ] || { echo "Python archive checksum differs: $CACHE/$PY_TAR" >&2; exit 1; }
+R="$T/Contents/Resources"
+/usr/bin/tar -xzf "$CACHE/$PY_TAR" -C "$R"
+L="$R/python/lib"
+for x in idlelib tkinter ensurepip turtledemo __phello__ pydoc_data; do /bin/rm -rf "$L/python3.14/$x"; done
+/bin/rm -rf "$L"/itcl* "$L"/libtcl* "$L"/tcl9* "$L"/tk9* "$L"/thread* "$L"/python3.14/lib-dynload/_tkinter* \
+  "$R/python/include" "$R/python/share" "$R/python/bin"/idle* "$R/python/bin"/pydoc*
+
+# Worker scripts, helpers and the bilingual-reader skill
+S="$R/scripts"; SK="$HOME/.agent-skills"; mkdir -p "$S/bin"
+cp "$K"/{make_reader,app_paths,translate_doc,translate_engines,punctuate,youtube_source,voice_catalog}.py "$K/messages.json" "$S/"
+[ "$K/bin/apple-text" -nt "$K/apple_text.swift" ] || /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK" -o "$K/bin/apple-text" "$K/apple_text.swift"
+cp "$K/bin/apple-text" "$SK/icerik-cikarma/scripts/ocr" "$S/bin/"
+/usr/bin/rsync -a --exclude terms --exclude __pycache__ --exclude 'test_*' "$SK/bilingual-reader/scripts/" "$S/bilingual-reader/scripts/"
+# .pyc made now: the app never writes __pycache__ into itself (that would break its signature)
+"$R/python/bin/python3" -m compileall -q "$S" >/dev/null
 cat > "$T/Contents/Info.plist" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -35,6 +65,7 @@ cat > "$T/Contents/Info.plist" <<PL
   </dict></array>
 </dict></plist>
 PL
-/usr/bin/codesign --force --sign - "$T" >/dev/null 2>&1
+/usr/bin/codesign --force --deep --sign - "$T" 2>&1 | grep -v "replacing existing signature" || true   # ad-hoc: Apple Silicon runs only signed code
+/usr/bin/codesign --verify --deep --strict "$T"
 [ -e "$APP" ] && /usr/bin/trash "$APP"; mv "$T" "$APP"; rmdir "$(dirname "$T")" 2>/dev/null || true
 echo "$APP"
