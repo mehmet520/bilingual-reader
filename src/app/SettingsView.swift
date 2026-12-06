@@ -63,7 +63,8 @@ struct TranslationTab: View {
   @State private var ssh = false                 // "Another computer" chosen, host not typed yet
   @State private var key = ""
   @State private var keyState = ""
-  @State private var claudeState = ""
+  @State private var codexSSH = false            // the same for Codex
+  @ObservedObject var st = EngineStatus.shared
   @State private var from = "de"
   @State private var status: [String: String] = [:]
   @State private var downloadConfig: TranslationSession.Configuration?
@@ -74,31 +75,46 @@ struct TranslationTab: View {
         Toggle(L("Use Apple (on this Mac) instead"), isOn: Binding(get: { s.fallback.contains("apple") },
                                                                set: { s.fallback = $0 ? ["apple"] : []; s.save() }))
       }
-      Section("Groq") {
-        LabeledContent(L("Key")) {
-          Text(Keychain.hasKey(service: s.groqKeychainService) ? L("✓ in the Keychain") : L("⚠ missing"))
+      Section {
+        Picker(L("Provider"), selection: Binding(get: { s.apiPreset }, set: { s.apiPreset = $0; s.save(); st.api = ("", ""); keyState = "" })) {
+          ForEach(APIPreset.all) { p in Text(p.id == "custom" ? L("Custom") : p.name).tag(p.id) }
+        }
+        TextField(L("Base URL"), text: Binding(get: { s.apiURL }, set: { s.apiURLs[s.apiPreset] = $0 == s.preset.url ? nil : $0 }))
+          .onSubmit { s.save() }
+        TextField(L("Model"), text: Binding(get: { s.apiModel }, set: { s.apiModels[s.apiPreset] = $0 == s.preset.model ? nil : $0 }),
+                  prompt: Text(s.preset.isLocal ? L("a model you have loaded, e.g. qwen3:8b") : ""))
+          .onSubmit { s.save() }
+        if s.preset.key || s.apiPreset == "custom" {
+          LabeledContent(L("Key")) {
+            Text(Keychain.hasKey(service: s.preset.service) ? L("✓ in the Keychain") : (s.preset.key ? L("⚠ missing") : L("none (optional)")))
+          }
+          HStack {
+            SecureField(L("New key"), text: $key)
+            Button(L("Save")) {
+              keyState = Keychain.setKey(service: s.preset.service, value: key.trimmingCharacters(in: .whitespaces)) ? L("Saved") : L("Could not save")
+              key = ""
+            }.disabled(key.isEmpty).help(L("Stores the key in the Keychain only; it is never written to a file"))
+          }
+          if !keyState.isEmpty { Text(keyState).foregroundStyle(.secondary) }
         }
         HStack {
-          SecureField(L("New key"), text: $key)
-          Button(L("Save")) {
-            keyState = Keychain.setKey(service: s.groqKeychainService, value: key.trimmingCharacters(in: .whitespaces)) ? L("Saved") : L("Could not save")
-            key = ""
-          }.disabled(key.isEmpty).help(L("Stores the key in the Keychain only; it is never written to a file"))
+          Button(L("Test")) { s.save(); st.testAPI(s) }.help(L("Sends one tiny request with this provider, URL, model and key"))
+          if st.api.state == "checking" { ProgressView().controlSize(.small) }
+          Text(apiTestText(st.api, s)).foregroundStyle(st.api.state == "ok" ? .green : .secondary).lineLimit(2)
+          Spacer()
+          if let page = s.preset.keyPage, let u = URL(string: page) {
+            Link(s.preset.isLocal ? LF("Get %@…", s.preset.name) : L("Get a key…"), destination: u)
+          }
         }
-        if !keyState.isEmpty { Text(keyState).foregroundStyle(.secondary) }
-        TextField(L("Model"), text: $s.groqModel).onSubmit { s.save() }
+      } header: {
+        Text(L("API (OpenAI-compatible)"))
+      } footer: {
+        Text(s.preset.isLocal ? LF("%@ runs on this computer: the text stays here. Start it and load a model first.", s.preset.name)
+                              : L("The text is sent to this provider. The key stays in the Keychain."))
+          .font(.callout).foregroundStyle(.secondary)
       }
-      Section("Claude") {
-        Picker(L("Runs on"), selection: Binding(get: { ssh || !s.claudeHost.isEmpty ? "ssh" : "local" },
-                                               set: { ssh = $0 == "ssh"; if !ssh { s.claudeHost = ""; s.save() } })) {
-          Text(L("This Mac")).tag("local"); Text(L("Another computer (SSH)")).tag("ssh")
-        }
-        if ssh || !s.claudeHost.isEmpty { TextField(L("SSH host"), text: $s.claudeHost).onSubmit { s.save() } }
-        HStack {
-          Button(L("Test")) { testClaude() }.help(L("Asks Claude for its version on the chosen computer"))
-          Text(claudeState).foregroundStyle(.secondary).lineLimit(2)
-        }
-      }
+      cliSection("claude", title: "Claude", host: $s.claudeHost, ssh: $ssh)
+      cliSection("codex", title: "Codex", host: $s.codexHost, ssh: $codexSSH)
       Section(L("Apple language packs")) {
         Picker(L("From"), selection: $from) { ForEach(allLangs, id: \.self) { Text(langName($0)).tag($0) } }
           .onChange(of: from) { _, _ in refresh() }
@@ -120,7 +136,10 @@ struct TranslationTab: View {
       }
     }
     .formStyle(.grouped)
-    .onAppear { refresh() }
+    .onAppear {
+      refresh()
+      st.check("claude", host: s.claudeHost); st.check("codex", host: s.codexHost)
+    }
     .translationTask(downloadConfig) { session in
       try? await session.prepareTranslation()
       await MainActor.run { refresh() }
@@ -142,22 +161,28 @@ struct TranslationTab: View {
     }
   }
 
-  func testClaude() {
-    claudeState = L("Testing…")
-    let host = s.claudeHost
-    DispatchQueue.global().async {
-      let p = Process(); let o = Pipe(); p.standardOutput = o; p.standardError = o
-      if host.isEmpty {
-        p.executableURL = URL(fileURLWithPath: NSHomeDirectory() + "/.local/bin/claude"); p.arguments = ["--version"]
-      } else {
-        p.executableURL = URL(fileURLWithPath: "/usr/bin/ssh")
-        p.arguments = ["-o", "BatchMode=yes", "-o", "ClearAllForwardings=yes", "-o", "ConnectTimeout=10", host, "~/.local/bin/claude --version"]
+  /// Claude or Codex: where it runs, its status next to the title (checked at once), Test checks again
+  func cliSection(_ name: String, title: String, host: Binding<String>, ssh: Binding<Bool>) -> some View {
+    Section {
+      Picker(L("Runs on"), selection: Binding(get: { ssh.wrappedValue || !host.wrappedValue.isEmpty ? "ssh" : "local" },
+                                             set: {
+                                               ssh.wrappedValue = $0 == "ssh"
+                                               if !ssh.wrappedValue { host.wrappedValue = ""; s.save(); st.check(name, host: "") }
+                                             })) {
+        Text(L("This Mac")).tag("local"); Text(L("Another computer (SSH)")).tag("ssh")
       }
-      var text = ""
-      do { try p.run(); p.waitUntilExit(); text = String(decoding: o.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self) }
-      catch { text = error.localizedDescription }
-      let line = text.split(separator: "\n").last.map(String.init) ?? ""
-      DispatchQueue.main.async { claudeState = (p.terminationStatus == 0 ? "✓ " : "⚠ ") + line }
+      if ssh.wrappedValue || !host.wrappedValue.isEmpty {
+        TextField(L("SSH host"), text: host).onSubmit { s.save(); st.check(name, host: host.wrappedValue) }
+      }
+      HStack {
+        Button(L("Test")) { s.save(); st.check(name, host: host.wrappedValue) }
+          .help(name == "codex" ? L("Asks Codex whether you are signed in, on the chosen computer")
+                                : L("Asks Claude whether you are signed in, on the chosen computer"))
+        Text(name == "codex" ? L("Uses your ChatGPT login; no API key.") : L("Uses your Claude login; no API key."))
+          .foregroundStyle(.secondary)
+      }
+    } header: {
+      HStack(spacing: 10) { Text(title); EngineBadge(name: name, state: st.cli[name]) }
     }
   }
 }

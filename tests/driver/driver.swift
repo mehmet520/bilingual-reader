@@ -1,6 +1,7 @@
 // driver.swift - BR Test Driver: runs a GUI test scenario for Bilingual Reader in the user's login session and writes a
 // JSON result plus screenshots. Keys are posted with CGEvent, menus and buttons are read and pressed through the
-// Accessibility API, screenshots come from screencapture. It needs Accessibility and Screen Recording, granted once to
+// Accessibility API, screenshots come from screencapture. It needs Device Control and Data Access (named Accessibility
+// before macOS 27.2) and Screen & System Audio Recording, granted once to
 // this helper only (not to Terminal). It never clicks a permission prompt, Gatekeeper's Open Anyway or a password
 // dialog: it stops and reports "needs the user".
 //
@@ -13,7 +14,8 @@
 //   launch app [env {K: V}]     starts an app (a new instance) with environment variables
 //   activate app                brings an app to the front
 //   quit app                    asks an app to quit
-//   keys combo                  e.g. "ctrl+opt+shift+r", "cmd+a", "cmd+,"
+//   keys combo                  e.g. "ctrl+opt+shift+r", "cmd+a", "cmd+,"; sent only while the app last activated is in front
+//   focus app role [title]      gives keyboard focus to the first element with this role (e.g. AXWebArea: Safari's page)
 //   servicesMenu app expect []  reads the app's Services menu; every expected name must be there
 //   click app title [role]      presses the first button, radio button, tab or menu item with this title
 //   setText app text            puts text into the first text area of the app's front window
@@ -32,7 +34,7 @@ import ApplicationServices
 struct StepResult: Codable { let step: Int; let action: String; let ok: Bool; let detail: String }
 struct Result: Codable { var scenario = ""; var ok = false; var needsUser = ""; var permissions: [String: Bool] = [:]; var steps: [StepResult] = [] }
 
-let knownActions: Set<String> = ["reveal", "open", "launch", "activate", "quit", "keys", "servicesMenu", "click", "setText",
+let knownActions: Set<String> = ["reveal", "open", "launch", "activate", "quit", "keys", "servicesMenu", "click", "setText", "focus",
                                  "waitWindow", "waitText", "waitFile", "screenshot", "sleep", "trash", "write", "closeWindow"]
 /// Apps that show the dialogs only a person may answer: privacy prompts, Gatekeeper, passwords
 let humanOnly = ["com.apple.UserNotificationCenter", "com.apple.coreservices.uiagent", "com.apple.SecurityAgent",
@@ -83,8 +85,9 @@ func windows(_ id: String) -> [AXUIElement] { appElement(id).flatMap { ax($0, kA
 
 func servicesItems(_ id: String) -> [String] {
   guard let a = appElement(id), let bar = ax(a, kAXMenuBarAttribute) as! AXUIElement?,
-        let appMenu = children(bar).first.flatMap({ children($0).first }),
-        let services = children(appMenu).first(where: { title($0) == "Services" || title($0) == "Dienste" || title($0) == "Hizmetler" }),
+        // Services is in the app menu, which is not the first menu bar item (that is the Apple menu): search every menu
+        let services = children(bar).lazy.compactMap({ children($0).first }).flatMap({ children($0) })
+          .first(where: { ["Services", "Dienste", "Hizmetler"].contains(title($0)) }),
         let sub = children(services).first else { return [] }
   return children(sub).map(title).filter { !$0.isEmpty }
 }
@@ -133,6 +136,10 @@ func humanDialog() -> String? {
   return nil
 }
 
+/// The app a scenario brought to the front: keys go only to it. If the user moved to another app meanwhile, the keys
+/// would land in the user's own work, so the step fails instead.
+var activated = ""
+
 func runStep(_ s: [String: Any], dir: String) -> (Bool, String) {
   let a = s["do"] as! String, id = s["app"] as? String ?? "", t = s["timeout"] as? Double ?? 20
   switch a {
@@ -158,14 +165,21 @@ func runStep(_ s: [String: Any], dir: String) -> (Bool, String) {
     return (wait(t) { app(id) != nil }, appURL.path)
   case "activate":
     guard let r = app(id) else { return (false, "not running: \(id)") }
-    r.activate()
+    r.activate(); activated = id
     return (wait(5) { NSWorkspace.shared.frontmostApplication?.bundleIdentifier == id }, "front: \(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "-")")
   case "quit":
     app(id)?.terminate()
     return (wait(t) { app(id) == nil }, id)
   case "keys":
-    let c = s["combo"] as? String ?? ""
+    let c = s["combo"] as? String ?? "", front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "-"
+    if !activated.isEmpty && front != activated { return (false, "not sent: \(front) is in front, not \(activated)") }
     return (press(c), c)
+  case "focus":
+    let r = s["role"] as? String ?? "", name = s["title"] as? String
+    var hit: AXUIElement?
+    _ = wait(t) { hit = windows(id).lazy.compactMap { w in find(w) { role($0) == r && (name == nil || title($0) == name) } }.first; return hit != nil }
+    guard let e = hit else { return (false, "no \(r)") }
+    return (AXUIElementSetAttributeValue(e, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success, r)
   case "servicesMenu":
     let items = servicesItems(id), want = s["expect"] as? [String] ?? []
     return (!items.isEmpty && want.allSatisfy(items.contains), items.joined(separator: " | "))
@@ -237,8 +251,14 @@ do {
       let pane = axOK ? "Privacy_ScreenCapture" : "Privacy_Accessibility"
       NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)")!)
     }
-    result.needsUser = "Grant BR-Test-Driver in System Settings > Privacy & Security: " + [axOK ? nil : "Accessibility", screenOK ? nil : "Screen & System Audio Recording"]
+    result.needsUser = "Grant BR-Test-Driver in System Settings > Privacy & Security: " + [axOK ? nil : "Device Control and Data Access", screenOK ? nil : "Screen & System Audio Recording"]
       .compactMap { $0 }.joined(separator: " and ") + " (switch it on), then run the scenario again."
+    writeResult(result, dir); exit(3)
+  }
+  // Someone is using the Mac: keys and clicks would mix with theirs. Wait up to 2 minutes for 10 s without input.
+  let idle = { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: CGEventType(rawValue: ~0)!) }
+  if !wait(120, { idle() >= 10 }) {
+    result.needsUser = "The Mac is in use (keyboard or mouse input in the last 10 s for 2 minutes); run the scenario when nobody is working on it."
     writeResult(result, dir); exit(3)
   }
   for (i, s) in steps.enumerated() {

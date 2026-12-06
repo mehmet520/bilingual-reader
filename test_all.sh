@@ -180,7 +180,9 @@ if [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ] && co
   done
   # 36_HTML-Okuma-Dosyasi/smoke_test.mjs expects two languages; it is expected to crash on a one-language page (info, not counted)
   S36="$HOME/Agent-Works/36_HTML-Okuma-Dosyasi/smoke_test.mjs"
-  if [ -f "$S36" ]; then r=$(node "$S36" "$O/kaynak/kaynak.html" 1280 2>&1 | tail -1); info "smoke_test.mjs (expects two languages): ${r:0:90}"; fi
+  # It starts Edge itself: only when it keeps the browser out of the Keychain (--use-mock-keychain)
+  if [ -f "$S36" ] && grep -q -- '--use-mock-keychain' "$S36"; then r=$(node "$S36" "$O/kaynak/kaynak.html" 1280 2>&1 | tail -1); info "smoke_test.mjs (expects two languages): ${r:0:90}"
+  elif [ -f "$S36" ]; then info "smoke_test.mjs skipped: it starts Edge without --use-mock-keychain"; fi
   sleep 1
   n=$(pgrep -f 'okuma-single-edge-test|reader-edge-test' | wc -l | tr -d ' '); [ "$n" = 0 ] && pass "no hidden Edge left" || fail "Edge still running: $n"
 else
@@ -250,6 +252,8 @@ d=$(ls -d "$T9"/o3/*/ 2>/dev/null | head -1); m="$d/$(J "$(cat "$d/meta.json" 2>
 o=$(awk 'BEGIN{RS=""} /نستعينك/{a=NR} /Senden yardım/{b=NR} /Sana inanır/{c=NR} END{print (a&&b&&c&&a<b&&b<c)?"ok":a" "b" "c}' "$m" 2>/dev/null)
 [ "$o" = ok ] && pass "PDF: Arabic text in a picture read and placed between the text layer lines" || fail "PDF picture text: $o $(head -c 300 "$m" 2>/dev/null)"
 /usr/bin/trash "$T9"
+echo "10a) engines: OpenAI-compatible against a mock server, Claude and Codex with fake programs (no internet, no quota)"
+while IFS= read -r l; do case "$l" in "ok "*) pass "${l#ok }";; "FAIL "*) fail "${l#FAIL }";; esac; done < <("$PY" "$K/tests/engines_test.py" 2>&1)
 echo "10) translation pipeline (mock engine; no internet, no quota)"
 T10="$(mktemp -d)"; export OKUMA_CACHE="$T10/cache.sqlite"
 printf '# Mein Weg\n\n## Anfang\n\nDr. Müller kam am 3. Oktober zu uns. Er sagte z.B. nichts. Siehe [Seite](https://example.com/a) und `code x`.\n\n- Erster **wichtiger** Punkt.\n- Zweiter Punkt.\n\n```\nbleibt so\n```\n\nDas ist alles. Danke!\n' > "$T10/weg.md"
@@ -363,9 +367,9 @@ PY
 ); [ -z "$missing" ] && pass "every interface text has German and Turkish" || fail "translation missing: $missing"
 mkdir "$T11/c"; for f in "$K"/src/app/*.swift; do sed 's/^@main$//' "$f" > "$T11/c/$(basename "$f")"; done; cp "$K/tests/command_test.swift" "$T11/c/main.swift"
 /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/ct" "$T11"/c/*.swift 2>/dev/null
-r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/ct" 2>/dev/null); [ "$r" = "de tr ui skip defaults keep notify migrate" ] && pass "the window passes the source language (detected de, chosen tr) and its interface language; a skipped component is remembered; a service uses the saved defaults; \"Use as default\" saves and updates them without a job; the notification payload (Open, Show in Finder, Open Log); the first version's folders move to the new bundle id" || fail "source language command: $r"
+r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/ct" 2>/dev/null); [ "$r" = "de tr ui skip defaults keep notify migrate api" ] && pass "the window passes the source language (detected de, chosen tr) and its interface language; a skipped component is remembered; a service uses the saved defaults; \"Use as default\" saves and updates them without a job; the notification payload (Open, Show in Finder, Open Log); the first version's folders move to the new bundle id; the API engine passes preset, URL and model, an older \"groq\" choice becomes it" || fail "source language command: $r"
 # Developer mode: devScripts (here OKUMA_DEV_SCRIPTS, the test override) points to a copy of the repository
-D11="$T11/devcopy"; mkdir -p "$D11"; cp "$K"/*.py "$K/messages.json" "$D11/"; cp -R "$K/bin" "$D11/"
+D11="$T11/devcopy"; mkdir -p "$D11"; cp "$K"/*.py "$K/messages.json" "$K/api_presets.json" "$D11/"; cp -R "$K/bin" "$D11/"
 s_dev=$(OKUMA_DEV_SCRIPTS="$D11" OKUMA_SETTINGS="$T11/s.json" "$T11/ct" --script 2>/dev/null)
 s_none=$(OKUMA_DEV_SCRIPTS="$T11/no-such-folder" OKUMA_SETTINGS="$T11/s.json" "$T11/ct" --script 2>/dev/null)
 printf 'Ein kurzer Satz für den Entwicklertest. Noch ein Satz.\n' > "$T11/dev.md"

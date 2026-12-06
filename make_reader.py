@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""make_reader.py - turns a .docx .md .txt .pdf file chosen in Finder into a reading file (HTML), without an agent
-(30.10.2026). The Quick Action "Okuma dosyası yap" (shortcut Shift Control Option R) and the Bilingual Reader window call it.
+"""make_reader.py - turns a .docx .md .txt .pdf file chosen in Finder into a reading file (HTML), without an agent.
+The Make Reading File service (shortcut Control Option Shift R) and the Bilingual Reader window call it.
 
   .md / .markdown  text as is; heading levels are fitted to the reading file's structure (table -> list line,
                    numbered list -> separate paragraph, images dropped)
@@ -14,12 +14,12 @@
 The language is detected (macOS NaturalLanguage). The source folder (meta.json + <lang>.md) is prepared in a temporary
 directory; build_reader.py of the bilingual-reader skill builds the reading file (called unchanged). With --langs the
 text is translated first (translate_doc.py).
-Output: <folder of the source file>/<name>/<name>.html + meta.json + <lang>.md (user decision 31.10.2026); if that folder
+Output: <folder of the source file>/<name>/<name>.html + meta.json + <lang>.md; if that folder
 is not writable, ~/Downloads/<name>/. An existing folder is never overwritten: <name>-2, <name>-3 ...
 
 Usage:  make_reader.py FILE... [--hedef FOLDER] [--json]
         make_reader.py --metin TEMP_FILE [--hedef FOLDER] [--json]
-Selected text (01.12.2026): the Quick Action "Seçili metinden okuma dosyası yap" (same shortcut) writes the selected text
+Selected text: the Make Reading File from Selection service (shortcut Control Option Shift T) writes the selected text
 to a temporary file and passes it with --metin; the script reads and deletes it. Name and title come from the first
 line; output ~/Downloads/<name>/. PDF: "Save as PDF" on the page.
 Messages: in the interface language (--ui-lang de|tr|en; otherwise OKUMA_UI_LANG, then the Bilingual Reader app's own
@@ -59,7 +59,7 @@ import app_paths
 HOME = os.path.expanduser("~")
 PY = sys.executable                               # the python that runs this script: the app's own or the development one
 READER = app_paths.READER
-# Page image as JPEG: a scanned page at 300 dpi took 3.0 s as PNG, 0.31 s as JPEG; the lines read were the same (04.12.2026)
+# Page image as JPEG: a scanned page at 300 dpi took 3.0 s as PNG, 0.31 s as JPEG; the lines read were the same
 JPEG = ["-jpeg", "-jpegopt", "quality=92"]
 PICTURE_TEXT = True          # --no-picture-text: pictures on PDF pages that have text are not read (photo-heavy magazines)
 LANGS = ("tr", "de", "en", "es", "nl", "ar")
@@ -379,8 +379,7 @@ PAGE_NO = re.compile(r"(?i)^\s*(\d{1,4}|[-–]\s*\d{1,4}\s*[-–]|(seite|page|sa
 def pdf_pages(pdf):
     """Lines of every page. Text layer first (pdftotext). A page without text (scan) is rendered at 300 dpi and read with
     the `ocr` tool (Latin languages and Arabic when needed); only its lines are taken, pdf_md builds the paragraphs with
-    the rules tested on text layers (the image source's spacing rule merged heading and paragraphs on a scanned sample,
-    04.12.2026). Pictures on pages with text are read by page_picture_lines when PICTURE_TEXT is on.
+    the rules tested on text layers (the image source's spacing rule merged heading and paragraphs on a scanned sample). Pictures on pages with text are read by page_picture_lines when PICTURE_TEXT is on.
     Returns (pages, number of pages read by OCR)."""
     if not PDFTOTEXT:
         raise MissingComponent(["poppler"])
@@ -457,7 +456,7 @@ def page_picture_lines(pdf, k, lines):
     rendered at 300 dpi and read (`ocr`); lines that do not overlap the text layer's lines come from a picture and are
     placed between the text lines by their position. The text layer stays as it is (its position comes from the
     -bbox-layout lines, matched by text without spaces: letter-spaced headings come letter by letter there). At 150 dpi
-    small Arabic lines inside a picture were never seen, at 200 and 300 dpi they were read (04.12.2026).
+    small Arabic lines inside a picture were never seen, at 200 and 300 dpi they were read.
     None if there is no picture or no text in it."""
     pdfimages, pdftoppm = tool_path("pdfimages"), tool_path("pdftoppm")
     if not (pdfimages and pdftoppm and PDFTOTEXT and os.access(OCR, os.X_OK)):
@@ -727,7 +726,7 @@ def fallback_folder():
 
 
 def output_folder(source, fixed, name):
-    """Folder of the reading file (user decision 31.10.2026): first <name>/ in the source file's folder; if that is not
+    """Folder of the reading file: first <name>/ in the source file's folder; if that is not
     writable (read-only volume, no permission) ~/Downloads/<name>/. The folder is created here; if it exists <name>-2 ..."""
     for root in ([fixed] if fixed else [os.path.dirname(source), fallback_folder()]):
         a = free_name(root, name)
@@ -797,7 +796,7 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
                    PYTHONPATH=os.pathsep.join(d for d in (app_paths.module_dir("edge_tts"), os.environ.get("PYTHONPATH")) if d))
         report = None
         if targets:
-            # Translation (phase 1, 03.12.2026): translate_doc.py writes <lang>.md with the same structure; build_reader
+            # Translation: translate_doc.py writes <lang>.md with the same structure; build_reader
             # --check is required (otherwise a mismatching language silently drops out of the page)
             import translate_doc
             mds, report = translate_doc.translate_markdown(md, lang, targets, translation["engines"], emit,
@@ -844,7 +843,7 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
         for f in ["meta.json"] + [l + ".md" for l in [lang] + targets]:
             shutil.copy2(os.path.join(tmp, f), os.path.join(od, f))
     except Exception:
-        # If the build failed, the new folder is removed when empty (03.11.2026): otherwise the next try wrote to <name>-2
+        # If the build failed, the new folder is removed when empty: otherwise the next try wrote to <name>-2
         if os.path.isdir(od) and not os.listdir(od):
             subprocess.run(["/usr/bin/trash", od], capture_output=True)
         raise
@@ -923,7 +922,7 @@ def from_youtube(url, target, translation=None, emit=lambda e: None, punctuation
             f.write("# %s\n\n%s\n" % (v["title"].replace("#", "").strip(), "\n\n".join(paras)))
         kind = "automatic subtitles" if v["auto"] else "subtitles by the uploader"
         if punct and punct["engine"]:
-            kind += ", punctuation: %s" % {"apple": "Apple Intelligence", "claude": "Claude", "groq": "Groq"}[punct["engine"]]
+            kind += ", punctuation: %s" % {"apple": "Apple Intelligence", "claude": "Claude", "groq": "Groq", "openai": "API"}[punct["engine"]]
         footer = "YouTube: %s · %s" % (", ".join(x for x in (v["channel"], v["date"], v["url"]) if x), kind)
         cv = dict(translation) if translation else None
         if cv is not None and not cv.get("source_lang"):
@@ -938,9 +937,11 @@ def from_youtube(url, target, translation=None, emit=lambda e: None, punctuation
 def main(argv):
     target, as_json, text_mode = fixed_target(), False, False
     files, i = [], 0
-    # Translation options (phase 1): --langs tr,en --engine groq --fallback apple|none --audio none|mac|microsoft
+    # Translation options: --langs tr,en --engine groq --fallback apple|none --audio none|mac|microsoft
     # --audio-langs tr,de (recorded audio only for these languages)
     # --voice de=Anna (repeatable) --terms --source-lang de --claude-host HOST --events (NDJSON events, stdout)
+    # --engine openai: --api-preset groq|openai|... --api-url URL --api-model M; --engine codex: --codex-host HOST
+    # (passed to the engines as OKUMA_API_PRESET, OKUMA_API_URL, OKUMA_API_MODEL, OKUMA_CODEX_HOST)
     cv = {"langs": [], "engine": "groq", "fallback": "apple", "audio": "none", "voices": [], "terms": False, "audio_langs": [],
           "claude_host": os.environ.get("OKUMA_CLAUDE_HOST"), "source_lang": None}
     events, punctuation = False, True
@@ -962,6 +963,8 @@ def main(argv):
             else:
                 cv[k] = value
             i += 2; continue
+        if a in ("--api-preset", "--api-url", "--api-model", "--codex-host") and value is not None:
+            os.environ["OKUMA_" + a[2:].upper().replace("-", "_")] = value; i += 2; continue
         if a == "--punctuate" and value in ("on", "off"):
             punctuation = value == "on"; i += 2; continue
         if a == "--terms":

@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 import os
 
 /// Drops on the whole window, read from the drag pasteboard (AppKit). SwiftUI's onDrop lost the link of a video thumbnail
-/// dragged from Edge: Edge offers public.url (the watch link) plus a promised image file (drop probe, 03.12.2026).
+/// dragged from Edge: Edge offers public.url (the watch link) plus a promised image file (measured with a drop probe).
 /// Order: Finder files, then a web link, then plain text. The text box takes its own text drops.
 struct DropCatcher: NSViewRepresentable {
   let files: ([URL]) -> Void
@@ -139,7 +139,8 @@ struct FormView: View {
           Label2(text: L("Translation"))
           VStack(alignment: .leading, spacing: 6) {
             Picker("", selection: $m.engine) {
-              Text("Groq").tag("groq"); Text("Claude").tag("claude"); Text(L("Apple (on this Mac)")).tag("apple")
+              Text(m.store.preset.name).tag("openai"); Text("Claude").tag("claude"); Text("Codex").tag("codex")
+              Text("Apple").tag("apple")                   // the note under it says the text stays on this Mac
             }.pickerStyle(.segmented).labelsHidden().fixedSize()
             EngineNote(m: m)
           }
@@ -383,9 +384,15 @@ struct EngineNote: View {
     let missingApple = m.targets.filter { m.appleReady[$0] == false }
     VStack(alignment: .leading, spacing: 4) {
       switch m.engine {
-      case "groq":
-        Note(LF("The text is sent to Groq. About %d s.", m.secondsEstimate))
-        if !m.groqKey { Warn(L("No Groq key in the Keychain. Add it in Settings > Translation.")) }
+      case "openai":
+        let p = m.store.preset
+        if p.isLocal { Note(LF("The text stays on this computer (%@). About %d s.", p.name, m.secondsEstimate)) }
+        else { Note(LF("The text is sent to %@. About %d s.", p.id == "custom" ? (URL(string: m.store.apiURL)?.host ?? m.store.apiURL) : p.name, m.secondsEstimate)) }
+        if p.key && !Keychain.hasKey(service: p.service) { Warn(LF("No %@ key in the Keychain. Add it in Settings > Translation.", p.name)) }
+        else if m.store.apiModel.isEmpty { Warn(LF("No model chosen for %@. Choose one in Settings > Translation.", p.name)) }
+      case "codex":
+        Note(LF("The text is sent to OpenAI with your ChatGPT login (Codex runs on %@). About %d s.",
+                m.store.codexHost.isEmpty ? L("this Mac") : m.store.codexHost, m.secondsEstimate))
       case "claude":
         Note(LF("The text is sent to Anthropic (Claude runs on %@). Best quality, slowest: about %d s.",
                 m.store.claudeHost.isEmpty ? L("this Mac") : m.store.claudeHost, m.secondsEstimate))
@@ -545,7 +552,7 @@ struct InfoView: View {
       Text(L("Steps")).font(.subheadline.weight(.semibold))
       Text(L("1. The text is read and split into sentences.\n2. Each sentence is translated; bad answers are asked again, then the fallback engine (Apple) is used.\n3. The structure is checked and the HTML page is built (with audio if chosen)."))
       Text(L("Where the text goes")).font(.subheadline.weight(.semibold))
-      Text(L("Groq: Groq's servers. Claude: Anthropic. Apple: stays on this Mac. Microsoft voice: Microsoft's speech service."))
+      Text(L("API: the provider chosen in Settings (Groq, OpenAI, OpenRouter, Mistral, Gemini; Ollama and LM Studio stay on this computer). Claude: Anthropic. Codex: OpenAI. Apple: stays on this Mac. Microsoft voice: Microsoft's speech service."))
     }
     .frame(width: 380).padding(16)
   }

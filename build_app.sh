@@ -38,7 +38,7 @@ for x in idlelib tkinter ensurepip turtledemo __phello__ pydoc_data; do /bin/rm 
 
 # Worker scripts, helpers and the bilingual-reader skill
 S="$R/scripts"; SK="$HOME/.agent-skills"; mkdir -p "$S/bin"
-cp "$K"/{make_reader,app_paths,components,translate_doc,translate_engines,punctuate,youtube_source,voice_catalog}.py "$K/messages.json" "$S/"
+cp "$K"/{make_reader,app_paths,components,translate_doc,translate_engines,punctuate,youtube_source,voice_catalog}.py "$K/messages.json" "$K/api_presets.json" "$S/"
 [ "$K/bin/apple-text" -nt "$K/apple_text.swift" ] || /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK" -o "$K/bin/apple-text" "$K/apple_text.swift"
 cp "$K/bin/apple-text" "$SK/icerik-cikarma/scripts/ocr" "$S/bin/"
 /usr/bin/rsync -a --exclude terms --exclude __pycache__ --exclude 'test_*' "$SK/bilingual-reader/scripts/" "$S/bilingual-reader/scripts/"

@@ -25,7 +25,9 @@ func shot<V: View>(_ v: V, _ name: String, dark: Bool, size: NSSize = NSSize(wid
 let comps = Components.shared; comps.frozen = true; comps.loaded = true
 let found = ["pandoc": "/opt/homebrew/bin/pandoc", "poppler": "/opt/homebrew/bin/pdftotext", "yt-dlp": "/opt/homebrew/bin/yt-dlp",
              "edge-tts": "/opt/homebrew/lib/python3.14/site-packages/edge_tts", "node": "/opt/homebrew/bin/node",   // no home folder in screenshots
-             "browser": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"]
+             "browser": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "codex": "/opt/homebrew/bin/codex"]
+// Engine status: fixed (no CLI or network call); Claude active, Codex needs a login
+let es = EngineStatus.shared; es.frozen = true; es.cli = ["claude": ("active", "claude.ai"), "codex": ("login", "")]
 comps.paths = found; comps.homebrew = "/opt/homebrew/bin/brew"; Store.shared.componentsShown = true
 let m = Model()
 m.kind = .text
@@ -47,7 +49,15 @@ Store.shared.openAfter = "none"
 for dark in [false, true] { shot(MainView(m: m, w: w), "3-result", dark: dark) }
 for dark in [false, true] { shot(SettingsView(), "4-settings", dark: dark, size: NSSize(width: 560, height: 560)) }
 UserDefaults.standard.set("translation", forKey: "settingsTab")
-for dark in [false, true] { shot(SettingsView(), "5-settings-translation", dark: dark, size: NSSize(width: 560, height: 900)) }
+Store.shared.apiPreset = "groq"; es.api = ("ok", "OK")
+for dark in [false, true] { shot(SettingsView(), "5-settings-translation", dark: dark, size: NSSize(width: 680, height: 1200)) }
+// A local provider (Ollama, no key) whose server is not running; Codex not installed, Claude over SSH
+Store.shared.apiPreset = "ollama"; Store.shared.apiModels["ollama"] = "qwen3:8b"; Store.shared.claudeHost = "studio.local"
+es.api = ("not_running", ""); es.cli = ["claude": ("active", "claude.ai"), "codex": ("missing", "")]
+for dark in [false, true] { shot(SettingsView(), "5b-settings-translation-ollama", dark: dark, size: NSSize(width: 680, height: 1200)) }
+Store.shared.apiPreset = "groq"; Store.shared.apiModels = [:]; Store.shared.claudeHost = ""
+UserDefaults.standard.set("components", forKey: "settingsTab")
+for dark in [false, true] { shot(SettingsView(), "5c-settings-components", dark: dark, size: NSSize(width: 680, height: 932)) }
 // Audio: voice list from voice_catalog.py; main window with Spanish target and Mac voice (no high-quality Mac voice -> warning)
 let vc = VoiceCatalog.shared; vc.load()
 let until = Date(timeIntervalSinceNow: 30)

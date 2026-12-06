@@ -4,17 +4,20 @@
 Every engine translates a batch of items [{"id", "t"}] from one language to another and returns {id: text}.
 Engines may return wrong or missing items; the caller (translate_doc.py) validates and retries.
 
-  groq    Groq API, openai/gpt-oss-120b, json_schema strict, reasoning_effort low (measured 03.12.2026: half the tokens
-          of medium, 0.4 s for 2 sentences). Key from the Keychain: service bilingual-reader-groq (Settings > Translation
-          saves it there); an older install's service Dosya-Adlandirma-Groq is still read. Limits of the free tier: 8,000 tokens/min, 1,000 requests/day.
+  openai  any OpenAI-compatible chat completions server; presets in api_presets.json (Groq, OpenAI, OpenRouter, Mistral,
+          Gemini, Ollama, LM Studio, custom). Key from the Keychain: service bilingual-reader-<preset> (Settings >
+          Translation saves it there). groq = the Groq preset: openai/gpt-oss-120b, json_schema strict, reasoning_effort
+          low (measured: half the tokens of medium, 0.4 s for 2 sentences); an older install's service name is still
+          read; free tier: 8,000 tokens/min, 1,000 requests/day.
   claude  `claude -p` in ONE long-lived session per document (stream-json input): every batch is a new message in the
           same conversation, so earlier sentences stay in context. Runs on this Mac (default) or over SSH on another
           machine (Settings > Translation > Claude). The first turn is expensive (system prompt),
-          later turns are cheap (measured 03.12.2026).
+          later turns are cheap (measured).
+  codex   `codex exec` with the ChatGPT login, one session per document (exec, then exec resume).
   apple   on-device Apple Translation through bin/apple-text (language packs must be installed).
   mock    deterministic fake for tests; faults are injected with OKUMA_MOCK_FAULT (drop, merge, badjson, same, fail).
 """
-import json, os, queue, re, subprocess, tempfile, threading, time, urllib.error, urllib.request
+import json, os, queue, re, shlex, shutil, subprocess, tempfile, threading, time, urllib.error, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LANG_NAME = {"de": "German", "tr": "Turkish", "en": "English", "es": "Spanish", "nl": "Dutch", "ar": "Arabic"}
@@ -22,7 +25,11 @@ PROMPT_VERSION = 1
 
 
 class EngineError(Exception):
-    """The engine cannot work at all (no key, not logged in, no network, language pack missing)."""
+    """The engine cannot work at all (no key, not logged in, no network, language pack missing). code: wrong_key,
+    no_key, no_model, not_running, network, limit, login, missing, timeout, http, error (the window explains it)."""
+    def __init__(self, msg, code="error"):
+        super().__init__(msg)
+        self.code = code
 
 
 def instructions(src, tgt):
@@ -57,65 +64,123 @@ def parse_reply(text):
 
 # ---------------------------------------------------------------------------------------------------------------------
 
-class Groq:
-    name = "groq"
+def load_presets():
+    """api_presets.json: the providers of the OpenAI-compatible engine (the app's Settings read the same file)."""
+    with open(os.path.join(HERE, "api_presets.json"), encoding="utf-8") as f:
+        return {p["id"]: p for p in json.load(f)}
+
+
+PRESETS = load_presets()
+GROQ_LEGACY = "Dosya-Adlandirma-Groq"     # an older install kept the Groq key here; still read
+
+
+def key_service(preset):
+    """Keychain service of a provider's key: one per provider (Groq keeps the name it always had)."""
+    return "bilingual-reader-" + preset
+
+
+class OpenAICompatible:
+    """Any server with the OpenAI chat completions API: Groq, OpenAI, OpenRouter, Mistral, Gemini, Ollama, LM Studio or
+    a custom base URL. The preset gives URL, default model, response format and whether a key is required; the window
+    passes URL and model (OKUMA_API_PRESET, OKUMA_API_URL, OKUMA_API_MODEL). Key: OKUMA_API_KEY (tests), else the
+    Keychain service bilingual-reader-<preset> (Groq: then the older service name)."""
     batch = 20
 
-    def __init__(self, model=None, keychain_service=None, timeout=120):
-        self.model = model or os.environ.get("OKUMA_GROQ_MODEL", "openai/gpt-oss-120b")
-        # the app's service, then the one an older install used (the key keeps working without being moved)
-        self.services = [keychain_service or os.environ.get("OKUMA_GROQ_KEYCHAIN") or "bilingual-reader-groq", "Dosya-Adlandirma-Groq"]
+    def __init__(self, preset=None, base_url=None, model=None, keychain_service=None, timeout=120):
+        self.preset = preset or os.environ.get("OKUMA_API_PRESET") or "groq"
+        p = PRESETS.get(self.preset, PRESETS["custom"])
+        self.p = p
+        self.name = self.preset                 # cache key and messages: "groq" keeps the cache of earlier versions
+        self.label = p["name"]
+        self.url = (base_url or os.environ.get("OKUMA_API_URL") or p["url"]).rstrip("/")
+        env_model = os.environ.get("OKUMA_GROQ_MODEL") if self.preset == "groq" else None
+        self.model = model or os.environ.get("OKUMA_API_MODEL") or env_model or p["model"]
+        self.services = [keychain_service or (os.environ.get("OKUMA_GROQ_KEYCHAIN") if self.preset == "groq" else None)
+                         or key_service(self.preset)] + ([GROQ_LEGACY] if self.preset == "groq" else [])
         self.service = self.services[0]
         self.timeout = timeout
+        self.format = p.get("format", "none")
         self._key = None
 
     def key(self):
         if self._key is None:
-            for service in self.services:
+            self._key = os.environ.get("OKUMA_API_KEY", "")
+            for service in ([] if self._key else self.services):
                 r = subprocess.run(["/usr/bin/security", "find-generic-password", "-s", service, "-w"],
                                    capture_output=True, text=True)
                 self._key = r.stdout.strip()
                 if self._key:
                     break
-            if not self._key:
-                raise EngineError(f"Groq key not found in the Keychain (service {self.service})")
+            if not self._key and self.p.get("key"):
+                raise EngineError(f"{self.label} key not found in the Keychain (service {self.service})", "no_key")
         return self._key
+
+    def _error(self, code, body):
+        """HTTP error -> EngineError with a code the window can explain."""
+        low = body.lower()
+        if code in (401, 403):
+            return EngineError(f"{self.label} refused the key (HTTP {code})", "wrong_key")
+        if code == 404 or (code == 400 and "model" in low and re.search(r"not found|does not exist|not exist|invalid model|unknown model|model_not_found", low)):
+            return EngineError(f"{self.label}: no model named {self.model or '(empty)'} (HTTP {code})", "no_model")
+        if code == 429:
+            return EngineError(f"{self.label} limit reached (HTTP 429)", "limit")
+        return EngineError(f"{self.label} HTTP {code}: {body[:160]}", "http")
+
+    def chat(self, messages, schema=None):
+        """One chat completion -> the reply text. 429: waits as long as the server says (up to 3 times). A server that
+        rejects response_format (HTTP 400 naming it) is asked once more without it."""
+        if not self.url:
+            raise EngineError("No base URL for the OpenAI-compatible engine", "no_url")
+        if not self.model:
+            raise EngineError(f"No model chosen for {self.label}", "no_model")
+        body = {"model": self.model, "messages": messages, **self.p.get("extra", {})}
+        if schema and self.format == "schema":
+            body["response_format"] = {"type": "json_schema", "json_schema": {"name": "translation", "strict": True, "schema": schema}}
+        elif schema and self.format == "object":
+            body["response_format"] = {"type": "json_object"}
+        # Groq's CDN answers 403 to Python's default User-Agent (measured)
+        headers = {"Content-Type": "application/json", "User-Agent": "bilingual-reader/1.0"}
+        if self.key():
+            headers["Authorization"] = f"Bearer {self.key()}"
+        for attempt in range(5):
+            req = urllib.request.Request(self.url + "/chat/completions", data=json.dumps(body).encode(), headers=headers)
+            try:
+                with urllib.request.urlopen(req, timeout=self.timeout) as f:
+                    d = json.load(f)
+                return d["choices"][0]["message"]["content"] or ""
+            except urllib.error.HTTPError as e:
+                text = e.read().decode("utf-8", "replace")
+                if e.code == 429 and attempt < 3:              # minute limit: wait as long as the server says
+                    time.sleep(min(float(e.headers.get("retry-after") or 10), 60))
+                    continue
+                if e.code == 400 and "response_format" in body and re.search(r"response_format|json_schema|json_object", text):
+                    body.pop("response_format")
+                    continue
+                raise self._error(e.code, text)
+            except urllib.error.URLError as e:
+                refused = isinstance(e.reason, ConnectionRefusedError) or "refused" in str(e.reason).lower()
+                if refused:
+                    raise EngineError(f"{self.label}: no server at {self.url} (is it running?)", "not_running")
+                raise EngineError(f"{self.label} not reachable ({e.reason})", "network")
+            except (KeyError, IndexError, ValueError) as e:
+                raise EngineError(f"{self.label}: unexpected answer ({e})", "http")
+        raise EngineError(f"{self.label} limit reached", "limit")
 
     def translate(self, src, tgt, items, before=(), after=()):
         schema = {"type": "object", "additionalProperties": False, "required": ["s"], "properties": {"s": {
             "type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["id", "t"],
                                        "properties": {"id": {"type": "string"}, "t": {"type": "string"}}}}}}
-        body = {"model": self.model, "reasoning_effort": "low",
-                "messages": [{"role": "system", "content": instructions(src, tgt)},
-                             {"role": "user", "content": payload(items, before, after)}],
-                "response_format": {"type": "json_schema", "json_schema": {"name": "translation", "strict": True,
-                                                                           "schema": schema}}}
-        # Groq's CDN answers 403 to Python's default User-Agent (measured)
-        headers = {"Authorization": f"Bearer {self.key()}", "Content-Type": "application/json",
-                   "User-Agent": "okuma-dosyasi/1.0"}
-        for attempt in range(4):
-            req = urllib.request.Request("https://api.groq.com/openai/v1/chat/completions",
-                                         data=json.dumps(body).encode(), headers=headers)
-            try:
-                with urllib.request.urlopen(req, timeout=self.timeout) as f:
-                    d = json.load(f)
-                return parse_reply(d["choices"][0]["message"]["content"])
-            except urllib.error.HTTPError as e:
-                if e.code == 429 and attempt < 3:              # minute limit: wait as long as the server says
-                    wait = float(e.headers.get("retry-after") or 10)
-                    time.sleep(min(wait, 60))
-                    continue
-                if e.code in (401, 403):
-                    raise EngineError(f"Groq refused the key (HTTP {e.code})")
-                if e.code == 429:
-                    raise EngineError("Groq limit reached (HTTP 429)")
-                raise EngineError(f"Groq HTTP {e.code}")
-            except urllib.error.URLError as e:
-                raise EngineError(f"Groq not reachable ({e.reason})")
-        raise EngineError("Groq limit reached")
+        return parse_reply(self.chat([{"role": "system", "content": instructions(src, tgt)},
+                                      {"role": "user", "content": payload(items, before, after)}], schema))
 
     def close(self):
         pass
+
+
+class Groq(OpenAICompatible):
+    """The Groq preset (punctuate.py and older settings use this name)."""
+    def __init__(self, model=None, keychain_service=None, timeout=120):
+        super().__init__("groq", model=model, keychain_service=keychain_service, timeout=timeout)
 
 
 class Claude:
@@ -238,6 +303,148 @@ class Apple:
         pass
 
 
+# CLI engines (Claude Code, Codex): where the program is, and whether it can work -------------------------------------
+CLI_PATHS = {"claude": ["~/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"],
+             "codex": ["/opt/homebrew/bin/codex", "/usr/local/bin/codex", "~/.local/bin/codex"]}
+CLI_STATUS = {"claude": ["auth", "status"], "codex": ["login", "status"]}
+REMOTE_PATH = 'PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"'
+SSH = ["/usr/bin/ssh", "-o", "BatchMode=yes", "-o", "ClearAllForwardings=yes", "-o", "ConnectTimeout=10"]
+
+
+def cli_path(name):
+    """Path of claude or codex on this Mac, or None (OKUMA_CLAUDE_PATH / OKUMA_CODEX_PATH first: tests)."""
+    env = os.environ.get(f"OKUMA_{name.upper()}_PATH")
+    if env:
+        return env if os.access(env, os.X_OK) else None
+    for p in CLI_PATHS[name]:
+        p = os.path.expanduser(p)
+        if os.access(p, os.X_OK):
+            return p
+    return shutil.which(name)
+
+
+def parse_status(name, rc, out):
+    """Output of `claude auth status` / `codex login status` (or of ssh running it) -> (state, detail).
+    state: active | login | missing | unreachable | error."""
+    t = (out or "").strip()
+    low = t.lower()
+    if rc == 127 or re.search(r"command not found|no such file or directory", low):
+        return "missing", ""
+    if rc == 255 and re.search(r"ssh:|could not resolve|connection refused|timed out|permission denied \(", low):
+        return "unreachable", t.splitlines()[-1][:200] if t else "ssh failed"
+    if name == "claude" and "{" in t:
+        try:
+            d = json.loads(t[t.find("{"):t.rfind("}") + 1])
+            if d.get("loggedIn"):
+                return "active", d.get("authMethod", "")
+            return "login", ""
+        except ValueError:
+            pass
+    if re.search(r"not logged in|please log ?in|login required|invalid api key|unauthori[sz]ed|authentication failed|token (has )?expired", low):
+        return "login", ""
+    if rc == 0 and (name != "codex" or "logged in" in low):
+        return "active", t.splitlines()[0][:120] if t else ""
+    return "error", t.splitlines()[-1][:200] if t else f"exit {rc}"
+
+
+def status(name, host=""):
+    """Is the CLI engine ready on this Mac or on an SSH host? The cheapest reliable check: its own auth status command
+    (no model call, no quota). -> {"state", "detail"}"""
+    args = CLI_STATUS[name]
+    env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}
+    if host:
+        cmd = SSH + [host, f"{REMOTE_PATH}; env -u ANTHROPIC_API_KEY {name} {' '.join(args)}"]
+    else:
+        path = cli_path(name)
+        if not path:
+            return {"state": "missing", "detail": ""}
+        cmd = [path] + args
+        env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + env.get("PATH", "/usr/bin:/bin")
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=25, env=env, stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        return {"state": "error", "detail": "no answer in 25 s"}
+    except OSError as e:
+        return {"state": "missing", "detail": str(e)}
+    state, detail = parse_status(name, r.returncode, (r.stdout or "") + "\n" + (r.stderr or ""))
+    return {"state": state, "detail": detail}
+
+
+class Codex:
+    """`codex exec` with the user's ChatGPT login (no API key). One Codex session per document: the first batch starts
+    it (`codex exec --json`, the id comes in thread.started), later batches continue it (`codex exec resume <id>`), so
+    earlier sentences stay in context. The prompt goes in on stdin ("-"). Measured: 4-6 s per call; every call carries
+    Codex's own agent prompt (about 36,000 input tokens, partly cached), hence large batches. Runs on this Mac or over
+    SSH (OKUMA_CODEX_HOST)."""
+    name = "codex"
+    batch = 60
+
+    def __init__(self, host=None, model=None, timeout=300):
+        self.host = host if host is not None else os.environ.get("OKUMA_CODEX_HOST", "")
+        self.model = model or os.environ.get("OKUMA_CODEX_MODEL", "")
+        self.timeout = timeout
+        self.thread, self.lang_pair, self.cwd = None, None, None
+
+    def _cmd(self):
+        if self.thread:
+            args = ["exec", "resume", "--skip-git-repo-check", "--json", self.thread, "-"]
+        else:
+            args = ["exec", "--skip-git-repo-check", "--sandbox", "read-only", "--color", "never", "--json",
+                    "-c", "project_doc_max_bytes=0"] + (["-m", self.model] if self.model else []) + ["-"]
+        if self.host:
+            return SSH + [self.host, f'cd "$(mktemp -d)" && {REMOTE_PATH}; codex ' + " ".join(shlex.quote(a) for a in args)], None
+        path = cli_path("codex")
+        if not path:
+            raise EngineError("codex not found (install the Codex CLI)", "missing")
+        if self.cwd is None:
+            self.cwd = tempfile.mkdtemp(prefix="okuma-codex-")
+        return [path] + args, self.cwd
+
+    def _ask(self, text):
+        cmd, cwd = self._cmd()
+        env = dict(os.environ)
+        env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + env.get("PATH", "/usr/bin:/bin")
+        try:
+            r = subprocess.run(cmd, input=text, capture_output=True, text=True, timeout=self.timeout, cwd=cwd, env=env)
+        except subprocess.TimeoutExpired:
+            raise EngineError("Codex did not answer in time", "timeout")
+        reply, failure = None, ""
+        for line in r.stdout.splitlines():
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            if d.get("type") == "thread.started":
+                self.thread = self.thread or d.get("thread_id")
+            elif d.get("type") == "item.completed" and (d.get("item") or {}).get("type") == "agent_message":
+                reply = d["item"].get("text", "")
+            elif d.get("type") in ("turn.failed", "error"):
+                failure = json.dumps(d.get("error") or d.get("message") or d)[:300]
+        if reply is None:
+            detail = failure or (r.stderr or "").strip()[-300:] or f"exit {r.returncode}"
+            state, _ = parse_status("codex", r.returncode, detail)
+            raise EngineError("Codex: " + detail, "login" if state == "login" else ("missing" if state == "missing" else "error"))
+        return reply
+
+    def translate(self, src, tgt, items, before=(), after=()):
+        if self.lang_pair != (src, tgt):
+            head = instructions(src, tgt) + ("\nNew target language from now on." if self.lang_pair else "")
+            self.lang_pair = (src, tgt)
+        else:
+            head = f"Next part of the same document, same rules ({LANG_NAME[src]} -> {LANG_NAME[tgt]}):"
+        head = "Do not run commands or read files; only translate.\n" + head
+        reply = self._ask(head + "\n" + payload(items))
+        try:
+            return parse_reply(reply)
+        except ValueError:
+            return parse_reply(self._ask("Your last reply was not valid JSON. Send only the JSON object for the same items."))
+
+    def close(self):
+        if self.cwd and os.path.isdir(self.cwd) and not os.listdir(self.cwd):
+            os.rmdir(self.cwd)
+        self.thread, self.lang_pair, self.cwd = None, None, None
+
+
 class Mock:
     """Test engine: '[tgt] text'. OKUMA_MOCK_FAULT=drop|merge|badjson|same|fail applies to the FIRST call only
     (OKUMA_MOCK_FAULT_ALL=1: to every call)."""
@@ -272,4 +479,33 @@ class Mock:
 
 
 def make(name, **kw):
-    return {"groq": Groq, "claude": Claude, "apple": Apple, "mock": Mock}[name](**kw)
+    return {"groq": Groq, "openai": OpenAICompatible, "claude": Claude, "codex": Codex, "apple": Apple, "mock": Mock}[name](**kw)
+
+
+def test_api(preset=None, url=None, model=None):
+    """The Settings Test button: one tiny request. -> {"state": ok | wrong_key | no_model | not_running | no_key | ..., "detail"}"""
+    try:
+        e = OpenAICompatible(preset, base_url=url, model=model, timeout=30)
+        reply = e.chat([{"role": "user", "content": "Reply with the single word OK."}])
+        return {"state": "ok", "detail": reply.strip()[:60]}
+    except EngineError as e:
+        return {"state": e.code, "detail": str(e)}
+
+
+def main(argv):
+    """translate_engines.py status claude|codex [--host H]      -> JSON {"state", "detail"} (no model call)
+       translate_engines.py test openai [--preset P] [--url U] [--model M]   -> JSON {"state", "detail"} (one tiny request)"""
+    opts = {argv[i][2:]: argv[i + 1] for i in range(2, len(argv) - 1, 2) if argv[i].startswith("--")}
+    if len(argv) >= 2 and argv[0] == "status" and argv[1] in CLI_STATUS:
+        print(json.dumps(status(argv[1], opts.get("host", ""))))
+        return 0
+    if len(argv) >= 2 and argv[0] == "test" and argv[1] in ("openai", "groq"):
+        print(json.dumps(test_api(opts.get("preset") or (argv[1] if argv[1] == "groq" else None), opts.get("url"), opts.get("model")), ensure_ascii=False))
+        return 0
+    print(main.__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    import sys
+    sys.exit(main(sys.argv[1:]))

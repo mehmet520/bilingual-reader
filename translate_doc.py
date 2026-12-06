@@ -8,8 +8,7 @@ kept (inline code and URLs are masked as ⟦n⟧ placeholders).
 Pipeline per target language:
   1. units: headings, list items and paragraphs of the source Markdown
   2. sentences: paragraphs are split with Apple's NLTokenizer (bin/apple-text split) and repaired for abbreviations
-     and ordinals ("Dr.", "z.B.", "3. Oktober"), which both NLTokenizer and Intl.Segmenter split wrongly (measured
-     03.12.2026)
+     and ordinals ("Dr.", "z.B.", "3. Oktober"), which both NLTokenizer and Intl.Segmenter split wrongly (measured)
   3. cache: SQLite, key = engine, model, prompt version, languages and sentence
   4. batches to the engine; every reply is validated (ids, empty, unchanged, length, placeholders, ** markers)
   4a. every sentence gets its own language (Apple NLLanguageRecognizer over the six languages; p >= SURE_P and >= 4 words

@@ -1,6 +1,6 @@
 #!/bin/bash
 # build_driver.sh - builds tests/driver/BR-Test-Driver.app (ad-hoc signed, no Dock icon).
-# Rebuild only when driver.swift changed: macOS ties the Accessibility and Screen Recording grants of an ad-hoc signed
+# Rebuild only when driver.swift changed: macOS ties the Device Control and Data Access (Accessibility) and Screen Recording grants of an ad-hoc signed
 # app to its exact binary, so every rebuild asks the user to grant them again.
 set -euo pipefail
 D="$(cd "$(dirname "$0")" && pwd)"; APP="$D/BR-Test-Driver.app"; BIN="$APP/Contents/MacOS/BR-Test-Driver"
@@ -21,4 +21,4 @@ cat > "$APP/Contents/Info.plist" <<PL
 </dict></plist>
 PL
 /usr/bin/codesign --force --sign - "$APP"
-echo "$APP (built: grant Accessibility and Screen Recording again)"
+echo "$APP (built: grant Device Control and Data Access and Screen & System Audio Recording again)"

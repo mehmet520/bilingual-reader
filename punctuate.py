@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 """punctuate.py - punctuation and capitals for automatic YouTube captions before translation.
 
-The chosen translation engine does it when it is Claude or Groq; Apple Intelligence (on this Mac, bin/apple-text
+The chosen translation engine does it when it is Claude or an OpenAI-compatible API (Groq ...); Apple Intelligence (on this Mac, bin/apple-text
 punctuate) when the engine is Apple or Claude/Groq fail; else the captions stay as they are.
 Words never change: the model's reply is aligned word by word with the captions (difflib, letters and digits only)
 and only punctuation and capitals are taken over; a word the model changed keeps its caption form and gets only the
-punctuation that followed it. A chunk with less than 70 % aligned words stays raw. Measured 03.12.2026: Apple
+punctuation that followed it. A chunk with less than 70 % aligned words stays raw. Measured: Apple
 Intelligence turned Turkish "once" into "Oncelikle" in 3 of 3 tries although told not to.
 """
 import difflib, json, os, re, subprocess, unicodedata
@@ -15,7 +15,7 @@ import translate_engines as E
 HERE = os.path.dirname(os.path.abspath(__file__))
 INSTRUCTIONS = ("Add punctuation and capital letters to this {lang} speech transcript. Do not change, add, remove or "
                 "reorder any word. Reply with the text only.")
-CHUNK = {"claude": 350, "groq": 350, "apple": 120}          # words; Apple Intelligence has a 4,096-token context
+CHUNK = {"claude": 350, "groq": 350, "openai": 350, "apple": 120}          # words; Apple Intelligence has a 4,096-token context
 
 
 def key(s):
@@ -66,20 +66,11 @@ def chunks(paras, size):
     return out
 
 
-class Groq(E.Groq):
+class API(E.OpenAICompatible):
+    """The OpenAI-compatible engine (Groq and the other presets): plain text in, plain text out."""
     def text(self, lang, t):
-        import urllib.request
-        body = {"model": self.model, "reasoning_effort": "low",
-                "messages": [{"role": "system", "content": INSTRUCTIONS.format(lang=E.LANG_NAME[lang])},
-                             {"role": "user", "content": t}]}
-        req = urllib.request.Request("https://api.groq.com/openai/v1/chat/completions", data=json.dumps(body).encode(),
-                                     headers={"Authorization": f"Bearer {self.key()}", "Content-Type": "application/json",
-                                              "User-Agent": "okuma-dosyasi/1.0"})
-        try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as f:
-                return json.load(f)["choices"][0]["message"]["content"]
-        except Exception as e:
-            raise E.EngineError(f"Groq: {e}")
+        return self.chat([{"role": "system", "content": INSTRUCTIONS.format(lang=E.LANG_NAME[lang])},
+                          {"role": "user", "content": t}])
 
 
 class Claude(E.Claude):
@@ -115,14 +106,14 @@ class Apple:
 
 def order(engine):
     """Engines that may fix punctuation, in order: the chosen one if Claude or Groq, then Apple Intelligence."""
-    return ([engine] if engine in ("claude", "groq") else []) + ["apple"]
+    return ([engine] if engine in ("claude", "groq", "openai") else []) + ["apple"]
 
 
 def make(name, claude_host=None):
     if name == "claude":
         return Claude(host=claude_host)
-    if name == "groq":
-        return Groq()
+    if name in ("groq", "openai"):
+        return API("groq" if name == "groq" else None)
     return Apple()
 
 
@@ -132,7 +123,7 @@ def punctuate(paras, lang, engine, emit=lambda e: None, claude_host=None):
     report = {"engine": None, "fixed": 0, "kept": 0, "failed": []}
     words = sum(len(p.split()) for p in paras)
     ends = sum(len(re.findall(r"[.!?…](?:\s|$)", p)) for p in paras)
-    if words and ends * 100 >= words * 3:      # YouTube already punctuates (03.12.2026: Turkish auto captions, 12 per 100 words)
+    if words and ends * 100 >= words * 3:      # YouTube already punctuates (Turkish auto captions: 12 per 100 words)
         report["skipped"] = "already punctuated"
         emit({"event": "progress", "stage": "punctuate", "skipped": "already punctuated"})
         return paras, report

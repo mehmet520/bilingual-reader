@@ -17,7 +17,7 @@ final class Model: ObservableObject {
   @Published var detected = ""                // language code found in the text
   @Published var manualLang = "auto" { didSet { syncTargets() } }
   @Published var targets: [String] = [] { didSet { keepDefaults() } }
-  @Published var engine = "groq" { didSet { keepDefaults() } }
+  @Published var engine = "openai" { didSet { keepDefaults() } }
   @Published var audio = "none" { didSet { keepDefaults() } }
   @Published var terms = false { didSet { keepDefaults() } }
   @Published var output = "source" { didSet { keepDefaults() } }
@@ -26,7 +26,7 @@ final class Model: ObservableObject {
     didSet { guard ready else { return }; store.useAsDefault = makeDefault; store.save(); keepDefaults(force: true) }
   }
   @Published var appleReady: [String: Bool] = [:]   // target -> pack installed (for the current source)
-  @Published var groqKey = false
+  @Published var apiReady = false             // the API engine's provider has its key, URL and model
   @Published var ytURL = ""                    // YouTube link in the clipboard or the text box
   @Published var yt: YTInfo?
   @Published var ytLoading = false
@@ -47,7 +47,7 @@ final class Model: ObservableObject {
     punctuate = c.punctuate ?? true
     pictureText = c.pictureText ?? true
     audioOff = Set(c.audioOff ?? [])
-    groqKey = Keychain.hasKey(service: store.groqKeychainService)
+    apiReady = store.apiReady
     refreshClipboard()
     kind = clip.isEmpty && clipImage == nil ? .text : .clipboard
     analyse()
@@ -171,7 +171,7 @@ final class Model: ObservableObject {
   var termsAvailable: Bool { ([source] + targets).contains("de") }
   var sentencesEstimate: Int { max(1, words / 15) }
   var secondsEstimate: Int {
-    // YouTube: about 5 s for the captions, punctuation about 1 s per 50 words (Apple Intelligence, 03.12.2026)
+    // YouTube: about 5 s for the captions, punctuation about 1 s per 50 words (Apple Intelligence)
     let yt = ytURL.isEmpty ? 0 : 5 + (self.yt?.captions == "auto" && punctuate ? words / 50 : 0)
     return yt + translationSeconds
   }
@@ -179,6 +179,7 @@ final class Model: ObservableObject {
     let batches = Double(sentencesEstimate) / 20.0 * Double(max(1, targets.count))
     switch engine {
     case "claude": return Int(10 + batches * 4)
+    case "codex": return Int(5 + batches * 2.5)     // 4-6 s per call of 60 sentences (measured)
     case "apple": return Int(1 + batches * 0.5)
     default: return Int(1 + batches * 1.0)
     }
@@ -214,6 +215,10 @@ final class Model: ObservableObject {
     a += ["--langs", targets.joined(separator: ","), "--engine", engine,
           "--fallback", store.fallback.filter { $0 != engine }.joined(separator: ",").isEmpty ? "none" : store.fallback.filter { $0 != engine }.joined(separator: ","),
           "--audio", audioLangs.isEmpty || !Components.shared.audioReady ? "none" : audio, "--claude-host", store.claudeHost]
+    if engine == "openai" || store.fallback.contains("openai") {
+      a += ["--api-preset", store.apiPreset, "--api-url", store.apiURL, "--api-model", store.apiModel]
+    }
+    if engine == "codex" && !store.codexHost.isEmpty { a += ["--codex-host", store.codexHost] }
     if audio != "none" && audioLangs.count < jobLangs.count && !audioLangs.isEmpty { a += ["--audio-langs", audioLangs.joined(separator: ",")] }
     // the language shown in the window, also when detected: the worker reads pictures too and could decide otherwise
     if !source.isEmpty { a += ["--source-lang", source] }
@@ -264,7 +269,7 @@ extension Model {
   var shortcutSummary: String {
     let d = store.defaults
     let langs = d.targets.isEmpty ? L("the usual languages") : d.targets.map { $0.uppercased() }.joined(separator: ", ")
-    let engine = ["groq": "Groq", "claude": "Claude", "apple": "Apple"][d.engine] ?? d.engine
+    let engine = ["openai": store.preset.name, "claude": "Claude", "codex": "Codex", "apple": "Apple"][d.engine] ?? d.engine
     let audio = d.audio == "mac" ? L("Mac voice") : d.audio == "microsoft" ? L("Microsoft voice") : L("no audio")
     let out = d.output == "source" ? L("next to the source") : d.output == "downloads" ? L("in Downloads") : (d.output as NSString).lastPathComponent
     return LF("Shortcuts use: %@", [langs, engine, audio, out].joined(separator: " · "))

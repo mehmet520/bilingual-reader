@@ -66,6 +66,7 @@ later is found by the next job.
 | edge-tts | recording audio with Microsoft's natural voices | the Mac voice is used |
 | Node.js | recording audio into the reading file, so it can be read aloud with the screen locked | no recorded audio; the browser reads the file aloud, but not with a natural voice and not while the screen is locked |
 | Chrome or Edge | recording audio (the page is read the way the browser reads it aloud) | no recorded audio, as above |
+| Codex CLI | the Codex translation engine | that engine can't be used; the others work |
 
 How they are installed:
 
@@ -75,7 +76,7 @@ How they are installed:
 - **yt-dlp** and **edge-tts** are installed with pip into the same folder.
 - **Poppler** is installed with Homebrew (`brew install poppler`). If Homebrew is missing, the app opens Homebrew's
   official installer first; it asks for your password.
-- **Chrome or Edge** can't be installed by the app; the window links to their download pages.
+- **Chrome or Edge** and the **Codex CLI** can't be installed by the app; the window links to their download pages.
 
 ---
 
@@ -88,7 +89,7 @@ How they are installed:
 | Source | **File** (drop or choose `.md`, `.txt`, `.docx`, `.pdf` or an image), **Clipboard** (text, a YouTube link or a screenshot), **Text** (type or paste) |
 | Source language | detected automatically; can be set by hand |
 | Reading file languages | the target languages; the source language is always included |
-| Translation | Groq, Claude or Apple (see [Translation engines and privacy](#translation-engines-and-privacy)) |
+| Translation | an OpenAI-compatible API (Groq by default), Claude, Codex or Apple (see [Translation engines and privacy](#translation-engines-and-privacy)) |
 | Audio | none, Mac voice (offline) or Microsoft voice (online); you can choose which languages get recorded audio |
 | Output | next to the source file, in Downloads or in a folder you choose |
 
@@ -98,7 +99,7 @@ How they are installed:
 - **PDF pictures:** text inside pictures on pages that have text is read too; this can be turned off.
 - **Use as default for ⌃⌥⇧R and ⌃⌥⇧T:** while this switch is on, every change in the window is saved at once for the
   shortcuts, which run without the window. A line under the switch shows what they will use, for example
-  "Shortcuts use: DE, AR · Groq · no audio · next to the source".
+  "Shortcuts use: DE, AR · Groq · no audio · next to the source" (Groq is the API engine's provider).
 
 ### Shortcuts and the Services menu
 
@@ -140,6 +141,26 @@ this page.
 
 | Engine | Where the text goes | What it needs |
 |---|---|---|
+| API: Groq (default), OpenAI, OpenRouter, Mistral, Gemini | sent to that provider's API | an API key of that provider, entered in **Settings > Translation** |
+| API: Ollama, LM Studio | stays on this computer (a local server at `http://localhost:11434/v1` or `http://localhost:1234/v1`) | the server running with a model loaded; no key |
+| API: Custom | sent to the base URL you enter | that server; a key if it asks for one |
+| Claude | sent to Anthropic through the Claude Code command-line tool (`claude -p`), on this Mac or on another computer over SSH | Claude Code installed and logged in on that computer; no API key |
+| Codex | sent to OpenAI through the Codex command-line tool (`codex exec`), on this Mac or on another computer over SSH | the Codex CLI installed and logged in with your ChatGPT account (`codex login`); no API key |
+| Apple | stays on the Mac (Apple's Translation framework) | the language packs, installed in System Settings |
+
+- **Settings > Translation** shows the state of Claude and Codex next to their names as soon as it opens or a computer
+  is chosen: **Active**, **Login required** (with the command to run once in Terminal) or **Not installed** (with the
+  install page). The check uses the tool's own login status, so it costs nothing; **Test** checks again.
+- **Test** in the API section sends one tiny request and says what is wrong: the key, the model name, or a server that
+  is not running.
+- If the chosen engine fails, the fallback engine (Apple by default) takes over.
+- API keys are stored only in the macOS Keychain (one entry per provider, `bilingual-reader-<provider>`), never in a file.
+- Translated sentences are cached on the Mac, so a second run of the same text is fast; the cache can be emptied in
+  Settings.
+- Recorded audio with the Microsoft voice sends the text to Microsoft's speech service; the Mac voice stays on the Mac.
+- Text detection, sentence splitting and OCR always run on the Mac.
+
+---|---|---|
 | Groq | sent to Groq's API | a Groq API key, entered in **Settings > Translation** |
 | Claude | sent to Anthropic through the Claude Code command-line tool (`claude -p`), on this Mac or on another computer over SSH | Claude Code installed and logged in on that computer |
 | Apple | stays on the Mac (Apple's Translation framework) | the language packs, installed in System Settings |
@@ -205,7 +226,8 @@ top of `test_all.sh` points to the development setup and may need changing.
 |---|---|
 | `make_reader.py` | the worker: reads the source, builds Markdown, detects the language, translates, builds the page |
 | `translate_doc.py` | splits sentences, chooses the source language of each sentence, validates and caches translations |
-| `translate_engines.py` | the Groq, Claude and Apple engines (and a mock engine for tests) |
+| `translate_engines.py` | the engines: OpenAI-compatible API, Claude, Codex, Apple (and a mock engine for tests); the status and Test checks |
+| `api_presets.json` | the providers of the API engine (URL, default model, key or not), read by the worker and the Settings window |
 | `punctuate.py` | punctuation for automatic YouTube captions |
 | `youtube_source.py` | YouTube video facts and captions |
 | `voice_catalog.py` | Mac and Microsoft voices for the Settings window |

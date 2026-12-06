@@ -1,4 +1,5 @@
-// Components.swift - the external programs the worker needs (pandoc, Poppler, yt-dlp, edge-tts, Node.js, Chrome or Edge):
+// Components.swift - the external programs the worker needs (pandoc, Poppler, yt-dlp, edge-tts, Node.js, Chrome or Edge,
+// Codex CLI):
 // their status, the Components window, and the question shown when a job finds one missing. The lookup itself is in
 // app_paths.py (components.py status); installing is components.py install. Nothing is installed without the user's click.
 import AppKit
@@ -10,7 +11,9 @@ struct ComponentInfo: Identifiable {
   let purpose: String
   let without: String
   let required: Bool                    // without it the job can't be made at all (else it is made with less)
-  var installable: Bool { id != "browser" }
+  var installable: Bool { id != "browser" && id != "codex" }
+  /// Download pages of the components the app can't install
+  var links: [(String, String)] { id == "codex" ? [("Install Codex CLI", cliInstallPage["codex"]!)] : Components.browserLinks }
   var action: String { id == "poppler" ? L("Install") : L("Download") }
 }
 
@@ -34,6 +37,8 @@ final class Components: ObservableObject {
                   without: L("Without it, no audio is recorded; the browser still reads the file aloud, but not with a natural voice and not while the screen is locked."), required: false),
     ComponentInfo(id: "browser", name: L("Chrome or Edge"), purpose: L("Needed to record audio: it reads the page the way the browser will read it aloud."),
                   without: L("Recorded audio can't be made. The browser still reads the file aloud, but not with a natural voice and not while the screen is locked. Install Chrome or Edge and the next reading file gets recorded audio too."), required: false),
+    ComponentInfo(id: "codex", name: "Codex CLI", purpose: L("The Codex translation engine: translates with your ChatGPT login, no API key."),
+                  without: L("Without it, the Codex engine can't be used; the other engines work."), required: false),
   ]
   static let browserLinks: [(String, String)] = [("Get Chrome", "https://www.google.com/chrome/"), ("Get Edge", "https://www.microsoft.com/edge/download")]
 
@@ -150,7 +155,7 @@ struct ComponentButtons: View {
           .disabled(!c.busy.isEmpty)
           .help(info.id == "poppler" ? L("Installs Poppler with Homebrew") : L("Downloads it into the app's own folder; no password needed"))
       } else {
-        ForEach(Components.browserLinks, id: \.0) { l in
+        ForEach(info.links, id: \.0) { l in
           Button(L(l.0)) { NSWorkspace.shared.open(URL(string: l.1)!) }.help(LF("Opens the download page: %@", l.1))
         }
       }

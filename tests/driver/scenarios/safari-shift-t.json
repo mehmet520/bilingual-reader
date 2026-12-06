@@ -20,6 +20,11 @@
    "seconds": 2
   },
   {
+   "do": "focus",
+   "app": "com.apple.Safari",
+   "role": "AXWebArea"
+  },
+  {
    "do": "keys",
    "combo": "cmd+a"
   },

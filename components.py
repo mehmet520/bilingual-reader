@@ -128,7 +128,7 @@ def main(argv):
                 elif c == "poppler":
                     install_poppler()
                 else:
-                    raise RuntimeError("Chrome or Edge can't be installed by the app")
+                    raise RuntimeError("Chrome, Edge and the Codex CLI can't be installed by the app")
         except Exception as e:
             say("error", detail=str(e)[:300])
             return 1

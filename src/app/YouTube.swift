@@ -59,10 +59,10 @@ extension Model {
     }
   }
 
-  /// Who fixes the punctuation: the chosen engine if Claude or Groq, else Apple Intelligence, else nobody.
+  /// Who fixes the punctuation: the chosen engine if Claude or the API engine, else Apple Intelligence, else nobody.
   var punctuationEngine: String? {
     if engine == "claude" { return "Claude" }
-    if engine == "groq" && groqKey { return "Groq" }
+    if engine == "openai" && store.apiReady { return store.preset.name }
     if let i = yt, appleIntelligence(i.lang) { return "Apple Intelligence" }
     return nil
   }

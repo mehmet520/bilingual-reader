@@ -14,7 +14,7 @@ func langName(_ code: String) -> String {
 /// Choices for one reading file. Stored as "last" (every start) and "default" (used by ⌃⌥⇧R / ⌃⌥⇧T).
 struct Choices: Codable, Equatable {
   var targets: [String] = []      // empty = Store.defaultTargets(source:)
-  var engine = "groq"
+  var engine = "openai"          // openai (OpenAI-compatible API: Groq ...) | claude | codex | apple
   var audio = "none"          // none | mac | microsoft
   var terms = false
   var output = "source"       // source | downloads | <absolute folder>
@@ -35,7 +35,10 @@ final class Store: ObservableObject {
   @Published var targetOrder = ["de", "tr"]        // default target: 1st, or 2nd when the source is the 1st
   @Published var fallback = ["apple"]
   @Published var claudeHost = ""                   // "" = this Mac; else an SSH host with Claude Code
-  @Published var groqModel = "openai/gpt-oss-120b"
+  @Published var codexHost = ""                    // "" = this Mac; else an SSH host with the Codex CLI
+  @Published var apiPreset = "groq"                // provider of the OpenAI-compatible engine (api_presets.json)
+  @Published var apiModels: [String: String] = [:] // provider -> model ("" or missing = the preset's)
+  @Published var apiURLs: [String: String] = [:]   // provider -> base URL ("" or missing = the preset's)
   @Published var openAfter = "browser"             // browser | finder | none
   @Published var recentFolders: [String] = []
   @Published var skippedComponents: [String] = []   // shown as "Skipped"; still asked again when a job needs one
@@ -45,7 +48,6 @@ final class Store: ObservableObject {
   @Published var msVoices: [String: String] = [:]      // lang -> Microsoft voice ("" or missing = Auto)
   @Published var workerPython = AppPaths.python
   @Published var workerScript = AppPaths.script
-  @Published var groqKeychainService = Keychain.groqService
 
   init() {
     let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -70,11 +72,18 @@ final class Store: ObservableObject {
     if let d = try? Data(contentsOf: url), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] { raw = o }
     if let c = decode(raw["last"]) { last = c }
     if let c = decode(raw["default"]) { defaults = c } else { defaults = last }
+    // Groq became a preset of the OpenAI-compatible engine: an older "groq" choice is that engine with the Groq preset
+    if last.engine == "groq" { last.engine = "openai" }
+    if defaults.engine == "groq" { defaults.engine = "openai" }
     let g = raw["general"] as? [String: Any] ?? [:]
     targetOrder = g["targetOrder"] as? [String] ?? targetOrder
     fallback = g["fallback"] as? [String] ?? fallback
     claudeHost = g["claudeHost"] as? String ?? claudeHost
-    groqModel = g["groqModel"] as? String ?? groqModel
+    codexHost = g["codexHost"] as? String ?? codexHost
+    apiPreset = g["apiPreset"] as? String ?? apiPreset
+    apiModels = g["apiModels"] as? [String: String] ?? [:]
+    apiURLs = g["apiURLs"] as? [String: String] ?? [:]
+    if apiModels["groq"] == nil, let m = g["groqModel"] as? String, m != "openai/gpt-oss-120b", !m.isEmpty { apiModels["groq"] = m }
     openAfter = g["openAfter"] as? String ?? openAfter
     recentFolders = g["recentFolders"] as? [String] ?? []
     skippedComponents = g["skippedComponents"] as? [String] ?? []
@@ -85,8 +94,6 @@ final class Store: ObservableObject {
     // a saved path counts only when it was set in Settings (not a default) and still exists
     if let p = g["workerPython"] as? String, p != AppPaths.devPython, FileManager.default.fileExists(atPath: p) { workerPython = p }
     if let p = g["workerScript"] as? String, p != AppPaths.devScript, FileManager.default.fileExists(atPath: p) { workerScript = p }
-    groqKeychainService = g["groqKeychainService"] as? String ?? groqKeychainService
-    if groqKeychainService == Keychain.groqLegacy { groqKeychainService = Keychain.groqService }   // read with a fallback
   }
 
   func save() {
@@ -94,13 +101,14 @@ final class Store: ObservableObject {
     raw["last"] = encode(last)
     raw["default"] = encode(defaults)
     var g = raw["general"] as? [String: Any] ?? [:]
-    g["targetOrder"] = targetOrder; g["fallback"] = fallback; g["claudeHost"] = claudeHost; g["groqModel"] = groqModel
+    g["targetOrder"] = targetOrder; g["fallback"] = fallback; g["claudeHost"] = claudeHost; g["codexHost"] = codexHost
+    g["apiPreset"] = apiPreset; g["apiModels"] = apiModels; g["apiURLs"] = apiURLs
+    g.removeValue(forKey: "groqModel"); g.removeValue(forKey: "groqKeychainService")
     g["openAfter"] = openAfter; g["recentFolders"] = recentFolders
     g["skippedComponents"] = skippedComponents; g["componentsShown"] = componentsShown; g["useAsDefault"] = useAsDefault
     g["macVoices"] = macVoices; g["msVoices"] = msVoices; g.removeValue(forKey: "voices")
     g["workerPython"] = workerPython == AppPaths.python ? nil : workerPython
     g["workerScript"] = workerScript == AppPaths.script ? nil : workerScript
-    g["groqKeychainService"] = groqKeychainService
     raw["general"] = g
     guard let d = try? JSONSerialization.data(withJSONObject: raw, options: [.prettyPrinted, .sortedKeys]) else { return }
     let tmp = url.deletingLastPathComponent().appendingPathComponent(".settings.\(getpid()).tmp")

@@ -1,7 +1,7 @@
 // Notifications.swift - the app posts its own notifications (UNUserNotificationCenter), so they show as banners under
 // "Bilingual Reader" in System Settings > Notifications. The worker reports through its events; without the app it still
 // notifies with osascript. Actions: Open and Show in Finder (a finished file), Open Log (an error); macOS puts them in the
-// notification's Options menu (measured in phase 0).
+// notification's Options menu (measured).
 import AppKit
 import UserNotifications
 

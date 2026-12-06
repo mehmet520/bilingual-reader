@@ -16,7 +16,8 @@ const prof = join(tmpdir(), 'okuma-single-edge-test')
 mkdirSync(prof, { recursive: true })
 spawnSync('pkill', ['-f', `--user-data-dir=${prof}`])
 const edge = spawn(EDGE, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${prof}`,
-  `--window-size=${Math.max(WIDTH, 500)},900`, '--no-first-run', '--incognito', `file://${FILE}`], { stdio: 'ignore', detached: true })
+  `--window-size=${Math.max(WIDTH, 500)},900`, '--no-first-run', '--incognito', '--use-mock-keychain', '--password-store=basic', `file://${FILE}`], { stdio: 'ignore', detached: true,
+  env: { ...process.env, HOME: (await import('node:os')).userInfo().homedir } })   // real home: no keychain prompt
 // Edge yardimci surecleriyle birlikte kapanir (surec grubu); test takilirsa 90 sn sonra kendini kapatir
 const stopEdge = () => { try { process.kill(-edge.pid, 'SIGKILL') } catch {} }
 process.on('exit', stopEdge)

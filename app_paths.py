@@ -3,7 +3,7 @@
 Inside the app (Bilingual-Reader.app/Contents/Resources/scripts) everything is next to the scripts: bin/apple-text, bin/ocr,
 bilingual-reader/scripts. On the development Mac the skills come from ~/.agent-skills. The first path that exists wins.
 
-External components (pandoc, Poppler, yt-dlp, edge-tts, Node.js, Chrome or Edge) are looked up here too, every time they
+External components (pandoc, Poppler, yt-dlp, edge-tts, Node.js, Chrome or Edge, Codex CLI) are looked up here too, every time they
 are needed: the app's tools folder first (components.py installs there), then Homebrew and the PATH. A component installed
 later is found by the next job. `python3 components.py status` gives the window the same answer."""
 import importlib.util, os, shutil, sys, tempfile
@@ -32,7 +32,7 @@ LOG = (os.path.join(HOME, "Library", "Logs", APP_ID, "gunluk.tsv") if BUNDLED
 TOOLS = os.environ.get("OKUMA_TOOLS") or os.path.join(HOME, "Library", "Application Support", APP_ID, "tools")
 PYLIB = os.path.join(TOOLS, "python")                  # pip --target for yt-dlp and edge-tts
 HIDDEN = {x.strip() for x in os.environ.get("OKUMA_HIDE_TOOLS", "").split(",") if x.strip()}
-COMPONENTS = ("pandoc", "poppler", "yt-dlp", "edge-tts", "node", "browser")
+COMPONENTS = ("pandoc", "poppler", "yt-dlp", "edge-tts", "node", "browser", "codex")
 PROGRAMS = {"pandoc": "pandoc", "pdftotext": "poppler", "pdfinfo": "poppler", "pdftoppm": "poppler", "pdfimages": "poppler",
             "node": "node", "brew": "homebrew"}
 BIN_DIRS = [os.path.join(TOOLS, "pandoc", "bin"), os.path.join(TOOLS, "node", "bin"), "/opt/homebrew/bin", "/usr/local/bin"]
@@ -90,6 +90,13 @@ def path_of(component):
         return None if d is None else (os.path.join(d, "edge_tts") if d else sys.executable)
     if component == "browser":
         return browser()
+    if component == "codex":                           # the Codex CLI engine; installed by the user (npm or Homebrew)
+        if "codex" in HIDDEN:
+            return None
+        for p in ("/opt/homebrew/bin/codex", "/usr/local/bin/codex", os.path.join(HOME, ".local", "bin", "codex")):
+            if os.access(p, os.X_OK):
+                return p
+        return shutil.which("codex")
     return program(component)
 
 

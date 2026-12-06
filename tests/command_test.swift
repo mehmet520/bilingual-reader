@@ -1,7 +1,8 @@
 // command_test.swift - the worker command built by the window (test_all.sh, part 11).
 // Prints the --source-lang value for a detected German text, then for Turkish chosen by hand, then "ui" if --ui-lang is
 // passed with de, tr or en, then "skip" if a skipped component is remembered, then "defaults" if a service uses the saved defaults, then "keep" if
-// "Use as default" saves and updates the defaults without a job, then "notify" if the notification payload is right, then "migrate" if the first version's folders move.
+// "Use as default" saves and updates the defaults without a job, then "notify" if the notification payload is right, then "migrate" if the first version's folders move,
+// then "api" if the API engine passes its preset, URL and model and an older "groq" choice becomes that engine.
 import Foundation
 // --script: the worker script the app's command path chooses (developer mode test), then nothing else
 if CommandLine.arguments.contains("--script") { print(Model().command()?.1.first ?? "-"); exit(0) }
@@ -23,9 +24,9 @@ let sm = ServiceProvider.modelWithDefaults(); sm.files = [URL(fileURLWithPath: "
 let sa = sm.command()?.1.joined(separator: " ") ?? ""
 let defaults = sa.contains("--langs es --engine apple") && sa.contains("--audio none") && sa.contains("--hedef") ? "defaults" : "no-defaults"
 // "Use as default": turning it on saves the choices at once (no job), a later change updates them, the toggle is kept
-let dm = Model(); dm.targets = ["de", "ar"]; dm.engine = "groq"; dm.audio = "none"; dm.makeDefault = true
+let dm = Model(); dm.targets = ["de", "ar"]; dm.engine = "openai"; dm.audio = "none"; dm.makeDefault = true
 let s1 = Store(); dm.targets = ["en"]; let s2 = Store(); dm.makeDefault = false; let s3 = Store()
-let kept = s1.defaults.targets == ["de", "ar"] && s1.defaults.engine == "groq" && s1.useAsDefault && s2.defaults.targets == ["en"] && !s3.useAsDefault
+let kept = s1.defaults.targets == ["de", "ar"] && s1.defaults.engine == "openai" && s1.useAsDefault && s2.defaults.targets == ["en"] && !s3.useAsDefault
 // The notification the app posts when a job ends: a finished file (Open, Show in Finder) and an error (Open Log)
 let nw = Worker(); nw.phase = .done; nw.resultHTML = "/tmp/x/x.html"; nw.resultFolder = "/tmp/x"
 let ok1 = Notifier.content(for: nw); nw.phase = .failed; nw.error = "pandoc is missing"
@@ -46,5 +47,11 @@ let rd = { (p: String) in (try? String(contentsOfFile: mh + "/" + p, encoding: .
 let migrated = rd("Library/Application Support/\(AppPaths.appID)/settings.json").contains("claudeHost") && rd("Library/Application Support/\(AppPaths.appID)/tools/node/bin/node") == "n"
   && rd(newC + "/translations.sqlite") == "new" && rd(newC + "/SHA256SUMS-1") == "s" && !fm.fileExists(atPath: mh + "/" + oldAS) && !fm.fileExists(atPath: mh + "/" + oldC)
 try? fm.trashItem(at: URL(fileURLWithPath: mh), resultingItemURL: nil)
-print(auto, src(), ui, Store().skippedComponents.contains("node") ? "skip" : "no-skip", defaults, kept ? "keep" : "no-keep", notified ? "notify" : "no-notify", migrated ? "migrate" : "no-migrate")
+// The API engine: preset, URL and model go to the worker; a saved "groq" choice (older versions) is the API engine
+m.engine = "openai"; let aa = m.command()?.1 ?? []
+let apiArgs = aa.firstIndex(of: "--api-preset").map { aa[$0 + 1] == Store.shared.apiPreset } == true
+  && aa.firstIndex(of: "--api-url").map { aa[$0 + 1] == Store.shared.apiURL && !aa[$0 + 1].isEmpty } == true && aa.contains("--api-model")
+Store.shared.last.engine = "groq"; Store.shared.save()
+let api = apiArgs && Store().last.engine == "openai" ? "api" : "no-api"
+print(auto, src(), ui, Store().skippedComponents.contains("node") ? "skip" : "no-skip", defaults, kept ? "keep" : "no-keep", notified ? "notify" : "no-notify", migrated ? "migrate" : "no-migrate", api)
 exit(0)
