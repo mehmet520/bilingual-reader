@@ -42,7 +42,13 @@ final class ServiceProvider: NSObject {
     let from = front == nil || front == Bundle.main.bundleIdentifier ? ServiceProvider.previousApp : front
     ServiceProvider.log.notice("Open Bilingual Reader: front=\(front ?? "-", privacy: .public) from=\(from ?? "-", privacy: .public)")
     if !NSApp.windows.contains(where: { $0.identifier?.rawValue.hasPrefix("main") == true && $0.isVisible }) {
-      AppDelegate.openMain?()                             // the app was running without its main window (Settings only)
+      if let open = AppDelegate.openMain { open() }       // the app was running without its main window (Settings only)
+      else {
+        // Started by this service: SwiftUI opens no window then (no "open application" event comes; measured: NSApp.windows
+        // empty after 2 s). A reopen event to ourselves opens the main window like a click on the Dock icon.
+        let c = NSWorkspace.OpenConfiguration(); c.activates = true
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: c)
+      }
     }
     ServiceProvider.bringToFront()
     // Finder's selection becomes the source (macOS asks once for Automation permission); the window may not be there yet
@@ -59,8 +65,9 @@ final class ServiceProvider: NSObject {
     let w = NSApp.windows.first { $0.identifier?.rawValue.hasPrefix("main") == true }
     w?.orderFrontRegardless(); w?.makeKeyAndOrderFront(nil)
     let ok = NSApp.isActive && w?.isKeyWindow == true
-    if ok || attempt >= 12 {
-      log.notice("window in front: active=\(NSApp.isActive, privacy: .public) key=\(w?.isKeyWindow == true, privacy: .public) tries=\(attempt + 1, privacy: .public)")
+    if ok || attempt >= 25 {
+      let all = NSApp.windows.map { "\($0.identifier?.rawValue ?? "-")/\($0.title)/\($0.isVisible ? "v" : "h")" }.joined(separator: " ")
+      log.notice("window in front: active=\(NSApp.isActive, privacy: .public) key=\(w?.isKeyWindow == true, privacy: .public) tries=\(attempt + 1, privacy: .public) windows=\(all, privacy: .public)")
       return
     }
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { bringToFront(attempt: attempt + 1) }
