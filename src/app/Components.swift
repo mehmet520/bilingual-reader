@@ -242,13 +242,15 @@ struct ComponentsSheet: View {
     VStack(spacing: 0) {
       ComponentsView()
       Divider()
+      GlobalHotkeyRow().padding(.horizontal, 20).padding(.vertical, 12)
+      Divider()
       HStack {
         Text(L("You can open this again in Settings > Components (⌘ ,).")).font(.callout).foregroundStyle(.secondary)
         Spacer()
         Button(L("Done"), action: done).keyboardShortcut(.defaultAction)
       }.padding(16)
     }
-    .frame(width: 640, height: 720)
+    .frame(width: 640, height: 820)
   }
 }
 

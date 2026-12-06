@@ -49,6 +49,16 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     c.requestAuthorization(options: [.alert, .sound]) { _, _ in send() }
   }
 
+  /// A short note (no actions): the hotkey found no selected text
+  func say(_ title: String, _ body: String) {
+    let n = UNMutableNotificationContent(); n.title = title; n.body = body; n.sound = .default
+    let c = UNUserNotificationCenter.current()
+    let send = { c.add(UNNotificationRequest(identifier: UUID().uuidString, content: n, trigger: nil)) }
+    if asked { send(); return }
+    asked = true
+    c.requestAuthorization(options: [.alert, .sound]) { _, _ in send() }
+  }
+
   /// A banner also while the app is in front
   func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                               withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {

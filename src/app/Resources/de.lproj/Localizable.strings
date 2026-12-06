@@ -292,3 +292,21 @@
 "unknown" = "unbekannt";
 "From: %@\nLicense: %@\n\nFor your own use in reading files; it is not passed on." = "Von: %@\nLizenz: %@\n\nFür deinen eigenen Gebrauch in Lesedateien; sie wird nicht weitergegeben.";
 "Its family name is \"%@\", not Shaikh Hamdullah Mushaf." = "Ihr Familienname ist \"%@\", nicht Shaikh Hamdullah Mushaf.";
+
+/* ⌃⌥⇧T in every app */
+"It could not be added to the login items: %@" = "Es konnte nicht zu den Anmeldeobjekten hinzugefügt werden: %@";
+"Login Items…" = "Anmeldeobjekte …";
+"Make Reading File from Selected Text (⌃ ⌥ ⇧ T)" = "Lesedatei aus markiertem Text (⌃ ⌥ ⇧ T)";
+"Make reading files from selected text in every app (⌃ ⌥ ⇧ T)" = "Lesedateien aus markiertem Text in jeder App (⌃ ⌥ ⇧ T)";
+"Needs Device Control and Data Access to read the selection; while on, a small icon stays in the menu bar and the app starts at login." = "Braucht „Gerätesteuerung und Datenzugriff“, um die Auswahl zu lesen; solange es an ist, bleibt ein kleines Symbol in der Menüleiste und die App startet bei der Anmeldung.";
+"No text selected" = "Kein Text markiert";
+"Open Bilingual Reader" = "Bilingual Reader öffnen";
+"Open System Settings" = "Systemeinstellungen öffnen";
+"Quit Bilingual Reader" = "Bilingual Reader beenden";
+"Select text in %@, then press ⌃ ⌥ ⇧ T." = "Markiere Text in %@ und drücke dann ⌃ ⌥ ⇧ T.";
+"To make reading files from any app, Bilingual Reader needs Device Control and Data Access" = "Für Lesedateien aus jeder App braucht Bilingual Reader „Gerätesteuerung und Datenzugriff“";
+"Turn on Bilingual Reader in System Settings > Privacy & Security > Device Control and Data Access, then select the text and press ⌃ ⌥ ⇧ T again." = "Schalte Bilingual Reader in Systemeinstellungen > Datenschutz & Sicherheit > Gerätesteuerung und Datenzugriff ein, markiere dann den Text und drücke ⌃ ⌥ ⇧ T erneut.";
+"Without it, ⌃ ⌥ ⇧ T works only in apps that support macOS Services (Safari, TextEdit, Mail…)." = "Ohne diese Option funktioniert ⌃ ⌥ ⇧ T nur in Apps mit macOS-Diensten (Safari, TextEdit, Mail …).";
+"macOS has not allowed it to start at login yet." = "macOS erlaubt den Start bei der Anmeldung noch nicht.";
+"the app" = "der App";
+"⌃ ⌥ ⇧ T is already used by another app; the option can't work until that app gives it up." = "⌃ ⌥ ⇧ T wird schon von einer anderen App verwendet; die Option funktioniert erst, wenn diese App sie freigibt.";

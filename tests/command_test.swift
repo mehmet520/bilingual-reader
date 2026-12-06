@@ -2,8 +2,10 @@
 // Prints the --source-lang value for a detected German text, then for Turkish chosen by hand, then "ui" if --ui-lang is
 // passed with de, tr or en, then "skip" if a skipped component is remembered, then "defaults" if a service uses the saved defaults, then "keep" if
 // "Use as default" saves and updates the defaults without a job, then "notify" if the notification payload is right, then "migrate" if the first version's folders move,
-// then "api" if the API engine passes its preset, URL and model and an older "groq" choice becomes that engine.
+// then "api" if the API engine passes its preset, URL and model and an older "groq" choice becomes that engine,
+// then "hotkey" if the pasteboard comes back after ⌘C and the Services key is removed and restored.
 import Foundation
+import AppKit
 // --script: the worker script the app's command path chooses (developer mode test), then nothing else
 if CommandLine.arguments.contains("--script") { print(Model().command()?.1.first ?? "-"); exit(0) }
 let m = Model()
@@ -53,5 +55,20 @@ let apiArgs = aa.firstIndex(of: "--api-preset").map { aa[$0 + 1] == Store.shared
   && aa.firstIndex(of: "--api-url").map { aa[$0 + 1] == Store.shared.apiURL && !aa[$0 + 1].isEmpty } == true && aa.contains("--api-model")
 Store.shared.last.engine = "groq"; Store.shared.save()
 let api = apiArgs && Store().last.engine == "openai" ? "api" : "no-api"
-print(auto, src(), ui, Store().skippedComponents.contains("node") ? "skip" : "no-skip", defaults, kept ? "keep" : "no-keep", notified ? "notify" : "no-notify", migrated ? "migrate" : "no-migrate", api)
+// ⌃⌥⇧T option: the pasteboard ⌘C borrows comes back with every item and type; the Services entry loses and regains its key
+let tpb = NSPasteboard(name: NSPasteboard.Name("bilingual-reader-test-\(getpid())")); tpb.clearContents()
+let i1 = NSPasteboardItem(); i1.setString("first", forType: .string); i1.setData(Data("{\\rtf1 x}".utf8), forType: .rtf)
+let i2 = NSPasteboardItem(); i2.setString("second", forType: .string)
+tpb.writeObjects([i1, i2])
+let snap = PasteboardSnapshot(tpb); tpb.clearContents(); tpb.setString("copied selection", forType: .string); snap.restore(tpb)
+let restored = tpb.pasteboardItems?.count == 2 && tpb.pasteboardItems?[0].string(forType: .string) == "first"
+  && tpb.pasteboardItems?[0].data(forType: .rtf) != nil && tpb.pasteboardItems?[1].string(forType: .string) == "second"
+tpb.releaseGlobally()
+let sid = "io.github.mehmet520.bilingual-reader", sk = "\(sid) - Make Bilingual Reading File from Selection - makeReadingFileFromSelection"
+let off = servicesStatus([sk: ["key_equivalent": "^~$t", "presentation_modes": ["ServicesMenu": true]], "other": ["key_equivalent": "@r"]], selectionKey: "", id: sid)
+let back = servicesStatus(off, selectionKey: "^~$t", id: sid)
+let keys = (off[sk] as? [String: Any])?["key_equivalent"] as? String == "" && ((off[sk] as? [String: Any])?["presentation_modes"] as? [String: Bool])?["ServicesMenu"] == true
+  && (back[sk] as? [String: Any])?["key_equivalent"] as? String == "^~$t" && (off["other"] as? [String: String])?["key_equivalent"] == "@r"
+let hotkey = restored && keys ? "hotkey" : "no-hotkey"
+print(auto, src(), ui, Store().skippedComponents.contains("node") ? "skip" : "no-skip", defaults, kept ? "keep" : "no-keep", notified ? "notify" : "no-notify", migrated ? "migrate" : "no-migrate", api, hotkey)
 exit(0)

@@ -292,3 +292,21 @@
 "unknown" = "bilinmiyor";
 "From: %@\nLicense: %@\n\nFor your own use in reading files; it is not passed on." = "Kaynak: %@\nLisans: %@\n\nOkuma dosyalarında kendi kullanımınız için; başkasına verilmez.";
 "Its family name is \"%@\", not Shaikh Hamdullah Mushaf." = "Aile adı \"%@\", Shaikh Hamdullah Mushaf değil.";
+
+/* ⌃⌥⇧T in every app */
+"It could not be added to the login items: %@" = "Giriş öğelerine eklenemedi: %@";
+"Login Items…" = "Giriş Öğeleri…";
+"Make Reading File from Selected Text (⌃ ⌥ ⇧ T)" = "Seçili metinden okuma dosyası (⌃ ⌥ ⇧ T)";
+"Make reading files from selected text in every app (⌃ ⌥ ⇧ T)" = "Her uygulamada seçili metinden okuma dosyası (⌃ ⌥ ⇧ T)";
+"Needs Device Control and Data Access to read the selection; while on, a small icon stays in the menu bar and the app starts at login." = "Seçimi okumak için \"Device Control and Data Access\" izni gerekir; açıkken menü çubuğunda küçük bir simge durur ve uygulama oturum açılışında başlar.";
+"No text selected" = "Seçili metin yok";
+"Open Bilingual Reader" = "Bilingual Reader'ı aç";
+"Open System Settings" = "Sistem Ayarları'nı aç";
+"Quit Bilingual Reader" = "Bilingual Reader'dan çık";
+"Select text in %@, then press ⌃ ⌥ ⇧ T." = "%@ içinde metin seçin, sonra ⌃ ⌥ ⇧ T'ye basın.";
+"To make reading files from any app, Bilingual Reader needs Device Control and Data Access" = "Her uygulamadan okuma dosyası yapmak için Bilingual Reader'ın \"Device Control and Data Access\" iznine ihtiyacı var";
+"Turn on Bilingual Reader in System Settings > Privacy & Security > Device Control and Data Access, then select the text and press ⌃ ⌥ ⇧ T again." = "Sistem Ayarları > Gizlilik ve Güvenlik > Device Control and Data Access'te Bilingual Reader'ı açın, sonra metni seçip ⌃ ⌥ ⇧ T'ye yeniden basın.";
+"Without it, ⌃ ⌥ ⇧ T works only in apps that support macOS Services (Safari, TextEdit, Mail…)." = "Bu seçenek kapalıyken ⌃ ⌥ ⇧ T yalnız macOS Hizmetlerini destekleyen uygulamalarda çalışır (Safari, TextEdit, Mail…).";
+"macOS has not allowed it to start at login yet." = "macOS oturum açılışında başlamasına henüz izin vermedi.";
+"the app" = "uygulama";
+"⌃ ⌥ ⇧ T is already used by another app; the option can't work until that app gives it up." = "⌃ ⌥ ⇧ T başka bir uygulama tarafından kullanılıyor; o uygulama bırakmadan bu seçenek çalışamaz.";

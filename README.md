@@ -117,13 +117,25 @@ Quick Actions.
 | Key | Service | What it does |
 |---|---|---|
 | ⌃⌥⇧R | Make Bilingual Reading File | makes a reading file from the files selected in Finder, without the window, with the saved defaults |
-| ⌃⌥⇧T | Make Bilingual Reading File from Selection | the same for the text selected in any app |
+| ⌃⌥⇧T | Make Bilingual Reading File from Selection | the same for the text selected in an app that supports Services (Safari, TextEdit, Mail…) |
 | ⌃⌥⌘R | Open Bilingual Reader | opens the window; in Finder, the selected files become the source |
 
 The menu names follow the interface language (English, German, Turkish). If a shortcut does not work, check it in
 **System Settings > Keyboard > Keyboard Shortcuts… > Services**: both reading-file commands are under Text, Open
 Bilingual Reader under General. **Settings > Components** has a button that opens
 this page.
+
+**⌃⌥⇧T in every app.** Chrome, Edge, Warp, VS Code and many other apps don't pass the Services shortcut on (Chrome
+lists the service in its Services menu, but the key never reaches the app). The option **Make reading files from
+selected text in every app** (Settings > General, also offered on first launch; off by default) makes ⌃⌥⇧T a global
+shortcut instead:
+
+- it reads the selection of the app in front (its accessibility text, else a copy with ⌘C; the clipboard gets its
+  previous contents back) and makes a reading file with the saved defaults;
+- it needs **Device Control and Data Access** for Bilingual Reader; without it a press says so and opens that pane;
+  with no text selected a notification says so;
+- while it is on, a small icon stays in the menu bar, the app starts at login, and the Services entry keeps its menu
+  item without the key, so one press makes one file.
 
 ### Output
 

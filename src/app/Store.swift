@@ -43,6 +43,7 @@ final class Store: ObservableObject {
   @Published var recentFolders: [String] = []
   @Published var skippedComponents: [String] = []   // shown as "Skipped"; still asked again when a job needs one
   @Published var componentsShown = false             // the Components sheet opens once, on the first launch
+  @Published var globalHotkey = false             // ⌃⌥⇧T in every app (SelectionHotKey): menu-bar icon, login item
   @Published var useAsDefault = false               // "Use as default for the shortcuts" stays on between launches
   @Published var macVoices: [String: String] = [:]     // lang -> Mac voice ("" or missing = Auto)
   @Published var msVoices: [String: String] = [:]      // lang -> Microsoft voice ("" or missing = Auto)
@@ -89,6 +90,7 @@ final class Store: ObservableObject {
     skippedComponents = g["skippedComponents"] as? [String] ?? []
     componentsShown = g["componentsShown"] as? Bool ?? false
     useAsDefault = g["useAsDefault"] as? Bool ?? false
+    globalHotkey = g["globalHotkey"] as? Bool ?? false
     macVoices = g["macVoices"] as? [String: String] ?? [:]
     msVoices = g["msVoices"] as? [String: String] ?? [:]
     // a saved path counts only when it was set in Settings (not a default) and still exists
@@ -105,7 +107,7 @@ final class Store: ObservableObject {
     g["apiPreset"] = apiPreset; g["apiModels"] = apiModels; g["apiURLs"] = apiURLs
     g.removeValue(forKey: "groqModel"); g.removeValue(forKey: "groqKeychainService")
     g["openAfter"] = openAfter; g["recentFolders"] = recentFolders
-    g["skippedComponents"] = skippedComponents; g["componentsShown"] = componentsShown; g["useAsDefault"] = useAsDefault
+    g["skippedComponents"] = skippedComponents; g["componentsShown"] = componentsShown; g["useAsDefault"] = useAsDefault; g["globalHotkey"] = globalHotkey
     g["macVoices"] = macVoices; g["msVoices"] = msVoices; g.removeValue(forKey: "voices")
     g["workerPython"] = workerPython == AppPaths.python ? nil : workerPython
     g["workerScript"] = workerScript == AppPaths.script ? nil : workerScript

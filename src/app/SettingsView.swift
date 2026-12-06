@@ -39,6 +39,7 @@ struct GeneralTab: View {
         ForEach(allLangs.filter { $0 != s.targetOrder.first }, id: \.self) { Text(langName($0)).tag($0) }
       }
       Text(L("Used when the window opens for the first time and when your last choice is the language of the new text.")).font(.callout).foregroundStyle(.secondary)
+      GlobalHotkeyRow()
       Picker(L("When finished"), selection: $s.openAfter) {
         Text(L("Open in the browser")).tag("browser"); Text(L("Show in Finder")).tag("finder"); Text(L("Do nothing")).tag("none")
       }
