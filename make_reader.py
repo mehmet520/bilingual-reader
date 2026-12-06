@@ -768,6 +768,16 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
     if word_count(md) == 0:
         raise RuntimeError(_("no text to read in the file"))
     stem = os.path.splitext(os.path.basename(source))[0]
+    # A language file of an earlier reading file (en.md next to its meta.json): name and title come from that reading
+    # file; otherwise the new file was called "en" (en/en.html, title "en")
+    if stem.lower() in LANGS:
+        try:
+            with open(os.path.join(os.path.dirname(source), "meta.json"), encoding="utf-8") as f:
+                parent = json.load(f)
+            stem = parent.get("name") or stem
+            title = title or parent.get("title")
+        except (OSError, ValueError):
+            pass
     title = (title or stem).strip()
     lang, method = detect_language(md)
     if translation and translation.get("source_lang"):

@@ -12,7 +12,6 @@
 "Detected: %@, not used" = "Tanınan: %@, kullanılmıyor";
 "Reading file languages" = "Okuma dosyasının dilleri";
 "Translation" = "Çeviri";
-"Apple (on this Mac)" = "Apple (bu Mac'te)";
 "Audio" = "Ses";
 "None" = "Yok";
 "The text is sent to Microsoft's speech service; if it fails, Mac voices are used." = "Metin Microsoft'un ses hizmetine gider; olmazsa Mac sesleri kullanılır.";

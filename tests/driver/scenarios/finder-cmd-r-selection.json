@@ -30,6 +30,12 @@
    "timeout": 30
   },
   {
+   "do": "waitFront",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "title": "Bilingual Reader",
+   "timeout": 10
+  },
+  {
    "do": "waitText",
    "app": "io.github.mehmet520.bilingual-reader",
    "text": "w-test.md",

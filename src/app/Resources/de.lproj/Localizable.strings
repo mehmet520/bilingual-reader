@@ -12,7 +12,6 @@
 "Detected: %@, not used" = "Erkannt: %@, nicht verwendet";
 "Reading file languages" = "Sprachen der Lesedatei";
 "Translation" = "Übersetzung";
-"Apple (on this Mac)" = "Apple (auf diesem Mac)";
 "Audio" = "Audio";
 "None" = "Keins";
 "The text is sent to Microsoft's speech service; if it fails, Mac voices are used." = "Der Text geht an Microsofts Sprachdienst; klappt das nicht, werden Mac-Stimmen verwendet.";

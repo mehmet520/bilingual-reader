@@ -1,5 +1,5 @@
 // Worker.swift - runs make_reader.py --events and turns its NDJSON lines into state for the window.
-import Foundation
+import AppKit
 
 struct LangProgress: Identifiable { let id: String; var done = 0; var total = 0; var engine = "" }
 
@@ -114,6 +114,20 @@ final class Worker: ObservableObject {
       if let c = e["component"] as? String, !missing.contains(c) { missing.append(c) }
     case "stopped":
       phase = .stopped
+    default: break
+    }
+  }
+}
+
+
+extension Worker {
+  /// "When finished" (Settings > General): open the reading file in the browser, show it in Finder, or nothing.
+  /// The window and the services (no window) both use this; the worker itself runs quietly and opens nothing.
+  func openResult() {
+    guard phase == .done, !resultHTML.isEmpty else { return }
+    switch Store.shared.openAfter {
+    case "browser": NSWorkspace.shared.open(URL(fileURLWithPath: resultHTML))
+    case "finder": NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: resultHTML)])
     default: break
     }
   }

@@ -59,6 +59,9 @@ env -u OKUMA_HEDEF OKUMA_YEDEK="$T/home/Downloads" "$PY" "$K/make_reader.py" "$T
 env -u OKUMA_HEDEF OKUMA_YEDEK="$T/home/Downloads" "$PY" "$K/make_reader.py" "$T/ro/notlar.md" >/dev/null 2>&1
 [ -s "$T/home/Downloads/notlar/notlar.html" ] && [ ! -e "$T/ro/notlar" ] && pass "unwritable folder: fell back to Downloads" || fail "read-only folder: no fallback to Downloads"
 chmod 755 "$T/ro"
+# A language file of an earlier reading file (src/kaynak/de.md next to its meta.json): named after that reading file
+env -u OKUMA_HEDEF "$PY" "$K/make_reader.py" "$T/src/kaynak/de.md" >/dev/null 2>&1
+[ -s "$T/src/kaynak/kaynak/kaynak.html" ] && [ ! -e "$T/src/kaynak/de" ] && pass "a language file (de.md) of a reading file is named after it (kaynak/kaynak.html, not de/de.html)" || fail "language file named after itself: $(ls "$T/src/kaynak")"
 
 echo "4) errors"
 echo x > "$T/o/z.xyz"; out=$(B "$T/o/z.xyz"); [ $? = 1 ] && echo "$out" | grep -q "is not supported" && pass "unsupported type: error, exit 1" || fail "unsupported type: $out"

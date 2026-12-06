@@ -534,12 +534,7 @@ struct ResultPane: View {
     }
     .padding(24)
     .onAppear {
-      guard w.phase == .done else { return }
-      switch m.store.openAfter {
-      case "browser": NSWorkspace.shared.open(URL(fileURLWithPath: w.resultHTML))
-      case "finder": NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: w.resultHTML)])
-      default: break
-      }
+      w.openResult()
     }
   }
 }

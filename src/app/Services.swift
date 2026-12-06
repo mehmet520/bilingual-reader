@@ -21,13 +21,16 @@ final class ServiceProvider: NSObject {
 
   @objc func makeReadingFile(_ pb: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>) {
     let urls = (pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
+    ServiceProvider.log.notice("Make Bilingual Reading File: \(urls.count) file(s)")
     guard !urls.isEmpty else { return }
     let m = ServiceProvider.modelWithDefaults(); m.files = urls; m.kind = .file
     ServiceProvider.runWithoutWindow(m)
   }
 
   @objc func makeReadingFileFromSelection(_ pb: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>) {
-    guard let s = pb.string(forType: .string), !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+    let s = pb.string(forType: .string) ?? ""
+    ServiceProvider.log.notice("Make Bilingual Reading File from Selection: \(s.count) characters, types \(pb.types?.map(\.rawValue).joined(separator: ",") ?? "-", privacy: .public)")
+    guard !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
     let m = ServiceProvider.modelWithDefaults(); m.kind = .text; m.typed = s
     ServiceProvider.runWithoutWindow(m)
   }
@@ -38,11 +41,29 @@ final class ServiceProvider: NSObject {
     let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
     let from = front == nil || front == Bundle.main.bundleIdentifier ? ServiceProvider.previousApp : front
     ServiceProvider.log.notice("Open Bilingual Reader: front=\(front ?? "-", privacy: .public) from=\(from ?? "-", privacy: .public)")
-    NSApp.activate()
-    if let w = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }) { w.makeKeyAndOrderFront(nil) }
-    else { AppDelegate.openMain?() }                       // the app was running without its main window (Settings only)
+    if !NSApp.windows.contains(where: { $0.identifier?.rawValue.hasPrefix("main") == true && $0.isVisible }) {
+      AppDelegate.openMain?()                             // the app was running without its main window (Settings only)
+    }
+    ServiceProvider.bringToFront()
     // Finder's selection becomes the source (macOS asks once for Automation permission); the window may not be there yet
     if from == "com.apple.finder" { if let m = AppDelegate.model { m.takeFinderSelection() } else { AppDelegate.pendingFinder = true } }
+  }
+
+  /// The main window in front of every other window and key. Since macOS 14 activation is cooperative: NSApp.activate()
+  /// may be refused while another app (here the one the shortcut was pressed in) stays active, and a refused activation
+  /// left the window behind the others. So the window is also ordered front regardless of activation, and the activation
+  /// is tried again a few times while the window is not key (it may not exist yet when the service starts the app).
+  static func bringToFront(attempt: Int = 0) {
+    NSApp.unhide(nil)
+    NSApp.activate()
+    let w = NSApp.windows.first { $0.identifier?.rawValue.hasPrefix("main") == true }
+    w?.orderFrontRegardless(); w?.makeKeyAndOrderFront(nil)
+    let ok = NSApp.isActive && w?.isKeyWindow == true
+    if ok || attempt >= 12 {
+      log.notice("window in front: active=\(NSApp.isActive, privacy: .public) key=\(w?.isKeyWindow == true, privacy: .public) tries=\(attempt + 1, privacy: .public)")
+      return
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { bringToFront(attempt: attempt + 1) }
   }
 
   /// A form filled with the choices saved by "Use as default for …" (settings.json "default")
@@ -62,6 +83,8 @@ final class ServiceProvider: NSObject {
     if Date().timeIntervalSince(launchedAt) < 5 { startedForService = true; NSApp.windows.forEach { $0.orderOut(nil) } }
     let w = Worker(); jobs.append(w)
     w.onFinish = { w in
+      ServiceProvider.log.notice("job ended: \(w.phase == .done ? "done" : "failed", privacy: .public) \((w.resultHTML as NSString).lastPathComponent, privacy: .public)")
+      w.openResult()                                  // "When finished", the same as in the window
       Notifier.shared.post(w)
       jobs.removeAll { $0 === w }
       if startedForService && jobs.isEmpty { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { NSApp.terminate(nil) } }
