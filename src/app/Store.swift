@@ -92,8 +92,8 @@ final class Store: ObservableObject {
     macVoices = g["macVoices"] as? [String: String] ?? [:]
     msVoices = g["msVoices"] as? [String: String] ?? [:]
     // a saved path counts only when it was set in Settings (not a default) and still exists
-    if let p = g["workerPython"] as? String, p != AppPaths.devPython, FileManager.default.fileExists(atPath: p) { workerPython = p }
-    if let p = g["workerScript"] as? String, p != AppPaths.devScript, FileManager.default.fileExists(atPath: p) { workerScript = p }
+    if let p = g["workerPython"] as? String, p != AppPaths.python, FileManager.default.fileExists(atPath: p) { workerPython = p }
+    if let p = g["workerScript"] as? String, p != AppPaths.script, FileManager.default.fileExists(atPath: p) { workerScript = p }
   }
 
   func save() {
@@ -151,19 +151,20 @@ enum Keychain {
 }
 
 /// Where the worker's parts are: inside the app (Contents/Resources/python and Contents/Resources/scripts, put there by
-/// build_app.sh) when it carries them, else the development layout on this Mac. A path set in Settings overrides both.
+/// build_app.sh). A build without them (tests, the off-screen renderer) takes the repository from OKUMA_DEV_SCRIPTS and
+/// the Python from OKUMA_PYTHON (else /usr/bin/python3). A path set in Settings overrides both.
 enum AppPaths {
   static let appID = "io.github.mehmet520.bilingual-reader"   // bundle id; the name of the app's folders in ~/Library
   static let oldID = "com.myilm.okumadosyasi"            // the first version's id: its folders move once
   static let resources = Bundle.main.resourcePath ?? ""
-  static let devPython = NSHomeDirectory() + "/Agent-Works/00_Ortak/python3"
-  static let devScript = NSHomeDirectory() + "/Agent-Works/41_Okuma-Dosyasi-Hizli-Islem/make_reader.py"
   static var bundled: Bool {
     FileManager.default.isExecutableFile(atPath: resources + "/python/bin/python3")
       && FileManager.default.fileExists(atPath: resources + "/scripts/make_reader.py")
   }
-  static var python: String { bundled ? resources + "/python/bin/python3" : devPython }
-  static var script: String { devScripts.map { $0 + "/make_reader.py" } ?? (bundled ? resources + "/scripts/make_reader.py" : devScript) }
+  static var python: String {
+    bundled ? resources + "/python/bin/python3" : ProcessInfo.processInfo.environment["OKUMA_PYTHON"] ?? "/usr/bin/python3"
+  }
+  static var script: String { devScripts.map { $0 + "/make_reader.py" } ?? (bundled ? resources + "/scripts/make_reader.py" : "") }
   /// Developer mode, this Mac only: `defaults write <bundle id> devScripts <repo folder>` runs the worker scripts from the
   /// repository (the bundled Python stays); OKUMA_DEV_SCRIPTS overrides it in tests. A folder without make_reader.py is ignored.
   static var devScripts: String? {

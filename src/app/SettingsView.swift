@@ -13,7 +13,8 @@ struct SettingsView: View {
       ComponentsView(header: false).tabItem { Label(L("Components"), systemImage: "puzzlepiece.extension") }.tag("components")
       AdvancedTab(s: s).tabItem { Label(L("Advanced"), systemImage: "wrench.and.screwdriver") }.tag("advanced")
     }
-    .frame(width: 680)
+    .frame(minWidth: 560, idealWidth: 680, maxWidth: .infinity, minHeight: 240, maxHeight: .infinity)
+    .background(SettingsWindowSizer(tab: tab))
     .onDisappear { s.save() }
   }
 }
@@ -313,5 +314,40 @@ struct AdvancedTab: View {
   func measure() {
     let n = (try? FileManager.default.attributesOfItem(atPath: cache.path)[.size] as? Int) ?? 0
     cacheSize = ByteCountFormatter.string(fromByteCount: Int64(n), countStyle: .file)
+  }
+}
+
+
+/// The Settings window: resizable; each tab opens as tall as its content needs (no scrolling) up to the screen's height,
+/// and a size the user drags is remembered per tab (UserDefaults settingsSize.<tab>), the width for all tabs.
+struct SettingsWindowSizer: NSViewRepresentable {
+  let tab: String
+  /// Content height each tab needs at the default text size (measured: RENDER_MEASURE=1 bash tests/render.sh, plus margins)
+  static let ideal: [String: CGFloat] = ["general": 250, "translation": 1000, "audio": 520, "components": 940, "advanced": 400]
+  final class Coordinator { var observer: NSObjectProtocol?; var tab = ""; var shownTab = "" }
+  func makeCoordinator() -> Coordinator { Coordinator() }
+  func makeNSView(context: Context) -> NSView { NSView() }
+  func updateNSView(_ v: NSView, context: Context) {
+    let c = context.coordinator; c.tab = tab
+    DispatchQueue.main.async {
+      guard let w = v.window, c.shownTab != tab else { return }
+      c.shownTab = tab
+      w.styleMask.insert(.resizable)
+      if c.observer == nil {
+        c.observer = NotificationCenter.default.addObserver(forName: NSWindow.didEndLiveResizeNotification, object: w, queue: .main) { _ in
+          let size = w.contentRect(forFrameRect: w.frame).size
+          UserDefaults.standard.set(Double(size.height), forKey: "settingsSize.\(c.tab)")
+          UserDefaults.standard.set(Double(size.width), forKey: "settingsWidth")
+        }
+      }
+      let d = UserDefaults.standard
+      let screen = (w.screen ?? NSScreen.main)?.visibleFrame.height ?? 900
+      let chrome = w.frame.height - w.contentRect(forFrameRect: w.frame).height
+      let height = d.double(forKey: "settingsSize.\(tab)") > 0 ? CGFloat(d.double(forKey: "settingsSize.\(tab)"))
+                                                              : SettingsWindowSizer.ideal[tab] ?? 600
+      let width = d.double(forKey: "settingsWidth") > 0 ? CGFloat(d.double(forKey: "settingsWidth")) : 680
+      let h = min(height, screen - chrome), top = w.frame.maxY
+      w.setFrame(NSRect(x: w.frame.minX, y: top - h - chrome, width: width, height: h + chrome), display: true, animate: false)
+    }
   }
 }

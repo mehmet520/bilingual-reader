@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""make_licenses.py - writes THIRD_PARTY_LICENSES: the full license texts of what the app bundles. Run it when the
+Python release in build_app.sh (PY_REL) changes:  python3 make_licenses.py
+
+  - CPython and the libraries linked into its modules, from the release's "full" archive (python/PYTHON.json says which
+    license belongs to which module; Tk, Tcl and X11 are left out like _tkinter in build_app.sh). The archive is checked
+    against the release's SHA256SUMS and kept in the build cache.
+  - pip and the libraries it vendors (pip stays in the app: Components installs yt-dlp and edge-tts with it).
+  - Amiri (SIL OFL 1.1), from vendor/bilingual-reader/scripts/fonts.
+  - A list of the components users download themselves; they are not distributed with the app."""
+import hashlib, io, json, os, re, subprocess, sys, tarfile, urllib.request
+
+K = os.path.dirname(os.path.abspath(__file__))
+SRC = open(os.path.join(K, "build_app.sh"), encoding="utf-8").read()
+REL = re.search(r"PY_REL=(\d+)", SRC).group(1)
+VER = re.search(r"cpython-([\d.]+)\+", SRC).group(1)
+NAME = f"cpython-{VER}+{REL}-aarch64-apple-darwin-pgo+lto-full.tar.zst"
+URL = f"https://github.com/astral-sh/python-build-standalone/releases/download/{REL}/" + NAME.replace("+", "%2B")
+CACHE = os.path.expanduser("~/Library/Caches/io.github.mehmet520.bilingual-reader")
+USER_DOWNLOADED = [
+    ("pandoc", "GPL-2.0-or-later", "https://github.com/jgm/pandoc/blob/main/COPYRIGHT"),
+    ("Poppler", "GPL-2.0-or-later", "https://gitlab.freedesktop.org/poppler/poppler/-/blob/master/COPYING"),
+    ("Node.js", "MIT and the licenses of its dependencies", "https://github.com/nodejs/node/blob/main/LICENSE"),
+    ("yt-dlp", "Unlicense", "https://github.com/yt-dlp/yt-dlp/blob/master/LICENSE"),
+    ("edge-tts", "LGPL-3.0", "https://github.com/rany2/edge-tts/blob/master/LICENSE"),
+    ("Shaikh Hamdullah Mushaf (font)", "Copyright (c) 2011 Muhammet Abay, all rights reserved; published for free download by "
+     "Diyanet İşleri Başkanlığı", "https://kuran.diyanet.gov.tr/yayinlarimiz"),
+]
+
+
+def full_archive():
+    path = os.path.join(CACHE, NAME)
+    sums = open(os.path.join(CACHE, f"SHA256SUMS-{REL}")).read()
+    want = next(l.split()[0] for l in sums.splitlines() if l.split()[1:] == [NAME])
+    if not os.path.exists(path):
+        urllib.request.urlretrieve(URL, path + ".part"); os.replace(path + ".part", path)
+    got = hashlib.sha256(open(path, "rb").read()).hexdigest()
+    if got != want:
+        sys.exit(f"checksum differs: {path}")
+    return path
+
+
+def main():
+    data = subprocess.run(["zstd", "-dc", full_archive()], capture_output=True, check=True).stdout
+    tar = tarfile.open(fileobj=io.BytesIO(data))
+    read = lambda n: tar.extractfile("python/" + n).read().decode("utf-8", "replace")
+    info = json.loads(read("PYTHON.json"))
+    used = {}
+    for mod, variants in info["build_info"]["extensions"].items():
+        if "tkinter" in mod:
+            continue
+        for v in variants:
+            for p in v.get("license_paths") or []:
+                used.setdefault(p, set()).add(mod)
+    out = ["THIRD-PARTY LICENSES", "", "Bilingual Reader bundles the software below. Each part keeps its own license; the",
+           "full texts follow. Bilingual Reader's own code: see LICENSE.", ""]
+    def part(title, text):
+        out.extend(["=" * 100, title, "=" * 100, "", text.strip(), ""])
+    part(f"CPython {VER} (python-build-standalone {REL}) - Python Software Foundation License", read(info["license_path"]))
+    for p in sorted(used):
+        lib = re.sub(r"^licenses/LICENSE\.|\.txt$", "", p)
+        part(f"{lib} - linked into the Python modules {', '.join(sorted(used[p]))}", read(p))
+    pip = sorted(m.name for m in tar.getmembers() if "/site-packages/pip-" in m.name and "/licenses/" in m.name and m.isfile())
+    for n in pip:
+        rel = n.split("/licenses/", 1)[1]
+        part("pip" if rel in ("LICENSE.txt", "AUTHORS.txt") and rel == "LICENSE.txt" else f"pip: {rel}", tar.extractfile(n).read().decode("utf-8", "replace"))
+    amiri = os.path.join(K, "vendor", "bilingual-reader", "scripts", "fonts", "Amiri-OFL.txt")
+    part("Amiri (Arabic font) - SIL Open Font License 1.1", open(amiri, encoding="utf-8").read())
+    out.extend(["=" * 100, "Components users download themselves (not distributed with the app)", "=" * 100, ""])
+    for name, lic, url in USER_DOWNLOADED:
+        out.append(f"- {name}: {lic}. {url}")
+    out.append("")
+    open(os.path.join(K, "THIRD_PARTY_LICENSES"), "w", encoding="utf-8").write("\n".join(out))
+    print(f"THIRD_PARTY_LICENSES: {len(used) + len(pip) + 2} texts")
+
+
+if __name__ == "__main__":
+    main()

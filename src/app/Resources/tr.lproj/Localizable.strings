@@ -270,3 +270,25 @@
 "⚠ Not reachable (network)." = "⚠ Ulaşılamıyor (ağ).";
 "⚠ The key was refused. Save the right key." = "⚠ Anahtar reddedildi. Doğru anahtarı kaydedin.";
 "✓ Works: %@ answered" = "✓ Çalışıyor: %@ cevap verdi";
+
+/* Arabic font */
+"Add font file…" = "Yazı tipi dosyası ekle…";
+"Amiri in use (built in)" = "Amiri kullanılıyor (yerleşik)";
+"Arabic font (Shaikh Hamdullah Mushaf)" = "Arapça yazı tipi (Shaikh Hamdullah Mushaf)";
+"Cancel" = "Vazgeç";
+"Choose the Shaikh Hamdullah Mushaf font file (.ttf, .otf or .woff2)" = "Shaikh Hamdullah Mushaf yazı tipi dosyasını seçin (.ttf, .otf ya da .woff2)";
+"Download failed – Amiri stays in use; you can add the font file later here" = "İndirme başarısız – Amiri kullanılmaya devam ediyor; yazı tipi dosyasını sonra buradan ekleyebilirsiniz";
+"Downloads the font from its publisher after showing its license line" = "Lisans satırını gösterdikten sonra yazı tipini yayıncısından indirir";
+"Get font…" = "Yazı tipini al…";
+"Open the publisher's page…" = "Yayıncının sayfasını aç…";
+"Save Shaikh Hamdullah Mushaf?" = "Shaikh Hamdullah Mushaf kaydedilsin mi?";
+"Shaikh Hamdullah Mushaf found at %@" = "Shaikh Hamdullah Mushaf bulundu: %@";
+"The font could not be added: %@" = "Yazı tipi eklenemedi: %@";
+"The mushaf script for Arabic text in reading files. You download it from its publisher for your own use; the app carries Amiri." = "Okuma dosyalarındaki Arapça metin için mushaf yazısı. Kendi kullanımınız için yayıncısından indirirsiniz; uygulamada Amiri vardır.";
+"Use It" = "Kullan";
+"Use this font for Arabic?" = "Bu yazı tipi Arapça için kullanılsın mı?";
+"Uses a .ttf, .otf or .woff2 file you already have" = "Elinizdeki bir .ttf, .otf ya da .woff2 dosyasını kullanır";
+"none given" = "belirtilmemiş";
+"unknown" = "bilinmiyor";
+"From: %@\nLicense: %@\n\nFor your own use in reading files; it is not passed on." = "Kaynak: %@\nLisans: %@\n\nOkuma dosyalarında kendi kullanımınız için; başkasına verilmez.";
+"Its family name is \"%@\", not Shaikh Hamdullah Mushaf." = "Aile adı \"%@\", Shaikh Hamdullah Mushaf değil.";

@@ -1009,7 +1009,9 @@ def main(argv):
     # a chosen source language counts also without translation (the window always sends it)
     translation = cv if cv["langs"] or cv["audio"] != "none" or cv["terms"] or cv.get("source_lang") else None
     os.environ["PATH"] = app_paths.env_path() + ":" + os.environ.get("PATH", "")   # the skill finds yt-dlp, node too
-    os.environ["READER_UI_LANG"] = ui_lang()      # skill scripts run in this process too (youtube_source imports fetch_youtube)
+    os.environ["READER_UI_LANG"] = ui_lang()
+    if app_paths.arabic_font():                   # the reading page embeds it instead of Amiri (reader_page.arabic_fonts)
+        os.environ["READER_ARABIC_FONT"] = app_paths.arabic_font()      # skill scripts run in this process too (youtube_source imports fetch_youtube)
 
     def emit(e):
         if events:

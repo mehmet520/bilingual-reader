@@ -11,7 +11,7 @@ struct ComponentInfo: Identifiable {
   let purpose: String
   let without: String
   let required: Bool                    // without it the job can't be made at all (else it is made with less)
-  var installable: Bool { id != "browser" && id != "codex" }
+  var installable: Bool { !["browser", "codex", "arabic-font"].contains(id) }
   /// Download pages of the components the app can't install
   var links: [(String, String)] { id == "codex" ? [("Install Codex CLI", cliInstallPage["codex"]!)] : Components.browserLinks }
   var action: String { id == "poppler" ? L("Install") : L("Download") }
@@ -37,6 +37,9 @@ final class Components: ObservableObject {
                   without: L("Without it, no audio is recorded; the browser still reads the file aloud, but not with a natural voice and not while the screen is locked."), required: false),
     ComponentInfo(id: "browser", name: L("Chrome or Edge"), purpose: L("Needed to record audio: it reads the page the way the browser will read it aloud."),
                   without: L("Recorded audio can't be made. The browser still reads the file aloud, but not with a natural voice and not while the screen is locked. Install Chrome or Edge and the next reading file gets recorded audio too."), required: false),
+    ComponentInfo(id: "arabic-font", name: L("Arabic font (Shaikh Hamdullah Mushaf)"),
+                  purpose: L("The mushaf script for Arabic text in reading files. You download it from its publisher for your own use; the app carries Amiri."),
+                  without: L("Amiri in use (built in)"), required: false),
     ComponentInfo(id: "codex", name: "Codex CLI", purpose: L("The Codex translation engine: translates with your ChatGPT login, no API key."),
                   without: L("Without it, the Codex engine can't be used; the other engines work."), required: false),
   ]
@@ -47,7 +50,7 @@ final class Components: ObservableObject {
   var audioReady: Bool { !loaded || (paths["node"] != nil && paths["browser"] != nil) }
   var skipped: Set<String> { Set(Store.shared.skippedComponents) }
 
-  private func python(_ args: [String], line: ((String) -> Void)? = nil) -> Data {
+  func python(_ args: [String], line: ((String) -> Void)? = nil) -> Data {
     let p = Process(); let o = Pipe(); p.standardOutput = o; p.standardError = Pipe()
     p.executableURL = URL(fileURLWithPath: Store.shared.workerPython)
     p.arguments = ["-B", (Store.shared.workerScript as NSString).deletingLastPathComponent + "/components.py"] + args
@@ -115,6 +118,9 @@ struct ComponentRow: View {
   @ObservedObject var c = Components.shared
   let info: ComponentInfo
   var body: some View {
+    if info.id == "arabic-font" { ArabicFontRow(info: info) } else { row }
+  }
+  var row: some View {
     VStack(alignment: .leading, spacing: 4) {
       HStack(alignment: .firstTextBaseline) {
         Text(info.name).fontWeight(.semibold)
@@ -243,5 +249,89 @@ struct ComponentsSheet: View {
       }.padding(16)
     }
     .frame(width: 640, height: 720)
+  }
+}
+
+
+/// The Arabic font: Amiri is built in; Shaikh Hamdullah Mushaf comes from its publisher (Get font…, the link is in
+/// downloads.json) or from a file the user has (Add font file…), into Application Support/<id>/fonts. A copy installed
+/// with Font Book is found too. Checks and copying: components.py fetch-font / add-font.
+struct ArabicFontRow: View {
+  @ObservedObject var c = Components.shared
+  let info: ComponentInfo
+  @State private var busy = false
+  @State private var message = ""
+  @State private var page = ""
+  var body: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      HStack(alignment: .firstTextBaseline) {
+        Text(info.name).fontWeight(.semibold)
+        if let p = c.paths[info.id] {
+          Label(L("Found"), systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.callout)
+          Text(p).font(.system(size: 11)).foregroundStyle(Color.brown).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+        } else if c.loaded {
+          Label(L("Amiri in use (built in)"), systemImage: "textformat").foregroundStyle(.secondary).font(.callout)
+        }
+        Spacer()
+        if busy { ProgressView().controlSize(.small) }
+        Button(L("Get font…")) { getFont() }.disabled(busy).help(L("Downloads the font from its publisher after showing its license line"))
+        Button(L("Add font file…")) { addFile() }.disabled(busy).help(L("Uses a .ttf, .otf or .woff2 file you already have"))
+      }
+      Text(c.paths[info.id] == nil ? info.purpose : LF("Shaikh Hamdullah Mushaf found at %@", c.paths[info.id]!))
+        .font(.callout).fixedSize(horizontal: false, vertical: true)
+      if !message.isEmpty { Warn(message) }
+      if !page.isEmpty, let u = URL(string: page) { Link(L("Open the publisher's page…"), destination: u).font(.callout) }
+    }
+  }
+
+  private func events(_ args: [String]) -> [[String: Any]] {
+    let d = c.python(args)
+    return String(decoding: d, as: UTF8.self).split(separator: "\n")
+      .compactMap { (try? JSONSerialization.jsonObject(with: Data($0.utf8))) as? [String: Any] }
+  }
+
+  func getFont() {
+    busy = true; message = ""; page = ""
+    DispatchQueue.global().async {
+      let e = self.events(["fetch-font"]).last ?? [:]
+      DispatchQueue.main.async {
+        self.busy = false
+        guard e["event"] as? String == "license", let tmp = e["path"] as? String else {
+          self.message = L("Download failed – Amiri stays in use; you can add the font file later here")
+          self.page = e["page"] as? String ?? ""
+          return
+        }
+        let a = NSAlert()
+        a.messageText = L("Save Shaikh Hamdullah Mushaf?")
+        a.informativeText = LF("From: %@\nLicense: %@\n\nFor your own use in reading files; it is not passed on.",
+                               e["publisher"] as? String ?? "", (e["license"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? L("none given"))
+        a.addButton(withTitle: L("Save")); a.addButton(withTitle: L("Cancel"))
+        if a.runModal() == .alertFirstButtonReturn { self.add(tmp, confirmed: true) }
+        try? FileManager.default.trashItem(at: URL(fileURLWithPath: (tmp as NSString).deletingLastPathComponent), resultingItemURL: nil)
+      }
+    }
+  }
+
+  func addFile() {
+    let p = NSOpenPanel(); p.allowedContentTypes = [.font]; p.allowsMultipleSelection = false
+    p.message = L("Choose the Shaikh Hamdullah Mushaf font file (.ttf, .otf or .woff2)")
+    guard p.runModal() == .OK, let u = p.url else { return }
+    add(u.path, confirmed: false)
+  }
+
+  /// add-font: copies a checked font; another family name is asked first
+  func add(_ path: String, confirmed: Bool) {
+    message = ""
+    let e = events(["add-font", path] + (confirmed ? ["--confirm"] : [])).last ?? [:]
+    switch e["event"] as? String {
+    case "done": c.refresh()
+    case "confirm":
+      let a = NSAlert()
+      a.messageText = L("Use this font for Arabic?")
+      a.informativeText = LF("Its family name is \"%@\", not Shaikh Hamdullah Mushaf.", (e["family"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? L("unknown"))
+      a.addButton(withTitle: L("Use It")); a.addButton(withTitle: L("Cancel"))
+      if a.runModal() == .alertFirstButtonReturn { add(path, confirmed: true) }
+    default: message = LF("The font could not be added: %@", e["detail"] as? String ?? "")
+    }
   }
 }

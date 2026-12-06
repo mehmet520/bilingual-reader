@@ -360,6 +360,8 @@ def status(name, host=""):
             return {"state": "missing", "detail": ""}
         cmd = [path] + args
         env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + env.get("PATH", "/usr/bin:/bin")
+        if name == "codex":
+            env["CODEX_HOME"] = codex_home()[0]                # the same login the engine uses
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=25, env=env, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
@@ -370,12 +372,51 @@ def status(name, host=""):
     return {"state": state, "detail": detail}
 
 
+CODEX_INSTRUCTIONS = ("You are a translation engine inside a reading app. Translate exactly what the user message asks and "
+                      "reply only with the JSON it asks for. Never run commands, read files or use tools.")
+# Codex's own agent context is left out: its base instructions (replaced by CODEX_INSTRUCTIONS), skills, permissions,
+# apps, environment and collaboration texts, plugins and sub-agents. Measured with codex-cli 0.172.0, one sentence:
+# 36,571 input tokens / 5.6 s per turn with everything, 8,861 / 3.4 s without. resume needs every flag again.
+CODEX_FLAGS = ["-c", "skills.include_instructions=false", "-c", "include_permissions_instructions=false",
+               "-c", "include_apps_instructions=false", "-c", "include_environment_context=false",
+               "-c", "include_collaboration_mode_instructions=false", "-c", "project_doc_max_bytes=0",
+               "--disable", "plugins", "--disable", "apps", "--disable", "multi_agent"]
+
+
+def codex_home():
+    """The app's own CODEX_HOME: the user's global ~/.codex/AGENTS.md (personal rules) would otherwise go with every
+    translation; no setting turns it off, only another CODEX_HOME. It holds the short instruction file, the sessions of
+    our documents and auth.json as a symlink to the user's login. Codex may replace auth.json with a file when it
+    refreshes the token: a newer file is copied back to the user's login, then the symlink is made again."""
+    import app_paths
+    real_home = os.environ.get("OKUMA_REAL_CODEX_HOME") or os.path.expanduser("~/.codex")
+    real = os.path.join(real_home, "auth.json")
+    home = os.environ.get("OKUMA_CODEX_HOME") or os.path.join(
+        os.path.expanduser("~/Library/Application Support"), app_paths.APP_ID, "codex-home")
+    os.makedirs(home, exist_ok=True)
+    ours = os.path.join(home, "auth.json")
+    if os.path.isfile(ours) and not os.path.islink(ours):
+        if not os.path.exists(real) or os.path.getmtime(ours) > os.path.getmtime(real):
+            tmp = real + ".bilingual-reader.tmp"
+            shutil.copy2(ours, tmp); os.replace(tmp, real)
+        os.remove(ours)
+    if os.path.islink(ours) and os.readlink(ours) != real:
+        os.remove(ours)
+    if not os.path.lexists(ours) and os.path.exists(real):
+        os.symlink(real, ours)
+    instr = os.path.join(home, "translation-instructions.md")
+    if not os.path.exists(instr) or open(instr, encoding="utf-8").read() != CODEX_INSTRUCTIONS:
+        with open(instr, "w", encoding="utf-8") as f:
+            f.write(CODEX_INSTRUCTIONS)
+    return home, instr
+
+
 class Codex:
     """`codex exec` with the user's ChatGPT login (no API key). One Codex session per document: the first batch starts
     it (`codex exec --json`, the id comes in thread.started), later batches continue it (`codex exec resume <id>`), so
-    earlier sentences stay in context. The prompt goes in on stdin ("-"). Measured: 4-6 s per call; every call carries
-    Codex's own agent prompt (about 36,000 input tokens, partly cached), hence large batches. Runs on this Mac or over
-    SSH (OKUMA_CODEX_HOST)."""
+    earlier sentences stay in context. The prompt goes in on stdin ("-"). On this Mac it runs in the app's own
+    CODEX_HOME with a short instruction file and without Codex's agent context (CODEX_FLAGS, codex_home). Over SSH
+    (OKUMA_CODEX_HOST) the same flags go along; the other computer's CODEX_HOME stays."""
     name = "codex"
     batch = 60
 
@@ -385,12 +426,13 @@ class Codex:
         self.timeout = timeout
         self.thread, self.lang_pair, self.cwd = None, None, None
 
-    def _cmd(self):
+    def _cmd(self, instr):
+        flags = (["-c", f"model_instructions_file={instr}"] if instr else []) + CODEX_FLAGS
         if self.thread:
-            args = ["exec", "resume", "--skip-git-repo-check", "--json", self.thread, "-"]
+            args = ["exec", "resume", "--skip-git-repo-check", "--json"] + flags + [self.thread, "-"]
         else:
-            args = ["exec", "--skip-git-repo-check", "--sandbox", "read-only", "--color", "never", "--json",
-                    "-c", "project_doc_max_bytes=0"] + (["-m", self.model] if self.model else []) + ["-"]
+            args = ["exec", "--skip-git-repo-check", "--sandbox", "read-only", "--color", "never", "--json"] + flags \
+                + (["-m", self.model] if self.model else []) + ["-"]
         if self.host:
             return SSH + [self.host, f'cd "$(mktemp -d)" && {REMOTE_PATH}; codex ' + " ".join(shlex.quote(a) for a in args)], None
         path = cli_path("codex")
@@ -401,13 +443,19 @@ class Codex:
         return [path] + args, self.cwd
 
     def _ask(self, text):
-        cmd, cwd = self._cmd()
         env = dict(os.environ)
         env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + env.get("PATH", "/usr/bin:/bin")
+        instr = None
+        if not self.host:
+            env["CODEX_HOME"], instr = codex_home()
+        cmd, cwd = self._cmd(instr)
         try:
             r = subprocess.run(cmd, input=text, capture_output=True, text=True, timeout=self.timeout, cwd=cwd, env=env)
         except subprocess.TimeoutExpired:
             raise EngineError("Codex did not answer in time", "timeout")
+        finally:
+            if not self.host:
+                codex_home()                                   # a token refresh may have replaced the symlink
         reply, failure = None, ""
         for line in r.stdout.splitlines():
             try:

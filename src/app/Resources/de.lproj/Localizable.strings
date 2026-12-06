@@ -270,3 +270,25 @@
 "⚠ Not reachable (network)." = "⚠ Nicht erreichbar (Netzwerk).";
 "⚠ The key was refused. Save the right key." = "⚠ Der Schlüssel wurde abgelehnt. Speichere den richtigen.";
 "✓ Works: %@ answered" = "✓ Funktioniert: %@ hat geantwortet";
+
+/* Arabic font */
+"Add font file…" = "Schriftdatei hinzufügen …";
+"Amiri in use (built in)" = "Amiri wird verwendet (eingebaut)";
+"Arabic font (Shaikh Hamdullah Mushaf)" = "Arabische Schrift (Shaikh Hamdullah Mushaf)";
+"Cancel" = "Abbrechen";
+"Choose the Shaikh Hamdullah Mushaf font file (.ttf, .otf or .woff2)" = "Wähle die Schriftdatei Shaikh Hamdullah Mushaf (.ttf, .otf oder .woff2)";
+"Download failed – Amiri stays in use; you can add the font file later here" = "Download fehlgeschlagen – Amiri bleibt in Gebrauch; du kannst die Schriftdatei später hier hinzufügen";
+"Downloads the font from its publisher after showing its license line" = "Lädt die Schrift vom Herausgeber, nachdem ihre Lizenzzeile angezeigt wurde";
+"Get font…" = "Schrift holen …";
+"Open the publisher's page…" = "Seite des Herausgebers öffnen …";
+"Save Shaikh Hamdullah Mushaf?" = "Shaikh Hamdullah Mushaf sichern?";
+"Shaikh Hamdullah Mushaf found at %@" = "Shaikh Hamdullah Mushaf gefunden: %@";
+"The font could not be added: %@" = "Die Schrift konnte nicht hinzugefügt werden: %@";
+"The mushaf script for Arabic text in reading files. You download it from its publisher for your own use; the app carries Amiri." = "Die Mushaf-Schrift für arabischen Text in Lesedateien. Du lädst sie für deinen eigenen Gebrauch vom Herausgeber; die App bringt Amiri mit.";
+"Use It" = "Verwenden";
+"Use this font for Arabic?" = "Diese Schrift für Arabisch verwenden?";
+"Uses a .ttf, .otf or .woff2 file you already have" = "Verwendet eine vorhandene .ttf-, .otf- oder .woff2-Datei";
+"none given" = "keine angegeben";
+"unknown" = "unbekannt";
+"From: %@\nLicense: %@\n\nFor your own use in reading files; it is not passed on." = "Von: %@\nLizenz: %@\n\nFür deinen eigenen Gebrauch in Lesedateien; sie wird nicht weitergegeben.";
+"Its family name is \"%@\", not Shaikh Hamdullah Mushaf." = "Ihr Familienname ist \"%@\", nicht Shaikh Hamdullah Mushaf.";

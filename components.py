@@ -2,6 +2,8 @@
 """components.py - status and installation of the external components the worker needs (the Components window uses it).
 
   components.py status            -> JSON {component: path or null, "homebrew": path or null}
+  components.py fetch-font        -> the Arabic font from its publisher into a temporary file: {"event": "license", ...}
+  components.py add-font FILE [--confirm]   -> copies a font into the app's fonts folder ({"event": "confirm"} asks first)
   components.py install NAME      -> NDJSON lines: {"event": "progress", "detail": ...}, then {"event": "done", "path": ...}
                                      or {"event": "opened", "url": ...} (Homebrew's installer) or {"event": "error", ...}
 
@@ -109,7 +111,60 @@ def install_poppler():
     sys.exit(0)
 
 
+def font_check(path):
+    """{"family", "arabic", "license", "format"} of a font file; raises ValueError when it is not a font"""
+    sys.path.insert(0, P.READER)
+    import font_info
+    i = font_info.info(path)
+    return {"family": i["family"], "arabic": font_info.arabic_count(i["chars"]), "license": i["license"], "format": i["format"]}
+
+
+def fetch_font():
+    """Downloads the Arabic font from the publisher's link (downloads.json) into a temporary file and checks it; the
+    window shows the license line and saves it with add-font. On any failure: an error with the publisher's page."""
+    d = json.load(open(os.path.join(P.HERE, "downloads.json"), encoding="utf-8"))["arabic-font"]
+    tmp = os.path.join(tempfile.mkdtemp(prefix="arabic-font-"), d["file"])
+    try:
+        say("progress", detail=d["file"])
+        with urllib.request.urlopen(urllib.request.Request(d["url"], headers=UA), timeout=60) as r, open(tmp, "wb") as f:
+            f.write(r.read(5 << 20))
+        c = font_check(tmp)
+        if c["family"] != d["family"] or not c["arabic"]:
+            raise ValueError("the file is not %s (%s)" % (d["family"], c["family"]))
+    except Exception as e:
+        say("error", detail=str(e)[:200], page=d["page"])
+        return 1
+    say("license", path=tmp, license=c["license"] or "", publisher=d["publisher"], url=d["url"])
+    return 0
+
+
+def add_font(path, confirmed):
+    """Copies a font file into the app's fonts folder (the one in use is replaced). It must have Arabic letters; another
+    family name, or a WOFF2 whose name can't be read, needs confirmed=True (the window asks)."""
+    try:
+        c = font_check(path)
+    except (OSError, ValueError) as e:
+        say("error", detail=str(e)[:200]); return 1
+    if c["format"] != "woff2" and not c["arabic"]:
+        say("error", detail="this font has no Arabic letters"); return 1
+    if c["family"] != "Shaikh Hamdullah Mushaf" and not confirmed:
+        say("confirm", family=c["family"] or "", arabic=c["arabic"]); return 0
+    os.makedirs(P.FONTS, exist_ok=True)
+    for f in os.listdir(P.FONTS):                         # one font in use
+        if f.lower().endswith(P.FONT_EXTS) or f.endswith(".chars.txt"):
+            subprocess.run(["/usr/bin/trash", os.path.join(P.FONTS, f)], capture_output=True)
+    dest = os.path.join(P.FONTS, os.path.basename(path))
+    shutil.copyfile(path, dest)                          # contents only: a system font carries flags copy2 may not set
+    os.chmod(dest, 0o644)
+    say("done", path=dest)
+    return 0
+
+
 def main(argv):
+    if argv[:1] == ["fetch-font"]:
+        return fetch_font()
+    if len(argv) >= 2 and argv[0] == "add-font":
+        return add_font(argv[1], "--confirm" in argv)
     if argv[:1] == ["status"]:
         out = {c: P.path_of(c) for c in P.COMPONENTS}
         out["homebrew"] = P.program("brew")

@@ -58,7 +58,9 @@ struct MainView: View {
       case .done, .failed, .stopped: ResultPane(m: m, w: w, rerun: run)
       }
     }
-    .frame(minWidth: 620, idealWidth: 720, minHeight: 520)
+    // Tall enough for the whole form at the default text size, audio rows included (measured with
+    // RENDER_MEASURE=1 bash tests/render.sh: content to 551 pt, the bottom bar 60 pt); a saved smaller size grows to it
+    .frame(minWidth: 620, idealWidth: 720, minHeight: 640, idealHeight: 760)
     .toolbar {
       ToolbarItemGroup(placement: .primaryAction) {
         Button { showInfo.toggle() } label: { Image(systemName: "info.circle") }

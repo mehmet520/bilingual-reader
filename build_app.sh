@@ -7,7 +7,9 @@
 # The app carries its worker, so it runs on a Mac without ~/Agent-Works, ~/.agent-skills or Homebrew Python:
 #   Contents/Resources/python   Python from python-build-standalone (no IDLE, Tk, ensurepip; pip stays for edge-tts, yt-dlp)
 #   Contents/Resources/scripts  make_reader.py and its modules, bin/apple-text, bin/ocr (icerik-cikarma skill),
-#                               bilingual-reader/scripts (the skill's page scripts and fonts)
+#                               bilingual-reader/scripts (the skill's page scripts and the Amiri font)
+# The two skills come from vendor/ (part of the repository, so it builds anywhere). On the development Mac vendor/ is
+# refreshed from ~/.agent-skills first; elsewhere it is used as it is.
 # pandoc, Poppler, yt-dlp, edge-tts, Node.js and the browser stay outside: components.py finds them or installs them into
 # ~/Library/Application Support/io.github.mehmet520.bilingual-reader/tools when the user agrees (Components).
 set -euo pipefail
@@ -37,11 +39,22 @@ for x in idlelib tkinter ensurepip turtledemo __phello__ pydoc_data; do /bin/rm 
   "$R/python/include" "$R/python/share" "$R/python/bin"/idle* "$R/python/bin"/pydoc*
 
 # Worker scripts, helpers and the bilingual-reader skill
-S="$R/scripts"; SK="$HOME/.agent-skills"; mkdir -p "$S/bin"
-cp "$K"/{make_reader,app_paths,components,translate_doc,translate_engines,punctuate,youtube_source,voice_catalog}.py "$K/messages.json" "$K/api_presets.json" "$S/"
+S="$R/scripts"; SK="$HOME/.agent-skills"; V="$K/vendor"; mkdir -p "$S/bin" "$K/bin"
+# What the app takes from the bilingual-reader skill: not the term tools, tests, from_html.py (agents only) or the
+# Shaikh Hamdullah Mushaf font (its license allows no redistribution; the user adds it in Components)
+if [ -d "$SK/bilingual-reader/scripts" ] && [ -f "$SK/icerik-cikarma/scripts/ocr.swift" ]; then
+  mkdir -p "$V/bilingual-reader/scripts" "$V/icerik-cikarma"
+  /usr/bin/rsync -a --delete --exclude terms --exclude __pycache__ --exclude 'test_*' --exclude from_html.py \
+    --exclude 'shaikh-hamdullah-mushaf*' --exclude 'Shaikh-Hamdullah-Mushaf*' "$SK/bilingual-reader/scripts/" "$V/bilingual-reader/scripts/"
+  cp "$SK/icerik-cikarma/scripts/ocr.swift" "$V/icerik-cikarma/ocr.swift"
+fi
+cp "$K"/{make_reader,app_paths,components,translate_doc,translate_engines,punctuate,youtube_source,voice_catalog}.py \
+  "$K/messages.json" "$K/api_presets.json" "$K/downloads.json" "$S/"
 [ "$K/bin/apple-text" -nt "$K/apple_text.swift" ] || /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK" -o "$K/bin/apple-text" "$K/apple_text.swift"
-cp "$K/bin/apple-text" "$SK/icerik-cikarma/scripts/ocr" "$S/bin/"
-/usr/bin/rsync -a --exclude terms --exclude __pycache__ --exclude 'test_*' "$SK/bilingual-reader/scripts/" "$S/bilingual-reader/scripts/"
+[ "$K/bin/ocr" -nt "$V/icerik-cikarma/ocr.swift" ] || /usr/bin/swiftc -O -parse-as-library -target arm64-apple-macos26.0 -sdk "$SDK" -o "$K/bin/ocr" "$V/icerik-cikarma/ocr.swift"
+cp "$K/bin/apple-text" "$K/bin/ocr" "$S/bin/"
+cp "$K/THIRD_PARTY_LICENSES" "$R/"
+/usr/bin/rsync -a --exclude __pycache__ "$V/bilingual-reader/scripts/" "$S/bilingual-reader/scripts/"
 # .pyc made now: the app never writes __pycache__ into itself (that would break its signature)
 "$R/python/bin/python3" -m compileall -q "$S" >/dev/null
 cat > "$T/Contents/Info.plist" <<PL

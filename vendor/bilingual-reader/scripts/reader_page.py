@@ -1,0 +1,1621 @@
+# HTML reading file: the shared look (CSS, JS, page frame) and Markdown block parsing.
+# Used by build_reader.py (any text) and by the collection builder; both share the same interface.
+# Interface decisions: the skill's README.
+import base64, html, json, os, pathlib, re
+
+HERE = pathlib.Path(__file__).resolve().parent
+
+LANG_NAME = {"en": "English", "tr": "Türkçe", "de": "Deutsch", "es": "Español", "nl": "Nederlands", "ar": "العربية"}
+# The page's languages come from the translations that exist: Spanish or Dutch may replace or join German.
+# Term equivalents only in en/de/tr (glossary.tsv); es/nl texts get translations only.
+DEFAULT_LANGS = ("en", "de", "tr")
+# Language keys: T, D, E; Spanish I, Dutch L; the digits follow the menu order in every language
+KEY_OF = {"tr": "T", "de": "D", "en": "E", "es": "I", "nl": "L", "ar": "B"}
+# Novelty voices (macOS/iOS): used neither in recordings (reader_audio.py) nor in the page's voice list
+NOVELTY = {"Albert", "Bad News", "Bahh", "Bells", "Boing", "Bubbles", "Cellos", "Wobble", "Fred", "Good News", "Jester",
+           "Junior", "Kathy", "Organ", "Superstar", "Ralph", "Trinoids", "Whisper", "Zarvox"}
+GL = re.compile(r"\{\{((?:en|tr|de):[^{}|]+(?:\|(?:en|tr|de):[^{}|]+)*)\}\}")
+
+
+def glosses(s):
+    """{{en:state|de:Zustand}} -> (state – Zustand); each language in its own colour, italic (the text is already HTML-escaped)."""
+    def one(m):
+        parts = [x.split(":", 1) for x in m.group(1).split("|")]
+        title = " – ".join(LANG_NAME[k] for k, _ in parts)
+        inner = " – ".join(f'<span lang="{k}">{v}</span>' for k, v in parts)
+        return f'<span class="gl" title="{title}">({inner})</span>'
+    return GL.sub(one, s)
+
+
+# Italic: *x* and _x_; outside tags and code (an _ in a link target must not break)
+ITALIC = (re.compile(r"(?<![*\w])\*(?![\s*])([^*\n]+?)(?<![\s*])\*(?![*\w])"), re.compile(r"(?<![\w_])_(?![\s_])([^_\n]+?)(?<![\s_])_(?![\w_])"))
+
+
+# Quran verse: [surah:verse] or [surah:first-last] at the start of a paragraph is not shown;
+# it becomes <p data-ayah>; that paragraph is not split into sentences and its audio uses the reciter's verse recordings (reader_audio.quran_fetch).
+_AY = r"\d{1,3}:\d{1,3}(?:-\d{1,3}|:\d{1,3}-\d{0,3})?"
+AYAH = re.compile(rf"^\[({_AY}(?:,{_AY})*)\](?!\()\s*")
+
+
+def _italic(s):
+    parts = re.split(r"(<code>.*?</code>|<[^>]+>)", s)
+    return "".join(x if i % 2 else ITALIC[1].sub(r"<em>\1</em>", ITALIC[0].sub(r"<em>\1</em>", x)) for i, x in enumerate(parts))
+
+
+def inline(s):
+    s = glosses(html.escape(s, quote=False))
+    s = re.sub(r"`([^`]+)`", r"<code>\1</code>", s)
+    s = re.sub(r"\*\*\s*(.+?)\s*\*\*", r"<strong>\1</strong>", s)
+    s = re.sub(r"\[görsel: (\S+)\]", r'<a href="\1" target="_blank" rel="noopener">[image]</a>', s)
+    s = re.sub(r"\[([^\]]+)\]\((\S+?)\)", r'<a href="\2" target="_blank" rel="noopener">\1</a>', s)
+    # Line break (blocks_of: a line ending with "\"); a space stays so the browser's sentence splitter sees separate lines
+    s = re.sub("[\u2460-\u2473]", lambda m: f'<span class="cn" data-n="{ord(m.group()) - 0x245F}">{m.group()}</span>', s)
+    return _italic(s).replace("\n", " <br>")
+
+
+_inline = inline
+
+
+def blocks_of(text):
+    """Splits the reading text into blocks: heading, paragraph, list line, code. Translations use the same blocks."""
+    # in dump.py output links are broken over lines: "[\nName\n](url)" -> "[Name](url)"
+    text = re.sub(r"\[\s*\n(.*?)\n\s*\]\(", lambda m: "[" + m.group(1).strip() + "](", text, flags=re.S)
+    out, para, code, list_no = [], [], None, 0
+
+    def flush():
+        nonlocal para
+        if para:
+            out.append({"t": "p", "s": "".join(x if x.endswith("\n") else x + " " for x in para).rstrip(" \n")})
+            para = []
+
+    # Numbered list: at least two consecutive lines "1. ", "2. " ... (no blank line, each number one higher);
+    # a lone line "1. Weltkrieg ..." stays a paragraph
+    lines = text.splitlines()
+    num = [re.match(r"^(\d{1,3})[.)]\s+(.*)", ln.strip()) for ln in lines]
+    oli = set()
+    for i in range(len(lines) - 1):
+        if num[i] and num[i + 1] and int(num[i + 1].group(1)) == int(num[i].group(1)) + 1:
+            oli.update((i, i + 1))
+    in_list = False
+    for li_i, line in enumerate(lines):
+        if code is not None:
+            if line.strip() == "```":
+                out.append({"t": "pre", "s": "\n".join(code).strip("\n")})
+                code = None
+            else:
+                code.append(line)
+            continue
+        s = line.strip()
+        if s == "```":
+            flush(); in_list = False; code = []
+        elif m := re.match(r"^(#{1,6})\s+(.*)", s):
+            flush(); in_list = False
+            out.append({"t": "h", "lvl": min(len(m.group(1)) + 2, 6), "s": m.group(2)})
+        elif li_i in oli:
+            flush()
+            if not in_list or not (out and out[-1].get("ol")):
+                list_no += 1; in_list = True
+            out.append({"t": "li", "list": list_no, "ol": True, "n": int(num[li_i].group(1)), "s": num[li_i].group(2)})
+        elif s.startswith("- "):
+            flush()
+            if not in_list or (out and out[-1].get("ol")):
+                list_no += 1; in_list = True
+            out.append({"t": "li", "list": list_no, "s": s[2:]})
+        elif s.startswith(">"):
+            # Quote: consecutive "> " lines form one box; <blockquote> on the page, a plain paragraph when read aloud
+            flush(); in_list = False
+            q = s[1:].strip()
+            if out and out[-1]["t"] == "q" and li_i and lines[li_i - 1].strip().startswith(">"):
+                out[-1]["s"] += " " + q
+            else:
+                out.append({"t": "q", "s": q})
+        elif s in ("-", ""):
+            flush()
+            if s == "":
+                in_list = False
+        else:
+            if in_list and out and out[-1]["t"] == "li":
+                out[-1]["s"] += " " + s
+            else:
+                # Line break: a line ending with "\" continues on the next line (Markdown's hard line break)
+                para.append(s[:-1].rstrip() + "\n" if s.endswith("\\") else s)
+    flush()
+    return [b for b in out if b["s"].strip()]
+
+
+AR_LETTERS = "\u0600-\u06FF\u0750-\u077F\u0870-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF"
+AR_RUN = re.compile(f"[{AR_LETTERS}]+(?:[ \u00A0]+[{AR_LETTERS}]+)*")
+
+
+def _ar_runs(h):
+    """In a non-Arabic block an Arabic-script run is in its own language: <span lang="ar" dir="rtl">. Runs of 4 words or more
+    get their own line (class arl): an eye reading left to right should not jump to the end of an Arabic sentence mid-line."""
+    def wrap(m):
+        ln = ' class="arl"' if len(m.group().split()) >= 4 else ""
+        return f'<span lang="ar" dir="rtl"{ln}>{m.group()}</span>'
+    parts = re.split(r"(<[^>]+>)", h)
+    return "".join(x if i % 2 else AR_RUN.sub(wrap, x) for i, x in enumerate(parts))
+
+
+def _own_sents(h, sents):
+    """A sentence in another language inside a paragraph (meta.json block_langs "s"): <span lang="de" class="ol">, italic."""
+    for s, l in sents or []:
+        k = inline(s)
+        if k and k in h:
+            h = h.replace(k, f'<span lang="{l}" class="ol">{k}</span>', 1)
+    return h
+
+
+def render_blocks(blocks, texts, skip=None, langs=None, lang=None):
+    """texts[i] is the text shown for blocks[i] (the original or its translation). Every block is numbered with data-p.
+    lang: the tab's language; if given, Arabic-script runs in non-Arabic blocks are marked.
+    langs: in the source tab meta.json block_langs["<section>-<text>"]: {"<block>": {"l": block language, "s": [[sentence, lang]]}}."""
+    out, open_list = [], None
+    for i, (b, t) in enumerate(zip(blocks, texts)):
+        if skip and skip.match(b["s"]):
+            continue
+        own = (langs or {}).get(str(i), {})
+        la = f' lang="{own["l"]}"' if own.get("l") else ""
+
+        def inline(t, own=own):           # this block's inline marks (sentence language, Arabic runs)
+            h = _own_sents(_inline(t), own.get("s"))
+            return _ar_runs(h) if lang and (own.get("l") or lang) != "ar" else h
+        if b["t"] == "li":
+            if open_list != b["list"]:
+                if open_list is not None:
+                    out.append(f"</{tag}>")
+                tag = "ol" if b.get("ol") else "ul"
+                out.append(f'<ol start="{b["n"]}">' if tag == "ol" and b["n"] != 1 else f"<{tag}>"); open_list = b["list"]
+            val = f' value="{b["n"]}"' if b.get("ol") else ""
+            out.append(f'<li data-p="{i}"{val}{la}>{inline(t)}</li>')
+            continue
+        if open_list is not None:
+            out.append(f"</{tag}>"); open_list = None
+        if b["t"] == "pre":
+            out.append(f'<pre data-p="{i}"><code>{html.escape(b["s"])}</code></pre>')
+        elif b["t"] == "q":
+            out.append(f'<blockquote><p data-p="{i}"{la}>{inline(t)}</p></blockquote>')
+        elif b["t"] == "h" or re.fullmatch(r"\*\*[^*]{1,80}\*\*", b["s"].strip()):
+            # Headings inside a text are h4-h6 (h3 is the article title); a paragraph that is only one bold line counts as a heading
+            lvl = max(b.get("lvl", 4), 4)
+            out.append(f'<h{lvl} class="sub" data-p="{i}"{la}>{inline(t).replace("<strong>", "").replace("</strong>", "")}</h{lvl}>')
+        else:
+            m = AYAH.match(t)
+            ay = f' data-ayah="{m.group(1)}"' if m else ""
+            out.append(f'<p data-p="{i}"{ay}{la}>{inline(t[m.end():] if m else t)}</p>')
+    if open_list is not None:
+        out.append(f"</{tag}>")
+    return "\n".join(out)
+
+
+def paragraphs(parts):
+    return "\n".join(f'<p data-p="{i}">' + glosses(html.escape(p)) + "</p>" for i, p in enumerate(parts))
+
+
+
+CSS = """
+/* Quote box: the border on the side where the text starts (right in Arabic) */
+.v blockquote{margin:.9em 0;padding:.45em .9em;background:var(--side);border-inline-start:3px solid var(--accent);border-radius:4px}
+.v blockquote p{margin:0}
+/* Side by side alignment: Arabic text is 1.3 times larger, so gaps between blocks given in em grew too and
+   added up to ~5 px per paragraph (in a long document all 962 pairs shifted, up to 611 px). The gap is tied to the base text size and line height
+   (main p: 1em x --ls); tied to the text size alone it still shifted with a line height above 1 */
+.v[lang="ar"] p{margin-block:calc(var(--fs,17px)*var(--ls,1))}.v[lang="ar"] ul,.v[lang="ar"] ol{margin-block:var(--fs,17px)}.v[lang="ar"] li{margin-block:calc(.2*var(--fs,17px)*var(--ls,1))}
+article.sbs>.v:not([lang="ar"]) [data-p]{padding-top:var(--bt,0px)}
+.v .ln>.s{display:block}.v .ln>.s>br{display:none}
+.v[lang="ar"] blockquote{margin-block:calc(.9*var(--fs,17px));padding-block:calc(.45*var(--fs,17px))}.v[lang="ar"] blockquote p{margin:0}
+/* Circled number (①-⑳): the character stays in the text (copying, translating back), its look is drawn per language; circle --c, digit --d
+   (multiples of the text size): in Arabic a smaller circle and a slightly smaller digit; in Turkish both slightly larger */
+.cn{position:relative;-webkit-text-fill-color:transparent;--c:1.15;--d:.72;margin-inline:.08em .14em}
+[lang="ar"] .cn{--c:.85;--d:.5}
+.cn::before{content:attr(data-n);-webkit-text-fill-color:currentColor;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:calc(var(--d)*1em);width:calc(var(--c)/var(--d)*1em);height:calc(var(--c)/var(--d)*1em);box-sizing:border-box;border:calc(.07em/var(--d)) solid currentColor;border-radius:50%;display:flex;align-items:center;justify-content:center;line-height:1;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;direction:ltr}
+/* One-language file: no second language, layout, language buttons, ⇄ or Both languages */
+body.one-lang :is(#twobox,#pOther,.tabs,.tabs2),body.one-lang label:has(#pBoth){display:none}
+/* Themes: Appearance Light / Dark / System; each appearance remembers its own theme
+   (default light classic, dark night). The menu shows the current appearance's themes as "Aa" tiles. Layers:
+   bg page, side panel and button fill, code group box; line decorative divider (~2.5:1), outline control border (>= 4.5:1 on the group box),
+   accent highlight (>= 5:1 on the background). Background and text of Apple Books Calm/Paper/Focus/Quiet are measured on a device. */
+:root{--c0:#c6e6e1;--c1:#f5cba3;--c2:#d9f2df;--c3:#ffcccc;--c4:#cceeff;--c5:#e5d8bd;--c6:#cdebc6;--c7:#fce1e8;--c8:#c6dbe6;--c9:#fde3cc;--c10:#ccddaa;--c11:#fbe4f8;--g-en:#7b4fb3;--g-de:#9a5b00;--g-tr:#a23b52;--hl:#f4ce14;--bg:#fbfaf7;--fg:#1e1f1c;--muted:#5f615a;--side:#efece4;--code:#e2ded2;--line:#a89f89;--outline:#656258;--accent:#495e57;--link:#1a56db;color-scheme:light}
+:root[data-theme="light"]{--bg:#fcfcfa;--fg:#1c1f1e;--muted:#56605b;--side:#e9efed;--code:#d8e3de;--line:#91a69e;--outline:#5b6662;--accent:#0f766e;--link:#1d4ed8;}
+:root[data-theme="sepia"]{--bg:#f8f1e3;--fg:#3f3224;--muted:#6b5b45;--side:#efe3cb;--code:#e5d5b5;--line:#b2965f;--outline:#6b5b42;--accent:#8a5a2b;--link:#1d4ed8;}
+:root[data-theme="green"]{--bg:#d4ecd5;--fg:#1d2b1f;--muted:#43574a;--side:#c1e1c3;--code:#afd6b2;--line:#709c75;--outline:#425c46;--accent:#893f77;--link:#1d4ed8;}
+@media (prefers-color-scheme:dark){:root:not([data-theme]){--c0:#4f5a57;--c1:#5e5143;--c2:#555e56;--c3:#615250;--c4:#515c61;--c5:#59554b;--c6:#515c4e;--c7:#605859;--c8:#4f5659;--c9:#615950;--c10:#515745;--c11:#60595e;--g-en:#c3a3ef;--g-de:#e0b060;--g-tr:#e6909f;--bg:#000000;--fg:#d9d4c7;--muted:#8f8a80;--side:#131313;--code:#202020;--line:#4e4e4e;--outline:#878787;--accent:#6b7e91;--link:#9ec5ff;color-scheme:dark}}
+:root:is([data-theme="dark"],[data-theme="calm"],[data-theme="paper"],[data-theme="focus"],[data-theme="quiet"],[data-theme="night"]){--c0:#4f5a57;--c1:#5e5143;--c2:#555e56;--c3:#615250;--c4:#515c61;--c5:#59554b;--c6:#515c4e;--c7:#605859;--c8:#4f5659;--c9:#615950;--c10:#515745;--c11:#60595e;--g-en:#c3a3ef;--g-de:#e0b060;--g-tr:#e6909f;color-scheme:dark}
+:root[data-theme="dark"]{--bg:#14181a;--fg:#e7ebe9;--muted:#9aa6a2;--side:#1e2427;--code:#262e31;--line:#4b5b62;--outline:#8497a0;--accent:#31a798;--link:#8ab4ff;}
+:root[data-theme="calm"]{--gearfg:#ffffff;--bg:#423b31;--fg:#f9ecdc;--muted:#cdc5bb;--side:#4a4337;--code:#544b3e;--line:#857763;--outline:#c4bcb0;--accent:#eab7a5;--link:#9ec5ff;}
+:root[data-theme="paper"]{--bg:#1c1c1e;--fg:#f2f2f0;--muted:#a0a0a5;--side:#272729;--code:#303033;--line:#5b5b61;--outline:#98989e;--accent:#749cd0;--link:#9ec5ff;}
+:root[data-theme="focus"]{--bg:#18160d;--fg:#fff9ec;--muted:#a8a293;--side:#252214;--code:#2f2c1a;--line:#5f5734;--outline:#a19357;--accent:#bd9636;--link:#9ec5ff;}
+:root[data-theme="quiet"]{--gearfg:#ffffff;--bg:#000000;--fg:#8d8d93;--muted:#8d8d93;--side:#131313;--code:#202020;--line:#4e4e4e;--outline:#888888;--accent:#f5b74e;--link:#8fa8c8;}
+:root[data-theme="night"]{--bg:#000000;--fg:#d9d4c7;--muted:#8f8a80;--side:#131313;--code:#202020;--line:#4e4e4e;--outline:#878787;--accent:#6b7e91;--link:#9ec5ff;}
+*{box-sizing:border-box}
+/* scroll-margin instead of scroll-padding: scroll-padding on html scrolled the page when the list in the top bar got focus */
+section,article{scroll-margin-top:calc(var(--hh,56px) - 12px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:var(--fs,17px)/calc(1.65*var(--ls,1)) -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--bg);border-bottom:1px solid var(--line)}
+/* One line, the common layout: side panel (contents) on the left, file name in the middle, ⋮ settings menu on the right */
+header strong{flex:1 1 0;min-width:0;text-align:center;line-height:1.2;overflow:hidden;overflow-wrap:anywhere}header.multi{padding-top:4px;padding-bottom:4px}
+#navbtn{display:flex;align-items:center;justify-content:center;min-width:48px;min-height:48px;padding:6px}#navbtn svg{display:block;width:26px;height:21px}
+#menubtn{font-size:26px;font-weight:700;line-height:1;min-width:48px;min-height:48px;padding:4px 10px}button#menubtn[aria-expanded="true"]{background:var(--line)}
+#tools{display:none;position:absolute;right:8px;top:calc(100% + 4px);flex-direction:column;align-items:stretch;gap:7px;width:min(360px,calc(100vw - 16px));max-height:calc(100vh - var(--hh,53px) - 16px);overflow:auto;padding:0 12px 12px;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.18);z-index:9}
+body.tools-open #tools{display:flex}
+/* With the player open the menu stays above the player and ends above it: the top bar's layer (5) is put above the player's (8) */
+body.tools-open header{z-index:10}body.player #tools{max-height:calc(100vh - var(--hh,53px) - var(--ph,64px) - 16px)}
+#tools .grp{display:flex;flex-direction:column;gap:7px;padding-top:8px;border-top:1px solid var(--line)}
+label.sel,.row2{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:15px;color:var(--muted)}label.sel select{flex:0 1 62%}
+/* Value box: the unit (px, ×, s) inside the value's box; − / + buttons apart from the value and in the same column on every row */
+.row2 .ctl{display:grid;grid-template-columns:48px 104px 48px;gap:10px;align-items:center}
+.val{display:inline-flex;align-items:center;min-height:48px;padding:0 10px 0 4px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}.val:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+.val input{flex:1 1 auto;width:3em;min-width:0;border:0!important;outline:0;background:transparent!important;color:var(--fg);font:inherit;font-size:16px!important;text-align:right;padding:0 4px!important;min-height:44px!important;box-shadow:none}
+.val .unit{color:var(--muted);font-size:15px;-webkit-user-select:none;user-select:none}#player .val{min-width:5.2em}#player .rate,#player .pg{gap:10px}
+#two[aria-pressed="true"]{background:var(--accent);color:var(--bg);border-color:var(--accent)}#tools .twoon{display:none}body.two #tools .twoon{display:flex}
+#tools button,#tools summary{text-align:left}
+#tools #flagbox .boxb{display:flex;flex-direction:column;gap:7px;padding-top:7px}#flagbox summary::-webkit-details-marker{display:none}#flagbox summary::after{content:" ▸"}#flagbox[open] summary::after{content:" ▾"}
+#tools #pdf .menu{position:static;box-shadow:none;margin:0;padding:6px 0 0;min-width:0;background:transparent;border:0}
+/* Opening group (two languages, PDF): its button and options in one box with its own background */
+#tools .box{display:flex;flex-direction:column;gap:7px;border:1px solid transparent;border-radius:8px}#tools details.box{display:block}
+body.two #twobox,#tools details.box[open]{background:var(--code);border-color:var(--line);padding:8px;box-shadow:0 1px 4px rgba(0,0,0,.12)}#tools .keys{white-space:normal;line-height:1.5}#tools .boxh{font-size:.85em;font-weight:600}
+#tools input[type=search]{width:100%;box-sizing:border-box}
+/* Buttons are not selectable like text: clicking several times selected text and distracted */
+header button,header summary,header label,header .keys,header strong{-webkit-user-select:none;user-select:none}
+header input{padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit;font-size:16px}
+header button,header select{padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--side);color:var(--fg);font:inherit;font-size:14px;cursor:pointer}
+.wrap{display:grid;grid-template-columns:320px minmax(0,1fr)}
+nav{position:sticky;top:var(--hh,53px);height:calc(100vh - var(--hh,53px));overflow:auto;padding:0 12px 96px;background:var(--side);border-right:1px solid var(--line);font-size:17px;line-height:1.35}
+nav ol{list-style:none;margin:0;padding:0}nav li{margin:0}nav .mod>a{display:flex;margin:14px 0 4px;font-weight:700;color:var(--fg)}
+nav a{color:var(--fg);text-decoration:none;display:flex;align-items:center;min-height:48px;padding:10px 10px;border-radius:6px}nav li li+li>a{border-top:1px solid var(--line)}nav a:hover{background:var(--line)}
+nav li.t-ungradedAssignment a,nav li.t-staffGraded a,nav li.t-coach a{color:var(--muted)}
+main{padding:16px 32px 80px;max-width:860px}
+/* Side by side: two languages in two columns, the title and language buttons above both */
+body.sbs main{max-width:1500px}
+article.sbs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:28px}
+article.sbs>h3{grid-column:1/-1}article.sbs>.tabs{grid-column:1;grid-row:2}.tabs.tabs2{display:none}article.sbs>.tabs.tabs2{display:flex;grid-column:2;grid-row:2;padding-left:21px}article.sbs>.v.on{grid-column:1;grid-row:3}article.sbs>.v.side{display:block;grid-column:2;grid-row:3;border-left:1px solid var(--line);padding-left:20px}
+/* Progress bar and contents: the text being read is highlighted, texts read are marked, modules fold */
+#prog{position:fixed;left:0;top:0;height:3px;width:0;background:var(--hl);z-index:7}
+/* The hidden top bar is also invisible: otherwise the browser scrolled the page to its list when it got focus */
+header{transition:transform .2s,visibility 0s}body.hdr-hidden header{transform:translateY(-100%);visibility:hidden;transition:transform .2s,visibility 0s .2s}
+button[aria-pressed="false"]#pin{opacity:.5}button#navbtn[aria-pressed="false"]{opacity:.6}button#menubtn[aria-expanded="true"]{background:var(--line)}
+body.nonav .wrap{grid-template-columns:minmax(0,1fr)}body.nonav nav{display:none}
+/* Opened by hand at a width where the panel is closed by default, it opens over the text; side by side columns do not narrow */
+body.navover .wrap{grid-template-columns:minmax(0,1fr)}body.navover nav{position:fixed;top:var(--hh,53px);left:0;bottom:0;height:auto;width:min(340px,86vw);z-index:7;box-shadow:4px 0 18px rgba(0,0,0,.18)}
+@media (min-width:700px) and (max-width:1199px){body.sbs main{padding-left:8px;padding-right:8px}body.sbs article.sbs{column-gap:8px}body.sbs article.sbs>.v.side,body.sbs article.sbs>.tabs2{padding-left:9px}}
+#pdf{position:relative}#pdf summary,#flagbox summary{list-style:none;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--side);font-size:14px;cursor:pointer}
+#pdf .menu{position:absolute;left:0;top:110%;max-width:calc(100vw - 16px);display:flex;flex-direction:column;gap:2px;min-width:220px;padding:6px;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.15);z-index:9}
+#pdf .menu a,#pdf .menu button{display:block;text-align:left;padding:5px 8px;border-radius:5px;font-size:14px;color:var(--fg);text-decoration:none;border:0;background:none;cursor:pointer}
+#pdf .menu a:hover,#pdf .menu button:hover{background:var(--line)}#pdf .menu #savepdf,#tools #pdf .menu #savepdf{margin-top:6px;padding:7px 10px;text-align:center;font-weight:600;background:var(--accent);color:var(--bg);border:1px solid var(--accent);border-radius:6px;box-shadow:0 2px 5px rgba(0,0,0,.3)}#pdf .menu #savepdf:hover{filter:brightness(1.1)}#pdf .menu #savenoaud{margin-top:6px;padding:6px 10px;text-align:center;border:1px solid var(--line);border-radius:6px}#pdf .menu #savenoaud[hidden]{display:none}#pdf .menu #savepdf:active{box-shadow:0 1px 2px rgba(0,0,0,.3);transform:translateY(1px)}#pdf .menu label{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:4px 8px;font-size:14px}#pdf .menu select{font:inherit;font-size:14px}
+/* Contents: the text being read has a light yellow background and a yellow line; module titles a green band; texts read ✓ */
+nav a.cur{background:color-mix(in srgb,var(--hl) 28%,transparent);box-shadow:inset 3px 0 0 var(--hl);font-weight:600}
+nav a.read::after{content:" ✓";color:var(--accent);font-weight:700}
+nav .mod>a{background:var(--accent);color:var(--bg)!important;border-radius:8px;padding:12px 56px 12px 14px;cursor:pointer}nav .mod>a:hover{background:var(--accent);opacity:.9}
+.readrow{display:flex;align-items:center;gap:10px;margin:10px 0 0}.readst{display:none;color:var(--accent);font-size:13px;font-weight:600}.readrow.on .readst{display:inline}
+.readbtn{margin:0;min-height:44px;padding:6px 16px;border:1px solid var(--line);border-radius:22px;background:transparent;color:var(--muted);font-size:15px;cursor:pointer}
+article.sbs>.readrow{grid-column:1/-1}
+/* Under each other: the second language under each paragraph (each sentence in sentence mode), indented and slightly smaller */
+.ilc{display:block;margin:-.4em 0 1em;padding-left:12px;border-left:3px solid var(--line);font-size:.92em}
+/* Arabic: right to left, the system font (Mac/iOS Geeza Pro; equivalents on Windows, Android), its own size */
+:not(html)[lang="ar"]{direction:rtl;font-family:"Shaikh Hamdullah Mushaf","Amiri","Geeza Pro","Noto Naskh Arabic","Traditional Arabic","Arabic Typesetting","Segoe UI",serif;font-size:var(--fs-ar,calc(var(--fs,17px)*1.3));line-height:1.9}
+[lang="ar"] .ilc:not([lang="ar"]){direction:ltr;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:calc(var(--fs,17px)*.92);line-height:calc(1.65*var(--ls,1))}
+.ilc[lang="ar"]{padding-left:0;padding-right:12px;border-left:0;border-right:3px solid var(--line)}li.ilc{list-style:none;margin-left:-12px}
+/* A block or sentence in another language in the source (meta.json block_langs): sentence in italics; an Arabic run of 4 words or more on its own line */
+span.ol{font-style:italic}span[lang="ar"].arl{display:block;margin:.3em 0}
+.v[lang="ar"] [data-p][lang]:not([lang="ar"]),[lang="ar"] span.ol{direction:ltr;unicode-bidi:isolate;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:var(--fs,17px);line-height:calc(1.65*var(--ls,1))}
+article.il-s .v.on .sm>.s{display:block}article.il-s .v.on .sm>.s.ilc{margin:.15em 0 .6em}
+/* Pastel background: the paragraph or sentence with the same number has the same colour in every language and layout */
+[data-c="0"]{--cbg:var(--c0)}[data-c="1"]{--cbg:var(--c1)}[data-c="2"]{--cbg:var(--c2)}[data-c="3"]{--cbg:var(--c3)}[data-c="4"]{--cbg:var(--c4)}[data-c="5"]{--cbg:var(--c5)}[data-c="6"]{--cbg:var(--c6)}[data-c="7"]{--cbg:var(--c7)}[data-c="8"]{--cbg:var(--c8)}[data-c="9"]{--cbg:var(--c9)}[data-c="10"]{--cbg:var(--c10)}[data-c="11"]{--cbg:var(--c11)}
+body.col-p :is(.v,.cell) [data-p][data-c],body.col-p :is(.v,.cell) .ilc:not(.s)[data-c],body.col-s :is(.v,.cell) .sm>.s[data-c],body.col-s :is(.v,.cell) .s.ilc[data-c],body.col-s :is(.v,.cell) [data-p][data-c]:not(.sm),body.col-s :is(.v,.cell) .ilc:not(.s):not(.sm)[data-c]{background:var(--cbg);box-shadow:0 0 0 3px var(--cbg);border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+nav .mod{position:relative}nav .fold{position:absolute;right:0;top:0;z-index:1;width:56px;height:48px;display:flex;align-items:center;justify-content:center;border:0;background:none;color:var(--bg);cursor:pointer;padding:0}nav .fold svg{width:22px;height:22px;transition:transform .2s}nav .mod.folded .fold svg{transform:rotate(180deg)}@media (prefers-reduced-motion:reduce){nav .fold svg{transition:none}}
+nav .mod.folded>ol{display:none}
+/* Module title a coloured band, lesson title coloured text and a left line */
+h1{font-size:26px;margin:40px 0 8px;padding:10px 16px;border-radius:8px;background:var(--accent);color:var(--bg)}
+h2.lesson{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);margin:32px 0 0;padding:4px 10px;border-left:4px solid var(--hl);background:var(--side)}
+article{padding:6px 0 18px;border-bottom:1px dashed var(--line)}article h3{font-size:21px;margin:22px 0 8px;padding-bottom:4px;color:var(--accent);border-bottom:2px solid var(--line)}
+/* Headings inside a text: the same look in every text */
+h4.sub,h5.sub,h6.sub{margin:20px 0 6px;padding:1px 0 1px 10px;border-left:3px solid var(--hl);color:var(--accent)}h4.sub{font-size:18px}h5.sub{font-size:16px}h6.sub{font-size:15px}
+article.empty h3{font-size:16px;color:var(--muted);margin:10px 0 0}article.empty p{margin:2px 0;font-size:14px}
+.tag{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:1px 6px;border-radius:4px;background:var(--line);color:var(--fg);vertical-align:middle}
+.src{font-size:15px;text-decoration:none;color:var(--muted)}
+/* Links in another colour than headings (blue), underlined */
+a{color:var(--link)}
+pre{background:var(--code);padding:10px 12px;border-radius:6px;overflow:auto;font-size:14px}code{background:var(--code);padding:0 3px;border-radius:3px;font-size:.92em}pre code{padding:0}
+.muted{color:var(--muted)}
+/* A term in another language in parentheses: italic, small, each language in its own colour */
+.gl{font-style:italic;font-size:.9em;color:var(--muted);cursor:help}.gl [lang=en]{color:var(--g-en)}.gl [lang=de]{color:var(--g-de)}.gl [lang=tr]{color:var(--g-tr)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px}.tabs button{min-height:44px;padding:6px 16px;border:1px solid var(--line);border-radius:22px;background:transparent;color:var(--fg);font-size:15px;cursor:pointer}
+.tabs button[aria-pressed="true"]{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.v{display:none}.v.on{display:block}
+html{overflow-anchor:none}
+/* empty space at the end of the page so the browser does not clip scrolling when the text gets shorter (the reading line is at 1/3 of the screen; one screen high so it is not clipped either after going to the last article and changing the language) */
+main::after{content:'';display:block;height:100vh}
+/* Line height factor (--ls): line height, paragraph and list gaps grow together */
+main p{margin-block:calc(1em*var(--ls,1))}main li{margin-block:calc(.2em*var(--ls,1))}
+.keys{font-size:13px;letter-spacing:.05em;cursor:help}
+@keyframes flash{from{background:var(--hl);color:#000}to{background:transparent}}.flash{animation:flash 1.6s ease-out}
+mark{background:var(--hl);color:#000}
+.hidden{display:none!important}
+/* View Single page: only the text being read is on screen (with module and lesson title); hidden on screen only. Follows the
+   "This text / All texts" choice in the print PDF box (@media print: body.pr-one .pr-off) */
+@media screen{body.single .sp-off{display:none!important}}
+.pager{display:none;align-items:center;justify-content:space-between;gap:8px;margin:10px 0;grid-column:1/-1}body.single .pager{display:flex}
+.pager button{min-height:48px;padding:8px 18px;border:1px solid var(--line);border-radius:8px;background:var(--side);color:var(--fg);font:inherit;font-size:16px;cursor:pointer}.pager button:disabled{opacity:.4;cursor:default}.pager .pgn{color:var(--muted);font-size:13px}
+/* With read-aloud on a sentence can be clicked; the block being read has a frame. The wrong-translation flag at the start of a paragraph (not in print) */
+body.tts main .v [data-p],body.tts main .ilc{cursor:pointer}.speaking{box-shadow:inset 0 0 0 2px var(--hl);-webkit-box-decoration-break:clone;box-decoration-break:clone;border-radius:3px;background:color-mix(in srgb,var(--hl) 30%,transparent)}
+/* Read-aloud player: a fixed bar at the bottom, thumb-sized buttons (44 px); while open the text gets space below of its own height (--ph).
+   The sentence being read has a yellow background and a frame, its counterpart in the second language light yellow (.speaking2). */
+.speaking2{background:color-mix(in srgb,var(--hl) 16%,transparent);border-radius:3px}
+/* The highlight of the sentence being read fills the line height, no gap stays between lines (as in Arabic).
+   The Arabic font's own height fills the line already (43 / 42 px); Latin text had 20 / 28 px: padding (1.65 x line height - 1.18) / 2 em */
+.v:not([lang="ar"]) span:is(.speaking,.speaking2){padding-block:max(0px,calc((1.65*var(--ls,1) - 1.18)*.5em))}
+/* The space at the start and end of the sentence is highlighted too; a negative margin keeps the layout in place */
+span:is(.speaking,.speaking2){padding-inline:.22em;margin-inline:-.22em}
+.hlb{position:absolute;pointer-events:none;z-index:1;background:color-mix(in srgb,var(--hl) 30%,transparent);border-radius:3px}.hlb2{background:color-mix(in srgb,var(--hl) 16%,transparent)}
+span.boxed:is(.speaking,.speaking2),body:is(.col-s,.col-p) span.boxed:is(.speaking,.speaking2)[data-c]:not(#_){background:transparent;box-shadow:none}
+@media print{.hlb{display:none}}
+/* With colours on (Colours: paragraph / sentence) the colour background covered the yellow background of the sentence being read (the highlight
+   did not show on coloured sentences): the highlight goes above the colour background (:not(#_) only for specificity) */
+body:is(.col-s,.col-p) .speaking[data-c]:not(#_){background:color-mix(in srgb,var(--hl) 30%,transparent)}
+body:is(.col-s,.col-p) .speaking2[data-c]:not(#_){background:color-mix(in srgb,var(--hl) 16%,transparent)}
+#player{display:none;position:fixed;left:0;right:0;bottom:0;z-index:8;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--bg);color:var(--fg);border-top:1px solid var(--line);box-shadow:0 -4px 14px rgba(0,0,0,.12);font-size:15px}
+body.player #player{display:block}body.player{padding-bottom:var(--ph,64px)}body.player #note{bottom:calc(var(--ph,64px) + 12px)}
+#player .pr{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;max-width:960px;margin:0 auto}#player .pset{padding-top:6px;gap:8px 14px}
+#player button,#player select{min-height:48px;padding:4px 12px;border:1px solid var(--line);border-radius:8px;background:var(--side);color:var(--fg);font:inherit;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#player .tb{min-width:56px;min-height:56px;font-size:26px;line-height:1;background:color-mix(in srgb,var(--accent) 22%,var(--bg));border-color:color-mix(in srgb,var(--accent) 75%,var(--bg))}#player #pPlay{min-width:64px;background:var(--accent);color:var(--bg);border-color:var(--accent)}#player button:disabled{opacity:.4;cursor:default}
+#player .rate,#player .pset label{display:flex;align-items:center;gap:5px;color:var(--muted)}
+/* Audio settings (⚙) in boxes by function: voice, reading mode, pause between sentences, repeat. Box in the group box tone (--code) */
+#player .pset{flex-direction:column;align-items:stretch;gap:8px}#player .pgrp{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 10px;background:var(--code);border:1px solid var(--line);border-radius:10px}
+#player .pgv{flex-wrap:nowrap}#player .pgv>label{flex:1 1 auto;min-width:0}#player .pgv #pVoice{flex:1 1 auto;min-width:0;max-width:none}#pVoiceL{display:inline-block;max-width:5.5em;line-height:1.25}#player .pset{display:grid;grid-template-columns:minmax(0,1fr)}#player .pgrp{min-width:0}#player .pgrp .pg{flex:1 1 100%;flex-wrap:wrap;min-width:0}#player .pgv #pVoice{width:100%}#pRate{width:120px}#player #pVoice{max-width:min(280px,72vw);font-size:16px}
+/* The voice list opens inside the page, upwards when there is no room: on the Mac Edge's own menu put the selected row over the box and
+   pushed the voices below off the screen. A browser without support (iOS) shows its own picker. */
+@supports (appearance:base-select){#pVoice,#pVoice::picker(select){appearance:base-select}#pVoice::picker(select){max-height:min(60vh,440px);overflow:auto;padding:4px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.2);position-try-order:most-block-size;position-try-fallbacks:flip-block}#pVoice option{padding:6px 10px;border-radius:6px}#pVoice option:hover{background:var(--line)}#pVoice option:checked{background:var(--hl);color:#000}}
+#player #pErr{color:#c0392b;font-size:13px}
+#pRateN{width:4.6em;min-height:48px;font-size:16px!important;padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit;text-align:center}
+#player [hidden]{display:none!important}#player #pFollow{background:var(--hl);color:#000;border-color:var(--hl)}
+/* Small buttons (− / +) and number boxes; the pause and repeat groups wrap inside themselves on a narrow screen */
+#player .sb{min-width:48px;padding:4px 8px;font-size:22px;line-height:1}/* Switch: settings apply at once, so a switch instead of a checkbox (Material, iOS). 52×32 px, the whole row
+   is a 48 px touch target. Off: framed, small pale knob; on: accent colour, large knob. Accent and background colours of each theme */
+#player input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;position:relative;width:52px;height:32px;margin:0;border:2px solid var(--muted);border-radius:16px;background:var(--side);cursor:pointer;transition:background .2s,border-color .2s}
+#player input[type=checkbox]::before{content:"";position:absolute;top:50%;left:6px;width:16px;height:16px;border-radius:50%;background:var(--muted);transform:translateY(-50%);transition:left .2s,width .2s,height .2s,background .2s}
+#player input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}#player input[type=checkbox]:checked::before{left:24px;width:22px;height:22px;background:var(--bg)}
+#player input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}#player input[type=checkbox]:disabled{cursor:default}
+@media (prefers-reduced-motion:reduce){#player input[type=checkbox],#player input[type=checkbox]::before{transition:none}}#player .pset label{min-height:48px}#player .pg{display:flex;flex-wrap:wrap;align-items:center;gap:5px;color:var(--muted)}
+#player .num{width:4.2em;min-height:48px;font-size:16px!important;padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit;text-align:center}
+#pGapR{width:110px}#player label.off{opacity:.5}#pRep{background:var(--hl);color:#000;border-color:var(--hl)}
+@media (max-width:520px){#pRate{flex:1 1 60px;width:auto;max-width:160px}#pGapR{width:80px}#player .pr{gap:4px}#player .rate{flex-basis:100%;justify-content:center;font-size:13px}#player .rtg>*{order:4}#player .pr .tb{order:0}#player .rtg>.rate{order:5}#player #pPlay{min-width:56px}#player{padding-left:6px;padding-right:6px}#player .rate,#player .pg{gap:6px;flex-wrap:nowrap;max-width:100%}#player .pg{flex:1 1 100%;justify-content:center}#pRate,#pGapR{flex:1 1 40px;min-width:40px;width:auto;max-width:140px}#player .val{min-width:4.4em}#player .pgrp .pg{flex-wrap:wrap;justify-content:flex-start}#player .pgrp .pg>label{flex:1 1 100%}#player .pgrp .pg #pGapR{flex:1 1 60px;max-width:none}}
+/* Wide screen: the speed group apart from the play buttons; audio settings in a two-column box, slider at most 200 px */
+#player .tp,#player .rtg{display:contents}
+@media (min-width:521px){#player .rate{margin-left:18px;padding-left:18px;border-left:1px solid var(--line)}#player .pgrp .pg{flex:1 1 auto;flex-wrap:nowrap}#player .pgrp .pg>label{white-space:nowrap}#pGapR{width:auto;flex:1 1 120px;min-width:40px;max-width:200px}}
+/* Wide screen: the play buttons in the middle of the left half, speed in the middle of the right half (aligned with the two columns of the audio settings); ⚙ set apart from speed by a line */
+@media (min-width:760px){#player .pr:not(.pset){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px}#player .tp,#player .rtg{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}
+ #player .rate{margin-left:0;padding-left:0;border-left:0}#player #pSet{position:relative;margin-left:14px}#player #pSet::before{content:"";position:absolute;left:-12px;top:6px;bottom:6px;border-left:1px solid var(--outline)}
+ #player .pset{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}#player .pgrp .pg{flex-wrap:wrap}#player .pgrp .pg>label{flex:1 1 100%}#pGapR{max-width:none}}
+.flagged::before{content:"⚑ ";color:#c0392b;font-style:normal}
+#note{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:calc(100vw - 32px);padding:8px 14px;border-radius:8px;background:var(--fg);color:var(--bg);font-size:14px;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}#note.on{opacity:1}
+/* On a narrow screen the contents are not above the page but a panel opening from the left (C or ☰); it closes when a text is chosen */
+@media (max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}nav{position:fixed;top:var(--hh,53px);left:0;bottom:0;height:auto;width:min(340px,86vw);z-index:7;box-shadow:4px 0 18px rgba(0,0,0,.18)}main{padding:8px 16px 60px}}
+/* Contents opening at the top do not stay under the player */
+@media (max-width:860px){body.player nav{bottom:var(--ph,64px)}}body.player.navover nav{bottom:var(--ph,64px)}
+/* With the player open the contents end above the player at every width; the last title is fully visible when scrolled */
+body.player nav{height:calc(100vh - var(--hh,53px) - var(--ph,64px))}
+/* Panel header: name, Collapse/Expand all, Close; stays at the top when scrolling. Settings apply at once, so there is no Cancel */
+.phd{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 -12px;padding:8px 12px;background:inherit;border-bottom:1px solid var(--line)}
+nav .phd{background:var(--side)}#tools .phd{background:var(--bg)}.phd strong{flex:none;text-align:left;font-size:18px}.phd button{white-space:nowrap}nav .phd{gap:6px}nav .phd .phb{gap:4px}nav .phd strong{font-size:17px}nav .phd button{padding:6px 8px;font-size:15px}.phd .phb{display:flex;gap:6px}
+.phd button{min-height:48px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--side);color:var(--fg);font:inherit;font-size:16px;cursor:pointer}
+.phd .xbtn{font-weight:600;background:color-mix(in srgb,var(--accent) 22%,var(--bg));border-color:color-mix(in srgb,var(--accent) 75%,var(--bg))}
+/* Buttons and selects in the menu are finger-sized (at least 48 px, 16 px text: on iPhone a tap on a box with less than 16 px zooms the page) */
+#tools :is(button,select,summary,input:not([type=checkbox])){min-height:48px;font-size:16px}#tools :is(button,summary):not(.tl):not(.seg button){padding:10px 14px}#tools .row2 .ctl button{min-width:48px;padding:6px}#tools .row2 input{min-height:48px}
+#tools #pdf .menu :is(button,label,select){min-height:48px;font-size:16px}
+@media (hover:none) and (pointer:coarse){#tools .keys{display:none}}
+/* Scrim: with a panel open the text behind darkens; a tap closes the panel */
+#scrim{display:none;position:fixed;inset:0;z-index:6;background:rgba(0,0,0,.4)}body.navover #scrim{display:block}
+/* On a phone (below 600 px): contents full page, settings a panel from the bottom; the top of the text stays visible, a change shows at once */
+@media (max-width:600px){body.navover nav,body.player.navover nav{top:0;height:auto;width:100vw;z-index:12;box-shadow:none;border-right:0}
+ #tools{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;max-height:78vh;border-radius:16px 16px 0 0;padding:0 16px calc(16px + env(safe-area-inset-bottom));z-index:12}body.player #tools{max-height:78vh}
+ #tools .phd{margin:0 -16px;padding:10px 16px}body.tools-open #scrim{display:block}}
+/* Print ("Save as PDF") looks like the screen: colours, theme, text size and line height are kept. */
+@media print{*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+ header,nav,#prog,.tabs,.src,.readrow,.pager,main::after,#player{display:none!important}body.player{padding-bottom:0!important}.wrap{display:block}main{max-width:none;padding:0}
+ .v{display:none!important}.v.on{display:block!important}article.sbs{display:block}
+ .v [data-p]{min-height:0!important}article.printing>.v{display:none!important}
+ .rows .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:5mm;break-inside:avoid}
+ .rows .cell+.cell{border-left:1px solid #ccc;padding-left:3mm}
+ .rows .cell>*{margin-top:0}
+ section.module+section.module h1{break-before:page}p,li,pre,h3,h4,h5,h6{break-inside:avoid}h3,h4,h5,h6{break-after:avoid}
+ article.empty{display:none}.flagged::before{content:none}body.pr-one .pr-off{display:none!important}}
+/* Control border outline, slider and switch in the accent colour, value box in the panel tone */
+input[type=range]{accent-color:var(--accent)}header :is(button,select,input),#tools :is(button,select,summary,input:not([type=checkbox])),#tools #pdf summary,#tools #flagbox summary,.tabs button,.pager button,.readbtn,.phd button,#player :is(button,select),.val{border-color:var(--outline)}.val,header input{background:var(--side)}
+/* Appearance (Light / Dark / System) and theme tiles: each tile shows "Aa" in its theme's colours; the selected one has an accent frame and ✓ */
+#themebox .seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--outline);border-radius:10px;overflow:hidden}
+#themebox .seg button{min-height:44px;border:0;border-radius:0;background:var(--side);color:var(--fg);font-size:15px;text-align:center}#themebox .seg button+button{border-left:1px solid var(--outline)}
+#themebox .seg button[aria-checked="true"]{background:var(--accent);color:var(--bg);font-weight:700}
+#themebox .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#themebox.g-dark .tl[data-g="light"],#themebox:not(.g-dark) .tl[data-g="dark"]{display:none}
+#themebox .tl{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:76px;padding:6px;border:1px solid var(--outline);border-radius:12px;text-align:center;cursor:pointer}
+#themebox .tl .aa{font-size:24px;font-weight:700;line-height:1}#themebox .tl .tn{font-size:13px}
+#themebox .tl[aria-checked="true"]{outline:3px solid var(--accent);outline-offset:1px}#themebox .tl[aria-checked="true"]::after{content:"✓";position:absolute;top:4px;right:7px;font-size:13px;font-weight:700}
+/* "Read to the end of the document" only in Single page; the Repeat unit is a two-part choice */
+#pDocRow{display:none!important}body.single #pDocRow{display:flex!important}
+#player .seg2{display:grid;grid-template-columns:1fr 1fr;flex:1 1 100%;border:1px solid var(--outline);border-radius:10px;overflow:hidden}#player .seg2[hidden]{display:none}
+#player .seg2 button{min-height:44px;border:0;border-radius:0;background:var(--side);color:var(--fg)}#player .seg2 button+button{border-left:1px solid var(--outline)}
+#player .seg2 button[aria-checked="true"]{background:var(--accent);color:var(--bg);font-weight:700}
+/* Proximity: a label 8 px from its own switch, 28 px from the other one; a long label wraps to two lines */
+#player .pset label{gap:6px}#player .pgrp{column-gap:28px}#player .pgrp>label{max-width:13em;line-height:1.25}#player .pgrp .pg>label{max-width:none}#player .pgv>label{max-width:none}
+/* ⚙ always at the far right, its background one tone darker than the other buttons (45 % of the accent), the icon in the theme's text colour (Calm, Quiet: white); the
+   Follow and repeat indicator that appears goes at the end of the play group, on a phone at the end of the speed row */
+#player #pSet{background:color-mix(in srgb,var(--accent) 45%,var(--bg));border-color:var(--accent);color:var(--gearfg,var(--fg))}
+@media (max-width:520px){#player .tp>:is(#pRep,#pFollow,#pSel,#pErr){order:6}}
+@media (min-width:521px) and (max-width:759px){#player #pSet{order:9;margin-left:auto}}
+/* Right half: speed in the middle, ⚙ at the far right in the flow (no fixed position; it does not cover the speed in a narrow window) */
+@media (min-width:760px){#player .rtg{flex-wrap:nowrap;justify-content:flex-start;gap:22px}#player .rtg>.rate{margin-left:auto;flex-wrap:nowrap;min-width:0}#player #pSet{margin-left:auto;flex:none}#pRate{flex:1 1 60px;min-width:40px;width:auto;max-width:120px}}
+"""
+JS = """
+// Silent copy: in a file with recorded audio "Save copy without audio" in the PDF box downloads the file strip_audio.py
+// would make. The running page changes its DOM (sentence spans, classes, the "Other files" script a reader page adds)
+// and a file:// page cannot fetch itself; so first, before anything changes, the document is copied and the audio blocks
+// are removed from the copy at once (the audio is not held twice in memory). This script is the file's last element: everything after it was added later.
+// The output has the same DOM as strip_audio.py's (not byte for byte: the browser rewrites, e.g. <rect/> → <rect></rect>).
+const PRISTINE=(()=>{if(!document.getElementById('audmap'))return null;const c=document.documentElement.cloneNode(true);
+ c.querySelectorAll('script#audmap[type="application/json"],script[type="text/plain"][id^="aud-"]').forEach(e=>e.remove());return c;})();
+function noAudioHtml(){const d=document.doctype;return (d?'<!doctype '+d.name+'>\\n':'')+PRISTINE.outerHTML;}
+const root=document.documentElement;
+// The page's languages in menu order; the original text first (build_reader: [source language] + the translations that exist)
+const LANGS=(root.dataset.langs||'en de tr').split(' ');
+// One-language file: two-language controls are hidden, the key hint shows only keys that work
+if(LANGS.length<2){document.body.classList.add('one-lang');const k=document.querySelector('.keys');if(k)k.textContent=k.textContent.replace(/^Keys: .*?· S · A · /,'Keys: ');}
+const KEY_OF=__KEY_OF__;
+// Default second language: Turkish; German when the language being read is Turkish; if that language is not on the page,
+// the first language other than the one being read
+function defSide(){const c=root.dataset.lang,w=c==='tr'?'de':'tr';return w!==c&&LANGS.includes(w)?w:(LANGS.find(l=>l!==c)||'');}
+// Read marks, reading position, folded modules and flags belong to the file: in Edge all file:// pages share the same
+// storage; texts with the same id (a0-0) showed as read in another file too. Preferences (language, text size) are shared.
+// In a reader page (web/) all files open at the same address; ?f=<file name> in the address tells them apart.
+const FK=k=>'f:'+location.pathname+(new URLSearchParams(location.search).get('f')||'')+':'+k;
+function note(t){const n=document.getElementById('note');n.textContent=t;n.classList.add('on');clearTimeout(note.t);note.t=setTimeout(()=>n.classList.remove('on'),3000);}
+const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+// Interface language: menus, buttons, tooltips and messages in en / tr / de. The dictionary is embedded at build time from ui_text.json (#ui18n),
+// keyed by the English text. Fixed texts are translated once at start (not the text content .v, headings and contents names),
+// changing texts through T(). The choice is per device and shared by all files; default the browser's language (tr, de; else en). A change
+// reloads the page. The first untouched copy (PRISTINE) is taken before translating; the silent copy opens in its own language too.
+const I18N=(()=>{try{return JSON.parse(document.getElementById('ui18n').textContent)}catch(e){return {}}})();
+const UIL=(()=>{const s=store.get('uiLang');if(s==='en'||s==='tr'||s==='de')return s;const n=(navigator.language||'').slice(0,2).toLowerCase();return n==='tr'||n==='de'?n:'en';})();
+function T(s,o){let r=UIL!=='en'&&I18N[s]&&I18N[s][UIL]||s;if(o)r=r.replace(/\\{(\\w+)\\}/g,(m,k)=>k in o?o[k]:m);return r;}
+(()=>{const ul=document.getElementById('uilang');if(ul){ul.value=UIL;ul.addEventListener('change',()=>{store.set('uiLang',ul.value);location.reload();});}
+ if(UIL==='en')return;const tr=s=>{const k=s.trim();const v=k&&I18N[k]&&I18N[k][UIL];return v?s.replace(k,v):null;};
+ const w=document.createTreeWalker(document.body,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT,{acceptNode:n=>n.nodeType===1&&(n.classList.contains('v')||n.tagName==='SCRIPT'||n.tagName==='STYLE'||n.tagName==='H3'||(n.tagName==='STRONG'&&n.parentElement.tagName==='HEADER'))?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+ let n;while(n=w.nextNode()){if(n.nodeType===3){if(n.parentElement.tagName==='A'&&n.parentElement.closest('nav'))continue;const v=tr(n.nodeValue);if(v!=null)n.nodeValue=v;}
+  else for(const a of ['title','aria-label','placeholder']){const x=n.getAttribute(a);if(x){const v=tr(x);if(v!=null)n.setAttribute(a,v);}}}
+ document.querySelectorAll('h3 .tag,h3 a.src').forEach(e=>{if(e.title){const v=tr(e.title);if(v!=null)e.title=v;}const v=e.classList.contains('tag')&&tr(e.textContent);if(v)e.textContent=v;});})();
+// When the language changes the paragraph at the top of the screen stays in place: find it first, change, then scroll to the same paragraph.
+// Reading line: the first third of the area below the top bar (above the middle of the screen, where the eye usually is).
+// The first visible text block (paragraph, heading, list line, code) that crosses the line or lies below it counts.
+const BLOCKS='main h1,main h2,article h3,article h4,article h5,article h6,article p,article li,article pre';
+function topAnchor(){const hb=document.querySelector('header').getBoundingClientRect().bottom;const y=hb+(innerHeight-hb)/3;
+ for(const el of document.querySelectorAll(BLOCKS)){if(el.closest('.v:not(.on),.hidden'))continue;
+  const r=el.getBoundingClientRect();if(!r.height||r.bottom<=y)continue;if(el.tagName==='P'&&el.closest('li'))continue;
+  const il=el.classList.contains('ilc');const p=il?el.dataset.ilp:el.closest('.v [data-p]')?.dataset.p;const a=el.closest('article')||nextArticle(el);
+  return {a,p:p??null,il,el,top:r.top,line:y,ratio:r.top<y?(y-r.top)/r.height:0};}
+ return null;}
+function nextArticle(el){let n=el;while(n&&!(n.tagName==='ARTICLE'&&!n.classList.contains('hidden')&&!n.classList.contains('sp-off')))n=n.nextElementSibling||n.parentElement?.nextElementSibling;return n||null;}
+function show(a,v){const bs=a.querySelectorAll('.tabs button');if(!bs.length)return;const has=x=>[...bs].some(b=>b.dataset.v===x);const pick=has(v)?v:has('en')?'en':bs[0].dataset.v;
+ bs.forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===pick));a.querySelectorAll('.v').forEach(d=>d.classList.toggle('on',d.dataset.v===pick));sideOf(a);}
+// Side by side: the second language on the right; blocks with the same number get the same height, lines stay aligned
+const wide=()=>matchMedia('(min-width: 700px)').matches;  // side by side from 700 px
+// Layout: side by side (sbs), under each paragraph (p), under each sentence (s). Below 700 px p instead of side by side.
+// Default: colours by paragraph, read-aloud on; the user's choice (off included) is saved and wins
+let lay=store.get('lay')||'sbs',col=store.get('col')??'p';
+const effLay=()=>lay==='sbs'&&!wide()?'p':lay;
+// TTSH: read-aloud's hook for a language change; the read-aloud code below defines it
+let TTSH=null;
+function sideOf(a){const rh=TTSH&&TTSH.role(a),g=root.dataset.side||'',e=effLay();let side=null,sec=null;
+ // The right column's language: the second language in the menu; another one if it equals the left column's
+ const cur=a.querySelector('.v.on')?.dataset.v,has=v=>!!a.querySelector(':scope>.v[data-v="'+v+'"]');
+ const s=g?[g,...LANGS].find(v=>v&&v!==cur&&has(v))||'':'';
+ a.querySelectorAll('.ilc').forEach(x=>x.remove());a.classList.remove('il','il-s');a.querySelectorAll('.sm').forEach(x=>x.classList.remove('sm'));
+ a.querySelectorAll('.v').forEach(d=>{const isSec=!!s&&!d.classList.contains('on')&&d.dataset.v===s;if(isSec)sec=d;
+  const on=isSec&&e==='sbs';d.classList.toggle('side',on);if(on)side=d;});
+ a.classList.toggle('sbs',!!side);const on=a.querySelector('.v.on');
+ a.querySelectorAll('.tabs2 button').forEach(b=>b.setAttribute('aria-pressed',!!sec&&b.dataset.v===sec.dataset.v));
+ // sm: this paragraph's sentences match those in the other language one to one (every split paragraph when one language shows)
+ // If the sentence counts differ (the translation split a sentence in two) sentences are grouped by length (alignS);
+ // a group has the same colour in the left and right language and shows together in the under-each-other mode.
+ on?.querySelectorAll('p[data-p],li[data-p]').forEach(x=>{const p=+x.dataset.p,L=sp(x);
+  if(!sec){L.forEach((t,i)=>{t.dataset.g=i;t.dataset.c=(p+i)%12;});if(L.length)x.classList.add('sm');return;}
+  const o=sec.querySelector('[data-p="'+x.dataset.p+'"]'),Rr=o?sp(o):[];if(!L.length||!Rr.length)return;
+  const gs=L.length===Rr.length?L.map(()=>[1,1]):alignS(L.map(t=>t.textContent.length),Rr.map(t=>t.textContent.length));
+  let i=0,j=0;gs.forEach(([da,db],g)=>{L.slice(i,i+da).concat(Rr.slice(j,j+db)).forEach(t=>{t.dataset.g=g;t.dataset.c=(p+g)%12;});i+=da;j+=db;});
+  x.classList.add('sm');o.classList.add('sm');});
+ if(sec&&!side&&on){a.classList.add('il');if(e==='s')a.classList.add('il-s');
+  on.querySelectorAll('[data-p]').forEach(x=>{const o=sec.querySelector('[data-p="'+x.dataset.p+'"]');
+   if(!o||(x.tagName==='PRE'&&o.textContent===x.textContent))return;
+   if(e==='s'&&x.classList.contains('sm')){const L=sp(x),Rr=sp(o);
+    for(let g=0;g<=+L[L.length-1].dataset.g;g++){const last=L.filter(t=>+t.dataset.g===g).pop();if(!last)continue;
+     const k=document.createElement('span');k.className='s ilc';k.dataset.g=g;k.dataset.c=last.dataset.c;k.dataset.ilp=x.dataset.p;k.lang=sec.lang;
+     Rr.filter(t=>+t.dataset.g===g).forEach(t=>t.childNodes.forEach(n=>k.appendChild(n.cloneNode(true))));last.after(k);}}
+   else x.after(ilc(o,x.dataset.p,sec.lang));});}
+ align(a);if(rh)TTSH.move(a,rh);}
+const sp=x=>[...x.querySelectorAll(':scope>.s:not(.ilc)')];
+// Sentence alignment (like the Gale-Church method, simplified): matches left and right sentence lengths in groups of 1-1, 1-2, 2-1, 1-3, 3-1, 2-2
+// and picks the path with the smallest proportional length difference. Result [[left count, right count], ...].
+function alignS(a,b){const n=a.length,m=b.length,sum=x=>x.reduce((u,v)=>u+v,0),ra=sum(b)/Math.max(1,sum(a));
+ const D=[...Array(n+1)].map(()=>Array(m+1).fill(Infinity)),P=[...Array(n+1)].map(()=>Array(m+1).fill(null));D[0][0]=0;
+ for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){if(D[i][j]===Infinity)continue;
+  for(const [di,dj] of [[1,1],[1,2],[2,1],[1,3],[3,1],[2,2]]){const I=i+di,J=j+dj;if(I>n||J>m)continue;
+   const la=sum(a.slice(i,I))*ra,lb=sum(b.slice(j,J)),c=D[i][j]+Math.abs(la-lb)/(la+lb+1)+(di===1&&dj===1?0:0.15);
+   if(c<D[I][J]){D[I][J]=c;P[I][J]=[i,j];}}}
+ if(D[n][m]===Infinity)return [[n,m]];const g=[];let i=n,j=m;while(i||j){const [pi,pj]=P[i][j];g.unshift([i-pi,j-pj]);i=pi;j=pj;}return g;}
+function ilc(o,p,lang){const k=o.cloneNode(true);k.removeAttribute('data-p');k.style.minHeight='';k.classList.remove('flash');k.classList.add('ilc');
+ k.dataset.ilp=p;k.lang=o.getAttribute('lang')||lang;return k;}
+// Sentences: the browser's sentence splitter (Intl.Segmenter). A paragraph is split only if it splits into the same number of sentences in every language
+// and no boundary falls inside an inner element such as a link or bold text; otherwise it stays a paragraph.
+const SEG={};const segOf=l=>SEG[l]||(SEG[l]=new Intl.Segmenter(l,{granularity:'sentence'}));
+// Long Arabic sentence: Arabic has few full stops, the browser counts a paragraph as one sentence (measured in a long Arabic document:
+// 127 of 381 paragraphs longer than 400 characters, the longest 2,059). A sentence over 300 characters is split at ، ؛ : and pause marks;
+// a part has at least 120 characters. A verse paragraph is split the same way; only with an embedded recording it stays whole (ayWhole).
+const LONG=300,PIECE=120,CLAUSE=/[\u060C\u061B:\u06D6-\u06DC]\\s*/g;
+function segCuts(t,l){const c=[];if(!window.Intl||!Intl.Segmenter)return c;for(const g of segOf(l).segment(t)){if(g.index>0)c.push(g.index);
+ if(l==='ar'&&g.segment.length>LONG){let last=0;for(const m of g.segment.matchAll(CLAUSE)){const k=m.index+m[0].length;
+  if(k-last>=PIECE&&g.segment.slice(k).trim().length>=PIECE/2){c.push(g.index+k);last=k;}}}}return c;}
+function ayWhole(b){if(!b.dataset.ayah)return false;if(window.AYAH_WHOLE)return true;try{return !!AUD[langOf(b)]?.t?.[cleanText(b)]}catch(e){return false}}
+// If a boundary falls inside bold, italic or a link the element is split in two at the boundary: <strong>A. B</strong> ->
+// <strong>A. </strong><strong>B</strong>. Only an element with a single text node; term glosses (.gl) and nested elements are not split (the paragraph is not split).
+const SPLITTABLE=/^(STRONG|EM|B|I|A)$/;
+function splitAt(e,cuts){let off=0;for(const n of [...e.childNodes]){const len=n.textContent.length;
+  if(n.nodeType===1&&SPLITTABLE.test(n.tagName)&&n.childNodes.length===1&&n.firstChild.nodeType===3)
+   cuts.filter(c=>c>off&&c<off+len).sort((a,b)=>b-a).forEach(c=>{const k=n.cloneNode(false);k.appendChild(n.firstChild.splitText(c-off));n.after(k);});
+  off+=len;}}
+// Paragraph with line breaks ("\\" in md, e.g. a litany): the units are the lines; it is split only at line breaks
+function brCuts(e){const c=[],L=e.textContent.length;let off=0;for(const n of e.childNodes){if(n.nodeName==='BR'&&off>0&&off<L)c.push(off);off+=n.textContent.length;}return c;}
+function cutsOf(e,lang){const br=brCuts(e),cuts=br.length?br:segCuts(e.textContent,lang);
+ if(cuts.length)splitAt(e,cuts);
+ const ok=[];let off=0;for(const n of e.childNodes){const len=n.textContent.length;
+  for(const c of cuts){if(c===off&&len)ok.push([n,0]);else if(n.nodeType===3&&c>off&&c<off+len)ok.push([n,c-off]);}off+=len;}
+ return ok.length===cuts.length?ok:null;}
+function wrapS(e,ok){const starts=new Set();const by=new Map();ok.forEach(([n,k])=>{if(!by.has(n))by.set(n,[]);by.get(n).push(k);});
+ by.forEach((ks,n)=>{ks.sort((x,y)=>y-x).forEach(k=>starts.add(k?n.splitText(k):n));});
+ let cur=null,i=0;for(const kid of [...e.childNodes]){if(!cur||starts.has(kid)){cur=document.createElement('span');cur.className='s';
+  cur.dataset.s=i;cur.dataset.c=(+e.dataset.p+i)%12;i++;e.insertBefore(cur,kid);}cur.appendChild(kid);}
+ e.classList.add('has-s');}
+let sentDone=false;
+// Each paragraph is split in its own language; sentence by sentence display and sentence colours apply only when the two languages on screen
+// have the same sentence count (sm class, sideOf), else that paragraph stays a paragraph. Measured: when all languages had to match
+// only 255 of 339 multi-sentence paragraphs were split; translations split long English sentences in two.
+function ensureSentences(){if(sentDone)return false;sentDone=true;
+ document.querySelectorAll('.v p[data-p],.v li[data-p]').forEach(e=>{if(ayWhole(e))return;const c=cutsOf(e,e.closest('.v').lang);if(c&&c.length)wrapS(e,c);});return true;}
+function layoutBody(){const v=root.dataset.side||'',e=effLay(),b=document.body.classList;
+ if(v&&e==='s')ensureSentences();b.toggle('sbs',!!v&&e==='sbs');b.toggle('il',!!v&&e!=='sbs');
+ document.getElementById('langlbl').textContent=T(v?(e==='sbs'?'Left column (main)':'Main language'):'Language');
+ document.getElementById('sidelbl').textContent=T(v&&e==='sbs'?'Right column':'Second language');}
+function setLay(v){keep(topAnchor(),()=>{lay=v;layoutBody();applyNav();document.querySelectorAll('article').forEach(sideOf);});
+ store.set('lay',v);document.getElementById('lay').value=v;if(v!=='sbs')store.set('layLast',v);}
+function setCol(v){const fresh=v==='s'&&ensureSentences();col=v;const b=document.body.classList;
+ keep(topAnchor(),()=>{b.toggle('col-p',v==='p');b.toggle('col-s',v==='s');if(fresh)document.querySelectorAll('article').forEach(sideOf);});
+ store.set('col',v);document.getElementById('col').value=v;}
+function baseOf(v){const p=v.querySelector('p[data-p]');if(!p)return NaN;const s=document.createElement('span');s.style.cssText='display:inline-block;width:0;height:0';p.prepend(s);
+ const b=s.getBoundingClientRect().bottom-p.getBoundingClientRect().top;s.remove();return b;}
+function align(a){a.querySelectorAll('.v [data-p]').forEach(e=>e.style.minHeight='');a.querySelectorAll('.v .ln').forEach(p=>{p.classList.remove('ln');p.querySelectorAll(':scope>.s').forEach(s=>s.style.minHeight='');});a.querySelectorAll('.v').forEach(v=>v.style.removeProperty('--bt'));if(!a.classList.contains('sbs'))return;
+ const on=a.querySelector('.v.on'),sd=a.querySelector('.v.side');
+ // The Arabic font has a large ascent: with the boxes aligned the Arabic line's baseline was 7.5 px lower.
+ // The other column's paragraphs get half this difference as top padding: the boxes (colour, highlight) stay aligned, the text lines up.
+ // Shifting the Arabic (position:relative) shifted its box too and broke the alignment. Half the difference was chosen by eye:
+ // at 0 the Arabic sat lower, at the full difference (7 px) the tops of the letters stood above the Turkish.
+ const ar=[on,sd].find(v=>v.lang==='ar'),ot=ar&&(ar===on?sd:on);if(ar&&ot&&ot.lang!=='ar'){const d=(baseOf(ar)-baseOf(ot))/2;if(isFinite(d)&&d>0)ot.style.setProperty('--bt',d.toFixed(1)+'px');}const pairs=[];
+ on.querySelectorAll('[data-p]').forEach(e=>{const o=sd.querySelector('[data-p="'+e.dataset.p+'"]');if(o)pairs.push([e,o,Math.max(e.getBoundingClientRect().height,o.getBoundingClientRect().height)]);});
+ // Fractional height: offsetHeight rounds to an integer, over 13 paragraphs 3 px of drift added up
+ // Line alignment: in a paragraph with the same number of lines in both languages each line has the height of its counterpart; the paragraph (colour box) stays one
+ if(a.querySelector('.v [data-p] br'))ensureSentences();const lp=[];
+ on.querySelectorAll('[data-p]').forEach(e=>{const o=sd.querySelector('[data-p="'+e.dataset.p+'"]');if(!o||!e.querySelector(':scope>.s>br')||!o.querySelector(':scope>.s>br'))return;
+  let A=[...e.querySelectorAll(':scope>.s')],B=[...o.querySelectorAll(':scope>.s')];
+  // A trailing italic-only line (source or status note, e.g. "Narrated from the Prophet.") may exist in one language only: it is not counted in matching
+  const note=x=>{const t=x.textContent.trim();return !!t&&[...x.querySelectorAll('em,i')].map(m=>m.textContent).join('').trim()===t;};
+  if(A.length===B.length+1&&note(A[A.length-1]))A=A.slice(0,-1);else if(B.length===A.length+1&&note(B[B.length-1]))B=B.slice(0,-1);
+  if(A.length&&A.length===B.length){e.classList.add('ln');o.classList.add('ln');lp.push([A,B]);}});
+ if(lp.length){const hs=lp.map(([A,B])=>A.map((x,i)=>Math.max(x.getBoundingClientRect().height,B[i].getBoundingClientRect().height)));
+  lp.forEach(([A,B],k)=>A.forEach((x,i)=>{x.style.minHeight=B[i].style.minHeight=hs[k][i]+'px';}));
+  pairs.forEach(x=>{x[2]=Math.max(x[0].getBoundingClientRect().height,x[1].getBoundingClientRect().height);});}
+ pairs.forEach(([e,o,h])=>{e.style.minHeight=o.style.minHeight=h+'px';});try{if(hlBox.length)requestAnimationFrame(hlDraw);}catch(e){}}
+// The language being read and the second language are saved per file; init: the default at opening is not saved (so it does not count as the user's choice)
+function setSide(v,init){(init?f=>keep(null,f):langKeep)(()=>{root.dataset.side=v;layoutBody();applyNav();document.querySelectorAll('article').forEach(sideOf);});
+ if(!init){store.set(FK('side'),v);if(v)store.set('sideLast',v);}if(v)document.getElementById('side').value=v;
+ document.body.classList.toggle('two',!!v);const t=document.getElementById('two');t.setAttribute('aria-pressed',!!v);t.textContent=T(v?'Two languages: on':'Show two languages');}
+// Scrolling done by the page itself (language, text size, window size) does not hide the top bar: the user should see the result
+let quietUntil=0;function quiet(){quietUntil=Date.now()+500;}
+// Flash on language change: the target is chosen in one function: while audio plays the paragraph being read,
+// else the paragraph on the reading line. On a language change the target is not searched again but matched by data-p; exactly two elements flash (left and right
+// paragraph with the same number; on a narrow screen the paragraph and the second-language line under it), the previous flash is cleared.
+function flashTarget(){try{if(TS.st==='play'&&TS.follow&&TS.src){const x=ttsCur(),e=x&&x.el;if(e&&e.isConnected){const ic=e.closest('.ilc'),b=ic||e.closest('[data-p]');
+  if(b)return {a:b.closest('article'),p:ic?ic.dataset.ilp:b.dataset.p,reading:true};}}}catch(e){}
+ const an=topAnchor();return an&&an.a?{a:an.a,p:an.p,an,reading:false}:null;}
+// When the flash ends the mark is removed: a leftover .flash replayed the animation in text that was hidden and shown again (Single page, search)
+// and a paragraph not being read flashed
+['animationend','animationcancel'].forEach(t=>addEventListener(t,e=>{if(e.animationName==='flash')e.target.classList.remove('flash');}));
+function flashPair(a,p){document.querySelectorAll('.flash').forEach(e=>e.classList.remove('flash'));if(!a||p==null)return;
+ const L=a.querySelector(':scope>.v.on [data-p="'+p+'"]'),R=a.querySelector(':scope>.v.side [data-p="'+p+'"]')||a.querySelector(':scope>.v.on .ilc[data-ilp="'+p+'"]:not(.s)');
+ const E=[L,R].filter(Boolean);void document.body.offsetWidth;E.forEach(e=>e.classList.add('flash'));}
+// Language change: with Follow on the paragraph being read, with it off or nothing being read the paragraph on the reading line stays in place
+// and flashes in both columns; the page is not taken to the paragraph being read (that only happens in refocus).
+function langKeep(change){const T=flashTarget();let an=T&&T.an;
+ if(T&&T.reading){const e=T.a.querySelector(':scope>.v.on [data-p="'+T.p+'"]')||T.a.querySelector('.ilc[data-ilp="'+T.p+'"]');if(e){const r=e.getBoundingClientRect();an={a:T.a,p:T.p,il:false,el:e,top:r.top,line:r.top,ratio:0};}}
+ keep(an||null,change,true);if(T&&T.p!=null)flashPair(T.a,T.p);}
+function keep(anchor,change,noFlash){quiet();change();if(!anchor)return;let t=anchor.el;
+ if(anchor.p!==null&&anchor.a){t=(anchor.il&&anchor.a.querySelector('.v.on .ilc[data-ilp="'+anchor.p+'"]'))||anchor.a.querySelector('.v.on [data-p="'+anchor.p+'"]')||anchor.a;}
+ // If the block overflows the top of the screen keep the ratio of the line being read (the block height changes between languages)
+ const r=t.getBoundingClientRect();window.scrollBy(0,anchor.ratio?r.top-(anchor.line-anchor.ratio*r.height):r.top-anchor.top);
+ if(anchor.p!==null&&!noFlash)flashPair(anchor.a,anchor.p);}
+// The language changes in all texts together.
+// If the new language is the second language they swap: the left column gets the new language, the right column the old one.
+function setLang(v,init){const old=root.dataset.lang,sd=root.dataset.side||'',swap=!!sd&&v===sd&&!!old&&old!==v;
+ (init?f=>keep(null,f):langKeep)(()=>{if(swap){root.dataset.side=old;document.getElementById('side').value=old;}document.querySelectorAll('article').forEach(a=>show(a,v));root.dataset.lang=v;const q=document.getElementById('q');if(q&&q.value.trim())search(q.value.trim());});
+ if(!init){store.set(FK('lang'),v);if(swap){store.set(FK('side'),old);store.set('sideLast',old);}}document.getElementById('lang').value=v;}
+// Shortcuts: T, D, E, I (Spanish; English if not on the page), L (Dutch) and 1-5 (order in the menu) change the language
+// of all texts; S side by side (with text selected reads the selection aloud), N/P next/previous text, R read aloud from the reading line, F wrong
+// translation flag, + / - text size (speed while reading). With the read-aloud player open: space play/pause, ← → sentence, ↑ ↓ paragraph (ttsKey).
+const KEYS={t:'tr',d:'de',e:'en',i:LANGS.includes('es')?'es':'en',l:'nl',b:'ar'};LANGS.forEach((l,i)=>KEYS[i+1]=l);
+document.addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||e.target.closest?.('input,select,textarea'))return;
+ const k=e.key.toLowerCase();if(ttsKey(e,k))return;
+ // S always toggles side by side (even with an under-each-other layout chosen in the menu); on a narrow screen there is no side by side, so under each paragraph
+ if(k==='s'){if(selInfo()){readSel();return;}const v=root.dataset.side||'';if(v&&(effLay()==='sbs'||!wide())){setSide('');return;}
+  if(lay!=='sbs')setLay('sbs');if(!v)setSide(store.get('sideLast')||defSide());return;}
+ if(k==='n'||k==='p'){jump(k==='n'?1:-1);return;}
+ if(SP.on&&(k==='arrowleft'||k==='arrowright')){e.preventDefault();goText(k==='arrowright'?1:-1);return;}
+ // A toggles under each other: if under each other is on the second language closes (symmetric with S)
+ if(k==='a'){const v=root.dataset.side||'';if(v&&effLay()!=='sbs'){setSide('');return;}
+  setLay(store.get('layLast')||'p');if(!v)setSide(store.get('sideLast')||defSide());return;}
+ if(k==='+'||k==='='){fontStep(1);return;}if(k==='-'){fontStep(-1);return;}
+ if(k==='r'){fromHere();return;}if(k==='f'){toggleFlag();return;}if(k==='x'){ttsOther();return;}
+ if(k==='c'){toggleNav();return;}if(k==='h'){hdrHide(!document.body.classList.contains('hdr-hidden'),true);return;}
+ // Language keys: with the second language on they change only the second language (right column; on a narrow screen the line under the paragraph/sentence),
+ // the key of the main language (left column) swaps the two; with the second language off they change the main language. All in every text.
+ const v=KEYS[k];if(!v||!LANGS.includes(v))return;const L=root.dataset.lang,R=root.dataset.side||'';
+ // The key of the language already shown in the column (right language with the second language on, else the main language): while playing go back to the paragraph being read (refocus)
+ if(!R){if(v===L)refocus();else setLang(v);return;}if(v===L){setLang(R);return;}if(v===R){refocus();return;}
+ setSide(v);});
+// N / P: the next or previous text relative to the text whose title is right under the top bar. Measured from the reading line,
+// after a short previous text (a quiz line) the line fell on the same text again and P stood still.
+// Single page: N the next text; P inside a text goes to its start, at its start to the previous text (its start)
+function jump(d){if(SP.on){if(d<0&&SP.cur.getBoundingClientRect().top<document.querySelector('header').offsetHeight-26){hold();scrollTo(0,0);return;}goText(d);return;}
+ const arts=[...document.querySelectorAll('article')].filter(a=>!a.classList.contains('hidden'));
+ // Measuring line: where scrollIntoView brings the text (scroll-margin: top bar height - 12); the same with the top bar hidden
+ const L=document.querySelector('header').offsetHeight-12;const top=a=>a.getBoundingClientRect().top-L;
+ let t;if(d>0){t=arts.find(a=>top(a)>14);}
+ else{let i=-1;arts.forEach((a,k)=>{if(top(a)<=14)i=k;});if(i<0)return;t=top(arts[i])<-14?arts[i]:arts[i-1];}
+ if(t){hold();t.scrollIntoView({block:'start'});}}
+// Text size (no upper limit); the place being read is kept
+function fontStep(d){fontSet((parseInt(getComputedStyle(root).getPropertyValue('--fs'))||17)+d);}
+const showFs=()=>{document.getElementById('fsin').value=parseInt(getComputedStyle(root).getPropertyValue('--fs'))||17;};
+function fontSet(n){n=Math.max(6,Math.round(n));  // no upper limit; a floor of 6 px so the text does not vanish
+ keep(topAnchor(),()=>{root.style.setProperty('--fs',n+'px');document.querySelectorAll('article.sbs').forEach(align);});store.set('fs',n);showFs();
+ try{if(fsArEl)fsArEl.value=fsArCur();}catch(e){}}
+// Line spacing: one factor (--ls) grows line, paragraph and list spacing together
+function lsSet(f){f=Math.max(0.5,Math.round(f*10)/10);keep(topAnchor(),()=>{root.style.setProperty('--ls',f);document.querySelectorAll('article.sbs').forEach(align);});store.set('ls',f);document.getElementById('lsin').value=f.toFixed(1);}
+
+// The language buttons above a text change the language of all texts too: the left buttons the left column, the right buttons (tabs2) the second language;
+// choosing the left column's language on the right swaps the two. Position and flash follow the langKeep rule (even if the language does not change).
+document.addEventListener('click',e=>{const b=e.target.closest('.tabs button');if(!b)return;
+ quiet();const v=b.dataset.v,L=root.dataset.lang,R=root.dataset.side||'';
+ if(b.closest('.tabs2')){if(v===R){refocus();return;}if(v===L){if(R)setLang(R);}else setSide(v);}else{if(v===L){refocus();return;}setLang(v);}});
+// Language buttons of the right column: a copy of the buttons at the start of the article, visible only side by side
+// The tooltip says which button changes which column (left: main language, all texts; right: second language)
+document.querySelectorAll('article>.tabs').forEach(t=>{const k=t.cloneNode(true);k.classList.add('tabs2');k.setAttribute('aria-label',T('Right column language (all texts)'));t.after(k);
+ t.setAttribute('aria-label',T('Left column language (all texts)'));
+ t.querySelectorAll('button').forEach(b=>b.title=T('Shows all texts in {l} in the left column (main language)',{l:b.textContent}));
+ k.querySelectorAll('button').forEach(b=>b.title=T('Shows {l} in the right column of all texts (key {k})',{l:b.textContent,k:KEY_OF[b.dataset.v]||''}));});
+document.getElementById('lang').addEventListener('change',e=>{setLang(e.target.value);e.target.blur();});
+// Hidden if there is no element without text (general texts)
+if(!document.querySelector('article.empty'))document.getElementById('empty').hidden=true;
+document.getElementById('empty').addEventListener('click',e=>{const h=document.body.classList.toggle('hide-empty');
+ document.querySelectorAll('article.empty').forEach(a=>a.classList.toggle('hidden',h));
+ e.target.textContent=T(h?'Show empty items':'Hide empty items');});
+let timer;document.getElementById('q').addEventListener('input',e=>{clearTimeout(timer);timer=setTimeout(()=>search(e.target.value.trim()),250)});
+function search(q){document.querySelectorAll('mark').forEach(m=>m.replaceWith(m.textContent));document.querySelectorAll('article').forEach(a=>a.normalize());
+ const arts=document.querySelectorAll('article');const hideEmpty=document.body.classList.contains('hide-empty');
+ if(!q){arts.forEach(a=>a.classList.toggle('hidden',hideEmpty&&a.classList.contains('empty')));document.getElementById('hits').textContent='';return}
+ const re=new RegExp(q.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\\\$&'),'gi');let n=0;
+ arts.forEach(a=>{const w=document.createTreeWalker(a,NodeFilter.SHOW_TEXT);const nodes=[];
+  while(w.nextNode())if(!w.currentNode.parentElement.closest('.v:not(.on),.tabs,.ilc,.pager'))nodes.push(w.currentNode);
+  const hit=(!hideEmpty||!a.classList.contains('empty'))&&nodes.some(t=>{const r=re.test(t.nodeValue);re.lastIndex=0;return r});a.classList.toggle('hidden',!hit);if(!hit)return;
+  nodes.forEach(t=>{if(!re.test(t.nodeValue)){re.lastIndex=0;return}re.lastIndex=0;const s=document.createElement('span');
+   s.innerHTML=t.nodeValue.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])).replace(re,m=>{n++;return '<mark>'+m+'</mark>'});t.replaceWith(...s.childNodes);});});
+ document.getElementById('hits').textContent=T('{n} hits',{n});}
+// The file name is not shortened: first one line 16 -> 14 px, if it does not fit two lines 14 -> 12 px (9 pt),
+// if it still does not fit as many lines as needed at 12 px; with several lines the bar's top/bottom padding shrinks.
+function fitTitle(){const t=document.querySelector('header strong'),h=t.parentElement;
+ const lines=()=>Math.round(t.getBoundingClientRect().height/(parseFloat(getComputedStyle(t).fontSize)*1.2));
+ const fits=(px,n)=>{t.style.fontSize=px+'px';t.style.whiteSpace=n===1?'nowrap':'normal';
+  return n===1?t.scrollWidth<=t.clientWidth:lines()<=n;};
+ let ok=[16,15,14].some(px=>fits(px,1));if(!ok)ok=[14,13,12].some(px=>fits(px,2));if(!ok)fits(12,99);
+ h.classList.toggle('multi',t.style.whiteSpace!=='nowrap'&&lines()>1);}
+fitTitle();
+const hh=()=>root.style.setProperty('--hh',document.querySelector('header').offsetHeight+'px');hh();
+// When the window size changes the block being read stays in place: the block found at the last scroll (lastAn) is brought back
+let lastAn=null,resizing=false;
+addEventListener('resize',()=>{if(resizing)return;resizing=true;requestAnimationFrame(()=>{resizing=false;
+ keep(lastAn&&lastAn.el.isConnected?lastAn:null,()=>{fitTitle();hh();layoutBody();document.querySelectorAll('article').forEach(sideOf);applyNav();});});});
+// Second language list: choosing the main language swaps the two languages (otherwise both columns would show the same language), none turns it off
+document.getElementById('side').addEventListener('change',e=>{const v=e.target.value,R=root.dataset.side||'';if(v&&R&&v===root.dataset.lang)setLang(R);else setSide(v);e.target.blur();});
+document.getElementById('lay').addEventListener('change',e=>{setLay(e.target.value);e.target.blur();});
+document.getElementById('col').addEventListener('change',e=>{setCol(e.target.value);e.target.blur();});
+document.getElementById('fsm').addEventListener('click',()=>fontStep(-1));document.getElementById('fsp').addEventListener('click',()=>fontStep(1));
+document.getElementById('fsin').addEventListener('change',e=>{const n=parseFloat(e.target.value);if(n>0)fontSet(n);else showFs();});
+// Arabic text size: separate buttons, a shared preference; if not chosen 1.3 times the general size (CSS --fs-ar)
+const fsArEl=document.getElementById('fsain');
+const fsArCur=()=>parseInt(getComputedStyle(root).getPropertyValue('--fs-ar'))||Math.round((parseInt(getComputedStyle(root).getPropertyValue('--fs'))||17)*1.3);
+function fsArSet(n){n=Math.max(6,Math.round(n));keep(topAnchor(),()=>{root.style.setProperty('--fs-ar',n+'px');document.querySelectorAll('article.sbs').forEach(align);});store.set('fsAr',n);fsArEl.value=n;}
+if(fsArEl){if(store.get('fsAr'))root.style.setProperty('--fs-ar',store.get('fsAr')+'px');fsArEl.value=fsArCur();
+ document.getElementById('fsam').addEventListener('click',()=>fsArSet(fsArCur()-1));document.getElementById('fsap').addEventListener('click',()=>fsArSet(fsArCur()+1));
+ fsArEl.addEventListener('change',e=>{const n=parseFloat(e.target.value);if(n>0)fsArSet(n);else fsArEl.value=fsArCur();});}
+const lsNow=()=>parseFloat(getComputedStyle(root).getPropertyValue('--ls'))||1;
+document.getElementById('lsm').addEventListener('click',()=>lsSet(lsNow()-0.1));document.getElementById('lsp').addEventListener('click',()=>lsSet(lsNow()+0.1));
+document.getElementById('lsin').addEventListener('change',e=>{const f=parseFloat(e.target.value);if(f>0)lsSet(f);else e.target.value=lsNow().toFixed(1);});
+// Two languages: the button turns the second language on; only then the second language and layout lists show
+document.getElementById('two').addEventListener('click',()=>{const v=root.dataset.side||'';
+ setSide(v?'':(store.get('sideLast')||defSide()));});
+// Progress bar, the text being read in the contents and the reading position (stored in the browser)
+// The read mark is set by hand: a button at the end of each text (an automatic mark counted every text scrolled past as read)
+// Old marks without a file name: all ids are moved to the first file on this page that has them, then deleted
+function oldMarks(){let o=null;try{o=JSON.parse(store.get('readMarks')||'null')}catch(e){}
+ if(!Array.isArray(o)||!o.length||!o.every(id=>document.getElementById(id)))return '[]';try{localStorage.removeItem('readMarks')}catch(e){}return JSON.stringify(o);}
+const read=new Set(JSON.parse(store.get(FK('readMarks'))||oldMarks()));let curLink=null,saveT,ticking=false,lastY=scrollY;
+const navOf=id=>document.querySelector('nav a[href="#'+id+'"]');
+function markRead(id,on){on?read.add(id):read.delete(id);navOf(id)?.classList.toggle('read',on);
+ // The state (✓ Read) is a separate label, the button always names the action (Mark as read / Mark as unread)
+ const b=document.querySelector('#'+id+' .readbtn');if(b){b.setAttribute('aria-pressed',on);b.textContent=T(on?'Mark as unread':'Mark as read');b.parentElement.classList.toggle('on',on);}
+ store.set(FK('readMarks'),JSON.stringify([...read]));}
+document.querySelectorAll('article:not(.empty)').forEach(a=>{const row=document.createElement('div');row.className='readrow';
+ row.innerHTML='<span class="readst">'+T('✓ Already read')+'</span>';const b=document.createElement('button');b.type='button';b.className='readbtn';
+ row.appendChild(b);a.appendChild(row);b.addEventListener('click',()=>markRead(a.id,!read.has(a.id)));markRead(a.id,read.has(a.id));});
+// Contents column: button and C key; with side by side on it closes by itself when the screen gets narrower than 1200 px
+let navAuto=null,navManual=null;
+// The reason for closing is kept separately: otherwise a panel opened by hand below 1200 stayed open below 860 and covered the text.
+// Each threshold crossing clears the manual choice; at a width where it is closed by default a panel opened by hand opens over the text.
+function navAutoState(){return innerWidth<=860?'narrow':(document.body.classList.contains('sbs')&&innerWidth<1200)?'sbs':'open';}
+function applyNav(){const a=navAutoState();if(a!==navAuto){navAuto=a;navManual=null;}
+ const closed=(navManual||(navAuto==='open'?'open':'closed'))==='closed';const was=document.body.classList.contains('nonav');
+ document.body.classList.toggle('nonav',closed);document.body.classList.toggle('navover',!closed&&navAuto!=='open');
+ if(was&&!closed)requestAnimationFrame(()=>revealCur(true));
+ document.getElementById('navbtn').setAttribute('aria-pressed',!closed);}
+// The line of the text being read stays visible in the panel; in a folded module the module line is shown
+function revealCur(force){const nav=document.querySelector('nav');if(!curLink||getComputedStyle(nav).display==='none')return;
+ const l=curLink.offsetParent?curLink:curLink.closest('.mod')?.querySelector('a');if(!l)return;
+ const r=l.getBoundingClientRect(),nr=nav.getBoundingClientRect();
+ if(force||r.top<nr.top+40||r.bottom>nr.bottom-40)nav.scrollTop+=r.top-nr.top-nr.height/3;}
+// An element without text is not in the contents: on such an element the line of the previous text is highlighted
+function prevLink(a){let n=a;while((n=n.previousElementSibling))if(n.tagName==='ARTICLE'&&navOf(n.id))return navOf(n.id);return null;}
+function toggleNav(){navManual=document.body.classList.contains('nonav')?'open':'closed';if(navManual==='open'){setTools(false);psetClose();}keep(topAnchor(),()=>{applyNav();document.querySelectorAll('article.sbs').forEach(align);});}
+// One window at a time: contents (when opened at the top), ⋮ settings and the player's ⚙ panel; opening one closes the others
+function navOverClose(){if(document.body.classList.contains('navover')){navManual='closed';applyNav();}}
+function psetClose(){const s=document.getElementById('pset');if(s&&!s.hidden){s.hidden=true;document.getElementById('pSet').setAttribute('aria-expanded',false);}}
+document.getElementById('navx').addEventListener('click',()=>{if(!document.body.classList.contains('nonav'))toggleNav();});
+document.getElementById('scrim').addEventListener('click',()=>{navOverClose();setTools(false);});
+document.getElementById('navbtn').addEventListener('click',toggleNav);
+// ☰ menu: stays open after a choice inside it (so the result is seen); closes with a click outside or Esc
+const menuBtn=document.getElementById('menubtn');
+function setTools(o){if(o){navOverClose();psetClose();}document.body.classList.toggle('tools-open',o);menuBtn.setAttribute('aria-expanded',o);}
+document.getElementById('toolsx').addEventListener('click',()=>setTools(false));
+menuBtn.addEventListener('click',()=>setTools(!document.body.classList.contains('tools-open')));
+document.addEventListener('click',e=>{if(document.body.classList.contains('tools-open')&&!e.target.closest('#tools,#menubtn'))setTools(false);});
+// Esc: with a menu open it only closes the menu; a second Esc stops reading
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(document.body.classList.contains('tools-open')){setTools(false);return;}if(document.body.classList.contains('navover')){navOverClose();return;}userStop();});
+document.querySelector('nav').addEventListener('click',e=>{if(e.target.closest('a')&&document.body.classList.contains('navover')){navManual='closed';applyNav();}});
+// The top bar hides while reading: hidden when scrolling down, visible when scrolling up or when the mouse reaches the top edge; 📌 pins it, H key
+let pinned=store.get('pin')==='1';
+// Jumping from the contents or with N/P does not hide the bar: the text comes right under the bar, no space stays above it
+let holdBar=0;const hold=()=>{holdBar=Date.now()+800;quiet();hdrHide(false);};
+document.querySelector('header').addEventListener('click',quiet,true);document.querySelector('header').addEventListener('change',quiet,true);
+function hdrHide(h,manual){if(h&&!manual&&(pinned||Date.now()<holdBar))return;document.body.classList.toggle('hdr-hidden',h);}
+document.addEventListener('click',e=>{if(e.target.closest('nav a,a.src')&&!e.target.closest('a.src'))hold();},true);
+document.getElementById('pin').addEventListener('click',e=>{pinned=!pinned;store.set('pin',pinned?'1':'0');e.currentTarget.setAttribute('aria-pressed',pinned);if(pinned)hdrHide(false);});
+document.getElementById('pin').setAttribute('aria-pressed',pinned);
+addEventListener('mousemove',e=>{if(e.clientY<24)hdrHide(false);},{passive:true});
+document.querySelector('header').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&e.detail)b.blur();});
+// If an element in the hidden bar gets focus (Tab) the bar shows at once; otherwise the browser scrolled the page to show the element
+document.querySelector('header').addEventListener('focusin',()=>{const h=document.querySelector('header');if(!document.body.classList.contains('hdr-hidden'))return;
+ h.style.transition='none';document.body.classList.remove('hdr-hidden');void h.offsetHeight;requestAnimationFrame(()=>h.style.transition='');});
+function onScroll(){ticking=false;const dy=scrollY-lastY;lastY=scrollY;
+ const busy=document.activeElement?.id==='q'||document.getElementById('pdf').open||document.body.classList.contains('tools-open')||Date.now()<quietUntil;
+ if(!busy){if(dy>6&&scrollY>200)hdrHide(true);else if(dy<-6)hdrHide(false);}
+ const max=document.documentElement.scrollHeight-innerHeight-innerHeight;
+ document.getElementById('prog').style.width=Math.min(100,Math.max(0,scrollY/Math.max(1,max)*100))+'%';
+ const an=topAnchor();if(an){lastAn=an;prMark(an.el);}if(!an||!an.a)return;const l=navOf(an.a.id)||prevLink(an.a);
+ if(l!==curLink){curLink?.classList.remove('cur');curLink=l;if(l){l.classList.add('cur');revealCur(false);}}
+ clearTimeout(saveT);saveT=setTimeout(()=>store.set(FK('pos'),JSON.stringify({a:an.a.id,p:an.p})),400);}
+addEventListener('scroll',()=>{if(!ticking){ticking=true;requestAnimationFrame(onScroll);}},{passive:true});
+// PDF: in print the side by side view is laid out row by row (the same block of both languages in each row); the on-screen height matching
+// was invalid at the print width.
+function buildRows(){document.querySelectorAll('article.sbs').forEach(a=>{const on=a.querySelector('.v.on'),sd=a.querySelector('.v.side');
+ const box=document.createElement('div');box.className='rows';
+ on.querySelectorAll('[data-p]').forEach(e=>{const o=sd.querySelector('[data-p="'+e.dataset.p+'"]');const row=document.createElement('div');row.className='row';
+  [e,o].forEach((x,i)=>{const c=document.createElement('div');c.className='cell';c.lang=(i?sd:on).lang;
+   if(x){let k=x.cloneNode(true);k.style.minHeight='';k.classList.remove('flash');if(x.tagName==='LI'){const ul=document.createElement(x.parentElement&&x.parentElement.tagName==='OL'?'ol':'ul');ul.appendChild(k);k=ul;}c.appendChild(k);}
+   row.appendChild(c);});box.appendChild(row);});
+ a.appendChild(box);a.classList.add('printing');});}
+function clearRows(){document.querySelectorAll('.rows').forEach(r=>r.remove());document.querySelectorAll('article.printing').forEach(a=>a.classList.remove('printing'));}
+const pageStyle=document.createElement('style');document.head.appendChild(pageStyle);
+function preparePrint(){prMark(null,true);clearRows();if(document.body.classList.contains('sbs'))buildRows();
+ const size=document.getElementById('pdfsize').value,o=document.getElementById('pdforient').value;
+ pageStyle.textContent='@page{size:'+size+' '+o+';margin:'+(size==='A5'?'8mm 8mm 10mm':'12mm 12mm 14mm')+'}';}
+addEventListener('beforeprint',preparePrint);addEventListener('afterprint',()=>{clearRows();prDefault();});
+document.getElementById('savepdf').addEventListener('click',()=>{document.getElementById('pdf').open=false;window.print();});
+// Name: file name + -no-audio.html (?f=<name> on a reader page). Mac: download (Blob + <a download>). iPad/iPhone: share sheet
+// (Web Share, "Save to Files"); <a download> is not reliable in a home screen web app. Without sharing, download.
+function noAudioName(){const f=new URLSearchParams(location.search).get('f')||decodeURIComponent(location.pathname.split('/').pop())||'reader.html';
+ return f.replace(/\\.html?$/i,'')+'-no-audio.html';}
+function dlBlob(b,n){const a=document.createElement('a'),u=URL.createObjectURL(b);a.href=u;a.download=n;a.hidden=true;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(u),60000);note(T('Saved: {n}',{n}));}
+if(PRISTINE){const b=document.getElementById('savenoaud');b.hidden=false;b.addEventListener('click',()=>{document.getElementById('pdf').open=false;
+ const n=noAudioName(),blob=new Blob([noAudioHtml()],{type:'text/html'});
+ if(IOS&&navigator.canShare){const f=new File([blob],n,{type:'text/html'});
+  if(navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(e=>{if(e.name!=='AbortError')dlBlob(blob,n);});return;}}
+ dlBlob(blob,n);});}
+['pdfsize','pdforient'].forEach(id=>{const el=document.getElementById(id),v=store.get(id);if(v&&[...el.options].some(o=>o.value===v))el.value=v;
+ el.addEventListener('change',()=>store.set(id,el.value));});
+// The menu must not overflow the screen: it first opens from the button's left edge, if it does not fit it slides into the screen
+document.getElementById('pdf').addEventListener('toggle',e=>{const m=e.target.querySelector('.menu');m.style.left='0px';if(!e.target.open)return;
+ const r=m.getBoundingClientRect();let dx=0;if(r.right>innerWidth-8)dx=innerWidth-8-r.right;if(r.left+dx<8)dx=8-r.left;m.style.left=dx+'px';});
+// Folding modules in the contents
+const folded=new Set(JSON.parse(store.get(FK('folded'))||'[]'));
+// The section title and the arrow on the right (⌃ open, ⌄ closed) open/close the section; a line inside the section goes to the text.
+// Collapse all / Expand all act on all sections together: with all open it closes them, with at least one closed it opens them.
+const CHEV='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 15 12 9 18 15"/></svg>';
+const MODS=[],foldAll=document.getElementById('foldall');
+const foldSave=()=>store.set(FK('folded'),JSON.stringify([...folded]));
+function foldUi(){if(!MODS.length)return;foldAll.hidden=false;foldAll.textContent=T(MODS.some(x=>x.m.classList.contains('folded'))?'Expand all':'Collapse all');}
+document.querySelectorAll('nav .mod').forEach(m=>{const a=m.querySelector(':scope>a'),id=a.getAttribute('href');const b=document.createElement('button');
+ b.type='button';b.className='fold';b.setAttribute('aria-label',T('Collapse or expand module'));b.innerHTML=CHEV;m.prepend(b);
+ const set=f=>{m.classList.toggle('folded',f);b.setAttribute('aria-expanded',!f);a.setAttribute('aria-expanded',!f);};set(folded.has(id));
+ const flip=()=>{const f=!m.classList.contains('folded');set(f);f?folded.add(id):folded.delete(id);foldSave();foldUi();};
+ b.addEventListener('click',e=>{e.stopPropagation();flip();});a.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();flip();});MODS.push({m,id,set});});
+foldAll.addEventListener('click',()=>{const f=!MODS.some(x=>x.m.classList.contains('folded'));MODS.forEach(x=>{x.set(f);f?folded.add(x.id):folded.delete(x.id);});foldSave();foldUi();});
+foldUi();
+// Appearance and theme: rmode light | dark | system (default system); the light and dark themes are stored separately
+// (rlight default classic, rdark default night). With System the theme changes when the device's mode changes. Old saved values are converted once.
+{const LT=['classic','light','sepia','green'],DT=['dark','calm','paper','focus','quiet','night'],mq=matchMedia('(prefers-color-scheme: dark)');
+ let mode=store.get('rmode'),lt=store.get('rlight'),dt=store.get('rdark');
+ if(mode===null){const o=store.get('rtheme'),t=store.get('theme');mode='system';
+  if(LT.includes(o)){lt=o;mode='light';}else if(DT.includes(o)){dt=o;mode='dark';}else if(t==='light')mode='light';else if(t==='dark')mode='dark';
+  store.set('rmode',mode);}
+ if(!LT.includes(lt))lt='classic';if(!DT.includes(dt))dt='night';
+ const box=document.getElementById('themebox');
+ function apply(){const dark=mode==='dark'||(mode==='system'&&mq.matches);root.dataset.theme=dark?dt:lt;box.classList.toggle('g-dark',dark);
+  box.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-checked',b.dataset.mode===mode));
+  box.querySelectorAll('.tl').forEach(b=>b.setAttribute('aria-checked',b.dataset.t===(dark?dt:lt)));}
+ box.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.mode;store.set('rmode',mode);apply();}));
+ box.querySelectorAll('.tl').forEach(b=>b.addEventListener('click',()=>{const t=b.dataset.t;if(LT.includes(t)){lt=t;store.set('rlight',t);}else{dt=t;store.set('rdark',t);}apply();}));
+ mq.addEventListener('change',()=>{if(mode==='system')apply();});apply();}
+if(store.get('fs'))root.style.setProperty('--fs',store.get('fs')+'px');showFs();
+{const f=parseFloat(store.get('ls'));if(f>0)root.style.setProperty('--ls',f);document.getElementById('lsin').value=(f>0?f:1).toFixed(1);}
+// Read aloud: each sentence is a separate utterance
+// (SpeechSynthesisUtterance), the next starts on onend: Chrome/Edge cut a long utterance at ~15 s, onboundary does not fire with every voice.
+// Pause = cancel + remember the position, resume = the same sentence from its start (pause()/resume() are unreliable in browsers). After cancel
+// a new speak waits ~80 ms (Safari dropped events); the first speak runs inside the click/key handler (iOS speaks only on a user gesture).
+// Voice: the voice chosen for the language; if none chosen autoVoice (a high-quality voice, male first).
+// Triggers: click on a sentence (to the end with Continuous on), click on an empty spot of a paragraph (from its start), Alt+click and R (from the reading
+// line to the end), selection + S, ▶ (from where it stopped). Speed and voice are a shared per-language preference; the last sentence read is saved per file.
+// Repeat: TS.src.unit is the reading unit 's' sentence, 'b' paragraph, 'all' the whole reading; TS.src.rep counts the readings of the unit (from 0).
+const LOCALE={en:'en-GB',de:'de-DE',tr:'tr-TR',es:'es-ES',nl:'nl-NL',ar:'ar-SA'};
+const byId=id=>document.getElementById(id),hasTTS='speechSynthesis' in window;
+// iPad/iPhone (also with the iPadOS desktop identity)
+const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform));
+const TS={st:'idle',src:null,u:null,gen:0,timer:0,vt:0,cx:0,follow:true,wl:null,lastUnit:'s',sel:null,selT:0,skip:new Set()};
+let ttsOn=store.get('tts')!=='0',speakingEl=null,hlEls=[];
+// Circled numbers (①-⑳, ⓪, ❶-➓) show on the page but are not read aloud
+const NUMS=/[\\u2460-\\u2473\\u24EA-\\u24FF\\u2776-\\u2793]/g;
+const cleanText=e=>{const k=e.cloneNode(true);k.querySelectorAll('.gl,.ilc').forEach(g=>g.remove());return k.textContent.replace(NUMS,'').replace(/\\s+/g,' ').trim();};
+const langOf=e=>((e&&e.closest('span[lang],[data-p][lang],.ilc[lang],.v[lang]')?.lang)||root.dataset.lang||'en').slice(0,2);
+// Splits text into sentences (selection, a paragraph that could not be split): Intl.Segmenter, else punctuation
+function sents(t,l){t=t.replace(/\\s+/g,' ').trim();if(!t)return [];if(!window.Intl||!Intl.Segmenter)return t.split(/(?<=[.!?…])\\s+/).filter(Boolean);
+ const c=[0,...segCuts(t,l),t.length];return c.slice(1).map((e,i)=>t.slice(c[i],e).trim()).filter(Boolean);}
+// Reading unit: the sentence span; in a block whose sentences could not be split the block's text is split into sentences, the highlight stays on the block
+// A sentence without letters or digits (a mark like (＊＊)) is not read and not saved (Microsoft voices gave no sound, the macOS voice read it)
+const sayable=t=>/[\\p{L}\\p{N}]/u.test(t);
+// A sentence marked on its own as another language (span[lang], meta.json block_langs) is read with its own voice
+const sLang=(x,l)=>{const t=x.textContent.trim(),s=[...x.querySelectorAll('span[lang]')].find(s=>s.textContent.trim()===t);return s?s.lang.slice(0,2):l;};
+function unitsOf(b){const l=langOf(b),S=sp(b);if(ayWhole(b)){const t=cleanText(b);return t?[{el:b,b,text:t,lang:l}]:[];}if(S.length)return S.map(x=>({el:x,b,text:cleanText(x),lang:sLang(x,l)})).filter(u=>u.text&&sayable(u.text));
+ return sents(cleanText(b),l).filter(sayable).map(text=>({el:b,b,text,lang:l}));}
+const blocksOf=v=>[...v.querySelectorAll('[data-p]')];
+// Next/previous text: the same column (left = .v.on, right = .v.side); hidden texts (filtered out by search, empty) are skipped
+function nextCol(v,d){const role=v.classList.contains('side')?'side':'on',arts=[...document.querySelectorAll('main article')].filter(a=>!a.classList.contains('hidden'));
+ for(let i=arts.indexOf(v.closest('article'))+d;i>=0&&i<arts.length;i+=d){const w=arts[i].querySelector(':scope>.v.'+role)||arts[i].querySelector(':scope>.v.on');if(w)return w;}return null;}
+function blkStep(b,d){let v=b.closest('.v'),L=blocksOf(v),i=L.indexOf(b)+d;
+ for(;;){if(i>=0&&i<L.length){if(L[i].tagName!=='PRE'&&unitsOf(L[i]).length)return L[i];i+=d;continue;}v=nextCol(v,d);if(!v)return null;L=blocksOf(v);i=d>0?0:L.length-1;}}
+// Queue: the document (block + sentence order; lim 's' / 'b' = only this sentence / paragraph) or a list (selection, second-language line)
+function ttsCur(){const s=TS.src;if(!s)return null;if(s.alt){const q=s.P&&s.P[s.pi];if(q&&q.el&&q.el.isConnected)return q;s.alt=0;s.P=null;}if(s.L)return s.L[s.i]||null;if(!s.b.isConnected)return null;const U=s.U||(s.U=unitsOf(s.b));return U[Math.min(s.k,U.length-1)]||null;}
+function ttsStep(d,auto,s=TS.src){if(!s)return false;if(s.L){if(s.i+d<0||s.i+d>=s.L.length||(auto&&s.lim))return false;s.i+=d;return true;}
+ if(auto&&s.lim==='s')return false;const U=s.U||(s.U=unitsOf(s.b));if(s.k+d>=0&&s.k+d<U.length){s.k+=d;return true;}
+ if(auto&&s.lim==='b')return false;const b=blkStep(s.b,d);if(!b)return false;
+ // Single page: continuous reading and repeat only on the page on screen; at the end of the page it stops or repeats from the start
+ if(auto&&SP.on&&store.get('ttsDocEnd')!=='1'&&b.closest('article')!==s.b.closest('article')){s.pgEnd=1;return false;}s.b=b;s.U=null;s.k=d>0?0:unitsOf(b).length-1;return true;}
+function stepBlk(d){const s=TS.src;if(!s||s.L)return ttsStep(d);const b=blkStep(s.b,d);if(!b)return false;s.b=b;s.U=null;s.k=0;return true;}
+// Voice list: only the page's locales (en: en-GB and en-US; de-DE, tr-TR, es-ES, nl-NL), the voices on the device
+// and only the Natural ones of the online voices; no novelty and Eloquence voices ("Eddy
+// (English (US))"); NOVELTY is shared with reader_audio.py. A voice that does not work (synthesis-failed or did not start within 3 s) goes on this
+// browser's broken list (ttsBroken) and drops out of the list; reading goes on with Automatic. An entry expires by itself: after 7 days,
+// and the whole list when the browser version (navigator.userAgent) changes; the voice shows in the list again and is tried.
+const VLOC={en:['en-gb','en-us'],de:['de-de'],tr:['tr-tr'],es:['es-es'],nl:['nl-nl']},NOVELTY=new Set(__NOVELTY__);
+const BROKEN_MS=7*864e5,brokenRaw=()=>{let o=null;try{o=JSON.parse(store.get('ttsBroken')||'null')}catch(e){}
+ return o&&o.ua===navigator.userAgent&&o.v&&typeof o.v==='object'?o:{ua:navigator.userAgent,v:{}};};
+// {voiceURI: reason}; an expired entry or one written by another browser version is ignored
+function vBroken(){const o=brokenRaw(),now=Date.now(),r={};for(const [k,x] of Object.entries(o.v))if(Array.isArray(x)&&now-x[1]<BROKEN_MS)r[k]=x[0];return r;}
+const vOk=(v,l)=>{const L=v.lang.replace('_','-').toLowerCase();return (VLOC[l]?VLOC[l].includes(L):L.startsWith(l))&&(v.localService!==false||/natural/i.test(v.name))&&!NOVELTY.has(v.name)&&!/\\([^()]*\\(/.test(v.name);};
+const voicesOf=l=>{if(!hasTTS)return [];const b=vBroken();return speechSynthesis.getVoices().filter(v=>vOk(v,l)&&!b[v.voiceURI]);};
+function markBroken(v,why){const o=brokenRaw(),now=Date.now();for(const k in o.v)if(!Array.isArray(o.v[k])||now-o.v[k][1]>=BROKEN_MS)delete o.v[k];
+ o.v[v.voiceURI]=[why,now];store.set('ttsBroken',JSON.stringify(o));lastErr(v.name+': '+why);
+ note(T('{v} does not work in this browser ({why}); removed from the voice list.',{v:v.name,why}));fillVoices(true);}
+// When a broken voice is skipped the same sentence plays with another voice; if no voice is left it stops
+// Voice error: on the first error the voice is skipped for this reading only (it goes on with another voice); a second error in a row puts it on the broken
+// list. The counter (ttsFail) resets when the voice starts successfully. The same for online and device voices.
+function vFails(){try{return JSON.parse(store.get('ttsFail')||'{}')||{}}catch(e){return {}}}
+function vFail(v,why){const f=vFails(),n=(f[v.voiceURI]||0)+1;
+ if(n>=2){delete f[v.voiceURI];store.set('ttsFail',JSON.stringify(f));markBroken(v,why);}
+ else{f[v.voiceURI]=n;store.set('ttsFail',JSON.stringify(f));TS.skip.add(v.voiceURI);note(T('{v} failed ({why}); another voice reads for now.',{v:v.name,why}));}
+ vRetry();}
+function vStarted(v){const f=vFails();if(f[v.voiceURI]){delete f[v.voiceURI];store.set('ttsFail',JSON.stringify(f));}}
+function vRetry(){if(voicesOf(plLang()).some(v=>!TS.skip.has(v.voiceURI)))ttsPlay();else{note(T('No working {l} voice in this browser.',{l:langName(plLang())}));pauseSpeak();}}
+// Voice quality: 2 high quality on the device (Premium, Enhanced, Siri, Neural), 1 online natural (Edge
+// "Online (Natural)", Google), 0 ordinary (compact, mechanical). A male voice is preferred if its name tells. Every voice in the list can be chosen;
+// order: high quality on the device, online natural, standard last (Edge "Online (Natural)" works in Edge 156, gave
+// synthesis-failed in 135; a voice that fails drops to the broken list). Automatic chooses only among the device's voices (so it works offline too).
+const vQ=v=>/premium|enhanced|siri|neural/i.test(v.name)&&v.localService?2:!v.localService&&/natural|neural|google/i.test(v.name)?1:0;
+const MALE_V=new Set('andrew brian christopher eric guy roger steffan ryan thomas conrad florian killian ahmet alvaro maarten cem yannick evan jamie daniel xander alex aaron arthur oliver tom nathan jorge diego markus martin lee rishi luca'.split(' '));
+const vMale=v=>!/female/i.test(v.name)&&v.name.toLowerCase().split(/[^a-z]+/).some(w=>MALE_V.has(w));
+const vRank=(v,l)=>[2,1,0][vQ(v)]*4+(vMale(v)?0:2)+(v.lang.replace('_','-')===LOCALE[l]?0:1);
+// Automatic: the chosen voice; else the system default if it is high quality; else the device's
+// Premium/Enhanced (male first); if all are ordinary voices the system default, and without one the page's locale (Edge picked the first device voice
+// even if compact). In a language with recorded audio the choice is per file: FK('voice:'+lang), 'rec' recorded audio (default), 'auto', a voice.
+function voiceFor(l){const vs=voicesOf(l).filter(v=>!TS.skip.has(v.voiceURI)),id=AUD[l]?vSel(l):store.get('ttsVoice:'+l),c=id&&vs.find(v=>v.voiceURI===id);return c||autoVoice(l,vs);}
+// Automatic: a high-quality voice on the device (the system default if it is one, else male first), else online Natural; a standard
+// (compact) voice only if there is no other voice.
+function autoVoice(l,vs){if(!vs.length)return null;const by=q=>vs.filter(v=>vQ(v)===q).sort((x,y)=>vRank(x,l)-vRank(y,l))[0],d=vs.find(v=>v.default&&vQ(v)===2);
+ const loc=vs.filter(v=>v.localService!==false);
+ return d||by(2)||(navigator.onLine!==false?by(1):null)||loc.find(v=>v.default)||loc.find(v=>v.lang.replace('_','-')===LOCALE[l])||loc[0]||vs[0];}
+const rateOf=l=>{const r=parseFloat(store.get('ttsRate:'+l));return r>0?r:1;};
+const plLang=()=>ttsCur()?.lang||root.dataset.lang||'en',contOn=()=>store.get('ttsCont')!=='0';
+const langName=l=>document.querySelector('#lang option[value="'+l+'"]')?.textContent||l;
+function noVoice(l){if(!hasTTS){note(T('This browser cannot read aloud.'));return true;}
+ if(speechSynthesis.getVoices().length&&!voicesOf(l).length){note(T('No {l} voice on this device. Add one in the system settings for speech or spoken content (Mac: Accessibility → Spoken Content → System voice → Manage Voices).',{l:langName(l)}));return true;}return false;}
+// Highlight: the sentence being read; with two languages visible its counterpart (same paragraph, same sentence group data-g; the paragraph if the sentences did not match)
+function mates(el){const a=el.closest('article');if(!a)return [];const vis=e=>e!==el&&!e.closest('.v:not(.on):not(.side)');
+ if(el.classList.contains('s')){const b=el.parentElement,P=b.dataset.p,G=el.dataset.g;if(P==null||G==null||!b.classList.contains('sm'))return [];
+  const q='[data-p="'+P+'"]>.s[data-g="'+G+'"]',v=el.closest('.v');
+  return [...a.querySelectorAll('.v.on '+q+',.v.side '+q+',.v.on .ilc[data-ilp="'+P+'"]>.s[data-g="'+G+'"]')].filter(e=>vis(e)&&(e.closest('.v')!==v||e.closest('.ilc')));}
+ const P=el.dataset.p;if(P==null)return [];return [...a.querySelectorAll('.v.on [data-p="'+P+'"],.v.side [data-p="'+P+'"],.v.on .ilc[data-ilp="'+P+'"]')].filter(vis);}
+// With Follow off it is stored whether the new sentence is on screen: when the user brings it onto the screen Follow turns on; when this was
+// measured only at the moment of scrolling, bringing the sentence back with the scroll bar after it left the screen did not turn Follow on
+// Sentence highlight as boxes: an inline highlight in a multi-sentence paragraph was indented and left gaps between lines.
+// Drawn like a text selection: the first line from the sentence start to the line end, middle lines full width, the last line from the line start
+// to the sentence end; the height is the line height (padding: span.speaking). The boxes are added to the document (no pointer-events), semi-transparent over the text.
+let hlBox=[];
+function hlDraw(){hlBox.forEach(b=>b.remove());hlBox=[];for(const e of hlEls){if(e.tagName!=='SPAN'||!e.isConnected)continue;const p=e.closest('[data-p]');if(!p)continue;
+ const P=p.getBoundingClientRect(),cs=getComputedStyle(p),pl=P.left+parseFloat(cs.paddingLeft),pr=P.right-parseFloat(cs.paddingRight),rtl=cs.direction==='rtl',L=[];
+ for(const r of e.getClientRects()){if(!r.width)continue;const l=L.find(x=>Math.abs(x.top-r.top)<4);if(l){l.left=Math.min(l.left,r.left);l.right=Math.max(l.right,r.right);l.bottom=Math.max(l.bottom,r.bottom);}else L.push({top:r.top,bottom:r.bottom,left:r.left,right:r.right});}
+ if(!L.length)continue;L.sort((a,b)=>a.top-b.top);const n=L.length;
+ L.forEach((r,i)=>{let a=r.left,z=r.right;if(n>1){if(rtl){if(i<n-1)a=pl;if(i>0)z=pr;}else{if(i<n-1)z=pr;if(i>0)a=pl;}}
+  const b=document.createElement('div');b.className='hlb'+(e===speakingEl?'':' hlb2');b.style.cssText='left:'+(a+scrollX)+'px;top:'+(r.top+scrollY)+'px;width:'+(z-a)+'px;height:'+(r.bottom-r.top)+'px';
+  document.body.appendChild(b);hlBox.push(b);});e.classList.add('boxed');}}
+addEventListener('resize',()=>requestAnimationFrame(()=>{if(hlBox.length)hlDraw();}));
+function ttsHi(x){hlEls.forEach(e=>e.classList.remove('speaking','speaking2','boxed'));hlEls=[];speakingEl=x&&x.el||null;if(!speakingEl){hlDraw();return;}spFollow(speakingEl);
+ speakingEl.classList.add('speaking');hlEls=[speakingEl,...mates(speakingEl)];hlEls.slice(1).forEach(e=>e.classList.add('speaking2'));hlDraw();if(TS.follow)ttsFollow(speakingEl);else TS.wasVis=onScreen(speakingEl);}
+// Follow: if the sentence being read is not visible between the top bar and the player it is brought to the reading line; scrolling by hand stops Follow (Follow turns it back on)
+const playerH=()=>document.body.classList.contains('player')?byId('player').offsetHeight:0;
+// A hidden (zero size) element is not followed: a sentence hidden by a language change scrolled the page up at every sentence
+function ttsFollow(el){const r=el.getBoundingClientRect();if(!r.height)return;const hb=Math.max(0,document.querySelector('header').getBoundingClientRect().bottom),top=hb+8,bot=innerHeight-playerH()-8;
+ if(r.height<bot-top?(r.top>=top&&r.bottom<=bot):(r.bottom>top+40&&r.top<bot-40))return;quiet();window.scrollBy(0,r.top-(hb+(bot-hb)/3));}
+// from: start inside the sentence (when the speed changes while reading, from the word reached; TS.boff + last onboundary position TS.bi)
+function sayCur(from=0){clearTimeout(TS.timer);const x=ttsCur();if(!x){stopSpeak();return;}ttsHi(x);savePos(x,false);if(!from&&audSay(x))return;
+ const u=new SpeechSynthesisUtterance(from?x.text.slice(from):x.text),v=voiceFor(x.lang),g=++TS.gen,r=rateOf(x.lang);u.lang=v?v.lang:(LOCALE[x.lang]||x.lang);if(v)u.voice=v;
+ TS.boff=from;TS.bi=0;u.onboundary=e=>{if(g===TS.gen&&e.name!=='sentence')TS.bi=e.charIndex;};
+ // No upper limit for the speed: the browser lowers it to its own limit (Web Speech at most 10); if setting it throws it reads at 10
+ try{u.rate=r;}catch(e){u.rate=Math.min(r,10);note(T('This browser cannot read at ×{r}; reading at ×{a}.',{r,a:u.rate}));}
+ u.onstart=()=>{if(g===TS.gen){clearTimeout(TS.vt);TS.kick=false;}if(v)vStarted(v);};
+ u.onend=()=>{clearTimeout(TS.vt);if(g===TS.gen){TS.u=null;TS.ir=0;savePos(x,true);adv();}};
+ // With our own cancels (halt, restart, speed) TS.gen is increased first, so this point is not reached. 'interrupted' on the same utterance comes from the browser itself:
+ // Edge on the Mac cut the first utterance right after it started (measured: 2 ms after start, without the page calling cancel); the button
+ // stayed ⏸ and no sound came. It is retried at most 2 times from the same place, then reading pauses and shows ⚠
+ u.onerror=e=>{if(g!==TS.gen)return;clearTimeout(TS.vt);TS.u=null;
+  if(e.error==='interrupted'||e.error==='canceled'){if(TS.st!=='play')return;
+   if((TS.ir=(TS.ir||0)+1)<=2){TS.cx=Date.now();TS.timer=setTimeout(()=>{if(TS.st==='play')sayCur(TS.boff||0);},150);return;}
+   TS.ir=0;lastErr('speech interrupted');note(T('The browser interrupted the speech. Press ▶ again.'));pauseSpeak();return;}
+  if(v&&e.error==='synthesis-failed'){vFail(v,e.error);return;}
+  lastErr(e.error);note(T('Read aloud stopped ({e}).',{e:e.error}));pauseSpeak();};
+ // A voice that does not start: if onstart does not come within 3 s and the browser is not speaking it counts as broken; not tried while the page is hidden
+ // After stop → play the Chrome/Edge speech engine sometimes did not start the new utterance (▶ sometimes played only after ⏸ ▶):
+ // if it does not start within 1.5 s the engine is restarted once (cancel + the same sentence), if that fails too a voice error after 3 s
+ clearTimeout(TS.vt);TS.vt=setTimeout(()=>{if(g!==TS.gen||TS.u!==u||TS.st!=='play'||document.visibilityState!=='visible')return;
+  if(!TS.kick){TS.kick=true;TS.u=null;TS.gen++;speechSynthesis.cancel();TS.cx=Date.now();TS.timer=setTimeout(()=>{if(TS.st==='play')sayCur();},120);return;}
+  // If the speech engine is stuck (Chrome/Edge: speaking true but no sound; ▶ showed ⏸, no sound and no Follow)
+  // the button must not lie: the engine is reset, reading pauses, ⚠; without a voice or with the engine idle a voice error
+  TS.kick=false;TS.u=null;if(v&&!speechSynthesis.speaking){vFail(v,'did not start in time');return;}
+  speechSynthesis.cancel();TS.cx=Date.now();lastErr('speech did not start');note(T('The speech engine of the browser did not start. Press ▶ again.'));pauseSpeak();},
+  // An online voice starts late over the network (measured: cut at 1.5 s it never started): 4 s, 6 s after a restart
+  v&&v.localService===false?(TS.kick?6000:4000):(TS.kick?3000:1500));
+ // An engine left paused (seen in Chrome even without a pause() call) is resumed first
+ TS.u=u;if(speechSynthesis.paused)speechSynthesis.resume();speechSynthesis.speak(u);ui();}
+// Recorded audio: build_reader.py --audio embeds the audio of the whole document for each language (AAC, macOS say) and the sentence
+// timing table {sentence: [start, end] s} in the page. If that language has a recording a sentence is read with <audio> instead of Web Speech: it
+// plays with the screen locked too, play/pause/next/previous on the lock screen (Media Session). Queue, repeat, pause and resume logic are shared;
+// only the "read the sentence" back end differs (audSay). Sentence end: a timer (exact while visible) and timeupdate (in the background). If the next
+// sentence follows right after it in the file the audio flows without stopping; if JavaScript lags the audio goes on in order, the highlight catches up. Text not
+// in the recording (selection, a language without recording) and a device voice chosen in the voice list use Web Speech.
+const AUD=(()=>{try{return JSON.parse(byId('audmap')?.textContent||'{}')}catch(e){return {}}})();
+const AU={el:null,lang:'',url:{},last:null,timer:0};
+const vSel=l=>store.get(FK('voice:'+l))||'rec';
+const audClip=x=>(x&&AUD[x.lang]&&vSel(x.lang)==='rec'&&AUD[x.lang].t[x.text])||null;
+// Sentence silence: reader_audio.py trims each sentence's own leading/trailing silence and puts a fixed pad instead (pad [start, end] s);
+// the Pause wait gets shorter by the sum of these pads, so only the setting decides the silence between sentences. Older files have no pad: 0.
+const padSum=l=>{const p=AUD[l]&&AUD[l].pad;return p?(+p[0]||0)+(+p[1]||0):0;};
+function audUrl(l){if(!AU.url[l]){const s=atob(byId('aud-'+l).textContent.trim()),b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);
+ AU.url[l]=URL.createObjectURL(new Blob([b],{type:AUD[l].mime||'audio/mp4'}));}return AU.url[l];}
+// Events are handled only from the current audio element (AU.el); in a home screen app the element is renewed on resume (audRenew)
+function audWire(a){a.preload='auto';const me=()=>a===AU.el;a.addEventListener('timeupdate',()=>{if(me())audTick();});a.addEventListener('ended',()=>{if(me())audTick();});
+  // Pausing from outside (phone, headphones, lock screen) pauses reading too. Our own pause (audPause) is flagged: the pause event
+  // arrives asynchronously, telling them apart by guessing the state was unreliable (after a language change while reading, reading sometimes stayed paused)
+  a.addEventListener('pause',()=>{if(a.selfPause){a.selfPause=false;return;}if(me()&&a.paused&&TS.st==='play'&&TS.u&&(TS.u.aud||TS.u.gap))pauseSpeak();});
+  // Resume from outside (when the lock screen browser itself calls play()): reading resumes too
+  a.addEventListener('play',()=>{if(me()&&TS.st==='pause'&&TS.u&&(TS.u.aud||TS.u.gap)){clearTimeout(AU.mt);a.muted=false;audGo();}});return a;}
+// When the source changes the browser drops a pending pause event (load algorithm); if our own pause flag stayed, the next real external
+// pause (headphones, a call) was ignored and the button stayed ⏸ while the audio stopped
+function audEl(l){let a=AU.el;if(!a)a=AU.el=audWire(new Audio());
+ if(AU.lang!==l){AU.lang=l;AU.last=null;a.selfPause=false;a.src=audUrl(l);}return a;}
+// Our own pause; mute: so nothing is heard even if the stop is applied late (iOS ~0.2 s)
+function audPause(a,mute){if(!a||a.paused)return;a.selfPause=true;if(mute)a.muted=true;a.pause();}
+// Switch to playing (resume or the browser's own resume): state, screen wake lock, lock screen info, sentence end timer
+function audGo(){tapOff();const u=TS.u;TS.st='play';wake(true);if(u&&u.x)audMeta(u.x);audArm();ui();}
+// Audio session (WebKit Audio Session API, iOS 17+; with feature detection, not in Chromium): type 'playback' (plays with the silent switch on,
+// continues on the lock screen). Set at start and on the first touch.
+const ASess=navigator.audioSession;function asPlayback(){try{if(ASess&&ASess.type!=='playback')ASess.type='playback';}catch(e){}}
+asPlayback();['pointerdown','keydown'].forEach(t=>addEventListener(t,function f(){removeEventListener(t,f,true);asPlayback();},true));
+// Resume in a home screen app (standalone): after ⏸ ▶ on the lock screen the audio advanced but could not be heard; it came back after touching
+// the audio output picker once (the audio session stays ineffective after a pause). The session type is changed for a moment and set back to 'playback'
+// and a new Audio element is set up (same source, position, speed, pitch); the old one is released. Cannot be measured on the Mac.
+function audRenew(){const o=AU.el,t=o.currentTime,r=o.playbackRate,src=o.src;
+ try{if(ASess){ASess.type='transient';ASess.type='playback';}}catch(e){}
+ const a=audWire(new Audio());a.src=src;a.currentTime=t;try{a.playbackRate=r;}catch(e){}a.preservesPitch=true;AU.el=a;
+ a.addEventListener('loadedmetadata',function f(){a.removeEventListener('loadedmetadata',f);if(Math.abs(a.currentTime-t)>0.2)a.currentTime=t;});
+ try{o.pause();o.removeAttribute('src');o.load();}catch(e){}return a;}
+// play(): if rejected (iOS: no user gesture) reading stops, the error stays in the player
+// Seeking while playing (repeat, pause region): iOS applied the seek late and played audio from the old position (after a sentence ended the first
+// syllable of the next sentence was heard). The audio is muted until the seek ends (seeked; at most 0.8 s).
+function audSeek(a,t){if(!a.paused&&Math.abs(a.currentTime-t)>0.05){a.muted=true;const un=()=>{a.removeEventListener('seeked',un);clearTimeout(AU.mt);a.muted=false;};
+  a.addEventListener('seeked',un);clearTimeout(AU.mt);AU.mt=setTimeout(un,800);}a.currentTime=t;}
+// If play() is rejected (iOS home screen shortcut, lock screen: not counted as a user gesture) reading pauses softly, the position stays; on the first
+// touch or key it resumes by itself. Any other error: reading stops.
+// The "resume on touch" listener is single and temporary: it is removed when playing starts another way or the user
+// pauses (otherwise a later touch started a paused reading). If the touch is inside the player or is the space key
+// it is left to them (otherwise ▶ first resumed and then paused on the same press: two presses were needed).
+function tapOff(){if(AU.tap){removeEventListener('pointerdown',AU.tap,true);removeEventListener('keydown',AU.tap,true);AU.tap=null;}}
+function audPlay(a,g){const p=a.play();if(p&&p.catch)p.catch(e=>{if(g!==TS.gen||!TS.u||e.name==='AbortError')return;lastErr(e.name);
+  if(e.name==='NotAllowedError'&&(TS.u.aud||TS.u.gap)){clearTimeout(AU.timer);TS.st='pause';ui();note(T('Tap anywhere to go on reading.'));
+   tapOff();const go=ev=>{tapOff();if(ev.target?.closest?.('#player')||ev.key===' ')return;if(TS.st==='pause'&&audSoft())audResume();};
+   AU.tap=go;addEventListener('pointerdown',go,true);addEventListener('keydown',go,true);return;}
+  TS.u=null;note(T('Read aloud stopped ({e}).',{e:e.name}));pauseSpeak();});}
+function audSay(x){const c=audClip(x);if(!c)return false;const a=audEl(x.lang),g=++TS.gen,r=rateOf(x.lang);
+ // Speed and pitch are set only when they change: iOS stops the audio for a moment on every assignment (a stutter at the sentence start in the flow)
+ if(a.playbackRate!==r){try{a.playbackRate=r;}catch(e){a.playbackRate=Math.min(Math.max(r,0.0625),16);note(T('This browser cannot play at ×{r}; playing at ×{a}.',{r,a:a.playbackRate}));}}
+ if(a.preservesPitch!==true)a.preservesPitch=true;if('webkitPreservesPitch' in a&&a.webkitPreservesPitch!==true)a.webkitPreservesPitch=true;
+ const flow=!a.paused&&AU.last&&AU.last[1]===c[0]&&a.currentTime>=c[0]-0.3;if(flow||a.paused){clearTimeout(AU.mt);a.muted=false;}if(!flow)audSeek(a,c[0]);
+ TS.u={aud:c,g,x};audMeta(x);audPlay(a,g);audArm();ui();
+ // If playing did not start (play() silently stuck) once more
+ clearTimeout(AU.kt);const t0=c[0];AU.kt=setTimeout(()=>{if(g===TS.gen&&TS.st==='play'&&TS.u&&TS.u.aud&&a.currentTime<=t0+0.01)audPlay(a,g);},1200);return true;}
+// End of sentence or wait: a timer while the screen is on (exact), timeupdate in the background
+// The sentence ends where the speech ends: at the start of the recording's trailing pad (pad[1]). iOS plays audio ~0.2 s ahead from its buffer;
+// with the decision at the end of the pad stop/seek applied late and a syllable of the next sentence was heard. In the flow (no wait) there is no difference.
+const padTail=l=>{const p=AUD[l]&&AUD[l].pad;return p?(+p[1]||0):0;};
+const audEnd=u=>u.aud?u.aud[1]-padTail(u.x.lang):Math.min(u.end,u.sil[1]-0.05);
+function audArm(){clearTimeout(AU.timer);const u=TS.u,a=AU.el;if(!u||!(u.aud||u.gap)||!a)return;AU.timer=setTimeout(audTick,Math.max(20,(audEnd(u)-a.currentTime)/(a.playbackRate||1)*1000));}
+function audTick(){const u=TS.u,a=AU.el;if(!u||!(u.aud||u.gap)||u.g!==TS.gen||TS.st!=='play')return;
+ if(a.currentTime<audEnd(u)-0.02&&!a.ended){audArm();return;}clearTimeout(AU.timer);
+ // If the wait is longer than the silence region it goes back to the start of the region
+ if(u.gap){if(u.end>u.sil[1]-0.05){u.end-=Math.max(0.05,a.currentTime-u.sil[0]);audSeek(a,u.sil[0]);if(a.paused||a.ended)audPlay(a,u.g);audArm();return;}
+  TS.u=null;sayCur();return;}
+ // If it will not flow (wait, end) the audio is muted first, then stopped: nothing is heard even if the stop is applied late
+ TS.u=null;AU.last=u.aud;savePos(u.x,true);adv();if(!TS.u||!(TS.u.aud||TS.u.gap)){audPause(a,true);AU.last=null;}}
+// Waiting with the screen locked too: <audio> does not stop, it plays in the silence region at the end of the file (sil) for the length of the wait;
+// the end is measured from currentTime. iOS froze the page of stopped audio, the timer did not run. Without a region (older file) or when the next
+// sentence is in another language's recording a timer.
+function audGap(w){const a=AU.el,S=AUD[AU.lang]&&AUD[AU.lang].sil;if(!a||!S)return false;const g=++TS.gen;
+ TS.u={gap:true,g,sil:S,end:S[0]+w*(a.playbackRate||1)};AU.last=null;audSeek(a,S[0]);if(a.paused)audPlay(a,g);audArm();return true;}
+// On stop the audio is muted first too (iOS applies the stop ~0.2 s late; end of reading, a single sentence with Continuous off, language change).
+// Every later play unmutes (audSay, audResume, play from outside).
+function audStop(){clearTimeout(AU.timer);AU.last=null;audPause(AU.el,true);}
+function audMeta(x){const ms=navigator.mediaSession;if(!ms||!window.MediaMetadata)return;
+ const t=x.el?.closest('article')?.querySelector('h3')?.textContent||document.title;
+ if(!ms.metadata||ms.metadata.title!==t)ms.metadata=new MediaMetadata({title:t,artist:document.title,album:langName(x.lang)});}
+// Pause with recorded audio is soft: only <audio> stops, the sentence and position (TS.u) stay; resume from the same place, without seeking back.
+// The lock screen's ▶ button calls play() first (iOS allows playing only inside the gesture), the state comes after.
+const audSoft=()=>TS.st==='pause'&&!!AU.el&&!!TS.u&&(TS.u.gap?!!audClip(ttsCur()):!!TS.u.aud&&TS.u.x.text===ttsCur()?.text&&audClip(TS.u.x)===TS.u.aud);
+// Resume: the audio is always unmuted (it may be muted from a seek); in a home screen app (standalone) the audio element is renewed (audRenew)
+const standalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};
+function audResume(){const u=TS.u;clearTimeout(AU.mt);asPlayback();const a=standalone()?audRenew():AU.el;a.muted=false;
+ audPlay(a,u.g);const r=rateOf(u.x?u.x.lang:AU.lang);if(a.playbackRate!==r)try{a.playbackRate=r;}catch(e){}audGo();}
+// The lock screen ▶ takes the same path as the ▶ on screen
+function msPlay(){if(TS.st!=='play')playOn();}
+// The last error stays in the player with ⚠ (a note shown on the locked screen gets lost); a click clears it
+function lastErr(n){store.set('ttsErr',n+' · '+new Date().toLocaleTimeString());showErr();}
+function showErr(){const b=byId('pErr'),t=store.get('ttsErr');if(!b)return;b.hidden=!t;b.textContent=t?'⚠ '+t:'';}
+if(navigator.mediaSession&&Object.keys(AUD).length){const h=(k,f)=>{try{navigator.mediaSession.setActionHandler(k,f)}catch(e){}};
+ h('play',msPlay);h('pause',()=>pauseSpeak());h('stop',()=>userStop());
+ h('nexttrack',()=>navSent(1));h('previoustrack',()=>navSent(-1));}
+// Repeat: the number is the count of extra readings, 1 = repeat once (read twice), default 1; repN is the total number of readings
+// (1 with Repeat off). An old saved value (ttsRepN, total) is moved once to ttsRepX (total - 1). Wait (0 with Pause off); shared preferences.
+if(store.get('ttsRepX')===null&&store.get('ttsRepN')!==null)store.set('ttsRepX',Math.max(1,Math.round(parseFloat(store.get('ttsRepN'))||2)-1));
+const repX=()=>Math.max(1,Math.round(parseFloat(store.get('ttsRepX'))||1));
+const repN=()=>store.get('ttsRep')==='1'?1+repX():1;
+// An unsaved wait = the default shown (1 s; otherwise 0 was used until the value was first changed)
+// Pause = the TOTAL silence between sentences (including the natural gap in the recording); at least 0.3 s
+const gapS=()=>store.get('ttsGapOn')==='1'?Math.max(0.3,parseFloat(store.get('ttsGap'))||1):0;
+// End of the unit: sentence every utterance; paragraph at its last sentence (list: at the last item); whole reading when it cannot advance. Start: the paragraph's first
+// sentence, in a whole reading the place where it started (TS.src.st).
+function unitEnd(s){if(s.unit==='s')return true;if(s.unit==='b')return s.L?s.i>=s.L.length-1:s.k>=(s.U||unitsOf(s.b)).length-1;return !ttsStep(1,true,{...s});}
+function unitStart(s){if(s.unit==='s')return;if(s.L){s.i=s.unit==='b'?0:s.st.i;return;}if(s.unit==='b'){s.k=0;return;}s.b=s.st.b;s.U=null;s.k=s.st.k;}
+function begin(s,cont){s.unit=cont&&store.get('ttsRepAll')==='1'?'all':TS.lastUnit;s.rep=0;s.st={b:s.b,k:s.k,i:s.i};}
+// When an utterance ends: back to the unit's start if it was not read N times yet, else to the next utterance (the counter is zero in a new unit). The wait comes after every utterance,
+// between repeats too. iOS may block a speak after a timer, to be tried on a device.
+function advOne(s){const end=unitEnd(s);
+ if(end&&s.rep<repN()-1){s.rep++;unitStart(s);}else{if(!ttsStep(1,true)){if(s.pgEnd)note(T('End of section'));stopSpeak();return false;}if(end&&s.unit!=='all')s.rep=0;}return true;}
+// Reading in both languages (Both languages): after the sentence group being read its counterpart in the other column (same
+// data-g; the whole paragraph in a paragraph whose sentences do not match), then the next group. The first column read is the column where reading started; X changes the order
+// too. Voice, Pause, Repeat (together with the unit's counterpart) follow the existing rules. s.alt: the counterpart is being read, s.P/s.pi the counterpart units.
+const bothOn=s=>store.get('ttsBoth')==='1'&&!!root.dataset.side&&!!s&&!!(s.L?s.L[0]&&s.L[0].el:s.b);
+const grpOf=u=>u&&u.el&&u.el.classList&&u.el.classList.contains('s')&&(u.el.closest('.sm')||u.el.classList.contains('ilc'))?u.el.dataset.g:null;
+const prim=s=>s.L?[s.L,s.i]:[s.U||(s.U=unitsOf(s.b)),s.k];
+function chunkEnd(s){const [A,i]=prim(s),g=grpOf(A[i]);return g==null?i>=A.length-1:!(i+1<A.length&&grpOf(A[i+1])===g);}
+function chunkStart(A,i){const g=grpOf(A[i]);if(g==null)return 0;let j=i;while(j>0&&grpOf(A[j-1])===g)j--;return j;}
+function partnerOf(s){const [A,i]=prim(s),x=A[i];if(!x||!x.el)return null;const a=x.el.closest('article');if(!a)return null;
+ const ic=x.el.closest('.ilc'),P=ic?ic.dataset.ilp:(x.b||x.el.closest('[data-p]'))?.dataset.p,g=grpOf(x);if(P==null)return null;let blk=null;
+ if(ic)blk=a.querySelector(':scope>.v.on [data-p="'+P+'"]');
+ else{const w=x.el.closest('.v.side')?a.querySelector(':scope>.v.on'):a.querySelector(':scope>.v.side');
+  if(w)blk=w.querySelector('[data-p="'+P+'"]');
+  else{const ics=[...a.querySelectorAll('.ilc[data-ilp="'+P+'"]')],one=e=>({el:e,text:cleanText(e),lang:langOf(e)});if(!ics.length)return null;
+   if(g!=null){const t=ics.find(e=>e.classList.contains('s')&&e.dataset.g===g);if(t)return [one(t)];}
+   blk=ics.find(e=>!e.classList.contains('s'))||null;if(!blk)return ics.map(one).filter(u=>u.text);}}
+ if(!blk)return null;const U=unitsOf(blk);if(!U.length)return null;
+ if(g!=null){const G=U.filter(u=>grpOf(u)===g);return G.length?G:null;}return U;}
+function advBoth(s){
+ if(s.alt){if(s.pi<s.P.length-1){s.pi++;return true;}s.alt=0;s.P=null;const end=unitEnd(s);
+  if(end&&s.rep<repN()-1){s.rep++;unitStart(s);if(s.unit==='s'){const [A,i]=prim(s),j=chunkStart(A,i);if(s.L)s.i=j;else s.k=j;}return true;}
+  if(!ttsStep(1,true)){if(s.pgEnd)note(T('End of section'));stopSpeak();return false;}if(end&&s.unit!=='all')s.rep=0;return true;}
+ if(!chunkEnd(s)){if(s.L)s.i++;else s.k++;return true;}
+ const P=partnerOf(s);if(P&&P.length){s.alt=1;s.P=P;s.pi=0;return true;}
+ return advOne(s);}
+function adv(){if(TS.st!=='play')return;const s=TS.src;if(!s){stopSpeak();return;}if(!(bothOn(s)?advBoth(s):advOne(s)))return;
+ // If Pause is not longer than the natural gap in the recording the audio flows without stopping. While visible the audio stops at the end of speech; wait = Pause - the next
+ // sentence's leading pad (the silence the listener hears adds up to Pause)
+ const x=ttsCur(),au=audClip(x),g=gapS(),w=g-(au?padSum(x.lang):0);
+ // Language switch: the previous recording's trailing pad is not played (the decision is at the end of speech), the new sentence started with its leading pad only
+ // (gap 0.19 s, 0.40-0.49 within one language). It waits for the trailing pad; with the screen locked in the previous language's silence region (audGap)
+ const sw=au&&AU.last&&AU.el&&AU.lang&&AU.lang!==x.lang?padTail(AU.lang):0;
+ if(w<0.02){if(sw<0.02){sayCur();return;}ttsHi(x);ui();if(document.visibilityState!=='visible'&&audGap(sw))return;
+  TS.timer=setTimeout(()=>{if(TS.st==='play')sayCur();},sw*1000);return;}
+ // Wait: while the page is visible the audio stops, the wait runs on a timer (while playing in the silence region iOS let the next sentence
+ // be heard); with the screen locked (page hidden) a silence region so the audio does not stop
+ ttsHi(x);ui();if(au&&AU.el&&AU.lang===x.lang&&document.visibilityState!=='visible'&&audGap(w))return;
+ TS.timer=setTimeout(()=>{if(TS.st==='play')sayCur();},(au?Math.max(0,g-(padSum(x.lang)-padTail(x.lang))):g)*1000);}
+function ttsPlay(){const x=ttsCur(),au=audClip(x);if(!x)return;
+ // If the engine speaks while we have no utterance or an utterance is pending (stuck) it is cleared first, the new utterance after 80 ms
+ if(!au&&hasTTS&&!TS.u&&(speechSynthesis.speaking||speechSynthesis.pending)){speechSynthesis.cancel();TS.cx=Date.now();}
+ if(!au&&noVoice(x.lang))return;TS.st='play';tapOff();wake(true);clearTimeout(TS.timer);
+ // No wait with recorded audio: iOS accepts the first play() only inside a touch
+ const wait=au?0:TS.u?80:Math.max(0,80-(Date.now()-TS.cx));if(TS.u){TS.gen++;TS.u=null;audStop();if(hasTTS)speechSynthesis.cancel();TS.cx=Date.now();}
+ if(wait){ttsHi(x);ui();TS.timer=setTimeout(()=>{if(TS.st==='play')sayCur();},wait);}else sayCur();}
+// All reading timers (wait, sentence end, start watchers)
+function clrTimers(){clearTimeout(TS.timer);clearTimeout(TS.vt);clearTimeout(AU.timer);clearTimeout(AU.kt);}
+function halt(){tapOff();audStop();TS.kick=false;TS.gen++;TS.u=null;clrTimers();if(hasTTS){speechSynthesis.cancel();TS.cx=Date.now();}wake(false);}
+function pauseSpeak(){tapOff();if(TS.st!=='play')return;
+ if(TS.u&&(TS.u.aud||TS.u.gap)&&AU.el){clrTimers();TS.st='pause';audPause(AU.el);wake(false);ui();return;}
+ halt();TS.st='pause';ui();}
+function stopSpeak(){halt();TS.skip.clear();TS.st='idle';TS.src=null;ttsHi(null);ui();}
+// A stop by the user (■, Esc, lock screen ■) clears the reading position: the next ▶ starts from the reading line. The reading's own
+// end does not clear the position (▶ from the next sentence).
+function userStop(){const was=TS.st!=='idle';stopSpeak();if(was)store.set(FK('ttsPos'),'');}
+function toggleSpeak(){if(TS.st==='play')pauseSpeak();else playOn();}
+// ⏮ ⏭ and arrows: in a new unit the repeat counter starts from zero (in a whole reading the pass count is kept)
+// Moving reading to the other column (X, ⇄): it goes on in the other language from the same sentence of the same paragraph (sentence group data-g);
+// while audio plays with that language's voice (with recorded audio that language's timing table), while paused only the reading position moves. On a narrow screen
+// the "other column" is the second-language line under the paragraph/sentence.
+// Follow does not change: X does not start playing; with Follow off the page does not scroll
+function ttsOther(){const s=TS.src,x=ttsCur();if(!s||!x||!x.el){note(T('Nothing is being read.'));return;}
+ // Reading in both languages: while the counterpart is read X moves reading to the other column and the counterpart's column becomes the first column (the order changes); on a narrow screen
+ // (second-language line) only the position changes. While the first column is read X takes the path below: the other column becomes the first column.
+ if(bothOn(s)){const go=()=>{if(TS.st==='play')ttsPlay();else{if(TS.u){TS.gen++;TS.u=null;audStop();}ttsHi(ttsCur());ui();}};
+  if(s.alt){if(x.el.closest('.ilc')){s.alt=0;s.P=null;go();return;}const b=x.b||x.el.closest('[data-p]'),U=b&&unitsOf(b);if(!U||!U.length)return;
+   let k=Math.max(0,U.findIndex(u=>u.el===x.el));const g=grpOf(U[k]);if(g!=null)while(k+1<U.length&&grpOf(U[k+1])===g)k++;
+   const ns={b,U,k,lim:contOn()?null:'s',unit:s.unit,rep:s.rep,st:{b,k}},P=partnerOf(ns);if(P&&P.length){ns.alt=1;ns.P=P;ns.pi=0;}TS.src=ns;go();return;}
+  if(!x.el.closest('.v.side')&&!document.querySelector('article.sbs')){const P=partnerOf(s);if(P&&P.length){s.alt=1;s.P=P;s.pi=0;go();}return;}}
+ const a=x.el.closest('article'),ic=x.el.closest('.ilc');if(!a)return;const P=ic?ic.dataset.ilp:s.b&&s.b.dataset.p,G=x.el.dataset&&x.el.dataset.g;
+ const pickU=b=>{const U=b&&unitsOf(b);if(!U||!U.length)return null;const k=G!=null?U.findIndex(u=>u.el.dataset&&u.el.dataset.g===G):-1;return {b,U,k:Math.max(0,k)};};
+ let ns=null;
+ if(ic)ns=pickU(a.querySelector(':scope>.v.on [data-p="'+P+'"]'));
+ else{const w=s.b.closest('.v.side')?a.querySelector(':scope>.v.on'):a.querySelector(':scope>.v.side');
+  if(w)ns=pickU(w.querySelector('[data-p="'+P+'"]'));
+  else{const ics=[...a.querySelectorAll('.ilc[data-ilp="'+P+'"]')],t=ics.find(e=>e.classList.contains('s')&&e.dataset.g===G)||ics.find(e=>!e.classList.contains('s'))||ics[0];
+   if(t){const l=langOf(t),S=t.classList.contains('s')?[]:sp(t);let L,i=0;if(S.length){L=S.map(e=>({el:e,text:cleanText(e),lang:l}));const j=S.findIndex(e=>e.dataset.g===G);if(j>=0)i=j;}
+    else L=sents(cleanText(t),l).map(text=>({el:t,text,lang:l}));ns={L,i};}}}
+ if(!ns){note(T('Show a second language first (key S or A).'));return;}
+ if(ns.L){ns.lim=!contOn();ns.st={i:ns.i};}else{ns.lim=contOn()?null:'s';ns.st={b:ns.b,k:ns.k};}ns.unit=s.unit;ns.rep=s.rep;
+ TS.src=ns;if(TS.st==='play')ttsPlay();else{if(TS.u){TS.gen++;TS.u=null;audStop();}ttsHi(ttsCur());savePos(ttsCur());ui();}}
+function navSent(d,blk){const s=TS.src;if(!s)return;s.alt=0;s.P=null;s.lim=null;if(!(blk?stepBlk(d):ttsStep(d)))return;if(s.unit!=='all')s.rep=0;
+ if(TS.st==='play')ttsPlay();else{if(TS.u){TS.gen++;TS.u=null;audStop();}ttsHi(ttsCur());savePos(ttsCur());ui();}}
+function needS(){if(ensureSentences())keep(topAnchor(),()=>document.querySelectorAll('article').forEach(sideOf));}
+// A second-language line (.ilc) is read on its own only; when reading to the end it moves to its counterpart in the main column
+function toMain(el){const ic=el.closest('.ilc');if(!ic)return el;const a=el.closest('article'),b=a&&a.querySelector('.v.on [data-p="'+ic.dataset.ilp+'"]');if(!b)return el;
+ const G=el.dataset.g;return (G!=null&&b.querySelector(':scope>.s:not(.ilc)[data-g="'+G+'"]'))||b;}
+// click: started by a click; the repeat unit follows what was clicked (sentence or paragraph) and is remembered for the next ▶ / R / Alt+click
+function startAt(el,toEnd,click){needS();if(!el||!el.isConnected)return;TS.follow=true;const cont=toEnd||contOn(),ic=el.closest('.ilc');
+ if(ic){if(toEnd){const m=toMain(el);if(m!==el)return startAt(m,true,click);}const l=langOf(ic),S=ic.classList.contains('s')?[]:sp(ic);
+  let L,i=0;if(S.length){L=S.map(x=>({el:x,text:cleanText(x),lang:l}));i=Math.max(0,S.indexOf(el));}else L=sents(cleanText(ic),l).map(text=>({el:ic,text,lang:l}));
+  TS.src={L,i,lim:!cont&&S.length&&el!==ic};if(click)TS.lastUnit=S.length&&el!==ic?'s':'b';}
+ else{const s=el.classList.contains('s'),b=s?el.parentElement:el,U=unitsOf(b);if(!U.length)return;
+  TS.src={b,U,k:s?Math.max(0,U.findIndex(u=>u.el===el)):0,lim:cont?null:(s?'s':'b')};if(click)TS.lastUnit=s?'s':'b';}
+ begin(TS.src,cont);ttsPlay();}
+// R and the reading line: from the sentence on the line to the end
+function fromHere(){needS();const an=topAnchor();if(!an)return;let b=toMain(an.el);
+ b=b.closest('.v [data-p]')||(an.a&&[...an.a.querySelectorAll('.v.on [data-p]')].find(x=>x.tagName!=='PRE'));if(!b)return;
+ const S=sp(b);startAt(S.find(x=>x.getBoundingClientRect().bottom>an.line)||S[0]||b,true);}
+// ▶: if paused, always from where it stopped (scrolling does not change it; Follow turns on, the page goes back to the sentence being read). Else from the last
+// sentence read (the next one if it was finished; also after the page is reopened) if that sentence is on screen; if stopped with ■ (position cleared), if the sentence is not
+// on screen or nothing was read yet, from the sentence on the reading line (like R). It reads to the end.
+function onScreen(el){if(!el||!el.isConnected)return false;const r=el.getBoundingClientRect(),hb=Math.max(0,document.querySelector('header').getBoundingClientRect().bottom);
+ return r.height>0&&r.bottom>hb&&r.top<innerHeight-playerH();}
+function playOn(){needS();const c=TS.st==='pause'&&ttsCur();
+ if(c){TS.follow=true;TS.wasVis=true;if(speakingEl)ttsFollow(speakingEl);if(audSoft())audResume();else ttsPlay();return;}
+ let q=null;try{q=JSON.parse(store.get(FK('ttsPos'))||'null')}catch(e){}const a=q&&document.getElementById(q.a);
+ const v=a&&(a.querySelector(':scope>.v.on[data-v="'+q.l+'"],:scope>.v.side[data-v="'+q.l+'"]')||a.querySelector(':scope>.v.on')),b=v&&v.querySelector('[data-p="'+q.p+'"]');
+ let s=null;const U=b?unitsOf(b):[];if(U.length){s={b,U,k:Math.max(0,Math.min(+q.k||0,U.length-1)),lim:null};if(!onScreen(U[s.k].el)||(q.d&&!ttsStep(1,false,s)))s=null;}
+ if(!s){fromHere();return;}
+ TS.follow=true;TS.src=s;begin(s,true);ttsPlay();}
+function selInfo(){const s=getSelection();if(!s||s.isCollapsed||!s.rangeCount)return null;const t=String(s).replace(/\\s+/g,' ').trim(),n=s.anchorNode,e=n&&(n.nodeType===1?n:n.parentElement);
+ if(!t||!e||!e.closest('main'))return null;return {t,l:langOf(e)};}
+// A selection is repeated as a whole (N times with Repeat on)
+function readSel(){const i=selInfo()||TS.sel;if(!i){note(T('Select some text first.'));return;}TS.follow=false;
+ TS.src={L:sents(i.t,i.l).map(text=>({el:null,text,lang:i.l})),i:0};begin(TS.src,false);TS.src.unit='all';ttsPlay();}
+// Speed: slider 0.1-4; the number, − / + and keys without limit (only > 0); per language; when it changes while reading the same sentence at the new speed
+// A speed change does not restart reading: with recorded audio playbackRate changes in place; in Web Speech the speed can change only with a new
+// utterance, so the sentence being read is not cut, the new speed applies from the next sentence.
+function setRate(r){r=Math.round(r*100)/100;if(!(r>0)){ui();return;}const l=plLang();store.set('ttsRate:'+l,r);ui();
+ // Recorded audio: the new speed applies at once, in place, on every device
+ const a=AU.el,u=TS.u;if(a&&u&&(u.aud||u.gap)){try{a.playbackRate=r;}catch(e){}if(TS.st==='play')audArm();return;}
+ // Device voice (Web Speech): the speed cannot change after the utterance started; so that it applies at once while reading the utterance is cut and
+ // goes on at the new speed from the word reached (from the sentence start with a voice without onboundary). When paused the new speed applies on resume
+ if(TS.st==='play'&&u&&!u.aud&&!u.gap&&hasTTS){const from=(TS.boff||0)+(TS.bi||0);TS.gen++;TS.u=null;clearTimeout(TS.vt);speechSynthesis.cancel();TS.cx=Date.now();
+  clearTimeout(TS.timer);TS.timer=setTimeout(()=>{if(TS.st==='play')sayCur(from);},80);}}
+const rStep=d=>{const n=Math.round((rateOf(plLang())+d)*100)/100;if(n>0)setRate(n);};
+// Last sentence read (per file): d=1 read to its end (▶ resumes from the next one), 0 left halfway (▶ reads it again)
+function savePos(x,done){const s=TS.src;if(!x||!s||s.L||s.alt||!x.b||!x.b.isConnected)return;const a=x.b.closest('article');
+ if(a&&a.id)store.set(FK('ttsPos'),JSON.stringify({a:a.id,l:x.lang,p:x.b.dataset.p,k:s.k,d:done?1:0}));}
+// Screen wake lock: while reading the screen does not dim by itself (Screen Wake Lock); released on stop. Reading with the screen locked does not work this way.
+async function wake(on){try{if(on){if(!TS.wl&&navigator.wakeLock&&document.visibilityState==='visible'){const w=await navigator.wakeLock.request('screen');
+  if(TS.st==='play'&&!TS.wl){TS.wl=w;w.addEventListener('release',()=>{if(TS.wl===w)TS.wl=null;});}else w.release();}}
+ else if(TS.wl){const w=TS.wl;TS.wl=null;await w.release();}}catch(e){}}
+// When the page becomes visible again the player state is synced with the audio's real state (the lock screen or a home screen shortcut can stop and
+// start the audio itself; the button stayed in the wrong state)
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;const a=AU.el,u=TS.u;
+ if(a&&u&&(u.aud||u.gap)){if(!a.paused&&TS.st==='pause'){TS.st='play';audArm();}else if(a.paused&&TS.st==='play'){clearTimeout(AU.timer);TS.st='pause';}ui();}
+ if(TS.st==='play')wake(true);});
+addEventListener('pagehide',()=>{audStop();if(hasTTS)speechSynthesis.cancel();});
+// On a language change reading follows the column: if the left column was being read, the left column's new language, if the right one, the right's new language;
+// the block with the same number, the same sentence group (data-g; else the paragraph start); if reading goes on it continues there in the new language (after the
+// language change is done). If the right column closed, the left column. Otherwise reading went on in a hidden language and the page scrolled up at every sentence;
+// and after T switched the left column to Turkish the old language moved to the right (still visible), so reading stayed in the old language.
+// If a second-language line (.ilc) was being read in the under-each-other mode: sideOf rebuilds the lines; reading moves to the new line of the same paragraph
+// (and sentence group), or to the paragraph in the left column if the second language closed (otherwise it went on in deleted lines, without highlight).
+TTSH={role(a){const s=TS.src;if(!s)return null;
+  if(s.L){const e=s.L[s.i]&&s.L[s.i].el,ic=e&&e.closest('.ilc');if(!ic||!a.contains(ic))return null;TTSH.il={p:ic.dataset.ilp,g:e.dataset.g};return 'ilc';}
+  if(!s.b||!a.contains(s.b))return null;return s.b.closest('.v.side')?'side':'on';},
+ move(a,role){const s=TTSH.fix(a,role);if(!s)return;
+  Promise.resolve().then(()=>{if(TS.src!==s)return;if(TS.st==='play')ttsPlay();else if(TS.st==='pause'){if(TS.u){TS.gen++;TS.u=null;audStop();}ttsHi(ttsCur());ui();}});},
+ fix(a,role){const s=TS.src;if(!s)return null;if(s.alt){s.alt=0;s.P=null;}
+  if(role==='ilc'){if(!s.L)return null;const e=s.L[s.i]&&s.L[s.i].el;if(e&&e.isConnected)return null;const o=TTSH.il;
+   const ics=[...a.querySelectorAll('.ilc[data-ilp="'+o.p+'"]')],ic=ics.find(x=>x.classList.contains('s')&&x.dataset.g===o.g)||ics.find(x=>!x.classList.contains('s'))||ics[0];
+   if(!ic){const b=a.querySelector(':scope>.v.on [data-p="'+o.p+'"]'),U=b&&unitsOf(b);if(!U||!U.length)return null;
+    const k=Math.max(0,U.findIndex(u=>u.el.dataset&&u.el.dataset.g===o.g));delete s.L;delete s.i;s.b=b;s.U=U;s.k=k;s.st={b,k,i:0};return s;}
+   const l=langOf(ic),S=ic.classList.contains('s')?[]:sp(ic);let L,i=0;
+   if(S.length){L=S.map(x=>({el:x,text:cleanText(x),lang:l}));const j=S.findIndex(x=>x.dataset.g===o.g);if(j>=0)i=j;}else L=sents(cleanText(ic),l).map(text=>({el:ic,text,lang:l}));
+   s.L=L;s.i=Math.min(i,L.length-1);s.st={i:s.i};return s;}
+  if(s.L||!s.b||!a.contains(s.b))return null;
+  const w=(role==='side'&&a.querySelector(':scope>.v.side'))||a.querySelector(':scope>.v.on');if(!w||w.contains(s.b))return null;
+  const b=w.querySelector('[data-p="'+s.b.dataset.p+'"]');if(!b)return null;
+  const U=unitsOf(b);if(!U.length)return null;const x=ttsCur(),G=x&&x.el&&x.el!==s.b?x.el.dataset.g:null;let k=0;
+  if(G!=null){const i=U.findIndex(u=>u.el.dataset.g===G);if(i>=0)k=i;}
+  const old=s.b;s.b=b;s.U=U;s.k=k;if(s.st&&s.st.b===old){s.st.b=b;s.st.k=0;}return s;}};
+function fillVoices(force){const s=byId('pVoice'),l=plLang(),all=hasTTS?speechSynthesis.getVoices():[],A=AUD[l],k=l+':'+all.length;if(!force&&s.dataset.k===k)return;s.dataset.k=k;
+ byId('pVoiceL').textContent=T('Voice ({l})',{l:langName(l)});const o=(v,t)=>{const x=document.createElement('option');x.value=v;x.textContent=t;return x;};
+ const vs=voicesOf(l).sort((a,b)=>vRank(a,l)-vRank(b,l)||a.name.localeCompare(b.name));s.replaceChildren();s.disabled=!vs.length&&!A;
+ if(A)s.append(o('rec',T('Recorded: {v}',{v:A.voice})));
+
+ if(!vs.length){if(!A)s.append(o('',!hasTTS?'not available':all.length?'no voice for this language':'loading voices…'));return;}
+ const QL=['standard','natural · online','high quality'].map(x=>T(x)),M=autoVoice(l,vs);
+ s.append(o(A?'auto':'',T('Automatic')+(M?' ('+M.name+')':'')),...vs.map(v=>o(v.voiceURI,[v.name,v.lang,QL[vQ(v)]].filter(Boolean).join(' · '))));
+ s.value=A?vSel(l):store.get('ttsVoice:'+l)||'';if(s.selectedIndex<0)s.value=A?'rec':'';}
+function ui(){const p=byId('player'),on=ttsOn||TS.st!=='idle';document.body.classList.toggle('player',on);if(!on)return;
+ const pl=byId('pPlay'),playing=TS.st==='play';if(navigator.mediaSession&&Object.keys(AUD).length)navigator.mediaSession.playbackState=playing?'playing':TS.st==='pause'?'paused':'none';
+ pl.textContent=playing?'⏸':'▶';pl.setAttribute('aria-label',T(playing?'Pause':'Play'));
+ const r=rateOf(plLang());byId('pRate').value=r;if(document.activeElement!==byId('pRateN'))byId('pRateN').value=r;
+ byId('pFollow').hidden=TS.st==='idle'||TS.follow||!speakingEl;
+ const n=repN()-1,rp=byId('pRep');rp.hidden=n<1;if(n>0)rp.textContent='↻ '+(TS.st!=='idle'&&TS.src?TS.src.rep+'/'+n:n+'×');
+ byId('pBoth').disabled=!root.dataset.side;byId('pPrev').disabled=byId('pNext').disabled=!TS.src;byId('pStop').disabled=TS.st==='idle';fillVoices();root.style.setProperty('--ph',p.offsetHeight+'px');}
+if(window.ResizeObserver)new ResizeObserver(()=>root.style.setProperty('--ph',byId('player').offsetHeight+'px')).observe(byId('player'));
+// Player buttons take no focus or text selection with the mouse (so a selection can be read, the space key does not go to the button)
+const pBtn=(id,f)=>{const b=byId(id);b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',f);};
+pBtn('pPrev',()=>navSent(-1));pBtn('pNext',()=>navSent(1));pBtn('pPlay',()=>toggleSpeak());pBtn('pStop',()=>userStop());
+pBtn('pSel',()=>readSel());pBtn('pOther',()=>ttsOther());pBtn('pErr',()=>{store.set('ttsErr','');showErr();});
+// Bring back hidden voices: the broken list and the error counter are cleared, the list is rebuilt; the button is hidden while the list is empty
+pBtn('pVreset',()=>{store.set('ttsBroken','{}');store.set('ttsFail','{}');TS.skip.clear();if(hasTTS)speechSynthesis.getVoices();fillVoices(true);note(T('Voice list reloaded ({n} voices).',{n:hasTTS?voicesOf(plLang()).length:0}));});showErr();pBtn('pFollow',()=>{TS.follow=true;if(speakingEl)ttsFollow(speakingEl);ui();});
+pBtn('pRateM',()=>rStep(-0.1));pBtn('pRateP',()=>rStep(0.1));pBtn('pRep',()=>{if(byId('pset').hidden)byId('pSet').click();});
+pBtn('pSet',e=>{const s=byId('pset'),o=s.hidden;if(o){setTools(false);navOverClose();}s.hidden=!o;e.currentTarget.setAttribute('aria-expanded',o);ui();});
+byId('pRate').addEventListener('input',e=>{byId('pRateN').value=e.target.value;});byId('pRate').addEventListener('change',e=>setRate(parseFloat(e.target.value)));
+byId('pRateN').addEventListener('change',e=>{setRate(parseFloat(e.target.value));e.target.blur();});
+byId('pVoice').addEventListener('change',e=>{const l=plLang();store.set(AUD[l]?FK('voice:'+l):'ttsVoice:'+l,e.target.value);e.target.blur();fillVoices(true);if(TS.st==='play')ttsPlay();});
+{const c=byId('pBoth');c.checked=store.get('ttsBoth')==='1';c.addEventListener('change',()=>{store.set('ttsBoth',c.checked?'1':'0');const s=TS.src;if(s&&!c.checked&&s.alt){s.alt=0;s.P=null;}});}
+{const c=byId('pContin');c.checked=contOn();c.addEventListener('change',()=>{store.set('ttsCont',c.checked?'1':'0');if(c.checked&&TS.src)TS.src.lim=null;});}
+// Wait: checkbox (off by default), slider 0.1-5 s, − / + 0.1 s, a number that can be typed; no upper limit in the number and buttons
+// (above 5 the slider stays at the end). Changing the value ticks the box too. The value of the old selection list (ttsGap > 0) counts as on.
+{const on=byId('pGapOn'),R=byId('pGapR'),N=byId('pGapN'),cur=()=>Math.max(0.3,parseFloat(store.get('ttsGap'))||1);
+ if(store.get('ttsGapOn')===null&&parseFloat(store.get('ttsGap'))>0)store.set('ttsGapOn','1');
+ if(parseFloat(store.get('ttsGap'))<0.3)store.set('ttsGap',0.3);
+ const show=g=>{R.value=Math.min(5,Math.max(0.3,g));N.value=g;};
+ const set=g=>{g=Math.round(g*100)/100;if(!(g>0)){show(cur());return;}g=Math.max(0.3,g);store.set('ttsGap',g);show(g);if(!on.checked){on.checked=true;store.set('ttsGapOn','1');}};
+ on.checked=store.get('ttsGapOn')==='1';show(cur());on.addEventListener('change',()=>store.set('ttsGapOn',on.checked?'1':'0'));
+ R.addEventListener('input',()=>{N.value=R.value;});R.addEventListener('change',()=>set(parseFloat(R.value)));
+ N.addEventListener('change',()=>{set(parseFloat(N.value));N.blur();});
+ pBtn('pGapM',()=>{const g=Math.round((cur()-0.1)*100)/100;if(g>=0.3)set(g);});pBtn('pGapP',()=>set(cur()+0.1));}
+// Repeat: checkbox, count of extra readings (default 1, at least 1, no upper limit) and − / +; Whole reading only with Repeat on
+{const on=byId('pRepOn'),N=byId('pRepN'),all=byId('pRepAll'),cnt=repX;
+ const set=n=>{n=Math.round(n);if(n>=1)store.set('ttsRepX',n);N.value=cnt();ui();};
+ // Unit choice: visible with Repeat and Continuous on; the state is in the hidden pRepAll box (ttsRepAll)
+ const U=byId('pRepU'),C=byId('pContin'),dis=()=>{U.hidden=!(on.checked&&C.checked);U.querySelectorAll('button').forEach(b=>b.setAttribute('aria-checked',(b.dataset.u==='1')===all.checked));};
+ U.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{all.checked=b.dataset.u==='1';all.dispatchEvent(new Event('change'));}));C.addEventListener('change',dis);
+ on.checked=store.get('ttsRep')==='1';all.checked=store.get('ttsRepAll')==='1';N.value=cnt();dis();
+ on.addEventListener('change',()=>{store.set('ttsRep',on.checked?'1':'0');dis();ui();});
+ all.addEventListener('change',()=>{store.set('ttsRepAll',all.checked?'1':'0');dis();});
+ {const d=byId('pDocEnd');d.checked=store.get('ttsDocEnd')==='1';d.addEventListener('change',()=>store.set('ttsDocEnd',d.checked?'1':'0'));}
+ N.addEventListener('change',()=>{set(parseFloat(N.value));N.blur();});pBtn('pRepM',()=>set(cnt()-1));pBtn('pRepP',()=>set(cnt()+1));}
+if(hasTTS)speechSynthesis.addEventListener?.('voiceschanged',()=>fillVoices(true));
+// With a selection the player shows "Read selection"; on touch the selection can get lost when the button is pressed, the last selection is kept for 1.5 s
+document.addEventListener('selectionchange',()=>{const i=selInfo(),b=byId('pSel');clearTimeout(TS.selT);
+ if(i){TS.sel=i;if(b.hidden){b.hidden=false;ui();}}else TS.selT=setTimeout(()=>{TS.sel=null;if(!b.hidden){b.hidden=true;ui();}},1500);});
+// Follow: on when playing starts; it turns off when the user scrolls (wheel, touch, keyboard, scroll bar)
+// and the page does not scroll when the sentence being read changes. It turns on again: (a) the button/key of the language already shown in the column while playing
+// (refocus), (b) when the user scrolls the sentence being read onto the screen. The program's own scrolling (quiet) does not count as user scrolling.
+function userScrolled(){if(TS.st==='idle'||!speakingEl)return;const v=onScreen(speakingEl);
+ if(TS.follow){TS.follow=false;TS.wasVis=v;ui();}else{if(v&&!TS.wasVis){TS.follow=true;ui();}TS.wasVis=v;}}
+// Scrolling/touching in the player, the menu (⋮), the top bar and the contents panel is not scrolling the page: scrolling down to Colours in the menu
+// turned Follow off (iPad)
+const UI_SEL='#player,#tools,header,nav,select,input';
+const manualScroll=e=>{if(e.target?.closest?.(UI_SEL))return;TS.uT=Date.now();userScrolled();};
+['pointerdown','touchstart','keydown'].forEach(t=>addEventListener(t,e=>{if(!e.target?.closest?.(UI_SEL))TS.uT=Date.now();},{capture:true,passive:true}));
+// Scroll bar and continued touch: user scrolling if there was user input in the last 1.5 s and the program is not scrolling
+addEventListener('scroll',()=>{if(Date.now()>=quietUntil&&Date.now()-(TS.uT||0)<1500)userScrolled();},{passive:true});
+// The button/key of the language already shown in the column while playing: go to the paragraph being read, flash in both columns, Follow on. Does nothing when nothing is being read.
+function refocus(){if(TS.st!=='play'||!speakingEl)return;const ic=speakingEl.closest('.ilc'),b=ic||speakingEl.closest('[data-p]');if(!b)return;
+ const a=b.closest('article'),p=ic?ic.dataset.ilp:b.dataset.p,hb=Math.max(0,document.querySelector('header').getBoundingClientRect().bottom);
+ quiet();window.scrollBy(0,b.getBoundingClientRect().top-(hb+(innerHeight-hb)/3));TS.follow=true;TS.wasVis=true;flashPair(a,p);ui();}
+addEventListener('wheel',e=>{if(!e.ctrlKey)manualScroll(e);},{passive:true});addEventListener('touchmove',manualScroll,{passive:true});
+// Keys: space play/pause while the player is visible; ← → ↑ ↓ and + / − only while reading (else scrolling and text size)
+function ttsKey(e,k){const act=TS.st!=='idle',pl=document.body.classList.contains('player');
+ if(['pageup','pagedown','home','end'].includes(k)||(!act&&(k==='arrowup'||k==='arrowdown'))||(k===' '&&!pl)){manualScroll(e);return false;}
+ if(k===' '){if(e.target.closest?.('button,summary,a'))return false;e.preventDefault();toggleSpeak();return true;}
+ if(!act)return false;const n={arrowleft:[-1],arrowright:[1],arrowup:[-1,1],arrowdown:[1,1]}[k];
+ if(n){e.preventDefault();navSent(n[0],!!n[1]);return true;}
+ if(k==='+'||k==='='||k==='-'){rStep(k==='-'?-0.1:0.1);return true;}return false;}
+function setTts(on){ttsOn=on;store.set('tts',on?'1':'0');document.body.classList.toggle('tts',on);const b=byId('tts');
+ b.setAttribute('aria-pressed',on);b.textContent=T(on?'🔊 Read aloud: on':'🔊 Read aloud: off');if(!on)stopSpeak();
+ // Sentences are split so a sentence can be clicked; colours and the under-each-other sentence layout are rebuilt
+ if(on)needS();ui();}
+// Turning Read aloud off clears the reading position: the next ▶ starts from the reading line
+byId('tts').addEventListener('click',()=>{if(ttsOn)store.set(FK('ttsPos'),'');setTts(!ttsOn);});
+document.addEventListener('click',e=>{if(e.target.closest('nav a'))manualScroll(e);if(e.target.closest('a,button,header,nav,.tabs,.readrow,#player'))return;
+ const sel='main .s,main .ilc,main .v [data-p]';let el=e.target.closest(sel);if(!el)return;
+ if((!ttsOn&&!e.altKey)||String(getSelection()).trim())return;
+ if(!ttsOn){setTts(true);el=document.elementFromPoint(e.clientX,e.clientY)?.closest(sel)||el;}
+ // Click on the sentence being read: pauses, another click resumes from where it stopped
+ if(el===speakingEl&&!e.altKey){toggleSpeak();return;}startAt(e.altKey?toMain(el):el,e.altKey,!e.altKey);});
+// Wrong translation flag (⚑): F or the button in the menu flags the paragraph of the selected text or on the reading line;
+// "Copy flagged" copies every flagged paragraph with all its languages, to paste into an AI and fix. The first line names the skill,
+// "(source)" names the original language: whichever agent the list is pasted into understands what to do.
+const flags=new Set(JSON.parse(store.get(FK('flags'))||'[]'));
+function flagKey(el){const a=el?.closest('article'),p=el?.classList.contains('ilc')?el.dataset.ilp:el?.closest('[data-p]')?.dataset.p;return a&&p!=null?a.id+':'+p:null;}
+// A flag clears itself when fixed: when it is set a short hash of the paragraph's text in all languages
+// (FNV-1a) is stored (FK('flagh')); when the page opens and the text has changed (the AI fixed it, the file was rebuilt) the flag silently clears.
+// Old flags without a hash get one on the first opening. Term glosses (.gl) are not part of the hash: a glossary change does not clear a flag.
+function flagHash(k){const [id,p]=k.split(':'),a=document.getElementById(id);if(!a)return '';let h=0x811c9dc5;
+ const t=[...a.querySelectorAll(':scope>.v')].map(v=>{const e=v.querySelector('[data-p="'+p+'"]');if(!e)return '';const c=e.cloneNode(true);
+  c.querySelectorAll('.gl,.ilc').forEach(g=>g.remove());return v.dataset.v+':'+c.textContent.replace(/\\s+/g,' ').trim();}).join('\\n');
+ for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(36);}
+const flagH=(()=>{try{return JSON.parse(store.get(FK('flagh'))||'{}')||{}}catch(e){return {}}})();
+function saveFlags(){for(const k in flagH)if(!flags.has(k))delete flagH[k];store.set(FK('flags'),JSON.stringify([...flags]));store.set(FK('flagh'),JSON.stringify(flagH));}
+{let ch=0;[...flags].forEach(k=>{const h=flagHash(k);if(!(k in flagH)){flagH[k]=h;ch=1;}else if(flagH[k]!==h){flags.delete(k);ch=1;}});if(ch)saveFlags();}
+function flagEls(k){const [id,p]=k.split(':'),a=document.getElementById(id);return a?[...a.querySelectorAll('.v [data-p="'+p+'"],.ilc[data-ilp="'+p+'"]')]:[];}
+function toggleFlag(){const s=getSelection(),n=s.rangeCount&&!s.isCollapsed?s.anchorNode:null;
+ let el=n&&(n.nodeType===1?n:n.parentElement).closest('main .ilc,main .v [data-p]');if(!el){const an=topAnchor();el=an&&an.el;}
+ const k=flagKey(el);if(!k){note(T('Select a paragraph first.'));return;}const on=!flags.has(k);if(on){flags.add(k);flagH[k]=flagHash(k);}else flags.delete(k);
+ flagEls(k).forEach(e=>e.classList.toggle('flagged',on));saveFlags();showFlags();
+ note(T(on?'⚑ Flagged. Menu → Copy flagged':'Flag removed'));}
+function showFlags(){document.getElementById('flagcopy').textContent=T('Copy flagged ({n})',{n:flags.size});document.getElementById('flagn').textContent=flags.size;
+ document.getElementById('flagcopy').disabled=document.getElementById('flagclear').disabled=!flags.size;}
+function flagText(){
+ const out=['Flagged translations — '+document.title+' (fix with the bilingual-reader skill)','File: '+decodeURIComponent(location.pathname+(new URLSearchParams(location.search).get('f')||'')),''];
+ [...flags].forEach(k=>{const [id,p]=k.split(':'),a=document.getElementById(id);if(!a)return;out.push('## '+a.querySelector('h3').textContent+' · block '+(+p+1));
+  a.querySelectorAll(':scope>.v').forEach(v=>{const e=v.querySelector('[data-p="'+p+'"]');if(e)out.push(v.dataset.v.toUpperCase()+(v.dataset.v===LANGS[0]?' (source)':'')+': '+cleanText(e));});out.push('');});
+ return out.join('\\n');}
+document.getElementById('flag').addEventListener('click',toggleFlag);
+// The flag box folds; its open/closed state is a preference shared by all files, open if nothing is saved. Always closed when there are no flags.
+// Only the user's click is saved (a click on the summary and Enter/space produce click); the default at opening is not saved.
+{const fb=document.getElementById('flagbox'),o=store.get('flagbox');fb.open=flags.size>0&&o!=='0';
+ fb.querySelector('summary').addEventListener('click',()=>store.set('flagbox',fb.open?'0':'1'));}
+document.getElementById('flagcopy').addEventListener('click',()=>{const t=flagText(),done=()=>note(T('Copied: {n} flagged paragraphs',{n:flags.size}));
+ const old=()=>{const x=document.createElement('textarea');x.value=t;document.body.appendChild(x);x.select();document.execCommand('copy');x.remove();done();};
+ navigator.clipboard?.writeText(t).then(done,old)??old();});
+document.getElementById('flagclear').addEventListener('click',()=>{if(!confirm(T('Remove all {n} flags?',{n:flags.size})))return;
+ flags.forEach(k=>flagEls(k).forEach(e=>e.classList.remove('flagged')));flags.clear();saveFlags();showFlags();});
+// View: Seamless all texts on one page; Single page one text at a time (article; elements without text
+// hidden). Changing text: ← → buttons and keys, contents, N / P; read aloud moves on to the next text when one ends (spFollow).
+// Only in a file with several texts. The mode and the text being read are per file. Hidden on screen only (@media screen);
+// the print rule is below (prMark).
+const TEXTS=[...document.querySelectorAll('main article:not(.empty)')],SP={on:false,cur:null};
+function mkPager(){const d=document.createElement('div');d.className='pager';
+ d.innerHTML='<button type="button" data-d="-1">'+T('← Previous text')+'</button><span class="pgn"></span><button type="button" data-d="1">'+T('Next text →')+'</button>';
+ d.addEventListener('click',e=>{const b=e.target.closest('button');if(b)goText(+b.dataset.d);});return d;}
+const pgTop=mkPager(),pgBot=mkPager();
+const lessonOf=a=>{let n=a.previousElementSibling;while(n&&n.tagName==='ARTICLE')n=n.previousElementSibling;return n&&n.matches('h2.lesson')?n:null;};
+const titleOf=a=>{const k=a.querySelector('h3').cloneNode(true);k.querySelectorAll('.src').forEach(x=>x.remove());return k.textContent.trim();};
+// The element's text: itself or the article in it; for a section or an element without text the next text
+function textOf(n){const a=n.closest?.('article');if(a&&TEXTS.includes(a))return a;return TEXTS.find(t=>n.compareDocumentPosition(t)&Node.DOCUMENT_POSITION_FOLLOWING)||null;}
+function textAt(){const an=topAnchor();return (an&&textOf(an.el))||SP.cur||TEXTS[0];}
+function spMark(){prMark(null,true);const a=SP.cur,sec=a&&a.closest('section.module'),les=a&&lessonOf(a);
+ document.querySelectorAll('main section.module,main article,main h2.lesson').forEach(e=>e.classList.toggle('sp-off',SP.on&&e!==a&&e!==sec&&e!==les));
+ document.body.classList.toggle('single',SP.on);if(!SP.on||!a)return;const i=TEXTS.indexOf(a);a.appendChild(pgBot);
+ [pgTop,pgBot].forEach(p=>{const [b0,b1]=p.querySelectorAll('button');p.querySelector('.pgn').textContent=T('Text {i} / {n}',{i:i+1,n:TEXTS.length});
+  b0.disabled=i<=0;b1.disabled=i>=TEXTS.length-1;b0.title=i>0?titleOf(TEXTS[i-1]):'';b1.title=i<TEXTS.length-1?titleOf(TEXTS[i+1]):'';});}
+// Go to a text: top = to the top of the page (module and lesson title visible); user = a manual move (read aloud pauses if it is running,
+// ▶ reads from the start of the new text)
+function showText(a,top,user){if(!a||!TEXTS.includes(a))return;quiet();if(user&&a!==SP.cur&&TS.st==='play')pauseSpeak();
+ SP.cur=a;store.set(FK('spText'),a.id);if(!SP.on)return;quiet();spMark();align(a);if(top){hold();scrollTo(0,0);}onScroll();}
+function goText(d){const i=TEXTS.indexOf(SP.cur)+d;if(i>=0&&i<TEXTS.length)showText(TEXTS[i],true,true);}
+function spFollow(el){if(!SP.on)return;const a=el.closest('article');if(a&&a!==SP.cur&&TEXTS.includes(a)){showText(a,true);TS.follow=true;}}
+// When the mode changes the paragraph on the reading line stays in place; when switching to Single page with the line on a spot without text, the start of the text
+function setView(v,init){const on=v==='single'&&TEXTS.length>1;let an=init?null:topAnchor();
+ if(on&&!init){SP.cur=textAt();if(!an||textOf(an.el)!==SP.cur||an.a!==SP.cur)an=null;}
+ keep(an,()=>{SP.on=on;if(on)store.set(FK('spText'),SP.cur.id);spMark();if(on)align(SP.cur);else document.querySelectorAll('article.sbs').forEach(align);});
+ if(on&&!init&&!an)scrollTo(0,0);if(!init)store.set(FK('view'),on?'single':'seamless');document.getElementById('view').value=on?'single':'seamless';prDefault();}
+document.getElementById('view').addEventListener('change',e=>{setView(e.target.value);e.target.blur();});
+// Print: in the PDF box "This text" prints only the text being read (with module and lesson title), "All texts" all texts.
+// Default by mode: Single page → This text, Seamless → All texts. A manual choice is saved per file (FK('pdfwhat')) and wins from then
+// on: it stays after printing and after a mode change. The rule is in CSS (@media print: body.pr-one .pr-off): the browser's own print (⌘ P) follows it too.
+// The text being read: in Single page the one shown, in Seamless the one on the reading line (onScroll and beforeprint mark it). Only in a file with several
+// texts. PR exists: onScroll can be called before these lines too (TEXTS not there yet).
+var PR;
+function prMark(el,force){if(!PR||TEXTS.length<2)return;const a=SP.on?SP.cur:el?textOf(el):textAt();if(a===PR.cur&&!force)return;PR.cur=a;
+ const sec=a&&a.closest('section.module'),les=a&&lessonOf(a);
+ document.querySelectorAll('main section.module,main article,main h2.lesson').forEach(e=>e.classList.toggle('pr-off',!!a&&e!==a&&e!==sec&&e!==les));}
+function prSync(){if(PR)document.body.classList.toggle('pr-one',byId('pdfwhat').value==='this');}
+function prDefault(){if(!PR)return;const w=store.get(FK('pdfwhat'));byId('pdfwhat').value=w==='this'||w==='all'?w:SP.on?'this':'all';prSync();}
+byId('pdfwhat').addEventListener('change',e=>{store.set(FK('pdfwhat'),e.target.value);prSync();e.target.blur();});
+// Contents and in-page links: the target's text is shown first, then the browser scrolls to it
+document.querySelector('nav').addEventListener('click',e=>{const l=e.target.closest('a[href^="#"]');if(!l||!SP.on)return;
+ const t=document.getElementById(decodeURIComponent(l.getAttribute('href').slice(1))),a=t&&textOf(t);if(a)showText(a,false,true);});
+addEventListener('hashchange',()=>{if(!SP.on)return;const t=document.getElementById(decodeURIComponent(location.hash.slice(1))),a=t&&textOf(t);
+ if(a&&a!==SP.cur){showText(a,false,true);t.scrollIntoView();}});
+document.querySelectorAll('.v p[data-p],.v li[data-p]').forEach(e=>e.dataset.c=e.dataset.p%12);
+if(!['sbs','p','s'].includes(lay))lay='sbs';document.getElementById('lay').value=lay;
+// Opening: in the original language, two languages on (second language defSide; layout side by side on a wide screen, under each paragraph below 700 px).
+// A language and second language chosen in this file (even if off) are kept.
+{const l=store.get(FK('lang'));setLang(LANGS.includes(l)?l:LANGS[0],true);const s=store.get(FK('side'));
+ setSide(s===null?defSide():LANGS.includes(s)&&s!==root.dataset.lang?s:'',true);if(['p','s'].includes(col))setCol(col);}
+applyNav();setTts(ttsOn);flags.forEach(k=>flagEls(k).forEach(e=>e.classList.add('flagged')));showFlags();
+if(TEXTS.length>1){PR={cur:null};document.querySelector('main').prepend(pgTop);const h=location.hash&&document.getElementById(decodeURIComponent(location.hash.slice(1)));
+ const s=document.getElementById(store.get(FK('spText'))||'');SP.cur=(h&&textOf(h))||(TEXTS.includes(s)?s:TEXTS[0]);
+ if(store.get(FK('view'))==='single')setView('single',true);prDefault();prMark(null,true);}
+else ['viewrow','pdfwhatrow'].forEach(id=>byId(id).classList.add('hidden'));
+// Resume where it stopped: if the address does not point to a place the last block read is brought to the reading line
+if(!location.hash){try{const p=JSON.parse(store.get(FK('pos'))||'null');const a=p&&document.getElementById(p.a);
+ if(a&&!(SP.on&&a!==SP.cur)){const t=(p.p!==null&&a.querySelector('.v.on [data-p="'+p.p+'"]'))||a;const hb=document.querySelector('header').getBoundingClientRect().bottom;
+  scrollBy(0,t.getBoundingClientRect().top-(hb+(innerHeight-hb)/3));}}catch(e){}}
+onScroll();
+"""
+JS = JS.replace("__NOVELTY__", json.dumps(sorted(NOVELTY))).replace("__KEY_OF__", json.dumps(KEY_OF))
+
+
+# Arabic fonts: first Shaikh Hamdullah Mushaf (Muhammet Abay, Turkish mushaf naskh; Quran letters only; its license
+# allows embedding to display content, not redistribution). It comes from READER_ARABIC_FONT (a .ttf, .otf or .woff2 the
+# user downloaded; the Bilingual Reader app sets it), else from fonts/ when this copy of the skill has it. If the page's
+# Arabic has a letter this font lacks, or there is none, Amiri (SIL OFL, 108 KB) is embedded and prints the rest.
+FONTS = HERE / "fonts"
+AR_RANGE = ((0x0600, 0x06FF), (0x0750, 0x077F), (0x0870, 0x08FF), (0xFB50, 0xFDFF), (0xFE70, 0xFEFF))
+
+
+def _face(family, f):
+    mime, fmt = {".ttf": ("font/ttf", "truetype"), ".otf": ("font/otf", "opentype")}.get(f.suffix.lower(), ("font/woff2", "woff2"))
+    return ('@font-face{font-family:"' + family + '";font-weight:400;font-display:swap;src:url(data:' + mime + ';base64,'
+            + base64.b64encode(f.read_bytes()).decode() + ') format("' + fmt + '")}')
+
+
+def _mushaf_font():
+    """(font file, its characters) of Shaikh Hamdullah Mushaf, or (None, set())"""
+    import sys
+    if str(HERE) not in sys.path:
+        sys.path.insert(0, str(HERE))
+    import font_info
+    user = os.environ.get("READER_ARABIC_FONT")
+    if user and os.path.isfile(user):
+        try:
+            return pathlib.Path(user), font_info.info(user)["chars"]
+        except (OSError, ValueError):
+            pass
+    shm = FONTS / "shaikh-hamdullah-mushaf.woff2"
+    if shm.exists():
+        return shm, {int(x, 16) for x in (FONTS / "shaikh-hamdullah-mushaf.chars.txt").read_text().split()}
+    return None, set()
+
+
+def arabic_fonts(main_html):
+    """<style> block: the fonts to embed for the Arabic letters on the page. The number of missing letters is printed."""
+    used = {ord(ch) for ch in re.sub(r"<[^>]+>", "", main_html) if any(a <= ord(ch) <= b for a, b in AR_RANGE)}
+    shm, have = _mushaf_font()
+    ami = FONTS / "amiri-arabic-400.woff2"
+    faces, miss = [], set()
+    if shm:
+        miss = used - have
+        faces.append(_face("Shaikh Hamdullah Mushaf", shm))
+    if (miss or not shm) and ami.exists():
+        faces.append(_face("Amiri", ami))
+        if shm:
+            from reader_messages import msg
+            print(msg("Arabic: %d letters missing in Shaikh Hamdullah Mushaf, printed with Amiri: %s") % (len(miss), " ".join(chr(x) for x in sorted(miss))))
+    return "<style>" + "".join(faces) + "</style>" if faces else ""
+
+
+UI_TEXT = json.loads((pathlib.Path(__file__).parent / "ui_text.json").read_text(encoding="utf-8"))
+_OR = {"en": "or", "tr": "ya da", "de": "oder"}
+
+
+def ui_json(langs):
+    """Interface dictionary: English text shown on this page -> {"tr": ..., "de": ...}. {letters}, {names}, {nl} are filled
+    with the page's languages (as in the template); on a one-language page the shortened key hint is added too."""
+    letters = " · ".join(KEY_OF[l] for l in langs)
+
+    def fill(s, ul):
+        names = ", ".join(f"{KEY_OF[l]} {_OR[ul]} {i + 1} = {LANG_NAME[l]}" for i, l in enumerate(langs))
+        return s.replace("{letters}", letters).replace("{names}", names).replace("{nl}", str(len(langs)))
+    m = {}
+    for en, tr, de in UI_TEXT:
+        m[fill(en, "en")] = {"tr": fill(tr, "tr"), "de": fill(de, "de")}
+        if en.startswith("Keys: "):
+            cut = lambda s: re.sub(r"^(\S+: ).*?· S · A · ", r"\1", s)
+            m[cut(fill(en, "en"))] = {"tr": cut(fill(tr, "tr")), "de": cut(fill(de, "de"))}
+    return json.dumps(m, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+
+
+def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, audio=""):
+    """The whole page: top bar (side panel, file name, ⋮ settings), contents, text. toc and main are ready HTML.
+    audio: output of reader_audio.html_of() (recorded audio and time table), else empty.
+    langs: the page's languages in menu order (language keys 1, 2, 3 ... follow this order)."""
+    opts = "".join(f'<option value="{l}">{LANG_NAME[l]}</option>' for l in langs)
+    letters = " · ".join(KEY_OF[l] for l in langs)
+    names = ", ".join(f"{KEY_OF[l]} or {i + 1} = {LANG_NAME[l]}" for i, l in enumerate(langs))
+    has_ar = "ar" in langs or 'lang="ar"' in main         # an Arabic tab, or an Arabic block/run in another tab
+    ar_font = arabic_fonts(main) if has_ar else ""
+    ar_row = ('<div class="row2">Arabic text size <span class="ctl"><button id="fsam" type="button" aria-label="Smaller Arabic text">A−</button>'
+              '<span class="val"><input id="fsain" type="number" min="6" step="1" aria-label="Arabic text size in pixels" title="Arabic text size in px; type a value"><span class="unit">px</span></span>'
+              '<button id="fsap" type="button" aria-label="Larger Arabic text">A+</button></span></div>') if has_ar else ""
+    return f"""<!doctype html>
+<html lang="{lang}" data-langs="{' '.join(langs)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{html.escape(title)}</title><style>{CSS}</style>{ar_font}<script id="ui18n" type="application/json">{ui_json(langs)}</script></head>
+<body><div id="prog" aria-hidden="true"></div><header><button id="navbtn" type="button" aria-label="Contents panel" title="Contents panel (key C)"><svg width="20" height="16" viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1" y="1" width="18" height="14" rx="2"/><line x1="7" y1="1" x2="7" y2="15"/></svg></button>
+<strong>{html.escape(heading)}</strong>
+<button id="menubtn" type="button" aria-label="More" aria-expanded="false" aria-controls="tools" title="More: search, languages, text size, PDF…">⋮</button>
+<div id="tools"><div class="phd"><strong>Settings</strong><button id="toolsx" class="xbtn" type="button" title="Closes the settings (Esc)"><span aria-hidden="true">✕</span> Close</button></div><input id="q" type="search" placeholder="Search…" aria-label="Search"><span id="hits" class="muted"></span>
+<div class="grp" id="themebox"><div class="seg" role="radiogroup" aria-label="Appearance"><button type="button" role="radio" data-mode="light">Light</button><button type="button" role="radio" data-mode="dark">Dark</button><button type="button" role="radio" data-mode="system" title="Follows the device: light by day, dark at night">System</button></div><div class="tiles" role="radiogroup" aria-label="Theme"><button type="button" class="tl" role="radio" aria-checked="false" data-t="classic" data-g="light" style="background:#fbfaf7;color:#1e1f1c"><span class="aa">Aa</span><span class="tn">Classic</span></button><button type="button" class="tl" role="radio" aria-checked="false" data-t="light" data-g="light" style="background:#fcfcfa;color:#1c1f1e"><span class="aa">Aa</span><span class="tn">Fresh</span></button><button type="button" class="tl" role="radio" aria-checked="false" data-t="sepia" data-g="light" style="background:#f8f1e3;color:#3f3224"><span class="aa">Aa</span><span class="tn">Sepia</span></button><button type="button" class="tl" role="radio" aria-checked="false" data-t="green" data-g="light" style="background:#d4ecd5;color:#1d2b1f"><span class="aa">Aa</span><span class="tn">Green</span></button><button type="button" class="tl" role="radio" aria-checked="false" data-t="dark" data-g="dark" style="background:#14181a;color:#e7ebe9"><span class="aa">Aa</span><span class="tn">Slate</span></button><button type="button" class="tl" role="radio" aria-checked="false" data-t="calm" data-g="dark" style="background:#423b31;color:#f9ecdc"><span class="aa">Aa</span><span class="tn">Calm</span></button><button type="button" class="tl" role="radio" aria-checked="false" data-t="paper" data-g="dark" style="background:#1c1c1e;color:#f2f2f0"><span class="aa">Aa</span><span class="tn">Paper</span></button><button type="button" class="tl" role="radio" aria-checked="false" data-t="focus" data-g="dark" style="background:#18160d;color:#fff9ec"><span class="aa">Aa</span><span class="tn">Focus</span></button><button type="button" class="tl" role="radio" aria-checked="false" data-t="quiet" data-g="dark" style="background:#000000;color:#8d8d93"><span class="aa">Aa</span><span class="tn">Quiet</span></button><button type="button" class="tl" role="radio" aria-checked="false" data-t="night" data-g="dark" style="background:#000000;color:#d9d4c7"><span class="aa">Aa</span><span class="tn">Night</span></button></div></div>
+<div class="grp"><label class="sel"><span id="langlbl">Language</span> <select id="lang" aria-label="Page language" title="Main language: the left column of all texts. Changes here or with the buttons above a text; the language keys ({letters}) change it only while no second language is shown.">{opts}</select></label>
+<label class="sel" id="viewrow">View <select id="view" title="Seamless: all texts on one page. Single page: one text at a time; the ← → buttons and keys, the contents and N / P change the text."><option value="seamless">Seamless</option><option value="single">Single page</option></select></label>
+<div class="box" id="twobox"><button id="two" type="button" aria-pressed="false" title="Show a second language next to or under the text (keys: S side by side, A under each paragraph)">Show two languages</button>
+<label class="sel twoon"><span id="sidelbl">Second language</span> <select id="side" aria-label="Second language" title="Second language of all texts: right column, or under each paragraph on narrow screens. Keys {letters}; the main language's key swaps the two.">{opts}<option value="">none</option></select></label>
+<label class="sel twoon">Layout <select id="lay" title="Where the second language goes (key A). Below 700 px side by side becomes 'under each paragraph'."><option value="sbs">Side by side</option><option value="p">Under each paragraph</option><option value="s">Under each sentence</option></select></label></div>
+<button id="tts" type="button" aria-pressed="false" title="When on, click a sentence to hear it; a player appears at the bottom. ▶ goes on after a pause; after Stop it starts at the reading line. Key R reads from the reading line to the end, Alt+click from that sentence, Space plays / pauses, Esc stops. Uses the voices of this device.">🔊 Read aloud: off</button>
+<label class="sel">Colours <select id="col" title="Pastel background: the same paragraph or sentence has the same colour in every language"><option value="">off</option><option value="p">paragraphs</option><option value="s">sentences</option></select></label></div>
+<div class="grp"><div class="row2">Text size <span class="ctl"><button id="fsm" type="button" aria-label="Smaller text">A−</button><span class="val"><input id="fsin" type="number" min="6" step="1" aria-label="Text size in pixels" title="Text size in px; type a value"><span class="unit">px</span></span><button id="fsp" type="button" aria-label="Larger text">A+</button></span></div>{ar_row}
+<div class="row2">Line spacing <span class="ctl"><button id="lsm" type="button" aria-label="Less line spacing">−</button><span class="val"><input id="lsin" type="number" min="0.5" step="0.1" aria-label="Line spacing factor" title="Line, paragraph and list spacing together; 1 = normal"><span class="unit">×</span></span><button id="lsp" type="button" aria-label="More line spacing">+</button></span></div></div>
+<div class="grp"><details id="pdf" class="box"><summary title="Save as PDF: choose orientation and paper, then save">Save as PDF…</summary><div class="menu"><label>Orientation <select id="pdforient"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
+<label>Paper <select id="pdfsize"><option value="A4">A4</option><option value="A5">A5</option></select></label>
+<label id="pdfwhatrow" title="This text: only the text you are reading (View Single page: the text shown; Seamless: the text at the reading line), with its module and lesson headings. All texts: the whole file. Until you choose, it follows the View setting; your choice then stays for this file, also after printing and when View changes. Also used by the browser's own Print.">Print <select id="pdfwhat"><option value="this">This text</option><option value="all">All texts</option></select></label><button id="savepdf" type="button" title="Saves what you see: one language, or two. Choose “Save as PDF” in the dialog.">Save</button><button id="savenoaud" type="button" hidden title="Downloads a copy of this file without the recorded audio (much smaller). The copy reads aloud with the voices of the device. On iPad: choose “Save to Files”.">Save copy without audio</button></div></details>
+<details class="box" id="flagbox"><summary title="Flag badly translated paragraphs and copy them for the AI (key F flags even when this box is closed)">⚑ Translation flags (<span id="flagn">0</span>)</summary><div class="boxb"><button id="flag" type="button" title="Mark the selected paragraph, or the one at the reading line, as badly translated (key F; again to remove)">⚑ Flag translation</button>
+<button id="flagcopy" type="button" title="Copies every flagged paragraph in all languages; paste it to the AI to fix">Copy flagged (0)</button><button id="flagclear" type="button">Remove all flags</button></div></details>
+<button id="empty" type="button" title="Items whose text was not collected (for example quizzes, exercises, discussions)">Hide empty items</button><button id="pin" type="button" aria-label="Keep bar visible" title="Keep this bar visible (otherwise it hides while you scroll down; key H)">📌 <span>Keep bar visible</span></button><label class="sel" id="uirow">🌐 <span>Interface language</span> <select id="uilang" title="Language of menus, buttons and messages"><option value="en">English</option><option value="tr">Türkçe</option><option value="de">Deutsch</option></select></label>
+<span class="keys muted" title="{names}: with a second language shown, they change the second language of all texts (right column) and the main language's key swaps the two; otherwise the main language · X = read aloud the other column · S = side by side on/off · A = under each paragraph on/off · N / P = next / previous text · ← → = previous / next text (View: Single page, while not reading aloud) · R = read aloud from the reading line to the end · Alt+click = read aloud from that sentence to the end · S with selected text = read the selection aloud · Space = play / pause (player visible; play continues after the last sentence read) · ← → = previous / next sentence, ↑ ↓ = previous / next paragraph (while reading) · Esc = stop reading · F = flag translation · C = contents · H = hide bar · + / − = font size (speed while reading)">Keys: {letters} · 1–{len(langs)} · S · A · N · P · R · Space · ← → · F · C · H · + · −</span></div></div></header>
+<div id="scrim" aria-hidden="true"></div><div class="wrap"><nav aria-label="Contents"><div class="phd"><strong>Contents</strong><span class="phb"><button id="foldall" type="button" hidden title="Opens or closes every section">Collapse all</button><button id="navx" class="xbtn" type="button" title="Closes the contents panel (key C)"><span aria-hidden="true">✕</span> Close</button></span></div><ol>{toc}</ol></nav><main>{main}
+{footer}
+</main></div><div id="note" role="status" aria-live="polite"></div><div id="player" role="region" aria-label="Read aloud player"><div class="pr"><span class="tp"><button id="pPrev" class="tb" type="button" aria-label="Previous sentence" title="Previous sentence (←; ↑ previous paragraph)">⏮</button><button id="pPlay" class="tb" type="button" aria-label="Play" title="Play / pause (Space). After a pause, play goes on where it stopped, even after scrolling (a device voice repeats that sentence from its start). After Stop, or nothing read yet: from the sentence at the reading line. Key R reads from the reading line, Alt+click from a sentence.">▶</button><button id="pOther" class="tb" type="button" aria-label="Read the other column" title="Goes on reading in the other column (the other language) from the same sentence; while stopped, moves the reading place (X)">⇄</button><button id="pNext" class="tb" type="button" aria-label="Next sentence" title="Next sentence (→; ↓ next paragraph)">⏭</button><button id="pStop" class="tb" type="button" aria-label="Stop" title="Stop (Esc); the next play starts at the reading line">⏹</button><button id="pRep" type="button" hidden title="Repeat is on: repeats done / repeats set. Click for the repeat settings (⚙)">↻</button><button id="pFollow" type="button" hidden title="Scroll with the sentence being read again">Follow</button><button id="pSel" type="button" hidden title="Read the selected text aloud (key S)">Read selection</button><button id="pErr" type="button" hidden title="Last read-aloud error (click to clear)"></button></span><span class="rtg"><span class="rate"><span>Speed</span><button id="pRateM" class="sb" type="button" aria-label="Slower" title="Slower (0.1; key − while reading)">−</button><input id="pRate" type="range" min="0.1" max="4" step="0.05" aria-label="Speed" title="Speech speed for this language, 0.1–4 (type a larger value in the box; keys + / − while reading)"><button id="pRateP" class="sb" type="button" aria-label="Faster" title="Faster (0.1; key + while reading)">+</button><span class="val"><input id="pRateN" type="number" min="0.01" step="any" aria-label="Speed value" title="Speech speed for this language; any value above 0 (browsers read at most about ×10)"><span class="unit">×</span></span></span><button id="pSet" class="tb" type="button" aria-expanded="false" aria-controls="pset" aria-label="Voice and options" title="Voice, continuous reading, pause and repeat">⚙</button></span></div><div class="pr pset" id="pset" hidden><div class="pgrp pgv"><label><span id="pVoiceL">Voice</span> <select id="pVoice" aria-label="Voice"></select></label><button id="pVreset" class="sb" type="button" aria-label="Reload the voice list" title="Reloads the voice list and brings back voices hidden after failing twice">↺</button></div><div class="pgrp"><label title="On: reading goes on to the end of the text. Off: a click reads only that sentence or paragraph."><input id="pContin" type="checkbox" role="switch"> Continuous</label><label title="Each sentence is read in the column where reading started, then in the other column (needs a second language). X swaps the order."><input id="pBoth" type="checkbox" role="switch"> Both languages</label><label id="pDocRow" title="View Single page: reading goes on into the next sections up to the end of the document. Off: it stops at the end of the section shown."><input id="pDocEnd" type="checkbox" role="switch"> Read to the end of the document</label></div><div class="pgrp"><span class="pg"><label title="Silence after each sentence, also between repeats (off: no pause)"><input id="pGapOn" type="checkbox" role="switch"> Pause between sentences</label><button id="pGapM" class="sb" type="button" aria-label="Shorter pause" title="Shorter pause (0.1 s)">−</button><input id="pGapR" type="range" min="0.3" max="5" step="0.1" aria-label="Pause in seconds" title="Silence between sentences in total, 0.3–5 s (type a longer pause in the box)"><button id="pGapP" class="sb" type="button" aria-label="Longer pause" title="Longer pause (0.1 s)">+</button><span class="val"><input id="pGapN" class="num" type="number" min="0.3" step="any" aria-label="Pause value in seconds" title="Silence between sentences in seconds, at least 0.3"><span class="unit">s</span></span></span></div><div class="pgrp"><span class="pg"><label title="Read again: a clicked sentence or paragraph, a selection; with Continuous each sentence (or paragraph) before moving on. The number is how many extra times (1 = read twice)."><input id="pRepOn" type="checkbox" role="switch"> Repeat</label><button id="pRepM" class="sb" type="button" aria-label="Fewer repeats" title="Fewer repeats">−</button><span class="val"><input id="pRepN" class="num" type="number" min="1" step="1" aria-label="Extra times" title="How many extra times (at least 1; 1 = read twice)"><span class="unit">×</span></span><button id="pRepP" class="sb" type="button" aria-label="More repeats" title="More repeats">+</button></span><label hidden><input id="pRepAll" type="checkbox"> Whole reading</label><div class="seg2" id="pRepU" role="radiogroup" aria-label="What is repeated" hidden><button type="button" role="radio" data-u="0" title="Each sentence is read again before moving on">Each sentence</button><button type="button" role="radio" data-u="1" title="Reads to the end, then starts again from the same point">All together</button></div></div></div></div>{audio}<script>{JS}</script></body></html>"""

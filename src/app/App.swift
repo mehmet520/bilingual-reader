@@ -53,7 +53,9 @@ struct ReadingFileApp: App {
         }
     }
     .windowResizability(.contentMinSize)
+    .defaultSize(width: 720, height: 760)
     .commands { CommandGroup(replacing: .newItem) {} }
     Settings { SettingsView() }
+      .windowResizability(.contentMinSize)
   }
 }

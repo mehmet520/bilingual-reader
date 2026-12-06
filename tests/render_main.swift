@@ -107,6 +107,20 @@ for dark in [false, true] { shot(MainView(m: m, w: w), "13-form-audio-dimmed", d
 // A job found Node.js missing: the question in the window
 w.phase = .failed; w.missing = ["node"]; w.error = "Node.js is missing (needed for recorded audio). Open Bilingual Reader > Components."
 for dark in [false, true] { shot(MainView(m: m, w: w), "14-missing-node", dark: dark, size: NSSize(width: 720, height: 420)) }
+// RENDER_MEASURE=1: tall light shots for measuring how much height each view needs (window sizes)
+if ProcessInfo.processInfo.environment["RENDER_MEASURE"] == "1" {
+  comps.paths = found; Store.shared.skippedComponents = []
+  w.phase = .idle; w.missing = []; m.kind = .text; m.files = []
+  m.typed = "Eine neue Sprache lernen\nWer eine neue Sprache lernt, braucht vor allem Geduld. Es hilft, jeden Tag ein wenig zu lesen; Dr. Weber empfiehlt kurze Texte über bekannte Themen."
+  m.targets = ["tr"]; m.audio = "none"; m.engine = "openai"; m.analyse()
+  shot(MainView(m: m, w: w), "m-form", dark: false, size: NSSize(width: 720, height: 1400))
+  m.targets = ["tr", "es"]; m.audio = "mac"; m.audioOff = []
+  shot(MainView(m: m, w: w), "m-form-audio", dark: false, size: NSSize(width: 720, height: 1400))
+  for t in ["general", "translation", "audio", "components", "advanced"] {
+    UserDefaults.standard.set(t, forKey: "settingsTab")
+    shot(SettingsView(), "m-settings-\(t)", dark: false, size: NSSize(width: 680, height: 1600))
+  }
+}
 UserDefaults.standard.set("general", forKey: "settingsTab")
 print("ok \(outDir)")
 exit(0)

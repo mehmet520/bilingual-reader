@@ -3,7 +3,7 @@
 Inside the app (Bilingual-Reader.app/Contents/Resources/scripts) everything is next to the scripts: bin/apple-text, bin/ocr,
 bilingual-reader/scripts. On the development Mac the skills come from ~/.agent-skills. The first path that exists wins.
 
-External components (pandoc, Poppler, yt-dlp, edge-tts, Node.js, Chrome or Edge, Codex CLI) are looked up here too, every time they
+External components (pandoc, Poppler, yt-dlp, edge-tts, Node.js, Chrome or Edge, Codex CLI, the Arabic font) are looked up here too, every time they
 are needed: the app's tools folder first (components.py installs there), then Homebrew and the PATH. A component installed
 later is found by the next job. `python3 components.py status` gives the window the same answer."""
 import importlib.util, os, shutil, sys, tempfile
@@ -19,7 +19,9 @@ def _first(*paths):
     return next((p for p in paths if os.path.exists(p)), paths[-1])
 
 
-READER = _first(os.path.join(HERE, "bilingual-reader", "scripts"), os.path.join(HOME, ".agent-skills", "bilingual-reader", "scripts"))
+# inside the app; the skill on the development Mac; the repository's vendor/ copy (a clone elsewhere)
+READER = _first(os.path.join(HERE, "bilingual-reader", "scripts"), os.path.join(HOME, ".agent-skills", "bilingual-reader", "scripts"),
+                os.path.join(HERE, "vendor", "bilingual-reader", "scripts"))
 OCR = _first(os.path.join(HERE, "bin", "ocr"), os.path.join(HOME, ".agent-skills", "icerik-cikarma", "scripts", "ocr"))
 APPLE_TEXT = os.path.join(HERE, "bin", "apple-text")
 # The log stays outside the app: writing into the bundle would break its signature
@@ -32,7 +34,10 @@ LOG = (os.path.join(HOME, "Library", "Logs", APP_ID, "gunluk.tsv") if BUNDLED
 TOOLS = os.environ.get("OKUMA_TOOLS") or os.path.join(HOME, "Library", "Application Support", APP_ID, "tools")
 PYLIB = os.path.join(TOOLS, "python")                  # pip --target for yt-dlp and edge-tts
 HIDDEN = {x.strip() for x in os.environ.get("OKUMA_HIDE_TOOLS", "").split(",") if x.strip()}
-COMPONENTS = ("pandoc", "poppler", "yt-dlp", "edge-tts", "node", "browser", "codex")
+COMPONENTS = ("pandoc", "poppler", "yt-dlp", "edge-tts", "node", "browser", "codex", "arabic-font")
+# The user's Arabic font (Shaikh Hamdullah Mushaf): downloaded or added in Components; the app carries only Amiri
+FONTS = os.environ.get("OKUMA_FONTS") or os.path.join(HOME, "Library", "Application Support", APP_ID, "fonts")
+FONT_EXTS = (".ttf", ".otf", ".woff2")
 PROGRAMS = {"pandoc": "pandoc", "pdftotext": "poppler", "pdfinfo": "poppler", "pdftoppm": "poppler", "pdfimages": "poppler",
             "node": "node", "brew": "homebrew"}
 BIN_DIRS = [os.path.join(TOOLS, "pandoc", "bin"), os.path.join(TOOLS, "node", "bin"), "/opt/homebrew/bin", "/usr/local/bin"]
@@ -90,6 +95,8 @@ def path_of(component):
         return None if d is None else (os.path.join(d, "edge_tts") if d else sys.executable)
     if component == "browser":
         return browser()
+    if component == "arabic-font":
+        return arabic_font()
     if component == "codex":                           # the Codex CLI engine; installed by the user (npm or Homebrew)
         if "codex" in HIDDEN:
             return None
@@ -98,6 +105,31 @@ def path_of(component):
                 return p
         return shutil.which("codex")
     return program(component)
+
+
+def arabic_font():
+    """Shaikh Hamdullah Mushaf: a file in the app's fonts folder, else one installed system-wide (Font Book) whose family
+    name says so; None: the reading page uses Amiri."""
+    if "arabic-font" in HIDDEN:
+        return None
+    if os.path.isdir(FONTS):
+        for f in sorted(os.listdir(FONTS)):
+            if f.lower().endswith(FONT_EXTS):
+                return os.path.join(FONTS, f)
+    sys.path.insert(0, READER)
+    try:
+        import font_info
+    except ImportError:
+        return None
+    for d in (os.path.join(HOME, "Library", "Fonts"), "/Library/Fonts"):
+        for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+            if "hamdullah" in f.lower() and f.lower().endswith((".ttf", ".otf")):
+                try:
+                    if font_info.info(os.path.join(d, f))["family"] == "Shaikh Hamdullah Mushaf":
+                        return os.path.join(d, f)
+                except (OSError, ValueError):
+                    pass
+    return None
 
 
 def env_path():

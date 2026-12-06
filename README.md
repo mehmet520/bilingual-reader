@@ -67,6 +67,7 @@ later is found by the next job.
 | Node.js | recording audio into the reading file, so it can be read aloud with the screen locked | no recorded audio; the browser reads the file aloud, but not with a natural voice and not while the screen is locked |
 | Chrome or Edge | recording audio (the page is read the way the browser reads it aloud) | no recorded audio, as above |
 | Codex CLI | the Codex translation engine | that engine can't be used; the others work |
+| Arabic font (Shaikh Hamdullah Mushaf) | the mushaf script for Arabic text in reading files | the built-in Amiri font is used |
 
 How they are installed:
 
@@ -77,6 +78,10 @@ How they are installed:
 - **Poppler** is installed with Homebrew (`brew install poppler`). If Homebrew is missing, the app opens Homebrew's
   official installer first; it asks for your password.
 - **Chrome or Edge** and the **Codex CLI** can't be installed by the app; the window links to their download pages.
+- **Shaikh Hamdullah Mushaf**: its terms allow no redistribution, so the app carries Amiri. **Get font…** downloads it
+  from its publisher, Diyanet İşleri Başkanlığı, for your own use after showing its license line; **Add font file…**
+  takes a `.ttf`, `.otf` or `.woff2` you already have. A copy installed with Font Book is found too. If the download
+  fails, Amiri stays in use. The link is in `downloads.json`.
 
 ---
 
@@ -179,9 +184,9 @@ this page.
 Requirements:
 
 - macOS 26 on Apple Silicon and the Xcode **Command Line Tools** (`xcode-select --install`); Xcode itself is not needed.
-- The reading-page builder (`bilingual-reader/scripts`) and the OCR tool are separate components that `build_app.sh`
-  copies into the app. It currently expects them at `~/.agent-skills/bilingual-reader` and
-  `~/.agent-skills/icerik-cikarma`.
+- Nothing else: the reading-page builder and the OCR tool's source are in `vendor/` (`vendor/bilingual-reader/scripts`,
+  `vendor/icerik-cikarma/ocr.swift`). On the author's Mac `build_app.sh` refreshes `vendor/` from the agent skills they
+  come from first; on any other Mac it uses `vendor/` as it is.
 
 ```bash
 bash install.sh              # builds the app in a temporary folder, installs it into ~/Applications, registers its Services
@@ -203,10 +208,13 @@ this is on. Changes to the Swift code still need `install.sh`.
 
 `build_app.sh`:
 
-- compiles the SwiftUI app and the `apple-text` helper with `swiftc`;
+- compiles the SwiftUI app and the `apple-text` and `ocr` helpers with `swiftc`;
 - downloads Python 3.14 from [python-build-standalone](https://github.com/astral-sh/python-build-standalone) once,
   checks it against the release's `SHA256SUMS`, removes IDLE and Tk, and puts it into the app;
-- copies the scripts, compiles them to `.pyc` and signs the app ad hoc.
+- copies the scripts and `THIRD_PARTY_LICENSES`, compiles the scripts to `.pyc` and signs the app ad hoc.
+
+`THIRD_PARTY_LICENSES` is written by `python3 make_licenses.py` (from the Python release's own license data); run it
+again when the Python release in `build_app.sh` changes.
 
 Tests:
 
@@ -216,7 +224,7 @@ bash test_all.sh             # prints "Passed: N   Failed: 0"
 
 The suite runs in temporary folders and never touches your files. It needs pandoc, Poppler, Node.js and Microsoft Edge
 (for the page tests, which run in a hidden browser), and network access for the YouTube tests. The Python path at the
-top of `test_all.sh` points to the development setup and may need changing.
+top of `test_all.sh` points to the development setup; set `OKUMA_PYTHON` to another Python 3.14.
 
 ---
 
@@ -238,24 +246,18 @@ top of `test_all.sh` points to the development setup and may need changing.
 | `src/app/` | the SwiftUI app: window, settings, components, services, worker connection; `Resources/` holds the interface texts and the icon |
 | `build_app.sh`, `install.sh` | build the app; install it into `~/Applications` |
 | `make_icon.py`, `assets/` | the app icon and the screenshots |
+| `vendor/` | the reading-page builder (bilingual-reader skill, without the Shaikh Hamdullah Mushaf font) and the OCR tool's source |
+| `downloads.json` | the publisher's link of the optional Arabic font (Components > Get font…) |
+| `make_licenses.py`, `THIRD_PARTY_LICENSES`, `LICENSE` | the licenses: third-party texts and this project's own |
 | `test_all.sh`, `tests/`, `make_samples.sh`, `single_lang_test.mjs` | the test suite and its samples |
-| inside the app: `bilingual-reader/scripts` | the reading-page builder (HTML, CSS, JavaScript), fonts and recorded audio |
+| inside the app: `bilingual-reader/scripts` | the reading-page builder (HTML, CSS, JavaScript), the Amiri font and recorded audio |
 
 ---
 
 ## License
 
-License: to be decided.
-
-Third-party software and fonts:
-
-| Component | Use | License |
-|---|---|---|
-| CPython (python-build-standalone) | bundled in the app | Python Software Foundation License |
-| Amiri font | bundled (Arabic text) | SIL Open Font License 1.1 (`Amiri-OFL.txt` next to the font) |
-| Shaikh Hamdullah Mushaf font | bundled (Arabic text) | © Muhammet Abay, all rights reserved; its terms allow embedding for display and printing (`Shaikh-Hamdullah-Mushaf-LICENSE.txt` next to the font) |
-| pandoc | optional external component | GPL-2.0-or-later |
-| Poppler | optional external component | GPL |
-| Node.js | optional external component | MIT |
-| yt-dlp | optional external component | Unlicense |
-| edge-tts | optional external component | LGPL-3.0 |
+- **Bilingual Reader's own code:** all rights reserved; published for viewing only. See [LICENSE](LICENSE).
+- **Third-party software in the app** (CPython and the libraries linked into it, pip, the Amiri font) keeps its own
+  license; the full texts are in [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES), which is also inside the app
+  (`Contents/Resources`). It also lists the components you download yourself (pandoc, Poppler, Node.js, yt-dlp,
+  edge-tts, Shaikh Hamdullah Mushaf), which are not distributed with the app.

@@ -1,0 +1,248 @@
+English	Türkçe	Deutsch	en_forms	tr_forms	de_forms	source	note
+accessibility	erişilebilirlik	Barrierefreiheit	a11y;web accessibility	web erişilebilirliği	Web-Barrierefreiheit;Barrierefreiheit im Web	course translation	
+accessible	erişilebilir	barrierefrei				course translation	
+active state	etkin durum	aktiver Zustand		aktif durum		course translation	
+API	uygulama programlama arayüzü	Programmierschnittstelle	application programming interface	uygulama programı arabirimi	Anwendungsprogrammierschnittstelle;API-Schnittstelle	course translation	API kısaltması metinde de geçer
+ARIA attribute	ARIA özniteliği	ARIA-Attribut				course translation	
+array	dizi	Array				Microsoft	
+arrow function	ok fonksiyonu	Pfeilfunktion		ok işlevi	Arrow-Funktion	course translation	
+asset	varlık	Asset	assets	statik dosyalar		course translation	
+assistive technology	yardımcı teknoloji	assistive Technologie			Hilfstechnologie;Assistive Technologien	course translation	
+asynchronous	eşzamansız	asynchron		asenkron;zaman uyumsuz		course translation	
+attribute	öznitelik	Attribut		nitelik		Microsoft	
+automated testing	otomatik test	automatisiertes Testen	test automation	test otomasyonu	Testautomatisierung	course translation	
+best practice	en iyi uygulama	Best Practice		en iyi pratik	bewährte Vorgehensweise;bewährte Methode	course translation	
+block element	blok öğe	Blockelement	block-level element		Block-Element	course translation	
+boilerplate	kalıp kod	Boilerplate	boilerplate code	boilerplate;hazır iskelet;hazır şablon	Boilerplate-Code	course translation	Türkçede kalıp kod yaygın
+border	kenarlık	Rahmen			Border	Microsoft	
+border radius	kenarlık yarıçapı	abgerundete Ecken	border-radius	köşe yuvarlatma	Eckenradius;Border-Radius	course translation	SELFHTML abgerundete Ecken der
+box model	kutu modeli	Box-Modell			Boxmodell	course translation	
+browser	tarayıcı	Browser	browsers;tr_forms=web tarayıcısı;de_forms=Webbrowser			ajan denetimi	
+build process	derleme süreci	Build-Prozess	build step;build tool;production build;build script;tr_forms=build süreci;derleme adımı;de_forms=Buildprozess;Build-Prozess			ajan denetimi	
+bundle	birleştirilmiş paket	Bundle			Bündel	course translation	
+bundler	modül paketleyici	Bundler	module bundler;module bundlers	paketleyici;bundler	Modul-Bundler;Module-Bundler	course translation	
+button	düğme	Schaltfläche			Button	Microsoft	
+call-to-action	eyleme çağrı	Call-to-Action		eylem çağrısı	Handlungsaufforderung	course translation	
+capstone project	bitirme projesi	Abschlussprojekt		capstone projesi	Capstone-Projekt	course translation	
+card	kart	Karte			Card	Microsoft	
+cheat sheet	kopya kâğıdı	Spickzettel	cheatsheet	kopya kağıdı	Cheatsheet	course translation	
+chevron	şevron	Chevron		köşeli ok	Winkelpfeil	course translation	emin değilim; UI simgesi
+child component	alt bileşen	untergeordnete Komponente		çocuk bileşen	Kindkomponente;Kind-Komponente	course translation	kurs untergeordnete Komponente diyor
+class	CSS sınıfı	Klasse				Microsoft	
+class component	sınıf bileşeni	Klassenkomponente	class-based component	sınıf tabanlı bileşen		course translation	
+client	istemci	Client				ajan denetimi	
+client-side	istemci tarafı	clientseitig		istemci taraflı	client-seitig;Client-seitig	Microsoft	
+client-side validation	istemci tarafı doğrulama	clientseitige Validierung	client-side form validation		clientseitige Formularvalidierung	course translation	
+clone	klonlamak	klonen	cloning	klonlama		Microsoft	
+code editor	kod düzenleyici	Code-Editor	code-editor	kod editörü	Quelltext-Editor;Texteditor	course translation	
+code snippet	kod parçacığı	Code-Snippet	snippet	kod parçası;kod bloğu;snippet	Codeschnipsel;Code-Schnipsel;Snippet	ajan denetimi	
+command line	komut satırı	Kommandozeile			Befehlszeile	course translation	Almanca web sitelerinde Kommandozeile daha yaygın
+commit	değişiklik kaydı	Commit			commit	course translation	
+compile	derlemek	kompilieren	compiled;compilation			course translation	
+component	bileşen	Komponente			Component	Microsoft	
+composability	birleştirilebilirlik	Zusammensetzbarkeit		bir araya getirilebilirlik	Komponierbarkeit	course translation	
+constraint	kısıtlama	Constraint				course translation	
+contributor	katkıda bulunan	Mitwirkende			Contributor	course translation	
+controlled component	kontrollü bileşen	kontrollierte Komponente			kontrollierte Komponenten	course translation	
+crawl	tarama	crawlen	crawling		durchsuchen	course translation	SEO terimi
+CRUD	oluşturma, okuma, güncelleme ve silme	Erstellen, Lesen, Aktualisieren und Löschen	create, read, update and delete		Create, Read, Update, Delete	course translation	
+css rule	CSS kuralı	CSS-Regel				ajan denetimi	
+CSS selector	CSS seçici	CSS-Selektor				course translation	
+custom hook	özel hook	benutzerdefinierter Hook			Custom Hook	course translation	
+data integrity	veri bütünlüğü	Datenintegrität				course translation	
+declarative	bildirimsel	deklarativ		deklaratif		course translation	
+dependency	bağımlılık	Abhängigkeit	dependencies			Microsoft	
+design pattern	tasarım deseni	Entwurfsmuster		tasarım örüntüsü;tasarım kalıpları	Design Pattern;Designmuster	course translation	
+destructuring	yapı bozma	Destrukturierung	destructuring assignment;array destructuring;object destructuring	destructuring;ayrıştırma ataması	Destructuring;Destrukturierungszuweisung	course translation	kursta destructuring ve yapı bozma birlikte geçiyor
+developer tools	geliştirici araçları	Entwicklertools		geliştirici araçları	Entwicklerwerkzeuge;Developer Tools;Entwicklungstools	Microsoft	
+development environment	geliştirme ortamı	Entwicklungsumgebung	coding environment			course translation	
+direct manipulation	doğrudan manipülasyon	direkte Manipulation				course translation	
+directory	dizin	Verzeichnis	directories			ajan denetimi	
+document flow	belge akışı	Dokumentfluss		normal akış	Dokumentenfluss;normaler Fluss	course translation	
+DOM	belge nesne modeli	Document Object Model	document object model		Dokumentobjektmodell	course translation	Almancada Document Object Model yaygın
+DOM node	DOM düğümü	DOM-Knoten				course translation	
+dropdown menu	açılır menü	Dropdown-Menü	dropdown;dropdown list;drop-down menu	açılır liste	Dropdown-Liste;Auswahlmenü	course translation	
+ecosystem	ekosistem	Ökosystem				Microsoft	
+edge case	uç durum	Randfall	edge cases		Grenzfall;Sonderfall	course translation	
+element	öğe	Element				Microsoft	
+encoding	karakter kodlaması	Zeichenkodierung	character encoding;character encodings	encoding	Zeichencodierung;Encoding;Codierung	course translation	
+event	olay	Ereignis				Microsoft	
+event handler	olay işleyici	Event-Handler	event-handler	olay işleyicisi	Ereignisbehandler;Eventhandler	course translation	Microsoft listesinde yok; web terimi
+event handling	olay işleme	Ereignisbehandlung				course translation	
+expression	JavaScript ifadesi	Ausdruck				course translation	
+facade	cephe	Fassade				course translation	
+facade function	cephe fonksiyonu	Fassadenfunktion				course translation	
+fetch	veri çekmek	Daten abrufen	fetching	veri getirmek	fetchen	course translation	web geliştirmede fetch API
+flexbox	Flexbox	Flexbox	flexible box	esnek kutu		course translation	CSS terimi, çevrilmez
+float	float	Float		kayan öğe		course translation	CSS özelliği
+folder	klasör	Ordner				ajan denetimi	
+footer	alt bilgi	Footer		altbilgi	Fußzeile	course translation	Almanca web yazımında Footer yaygın
+form element	form öğesi	Formularelement	form elements	form elemanı		course translation	
+form submission	form gönderimi	Formularübermittlung		form gönderme	Formularversand	course translation	
+form validation	form doğrulama	Formularvalidierung			Formularprüfung	ajan denetimi	
+fraction unit	kesir birimi	fr-Einheit	fr unit			course translation	CSS Grid fr birimi
+fragment	fragment	Fragment				course translation	React Fragment
+frame	çerçeve	Frame			Rahmen	Microsoft	
+function	fonksiyon	Funktion	functions;tr_forms=işlev;de_forms=Funktionen			ajan denetimi	
+function declaration	fonksiyon bildirimi	Funktionsdeklaration		işlev bildirimi		course translation	JS terimi; Microsoft işlev diyor
+functional component	fonksiyonel bileşen	Funktionskomponente	function component	fonksiyon bileşeni	Funktionskomponente	course translation	
+grid	ızgara	Grid		yerleşim ızgarası	Raster;Grid-Layout	course translation	CSS Grid için Almanca Grid de kullanılır
+header	üst bilgi	Header	headers;tr_forms=başlık bölümü;de_forms=Header;Kopfzeile		Kopfbereich	Microsoft	Header Microsoft, kurs de metni; Kopfbereich form olarak kalır
+heading element	başlık öğesi	Überschriftenelement				course translation	
+hero section	hero bölümü	Hero-Bereich	hero		Hero-Section	course translation	
+heuristic	buluşsal yöntem	Heuristik		sezgisel yöntem;kullanılabilirlik sezgisi	Usability-Heuristik	Microsoft	
+heuristic evaluation	sezgisel değerlendirme	heuristische Evaluierung			heuristische Evaluation	UXQB	UXQB: Heuristische Evaluierung
+high-fidelity mockup	yüksek sadakatli maket	High-Fidelity-Mockup	high-fidelity mock-up;high-fidelity-mock-ups;high-fidelity prototype		detailgetreue Entwürfe	course translation	
+hook	kanca	Hook				Microsoft	
+HTML	HTML	HTML				course translation	Microsoft: html; köprü metni biçimlendirme dili / html; hypertext markup language
+human-computer interaction	insan-bilgisayar etkileşimi	Mensch-Computer-Interaktion	HCI	insan bilgisayar etkileşimi		course translation	
+ideation	fikir üretme	Ideenfindung	ideate;ideating	fikir üretmek	Ideation;Ideenbildung	course translation	
+immutable	değiştirilemez	unveränderlich		değişmez		course translation	
+implementation details	uygulama ayrıntıları	Implementierungsdetails		uygulama detayları		course translation	
+implicit	örtük	implizit				course translation	
+inclusivity	kapsayıcılık	Inklusivität				course translation	
+initial commit	ilk commit	initialer Commit			erster Commit	course translation	
+initialization	başlatma	Initialisierung	initialize;initialise	ilk değer atama	initialisieren	Microsoft	
+input field	giriş alanı	Eingabefeld		girdi alanı		Microsoft	
+integrated development environment	tümleşik geliştirme ortamı	integrierte Entwicklungsumgebung				course translation	Microsoft: tümleşik geliştirme ortamı; ide / ide; integrierte entwicklungsumgebung
+integration test	entegrasyon testi	Integrationstest	integration testing	entegrasyon testleri	Integrationstests	course translation	
+interface	arayüz	Schnittstelle		arabirim		dict.cc	arayüz baskın kullanım ve ui/API ile tutarlı; arabirim Microsoft arayüz çevirisi
+iterable	yinelenebilir	iterierbar				course translation	
+iterate	yinelemek	iterieren	iterating;iterated			course translation	Microsoft: yinelemek / durchlaufen
+iteration	yineleme	Iteration	iterations			Microsoft	
+iterative	yinelemeli	iterativ				Microsoft	
+JSON	JavaScript nesne gösterimi	JavaScript Object Notation	JavaScript Object Notation			ajan denetimi	
+JSX	JavaScript XML	JavaScript XML				ajan denetimi	
+kebab-case	kebab-case	Kebab-Case	hyphen-cased;hyphen-case			course translation	yazım biçimi
+keyboard focus	klavye odağı	Tastaturfokus	focus state;focus ring;focus indicator;tr_forms=odak durumu;de_forms=Fokus;Fokuszustand			ajan denetimi	
+label	form etiketi	Label			Beschriftung	course translation	HTML label öğesi
+layout	sayfa düzeni	Layout		yerleşim;yerleşim düzeni		Microsoft	
+layout grid	yerleşim ızgarası	Layoutraster			Gestaltungsraster	course translation	
+lazy initialization	tembel başlatma	Lazy-Initialisierung	lazy init	geç başlatma	verzögerte Initialisierung	course translation	Microsoft: geç başlatma / verzögerte initialisierung
+learnability	öğrenilebilirlik	Erlernbarkeit				course translation	
+letter-spacing	harf aralığı	Zeichenabstand	letter spacing		Buchstabenabstand	course translation	CSS özelliği
+library	kütüphane	Bibliothek		kitaplık		course translation	Microsoft: windows kitaplığı; kitaplık / windows-bibliothek; bibliothek
+lifecycle	yaşam döngüsü	Lebenszyklus	life cycle			Microsoft	
+lifting state up	durumu yukarı taşıma	Zustand nach oben verlagern	lift state up;lifting up state;lifting up the state;lifted state up	durum yukarı taşıma	State nach oben verlagern	course translation	React terimi
+loop	döngü	Schleife				Microsoft	
+maintainability	bakım kolaylığı	Wartbarkeit		sürdürülebilirlik;bakım yapılabilirlik		course translation	
+markup	işaretleme	Markup			Auszeichnung	Microsoft	
+meta description	meta açıklaması	Meta-Beschreibung			Metabeschreibung	course translation	
+meta tag	meta etiketi	Meta-Tag	meta-tag			Microsoft	
+metadata	meta veri	Metadaten	meta data	metadata	Metadata	course translation	
+method	yöntem	Methode		metot		ajan denetimi	
+mind map	zihin haritası	Mindmap	mind mapping;mindmap		Mind-Mapping	course translation	Microsoft: kavram haritası / mindmap
+mockup	maket	Mockup	mock-up;mock up	taslak	Mock-up	course translation	
+mutable	değiştirilebilir	veränderlich				course translation	
+navigation bar	gezinme çubuğu	Navigationsleiste	navbar;nav bar	gezinti çubuğu		Microsoft	
+non-semantic	anlamsal olmayan	nicht semantisch				course translation	
+object	nesne	Objekt				Microsoft	
+Open Graph protocol	Open Graph protokolü	Open-Graph-Protokoll	OGP;Open Graph			course translation	
+operable	işletilebilir	bedienbar		çalıştırılabilir		course translation	WCAG ilkesi
+override	geçersiz kılmak	überschreiben	overriding;overridden	geçersiz kılma		course translation	Microsoft ile aynı
+package	paket	Paket				Microsoft	
+pain point	sorun noktası	Pain Point		sıkıntı noktası	Schmerzpunkt	course translation	UX terimi
+parameter	parametre	Parameter				Microsoft	
+parent component	üst bileşen	übergeordnete Komponente		ebeveyn bileşen	Elternkomponente	course translation	
+parse	ayrıştırmak	parsen	parsing;parsed	ayrıştırma		Microsoft	
+pass down	aşağı aktarmak	weitergeben	passing down;passed down	aşağı geçirmek		course translation	
+peer review	akran değerlendirmesi	Peer-Review	peer-review		Begutachtung durch Kommilitonen	course translation	Microsoft: eşdüzey gözden geçirmesi / peer review
+pending	beklemede	ausstehend				Microsoft	
+perceivable	algılanabilir	wahrnehmbar				course translation	WCAG ilkesi
+persona	persona	Persona		kullanıcı profili		course translation	UX terimi
+placeholder	yer tutucu	Platzhalter				Microsoft	
+principle of least surprise	en az sürpriz ilkesi	Prinzip der geringsten Überraschung				course translation	
+private	gizli	privat				Microsoft	
+property	özellik	Eigenschaft				Microsoft	
+property key	özellik anahtarı	Eigenschaftsschlüssel				course translation	
+props	bileşen özellikleri	Props			Prop	course translation	React props
+prototype	prototip	Prototyp				Microsoft	
+pseudo-class	sözde sınıf	Pseudoklasse		sahte sınıf	Pseudo-Klasse	Microsoft	
+public	herkese açık	öffentlich				course translation	Microsoft: dış kişiler; ortak / externe kontakte; öffentlich
+push	push etmek	pushen				course translation	git terimi
+quality assurance	kalite güvencesi	Qualitätssicherung	QA			course translation	Microsoft: qa; kalite denetimi / qa; qualitätssicherung
+reducer	indirgeyici	Reducer	reducer function	reducer fonksiyonu	Reducer-Funktion	Microsoft	
+ref	ref	Ref	refs		Refs	course translation	React'te DOM veya değere doğrudan erişim; Almancada Ref
+regression	regresyon	Regression	regressions;regression bug	gerileme;regresyon hatası	Regressionen	course translation	Microsoft regresyon / Regression; kurs gerileme de kullanıyor
+remote repository	uzak depo	Remote-Repository	remote	uzak sunucu;remote	Remote;Remoterepository	course translation	Microsoft Remoterepository; Almancada Remote da kullanılıyor
+render	render etmek	rendern	rendering;rendered	render;render etmek;ekrana çizmek;ekrana çizme	Rendern;Rendering	course translation	kursta ekrana çizmek ve rendern
+repository	depo	Repository	repo	repo	Repositorium	Microsoft	
+responsive	duyarlı	responsiv		responsive		course translation	
+responsive design	duyarlı tasarım	Responsive Design	responsive web design	duyarlı web tasarımı	responsives Design;responsives Webdesign	course translation	Almancada Responsive Design kullanılır
+responsiveness	duyarlılık	Responsivität			Responsiveness	course translation	
+return value	dönüş değeri	Rückgabewert	returned value;return values	geri dönüş değeri	Rückgabe	ajan denetimi	
+role attribute	rol özniteliği	Rollenattribut			role-Attribut	course translation	
+root element	kök öğe	Wurzelelement			Stammelement;Dokumentelement	course translation	Microsoft Stammelement; HTML bağlamında Wurzelelement
+route	rota	Route	routes	yönlendirme yolu;yönlendirme yolları	Routen	course translation	Microsoft yol / Route; React Router bağlamında rota
+routing	yönlendirme	Routing		rotalama	Routenführung	Microsoft	
+rubric	değerlendirme ölçeği	Bewertungsraster		dereceli puanlama anahtarı;rubrik	Rubrik	course translation	Microsoft dereceli puanlama anahtarı
+screen reader	ekran okuyucu	Screenreader			Bildschirmleser	course translation	Microsoft: ekran okuyucu / sprachausgabe
+screenshot	ekran görüntüsü	Screenshot	screenshots	ekran resmi	Bildschirmfoto	course translation	Almancada Screenshot yaygın
+search engine optimization	arama motoru optimizasyonu	Suchmaschinenoptimierung	seo	SEO	SEO	course translation	
+select field	seçim alanı	Auswahlfeld	select element;select menu	seçim kutusu	Select-Feld	course translation	
+selector	seçici	Selektor	selectors	seçiciler	Selektoren	Microsoft	
+self-closing	kendiliğinden kapanan	selbstschließend	self-close;self-closing tag	kendiliğinden kapanan etiket	selbstschließendes Tag	course translation	
+self-review	öz değerlendirme	Selbstbewertung	self review	öz değerlendirme	Selbstevaluation	course translation	
+semantic html	anlamsal HTML	semantisches HTML	semantic markup;semantic code;semantic tags	anlamsal işaretleme;semantik HTML;anlamsal etiketler	semantische Tags;semantischer Code;semantisches Markup	course translation	
+semantics	anlambilim	Semantik		semantik	Semantik	course translation	Microsoft semantik; kursta anlamsal yapı geçiyor
+server	sunucu	Server	servers			ajan denetimi	
+server-side	sunucu tarafı	serverseitig	server side	sunucu taraflı	serverseitig;serverseitige	course translation	
+severity rating	önem derecesi	Schweregrad	severity	önem derecesi;şiddet derecesi	Schweregradbewertung	course translation	
+shadow	gölge	Schatten	drop shadow;box shadow	gölge efekti	Schlagschatten	course translation	Figma bağlamında Schlagschatten de geçiyor
+sharing state	durum paylaşımı	Zustand teilen			geteilter Zustand	course translation	
+side effect	yan etki	Seiteneffekt			Nebeneffekt	course translation	
+single-page application	tek sayfalı uygulama	Single-Page-Anwendung	single page application	tek sayfa uygulaması	Single-Page-Application;Single-Page-Webanwendung;SPA	course translation	
+single-threaded	tek iş parçacıklı	single-threaded	single threaded	tek iş parçacığı;tek iş parçacıklı	einthreadig	course translation	
+slot	yuva	Slot	slots	slot	Slots	course translation	Microsoft yuva / Einschubfach; web bağlamında Slot
+social graph	sosyal graf	Social Graph			sozialer Graph	course translation	
+specificity	özgüllük	Spezifität			Spezifität	course translation	
+staging area	hazırlık alanı	Staging-Bereich	staging;staged	staging alanı;sahne alanı	Staging Area;Staging-Area	course translation	
+starter code	başlangıç kodu	Startercode		başlama kodu	Starter-Code	Microsoft	
+state	bileşen durumu	Zustand	states		Zustände	course translation	Microsoft Status; React bağlamında Zustand
+state management	durum yönetimi	Zustandsverwaltung		state yönetimi	Zustandsmanagement	course translation	
+state variable	durum değişkeni	Zustandsvariable			State-Variable	course translation	
+stateful	durumlu	zustandsbehaftet		durum bilgili;durum bilgisi olan	statusbehaftet	Microsoft	
+stateful array	durumlu dizi	zustandsbehaftetes Array			statusbehaftetes Array	course translation	
+stateless	durumsuz	zustandslos		durum bilgisiz	stateless	course translation	
+string	dize	Zeichenkette	strings	dize;string	Zeichenfolge;Strings;String	course translation	Microsoft dize / Zeichenfolge; Almanca web yazılarında Zeichenkette
+stroke	kontur	Kontur			Strich;Rahmen	course translation	Microsoft vuruş / Pinselstrich; tasarım bağlamında kontur
+style guide	stil rehberi	Styleguide	styleguide;brand style guide	marka stil rehberi;stil kılavuzu	Markenstilrichtlinie	course translation	
+stylesheet	stil sayfası	Stylesheet	style sheet	stil sayfaları	Style Sheet	course translation	Almancada Stylesheet yaygın
+styling	biçimlendirme	Styling		stil verme		course translation	
+submit button	gönder düğmesi	Absenden-Button			Senden-Schaltfläche;Submit-Button	course translation	
+syntax	söz dizimi	Syntax		sözdizimi	Syntax	Microsoft	
+table-based layout	tablo tabanlı düzen	tabellenbasiertes Layout	table-based layouts	tablo tabanlı düzenler	tabellenbasierte Layouts	course translation	
+tag	etiket	Tag	tags		HTML-Tag	ajan denetimi	
+template	şablon	Vorlage	templates	şablonlar	Vorlagen;Template	Microsoft	
+ternary operator	üçlü operatör	ternärer Operator	ternary	üçlü;ternary operatörü	ternär;Ternary-Operator	course translation	
+test coverage	test kapsamı	Testabdeckung		kod kapsamı	Testabdeckung;Testüberdeckung	course translation	
+test recipe	test tarifi	Testrezept	testing recipes	test tarifleri	Testrezepte	course translation	
+text style	metin stili	Textstil	text styles	metin stilleri	Textstile	course translation	
+third-party	üçüncü taraf	Drittanbieter	third party	3. taraf	Dritthersteller;Fremdanbieter	course translation	
+trailing spaces	satır sonu boşlukları	nachgestellte Leerzeichen	trailing whitespace	sondaki boşluklar	abschließende Leerzeichen	course translation	
+typeface	yazı tipi	Schriftart	typefaces;font	yazı tipleri;font	Schriftarten;Font;Schrift	course translation	
+ui	kullanıcı arayüzü	Benutzeroberfläche	user interface	arayüz;UI	Benutzerschnittstelle;UI;Benutzungsschnittstelle	course translation	Microsoft kullanıcı arabirimi
+ui component	arayüz bileşeni	UI-Komponente	ui components	arayüz bileşenleri	UI-Komponenten	course translation	
+ui kit	arayüz kiti	UI-Kit	interface kit			course translation	
+uncontrolled component	kontrolsüz bileşen	unkontrollierte Komponente				course translation	
+understandable	anlaşılabilir	verständlich				course translation	WCAG ilkesi
+unit test	birim testi	Unit-Test	unit testing;unit tests	birim testleri	Unit-Tests;Modultest;Unittest;Komponententest	course translation	Microsoft Komponententest değil; web geliştirmede Unit-Test
+usability	kullanılabilirlik	Usability			Benutzerfreundlichkeit;Gebrauchstauglichkeit;Benutzbarkeit	course translation	Almancada Usability yaygın
+usability evaluation	kullanılabilirlik değerlendirmesi	Usability-Evaluierung			Usability-Bewertung;Usability-Evaluation;Usability-Evaluierung	UXQB	UXQB Almanca terimi: Usability-Evaluierung
+usability test	kullanılabilirlik testi	Usability-Test	usability testing	kullanılabilirlik testleri	Usability-Tests;Gebrauchstauglichkeitstest	course translation	
+use case	kullanım senaryosu	Anwendungsfall	use cases	kullanım durumu;kullanım senaryoları	Use Case;Anwendungsfälle	course translation	Microsoft kullanım durumu
+user advocate	kullanıcı savunucusu	Nutzeranwalt		kullanıcı avukatı	Anwalt der Nutzer	course translation	
+user experience	kullanıcı deneyimi	User Experience	UX;ux design	kullanıcı tecrübesi;UX	Nutzererlebnis;Benutzererfahrung;Benutzererlebnis	course translation	Almancada İngilizce terim kullanılır
+user flow	kullanıcı akışı	User Flow	user flows	kullanıcı akışları	Nutzerfluss;Nutzerabläufe;Userflow	course translation	UX terimi
+user journey map	kullanıcı yolculuğu haritası	User Journey Map	journey map		Nutzerreise-Karte;Customer-Journey-Map;User-Journey-Map	UXQB	UXQB: User Journey Map
+user research	kullanıcı araştırması	User Research			Benutzerforschung;User Research;Nutzerforschung	UXQB	UXQB: User Research; Nutzerforschung form olarak kalır
+validatable	doğrulanabilir	validierbar			validierbare	course translation	
+validation	doğrulama	Validierung	validate;validating			Microsoft	
+variable	değişken	Variable	variables	değişkenler	Variablen	Microsoft	
+variant	varyant	Variante	variants	varyantlar	Varianten	course translation	
+version control	sürüm kontrolü	Versionskontrolle		sürüm denetimi	Versionsverwaltung	course translation	Microsoft listesinde yok; kursta sürüm kontrolü ve Versionskontrolle
+web api	web API'si	Web-API	web apis	web API'leri	Web-APIs	course translation	
+web app	web uygulaması	Webanwendung	web-app;web application	web uygulamaları	Web-App;Webapplikation	course translation	
+web content accessibility guidelines	Web İçeriği Erişilebilirlik Yönergeleri	Richtlinien für barrierefreie Webinhalte	wcag	WCAG	WCAG	course translation	
+web form	web formu	Webformular	html form;booking form;contact form;tr_forms=form;de_forms=Formular;HTML-Formular			ajan denetimi	
+wireframe	tel kafes	Wireframe	wire frame	tel çerçeve;wireframe	Drahtgitter;Drahtmodell	course translation	Microsoft: şablon; şablon şeması / wireframe-diagramm; wireframe

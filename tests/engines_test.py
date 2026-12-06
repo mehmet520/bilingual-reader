@@ -124,6 +124,10 @@ for what, got, want in cases:
 
 # CLI status and the Codex engine with fake programs
 tmp = tempfile.mkdtemp(prefix="engines-test-")
+# Codex runs in its own CODEX_HOME; here both it and "the user's" ~/.codex are temporary
+os.environ["OKUMA_CODEX_HOME"] = os.path.join(tmp, "codex-home")
+os.environ["OKUMA_REAL_CODEX_HOME"] = real_home = os.path.join(tmp, "dot-codex")
+os.makedirs(real_home); open(os.path.join(real_home, "auth.json"), "w").write('{"v": 1}')
 def fake(name, script):
     f = os.path.join(tmp, name); open(f, "w").write("#!/bin/sh\n" + script); os.chmod(f, 0o755); return f
 os.environ["OKUMA_CLAUDE_PATH"] = fake("claude", 'echo \'{"loggedIn": true, "authMethod": "claude.ai"}\'\n')
@@ -144,7 +148,15 @@ a = c.translate("de", "tr", items); b = c.translate("de", "tr", [{"id": "3", "t"
 calls = open(log).read().splitlines()
 check("codex engine: translated, one session per document (exec, then exec resume <id>), prompt on stdin",
       a.get("1") == "[c] Hallo Welt." and b == {"3": "[c] Danke."} and calls[0].startswith("exec --skip-git-repo-check --sandbox read-only")
-      and calls[1] == "exec resume --skip-git-repo-check --json t-123 -", calls)
+      and calls[1].startswith("exec resume --skip-git-repo-check --json") and calls[1].endswith(" t-123 -")
+      and all("model_instructions_file=" in c and "skills.include_instructions=false" in c and "--disable plugins" in c for c in calls), calls)
+home = os.environ["OKUMA_CODEX_HOME"]; ours = os.path.join(home, "auth.json"); real = os.path.join(real_home, "auth.json")
+check("codex: own CODEX_HOME with auth.json as a symlink to the login and the short instruction file",
+      os.path.islink(ours) and os.readlink(ours) == real and os.path.exists(os.path.join(home, "translation-instructions.md")))
+os.remove(ours); open(ours, "w").write('{"v": 2}'); os.utime(real, (1, 1))    # Codex refreshed the token into a file
+E.codex_home()
+check("codex: a refreshed auth.json goes back to the login, the symlink comes back",
+      open(real).read() == '{"v": 2}' and os.path.islink(ours))
 os.environ["OKUMA_CODEX_PATH"] = fake("codex-fail", 'echo "Error: Not logged in" >&2; exit 1\n')
 try:
     E.make("codex", host="").translate("de", "tr", items); check("codex engine: not logged in is an engine error", False)

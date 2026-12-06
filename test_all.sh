@@ -327,10 +327,29 @@ ok = (calls == [("ar", "de", ["u1s1"]), ("tr", "de", ["u2s1", "u2s2"]), ("ar", "
 sys.exit(0 if ok else print(calls, rep) or 1)
 PY
 unset OKUMA_CACHE; /usr/bin/trash "$T10"
+echo "10b) Arabic font: the user's font or Amiri (no download)"
+F10="$(mktemp -d)"; FC() { OKUMA_FONTS="$F10/fonts" "$PY" "$K/components.py" "$@" 2>&1 | tail -1; }
+r=$(FC add-font /System/Library/Fonts/Supplemental/Times\ New\ Roman.ttf)
+grep -q '"confirm"' <<<"$r" && pass "another family with Arabic letters is asked first (add-font)" || fail "add-font, other family: $r"
+r=$(FC add-font /System/Library/Fonts/Supplemental/Courier\ New.ttf --confirm)
+grep -q '"done"' <<<"$r" && [ "$(OKUMA_FONTS="$F10/fonts" "$PY" -c 'import app_paths; print(app_paths.arabic_font() or "")')" = "$F10/fonts/Courier New.ttf" ] \
+  && pass "a confirmed font is copied into the fonts folder and found" || fail "add-font --confirm: $r"
+r=$(FC add-font "$K/README.md"); grep -q '"error"' <<<"$r" && pass "a file that is not a font is refused" || fail "add-font, not a font: $r"
+printf '# دعاء\n\nبسم الله الرحمن الرحيم. الحمد لله رب العالمين.\n' > "$F10/ar.md"
+OKUMA_SESSIZ=1 OKUMA_FONTS="$F10/none" "$PY" "$K/make_reader.py" "$F10/ar.md" --hedef "$F10/o1" >/dev/null 2>&1
+OKUMA_SESSIZ=1 OKUMA_FONTS="$F10/fonts" "$PY" "$K/make_reader.py" "$F10/ar.md" --hedef "$F10/o2" >/dev/null 2>&1
+# without a user font: Amiri, or on this Mac the skill's own copy of the font (a woff2); never the user's .ttf
+grep -q '@font-face' "$F10/o1/ar/ar.html" && ! grep -q 'src:url(data:font/ttf' "$F10/o1/ar/ar.html" \
+  && grep -q 'font-family:"Shaikh Hamdullah Mushaf";font-weight:400;font-display:swap;src:url(data:font/ttf' "$F10/o2/ar/ar.html" \
+  && pass "the reading page embeds the user's font (a .ttf) when there is one" || fail "Arabic font in the page"
+/usr/bin/trash "$F10"
+
 echo "11) window app (build, worker link, Stop, texts in three languages)"
 T11="$(mktemp -d)"; SDK11="$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.*.sdk | sort -V | tail -1)"
 bash "$K/build_app.sh" "$T11" >/dev/null 2>&1 && [ -x "$T11/Bilingual-Reader.app/Contents/MacOS/Bilingual-Reader" ] && pass "app built (Command Line Tools, SDK $(basename "$SDK11"))" || fail "app not built"
 A11="$T11/Bilingual-Reader.app"; R11="$A11/Contents/Resources"; E11="$(mktemp -d)"
+[ -s "$R11/THIRD_PARTY_LICENSES" ] && ! ls "$R11/scripts/bilingual-reader/scripts/fonts" | grep -qi hamdullah && [ ! -e "$R11/scripts/bilingual-reader/scripts/from_html.py" ] \
+  && pass "the app carries THIRD_PARTY_LICENSES, not the Shaikh Hamdullah Mushaf font or from_html.py" || fail "bundle contents"
 /usr/bin/codesign --verify --deep --strict "$A11" 2>/dev/null && [ -x "$R11/python/bin/python3" ] && [ -x "$R11/scripts/bin/ocr" ] && [ -x "$R11/scripts/bin/apple-text" ] \
   && [ -s "$R11/scripts/bilingual-reader/scripts/build_reader.py" ] && [ -s "$R11/scripts/components.py" ] && [ -s "$R11/AppIcon.icns" ] && [ "$(/usr/bin/plutil -extract CFBundleIconFile raw "$A11/Contents/Info.plist")" = AppIcon ] \
   && [ "$(/usr/bin/plutil -extract NSServices raw "$A11/Contents/Info.plist")" = 3 ] && [ -s "$R11/de.lproj/ServicesMenu.strings" ] && [ ! -e "$R11/scripts/bilingual-reader/scripts/terms" ] \
@@ -370,14 +389,14 @@ PY
 ); [ -z "$missing" ] && pass "every interface text has German and Turkish" || fail "translation missing: $missing"
 mkdir "$T11/c"; for f in "$K"/src/app/*.swift; do sed 's/^@main$//' "$f" > "$T11/c/$(basename "$f")"; done; cp "$K/tests/command_test.swift" "$T11/c/main.swift"
 /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/ct" "$T11"/c/*.swift 2>/dev/null
-r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/ct" 2>/dev/null); [ "$r" = "de tr ui skip defaults keep notify migrate api" ] && pass "the window passes the source language (detected de, chosen tr) and its interface language; a skipped component is remembered; a service uses the saved defaults; \"Use as default\" saves and updates them without a job; the notification payload (Open, Show in Finder, Open Log); the first version's folders move to the new bundle id; the API engine passes preset, URL and model, an older \"groq\" choice becomes it" || fail "source language command: $r"
+r=$(OKUMA_DEV_SCRIPTS="$K" OKUMA_PYTHON="$PY" OKUMA_SETTINGS="$T11/s.json" "$T11/ct" 2>/dev/null); [ "$r" = "de tr ui skip defaults keep notify migrate api" ] && pass "the window passes the source language (detected de, chosen tr) and its interface language; a skipped component is remembered; a service uses the saved defaults; \"Use as default\" saves and updates them without a job; the notification payload (Open, Show in Finder, Open Log); the first version's folders move to the new bundle id; the API engine passes preset, URL and model, an older \"groq\" choice becomes it" || fail "source language command: $r"
 # Developer mode: devScripts (here OKUMA_DEV_SCRIPTS, the test override) points to a copy of the repository
 D11="$T11/devcopy"; mkdir -p "$D11"; cp "$K"/*.py "$K/messages.json" "$K/api_presets.json" "$D11/"; cp -R "$K/bin" "$D11/"
 s_dev=$(OKUMA_DEV_SCRIPTS="$D11" OKUMA_SETTINGS="$T11/s.json" "$T11/ct" --script 2>/dev/null)
 s_none=$(OKUMA_DEV_SCRIPTS="$T11/no-such-folder" OKUMA_SETTINGS="$T11/s.json" "$T11/ct" --script 2>/dev/null)
 printf 'Ein kurzer Satz für den Entwicklertest. Noch ein Satz.\n' > "$T11/dev.md"
 r_dev=$(OKUMA_SESSIZ=1 "$PY" "$s_dev" "$T11/dev.md" --hedef "$T11/devout" --json 2>&1)
-[ "$s_dev" = "$D11/make_reader.py" ] && [ -s "$(J "$r_dev" html)" ] && [ "$s_none" = "$HOME/Agent-Works/41_Okuma-Dosyasi-Hizli-Islem/make_reader.py" ] \
+[ "$s_dev" = "$D11/make_reader.py" ] && [ -s "$(J "$r_dev" html)" ] && [ -z "$s_none" ] \
   && pass "developer mode: the command path runs the scripts of the given folder; a folder without make_reader.py is ignored" \
   || fail "developer mode: $s_dev | $s_none | $(echo "$r_dev" | tail -1)"
 cp "$K/tests/worker_test.swift" "$T11/main.swift"

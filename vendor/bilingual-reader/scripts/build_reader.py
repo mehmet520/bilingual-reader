@@ -1,0 +1,175 @@
+# Builds a multilingual HTML reading file from any text (a YouTube transcript, an article, notes).
+# Usage: python3 build_reader.py <source folder> [--out-dir FOLDER] [--name NAME] [--check] [--no-glossary]
+#           [--audio [local] [--voice LANG=VOICE ...] [--audio-langs tr,de]]
+#   source folder: meta.json + <lang>.md for each language (en, de, tr; es and nl instead of or next to German).
+#   prepare_source.py writes it; the translations are written with the same headings and paragraph/list structure.
+#   --check: only compares the structure of the languages (sections, texts, number and kind of blocks); exit 1 on a mismatch.
+#   --out-dir: output folder; default <place>/<name>/, where <place> is the folder of the given file (meta.json "input_dir");
+#     ~/Downloads for pasted or uploaded text and links, else the working folder.
+#   --name: file name without extension; default meta.json's "name", else made from the title (ASCII, hyphens).
+#   --audio: recorded audio for each language is embedded (Mac only: afconvert; Node and Edge/Chrome); it plays with the
+#     screen locked. Voice: Microsoft neural (edge-tts, online), else macOS Premium/Enhanced; --audio local: macOS voices only.
+#     Size: about 0.33 MB per minute of speech. --voice de=de-DE-KillianNeural or --voice tr=Yelda chooses a voice (reader_audio.py).
+#     --audio-langs tr,de: recorded audio only for these languages; the page reads the others with the browser's voice (not locked).
+#   The source is not embedded in the HTML and not kept: fetch_youtube.py writes it to a temporary folder.
+# Markdown: "# " section (a module in the contents), "## " text (an article), "### " and below: headings in a text; blank lines separate paragraphs.
+# meta.json: {"title": "...", "source_lang": "en", "source_url": "...", "name": "...", "input_dir": "...", "footer": "...",
+#             "block_langs": {"<section>-<text>": {"<block>": {"l": "ar", "s": [["sentence", "de"]]}}}}
+#   block_langs (optional): blocks in another language in the source tab (l) and such sentences inside a paragraph (s)
+import argparse, datetime, html, json, os, pathlib, re, shutil, sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from reader_page import LANG_NAME, blocks_of, page, render_blocks  # noqa: E402
+from prepare_source import slug  # noqa: E402
+from reader_messages import msg  # noqa: E402
+
+# Order in the menus (number keys): the source language first, then this order; the page shows only languages with a <lang>.md
+LANGS = {l: LANG_NAME[l] for l in ("de", "tr", "en", "es", "nl", "ar")}   # tab order: the source language first, then this order
+
+
+def parse(md):
+    """Markdown -> [[section title, [[text title, [lines]], ...]], ...]. A # line inside a code block is not a heading."""
+    sections, sec, art, code = [], None, None, False
+    for line in md.splitlines():
+        if line.strip().startswith("```"):
+            code = not code
+        if not code and line.startswith("# "):
+            sec = [line[2:].strip(), []]; sections.append(sec); art = None
+            continue
+        if not code and line.startswith("## "):
+            if sec is None:
+                sec = ["", []]; sections.append(sec)
+            art = [line[3:].strip(), []]; sec[1].append(art)
+            continue
+        if art is None:
+            if not line.strip():
+                continue
+            if sec is None:
+                sec = ["", []]; sections.append(sec)
+            art = ["", []]; sec[1].append(art)
+        art[1].append(line)
+    return sections
+
+
+def out_dir(meta=None):
+    """Output place: the folder of the file given on the computer (meta.json "input_dir", if writable); ~/Downloads for
+    pasted or uploaded text and links, else the working folder; another place with --out-dir. In the default place the
+    files go into a <name>/ subfolder."""
+    i = pathlib.Path((meta or {}).get("input_dir") or "/nonexistent")
+    if i.is_dir() and os.access(i, os.W_OK):
+        return i
+    d = pathlib.Path.home() / "Downloads"
+    return d if d.is_dir() else pathlib.Path.cwd()
+
+
+def main():
+    ap = argparse.ArgumentParser(description=msg("Builds a multilingual HTML reading file."))
+    ap.add_argument("src", type=pathlib.Path)
+    ap.add_argument("--out-dir", type=pathlib.Path)
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--no-glossary", action="store_true")
+    ap.add_argument("--name")
+    ap.add_argument("--audio", nargs="?", const="online", choices=["online", "local"])
+    ap.add_argument("--voice", action="append", default=[])
+    ap.add_argument("--audio-langs")
+    ap.add_argument("--reciter", default="Minshawy_Murattal_128kbps")   # verse audio: EveryAyah folder name (everyayah.com/data/)
+    ap.add_argument("--audio-format", choices=["aac", "mp3"], default="aac")   # mp3: when MP3 / lossless / high-quality audio is asked for
+    a = ap.parse_args()
+    src = a.src.expanduser().resolve()
+    meta = json.loads((src / "meta.json").read_text())
+    sl = meta.get("source_lang", "en")
+    langs = [sl] + [l for l in LANGS if l != sl and (src / f"{l}.md").exists()]
+    docs = {l: parse((src / f"{l}.md").read_text()) for l in langs}
+
+    # Structure check: the same number of sections and texts in every language, the same number and kind of blocks per text
+    problems, ok = [], {}
+    base = docs[sl]
+    for l in langs[1:]:
+        d = docs[l]
+        if [len(s[1]) for s in d] != [len(s[1]) for s in base]:
+            problems.append(msg("%s: number of sections/texts differs: %s != %s") % (l, [len(s[1]) for s in d], [len(s[1]) for s in base]))
+            continue
+        for si, (bs, ds) in enumerate(zip(base, d)):
+            for ai, (ba, da) in enumerate(zip(bs[1], ds[1])):
+                bb, db = blocks_of("\n".join(ba[1])), blocks_of("\n".join(da[1]))
+                tb, td = [b["t"] for b in bb], [b["t"] for b in db]
+                if tb == td:
+                    ok[(l, si, ai)] = True
+                else:
+                    problems.append(msg("%s: section %d, text %d (%s): blocks %d != %d (first difference: block %s)") % (
+                        l, si + 1, ai + 1, ba[0] or msg("untitled"), len(td), len(tb),
+                        next((i for i, (x, y) in enumerate(zip(tb, td)) if x != y), min(len(tb), len(td)))))
+    for p in problems:
+        print("MISMATCH", p)              # fixed token: make_reader.py reads it
+    if a.check:
+        print(msg("langs=%s sections=%d texts=%d mismatches=%d") % (langs, len(base), sum(len(s[1]) for s in base), len(problems)))
+        sys.exit(1 if problems else 0)
+
+    # Term equivalents only for the en/de/tr combination: none when the page has no German,
+    # none in es/nl texts
+    gloss = None
+    if not a.no_glossary and "de" in langs and (HERE / "glossary.tsv").exists():
+        from glossary import Glossary
+        gloss = Glossary(HERE / "glossary.tsv")
+
+    own = meta.get("block_langs", {})
+    toc, body, n = [], [], 0
+    for si, sec in enumerate(base):
+        if sec[0]:
+            toc.append(f'<li class="mod"><a href="#s{si}">{html.escape(sec[0])}</a><ol>')
+            body.append(f'<section class="module" id="s{si}"><h1>{html.escape(sec[0])}</h1>')
+        for ai, art in enumerate(sec[1]):
+            n += 1
+            title = art[0] or sec[0] or meta.get("title", "")
+            blks = blocks_of("\n".join(art[1]))
+            heads = {i for i, b in enumerate(blks) if b["t"] in ("h", "pre")}
+            tabs, divs = [], []
+            for l in langs:
+                if l != sl and not ok.get((l, si, ai)):
+                    continue
+                lb = blks if l == sl else blocks_of("\n".join(docs[l][si][1][ai][1]))
+                texts = [b["s"] for b in lb]
+                if gloss and l in ("en", "de", "tr"):
+                    texts = gloss.gloss(texts, l, heads)
+                tabs.append(f'<button type="button" data-v="{l}" aria-pressed="false">{LANGS[l]}</button>')
+                divs.append(f'<div class="v" data-v="{l}" lang="{l}">'
+                            f'{render_blocks(lb, texts, langs=own.get(f"{si}-{ai}") if l == sl else None, lang=l)}</div>')
+            anchor = f"a{si}-{ai}"
+            toc.append(f'<li><a href="#{anchor}">{html.escape(title)}</a></li>')
+            body.append(f'<article class="item" id="{anchor}"><h3>{html.escape(title)}</h3>'
+                        f'<div class="tabs" role="group" aria-label="Language">{"".join(tabs)}</div>{"".join(divs)}</article>')
+        if sec[0]:
+            toc.append("</ol></li>")
+            body.append("</section>")
+
+    # Footer: "Translations: <date>"; the translating agent's name is not written ("Translations: Claude." in older
+    # meta.json files is removed too)
+    url = meta.get("source_url")
+    note = re.sub(r"\s*(?:·\s*)?Translations:\s*Claude\.?", "", meta.get("footer") or "").strip(" ·").rstrip(".")
+    parts = ([f'<span>Source:</span> <a href="{html.escape(url)}" target="_blank" rel="noopener">{html.escape(url)}</a>'] if url else []) + \
+        ([html.escape(note)] if note else []) + ([f"<span>Translations:</span> {datetime.date.today():%d.%m.%Y}"] if len(langs) > 1 else [])  # one language: no translations
+    foot = f'<p class="muted">{" · ".join(parts)}</p>'
+
+    # Default output: <place>/<name>/<name>.html (out_dir()); with --out-dir that folder. The source (.md, meta.json)
+    # is not kept: the HTML is the original; from_html.py recovers the source when needed.
+    title = meta.get("title", src.name)
+    name = a.name or meta.get("name") or slug(title)
+    od = a.out_dir.expanduser().resolve() if a.out_dir else (out_dir(meta) / name).resolve()
+    od.mkdir(parents=True, exist_ok=True)
+    out = od / f"{name}.html"
+    old = out.read_text() if a.audio and out.exists() else None   # previously embedded audio (reader_audio.old_clips)
+    args = (title, title, "".join(toc), "".join(body), foot, sl, langs)
+    out.write_text(page(*args))
+    if a.audio:
+        # Sentences come from the page itself (as read-aloud splits them); the page is written again with the audio
+        from reader_audio import html_of, make, texts_of
+        t = texts_of(out, a.audio_langs)   # --audio-langs: tabs to record; a tab not chosen is read with the browser's voice
+        res = make(t, dict(v.split("=", 1) for v in a.voice), a.audio, html_path=out, old_html=old, fmt=a.audio_format, reciter=a.reciter) if t else {}
+        if res:
+            out.write_text(page(*args, audio=html_of(res)))
+    print(msg("%s  langs=%s texts=%d mismatches=%d size=%dKB") % (out, langs, n, len(problems), out.stat().st_size // 1024))
+
+
+if __name__ == "__main__":
+    main()
