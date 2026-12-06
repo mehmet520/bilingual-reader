@@ -37,8 +37,11 @@ A reading file with German on the left and the Turkish translation on the right:
 
 **Requirements:** macOS 26 or later on Apple Silicon (the app is built for arm64 only).
 
-1. Download `Bilingual-Reader.dmg` from the [Releases](../../releases) page and open it.
-2. macOS asks "Install this app?". Click **Install**; this copies Bilingual Reader to Applications.
+1. Download `Bilingual-Reader-1.0.dmg` from the [Releases](../../releases) page and open it.
+   **Verify the download** (optional): `shasum -a 256 Bilingual-Reader-1.0.dmg` must print the same value as
+   `Bilingual-Reader-1.0.dmg.sha256` on the Releases page.
+2. macOS asks "Install this app?". Click **Install**; this copies Bilingual Reader to `/Applications` (a checkbox
+   there installs it into the Applications folder of your home folder instead; the app works in both places).
 3. Open the app. The first launch is blocked because the app is signed ad hoc, not notarized by Apple:
    - Open **System Settings > Privacy & Security**, scroll to the message about Bilingual Reader and click
      **Open Anyway**. Confirm once more; from then on the app opens normally.
@@ -194,7 +197,8 @@ bash install.sh              # builds the app in a temporary folder, installs it
 
 `install.sh` keeps one copy of the app on the Mac: the build happens in a temporary folder, which goes to the Trash after
 the app is copied to `~/Applications` (about 15 seconds). `bash build_app.sh <folder>` builds into a folder of your choice
-without installing; the tests use it.
+without installing; the tests use it. `bash scripts/make_release.sh 1.0` builds a release: `dist/Bilingual-Reader-1.0.dmg`
+(the app, `LICENSE` and `THIRD_PARTY_LICENSES`) and its `.sha256` file.
 
 **Developer mode.** To run the installed app with the worker scripts of your working copy (the bundled Python stays):
 
@@ -246,7 +250,8 @@ top of `test_all.sh` points to the development setup; set `OKUMA_PYTHON` to anot
 | `src/app/` | the SwiftUI app: window, settings, components, services, worker connection; `Resources/` holds the interface texts and the icon |
 | `build_app.sh`, `install.sh` | build the app; install it into `~/Applications` |
 | `make_icon.py`, `assets/` | the app icon and the screenshots |
-| `vendor/` | the reading-page builder (bilingual-reader skill, without the Shaikh Hamdullah Mushaf font) and the OCR tool's source |
+| `vendor/` | the reading-page builder (bilingual-reader skill, without the Shaikh Hamdullah Mushaf font), the OCR tool's source and the shared build scripts (`bundle_python.sh`, `make_dmg.sh`) |
+| `scripts/make_release.sh` | a release: `dist/Bilingual-Reader-<version>.dmg` and its `.sha256` |
 | `downloads.json` | the publisher's link of the optional Arabic font (Components > Get font…) |
 | `make_licenses.py`, `THIRD_PARTY_LICENSES`, `LICENSE` | the licenses: third-party texts and this project's own |
 | `test_all.sh`, `tests/`, `make_samples.sh`, `single_lang_test.mjs` | the test suite and its samples |

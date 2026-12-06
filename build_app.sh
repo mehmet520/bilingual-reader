@@ -13,6 +13,8 @@
 # pandoc, Poppler, yt-dlp, edge-tts, Node.js and the browser stay outside: components.py finds them or installs them into
 # ~/Library/Application Support/io.github.mehmet520.bilingual-reader/tools when the user agrees (Components).
 set -euo pipefail
+# APP_VERSION and APP_BUILD: the version and build number (scripts/make_release.sh sets them; a development build is 1.0 (0))
+VERSION="${APP_VERSION:-1.0}"; BUILD="${APP_BUILD:-0}"
 K="$(cd "$(dirname "$0")" && pwd)"; OUT="${1:-$(mktemp -d -t bilingual-reader-build)}"; SRC="$K/src/app"
 # SDK 27 (CLT 27.2): SwiftUI @State is a macro whose plugin ships only with Xcode; the 26.x SDK has the property wrapper
 SDK="$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.*.sdk 2>/dev/null | sort -V | tail -1)"
@@ -22,24 +24,17 @@ mkdir -p "$T/Contents/MacOS" "$T/Contents/Resources"
 for l in "$SRC"/Resources/*.lproj; do cp -R "$l" "$T/Contents/Resources/"; done
 [ -f "$SRC/Resources/AppIcon.icns" ] && cp "$SRC/Resources/AppIcon.icns" "$T/Contents/Resources/"
 
-# Python: downloaded once into the cache, checked against the release's SHA256SUMS
-PY_REL=20261201; PY_TAR="cpython-3.14.10+$PY_REL-aarch64-apple-darwin-install_only_stripped.tar.gz"
-PY_URL="https://github.com/astral-sh/python-build-standalone/releases/download/$PY_REL"
-CACHE="$HOME/Library/Caches/io.github.mehmet520.bilingual-reader"; mkdir -p "$CACHE"
-[ -s "$CACHE/SHA256SUMS-$PY_REL" ] || /usr/bin/curl -sSfL -o "$CACHE/SHA256SUMS-$PY_REL" "$PY_URL/SHA256SUMS"
-[ -s "$CACHE/$PY_TAR" ] || { /usr/bin/curl -sSfL -o "$CACHE/$PY_TAR.part" "$PY_URL/$PY_TAR" && mv "$CACHE/$PY_TAR.part" "$CACHE/$PY_TAR"; }
-want="$(awk -v f="$PY_TAR" '$2 == f {print $1}' "$CACHE/SHA256SUMS-$PY_REL")"
-got="$(/usr/bin/shasum -a 256 "$CACHE/$PY_TAR" | cut -d' ' -f1)"
-[ -n "$want" ] && [ "$want" = "$got" ] || { echo "Python archive checksum differs: $CACHE/$PY_TAR" >&2; exit 1; }
+# Shared build parts (arac-gelistirme skill): refreshed into vendor/ on the development Mac, used from vendor/ elsewhere
+V="$K/vendor"; SKT="$HOME/.agent-skills/arac-gelistirme/scripts"
+if [ -f "$SKT/bundle_python.sh" ]; then mkdir -p "$V/arac-gelistirme"; cp "$SKT/bundle_python.sh" "$SKT/make_dmg.sh" "$V/arac-gelistirme/"; fi
+
+# Python: downloaded once into the cache, checked against the release's SHA256SUMS, pruned (bundle_python.sh)
+PY_REL=20261201; PY_VER=3.14.10
 R="$T/Contents/Resources"
-/usr/bin/tar -xzf "$CACHE/$PY_TAR" -C "$R"
-L="$R/python/lib"
-for x in idlelib tkinter ensurepip turtledemo __phello__ pydoc_data; do /bin/rm -rf "$L/python3.14/$x"; done
-/bin/rm -rf "$L"/itcl* "$L"/libtcl* "$L"/tcl9* "$L"/tk9* "$L"/thread* "$L"/python3.14/lib-dynload/_tkinter* \
-  "$R/python/include" "$R/python/share" "$R/python/bin"/idle* "$R/python/bin"/pydoc*
+bash "$V/arac-gelistirme/bundle_python.sh" "$R" "$HOME/Library/Caches/io.github.mehmet520.bilingual-reader" "$PY_REL" "$PY_VER"
 
 # Worker scripts, helpers and the bilingual-reader skill
-S="$R/scripts"; SK="$HOME/.agent-skills"; V="$K/vendor"; mkdir -p "$S/bin" "$K/bin"
+S="$R/scripts"; SK="$HOME/.agent-skills"; mkdir -p "$S/bin" "$K/bin"
 # What the app takes from the bilingual-reader skill: not the term tools, tests, from_html.py (agents only) or the
 # Shaikh Hamdullah Mushaf font (its license allows no redistribution; the user adds it in Components)
 if [ -d "$SK/bilingual-reader/scripts" ] && [ -f "$SK/icerik-cikarma/scripts/ocr.swift" ]; then
@@ -53,7 +48,7 @@ cp "$K"/{make_reader,app_paths,components,translate_doc,translate_engines,punctu
 [ "$K/bin/apple-text" -nt "$K/apple_text.swift" ] || /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK" -o "$K/bin/apple-text" "$K/apple_text.swift"
 [ "$K/bin/ocr" -nt "$V/icerik-cikarma/ocr.swift" ] || /usr/bin/swiftc -O -parse-as-library -target arm64-apple-macos26.0 -sdk "$SDK" -o "$K/bin/ocr" "$V/icerik-cikarma/ocr.swift"
 cp "$K/bin/apple-text" "$K/bin/ocr" "$S/bin/"
-cp "$K/THIRD_PARTY_LICENSES" "$R/"
+cp "$K/LICENSE" "$K/THIRD_PARTY_LICENSES" "$R/"
 /usr/bin/rsync -a --exclude __pycache__ "$V/bilingual-reader/scripts/" "$S/bilingual-reader/scripts/"
 # .pyc made now: the app never writes __pycache__ into itself (that would break its signature)
 "$R/python/bin/python3" -m compileall -q "$S" >/dev/null
@@ -66,8 +61,8 @@ cat > "$T/Contents/Info.plist" <<PL
   <key>CFBundleExecutable</key><string>Bilingual-Reader</string>
   <key>CFBundleIdentifier</key><string>io.github.mehmet520.bilingual-reader</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>2.0</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
+  <key>CFBundleVersion</key><string>$BUILD</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleLocalizations</key><array><string>en</string><string>de</string><string>tr</string></array>
   <key>CFBundleIconFile</key><string>AppIcon</string>

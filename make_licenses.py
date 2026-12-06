@@ -13,7 +13,7 @@ import hashlib, io, json, os, re, subprocess, sys, tarfile, urllib.request
 K = os.path.dirname(os.path.abspath(__file__))
 SRC = open(os.path.join(K, "build_app.sh"), encoding="utf-8").read()
 REL = re.search(r"PY_REL=(\d+)", SRC).group(1)
-VER = re.search(r"cpython-([\d.]+)\+", SRC).group(1)
+VER = re.search(r"PY_VER=([\d.]+)", SRC).group(1)
 NAME = f"cpython-{VER}+{REL}-aarch64-apple-darwin-pgo+lto-full.tar.zst"
 URL = f"https://github.com/astral-sh/python-build-standalone/releases/download/{REL}/" + NAME.replace("+", "%2B")
 CACHE = os.path.expanduser("~/Library/Caches/io.github.mehmet520.bilingual-reader")
