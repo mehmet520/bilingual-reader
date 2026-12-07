@@ -84,6 +84,13 @@ def install_pip(package):
         raise RuntimeError((r.stderr.strip().splitlines() or ["pip failed"])[-1])
 
 
+def check_pkg(pkg, publisher="Homebrew"):
+    """An installer package is opened only when Apple's pkgutil says it is signed by the expected publisher."""
+    r = subprocess.run(["/usr/sbin/pkgutil", "--check-signature", pkg], capture_output=True, text=True)
+    if r.returncode != 0 or publisher not in r.stdout:
+        raise RuntimeError("the installer %s is not signed by %s" % (os.path.basename(pkg), publisher))
+
+
 def install_poppler():
     brew = P.program("brew")
     if brew:
@@ -101,11 +108,15 @@ def install_poppler():
     # No Homebrew: its official installer (.pkg) from its GitHub release; macOS Installer asks for the admin password
     rel = json.loads(get("https://api.github.com/repos/Homebrew/brew/releases/latest"))
     a = next(x for x in rel["assets"] if x["name"].endswith(".pkg"))
+    digest = a.get("digest") or ""
+    if not digest.startswith("sha256:"):                # no checksum from the release: the installer is not opened
+        raise RuntimeError("the Homebrew release gives no checksum for its installer; install Homebrew from brew.sh")
     if DRY:
         return say("dry", command=["/usr/bin/open", a["browser_download_url"]])
-    pkg = os.path.join(os.path.expanduser("~/Downloads"), a["name"])
+    pkg = os.path.join(tempfile.mkdtemp(prefix="homebrew-pkg-"), a["name"])
     say("progress", detail=a["name"])
-    download(a["browser_download_url"], pkg, (a.get("digest") or "sha256:")[7:])
+    download(a["browser_download_url"], pkg, digest[7:])
+    check_pkg(pkg)
     subprocess.run(["/usr/bin/open", pkg])
     say("opened", url=a["browser_download_url"], path=pkg)
     sys.exit(0)

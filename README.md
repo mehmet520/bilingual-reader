@@ -134,7 +134,9 @@ then "Reading file ready" with **Open**, **Show in Finder** and **Close**, or th
 start it twice; a different selection waits in the queue. The notification comes only when you closed the panel
 before the job ended.
 
-**No target language** is allowed: the reading file then shows the source text only; nothing is translated or sent.
+**No target language** is allowed: the reading file then shows the source text only and nothing is translated. Two
+services can still be used: fixing the punctuation of automatic YouTube captions (with the chosen engine) and recorded
+audio with the Microsoft voice (Microsoft's speech service).
 New jobs start with no target; choose the languages in the window ("Use these settings for the shortcuts" keeps them for
 the shortcuts).
 
@@ -193,18 +195,6 @@ shortcut instead:
 - Recorded audio with the Microsoft voice sends the text to Microsoft's speech service; the Mac voice stays on the Mac.
 - Text detection, sentence splitting and OCR always run on the Mac.
 
----|---|---|
-| Groq | sent to Groq's API | a Groq API key, entered in **Settings > Translation** |
-| Claude | sent to Anthropic through the Claude Code command-line tool (`claude -p`), on this Mac or on another computer over SSH | Claude Code installed and logged in on that computer |
-| Apple | stays on the Mac (Apple's Translation framework) | the language packs, installed in System Settings |
-
-- If the chosen engine fails, the fallback engine (Apple by default) takes over.
-- The Groq API key is stored only in the macOS Keychain, never in a file.
-- Translated sentences are cached on the Mac, so a second run of the same text is fast; the cache can be emptied in
-  Settings.
-- Recorded audio with the Microsoft voice sends the text to Microsoft's speech service; the Mac voice stays on the Mac.
-- Text detection, sentence splitting and OCR always run on the Mac.
-
 ---
 
 ## Build from source
@@ -212,9 +202,13 @@ shortcut instead:
 Requirements:
 
 - macOS 26 on Apple Silicon and the Xcode **Command Line Tools** (`xcode-select --install`); Xcode itself is not needed.
-- Nothing else: the reading-page builder and the OCR tool's source are in `vendor/` (`vendor/bilingual-reader/scripts`,
-  `vendor/icerik-cikarma/ocr.swift`). On the author's Mac `build_app.sh` refreshes `vendor/` from the agent skills they
-  come from first; on any other Mac it uses `vendor/` as it is.
+- Nothing else: the reading-page builder, the OCR tool's source and the shared build scripts are in `vendor/`
+  (`vendor/bilingual-reader/scripts`, `vendor/icerik-cikarma/ocr.swift`, `vendor/arac-gelistirme`). `build_app.sh`
+  builds from `vendor/` as it is; `bash build_app.sh --sync-vendor` first refreshes it from the agent skills it comes
+  from (`~/.agent-skills`, the author's Mac; `install.sh` and `scripts/make_release.sh` pass the flag when that folder
+  exists). The tests use `vendor/` too.
+- Network for the first build: Python (about 27 MB from python-build-standalone) is downloaded once and kept in
+  `~/Library/Caches/io.github.mehmet520.bilingual-reader`; later builds work offline.
 
 ```bash
 bash install.sh              # builds the app in a temporary folder, installs it into /Applications, registers its Services

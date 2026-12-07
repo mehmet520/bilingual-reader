@@ -8,7 +8,8 @@ set -euo pipefail
 K="$(cd "$(dirname "$0")/.." && pwd)"; VERSION="${1:-1.0}"
 BUILD="$(git -C "$K" rev-list --count HEAD 2>/dev/null || date +%Y%m%d)"
 T="$(mktemp -d)"
-APP_VERSION="$VERSION" APP_BUILD="$BUILD" bash "$K/build_app.sh" "$T" >/dev/null
+SYNC=(); [ -d "$HOME/.agent-skills/bilingual-reader/scripts" ] && SYNC=(--sync-vendor)   # the development Mac: vendor/ fresh
+APP_VERSION="$VERSION" APP_BUILD="$BUILD" bash "$K/build_app.sh" ${SYNC[@]+"${SYNC[@]}"} "$T" >/dev/null
 bash "$K/vendor/arac-gelistirme/make_dmg.sh" "$T/Bilingual-Reader.app" "$K/dist" "Bilingual-Reader-$VERSION.dmg" \
   "Bilingual Reader" "$K/LICENSE" "$K/THIRD_PARTY_LICENSES"
 /usr/bin/trash "$T"

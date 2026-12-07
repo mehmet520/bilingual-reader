@@ -310,7 +310,7 @@
 "Detecting the language" = "Sprache wird erkannt";
 "Finding sentences" = "Sätze werden gesucht";
 "Fixing punctuation" = "Zeichensetzung wird korrigiert";
-"No target language: a reading page of the source text only; nothing is translated or sent." = "Keine Zielsprache: eine Leseseite nur mit dem Ausgangstext; nichts wird übersetzt oder gesendet.";
+"No target language: a reading page of the source text only; nothing is translated." = "Keine Zielsprache: eine Leseseite nur mit dem Ausgangstext; nichts wird übersetzt.";
 "Queued: %@" = "In der Warteschlange: %@";
 "Reading" = "Wird gelesen";
 "Recording audio and building the page" = "Ton wird aufgenommen und die Seite gebaut";
@@ -322,3 +322,7 @@
 "Saved as shortcut defaults" = "Als Standard für die Kurzbefehle gesichert";
 "Saves the choices above for ⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T and the Services menu, which work without this window" = "Sichert die Auswahl oben für ⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T und das Dienste-Menü, die ohne dieses Fenster arbeiten";
 "Use these settings for the shortcuts" = "Diese Einstellungen für die Kurzbefehle verwenden";
+"Found while reading the file" = "Wird beim Lesen der Datei erkannt";
+"No recorded audio for %@; the page reads it with the browser's voice." = "Keine Tonaufnahme für %@; die Seite liest es mit der Stimme des Browsers.";
+"%@: %@" = "%@: %@";
+"%d reading files ready" = "%d Lesedateien fertig";

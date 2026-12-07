@@ -1,0 +1,115 @@
+{
+ "name": "hotkey-stop-then-next",
+ "steps": [
+  {
+   "do": "quit",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "optional": true
+  },
+  {
+   "do": "write",
+   "path": "/tmp/br-driver/settings.json",
+   "text": "{\"version\": 1, \"general\": {\"globalHotkey\": true, \"componentsShown\": true}, \"default\": {\"targets\": [\"tr\"], \"engine\": \"mock\", \"audio\": \"none\", \"terms\": false, \"output\": \"downloads\"}, \"last\": {\"targets\": [\"tr\"], \"engine\": \"mock\", \"audio\": \"none\", \"terms\": false, \"output\": \"downloads\"}}"
+  },
+  {
+   "do": "launch",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "env": {
+    "OKUMA_SETTINGS": "/tmp/br-driver/settings.json",
+    "OKUMA_MOCK_DELAY": "3"
+   }
+  },
+  {
+   "do": "sleep",
+   "seconds": 2
+  },
+  {
+   "do": "write",
+   "path": "/tmp/br-driver/s-test.txt",
+   "text": "Stop test from TextEdit. A short synthetic sentence."
+  },
+  {
+   "do": "open",
+   "path": "/tmp/br-driver/s-test.txt",
+   "app": "com.apple.TextEdit"
+  },
+  {
+   "do": "activate",
+   "app": "com.apple.TextEdit"
+  },
+  {
+   "do": "sleep",
+   "seconds": 2
+  },
+  {
+   "do": "keys",
+   "combo": "cmd+a"
+  },
+  {
+   "do": "keys",
+   "combo": "ctrl+opt+shift+t"
+  },
+  {
+   "do": "click",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "title": "Stop",
+   "timeout": 10
+  },
+  {
+   "do": "waitText",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "text": "Stopped",
+   "timeout": 15
+  },
+  {
+   "do": "screenshot",
+   "name": "stopped"
+  },
+  {
+   "do": "click",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "title": "Close"
+  },
+  {
+   "do": "activate",
+   "app": "com.apple.TextEdit"
+  },
+  {
+   "do": "keys",
+   "combo": "ctrl+opt+shift+t"
+  },
+  {
+   "do": "waitText",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "text": "Reading file ready",
+   "timeout": 60
+  },
+  {
+   "do": "screenshot",
+   "name": "next-done"
+  },
+  {
+   "do": "click",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "title": "Close"
+  },
+  {
+   "do": "keys",
+   "combo": "cmd+w",
+   "optional": true
+  },
+  {
+   "do": "quit",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "optional": true
+  },
+  {
+   "do": "trash",
+   "glob": "~/Downloads/stop-test-from-textedit*"
+  },
+  {
+   "do": "trash",
+   "glob": "/tmp/br-driver"
+  }
+ ]
+}

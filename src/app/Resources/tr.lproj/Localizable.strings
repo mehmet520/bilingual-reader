@@ -310,7 +310,7 @@
 "Detecting the language" = "Dil tespit ediliyor";
 "Finding sentences" = "Cümleler bulunuyor";
 "Fixing punctuation" = "Noktalama düzeltiliyor";
-"No target language: a reading page of the source text only; nothing is translated or sent." = "Hedef dil yok: yalnız kaynak metinden bir okuma sayfası; hiçbir şey çevrilmez ya da gönderilmez.";
+"No target language: a reading page of the source text only; nothing is translated." = "Hedef dil yok: yalnız kaynak metinden bir okuma sayfası; hiçbir şey çevrilmez.";
 "Queued: %@" = "Sırada: %@";
 "Reading" = "Okunuyor";
 "Recording audio and building the page" = "Ses kaydediliyor ve sayfa hazırlanıyor";
@@ -322,3 +322,7 @@
 "Saved as shortcut defaults" = "Kısayolların varsayılanı olarak kaydedildi";
 "Saves the choices above for ⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T and the Services menu, which work without this window" = "Yukarıdaki seçimleri bu pencere olmadan çalışan ⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T ve Hizmetler menüsü için kaydeder";
 "Use these settings for the shortcuts" = "Bu ayarları kısayollar için kullan";
+"Found while reading the file" = "Dosya okunurken bulunacak";
+"No recorded audio for %@; the page reads it with the browser's voice." = "%@ için ses kaydı yok; sayfa tarayıcının sesiyle okur.";
+"%@: %@" = "%@: %@";
+"%d reading files ready" = "%d okuma dosyası hazır";

@@ -31,6 +31,18 @@ def upper1(w, lang):
     return c + w[1:]
 
 
+def merge(word, model, lang):
+    """The caption's word with the model's punctuation around it and its capital first letter, nothing else: the
+    letters stay the caption's (the key ignores accents and ı/i, so the model's "yil" matched the caption's "yıl")."""
+    core = re.sub(r"^[^\w]*|[^\w]*$", "", word)
+    mcore = re.sub(r"^[^\w]*|[^\w]*$", "", model)
+    if not core:
+        return model
+    if mcore[:1].isupper() and core[:1].islower():
+        core = upper1(core, lang)
+    return re.match(r"^[^\w]*", model).group(0) + core + re.search(r"[^\w]*$", model).group(0)
+
+
 def transfer(raw, fixed, lang):
     """Punctuation and capitals of `fixed` on the words of `raw`. -> (text, share of aligned words)."""
     a, b = raw.split(), fixed.split()
@@ -42,7 +54,7 @@ def transfer(raw, fixed, lang):
         if tag == "equal":
             for k in range(i2 - i1):
                 if ka[i1 + k]:
-                    res[i1 + k] = b[j1 + k]; same += 1
+                    res[i1 + k] = merge(a[i1 + k], b[j1 + k], lang); same += 1
         elif tag == "replace" and i2 - i1 == j2 - j1:          # a changed word: keep it, take the punctuation after it
             for k in range(i2 - i1):
                 tail = re.search(r"[^\w]*$", b[j1 + k]).group(0)

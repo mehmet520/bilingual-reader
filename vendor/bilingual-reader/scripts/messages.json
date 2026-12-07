@@ -16,7 +16,6 @@
  "source folder; default: a temporary folder": {"de": "Quellordner; ohne Angabe ein temporärer Ordner", "tr": "kaynak klasörü; verilmezse geçici klasör"},
  "yt-dlp missing; installing it into %s.": {"de": "yt-dlp fehlt; wird in %s installiert.", "tr": "yt-dlp yok; %s klasörüne kuruluyor."},
  "yt-dlp could not be installed; ask the user for the text (SKILL.md):\n%s": {"de": "yt-dlp konnte nicht installiert werden; den Text beim Benutzer anfragen (SKILL.md):\n%s", "tr": "yt-dlp kurulamadı; kullanıcıdan metni isteyin (SKILL.md):\n%s"},
- "Certificate could not be verified (proxy); retrying with --no-check-certificates.": {"de": "Zertifikat konnte nicht geprüft werden (Proxy); neuer Versuch mit --no-check-certificates.", "tr": "Sertifika doğrulanamadı (vekil sunucu); --no-check-certificates ile yeniden deneniyor."},
  "yt-dlp failed (%s):\n%s": {"de": "yt-dlp ist fehlgeschlagen (%s):\n%s", "tr": "yt-dlp hata verdi (%s):\n%s"},
  "the video's language is %s; reading files work with %s (choose with --lang)": {"de": "die Sprache des Videos ist %s; Lesedateien gibt es für %s (mit --lang wählen)", "tr": "videonun dili %s; okuma dosyası %s ile çalışır (--lang ile seçin)"},
  "no %s captions; available: manual %s, automatic %s": {"de": "keine Untertitel auf %s; vorhanden: manuell %s, automatisch %s", "tr": "%s altyazısı yok; mevcut: elle %s, otomatik %s"},

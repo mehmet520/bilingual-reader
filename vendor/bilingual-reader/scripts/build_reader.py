@@ -168,6 +168,11 @@ def main():
         res = make(t, dict(v.split("=", 1) for v in a.voice), a.audio, html_path=out, old_html=old, fmt=a.audio_format, reciter=a.reciter) if t else {}
         if res:
             out.write_text(page(*args, audio=html_of(res)))
+        # Which languages got recorded audio and which did not (no voice, no browser, an engine error): one JSON line
+        # the caller (the Bilingual Reader app) turns into a warning; nothing silently missing
+        asked = [l for l in langs if l in t] if t else list(a.audio_langs.split(",") if a.audio_langs else langs)
+        print("AUDIO_REPORT " + json.dumps({"recorded": sorted(k for k in (res or {}) if not k.startswith("_")),
+                                            "skipped": sorted(l for l in asked if l not in (res or {}))}))
     print(msg("%s  langs=%s texts=%d mismatches=%d size=%dKB") % (out, langs, n, len(problems), out.stat().st_size // 1024))
 
 

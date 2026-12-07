@@ -23,6 +23,15 @@ def is_youtube(text):
     return bool(text) and len(text) < 400 and bool(URL.match(text))
 
 
+def _(text):
+    """A message in the interface language (READER_UI_LANG, set by make_reader.py); German and Turkish in messages.json"""
+    try:
+        m = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "messages.json"), encoding="utf-8"))
+    except (OSError, ValueError):
+        return text
+    return (m.get(text) or {}).get((os.environ.get("READER_UI_LANG") or "en")[:2], text)
+
+
 def _info(url):
     import fetch_youtube as F
     return json.loads(F.ytdlp("--skip-download", "--dump-single-json", url.strip()))
@@ -53,7 +62,7 @@ def fetch(url, lang=None):
     i = _info(url)
     lang, key, is_auto = pick(i, lang)
     if key is None:
-        raise RuntimeError("bu videoda %s altyazı yok" % lang)
+        raise RuntimeError(_("this video has no %s captions") % lang)
     with tempfile.TemporaryDirectory() as td:
         F.ytdlp("--skip-download", "--write-auto-subs" if is_auto else "--write-subs", "--sub-langs", key,
                 "--sub-format", "vtt", "-o", f"{td}/sub", url.strip())

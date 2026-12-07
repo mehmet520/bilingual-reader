@@ -19,8 +19,8 @@ def _first(*paths):
     return next((p for p in paths if os.path.exists(p)), paths[-1])
 
 
-# inside the app; the skill on the development Mac; the repository's vendor/ copy (a clone elsewhere)
-READER = _first(os.path.join(HERE, "bilingual-reader", "scripts"), os.path.join(HOME, ".agent-skills", "bilingual-reader", "scripts"),
+# OKUMA_READER (tests: the repository's vendor/); inside the app; the skill on the development Mac; vendor/ (a clone)
+READER = os.environ.get("OKUMA_READER") or _first(os.path.join(HERE, "bilingual-reader", "scripts"), os.path.join(HOME, ".agent-skills", "bilingual-reader", "scripts"),
                 os.path.join(HERE, "vendor", "bilingual-reader", "scripts"))
 OCR = _first(os.path.join(HERE, "bin", "ocr"), os.path.join(HOME, ".agent-skills", "icerik-cikarma", "scripts", "ocr"))
 APPLE_TEXT = os.path.join(HERE, "bin", "apple-text")

@@ -8,13 +8,15 @@
 #   Contents/Resources/python   Python from python-build-standalone (no IDLE, Tk, ensurepip; pip stays for edge-tts, yt-dlp)
 #   Contents/Resources/scripts  make_reader.py and its modules, bin/apple-text, bin/ocr (icerik-cikarma skill),
 #                               bilingual-reader/scripts (the skill's page scripts and the Amiri font)
-# The two skills come from vendor/ (part of the repository, so it builds anywhere). On the development Mac vendor/ is
-# refreshed from ~/.agent-skills first; elsewhere it is used as it is.
+# The two skills come from vendor/ (part of the repository, so it builds anywhere). --sync-vendor first refreshes vendor/
+# from ~/.agent-skills (the development Mac: install.sh and scripts/make_release.sh pass it when that folder exists).
+# Usage: bash build_app.sh [--sync-vendor] [output dir]
 # pandoc, Poppler, yt-dlp, edge-tts, Node.js and the browser stay outside: components.py finds them or installs them into
 # ~/Library/Application Support/io.github.mehmet520.bilingual-reader/tools when the user agrees (Components).
 set -euo pipefail
 # APP_VERSION and APP_BUILD: the version and build number (scripts/make_release.sh sets them; a development build is 1.0 (0))
 VERSION="${APP_VERSION:-1.0}"; BUILD="${APP_BUILD:-0}"
+SYNC=0; [ "${1:-}" = "--sync-vendor" ] && { SYNC=1; shift; }
 K="$(cd "$(dirname "$0")" && pwd)"; OUT="${1:-$(mktemp -d -t bilingual-reader-build)}"; SRC="$K/src/app"
 # SDK 27 (CLT 27.2): SwiftUI @State is a macro whose plugin ships only with Xcode; the 26.x SDK has the property wrapper
 SDK="$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.*.sdk 2>/dev/null | sort -V | tail -1)"
@@ -27,7 +29,10 @@ cp "$SRC"/Resources/MenuBarIcon*.png "$T/Contents/Resources/"     # the menu-bar
 
 # Shared build parts (arac-gelistirme skill): refreshed into vendor/ on the development Mac, used from vendor/ elsewhere
 V="$K/vendor"; SKT="$HOME/.agent-skills/arac-gelistirme/scripts"
-if [ -f "$SKT/bundle_python.sh" ]; then mkdir -p "$V/arac-gelistirme"; cp "$SKT/bundle_python.sh" "$SKT/make_dmg.sh" "$V/arac-gelistirme/"; fi
+if [ $SYNC = 1 ]; then
+  [ -f "$SKT/bundle_python.sh" ] || { echo "--sync-vendor: no ~/.agent-skills/arac-gelistirme/scripts" >&2; exit 1; }
+  mkdir -p "$V/arac-gelistirme"; cp "$SKT/bundle_python.sh" "$SKT/make_dmg.sh" "$V/arac-gelistirme/"
+fi
 
 # Python: downloaded once into the cache, checked against the release's SHA256SUMS, pruned (bundle_python.sh)
 PY_REL=20261201; PY_VER=3.14.10
@@ -38,7 +43,8 @@ bash "$V/arac-gelistirme/bundle_python.sh" "$R" "$HOME/Library/Caches/io.github.
 S="$R/scripts"; SK="$HOME/.agent-skills"; mkdir -p "$S/bin" "$K/bin"
 # What the app takes from the bilingual-reader skill: not the term tools, tests, from_html.py (agents only) or the
 # Shaikh Hamdullah Mushaf font (its license allows no redistribution; the user adds it in Components)
-if [ -d "$SK/bilingual-reader/scripts" ] && [ -f "$SK/icerik-cikarma/scripts/ocr.swift" ]; then
+if [ $SYNC = 1 ]; then
+  [ -d "$SK/bilingual-reader/scripts" ] && [ -f "$SK/icerik-cikarma/scripts/ocr.swift" ] || { echo "--sync-vendor: skills missing in ~/.agent-skills" >&2; exit 1; }
   mkdir -p "$V/bilingual-reader/scripts" "$V/icerik-cikarma"
   /usr/bin/rsync -a --delete --exclude terms --exclude __pycache__ --exclude 'test_*' --exclude from_html.py \
     --exclude 'shaikh-hamdullah-mushaf*' --exclude 'Shaikh-Hamdullah-Mushaf*' "$SK/bilingual-reader/scripts/" "$V/bilingual-reader/scripts/"

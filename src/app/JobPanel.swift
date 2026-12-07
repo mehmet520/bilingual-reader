@@ -114,8 +114,10 @@ struct JobPanelContent: View {
       }
       switch w.phase {
       case .done:
-        Label(L("Reading file ready"), systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.callout.weight(.semibold))
-        Text((w.resultHTML as NSString).lastPathComponent).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+        Label(w.results.count > 1 ? LF("%d reading files ready", w.results.count) : L("Reading file ready"), systemImage: "checkmark.circle.fill")
+          .foregroundStyle(.green).font(.callout.weight(.semibold))
+        if w.results.count > 1 || !w.fileErrors.isEmpty { ResultList(w: w) }
+        else { Text((w.resultHTML as NSString).lastPathComponent).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle) }
       case .failed, .stopped:
         Text(w.phase == .stopped ? L("Stopped; nothing is left behind.") : w.error).font(.callout).foregroundStyle(.orange)
           .lineLimit(4).fixedSize(horizontal: false, vertical: true)

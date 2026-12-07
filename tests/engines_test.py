@@ -35,10 +35,12 @@ class Mock(http.server.BaseHTTPRequestHandler):
         if self.headers.get("Authorization") not in ("Bearer good-key", None):
             return self.reply(401, {"error": {"message": "Invalid API Key"}})
         m = body.get("model")
-        if m not in ("m1", "m-noformat", "m429"):
+        if m not in ("m1", "m-noformat", "m429", "slow"):
             return self.reply(404, {"error": {"message": f"The model `{m}` does not exist", "code": "model_not_found"}})
         if m == "m-noformat" and "response_format" in body:
             return self.reply(400, {"error": {"message": "response_format is not supported"}})
+        if m == "slow":                                  # a server that answers too late: the fallback engine takes over
+            import time; time.sleep(2)
         if m == "m429" and m not in Mock.limited:
             Mock.limited.add(m)
             return self.reply(429, {"error": {"message": "slow down"}}, [("retry-after", "0.2")])
@@ -105,6 +107,47 @@ try:
 except E.EngineError as x:
     check("Test: no key saved", x.code == "no_key", x.code)
 os.environ["OKUMA_API_KEY"] = "good-key"
+
+# A bad answer that is valid JSON but no object is asked again (ValueError), not a crash
+try:
+    E.parse_reply("[1, 2]"); check("parse_reply: a JSON list is a bad answer", False)
+except ValueError:
+    check("parse_reply: a JSON list is a bad answer (asked again)", True)
+
+# A server that answers too late: EngineError (timeout), and in a job the fallback engine translates
+try:
+    E.OpenAICompatible("custom", base_url=URL, model="slow", timeout=0.5).translate("de", "en", items)
+    check("timeout: EngineError", False)
+except E.EngineError as x:
+    check("timeout (TimeoutError from urllib): EngineError with code timeout", x.code == "timeout", x.code)
+import translate_doc as D
+tmpc = tempfile.mkdtemp(prefix="engines-cache-")
+mds, rep = D.translate_markdown("Ein kurzer Satz. Noch einer.\n", "de", ["en"], ["openai", "mock"], cache_path=os.path.join(tmpc, "c.sqlite"),
+                                openai={"preset": "custom", "base_url": URL, "model": "slow", "timeout": 0.5})
+check("a slow server in a job: the fallback engine (mock) translated", "mock" in rep["langs"]["en"]["engines"], rep["langs"]["en"])
+
+# A redirect never carries the key to another address
+seen2 = []
+class Second(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_POST(self):
+        seen2.append(self.headers.get("Authorization")); self.send_response(200); self.end_headers(); self.wfile.write(b"{}")
+class First(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_POST(self):
+        self.send_response(307); self.send_header("Location", f"http://127.0.0.1:{srv2.server_address[1]}/v1/chat/completions"); self.end_headers()
+srv2 = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Second); threading.Thread(target=srv2.serve_forever, daemon=True).start()
+srv1 = http.server.ThreadingHTTPServer(("127.0.0.1", 0), First); threading.Thread(target=srv1.serve_forever, daemon=True).start()
+try:
+    E.OpenAICompatible("openai", base_url=f"http://127.0.0.1:{srv1.server_address[1]}/v1", model="m1").translate("de", "en", items)
+    ok = False
+except E.EngineError:
+    ok = True
+check("redirect refused: the key never reached the second port", ok and not seen2, seen2)
+srv1.shutdown(); srv2.shutdown()
+c1 = E.OpenAICompatible("custom", base_url="http://Host-A:8080/v1/", model="m").cache_name
+c2 = E.OpenAICompatible("custom", base_url="http://host-b:8080/v1", model="m").cache_name
+check("cache key of a custom server includes its address", c1 != c2 and "host-a:8080" in c1 and E.OpenAICompatible("groq").cache_name == "groq", (c1, c2))
 
 # CLI status: parsing of real-looking outputs
 P = E.parse_status

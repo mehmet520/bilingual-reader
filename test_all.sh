@@ -10,6 +10,7 @@ set -uo pipefail
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 K="$(cd "$(dirname "$0")" && pwd)"; T="$(mktemp -d)"; PASSED=0; FAILED=0
 export OKUMA_NO_LOG=1                                  # the tests never write into the job log
+export OKUMA_READER="$(cd "$(dirname "$0")" && pwd)/vendor/bilingual-reader/scripts"   # the page builder: vendor/, not ~/.agent-skills
 PY="${OKUMA_PYTHON:-$HOME/Agent-Works/00_Ortak/python3}"   # the development Python; OKUMA_PYTHON for another
 pass() { PASSED=$((PASSED+1)); echo "  ✓ $1"; }; fail() { FAILED=$((FAILED+1)); echo "  ✗ $1"; }; info() { echo "  · $1"; }
 export OKUMA_SESSIZ=1 OKUMA_HEDEF="$T/out" OKUMA_UI_LANG=en   # English messages, whatever the Mac or app language
@@ -21,6 +22,37 @@ bash "$K/make_samples.sh" "$T/o" >/dev/null 2>&1
 n=$(ls "$T/o" | grep -cE '\.(md|txt|docx|pdf)$'); [ "$n" = 7 ] && pass "7 sample files made" || fail "number of samples $n"
 H0=$(cd "$T/o" && /sbin/md5 -q kaynak.md notlar.md belge.docx mektup.txt dias.txt metin.pdf taranmis.pdf | /sbin/md5 -q)
 
+r=$("$PY" - "$OKUMA_READER" <<'PY'
+import sys; sys.path.insert(0, sys.argv[1]); import reader_page as R
+a = R.inline('[l](https://x.invalid/"onpointerenter="alert(1))')
+b = R.inline('[a](javascript:alert(1)) [m](mailto:a@b.c) [r](notes/x.html) [h](#top) [g: (javascript:x)]')
+ok = 'onpointerenter="' not in a and '&quot;onpointerenter=&quot;' in a and 'href="javascript' not in b \
+     and 'href="mailto:a@b.c"' in b and 'href="notes/x.html"' in b and 'href="#top"' in b and ">a<" not in b
+print("ok" if ok else a + " | " + b)
+PY
+)
+[ "$r" = ok ] && pass "links: a quote can't leave the href, javascript: becomes plain text; http, mailto, # and relative stay" || fail "links: $r"
+r=$("$PY" -c 'import sys; sys.path.insert(0, sys.argv[1]); import punctuate as P; print(P.transfer("o yıl once geldi", "O yil önce geldi.", "tr")[0])' "$K")
+[ "$r" = "O yıl once geldi." ] && pass "punctuation keeps the caption's letters (yıl, once), takes the capital and the full stop" || fail "punctuation: $r"
+r=$("$PY" - "$K" <<'PY'
+import json, sys; sys.path.insert(0, sys.argv[1]); import components as C
+C.P.program = lambda n: None                        # no Homebrew: the installer path
+C.get = lambda url: json.dumps({"assets": [{"name": "Homebrew-4.9.pkg", "browser_download_url": "https://x.invalid/h.pkg"}]}).encode()
+try:
+    C.install_poppler(); print("installed without a checksum")
+except RuntimeError as e:
+    ok1 = "no checksum" in str(e)
+import tempfile, os
+f = os.path.join(tempfile.mkdtemp(), "fake.pkg"); open(f, "wb").write(b"not a pkg")
+try:
+    C.check_pkg(f); print("unsigned package accepted")
+except RuntimeError:
+    print("ok" if ok1 else "digest")
+PY
+)
+[ "$r" = ok ] && pass "Homebrew installer: no checksum or no Homebrew signature, not opened" || fail "Homebrew installer: $r"
+r=$(READER_UI_LANG=de "$PY" -c 'import sys; sys.path.insert(0, sys.argv[1]); import youtube_source as Y; print(Y._("this video has no %s captions") % "tr")' "$K")
+[ "$r" = "dieses Video hat keine Untertitel auf tr" ] && pass "YouTube: the no-captions message in the interface language" || fail "captions message: $r"
 echo "1) every format: reading file, source text, language"
 expected_lang() { case "$1" in kaynak.md|belge.docx) echo de;; notlar.md) echo tr;; mektup.txt) echo en;; dias.txt) echo es;; *.pdf) echo nl;; esac; }   # bash 3.2: no associative arrays
 LOG0=$(cat "$K/gunluk.tsv" 2>/dev/null | wc -l)
@@ -86,7 +118,7 @@ printf 'Merhaba d\xfcnya, bu bir Windows-1252 metnidir ve T\xfcrk\xe7e harfleri 
 B "$T/o/eski.txt" >/dev/null && [ -s "$O/eski/eski.html" ] && pass "non-UTF-8 txt (cp1252) read" || fail "cp1252 txt"
 LOG1=$(cat "$K/gunluk.tsv" 2>/dev/null | wc -l); [ "$LOG0" = "$LOG1" ] && pass "test runs write no log line (OKUMA_SESSIZ)" || fail "a test run wrote a log line"
 
-SK="$HOME/.agent-skills/bilingual-reader/scripts"
+SK="$K/vendor/bilingual-reader/scripts"        # the repository's own copy: the tests run without ~/.agent-skills
 "$PY" - "$SK" <<'PY' && pass "every message of the bilingual-reader skill has German and Turkish in its messages.json" || fail "skill messages.json incomplete"
 import ast, json, pathlib, re, sys
 d = pathlib.Path(sys.argv[1]); msgs = json.loads((d / "messages.json").read_text(encoding="utf-8")); used = set()
@@ -108,7 +140,7 @@ mkdir -p "$T/k81/fake"; printf 'import os, sys\nif __name__ == "__main__":\n    
 printf '# Baslik\n\nBir iki uc dort bes alti.\n' > "$T/k81/deneme.md"
 "$PY" - "$K" "$T/k81" <<'PY' && pass "make_reader.py gives the skill its message language (READER_UI_LANG=tr)" || fail "READER_UI_LANG not passed"
 import os, sys
-sys.path[:0] = [sys.argv[1], os.path.expanduser("~/.agent-skills/bilingual-reader/scripts")]; import make_reader as M
+sys.path[:0] = [sys.argv[1], os.environ["OKUMA_READER"]]; import make_reader as M
 M.READER, M.UI_LANG = os.path.join(sys.argv[2], "fake"), "tr"
 try:
     M.make_reading_file(os.path.join(sys.argv[2], "deneme.md"), os.path.join(sys.argv[2], "out")); sys.exit(1)
@@ -145,7 +177,7 @@ env -i HOME="$HOME" PATH=/usr/bin:/bin OKUMA_SESSIZ=1 OKUMA_HEDEF="$T/dar" "$PY"
 echo "5b) selected text (--metin; the Quick Action writes a temporary file, the script reads and deletes it)"
 printf 'Ein Tag am See: kurze Notizen\n\nAm Morgen war das Wasser ganz ruhig, und nur wenige Boote fuhren hinaus. Später kamen viele Familien mit ihren Kindern.\n\nAm Abend wurde es kühl, und alle gingen langsam nach Hause.\n' > "$T/sec.txt"
 out=$(B --json --metin "$T/sec.txt"); h=$(J "$out" html); k=$(J "$out" klasor)
-[ -s "$h" ] && [ "$(J "$out" dil)" = de ] && [ "$(basename "$k")" = "$(B_SLUG="Ein Tag am See kurze Notizen" "$PY" -c 'import os,sys; sys.path.insert(0, os.path.expanduser("~/.agent-skills/bilingual-reader/scripts")); from prepare_source import slug; print(slug("Ein Tag am See kurze Notizen"))')" ] \
+[ -s "$h" ] && [ "$(J "$out" dil)" = de ] && [ "$(basename "$k")" = "$(B_SLUG="Ein Tag am See kurze Notizen" "$PY" -c 'import os,sys; sys.path.insert(0, os.environ["OKUMA_READER"]); from prepare_source import slug; print(slug("Ein Tag am See kurze Notizen"))')" ] \
   && pass "selected text → $(basename "$k")/ (de), name from the first line" || fail "selected text: $out"
 grep -q '"title": "Ein Tag am See kurze Notizen"' "$k/meta.json" && grep -q 'Source: selected text' "$h" && pass "title from the first line, 'selected text' in the footer" || fail "selected text title / footer"
 [ ! -e "$T/sec.txt" ] && pass "temporary input file deleted" || fail "temporary input file left"
@@ -198,7 +230,7 @@ echo "9) a failed build leaves no empty folder"
 mkdir -p "$T/k9/fake" "$T/k9/out"; printf 'import sys\nif __name__ == "__main__":\n    sys.exit(1)\n' > "$T/k9/fake/build_reader.py"; printf '# Baslik\n\nBir iki uc dort bes alti.\n' > "$T/k9/deneme.md"
 "$PY" - "$K" "$T/k9" <<'PY' && pass "build_reader failed: the new empty folder was removed" || fail "empty folder left"
 import sys, os
-sys.path[:0] = [sys.argv[1], os.path.expanduser("~/.agent-skills/bilingual-reader/scripts")]; import make_reader as M
+sys.path[:0] = [sys.argv[1], os.environ["OKUMA_READER"]]; import make_reader as M
 M.READER = os.path.join(sys.argv[2], "fake")
 try:
     M.make_reading_file(os.path.join(sys.argv[2], "deneme.md"), os.path.join(sys.argv[2], "out")); sys.exit(1)
@@ -258,10 +290,19 @@ o=$(awk 'BEGIN{RS=""} /نستعينك/{a=NR} /Senden yardım/{b=NR} /Sana inanı
 /usr/bin/trash "$T9"
 echo "10a) engines: OpenAI-compatible against a mock server, Claude and Codex with fake programs (no internet, no quota)"
 while IFS= read -r l; do case "$l" in "ok "*) pass "${l#ok }";; "FAIL "*) fail "${l#FAIL }";; esac; done < <("$PY" "$K/tests/engines_test.py" 2>&1)
+if command -v node >/dev/null && [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ]; then
+  T133="$(mktemp -d)"; printf 'Ein kurzer Satz.\n' > "$T133/w.txt"
+  r=$("$PY" "$K/make_reader.py" --metin "$T133/w.txt" --hedef "$T133/o" --langs "" --audio mac --events 2>/dev/null)
+  rep=$(grep -o '"event": "warning", "code": "audio_skipped"' <<<"$r" | head -1)
+  h=$(echo "$r" | grep '"event": "file_done"' | "$PY" -c 'import json,sys; print(json.loads(sys.stdin.read())["html"])' 2>/dev/null)
+  { [ -s "$h" ] && grep -q 'id="audmap"' "$h" && [ -z "$rep" ]; } || { [ -n "$rep" ]; } \
+    && pass "recorded audio: made, or a warning names the languages without it (${rep:+warning}${rep:-recorded})" || fail "audio report: $r"
+  /usr/bin/trash "$T133"
+fi
 echo "10) translation pipeline (mock engine; no internet, no quota)"
 T10s="$(mktemp -d)"; printf 'Mitarbeiter gesucht\n' > "$T10s/w.txt"
 r=$(OKUMA_GROQ_KEYCHAIN=bilingual-reader-test-none OKUMA_API_KEY= "$PY" "$K/make_reader.py" --metin "$T10s/w.txt" --hedef "$T10s/o" --langs "" --engine openai --fallback none --audio none --events 2>/dev/null)
-h=$(echo "$r" | grep '"event": "summary"' | "$PY" -c 'import json,sys; print(json.loads(sys.stdin.read())["html"])' 2>/dev/null)
+h=$(echo "$r" | grep '"event": "file_done"' | "$PY" -c 'import json,sys; print(json.loads(sys.stdin.read())["html"])' 2>/dev/null)
 [ -s "$h" ] && ! echo "$r" | grep -q '"stage": "translate"' && ! grep -qE '^[[:space:]]*// ' "$h" \
   && pass "no target language: a source-only page, no engine call, no code comments in it ($(( $(wc -c < "$h") / 1024 )) KB)" || fail "source only: $r"
 /usr/bin/trash "$T10s"
@@ -269,7 +310,7 @@ T10="$(mktemp -d)"; export OKUMA_CACHE="$T10/cache.sqlite"
 printf '# Mein Weg\n\n## Anfang\n\nDr. Müller kam am 3. Oktober zu uns. Er sagte z.B. nichts. Siehe [Seite](https://example.com/a) und `code x`.\n\n- Erster **wichtiger** Punkt.\n- Zweiter Punkt.\n\n```\nbleibt so\n```\n\nDas ist alles. Danke!\n' > "$T10/weg.md"
 printf 'Erster Satz hier ist lang genug. Zweiter Satz ist auch lang genug. Dritter Satz kommt jetzt hier.\n\nVierter Satz steht allein da.\n' > "$T10/a.md"
 C() { "$PY" "$K/make_reader.py" "$@" --events 2>/dev/null; }
-S() { echo "$1" | grep '"event": "summary"' | tail -1; }
+S() { echo "$1" | grep '"event": "file_done"' | tail -1; }
 out=$(C "$T10/weg.md" --hedef "$T10/o1" --langs tr,en --engine mock --fallback none); s=$(S "$out")
 [ -n "$s" ] && [ -s "$T10/o1/weg/tr.md" ] && [ -s "$T10/o1/weg/en.md" ] && grep -q '"untranslated": 0' <<<"$s" && pass "two target languages, structure passed build_reader --check" || fail "translation: $(echo "$out" | tail -2)"
 grep -q '^- \[tr\] Erster \*\*wichtiger\*\* Punkt\.$' "$T10/o1/weg/tr.md" && grep -q '^bleibt so$' "$T10/o1/weg/tr.md" && grep -q '](https://example.com/a)' "$T10/o1/weg/tr.md" && grep -q '`code x`' "$T10/o1/weg/tr.md" && pass "list, bold, code block, link address and inline code kept" || fail "structure/mask: $(head -c 400 "$T10/o1/weg/tr.md")"
@@ -296,7 +337,7 @@ done
 out=$(OKUMA_MOCK_FAULT=drop OKUMA_MOCK_FAULT_ALL=1 C "$T10/a.md" --hedef "$T10/f-x" --langs tr --engine mock --fallback none)
 grep -q '"code": "untranslated_sentences", "lang": "tr", "count": 1' <<<"$out" && grep -q 'Vierter Satz steht allein da.' "$T10/f-x/a/tr.md" && pass "a sentence always missing stayed in the source language and was reported with its count" || fail "missing sentence: $out"
 out=$(OKUMA_MOCK_FAULT=fail OKUMA_MOCK_FAULT_ALL=1 C "$T10/a.md" --hedef "$T10/f-y" --langs tr --engine mock --fallback none)
-grep -q '"event": "error"' <<<"$out" && [ ! -e "$T10/f-y/a" ] && pass "no engine can translate: error, no empty folder" || fail "no engine: $out"
+grep -q '"event": "file_error"' <<<"$out" && grep -q '"event": "finished", "ok": 0, "failed": 1' <<<"$out" && [ ! -e "$T10/f-y/a" ] && pass "no engine can translate: error, no empty folder" || fail "no engine: $out"
 printf 'Heute gehen wir in den Park und spielen Fußball. The weather is really nice today, so we stay outside. Danach essen wir zusammen zu Abend.\n' > "$T10/karisik.md"
 s=$(S "$(C "$T10/karisik.md" --hedef "$T10/k" --langs en,tr --engine mock --fallback none)")
 grep -q '"en": {"engines": {"kept": 1, "mock": 2}, "untranslated": 0}' <<<"$s" && grep -q ' The weather is really nice today, so we stay outside. \[en\]' "$T10/k/karisik/en.md" && grep -q '\[tr\] The weather' "$T10/k/karisik/tr.md" && pass "a sentence already in the target language stayed as is, not counted as untranslated" || fail "sentence in target language: $s"
@@ -411,6 +452,9 @@ cp "$K/tests/worker_test.swift" "$T11/main.swift"
 printf 'Erster Satz hier ist lang genug. Zweiter Satz ist auch lang genug.\n\nDritter Satz ist hier.\n' > "$T11/a.md"; mkdir -p "$T11/o1" "$T11/o2"
 r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o1") && pass "the window ran the worker and read the result ($r)" || fail "worker link: $r"
 r=$(OKUMA_MOCK_DELAY=1.5 OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o2" stop) && pass "Stop: process group stopped, no folder left" || fail "Stop: $r"
+r=$(OKUMA_MOCK_DELAY=1.5 OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o3" stop-next) && pass "Stop, then a new job on the same worker: its own result, one end per job ($r)" || fail "stop then next: $r"
+r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o4" multi) && pass "two sources, one missing: done with one file and the error listed, one end ($r)" || fail "multi: $r"
+r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o5" runfail) && pass "a worker that can't start: failed with the reason, one end ($r)" || fail "run failure: $r"
 r=$("$PY" "$K/voice_catalog.py" list | "$PY" -c 'import json,sys; d=json.load(sys.stdin); ok=set(d)=={"de","tr","en","es","nl","ar"} and all(v["auto_microsoft"] for v in d.values()) and all((v["auto_mac"] is None) == (not v["mac_good"]) for v in d.values()); print(sum(len(v["mac"]) for v in d.values()), sum(len(v["microsoft"]) for v in d.values())) if ok else sys.exit(1)') && pass "voice list: Mac $(cut -d" " -f1 <<<"$r"), Microsoft $(cut -d" " -f2 <<<"$r") voices; Auto set in every language" || fail "voice list"
 /usr/bin/trash "$T11"
 echo; echo "Passed: $PASSED   Failed: $FAILED"; [ "$FAILED" = 0 ]

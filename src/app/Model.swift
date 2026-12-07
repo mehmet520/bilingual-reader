@@ -73,7 +73,9 @@ final class Model: ObservableObject {
       return words > 0
     }
   }
-  var canStart: Bool { hasInput && !source.isEmpty }
+  /// A file whose language the preview could not find (a scanned PDF without a text layer) can start too: the worker
+  /// reads it with OCR and detects the language itself
+  var canStart: Bool { hasInput && (!source.isEmpty || kind == .file) }
   var hasPDF: Bool { kind == .file && files.contains { $0.pathExtension.lowercased() == "pdf" } }
   var hasSourceFolder: Bool { kind == .file && !files.isEmpty }
 

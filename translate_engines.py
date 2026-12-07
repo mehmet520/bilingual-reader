@@ -59,7 +59,35 @@ def parse_reply(text):
         a, b = t.find("{"), t.rfind("}")
         t = t[a:b + 1] if a >= 0 and b > a else t
     d = json.loads(t)
+    if not isinstance(d, dict):                       # e.g. a bare list or a string: a bad answer, asked again
+        raise ValueError("the reply is not a JSON object")
     return {str(x["id"]): str(x["t"]) for x in d.get("s", d.get("items", []))}
+
+
+def engine_errors(translate):
+    """Every engine's translate(): an exception that is not a bad answer (ValueError, KeyError, TypeError: asked again)
+    becomes EngineError, so the fallback engine takes over. A timeout from urllib (TimeoutError, not wrapped in URLError)
+    or subprocess (TimeoutExpired) and OSError otherwise ended the whole job (measured)."""
+    def wrapped(self, *a, **kw):
+        try:
+            return translate(self, *a, **kw)
+        except (EngineError, ValueError, KeyError, TypeError):
+            raise
+        except (TimeoutError, subprocess.TimeoutExpired) as e:
+            raise EngineError(f"{getattr(self, 'label', self.name)} did not answer in time ({e})", "timeout")
+        except Exception as e:
+            raise EngineError(f"{getattr(self, 'label', self.name)}: {type(e).__name__}: {e}", "error")
+    return wrapped
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """An API request is never sent on to another address: urllib's redirect kept the Authorization header, so a
+    redirect would hand the key to the other server (measured with two local ports)."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, f"redirect to {newurl} refused", headers, fp)
+
+
+API_OPENER = urllib.request.build_opener(NoRedirect)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -101,6 +129,8 @@ class OpenAICompatible:
         self.timeout = timeout
         self.format = p.get("format", "none")
         self._key = None
+        # cache key: a custom or local server is told apart by its address (two Ollama models of one name on two hosts)
+        self.cache_name = self.name + ("@" + self.url.lower() if self.preset in ("custom", "ollama", "lmstudio") else "")
 
     def key(self):
         if self._key is None:
@@ -145,7 +175,7 @@ class OpenAICompatible:
         for attempt in range(5):
             req = urllib.request.Request(self.url + "/chat/completions", data=json.dumps(body).encode(), headers=headers)
             try:
-                with urllib.request.urlopen(req, timeout=self.timeout) as f:
+                with API_OPENER.open(req, timeout=self.timeout) as f:
                     d = json.load(f)
                 return d["choices"][0]["message"]["content"] or ""
             except urllib.error.HTTPError as e:
@@ -161,11 +191,16 @@ class OpenAICompatible:
                 refused = isinstance(e.reason, ConnectionRefusedError) or "refused" in str(e.reason).lower()
                 if refused:
                     raise EngineError(f"{self.label}: no server at {self.url} (is it running?)", "not_running")
+                if isinstance(e.reason, TimeoutError):
+                    raise EngineError(f"{self.label} did not answer in time", "timeout")
                 raise EngineError(f"{self.label} not reachable ({e.reason})", "network")
+            except TimeoutError:                           # a read timeout comes unwrapped, not as URLError (measured)
+                raise EngineError(f"{self.label} did not answer in time", "timeout")
             except (KeyError, IndexError, ValueError) as e:
                 raise EngineError(f"{self.label}: unexpected answer ({e})", "http")
         raise EngineError(f"{self.label} limit reached", "limit")
 
+    @engine_errors
     def translate(self, src, tgt, items, before=(), after=()):
         schema = {"type": "object", "additionalProperties": False, "required": ["s"], "properties": {"s": {
             "type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["id", "t"],
@@ -197,19 +232,21 @@ class Claude:
     def _start(self):
         flags = (f'-p --input-format stream-json --output-format stream-json --verbose --tools "" '
                  f'--no-session-persistence --model {self.model}')
+        # the same lookup as the status check: on this Mac cli_path, over SSH the remote PATH with its usual places
         if self.host:
-            cmd = ["/usr/bin/ssh", "-o", "BatchMode=yes", "-o", "ClearAllForwardings=yes", "-o", "ConnectTimeout=10",
-                   self.host, f'cd "$(mktemp -d)" && env -u ANTHROPIC_API_KEY ~/.local/bin/claude {flags}']
+            cmd = SSH + [self.host, f'cd "$(mktemp -d)" && {REMOTE_PATH}; env -u ANTHROPIC_API_KEY claude {flags}']
             env, cwd = None, None
         else:
-            claude = os.environ.get("OKUMA_CLAUDE_PATH", os.path.expanduser("~/.local/bin/claude"))
-            if not os.access(claude, os.X_OK):
-                raise EngineError(f"claude not found ({claude})")
+            claude = cli_path("claude")
+            if not claude:
+                raise EngineError("claude not found (install Claude Code)", "missing")
             # An API key in the environment takes precedence over the subscription: removed on purpose
             env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}
             cwd = tempfile.mkdtemp(prefix="okuma-claude-")
             cmd = ["/bin/sh", "-c", f'exec "{claude}" {flags}']
-        self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        # stderr into a file: an unread pipe fills up and blocks claude
+        self.err = tempfile.TemporaryFile(mode="w+")
+        self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.err,
                                      text=True, bufsize=1, env=env, cwd=cwd)
         self.lines = queue.Queue()
 
@@ -249,10 +286,12 @@ class Claude:
 
     def _stderr(self):
         try:
-            return (self.proc.stderr.read() or "")[-300:].strip()
+            self.err.seek(0)
+            return (self.err.read() or "")[-300:].strip()
         except Exception:
             return ""
 
+    @engine_errors
     def translate(self, src, tgt, items, before=(), after=()):
         if self.lang_pair != (src, tgt):
             head = instructions(src, tgt) + ("\nNew target language from now on." if self.lang_pair else "")
@@ -285,6 +324,7 @@ class Apple:
     def __init__(self, helper=None):
         self.helper = helper or os.path.join(HERE, "bin", "apple-text")
 
+    @engine_errors
     def translate(self, src, tgt, items, before=(), after=()):
         if not os.access(self.helper, os.X_OK):
             raise EngineError(f"Apple helper missing ({self.helper})")
@@ -474,6 +514,7 @@ class Codex:
             raise EngineError("Codex: " + detail, "login" if state == "login" else ("missing" if state == "missing" else "error"))
         return reply
 
+    @engine_errors
     def translate(self, src, tgt, items, before=(), after=()):
         if self.lang_pair != (src, tgt):
             head = instructions(src, tgt) + ("\nNew target language from now on." if self.lang_pair else "")
@@ -502,6 +543,7 @@ class Mock:
     def __init__(self):
         self.calls = 0
 
+    @engine_errors
     def translate(self, src, tgt, items, before=(), after=()):
         self.calls += 1
         time.sleep(float(os.environ.get("OKUMA_MOCK_DELAY", "0")))   # tests of the Stop button

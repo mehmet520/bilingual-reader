@@ -15,13 +15,13 @@
 # The shortcuts are the app's own Services (Info.plist NSServices, src/app/Services.swift): ⌃⌥⇧R file, ⌃⌥⇧T selected
 # text, ⌃⌥⌘R window. The app writes its default keys on first launch. The Automator workflows of the first version
 # (Okuma-Dosyasi*.workflow) are removed here when found: a key bound to two services reaches only one.
-set -u
+set -euo pipefail
 K="$(cd "$(dirname "$0")" && pwd)"; DEST="/Applications/Bilingual-Reader.app"; OLD="$HOME/Applications/Bilingual-Reader.app"
 ADHOC=0; [ "${1:-}" = "--adhoc" ] && { ADHOC=1; shift; }
 LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 ok() { echo "  ✓ $*"; }; err() { echo "  ✗ $*"; }
 pbs_remove() {   # removes NSServicesStatus entries whose name contains one of the arguments
-  "$HOME/Agent-Works/00_Ortak/python3" - "$@" <<'PY'
+  /usr/bin/python3 - "$@" <<'PY'
 import plistlib, subprocess, sys
 raw = subprocess.run(["/usr/bin/defaults", "export", "pbs", "-"], capture_output=True).stdout
 prefs = plistlib.loads(raw) if raw.strip() else {}
@@ -40,18 +40,23 @@ old_workflows() {
   done
   n=$(pbs_remove "(null) - Okuma dosyası yap - runWorkflowAsService" "(null) - Seçili metinden okuma dosyası yap - runWorkflowAsService")
   [ "$n" != 0 ] && ok "old shortcut entries removed: $n"
+  return 0
 }
 
 if [ "${1:-}" = "--uninstall" ]; then
-  [ -d "$DEST" ] && /usr/bin/trash "$DEST" && ok "app to the Trash: $DEST"
-  ok "shortcut entries removed: $(pbs_remove "io.github.mehmet520.bilingual-reader - " "com.myilm.okumadosyasi - ")"
-  old_workflows
-  /System/Library/CoreServices/pbs -flush; /System/Library/CoreServices/pbs -update
-  exit 0
+  rc=0
+  if [ -d "$DEST" ]; then /usr/bin/trash "$DEST" && ok "app to the Trash: $DEST" || { err "could not move $DEST to the Trash"; rc=1; }; fi
+  n=$(pbs_remove "io.github.mehmet520.bilingual-reader - " "com.myilm.okumadosyasi - ") && ok "shortcut entries removed: $n" || { err "shortcut entries not removed"; rc=1; }
+  old_workflows || rc=1
+  /System/Library/CoreServices/pbs -flush; /System/Library/CoreServices/pbs -update || { err "pbs -update failed"; rc=1; }
+  exit $rc
 fi
 
 if [ -n "${1:-}" ]; then SRC="$1"; BUILT=""                     # an app built elsewhere
-else SRC="$(bash "$K/build_app.sh" | tail -1)"; BUILT="$(dirname "$SRC")"; fi
+else
+  SYNC=(); [ -d "$HOME/.agent-skills/bilingual-reader/scripts" ] && SYNC=(--sync-vendor)   # the development Mac: vendor/ fresh
+  SRC="$(bash "$K/build_app.sh" ${SYNC[@]+"${SYNC[@]}"} | tail -1)"; BUILT="$(dirname "$SRC")"
+fi
 [ -x "$SRC/Contents/MacOS/Bilingual-Reader" ] || { err "no built app ($SRC)"; exit 1; }
 ID="${BR_SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/^ *[0-9]*) [0-9A-F]* "\(.*\)"$/\1/p' | head -1)}"
 if [ $ADHOC = 0 ] && [ -n "$ID" ]; then
@@ -59,18 +64,22 @@ if [ $ADHOC = 0 ] && [ -n "$ID" ]; then
   else
     err "signing with \"$ID\" needs the login keychain ($(tail -1 /tmp/br-sign.err)); the installed app stays. Run in Terminal:"
     echo "    bash \"$K/install.sh\""
-    [ -n "$BUILT" ] && { "$LSREG" -u "$SRC" 2>/dev/null; /usr/bin/trash "$BUILT"; }
+    [ -n "$BUILT" ] && { "$LSREG" -u "$SRC" 2>/dev/null || true; /usr/bin/trash "$BUILT"; }
     exit 4
   fi
 else ok "signed ad hoc: give Device Control and Data Access again after this install"; fi
 # the first versions lived in ~/Applications: that copy goes, so Launch Services and Services know only /Applications
-if [ -d "$OLD" ]; then "$LSREG" -u "$OLD" 2>/dev/null; /usr/bin/trash "$OLD" && ok "old copy to the Trash: $OLD"; fi
+if [ -d "$OLD" ]; then "$LSREG" -u "$OLD" 2>/dev/null || true; /usr/bin/trash "$OLD" && ok "old copy to the Trash: $OLD"; fi
+# the new copy first, checked; only then the old one goes (a failed copy leaves the installed app as it was)
+NEW="$DEST.new"; [ -e "$NEW" ] && /usr/bin/trash "$NEW"
+/usr/bin/ditto "$SRC" "$NEW"
+/usr/bin/codesign --verify --deep --strict "$NEW" || { err "the copy in $NEW does not verify; the installed app stays"; /usr/bin/trash "$NEW"; exit 1; }
 [ -d "$DEST" ] && /usr/bin/trash "$DEST"
-/usr/bin/ditto "$SRC" "$DEST" && ok "installed: $DEST"
-"$LSREG" -f "$DEST"
+mv "$NEW" "$DEST" && ok "installed: $DEST"
+"$LSREG" -f "$DEST" || true
 old_workflows
 /System/Library/CoreServices/pbs -flush; /System/Library/CoreServices/pbs -update
-/System/Library/CoreServices/pbs -dump 2>/dev/null | grep -c "NSBundlePath = \"$DEST\"" | sed 's/^/  ✓ services registered: /'
+/System/Library/CoreServices/pbs -dump 2>/dev/null | grep -c "NSBundlePath = \"$DEST\"" | sed 's/^/  ✓ services registered: /' || true
 # the temporary build goes; Launch Services forgets it, so Spotlight lists only /Applications
-if [ -n "$BUILT" ]; then "$LSREG" -u "$SRC" 2>/dev/null; /usr/bin/trash "$BUILT" && ok "temporary build to the Trash"; fi
+if [ -n "$BUILT" ]; then "$LSREG" -u "$SRC" 2>/dev/null || true; /usr/bin/trash "$BUILT" && ok "temporary build to the Trash"; fi
 echo "Open the app once: it writes the default keys (⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T, ⌃ ⌥ ⌘ R) and shows the Components sheet."

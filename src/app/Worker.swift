@@ -2,6 +2,8 @@
 import AppKit
 
 struct LangProgress: Identifiable { let id: String; var done = 0; var total = 0; var engine = "" }
+struct FileResult: Identifiable { let id = UUID(); let html: String; let folder: String }
+struct FileError: Identifiable { let id = UUID(); let source: String; let detail: String }
 
 enum Phase: Equatable { case idle, running, done, failed, stopped }
 
@@ -22,12 +24,20 @@ final class Worker: ObservableObject {
   @Published var punctTotal = 0
   @Published var punctSkipped = false          // YouTube had already punctuated the captions
   @Published var missing: [String] = []         // components the job did not find ("missing" events); the window asks
-  var onFinish: ((Worker) -> Void)?             // called once when the job has ended (done or failed): notification
+  @Published var results: [FileResult] = []    // every reading file the job made (file_done events)
+  @Published var fileErrors: [FileError] = []   // every source that failed (file_error events)
+  /// Called exactly once when the job has ended, whatever the end: done, failed, stopped or a worker that never started
+  var onFinish: ((Worker) -> Void)?
   private var proc: Process?
   private var buffer = Data()
+  private var runID = UUID()                    // the process callbacks belong to this run; a late one of an old run is ignored
+  private var ended = true
+  private var stopRequested = false
+  private var finished: (ok: Int, failed: Int)?
 
   func start(python: String, arguments: [String], targets: [String]) {
-    phase = .running; stage = ""; step = ""; steps = []; missing = []; punctDone = 0; punctTotal = 0; punctSkipped = false; warnings = []; error = ""; resultHTML = ""; resultFolder = ""; report = [:]
+    phase = .running; stage = ""; step = ""; steps = []; missing = []; results = []; fileErrors = []
+    ended = false; stopRequested = false; finished = nil; seconds = 0; runID = UUID(); let id = runID; punctDone = 0; punctTotal = 0; punctSkipped = false; warnings = []; error = ""; resultHTML = ""; resultFolder = ""; report = [:]
     langOrder = targets; langs = Dictionary(uniqueKeysWithValues: targets.map { ($0, LangProgress(id: $0)) })
     buffer = Data()
     let p = Process()
@@ -39,37 +49,65 @@ final class Worker: ObservableObject {
     env["OKUMA_SESSIZ"] = "1"                     // the window reports; no notification, no Finder window
     env["OKUMA_T0"] = String(Date().timeIntervalSince1970)   // the job log's step times start here
     p.environment = env
-    let out = Pipe(); p.standardOutput = out; p.standardError = Pipe()
+    let out = Pipe(); p.standardOutput = out
+    // stderr into the log folder, never into an unread pipe (a full pipe would block the worker)
+    p.standardError = Worker.stderrFile()
     out.fileHandleForReading.readabilityHandler = { [weak self] h in
       let d = h.availableData
       if d.isEmpty { return }
-      DispatchQueue.main.async { self?.consume(d) }
+      DispatchQueue.main.async { guard let self, self.runID == id else { return }; self.consume(d) }
     }
     p.terminationHandler = { [weak self] pr in
       out.fileHandleForReading.readabilityHandler = nil
-      // the last lines may still be in the pipe (OrtakPencere tuzagi): read them before finishing
+      // the last lines may still be in the pipe: read them before finishing
       let rest = out.fileHandleForReading.readDataToEndOfFile()
       DispatchQueue.main.async {
-        guard let self else { return }
+        guard let self, self.runID == id else { return }   // a late end of an older job changes nothing
         if !rest.isEmpty { self.consume(rest) }
         self.consume(Data("\n".utf8))
-        if self.phase == .running {
-          if pr.terminationStatus == 0 && !self.resultHTML.isEmpty { self.phase = .done }
-          else { self.phase = .failed; if self.error.isEmpty { self.error = L("The worker stopped without a result.") } }
-        }
         self.proc = nil
-        if self.phase == .done || self.phase == .failed { self.onFinish?(self) }
+        self.finish(exitCode: pr.terminationStatus)
       }
     }
-    do { try p.run(); proc = p } catch { phase = .failed; self.error = error.localizedDescription }
+    do { try p.run(); proc = p } catch {
+      self.error = error.localizedDescription
+      finish(exitCode: -1)
+    }
+  }
+
+  /// The one place that decides how a job ended and tells onFinish, once: stopped by the user; done when at least one
+  /// reading file was made (the "finished" event or the files themselves; failed sources are listed); else failed.
+  private func finish(exitCode: Int32) {
+    guard !ended else { return }
+    ended = true
+    if stopRequested { phase = .stopped }
+    else if !results.isEmpty && (finished?.ok ?? results.count) > 0 {
+      phase = .done
+      for f in fileErrors { warnings.append(LF("%@: %@", (f.source as NSString).lastPathComponent, f.detail)) }
+    } else {
+      phase = .failed
+      if error.isEmpty { error = fileErrors.first?.detail ?? L("The worker stopped without a result.") }
+    }
+    onFinish?(self)
+  }
+
+  /// The worker's stderr: ~/Library/Logs/<bundle id>/worker-stderr.log, else nowhere
+  static func stderrFile() -> FileHandle {
+    let dir = NSHomeDirectory() + "/Library/Logs/" + AppPaths.appID, path = dir + "/worker-stderr.log"
+    try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+    if !FileManager.default.fileExists(atPath: path) { FileManager.default.createFile(atPath: path, contents: nil) }
+    guard let h = FileHandle(forWritingAtPath: path) else { return FileHandle.nullDevice }
+    h.seekToEndOfFile()
+    return h
   }
 
   /// Stops the whole process group (worker, claude/ssh, build_reader). The worker removes its temporary files.
   func stop() {
     guard let p = proc, p.isRunning else { return }
+    stopRequested = true
     kill(-p.processIdentifier, SIGTERM)
     p.terminate()
-    phase = .stopped
+    phase = .stopped                              // onFinish follows when the process has ended
   }
 
   private func consume(_ d: Data) {
@@ -104,21 +142,29 @@ final class Worker: ObservableObject {
         warnings.append(LF("Punctuation: %@ failed (%@); trying the next model.", e["engine"] as? String ?? "", e["detail"] as? String ?? ""))
       case "punctuation_skipped":
         warnings.append(L("Punctuation could not be fixed; the captions are used as they are."))
+      case "audio_skipped":
+        let ls = (e["langs"] as? [String] ?? []).map { langName($0) }.joined(separator: ", ")
+        warnings.append(LF("No recorded audio for %@; the page reads it with the browser's voice.", ls))
       case "engine_failed":
         warnings.append(LF("%@: %@ failed (%@); the next engine took over.", lang, e["engine"] as? String ?? "", e["detail"] as? String ?? ""))
       default:
         warnings.append(e["detail"] as? String ?? "\(e)")
       }
-    case "summary":
-      resultHTML = e["html"] as? String ?? ""; resultFolder = e["folder"] as? String ?? ""
-      seconds = e["seconds"] as? Double ?? 0; report = e["report"] as? [String: Any] ?? [:]
-      phase = .done
-    case "error":
-      error = e["detail"] as? String ?? ""; phase = .failed
+    case "file_done":                             // one source made; the job may go on with the next
+      let html = e["html"] as? String ?? "", folder = e["folder"] as? String ?? ""
+      results.append(FileResult(html: html, folder: folder))
+      if resultHTML.isEmpty { resultHTML = html; resultFolder = folder }
+      seconds += e["seconds"] as? Double ?? 0; report = e["report"] as? [String: Any] ?? report
+    case "file_error", "error":
+      let d = e["detail"] as? String ?? ""
+      fileErrors.append(FileError(source: e["source"] as? String ?? "", detail: d))
+      if error.isEmpty { error = d }
+    case "finished":
+      finished = (e["ok"] as? Int ?? 0, e["failed"] as? Int ?? 0)
     case "missing":
       if let c = e["component"] as? String, !missing.contains(c) { missing.append(c) }
     case "stopped":
-      phase = .stopped
+      stopRequested = true
     default: break
     }
   }

@@ -71,7 +71,7 @@ struct MainView: View {
     }
     .onAppear {
       AppDelegate.openMain = { openWindow(id: "main") }
-      w.onFinish = { w in if !NSApp.isActive { Notifier.shared.post(w) } }   // a job in the window: a banner when you are elsewhere
+      w.onFinish = { w in if !NSApp.isActive && w.phase != .stopped { Notifier.shared.post(w) } }   // a job in the window: a banner when you are elsewhere
       Components.shared.refresh()
       if !m.store.componentsShown && !Components.shared.frozen {      // first launch: show what is there and what is missing
         m.store.componentsShown = true; m.store.save(); firstLaunch = true
@@ -125,6 +125,9 @@ struct FormView: View {
               Divider()
               ForEach(allLangs, id: \.self) { Text(langName($0)).tag($0) }
             }.labelsHidden().fixedSize()
+            if m.detected.isEmpty && m.kind == .file && m.hasInput {
+              Text(L("Found while reading the file")).font(.callout).foregroundStyle(.secondary)   // a scan: the worker reads it
+            }
             if !m.detected.isEmpty {
               Text(m.manualLang == "auto" ? LF("Detected: %@", langName(m.detected)) : LF("Detected: %@, not used", langName(m.detected)))
                 .font(.callout).foregroundStyle(.secondary)
@@ -387,7 +390,7 @@ struct EngineNote: View {
     let missingApple = m.targets.filter { m.appleReady[$0] == false }
     VStack(alignment: .leading, spacing: 4) {
       if m.targets.isEmpty {
-        Note(L("No target language: a reading page of the source text only; nothing is translated or sent."))
+        Note(L("No target language: a reading page of the source text only; nothing is translated."))
       } else {
       switch m.engine {
       case "openai":
@@ -517,6 +520,7 @@ struct ResultPane: View {
       case .done:
         Label(L("Reading file ready"), systemImage: "checkmark.circle.fill").font(.title3.weight(.semibold)).foregroundStyle(.green)
         Text((w.resultHTML as NSString).lastPathComponent).fontWeight(.medium)
+        if w.results.count > 1 { ResultList(w: w) }   // several sources: every reading file, each opens on a click
         Text(w.resultFolder).font(.system(size: 11)).foregroundStyle(Color.brown).textSelection(.enabled)
         Text(LF("%.0f s", w.seconds)).foregroundStyle(.secondary)
         ForEach(w.warnings, id: \.self) { Warn($0) }
@@ -560,4 +564,21 @@ struct InfoView: View {
 extension View {
   /// Grid cell content that keeps its natural width and sits on the left.
   func leadingCell() -> some View { frame(maxWidth: .infinity, alignment: .leading) }
+}
+
+
+/// Every reading file of a job with several sources (window and panel): the name opens the file
+struct ResultList: View {
+  @ObservedObject var w: Worker
+  var body: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      ForEach(w.results) { r in
+        Button((r.html as NSString).lastPathComponent) { NSWorkspace.shared.open(URL(fileURLWithPath: r.html)) }
+          .buttonStyle(.link).font(.callout).help(r.html)
+      }
+      ForEach(w.fileErrors) { e in
+        Label(LF("%@: %@", (e.source as NSString).lastPathComponent, e.detail), systemImage: "xmark.circle").foregroundStyle(.orange).font(.callout)
+      }
+    }
+  }
 }

@@ -1,21 +1,54 @@
 // worker_test.swift - runs the real worker through Worker.swift with the mock engine and checks the final state.
+// Modes: (none) one job; stop; stop-next (Stop, then a new job runs); multi (two sources, one fails); runfail (no python)
 import Foundation
-let a = CommandLine.arguments            // <python> <script> <input.md> <out dir> [stop]
-let w = Worker()
+let a = CommandLine.arguments            // <python> <script> <input.md> <out dir> [mode]
+let mode = a.count > 5 ? a[5] : ""
 setenv("OKUMA_CACHE", "off", 1)
-w.start(python: a[1], arguments: [a[2], a[3], "--hedef", a[4], "--langs", "tr,en", "--engine", "mock", "--fallback", "none"],
-        targets: ["tr", "en"])
-if a.count > 5 && a[5] == "stop" {
+var ends = 0                              // onFinish calls: exactly one per job
+func job(_ w: Worker, inputs: [String], out: String, python: String = a[1]) {
+  w.onFinish = { _ in ends += 1 }
+  w.start(python: python, arguments: [a[2]] + inputs + ["--hedef", out, "--langs", "tr,en", "--engine", "mock", "--fallback", "none"],
+          targets: ["tr", "en"])
+}
+func waitEnd(_ w: Worker, _ s: Double = 120) {
+  let end = Date(timeIntervalSinceNow: s)
+  while (w.phase == .running || ends == 0) && Date() < end { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2)) }
+  RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.5))
+}
+let w = Worker()
+switch mode {
+case "stop", "stop-next":
+  job(w, inputs: [a[3]], out: a[4])
   RunLoop.main.run(until: Date(timeIntervalSinceNow: 2.0))
   w.stop()
-  RunLoop.main.run(until: Date(timeIntervalSinceNow: 3.0))
+  let until = Date(timeIntervalSinceNow: 10)
+  while ends == 0 && Date() < until { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2)) }
   let left = (try? FileManager.default.contentsOfDirectory(atPath: a[4])) ?? []
-  print("phase=\(w.phase) left=\(left)")
-  exit(w.phase == .stopped && left.isEmpty ? 0 : 1)
+  if mode == "stop" {
+    print("phase=\(w.phase) left=\(left) ends=\(ends)")
+    exit(w.phase == .stopped && left.isEmpty && ends == 1 ? 0 : 1)
+  }
+  // the next job on the same Worker: its result is its own, the stopped job's late end changes nothing
+  setenv("OKUMA_MOCK_DELAY", "0", 1)
+  ends = 0
+  job(w, inputs: [a[3]], out: a[4] + "-next")
+  waitEnd(w)
+  print("phase=\(w.phase) ends=\(ends) html=\(w.resultHTML.isEmpty ? "-" : (w.resultHTML as NSString).lastPathComponent)")
+  exit(w.phase == .done && ends == 1 && !w.resultHTML.isEmpty ? 0 : 1)
+case "multi":
+  job(w, inputs: [a[3], a[3] + "-missing.md"], out: a[4])
+  waitEnd(w)
+  print("phase=\(w.phase) ends=\(ends) results=\(w.results.count) errors=\(w.fileErrors.count) warnings=\(w.warnings.count)")
+  exit(w.phase == .done && ends == 1 && w.results.count == 1 && w.fileErrors.count == 1 && !w.warnings.isEmpty ? 0 : 1)
+case "runfail":
+  job(w, inputs: [a[3]], out: a[4], python: "/nonexistent/python3")
+  RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.5))
+  print("phase=\(w.phase) ends=\(ends) error=\(w.error.prefix(40))")
+  exit(w.phase == .failed && ends == 1 && !w.error.isEmpty ? 0 : 1)
+default:
+  job(w, inputs: [a[3]], out: a[4])
+  waitEnd(w)
+  let tr = w.langs["tr"]
+  print("phase=\(w.phase) html=\(w.resultHTML.isEmpty ? "-" : (w.resultHTML as NSString).lastPathComponent) tr=\(tr?.done ?? -1)/\(tr?.total ?? -1) warnings=\(w.warnings.count) ends=\(ends)")
+  exit(w.phase == .done && !w.resultHTML.isEmpty && tr?.done == tr?.total && ends == 1 ? 0 : 1)
 }
-let end = Date(timeIntervalSinceNow: 120)
-while (w.phase == .running) && Date() < end { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2)) }
-RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.5))
-let tr = w.langs["tr"]
-print("phase=\(w.phase) html=\(w.resultHTML.isEmpty ? "-" : (w.resultHTML as NSString).lastPathComponent) tr=\(tr?.done ?? -1)/\(tr?.total ?? -1) warnings=\(w.warnings.count)")
-exit(w.phase == .done && !w.resultHTML.isEmpty && tr?.done == tr?.total ? 0 : 1)

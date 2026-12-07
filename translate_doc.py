@@ -220,7 +220,7 @@ def translate_items(items, src, tgt, engines, cache, emit, label, detected=None)
             done[it["id"]], by[it["id"]] = it["t"], "kept"
             continue
         own[it["id"]] = lang or src
-        k = Cache.key(first.name, getattr(first, "model", ""), own[it["id"]], tgt, it["t"])
+        k = Cache.key(getattr(first, "cache_name", first.name), getattr(first, "model", ""), own[it["id"]], tgt, it["t"])
         v = cache.get(k)
         if v is not None:
             done[it["id"]], by[it["id"]] = v, first.name + " (cache)"
@@ -258,7 +258,7 @@ def translate_items(items, src, tgt, engines, cache, emit, label, detected=None)
                         else:
                             done[it["id"]] = got[it["id"]].strip().replace("\n", " ")
                             by[it["id"]] = eng.name
-                            cache.put(Cache.key(eng.name, model, s, tgt, it["t"]), done[it["id"]], eng.name)
+                            cache.put(Cache.key(getattr(eng, "cache_name", eng.name), model, s, tgt, it["t"]), done[it["id"]], eng.name)
                     emit({"event": "progress", "stage": "translate", "lang": tgt, "done": len(done), "total": total,
                           "engine": eng.name})
             pending = [it for it in bad if own[it["id"]] not in failed]

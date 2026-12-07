@@ -851,6 +851,10 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
         emit({"event": "progress", "stage": "audio" if "--audio" in cmd else "page"})   # build_reader records the audio first
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=3600, env=env)
         html_path = os.path.join(od, name + ".html")
+        rep = next((json.loads(l[13:]) for l in (r.stdout or "").splitlines() if l.startswith("AUDIO_REPORT ")), None)
+        if rep and rep.get("skipped"):                 # recorded audio asked for but not made for these languages
+            emit({"event": "warning", "code": "audio_skipped", "langs": rep["skipped"], "recorded": rep.get("recorded", []),
+                  "detail": _("No recorded audio for: %s (the page reads them with the browser's voice).") % ", ".join(rep["skipped"])})
         if r.returncode != 0 or not os.path.isfile(html_path):
             lines = (r.stderr or r.stdout or _("error")).strip().splitlines()
             raise RuntimeError("build_reader.py: " + (lines[-1] if lines else _("error"))[:200])
@@ -1061,7 +1065,7 @@ def main(argv):
             log("done", k, r["html"], r["dil"], "%s blocks" % r["blok"], "%s OCR pages" % r["ocr_sayfa"], "%.1f s" % r["sure"],
                 steps(time.time()))
             if events:
-                emit({"event": "summary", "html": r["html"], "folder": r["klasor"], "langs": r["diller"],
+                emit({"event": "file_done", "source": k, "html": r["html"], "folder": r["klasor"], "langs": r["diller"],
                       "punctuation": r.get("noktalama"),
                       "seconds": r["sure"], "report": r["ceviri"]})
             else:
@@ -1077,10 +1081,12 @@ def main(argv):
             for c in getattr(e, "components", []):
                 emit({"event": "missing", "component": c})
             if events:
-                emit({"event": "error", "source": k, "detail": str(e)})
+                emit({"event": "file_error", "source": k, "detail": str(e)})
             else:
                 print(json.dumps({"kaynak": k, "hata": str(e)}, ensure_ascii=False) if as_json else _("ERROR %s: %s") % (k, e))
             notify("%s: %s" % (os.path.basename(k), e), _("%s: failed") % _("Make reading file"))
+    # the job's one end: the app takes its final state from this (or from the exit code), not from a file's event
+    emit({"event": "finished", "ok": len(done), "failed": len(failed)})
     if done and not QUIET:
         if len(done) == 1:
             r = done[0]

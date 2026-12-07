@@ -4,8 +4,8 @@
 # Usage: python3 fetch_youtube.py <youtube link> [--lang tr] [--dest FOLDER]   (default: a temporary folder, printed)
 # yt-dlp: first this Python's module, then the program on the PATH (Mac: Homebrew); without both the script installs it
 # into a temporary folder (pip --target). In a cloud container "pip install --user" was not visible to the next command.
-# A proxy in a cloud container can fail the certificate check (CERTIFICATE_VERIFY_FAILED): then the call is repeated
-# with --no-check-certificates, which later calls use at once.
+# The certificate check stays on. Only READER_INSECURE_TLS=1 (an agent behind a proxy that breaks TLS; the app never
+# sets it) runs yt-dlp with --no-check-certificates.
 import argparse, importlib.util, json, os, pathlib, shutil, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -38,8 +38,7 @@ def ytdlp_bul():
                 sys.exit(msg("yt-dlp could not be installed; ask the user for the text (SKILL.md):\n%s") % r.stderr[-800:])
         KOMUT = [sys.executable, "-m", "yt_dlp"]
         ORTAM = {**os.environ, "PYTHONPATH": str(hedef)}
-    # With a proxy (cloud) the certificate check is skipped from the start; otherwise after the first error
-    if any(os.environ.get(k) for k in ("HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy")):
+    if os.environ.get("READER_INSECURE_TLS") == "1" and not SERTIFIKASIZ:
         SERTIFIKASIZ.append("--no-check-certificates")
 
 
@@ -47,10 +46,6 @@ def ytdlp(*args):
     """Runs yt-dlp and returns its output. Uses the module, not the PATH (in the cloud pip installs the program outside it)."""
     ytdlp_bul()
     r = subprocess.run(KOMUT + SERTIFIKASIZ + list(args), capture_output=True, text=True, env=ORTAM)
-    if r.returncode and "CERTIFICATE_VERIFY_FAILED" in r.stderr and not SERTIFIKASIZ:
-        print(msg("Certificate could not be verified (proxy); retrying with --no-check-certificates."), file=sys.stderr)
-        SERTIFIKASIZ.append("--no-check-certificates")
-        r = subprocess.run(KOMUT + SERTIFIKASIZ + list(args), capture_output=True, text=True, env=ORTAM)
     if r.returncode:
         sys.exit(msg("yt-dlp failed (%s):\n%s") % (r.returncode, r.stderr[-1500:]))
     return r.stdout

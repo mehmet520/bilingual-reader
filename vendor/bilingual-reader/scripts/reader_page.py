@@ -42,12 +42,30 @@ def _italic(s):
     return "".join(x if i % 2 else ITALIC[1].sub(r"<em>\1</em>", ITALIC[0].sub(r"<em>\1</em>", x)) for i, x in enumerate(parts))
 
 
+def _href(url):
+    """A link target for an href attribute, or None: http, https, mailto, #anchor and relative paths only (a
+    javascript: link would run in the reading page); quotes are escaped, so the URL can't end the attribute
+    ([l](https://x.invalid/"onpointerenter="alert(1)) put an event handler into the page)."""
+    u = html.unescape(url).strip()
+    scheme = re.match(r"^([a-zA-Z][a-zA-Z0-9+.-]*):", u)
+    if scheme and scheme.group(1).lower() not in ("http", "https", "mailto"):
+        return None
+    return html.escape(u, quote=True)
+
+
+def _link(label, url, image=False):
+    h = _href(url)
+    if h is None:                                    # not a safe target: plain text
+        return label if not image else url
+    return f'<a href="{h}" target="_blank" rel="noopener">{label}</a>'
+
+
 def inline(s):
     s = glosses(html.escape(s, quote=False))
     s = re.sub(r"`([^`]+)`", r"<code>\1</code>", s)
     s = re.sub(r"\*\*\s*(.+?)\s*\*\*", r"<strong>\1</strong>", s)
-    s = re.sub(r"\[görsel: (\S+)\]", r'<a href="\1" target="_blank" rel="noopener">[image]</a>', s)
-    s = re.sub(r"\[([^\]]+)\]\((\S+?)\)", r'<a href="\2" target="_blank" rel="noopener">\1</a>', s)
+    s = re.sub(r"\[görsel: (\S+)\]", lambda m: _link("[image]", m.group(1), image=True), s)
+    s = re.sub(r"\[([^\]]+)\]\((\S+?)\)", lambda m: _link(m.group(1), m.group(2)), s)
     # Line break (blocks_of: a line ending with "\"); a space stays so the browser's sentence splitter sees separate lines
     s = re.sub("[\u2460-\u2473]", lambda m: f'<span class="cn" data-n="{ord(m.group()) - 0x245F}">{m.group()}</span>', s)
     return _italic(s).replace("\n", " <br>")
