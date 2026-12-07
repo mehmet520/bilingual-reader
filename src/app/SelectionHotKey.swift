@@ -110,7 +110,11 @@ final class SelectionHotKey: ObservableObject {
     if !show { if let item { NSStatusBar.system.removeStatusItem(item) }; item = nil; return }
     guard item == nil else { return }
     let i = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-    i.button?.image = NSImage(systemSymbolName: "text.book.closed", accessibilityDescription: "Bilingual Reader")
+    // An open book with lines on both pages (make_menubar_icon.swift); a template image: macOS tints it for the light and
+    // the dark menu bar
+    let img = NSImage(named: "MenuBarIcon") ?? NSImage(systemSymbolName: "book", accessibilityDescription: nil)
+    img?.isTemplate = true; img?.size = NSSize(width: 18, height: 18); img?.accessibilityDescription = "Bilingual Reader"
+    i.button?.image = img
     let m = NSMenu()
     m.addItem(withTitle: L("Make Reading File from Selected Text (⌃ ⌥ ⇧ T)"), action: #selector(menuPress), keyEquivalent: "").target = self
     m.addItem(withTitle: L("Open Bilingual Reader"), action: #selector(menuOpen), keyEquivalent: "").target = self

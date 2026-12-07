@@ -276,7 +276,7 @@ top of `test_all.sh` points to the development setup; set `OKUMA_PYTHON` to anot
 | `apple_text.swift` | `bin/apple-text`: Apple's language detection, sentence splitting, translation, voices |
 | `src/app/` | the SwiftUI app: window, settings, components, services, worker connection; `Resources/` holds the interface texts and the icon |
 | `build_app.sh`, `install.sh` | build the app; install it into `/Applications` |
-| `make_icon.py`, `assets/` | the app icon and the screenshots |
+| `make_icon.py`, `make_menubar_icon.swift`, `assets/` | the app icon, the menu-bar icon (`swift make_menubar_icon.swift src/app/Resources`) and the screenshots |
 | `vendor/` | the reading-page builder (bilingual-reader skill, without the Shaikh Hamdullah Mushaf font), the OCR tool's source and the shared build scripts (`bundle_python.sh`, `make_dmg.sh`) |
 | `scripts/make_release.sh` | a release: `dist/Bilingual-Reader-<version>.dmg` and its `.sha256` |
 | `downloads.json` | the publisher's link of the optional Arabic font (Components > Get font…) |

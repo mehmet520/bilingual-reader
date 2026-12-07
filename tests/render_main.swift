@@ -135,6 +135,32 @@ for dark in [false, true] { shot(JobPanelView(j: jp), "18-panel-error", dark: da
 w.phase = .idle; m.kind = .text; m.files = []; m.typed = "Eine neue Sprache lernen. Wer eine neue Sprache lernt, braucht vor allem Geduld."
 m.targets = ["tr"]; m.audio = "none"; m.engine = "openai"; m.analyse(); m.useForShortcuts()
 for dark in [false, true] { shot(MainView(m: m, w: w), "19-form-defaults-saved", dark: dark, size: NSSize(width: 720, height: 760)) }
+// The menu-bar icon as macOS tints it: a template image on a light and a dark menu-bar strip, and 4× enlarged
+if let icon = NSImage(named: "MenuBarIcon") {
+  icon.isTemplate = true
+  struct Strip: View {
+    let icon: NSImage
+    var body: some View {
+      VStack(spacing: 0) {
+        ForEach([false, true], id: \.self) { dark in
+          HStack(spacing: 14) {
+            ForEach(["wifi", "battery.100percent"], id: \.self) { Image(systemName: $0) }
+            Image(nsImage: icon).renderingMode(.template)
+            ForEach(["magnifyingglass", "switch.2"], id: \.self) { Image(systemName: $0) }
+            Text("Mon 7. Dec 16:10")
+          }
+          .foregroundStyle(dark ? Color.white : Color.black).padding(.horizontal, 12).frame(height: 24)
+          .frame(maxWidth: .infinity, alignment: .leading).background(dark ? Color(white: 0.13) : Color(white: 0.96))
+        }
+        HStack(spacing: 12) {
+          Image(nsImage: icon).renderingMode(.template).resizable().frame(width: 72, height: 72).foregroundStyle(.black).padding(4).background(.white)
+          Image(nsImage: icon).renderingMode(.template).resizable().frame(width: 72, height: 72).foregroundStyle(.white).padding(4).background(.black)
+        }.padding(12)
+      }
+    }
+  }
+  shot(Strip(icon: icon), "20-menu-bar-icon", dark: false, size: NSSize(width: 320, height: 150))
+}
 UserDefaults.standard.set("general", forKey: "settingsTab")
 print("ok \(outDir)")
 exit(0)

@@ -23,6 +23,7 @@ mkdir -p "$T/Contents/MacOS" "$T/Contents/Resources"
 /usr/bin/swiftc -O -parse-as-library -target arm64-apple-macos26.0 -sdk "$SDK" -o "$T/Contents/MacOS/Bilingual-Reader" "$SRC"/*.swift
 for l in "$SRC"/Resources/*.lproj; do cp -R "$l" "$T/Contents/Resources/"; done
 [ -f "$SRC/Resources/AppIcon.icns" ] && cp "$SRC/Resources/AppIcon.icns" "$T/Contents/Resources/"
+cp "$SRC"/Resources/MenuBarIcon*.png "$T/Contents/Resources/"     # the menu-bar icon (make_menubar_icon.swift draws it)
 
 # Shared build parts (arac-gelistirme skill): refreshed into vendor/ on the development Mac, used from vendor/ elsewhere
 V="$K/vendor"; SKT="$HOME/.agent-skills/arac-gelistirme/scripts"
