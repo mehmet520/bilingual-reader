@@ -19,7 +19,6 @@
 "Terms" = "Begriffe";
 "Add English–German term equivalents" = "Begriffe Englisch–Deutsch ergänzen";
 "Output" = "Ausgabe";
-"Use as default for ⌃ ⌥ ⇧ R and ⌃ ⌥ ⇧ T" = "Als Standard für ⌃ ⌥ ⇧ R und ⌃ ⌥ ⇧ T verwenden";
 "Choose the text language." = "Wählen Sie die Sprache des Textes.";
 "Builds the reading file with these choices (⌘ ↩)" = "Erstellt die Lesedatei mit dieser Auswahl (⌘ ↩)";
 "Type or paste text here, or drop a file" = "Text hier eingeben oder einfügen, oder eine Datei hierher ziehen";
@@ -70,9 +69,6 @@
 "Interface language" = "Sprache der Oberfläche";
 "Takes effect after a restart." = "Gilt nach einem Neustart.";
 "Restart Now" = "Jetzt neu starten";
-"When finished" = "Nach dem Erstellen";
-"Open in the browser" = "Im Browser öffnen";
-"Do nothing" = "Nichts tun";
 "If the engine fails" = "Wenn die Engine ausfällt";
 "Use Apple (on this Mac) instead" = "Stattdessen Apple (auf diesem Mac) verwenden";
 "Key" = "Schlüssel";
@@ -213,7 +209,6 @@
 "⌃ ⌥ ⇧ R: a reading file from the files selected in Finder | ⌃ ⌥ ⇧ T: from the selected text | ⌃ ⌥ ⌘ R: this window" = "⌃ ⌥ ⇧ R: Lesedatei aus den im Finder ausgewählten Dateien | ⌃ ⌥ ⇧ T: aus dem markierten Text | ⌃ ⌥ ⌘ R: dieses Fenster";
 "Keyboard Shortcuts…" = "Tastaturkurzbefehle …";
 "Opens System Settings > Keyboard; the Services shortcuts are under Keyboard Shortcuts" = "Öffnet Systemeinstellungen > Tastatur; die Dienste-Kurzbefehle sind unter Tastaturkurzbefehle";
-"While this is on, every change here is saved at once for the shortcuts, which work without this window" = "Solange das an ist, wird jede Änderung hier sofort für die Tastenkürzel gespeichert, die ohne dieses Fenster arbeiten";
 "Shortcuts use: %@" = "Tastenkürzel verwenden: %@";
 "Mac voice" = "Mac-Stimme";
 "Microsoft voice" = "Microsoft-Stimme";
@@ -323,3 +318,7 @@
 "Translating" = "Wird übersetzt";
 "Translating into %@ · %d/%d" = "Übersetzung ins %@ · %d/%d";
 "source only" = "nur Ausgangstext";
+"Finished" = "Fertig";
+"Saved as shortcut defaults" = "Als Standard für die Kurzbefehle gesichert";
+"Saves the choices above for ⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T and the Services menu, which work without this window" = "Sichert die Auswahl oben für ⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T und das Dienste-Menü, die ohne dieses Fenster arbeiten";
+"Use these settings for the shortcuts" = "Diese Einstellungen für die Kurzbefehle verwenden";

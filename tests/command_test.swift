@@ -1,7 +1,7 @@
 // command_test.swift - the worker command built by the window (test_all.sh, part 11).
 // Prints the --source-lang value for a detected German text, then for Turkish chosen by hand, then "ui" if --ui-lang is
 // passed with de, tr or en, then "skip" if a skipped component is remembered, then "defaults" if a service uses the saved defaults, then "keep" if
-// "Use as default" saves and updates the defaults without a job, then "notify" if the notification payload is right, then "migrate" if the first version's folders move,
+// "Use these settings for the shortcuts" saves them (no job), its "saved" line goes with the next change, then "notify" if the notification payload is right, then "migrate" if the first version's folders move,
 // then "api" if the API engine passes its preset, URL and model and an older "groq" choice becomes that engine,
 // then "hotkey" if the pasteboard comes back after ⌘C and the Services key is removed and restored,
 // then "sourceonly" if no target makes a source-only command and summary and targetOrder is gone from settings.json.
@@ -27,9 +27,10 @@ let sm = ServiceProvider.modelWithDefaults(); sm.files = [URL(fileURLWithPath: "
 let sa = sm.command()?.1.joined(separator: " ") ?? ""
 let defaults = sa.contains("--langs es --engine apple") && sa.contains("--audio none") && sa.contains("--hedef") ? "defaults" : "no-defaults"
 // "Use as default": turning it on saves the choices at once (no job), a later change updates them, the toggle is kept
-let dm = Model(); dm.targets = ["de", "ar"]; dm.engine = "openai"; dm.audio = "none"; dm.makeDefault = true
-let s1 = Store(); dm.targets = ["en"]; let s2 = Store(); dm.makeDefault = false; let s3 = Store()
-let kept = s1.defaults.targets == ["de", "ar"] && s1.defaults.engine == "openai" && s1.useAsDefault && s2.defaults.targets == ["en"] && !s3.useAsDefault
+let dm = Model(); dm.targets = ["de", "ar"]; dm.engine = "openai"; dm.audio = "none"; dm.useForShortcuts()
+let s1 = Store(); let savedShown = dm.savedAsDefaults; dm.targets = ["en"]; let s2 = Store()
+let kept = s1.defaults.targets == ["de", "ar"] && s1.defaults.engine == "openai" && savedShown && !dm.savedAsDefaults
+  && s2.defaults.targets == ["de", "ar"]
 // The notification the app posts when a job ends: a finished file (Open, Show in Finder) and an error (Open Log)
 let nw = Worker(); nw.phase = .done; nw.resultHTML = "/tmp/x/x.html"; nw.resultFolder = "/tmp/x"
 let ok1 = Notifier.content(for: nw); nw.phase = .failed; nw.error = "pandoc is missing"

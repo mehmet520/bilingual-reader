@@ -108,7 +108,6 @@ final class ServiceProvider: NSObject {
     JobPanel.shared.begin(w, source: label)
     w.onFinish = { w in
       ServiceProvider.log.notice("job ended: \(w.phase == .done ? "done" : "failed", privacy: .public) \((w.resultHTML as NSString).lastPathComponent, privacy: .public)")
-      w.openResult()                                  // "When finished", the same as in the window
       jobs.removeAll { $0 === w }
       JobPanel.shared.finished(w)                     // the panel, or the notification when the panel was closed
       if !queue.isEmpty {

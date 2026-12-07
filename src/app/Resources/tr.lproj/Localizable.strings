@@ -19,7 +19,6 @@
 "Terms" = "Terimler";
 "Add English–German term equivalents" = "İngilizce–Almanca terim karşılıklarını ekle";
 "Output" = "Çıktı";
-"Use as default for ⌃ ⌥ ⇧ R and ⌃ ⌥ ⇧ T" = "⌃ ⌥ ⇧ R ve ⌃ ⌥ ⇧ T için varsayılan yap";
 "Choose the text language." = "Metnin dilini seçin.";
 "Builds the reading file with these choices (⌘ ↩)" = "Okuma dosyasını bu seçimlerle yapar (⌘ ↩)";
 "Type or paste text here, or drop a file" = "Metni buraya yazın ya da yapıştırın veya bir dosya bırakın";
@@ -70,9 +69,6 @@
 "Interface language" = "Arayüz dili";
 "Takes effect after a restart." = "Yeniden başlatınca geçerli olur.";
 "Restart Now" = "Şimdi Yeniden Başlat";
-"When finished" = "Bitince";
-"Open in the browser" = "Tarayıcıda aç";
-"Do nothing" = "Hiçbir şey yapma";
 "If the engine fails" = "Motor çalışmazsa";
 "Use Apple (on this Mac) instead" = "Yerine Apple'ı (bu Mac'te) kullan";
 "Key" = "Anahtar";
@@ -213,7 +209,6 @@
 "⌃ ⌥ ⇧ R: a reading file from the files selected in Finder | ⌃ ⌥ ⇧ T: from the selected text | ⌃ ⌥ ⌘ R: this window" = "⌃ ⌥ ⇧ R: Finder'da seçili dosyalardan okuma dosyası | ⌃ ⌥ ⇧ T: seçili metinden | ⌃ ⌥ ⌘ R: bu pencere";
 "Keyboard Shortcuts…" = "Klavye Kestirmeleri…";
 "Opens System Settings > Keyboard; the Services shortcuts are under Keyboard Shortcuts" = "Sistem Ayarları > Klavye'yi açar; hizmet kısayolları Klavye Kestirmeleri altındadır";
-"While this is on, every change here is saved at once for the shortcuts, which work without this window" = "Bu açıkken buradaki her değişiklik, bu pencere olmadan çalışan kısayollar için hemen kaydedilir";
 "Shortcuts use: %@" = "Kısayollar şunu kullanır: %@";
 "Mac voice" = "Mac sesi";
 "Microsoft voice" = "Microsoft sesi";
@@ -323,3 +318,7 @@
 "Translating" = "Çevriliyor";
 "Translating into %@ · %d/%d" = "%@ diline çeviriliyor · %d/%d";
 "source only" = "yalnız kaynak";
+"Finished" = "Bitti";
+"Saved as shortcut defaults" = "Kısayolların varsayılanı olarak kaydedildi";
+"Saves the choices above for ⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T and the Services menu, which work without this window" = "Yukarıdaki seçimleri bu pencere olmadan çalışan ⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T ve Hizmetler menüsü için kaydeder";
+"Use these settings for the shortcuts" = "Bu ayarları kısayollar için kullan";

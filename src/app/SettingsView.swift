@@ -33,11 +33,8 @@ struct GeneralTab: View {
         HStack { Text(L("Takes effect after a restart.")).foregroundStyle(.secondary); Button(L("Restart Now")) { relaunch() } }
       }
       GlobalHotkeyRow()
-      Picker(L("When finished"), selection: $s.openAfter) {
-        Text(L("Open in the browser")).tag("browser"); Text(L("Show in Finder")).tag("finder"); Text(L("Do nothing")).tag("none")
-      }
     }
-    .formStyle(.grouped).onChange(of: s.openAfter) { _, _ in s.save() }
+    .formStyle(.grouped)
   }
   func relaunch() {
     let path = Bundle.main.bundlePath

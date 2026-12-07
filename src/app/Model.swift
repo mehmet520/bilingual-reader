@@ -16,15 +16,13 @@ final class Model: ObservableObject {
   @Published var words = 0
   @Published var detected = ""                // language code found in the text
   @Published var manualLang = "auto" { didSet { syncTargets() } }
-  @Published var targets: [String] = [] { didSet { keepDefaults() } }
-  @Published var engine = "openai" { didSet { keepDefaults() } }
-  @Published var audio = "none" { didSet { keepDefaults() } }
-  @Published var terms = false { didSet { keepDefaults() } }
-  @Published var output = "source" { didSet { keepDefaults() } }
-  /// "Use as default for the shortcuts": while on, every change of the choices is the shortcuts' default at once
-  @Published var makeDefault = false {
-    didSet { guard ready else { return }; store.useAsDefault = makeDefault; store.save(); keepDefaults(force: true) }
-  }
+  @Published var targets: [String] = [] { didSet { choicesChanged() } }
+  @Published var engine = "openai" { didSet { choicesChanged() } }
+  @Published var audio = "none" { didSet { choicesChanged() } }
+  @Published var terms = false { didSet { choicesChanged() } }
+  @Published var output = "source" { didSet { choicesChanged() } }
+  /// "Use these settings for the shortcuts" was pressed and nothing changed since: the window says it was saved
+  @Published var savedAsDefaults = false
   @Published var appleReady: [String: Bool] = [:]   // target -> pack installed (for the current source)
   @Published var apiReady = false             // the API engine's provider has its key, URL and model
   @Published var ytURL = ""                    // YouTube link in the clipboard or the text box
@@ -32,17 +30,17 @@ final class Model: ObservableObject {
   @Published var ytLoading = false
   @Published var ytError = ""
   @Published var ytMissing = false             // yt-dlp is missing: the YouTube box offers to download it
-  @Published var punctuate = true { didSet { keepDefaults() } }
-  @Published var pictureText = true { didSet { keepDefaults() } }   // PDF: also read text in pictures on pages that have text
+  @Published var punctuate = true { didSet { choicesChanged() } }
+  @Published var pictureText = true { didSet { choicesChanged() } }   // PDF: also read text in pictures on pages that have text
   @Published var clipImage: URL?               // image in the clipboard, saved as a temporary PNG
   @Published var ocrLoading = false
   var clipChange = -1
   var ocrCache: [String: String] = [:]
   var ocrBusy: Set<String> = []
-  @Published var audioOff: Set<String> = [] { didSet { keepDefaults() } }   // languages of the job without recorded audio
+  @Published var audioOff: Set<String> = [] { didSet { choicesChanged() } }   // languages of the job without recorded audio
 
   init() {
-    let c = store.useAsDefault ? store.defaults : store.last   // the toggle is on: the window shows the shortcuts' choices
+    let c = store.last
     engine = c.engine; audio = c.audio; terms = c.terms; output = c.output; targets = c.targets
     punctuate = c.punctuate ?? true
     pictureText = c.pictureText ?? true
@@ -51,7 +49,6 @@ final class Model: ObservableObject {
     refreshClipboard()
     kind = clip.isEmpty && clipImage == nil ? .text : .clipboard
     analyse()
-    makeDefault = store.useAsDefault
     ready = true
   }
 
@@ -60,11 +57,12 @@ final class Model: ObservableObject {
     Choices(targets: targets, engine: engine, audio: audio, terms: terms, output: output, punctuate: punctuate,
             pictureText: pictureText, audioOff: audioOff.sorted())
   }
-  /// While "Use as default" is on, the current choices are the shortcuts' defaults (saved without starting a job)
-  func keepDefaults(force: Bool = false) {
-    guard ready, makeDefault, force || store.defaults != choices else { return }
-    store.defaults = choices; store.save()
+  /// The button "Use these settings for the shortcuts": the current choices become the shortcuts' defaults
+  func useForShortcuts() {
+    store.defaults = choices; store.save(); savedAsDefaults = true
   }
+  /// Any change in the window: the "saved" line goes, it no longer describes what is on screen
+  func choicesChanged() { if ready && savedAsDefaults { savedAsDefaults = false } }
 
   var source: String { manualLang == "auto" ? detected : manualLang }
   var hasInput: Bool {
@@ -240,7 +238,6 @@ final class Model: ObservableObject {
   func remember() {
     let c = choices
     store.last = c
-    if makeDefault { store.defaults = c }
     if output != "source" && output != "downloads" { store.rememberFolder(output) }
     store.save()
   }

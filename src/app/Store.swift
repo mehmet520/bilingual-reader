@@ -38,12 +38,10 @@ final class Store: ObservableObject {
   @Published var apiPreset = "groq"                // provider of the OpenAI-compatible engine (api_presets.json)
   @Published var apiModels: [String: String] = [:] // provider -> model ("" or missing = the preset's)
   @Published var apiURLs: [String: String] = [:]   // provider -> base URL ("" or missing = the preset's)
-  @Published var openAfter = "browser"             // browser | finder | none
   @Published var recentFolders: [String] = []
   @Published var skippedComponents: [String] = []   // shown as "Skipped"; still asked again when a job needs one
   @Published var componentsShown = false             // the Components sheet opens once, on the first launch
   @Published var globalHotkey = false             // ⌃⌥⇧T in every app (SelectionHotKey): menu-bar icon, login item
-  @Published var useAsDefault = false               // "Use as default for the shortcuts" stays on between launches
   @Published var macVoices: [String: String] = [:]     // lang -> Mac voice ("" or missing = Auto)
   @Published var msVoices: [String: String] = [:]      // lang -> Microsoft voice ("" or missing = Auto)
   @Published var workerPython = AppPaths.python
@@ -83,11 +81,9 @@ final class Store: ObservableObject {
     apiModels = g["apiModels"] as? [String: String] ?? [:]
     apiURLs = g["apiURLs"] as? [String: String] ?? [:]
     if apiModels["groq"] == nil, let m = g["groqModel"] as? String, m != "openai/gpt-oss-120b", !m.isEmpty { apiModels["groq"] = m }
-    openAfter = g["openAfter"] as? String ?? openAfter
     recentFolders = g["recentFolders"] as? [String] ?? []
     skippedComponents = g["skippedComponents"] as? [String] ?? []
     componentsShown = g["componentsShown"] as? Bool ?? false
-    useAsDefault = g["useAsDefault"] as? Bool ?? false
     globalHotkey = g["globalHotkey"] as? Bool ?? false
     macVoices = g["macVoices"] as? [String: String] ?? [:]
     msVoices = g["msVoices"] as? [String: String] ?? [:]
@@ -105,8 +101,9 @@ final class Store: ObservableObject {
     g["fallback"] = fallback; g["claudeHost"] = claudeHost; g["codexHost"] = codexHost
     g["apiPreset"] = apiPreset; g["apiModels"] = apiModels; g["apiURLs"] = apiURLs
     g.removeValue(forKey: "groqModel"); g.removeValue(forKey: "groqKeychainService")
-    g["openAfter"] = openAfter; g["recentFolders"] = recentFolders
-    g["skippedComponents"] = skippedComponents; g["componentsShown"] = componentsShown; g["useAsDefault"] = useAsDefault; g["globalHotkey"] = globalHotkey
+    g.removeValue(forKey: "openAfter")                // a window or panel always shows the result: no automatic opening
+    g["recentFolders"] = recentFolders
+    g["skippedComponents"] = skippedComponents; g["componentsShown"] = componentsShown; g.removeValue(forKey: "useAsDefault"); g["globalHotkey"] = globalHotkey
     g["macVoices"] = macVoices; g["msVoices"] = msVoices; g.removeValue(forKey: "voices")
     g["workerPython"] = workerPython == AppPaths.python ? nil : workerPython
     g["workerScript"] = workerScript == AppPaths.script ? nil : workerScript

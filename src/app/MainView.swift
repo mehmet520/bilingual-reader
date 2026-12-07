@@ -182,8 +182,9 @@ struct FormView: View {
         GridRow {
           Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
           VStack(alignment: .leading, spacing: 4) {
-            Toggle(L("Use as default for ⌃ ⌥ ⇧ R and ⌃ ⌥ ⇧ T"), isOn: $m.makeDefault)
-              .help(L("While this is on, every change here is saved at once for the shortcuts, which work without this window"))
+            Button(L("Use these settings for the shortcuts")) { m.useForShortcuts() }
+              .help(L("Saves the choices above for ⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T and the Services menu, which work without this window"))
+            if m.savedAsDefaults { Label(L("Saved as shortcut defaults"), systemImage: "checkmark").foregroundStyle(.green).font(.callout) }
             Note(m.shortcutSummary)
           }
         }
@@ -539,9 +540,6 @@ struct ResultPane: View {
       HStack { Spacer(); Button(L("New Reading File")) { w.phase = .idle }.controlSize(.large).help(L("Back to the form; your choices stay")) }
     }
     .padding(24)
-    .onAppear {
-      w.openResult()
-    }
   }
 }
 

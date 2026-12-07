@@ -9,6 +9,7 @@ final class Worker: ObservableObject {
   @Published var phase: Phase = .idle
   @Published var stage = ""                     // the window's steps: split | translate | check | page (read, language -> split; audio -> page)
   @Published var step = ""                      // the worker's own stage: read | language | split | translate | check | audio | page
+  @Published var steps: [String] = []           // the stages in the order they came (the panel lists them)
   @Published var langs: [String: LangProgress] = [:]
   @Published var langOrder: [String] = []
   @Published var warnings: [String] = []
@@ -26,7 +27,7 @@ final class Worker: ObservableObject {
   private var buffer = Data()
 
   func start(python: String, arguments: [String], targets: [String]) {
-    phase = .running; stage = ""; step = ""; missing = []; punctDone = 0; punctTotal = 0; punctSkipped = false; warnings = []; error = ""; resultHTML = ""; resultFolder = ""; report = [:]
+    phase = .running; stage = ""; step = ""; steps = []; missing = []; punctDone = 0; punctTotal = 0; punctSkipped = false; warnings = []; error = ""; resultHTML = ""; resultFolder = ""; report = [:]
     langOrder = targets; langs = Dictionary(uniqueKeysWithValues: targets.map { ($0, LangProgress(id: $0)) })
     buffer = Data()
     let p = Process()
@@ -85,6 +86,7 @@ final class Worker: ObservableObject {
     switch e["event"] as? String {
     case "progress":
       step = e["stage"] as? String ?? step
+      if !step.isEmpty && steps.last != step { steps.append(step) }
       stage = ["read": "split", "language": "split", "audio": "page"][step] ?? step
       if stage == "punctuate" && e["skipped"] != nil { punctSkipped = true }
       if stage == "punctuate" { punctDone = e["done"] as? Int ?? punctDone; punctTotal = e["total"] as? Int ?? punctTotal }
@@ -117,20 +119,6 @@ final class Worker: ObservableObject {
       if let c = e["component"] as? String, !missing.contains(c) { missing.append(c) }
     case "stopped":
       phase = .stopped
-    default: break
-    }
-  }
-}
-
-
-extension Worker {
-  /// "When finished" (Settings > General): open the reading file in the browser, show it in Finder, or nothing.
-  /// The window and the services (no window) both use this; the worker itself runs quietly and opens nothing.
-  func openResult() {
-    guard phase == .done, !resultHTML.isEmpty else { return }
-    switch Store.shared.openAfter {
-    case "browser": NSWorkspace.shared.open(URL(fileURLWithPath: resultHTML))
-    case "finder": NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: resultHTML)])
     default: break
     }
   }

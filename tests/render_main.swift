@@ -45,7 +45,6 @@ for dark in [false, true] { shot(MainView(m: m, w: w), "2-progress", dark: dark)
 w.phase = .done; w.resultHTML = NSHomeDirectory() + "/Downloads/Mein-Weg-in-die-IT/Mein-Weg-in-die-IT.html"
 w.resultFolder = NSHomeDirectory() + "/Downloads/Mein-Weg-in-die-IT"; w.seconds = 41
 w.warnings = [LF("%@: %d sentences stayed in the source language.", langName("tr"), 2)]
-Store.shared.openAfter = "none"
 for dark in [false, true] { shot(MainView(m: m, w: w), "3-result", dark: dark) }
 for dark in [false, true] { shot(SettingsView(), "4-settings", dark: dark, size: NSSize(width: 680, height: 560)) }
 UserDefaults.standard.set("translation", forKey: "settingsTab")
@@ -124,13 +123,18 @@ if ProcessInfo.processInfo.environment["RENDER_MEASURE"] == "1" {
 // The floating panel of a job without the window: working, done, failed
 let pw = Worker(); let jp = JobPanel.shared
 jp.worker = pw; jp.source = "Mitarbeiter gesucht für unser Team in Jena …"; jp.queued = []; jp.note = ""
-pw.phase = .running; pw.step = "translate"; pw.stage = "translate"; pw.langOrder = ["tr"]; pw.langs = ["tr": LangProgress(id: "tr", done: 12, total: 40, engine: "groq")]
-for dark in [false, true] { shot(JobPanelView(j: jp), "16-panel-working", dark: dark, size: NSSize(width: 380, height: 150)) }
-pw.phase = .done; pw.resultHTML = NSHomeDirectory() + "/Downloads/mitarbeiter-gesucht/mitarbeiter-gesucht.html"
-jp.note = "Already working on Mitarbeiter gesucht für unser Team in Jena …"
-for dark in [false, true] { shot(JobPanelView(j: jp), "17-panel-done", dark: dark, size: NSSize(width: 380, height: 160)) }
-pw.phase = .failed; pw.error = "pandoc is missing (needed for .docx files). Open Bilingual Reader > Components."; jp.note = ""
-for dark in [false, true] { shot(JobPanelView(j: jp), "18-panel-error", dark: dark, size: NSSize(width: 380, height: 160)) }
+pw.phase = .running; pw.steps = ["read", "language", "split", "translate"]; pw.step = "translate"; pw.stage = "translate"
+pw.langOrder = ["tr"]; pw.langs = ["tr": LangProgress(id: "tr", done: 12, total: 40, engine: "groq")]
+for dark in [false, true] { shot(JobPanelView(j: jp), "16-panel-working", dark: dark, size: NSSize(width: 380, height: 220)) }
+pw.phase = .done; pw.steps = ["read", "language", "split", "translate", "check", "audio"]; pw.langs = ["tr": LangProgress(id: "tr", done: 40, total: 40)]
+pw.resultHTML = NSHomeDirectory() + "/Downloads/mitarbeiter-gesucht/mitarbeiter-gesucht.html"
+for dark in [false, true] { shot(JobPanelView(j: jp), "17-panel-done", dark: dark, size: NSSize(width: 380, height: 280)) }
+pw.phase = .failed; pw.steps = ["read"]; pw.error = "pandoc is missing (needed for .docx files). Open Bilingual Reader > Components."
+for dark in [false, true] { shot(JobPanelView(j: jp), "18-panel-error", dark: dark, size: NSSize(width: 380, height: 200)) }
+// "Use these settings for the shortcuts" pressed: the saved line under the button
+w.phase = .idle; m.kind = .text; m.files = []; m.typed = "Eine neue Sprache lernen. Wer eine neue Sprache lernt, braucht vor allem Geduld."
+m.targets = ["tr"]; m.audio = "none"; m.engine = "openai"; m.analyse(); m.useForShortcuts()
+for dark in [false, true] { shot(MainView(m: m, w: w), "19-form-defaults-saved", dark: dark, size: NSSize(width: 720, height: 760)) }
 UserDefaults.standard.set("general", forKey: "settingsTab")
 print("ok \(outDir)")
 exit(0)

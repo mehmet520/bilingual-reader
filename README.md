@@ -105,9 +105,12 @@ How they are installed:
   without punctuation can be punctuated first by the chosen engine or by Apple Intelligence; the words stay as spoken.
 - **Images and scanned PDFs:** the text is read on the Mac with Apple Vision, including Arabic.
 - **PDF pictures:** text inside pictures on pages that have text is read too; this can be turned off.
-- **Use as default for ⌃⌥⇧R and ⌃⌥⇧T:** while this switch is on, every change in the window is saved at once for the
-  shortcuts, which run without the window. A line under the switch shows what they will use, for example
-  "Shortcuts use: DE, AR · Groq · no audio · next to the source" (Groq is the API engine's provider).
+- **Use these settings for the shortcuts:** this button saves the window's current choices for ⌃⌥⇧R, ⌃⌥⇧T and the
+  Services menu, which run without the window. "✓ Saved as shortcut defaults" confirms it until something in the window
+  changes; a line shows what the shortcuts use, for example "Shortcuts use: DE, AR · Groq · no audio · next to the source"
+  (Groq is the API engine's provider).
+- **The result** stays in the window, or in the panel for shortcut jobs, with **Open** and **Show in Finder**; nothing
+  opens by itself.
 
 ### Shortcuts and the Services menu
 
@@ -126,13 +129,14 @@ Bilingual Reader under General. **Settings > Components** has a button that open
 this page.
 
 **Jobs without the window** (⌃⌥⇧R, ⌃⌥⇧T, the Services menu) show a small panel at the top right of the screen
-right away: the source, the current step and **Stop**; then **Open**, **Show in Finder** and **Close**, or the error
-with **Open Log**. It does not take the focus from the app you work in. Pressing the key again while a job runs does not
+right away: the source, one line per step (✓ done, a spinner for the current one, ✗ for a failed one) and **Stop**;
+then "Reading file ready" with **Open**, **Show in Finder** and **Close**, or the error with **Open Log** and **Close**. It does not take the focus from the app you work in. Pressing the key again while a job runs does not
 start it twice; a different selection waits in the queue. The notification comes only when you closed the panel
 before the job ended.
 
 **No target language** is allowed: the reading file then shows the source text only; nothing is translated or sent.
-New jobs start with no target; choose the languages in the window ("Use as default" keeps them for the shortcuts).
+New jobs start with no target; choose the languages in the window ("Use these settings for the shortcuts" keeps them for
+the shortcuts).
 
 **⌃⌥⇧T in every app.** Chrome, Edge, Warp, VS Code and many other apps don't pass the Services shortcut on (Chrome
 lists the service in its Services menu, but the key never reaches the app). The option **Make reading files from

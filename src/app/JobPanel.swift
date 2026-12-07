@@ -1,8 +1,8 @@
 // JobPanel.swift - a small floating panel for jobs started without the window (⌃⌥⇧T, ⌃⌥⇧R, the Services menu).
 // Right after the press it shows the source and the current step with a Stop button; at the end "Reading file ready"
 // with Open, Show in Finder and Close, or the error with Open Log and Close. It never takes the focus from the app in
-// front (non-activating NSPanel, above other windows, top right like a HUD). "When finished" still applies; after the
-// file has opened the panel closes itself after 30 s. A second press while a job runs shows "Already working on …" for
+// front (non-activating NSPanel, above other windows, top right like a HUD); it stays until Close (nothing opens by
+// itself: Open does). A second press while a job runs shows "Already working on …" for
 // the same selection and queues a different one. The notification comes only when the panel was closed before the end.
 import AppKit
 import SwiftUI
@@ -15,7 +15,6 @@ final class JobPanel: ObservableObject {
   @Published var note = ""                        // "Already working on …"
   private var panel: NSPanel?
   private(set) var closedByUser = false
-  private var autoClose: DispatchWorkItem?
 
   /// Short name of a job's source: the file name(s), or the first words of the text
   static func label(_ m: Model) -> String {
@@ -26,7 +25,6 @@ final class JobPanel: ObservableObject {
 
   func begin(_ w: Worker, source s: String) {
     worker = w; source = s; note = ""; closedByUser = false
-    autoClose?.cancel(); autoClose = nil
     show()
   }
 
@@ -56,11 +54,7 @@ final class JobPanel: ObservableObject {
     guard w === worker else { return }
     note = ""
     if closedByUser || panel?.isVisible != true { Notifier.shared.post(w); return }
-    show()
-    if w.phase == .done && Store.shared.openAfter != "none" {
-      let item = DispatchWorkItem { [weak self] in self?.close(user: false) }
-      autoClose = item; DispatchQueue.main.asyncAfter(deadline: .now() + 30, execute: item)
-    }
+    show()                                        // it stays until Close: the result opens with Open
   }
 
   /// Another press while a job runs: the same source is not started twice
@@ -71,7 +65,6 @@ final class JobPanel: ObservableObject {
 
   func close(user: Bool) {
     if user { closedByUser = true }
-    autoClose?.cancel(); autoClose = nil
     panel?.orderOut(nil)
     if worker?.phase != .running { worker = nil; ServiceProvider.panelClosed() }
   }
@@ -96,16 +89,31 @@ struct JobPanelContent: View {
           Text(j.source).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
         }
       }
+      // one line per step the job went through: ✓ done, a spinner for the current one, ✗ for the one that failed
+      VStack(alignment: .leading, spacing: 4) {
+        ForEach(Array(w.steps.enumerated()), id: \.offset) { i, st in
+          let current = i == w.steps.count - 1
+          HStack(spacing: 6) {
+            if current && (w.phase == .running || w.phase == .idle) { ProgressView().controlSize(.mini).frame(width: 14) }
+            else if current && w.phase != .done { Image(systemName: "xmark.circle.fill").foregroundStyle(.red).frame(width: 14) }
+            else { Image(systemName: "checkmark").foregroundStyle(.green).frame(width: 14) }
+            Text(stepName(st)).font(.callout)
+            Spacer()
+            if st == "translate", let p = translating, p.total > 0 { Text("\(p.done)/\(p.total)").font(.caption).monospacedDigit().foregroundStyle(.secondary) }
+          }
+        }
+        if w.steps.isEmpty && w.phase == .running {
+          HStack(spacing: 6) { ProgressView().controlSize(.mini).frame(width: 14); Text(stepName("read")).font(.callout) }
+        }
+      }
       switch w.phase {
-      case .running, .idle:
-        Text(stepText).font(.callout)
-        if let p = translating, p.total > 0 { ProgressView(value: Double(p.done), total: Double(p.total)) }
-        else { ProgressView().progressViewStyle(.linear) }
       case .done:
-        Text((w.resultHTML as NSString).lastPathComponent).font(.callout).lineLimit(1).truncationMode(.middle)
+        Label(L("Reading file ready"), systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.callout.weight(.semibold))
+        Text((w.resultHTML as NSString).lastPathComponent).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
       case .failed, .stopped:
         Text(w.phase == .stopped ? L("Stopped; nothing is left behind.") : w.error).font(.callout).foregroundStyle(.orange)
           .lineLimit(4).fixedSize(horizontal: false, vertical: true)
+      default: EmptyView()
       }
       if !j.note.isEmpty { Text(j.note).font(.caption).foregroundStyle(.secondary) }
       if !j.queued.isEmpty { Text(LF("Queued: %@", j.queued.joined(separator: " · "))).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
@@ -131,21 +139,21 @@ struct JobPanelContent: View {
 
   var title: String {
     switch w.phase {
-    case .done: return L("Reading file ready")
+    case .done: return L("Finished")
     case .failed: return L("The reading file could not be made")
     case .stopped: return L("Stopped")
     default: return L("Making the reading file…")
     }
   }
   var translating: LangProgress? { w.stage == "translate" ? w.langOrder.compactMap { w.langs[$0] }.first { $0.done < $0.total } ?? w.langOrder.compactMap { w.langs[$0] }.last : nil }
-  var stepText: String {
-    switch w.step {
+  func stepName(_ st: String) -> String {
+    switch st {
     case "captions": return L("Getting the captions from YouTube")
     case "punctuate": return L("Fixing punctuation")
     case "language": return L("Detecting the language")
     case "split": return L("Finding sentences")
     case "translate":
-      if let p = translating { return LF("Translating into %@ · %d/%d", langName(p.id), p.done, p.total) }
+      if let p = translating { return LF("Translating into %@", langName(p.id)) }
       return L("Translating")
     case "check": return L("Checking the structure")
     case "audio": return L("Recording audio and building the page")
