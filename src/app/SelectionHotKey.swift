@@ -3,7 +3,7 @@
 // but the key never reaches the app there (measured with the GUI test driver), and Warp or VS Code offer no Services at
 // all. While this option is on:
 //   - the app registers ⌃⌥⇧T as a global hotkey (Carbon RegisterEventHotKey: no permission needed to register);
-//   - a press reads the selection of the app in front (AXSelectedText of the focused element, else ⌘C and the pasteboard,
+//   - a press reads the selection of the app in front (AXSelectedText of a focused text field or area, else ⌘C and the pasteboard,
 //     whose previous contents are put back) and makes a reading file with the saved defaults, like the service;
 //   - without Device Control and Data Access (Accessibility) it says so and opens that pane; never silently nothing;
 //   - the Services entry keeps its menu item but loses its key, so one press does not make two files;
@@ -139,6 +139,7 @@ final class SelectionHotKey: ObservableObject {
 
   /// ⌃⌥⇧T: the selection of the app in front becomes a reading file
   func pressed() {
+    JobPanel.pressedAt = Date()
     refreshTrust()
     guard trusted else { askPermission(); return }
     let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "-"
@@ -158,6 +159,11 @@ final class SelectionHotKey: ObservableObject {
     let sys = AXUIElementCreateSystemWide()
     var f: AnyObject?
     guard AXUIElementCopyAttributeValue(sys, kAXFocusedUIElementAttribute as CFString, &f) == .success, let el = f else { return nil }
+    // Only from a text field or text area: a web page gives its selection without the breaks between paragraphs
+    // (Chrome: "Hotkey test from ChromeA short sentence.", measured); there ⌘C keeps them
+    var r: AnyObject?
+    AXUIElementCopyAttributeValue(el as! AXUIElement, kAXRoleAttribute as CFString, &r)
+    guard ["AXTextArea", "AXTextField", "AXComboBox", "AXSearchField"].contains(r as? String ?? "") else { return nil }
     var v: AnyObject?
     guard AXUIElementCopyAttributeValue(el as! AXUIElement, kAXSelectedTextAttribute as CFString, &v) == .success else { return nil }
     return (v as? String).flatMap { $0.isEmpty ? nil : $0 }

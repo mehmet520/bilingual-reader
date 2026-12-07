@@ -180,7 +180,7 @@ struct FormView: View {
           OutputMenu(m: m)
         }
         GridRow {
-          Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+          Label2(text: L("Shortcuts"))                  // its own section: the button belongs to no setting above
           VStack(alignment: .leading, spacing: 4) {
             Button(L("Use these settings for the shortcuts")) { m.useForShortcuts() }
               .help(L("Saves the choices above for ⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T and the Services menu, which work without this window"))

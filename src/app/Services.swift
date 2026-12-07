@@ -21,6 +21,7 @@ final class ServiceProvider: NSObject {
 
   @objc func makeReadingFile(_ pb: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>) {
     let urls = (pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
+    JobPanel.pressedAt = Date()
     ServiceProvider.log.notice("Make Bilingual Reading File: \(urls.count) file(s)")
     guard !urls.isEmpty else { return }
     let m = ServiceProvider.modelWithDefaults(); m.files = urls; m.kind = .file
@@ -28,6 +29,7 @@ final class ServiceProvider: NSObject {
   }
 
   @objc func makeReadingFileFromSelection(_ pb: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>) {
+    JobPanel.pressedAt = Date()
     let s = pb.string(forType: .string) ?? ""
     ServiceProvider.log.notice("Make Bilingual Reading File from Selection: \(s.count) characters, types \(pb.types?.map(\.rawValue).joined(separator: ",") ?? "-", privacy: .public)")
     guard !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }

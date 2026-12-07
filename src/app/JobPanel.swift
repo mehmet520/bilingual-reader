@@ -23,6 +23,8 @@ final class JobPanel: ObservableObject {
     return m.typed.split(whereSeparator: \.isWhitespace).count > 6 ? words + " …" : words
   }
 
+  static var pressedAt: Date?                     // the key press or service call (the log gives press -> panel)
+
   func begin(_ w: Worker, source s: String) {
     worker = w; source = s; note = ""; closedByUser = false
     show()
@@ -47,6 +49,10 @@ final class JobPanel: ObservableObject {
     let area = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
     p.setFrame(NSRect(x: area.maxX - size.width - 16, y: area.maxY - size.height - 16, width: size.width, height: size.height), display: true)
     p.orderFrontRegardless()
+    if let t = JobPanel.pressedAt {
+      ServiceProvider.log.notice("panel shown \(Int(Date().timeIntervalSince(t) * 1000), privacy: .public) ms after the press")
+      JobPanel.pressedAt = nil
+    }
   }
 
   /// The job ended: the panel shows the result; "When finished" opens the file, then the panel closes after 30 s

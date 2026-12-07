@@ -205,7 +205,7 @@
 "YouTube links need yt-dlp, which is missing." = "YouTube-Links brauchen yt-dlp, das fehlt.";
 "Get Chrome" = "Chrome laden";
 "Get Edge" = "Edge laden";
-"Shortcuts" = "Tastenkürzel";
+"Shortcuts" = "Kurzbefehle";
 "⌃ ⌥ ⇧ R: a reading file from the files selected in Finder | ⌃ ⌥ ⇧ T: from the selected text | ⌃ ⌥ ⌘ R: this window" = "⌃ ⌥ ⇧ R: Lesedatei aus den im Finder ausgewählten Dateien | ⌃ ⌥ ⇧ T: aus dem markierten Text | ⌃ ⌥ ⌘ R: dieses Fenster";
 "Keyboard Shortcuts…" = "Tastaturkurzbefehle …";
 "Opens System Settings > Keyboard; the Services shortcuts are under Keyboard Shortcuts" = "Öffnet Systemeinstellungen > Tastatur; die Dienste-Kurzbefehle sind unter Tastaturkurzbefehle";
