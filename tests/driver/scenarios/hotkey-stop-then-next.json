@@ -81,7 +81,7 @@
   {
    "do": "waitText",
    "app": "io.github.mehmet520.bilingual-reader",
-   "text": "Reading file ready",
+   "text": "Ready",
    "timeout": 60
   },
   {

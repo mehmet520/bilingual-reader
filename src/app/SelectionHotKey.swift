@@ -109,12 +109,12 @@ final class SelectionHotKey: ObservableObject {
   private func statusIcon(_ show: Bool) {
     if !show { if let item { NSStatusBar.system.removeStatusItem(item) }; item = nil; return }
     guard item == nil else { return }
-    let i = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    let i = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     // An open book with lines on both pages (make_menubar_icon.swift); a template image: macOS tints it for the light and
     // the dark menu bar
     let img = NSImage(named: "MenuBarIcon") ?? NSImage(systemSymbolName: "book", accessibilityDescription: nil)
     img?.isTemplate = true; img?.size = NSSize(width: 18, height: 18); img?.accessibilityDescription = "Bilingual Reader"
-    i.button?.image = img
+    i.button?.image = img; i.button?.imagePosition = .imageLeading
     let m = NSMenu()
     m.addItem(withTitle: L("Make Reading File from Selected Text (⌃ ⌥ ⇧ T)"), action: #selector(menuPress), keyEquivalent: "").target = self
     m.addItem(withTitle: L("Open Bilingual Reader"), action: #selector(menuOpen), keyEquivalent: "").target = self
@@ -123,12 +123,31 @@ final class SelectionHotKey: ObservableObject {
     i.menu = m
     i.isVisible = true
     item = i
+    if !observing { observing = true; JobQueue.shared.observe { [weak self] in self?.showJobs() } }
+    showJobs()
     // where macOS put it (a crowded menu bar hides items behind the notch; System Settings > Menu Bar can hide it)
     DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
       let f = i.button?.window?.frame ?? .zero, screen = i.button?.window?.screen?.frame ?? .zero
       SelectionHotKey.log.notice("menu-bar icon: visible=\(i.isVisible, privacy: .public) frame=\(Int(f.minX), privacy: .public),\(Int(f.minY), privacy: .public) \(Int(f.width), privacy: .public)x\(Int(f.height), privacy: .public) screen=\(Int(screen.width), privacy: .public) onscreen=\(i.button?.window?.isOnActiveSpace == true, privacy: .public) occluded=\(i.button?.window?.occlusionState.contains(.visible) == false, privacy: .public)")
     }
   }
+  /// Jobs that run or wait: their count next to the icon, and one menu line each at the top of its menu (a click opens
+  /// the job list)
+  private var observing = false
+  private func showJobs() {
+    guard let i = item, let m = i.menu else { return }
+    let q = JobQueue.shared, busy = q.busy
+    i.button?.title = busy.isEmpty ? "" : " \(busy.count)"
+    i.button?.toolTip = busy.isEmpty ? "Bilingual Reader" : LF("%d jobs running or queued", busy.count)
+    while let first = m.items.first, first.tag == 7 { m.removeItem(first) }
+    for (n, j) in busy.enumerated() {
+      let it = NSMenuItem(title: "\(j.label) – \(q.stateText(j))", action: #selector(menuJobs), keyEquivalent: "")
+      it.target = self; it.tag = 7
+      m.insertItem(it, at: n)
+    }
+    if !busy.isEmpty { let s = NSMenuItem.separator(); s.tag = 7; m.insertItem(s, at: busy.count) }
+  }
+  @objc private func menuJobs() { JobPanel.shared.show() }
   @objc private func menuPress() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self.pressed() } }   // the menu closes first
   @objc private func menuOpen() { NSApp.setActivationPolicy(.regular); ServiceProvider.openWindow() }
 

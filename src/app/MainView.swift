@@ -47,6 +47,7 @@ struct MainView: View {
   /// Runs the job with the current choices (again after a missing component was added or skipped)
   func run() {
     guard let (py, args) = m.command() else { return }
+    JobQueue.shared.addWindow(worker: w, label: JobPanel.label(m))   // a row in the job list and the menu-bar menu too
     w.start(python: py, arguments: args, targets: m.targets)
   }
 

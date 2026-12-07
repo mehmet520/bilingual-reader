@@ -1022,8 +1022,13 @@ def main(argv):
         os.environ["READER_ARABIC_FONT"] = app_paths.arabic_font()
 
     marks = []                                    # (stage, time): the log line says where a job's time went
+    stop_seen = []                                # SIGTERM came (stop below)
 
     def emit(e):
+        # A Stop that came while Python ran a __del__ (a subprocess.Popen's, during language detection) is printed as
+        # "Exception ignored" and lost; the job then made its file anyway (measured). The next step stops it.
+        if stop_seen and e.get("event") == "progress":
+            raise Stopped(_("stopped"))
         if e.get("event") == "progress" and (not marks or marks[-1][0] != e.get("stage")):
             marks.append((e.get("stage"), time.time()))
         if events:
@@ -1041,6 +1046,9 @@ def main(argv):
         os.setpgrp()
 
         def stop(*args):                        # not *_: _ is the message function
+            if stop_seen:                       # the second SIGTERM (the group, then the process) must not break the cleanup
+                return
+            stop_seen.append(True)
             raise Stopped(_("stopped"))
         signal.signal(signal.SIGTERM, stop)
     done, failed = [], []

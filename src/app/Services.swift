@@ -12,7 +12,6 @@ final class ServiceProvider: NSObject {
   static let launchedAt = Date()
   static var previousApp: String?                     // the app in front before this one (AppDelegate keeps it)
   static var startedForService = false
-  static var jobs: [Worker] = []                      // window-less jobs that are running
   static let log = Logger(subsystem: AppPaths.appID, category: "services")
   static let menu = (file: "Make Bilingual Reading File", text: "Make Bilingual Reading File from Selection", window: "Open Bilingual Reader")
   static let keys = [("Make Bilingual Reading File", "makeReadingFile", "^~$r"),
@@ -88,51 +87,24 @@ final class ServiceProvider: NSObject {
     return m
   }
 
-  /// Runs the worker on its own: it notifies when the file is ready (or a component is missing) and opens the folder.
-  /// If the app was started only for this service, it quits again; the worker goes on.
-  /// Runs the worker through Worker (events, no window): the app posts the notification when the job ends, with Open and
-  /// Show in Finder. If the app was started only for this service, it hides its window and quits after the notification.
-  static var queue: [(Model, String)] = []            // window-less jobs waiting for the running one
-
-  /// A job without the window (⌃⌥⇧R, ⌃⌥⇧T, the Services menu): one at a time, shown in the floating panel (JobPanel).
-  /// The same source again while it runs is not started twice; another source waits in the queue.
+  /// A job without the window (⌃⌥⇧R, ⌃⌥⇧T, the Services menu): its row appears in the panel at once (JobQueue: one
+  /// job at a time, the others wait in line; the same source again marks its row), then the worker starts.
   static func runWithoutWindow(_ m: Model) {
     if Date().timeIntervalSince(launchedAt) < 5 { startedForService = true; NSApp.windows.forEach { $0.orderOut(nil) } }
-    let label = JobPanel.label(m)
-    if !jobs.isEmpty {
-      // A job that runs: the same source is not started twice, another one waits. A job that was stopped and is still
-      // ending is not "working on" anything: the new press waits for its end and then runs (measured: a press right
-      // after Stop was dropped as "Already working on")
-      let running = jobs.contains { $0.phase == .running }
-      let same = running && label == JobPanel.shared.source || queue.contains { $0.1 == label }
-      if !same { queue.append((m, label)); JobPanel.shared.queued = queue.map(\.1) }
-      if running || same { JobPanel.shared.alreadyWorking(on: label, queuedNow: !same) }
-      return
-    }
-    guard let (py, args) = m.command() else { return }
-    let w = Worker(); jobs.append(w)
-    JobPanel.shared.begin(w, source: label)
-    w.onFinish = { w in
-      ServiceProvider.log.notice("job ended: \(w.phase == .done ? "done" : "failed", privacy: .public) \((w.resultHTML as NSString).lastPathComponent, privacy: .public)")
-      jobs.removeAll { $0 === w }
-      JobPanel.shared.finished(w)                     // the panel, or the notification when the panel was closed
-      if !queue.isEmpty {
-        let (next, _) = queue.removeFirst(); JobPanel.shared.queued = queue.map(\.1)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { runWithoutWindow(next) }
-      } else if JobPanel.shared.closedByUser { panelClosed() }
-    }
-    w.start(python: py, arguments: args, targets: m.targets)
+    JobQueue.shared.add(label: JobPanel.label(m), command: { m.command().map { (python: $0.0, arguments: $0.1, targets: m.targets) } })
+    JobPanel.shared.show()
+    JobQueue.shared.pump()
   }
 
   /// The panel was closed and nothing runs: an app started only for this job quits again
   static func panelClosed() {
-    guard startedForService, jobs.isEmpty, queue.isEmpty, !Store.shared.globalHotkey else { return }
+    guard startedForService, JobQueue.shared.busy.isEmpty, !Store.shared.globalHotkey else { return }
     DispatchQueue.main.asyncAfter(deadline: .now() + 1) { NSApp.terminate(nil) }
   }
 
   /// A click on a notification that started the app: the action is done, no window is shown
   static func quitIfStartedForService() {
-    guard Date().timeIntervalSince(launchedAt) < 5, jobs.isEmpty else { return }
+    guard Date().timeIntervalSince(launchedAt) < 5, JobQueue.shared.busy.isEmpty else { return }
     NSApp.windows.forEach { $0.orderOut(nil) }
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { NSApp.terminate(nil) }
   }

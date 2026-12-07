@@ -120,17 +120,21 @@ if ProcessInfo.processInfo.environment["RENDER_MEASURE"] == "1" {
     shot(SettingsView(), "m-settings-\(t)", dark: false, size: NSSize(width: 680, height: 1600))
   }
 }
-// The floating panel of a job without the window: working, done, failed
-let pw = Worker(); let jp = JobPanel.shared
-jp.worker = pw; jp.source = "Mitarbeiter gesucht für unser Team in Jena …"; jp.queued = []; jp.note = ""
-pw.phase = .running; pw.steps = ["read", "language", "split", "translate"]; pw.step = "translate"; pw.stage = "translate"
-pw.langOrder = ["tr"]; pw.langs = ["tr": LangProgress(id: "tr", done: 12, total: 40, engine: "groq")]
-for dark in [false, true] { shot(JobPanelView(j: jp), "16-panel-working", dark: dark, size: NSSize(width: 380, height: 220)) }
-pw.phase = .done; pw.steps = ["read", "language", "split", "translate", "check", "audio"]; pw.langs = ["tr": LangProgress(id: "tr", done: 40, total: 40)]
-pw.resultHTML = NSHomeDirectory() + "/Downloads/mitarbeiter-gesucht/mitarbeiter-gesucht.html"
-for dark in [false, true] { shot(JobPanelView(j: jp), "17-panel-done", dark: dark, size: NSSize(width: 380, height: 280)) }
-pw.phase = .failed; pw.steps = ["read"]; pw.error = "pandoc is missing (needed for .docx files). Open Bilingual Reader > Components."
-for dark in [false, true] { shot(JobPanelView(j: jp), "18-panel-error", dark: dark, size: NSSize(width: 380, height: 200)) }
+// The job list (floating panel): ready, failed, running, stopping (a window job) and queued rows; then right after two
+// quick presses: starting and queued (2nd)
+let rq = JobQueue(); rq.launch = { _ in }; rq.halt = { _ in }
+func rjob(_ label: String) -> Job { let j = rq.add(label: label, command: { nil }); rq.pump(); return j }
+let r1 = rjob("lebenslauf.pdf"); r1.worker.resultHTML = NSHomeDirectory() + "/Downloads/lebenslauf/lebenslauf.html"; rq.progressed(r1); rq.ended(r1, .done)
+let r2 = rjob("vertrag.docx"); r2.worker.error = "pandoc is missing (needed for .docx files). Open Bilingual Reader > Components."; rq.ended(r2, .failed)
+let r3 = rjob("Mitarbeiter gesucht für unser Team in Jena …")
+r3.worker.phase = .running; r3.worker.steps = ["read", "language", "split", "translate"]; r3.worker.stage = "translate"
+r3.worker.langOrder = ["tr"]; r3.worker.langs = ["tr": LangProgress(id: "tr", done: 12, total: 40, engine: "groq")]; rq.progressed(r3)
+let r4 = rq.addWindow(worker: Worker(), label: "Die Bahn kommt später als geplant …"); rq.stop(r4)
+_ = rjob("Neue Regeln für das Deutschlandticket ab Januar …"); _ = rjob("Mitarbeiter gesucht für unser Team in Jena …")
+for dark in [false, true] { shot(JobPanelView(q: rq, close: {}), "16-panel-list", dark: dark, size: NSSize(width: 400, height: 520)) }
+let pq = JobQueue(); pq.launch = { _ in }
+_ = pq.add(label: "Eine neue Sprache lernen. Wer eine …", command: { nil }); pq.pump(); _ = pq.add(label: "Stop test from TextEdit. A short …", command: { nil })
+for dark in [false, true] { shot(JobPanelView(q: pq, close: {}), "17-panel-two-presses", dark: dark, size: NSSize(width: 400, height: 190)) }
 // "Use these settings for the shortcuts" pressed: the saved line under the button
 w.phase = .idle; m.kind = .text; m.files = []; m.typed = "Eine neue Sprache lernen. Wer eine neue Sprache lernt, braucht vor allem Geduld."
 m.targets = ["tr"]; m.audio = "none"; m.engine = "openai"; m.analyse(); m.useForShortcuts()

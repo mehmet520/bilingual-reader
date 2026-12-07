@@ -1,0 +1,157 @@
+{
+ "name": "hotkey-two-presses",
+ "steps": [
+  {
+   "do": "quit",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "optional": true
+  },
+  {
+   "do": "write",
+   "path": "/tmp/br-driver/settings.json",
+   "text": "{\"version\": 1, \"general\": {\"globalHotkey\": true, \"componentsShown\": true}, \"default\": {\"targets\": [\"tr\"], \"engine\": \"mock\", \"audio\": \"none\", \"terms\": false, \"output\": \"downloads\"}, \"last\": {\"targets\": [\"tr\"], \"engine\": \"mock\", \"audio\": \"none\", \"terms\": false, \"output\": \"downloads\"}}"
+  },
+  {
+   "do": "launch",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "env": {
+    "OKUMA_SETTINGS": "/tmp/br-driver/settings.json",
+    "OKUMA_MOCK_DELAY": "15"
+   }
+  },
+  {
+   "do": "sleep",
+   "seconds": 2
+  },
+  {
+   "do": "write",
+   "path": "/tmp/br-driver/list-1.txt",
+   "text": "List test one from TextEdit. A short synthetic sentence."
+  },
+  {
+   "do": "open",
+   "path": "/tmp/br-driver/list-1.txt",
+   "app": "com.apple.TextEdit"
+  },
+  {
+   "do": "activate",
+   "app": "com.apple.TextEdit"
+  },
+  {
+   "do": "sleep",
+   "seconds": 1.5
+  },
+  {
+   "do": "keys",
+   "combo": "cmd+a"
+  },
+  {
+   "do": "keys",
+   "combo": "ctrl+opt+shift+t"
+  },
+  {
+   "do": "write",
+   "path": "/tmp/br-driver/list-2.txt",
+   "text": "List test two from TextEdit. Another synthetic sentence."
+  },
+  {
+   "do": "open",
+   "path": "/tmp/br-driver/list-2.txt",
+   "app": "com.apple.TextEdit"
+  },
+  {
+   "do": "activate",
+   "app": "com.apple.TextEdit"
+  },
+  {
+   "do": "sleep",
+   "seconds": 1.5
+  },
+  {
+   "do": "keys",
+   "combo": "cmd+a"
+  },
+  {
+   "do": "keys",
+   "combo": "ctrl+opt+shift+t"
+  },
+  {
+   "do": "waitText",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "text": "Queued (2nd)",
+   "timeout": 5
+  },
+  {
+   "do": "screenshot",
+   "name": "running-and-queued"
+  },
+  {
+   "do": "click",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "title": "Remove"
+  },
+  {
+   "do": "click",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "title": "Stop"
+  },
+  {
+   "do": "waitText",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "text": "Stopping",
+   "timeout": 3,
+   "optional": true
+  },
+  {
+   "do": "screenshot",
+   "name": "stopping"
+  },
+  {
+   "do": "waitText",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "text": "Stopped; nothing is left behind.",
+   "timeout": 15
+  },
+  {
+   "do": "screenshot",
+   "name": "stopped"
+  },
+  {
+   "do": "click",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "title": "Close"
+  },
+  {
+   "do": "activate",
+   "app": "com.apple.TextEdit"
+  },
+  {
+   "do": "keys",
+   "combo": "cmd+w",
+   "optional": true
+  },
+  {
+   "do": "keys",
+   "combo": "cmd+w",
+   "optional": true
+  },
+  {
+   "do": "keys",
+   "combo": "cmd+w",
+   "optional": true
+  },
+  {
+   "do": "quit",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "optional": true
+  },
+  {
+   "do": "trash",
+   "glob": "~/Downloads/list-test-*"
+  },
+  {
+   "do": "trash",
+   "glob": "/tmp/br-driver"
+  }
+ ]
+}

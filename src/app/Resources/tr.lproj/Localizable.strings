@@ -305,20 +305,17 @@
 "Device Control and Data Access: off" = "Device Control and Data Access: kapalı";
 
 /* Job panel, source-only jobs */
-"Already working on %@" = "Zaten üzerinde çalışılıyor: %@";
 "Close" = "Kapat";
 "Detecting the language" = "Dil tespit ediliyor";
 "Finding sentences" = "Cümleler bulunuyor";
 "Fixing punctuation" = "Noktalama düzeltiliyor";
 "No target language: a reading page of the source text only; nothing is translated." = "Hedef dil yok: yalnız kaynak metinden bir okuma sayfası; hiçbir şey çevrilmez.";
-"Queued: %@" = "Sırada: %@";
 "Reading" = "Okunuyor";
 "Recording audio and building the page" = "Ses kaydediliyor ve sayfa hazırlanıyor";
 "Stopped; nothing is left behind." = "Durduruldu; geride bir şey kalmadı.";
 "Translating" = "Çevriliyor";
 "Translating into %@ · %d/%d" = "%@ diline çeviriliyor · %d/%d";
 "source only" = "yalnız kaynak";
-"Finished" = "Bitti";
 "Saved as shortcut defaults" = "Kısayolların varsayılanı olarak kaydedildi";
 "Saves the choices above for ⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T and the Services menu, which work without this window" = "Yukarıdaki seçimleri bu pencere olmadan çalışan ⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T ve Hizmetler menüsü için kaydeder";
 "Use these settings for the shortcuts" = "Bu ayarları kısayollar için kullan";
@@ -326,3 +323,17 @@
 "No recorded audio for %@; the page reads it with the browser's voice." = "%@ için ses kaydı yok; sayfa tarayıcının sesiyle okur.";
 "%@: %@" = "%@: %@";
 "%d reading files ready" = "%d okuma dosyası hazır";
+"Already in the queue" = "Zaten sırada";
+"Already working on this" = "Bunun üzerinde zaten çalışılıyor";
+"The job could not be started." = "İş başlatılamadı.";
+"Starting…" = "Başlıyor…";
+"Running" = "Çalışıyor";
+"Stopping…" = "Durduruluyor…";
+"Queued (%@)" = "Sırada (%@)";
+"Ready" = "Hazır";
+"Failed" = "Başarısız";
+"Reading files" = "Okuma dosyaları";
+"Stop all" = "Hepsini durdur";
+"Remove" = "Kaldır";
+"Stopped before it started." = "Başlamadan durduruldu.";
+"%d jobs running or queued" = "%d iş çalışıyor ya da sırada";

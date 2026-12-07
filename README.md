@@ -128,11 +128,16 @@ The menu names follow the interface language (English, German, Turkish). If a sh
 Bilingual Reader under General. **Settings > Components** has a button that opens
 this page.
 
-**Jobs without the window** (⌃⌥⇧R, ⌃⌥⇧T, the Services menu) show a small panel at the top right of the screen
-right away: the source, one line per step (✓ done, a spinner for the current one, ✗ for a failed one) and **Stop**;
-then "Reading file ready" with **Open**, **Show in Finder** and **Close**, or the error with **Open Log** and **Close**. It does not take the focus from the app you work in. Pressing the key again while a job runs does not
-start it twice; a different selection waits in the queue. The notification comes only when you closed the panel
-before the job ended.
+**Jobs without the window** (⌃⌥⇧R, ⌃⌥⇧T, the Services menu) appear in a job list at the top right of the screen
+right away, one row per press, also while an earlier job is still stopping. A row shows the source and its state:
+**Starting…**; **Running** with one line per step (✓ done, a spinner for the current one) and **Stop**; **Stopping…**
+until the process has really ended, then **Stopped**; **Queued (2nd)** with **Remove**; **Ready** with **Open** and
+**Show in Finder**; **Failed** with the reason and **Open Log**. Jobs run one at a time in the order of the presses;
+the same selection again marks its row instead of starting twice. **Stop all** stops the running job and empties the
+queue; **Close** hides the list and clears the finished rows. The list does not take the focus from the app you work
+in. A job that ends while the list is closed posts a notification. Jobs started in the window appear in the list too.
+With the ⌃⌥⇧T option on, the menu-bar icon shows the number of running and queued jobs; its menu lists them, and a
+click opens the list.
 
 **No target language** is allowed: the reading file then shows the source text only and nothing is translated. Two
 services can still be used: fixing the punctuation of automatic YouTube captions (with the chosen engine) and recorded

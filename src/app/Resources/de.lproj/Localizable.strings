@@ -305,20 +305,17 @@
 "Device Control and Data Access: off" = "Gerätesteuerung und Datenzugriff: aus";
 
 /* Job panel, source-only jobs */
-"Already working on %@" = "Arbeitet schon an %@";
 "Close" = "Schließen";
 "Detecting the language" = "Sprache wird erkannt";
 "Finding sentences" = "Sätze werden gesucht";
 "Fixing punctuation" = "Zeichensetzung wird korrigiert";
 "No target language: a reading page of the source text only; nothing is translated." = "Keine Zielsprache: eine Leseseite nur mit dem Ausgangstext; nichts wird übersetzt.";
-"Queued: %@" = "In der Warteschlange: %@";
 "Reading" = "Wird gelesen";
 "Recording audio and building the page" = "Ton wird aufgenommen und die Seite gebaut";
 "Stopped; nothing is left behind." = "Gestoppt; nichts bleibt zurück.";
 "Translating" = "Wird übersetzt";
 "Translating into %@ · %d/%d" = "Übersetzung ins %@ · %d/%d";
 "source only" = "nur Ausgangstext";
-"Finished" = "Fertig";
 "Saved as shortcut defaults" = "Als Standard für die Kurzbefehle gesichert";
 "Saves the choices above for ⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T and the Services menu, which work without this window" = "Sichert die Auswahl oben für ⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T und das Dienste-Menü, die ohne dieses Fenster arbeiten";
 "Use these settings for the shortcuts" = "Diese Einstellungen für die Kurzbefehle verwenden";
@@ -326,3 +323,17 @@
 "No recorded audio for %@; the page reads it with the browser's voice." = "Keine Tonaufnahme für %@; die Seite liest es mit der Stimme des Browsers.";
 "%@: %@" = "%@: %@";
 "%d reading files ready" = "%d Lesedateien fertig";
+"Already in the queue" = "Steht schon in der Warteschlange";
+"Already working on this" = "Daran wird schon gearbeitet";
+"The job could not be started." = "Der Auftrag konnte nicht gestartet werden.";
+"Starting…" = "Startet …";
+"Running" = "Läuft";
+"Stopping…" = "Wird gestoppt …";
+"Queued (%@)" = "Wartet (%@)";
+"Ready" = "Fertig";
+"Failed" = "Fehlgeschlagen";
+"Reading files" = "Lesedateien";
+"Stop all" = "Alle stoppen";
+"Remove" = "Entfernen";
+"Stopped before it started." = "Gestoppt, bevor er begann.";
+"%d jobs running or queued" = "%d Aufträge laufen oder warten";
