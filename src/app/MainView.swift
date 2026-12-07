@@ -385,6 +385,9 @@ struct EngineNote: View {
   var body: some View {
     let missingApple = m.targets.filter { m.appleReady[$0] == false }
     VStack(alignment: .leading, spacing: 4) {
+      if m.targets.isEmpty {
+        Note(L("No target language: a reading page of the source text only; nothing is translated or sent."))
+      } else {
       switch m.engine {
       case "openai":
         let p = m.store.preset
@@ -403,6 +406,7 @@ struct EngineNote: View {
         if !missingApple.isEmpty {
           Warn(LF("Language pack missing: %@. Download it in Settings > Translation.", missingApple.map { langName($0) }.joined(separator: ", ")))
         }
+      }
       }
     }
   }

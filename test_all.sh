@@ -9,6 +9,7 @@
 set -uo pipefail
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 K="$(cd "$(dirname "$0")" && pwd)"; T="$(mktemp -d)"; PASSED=0; FAILED=0
+export OKUMA_NO_LOG=1                                  # the tests never write into the job log
 PY="${OKUMA_PYTHON:-$HOME/Agent-Works/00_Ortak/python3}"   # the development Python; OKUMA_PYTHON for another
 pass() { PASSED=$((PASSED+1)); echo "  ✓ $1"; }; fail() { FAILED=$((FAILED+1)); echo "  ✗ $1"; }; info() { echo "  · $1"; }
 export OKUMA_SESSIZ=1 OKUMA_HEDEF="$T/out" OKUMA_UI_LANG=en   # English messages, whatever the Mac or app language
@@ -258,6 +259,12 @@ o=$(awk 'BEGIN{RS=""} /نستعينك/{a=NR} /Senden yardım/{b=NR} /Sana inanı
 echo "10a) engines: OpenAI-compatible against a mock server, Claude and Codex with fake programs (no internet, no quota)"
 while IFS= read -r l; do case "$l" in "ok "*) pass "${l#ok }";; "FAIL "*) fail "${l#FAIL }";; esac; done < <("$PY" "$K/tests/engines_test.py" 2>&1)
 echo "10) translation pipeline (mock engine; no internet, no quota)"
+T10s="$(mktemp -d)"; printf 'Mitarbeiter gesucht\n' > "$T10s/w.txt"
+r=$(OKUMA_GROQ_KEYCHAIN=bilingual-reader-test-none OKUMA_API_KEY= "$PY" "$K/make_reader.py" --metin "$T10s/w.txt" --hedef "$T10s/o" --langs "" --engine openai --fallback none --audio none --events 2>/dev/null)
+h=$(echo "$r" | grep '"event": "summary"' | "$PY" -c 'import json,sys; print(json.loads(sys.stdin.read())["html"])' 2>/dev/null)
+[ -s "$h" ] && ! echo "$r" | grep -q '"stage": "translate"' && ! grep -qE '^[[:space:]]*// ' "$h" \
+  && pass "no target language: a source-only page, no engine call, no code comments in it ($(( $(wc -c < "$h") / 1024 )) KB)" || fail "source only: $r"
+/usr/bin/trash "$T10s"
 T10="$(mktemp -d)"; export OKUMA_CACHE="$T10/cache.sqlite"
 printf '# Mein Weg\n\n## Anfang\n\nDr. Müller kam am 3. Oktober zu uns. Er sagte z.B. nichts. Siehe [Seite](https://example.com/a) und `code x`.\n\n- Erster **wichtiger** Punkt.\n- Zweiter Punkt.\n\n```\nbleibt so\n```\n\nDas ist alles. Danke!\n' > "$T10/weg.md"
 printf 'Erster Satz hier ist lang genug. Zweiter Satz ist auch lang genug. Dritter Satz kommt jetzt hier.\n\nVierter Satz steht allein da.\n' > "$T10/a.md"
@@ -389,7 +396,7 @@ PY
 ); [ -z "$missing" ] && pass "every interface text has German and Turkish" || fail "translation missing: $missing"
 mkdir "$T11/c"; for f in "$K"/src/app/*.swift; do sed 's/^@main$//' "$f" > "$T11/c/$(basename "$f")"; done; cp "$K/tests/command_test.swift" "$T11/c/main.swift"
 /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/ct" "$T11"/c/*.swift 2>/dev/null
-r=$(OKUMA_DEV_SCRIPTS="$K" OKUMA_PYTHON="$PY" OKUMA_SETTINGS="$T11/s.json" "$T11/ct" 2>/dev/null); [ "$r" = "de tr ui skip defaults keep notify migrate api hotkey" ] && pass "the window passes the source language (detected de, chosen tr) and its interface language; a skipped component is remembered; a service uses the saved defaults; \"Use as default\" saves and updates them without a job; the notification payload (Open, Show in Finder, Open Log); the first version's folders move to the new bundle id; the API engine passes preset, URL and model, an older \"groq\" choice becomes it; the ⌃⌥⇧T option restores the pasteboard and takes the Services key away and back" || fail "source language command: $r"
+r=$(OKUMA_DEV_SCRIPTS="$K" OKUMA_PYTHON="$PY" OKUMA_SETTINGS="$T11/s.json" "$T11/ct" 2>/dev/null); [ "$r" = "de tr ui skip defaults keep notify migrate api hotkey sourceonly" ] && pass "the window passes the source language (detected de, chosen tr) and its interface language; a skipped component is remembered; a service uses the saved defaults; \"Use as default\" saves and updates them without a job; the notification payload (Open, Show in Finder, Open Log); the first version's folders move to the new bundle id; the API engine passes preset, URL and model, an older \"groq\" choice becomes it; the ⌃⌥⇧T option restores the pasteboard and takes the Services key away and back; no target means source only" || fail "source language command: $r"
 # Developer mode: devScripts (here OKUMA_DEV_SCRIPTS, the test override) points to a copy of the repository
 D11="$T11/devcopy"; mkdir -p "$D11"; cp "$K"/*.py "$K/messages.json" "$K/api_presets.json" "$D11/"; cp -R "$K/bin" "$D11/"
 s_dev=$(OKUMA_DEV_SCRIPTS="$D11" OKUMA_SETTINGS="$T11/s.json" "$T11/ct" --script 2>/dev/null)

@@ -13,7 +13,7 @@ func langName(_ code: String) -> String {
 
 /// Choices for one reading file. Stored as "last" (every start) and "default" (used by ⌃⌥⇧R / ⌃⌥⇧T).
 struct Choices: Codable, Equatable {
-  var targets: [String] = []      // empty = Store.defaultTargets(source:)
+  var targets: [String] = []      // empty = a reading page of the source only (no translation)
   var engine = "openai"          // openai (OpenAI-compatible API: Groq ...) | claude | codex | apple
   var audio = "none"          // none | mac | microsoft
   var terms = false
@@ -32,7 +32,6 @@ final class Store: ObservableObject {
 
   @Published var last = Choices()
   @Published var defaults = Choices()
-  @Published var targetOrder = ["de", "tr"]        // default target: 1st, or 2nd when the source is the 1st
   @Published var fallback = ["apple"]
   @Published var claudeHost = ""                   // "" = this Mac; else an SSH host with Claude Code
   @Published var codexHost = ""                    // "" = this Mac; else an SSH host with the Codex CLI
@@ -77,7 +76,6 @@ final class Store: ObservableObject {
     if last.engine == "groq" { last.engine = "openai" }
     if defaults.engine == "groq" { defaults.engine = "openai" }
     let g = raw["general"] as? [String: Any] ?? [:]
-    targetOrder = g["targetOrder"] as? [String] ?? targetOrder
     fallback = g["fallback"] as? [String] ?? fallback
     claudeHost = g["claudeHost"] as? String ?? claudeHost
     codexHost = g["codexHost"] as? String ?? codexHost
@@ -103,7 +101,8 @@ final class Store: ObservableObject {
     raw["last"] = encode(last)
     raw["default"] = encode(defaults)
     var g = raw["general"] as? [String: Any] ?? [:]
-    g["targetOrder"] = targetOrder; g["fallback"] = fallback; g["claudeHost"] = claudeHost; g["codexHost"] = codexHost
+    g.removeValue(forKey: "targetOrder")              // an invented default target is gone: no target = source only
+    g["fallback"] = fallback; g["claudeHost"] = claudeHost; g["codexHost"] = codexHost
     g["apiPreset"] = apiPreset; g["apiModels"] = apiModels; g["apiURLs"] = apiURLs
     g.removeValue(forKey: "groqModel"); g.removeValue(forKey: "groqKeychainService")
     g["openAfter"] = openAfter; g["recentFolders"] = recentFolders
@@ -122,12 +121,6 @@ final class Store: ObservableObject {
     recentFolders.removeAll { $0 == path }
     recentFolders.insert(path, at: 0)
     recentFolders = Array(recentFolders.prefix(3))
-  }
-
-  /// Default targets for a source language: the first of the order, or the second when the source is the first.
-  func defaultTargets(source: String) -> [String] {
-    if let first = targetOrder.first(where: { $0 != source }) { return [first] }
-    return ["en"]
   }
 }
 

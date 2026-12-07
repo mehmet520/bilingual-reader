@@ -70,9 +70,6 @@
 "Interface language" = "Arayüz dili";
 "Takes effect after a restart." = "Yeniden başlatınca geçerli olur.";
 "Restart Now" = "Şimdi Yeniden Başlat";
-"Target language when none is chosen" = "Seçim yoksa hedef dil";
-"When the text is already in that language" = "Metin zaten o dildeyse";
-"Used when the window opens for the first time and when your last choice is the language of the new text." = "Pencere ilk kez açılınca ve son seçiminiz yeni metnin diliyse kullanılır.";
 "When finished" = "Bitince";
 "Open in the browser" = "Tarayıcıda aç";
 "Do nothing" = "Hiçbir şey yapma";
@@ -218,7 +215,6 @@
 "Opens System Settings > Keyboard; the Services shortcuts are under Keyboard Shortcuts" = "Sistem Ayarları > Klavye'yi açar; hizmet kısayolları Klavye Kestirmeleri altındadır";
 "While this is on, every change here is saved at once for the shortcuts, which work without this window" = "Bu açıkken buradaki her değişiklik, bu pencere olmadan çalışan kısayollar için hemen kaydedilir";
 "Shortcuts use: %@" = "Kısayollar şunu kullanır: %@";
-"the usual languages" = "her zamanki diller";
 "Mac voice" = "Mac sesi";
 "Microsoft voice" = "Microsoft sesi";
 "no audio" = "ses yok";
@@ -312,3 +308,18 @@
 "⌃ ⌥ ⇧ T is already used by another app; the option can't work until that app gives it up." = "⌃ ⌥ ⇧ T başka bir uygulama tarafından kullanılıyor; o uygulama bırakmadan bu seçenek çalışamaz.";
 "Device Control and Data Access: on" = "Device Control and Data Access: açık";
 "Device Control and Data Access: off" = "Device Control and Data Access: kapalı";
+
+/* Job panel, source-only jobs */
+"Already working on %@" = "Zaten üzerinde çalışılıyor: %@";
+"Close" = "Kapat";
+"Detecting the language" = "Dil tespit ediliyor";
+"Finding sentences" = "Cümleler bulunuyor";
+"Fixing punctuation" = "Noktalama düzeltiliyor";
+"No target language: a reading page of the source text only; nothing is translated or sent." = "Hedef dil yok: yalnız kaynak metinden bir okuma sayfası; hiçbir şey çevrilmez ya da gönderilmez.";
+"Queued: %@" = "Sırada: %@";
+"Reading" = "Okunuyor";
+"Recording audio and building the page" = "Ses kaydediliyor ve sayfa hazırlanıyor";
+"Stopped; nothing is left behind." = "Durduruldu; geride bir şey kalmadı.";
+"Translating" = "Çevriliyor";
+"Translating into %@ · %d/%d" = "%@ diline çeviriliyor · %d/%d";
+"source only" = "yalnız kaynak";

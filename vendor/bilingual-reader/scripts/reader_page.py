@@ -1508,6 +1508,9 @@ if(!location.hash){try{const p=JSON.parse(store.get(FK('pos'))||'null');const a=
 onScroll();
 """
 JS = JS.replace("__NOVELTY__", json.dumps(sorted(NOVELTY))).replace("__KEY_OF__", json.dumps(KEY_OF))
+# The comments stay in this file, not in every page: they were about 44 of the 204 KB of a page without audio
+CSS = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
+JS = "\n".join(l for l in JS.split("\n") if not l.lstrip().startswith("//"))
 
 
 # Arabic fonts: first Shaikh Hamdullah Mushaf (Muhammet Abay, Turkish mushaf naskh; Quran letters only; its license

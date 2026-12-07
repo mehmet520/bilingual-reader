@@ -47,7 +47,7 @@ w.resultFolder = NSHomeDirectory() + "/Downloads/Mein-Weg-in-die-IT"; w.seconds 
 w.warnings = [LF("%@: %d sentences stayed in the source language.", langName("tr"), 2)]
 Store.shared.openAfter = "none"
 for dark in [false, true] { shot(MainView(m: m, w: w), "3-result", dark: dark) }
-for dark in [false, true] { shot(SettingsView(), "4-settings", dark: dark, size: NSSize(width: 560, height: 560)) }
+for dark in [false, true] { shot(SettingsView(), "4-settings", dark: dark, size: NSSize(width: 680, height: 560)) }
 UserDefaults.standard.set("translation", forKey: "settingsTab")
 Store.shared.apiPreset = "groq"; es.api = ("ok", "OK")
 for dark in [false, true] { shot(SettingsView(), "5-settings-translation", dark: dark, size: NSSize(width: 680, height: 1200)) }
@@ -121,6 +121,16 @@ if ProcessInfo.processInfo.environment["RENDER_MEASURE"] == "1" {
     shot(SettingsView(), "m-settings-\(t)", dark: false, size: NSSize(width: 680, height: 1600))
   }
 }
+// The floating panel of a job without the window: working, done, failed
+let pw = Worker(); let jp = JobPanel.shared
+jp.worker = pw; jp.source = "Mitarbeiter gesucht für unser Team in Jena …"; jp.queued = []; jp.note = ""
+pw.phase = .running; pw.step = "translate"; pw.stage = "translate"; pw.langOrder = ["tr"]; pw.langs = ["tr": LangProgress(id: "tr", done: 12, total: 40, engine: "groq")]
+for dark in [false, true] { shot(JobPanelView(j: jp), "16-panel-working", dark: dark, size: NSSize(width: 380, height: 150)) }
+pw.phase = .done; pw.resultHTML = NSHomeDirectory() + "/Downloads/mitarbeiter-gesucht/mitarbeiter-gesucht.html"
+jp.note = "Already working on Mitarbeiter gesucht für unser Team in Jena …"
+for dark in [false, true] { shot(JobPanelView(j: jp), "17-panel-done", dark: dark, size: NSSize(width: 380, height: 160)) }
+pw.phase = .failed; pw.error = "pandoc is missing (needed for .docx files). Open Bilingual Reader > Components."; jp.note = ""
+for dark in [false, true] { shot(JobPanelView(j: jp), "18-panel-error", dark: dark, size: NSSize(width: 380, height: 160)) }
 UserDefaults.standard.set("general", forKey: "settingsTab")
 print("ok \(outDir)")
 exit(0)

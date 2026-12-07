@@ -7,7 +7,8 @@ enum Phase: Equatable { case idle, running, done, failed, stopped }
 
 final class Worker: ObservableObject {
   @Published var phase: Phase = .idle
-  @Published var stage = ""                     // split | translate | check | page
+  @Published var stage = ""                     // the window's steps: split | translate | check | page (read, language -> split; audio -> page)
+  @Published var step = ""                      // the worker's own stage: read | language | split | translate | check | audio | page
   @Published var langs: [String: LangProgress] = [:]
   @Published var langOrder: [String] = []
   @Published var warnings: [String] = []
@@ -25,7 +26,7 @@ final class Worker: ObservableObject {
   private var buffer = Data()
 
   func start(python: String, arguments: [String], targets: [String]) {
-    phase = .running; stage = ""; missing = []; punctDone = 0; punctTotal = 0; punctSkipped = false; warnings = []; error = ""; resultHTML = ""; resultFolder = ""; report = [:]
+    phase = .running; stage = ""; step = ""; missing = []; punctDone = 0; punctTotal = 0; punctSkipped = false; warnings = []; error = ""; resultHTML = ""; resultFolder = ""; report = [:]
     langOrder = targets; langs = Dictionary(uniqueKeysWithValues: targets.map { ($0, LangProgress(id: $0)) })
     buffer = Data()
     let p = Process()
@@ -35,6 +36,7 @@ final class Worker: ObservableObject {
     env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
     env["PYTHONDONTWRITEBYTECODE"] = "1"          // never write __pycache__ into the signed app
     env["OKUMA_SESSIZ"] = "1"                     // the window reports; no notification, no Finder window
+    env["OKUMA_T0"] = String(Date().timeIntervalSince1970)   // the job log's step times start here
     p.environment = env
     let out = Pipe(); p.standardOutput = out; p.standardError = Pipe()
     out.fileHandleForReading.readabilityHandler = { [weak self] h in
@@ -82,7 +84,8 @@ final class Worker: ObservableObject {
   private func handle(_ e: [String: Any]) {
     switch e["event"] as? String {
     case "progress":
-      stage = e["stage"] as? String ?? stage
+      step = e["stage"] as? String ?? step
+      stage = ["read": "split", "language": "split", "audio": "page"][step] ?? step
       if stage == "punctuate" && e["skipped"] != nil { punctSkipped = true }
       if stage == "punctuate" { punctDone = e["done"] as? Int ?? punctDone; punctTotal = e["total"] as? Int ?? punctTotal }
       if stage == "translate", let l = e["lang"] as? String {

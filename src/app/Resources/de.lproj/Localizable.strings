@@ -70,9 +70,6 @@
 "Interface language" = "Sprache der Oberfläche";
 "Takes effect after a restart." = "Gilt nach einem Neustart.";
 "Restart Now" = "Jetzt neu starten";
-"Target language when none is chosen" = "Zielsprache, wenn keine gewählt ist";
-"When the text is already in that language" = "Wenn der Text schon in dieser Sprache ist";
-"Used when the window opens for the first time and when your last choice is the language of the new text." = "Gilt beim ersten Öffnen und wenn Ihre letzte Auswahl die Sprache des neuen Textes ist.";
 "When finished" = "Nach dem Erstellen";
 "Open in the browser" = "Im Browser öffnen";
 "Do nothing" = "Nichts tun";
@@ -218,7 +215,6 @@
 "Opens System Settings > Keyboard; the Services shortcuts are under Keyboard Shortcuts" = "Öffnet Systemeinstellungen > Tastatur; die Dienste-Kurzbefehle sind unter Tastaturkurzbefehle";
 "While this is on, every change here is saved at once for the shortcuts, which work without this window" = "Solange das an ist, wird jede Änderung hier sofort für die Tastenkürzel gespeichert, die ohne dieses Fenster arbeiten";
 "Shortcuts use: %@" = "Tastenkürzel verwenden: %@";
-"the usual languages" = "die üblichen Sprachen";
 "Mac voice" = "Mac-Stimme";
 "Microsoft voice" = "Microsoft-Stimme";
 "no audio" = "kein Audio";
@@ -312,3 +308,18 @@
 "⌃ ⌥ ⇧ T is already used by another app; the option can't work until that app gives it up." = "⌃ ⌥ ⇧ T wird schon von einer anderen App verwendet; die Option funktioniert erst, wenn diese App sie freigibt.";
 "Device Control and Data Access: on" = "Gerätesteuerung und Datenzugriff: an";
 "Device Control and Data Access: off" = "Gerätesteuerung und Datenzugriff: aus";
+
+/* Job panel, source-only jobs */
+"Already working on %@" = "Arbeitet schon an %@";
+"Close" = "Schließen";
+"Detecting the language" = "Sprache wird erkannt";
+"Finding sentences" = "Sätze werden gesucht";
+"Fixing punctuation" = "Zeichensetzung wird korrigiert";
+"No target language: a reading page of the source text only; nothing is translated or sent." = "Keine Zielsprache: eine Leseseite nur mit dem Ausgangstext; nichts wird übersetzt oder gesendet.";
+"Queued: %@" = "In der Warteschlange: %@";
+"Reading" = "Wird gelesen";
+"Recording audio and building the page" = "Ton wird aufgenommen und die Seite gebaut";
+"Stopped; nothing is left behind." = "Gestoppt; nichts bleibt zurück.";
+"Translating" = "Wird übersetzt";
+"Translating into %@ · %d/%d" = "Übersetzung ins %@ · %d/%d";
+"source only" = "nur Ausgangstext";

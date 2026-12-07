@@ -1,0 +1,85 @@
+{
+ "name": "hotkey-panel",
+ "steps": [
+  {
+   "do": "quit",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "optional": true
+  },
+  {
+   "do": "write",
+   "path": "/tmp/br-driver/settings.json",
+   "text": "{\"version\": 1, \"general\": {\"globalHotkey\": true, \"componentsShown\": true, \"openAfter\": \"none\"}, \"default\": {\"targets\": [], \"engine\": \"apple\", \"audio\": \"none\", \"terms\": false, \"output\": \"downloads\"}, \"last\": {\"targets\": [], \"engine\": \"apple\", \"audio\": \"none\", \"terms\": false, \"output\": \"downloads\"}}"
+  },
+  {
+   "do": "launch",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "env": {
+    "OKUMA_SETTINGS": "/tmp/br-driver/settings.json"
+   }
+  },
+  {
+   "do": "sleep",
+   "seconds": 2
+  },
+  {
+   "do": "write",
+   "path": "/tmp/br-driver/h-test.txt",
+   "text": "Panel test from TextEdit. A short synthetic sentence."
+  },
+  {
+   "do": "open",
+   "path": "/tmp/br-driver/h-test.txt",
+   "app": "com.apple.TextEdit"
+  },
+  {
+   "do": "activate",
+   "app": "com.apple.TextEdit"
+  },
+  {
+   "do": "sleep",
+   "seconds": 2
+  },
+  {
+   "do": "keys",
+   "combo": "cmd+a"
+  },
+  {
+   "do": "keys",
+   "combo": "ctrl+opt+shift+t"
+  },
+  {
+   "do": "waitText",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "text": "Reading file ready",
+   "timeout": 30
+  },
+  {
+   "do": "screenshot",
+   "name": "panel-done"
+  },
+  {
+   "do": "click",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "title": "Close"
+  },
+  {
+   "do": "keys",
+   "combo": "cmd+w",
+   "optional": true
+  },
+  {
+   "do": "quit",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "optional": true
+  },
+  {
+   "do": "trash",
+   "glob": "~/Downloads/panel-test-from-textedit*"
+  },
+  {
+   "do": "trash",
+   "glob": "/tmp/br-driver"
+  }
+ ]
+}

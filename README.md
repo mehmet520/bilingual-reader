@@ -125,6 +125,15 @@ The menu names follow the interface language (English, German, Turkish). If a sh
 Bilingual Reader under General. **Settings > Components** has a button that opens
 this page.
 
+**Jobs without the window** (⌃⌥⇧R, ⌃⌥⇧T, the Services menu) show a small panel at the top right of the screen
+right away: the source, the current step and **Stop**; then **Open**, **Show in Finder** and **Close**, or the error
+with **Open Log**. It does not take the focus from the app you work in. Pressing the key again while a job runs does not
+start it twice; a different selection waits in the queue. The notification comes only when you closed the panel
+before the job ended.
+
+**No target language** is allowed: the reading file then shows the source text only; nothing is translated or sent.
+New jobs start with no target; choose the languages in the window ("Use as default" keeps them for the shortcuts).
+
 **⌃⌥⇧T in every app.** Chrome, Edge, Warp, VS Code and many other apps don't pass the Services shortcut on (Chrome
 lists the service in its Services menu, but the key never reaches the app). The option **Make reading files from
 selected text in every app** (Settings > General, also offered on first launch; off by default) makes ⌃⌥⇧T a global

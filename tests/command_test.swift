@@ -3,7 +3,8 @@
 // passed with de, tr or en, then "skip" if a skipped component is remembered, then "defaults" if a service uses the saved defaults, then "keep" if
 // "Use as default" saves and updates the defaults without a job, then "notify" if the notification payload is right, then "migrate" if the first version's folders move,
 // then "api" if the API engine passes its preset, URL and model and an older "groq" choice becomes that engine,
-// then "hotkey" if the pasteboard comes back after ⌘C and the Services key is removed and restored.
+// then "hotkey" if the pasteboard comes back after ⌘C and the Services key is removed and restored,
+// then "sourceonly" if no target makes a source-only command and summary and targetOrder is gone from settings.json.
 import Foundation
 import AppKit
 // --script: the worker script the app's command path chooses (developer mode test), then nothing else
@@ -70,5 +71,12 @@ let back = servicesStatus(off, selectionKey: "^~$t", id: sid)
 let keys = (off[sk] as? [String: Any])?["key_equivalent"] as? String == "" && ((off[sk] as? [String: Any])?["presentation_modes"] as? [String: Bool])?["ServicesMenu"] == true
   && (back[sk] as? [String: Any])?["key_equivalent"] as? String == "^~$t" && (off["other"] as? [String: String])?["key_equivalent"] == "@r"
 let hotkey = restored && keys ? "hotkey" : "no-hotkey"
-print(auto, src(), ui, Store().skippedComponents.contains("node") ? "skip" : "no-skip", defaults, kept ? "keep" : "no-keep", notified ? "notify" : "no-notify", migrated ? "migrate" : "no-migrate", api, hotkey)
+// No target language: a reading page of the source only (no engine); the invented-target settings are gone
+let nm = Model(); nm.kind = .text; nm.typed = "Wer eine neue Sprache lernt, braucht Geduld."; nm.analyse(); nm.targets = []
+let na = nm.command()?.1 ?? []
+Store.shared.defaults.targets = []; Store.shared.save()
+let raw = (try? JSONSerialization.jsonObject(with: Data(contentsOf: Store.shared.url))) as? [String: Any]
+let sourceOnly = na.firstIndex(of: "--langs").map { na[$0 + 1] == "" } == true && nm.targets.isEmpty
+  && nm.shortcutSummary.contains("source only") && (raw?["general"] as? [String: Any])?["targetOrder"] == nil ? "sourceonly" : "no-sourceonly"
+print(auto, src(), ui, Store().skippedComponents.contains("node") ? "skip" : "no-skip", defaults, kept ? "keep" : "no-keep", notified ? "notify" : "no-notify", migrated ? "migrate" : "no-migrate", api, hotkey, sourceOnly)
 exit(0)

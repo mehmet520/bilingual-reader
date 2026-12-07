@@ -32,25 +32,12 @@ struct GeneralTab: View {
       if restart {
         HStack { Text(L("Takes effect after a restart.")).foregroundStyle(.secondary); Button(L("Restart Now")) { relaunch() } }
       }
-      Picker(L("Target language when none is chosen"), selection: Binding(get: { s.targetOrder.first ?? "de" }, set: { fixOrder(first: $0) })) {
-        ForEach(allLangs, id: \.self) { Text(langName($0)).tag($0) }
-      }
-      Picker(L("When the text is already in that language"), selection: Binding(get: { s.targetOrder.count > 1 ? s.targetOrder[1] : "tr" }, set: { fixOrder(second: $0) })) {
-        ForEach(allLangs.filter { $0 != s.targetOrder.first }, id: \.self) { Text(langName($0)).tag($0) }
-      }
-      Text(L("Used when the window opens for the first time and when your last choice is the language of the new text.")).font(.callout).foregroundStyle(.secondary)
       GlobalHotkeyRow()
       Picker(L("When finished"), selection: $s.openAfter) {
         Text(L("Open in the browser")).tag("browser"); Text(L("Show in Finder")).tag("finder"); Text(L("Do nothing")).tag("none")
       }
     }
     .formStyle(.grouped).onChange(of: s.openAfter) { _, _ in s.save() }
-  }
-  func fixOrder(first: String? = nil, second: String? = nil) {
-    let a = first ?? s.targetOrder.first ?? "de"
-    var b = second ?? (s.targetOrder.count > 1 ? s.targetOrder[1] : "tr")
-    if b == a { b = a == "tr" ? "de" : "tr" }
-    s.targetOrder = [a, b]; s.save()
   }
   func relaunch() {
     let path = Bundle.main.bundlePath

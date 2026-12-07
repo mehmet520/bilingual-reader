@@ -24,10 +24,11 @@ to a temporary file and passes it with --metin; the script reads and deletes it.
 line; output ~/Downloads/<name>/. PDF: "Save as PDF" on the page.
 Messages: in the interface language (--ui-lang de|tr|en; otherwise OKUMA_UI_LANG, then the Bilingual Reader app's own
 language setting, then the macOS language); English text in the code, German and Turkish in messages.json.
-Environment: OKUMA_SESSIZ=1 (no notification, Finder does not open, no log line; tests), OKUMA_HEDEF=<folder> (like
+Environment: OKUMA_SESSIZ=1 (no notification, Finder does not open: the app reports), OKUMA_NO_LOG=1 (no log line; tests), OKUMA_HEDEF=<folder> (like
 --hedef), OKUMA_YEDEK=<folder> (tests only: used instead of ~/Downloads when the source folder is not writable),
 OKUMA_UI_LANG=de|tr|en (message language when --ui-lang is not given; tests)."""
 import datetime, html, json, os, re, shutil, subprocess, sys, tempfile, time, unicodedata, signal
+T_IMPORT = time.time()                             # the log's step times start here (and at OKUMA_T0, the app's start)
 
 
 class Stopped(Exception):
@@ -67,7 +68,8 @@ KINDS = {".md": "md", ".markdown": "md", ".txt": "txt", ".text": "txt", ".docx":
          ".png": "image", ".jpg": "image", ".jpeg": "image", ".heic": "image", ".heif": "image", ".tif": "image",
          ".tiff": "image", ".webp": "image"}
 OCR = app_paths.OCR                               # shared reader: line reading, Arabic when needed, --json
-QUIET = os.environ.get("OKUMA_SESSIZ") == "1"
+QUIET = os.environ.get("OKUMA_SESSIZ") == "1"       # the app reports: no notification, no Finder window
+NO_LOG = os.environ.get("OKUMA_NO_LOG") == "1"      # tests: no line in the job log
 WINDOW = False                                     # --events: the window runs the job and asks for missing components
 APP_ID = app_paths.APP_ID                          # bundle id of the Bilingual Reader app
 UI_LANGS = ("en", "de", "tr")
@@ -134,7 +136,7 @@ def notify(text, title=None):
 
 
 def log(*fields):
-    if QUIET:
+    if NO_LOG:
         return
     try:
         os.makedirs(os.path.dirname(app_paths.LOG), exist_ok=True)
@@ -755,6 +757,7 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
     if not os.path.isfile(os.path.join(READER, "build_reader.py")):
         raise RuntimeError(_("the bilingual-reader skill was not found (%s)") % READER)
     ocr_n = 0
+    emit({"event": "progress", "stage": "read"})
     if kind == "md":
         md, title = normalize_md(yt_transcript(read_text(source)))
     elif kind == "txt":
@@ -779,6 +782,7 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
         except (OSError, ValueError):
             pass
     title = (title or stem).strip()
+    emit({"event": "progress", "stage": "language"})
     lang, method = detect_language(md)
     if translation and translation.get("source_lang"):
         lang, method = translation["source_lang"], _("chosen by hand")
@@ -844,7 +848,7 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
                 cmd += ["--voice", v]
             if (translation or {}).get("audio_langs"):        # recorded audio only for the chosen languages
                 cmd += ["--audio-langs", ",".join(translation["audio_langs"])]
-        emit({"event": "progress", "stage": "page"})
+        emit({"event": "progress", "stage": "audio" if "--audio" in cmd else "page"})   # build_reader records the audio first
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=3600, env=env)
         html_path = os.path.join(od, name + ".html")
         if r.returncode != 0 or not os.path.isfile(html_path):
@@ -1011,11 +1015,23 @@ def main(argv):
     os.environ["PATH"] = app_paths.env_path() + ":" + os.environ.get("PATH", "")   # the skill finds yt-dlp, node too
     os.environ["READER_UI_LANG"] = ui_lang()
     if app_paths.arabic_font():                   # the reading page embeds it instead of Amiri (reader_page.arabic_fonts)
-        os.environ["READER_ARABIC_FONT"] = app_paths.arabic_font()      # skill scripts run in this process too (youtube_source imports fetch_youtube)
+        os.environ["READER_ARABIC_FONT"] = app_paths.arabic_font()
+
+    marks = []                                    # (stage, time): the log line says where a job's time went
 
     def emit(e):
+        if e.get("event") == "progress" and (not marks or marks[-1][0] != e.get("stage")):
+            marks.append((e.get("stage"), time.time()))
         if events:
             print(json.dumps(e, ensure_ascii=False), flush=True)
+
+    def steps(end):
+        """'start 0.3 · read 0.1 · page 1.2': the app's start of the worker to Python ready, then each stage"""
+        t0 = float(os.environ.get("OKUMA_T0") or T_IMPORT)
+        out = ["start %.1f" % (T_IMPORT - t0)] if os.environ.get("OKUMA_T0") else []
+        points = [("python", T_IMPORT)] + marks + [("end", end)]
+        out += ["%s %.1f" % (a[0], b[1] - a[1]) for a, b in zip(points, points[1:]) if a[0] != "python" or b[1] - a[1] >= 0.05]
+        return "steps: " + " · ".join(out)
     if events:
         # The window stops the process group (kill -TERM -pgid): child processes (claude, ssh, build_reader) stop too
         os.setpgrp()
@@ -1042,7 +1058,8 @@ def main(argv):
                 r = make_reading_file(k, target, translation=translation, emit=emit)
             r["sure"] = round(time.time() - t0, 1)
             done.append(r)
-            log("done", k, r["html"], r["dil"], "%s blocks" % r["blok"], "%s OCR pages" % r["ocr_sayfa"], "%.1f s" % r["sure"])
+            log("done", k, r["html"], r["dil"], "%s blocks" % r["blok"], "%s OCR pages" % r["ocr_sayfa"], "%.1f s" % r["sure"],
+                steps(time.time()))
             if events:
                 emit({"event": "summary", "html": r["html"], "folder": r["klasor"], "langs": r["diller"],
                       "punctuation": r.get("noktalama"),
@@ -1056,7 +1073,7 @@ def main(argv):
             return 143
         except Exception as e:
             failed.append((k, str(e)))
-            log("error", k, str(e))
+            log("error", k, str(e), steps(time.time()))
             for c in getattr(e, "components", []):
                 emit({"event": "missing", "component": c})
             if events:

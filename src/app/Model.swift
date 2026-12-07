@@ -128,10 +128,9 @@ final class Model: ObservableObject {
     syncTargets()
   }
 
-  /// Source is never a target; when nothing is left, the default order decides (1st, or 2nd if source is 1st).
+  /// Source is never a target. No target is allowed: the job makes a reading page of the source only.
   func syncTargets() {
     targets.removeAll { $0 == source }
-    if targets.isEmpty, !source.isEmpty { targets = store.defaultTargets(source: source) }
     checkApple()
   }
 
@@ -176,7 +175,8 @@ final class Model: ObservableObject {
     return yt + translationSeconds
   }
   var translationSeconds: Int {
-    let batches = Double(sentencesEstimate) / 20.0 * Double(max(1, targets.count))
+    if targets.isEmpty { return 1 }                  // source only: no translation
+    let batches = Double(sentencesEstimate) / 20.0 * Double(targets.count)
     switch engine {
     case "claude": return Int(10 + batches * 4)
     case "codex": return Int(5 + batches * 2.5)     // 4-6 s per call of 60 sentences (measured)
@@ -268,10 +268,10 @@ extension Model {
   /// One line under the toggle: what ⌃⌥⇧R and ⌃⌥⇧T will use (the saved defaults)
   var shortcutSummary: String {
     let d = store.defaults
-    let langs = d.targets.isEmpty ? L("the usual languages") : d.targets.map { $0.uppercased() }.joined(separator: ", ")
+    let langs = d.targets.isEmpty ? L("source only") : d.targets.map { $0.uppercased() }.joined(separator: ", ")
     let engine = ["openai": store.preset.name, "claude": "Claude", "codex": "Codex", "apple": "Apple"][d.engine] ?? d.engine
     let audio = d.audio == "mac" ? L("Mac voice") : d.audio == "microsoft" ? L("Microsoft voice") : L("no audio")
     let out = d.output == "source" ? L("next to the source") : d.output == "downloads" ? L("in Downloads") : (d.output as NSString).lastPathComponent
-    return LF("Shortcuts use: %@", [langs, engine, audio, out].joined(separator: " · "))
+    return LF("Shortcuts use: %@", (d.targets.isEmpty ? [langs, audio, out] : [langs, engine, audio, out]).joined(separator: " · "))
   }
 }
