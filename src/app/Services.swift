@@ -100,9 +100,13 @@ final class ServiceProvider: NSObject {
     if Date().timeIntervalSince(launchedAt) < 5 { startedForService = true; NSApp.windows.forEach { $0.orderOut(nil) } }
     let label = JobPanel.label(m)
     if !jobs.isEmpty {
-      let same = label == JobPanel.shared.source || queue.contains { $0.1 == label }
+      // A job that runs: the same source is not started twice, another one waits. A job that was stopped and is still
+      // ending is not "working on" anything: the new press waits for its end and then runs (measured: a press right
+      // after Stop was dropped as "Already working on")
+      let running = jobs.contains { $0.phase == .running }
+      let same = running && label == JobPanel.shared.source || queue.contains { $0.1 == label }
       if !same { queue.append((m, label)); JobPanel.shared.queued = queue.map(\.1) }
-      JobPanel.shared.alreadyWorking(on: label, queuedNow: !same)
+      if running || same { JobPanel.shared.alreadyWorking(on: label, queuedNow: !same) }
       return
     }
     guard let (py, args) = m.command() else { return }
