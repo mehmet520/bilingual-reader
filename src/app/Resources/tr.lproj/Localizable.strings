@@ -310,3 +310,5 @@
 "macOS has not allowed it to start at login yet." = "macOS oturum açılışında başlamasına henüz izin vermedi.";
 "the app" = "uygulama";
 "⌃ ⌥ ⇧ T is already used by another app; the option can't work until that app gives it up." = "⌃ ⌥ ⇧ T başka bir uygulama tarafından kullanılıyor; o uygulama bırakmadan bu seçenek çalışamaz.";
+"Device Control and Data Access: on" = "Device Control and Data Access: açık";
+"Device Control and Data Access: off" = "Device Control and Data Access: kapalı";

@@ -1,0 +1,55 @@
+{
+ "name": "hotkey-warp",
+ "steps": [
+  {
+   "do": "quit",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "optional": true
+  },
+  {
+   "do": "write",
+   "path": "/tmp/br-driver/settings.json",
+   "text": "{\"version\": 1, \"general\": {\"globalHotkey\": true, \"componentsShown\": true, \"openAfter\": \"none\"}, \"default\": {\"targets\": [\"tr\"], \"engine\": \"apple\", \"audio\": \"none\", \"terms\": false, \"output\": \"downloads\"}, \"last\": {\"targets\": [\"tr\"], \"engine\": \"apple\", \"audio\": \"none\", \"terms\": false, \"output\": \"downloads\"}}"
+  },
+  {
+   "do": "launch",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "env": {
+    "OKUMA_SETTINGS": "/tmp/br-driver/settings.json"
+   }
+  },
+  {
+   "do": "sleep",
+   "seconds": 2
+  },
+  {
+   "do": "activate",
+   "app": "dev.warp.Warp-Stable"
+  },
+  {
+   "do": "sleep",
+   "seconds": 1
+  },
+  {
+   "do": "keys",
+   "combo": "ctrl+opt+shift+t"
+  },
+  {
+   "do": "sleep",
+   "seconds": 3
+  },
+  {
+   "do": "screenshot",
+   "name": "after-press"
+  },
+  {
+   "do": "quit",
+   "app": "io.github.mehmet520.bilingual-reader",
+   "optional": true
+  },
+  {
+   "do": "trash",
+   "glob": "/tmp/br-driver"
+  }
+ ]
+}

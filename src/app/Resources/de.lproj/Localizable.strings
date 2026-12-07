@@ -310,3 +310,5 @@
 "macOS has not allowed it to start at login yet." = "macOS erlaubt den Start bei der Anmeldung noch nicht.";
 "the app" = "der App";
 "⌃ ⌥ ⇧ T is already used by another app; the option can't work until that app gives it up." = "⌃ ⌥ ⇧ T wird schon von einer anderen App verwendet; die Option funktioniert erst, wenn diese App sie freigibt.";
+"Device Control and Data Access: on" = "Gerätesteuerung und Datenzugriff: an";
+"Device Control and Data Access: off" = "Gerätesteuerung und Datenzugriff: aus";

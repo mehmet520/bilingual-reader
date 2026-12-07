@@ -1,14 +1,23 @@
 #!/bin/bash
-# install.sh - developer tool: builds Bilingual-Reader.app in a temporary folder, installs it into ~/Applications (the only
-# copy on this Mac) and lets macOS read its Services; the temporary copy goes to the Trash.
+# install.sh - developer tool: builds Bilingual-Reader.app in a temporary folder, installs it into /Applications (the only
+# copy on this Mac, where the release's dmg installs it too) and lets macOS read its Services; the temporary copy goes
+# to the Trash.
+# Signing: with a local code-signing identity (BR_SIGN_IDENTITY, else the first valid one in the login keychain) the
+# privacy grants (Device Control and Data Access for the ⌃⌥⇧T option, Automation) stay valid across installs; an ad-hoc
+# signature is tied to the exact build, so every install would need the grants again although System Settings shows the
+# switch on (measured). Signing with the identity needs the unlocked login keychain: it works in Terminal, not over SSH
+# (errSecInternalComponent; codesign in a LaunchAgent of the GUI session did not finish either). Then the installed app
+# stays and the command for Terminal is printed; --adhoc installs ad hoc anyway.
 #   bash install.sh                          build and install (running it again is harmless)
 #   bash install.sh path/to/Bilingual-Reader.app   install an app built elsewhere (it is left where it is)
 #   bash install.sh --uninstall              the app to the Trash, its shortcut entries removed
+#   bash install.sh --adhoc                  build and install signed ad hoc (the grants must be given again)
 # The shortcuts are the app's own Services (Info.plist NSServices, src/app/Services.swift): ⌃⌥⇧R file, ⌃⌥⇧T selected
 # text, ⌃⌥⌘R window. The app writes its default keys on first launch. The Automator workflows of the first version
 # (Okuma-Dosyasi*.workflow) are removed here when found: a key bound to two services reaches only one.
 set -u
-K="$(cd "$(dirname "$0")" && pwd)"; DEST="$HOME/Applications/Bilingual-Reader.app"
+K="$(cd "$(dirname "$0")" && pwd)"; DEST="/Applications/Bilingual-Reader.app"; OLD="$HOME/Applications/Bilingual-Reader.app"
+ADHOC=0; [ "${1:-}" = "--adhoc" ] && { ADHOC=1; shift; }
 LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 ok() { echo "  ✓ $*"; }; err() { echo "  ✗ $*"; }
 pbs_remove() {   # removes NSServicesStatus entries whose name contains one of the arguments
@@ -44,13 +53,24 @@ fi
 if [ -n "${1:-}" ]; then SRC="$1"; BUILT=""                     # an app built elsewhere
 else SRC="$(bash "$K/build_app.sh" | tail -1)"; BUILT="$(dirname "$SRC")"; fi
 [ -x "$SRC/Contents/MacOS/Bilingual-Reader" ] || { err "no built app ($SRC)"; exit 1; }
-mkdir -p "$HOME/Applications"
+ID="${BR_SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/^ *[0-9]*) [0-9A-F]* "\(.*\)"$/\1/p' | head -1)}"
+if [ $ADHOC = 0 ] && [ -n "$ID" ]; then
+  if /usr/bin/codesign --force --deep --sign "$ID" "$SRC" 2>/tmp/br-sign.err; then ok "signed with \"$ID\" (the grants stay)"
+  else
+    err "signing with \"$ID\" needs the login keychain ($(tail -1 /tmp/br-sign.err)); the installed app stays. Run in Terminal:"
+    echo "    bash \"$K/install.sh\""
+    [ -n "$BUILT" ] && { "$LSREG" -u "$SRC" 2>/dev/null; /usr/bin/trash "$BUILT"; }
+    exit 4
+  fi
+else ok "signed ad hoc: give Device Control and Data Access again after this install"; fi
+# the first versions lived in ~/Applications: that copy goes, so Launch Services and Services know only /Applications
+if [ -d "$OLD" ]; then "$LSREG" -u "$OLD" 2>/dev/null; /usr/bin/trash "$OLD" && ok "old copy to the Trash: $OLD"; fi
 [ -d "$DEST" ] && /usr/bin/trash "$DEST"
 /usr/bin/ditto "$SRC" "$DEST" && ok "installed: $DEST"
 "$LSREG" -f "$DEST"
 old_workflows
 /System/Library/CoreServices/pbs -flush; /System/Library/CoreServices/pbs -update
 /System/Library/CoreServices/pbs -dump 2>/dev/null | grep -c "NSBundlePath = \"$DEST\"" | sed 's/^/  ✓ services registered: /'
-# the temporary build goes; Launch Services forgets it, so Spotlight lists only ~/Applications
+# the temporary build goes; Launch Services forgets it, so Spotlight lists only /Applications
 if [ -n "$BUILT" ]; then "$LSREG" -u "$SRC" 2>/dev/null; /usr/bin/trash "$BUILT" && ok "temporary build to the Trash"; fi
 echo "Open the app once: it writes the default keys (⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T, ⌃ ⌥ ⌘ R) and shows the Components sheet."

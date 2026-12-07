@@ -1,7 +1,7 @@
 #!/bin/bash
 # build_app.sh - builds Bilingual-Reader.app (SwiftUI) with the Command Line Tools only (no Xcode).
 # Usage: bash build_app.sh [output dir]   -> <dir>/Bilingual-Reader.app; without a folder a new temporary one.
-#        The last line printed is the app's path. install.sh builds with it and installs the only copy into ~/Applications.
+#        The last line printed is the app's path. install.sh builds with it and installs the only copy into /Applications.
 # Services (NSServices): the shortcuts ⌃⌥⇧R, ⌃⌥⇧T and ⌃⌥⌘R; menu names in ServicesMenu.strings, keys in Services.swift.
 # The deployment target is explicit: an old swiftc computed macOS 28 on macOS 27 and the app did not open (03.12.2026).
 # The app carries its worker, so it runs on a Mac without ~/Agent-Works, ~/.agent-skills or Homebrew Python:

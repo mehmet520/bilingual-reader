@@ -204,11 +204,13 @@ Requirements:
   come from first; on any other Mac it uses `vendor/` as it is.
 
 ```bash
-bash install.sh              # builds the app in a temporary folder, installs it into ~/Applications, registers its Services
+bash install.sh              # builds the app in a temporary folder, installs it into /Applications, registers its Services
 ```
 
 `install.sh` keeps one copy of the app on the Mac: the build happens in a temporary folder, which goes to the Trash after
-the app is copied to `~/Applications` (about 15 seconds). `bash build_app.sh <folder>` builds into a folder of your choice
+the app is copied to `/Applications` (about 15 seconds). With a code-signing identity in the login keychain
+(`BR_SIGN_IDENTITY`, else the first one found) `install.sh` signs the app with it, so privacy permissions survive the next
+install; with an ad-hoc signature every install needs them again. Signing needs the unlocked keychain: run it in Terminal. `bash build_app.sh <folder>` builds into a folder of your choice
 without installing; the tests use it. `bash scripts/make_release.sh 1.0` builds a release: `dist/Bilingual-Reader-1.0.dmg`
 (the app, `LICENSE` and `THIRD_PARTY_LICENSES`) and its `.sha256` file.
 
@@ -260,7 +262,7 @@ top of `test_all.sh` points to the development setup; set `OKUMA_PYTHON` to anot
 | `messages.json` | German and Turkish versions of the worker's messages |
 | `apple_text.swift` | `bin/apple-text`: Apple's language detection, sentence splitting, translation, voices |
 | `src/app/` | the SwiftUI app: window, settings, components, services, worker connection; `Resources/` holds the interface texts and the icon |
-| `build_app.sh`, `install.sh` | build the app; install it into `~/Applications` |
+| `build_app.sh`, `install.sh` | build the app; install it into `/Applications` |
 | `make_icon.py`, `assets/` | the app icon and the screenshots |
 | `vendor/` | the reading-page builder (bilingual-reader skill, without the Shaikh Hamdullah Mushaf font), the OCR tool's source and the shared build scripts (`bundle_python.sh`, `make_dmg.sh`) |
 | `scripts/make_release.sh` | a release: `dist/Bilingual-Reader-<version>.dmg` and its `.sha256` |

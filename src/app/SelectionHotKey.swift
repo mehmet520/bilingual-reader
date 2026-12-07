@@ -43,6 +43,10 @@ final class SelectionHotKey: ObservableObject {
   static let log = Logger(subsystem: AppPaths.appID, category: "hotkey")
   @Published var note = ""                         // a problem the user can fix (key taken, login item not allowed)
   @Published var loginNeedsApproval = false
+  /// Device Control and Data Access, read again on every activation and while the option is shown (never cached:
+  /// the user switches it in System Settings while the app runs)
+  @Published var trusted = AXIsProcessTrusted()
+  func refreshTrust() { let t = AXIsProcessTrusted(); if t != trusted { trusted = t } }
   private var ref: EventHotKeyRef?
   private var handler: EventHandlerRef?
   private var item: NSStatusItem?
@@ -113,7 +117,13 @@ final class SelectionHotKey: ObservableObject {
     m.addItem(.separator())
     m.addItem(withTitle: L("Quit Bilingual Reader"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
     i.menu = m
+    i.isVisible = true
     item = i
+    // where macOS put it (a crowded menu bar hides items behind the notch; System Settings > Menu Bar can hide it)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+      let f = i.button?.window?.frame ?? .zero, screen = i.button?.window?.screen?.frame ?? .zero
+      SelectionHotKey.log.notice("menu-bar icon: visible=\(i.isVisible, privacy: .public) frame=\(Int(f.minX), privacy: .public),\(Int(f.minY), privacy: .public) \(Int(f.width), privacy: .public)x\(Int(f.height), privacy: .public) screen=\(Int(screen.width), privacy: .public) onscreen=\(i.button?.window?.isOnActiveSpace == true, privacy: .public) occluded=\(i.button?.window?.occlusionState.contains(.visible) == false, privacy: .public)")
+    }
   }
   @objc private func menuPress() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self.pressed() } }   // the menu closes first
   @objc private func menuOpen() { NSApp.setActivationPolicy(.regular); ServiceProvider.openWindow() }
@@ -129,7 +139,8 @@ final class SelectionHotKey: ObservableObject {
 
   /// ⌃⌥⇧T: the selection of the app in front becomes a reading file
   func pressed() {
-    guard AXIsProcessTrusted() else { askPermission(); return }
+    refreshTrust()
+    guard trusted else { askPermission(); return }
     let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "-"
     let ax = SelectionHotKey.axSelection()
     let text = ax ?? SelectionHotKey.copySelection()
@@ -177,6 +188,8 @@ final class SelectionHotKey: ObservableObject {
     a.informativeText = L("Turn on Bilingual Reader in System Settings > Privacy & Security > Device Control and Data Access, then select the text and press ⌃ ⌥ ⇧ T again.")
     a.addButton(withTitle: L("Open System Settings")); a.addButton(withTitle: L("Cancel"))
     SelectionHotKey.log.notice("pressed without permission")
+    // The press comes while another app is in front; activation may be refused, so the alert floats above it
+    a.layout(); a.window.level = .floating; a.window.orderFrontRegardless()
     if a.runModal() == .alertFirstButtonReturn {
       _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: false] as CFDictionary)
       NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
@@ -197,8 +210,23 @@ struct GlobalHotkeyRow: View {
         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       Text(L("Without it, ⌃ ⌥ ⇧ T works only in apps that support macOS Services (Safari, TextEdit, Mail…)."))
         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      if s.globalHotkey {
+        HStack(spacing: 8) {
+          if h.trusted {
+            Label(L("Device Control and Data Access: on"), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+          } else {
+            Label(L("Device Control and Data Access: off"), systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            Button(L("Open System Settings")) {
+              _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: false] as CFDictionary)
+              NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+            }
+          }
+        }.font(.callout)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in h.refreshTrust() }
+        .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in h.refreshTrust() }
+      }
       if !h.note.isEmpty { Warn(h.note) }
-      if h.loginNeedsApproval {
+      if h.loginNeedsApproval && s.globalHotkey {
         HStack {
           Warn(L("macOS has not allowed it to start at login yet."))
           Button(L("Login Items…")) { SMAppService.openSystemSettingsLoginItems() }
