@@ -1078,6 +1078,7 @@ def main(argv):
     # --audio-langs tr,de (recorded audio only for these languages)
     # --voice de=Anna (repeatable) --terms --source-lang de --claude-host HOST --events (NDJSON events, stdout)
     # --engine api:<provider> (several in --fallback too) with --api-config '{"groq": {"url": .., "model": ..}}';
+    # --colors '{"light": [12 colours], "dark": [...], "fill", "frame", "width", "style"}' (the reading page's colours)
     # --engine openai: --api-preset groq|openai|... --api-url URL --api-model M; --engine codex: --codex-host HOST
     # (passed to the engines as OKUMA_API_PRESET, OKUMA_API_URL, OKUMA_API_MODEL, OKUMA_CODEX_HOST)
     cv = {"langs": [], "engine": "groq", "fallback": "apple", "audio": "none", "voices": [], "terms": False, "audio_langs": [],
@@ -1104,6 +1105,8 @@ def main(argv):
             i += 2; continue
         if a == "--api-config" and value is not None:     # {"groq": {"url", "model"}, "gemini": {...}}: the providers in the chain
             os.environ["OKUMA_API_CONFIG"] = value; i += 2; continue
+        if a == "--colors" and value is not None:         # Settings > Reading Page: the page builder reads READER_COLORS (reader_page.colors_css)
+            os.environ["READER_COLORS"] = value; i += 2; continue
         if a in ("--api-preset", "--api-url", "--api-model", "--codex-host") and value is not None:
             os.environ["OKUMA_" + a[2:].upper().replace("-", "_")] = value; i += 2; continue
         if a == "--layout" and value in ("file", "folder"):

@@ -76,7 +76,7 @@ final class Store: ObservableObject {
 
   @Published var last = Choices()
   @Published var defaults = Choices()
-  @Published var fallback = ["apple"]             // the enabled engines of engineOrder, in its order: the fallback chain
+  @Published var fallback = ["api:groq", "apple"]  // the switched-on engines of engineOrder, in its order: the first translates, the others take over
   @Published var engineOrder = ["api:groq"] + Store.cliEngines      // Settings > Translation: every engine, dragged into the wanted order
   static let cliEngines = ["claude", "codex", "apple"]   // the engines besides the API providers (api:<provider>)
   @Published var claudeHost = ""                   // "" = this Mac; else an SSH host with Claude Code
@@ -90,6 +90,7 @@ final class Store: ObservableObject {
   @Published var outputLayout = "file"               // Settings > General > Output: "file" (.html only) or "folder"
   @Published var hotkeyKey = "^~$t"                  // the key of "selected text in every app" (Carbon hotkey), Change…
   @Published var editIn = "app"                      // Edit Text…: "app" (the editor in Bilingual Reader) or "external" (.md app)
+  @Published var pageColors = PageColors()          // Settings > Reading Page: the colours of new reading pages
   @Published var recentFiles: [RecentFile] = []      // the last reading files made (the main window lists them)
   @Published var skippedComponents: [String] = []   // shown as "Skipped"; still asked again when a job needs one
   @Published var componentsShown = false             // the Components sheet opens once, on the first launch
@@ -137,6 +138,11 @@ final class Store: ObservableObject {
       where (e.hasPrefix("api:") || Store.cliEngines.contains(e)) && !order.contains(e) { order.append(e) }
     engineOrder = order
     fallback = engineOrder.filter { fallback.map(up).contains($0) }
+    // the engine chosen in the window was not in the list of switched-on engines: it joins it, first
+    if g["chainHasFirst"] as? Bool != true && !fallback.contains(last.engine) && engineOrder.contains(last.engine) {
+      engineOrder = [last.engine] + engineOrder.filter { $0 != last.engine }
+      fallback = engineOrder.filter { $0 == last.engine || fallback.contains($0) }
+    }
     apiModels = g["apiModels"] as? [String: String] ?? [:]
     apiURLs = g["apiURLs"] as? [String: String] ?? [:]
     if apiModels["groq"] == nil, let m = g["groqModel"] as? String, m != "openai/gpt-oss-120b", !m.isEmpty { apiModels["groq"] = m }
@@ -152,6 +158,9 @@ final class Store: ObservableObject {
     hotkeyKey = (g["hotkeyKey"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "^~$t"
     editIn = g["editIn"] as? String == "external" ? "external" : "app"
     recentFiles = (g["recentFiles"] as? [[String: Any]] ?? []).compactMap(RecentFile.init)
+    pageColors = (g["pageColors"]).flatMap { try? JSONSerialization.data(withJSONObject: $0) }.flatMap { try? JSONDecoder().decode(PageColors.self, from: $0) } ?? PageColors()
+    if pageColors.light.count != 12 { pageColors.light = PageColors.defaultLight }
+    if pageColors.dark.count != 12 { pageColors.dark = PageColors.defaultDark }
     skippedComponents = g["skippedComponents"] as? [String] ?? []
     componentsShown = g["componentsShown"] as? Bool ?? false
     globalHotkey = g["globalHotkey"] as? Bool ?? false
@@ -168,13 +177,14 @@ final class Store: ObservableObject {
     raw["default"] = encode(defaults)
     var g = raw["general"] as? [String: Any] ?? [:]
     g.removeValue(forKey: "targetOrder")              // an invented default target is gone: no target = source only
-    g["fallback"] = fallback; g["engineOrder"] = engineOrder; g["claudeHost"] = claudeHost; g["codexHost"] = codexHost
+    g["fallback"] = fallback; g["chainHasFirst"] = true; g["engineOrder"] = engineOrder; g["claudeHost"] = claudeHost; g["codexHost"] = codexHost
     g["apiPreset"] = apiPreset; g["apiModels"] = apiModels; g["apiURLs"] = apiURLs
     g.removeValue(forKey: "groqModel"); g.removeValue(forKey: "groqKeychainService")
     g.removeValue(forKey: "openAfter")                // a window or panel always shows the result: no automatic opening
     g["recentFolders"] = recentFolders
     g["languages"] = languages; g["outputLayout"] = outputLayout; g["hotkeyKey"] = hotkeyKey; g["editIn"] = editIn
     g["recentFiles"] = recentFiles.map(\.dict)
+    g["pageColors"] = pageColors == PageColors() ? nil : (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(pageColors)))
     g["skippedComponents"] = skippedComponents; g["componentsShown"] = componentsShown; g.removeValue(forKey: "useAsDefault"); g["globalHotkey"] = globalHotkey
     g["macVoices"] = macVoices; g["msVoices"] = msVoices; g.removeValue(forKey: "voices")
     g["workerPython"] = workerPython == AppPaths.python ? nil : workerPython

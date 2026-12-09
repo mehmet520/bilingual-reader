@@ -1,0 +1,117 @@
+// ReadingPageTab.swift - Settings > Reading Page: the colours of new reading pages (PageColors).
+import SwiftUI
+
+extension Color {
+  /// #rrggbb or #rrggbbaa
+  init(hex: String) {
+    let h = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
+    let v = UInt64(h, radix: 16) ?? 0
+    let (r, g, b, a) = h.count == 8 ? ((v >> 24) & 255, (v >> 16) & 255, (v >> 8) & 255, v & 255) : ((v >> 16) & 255, (v >> 8) & 255, v & 255, 255)
+    self.init(.sRGB, red: Double(r) / 255, green: Double(g) / 255, blue: Double(b) / 255, opacity: Double(a) / 255)
+  }
+  /// #rrggbb, with opacity #rrggbbaa
+  func hex(alpha: Bool) -> String {
+    let c = NSColor(self).usingColorSpace(.sRGB) ?? .black
+    let n = { (x: CGFloat) in Int((min(max(x, 0), 1) * 255).rounded()) }
+    let s = String(format: "#%02x%02x%02x", n(c.redComponent), n(c.greenComponent), n(c.blueComponent))
+    return alpha ? s + String(format: "%02x", n(c.alphaComponent)) : s
+  }
+}
+
+struct ReadingPageTab: View {
+  @ObservedObject var s: Store
+  @State private var dark = false                 // which palette the list shows
+  var palette: [String] { dark ? s.pageColors.dark : s.pageColors.light }
+  func setPalette(_ p: [String]) { if dark { s.pageColors.dark = p } else { s.pageColors.light = p }; s.save() }
+  func move(_ i: Int, _ d: Int) {
+    var p = palette; guard p.indices.contains(i + d) else { return }
+    p.swapAt(i, i + d); setPalette(p)
+  }
+  var body: some View {
+    Form {
+      Section {
+        Picker(L("Appearance"), selection: $dark) { Text(L("Light")).tag(false); Text(L("Dark")).tag(true) }.pickerStyle(.segmented)
+        ForEach(Array(palette.enumerated()), id: \.offset) { i, hex in
+          HStack {
+            // the handle, number and sample drag the row (a grouped Form ignores onMove)
+            HStack {
+              Image(systemName: "line.3.horizontal").foregroundStyle(.secondary)
+              Text("\(i + 1)").monospacedDigit().foregroundStyle(.secondary).frame(width: 20, alignment: .trailing)
+              Text(L("A sentence of the reading page"))
+                .padding(.horizontal, 8).padding(.vertical, 3)
+                .background(RoundedRectangle(cornerRadius: 4).fill(Color(hex: hex)))
+                .foregroundStyle(dark ? Color(hex: "#d9d4c7") : Color(hex: "#1e1f1c"))
+              Spacer()
+            }
+            .contentShape(Rectangle()).draggable("\(i)").help(L("Drag to change the order"))
+            ColorPicker(LF("Colour %d", i + 1), selection: Binding(get: { Color(hex: hex) }, set: { c in
+              var p = palette; p[i] = c.hex(alpha: false); setPalette(p) }), supportsOpacity: false).labelsHidden()
+          }
+          .dropDestination(for: String.self) { items, _ in
+            guard let x = items.first.flatMap(Int.init), palette.indices.contains(x), x != i else { return false }
+            var p = palette; let c = p.remove(at: x); p.insert(c, at: i); setPalette(p); return true
+          }
+          .contextMenu {
+            Button(L("Move Up")) { move(i, -1) }.disabled(i == 0)
+            Button(L("Move Down")) { move(i, 1) }.disabled(i == palette.count - 1)
+          }
+          .accessibilityElement(children: .combine)
+          .accessibilityLabel(LF("Colour %d", i + 1))
+          .accessibilityAction(named: L("Move Up")) { move(i, -1) }
+          .accessibilityAction(named: L("Move Down")) { move(i, 1) }
+        }
+        HStack {
+          Spacer()
+          Button(L("Restore Defaults")) { s.pageColors.light = PageColors.defaultLight; s.pageColors.dark = PageColors.defaultDark; s.save() }
+            .disabled(s.pageColors.sentencesDefault)
+        }
+      } header: { Text(L("Sentence and paragraph colours")) } footer: {
+        Text(L("With Colours on (⋮ in the reading page), sentences or paragraphs get these colours in turn; the same sentence has the same colour in every language. Drag to change the order."))
+          .font(.callout).foregroundStyle(.secondary)
+      }
+      Section {
+        ColorPicker(L("Highlight"), selection: Binding(get: { Color(hex: s.pageColors.fill) }, set: { s.pageColors.fill = $0.hex(alpha: true); s.save() }), supportsOpacity: true)
+        ColorPicker(L("Frame colour"), selection: Binding(get: { Color(hex: s.pageColors.frame) }, set: { s.pageColors.frame = $0.hex(alpha: false); s.save() }), supportsOpacity: false)
+        Picker(L("Frame width"), selection: Binding(get: { s.pageColors.width }, set: { s.pageColors.width = $0; s.save() })) {
+          ForEach(1...4, id: \.self) { Text(LF("%d px", $0)).tag($0) }
+        }
+        Picker(L("Frame style"), selection: Binding(get: { s.pageColors.style }, set: { s.pageColors.style = $0; s.save() })) {
+          Text(L("Solid")).tag("solid"); Text(L("Dashed")).tag("dashed"); Text(L("Dotted")).tag("dotted"); Text(L("No frame")).tag("none")
+        }
+        LabeledContent(L("Preview")) { FollowPreview(c: s.pageColors) }
+        HStack {
+          Spacer()
+          Button(L("Restore Defaults")) {
+            let d = PageColors(); s.pageColors.fill = d.fill; s.pageColors.frame = d.frame; s.pageColors.width = d.width; s.pageColors.style = d.style; s.save()
+          }.disabled(s.pageColors.followDefault)
+        }
+      } header: { Text(L("Sentence being read aloud")) } footer: {
+        Text(L("New reading files and rebuilt ones start with these colours; reading files made earlier keep theirs. In a reading file they can be changed again (⋮ > Edit colours…, ⚙ of the player > Highlight); Reset there goes back to these."))
+          .font(.callout).foregroundStyle(.secondary)
+      }
+    }
+    .formStyle(.grouped)
+  }
+}
+
+/// The sentence being read as the page draws it: the highlight, its frame; the next sentence plain
+struct FollowPreview: View {
+  let c: PageColors
+  var body: some View {
+    HStack(spacing: 4) {
+      Text(L("This sentence is being read."))
+        .padding(.horizontal, 4).padding(.vertical, 2)
+        .background(RoundedRectangle(cornerRadius: 3).fill(Color(hex: c.fill)))
+        .overlay {
+          if c.style != "none" {
+            RoundedRectangle(cornerRadius: 3).inset(by: CGFloat(c.width) / 2)
+              .stroke(Color(hex: c.frame), style: StrokeStyle(lineWidth: CGFloat(c.width),
+                      dash: c.style == "dashed" ? [CGFloat(c.width) * 3, CGFloat(c.width) * 2] : c.style == "dotted" ? [CGFloat(c.width), CGFloat(c.width)] : []))
+          }
+        }
+      Text(L("The next one follows.")).foregroundStyle(.secondary)
+    }
+    .fixedSize()
+    .accessibilityElement(children: .combine)
+  }
+}

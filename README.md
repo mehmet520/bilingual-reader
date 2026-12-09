@@ -171,6 +171,12 @@ shortcut instead:
 
 ### Output
 
+- **Settings > Reading Page** sets the colours of new reading pages: the twelve sentence and paragraph colours used in turn
+  (light and dark, each changeable, drag to reorder) and the highlight of the sentence being read aloud (fill, frame colour,
+  width and style). **Restore Defaults** brings back the page's own colours. Reading files made earlier keep their
+  colours; rebuilding one gives it the new ones. Inside a reading file the same colours can be changed again (⋮ > **Edit
+  colours…**; the player's ⚙ > **Highlight of the sentence being read**): at once, kept for that file in the browser, **Reset**
+  goes back to the colours the file was made with. The highlight is opaque: it looks the same on every sentence colour.
 - **Settings > General > Output** chooses what is saved: **Reading file only (.html)** (the default) or **Folder (HTML,
   Markdown and settings)**.
 - Reading file only: a file becomes `<name>.html` next to it; selected text, typed text and YouTube links go to
@@ -209,12 +215,15 @@ shortcut instead:
   is chosen: **Active**, **Login required** (with the command to run once in Terminal) or **Not installed** (with the
   install page). The check uses the tool's own login status, so it costs nothing; **Test** checks again.
 - **Test** in the API section sends one tiny request and says what is wrong: the key, the model name, or a server that
-  is not running.
-- Every API provider with a key (Groq, Gemini, OpenAI …) is its own engine: a choice in the window and a row in
-  **If the engine fails**, so a chain like Groq → Gemini → Claude → Apple works.
-- If the chosen engine fails, or a part of the text takes longer than 90 seconds, the engines switched on under
-  **Settings > Translation > If the engine fails** take over, in the order you drag them into (for example Claude, then
-  Codex, then Apple). The result says which engine translated how many sentences ("Translated by: Groq 38 · Apple 2").
+  is not running. With **Auto** it lists every model it tried, one per line: the seconds of the ones that answered
+  (fastest first), the reason for the others (rate limit, no answer in 30 s …).
+- Every API provider with a key (Groq, Gemini, OpenAI …) is its own engine, so a chain like Groq → Gemini → Claude →
+  Apple works.
+- The engines are one ordered list, shown in the window as chips and in **Settings > Translation > If the engine fails**
+  as rows. The switched-on engines are numbered in order: chip 1 translates; if it fails, or a part of the text takes
+  longer than 90 seconds, chips 2, 3 … take over. A click switches any chip on or off (chip 1 too: the next one becomes
+  1); one engine always stays on. Drag a chip or a row to reorder; on a chip, ⌥← ⌥→ and the VoiceOver actions Move Left, Move Right and Translate First do the same. The result
+  says which engine translated how many sentences ("Translated by: Groq 38 · Apple 2").
 - **Auto** is the model of Gemini, Groq and OpenRouter unless you pick one: at the start of a job the newest models get
   a one-line test at once, the first that answers translates; the answer is remembered for a day. A model that fails
   during the job (gone, busy, too slow) hands over to the next one that answered. Picking a model in Settings turns Auto off.

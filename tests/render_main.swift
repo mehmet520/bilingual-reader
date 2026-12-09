@@ -113,7 +113,7 @@ Store.shared.languages = ["en", "de", "tr", "fr", "es", "ru", "fa"]
 ShortcutsBox.frozen = [ShortcutState(id: "makeReadingFile", title: "A reading file from the files selected in Finder", key: "^~$r", on: true, viaHotkey: false, others: []),
                        ShortcutState(id: "makeReadingFileFromSelection", title: "A reading file from the selected text", key: "^~$t", on: true, viaHotkey: true, others: []),
                        ShortcutState(id: "openBilingualReader", title: "Opens this window", key: "@~^r", on: true, viaHotkey: false, others: [])]
-for t in ["general", "languages", "translation", "audio", "shortcuts", "components", "advanced"] {
+for t in ["general", "languages", "translation", "audio", "readingPage", "shortcuts", "components", "advanced"] {
   UserDefaults.standard.set(t, forKey: "settingsTab")
   let h = SettingsWindowSizer.contentHeight(t, width: 680)
   for dark in [false, true] { shot(SettingsView.content(t), "21-settings-\(t)", dark: dark, size: NSSize(width: 680, height: h)) }
@@ -133,9 +133,11 @@ let rst = EngineStatus.shared, rs = Store.shared, oldPreset = rs.apiPreset
 rs.apiPreset = "gemini"
 rst.models["gemini|" + rs.apiURL] = ["gemini-2.5-flash-image", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.7-flash", "gemini-flash-latest", "gemma-3-27b-it"]
 rst.api = ("ok", "gemini-3.6-flash 21.4 s, gemini-3.5-flash-lite 18.7 s")
+rst.apiRows = [APITestRow(model: "gemini-3.5-flash-lite", seconds: 18.7), APITestRow(model: "gemini-3.6-flash", seconds: 21.4),
+               APITestRow(model: "gemini-3.7-flash", error: "limit"), APITestRow(model: "gemini-flash-latest", error: "timeout")]
 rs.apiModels["gemini"] = nil
 for dark in [false, true] { shot(SettingsView.content("translation"), "23-settings-model-picker", dark: dark, size: NSSize(width: 680, height: SettingsWindowSizer.contentHeight("translation", width: 680))) }
-rs.apiModels["gemini"] = nil; rs.apiPreset = oldPreset; rst.api = ("", "")
+rs.apiModels["gemini"] = nil; rs.apiPreset = oldPreset; rst.api = ("", ""); rst.apiRows = []
 // The main window with recent reading files (two pages that exist)
 let rdir = FileManager.default.temporaryDirectory.appendingPathComponent("render-recent")
 try? FileManager.default.createDirectory(at: rdir, withIntermediateDirectories: true)
@@ -154,7 +156,7 @@ w.stage = "translate"; w.langOrder = ["tr"]; w.langs = ["tr": LangProgress(id: "
 w.waiting = "Groq limit: waiting 40 s"; m.targets = ["tr"]
 for dark in [false, true] { shot(MainView(m: m, w: w), "25-progress-waiting", dark: dark, size: NSSize(width: 720, height: 520)) }
 w.waiting = ""; w.phase = .failed; w.missing = []; w.warnings = ["Turkish: Groq failed (limit reached (HTTP 429): Rate limit reached); no other engine was left."]
-w.error = "no engine could translate into tr (openai)"
+w.error = "no engine could translate into tr (groq)"
 for dark in [false, true] { shot(MainView(m: m, w: w), "26-error-try-again", dark: dark, size: NSSize(width: 720, height: 420)) }
 w.phase = .idle; w.warnings = []; w.error = ""
 // A reading file given again: its languages, Edit Text…
@@ -174,7 +176,7 @@ if ProcessInfo.processInfo.environment["RENDER_MEASURE"] == "1" {
   comps.paths = found; Store.shared.skippedComponents = []
   w.phase = .idle; w.missing = []; m.kind = .text; m.files = []
   m.typed = "Eine neue Sprache lernen\nWer eine neue Sprache lernt, braucht vor allem Geduld. Es hilft, jeden Tag ein wenig zu lesen; Dr. Weber empfiehlt kurze Texte über bekannte Themen."
-  m.targets = ["tr"]; m.audio = "none"; m.engine = "openai"; m.analyse()
+  m.targets = ["tr"]; m.audio = "none"; m.engine = "api:groq"; m.analyse()
   shot(MainView(m: m, w: w), "m-form", dark: false, size: NSSize(width: 720, height: 1400))
   m.targets = ["tr", "es"]; m.audio = "mac"; m.audioOff = []
   shot(MainView(m: m, w: w), "m-form-audio", dark: false, size: NSSize(width: 720, height: 1400))
@@ -201,7 +203,7 @@ _ = pq.add(label: "Eine neue Sprache lernen. Wer eine …", command: { nil }); p
 for dark in [false, true] { shot(JobPanelView(q: pq, close: {}), "17-panel-two-presses", dark: dark, size: NSSize(width: 400, height: 190)) }
 // "Use these settings for the shortcuts" pressed: the saved line under the button
 w.phase = .idle; m.kind = .text; m.files = []; m.typed = "Eine neue Sprache lernen. Wer eine neue Sprache lernt, braucht vor allem Geduld."
-m.targets = ["tr"]; m.audio = "none"; m.engine = "openai"; m.analyse(); m.useForShortcuts()
+m.targets = ["tr"]; m.audio = "none"; m.engine = "api:groq"; m.analyse(); m.useForShortcuts()
 for dark in [false, true] { shot(MainView(m: m, w: w), "19-form-defaults-saved", dark: dark, size: NSSize(width: 720, height: 760)) }
 // The menu-bar icon as macOS tints it: a template image on a light and a dark menu-bar strip, and 4× enlarged
 if let icon = NSImage(named: "MenuBarIcon") {
@@ -229,6 +231,29 @@ if let icon = NSImage(named: "MenuBarIcon") {
   }
   shot(Strip(icon: icon), "20-menu-bar-icon", dark: false, size: NSSize(width: 320, height: 150))
 }
+// ÖNERİ-226: the engines as ordered chips; six engines (two local providers set up), 2 and 4 switched on as fallbacks.
+// Width: one row of chips against the room beside the labels at the window's smallest (620) and usual (720) width
+let cs = Store.shared, keepOrder = cs.engineOrder, keepFallback = cs.fallback
+cs.apiModels["ollama"] = "qwen3:8b"; cs.apiModels["lmstudio"] = "qwen3-8b"
+let cm = Model(); cm.kind = .text; cm.typed = m.typed; cm.targets = ["en", "tr"]
+cm.engine = "api:groq"; cs.engineOrder = ["api:groq", "claude", "api:ollama", "apple", "codex", "api:lmstudio"]; cs.fallback = ["api:groq", "claude", "apple"]
+let row = NSHostingView(rootView: EngineChips(m: cm, s: cs).fixedSize()).fittingSize.width
+let room = { (win: CGFloat) in win - 2 * 20 - 128 - 16 }          // window − side padding − label column − grid spacing
+print(String(format: "chips: %d engines, one row %.0f pt; room %.0f pt (620) / %.0f pt (720)", cm.chipOrder.count, row, room(620), room(720)))
+try? String(format: "%d engines, one row %.0f pt; room %.0f pt at 620, %.0f pt at 720\n", cm.chipOrder.count, row, room(620), room(720))
+  .write(toFile: "\(outDir)/29-engine-chips-width.txt", atomically: true, encoding: .utf8)
+for dark in [false, true] {
+  shot(MainView(m: cm, w: Worker()), "29-form-engine-chips", dark: dark, size: NSSize(width: 720, height: 760))
+}
+// chip 1 (Groq) clicked off: Claude translates (1), Apple takes over (2)
+cm.followOrder(); cm.toggleChip("api:groq")
+for dark in [false, true] { shot(MainView(m: cm, w: Worker()), "29b-form-engine-chips-first-off", dark: dark, size: NSSize(width: 720, height: 760)) }
+cs.engineOrder = keepOrder; cs.fallback = keepFallback; cs.apiModels = [:]
+// Settings > Reading Page with changed colours: colour 1 moved to the end, a dashed 3 px frame in another colour
+cs.pageColors.light = Array(PageColors.defaultLight.dropFirst()) + [PageColors.defaultLight[0]]
+cs.pageColors.fill = "#7cc4ff59"; cs.pageColors.frame = "#1d6fd1"; cs.pageColors.width = 3; cs.pageColors.style = "dashed"
+for dark in [false, true] { shot(SettingsView.content("readingPage"), "30-reading-page-changed", dark: dark, size: NSSize(width: 680, height: SettingsWindowSizer.contentHeight("readingPage", width: 680))) }
+cs.pageColors = PageColors()
 UserDefaults.standard.set("general", forKey: "settingsTab")
 print("ok \(outDir)")
 exit(0)

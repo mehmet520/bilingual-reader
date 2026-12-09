@@ -166,6 +166,7 @@ class OpenAICompatible:
         self.cache_model = self.model           # the translation cache keeps "auto" as the model of an Auto job
         self.chain = []                         # Auto: the models that answered, fastest first
         self.probe_seconds = {}
+        self.probe_failed = {}                  # Auto probe: model -> why it gave no answer (an EngineError code)
         self.services = [keychain_service or (os.environ.get("OKUMA_GROQ_KEYCHAIN") if self.preset == "groq" else None)
                          or key_service(self.preset)] + ([LEGACY[self.preset]] if self.preset in LEGACY else [])
         self.service = self.services[0]
@@ -285,11 +286,14 @@ class OpenAICompatible:
             e = OpenAICompatible(self.preset, base_url=self.url, model=m, timeout=limit)
             e._key = self.key(); e.deadline = time.monotonic() + limit; e.no_wait = True
             t0 = time.monotonic()
+            why = "empty"
             try:
                 ok = bool(re.search(r"\w", e.chat(msg)))
-            except EngineError:
-                ok = False
+            except EngineError as x:
+                ok, why = False, x.code
             with lock:
+                if not ok:
+                    self.probe_failed[m] = why
                 if ok:
                     self.chain.append(m); self.probe_seconds[m] = round(time.monotonic() - t0, 1)
                     auto_remember(self, self.chain)
@@ -297,13 +301,17 @@ class OpenAICompatible:
                 ended.append(m)
                 if len(ended) == len(models):
                     first.set()
-        self.chain = []; self.probe_t = time.time()
+        self.chain = []; self.probe_t = time.time(); self.probe_failed = {}
         threads = [threading.Thread(target=one, args=(m,), daemon=True) for m in models]
         for th in threads:
             th.start()
         if wait_all:
             for th in threads:
                 th.join(limit + 1)
+            with lock:
+                for m in models:
+                    if m not in self.chain and m not in self.probe_failed:
+                        self.probe_failed[m] = "timeout"
         else:
             first.wait(limit + 1)
         with lock:
@@ -796,6 +804,14 @@ def list_models(preset=None, url=None):
         return {"state": e.code, "detail": str(e)}
 
 
+def probe_rows(e):
+    """The Auto probe for the Test button: the models that answered (fastest first, seconds), then the others with
+    the reason (an EngineError code: limit, timeout, no_model, http …) -> [{"model", "seconds"} | {"model", "error"}]"""
+    ok = sorted(e.chain, key=lambda m: e.probe_seconds.get(m, 0))
+    return ([{"model": m, "seconds": e.probe_seconds.get(m, 0)} for m in ok]
+            + [{"model": m, "error": c} for m, c in e.probe_failed.items() if m not in ok])
+
+
 def test_api(preset=None, url=None, model=None, limit=30):
     """The Settings Test button: one tiny request, at most `limit` seconds in all; a limit (429) is reported, not waited out.
     -> {"state": ok | wrong_key | no_model | not_running | no_key | timeout | limit | ..., "detail": the provider's message}"""
@@ -808,13 +824,15 @@ def test_api(preset=None, url=None, model=None, limit=30):
                 e.no_wait = True
                 chain = e.auto_models(fresh=True, wait_all=True)
                 out.update({"state": "ok", "model": chain[0], "models": chain,
-                            "detail": ", ".join(f"{m} {e.probe_seconds.get(m, 0)} s" for m in chain)})
+                            "detail": ", ".join(f"{m} {e.probe_seconds.get(m, 0)} s" for m in chain), "rows": probe_rows(e)})
                 return
             e.deadline = time.monotonic() + limit - 2; e.no_wait = True
             reply = e.chat([{"role": "user", "content": "Reply with the single word OK."}])
             out.update({"state": "ok", "detail": reply.strip()[:60], "model": e.model})
         except EngineError as x:
             out.update({"state": x.code, "detail": str(x)})
+            if "e" in locals() and getattr(e, "probe_failed", None):
+                out["rows"] = probe_rows(e)
             if x.code == "no_model" and e.deadline - time.monotonic() > 3:   # say which ones exist
                 try:
                     ms = e.models()

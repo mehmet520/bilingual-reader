@@ -147,6 +147,10 @@ check("model list from GET /models, without the models/ prefix",
       lm == {"state": "ok", "models": ["gemini-2.0-flash", "gemini-3-flash", "gemini-3-flash-lite", "gemini-3-pro", "gemini-3.5-flash-preview", "m1"]}, lm)
 t1 = E.test_api("gemini", URL)
 check("Auto (Gemini's default): Test probes the candidates, the one that answers is named", t1.get("state") == "ok" and t1.get("model") == "gemini-3-flash" and t1.get("models") == ["gemini-3-flash"], t1)
+r1 = t1.get("rows", [])
+check("Auto Test: one row per model, the one that answered with its seconds, the others with the reason",
+      len(r1) > 1 and r1[0]["model"] == "gemini-3-flash" and isinstance(r1[0].get("seconds"), (int, float))
+      and all(r.get("error") for r in r1[1:]), r1)
 t2 = E.test_api("gemini", URL, "gemini-9-flash")
 check("a chosen model that does not exist: no_model with the available names",
       t2.get("state") == "no_model" and "gemini-3-flash" in t2.get("detail", "") and "gemini-3-flash" in t2.get("models", []), t2)

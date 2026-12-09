@@ -54,6 +54,14 @@ extension Store {
     let base = engineOrder.filter { ok.contains($0) }
     return base + ok.sorted().filter { !base.contains($0) }
   }
+  /// The switched-on engines in order: the first translates (the window's engine), the others take over what it can't
+  var chain: [String] { engineList.filter { fallback.contains($0) } }
+  /// Switches an engine on or off; false (nothing changes) when it is the last one on
+  @discardableResult func setEngine(_ e: String, on: Bool) -> Bool {
+    let next = engineList.filter { $0 == e ? on : fallback.contains($0) }
+    guard !next.isEmpty else { return false }
+    engineOrder = engineList + engineOrder.filter { !engineList.contains($0) }; fallback = next; save(); return true
+  }
   func provider(_ e: String) -> APIPreset? { e.hasPrefix("api:") ? APIPreset.get(String(e.dropFirst(4))) : nil }
   func engineName(_ e: String) -> String {
     if let p = provider(e) { return p.id == "custom" ? L("Custom") : p.name }
@@ -97,12 +105,14 @@ final class EngineStatus: ObservableObject {
   static let shared = EngineStatus()
   @Published var cli: [String: (state: String, detail: String)] = [:]   // claude | codex -> active, login, missing, unreachable, error, checking
   @Published var api: (state: String, detail: String) = ("", "")
+  @Published var apiRows: [APITestRow] = []        // Test with Auto: every model tried, with its seconds or why it gave no answer
   @Published var models: [String: [String]] = [:]       // "<preset>|<url>" -> the server's model names (GET /models)
   @Published var modelsError: [String: String] = [:]    // the same key -> why the list could not be read
   @Published var loadingModels = ""
   var frozen = false                                                    // the off-screen renderer sets the status itself
 
-  private func run(_ args: [String]) -> [String: String] {
+  private func run(_ args: [String]) -> [String: String] { runAll(args).compactMapValues { $0 as? String } }
+  private func runAll(_ args: [String]) -> [String: Any] {
     let p = Process(); let o = Pipe(); p.standardOutput = o; p.standardError = Pipe()
     p.executableURL = URL(fileURLWithPath: Store.shared.workerPython)
     p.arguments = ["-B", (Store.shared.workerScript as NSString).deletingLastPathComponent + "/translate_engines.py"] + args
@@ -110,7 +120,7 @@ final class EngineStatus: ObservableObject {
     let d = o.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
     // the answer may carry lists too ("models"): only its text fields are read here
     guard let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] else { return ["state": "error", "detail": String(decoding: d, as: UTF8.self)] }
-    return o.compactMapValues { $0 as? String }
+    return o
   }
 
   func check(_ name: String, host: String) {
@@ -147,11 +157,14 @@ final class EngineStatus: ObservableObject {
 
   func testAPI(_ s: Store) {
     if frozen { return }
-    api = ("checking", "")
+    api = ("checking", ""); apiRows = []
     let args = ["test", "openai", "--preset", s.apiPreset, "--url", s.apiURL, "--model", s.apiModel]
     DispatchQueue.global().async {
-      let r = self.run(args)
-      DispatchQueue.main.async { self.api = (r["state"] ?? "error", r["detail"] ?? "") }
+      let r = self.runAll(args)
+      DispatchQueue.main.async {
+        self.api = (r["state"] as? String ?? "error", r["detail"] as? String ?? "")
+        self.apiRows = (r["rows"] as? [[String: Any]] ?? []).compactMap(APITestRow.init)
+      }
     }
   }
 }
@@ -184,10 +197,51 @@ struct EngineBadge: View {
   }
 }
 
+/// One model of the Auto Test: it answered in `seconds`, or it gave no answer (`error`: an engine error code)
+struct APITestRow: Hashable {
+  let model: String, seconds: Double?, error: String?
+  init(model: String, seconds: Double? = nil, error: String? = nil) { self.model = model; self.seconds = seconds; self.error = error }
+  init?(_ d: [String: Any]) {
+    guard let m = d["model"] as? String else { return nil }
+    self.init(model: m, seconds: (d["seconds"] as? NSNumber)?.doubleValue, error: d["error"] as? String)
+  }
+  /// The time ("21.4 s") or the short reason ("rate limit")
+  var result: String {
+    if let s = seconds { return String(format: "%.1f s", s) }
+    switch error ?? "" {
+    case "limit": return L("rate limit")
+    case "timeout": return L("no answer in 30 s")
+    case "no_model": return L("not offered")
+    case "wrong_key", "no_key": return L("key refused")
+    case "network", "not_running": return L("not reachable")
+    case "empty": return L("empty answer")
+    default: return L("server error")
+    }
+  }
+}
+
+/// The Auto Test result: one line per model, the name left, the time (or the reason) right-aligned
+struct APITestRows: View {
+  let rows: [APITestRow]
+  var body: some View {
+    Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 3) {
+      ForEach(rows, id: \.self) { r in
+        GridRow {
+          Text(r.model).foregroundStyle(r.seconds == nil ? .secondary : .primary).lineLimit(1).truncationMode(.middle)
+          Text(r.result).monospacedDigit().foregroundStyle(r.seconds == nil ? Color.orange : Color.secondary)
+            .gridColumnAlignment(.trailing)
+        }
+        .accessibilityElement(children: .combine)
+      }
+    }
+    .font(.callout)
+  }
+}
+
 /// The result of the API Test button in words
 func apiTestText(_ r: (state: String, detail: String), _ s: Store) -> String {
   switch r.state {
-  case "ok": return s.apiModel == "auto" ? LF("✓ Answered: %@", r.detail) : LF("✓ Works: %@ answered", s.preset.name)
+  case "ok": return s.apiModel == "auto" ? L("✓ Answered, fastest first:") : LF("✓ Works: %@ answered", s.preset.name)
   case "wrong_key": return L("⚠ The key was refused. Save the right key.")
   case "no_key": return L("⚠ No key saved.")
   case "no_model", "limit", "timeout", "http": return "⚠ " + r.detail   // the provider's own words

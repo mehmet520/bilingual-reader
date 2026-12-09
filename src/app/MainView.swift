@@ -144,12 +144,7 @@ struct FormView: View {
         GridRow {
           Label2(text: L("Translation"))
           VStack(alignment: .leading, spacing: 6) {
-            Picker(L("Translation"), selection: $m.engine) {
-              // one segment per set-up API provider (Groq, Gemini …), then Claude, Codex, Apple: the order of the chain
-              ForEach(m.store.engineList.contains(m.engine) ? m.store.engineList : m.store.engineList + [m.engine], id: \.self) { e in
-                Text(m.store.engineName(e)).tag(e)
-              }
-            }.pickerStyle(.segmented).labelsHidden().fixedSize()
+            EngineChips(m: m, s: m.store)
             EngineNote(m: m)
           }
         }
@@ -413,6 +408,99 @@ struct LangChip: View {
     .accessibilityAddTraits(on ? .isSelected : [])
     .help(isSource ? LF("%@ is the language of the text", langName(code))
                    : (on ? LF("Removes %@ from the reading file", langName(code)) : LF("Adds a %@ translation", langName(code))))
+  }
+}
+
+// The engines as ordered chips: the switched-on ones are numbered in order; 1 translates, the next ones take over what it
+// can't translate. A click switches a chip on or off (one stays on), dragging or ⌥← ⌥→ reorders.
+struct EngineChips: View {
+  @ObservedObject var m: Model
+  @ObservedObject var s: Store
+  @State private var refused = false             // the last switched-on engine was clicked
+  var body: some View {
+    let order = m.chipOrder, chain = s.chain
+    VStack(alignment: .leading, spacing: 4) {
+      FlowLayout(spacing: 6) {
+        ForEach(order, id: \.self) { e in chip(e, order: order, rank: chain.firstIndex(of: e).map { $0 + 1 }) }
+      }
+      if refused { Warn(L("One engine stays on: it translates the text. Switch another one on first.")) }
+    }
+    .onChange(of: chain) { _, _ in refused = false }
+  }
+  func chip(_ e: String, order: [String], rank: Int?) -> some View {
+    let first = rank == 1, i = order.firstIndex(of: e) ?? 0
+    let warn = s.provider(e) != nil && !s.apiReady(for: String(e.dropFirst(4)))
+    return Button { refused = !m.toggleChip(e) } label: {
+      HStack(spacing: 4) {
+        if let r = rank { Text("\(r)").font(.caption.weight(.bold)).monospacedDigit() }
+        Text(s.engineName(e)).fontWeight(first ? .semibold : .regular)
+        if warn { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow) }
+      }
+      .fixedSize()
+      .padding(.horizontal, 10).padding(.vertical, 6)
+      .frame(minHeight: 30)
+      .background(RoundedRectangle(cornerRadius: 8).fill(first ? Color.accentColor.opacity(0.85) : rank != nil ? Color.accentColor.opacity(0.18) : Color.clear))
+      .overlay(RoundedRectangle(cornerRadius: 8).stroke(rank != nil ? Color.accentColor : Color.secondary.opacity(0.5), lineWidth: 1))
+      .foregroundStyle(first ? Color.white : rank != nil ? Color.primary : Color.secondary)
+      .contentShape(RoundedRectangle(cornerRadius: 8))
+    }
+    .buttonStyle(.plain)
+    .draggable(e)
+    .dropDestination(for: String.self) { items, _ in
+      guard let x = items.first, order.contains(x) else { return false }
+      m.dropChip(x, on: e); return true
+    }
+    .contextMenu {
+      Button(L("Translate First")) { m.translateFirst(e) }.disabled(first)
+      Button(L("Move Left")) { m.moveChip(e, by: -1) }.disabled(i == 0)
+      Button(L("Move Right")) { m.moveChip(e, by: 1) }.disabled(i == order.count - 1)
+    }
+    .onKeyPress(keys: [.leftArrow, .rightArrow], phases: .down) { k in
+      guard k.modifiers.contains(.option) else { return .ignored }
+      m.moveChip(e, by: k.key == .leftArrow ? -1 : 1); return .handled
+    }
+    .accessibilityLabel(s.engineName(e))
+    .accessibilityValue(first ? L("translates first") : rank.map { LF("fallback %d", $0) } ?? L("off"))
+    .accessibilityAddTraits(rank != nil ? .isSelected : [])
+    .accessibilityAction(named: L("Translate First")) { m.translateFirst(e) }
+    .accessibilityAction(named: L("Move Left")) { m.moveChip(e, by: -1) }
+    .accessibilityAction(named: L("Move Right")) { m.moveChip(e, by: 1) }
+    .help((first ? L("Translates first. Click to switch it off: the next one translates.")
+                 : rank != nil ? L("Takes over the sentences the engines before it can't translate. Click to switch it off.")
+                               : L("Off. Click to switch it on.")) + " " + L("Drag or ⌥← ⌥→ to change the order."))
+  }
+}
+
+/// Lays its views out in rows, left to right, and starts a new row when the width runs out
+struct FlowLayout: Layout {
+  var spacing: CGFloat = 6
+  func rows(_ width: CGFloat, _ views: Subviews) -> [[(Int, CGSize)]] {
+    var rows: [[(Int, CGSize)]] = [[]], x: CGFloat = 0
+    for (i, v) in views.enumerated() {
+      let sz = v.sizeThatFits(.unspecified)
+      if x > 0 && x + sz.width > width { rows.append([]); x = 0 }
+      rows[rows.count - 1].append((i, sz)); x += sz.width + spacing
+    }
+    return rows
+  }
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let r = rows(proposal.width ?? .infinity, subviews)
+    var w: CGFloat = 0, h: CGFloat = 0
+    for row in r {
+      let rw: CGFloat = row.reduce(0) { $0 + $1.1.width } + spacing * CGFloat(max(row.count - 1, 0))
+      let rh: CGFloat = row.reduce(0) { max($0, $1.1.height) }
+      w = max(w, rw); h += rh
+    }
+    h += spacing * CGFloat(max(r.count - 1, 0))
+    return CGSize(width: w, height: h)
+  }
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    var y = bounds.minY
+    for row in rows(bounds.width, subviews) {
+      var x = bounds.minX; let h = row.map { $0.1.height }.max() ?? 0
+      for (i, sz) in row { subviews[i].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(sz)); x += sz.width + spacing }
+      y += h + spacing
+    }
   }
 }
 

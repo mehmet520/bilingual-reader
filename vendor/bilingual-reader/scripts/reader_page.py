@@ -368,22 +368,23 @@ mark{background:var(--hl);color:#000}
 .pager{display:none;align-items:center;justify-content:space-between;gap:8px;margin:10px 0;grid-column:1/-1}body.single .pager{display:flex}
 .pager button{min-height:48px;padding:8px 18px;border:1px solid var(--line);border-radius:8px;background:var(--side);color:var(--fg);font:inherit;font-size:16px;cursor:pointer}.pager button:disabled{opacity:.4;cursor:default}.pager .pgn{color:var(--muted);font-size:13px}
 /* With read-aloud on a sentence can be clicked; the block being read has a frame. The wrong-translation flag at the start of a paragraph (not in print) */
-body.tts main .v [data-p],body.tts main .ilc{cursor:pointer}.speaking{box-shadow:inset 0 0 0 2px var(--hl);-webkit-box-decoration-break:clone;box-decoration-break:clone;border-radius:3px;background:color-mix(in srgb,var(--hl) 30%,transparent)}
+body.tts main .v [data-p],body.tts main .ilc{cursor:pointer}.speaking{box-shadow:inset 0 0 0 var(--spw,2px) var(--spb,var(--hl));-webkit-box-decoration-break:clone;box-decoration-break:clone;border-radius:3px;background:linear-gradient(var(--spf,color-mix(in srgb,var(--hl) 30%,transparent)),var(--spf,color-mix(in srgb,var(--hl) 30%,transparent))) var(--bg)}
 /* Read-aloud player: a fixed bar at the bottom, thumb-sized buttons (44 px); while open the text gets space below of its own height (--ph).
    The sentence being read has a yellow background and a frame, its counterpart in the second language light yellow (.speaking2). */
-.speaking2{background:color-mix(in srgb,var(--hl) 16%,transparent);border-radius:3px}
+.speaking2{background:linear-gradient(var(--spf2,color-mix(in srgb,var(--hl) 16%,transparent)),var(--spf2,color-mix(in srgb,var(--hl) 16%,transparent))) var(--bg);border-radius:3px}
 /* The highlight of the sentence being read fills the line height, no gap stays between lines (as in Arabic).
    The Arabic font's own height fills the line already (43 / 42 px); Latin text had 20 / 28 px: padding (1.65 x line height - 1.18) / 2 em */
 .v:not([lang="ar"]) span:is(.speaking,.speaking2){padding-block:max(0px,calc((1.65*var(--ls,1) - 1.18)*.5em))}
 /* The space at the start and end of the sentence is highlighted too; a negative margin keeps the layout in place */
 span:is(.speaking,.speaking2){padding-inline:.22em;margin-inline:-.22em}
-.hlb{position:absolute;pointer-events:none;z-index:1;background:color-mix(in srgb,var(--hl) 30%,transparent);border-radius:3px}.hlb2{background:color-mix(in srgb,var(--hl) 16%,transparent)}
+.hlb{position:absolute;pointer-events:none;z-index:-1;background:linear-gradient(var(--spf,color-mix(in srgb,var(--hl) 30%,transparent)),var(--spf,color-mix(in srgb,var(--hl) 30%,transparent))) var(--bg);border-radius:3px;box-shadow:inset 0 0 0 var(--spw,2px) var(--spb,var(--hl))}.hlb2{background:linear-gradient(var(--spf2,color-mix(in srgb,var(--hl) 16%,transparent)),var(--spf2,color-mix(in srgb,var(--hl) 16%,transparent))) var(--bg);box-shadow:none}.hlhost{position:relative;isolation:isolate}
 span.boxed:is(.speaking,.speaking2),body:is(.col-s,.col-p) span.boxed:is(.speaking,.speaking2)[data-c]:not(#_){background:transparent;box-shadow:none}
 @media print{.hlb{display:none}}
+#palbox .palin{display:flex;flex-direction:column;gap:6px;padding:8px 2px 2px}#palbox .sws{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}#palbox .sw{display:flex;flex-direction:column;align-items:center;gap:2px;cursor:grab;font-size:12px;color:var(--muted);border-radius:6px}#palbox .sw.drop{outline:2px dashed var(--accent)}:is(#palbox,#pHi) input[type=color]{width:44px;height:32px;padding:0 2px;border:1px solid var(--outline);border-radius:6px;background:var(--side);cursor:pointer}#pHi{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}#pHi .pgt{flex:1 1 100%;font-weight:600}#pHi label{display:inline-flex;align-items:center;gap:6px}#pHi #hiOp{width:110px}
 /* With colours on (Colours: paragraph / sentence) the colour background covered the yellow background of the sentence being read (the highlight
    did not show on coloured sentences): the highlight goes above the colour background (:not(#_) only for specificity) */
-body:is(.col-s,.col-p) .speaking[data-c]:not(#_){background:color-mix(in srgb,var(--hl) 30%,transparent)}
-body:is(.col-s,.col-p) .speaking2[data-c]:not(#_){background:color-mix(in srgb,var(--hl) 16%,transparent)}
+body:is(.col-s,.col-p) .speaking[data-c]:not(#_){background:linear-gradient(var(--spf,color-mix(in srgb,var(--hl) 30%,transparent)),var(--spf,color-mix(in srgb,var(--hl) 30%,transparent))) var(--bg)}
+body:is(.col-s,.col-p) .speaking2[data-c]:not(#_){background:linear-gradient(var(--spf2,color-mix(in srgb,var(--hl) 16%,transparent)),var(--spf2,color-mix(in srgb,var(--hl) 16%,transparent))) var(--bg)}
 #player{display:none;position:fixed;left:0;right:0;bottom:0;z-index:8;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--bg);color:var(--fg);border-top:1px solid var(--line);box-shadow:0 -4px 14px rgba(0,0,0,.12);font-size:15px}
 body.player #player{display:block}body.player{padding-bottom:var(--ph,64px)}body.player #note{bottom:calc(var(--ph,64px) + 12px)}
 #player .pr{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;max-width:960px;margin:0 auto}#player .pset{padding-top:6px;gap:8px 14px}
@@ -1016,15 +1017,16 @@ function mates(el){const a=el.closest('article');if(!a)return [];const vis=e=>e!
 // measured only at the moment of scrolling, bringing the sentence back with the scroll bar after it left the screen did not turn Follow on
 // Sentence highlight as boxes: an inline highlight in a multi-sentence paragraph was indented and left gaps between lines.
 // Drawn like a text selection: the first line from the sentence start to the line end, middle lines full width, the last line from the line start
-// to the sentence end; the height is the line height (padding: span.speaking). The boxes are added to the document (no pointer-events), semi-transparent over the text.
+// to the sentence end; the height is the line height (padding: span.speaking). The boxes go into the paragraph (.hlhost: its own stacking context) under the text and over the paragraph's colour: opaque, the same on every
+// sentence colour (a semi-transparent box over the text mixed with the colour: yellow on pink turned brown).
 let hlBox=[];
-function hlDraw(){hlBox.forEach(b=>b.remove());hlBox=[];for(const e of hlEls){if(e.tagName!=='SPAN'||!e.isConnected)continue;const p=e.closest('[data-p]');if(!p)continue;
+function hlDraw(){hlBox.forEach(b=>{b.parentElement&&b.parentElement.classList.remove('hlhost');b.remove();});hlBox=[];for(const e of hlEls){if(e.tagName!=='SPAN'||!e.isConnected)continue;const p=e.closest('[data-p]');if(!p)continue;
  const P=p.getBoundingClientRect(),cs=getComputedStyle(p),pl=P.left+parseFloat(cs.paddingLeft),pr=P.right-parseFloat(cs.paddingRight),rtl=cs.direction==='rtl',L=[];
  for(const r of e.getClientRects()){if(!r.width)continue;const l=L.find(x=>Math.abs(x.top-r.top)<4);if(l){l.left=Math.min(l.left,r.left);l.right=Math.max(l.right,r.right);l.bottom=Math.max(l.bottom,r.bottom);}else L.push({top:r.top,bottom:r.bottom,left:r.left,right:r.right});}
  if(!L.length)continue;L.sort((a,b)=>a.top-b.top);const n=L.length;
  L.forEach((r,i)=>{let a=r.left,z=r.right;if(n>1){if(rtl){if(i<n-1)a=pl;if(i>0)z=pr;}else{if(i<n-1)z=pr;if(i>0)a=pl;}}
-  const b=document.createElement('div');b.className='hlb'+(e===speakingEl?'':' hlb2');b.style.cssText='left:'+(a+scrollX)+'px;top:'+(r.top+scrollY)+'px;width:'+(z-a)+'px;height:'+(r.bottom-r.top)+'px';
-  document.body.appendChild(b);hlBox.push(b);});e.classList.add('boxed');}}
+  const b=document.createElement('div');b.className='hlb'+(e===speakingEl?'':' hlb2');b.style.cssText='left:'+(a-P.left-p.clientLeft)+'px;top:'+(r.top-P.top-p.clientTop)+'px;width:'+(z-a)+'px;height:'+(r.bottom-r.top)+'px';
+  p.classList.add('hlhost');p.appendChild(b);hlBox.push(b);});e.classList.add('boxed');}}
 addEventListener('resize',()=>requestAnimationFrame(()=>{if(hlBox.length)hlDraw();}));
 function ttsHi(x){hlEls.forEach(e=>e.classList.remove('speaking','speaking2','boxed'));hlEls=[];speakingEl=x&&x.el||null;if(!speakingEl){hlDraw();return;}spFollow(speakingEl);
  speakingEl.classList.add('speaking');hlEls=[speakingEl,...mates(speakingEl)];hlEls.slice(1).forEach(e=>e.classList.add('speaking2'));hlDraw();if(TS.follow)ttsFollow(speakingEl);else TS.wasVis=onScreen(speakingEl);}
@@ -1543,6 +1545,37 @@ else ['viewrow','pdfwhatrow'].forEach(id=>byId(id).classList.add('hidden'));
 if(!location.hash){try{const p=JSON.parse(store.get(FK('pos'))||'null');const a=p&&document.getElementById(p.a);
  if(a&&!(SP.on&&a!==SP.cur)){const t=(p.p!==null&&a.querySelector('.v.on [data-p="'+p.p+'"]'))||a;const hb=document.querySelector('header').getBoundingClientRect().bottom;
   scrollBy(0,t.getBoundingClientRect().top-(hb+(innerHeight-hb)/3));}}catch(e){}}
+// Colours of this file: ⋮ Edit colours… (sentence colours, light or dark themes by the theme shown) and ⚙ Highlight (the sentence being read).
+// The defaults are the colours the file was made with (#colorDefaults: the page's own or Settings > Reading Page of the app);
+// a change applies at once and is kept for this file (FK colors); Reset goes back to the defaults.
+const CD=(()=>{try{return JSON.parse(byId('colorDefaults').textContent)}catch(e){return null}})();
+let CU=(()=>{try{return JSON.parse(store.get(FK('colors'))||'{}')||{}}catch(e){return {}}})();
+const DKT=['dark','calm','paper','focus','quiet','night'];
+function colCss(c){const pal=a=>a.map((x,i)=>'--c'+i+':'+x).join(';'),ds=':root:is('+DKT.map(t=>'[data-theme="'+t+'"]').join(',')+')';
+ let o=':root{'+pal(c.light)+';--spf:'+c.fill+';--spf2:color-mix(in srgb,'+c.fill+' 55%,transparent);--spb:'+c.frame+';--spw:'+c.width+'px}@media (prefers-color-scheme:dark){:root:not([data-theme]){'+pal(c.dark)+'}}'+ds+'{'+pal(c.dark)+'}';
+ if(c.style==='none')o+='.speaking,.hlb{box-shadow:none}';else if(c.style!=='solid')o+='.speaking,.hlb:not(.hlb2){box-shadow:none;outline:var(--spw) '+c.style+' var(--spb);outline-offset:calc(-1*var(--spw))}';
+ return o;}
+function colApply(){let s=byId('userColors');if(!s){s=document.createElement('style');s.id='userColors';document.head.appendChild(s);}s.textContent=CD&&Object.keys(CU).length?colCss(Object.assign({},CD,CU)):'';}
+function colSave(){if(Object.keys(CU).length)store.set(FK('colors'),JSON.stringify(CU));else try{localStorage.removeItem(FK('colors'))}catch(e){}colApply();if(hlBox.length)hlDraw();}
+const isDark=()=>getComputedStyle(root).colorScheme.includes('dark'),sws=byId('sws');
+function palMove(k,a,b,focus){const q=[...(CU[k]||CD[k])];if(b<0||b>=q.length||a===b)return;const x=q.splice(a,1)[0];q.splice(b,0,x);CU[k]=q;colSave();palShow();if(focus)sws.children[b].lastChild.focus();}
+function palShow(){if(!sws||!CD)return;const k=isDark()?'dark':'light';byId('palfor').textContent=T(k==='dark'?'For dark themes':'For light themes');sws.textContent='';
+ (CU[k]||CD[k]).forEach((x,i)=>{const s=document.createElement('span');s.className='sw';s.draggable=true;const b=document.createElement('b');b.textContent=i+1;
+  const inp=document.createElement('input');inp.type='color';inp.value=x;inp.setAttribute('aria-label',T('Colour {n}',{n:i+1}));s.append(b,inp);
+  inp.addEventListener('input',()=>{const q=[...(CU[k]||CD[k])];q[i]=inp.value;CU[k]=q;colSave();});
+  inp.addEventListener('keydown',e=>{if(e.altKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();palMove(k,i,i+(e.key==='ArrowLeft'?-1:1),true);}});
+  s.addEventListener('dragstart',e=>e.dataTransfer.setData('text/plain',String(i)));
+  s.addEventListener('dragover',e=>{e.preventDefault();s.classList.add('drop');});s.addEventListener('dragleave',()=>s.classList.remove('drop'));
+  s.addEventListener('drop',e=>{e.preventDefault();s.classList.remove('drop');const a=+e.dataTransfer.getData('text/plain');if(!isNaN(a))palMove(k,a,i);});
+  sws.appendChild(s);});}
+function hiShow(){if(!CD||!byId('hiFill'))return;const c=Object.assign({},CD,CU);byId('hiFill').value=c.fill.slice(0,7);byId('hiOp').value=Math.round(parseInt(c.fill.slice(7,9)||'ff',16)/2.55);
+ byId('hiFrame').value=c.frame;byId('hiW').value=String(c.width);byId('hiS').value=c.style;}
+function hiSet(){CU.fill=byId('hiFill').value+Math.round(byId('hiOp').value*2.55).toString(16).padStart(2,'0');CU.frame=byId('hiFrame').value;CU.width=+byId('hiW').value;CU.style=byId('hiS').value;colSave();}
+if(CD){colApply();palShow();hiShow();
+ ['hiFill','hiOp','hiFrame'].forEach(id=>byId(id).addEventListener('input',hiSet));['hiW','hiS'].forEach(id=>byId(id).addEventListener('change',hiSet));
+ byId('hiReset').addEventListener('click',()=>{['fill','frame','width','style'].forEach(k=>delete CU[k]);colSave();hiShow();});
+ byId('palreset').addEventListener('click',()=>{delete CU.light;delete CU.dark;colSave();palShow();});
+ byId('themebox').addEventListener('click',()=>setTimeout(palShow,0));matchMedia('(prefers-color-scheme: dark)').addEventListener('change',palShow);}
 onScroll();
 """
 LOCALE = {x["code"]: x["locale"] for x in LANG_TABLE}
@@ -1626,6 +1659,78 @@ def ui_json(langs):
     return json.dumps(m, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
 
 
+
+_HEX = re.compile(r"#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?")
+
+
+def _cfg():
+    try:
+        c = json.loads(os.environ.get("READER_COLORS") or "{}")
+    except ValueError:
+        return {}
+    return c if isinstance(c, dict) else {}
+
+
+def color_defaults(cfg=None):
+    """The colours a page is made with, every key filled (the page's own values, overridden by READER_COLORS):
+    the reading page's colour settings start from them and Reset goes back to them (#colorDefaults)."""
+    cfg = _cfg() if cfg is None else cfg
+    ok = lambda c: isinstance(c, str) and _HEX.fullmatch(c)
+    light = re.search(r"^:root\{(--c0:[^}]*)", CSS, re.M).group(1)
+    dark = re.search(r"prefers-color-scheme:dark\)\{:root:not\(\[data-theme\]\)\{(--c0:[^}]*)", CSS).group(1)
+    pick = lambda s: [re.search(r"--c%d:(#[0-9a-fA-F]{6})" % i, s).group(1) for i in range(12)]
+    hl = re.search(r"--hl:(#[0-9a-fA-F]{6})", CSS).group(1)
+    d = {"light": pick(light), "dark": pick(dark), "fill": hl + "4d", "frame": hl, "width": 2, "style": "solid"}
+    for k in ("light", "dark"):
+        for i, c in enumerate((cfg.get(k) or [])[:12]):
+            if ok(c):
+                d[k][i] = c
+    if ok(cfg.get("fill")):
+        d["fill"] = cfg["fill"] if len(cfg["fill"]) == 9 else cfg["fill"] + "ff"
+    if ok(cfg.get("frame")):
+        d["frame"] = cfg["frame"][:7]
+    if isinstance(cfg.get("width"), (int, float)) and 1 <= cfg["width"] <= 4:
+        d["width"] = int(cfg["width"])
+    if cfg.get("style") in ("solid", "dashed", "dotted", "none"):
+        d["style"] = cfg["style"]
+    return d
+
+
+def colors_css(cfg=None):
+    """The reader's own colours (READER_COLORS, JSON; the Bilingual Reader app sets it from Settings > Reading Page):
+    {"light": [12 colours], "dark": [12 colours], "fill": "#rrggbbaa", "frame": "#rrggbb", "width": 2,
+    "style": "solid|dashed|dotted|none"}. light / dark: the sentence and paragraph colours --c0..c11 in turn; fill, frame,
+    width, style: the sentence being read aloud (its counterpart in the second language gets about half the fill).
+    Every key is optional; a missing one keeps the page's own value. -> a <style> after the page CSS, or ""."""
+    cfg = _cfg() if cfg is None else cfg
+    if not isinstance(cfg, dict):
+        return ""
+    ok = lambda c: isinstance(c, str) and _HEX.fullmatch(c)
+    pal = lambda k: ";".join(f"--c{i}:{c}" for i, c in enumerate((cfg.get(k) or [])[:12]) if ok(c))
+    out = []
+    if pal("light"):
+        out.append(":root{" + pal("light") + "}")
+    if pal("dark"):
+        dark_sel = re.search(r'(:root:is\(\[data-theme="dark"\][^{]*)\{', CSS).group(1)
+        out.append("@media (prefers-color-scheme:dark){:root:not([data-theme]){" + pal("dark") + "}}" + dark_sel + "{" + pal("dark") + "}")
+    v = []
+    if ok(cfg.get("fill")):
+        v += [f"--spf:{cfg['fill']}", f"--spf2:color-mix(in srgb,{cfg['fill']} 55%,transparent)"]
+    if ok(cfg.get("frame")):
+        v.append(f"--spb:{cfg['frame']}")
+    w = cfg.get("width")
+    if isinstance(w, (int, float)) and 0 <= w <= 8:
+        v.append(f"--spw:{w:g}px")
+    if v:
+        out.append(":root{" + ";".join(v) + "}")
+    style = cfg.get("style")
+    if style == "none":
+        out.append(".speaking,.hlb{box-shadow:none}")
+    elif style in ("dashed", "dotted"):       # a dashed frame: an outline (box-shadow draws only solid lines)
+        out.append(f".speaking,.hlb:not(.hlb2){{box-shadow:none;outline:var(--spw,2px) {style} var(--spb,var(--hl));outline-offset:calc(-1*var(--spw,2px))}}")
+    return f'<style id="reader-colors">{"".join(out)}</style>' if out else ""
+
+
 def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, audio=""):
     """The whole page: top bar (side panel, file name, ⋮ settings), contents, text. toc and main are ready HTML.
     audio: output of reader_audio.html_of() (recorded audio and time table), else empty.
@@ -1640,7 +1745,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
               '<button id="fsap" type="button" aria-label="Larger Arabic text">A+</button></span></div>') if has_ar else ""
     return f"""<!doctype html>
 <html lang="{lang}" data-langs="{' '.join(langs)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{html.escape(title)}</title><style>{CSS}</style>{ar_font}<script id="ui18n" type="application/json">{ui_json(langs)}</script></head>
+<title>{html.escape(title)}</title><style>{CSS}</style>{colors_css()}<script id="colorDefaults" type="application/json">{json.dumps(color_defaults())}</script>{ar_font}<script id="ui18n" type="application/json">{ui_json(langs)}</script></head>
 <body><div id="prog" aria-hidden="true"></div><header><button id="navbtn" type="button" aria-label="Contents panel" title="Contents panel (key C)"><svg width="20" height="16" viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1" y="1" width="18" height="14" rx="2"/><line x1="7" y1="1" x2="7" y2="15"/></svg></button>
 <strong>{html.escape(heading)}</strong>
 <button id="menubtn" type="button" aria-label="More" aria-expanded="false" aria-controls="tools" title="More: search, languages, text size, PDF…">⋮</button>
@@ -1652,7 +1757,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
 <label class="sel twoon"><span id="sidelbl">Second language</span> <select id="side" aria-label="Second language" title="Second language of all texts: right column, or under each paragraph on narrow screens. Keys {letters}; the main language's key swaps the two.">{opts}<option value="">none</option></select></label>
 <label class="sel twoon">Layout <select id="lay" title="Where the second language goes (key A). Below 700 px side by side becomes 'under each paragraph'."><option value="sbs">Side by side</option><option value="p">Under each paragraph</option><option value="s">Under each sentence</option></select></label></div>
 <button id="tts" type="button" aria-pressed="false" title="When on, click a sentence to hear it; a player appears at the bottom. ▶ goes on after a pause; after Stop it starts at the reading line. Key R reads from the reading line to the end, Alt+click from that sentence, Space plays / pauses, Esc stops. Uses the voices of this device.">🔊 Read aloud: off</button>
-<label class="sel">Colours <select id="col" title="Pastel background: the same paragraph or sentence has the same colour in every language"><option value="">off</option><option value="p">paragraphs</option><option value="s">sentences</option></select></label></div>
+<label class="sel">Colours <select id="col" title="Pastel background: the same paragraph or sentence has the same colour in every language"><option value="">off</option><option value="p">paragraphs</option><option value="s">sentences</option></select></label><details id="palbox" class="box"><summary title="The sentence and paragraph colours of this file: change a colour, drag a number to change the order">Edit colours…</summary><div class="palin"><span id="palfor" class="muted"></span><div class="sws" id="sws"></div><span class="muted">Drag a number to change the order (Alt+← → on a colour).</span><button id="palreset" type="button" title="Back to the colours this file was made with">Reset</button></div></details></div>
 <div class="grp"><div class="row2">Text size <span class="ctl"><button id="fsm" type="button" aria-label="Smaller text">A−</button><span class="val"><input id="fsin" type="number" min="6" step="1" aria-label="Text size in pixels" title="Text size in px; type a value"><span class="unit">px</span></span><button id="fsp" type="button" aria-label="Larger text">A+</button></span></div>{ar_row}
 <div class="row2">Line spacing <span class="ctl"><button id="lsm" type="button" aria-label="Less line spacing">−</button><span class="val"><input id="lsin" type="number" min="0.5" step="0.1" aria-label="Line spacing factor" title="Line, paragraph and list spacing together; 1 = normal"><span class="unit">×</span></span><button id="lsp" type="button" aria-label="More line spacing">+</button></span></div></div>
 <div class="grp"><details id="pdf" class="box"><summary title="Save as PDF: choose orientation and paper, then save">Save as PDF…</summary><div class="menu"><label>Orientation <select id="pdforient"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
@@ -1664,4 +1769,4 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
 <span class="keys muted" title="{names}: with a second language shown, they change the second language of all texts (right column) and the main language's key swaps the two; otherwise the main language · X = read aloud the other column · S = side by side on/off · A = under each paragraph on/off · N / P = next / previous text · ← → = previous / next text (View: Single page, while not reading aloud) · R = read aloud from the reading line to the end · Alt+click = read aloud from that sentence to the end · S with selected text = read the selection aloud · Space = play / pause (player visible; play continues after the last sentence read) · ← → = previous / next sentence, ↑ ↓ = previous / next paragraph (while reading) · Esc = stop reading · F = flag translation · C = contents · H = hide bar · + / − = font size (speed while reading)">Keys: {letters} · 1–{len(langs)} · S · A · N · P · R · Space · ← → · F · C · H · + · −</span></div></div></header>
 <div id="scrim" aria-hidden="true"></div><div class="wrap"><nav aria-label="Contents"><div class="phd"><strong>Contents</strong><span class="phb"><button id="foldall" type="button" hidden title="Opens or closes every section">Collapse all</button><button id="navx" class="xbtn" type="button" title="Closes the contents panel (key C)"><span aria-hidden="true">✕</span> Close</button></span></div><ol>{toc}</ol></nav><main>{main}
 {footer}
-</main></div><div id="note" role="status" aria-live="polite"></div><div id="player" role="region" aria-label="Read aloud player"><div class="pr"><span class="tp"><button id="pPrev" class="tb" type="button" aria-label="Previous sentence" title="Previous sentence (←; ↑ previous paragraph)">⏮</button><button id="pPlay" class="tb" type="button" aria-label="Play" title="Play / pause (Space). After a pause, play goes on where it stopped, even after scrolling (a device voice repeats that sentence from its start). After Stop, or nothing read yet: from the sentence at the reading line. Key R reads from the reading line, Alt+click from a sentence.">▶</button><button id="pOther" class="tb" type="button" aria-label="Read the other column" title="Goes on reading in the other column (the other language) from the same sentence; while stopped, moves the reading place (X)">⇄</button><button id="pNext" class="tb" type="button" aria-label="Next sentence" title="Next sentence (→; ↓ next paragraph)">⏭</button><button id="pStop" class="tb" type="button" aria-label="Stop" title="Stop (Esc); the next play starts at the reading line">⏹</button><button id="pRep" type="button" hidden title="Repeat is on: repeats done / repeats set. Click for the repeat settings (⚙)">↻</button><button id="pFollow" type="button" hidden title="Scroll with the sentence being read again">Follow</button><button id="pSel" type="button" hidden title="Read the selected text aloud (key S)">Read selection</button><button id="pErr" type="button" hidden title="Last read-aloud error (click to clear)"></button></span><span class="rtg"><span class="rate"><span>Speed</span><button id="pRateM" class="sb" type="button" aria-label="Slower" title="Slower (0.1; key − while reading)">−</button><input id="pRate" type="range" min="0.1" max="4" step="0.05" aria-label="Speed" title="Speech speed for this language, 0.1–4 (type a larger value in the box; keys + / − while reading)"><button id="pRateP" class="sb" type="button" aria-label="Faster" title="Faster (0.1; key + while reading)">+</button><span class="val"><input id="pRateN" type="number" min="0.01" step="any" aria-label="Speed value" title="Speech speed for this language; any value above 0 (browsers read at most about ×10)"><span class="unit">×</span></span></span><button id="pSet" class="tb" type="button" aria-expanded="false" aria-controls="pset" aria-label="Voice and options" title="Voice, continuous reading, pause and repeat">⚙</button></span></div><div class="pr pset" id="pset" hidden><div class="pgrp pgv"><label><span id="pVoiceL">Voice</span> <select id="pVoice" aria-label="Voice"></select></label><button id="pVreset" class="sb" type="button" aria-label="Reload the voice list" title="Reloads the voice list and brings back voices hidden after failing twice">↺</button></div><div class="pgrp"><label title="On: reading goes on to the end of the text. Off: a click reads only that sentence or paragraph."><input id="pContin" type="checkbox" role="switch"> Continuous</label><label title="Each sentence is read in the column where reading started, then in the other column (needs a second language). X swaps the order."><input id="pBoth" type="checkbox" role="switch"> Both languages</label><label id="pDocRow" title="View Single page: reading goes on into the next sections up to the end of the document. Off: it stops at the end of the section shown."><input id="pDocEnd" type="checkbox" role="switch"> Read to the end of the document</label></div><div class="pgrp"><span class="pg"><label title="Silence after each sentence, also between repeats (off: no pause)"><input id="pGapOn" type="checkbox" role="switch"> Pause between sentences</label><button id="pGapM" class="sb" type="button" aria-label="Shorter pause" title="Shorter pause (0.1 s)">−</button><input id="pGapR" type="range" min="0.3" max="5" step="0.1" aria-label="Pause in seconds" title="Silence between sentences in total, 0.3–5 s (type a longer pause in the box)"><button id="pGapP" class="sb" type="button" aria-label="Longer pause" title="Longer pause (0.1 s)">+</button><span class="val"><input id="pGapN" class="num" type="number" min="0.3" step="any" aria-label="Pause value in seconds" title="Silence between sentences in seconds, at least 0.3"><span class="unit">s</span></span></span></div><div class="pgrp"><span class="pg"><label title="Read again: a clicked sentence or paragraph, a selection; with Continuous each sentence (or paragraph) before moving on. The number is how many extra times (1 = read twice)."><input id="pRepOn" type="checkbox" role="switch"> Repeat</label><button id="pRepM" class="sb" type="button" aria-label="Fewer repeats" title="Fewer repeats">−</button><span class="val"><input id="pRepN" class="num" type="number" min="1" step="1" aria-label="Extra times" title="How many extra times (at least 1; 1 = read twice)"><span class="unit">×</span></span><button id="pRepP" class="sb" type="button" aria-label="More repeats" title="More repeats">+</button></span><label hidden><input id="pRepAll" type="checkbox"> Whole reading</label><div class="seg2" id="pRepU" role="radiogroup" aria-label="What is repeated" hidden><button type="button" role="radio" data-u="0" title="Each sentence is read again before moving on">Each sentence</button><button type="button" role="radio" data-u="1" title="Reads to the end, then starts again from the same point">All together</button></div></div></div></div>{audio}<script>{JS}</script></body></html>"""
+</main></div><div id="note" role="status" aria-live="polite"></div><div id="player" role="region" aria-label="Read aloud player"><div class="pr"><span class="tp"><button id="pPrev" class="tb" type="button" aria-label="Previous sentence" title="Previous sentence (←; ↑ previous paragraph)">⏮</button><button id="pPlay" class="tb" type="button" aria-label="Play" title="Play / pause (Space). After a pause, play goes on where it stopped, even after scrolling (a device voice repeats that sentence from its start). After Stop, or nothing read yet: from the sentence at the reading line. Key R reads from the reading line, Alt+click from a sentence.">▶</button><button id="pOther" class="tb" type="button" aria-label="Read the other column" title="Goes on reading in the other column (the other language) from the same sentence; while stopped, moves the reading place (X)">⇄</button><button id="pNext" class="tb" type="button" aria-label="Next sentence" title="Next sentence (→; ↓ next paragraph)">⏭</button><button id="pStop" class="tb" type="button" aria-label="Stop" title="Stop (Esc); the next play starts at the reading line">⏹</button><button id="pRep" type="button" hidden title="Repeat is on: repeats done / repeats set. Click for the repeat settings (⚙)">↻</button><button id="pFollow" type="button" hidden title="Scroll with the sentence being read again">Follow</button><button id="pSel" type="button" hidden title="Read the selected text aloud (key S)">Read selection</button><button id="pErr" type="button" hidden title="Last read-aloud error (click to clear)"></button></span><span class="rtg"><span class="rate"><span>Speed</span><button id="pRateM" class="sb" type="button" aria-label="Slower" title="Slower (0.1; key − while reading)">−</button><input id="pRate" type="range" min="0.1" max="4" step="0.05" aria-label="Speed" title="Speech speed for this language, 0.1–4 (type a larger value in the box; keys + / − while reading)"><button id="pRateP" class="sb" type="button" aria-label="Faster" title="Faster (0.1; key + while reading)">+</button><span class="val"><input id="pRateN" type="number" min="0.01" step="any" aria-label="Speed value" title="Speech speed for this language; any value above 0 (browsers read at most about ×10)"><span class="unit">×</span></span></span><button id="pSet" class="tb" type="button" aria-expanded="false" aria-controls="pset" aria-label="Voice and options" title="Voice, continuous reading, pause and repeat">⚙</button></span></div><div class="pr pset" id="pset" hidden><div class="pgrp pgv"><label><span id="pVoiceL">Voice</span> <select id="pVoice" aria-label="Voice"></select></label><button id="pVreset" class="sb" type="button" aria-label="Reload the voice list" title="Reloads the voice list and brings back voices hidden after failing twice">↺</button></div><div class="pgrp"><label title="On: reading goes on to the end of the text. Off: a click reads only that sentence or paragraph."><input id="pContin" type="checkbox" role="switch"> Continuous</label><label title="Each sentence is read in the column where reading started, then in the other column (needs a second language). X swaps the order."><input id="pBoth" type="checkbox" role="switch"> Both languages</label><label id="pDocRow" title="View Single page: reading goes on into the next sections up to the end of the document. Off: it stops at the end of the section shown."><input id="pDocEnd" type="checkbox" role="switch"> Read to the end of the document</label></div><div class="pgrp"><span class="pg"><label title="Silence after each sentence, also between repeats (off: no pause)"><input id="pGapOn" type="checkbox" role="switch"> Pause between sentences</label><button id="pGapM" class="sb" type="button" aria-label="Shorter pause" title="Shorter pause (0.1 s)">−</button><input id="pGapR" type="range" min="0.3" max="5" step="0.1" aria-label="Pause in seconds" title="Silence between sentences in total, 0.3–5 s (type a longer pause in the box)"><button id="pGapP" class="sb" type="button" aria-label="Longer pause" title="Longer pause (0.1 s)">+</button><span class="val"><input id="pGapN" class="num" type="number" min="0.3" step="any" aria-label="Pause value in seconds" title="Silence between sentences in seconds, at least 0.3"><span class="unit">s</span></span></span></div><div class="pgrp"><span class="pg"><label title="Read again: a clicked sentence or paragraph, a selection; with Continuous each sentence (or paragraph) before moving on. The number is how many extra times (1 = read twice)."><input id="pRepOn" type="checkbox" role="switch"> Repeat</label><button id="pRepM" class="sb" type="button" aria-label="Fewer repeats" title="Fewer repeats">−</button><span class="val"><input id="pRepN" class="num" type="number" min="1" step="1" aria-label="Extra times" title="How many extra times (at least 1; 1 = read twice)"><span class="unit">×</span></span><button id="pRepP" class="sb" type="button" aria-label="More repeats" title="More repeats">+</button></span><label hidden><input id="pRepAll" type="checkbox"> Whole reading</label><div class="seg2" id="pRepU" role="radiogroup" aria-label="What is repeated" hidden><button type="button" role="radio" data-u="0" title="Each sentence is read again before moving on">Each sentence</button><button type="button" role="radio" data-u="1" title="Reads to the end, then starts again from the same point">All together</button></div></div><div class="pgrp" id="pHi"><span class="pgt">Highlight of the sentence being read</span><label>Fill <input id="hiFill" type="color"></label><label>Opacity <input id="hiOp" type="range" min="10" max="100" step="5" aria-label="Opacity of the fill in percent"></label><label>Frame <input id="hiFrame" type="color"></label><label>Width <select id="hiW"><option value="1">1 px</option><option value="2">2 px</option><option value="3">3 px</option><option value="4">4 px</option></select></label><label>Style <select id="hiS"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option><option value="none">No frame</option></select></label><button id="hiReset" class="sb" type="button" title="Back to the highlight this file was made with">Reset</button></div></div></div>{audio}<script>{JS}</script></body></html>"""

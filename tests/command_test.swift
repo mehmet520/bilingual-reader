@@ -8,6 +8,7 @@ import Carbon.HIToolbox
 // then "sourceonly" if no target makes a source-only command and summary and targetOrder is gone from settings.json.
 import Foundation
 import AppKit
+import SwiftUI
 // --script: the worker script the app's command path chooses (developer mode test), then nothing else
 if CommandLine.arguments.contains("--script") { print(Model().command()?.1.first ?? "-"); exit(0) }
 let m = Model()
@@ -221,5 +222,36 @@ let folderOK = fm2.files == [fdir.appendingPathComponent("de/de.html")] && fm2.r
   && fm3.startBlocker != nil && !fm3.canStart
 try? FileManager.default.trashItem(at: fdir, resultingItemURL: nil)
 let hand = drag && hotkeyOK && folderOK ? "handtest" : "no-handtest \(drag) \(hotkeyOK) \(folderOK) \(dfb) \(hk[1].others)"
-print(auto, src(), ui, Store().skippedComponents.contains("node") ? "skip" : "no-skip", defaults, kept ? "keep" : "no-keep", notified ? "notify" : "no-notify", migrated ? "migrate" : "no-migrate", api, hotkey, sourceOnly, sizing, chain, handoff, shortcuts, autoOK, langs, recent, round1, rebuildOK, hand)
+// Engine chips (ÖNERİ-226): one stored order; the switched-on engines translate in it (chip 1 first), a click switches any chip,
+// one stays on; a drop or a move reorders; Settings changes the window's engine
+let ks = Store.shared; ks.engineOrder = ["api:groq", "claude", "codex", "apple"]; ks.fallback = ["api:groq", "apple"]
+let four = { (l: [String]) in l.filter { ["api:groq", "claude", "codex", "apple"].contains($0) } }   // providers with a key on this Mac join the list
+let km = Model(); km.kind = .text; km.typed = "Ein Satz hier."; km.targets = ["tr"]; km.engine = "claude"; km.followOrder()
+let kfb = { () -> String in let c = km.command()?.1 ?? []; return c.firstIndex(of: "--fallback").map { c[$0 + 1] } ?? "" }
+var chipsOK = four(km.chipOrder) == ["api:groq", "claude", "codex", "apple"] && km.engine == "api:groq"
+km.toggleChip("claude"); km.toggleChip("api:groq")                         // chip 1 off: the next one on translates
+chipsOK = chipsOK && km.engine == "claude" && ks.fallback == ["claude", "apple"] && kfb() == "apple"
+km.dropChip("apple", on: "claude")                                         // Apple before Claude: Apple translates
+chipsOK = chipsOK && km.engine == "apple" && four(ks.engineOrder) == ["api:groq", "apple", "claude", "codex"] && kfb() == "claude"
+km.toggleChip("claude"); let lastOff = km.toggleChip("apple")              // the last one on stays on
+chipsOK = chipsOK && !lastOff && ks.fallback == ["apple"] && km.engine == "apple"
+km.translateFirst("codex")
+chipsOK = chipsOK && km.engine == "codex" && km.chipOrder.first == "codex" && ks.fallback == ["codex", "apple"]
+km.moveChip("apple", by: -1); km.moveChip("apple", by: -1)                 // Move Left twice: Apple to the front
+ks.moveEngine("claude", to: km.chipOrder.first!)                           // dragged to the top in Settings, but off: no change
+chipsOK = chipsOK && km.engine == "apple" && ks.chain == ["apple", "codex"]
+let chips = chipsOK ? "chips" : "no-chips \(km.engine) \(ks.engineOrder) \(ks.fallback) \(kfb())"
+ks.engineOrder = ["api:groq"] + Store.cliEngines; ks.fallback = ["api:groq", "apple"]; ks.save()
+// Reading page colours: nothing passed while they are the page's own; a changed colour and frame style go as --colors
+let pm = Model(); pm.kind = .text; pm.typed = "Ein Satz hier."; pm.targets = ["tr"]
+let noColors = !(pm.command()?.1 ?? []).contains("--colors")
+ks.pageColors.light[0] = "#123456"; ks.pageColors.style = "dashed"; ks.save()
+let pa = pm.command()?.1 ?? []
+let pj = pa.firstIndex(of: "--colors").map { pa[$0 + 1] } ?? ""
+let pr = Store()
+let colorsOK = noColors && pj.contains("\"#123456\"") && pj.contains("\"style\":\"dashed\"") && !pj.contains("dark") && !pj.contains("fill")
+  && pr.pageColors.light[0] == "#123456" && Color(hex: "#f4ce144d").hex(alpha: true) == "#f4ce144d"
+let colors = colorsOK ? "colors" : "no-colors \(noColors) \(pj)"
+ks.pageColors = PageColors(); ks.save()
+print(auto, src(), ui, Store().skippedComponents.contains("node") ? "skip" : "no-skip", defaults, kept ? "keep" : "no-keep", notified ? "notify" : "no-notify", migrated ? "migrate" : "no-migrate", api, hotkey, sourceOnly, sizing, chain, handoff, shortcuts, autoOK, langs, recent, round1, rebuildOK, hand, chips, colors)
 exit(0)

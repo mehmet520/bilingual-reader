@@ -1,5 +1,6 @@
 // Model.swift - what the main window shows: source, languages, engine, audio, output; builds the worker command.
 import AppKit
+import Combine
 import NaturalLanguage
 import PDFKit
 import Translation
@@ -8,6 +9,7 @@ enum SourceKind: String, CaseIterable { case file, clipboard, text }
 
 final class Model: ObservableObject {
   let store = Store.shared
+  private var orderSub: AnyCancellable?           // the window's model follows the stored engine order (followOrder)
   @Published var kind: SourceKind = .text { didSet { analyse() } }
   @Published var files: [URL] = [] {
     didSet {
@@ -303,6 +305,7 @@ final class Model: ObservableObject {
           "--audio", audioLangs.isEmpty || !Components.shared.audioReady ? "none" : audio, "--claude-host", store.claudeHost]
     let chain = [engine] + store.fallback.filter { $0 != engine }
     if chain.contains(where: { $0.hasPrefix("api:") }) { a += ["--api-config", store.apiConfig(chain)] }   // each provider's URL and model
+    if !store.pageColors.argument.isEmpty { a += ["--colors", store.pageColors.argument] }   // Settings > Reading Page
     if (engine == "codex" || store.fallback.contains("codex")) && !store.codexHost.isEmpty { a += ["--codex-host", store.codexHost] }
     if audio != "none" && audioLangs.count < jobLangs.count && !audioLangs.isEmpty { a += ["--audio-langs", audioLangs.joined(separator: ",")] }
     // the language shown in the window, also when detected: the worker reads pictures too and could decide otherwise
@@ -360,5 +363,34 @@ extension Model {
     let audio = d.audio == "mac" ? L("Mac voice") : d.audio == "microsoft" ? L("Microsoft voice") : L("no audio")
     let out = d.output == "source" ? L("next to the source") : d.output == "downloads" ? L("in Downloads") : (d.output as NSString).lastPathComponent
     return LF("Shortcuts use: %@", (d.targets.isEmpty ? [langs, audio, out] : [langs, engine, audio, out]).joined(separator: " · "))
+  }
+}
+
+// Engine chips (main window): one stored order, shown here as chips and in Settings > Translation as a list.
+// The switched-on engines translate in this order: the first one (chip 1) translates, the next ones take over what it can't.
+extension Model {
+  var chipOrder: [String] { store.engineList }
+  /// Click on a chip: switches it on or off; false when it is the last one on (one engine must translate)
+  @discardableResult func toggleChip(_ e: String) -> Bool { store.setEngine(e, on: !store.fallback.contains(e)) }
+  func moveChip(_ e: String, by d: Int) {
+    let l = chipOrder
+    guard let i = l.firstIndex(of: e), l.indices.contains(i + d) else { return }
+    store.engineOrder = l; store.moveEngine(e, to: l[i + d])
+  }
+  func dropChip(_ e: String, on target: String) { store.engineOrder = chipOrder; store.moveEngine(e, to: target) }
+  /// Translate First: to the front, switched on
+  func translateFirst(_ e: String) {
+    if let f = chipOrder.first, f != e { dropChip(e, on: f) }
+    store.setEngine(e, on: true)
+  }
+  /// The window's model only: its engine is the first switched-on engine of the stored order (also after a change in Settings)
+  func followOrder() {
+    guard orderSub == nil else { return }
+    if let f = store.chain.first, f != engine { engine = f }
+    orderSub = store.$engineOrder.combineLatest(store.$fallback).sink { [weak self] o, on in
+      guard let self else { return }
+      let ok = Set(self.store.engineList)
+      if let f = o.first(where: { ok.contains($0) && on.contains($0) }), f != self.engine { self.engine = f }
+    }
   }
 }

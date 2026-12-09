@@ -353,6 +353,40 @@ printf 'Bugün hava çok güzel. Yarın denize gideceğiz.\n' > "$T10/ses.txt"
 C "$T10/ses.txt" --hedef "$T10/s1" --langs de --engine mock --fallback none --audio mac --audio-langs tr >/dev/null
 h=$(ls "$T10"/s1/*/*.html 2>/dev/null | head -1); a=$(grep -o 'id="aud-[a-z]*"' "$h" 2>/dev/null | tr '\n' ' ')
 [ "$a" = 'id="aud-tr" ' ] && pass "--audio-langs tr: only Turkish audio embedded" || fail "--audio-langs: $a"
+# Settings > Reading Page: --colors reaches the page (reader_page.colors_css); without it the page has only its own colours;
+# the app's default colours are the page's own (PageColors.swift = reader_page.py)
+C "$T10/ses.txt" --hedef "$T10/col" --langs de --engine mock --fallback none --colors '{"light": ["#123456"], "style": "dotted", "width": 3}' >/dev/null
+h=$(find "$T10/col" -name '*.html' | head -1); h0=$(find "$T10/s1" -name '*.html' | head -1)
+pal=$("$PY" - "$OKUMA_READER" "$K/src/app/PageColors.swift" <<'PY'
+import re, sys
+css = open(sys.argv[1] + "/reader_page.py").read(); sw = open(sys.argv[2]).read()
+light = re.search(r"^:root\{(--c0:[^}]*)", css, re.M).group(1)
+dark = re.search(r"prefers-color-scheme:dark\)\{:root:not\(\[data-theme\]\)\{(--c0:[^}]*)", css).group(1)
+pick = lambda s: [re.search(r"--c%d:(#[0-9a-f]{6})" % i, s).group(1) for i in range(12)]
+arr = lambda name: re.findall(r'"(#[0-9a-f]{6})"', re.search(r"static let %s = \[([^\]]*)\]" % name, sw).group(1))
+hl = re.search(r"--hl:(#[0-9a-f]{6})", css).group(1)
+print("same" if pick(light) == arr("defaultLight") and pick(dark) == arr("defaultDark") and '"%s4d"' % hl in sw and '"%s"' % hl in sw else "differ")
+PY
+)
+grep -q '<style id="reader-colors">:root{--c0:#123456}' "$h" && grep -q -- '--spw:3px' "$h" && grep -q 'outline:var(--spw,2px) dotted' "$h" \
+  && ! grep -q 'id="reader-colors"' "$h0" && [ "$pal" = same ] \
+  && grep -q '<script id="colorDefaults" type="application/json">{"light": \["#123456", "#f5cba3"' "$h" \
+  && pass "reading page colours: --colors goes into the page and is its default for the page's own colour settings, a page without it keeps its own; the app's defaults are the page's" \
+  || fail "reading page colours: $pal $(grep -o '<style id="reader-colors">[^<]*' "$h" | head -c 300)"
+# The read-aloud highlight on the 12 sentence colours, light and dark (headless Edge): the same opaque colour on every one,
+# the text readable on it (contrast >= 4.5); the page's own colour settings change, reorder, stay after a reload, Reset
+if [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ]; then
+  "$PY" -c "import sys; s=['Heute lernen wir eine neue Sprache.','Das braucht vor allem Geduld.','Jeden Tag lesen wir ein wenig.']; open(sys.argv[1],'w').write(chr(10).join([' '.join(s)]*14).replace(chr(10),chr(10)*2))" "$T10/hl.md"
+  C "$T10/hl.md" --hedef "$T10/hl" --langs tr --engine mock --fallback none >/dev/null
+  hj=$(node "$K/tests/highlight_test.mjs" "$(find "$T10/hl" -name '*.html' | head -1)" 2>&1 | tail -1)
+  hv=$("$PY" -c "import json,sys
+d=json.loads(sys.argv[1]); out=[]
+for m in ('light','dark'):
+    r=d[m]; out.append(len(r)==12 and len({x.get('rgb') for x in r})<=2 and all(x.get('contrast',0)>=4.5 for x in r))
+print('ok' if all(out) and d['editor']['ok'] else 'bad')" "$hj" 2>&1)
+  [ "$hv" = ok ] && pass "read-aloud highlight: one opaque colour on all 12 sentence colours, light and dark, text readable; the page's own colour settings work and are kept" \
+    || fail "read-aloud highlight: $(echo "$hj" | head -c 600)"
+else info "read-aloud highlight check skipped: no Microsoft Edge"; fi
 printf 'Bugün hava çok güzel ve biz dışarıda kalıyoruz.\n\nاللهم إني أسألك العفو والعافية في الدنيا والآخرة\n' > "$T10/ses2.txt"
 if online "recorded audio with Microsoft's voices"; then
 C "$T10/ses2.txt" --hedef "$T10/s1b" --source-lang tr --langs de --engine mock --fallback none --audio microsoft --audio-langs tr >/dev/null
@@ -448,7 +482,7 @@ PY
 ); [ "${missing%% *}" = checked ] && [ "${missing#checked }" -gt 100 ] 2>/dev/null && pass "every interface text has German and Turkish (${missing#checked } texts)" || fail "translation missing: $missing"
 mkdir "$T11/c"; for f in "$K"/src/app/*.swift; do sed 's/^@main$//' "$f" > "$T11/c/$(basename "$f")"; done; cp "$K/tests/command_test.swift" "$T11/c/main.swift"
 /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/ct" "$T11"/c/*.swift 2>/dev/null
-r=$(OKUMA_DEV_SCRIPTS="$K" OKUMA_PYTHON="$PY" OKUMA_SETTINGS="$T11/s.json" "$T11/ct" 2>/dev/null); [ "$r" = "de tr ui skip defaults keep notify migrate api hotkey sourceonly settingssize chain handoff shortcuts automodel languages recent round1 rebuild handtest" ] && pass "the window passes the source language (detected de, chosen tr) and its interface language; a skipped component is remembered; a service uses the saved defaults; \"Use these settings for the shortcuts\" saves them without a job and its line goes with the next change; the notification payload (Open, Show in Finder, Open Log); the first version's folders move to the new bundle id; the API engine passes preset, URL and model, an older \"groq\" choice becomes it; the ⌃⌥⇧T option restores the pasteboard and takes the Services key away and back; no target means source only; Settings opens each tab at its measured content height, clamped to the screen's visible frame; the fallback chain follows the dragged order and switches, the result names the engines (Groq 40 · Claude 5 · Apple 1); a command-line result becomes a Ready row; each shortcut's state and a service on the same key; Auto's model order and names" || fail "source language command: $r"
+r=$(OKUMA_DEV_SCRIPTS="$K" OKUMA_PYTHON="$PY" OKUMA_SETTINGS="$T11/s.json" "$T11/ct" 2>/dev/null); [ "$r" = "de tr ui skip defaults keep notify migrate api hotkey sourceonly settingssize chain handoff shortcuts automodel languages recent round1 rebuild handtest chips colors" ] && pass "the window passes the source language (detected de, chosen tr) and its interface language; a skipped component is remembered; a service uses the saved defaults; \"Use these settings for the shortcuts\" saves them without a job and its line goes with the next change; the notification payload (Open, Show in Finder, Open Log); the first version's folders move to the new bundle id; the API engine passes preset, URL and model, an older \"groq\" choice becomes it; the ⌃⌥⇧T option restores the pasteboard and takes the Services key away and back; no target means source only; Settings opens each tab at its measured content height, clamped to the screen's visible frame; the fallback chain follows the dragged order and switches, the result names the engines (Groq 40 · Claude 5 · Apple 1); a command-line result becomes a Ready row; each shortcut's state and a service on the same key; Auto's model order and names" || fail "source language command: $r"
 # Developer mode: devScripts (here OKUMA_DEV_SCRIPTS, the test override) points to a copy of the repository
 D11="$T11/devcopy"; mkdir -p "$D11"; cp "$K"/*.py "$K/messages.json" "$K/api_presets.json" "$D11/"; cp -R "$K/bin" "$D11/"
 s_dev=$(OKUMA_DEV_SCRIPTS="$D11" OKUMA_SETTINGS="$T11/s.json" "$T11/ct" --script 2>/dev/null)
@@ -459,7 +493,7 @@ r_dev=$(OKUMA_SESSIZ=1 "$PY" "$s_dev" "$T11/dev.md" --hedef "$T11/devout" --json
   && pass "developer mode: the command path runs the scripts of the given folder; a folder without make_reader.py is ignored" \
   || fail "developer mode: $s_dev | $s_none | $(echo "$r_dev" | tail -1)"
 cp "$K/tests/worker_test.swift" "$T11/main.swift"
-/usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/wt" "$K/src/app/Worker.swift" "$K/src/app/Store.swift" "$T11/main.swift" 2>/dev/null
+/usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/wt" "$K/src/app/Worker.swift" "$K/src/app/Store.swift" "$K/src/app/PageColors.swift" "$T11/main.swift" 2>/dev/null
 printf 'Erster Satz hier ist lang genug. Zweiter Satz ist auch lang genug.\n\nDritter Satz ist hier.\n' > "$T11/a.md"; mkdir -p "$T11/o1" "$T11/o2"
 r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o1") && pass "the window ran the worker and read the result ($r)" || fail "worker link: $r"
 r=$(OKUMA_MOCK_DELAY=1.5 OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o2" stop) && pass "Stop: process group stopped, no folder left" || fail "Stop: $r"
@@ -509,7 +543,7 @@ r=$("$PY" "$K/tests/components_order_test.py" "$K" 2>&1) && pass "components: Ho
 r=$("$PY" "$K/tests/own_lang_test.py" "$K" 2>&1) && pass "an English sentence in a Turkish paragraph is marked for its own voice (plain, bold, code, list item); an English run of 4+ words set off by quotes or bold too, and the page reads that sentence in parts (tr, en, tr); a plain or short run is not ($r)" || fail "own-language sentences: $r"
 r=$("$PY" "$K/tests/stop_test.py" "$K/make_reader.py" 2>&1) && pass "Stop at each of the first steps (read, language, split): a stopped event, nothing left" || fail "Stop at each step: $r"
 mkdir "$T11/q"; cp "$K/tests/jobqueue_test.swift" "$T11/q/main.swift"
-/usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/jq" "$K/src/app/JobQueue.swift" "$K/src/app/Worker.swift" "$K/src/app/Store.swift" "$T11/q/main.swift" 2>/dev/null
+/usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/jq" "$K/src/app/JobQueue.swift" "$K/src/app/Worker.swift" "$K/src/app/Store.swift" "$K/src/app/PageColors.swift" "$T11/q/main.swift" 2>/dev/null
 r=$("$T11/jq" 2>&1) && pass "job list: every state change, Stop while queued, Stop all, Remove, a press while stopping is queued" || fail "job list: $r"
 r=$(OKUMA_MOCK_DELAY=1.5 OKUMA_SETTINGS="$T11/s.json" "$T11/jq" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/jqo" 2>&1) && pass "job list with the real worker: Stop shows stopping until the process ended, the next press waits and runs ($r)" || fail "job list, real worker: $r"
 r=$("$PY" "$K/voice_catalog.py" list | "$PY" -c 'import json,sys; d=json.load(sys.stdin); L=[x["code"] for x in json.load(open(sys.argv[1]))]; ok=set(d)==set(L) and len(L)>=40 and all(v["auto_microsoft"] for v in d.values()) and all((v["auto_mac"] is None) == (not v["mac_good"]) for v in d.values()); print(sum(len(v["mac"]) for v in d.values()), sum(len(v["microsoft"]) for v in d.values()), len(L)) if ok else sys.exit(1)' "$OKUMA_READER/languages.json") && pass "voice list: $(cut -d" " -f3 <<<"$r") languages of languages.json, Mac $(cut -d" " -f1 <<<"$r"), Microsoft $(cut -d" " -f2 <<<"$r") voices; Auto set in every language" || fail "voice list"

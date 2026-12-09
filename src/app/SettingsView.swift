@@ -12,6 +12,7 @@ struct SettingsView: View {
       SettingsView.content("languages").tabItem { Label(L("Languages"), systemImage: "globe") }.tag("languages")
       SettingsView.content("translation").tabItem { Label(L("Translation"), systemImage: "character.bubble") }.tag("translation")
       SettingsView.content("audio").tabItem { Label(L("Audio"), systemImage: "speaker.wave.2") }.tag("audio")
+      SettingsView.content("readingPage").tabItem { Label(L("Reading Page"), systemImage: "paintpalette") }.tag("readingPage")
       SettingsView.content("shortcuts").tabItem { Label(L("Shortcuts"), systemImage: "keyboard") }.tag("shortcuts")
       SettingsView.content("components").tabItem { Label(L("Components"), systemImage: "puzzlepiece.extension") }.tag("components")
       SettingsView.content("advanced").tabItem { Label(L("Advanced"), systemImage: "wrench.and.screwdriver") }.tag("advanced")
@@ -27,6 +28,7 @@ struct SettingsView: View {
     case "languages": LanguagesTab(s: Store.shared)
     case "translation": TranslationTab(s: Store.shared)
     case "audio": AudioTab(s: Store.shared)
+    case "readingPage": ReadingPageTab(s: Store.shared)
     case "shortcuts": ShortcutsTab()
     case "components": ComponentsView(header: false)
     case "advanced": AdvancedTab(s: Store.shared)
@@ -78,6 +80,101 @@ struct GeneralTab: View {
   }
 }
 
+// The settings of one API provider (label | control rows). Its own view so the render can draw it alone.
+struct APIProviderSection: View {
+  @ObservedObject var s: Store
+  @ObservedObject var st = EngineStatus.shared
+  @State private var showAll = false            // the Model picker lists every model, not only the ones Auto would try
+  @State private var key = ""
+  @State private var keyState = ""
+  var body: some View {
+    // One provider's settings at a time, label | control rows (the order of a macOS settings form). Shorter than before:
+    // the key's state is the field's placeholder, Get a key… sits in the key row, Show all models is in the model list,
+    // the server address of a cloud provider is folded away (it is rarely changed); Custom and local servers show it.
+    Section {
+      Picker(L("Provider"), selection: Binding(get: { s.apiPreset }, set: { s.apiPreset = $0; s.save(); st.api = ("", ""); keyState = ""; if $0 != "custom" { st.loadModels(s) } })) {
+        ForEach(APIPreset.all) { p in Text(p.id == "custom" ? L("Custom") : p.name).tag(p.id) }
+      }
+      let mk = s.apiPreset + "|" + s.apiURL
+      if let list = st.models[mk], !list.isEmpty, s.apiPreset != "custom" {
+        // Auto first (presets with a candidate list), then the models its rules pick; the last entry shows every model
+        let pref = s.preset.preferred(list)
+        let shown = (s.preset.candidates != nil ? ["auto"] : []) + (showAll || pref.isEmpty ? pref + list.filter { !pref.contains($0) } : pref)
+        LabeledContent(L("Model")) {
+          HStack {
+            Picker(L("Model"), selection: Binding(get: { s.apiModel }, set: { v in
+              if v == "__all" { showAll.toggle(); return }
+              s.apiModels[s.apiPreset] = v == s.preset.defaultModel ? nil : v; s.save() })) {
+              ForEach(shown.contains(s.apiModel) ? shown : shown + [s.apiModel], id: \.self) { n in
+                Text(n == "auto" ? L("Auto (the fastest that answers)") : (list.contains(n) ? n : LF("%@ (not offered)", n))).tag(n)
+              }
+              if s.preset.candidates != nil && !pref.isEmpty { Divider(); Text(showAll ? L("Show Fewer Models") : L("Show All Models")).tag("__all") }
+            }.labelsHidden()
+            Button { st.loadModels(s) } label: { Image(systemName: "arrow.clockwise") }.buttonStyle(.borderless).accessibilityLabel(L("Reload the model list"))
+              .help(L("Asks the provider for its model list again"))
+          }
+        }
+      } else {
+        LabeledContent(L("Model")) {
+          HStack {
+            TextField(L("Model"), text: Binding(get: { s.apiModel }, set: { s.apiModels[s.apiPreset] = $0 == s.preset.defaultModel ? nil : $0 }),
+                      prompt: Text(s.preset.isLocal ? L("a model you have loaded, e.g. qwen3:8b") : "")).labelsHidden()
+              .onSubmit { s.save() }
+            if st.loadingModels == mk { ProgressView().controlSize(.small) }
+            else if s.apiPreset != "custom" || !s.apiURL.isEmpty {
+              Button(L("List Models")) { st.loadModels(s) }.help(L("Asks the provider which models it offers"))
+            }
+          }
+        }
+        if let e = st.modelsError[mk], st.loadingModels != mk { Text(LF("No model list: %@", e)).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+      }
+      if s.preset.key || s.apiPreset == "custom" {
+        LabeledContent(L("Key")) {
+          HStack {
+            SecureField(L("Key"), text: $key, prompt: Text(!keyState.isEmpty ? keyState
+              : Keychain.hasKey(service: s.preset.service) ? L("✓ in the Keychain") : (s.preset.key ? L("⚠ missing") : L("none (optional)")))).labelsHidden()
+            Button(L("Save")) {
+              keyState = Keychain.setKey(service: s.preset.service, value: key.trimmingCharacters(in: .whitespaces)) ? L("Saved") : L("Could not save")
+              key = ""
+            }.disabled(key.isEmpty).help(L("Stores the key in the Keychain only; it is never written to a file"))
+            if let page = s.preset.keyPage, let u = URL(string: page), !s.preset.isLocal { Link(L("Get a key…"), destination: u) }
+          }
+        }
+      }
+      if s.apiPreset == "custom" || s.preset.isLocal {
+        TextField(L("Base URL"), text: Binding(get: { s.apiURL }, set: { s.apiURLs[s.apiPreset] = $0 == s.preset.url ? nil : $0 })).onSubmit { s.save() }
+      } else {
+        DisclosureGroup(L("Server address")) {
+          TextField(L("Base URL"), text: Binding(get: { s.apiURL }, set: { s.apiURLs[s.apiPreset] = $0 == s.preset.url ? nil : $0 })).onSubmit { s.save() }
+        }
+      }
+      LabeledContent(L("Test")) {
+        VStack(alignment: .leading, spacing: 6) {
+          HStack {
+            Button(L("Test")) { s.save(); st.testAPI(s) }
+              .help(s.apiModel == "auto" ? L("Sends one short request to each model Auto would try and names the ones that answer")
+                                         : L("Sends one tiny request with this provider, URL, model and key"))
+            if st.api.state == "checking" { ProgressView().controlSize(.small) }
+            Text(apiTestText(st.api, s)).foregroundStyle(st.api.state == "ok" ? .green : .secondary).lineLimit(2)
+            Spacer()
+            if s.preset.isLocal, let page = s.preset.keyPage, let u = URL(string: page) { Link(LF("Get %@…", s.preset.name), destination: u) }
+          }
+          // Auto: one line per model tried, the time (or why it gave no answer) right-aligned
+          if !st.apiRows.isEmpty && st.api.state != "checking" { APITestRows(rows: st.apiRows) }
+        }
+      }
+    } header: {
+      Text(L("API providers (OpenAI-compatible)"))
+    } footer: {
+      Text((s.preset.isLocal ? LF("%@ runs on this computer: the text stays here. Start it and load a model first.", s.preset.name)
+                             : L("The text is sent to this provider. The key stays in the Keychain."))
+           + " " + L("Every provider with a key is its own engine: in the window and in the list above.")
+           + (s.apiModel == "auto" ? " " + L("Auto tries the newest models at the start of a job and takes the first that answers; it remembers the answer for a day. A model that fails during the job hands over to the next one.") : ""))
+        .font(.callout).foregroundStyle(.secondary)
+    }
+  }
+}
+
 struct TranslationTab: View {
   @ObservedObject var s: Store
   func engineName(_ e: String) -> String { e == "apple" ? L("Apple (on this Mac)") : s.engineName(e) }
@@ -87,10 +184,8 @@ struct TranslationTab: View {
     guard let i = s.engineOrder.firstIndex(of: e), s.engineOrder.indices.contains(i + d) else { return }
     s.engineOrder.swapAt(i, i + d); reorder()
   }
+  @State private var refused = false             // the last switched-on engine was switched off
   @State private var ssh = false                 // "Another computer" chosen, host not typed yet
-  @State private var showAll = false            // the Model picker lists every model, not only the ones Auto would try
-  @State private var key = ""
-  @State private var keyState = ""
   @State private var codexSSH = false            // the same for Codex
   @ObservedObject var st = EngineStatus.shared
   @State private var from = "de"
@@ -109,8 +204,8 @@ struct TranslationTab: View {
               Spacer()
             }
             .contentShape(Rectangle()).draggable(e).help(L("Drag to change the order"))
-            Toggle(engineName(e), isOn: Binding(get: { s.fallback.contains(e) }, set: { on in
-              s.engineOrder = s.engineList; s.fallback = s.engineList.filter { $0 == e ? on : s.fallback.contains($0) }; s.save() })).labelsHidden()
+            if e == s.chain.first { Text(L("translates first")).foregroundStyle(.secondary) }
+            Toggle(engineName(e), isOn: Binding(get: { s.fallback.contains(e) }, set: { on in refused = !s.setEngine(e, on: on) })).labelsHidden()
           }
           .dropDestination(for: String.self) { items, _ in
             guard let i = items.first, s.engineList.contains(i) else { return false }
@@ -121,90 +216,12 @@ struct TranslationTab: View {
             Button(L("Move Down")) { move(e, 1) }.disabled(s.engineList.last == e)
           }
         }
+        if refused { Warn(L("One engine stays on: it translates the text. Switch another one on first.")) }
       } header: { Text(L("If the engine fails")) } footer: {
-        Text(L("The engine chosen in the window translates first; a sentence it can't translate goes to the switched-on engines in this order. Drag to change the order."))
+        Text(L("The first switched-on engine translates; a sentence it can't translate goes to the switched-on engines below it, in this order. The window shows the same order as chips. Drag to change it."))
           .font(.callout).foregroundStyle(.secondary)
       }
-      // One provider's settings at a time, label | control rows (the order of a macOS settings form). Shorter than before:
-      // the key's state is the field's placeholder, Get a key… sits in the key row, Show all models is in the model list,
-      // the server address of a cloud provider is folded away (it is rarely changed); Custom and local servers show it.
-      Section {
-        Picker(L("Provider"), selection: Binding(get: { s.apiPreset }, set: { s.apiPreset = $0; s.save(); st.api = ("", ""); keyState = ""; if $0 != "custom" { st.loadModels(s) } })) {
-          ForEach(APIPreset.all) { p in Text(p.id == "custom" ? L("Custom") : p.name).tag(p.id) }
-        }
-        let mk = s.apiPreset + "|" + s.apiURL
-        if let list = st.models[mk], !list.isEmpty, s.apiPreset != "custom" {
-          // Auto first (presets with a candidate list), then the models its rules pick; the last entry shows every model
-          let pref = s.preset.preferred(list)
-          let shown = (s.preset.candidates != nil ? ["auto"] : []) + (showAll || pref.isEmpty ? pref + list.filter { !pref.contains($0) } : pref)
-          LabeledContent(L("Model")) {
-            HStack {
-              Picker(L("Model"), selection: Binding(get: { s.apiModel }, set: { v in
-                if v == "__all" { showAll.toggle(); return }
-                s.apiModels[s.apiPreset] = v == s.preset.defaultModel ? nil : v; s.save() })) {
-                ForEach(shown.contains(s.apiModel) ? shown : shown + [s.apiModel], id: \.self) { n in
-                  Text(n == "auto" ? L("Auto (the fastest that answers)") : (list.contains(n) ? n : LF("%@ (not offered)", n))).tag(n)
-                }
-                if s.preset.candidates != nil && !pref.isEmpty { Divider(); Text(showAll ? L("Show Fewer Models") : L("Show All Models")).tag("__all") }
-              }.labelsHidden()
-              Button { st.loadModels(s) } label: { Image(systemName: "arrow.clockwise") }.buttonStyle(.borderless).accessibilityLabel(L("Reload the model list"))
-                .help(L("Asks the provider for its model list again"))
-            }
-          }
-        } else {
-          LabeledContent(L("Model")) {
-            HStack {
-              TextField(L("Model"), text: Binding(get: { s.apiModel }, set: { s.apiModels[s.apiPreset] = $0 == s.preset.defaultModel ? nil : $0 }),
-                        prompt: Text(s.preset.isLocal ? L("a model you have loaded, e.g. qwen3:8b") : "")).labelsHidden()
-                .onSubmit { s.save() }
-              if st.loadingModels == mk { ProgressView().controlSize(.small) }
-              else if s.apiPreset != "custom" || !s.apiURL.isEmpty {
-                Button(L("List Models")) { st.loadModels(s) }.help(L("Asks the provider which models it offers"))
-              }
-            }
-          }
-          if let e = st.modelsError[mk], st.loadingModels != mk { Text(LF("No model list: %@", e)).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
-        }
-        if s.preset.key || s.apiPreset == "custom" {
-          LabeledContent(L("Key")) {
-            HStack {
-              SecureField(L("Key"), text: $key, prompt: Text(!keyState.isEmpty ? keyState
-                : Keychain.hasKey(service: s.preset.service) ? L("✓ in the Keychain") : (s.preset.key ? L("⚠ missing") : L("none (optional)")))).labelsHidden()
-              Button(L("Save")) {
-                keyState = Keychain.setKey(service: s.preset.service, value: key.trimmingCharacters(in: .whitespaces)) ? L("Saved") : L("Could not save")
-                key = ""
-              }.disabled(key.isEmpty).help(L("Stores the key in the Keychain only; it is never written to a file"))
-              if let page = s.preset.keyPage, let u = URL(string: page), !s.preset.isLocal { Link(L("Get a key…"), destination: u) }
-            }
-          }
-        }
-        if s.apiPreset == "custom" || s.preset.isLocal {
-          TextField(L("Base URL"), text: Binding(get: { s.apiURL }, set: { s.apiURLs[s.apiPreset] = $0 == s.preset.url ? nil : $0 })).onSubmit { s.save() }
-        } else {
-          DisclosureGroup(L("Server address")) {
-            TextField(L("Base URL"), text: Binding(get: { s.apiURL }, set: { s.apiURLs[s.apiPreset] = $0 == s.preset.url ? nil : $0 })).onSubmit { s.save() }
-          }
-        }
-        LabeledContent(L("Test")) {
-          HStack {
-            Button(L("Test")) { s.save(); st.testAPI(s) }
-              .help(s.apiModel == "auto" ? L("Sends one short request to each model Auto would try and names the ones that answer")
-                                         : L("Sends one tiny request with this provider, URL, model and key"))
-            if st.api.state == "checking" { ProgressView().controlSize(.small) }
-            Text(apiTestText(st.api, s)).foregroundStyle(st.api.state == "ok" ? .green : .secondary).lineLimit(2)
-            Spacer()
-            if s.preset.isLocal, let page = s.preset.keyPage, let u = URL(string: page) { Link(LF("Get %@…", s.preset.name), destination: u) }
-          }
-        }
-      } header: {
-        Text(L("API providers (OpenAI-compatible)"))
-      } footer: {
-        Text((s.preset.isLocal ? LF("%@ runs on this computer: the text stays here. Start it and load a model first.", s.preset.name)
-                               : L("The text is sent to this provider. The key stays in the Keychain."))
-             + " " + L("Every provider with a key is its own engine: in the window and in the list above.")
-             + (s.apiModel == "auto" ? " " + L("Auto tries the newest models at the start of a job and takes the first that answers; it remembers the answer for a day. A model that fails during the job hands over to the next one.") : ""))
-          .font(.callout).foregroundStyle(.secondary)
-      }
+      APIProviderSection(s: s)
       cliSection("claude", title: "Claude", host: $s.claudeHost, ssh: $ssh)
       cliSection("codex", title: "Codex", host: $s.codexHost, ssh: $codexSSH)
       Section(L("Apple language packs")) {

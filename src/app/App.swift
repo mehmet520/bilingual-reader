@@ -88,6 +88,7 @@ struct ReadingFileApp: App {
       MainView(m: model, w: worker)
         .onAppear {
           AppDelegate.model = model
+          model.followOrder()
           VoiceCatalog.shared.load()
           let a = CommandLine.arguments
           if AppDelegate.pendingFinder { AppDelegate.pendingFinder = false; model.takeFinderSelection() }
