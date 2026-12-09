@@ -1,5 +1,6 @@
 // SettingsView.swift - the Settings window (⌘,): General, Translation, Audio, Advanced.
 import SwiftUI
+import os
 import Translation
 
 struct SettingsView: View {
@@ -7,32 +8,65 @@ struct SettingsView: View {
   @AppStorage("settingsTab") private var tab = "general"
   var body: some View {
     TabView(selection: $tab) {
-      GeneralTab(s: s).tabItem { Label(L("General"), systemImage: "gearshape") }.tag("general")
-      TranslationTab(s: s).tabItem { Label(L("Translation"), systemImage: "character.bubble") }.tag("translation")
-      AudioTab(s: s).tabItem { Label(L("Audio"), systemImage: "speaker.wave.2") }.tag("audio")
-      ComponentsView(header: false).tabItem { Label(L("Components"), systemImage: "puzzlepiece.extension") }.tag("components")
-      AdvancedTab(s: s).tabItem { Label(L("Advanced"), systemImage: "wrench.and.screwdriver") }.tag("advanced")
+      SettingsView.content("general").tabItem { Label(L("General"), systemImage: "gearshape") }.tag("general")
+      SettingsView.content("languages").tabItem { Label(L("Languages"), systemImage: "globe") }.tag("languages")
+      SettingsView.content("translation").tabItem { Label(L("Translation"), systemImage: "character.bubble") }.tag("translation")
+      SettingsView.content("audio").tabItem { Label(L("Audio"), systemImage: "speaker.wave.2") }.tag("audio")
+      SettingsView.content("shortcuts").tabItem { Label(L("Shortcuts"), systemImage: "keyboard") }.tag("shortcuts")
+      SettingsView.content("components").tabItem { Label(L("Components"), systemImage: "puzzlepiece.extension") }.tag("components")
+      SettingsView.content("advanced").tabItem { Label(L("Advanced"), systemImage: "wrench.and.screwdriver") }.tag("advanced")
     }
     .frame(minWidth: 560, idealWidth: 680, maxWidth: .infinity, minHeight: 240, maxHeight: .infinity)
     .background(SettingsWindowSizer(tab: tab))
     .onDisappear { s.save() }
   }
+
+  /// A tab's content: shown in the window and measured by SettingsWindowSizer
+  @ViewBuilder static func content(_ tab: String) -> some View {
+    switch tab {
+    case "languages": LanguagesTab(s: Store.shared)
+    case "translation": TranslationTab(s: Store.shared)
+    case "audio": AudioTab(s: Store.shared)
+    case "shortcuts": ShortcutsTab()
+    case "components": ComponentsView(header: false)
+    case "advanced": AdvancedTab(s: Store.shared)
+    default: GeneralTab(s: Store.shared)
+    }
+  }
 }
 
 struct GeneralTab: View {
   @ObservedObject var s: Store
-  @State private var ui = (UserDefaults.standard.array(forKey: "AppleLanguages") as? [String])?.first.map { String($0.prefix(2)) } ?? "en"
+  // the app's own language setting, or "system" when the app follows the Mac's language (no AppleLanguages of its own)
+  @State private var ui = (UserDefaults.standard.persistentDomain(forName: Bundle.main.bundleIdentifier ?? AppPaths.appID)?["AppleLanguages"] as? [String])?
+    .first.map { String($0.prefix(2)) } ?? "system"
   @State private var restart = false
   var body: some View {
     Form {
       Picker(L("Interface language"), selection: $ui) {
+        Text(L("System Language")).tag("system")
         Text("English").tag("en"); Text("Deutsch").tag("de"); Text("Türkçe").tag("tr")
       }
-      .onChange(of: ui) { _, v in UserDefaults.standard.set([v], forKey: "AppleLanguages"); restart = true }
+      .onChange(of: ui) { _, v in
+        if v == "system" { UserDefaults.standard.removeObject(forKey: "AppleLanguages") }   // the Mac's language (en, de, tr; else English)
+        else { UserDefaults.standard.set([v], forKey: "AppleLanguages") }
+        restart = true
+      }
       if restart {
         HStack { Text(L("Takes effect after a restart.")).foregroundStyle(.secondary); Button(L("Restart Now")) { relaunch() } }
       }
-      GlobalHotkeyRow()
+      Section(L("Output")) {
+        Picker(L("A reading file is saved as"), selection: Binding(get: { s.outputLayout }, set: { s.outputLayout = $0; s.save() })) {
+          Text(L("Reading file only (.html)")).tag("file")
+          Text(L("Folder (HTML, Markdown and settings)")).tag("folder")
+        }
+        Text(L("The .html holds everything: the languages, the audio, the fonts. A reading file given to the app again can be rebuilt from it (add a language or audio, fix the text)."))
+          .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        Picker(L("Edit text in"), selection: Binding(get: { s.editIn }, set: { s.editIn = $0; s.save() })) {
+          Text("Bilingual Reader").tag("app")
+          Text(L("the app for Markdown files")).tag("external")
+        }.help(L("Where Edit Text… opens the text of a reading file"))
+      }
     }
     .formStyle(.grouped)
   }
@@ -46,7 +80,15 @@ struct GeneralTab: View {
 
 struct TranslationTab: View {
   @ObservedObject var s: Store
+  func engineName(_ e: String) -> String { e == "apple" ? L("Apple (on this Mac)") : s.engineName(e) }
+  func reorder() { s.fallback = s.engineOrder.filter { s.fallback.contains($0) }; s.save() }
+  func move(_ e: String, _ d: Int) {
+    s.engineOrder = s.engineList
+    guard let i = s.engineOrder.firstIndex(of: e), s.engineOrder.indices.contains(i + d) else { return }
+    s.engineOrder.swapAt(i, i + d); reorder()
+  }
   @State private var ssh = false                 // "Another computer" chosen, host not typed yet
+  @State private var showAll = false            // the Model picker lists every model, not only the ones Auto would try
   @State private var key = ""
   @State private var keyState = ""
   @State private var codexSSH = false            // the same for Codex
@@ -57,46 +99,110 @@ struct TranslationTab: View {
 
   var body: some View {
     Form {
-      Section(L("If the engine fails")) {
-        Toggle(L("Use Apple (on this Mac) instead"), isOn: Binding(get: { s.fallback.contains("apple") },
-                                                               set: { s.fallback = $0 ? ["apple"] : []; s.save() }))
-      }
       Section {
-        Picker(L("Provider"), selection: Binding(get: { s.apiPreset }, set: { s.apiPreset = $0; s.save(); st.api = ("", ""); keyState = "" })) {
+        ForEach(s.engineList, id: \.self) { e in
+          HStack {
+            // the handle and the name drag the row (a grouped Form ignored onMove: in the user's test nothing moved)
+            HStack {
+              Image(systemName: "line.3.horizontal").foregroundStyle(.secondary)
+              Text(engineName(e))
+              Spacer()
+            }
+            .contentShape(Rectangle()).draggable(e).help(L("Drag to change the order"))
+            Toggle(engineName(e), isOn: Binding(get: { s.fallback.contains(e) }, set: { on in
+              s.engineOrder = s.engineList; s.fallback = s.engineList.filter { $0 == e ? on : s.fallback.contains($0) }; s.save() })).labelsHidden()
+          }
+          .dropDestination(for: String.self) { items, _ in
+            guard let i = items.first, s.engineList.contains(i) else { return false }
+            s.engineOrder = s.engineList; s.moveEngine(i, to: e); return true
+          }
+          .contextMenu {
+            Button(L("Move Up")) { move(e, -1) }.disabled(s.engineList.first == e)
+            Button(L("Move Down")) { move(e, 1) }.disabled(s.engineList.last == e)
+          }
+        }
+      } header: { Text(L("If the engine fails")) } footer: {
+        Text(L("The engine chosen in the window translates first; a sentence it can't translate goes to the switched-on engines in this order. Drag to change the order."))
+          .font(.callout).foregroundStyle(.secondary)
+      }
+      // One provider's settings at a time, label | control rows (the order of a macOS settings form). Shorter than before:
+      // the key's state is the field's placeholder, Get a key… sits in the key row, Show all models is in the model list,
+      // the server address of a cloud provider is folded away (it is rarely changed); Custom and local servers show it.
+      Section {
+        Picker(L("Provider"), selection: Binding(get: { s.apiPreset }, set: { s.apiPreset = $0; s.save(); st.api = ("", ""); keyState = ""; if $0 != "custom" { st.loadModels(s) } })) {
           ForEach(APIPreset.all) { p in Text(p.id == "custom" ? L("Custom") : p.name).tag(p.id) }
         }
-        TextField(L("Base URL"), text: Binding(get: { s.apiURL }, set: { s.apiURLs[s.apiPreset] = $0 == s.preset.url ? nil : $0 }))
-          .onSubmit { s.save() }
-        TextField(L("Model"), text: Binding(get: { s.apiModel }, set: { s.apiModels[s.apiPreset] = $0 == s.preset.model ? nil : $0 }),
-                  prompt: Text(s.preset.isLocal ? L("a model you have loaded, e.g. qwen3:8b") : ""))
-          .onSubmit { s.save() }
+        let mk = s.apiPreset + "|" + s.apiURL
+        if let list = st.models[mk], !list.isEmpty, s.apiPreset != "custom" {
+          // Auto first (presets with a candidate list), then the models its rules pick; the last entry shows every model
+          let pref = s.preset.preferred(list)
+          let shown = (s.preset.candidates != nil ? ["auto"] : []) + (showAll || pref.isEmpty ? pref + list.filter { !pref.contains($0) } : pref)
+          LabeledContent(L("Model")) {
+            HStack {
+              Picker(L("Model"), selection: Binding(get: { s.apiModel }, set: { v in
+                if v == "__all" { showAll.toggle(); return }
+                s.apiModels[s.apiPreset] = v == s.preset.defaultModel ? nil : v; s.save() })) {
+                ForEach(shown.contains(s.apiModel) ? shown : shown + [s.apiModel], id: \.self) { n in
+                  Text(n == "auto" ? L("Auto (the fastest that answers)") : (list.contains(n) ? n : LF("%@ (not offered)", n))).tag(n)
+                }
+                if s.preset.candidates != nil && !pref.isEmpty { Divider(); Text(showAll ? L("Show Fewer Models") : L("Show All Models")).tag("__all") }
+              }.labelsHidden()
+              Button { st.loadModels(s) } label: { Image(systemName: "arrow.clockwise") }.buttonStyle(.borderless).accessibilityLabel(L("Reload the model list"))
+                .help(L("Asks the provider for its model list again"))
+            }
+          }
+        } else {
+          LabeledContent(L("Model")) {
+            HStack {
+              TextField(L("Model"), text: Binding(get: { s.apiModel }, set: { s.apiModels[s.apiPreset] = $0 == s.preset.defaultModel ? nil : $0 }),
+                        prompt: Text(s.preset.isLocal ? L("a model you have loaded, e.g. qwen3:8b") : "")).labelsHidden()
+                .onSubmit { s.save() }
+              if st.loadingModels == mk { ProgressView().controlSize(.small) }
+              else if s.apiPreset != "custom" || !s.apiURL.isEmpty {
+                Button(L("List Models")) { st.loadModels(s) }.help(L("Asks the provider which models it offers"))
+              }
+            }
+          }
+          if let e = st.modelsError[mk], st.loadingModels != mk { Text(LF("No model list: %@", e)).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+        }
         if s.preset.key || s.apiPreset == "custom" {
           LabeledContent(L("Key")) {
-            Text(Keychain.hasKey(service: s.preset.service) ? L("✓ in the Keychain") : (s.preset.key ? L("⚠ missing") : L("none (optional)")))
+            HStack {
+              SecureField(L("Key"), text: $key, prompt: Text(!keyState.isEmpty ? keyState
+                : Keychain.hasKey(service: s.preset.service) ? L("✓ in the Keychain") : (s.preset.key ? L("⚠ missing") : L("none (optional)")))).labelsHidden()
+              Button(L("Save")) {
+                keyState = Keychain.setKey(service: s.preset.service, value: key.trimmingCharacters(in: .whitespaces)) ? L("Saved") : L("Could not save")
+                key = ""
+              }.disabled(key.isEmpty).help(L("Stores the key in the Keychain only; it is never written to a file"))
+              if let page = s.preset.keyPage, let u = URL(string: page), !s.preset.isLocal { Link(L("Get a key…"), destination: u) }
+            }
           }
-          HStack {
-            SecureField(L("New key"), text: $key)
-            Button(L("Save")) {
-              keyState = Keychain.setKey(service: s.preset.service, value: key.trimmingCharacters(in: .whitespaces)) ? L("Saved") : L("Could not save")
-              key = ""
-            }.disabled(key.isEmpty).help(L("Stores the key in the Keychain only; it is never written to a file"))
-          }
-          if !keyState.isEmpty { Text(keyState).foregroundStyle(.secondary) }
         }
-        HStack {
-          Button(L("Test")) { s.save(); st.testAPI(s) }.help(L("Sends one tiny request with this provider, URL, model and key"))
-          if st.api.state == "checking" { ProgressView().controlSize(.small) }
-          Text(apiTestText(st.api, s)).foregroundStyle(st.api.state == "ok" ? .green : .secondary).lineLimit(2)
-          Spacer()
-          if let page = s.preset.keyPage, let u = URL(string: page) {
-            Link(s.preset.isLocal ? LF("Get %@…", s.preset.name) : L("Get a key…"), destination: u)
+        if s.apiPreset == "custom" || s.preset.isLocal {
+          TextField(L("Base URL"), text: Binding(get: { s.apiURL }, set: { s.apiURLs[s.apiPreset] = $0 == s.preset.url ? nil : $0 })).onSubmit { s.save() }
+        } else {
+          DisclosureGroup(L("Server address")) {
+            TextField(L("Base URL"), text: Binding(get: { s.apiURL }, set: { s.apiURLs[s.apiPreset] = $0 == s.preset.url ? nil : $0 })).onSubmit { s.save() }
+          }
+        }
+        LabeledContent(L("Test")) {
+          HStack {
+            Button(L("Test")) { s.save(); st.testAPI(s) }
+              .help(s.apiModel == "auto" ? L("Sends one short request to each model Auto would try and names the ones that answer")
+                                         : L("Sends one tiny request with this provider, URL, model and key"))
+            if st.api.state == "checking" { ProgressView().controlSize(.small) }
+            Text(apiTestText(st.api, s)).foregroundStyle(st.api.state == "ok" ? .green : .secondary).lineLimit(2)
+            Spacer()
+            if s.preset.isLocal, let page = s.preset.keyPage, let u = URL(string: page) { Link(LF("Get %@…", s.preset.name), destination: u) }
           }
         }
       } header: {
-        Text(L("API (OpenAI-compatible)"))
+        Text(L("API providers (OpenAI-compatible)"))
       } footer: {
-        Text(s.preset.isLocal ? LF("%@ runs on this computer: the text stays here. Start it and load a model first.", s.preset.name)
-                              : L("The text is sent to this provider. The key stays in the Keychain."))
+        Text((s.preset.isLocal ? LF("%@ runs on this computer: the text stays here. Start it and load a model first.", s.preset.name)
+                               : L("The text is sent to this provider. The key stays in the Keychain."))
+             + " " + L("Every provider with a key is its own engine: in the window and in the list above.")
+             + (s.apiModel == "auto" ? " " + L("Auto tries the newest models at the start of a job and takes the first that answers; it remembers the answer for a day. A model that fails during the job hands over to the next one.") : ""))
           .font(.callout).foregroundStyle(.secondary)
       }
       cliSection("claude", title: "Claude", host: $s.claudeHost, ssh: $ssh)
@@ -125,6 +231,7 @@ struct TranslationTab: View {
     .onAppear {
       refresh()
       st.check("claude", host: s.claudeHost); st.check("codex", host: s.codexHost)
+      if s.apiPreset != "custom" && st.models[s.apiPreset + "|" + s.apiURL] == nil { st.loadModels(s) }
     }
     .translationTask(downloadConfig) { session in
       try? await session.prepareTranslation()
@@ -231,7 +338,7 @@ struct MacPicker: View {
   let lang: String
   var body: some View {
     let v = c.langs[lang]
-    Picker("", selection: Binding(get: { s.macVoices[lang] ?? "" }, set: { s.macVoices[lang] = $0; s.save() })) {
+    Picker(LF("Mac voice for %@", langName(lang)), selection: Binding(get: { s.macVoices[lang] ?? "" }, set: { s.macVoices[lang] = $0; s.save() })) {
       Text(v?.auto_mac.map { LF("Auto: %@", $0) } ?? L("Auto: no audio")).tag("")
       if let v, !v.mac.isEmpty { Divider() }
       ForEach(v?.mac ?? [], id: \.name) { Text(voiceLabel($0)).tag($0.name) }
@@ -248,7 +355,7 @@ struct MSPicker: View {
   let lang: String
   var body: some View {
     let v = c.langs[lang]
-    Picker("", selection: Binding(get: { s.msVoices[lang] ?? "" }, set: { s.msVoices[lang] = $0; s.save() })) {
+    Picker(LF("Microsoft voice for %@", langName(lang)), selection: Binding(get: { s.msVoices[lang] ?? "" }, set: { s.msVoices[lang] = $0; s.save() })) {
       Text(v?.auto_microsoft.map { LF("Auto: %@", msShort($0)) } ?? L("Auto")).tag("")
       if let v, !v.microsoft.isEmpty { Divider() }
       ForEach(v?.microsoft ?? [], id: \.name) { Text(voiceLabel($0)).tag($0.name) }
@@ -266,6 +373,7 @@ struct PlayButton: View {
   var body: some View {
     let on = voice.map { c.playing == "\(lang)|\($0)" } ?? false
     Button { if let voice { c.play(lang: lang, voice: voice) } } label: { Image(systemName: on ? "stop.fill" : "play.fill") }
+      .accessibilityLabel(on ? L("Stop the sample") : L("Play a sample"))
       .buttonStyle(.borderless).disabled(voice == nil)
       .help(voice.map { LF("Plays a sample sentence with %@ (again: stop)", $0.contains("Neural") ? msShort($0) : $0) } ?? L("No voice to play"))
   }
@@ -279,18 +387,24 @@ struct AdvancedTab: View {
     .appendingPathComponent(AppPaths.appID + "/translations.sqlite")
   var body: some View {
     Form {
-      if let d = dev { Text(LF("Using scripts from: %@", d)).foregroundStyle(.orange) }   // developer mode (devScripts)
       Section(L("Translation cache")) {
         LabeledContent(L("Size"), value: cacheSize)
         Button(L("Move Cache to Trash")) {
           try? FileManager.default.trashItem(at: cache, resultingItemURL: nil); measure()
         }.help(L("Translated sentences are asked again next time"))
       }
-      Section(L("Worker")) {
-        TextField("Python", text: $s.workerPython).onSubmit { s.save() }
-        TextField(L("Script"), text: $s.workerScript).onSubmit { s.save() }
+      Section(L("Log")) {
         Button(L("Open Log")) {
           NSWorkspace.shared.open(URL(fileURLWithPath: AppPaths.log(script: s.workerScript)))
+        }.help(L("Every job's steps and times"))
+      }
+      if let d = dev {                                 // developer mode (devScripts): which copy runs
+        Section {
+          Text(LF("Using scripts from: %@", d)).foregroundStyle(.orange)
+          TextField("Python", text: $s.workerPython).onSubmit { s.save() }
+          TextField(L("Script"), text: $s.workerScript).onSubmit { s.save() }
+        } header: { Text(L("Developer")) } footer: {
+          Text(L("Which Python and which copy of the scripts the app runs.")).font(.callout).foregroundStyle(.secondary)
         }
       }
     }
@@ -303,13 +417,13 @@ struct AdvancedTab: View {
 }
 
 
-/// The Settings window: resizable; each tab opens as tall as its content needs (no scrolling) up to the screen's height,
-/// and a size the user drags is remembered per tab (UserDefaults settingsSize.<tab>), the width for all tabs.
+/// The Settings window: each tab opens at its full content height, measured from the tab itself (an off-screen hosting view,
+/// fixedSize) at the window's width; a size the user dragged larger is kept (UserDefaults settingsSize.<tab>, the width for
+/// all tabs). The window never extends off the screen: its size is clamped to the screen's visible frame (also maxSize, so a
+/// drag cannot pass it either) and it is moved inside; a tab taller than the screen scrolls inside the window.
 struct SettingsWindowSizer: NSViewRepresentable {
   let tab: String
-  /// Content height each tab needs at the default text size (measured: RENDER_MEASURE=1 bash tests/render.sh, plus margins)
-  static let ideal: [String: CGFloat] = ["general": 250, "translation": 1000, "audio": 520, "components": 940, "advanced": 400]
-  final class Coordinator { var observer: NSObjectProtocol?; var tab = ""; var shownTab = "" }
+  final class Coordinator { var observers: [NSObjectProtocol] = []; var tab = ""; var shownTab = "" }
   func makeCoordinator() -> Coordinator { Coordinator() }
   func makeNSView(context: Context) -> NSView { NSView() }
   func updateNSView(_ v: NSView, context: Context) {
@@ -318,21 +432,112 @@ struct SettingsWindowSizer: NSViewRepresentable {
       guard let w = v.window, c.shownTab != tab else { return }
       c.shownTab = tab
       w.styleMask.insert(.resizable)
-      if c.observer == nil {
-        c.observer = NotificationCenter.default.addObserver(forName: NSWindow.didEndLiveResizeNotification, object: w, queue: .main) { _ in
-          let size = w.contentRect(forFrameRect: w.frame).size
-          UserDefaults.standard.set(Double(size.height), forKey: "settingsSize.\(c.tab)")
-          UserDefaults.standard.set(Double(size.width), forKey: "settingsWidth")
-        }
+      if c.observers.isEmpty {
+        c.observers.append(NotificationCenter.default.addObserver(forName: NSWindow.didEndLiveResizeNotification, object: w, queue: .main) { _ in
+          UserDefaults.standard.set(Double(v.bounds.height), forKey: "settingsSize.\(c.tab)")
+          UserDefaults.standard.set(Double(v.bounds.width), forKey: "settingsWidth")
+        })
+        // moved to another screen (or the screen changed): clamp again
+        c.observers.append(NotificationCenter.default.addObserver(forName: NSWindow.didChangeScreenNotification, object: w, queue: .main) { _ in
+          SettingsWindowSizer.place(w, view: v, height: v.bounds.height, width: v.bounds.width)
+        })
       }
       let d = UserDefaults.standard
-      let screen = (w.screen ?? NSScreen.main)?.visibleFrame.height ?? 900
-      let chrome = w.frame.height - w.contentRect(forFrameRect: w.frame).height
-      let height = d.double(forKey: "settingsSize.\(tab)") > 0 ? CGFloat(d.double(forKey: "settingsSize.\(tab)"))
-                                                              : SettingsWindowSizer.ideal[tab] ?? 600
       let width = d.double(forKey: "settingsWidth") > 0 ? CGFloat(d.double(forKey: "settingsWidth")) : 680
-      let h = min(height, screen - chrome), top = w.frame.maxY
-      w.setFrame(NSRect(x: w.frame.minX, y: top - h - chrome, width: width, height: h + chrome), display: true, animate: false)
+      let height = max(SettingsWindowSizer.contentHeight(tab, width: width), CGFloat(d.double(forKey: "settingsSize.\(tab)")))
+      SettingsWindowSizer.place(w, view: v, height: height, width: width)
     }
+  }
+
+  /// The tab's full content height at this width (the same view the window shows)
+  static func contentHeight(_ tab: String, width: CGFloat) -> CGFloat {
+    let host = NSHostingView(rootView: SettingsView.content(tab).frame(width: width).fixedSize(horizontal: false, vertical: true))
+    host.layoutSubtreeIfNeeded()
+    return max(240, host.fittingSize.height)
+  }
+
+  /// Sets the window so the settings view (v) gets width × height, clamped to the screen's visible frame
+  static func place(_ w: NSWindow, view v: NSView, height: CGFloat, width: CGFloat) {
+    guard let visible = (w.screen ?? NSScreen.main)?.visibleFrame else { return }
+    let extra = NSSize(width: w.frame.width - v.bounds.width, height: w.frame.height - v.bounds.height)   // title bar, tabs
+    w.maxSize = visible.size
+    w.setFrame(frame(size: NSSize(width: width + extra.width, height: height + extra.height), current: w.frame, visible: visible),
+               display: true, animate: false)
+    // the log shows whether the tab got its whole height and the window stayed on the screen (GUI check: settings-tabs)
+    DispatchQueue.main.async {
+      let f = w.frame
+      Logger(subsystem: AppPaths.appID, category: "settings").notice("settings: wanted \(Int(height), privacy: .public), view \(Int(v.bounds.height), privacy: .public), frame \(Int(f.minX), privacy: .public),\(Int(f.minY), privacy: .public) \(Int(f.width), privacy: .public)x\(Int(f.height), privacy: .public), visible \(Int(visible.minX), privacy: .public),\(Int(visible.minY), privacy: .public) \(Int(visible.width), privacy: .public)x\(Int(visible.height), privacy: .public), inside \(visible.contains(f), privacy: .public)")
+    }
+  }
+
+  /// The window frame for a wanted size: at most the visible frame, the top-left corner kept where it fits, else moved inside
+  static func frame(size: NSSize, current: NSRect, visible: NSRect) -> NSRect {
+    let wd = min(size.width, visible.width), ht = min(size.height, visible.height)
+    var top = min(current.maxY, visible.maxY)
+    if top - ht < visible.minY { top = visible.minY + ht }
+    let x = max(visible.minX, min(current.minX, visible.maxX - wd))
+    return NSRect(x: x, y: top - ht, width: wd, height: ht)
+  }
+}
+
+/// Settings > Languages: the languages offered in the window (targets, source), the voices and the language packs.
+/// + adds one of languages.json, − removes the selected one (one stays); drag to change the order.
+struct LanguagesTab: View {
+  @ObservedObject var s: Store
+  @State private var selected: String?
+  var body: some View {
+    Form {
+      Section {
+        List(selection: $selected) {
+          ForEach(s.languages, id: \.self) { c in
+            HStack {
+              Text(langName(c))
+              Text(LanguageTable.info(c)?.native ?? "").foregroundStyle(.secondary)
+              Spacer()
+              Text(c.uppercased()).font(.caption.monospaced()).foregroundStyle(.secondary)
+            }
+            .contentShape(Rectangle()).tag(c).draggable(c)
+            .dropDestination(for: String.self) { items, _ in
+              guard let i = items.first, s.languages.contains(i) else { return false }
+              s.moveLanguage(i, to: c); return true
+            }
+          }
+        }
+        .frame(minHeight: 150)
+        HStack(spacing: 0) {
+          Menu {
+            ForEach(LanguageTable.all.filter { !s.languages.contains($0.code) }.sorted { langName($0.code) < langName($1.code) }, id: \.code) { l in
+              Button("\(langName(l.code)) – \(l.native)") { s.languages.append(l.code); s.save(); selected = l.code }
+            }
+          } label: { Image(systemName: "plus") }.accessibilityLabel(L("Add Language"))
+            .menuIndicator(.hidden).fixedSize().help(L("Adds a language"))
+          Button { remove() } label: { Image(systemName: "minus") }.accessibilityLabel(L("Remove Language"))
+            .disabled(selected == nil || s.languages.count < 2).help(L("Removes the selected language"))
+          Spacer()
+        }.buttonStyle(.borderless)
+      } header: { Text(L("Languages")) } footer: {
+        Text(L("The languages the window offers for the reading file, in this order. Every language can be translated and read aloud (Microsoft voices); Mac voices and Apple's language packs exist for some."))
+          .font(.callout).foregroundStyle(.secondary)
+      }
+    }
+    .formStyle(.grouped)
+  }
+  func remove() {
+    guard let c = selected, s.languages.count > 1 else { return }
+    s.languages.removeAll { $0 == c }
+    s.last.targets.removeAll { $0 == c }; s.defaults.targets.removeAll { $0 == c }
+    s.save(); selected = nil
+  }
+}
+
+/// Settings > Shortcuts: the option for selected text in every app, and every shortcut with its state, Change… and a
+/// conflict with another service (Components lists only programs)
+struct ShortcutsTab: View {
+  var body: some View {
+    Form {
+      Section { GlobalHotkeyRow() }
+      Section { ShortcutsBox() }
+    }
+    .formStyle(.grouped)
   }
 }

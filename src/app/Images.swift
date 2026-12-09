@@ -4,7 +4,7 @@
 import AppKit
 
 let imageExts: Set<String> = ["png", "jpg", "jpeg", "heic", "heif", "tif", "tiff", "webp"]
-let sourceExts: [String] = ["md", "markdown", "txt", "text", "docx", "pdf"] + imageExts.sorted()
+let sourceExts: [String] = ["md", "markdown", "txt", "text", "docx", "pdf", "html", "htm"] + imageExts.sorted()   // .html: a reading file
 
 func isImage(_ u: URL) -> Bool { imageExts.contains(u.pathExtension.lowercased()) }
 

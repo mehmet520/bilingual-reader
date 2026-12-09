@@ -2,7 +2,8 @@
 # install.sh - developer tool: builds Bilingual-Reader.app in a temporary folder, installs it into /Applications (the only
 # copy on this Mac, where the release's dmg installs it too) and lets macOS read its Services; the temporary copy goes
 # to the Trash.
-# Signing: with a local code-signing identity (BR_SIGN_IDENTITY, else the first valid one in the login keychain) the
+# Signing: with Bilingual Reader's own code-signing identity "Mehmet Yilmaz (mehmet520)", the same as its releases
+# (BR_SIGN_IDENTITY for another; missing: it stops and prints the imza-kur.sh command), the
 # privacy grants (Device Control and Data Access for the ⌃⌥⇧T option, Automation) stay valid across installs; an ad-hoc
 # signature is tied to the exact build, so every install would need the grants again although System Settings shows the
 # switch on (measured). Signing with the identity needs the unlocked login keychain: it works in Terminal, not over SSH
@@ -58,7 +59,15 @@ else
   SRC="$(bash "$K/build_app.sh" ${SYNC[@]+"${SYNC[@]}"} | tail -1)"; BUILT="$(dirname "$SRC")"
 fi
 [ -x "$SRC/Contents/MacOS/Bilingual-Reader" ] || { err "no built app ($SRC)"; exit 1; }
-ID="${BR_SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/^ *[0-9]*) [0-9A-F]* "\(.*\)"$/\1/p' | head -1)}"
+# Bilingual Reader's own identity, the same as its releases (make_release.sh): an update from a release and an install from
+# here are the same program for macOS (the privacy grants stay). Missing: stop and say how to set it up (never another one).
+ID="${BR_SIGN_IDENTITY:-Mehmet Yilmaz (mehmet520)}"
+if [ $ADHOC = 0 ] && ! security find-identity -v -p codesigning 2>/dev/null | grep -qF "\"$ID\""; then
+  err "no code-signing identity \"$ID\". Set it up once in Terminal, then run install.sh again:"
+  echo "    bash ~/Agent-Works/00_Ortak/imza-kur.sh --identity \"$ID\""
+  [ -n "$BUILT" ] && /usr/bin/trash "$BUILT"
+  exit 4
+fi
 if [ $ADHOC = 0 ] && [ -n "$ID" ]; then
   if /usr/bin/codesign --force --deep --sign "$ID" "$SRC" 2>/tmp/br-sign.err; then ok "signed with \"$ID\" (the grants stay)"
   else

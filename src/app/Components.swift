@@ -21,9 +21,16 @@ final class Components: ObservableObject {
   static let shared = Components()
   @Published var paths: [String: String] = [:]      // component -> path where it was found
   @Published var homebrew = ""
+  @Published var versions: [String: String] = [:]    // component -> version of the found copy
+  @Published var appCopies: Set<String> = []          // components found as the copy the app downloaded (tools folder)
+  /// The latest official release of the app's own copies (pandoc, Node.js), from the weekly check (check-updates)
+  @Published var latest: [String: String] = UserDefaults.standard.dictionary(forKey: "componentsLatest") as? [String: String] ?? [:]
   @Published var loaded = false
   @Published var busy = ""                          // component being installed
   @Published var progress = ""
+  @Published var fraction: Double?                  // the download's share done (the progress bar), nil while unknown
+  private var installing: Process?                  // the running install (Cancel interrupts it)
+  private var cancelled = false
   @Published var message = ""                       // last result of an installation, shown under its row
   @Published var lastID = ""                        // the component the message belongs to
   var frozen = false                                // the off-screen renderer sets the status itself
@@ -50,11 +57,12 @@ final class Components: ObservableObject {
   var audioReady: Bool { !loaded || (paths["node"] != nil && paths["browser"] != nil) }
   var skipped: Set<String> { Set(Store.shared.skippedComponents) }
 
-  func python(_ args: [String], line: ((String) -> Void)? = nil) -> Data {
+  func python(_ args: [String], started: ((Process) -> Void)? = nil, line: ((String) -> Void)? = nil) -> Data {
     let p = Process(); let o = Pipe(); p.standardOutput = o; p.standardError = Pipe()
     p.executableURL = URL(fileURLWithPath: Store.shared.workerPython)
     p.arguments = ["-B", (Store.shared.workerScript as NSString).deletingLastPathComponent + "/components.py"] + args
     guard (try? p.run()) != nil else { return Data() }
+    started?(p)
     var all = Data()
     if let line {
       let h = o.fileHandleForReading
@@ -77,6 +85,9 @@ final class Components: ObservableObject {
       let o = (try? JSONSerialization.jsonObject(with: self.python(["status"]))) as? [String: Any] ?? [:]
       DispatchQueue.main.async {
         self.paths = o.compactMapValues { $0 as? String }.filter { $0.key != "homebrew" }
+        self.versions = o["versions"] as? [String: String] ?? [:]
+        self.appCopies = Set(o["app_copies"] as? [String] ?? [])
+        self.checkUpdatesWeekly()
         self.homebrew = o["homebrew"] as? String ?? ""; self.loaded = !o.isEmpty
         done?()
       }
@@ -85,13 +96,13 @@ final class Components: ObservableObject {
 
   /// Downloads or installs one component; done(true) when it is found afterwards
   func install(_ id: String, done: @escaping (Bool) -> Void) {
-    busy = id; progress = ""; message = ""
+    busy = id; progress = ""; message = ""; fraction = nil; cancelled = false
     DispatchQueue.global().async {
       var ok = false, msg = ""
-      _ = self.python(["install", id]) { s in
+      _ = self.python(["install", id], started: { p in DispatchQueue.main.async { self.installing = p } }) { s in
         guard let e = (try? JSONSerialization.jsonObject(with: Data(s.utf8))) as? [String: Any] else { return }
         switch e["event"] as? String {
-        case "progress": DispatchQueue.main.async { self.progress = e["detail"] as? String ?? "" }
+        case "progress": DispatchQueue.main.async { self.progress = e["detail"] as? String ?? ""; self.fraction = e["fraction"] as? Double }
         case "done": ok = true
         case "opened": msg = L("Homebrew's installer is open: enter your password there, then press Install again.")
         case "error": msg = LF("It could not be installed: %@", e["detail"] as? String ?? "")
@@ -99,11 +110,41 @@ final class Components: ObservableObject {
         }
       }
       DispatchQueue.main.async {
-        self.busy = ""; self.progress = ""; self.message = msg
+        if self.cancelled { msg = L("Cancelled; nothing was installed.") }
+        self.busy = ""; self.progress = ""; self.fraction = nil; self.installing = nil; self.message = msg
         if ok { self.unskip(id) }
         self.refresh { done(ok) }
       }
     }
+  }
+
+  /// Cancel: the download stops (SIGINT: components.py leaves its temporary folder clean), nothing is installed
+  func cancelInstall() { cancelled = true; installing?.interrupt() }
+
+  /// Once a week, when the app uses copies it downloaded (pandoc, Node.js): their latest official release (check-updates);
+  /// a failed check (offline) is tried again at the next refresh
+  func checkUpdatesWeekly(now: Date = Date()) {
+    let d = UserDefaults.standard
+    guard !appCopies.isEmpty, now.timeIntervalSince(d.object(forKey: "componentsCheckedAt") as? Date ?? .distantPast) > 7 * 86400 else { return }
+    DispatchQueue.global().async {
+      let o = (try? JSONSerialization.jsonObject(with: self.python(["check-updates"]))) as? [String: [String: Any]] ?? [:]
+      let found = o.compactMapValues { $0["latest"] as? String }
+      DispatchQueue.main.async {
+        guard !found.isEmpty else { return }
+        self.latest.merge(found) { $1 }
+        d.set(self.latest, forKey: "componentsLatest"); d.set(now, forKey: "componentsCheckedAt")
+      }
+    }
+  }
+  /// "Update to 3.15" when the weekly check found a newer release of the app's own copy; installing it is the same checked
+  /// download (checksum) as Download
+  func update(_ id: String) -> String? {
+    guard appCopies.contains(id), let new = latest[id], let have = versions[id], Components.newer(new, than: have) else { return nil }
+    return new
+  }
+  static func newer(_ a: String, than b: String) -> Bool {
+    let n = { (s: String) in s.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) } }
+    return n(a).lexicographicallyPrecedes(n(b)) == false && n(a) != n(b)
   }
 
   func skip(_ id: String) {
@@ -124,9 +165,8 @@ struct ComponentRow: View {
     VStack(alignment: .leading, spacing: 4) {
       HStack(alignment: .firstTextBaseline) {
         Text(info.name).fontWeight(.semibold)
-        if let p = c.paths[info.id] {
-          Label(L("Found"), systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.callout)
-          Text(p).font(.system(size: 11)).foregroundStyle(Color.brown).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+        if c.paths[info.id] != nil {
+          Label(c.versions[info.id].map { LF("Found · %@", $0) } ?? L("Found"), systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.callout)
         } else if !c.loaded {
           Text(L("Checking…")).foregroundStyle(.secondary).font(.callout)
         } else {
@@ -135,6 +175,14 @@ struct ComponentRow: View {
         }
         Spacer()
         if c.loaded && c.paths[info.id] == nil { ComponentButtons(info: info) }
+        if let v = c.update(info.id) {
+          Button(LF("Update to %@", v)) { c.lastID = info.id; c.install(info.id) { _ in } }.disabled(!c.busy.isEmpty)
+            .help(L("Downloads the latest official release and checks its checksum; the old copy goes to the Trash"))
+        }
+      }
+      if let p = c.paths[info.id] {
+        Text((c.appCopies.contains(info.id) ? L("The app's own copy: ") : "") + p)
+          .font(.system(size: 11)).foregroundStyle(Color.brown).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
       }
       Text(info.purpose).font(.callout).fixedSize(horizontal: false, vertical: true)
       if c.paths[info.id] == nil && c.loaded {
@@ -143,7 +191,7 @@ struct ComponentRow: View {
           Note(L("Poppler is installed with Homebrew, which is missing too: Install opens Homebrew's installer first (it asks for your password)."))
         }
       }
-      if c.busy == info.id { HStack(spacing: 6) { ProgressView().controlSize(.small); Text(c.progress).font(.callout).foregroundStyle(.secondary).lineLimit(1) } }
+      if c.busy == info.id { InstallProgress() }
       if !c.message.isEmpty && c.busy.isEmpty && c.paths[info.id] == nil && c.lastID == info.id { Warn(c.message) }
     }
   }
@@ -180,31 +228,20 @@ struct ComponentsView: View {
           Text(L("Components")).font(.title2.weight(.semibold))
         }
       }
-      Text(L("Bilingual Reader uses these programs. Found ones are used as they are; a missing one is asked for when a reading file needs it."))
+      Text(L("Bilingual Reader uses these programs. Homebrew's and the system's copies come first; the app's own downloaded copy is used only when there is none. A missing one is asked for when a reading file needs it."))
         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       ScrollView {
         VStack(alignment: .leading, spacing: 14) {
           ForEach(c.all) { i in ComponentRow(info: i); Divider() }
         }
       }
-      // The shortcuts are the app's Services; macOS keeps their keys in System Settings
-      VStack(alignment: .leading, spacing: 4) {
-        Text(L("Shortcuts")).fontWeight(.semibold)
-        Text(L("⌃ ⌥ ⇧ R: a reading file from the files selected in Finder | ⌃ ⌥ ⇧ T: from the selected text | ⌃ ⌥ ⌘ R: this window"))
-          .font(.callout).fixedSize(horizontal: false, vertical: true)
-        Text(L("If a shortcut does not work, check it in System Settings > Keyboard > Keyboard Shortcuts… > Services: both reading-file commands are under Text, Open Bilingual Reader under General."))
-          .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-      }
-      HStack {
-        Button(L("Keyboard Shortcuts…")) { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension")!) }
-          .help(L("Opens System Settings > Keyboard; the Services shortcuts are under Keyboard Shortcuts"))
-        Spacer()
-        Button(L("Check Again")) { c.refresh() }.help(L("Looks for every program again"))
-      }
     }
     .padding(20)
     .frame(minWidth: 560, idealWidth: 620, minHeight: 520)
     .onAppear { c.refresh() }
+    // the list looks again whenever the app or a window comes to the front (a program installed meanwhile is found)
+    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in c.refresh() }
+    .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in c.refresh() }
   }
 }
 
@@ -223,34 +260,62 @@ struct MissingPane: View {
       if info.id == "poppler" && c.homebrew.isEmpty {
         Note(L("Poppler is installed with Homebrew, which is missing too: Install opens Homebrew's installer first (it asks for your password)."))
       }
-      if c.busy == id { HStack(spacing: 6) { ProgressView().controlSize(.small); Text(c.progress).font(.callout).foregroundStyle(.secondary).lineLimit(1) } }
+      if c.busy == id { InstallProgress() }
       if !c.message.isEmpty && c.busy.isEmpty { Warn(c.message) }
       HStack {
         ComponentButtons(info: info) { ok in if ok { rerun() } }
-        Button(L("Skip")) { c.skip(id); skip() }.disabled(!c.busy.isEmpty)
+        Button(["node", "browser", "edge-tts"].contains(id) ? L("Continue Without Audio") : L("Skip")) { c.skip(id); skip() }.disabled(!c.busy.isEmpty)
           .help(info.required ? L("This file can't be made without it") : L("Makes the reading file without it"))
-        if !info.installable { Button(L("Check Again")) { c.refresh { if c.paths[id] != nil { rerun() } } } }
       }
+    }
+    // a program installed outside the app (Chrome, Edge, Codex) is found when the user comes back: the job runs again
+    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+      if !info.installable { c.refresh { if c.paths[id] != nil { rerun() } } }
     }
   }
 }
 
-/// First launch: the same content as the Settings tab, as a sheet on the main window
-struct ComponentsSheet: View {
+/// First launch: how to start, the option for ⌃⌥⇧T in every app, and only the components a reading file can't do without
+/// when one of them is missing (the full list stays in Settings > Components)
+struct FirstLaunchSheet: View {
+  @ObservedObject var c = Components.shared
+  @Environment(\.openSettings) private var openSettings
   let done: () -> Void
+  var missingRequired: [ComponentInfo] { c.loaded ? c.all.filter { $0.required && c.paths[$0.id] == nil } : [] }
   var body: some View {
-    VStack(spacing: 0) {
-      ComponentsView()
+    VStack(alignment: .leading, spacing: 14) {
+      HStack(spacing: 12) {
+        Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 48, height: 48).accessibilityHidden(true)
+        Text(L("Welcome to Bilingual Reader")).font(.title2.weight(.semibold))
+      }
+      VStack(alignment: .leading, spacing: 10) {
+        Step(n: 1, text: L("Paste or type a text, choose a file, or paste a YouTube link."))
+        Step(n: 2, text: L("Choose the languages to translate into. Settings > Languages adds more."))
+        Step(n: 3, text: L("Press Make Reading File (⌘ ↩). Open shows the reading file in your browser."))
+      }
+      Text(L("From Finder and other apps: ⌃ ⌥ ⇧ R makes a reading file from the selected files, ⌃ ⌥ ⇧ T from the selected text."))
+        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      if !missingRequired.isEmpty {
+        Warn(LF("Missing for some files: %@. Download them in Settings > Components.", missingRequired.map(\.name).joined(separator: ", ")))
+        Button(L("Open Components…")) { UserDefaults.standard.set("components", forKey: "settingsTab"); openSettings() }
+      }
       Divider()
-      GlobalHotkeyRow().padding(.horizontal, 20).padding(.vertical, 12)
-      Divider()
-      HStack {
-        Text(L("You can open this again in Settings > Components (⌘ ,).")).font(.callout).foregroundStyle(.secondary)
-        Spacer()
-        Button(L("Done"), action: done).keyboardShortcut(.defaultAction)
-      }.padding(16)
+      GlobalHotkeyRow()
+      HStack { Spacer(); Button(L("Start"), action: done).keyboardShortcut(.defaultAction) }
     }
-    .frame(width: 640, height: 820)
+    .padding(22)
+    .frame(width: 560)
+    .frame(maxHeight: (NSScreen.main?.visibleFrame.height ?? 800) - 120)
+    .onAppear { c.refresh() }
+  }
+  struct Step: View {
+    let n: Int; let text: String
+    var body: some View {
+      HStack(alignment: .firstTextBaseline, spacing: 10) {
+        Text("\(n)").font(.callout.weight(.bold)).frame(width: 22, height: 22).background(Circle().fill(Color.accentColor.opacity(0.2)))
+        Text(text).fixedSize(horizontal: false, vertical: true)
+      }
+    }
   }
 }
 
@@ -334,6 +399,153 @@ struct ArabicFontRow: View {
       a.addButton(withTitle: L("Use It")); a.addButton(withTitle: L("Cancel"))
       if a.runModal() == .alertFirstButtonReturn { add(path, confirmed: true) }
     default: message = LF("The font could not be added: %@", e["detail"] as? String ?? "")
+    }
+  }
+}
+
+/// One shortcut (a Services key of the app) and its state in the Services settings (pbs NSServicesStatus)
+struct ShortcutState: Identifiable {
+  let id: String                 // the service's selector
+  let title: String              // what it does
+  let key: String                // e.g. "^~$r"
+  let on: Bool
+  let viaHotkey: Bool            // ⌃⌥⇧T with the option "in every app": the global hotkey has the key, not the service
+  let others: [String]           // other services in NSServicesStatus with the same key (their menu names)
+
+  /// Two key strings name the same keys ("@~^r" and "^~@r": the modifiers in any order)
+  static func same(_ a: String, _ b: String) -> Bool {
+    let n = { (k: String) in k.isEmpty ? "" : String(k.dropLast().sorted()) + k.suffix(1).lowercased() }
+    return !a.isEmpty && n(a) == n(b)
+  }
+  /// "^~$r" -> "⌃ ⌥ ⇧ R"
+  static func symbols(_ k: String) -> String {
+    guard let key = k.last else { return "" }
+    let mods = [("^", "⌃"), ("~", "⌥"), ("$", "⇧"), ("@", "⌘")].filter { k.dropLast().contains($0.0) }.map(\.1)   // macOS order
+    return (mods + [String(key).uppercased()]).joined(separator: " ")
+  }
+
+  /// The states from NSServicesStatus: on = the entry has its key; others = entries of other services with that key.
+  /// Shortcuts that other apps define in their own menus are not in this list and can't be seen.
+  static func read(_ status: [String: Any], id: String, hotkey: Bool, hotkeyKey: String = Store.shared.hotkeyKey) -> [ShortcutState] {
+    let titles = ["makeReadingFile": L("A reading file from the files selected in Finder"),
+                  "makeReadingFileFromSelection": L("A reading file from the selected text"), "openBilingualReader": L("Opens this window")]
+    return ServiceProvider.keys.map { (title, message, standard) in
+      let mine = (status["\(id) - \(title) - \(message)"] as? [String: Any])?["key_equivalent"] as? String ?? ""
+      let via = hotkey && message == "makeReadingFileFromSelection"
+      // the global hotkey's own key in "every app" mode; else the Services key the user gave it (Change…) or the app's own
+      let key = via ? hotkeyKey : (mine.isEmpty ? standard : mine)
+      let others = status.compactMap { (k, v) -> String? in
+        guard !k.hasPrefix(id + " - ") || (via && !k.hasSuffix(" - " + message)),
+              let o = (v as? [String: Any])?["key_equivalent"] as? String, same(o, key) else { return nil }
+        let parts = k.components(separatedBy: " - ")
+        return parts.count >= 3 ? parts[1...(parts.count - 2)].joined(separator: " - ") : k
+      }.sorted()
+      return ShortcutState(id: message, title: titles[message] ?? title, key: key, on: !mine.isEmpty || via, viaHotkey: via, others: others)
+    }
+  }
+
+  /// Turn On: the service's entry gets its key again (as at first launch), then pbs reads the services again
+  static func turnOn(_ s: ShortcutState) {
+    setKey(s.id, ServiceProvider.keys.first(where: { $0.1 == s.id })?.2 ?? "")
+  }
+
+  /// A key pressed in the recorder (Change…) as a Services key: "^~$r". At least Control, Option or Command.
+  static func keyString(_ e: NSEvent) -> String? {
+    let f = e.modifierFlags.intersection(.deviceIndependentFlagsMask)
+    guard !f.intersection([.control, .option, .command]).isEmpty,
+          let ch = e.charactersIgnoringModifiers?.lowercased().first, ch.isLetter || ch.isNumber else { return nil }
+    return (f.contains(.control) ? "^" : "") + (f.contains(.option) ? "~" : "") + (f.contains(.shift) ? "$" : "") + (f.contains(.command) ? "@" : "") + String(ch)
+  }
+
+  /// Writes a service's key into NSServicesStatus and lets pbs read it (Turn On, Change…)
+  static func setKey(_ selector: String, _ key: String) {
+    let id = Bundle.main.bundleIdentifier ?? AppPaths.appID
+    guard let pbs = UserDefaults(suiteName: "pbs"), let (title, message, _) = ServiceProvider.keys.first(where: { $0.1 == selector }) else { return }
+    var status = pbs.dictionary(forKey: "NSServicesStatus") ?? [:]
+    let k = "\(id) - \(title) - \(message)"
+    var e = status[k] as? [String: Any] ?? ["presentation_modes": ["ContextMenu": true, "ServicesMenu": true, "FinderPreview": true, "TouchBar": true]]
+    e["key_equivalent"] = key
+    status[k] = e
+    pbs.set(status, forKey: "NSServicesStatus"); pbs.synchronize()
+    for a in ["-update", "-flush"] {
+      let u = Process(); u.executableURL = URL(fileURLWithPath: "/System/Library/CoreServices/pbs"); u.arguments = [a]
+      try? u.run(); u.waitUntilExit()
+    }
+  }
+}
+
+/// Components > Shortcuts: each shortcut on its own row with its state; Turn On for one that is off; when another service
+/// has the same key, its name, the problem and the way out, and only then Keyboard Shortcuts…
+struct ShortcutsBox: View {
+  @State private var rows: [ShortcutState] = []
+  @State private var recording: String?            // the shortcut whose new key is being pressed
+  @State private var monitor: Any?
+  /// Change…: the next key press with Control, Option or Command becomes the shortcut's key; a conflict shows at once
+  @State private var changeError = ""
+  func record(_ id: String, hotkey: Bool = false) {
+    stopRecording(); recording = id; changeError = ""
+    monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
+      if e.keyCode == 53 { stopRecording(); return nil }          // Esc
+      guard let k = ShortcutState.keyString(e) else { NSSound.beep(); return nil }
+      // "every app": the app's own global hotkey is registered again; else the Services key in NSServicesStatus
+      if hotkey { changeError = SelectionHotKey.shared.change(to: k) ?? "" } else { ShortcutState.setKey(id, k) }
+      stopRecording(); load()
+      return nil
+    }
+  }
+  func stopRecording() { if let m = monitor { NSEvent.removeMonitor(m) }; monitor = nil; recording = nil }
+  static var frozen: [ShortcutState]?             // the off-screen renderer sets the rows itself
+  func load() {
+    if let f = ShortcutsBox.frozen { rows = f; return }
+    rows = ShortcutState.read(UserDefaults(suiteName: "pbs")?.dictionary(forKey: "NSServicesStatus") ?? [:],
+                              id: Bundle.main.bundleIdentifier ?? AppPaths.appID, hotkey: Store.shared.globalHotkey)
+  }
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Text(L("Shortcuts")).fontWeight(.semibold)
+      ForEach(rows) { r in
+        VStack(alignment: .leading, spacing: 3) {
+          HStack(alignment: .firstTextBaseline) {
+            Text(ShortcutState.symbols(r.key)).font(.callout.monospaced()).frame(width: 90, alignment: .leading)
+            Text(r.title).font(.callout)
+            Spacer()
+            if recording == r.id {
+              Text(L("Press the new keys (Esc cancels)")).foregroundStyle(.blue).font(.callout)
+            } else if r.on {
+              Label(r.viaHotkey ? L("On (in every app)") : L("On"), systemImage: "checkmark").foregroundStyle(.green).font(.callout)
+              Button(L("Change…")) { record(r.id, hotkey: r.viaHotkey) }.controlSize(.small).help(L("Records a new key combination for this shortcut"))
+            } else {
+              Text(L("Off")).foregroundStyle(.orange).font(.callout)
+              Button(L("Turn On")) { ShortcutState.turnOn(r); load() }.controlSize(.small)
+                .help(L("Gives the service its key again in the Services settings"))
+            }
+          }
+          if !r.others.isEmpty {
+            Warn(LF("Another service, %@, uses %@. Open Keyboard Shortcuts… > Services and turn one of them off or give it another key.",
+                    r.others.joined(separator: ", "), ShortcutState.symbols(r.key)))
+          }
+        }
+      }
+      if !changeError.isEmpty { Warn(changeError) }
+      if rows.contains(where: { !$0.others.isEmpty }) {
+        Button(L("Keyboard Shortcuts…")) { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension")!) }
+          .help(L("Opens System Settings > Keyboard; the Services shortcuts are under Keyboard Shortcuts"))
+      }
+    }
+    .onAppear { load() }
+    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in load() }
+  }
+}
+
+/// A running download: a progress bar when its size is known (else a spinner), what it does, and Cancel
+struct InstallProgress: View {
+  @ObservedObject var c = Components.shared
+  var body: some View {
+    HStack(spacing: 8) {
+      if let f = c.fraction { ProgressView(value: f).frame(maxWidth: 220).accessibilityLabel(L("Download")) }
+      else { ProgressView().controlSize(.small) }
+      Text(c.progress).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+      Button(L("Cancel")) { c.cancelInstall() }.controlSize(.small)
     }
   }
 }

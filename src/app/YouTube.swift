@@ -62,7 +62,7 @@ extension Model {
   /// Who fixes the punctuation: the chosen engine if Claude or the API engine, else Apple Intelligence, else nobody.
   var punctuationEngine: String? {
     if engine == "claude" { return "Claude" }
-    if engine == "openai" && store.apiReady { return store.preset.name }
+    if let p = store.provider(engine), store.apiReady(for: p.id) { return p.name }
     if let i = yt, appleIntelligence(i.lang) { return "Apple Intelligence" }
     return nil
   }

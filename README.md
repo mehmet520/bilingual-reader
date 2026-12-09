@@ -21,7 +21,9 @@ view and read-aloud.
 
 You give the app a source (a file, the clipboard, typed text or a YouTube link) and choose the languages. It reads the
 text, detects its language, splits it into sentences, translates every sentence and builds a single HTML file that
-works offline in any browser. The supported languages are German, Turkish, English, Spanish, Dutch and Arabic.
+works offline in any browser. **Settings > Languages** holds the languages you work with (English, German, Turkish and Arabic
+at first; + adds any of 50 languages in Latin, Cyrillic, Greek and Arabic script, − removes one). The main window lists the
+last reading files; a click opens one.
 
 | Main window | Settings > Components |
 |---|---|
@@ -37,20 +39,24 @@ A reading file with German on the left and the Turkish translation on the right:
 
 **Requirements:** macOS 26 or later on Apple Silicon (the app is built for arm64 only).
 
-1. Download `Bilingual-Reader-1.0.dmg` from the [Releases](../../releases) page and open it.
-   **Verify the download** (optional): `shasum -a 256 Bilingual-Reader-1.0.dmg` must print the same value as
-   `Bilingual-Reader-1.0.dmg.sha256` on the Releases page.
-2. macOS asks "Install this app?". Click **Install**; this copies Bilingual Reader to `/Applications` (a checkbox
-   there installs it into the Applications folder of your home folder instead; the app works in both places).
-3. Open the app. The first launch is blocked because the app is signed ad hoc, not notarized by Apple:
+1. Download `Bilingual-Reader-1.1.dmg` from the [Releases](../../releases) page and open it.
+   **Verify the download** (optional): `shasum -a 256 Bilingual-Reader-1.1.dmg` must print the same value as
+   `Bilingual-Reader-1.1.dmg.sha256` on the Releases page.
+2. The window shows Bilingual Reader, an arrow and the Applications folder: drag the app onto Applications. If macOS
+   asks "Install this app?" instead, click **Install** (a checkbox there installs it into the Applications folder of your
+   home folder; the app works in both places).
+3. Open the app. The first launch is blocked because the app is signed with the author's own certificate, not notarized by Apple:
    - Open **System Settings > Privacy & Security**, scroll to the message about Bilingual Reader and click
      **Open Anyway**. Confirm once more; from then on the app opens normally.
    - Alternative in Terminal: `xattr -dr com.apple.quarantine /Applications/Bilingual-Reader.app`. This removes the
      download mark for the whole app, so macOS no longer checks it. Only do this for a copy you downloaded from this
      repository's Releases page.
 
-On first launch the app shows which external programs it found, in a sheet with a **Done** button. The same list is
-always in **Settings > Components**.
+**Updates** come inside the app: it looks for a new release once a day, and **Bilingual Reader > Check for Updates…**
+looks at once; an update is installed only when it is signed with the release's key.
+
+On first launch a short sheet shows how to start (text, languages, Make Reading File) and names a missing program a
+reading file can't do without; the full list of programs is in **Settings > Components**.
 
 ---
 
@@ -71,6 +77,11 @@ later is found by the next job.
 | Chrome or Edge | recording audio (the page is read the way the browser reads it aloud) | no recorded audio, as above |
 | Codex CLI | the Codex translation engine | that engine can't be used; the others work |
 | Arabic font (Shaikh Hamdullah Mushaf) | the mushaf script for Arabic text in reading files | the built-in Amiri font is used |
+
+Homebrew's and the system's copies come first; a copy the app downloaded is used only when there is none. Components
+shows each program's version and path and looks again whenever the window comes to the front. Once a week the app's own
+copies of pandoc and Node.js are compared with their latest official release; a newer one shows **Update to …** (the same
+checked download).
 
 How they are installed:
 
@@ -96,7 +107,7 @@ How they are installed:
 |---|---|
 | Source | **File** (drop or choose `.md`, `.txt`, `.docx`, `.pdf` or an image), **Clipboard** (text, a YouTube link or a screenshot), **Text** (type or paste) |
 | Source language | detected automatically; can be set by hand |
-| Reading file languages | the target languages; the source language is always included |
+| Translate into | the target languages; the source language is always included; none makes a source-only reading file |
 | Translation | an OpenAI-compatible API (Groq by default), Claude, Codex or Apple (see [Translation engines and privacy](#translation-engines-and-privacy)) |
 | Audio | none, Mac voice (offline) or Microsoft voice (online); you can choose which languages get recorded audio |
 | Output | next to the source file, in Downloads or in a folder you choose |
@@ -123,10 +134,11 @@ Quick Actions.
 | ⌃⌥⇧T | Make Bilingual Reading File from Selection | the same for the text selected in an app that supports Services (Safari, TextEdit, Mail…) |
 | ⌃⌥⌘R | Open Bilingual Reader | opens the window; in Finder, the selected files become the source |
 
-The menu names follow the interface language (English, German, Turkish). If a shortcut does not work, check it in
-**System Settings > Keyboard > Keyboard Shortcuts… > Services**: both reading-file commands are under Text, Open
-Bilingual Reader under General. **Settings > Components** has a button that opens
-this page.
+The menu names follow the interface language (English, German, Turkish). **Settings > Shortcuts** shows
+each shortcut's state: **On**, or **Off** with **Turn On**; **Change…** records another key (for ⌃⌥⇧T in every app
+too). If another service uses the same key, it names that service
+and opens **System Settings > Keyboard > Keyboard Shortcuts… > Services**, where one of them can be turned off. Shortcuts
+that other apps define in their own menus can't be seen there.
 
 **Jobs without the window** (⌃⌥⇧R, ⌃⌥⇧T, the Services menu) appear in a job list at the top right of the screen
 right away, one row per press, also while an earlier job is still stopping. A row shows the source and its state:
@@ -159,11 +171,16 @@ shortcut instead:
 
 ### Output
 
-- A file becomes `<name>/<name>.html` in a new folder next to the file. If that folder can't be written to, the
-  output goes to `~/Downloads/<name>/`. An existing folder is never overwritten: `<name>-2`, `<name>-3` and so on.
-- Selected text, typed text and YouTube links go to `~/Downloads/<name>/`; the name comes from the first line or the
-  video title.
-- The folder also holds the source text as Markdown (`<language>.md`) and `meta.json`, so the file can be rebuilt.
+- **Settings > General > Output** chooses what is saved: **Reading file only (.html)** (the default) or **Folder (HTML,
+  Markdown and settings)**.
+- Reading file only: a file becomes `<name>.html` next to it; selected text, typed text and YouTube links go to
+  `~/Downloads/<name>.html` (the name comes from the first line or the video title). An existing file is never
+  overwritten: `<name>-2.html`, `<name>-3.html` and so on. If the folder can't be written to, the output goes to
+  `~/Downloads`.
+- Folder: the same in a folder `<name>/` that also holds the text as Markdown (`<language>.md`) and `meta.json`.
+- The .html holds everything (languages, recorded audio, fonts). Give a reading file to the app again (drop it, Choose
+  File, ⌃⌥⇧R) to rebuild it: its languages stay, the chosen ones and audio are added; **Edit Text…** opens its text for
+  fixing first. pandoc reads the page (Components). The new file goes next to the old one.
 - The original file is never changed.
 
 ### The reading page
@@ -193,8 +210,17 @@ shortcut instead:
   install page). The check uses the tool's own login status, so it costs nothing; **Test** checks again.
 - **Test** in the API section sends one tiny request and says what is wrong: the key, the model name, or a server that
   is not running.
-- If the chosen engine fails, the fallback engine (Apple by default) takes over.
+- Every API provider with a key (Groq, Gemini, OpenAI …) is its own engine: a choice in the window and a row in
+  **If the engine fails**, so a chain like Groq → Gemini → Claude → Apple works.
+- If the chosen engine fails, or a part of the text takes longer than 90 seconds, the engines switched on under
+  **Settings > Translation > If the engine fails** take over, in the order you drag them into (for example Claude, then
+  Codex, then Apple). The result says which engine translated how many sentences ("Translated by: Groq 38 · Apple 2").
+- **Auto** is the model of Gemini, Groq and OpenRouter unless you pick one: at the start of a job the newest models get
+  a one-line test at once, the first that answers translates; the answer is remembered for a day. A model that fails
+  during the job (gone, busy, too slow) hands over to the next one that answered. Picking a model in Settings turns Auto off.
 - API keys are stored only in the macOS Keychain (one entry per provider, `bilingual-reader-<provider>`), never in a file.
+  A Groq or Gemini key that File Namer already keeps (`Dosya-Adlandirma-Groq`, `Dosya-Adlandirma-Gemini`) is used when the
+  app has none, and copied once into the app's own entry.
 - Translated sentences are cached on the Mac, so a second run of the same text is fast; the cache can be emptied in
   Settings.
 - Recorded audio with the Microsoft voice sends the text to Microsoft's speech service; the Mac voice stays on the Mac.
@@ -206,7 +232,9 @@ shortcut instead:
 
 Requirements:
 
-- macOS 26 on Apple Silicon and the Xcode **Command Line Tools** (`xcode-select --install`); Xcode itself is not needed.
+- macOS 26 on Apple Silicon and **Xcode** (selected with `sudo xcode-select --switch /Applications/Xcode.app`): the
+  macOS 27 SDK's SwiftUI needs Xcode's macro plugin. The Command Line Tools alone are enough only while they still include a
+  macOS 26 SDK.
 - Nothing else: the reading-page builder, the OCR tool's source and the shared build scripts are in `vendor/`
   (`vendor/bilingual-reader/scripts`, `vendor/icerik-cikarma/ocr.swift`, `vendor/arac-gelistirme`). `build_app.sh`
   builds from `vendor/` as it is; `bash build_app.sh --sync-vendor` first refreshes it from the agent skills it comes
@@ -220,11 +248,16 @@ bash install.sh              # builds the app in a temporary folder, installs it
 ```
 
 `install.sh` keeps one copy of the app on the Mac: the build happens in a temporary folder, which goes to the Trash after
-the app is copied to `/Applications` (about 15 seconds). With a code-signing identity in the login keychain
-(`BR_SIGN_IDENTITY`, else the first one found) `install.sh` signs the app with it, so privacy permissions survive the next
-install; with an ad-hoc signature every install needs them again. Signing needs the unlocked keychain: run it in Terminal. `bash build_app.sh <folder>` builds into a folder of your choice
-without installing; the tests use it. `bash scripts/make_release.sh 1.0` builds a release: `dist/Bilingual-Reader-1.0.dmg`
-(the app, `LICENSE` and `THIRD_PARTY_LICENSES`) and its `.sha256` file.
+the app is copied to `/Applications` (about 15 seconds). `install.sh` signs the app with Bilingual Reader's own
+identity "Mehmet Yilmaz (mehmet520)", the same as the releases, so privacy permissions survive installs and updates
+(`BR_SIGN_IDENTITY` for another; without it the script stops and prints the `imza-kur.sh --identity` command). Signing needs the unlocked keychain: run it in Terminal. `bash build_app.sh <folder>` builds into a folder of your choice
+without installing; the tests use it. `bash scripts/make_release.sh 1.1` builds a release from the committed state (it stops on uncommitted
+changes or a `vendor/` that does not come from committed skills, `vendor/SOURCES.txt`): `dist/Bilingual-Reader-1.1.dmg`
+(the app, `LICENSE` and `THIRD_PARTY_LICENSES`), its `.sha256`, `dist/appcast.xml` (the update feed entry, signed with the
+EdDSA key in the login keychain) and `….source.txt` (the commit). The app is signed with the release identity
+"Mehmet Yilmaz (mehmet520)" (set up once: `bash ~/Agent-Works/00_Ortak/imza-kur.sh --identity "Mehmet Yilmaz (mehmet520)"`),
+so an update keeps the privacy permissions; run it in Terminal (the keychain). The update key is made once with
+`bash scripts/sparkle_keys.sh` (private key in the keychain, public key in `sparkle_public_key.txt`).
 
 **Developer mode.** To run the installed app with the worker scripts of your working copy (the bundled Python stays):
 
@@ -232,6 +265,8 @@ without installing; the tests use it. `bash scripts/make_release.sh 1.0` builds 
 defaults write io.github.mehmet520.bilingual-reader devScripts /path/to/bilingual-reader
 defaults delete io.github.mehmet520.bilingual-reader devScripts      # back to the bundled scripts
 ```
+
+In developer mode **Settings > Advanced > Developer** shows which Python and which copy of the scripts the app runs.
 
 Changes to the Python scripts then take effect with the next job. Settings > Advanced shows the folder in orange while
 this is on. Changes to the Swift code still need `install.sh`.
@@ -250,11 +285,24 @@ Tests:
 
 ```bash
 bash test_all.sh             # prints "Passed: N   Failed: 0"
+bash test_all.sh --offline   # without the internet: Microsoft's voices and the first dmgbuild download are skipped
 ```
 
-The suite runs in temporary folders and never touches your files. It needs pandoc, Poppler, Node.js and Microsoft Edge
-(for the page tests, which run in a hidden browser), and network access for the YouTube tests. The Python path at the
-top of `test_all.sh` points to the development setup; set `OKUMA_PYTHON` to another Python 3.14.
+The suite runs in temporary folders and never touches your files; no API key is used (the engines are tested against a
+local mock server and fake command-line tools). It needs Xcode (or the Command Line Tools with a macOS 26 SDK), a Python
+3.11 or newer (`OKUMA_PYTHON`, else `python3` on the PATH), pandoc, Poppler, yt-dlp, Node.js, edge-tts importable by that
+Python, and Chrome or Edge for the page tests (a hidden browser). The YouTube test only reports when YouTube can't be reached.
+
+On a GitHub macOS runner (macOS 26 image, Apple Silicon), in this order:
+
+```bash
+brew install pandoc poppler yt-dlp node python@3.14
+"$(brew --prefix python@3.14)/bin/python3.14" -m pip install --break-system-packages edge-tts
+OKUMA_PYTHON="$(brew --prefix python@3.14)/bin/python3.14" bash test_all.sh
+```
+
+The runner has Chrome and Edge already. The first run downloads Python for the app, Sparkle and dmgbuild into
+`~/Library/Caches` (cache that folder between runs to save about a minute).
 
 ---
 

@@ -63,7 +63,7 @@ READER = app_paths.READER
 # Page image as JPEG: a scanned page at 300 dpi took 3.0 s as PNG, 0.31 s as JPEG; the lines read were the same
 JPEG = ["-jpeg", "-jpegopt", "quality=92"]
 PICTURE_TEXT = True          # --no-picture-text: pictures on PDF pages that have text are not read (photo-heavy magazines)
-LANGS = ("tr", "de", "en", "es", "nl", "ar")
+LANGS = tuple(x["code"] for x in app_paths.languages())
 KINDS = {".md": "md", ".markdown": "md", ".txt": "txt", ".text": "txt", ".docx": "docx", ".pdf": "pdf",
          ".png": "image", ".jpg": "image", ".jpeg": "image", ".heic": "image", ".heif": "image", ".tif": "image",
          ".tiff": "image", ".webp": "image"}
@@ -71,6 +71,7 @@ OCR = app_paths.OCR                               # shared reader: line reading,
 QUIET = os.environ.get("OKUMA_SESSIZ") == "1"       # the app reports: no notification, no Finder window
 NO_LOG = os.environ.get("OKUMA_NO_LOG") == "1"      # tests: no line in the job log
 WINDOW = False                                     # --events: the window runs the job and asks for missing components
+ENGINES = None                                     # the chosen engines (also when no new language is translated)
 APP_ID = app_paths.APP_ID                          # bundle id of the Bilingual Reader app
 UI_LANGS = ("en", "de", "tr")
 UI_LANG = None                                     # set by --ui-lang or found on first use (ui_lang)
@@ -111,8 +112,8 @@ def _(text):
 
 
 def lang_name(code):
-    return {"tr": _("Turkish"), "de": _("German"), "en": _("English"), "es": _("Spanish"), "nl": _("Dutch"),
-            "ar": _("Arabic")}.get(code, code)
+    n = next((x["name"] for x in app_paths.languages() if x["code"] == code), {})
+    return n.get(ui_lang()) or n.get("en") or code
 
 
 def tool_path(name):
@@ -424,11 +425,27 @@ def is_arabic(s):
     return bool(h) and sum(1 for c in h if "؀" <= c <= "ۿ" or "ﭐ" <= c <= "﻿") * 2 > len(h)
 
 
+# A run set off inside a sentence: **bold**, `code` or quotes ("…", “…”, „…“, «…»). Bold and code keep their marks (the
+# page shows them as <strong>, <code>; the span goes around them), quotes stay outside the span.
+RUN = re.compile(r'\*\*([^*]+)\*\*|`([^`]+)`|"([^"]+)"|“([^”]+)”|„([^“”]+)[“”]|«([^»]+)»')
+
+
+def runs_of(sentence):
+    """[(text as written in the markdown, words)] for the runs set off inside a sentence"""
+    out = []
+    for m in RUN.finditer(sentence):
+        inner = next(g for g in m.groups() if g is not None).strip()
+        out.append((m.group(0) if m.group(0)[0] in "*`" else inner, inner))
+    return out
+
+
 def block_langs(md, lang):
     """meta.json "block_langs": blocks of the source tab in another language than the tab (l) and sentences in another
     language inside a paragraph (s), {"<section>-<text>": {"<block>": {"l": "ar", "s": [["sentence", "de"]]}}}. Blocks are
     counted by the skill's own functions, so the numbers match the page. Arabic is known by its script, the other languages
-    by the same certainty rule as the translation (sure_lang)."""
+    by the same certainty rule as the translation (sure_lang). An English run of 4 words or more inside a sentence of another
+    language, set off by quotes, bold or inline code (runs_of), is listed in "s" too: the page reads that sentence in parts,
+    each with its own voice."""
     sys.path.insert(0, READER)
     from build_reader import parse
     from reader_page import blocks_of
@@ -438,6 +455,8 @@ def block_langs(md, lang):
     sentences = td.split_sentences([t for _, _, t in blocks], lang) if blocks else []
     items = [{"id": f"b{k}", "t": t} for k, (_, _, t) in enumerate(blocks)]
     items += [{"id": f"b{k}s{j}", "t": c} for k, cs in enumerate(sentences) for j, c in enumerate(cs)]
+    runs = {(k, j): runs_of(c) for k, cs in enumerate(sentences) for j, c in enumerate(cs)}
+    items += [{"id": f"b{k}s{j}r{n}", "t": w} for (k, j), rs in runs.items() for n, (_, w) in enumerate(rs)]
     found = td.detect_langs(items, list(td.ABBREV))
     result = {}
     for k, (key, i, t) in enumerate(blocks):
@@ -446,8 +465,12 @@ def block_langs(md, lang):
         if bl != "ar":                                  # the skill marks Arabic-script sentences itself
             ss = [[c, l] for j, c in enumerate(sentences[k]) if not is_arabic(c)
                   for l in [td.sure_lang(c, found.get(f"b{k}s{j}"))] if l and l not in (bl, "ar")]
-            if ss and len(sentences[k]) > 1:
-                e["s"] = ss
+            whole = {c for c, _ in ss} if len(sentences[k]) > 1 else set()
+            parts = [[key, "en"] for j, c in enumerate(sentences[k]) if c not in whole and not is_arabic(c)
+                     for n, (key, w) in enumerate(runs[(k, j)])
+                     if bl != "en" and td.sure_lang(w, found.get(f"b{k}s{j}r{n}")) == "en"]
+            if (ss and len(sentences[k]) > 1) or parts:
+                e["s"] = (ss if len(sentences[k]) > 1 else []) + parts
         if e:
             result.setdefault(key, {})[i] = e
     return result
@@ -773,6 +796,7 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
     stem = os.path.splitext(os.path.basename(source))[0]
     # A language file of an earlier reading file (en.md next to its meta.json): name and title come from that reading
     # file; otherwise the new file was called "en" (en/en.html, title "en")
+    parent = None
     if stem.lower() in LANGS:
         try:
             with open(os.path.join(os.path.dirname(source), "meta.json"), encoding="utf-8") as f:
@@ -787,6 +811,15 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
     if translation and translation.get("source_lang"):
         lang, method = translation["source_lang"], _("chosen by hand")
     targets = [l for l in (translation or {}).get("langs", []) if l != lang]
+    # An earlier reading file's languages (<lang>.md next to its meta.json, e.g. one rebuilt from its .html): the chosen ones
+    # are taken as they are (not translated again), the others are left out: the settings decide, as for a new file
+    existing = {}
+    if parent is not None:
+        for l in targets:
+            p = os.path.join(os.path.dirname(source), l + ".md")
+            if os.path.isfile(p):
+                with open(p, encoding="utf-8") as f:
+                    existing[l] = f.read()
     target, name = output_folder(source, target or (fallback_folder() if footer else None), slug(stem))
     od = os.path.join(target, name)
     tmp = tempfile.mkdtemp(prefix="okuma-")
@@ -813,20 +846,42 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
             # Translation: translate_doc.py writes <lang>.md with the same structure; build_reader
             # --check is required (otherwise a mismatching language silently drops out of the page)
             import translate_doc
-            mds, report = translate_doc.translate_markdown(md, lang, targets, translation["engines"], emit,
-                                                           claude={"host": translation.get("claude_host")} if translation.get("claude_host") is not None else {})
+
+            tl = translation or {}
+            engines = tl.get("engines") or ENGINES            # a fixed text without new languages still has the chosen engine
+
+            def translate(langs):
+                return translate_doc.translate_markdown(md, lang, langs, engines, emit,
+                                                        claude={"host": tl.get("claude_host")} if tl.get("claude_host") is not None else {})
+            new = [l for l in targets if l not in existing]
+            mds, report = translate(new) if new else ({}, None)
+            mds.update(existing)
             for l, m in mds.items():
                 with open(os.path.join(tmp, l + ".md"), "w", encoding="utf-8") as f:
                     f.write(m)
-            meta["settings"] = {"langs": [lang] + targets, "engines": translation["engines"], "audio": translation.get("audio", "none"),
-                                "report": report}
+            meta["settings"] = {"langs": [lang] + targets, "engines": (translation or {}).get("engines", []),
+                                "audio": (translation or {}).get("audio", "none"), "report": report}
             with open(os.path.join(tmp, "meta.json"), "w", encoding="utf-8") as f:
                 f.write(json.dumps(meta, ensure_ascii=False, indent=1) + "\n")
             emit({"event": "progress", "stage": "check"})
-            ck = subprocess.run([PY, os.path.join(READER, "build_reader.py"), tmp, "--check"], capture_output=True,
-                                text=True, timeout=600, env=env)
-            if ck.returncode != 0:
-                mismatch = [s for s in ck.stdout.splitlines() if s.startswith("MISMATCH")]
+
+            def check():
+                ck = subprocess.run([PY, os.path.join(READER, "build_reader.py"), tmp, "--check"], capture_output=True,
+                                    text=True, timeout=600, env=env)
+                return ck.returncode, [s for s in ck.stdout.splitlines() if s.startswith("MISMATCH")]
+            rc, mismatch = check()
+            # the source text was changed (fixed before rebuilding): a kept language that no longer matches is translated again
+            stale = [l for l in existing if any(s.startswith("MISMATCH %s:" % l) for s in mismatch)]
+            if rc != 0 and stale and engines:
+                emit({"event": "warning", "code": "retranslated", "langs": stale,
+                      "detail": _("The source text changed; translated again: %s") % ", ".join(stale)})
+                again, rep2 = translate(stale)
+                for l, m in again.items():
+                    with open(os.path.join(tmp, l + ".md"), "w", encoding="utf-8") as f:
+                        f.write(m)
+                report = report or rep2
+                rc, mismatch = check()
+            if rc != 0:
                 raise RuntimeError(_("the translation's structure does not match the source: %s") % "; ".join(mismatch[:3]))
         # build_reader.py writes only the HTML with --out-dir; the sources (meta.json, <lang>.md) are copied beside it here.
         # Term equivalents only on request and when German is present (--terms).
@@ -874,6 +929,69 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
             "ceviri": report}
 
 
+def is_reading_page(path):
+    """A page made by build_reader.py (its language blocks): given to the app, it is rebuilt, not read as a web page"""
+    sys.path.insert(0, READER)
+    import from_html
+    return from_html.is_reading_file(path)
+
+
+def reading_page_in(folder):
+    """The reading file of a folder made with the folder layout (meta.json with <name>.html), else None"""
+    try:
+        with open(os.path.join(folder, "meta.json"), encoding="utf-8") as f:
+            name = json.load(f).get("name")
+    except (OSError, ValueError):
+        return None
+    pages = sorted(p for p in os.listdir(folder) if p.lower().endswith(".html"))
+    page = name + ".html" if name and name + ".html" in pages else (pages[0] if len(pages) == 1 else None)
+    return os.path.join(folder, page) if page and is_reading_page(os.path.join(folder, page)) else None
+
+
+def rebuild(page, target, translation, emit):
+    """An existing reading file again: its languages come back as Markdown (the skill's from_html.py, pandoc); the new file
+    has the chosen languages (those the page has are reused, the others translated, the ones not chosen left out) and the
+    chosen audio; a text fixed by hand is rebuilt as it is. It goes next to the old one (the old one stays: <name>-2)."""
+    sys.path.insert(0, READER)
+    import from_html
+    if not PANDOC:
+        raise MissingComponent(["pandoc"])
+    emit({"event": "progress", "stage": "read"})
+    d = tempfile.mkdtemp(prefix="okuma-rebuild-")
+    try:
+        os.environ["READER_PANDOC"] = PANDOC
+        langs, meta = from_html.extract(page, d)
+        tr = dict(translation or {})
+        tr["source_lang"] = meta["source_lang"]          # the chosen languages decide; the page's ones are reused, not translated
+        footer = meta.get("footer") or "Source file: %s" % os.path.basename(page)
+        r = make_reading_file(os.path.join(d, meta["source_lang"] + ".md"), target or os.path.dirname(page),
+                              footer=footer, translation=tr, emit=emit)
+        r["kaynak"] = page
+        return r
+    finally:
+        subprocess.run(["/usr/bin/trash", d], capture_output=True)
+
+
+def only_html(r):
+    """Settings > Output "Reading file only": the .html goes into the folder the reading file's folder was made in (same name
+    there: name-2, name-3 …); the folder with its Markdown and settings goes to the Trash."""
+    folder, page = r["klasor"], r["html"]
+    parent = os.path.dirname(folder)
+    stem = os.path.splitext(os.path.basename(page))[0]
+    dest, n = os.path.join(parent, stem + ".html"), 2
+    while os.path.exists(dest):
+        dest, n = os.path.join(parent, "%s-%d.html" % (stem, n)), n + 1
+    shutil.move(page, dest)
+    subprocess.run(["/usr/bin/trash", folder], capture_output=True)
+    return dict(r, html=dest, klasor=parent)
+
+
+def E_PRESET_NAME(engine):
+    """ "api:gemini" -> "Gemini" (the provider's name in api_presets.json)"""
+    import translate_engines
+    return translate_engines.PRESETS.get(engine[4:], {}).get("name", engine) if engine.startswith("api:") else engine
+
+
 def text_name(text):
     """Name of a selected text: the first non-empty line, at most 60 characters, not cut inside a word; characters that
     cannot be in a file name are dropped."""
@@ -915,8 +1033,7 @@ def from_youtube(url, target, translation=None, emit=lambda e: None, punctuation
     emit({"event": "progress", "stage": "captions"})
     if not app_paths.path_of("yt-dlp"):
         raise MissingComponent(["yt-dlp"])
-    if app_paths.module_dir("yt_dlp"):
-        sys.path.insert(0, app_paths.module_dir("yt_dlp"))
+    app_paths.use_ytdlp()
     try:
         v = Y.fetch(url, (translation or {}).get("source_lang"))
     except Stopped:
@@ -940,7 +1057,9 @@ def from_youtube(url, target, translation=None, emit=lambda e: None, punctuation
             f.write("# %s\n\n%s\n" % (v["title"].replace("#", "").strip(), "\n\n".join(paras)))
         kind = "automatic subtitles" if v["auto"] else "subtitles by the uploader"
         if punct and punct["engine"]:
-            kind += ", punctuation: %s" % {"apple": "Apple Intelligence", "claude": "Claude", "groq": "Groq", "openai": "API"}[punct["engine"]]
+            n = punct["engine"]
+            kind += ", punctuation: %s" % ({"apple": "Apple Intelligence", "claude": "Claude", "groq": "Groq", "openai": "API"}.get(n)
+                                           or E_PRESET_NAME(n))
         footer = "YouTube: %s · %s" % (", ".join(x for x in (v["channel"], v["date"], v["url"]) if x), kind)
         cv = dict(translation) if translation else None
         if cv is not None and not cv.get("source_lang"):
@@ -958,10 +1077,12 @@ def main(argv):
     # Translation options: --langs tr,en --engine groq --fallback apple|none --audio none|mac|microsoft
     # --audio-langs tr,de (recorded audio only for these languages)
     # --voice de=Anna (repeatable) --terms --source-lang de --claude-host HOST --events (NDJSON events, stdout)
+    # --engine api:<provider> (several in --fallback too) with --api-config '{"groq": {"url": .., "model": ..}}';
     # --engine openai: --api-preset groq|openai|... --api-url URL --api-model M; --engine codex: --codex-host HOST
     # (passed to the engines as OKUMA_API_PRESET, OKUMA_API_URL, OKUMA_API_MODEL, OKUMA_CODEX_HOST)
     cv = {"langs": [], "engine": "groq", "fallback": "apple", "audio": "none", "voices": [], "terms": False, "audio_langs": [],
           "claude_host": os.environ.get("OKUMA_CLAUDE_HOST"), "source_lang": None}
+    layout = os.environ.get("OKUMA_LAYOUT") or "file"   # file: only the .html; folder: the .html with its Markdown and settings
     events, punctuation = False, True
     while i < len(argv):
         a = argv[i]
@@ -981,8 +1102,12 @@ def main(argv):
             else:
                 cv[k] = value
             i += 2; continue
+        if a == "--api-config" and value is not None:     # {"groq": {"url", "model"}, "gemini": {...}}: the providers in the chain
+            os.environ["OKUMA_API_CONFIG"] = value; i += 2; continue
         if a in ("--api-preset", "--api-url", "--api-model", "--codex-host") and value is not None:
             os.environ["OKUMA_" + a[2:].upper().replace("-", "_")] = value; i += 2; continue
+        if a == "--layout" and value in ("file", "folder"):
+            layout = value; i += 2; continue
         if a == "--punctuate" and value in ("on", "off"):
             punctuation = value == "on"; i += 2; continue
         if a == "--terms":
@@ -1014,6 +1139,8 @@ def main(argv):
     if unknown:
         print(_("ERROR unknown language: %s (%s)") % (",".join(unknown), " ".join(LANGS))); return 2
     cv["engines"] = [cv["engine"]] + [e for e in cv["fallback"].split(",") if e and e != "none" and e != cv["engine"]]
+    global ENGINES
+    ENGINES = cv["engines"]
     # a chosen source language counts also without translation (the window always sends it)
     translation = cv if cv["langs"] or cv["audio"] != "none" or cv["terms"] or cv.get("source_lang") else None
     os.environ["PATH"] = app_paths.env_path() + ":" + os.environ.get("PATH", "")   # the skill finds yt-dlp, node too
@@ -1033,6 +1160,8 @@ def main(argv):
             marks.append((e.get("stage"), time.time()))
         if events:
             print(json.dumps(e, ensure_ascii=False), flush=True)
+    import translate_engines as _engines
+    _engines.NOTIFY = emit                        # a provider's limit (429): the window shows the wait
 
     def steps(end):
         """'start 0.3 · read 0.1 · page 1.2': the app's start of the worker to Python ready, then each stage"""
@@ -1064,11 +1193,21 @@ def main(argv):
                 r = clipboard_image(k, target, translation, emit); k = _("clipboard image")
             elif text_mode:
                 r = selected_text(k, target, translation, emit, punctuation); k = _("selected text")
+            elif os.path.isdir(k) and reading_page_in(k):   # a reading file's folder (folder layout): that reading file
+                k = reading_page_in(k)
+                r = rebuild(k, target, translation, emit)
+            elif os.path.isdir(k):
+                raise RuntimeError(_("%s is a folder; choose a file in it, or a reading file (.html)") % os.path.basename(k))
             elif not os.path.isfile(k):
-                raise RuntimeError(_("file not found"))
+                raise RuntimeError(_("file not found: it was moved or deleted; choose it again"))
+            elif k.lower().endswith((".html", ".htm")) and is_reading_page(k):
+                r = rebuild(k, target, translation, emit)
             else:
                 r = make_reading_file(k, target, translation=translation, emit=emit)
+            if layout == "file":
+                r = only_html(r)
             r["sure"] = round(time.time() - t0, 1)
+            r["source"] = k
             done.append(r)
             log("done", k, r["html"], r["dil"], "%s blocks" % r["blok"], "%s OCR pages" % r["ocr_sayfa"], "%.1f s" % r["sure"],
                 steps(time.time()))
@@ -1092,21 +1231,32 @@ def main(argv):
                 emit({"event": "file_error", "source": k, "detail": str(e)})
             else:
                 print(json.dumps({"kaynak": k, "hata": str(e)}, ensure_ascii=False) if as_json else _("ERROR %s: %s") % (k, e))
-            notify("%s: %s" % (os.path.basename(k), e), _("%s: failed") % _("Make reading file"))
     # the job's one end: the app takes its final state from this (or from the exit code), not from a file's event
     emit({"event": "finished", "ok": len(done), "failed": len(failed)})
-    if done and not QUIET:
-        if len(done) == 1:
-            r = done[0]
-            notify(_("%s is ready (%s). Opening the folder.") % (os.path.basename(r["html"]), lang_name(r["dil"])))
-            subprocess.run(["/usr/bin/open", r["klasor"]], capture_output=True)
-        else:
-            notify(_("%d reading files ready%s.") % (len(done), _(", %d errors") % len(failed) if failed else ""))
-            for r in done[:3]:
-                subprocess.run(["/usr/bin/open", r["klasor"]], capture_output=True)
-            if len(done) > 3:
-                subprocess.run(["/usr/bin/open", os.path.dirname(done[3]["klasor"])], capture_output=True)
+    if (done or failed) and not QUIET and not hand_to_app(done, failed):
+        # no app to hand it to (an agent's Mac with the skill only): a notification; nothing opens by itself
+        if failed:
+            notify("; ".join("%s: %s" % (os.path.basename(k), e) for k, e in failed)[:200], _("%s: failed") % _("Make reading file"))
+        if done:
+            notify(_("%d reading files ready%s.") % (len(done), _(", %d errors") % len(failed) if failed else "")
+                   if len(done) > 1 else _("%s is ready (%s).") % (os.path.basename(done[0]["html"]), lang_name(done[0]["dil"])))
     return 1 if failed else 0
+
+
+def hand_to_app(done, failed):
+    """A job run from the command line (~/.local/bin, agents) ends like a job of the app: the result goes to the app's job
+    list (Ready with Open and Show in Finder, or Failed with Open Log; Close), the user chooses; nothing opens by itself.
+    open -g bilingual-reader://finished?d=… starts or reaches the app in the background without taking the focus.
+    False if no app takes the URL (not installed): the caller notifies instead."""
+    import base64
+    d = {"results": [{"source": r["source"], "html": r["html"], "folder": r["klasor"], "langs": ",".join(r["diller"])} for r in done],
+         "errors": [{"source": k, "detail": str(e)[:500]} for k, e in failed]}
+    url = "bilingual-reader://finished?d=" + base64.urlsafe_b64encode(json.dumps(d, ensure_ascii=False).encode()).decode()
+    if os.environ.get("OKUMA_HANDOFF_FILE"):          # tests: the URL is written, no app is reached
+        with open(os.environ["OKUMA_HANDOFF_FILE"], "w") as f:
+            f.write(url)
+        return True
+    return subprocess.run(["/usr/bin/open", "-g", url], capture_output=True).returncode == 0
 
 
 if __name__ == "__main__":

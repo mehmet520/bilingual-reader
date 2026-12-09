@@ -5,15 +5,20 @@
 # installed workflow (test environment added to its command) is run with automator; Automator does not pass environment
 # variables to the shell action (measured 30.10.2026).
 # Page tests run in a hidden Edge (single_lang_test.mjs); an Edge left running is counted as a failure.
-# Usage: bash test_all.sh     Exit 0 = all passed.
+# Usage: bash test_all.sh [--offline]     Exit 0 = all passed.
+#   --offline: the tests that need the internet (Microsoft's voices, the first download of dmgbuild) are skipped and said so.
+#   Python: OKUMA_PYTHON, else python3 on the PATH (3.11 or newer). A GitHub macOS runner: README, "Build from source".
 set -uo pipefail
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 K="$(cd "$(dirname "$0")" && pwd)"; T="$(mktemp -d)"; PASSED=0; FAILED=0
 export OKUMA_NO_LOG=1                                  # the tests never write into the job log
 export OKUMA_READER="$(cd "$(dirname "$0")" && pwd)/vendor/bilingual-reader/scripts"   # the page builder: vendor/, not ~/.agent-skills
-PY="${OKUMA_PYTHON:-$HOME/Agent-Works/00_Ortak/python3}"   # the development Python; OKUMA_PYTHON for another
+PY="${OKUMA_PYTHON:-$(command -v python3)}"          # the development Python (Homebrew's on this Mac, the runner's in CI)
+OFFLINE=0; [ "${1:-}" = "--offline" ] && OFFLINE=1
+online() { [ $OFFLINE = 0 ] && return 0; info "skipped (--offline): $1"; return 1; }
 pass() { PASSED=$((PASSED+1)); echo "  ✓ $1"; }; fail() { FAILED=$((FAILED+1)); echo "  ✗ $1"; }; info() { echo "  · $1"; }
 export OKUMA_SESSIZ=1 OKUMA_HEDEF="$T/out" OKUMA_UI_LANG=en   # English messages, whatever the Mac or app language
+export OKUMA_LAYOUT=folder                             # most checks read the Markdown next to the page; "file" is tested on its own
 B() { "$PY" "$K/make_reader.py" "$@"; }
 J() { "$PY" -c 'import json,sys; d=json.loads(sys.argv[1]); print(d.get(sys.argv[2], ""))' "$1" "$2"; }
 
@@ -171,7 +176,7 @@ r=$(OKUMA_COMPONENTS_DRY=1 "$PY" "$K/components.py" install poppler); r2=$(OKUMA
 
 unset OKUMA_TOOLS
 echo "5) narrow PATH (Finder environment)"
-env -i HOME="$HOME" PATH=/usr/bin:/bin OKUMA_SESSIZ=1 OKUMA_HEDEF="$T/dar" "$PY" "$K/make_reader.py" "$T/o/belge.docx" "$T/o/metin.pdf" "$T/o/taranmis.pdf" >/dev/null \
+env -i HOME="$HOME" PATH=/usr/bin:/bin OKUMA_SESSIZ=1 OKUMA_LAYOUT=folder OKUMA_HEDEF="$T/dar" "$PY" "$K/make_reader.py" "$T/o/belge.docx" "$T/o/metin.pdf" "$T/o/taranmis.pdf" >/dev/null \
   && [ -s "$T/dar/belge/belge.html" ] && [ -s "$T/dar/metin/metin.html" ] && [ -s "$T/dar/taranmis/taranmis.html" ] && pass "docx, pdf and OCR work with a narrow PATH" || fail "narrow PATH"
 
 echo "5b) selected text (--metin; the Quick Action writes a temporary file, the script reads and deletes it)"
@@ -289,7 +294,10 @@ o=$(awk 'BEGIN{RS=""} /نستعينك/{a=NR} /Senden yardım/{b=NR} /Sana inanı
 [ "$o" = ok ] && pass "PDF: Arabic text in a picture read and placed between the text layer lines" || fail "PDF picture text: $o $(head -c 300 "$m" 2>/dev/null)"
 /usr/bin/trash "$T9"
 echo "10a) engines: OpenAI-compatible against a mock server, Claude and Codex with fake programs (no internet, no quota)"
-while IFS= read -r l; do case "$l" in "ok "*) pass "${l#ok }";; "FAIL "*) fail "${l#FAIL }";; esac; done < <("$PY" "$K/tests/engines_test.py" 2>&1)
+eo=$("$PY" "$K/tests/engines_test.py" 2>/dev/null); erc=$?
+while IFS= read -r l; do case "$l" in "ok "*) pass "${l#ok }";; "FAIL "*) fail "${l#FAIL }";; esac; done <<<"$eo"
+# a checker that ended early (crash, exception) is a failure, not fewer passes
+[ $erc = 0 ] && grep -q '^ok ' <<<"$eo" && pass "engines_test.py ran to its end ($(grep -c '^ok ' <<<"$eo") checks)" || fail "engines_test.py ended early (exit $erc): $(tail -3 <<<"$eo")"
 if command -v node >/dev/null && [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ]; then
   T133="$(mktemp -d)"; printf 'Ein kurzer Satz.\n' > "$T133/w.txt"
   r=$("$PY" "$K/make_reader.py" --metin "$T133/w.txt" --hedef "$T133/o" --langs "" --audio mac --events 2>/dev/null)
@@ -346,14 +354,16 @@ C "$T10/ses.txt" --hedef "$T10/s1" --langs de --engine mock --fallback none --au
 h=$(ls "$T10"/s1/*/*.html 2>/dev/null | head -1); a=$(grep -o 'id="aud-[a-z]*"' "$h" 2>/dev/null | tr '\n' ' ')
 [ "$a" = 'id="aud-tr" ' ] && pass "--audio-langs tr: only Turkish audio embedded" || fail "--audio-langs: $a"
 printf 'Bugün hava çok güzel ve biz dışarıda kalıyoruz.\n\nاللهم إني أسألك العفو والعافية في الدنيا والآخرة\n' > "$T10/ses2.txt"
+if online "recorded audio with Microsoft's voices"; then
 C "$T10/ses2.txt" --hedef "$T10/s1b" --source-lang tr --langs de --engine mock --fallback none --audio microsoft --audio-langs tr >/dev/null
 h=$(ls "$T10"/s1b/*/*.html 2>/dev/null | head -1); a=$(grep -o 'id="aud-[a-z]*"' "$h" 2>/dev/null | sort | tr '\n' ' ')
 [ "$a" = 'id="aud-ar" id="aud-tr" ' ] && pass "recorded tab: an Arabic paragraph in the Turkish tab is recorded with an Arabic voice, German tab not recorded (online)" || fail "audio by sentence language: $a"
+fi
 printf 'Bugün hava çok güzel. Yarın denize gideceğiz.\n' > "$T10/sira.txt"
 C "$T10/sira.txt" --hedef "$T10/s2" --langs ar,en,de --engine mock --fallback none >/dev/null
 s=$(grep -o 'data-v="[a-z]*"' "$T10"/s2/*/*.html 2>/dev/null | head -4 | cut -d'"' -f2 | tr '\n' ' ')
-[ "$s" = "tr de en ar " ] && pass "tab order: source first, then DE TR EN ES NL AR" || fail "tab order: $s"
-r=$("$PY" "$K/make_reader.py" "$T10/a.md" --hedef "$T10/f-z" --langs tr,fr 2>&1); [[ "$r" == *"unknown language: fr"* ]] && pass "unsupported target language refused" || fail "fr: $r"
+[ "$s" = "tr de en ar " ] && pass "tab order: source first, then the order of languages.json (DE TR EN ES NL AR …)" || fail "tab order: $s"
+r=$("$PY" "$K/make_reader.py" "$T10/a.md" --hedef "$T10/f-z" --langs tr,xx 2>&1); [[ "$r" == *"unknown language: xx"* ]] && pass "a language that is not in languages.json is refused" || fail "xx: $r"
 "$PY" - "$K" <<'PY' && pass "sentence repair: Prof. Dr., Av., A. Demir, 2. kattaki" || fail "sentence repair"
 import sys; sys.path.insert(0, sys.argv[1]); import translate_doc as T
 r = T.repair(["Prof.", "Dr.", "Ahmet Bey 2.", "kattaki odada.", "Sayın Av.", "Kemal geldi.", "A.", "Demir sagte das."], "tr")
@@ -393,11 +403,11 @@ grep -q '@font-face' "$F10/o1/ar/ar.html" && ! grep -q 'src:url(data:font/ttf' "
 /usr/bin/trash "$F10"
 
 echo "11) window app (build, worker link, Stop, texts in three languages)"
-T11="$(mktemp -d)"; SDK11="$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.*.sdk | sort -V | tail -1)"
+T11="$(mktemp -d)"; SDK11="$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.*.sdk 2>/dev/null | sort -V | tail -1)"; [ -n "$SDK11" ] || SDK11="$(xcrun --show-sdk-path)"
 bash "$K/build_app.sh" "$T11" >/dev/null 2>&1 && [ -x "$T11/Bilingual-Reader.app/Contents/MacOS/Bilingual-Reader" ] && pass "app built (Command Line Tools, SDK $(basename "$SDK11"))" || fail "app not built"
 A11="$T11/Bilingual-Reader.app"; R11="$A11/Contents/Resources"; E11="$(mktemp -d)"
-[ -s "$R11/THIRD_PARTY_LICENSES" ] && ! ls "$R11/scripts/bilingual-reader/scripts/fonts" | grep -qi hamdullah && [ ! -e "$R11/scripts/bilingual-reader/scripts/from_html.py" ] \
-  && pass "the app carries THIRD_PARTY_LICENSES, not the Shaikh Hamdullah Mushaf font or from_html.py" || fail "bundle contents"
+[ -s "$R11/THIRD_PARTY_LICENSES" ] && ! ls "$R11/scripts/bilingual-reader/scripts/fonts" | grep -qi hamdullah && [ -e "$R11/scripts/bilingual-reader/scripts/from_html.py" ] \
+  && pass "the app carries THIRD_PARTY_LICENSES and from_html.py (rebuilding a reading file), not the Shaikh Hamdullah Mushaf font" || fail "bundle contents"
 /usr/bin/codesign --verify --deep --strict "$A11" 2>/dev/null && [ -x "$R11/python/bin/python3" ] && [ -x "$R11/scripts/bin/ocr" ] && [ -x "$R11/scripts/bin/apple-text" ] \
   && [ -s "$R11/scripts/bilingual-reader/scripts/build_reader.py" ] && [ -s "$R11/scripts/components.py" ] && [ -s "$R11/AppIcon.icns" ] && [ "$(/usr/bin/plutil -extract CFBundleIconFile raw "$A11/Contents/Info.plist")" = AppIcon ] \
   && [ "$(/usr/bin/plutil -extract NSServices raw "$A11/Contents/Info.plist")" = 3 ] && [ -s "$R11/de.lproj/ServicesMenu.strings" ] && [ ! -e "$R11/scripts/bilingual-reader/scripts/terms" ] \
@@ -418,7 +428,7 @@ done
 [ "$ok11" = " md:de txt:tr png:es" ] && [ ! -e "$E11/home/Agent-Works" ] && ! find "$R11" -name __pycache__ -newer "$A11/Contents/Info.plist" | grep -q . \
   && pass "the app alone (empty HOME, its own python) made reading files from .md, .txt and an image:$ok11" || fail "app alone:$ok11"
 snap > "$E11/after.txt"
-cmp -s "$E11/before.txt" "$E11/after.txt" && [ "$(pgrep -f reader-edge-audio | wc -l | tr -d ' ')" = 0 ] && grep -q 'id="aud-de"' "$E11"/out/a/a.html \
+cmp -s "$E11/before.txt" "$E11/after.txt" && [ "$(pgrep -f reader-edge-audio | wc -l | tr -d ' ')" = 0 ] && grep -q 'id="aud-de"' "$E11"/out/a.html \
   && pass "a job with recorded audio leaves the app bundle unchanged (file list, sizes, times) and no hidden browser behind" \
   || fail "bundle changed or browser left: $(diff "$E11/before.txt" "$E11/after.txt" | head -3)"
 /usr/bin/trash "$E11"
@@ -433,11 +443,12 @@ for l in ("de", "tr"):
     t = open(f"{k}/src/app/Resources/{l}.lproj/Localizable.strings").read()
     have = {m.group(1).encode().decode("unicode_escape").encode("latin-1").decode("utf-8") for m in re.finditer(r'^"((?:[^"\\]|\\.)*)" =', t, re.M)}
     for x in sorted(keys - have): print(l, x)
+print("checked", len(keys))
 PY
-); [ -z "$missing" ] && pass "every interface text has German and Turkish" || fail "translation missing: $missing"
+); [ "${missing%% *}" = checked ] && [ "${missing#checked }" -gt 100 ] 2>/dev/null && pass "every interface text has German and Turkish (${missing#checked } texts)" || fail "translation missing: $missing"
 mkdir "$T11/c"; for f in "$K"/src/app/*.swift; do sed 's/^@main$//' "$f" > "$T11/c/$(basename "$f")"; done; cp "$K/tests/command_test.swift" "$T11/c/main.swift"
 /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/ct" "$T11"/c/*.swift 2>/dev/null
-r=$(OKUMA_DEV_SCRIPTS="$K" OKUMA_PYTHON="$PY" OKUMA_SETTINGS="$T11/s.json" "$T11/ct" 2>/dev/null); [ "$r" = "de tr ui skip defaults keep notify migrate api hotkey sourceonly" ] && pass "the window passes the source language (detected de, chosen tr) and its interface language; a skipped component is remembered; a service uses the saved defaults; \"Use these settings for the shortcuts\" saves them without a job and its line goes with the next change; the notification payload (Open, Show in Finder, Open Log); the first version's folders move to the new bundle id; the API engine passes preset, URL and model, an older \"groq\" choice becomes it; the ⌃⌥⇧T option restores the pasteboard and takes the Services key away and back; no target means source only" || fail "source language command: $r"
+r=$(OKUMA_DEV_SCRIPTS="$K" OKUMA_PYTHON="$PY" OKUMA_SETTINGS="$T11/s.json" "$T11/ct" 2>/dev/null); [ "$r" = "de tr ui skip defaults keep notify migrate api hotkey sourceonly settingssize chain handoff shortcuts automodel languages recent round1 rebuild handtest" ] && pass "the window passes the source language (detected de, chosen tr) and its interface language; a skipped component is remembered; a service uses the saved defaults; \"Use these settings for the shortcuts\" saves them without a job and its line goes with the next change; the notification payload (Open, Show in Finder, Open Log); the first version's folders move to the new bundle id; the API engine passes preset, URL and model, an older \"groq\" choice becomes it; the ⌃⌥⇧T option restores the pasteboard and takes the Services key away and back; no target means source only; Settings opens each tab at its measured content height, clamped to the screen's visible frame; the fallback chain follows the dragged order and switches, the result names the engines (Groq 40 · Claude 5 · Apple 1); a command-line result becomes a Ready row; each shortcut's state and a service on the same key; Auto's model order and names" || fail "source language command: $r"
 # Developer mode: devScripts (here OKUMA_DEV_SCRIPTS, the test override) points to a copy of the repository
 D11="$T11/devcopy"; mkdir -p "$D11"; cp "$K"/*.py "$K/messages.json" "$K/api_presets.json" "$D11/"; cp -R "$K/bin" "$D11/"
 s_dev=$(OKUMA_DEV_SCRIPTS="$D11" OKUMA_SETTINGS="$T11/s.json" "$T11/ct" --script 2>/dev/null)
@@ -455,11 +466,52 @@ r=$(OKUMA_MOCK_DELAY=1.5 OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_r
 r=$(OKUMA_MOCK_DELAY=1.5 OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o3" stop-next) && pass "Stop, then a new job on the same worker: its own result, one end per job ($r)" || fail "stop then next: $r"
 r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o4" multi) && pass "two sources, one missing: done with one file and the error listed, one end ($r)" || fail "multi: $r"
 r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o5" runfail) && pass "a worker that can't start: failed with the reason, one end ($r)" || fail "run failure: $r"
+# The command line (~/.local/bin, agents) ends like a job of the app: the result goes to the app's job list, nothing opens
+TH="$(mktemp -d)"; printf 'Erster Satz hier ist lang genug. Zweiter Satz ist auch lang genug.\n' > "$TH/h.md"
+env -u OKUMA_SESSIZ OKUMA_HANDOFF_FILE="$TH/url" OKUMA_SETTINGS="$TH/s.json" "$PY" "$K/make_reader.py" "$TH/h.md" "$TH/missing.md" --hedef "$TH/o" --langs "" --audio none >/dev/null 2>&1
+r=$("$PY" -c 'import base64,json,sys,urllib.parse as u; s=open(sys.argv[1]).read(); q=u.parse_qs(u.urlparse(s).query)["d"][0]; d=json.loads(base64.urlsafe_b64decode(q+"="*(-len(q)%4))); print(s.split("?")[0], len(d["results"]), len(d["errors"]), d["results"][0]["html"].endswith(".html"), d["errors"][0]["source"].endswith("missing.md"))' "$TH/url" 2>&1)
+[ "$r" = "bilingual-reader://finished 1 1 True True" ] && pass "command line: the result (1 ready, 1 failed) goes to the app's job list (bilingual-reader://finished), no folder is opened" || fail "command line hand-over: $r"
+/usr/bin/trash "$TH"
+# Languages of languages.json beyond the first six: a French tab with its voice locale, a Persian tab right to left
+TL="$(mktemp -d)"; printf 'Heute gehen wir in den Park. Danach essen wir zusammen zu Abend.\n' > "$TL/l.md"
+"$PY" "$K/make_reader.py" "$TL/l.md" --hedef "$TL/o" --langs fr,fa --engine mock --fallback none >/dev/null 2>&1
+h=$(ls "$TL"/o/*/*.html 2>/dev/null | head -1)
+grep -q 'data-v="fr"' "$h" && grep -q 'data-v="fa"' "$h" && grep -q '"fr": "fr-FR"' "$h" && grep -q ':is(\[lang="ar"\],\[lang="ps"\],\[lang="fa"\],\[lang="ur"\])' "$h" \
+  && pass "more languages: French and Persian tabs, French voice locale, Persian right to left like Arabic" || fail "languages: $(ls "$TL/o" 2>&1 | head -3)"
+/usr/bin/trash "$TL"
+# The .dmg opens as the drag-to-install window: app left, Applications right (dmgbuild writes .DS_Store without Finder)
+if online "the .dmg window (dmgbuild comes from PyPI)"; then
+TD="$(mktemp -d)"; mkdir -p "$TD/X.app/Contents/MacOS"; cp /usr/bin/true "$TD/X.app/Contents/MacOS/X"
+printf '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>X</string><key>CFBundleIdentifier</key><string>x.test.dmg</string></dict></plist>' > "$TD/X.app/Contents/Info.plist"
+bash "$K/vendor/arac-gelistirme/make_dmg.sh" "$TD/X.app" "$TD/out" x.dmg "X Test" "$K/LICENSE" >/dev/null 2>&1
+hdiutil attach -quiet -nobrowse -mountpoint "$TD/m" "$TD/out/x.dmg" 2>/dev/null
+r=$(PYTHONPATH="$HOME/Library/Caches/make_dmg/dmgbuild-2.0.0" "$PY" -c 'import ds_store,sys; d=ds_store.DSStore.open(sys.argv[1]+"/.DS_Store","r"); print(sorted((e.filename, tuple(e.value)) for e in d if e.code==b"Iloc"))' "$TD/m" 2>&1)
+lnk=$(readlink "$TD/m/Applications" 2>/dev/null); hdiutil detach -quiet "$TD/m" 2>/dev/null
+[ "$r" = "[('Applications', (480, 190)), ('LICENSE', (160, 330)), ('X.app', (160, 190))]" ] && [ "$lnk" = /Applications ] && [ -s "$TD/out/x.dmg.sha256" ] \
+  && pass "dmg: drag-to-install window (app 160,190, Applications 480,190, arrow background), .sha256" || fail "dmg: $r $lnk"
+/usr/bin/trash "$TD"
+fi
+if online "Microsoft's voice list"; then
+r=$("$PY" - "$OKUMA_READER/languages.json" <<'PY'
+import asyncio, json, os, sys
+sys.path.insert(0, os.path.expanduser("~/Library/Caches/bilingual-reader/pylib"))
+import edge_tts
+have = {v["ShortName"] for v in asyncio.run(edge_tts.list_voices())}
+gone = [n for x in json.load(open(sys.argv[1])) for n in x["voices"] if n not in have]
+print("ok %d" % len(have) if not gone else "gone %s" % gone)
+PY
+); [[ "$r" == ok* ]] && pass "every voice of languages.json is in Microsoft's list (${r#ok } voices there)" || fail "voices: $r"
+fi
+r=$("$PY" "$K/tests/rebuild_test.py" "$K" 2>&1) && pass "$r" || fail "reading file only / rebuild: $r"
+r=$("$PY" "$K/tests/slow_engine_test.py" "$K" 2>&1) && pass "a translation part slower than 90 s hands the rest to the next engine of the fallback order ($r)" || fail "slow engine: $r"
+r=$("$PY" "$K/tests/ytdlp_path_test.py" "$K" 2>&1) && pass "yt-dlp in the app's tools folder or \$TMPDIR: the child process (python -m yt_dlp) imports it too" || fail "yt-dlp path: $r"
+r=$("$PY" "$K/tests/components_order_test.py" "$K" 2>&1) && pass "components: Homebrew and system copies before the app's own download; status shows version and path; Check for Updates compares only the app's copies (3.1.2 < 3.15)" || fail "components order: $r"
+r=$("$PY" "$K/tests/own_lang_test.py" "$K" 2>&1) && pass "an English sentence in a Turkish paragraph is marked for its own voice (plain, bold, code, list item); an English run of 4+ words set off by quotes or bold too, and the page reads that sentence in parts (tr, en, tr); a plain or short run is not ($r)" || fail "own-language sentences: $r"
 r=$("$PY" "$K/tests/stop_test.py" "$K/make_reader.py" 2>&1) && pass "Stop at each of the first steps (read, language, split): a stopped event, nothing left" || fail "Stop at each step: $r"
 mkdir "$T11/q"; cp "$K/tests/jobqueue_test.swift" "$T11/q/main.swift"
 /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/jq" "$K/src/app/JobQueue.swift" "$K/src/app/Worker.swift" "$K/src/app/Store.swift" "$T11/q/main.swift" 2>/dev/null
 r=$("$T11/jq" 2>&1) && pass "job list: every state change, Stop while queued, Stop all, Remove, a press while stopping is queued" || fail "job list: $r"
 r=$(OKUMA_MOCK_DELAY=1.5 OKUMA_SETTINGS="$T11/s.json" "$T11/jq" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/jqo" 2>&1) && pass "job list with the real worker: Stop shows stopping until the process ended, the next press waits and runs ($r)" || fail "job list, real worker: $r"
-r=$("$PY" "$K/voice_catalog.py" list | "$PY" -c 'import json,sys; d=json.load(sys.stdin); ok=set(d)=={"de","tr","en","es","nl","ar"} and all(v["auto_microsoft"] for v in d.values()) and all((v["auto_mac"] is None) == (not v["mac_good"]) for v in d.values()); print(sum(len(v["mac"]) for v in d.values()), sum(len(v["microsoft"]) for v in d.values())) if ok else sys.exit(1)') && pass "voice list: Mac $(cut -d" " -f1 <<<"$r"), Microsoft $(cut -d" " -f2 <<<"$r") voices; Auto set in every language" || fail "voice list"
+r=$("$PY" "$K/voice_catalog.py" list | "$PY" -c 'import json,sys; d=json.load(sys.stdin); L=[x["code"] for x in json.load(open(sys.argv[1]))]; ok=set(d)==set(L) and len(L)>=40 and all(v["auto_microsoft"] for v in d.values()) and all((v["auto_mac"] is None) == (not v["mac_good"]) for v in d.values()); print(sum(len(v["mac"]) for v in d.values()), sum(len(v["microsoft"]) for v in d.values()), len(L)) if ok else sys.exit(1)' "$OKUMA_READER/languages.json") && pass "voice list: $(cut -d" " -f3 <<<"$r") languages of languages.json, Mac $(cut -d" " -f1 <<<"$r"), Microsoft $(cut -d" " -f2 <<<"$r") voices; Auto set in every language" || fail "voice list"
 /usr/bin/trash "$T11"
 echo; echo "Passed: $PASSED   Failed: $FAILED"; [ "$FAILED" = 0 ]

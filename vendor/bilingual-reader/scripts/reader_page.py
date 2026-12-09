@@ -5,12 +5,23 @@ import base64, html, json, os, pathlib, re
 
 HERE = pathlib.Path(__file__).resolve().parent
 
-LANG_NAME = {"en": "English", "tr": "Türkçe", "de": "Deutsch", "es": "Español", "nl": "Nederlands", "ar": "العربية"}
-# The page's languages come from the translations that exist: Spanish or Dutch may replace or join German.
-# Term equivalents only in en/de/tr (glossary.tsv); es/nl texts get translations only.
+# languages.json: every language a reading file can have (code, locale, Microsoft voices, names, script); the app's
+# language list and this page read the same table
+LANG_TABLE = json.loads((HERE / "languages.json").read_text(encoding="utf-8"))
+LANG_NAME = {x["code"]: x["native"] for x in LANG_TABLE}
+RTL = [x["code"] for x in LANG_TABLE if x["script"] == "Arab"]      # right to left, Arabic script (Arabic, Persian, Urdu, Pashto)
+RTL_SEL = ":is(" + ",".join(f'[lang="{c}"]' for c in RTL) + ")"
+# The page's languages come from the translations that exist (any of languages.json).
+# Term equivalents only in en/de/tr (glossary.tsv); the other languages get translations only.
 DEFAULT_LANGS = ("en", "de", "tr")
-# Language keys: T, D, E; Spanish I, Dutch L; the digits follow the menu order in every language
+# Language keys: T, D, E; Spanish I, Dutch L, Arabic B; the digits follow the menu order in every language (the other
+# languages have their digit only)
 KEY_OF = {"tr": "T", "de": "D", "en": "E", "es": "I", "nl": "L", "ar": "B"}
+
+
+def key_of(l, i):
+    """The keys of the page's i-th language: "T or 1", or only "1" """
+    return KEY_OF.get(l, str(i + 1))
 # Novelty voices (macOS/iOS): used neither in recordings (reader_audio.py) nor in the page's voice list
 NOVELTY = {"Albert", "Bad News", "Bahh", "Bells", "Boing", "Bubbles", "Cellos", "Wobble", "Fred", "Good News", "Jester",
            "Junior", "Kathy", "Organ", "Superstar", "Ralph", "Trinoids", "Whisper", "Zarvox"}
@@ -156,7 +167,9 @@ def _ar_runs(h):
 
 
 def _own_sents(h, sents):
-    """A sentence in another language inside a paragraph (meta.json block_langs "s"): <span lang="de" class="ol">, italic."""
+    """A sentence in another language inside a paragraph (meta.json block_langs "s"): <span lang="de" class="ol">, italic. An
+    entry may also be a run inside a sentence (with its ** or ` marks): the span goes around it and the page reads that
+    sentence in parts (partsOf)."""
     for s, l in sents or []:
         k = inline(s)
         if k and k in h:
@@ -177,7 +190,7 @@ def render_blocks(blocks, texts, skip=None, langs=None, lang=None):
 
         def inline(t, own=own):           # this block's inline marks (sentence language, Arabic runs)
             h = _own_sents(_inline(t), own.get("s"))
-            return _ar_runs(h) if lang and (own.get("l") or lang) != "ar" else h
+            return _ar_runs(h) if lang and (own.get("l") or lang) not in RTL else h
         if b["t"] == "li":
             if open_list != b["list"]:
                 if open_list is not None:
@@ -567,7 +580,7 @@ const SEG={};const segOf=l=>SEG[l]||(SEG[l]=new Intl.Segmenter(l,{granularity:'s
 // a part has at least 120 characters. A verse paragraph is split the same way; only with an embedded recording it stays whole (ayWhole).
 const LONG=300,PIECE=120,CLAUSE=/[\u060C\u061B:\u06D6-\u06DC]\\s*/g;
 function segCuts(t,l){const c=[];if(!window.Intl||!Intl.Segmenter)return c;for(const g of segOf(l).segment(t)){if(g.index>0)c.push(g.index);
- if(l==='ar'&&g.segment.length>LONG){let last=0;for(const m of g.segment.matchAll(CLAUSE)){const k=m.index+m[0].length;
+ if(RTL.has(l)&&g.segment.length>LONG){let last=0;for(const m of g.segment.matchAll(CLAUSE)){const k=m.index+m[0].length;
   if(k-last>=PIECE&&g.segment.slice(k).trim().length>=PIECE/2){c.push(g.index+k);last=k;}}}}return c;}
 function ayWhole(b){if(!b.dataset.ayah)return false;if(window.AYAH_WHOLE)return true;try{return !!AUD[langOf(b)]?.t?.[cleanText(b)]}catch(e){return false}}
 // If a boundary falls inside bold, italic or a link the element is split in two at the boundary: <strong>A. B</strong> ->
@@ -612,7 +625,7 @@ function align(a){a.querySelectorAll('.v [data-p]').forEach(e=>e.style.minHeight
  // The other column's paragraphs get half this difference as top padding: the boxes (colour, highlight) stay aligned, the text lines up.
  // Shifting the Arabic (position:relative) shifted its box too and broke the alignment. Half the difference was chosen by eye:
  // at 0 the Arabic sat lower, at the full difference (7 px) the tops of the letters stood above the Turkish.
- const ar=[on,sd].find(v=>v.lang==='ar'),ot=ar&&(ar===on?sd:on);if(ar&&ot&&ot.lang!=='ar'){const d=(baseOf(ar)-baseOf(ot))/2;if(isFinite(d)&&d>0)ot.style.setProperty('--bt',d.toFixed(1)+'px');}const pairs=[];
+ const ar=[on,sd].find(v=>RTL.has(v.lang)),ot=ar&&(ar===on?sd:on);if(ar&&ot&&!RTL.has(ot.lang)){const d=(baseOf(ar)-baseOf(ot))/2;if(isFinite(d)&&d>0)ot.style.setProperty('--bt',d.toFixed(1)+'px');}const pairs=[];
  on.querySelectorAll('[data-p]').forEach(e=>{const o=sd.querySelector('[data-p="'+e.dataset.p+'"]');if(o)pairs.push([e,o,Math.max(e.getBoundingClientRect().height,o.getBoundingClientRect().height)]);});
  // Fractional height: offsetHeight rounds to an integer, over 13 paragraphs 3 px of drift added up
  // Line alignment: in a paragraph with the same number of lines in both languages each line has the height of its counterpart; the paragraph (colour box) stays one
@@ -905,7 +918,7 @@ if(store.get('fs'))root.style.setProperty('--fs',store.get('fs')+'px');showFs();
 // Triggers: click on a sentence (to the end with Continuous on), click on an empty spot of a paragraph (from its start), Alt+click and R (from the reading
 // line to the end), selection + S, ▶ (from where it stopped). Speed and voice are a shared per-language preference; the last sentence read is saved per file.
 // Repeat: TS.src.unit is the reading unit 's' sentence, 'b' paragraph, 'all' the whole reading; TS.src.rep counts the readings of the unit (from 0).
-const LOCALE={en:'en-GB',de:'de-DE',tr:'tr-TR',es:'es-ES',nl:'nl-NL',ar:'ar-SA'};
+const LOCALE=__LOCALE__,RTL=new Set(__RTL__);
 const byId=id=>document.getElementById(id),hasTTS='speechSynthesis' in window;
 // iPad/iPhone (also with the iPadOS desktop identity)
 const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform));
@@ -923,7 +936,14 @@ function sents(t,l){t=t.replace(/\\s+/g,' ').trim();if(!t)return [];if(!window.I
 const sayable=t=>/[\\p{L}\\p{N}]/u.test(t);
 // A sentence marked on its own as another language (span[lang], meta.json block_langs) is read with its own voice
 const sLang=(x,l)=>{const t=x.textContent.trim(),s=[...x.querySelectorAll('span[lang]')].find(s=>s.textContent.trim()===t);return s?s.lang.slice(0,2):l;};
-function unitsOf(b){const l=langOf(b),S=sp(b);if(ayWhole(b)){const t=cleanText(b);return t?[{el:b,b,text:t,lang:l}]:[];}if(S.length)return S.map(x=>({el:x,b,text:cleanText(x),lang:sLang(x,l)})).filter(u=>u.text&&sayable(u.text));
+// A run in another language inside a sentence (span.ol that is not the whole sentence, meta.json block_langs "s"): the sentence is
+// read in parts, each with its own voice; the highlight stays on the sentence. Recorded audio takes the same parts (audio_texts.mjs).
+function partsOf(x,l){const R=[...x.querySelectorAll('span.ol[lang]')].filter(s=>s.lang.slice(0,2)!==l&&s.textContent.trim()!==x.textContent.trim()&&!s.parentElement.closest('span.ol'));
+ if(!R.length)return null;const out=[],r=document.createRange();
+ const add=(n,lang)=>{const d=document.createElement('span');d.appendChild(n);const t=cleanText(d).replace(/^[ "“”„«»]+|[ "“”„«»]+$/g,'');if(t&&sayable(t))out.push({text:t,lang});};
+ r.setStart(x,0);for(const s of R){r.setEndBefore(s);add(r.cloneContents(),l);add(s.cloneNode(true),s.lang.slice(0,2));r.setStartAfter(s);}
+ r.setEnd(x,x.childNodes.length);add(r.cloneContents(),l);return out;}
+function unitsOf(b){const l=langOf(b),S=sp(b);if(ayWhole(b)){const t=cleanText(b);return t?[{el:b,b,text:t,lang:l}]:[];}if(S.length)return S.flatMap(x=>{const P=partsOf(x,l);return P?P.map(p=>({el:x,b,text:p.text,lang:p.lang})):[{el:x,b,text:cleanText(x),lang:sLang(x,l)}];}).filter(u=>u.text&&sayable(u.text));
  return sents(cleanText(b),l).filter(sayable).map(text=>({el:b,b,text,lang:l}));}
 const blocksOf=v=>[...v.querySelectorAll('[data-p]')];
 // Next/previous text: the same column (left = .v.on, right = .v.side); hidden texts (filtered out by search, empty) are skipped
@@ -944,7 +964,7 @@ function stepBlk(d){const s=TS.src;if(!s||s.L)return ttsStep(d);const b=blkStep(
 // (English (US))"); NOVELTY is shared with reader_audio.py. A voice that does not work (synthesis-failed or did not start within 3 s) goes on this
 // browser's broken list (ttsBroken) and drops out of the list; reading goes on with Automatic. An entry expires by itself: after 7 days,
 // and the whole list when the browser version (navigator.userAgent) changes; the voice shows in the list again and is tried.
-const VLOC={en:['en-gb','en-us'],de:['de-de'],tr:['tr-tr'],es:['es-es'],nl:['nl-nl']},NOVELTY=new Set(__NOVELTY__);
+const VLOC=__VLOC__,NOVELTY=new Set(__NOVELTY__);
 const BROKEN_MS=7*864e5,brokenRaw=()=>{let o=null;try{o=JSON.parse(store.get('ttsBroken')||'null')}catch(e){}
  return o&&o.ua===navigator.userAgent&&o.v&&typeof o.v==='object'?o:{ua:navigator.userAgent,v:{}};};
 // {voiceURI: reason}; an expired entry or one written by another browser version is ignored
@@ -1525,7 +1545,12 @@ if(!location.hash){try{const p=JSON.parse(store.get(FK('pos'))||'null');const a=
   scrollBy(0,t.getBoundingClientRect().top-(hb+(innerHeight-hb)/3));}}catch(e){}}
 onScroll();
 """
-JS = JS.replace("__NOVELTY__", json.dumps(sorted(NOVELTY))).replace("__KEY_OF__", json.dumps(KEY_OF))
+LOCALE = {x["code"]: x["locale"] for x in LANG_TABLE}
+# the voices a language's list shows: its locale (English: British and American); Arabic: every Arabic voice
+VLOC = {c: ([l.lower()] + (["en-us"] if c == "en" else [])) for c, l in LOCALE.items() if c != "ar"}
+JS = (JS.replace("__NOVELTY__", json.dumps(sorted(NOVELTY))).replace("__KEY_OF__", json.dumps(KEY_OF))
+      .replace("__LOCALE__", json.dumps(LOCALE)).replace("__VLOC__", json.dumps(VLOC)).replace("__RTL__", json.dumps(RTL)))
+CSS = CSS.replace('[lang="ar"]', RTL_SEL)               # Persian, Urdu and Pashto read right to left like Arabic
 # The comments stay in this file, not in every page: they were about 44 of the 204 KB of a page without audio
 CSS = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
 JS = "\n".join(l for l in JS.split("\n") if not l.lstrip().startswith("//"))
@@ -1587,10 +1612,10 @@ _OR = {"en": "or", "tr": "ya da", "de": "oder"}
 def ui_json(langs):
     """Interface dictionary: English text shown on this page -> {"tr": ..., "de": ...}. {letters}, {names}, {nl} are filled
     with the page's languages (as in the template); on a one-language page the shortened key hint is added too."""
-    letters = " · ".join(KEY_OF[l] for l in langs)
+    letters = " · ".join(key_of(l, i) for i, l in enumerate(langs))
 
     def fill(s, ul):
-        names = ", ".join(f"{KEY_OF[l]} {_OR[ul]} {i + 1} = {LANG_NAME[l]}" for i, l in enumerate(langs))
+        names = ", ".join((f"{KEY_OF[l]} {_OR[ul]} {i + 1}" if l in KEY_OF else str(i + 1)) + f" = {LANG_NAME[l]}" for i, l in enumerate(langs))
         return s.replace("{letters}", letters).replace("{names}", names).replace("{nl}", str(len(langs)))
     m = {}
     for en, tr, de in UI_TEXT:
@@ -1606,9 +1631,9 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
     audio: output of reader_audio.html_of() (recorded audio and time table), else empty.
     langs: the page's languages in menu order (language keys 1, 2, 3 ... follow this order)."""
     opts = "".join(f'<option value="{l}">{LANG_NAME[l]}</option>' for l in langs)
-    letters = " · ".join(KEY_OF[l] for l in langs)
-    names = ", ".join(f"{KEY_OF[l]} or {i + 1} = {LANG_NAME[l]}" for i, l in enumerate(langs))
-    has_ar = "ar" in langs or 'lang="ar"' in main         # an Arabic tab, or an Arabic block/run in another tab
+    letters = " · ".join(key_of(l, i) for i, l in enumerate(langs))
+    names = ", ".join((f"{KEY_OF[l]} or {i + 1}" if l in KEY_OF else str(i + 1)) + f" = {LANG_NAME[l]}" for i, l in enumerate(langs))
+    has_ar = any(l in RTL for l in langs) or any(f'lang="{c}"' in main for c in RTL)   # an Arabic-script tab, block or run
     ar_font = arabic_fonts(main) if has_ar else ""
     ar_row = ('<div class="row2">Arabic text size <span class="ctl"><button id="fsam" type="button" aria-label="Smaller Arabic text">A−</button>'
               '<span class="val"><input id="fsain" type="number" min="6" step="1" aria-label="Arabic text size in pixels" title="Arabic text size in px; type a value"><span class="unit">px</span></span>'

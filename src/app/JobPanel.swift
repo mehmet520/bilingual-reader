@@ -23,6 +23,12 @@ final class JobPanel: ObservableObject {
     return m.typed.split(whereSeparator: \.isWhitespace).count > 6 ? words + " …" : words
   }
 
+  /// The same job: the same source (files, text, link) with the same languages, engine, audio and folder
+  static func identity(_ m: Model) -> String {
+    let src = m.kind == .file ? m.files.map(\.path).joined(separator: "|") : (m.ytURL.isEmpty ? String(m.typed.hashValue) : m.ytURL)
+    return [src, m.source, m.targets.joined(separator: ","), m.engine, m.audio, m.output].joined(separator: "·")
+  }
+
   static var pressedAt: Date?                     // the key press or service call (the log gives press -> row)
 
   func show() {
@@ -81,10 +87,10 @@ struct JobPanelView: View {
         Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 22, height: 22)
         Text(L("Reading files")).font(.headline)
       }
-      ForEach(Array(q.jobs.enumerated()), id: \.element.id) { i, j in
-        if i > 0 { Divider() }
-        JobRow(q: q, j: j, w: j.worker)
-      }
+      // more than four rows scroll inside at most 60 % of the screen's height (the panel never grows off the screen)
+      if q.jobs.count > 4 {
+        ScrollView { rows }.frame(height: (NSScreen.main?.visibleFrame.height ?? 800) * 0.6)
+      } else { rows }
       HStack {
         Spacer()
         Button(L("Stop all")) { q.stopAll() }
@@ -95,6 +101,17 @@ struct JobPanelView: View {
     .padding(14)
     .frame(width: 400, alignment: .leading)
     .background(.regularMaterial)
+  }
+}
+
+extension JobPanelView {
+  var rows: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      ForEach(Array(q.jobs.enumerated()), id: \.element.id) { i, j in
+        if i > 0 { Divider() }
+        JobRow(q: q, j: j, w: j.worker)
+      }
+    }
   }
 }
 
@@ -112,11 +129,16 @@ struct JobRow: View {
         Text(q.stateText(j)).font(.caption.weight(.medium)).foregroundStyle(color).fixedSize()
       }
       switch j.state {
-      case .running: StepList(w: w).padding(.leading, 20)
+      case .running:
+        StepList(w: w).padding(.leading, 20)
+        if !w.waiting.isEmpty { Label(w.waiting, systemImage: "hourglass").font(.caption).foregroundStyle(.orange).padding(.leading, 20) }
       case .ready:
         Group {
           if w.results.count > 1 || !w.fileErrors.isEmpty { ResultList(w: w) }
           else { Text((w.resultHTML as NSString).lastPathComponent).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle) }
+          let by = engineSummary(w.report)
+          if !by.isEmpty { Text(by).font(.caption).foregroundStyle(.secondary) }
+          ForEach(w.warnings.prefix(3), id: \.self) { Text($0).font(.caption).foregroundStyle(.orange).lineLimit(2) }
         }.padding(.leading, 20)
       case .failed:
         Text(w.error).font(.callout).foregroundStyle(.orange).lineLimit(4).fixedSize(horizontal: false, vertical: true).padding(.leading, 20)
@@ -133,6 +155,7 @@ struct JobRow: View {
         case .ready:
           Button(L("Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: w.resultHTML)]) }
           Button(L("Open")) { NSWorkspace.shared.open(URL(fileURLWithPath: w.resultHTML)) }
+          ShareLink(item: URL(fileURLWithPath: w.resultHTML)) { Text(L("Share…")) }
         case .failed: Button(L("Open Log")) { NSWorkspace.shared.open(URL(fileURLWithPath: AppPaths.log(script: Store.shared.workerScript))) }
         default: EmptyView()
         }

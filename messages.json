@@ -1,4 +1,16 @@
 {
+ "%s is a folder; choose a file in it, or a reading file (.html)": {
+  "de": "%s ist ein Ordner; wähle eine Datei darin oder eine Lesedatei (.html)",
+  "tr": "%s bir klasör; içindeki bir dosyayı ya da bir okuma dosyasını (.html) seçin"
+ },
+ "file not found: it was moved or deleted; choose it again": {
+  "de": "Datei nicht gefunden: sie wurde verschoben oder gelöscht; wähle sie erneut",
+  "tr": "dosya bulunamadı: taşınmış ya da silinmiş; yeniden seçin"
+ },
+ "The source text changed; translated again: %s": {
+  "de": "Der Ausgangstext hat sich geändert; erneut übersetzt: %s",
+  "tr": "Kaynak metin değişti; yeniden çevrildi: %s"
+ },
  "Make reading file": {
   "de": "Lesedatei erstellen",
   "tr": "Okuma dosyası yap"
@@ -7,9 +19,9 @@
   "de": "%s: fehlgeschlagen",
   "tr": "%s: yapılamadı"
  },
- "%s is ready (%s). Opening the folder.": {
-  "de": "%s ist fertig (%s). Der Ordner wird geöffnet.",
-  "tr": "%s hazır (%s). Klasör açılıyor."
+ "%s is ready (%s).": {
+  "de": "%s ist fertig (%s).",
+  "tr": "%s hazır (%s)."
  },
  "%d reading files ready%s.": {
   "de": "%d Lesedateien fertig%s.",
@@ -102,10 +114,6 @@
  "selected text": {
   "de": "markierter Text",
   "tr": "seçili metin"
- },
- "file not found": {
-  "de": "Datei nicht gefunden",
-  "tr": "dosya yok"
  },
  "%s  lang=%s (%s) blocks=%d ocr_pages=%d langs=%s": {
   "de": "%s  Sprache=%s (%s) Blöcke=%d OCR-Seiten=%d Sprachen=%s",

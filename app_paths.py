@@ -4,9 +4,9 @@ Inside the app (Bilingual-Reader.app/Contents/Resources/scripts) everything is n
 bilingual-reader/scripts. On the development Mac the skills come from ~/.agent-skills. The first path that exists wins.
 
 External components (pandoc, Poppler, yt-dlp, edge-tts, Node.js, Chrome or Edge, Codex CLI, the Arabic font) are looked up here too, every time they
-are needed: the app's tools folder first (components.py installs there), then Homebrew and the PATH. A component installed
-later is found by the next job. `python3 components.py status` gives the window the same answer."""
-import importlib.util, os, shutil, sys, tempfile
+are needed: Homebrew and the system first (kept up to date by their owner), the copy the app downloaded into its tools folder
+(components.py) only when there is none. A component installed later is found by the next job. `python3 components.py status` gives the window the same answer."""
+import importlib.util, os, shutil, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOME = os.path.expanduser("~")
@@ -40,23 +40,35 @@ FONTS = os.environ.get("OKUMA_FONTS") or os.path.join(HOME, "Library", "Applicat
 FONT_EXTS = (".ttf", ".otf", ".woff2")
 PROGRAMS = {"pandoc": "pandoc", "pdftotext": "poppler", "pdfinfo": "poppler", "pdftoppm": "poppler", "pdfimages": "poppler",
             "node": "node", "brew": "homebrew"}
-BIN_DIRS = [os.path.join(TOOLS, "pandoc", "bin"), os.path.join(TOOLS, "node", "bin"), "/opt/homebrew/bin", "/usr/local/bin"]
+SYSTEM_DIRS = ["/opt/homebrew/bin", "/usr/local/bin"]
+TOOL_DIRS = [os.path.join(TOOLS, "pandoc", "bin"), os.path.join(TOOLS, "node", "bin")]   # the app's own copies: last
 BROWSERS = ["/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
             "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Chromium.app/Contents/MacOS/Chromium"]
-# where the bilingual-reader skill installs these when an agent runs it without the app
-MODULE_DIRS = {"yt_dlp": [PYLIB, os.path.join(tempfile.gettempdir(), "reader-yt-dlp")],
-               "edge_tts": [PYLIB, os.path.join(HOME, "Library", "Caches", "bilingual-reader", "pylib")]}
+
 
 
 def program(name):
-    """Path of an external program (pandoc, pdftotext, node, brew ...), or None."""
-    for i, d in enumerate(BIN_DIRS):
-        if i >= 2 and PROGRAMS.get(name) in HIDDEN:       # the first two are the tools folder
-            return None
+    """Path of an external program (pandoc, pdftotext, node, brew ...), or None: Homebrew, then the PATH, then the app's
+    tools folder."""
+    if PROGRAMS.get(name) not in HIDDEN:
+        for d in SYSTEM_DIRS:
+            p = os.path.join(d, name)
+            if os.access(p, os.X_OK):
+                return p
+        p = shutil.which(name, path=os.pathsep.join(x for x in os.environ.get("PATH", "").split(os.pathsep)
+                                                       if x and not x.startswith(TOOLS)))
+        if p:
+            return p
+    for d in TOOL_DIRS:
         p = os.path.join(d, name)
         if os.access(p, os.X_OK):
             return p
-    return None if PROGRAMS.get(name) in HIDDEN else shutil.which(name)
+    return None
+
+
+def is_app_copy(path):
+    """True if a component's path is the copy the app downloaded (Check for Updates is for these)."""
+    return bool(path) and os.path.abspath(path).startswith(os.path.abspath(TOOLS) + os.sep)
 
 
 def browser():
@@ -69,15 +81,57 @@ def browser():
     return None
 
 
+def use_ytdlp():
+    """Before running yt-dlp: Homebrew's or the system's program is used as it is (its folder is on PATH); else the app's
+    own package copy is made importable for the child process (use_module)."""
+    p = path_of("yt-dlp")
+    if p and os.path.isfile(p) and os.access(p, os.X_OK) and not p.endswith("python3") and os.path.basename(p) == "yt-dlp":
+        d = os.path.dirname(p)
+        if d not in os.environ.get("PATH", "").split(os.pathsep):
+            os.environ["PATH"] = d + os.pathsep + os.environ.get("PATH", "")
+        return p
+    return use_module("yt_dlp")
+
+
+def use_module(module):
+    """Makes a Python package found by module_dir importable here and in every child process (PYTHONPATH): yt-dlp runs as
+    `python -m yt_dlp` in a child, which does not see this process's sys.path (measured: "No module named yt_dlp")."""
+    d = module_dir(module)
+    if d:
+        if d not in sys.path:
+            sys.path.insert(0, d)
+        paths = os.environ.get("PYTHONPATH", "").split(os.pathsep)
+        if d not in paths:
+            os.environ["PYTHONPATH"] = os.pathsep.join([d] + [p for p in paths if p])
+    return d
+
+
+_LANGS = None
+
+
+def languages():
+    """Every language a reading file can have: the bilingual-reader skill's languages.json (code, locale, voices, names,
+    sample sentence), in its order"""
+    global _LANGS
+    if _LANGS is None:
+        import json
+        with open(os.path.join(READER, "languages.json"), encoding="utf-8") as f:
+            _LANGS = json.load(f)
+    return _LANGS
+
+
 def module_dir(module):
-    """Folder that holds a Python package (yt_dlp, edge_tts): "" if importable as it is, None if missing."""
+    """Folder that holds a Python package (yt_dlp, edge_tts): the app's own copy (tools/python), "" if importable as it is,
+    None if missing. edge-tts (no Homebrew formula) may also come from the folder the bilingual-reader skill keeps in
+    ~/Library/Caches. A yt-dlp the skill left in $TMPDIR is not used: macOS removes files there after a few days unused, and
+    a half-removed package would break the job."""
     if os.path.isdir(os.path.join(PYLIB, module)):
         return PYLIB
     if {"yt_dlp": "yt-dlp", "edge_tts": "edge-tts"}[module] in HIDDEN:
         return None
-    for d in MODULE_DIRS[module]:
-        if os.path.isdir(os.path.join(d, module)):
-            return d
+    skill = os.path.join(HOME, "Library", "Caches", "bilingual-reader", "pylib")
+    if module == "edge_tts" and os.path.isdir(os.path.join(skill, module)):
+        return skill
     return "" if importlib.util.find_spec(module) else None
 
 
@@ -85,11 +139,12 @@ def path_of(component):
     """Where a component is, or None: the window's status and the worker's check use this one answer."""
     if component == "poppler":
         return program("pdfinfo") and program("pdftotext")
-    if component == "yt-dlp":
+    if component == "yt-dlp":                          # Homebrew's or the system's program first, the app's copy last
+        p = None if "yt-dlp" in HIDDEN else program("yt-dlp")
+        if p and not p.startswith(TOOLS):
+            return p
         d = module_dir("yt_dlp")
-        if d is None:
-            return None if "yt-dlp" in HIDDEN else program("yt-dlp")
-        return os.path.join(d, "yt_dlp") if d else sys.executable
+        return None if d is None else (os.path.join(d, "yt_dlp") if d else sys.executable)
     if component == "edge-tts":
         d = module_dir("edge_tts")
         return None if d is None else (os.path.join(d, "edge_tts") if d else sys.executable)
@@ -133,5 +188,5 @@ def arabic_font():
 
 
 def env_path():
-    """PATH for the worker's child processes: the tools folder and Homebrew before the system folders."""
-    return ":".join(BIN_DIRS + ["/usr/bin", "/bin", "/usr/sbin", "/sbin"])
+    """PATH for the worker's child processes: Homebrew and the system folders, the app's tools folder last."""
+    return ":".join(SYSTEM_DIRS + ["/usr/bin", "/bin", "/usr/sbin", "/sbin"] + TOOL_DIRS)

@@ -12,6 +12,20 @@ struct APIPreset: Decodable, Identifiable, Equatable {
   let key: Bool                  // a key is required
   var local: Bool? = nil         // runs on this computer (Ollama, LM Studio): the text stays here
   var keyPage: String? = nil     // where to get a key, or the download page of a local server
+  var candidates: [String]? = nil   // Auto: the rules of the short list (regexes in order of preference)
+  /// Auto ("the fastest that answers") for a preset with a candidate list, else its model
+  var defaultModel: String { candidates != nil ? "auto" : model }
+  /// The listed models the Auto rules pick, in their order (the picker shows these first)
+  func preferred(_ ids: [String]) -> [String] {
+    var out: [String] = []
+    let num = { (s: String) in s.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) } }
+    for rx in candidates ?? [] {
+      let m = ids.filter { $0.range(of: rx, options: .regularExpression) != nil && !out.contains($0) }
+        .sorted { num($0).lexicographicallyPrecedes(num($1)) == false && num($0) != num($1) }
+      out += m
+    }
+    return out
+  }
 
   static let all: [APIPreset] = {
     let dir = (Store.shared.workerScript as NSString).deletingLastPathComponent
@@ -28,8 +42,51 @@ struct APIPreset: Decodable, Identifiable, Equatable {
 
 extension Store {
   var preset: APIPreset { APIPreset.get(apiPreset) }
+  /// A provider is set up: its key in the Keychain (or, without a key, a chosen model or a custom address)
+  func configured(_ p: APIPreset) -> Bool {
+    if p.id == "custom" { return !(apiURLs["custom"] ?? "").isEmpty }
+    return p.key ? Keychain.hasKey(service: p.service) : !(apiModels[p.id] ?? "").isEmpty
+  }
+  /// The engines to choose from, in the order of the fallback chain: every set-up API provider (one engine each), the
+  /// provider shown in Settings, Claude, Codex, Apple; one chosen in the window stays even when not set up yet
+  var engineList: [String] {
+    let ok = Set(APIPreset.all.filter { configured($0) || $0.id == apiPreset }.map { "api:" + $0.id } + Store.cliEngines)
+    let base = engineOrder.filter { ok.contains($0) }
+    return base + ok.sorted().filter { !base.contains($0) }
+  }
+  func provider(_ e: String) -> APIPreset? { e.hasPrefix("api:") ? APIPreset.get(String(e.dropFirst(4))) : nil }
+  func engineName(_ e: String) -> String {
+    if let p = provider(e) { return p.id == "custom" ? L("Custom") : p.name }
+    return ["claude": "Claude", "codex": "Codex", "apple": "Apple"][e] ?? e
+  }
+  func apiURL(for id: String) -> String { let u = apiURLs[id] ?? ""; return u.isEmpty ? APIPreset.get(id).url : u }
+  func apiModel(for id: String) -> String { let m = apiModels[id] ?? ""; return m.isEmpty ? APIPreset.get(id).defaultModel : m }
+  func apiIsLocal(for id: String) -> Bool { ["localhost", "127.0.0.1", "::1"].contains(URL(string: apiURL(for: id))?.host?.lowercased() ?? "") }
+  func apiReady(for id: String) -> Bool {
+    let p = APIPreset.get(id)
+    return (!p.key || Keychain.hasKey(service: p.service)) && !apiURL(for: id).isEmpty && !apiModel(for: id).isEmpty
+  }
+  /// The URL and model of every API provider in a chain, for the worker (--api-config)
+  func apiConfig(_ engines: [String]) -> String {
+    var d: [String: [String: String]] = [:]
+    for e in engines { if let p = provider(e) { d[p.id] = ["url": apiURL(for: p.id), "model": apiModel(for: p.id)] } }
+    return String(data: (try? JSONSerialization.data(withJSONObject: d, options: [.sortedKeys])) ?? Data(), encoding: .utf8) ?? "{}"
+  }
   var apiURL: String { let u = apiURLs[apiPreset] ?? ""; return u.isEmpty ? preset.url : u }
-  var apiModel: String { let m = apiModels[apiPreset] ?? ""; return m.isEmpty ? preset.model : m }
+  /// The API engine's server is on this computer (its address, not only the preset: a changed URL may point elsewhere)
+  var apiIsLocal: Bool { ["localhost", "127.0.0.1", "::1"].contains(URL(string: apiURL)?.host?.lowercased() ?? "") }
+  /// Where an engine sends the text, nil when it stays on this computer
+  func destination(_ e: String) -> String? {
+    if let p = provider(e) { return apiIsLocal(for: p.id) ? nil : (p.id == "custom" ? (URL(string: apiURL(for: p.id))?.host ?? "custom") : p.name) }
+    switch e {
+    case "apple": return nil
+    case "openai": return apiIsLocal ? nil : (apiPreset == "custom" ? (URL(string: apiURL)?.host ?? apiURL) : preset.name)
+    case "claude": return "Anthropic"
+    case "codex": return "OpenAI"
+    default: return e
+    }
+  }
+  var apiModel: String { let m = apiModels[apiPreset] ?? ""; return m.isEmpty ? preset.defaultModel : m }
   /// The chosen provider can be used: a key when it needs one, a URL and a model
   var apiReady: Bool { (!preset.key || Keychain.hasKey(service: preset.service)) && !apiURL.isEmpty && !apiModel.isEmpty }
 }
@@ -40,6 +97,9 @@ final class EngineStatus: ObservableObject {
   static let shared = EngineStatus()
   @Published var cli: [String: (state: String, detail: String)] = [:]   // claude | codex -> active, login, missing, unreachable, error, checking
   @Published var api: (state: String, detail: String) = ("", "")
+  @Published var models: [String: [String]] = [:]       // "<preset>|<url>" -> the server's model names (GET /models)
+  @Published var modelsError: [String: String] = [:]    // the same key -> why the list could not be read
+  @Published var loadingModels = ""
   var frozen = false                                                    // the off-screen renderer sets the status itself
 
   private func run(_ args: [String]) -> [String: String] {
@@ -48,7 +108,9 @@ final class EngineStatus: ObservableObject {
     p.arguments = ["-B", (Store.shared.workerScript as NSString).deletingLastPathComponent + "/translate_engines.py"] + args
     guard (try? p.run()) != nil else { return ["state": "error", "detail": L("The worker's Python could not be started")] }
     let d = o.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
-    return (try? JSONSerialization.jsonObject(with: d)) as? [String: String] ?? ["state": "error", "detail": String(decoding: d, as: UTF8.self)]
+    // the answer may carry lists too ("models"): only its text fields are read here
+    guard let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] else { return ["state": "error", "detail": String(decoding: d, as: UTF8.self)] }
+    return o.compactMapValues { $0 as? String }
   }
 
   func check(_ name: String, host: String) {
@@ -57,6 +119,29 @@ final class EngineStatus: ObservableObject {
     DispatchQueue.global().async {
       let r = self.run(["status", name] + (host.isEmpty ? [] : ["--host", host]))
       DispatchQueue.main.async { self.cli[name] = (r["state"] ?? "error", r["detail"] ?? "") }
+    }
+  }
+
+  /// The provider's model list for the Model picker (translate_engines.py models; the key never leaves the worker)
+  func loadModels(_ s: Store) {
+    if frozen { return }
+    let k = s.apiPreset + "|" + s.apiURL, preset = s.apiPreset, url = s.apiURL
+    loadingModels = k
+    DispatchQueue.global().async {
+      let p = Process(); let o = Pipe(); p.standardOutput = o; p.standardError = Pipe()
+      p.executableURL = URL(fileURLWithPath: Store.shared.workerPython)
+      p.arguments = ["-B", (Store.shared.workerScript as NSString).deletingLastPathComponent + "/translate_engines.py",
+                     "models", "openai", "--preset", preset, "--url", url]
+      var r: [String: Any] = [:]
+      if (try? p.run()) != nil {
+        let d = o.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
+        r = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] ?? [:]
+      }
+      DispatchQueue.main.async {
+        if self.loadingModels == k { self.loadingModels = "" }
+        if let m = r["models"] as? [String] { self.models[k] = m; self.modelsError[k] = nil }
+        else { self.models[k] = nil; self.modelsError[k] = r["detail"] as? String ?? L("The worker's Python could not be started") }
+      }
     }
   }
 
@@ -102,15 +187,42 @@ struct EngineBadge: View {
 /// The result of the API Test button in words
 func apiTestText(_ r: (state: String, detail: String), _ s: Store) -> String {
   switch r.state {
-  case "ok": return LF("✓ Works: %@ answered", s.preset.name)
+  case "ok": return s.apiModel == "auto" ? LF("✓ Answered: %@", r.detail) : LF("✓ Works: %@ answered", s.preset.name)
   case "wrong_key": return L("⚠ The key was refused. Save the right key.")
   case "no_key": return L("⚠ No key saved.")
-  case "no_model": return LF("⚠ No model named %@.", s.apiModel.isEmpty ? "–" : s.apiModel)
+  case "no_model", "limit", "timeout", "http": return "⚠ " + r.detail   // the provider's own words
   case "no_url": return L("⚠ No base URL.")
   case "not_running": return LF("⚠ No server at %@. Is it running?", s.apiURL)
   case "network": return L("⚠ Not reachable (network).")
-  case "limit": return L("⚠ Limit reached; try again later.")
   case "checking", "": return ""
   default: return "⚠ " + r.detail
   }
+}
+
+/// Which engine translated how many sentences, from the job's report ({"langs": {tr: {"engines": {"groq": 38,
+/// "groq (cache)": 2, "apple": 1, "kept": 3}}}}): "Translated by: Groq 40 · Apple 1" ("" without translation). Sentences
+/// already in the target language ("kept") are not counted; cached ones count for their engine.
+func engineSummary(_ report: [String: Any]) -> String {
+  var count: [String: Int] = [:], order: [String] = []
+  for (_, v) in (report["langs"] as? [String: Any] ?? [:]).sorted(by: { $0.key < $1.key }) {
+    for (name, n) in ((v as? [String: Any])?["engines"] as? [String: Any] ?? [:]).sorted(by: { $0.key < $1.key }) {
+      let base = name.replacingOccurrences(of: " (cache)", with: "")
+      guard base != "kept", let n = n as? Int else { continue }
+      if count[base] == nil { order.append(base) }
+      count[base, default: 0] += n
+    }
+  }
+  guard !order.isEmpty else { return "" }
+  let label = { (e: String) -> String in
+    if let c = e.firstIndex(of: ":") { return modelName(String(e[e.index(after: c)...])) }   // Auto: the model that translated
+    return ["claude": "Claude", "codex": "Codex", "apple": "Apple", "mock": "Mock"][e] ?? (APIPreset.all.first { $0.id == e }?.name ?? e) }
+  let parts = order.sorted { count[$0]! > count[$1]! }.map { "\(label($0)) \(count[$0]!)" }
+  return LF("Translated by: %@", parts.joined(separator: " · "))
+}
+
+/// A model's name for people: "gemini-3.6-flash" -> "Gemini 3.6 Flash", "openai/gpt-oss-120b" -> "gpt-oss-120b"
+func modelName(_ id: String) -> String {
+  let m = id.split(separator: "/").last.map(String.init) ?? id
+  guard m.hasPrefix("gemini-") || m.hasPrefix("gemma-") else { return m }
+  return m.split(separator: "-").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
 }

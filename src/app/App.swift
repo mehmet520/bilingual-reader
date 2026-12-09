@@ -25,6 +25,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   func applicationDidFinishLaunching(_ n: Notification) {
     _ = ServiceProvider.launchedAt
     NSApp.servicesProvider = AppDelegate.services
+    JobQueue.shared.onReady = { Store.shared.addRecent($0.worker.results) }
+    _ = AppUpdater.shared                          // Sparkle's daily check starts with the app
     NSUpdateDynamicServices()
     ServiceProvider.registerDefaultKeys()
     if !Store.shared.globalHotkey { SelectionHotKey.shared.ensureOff() }   // what a crash with the option on left behind
@@ -47,8 +49,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
   }
   func application(_ sender: NSApplication, open urls: [URL]) {
-    guard let m = AppDelegate.model else { return }
+    // bilingual-reader://finished?d=…: a job run from the command line ended; its row goes to the job list
+    for u in urls where u.scheme == "bilingual-reader" { ServiceProvider.showFinished(u) }
+    guard let m = AppDelegate.model, urls.contains(where: { $0.isFileURL }) else { return }
     m.files = urls.filter { $0.isFileURL }; m.kind = .file
+  }
+  /// Quit (also Restart Now) while a reading file is being made: Keep Working or Stop and Quit; never a silent loss
+  func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    let q = JobQueue.shared
+    guard !q.busy.isEmpty else { return .terminateNow }
+    let a = NSAlert()
+    a.messageText = L("A reading file is being made")
+    a.informativeText = q.busy.count == 1 ? LF("%@ is not finished yet.", q.busy[0].label)
+                                          : LF("%d jobs are running or waiting.", q.busy.count)
+    a.addButton(withTitle: L("Keep Working")); a.addButton(withTitle: L("Stop and Quit"))
+    guard a.runModal() == .alertSecondButtonReturn else { return .terminateCancel }
+    q.stopAll()
+    // the processes end and clean up (temporary files) before the app goes; at most 10 s
+    let end = Date().addingTimeInterval(10)
+    func wait() {
+      if q.jobs.allSatisfy({ !$0.state.active }) || Date() > end { NSApp.reply(toApplicationShouldTerminate: true); return }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { wait() }
+    }
+    wait()
+    return .terminateLater
   }
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { !Store.shared.globalHotkey }
 }
@@ -76,7 +100,12 @@ struct ReadingFileApp: App {
     }
     .windowResizability(.contentMinSize)
     .defaultSize(width: 720, height: 760)
-    .commands { CommandGroup(replacing: .newItem) {} }
+    .commands {
+      CommandGroup(replacing: .newItem) {}
+      CommandGroup(after: .appInfo) {
+        Button(L("Check for Updates…")) { AppUpdater.shared.check() }.disabled(!AppUpdater.shared.available)
+      }
+    }
     Settings { SettingsView() }
       .windowResizability(.contentMinSize)
   }

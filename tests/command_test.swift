@@ -1,3 +1,4 @@
+import Carbon.HIToolbox
 // command_test.swift - the worker command built by the window (test_all.sh, part 11).
 // Prints the --source-lang value for a detected German text, then for Turkish chosen by hand, then "ui" if --ui-lang is
 // passed with de, tr or en, then "skip" if a skipped component is remembered, then "defaults" if a service uses the saved defaults, then "keep" if
@@ -19,17 +20,19 @@ func src() -> String {
 }
 let auto = src(); m.manualLang = "tr"
 let a = m.command()?.1 ?? [], u = a.firstIndex(of: "--ui-lang")
-let ui = u != nil && u! + 1 < a.count && ["de", "tr", "en"].contains(a[u! + 1]) ? "ui" : "no-ui"
+let ui = u != nil && u! + 1 < a.count && a[u! + 1] == Model.uiLanguage
+  && a[u! + 1] == String((Bundle.main.preferredLocalizations.first ?? "en").prefix(2)) ? "ui" : "no-ui"
 Components.shared.skip("node")                       // saved in settings.json, read again by a new Store
 // A service (no window) builds its command from the saved defaults, not from the last choices
+Store.shared.languages = ["en", "de", "tr", "es", "ar"]          // Settings > Languages: Spanish and Arabic added
 Store.shared.defaults = Choices(targets: ["es"], engine: "apple", audio: "none", terms: false, output: "downloads")
 let sm = ServiceProvider.modelWithDefaults(); sm.files = [URL(fileURLWithPath: "/tmp/x.md")]; sm.kind = .file
 let sa = sm.command()?.1.joined(separator: " ") ?? ""
 let defaults = sa.contains("--langs es --engine apple") && sa.contains("--audio none") && sa.contains("--hedef") ? "defaults" : "no-defaults"
 // "Use as default": turning it on saves the choices at once (no job), a later change updates them, the toggle is kept
-let dm = Model(); dm.targets = ["de", "ar"]; dm.engine = "openai"; dm.audio = "none"; dm.useForShortcuts()
+let dm = Model(); dm.targets = ["de", "ar"]; dm.engine = "api:groq"; dm.audio = "none"; dm.useForShortcuts()
 let s1 = Store(); let savedShown = dm.savedAsDefaults; dm.targets = ["en"]; let s2 = Store()
-let kept = s1.defaults.targets == ["de", "ar"] && s1.defaults.engine == "openai" && savedShown && !dm.savedAsDefaults
+let kept = s1.defaults.targets == ["de", "ar"] && s1.defaults.engine == "api:groq" && savedShown && !dm.savedAsDefaults
   && s2.defaults.targets == ["de", "ar"]
 // The notification the app posts when a job ends: a finished file (Open, Show in Finder) and an error (Open Log)
 let nw = Worker(); nw.phase = .done; nw.resultHTML = "/tmp/x/x.html"; nw.resultFolder = "/tmp/x"
@@ -51,12 +54,22 @@ let rd = { (p: String) in (try? String(contentsOfFile: mh + "/" + p, encoding: .
 let migrated = rd("Library/Application Support/\(AppPaths.appID)/settings.json").contains("claudeHost") && rd("Library/Application Support/\(AppPaths.appID)/tools/node/bin/node") == "n"
   && rd(newC + "/translations.sqlite") == "new" && rd(newC + "/SHA256SUMS-1") == "s" && !fm.fileExists(atPath: mh + "/" + oldAS) && !fm.fileExists(atPath: mh + "/" + oldC)
 try? fm.trashItem(at: URL(fileURLWithPath: mh), resultingItemURL: nil)
-// The API engine: preset, URL and model go to the worker; a saved "groq" choice (older versions) is the API engine
-m.engine = "openai"; let aa = m.command()?.1 ?? []
-let apiArgs = aa.firstIndex(of: "--api-preset").map { aa[$0 + 1] == Store.shared.apiPreset } == true
-  && aa.firstIndex(of: "--api-url").map { aa[$0 + 1] == Store.shared.apiURL && !aa[$0 + 1].isEmpty } == true && aa.contains("--api-model")
-Store.shared.last.engine = "groq"; Store.shared.save()
-let api = apiArgs && Store().last.engine == "openai" ? "api" : "no-api"
+// Several API providers: each is its own engine; their URL and model go to the worker; an older single slot ("openai",
+// "groq") becomes the provider that was chosen
+Store.shared.fallback = ["api:gemini", "apple"]; Store.shared.apiModels["gemini"] = "gemini-3.6-flash"
+m.engine = "api:groq"; let aa = m.command()?.1 ?? []
+let cfg = aa.firstIndex(of: "--api-config").flatMap { try? JSONSerialization.jsonObject(with: Data(aa[$0 + 1].utf8)) as? [String: [String: String]] } ?? [:]
+let apiArgs = cfg["groq"]?["url"] == "https://api.groq.com/openai/v1" && cfg["groq"]?["model"] == "auto" && cfg["gemini"]?["model"] == "gemini-3.6-flash"
+  && aa.firstIndex(of: "--engine").map { aa[$0 + 1] == "api:groq" } == true && aa.firstIndex(of: "--fallback").map { aa[$0 + 1] == "api:gemini,apple" } == true
+Store.shared.apiModels["gemini"] = nil; Store.shared.fallback = ["apple"]
+var oldRaw = (try? JSONSerialization.jsonObject(with: Data(contentsOf: Store.shared.url))) as? [String: Any] ?? [:]
+var oldLast = oldRaw["last"] as? [String: Any] ?? [:]; oldLast["engine"] = "openai"; oldRaw["last"] = oldLast
+var oldG = oldRaw["general"] as? [String: Any] ?? [:]; oldG["apiPreset"] = "gemini"; oldG["engineOrder"] = ["openai", "claude", "codex", "apple"]; oldG["fallback"] = ["openai", "apple"]; oldRaw["general"] = oldG
+try? JSONSerialization.data(withJSONObject: oldRaw).write(to: Store.shared.url)
+let mig = Store()
+let api = apiArgs && mig.last.engine == "api:gemini" && mig.engineOrder == ["api:gemini", "claude", "codex", "apple"] && mig.fallback == ["api:gemini", "apple"]
+  ? "api" : "no-api \(aa) \(mig.engineOrder)"
+Store.shared.load(); Store.shared.apiPreset = "groq"; Store.shared.save()
 // ⌃⌥⇧T option: the pasteboard ⌘C borrows comes back with every item and type; the Services entry loses and regains its key
 let tpb = NSPasteboard(name: NSPasteboard.Name("bilingual-reader-test-\(getpid())")); tpb.clearContents()
 let i1 = NSPasteboardItem(); i1.setString("first", forType: .string); i1.setData(Data("{\\rtf1 x}".utf8), forType: .rtf)
@@ -79,5 +92,134 @@ Store.shared.defaults.targets = []; Store.shared.save()
 let raw = (try? JSONSerialization.jsonObject(with: Data(contentsOf: Store.shared.url))) as? [String: Any]
 let sourceOnly = na.firstIndex(of: "--langs").map { na[$0 + 1] == "" } == true && nm.targets.isEmpty
   && nm.shortcutSummary.contains("source only") && (raw?["general"] as? [String: Any])?["targetOrder"] == nil ? "sourceonly" : "no-sourceonly"
-print(auto, src(), ui, Store().skippedComponents.contains("node") ? "skip" : "no-skip", defaults, kept ? "keep" : "no-keep", notified ? "notify" : "no-notify", migrated ? "migrate" : "no-migrate", api, hotkey, sourceOnly)
+// Settings window: clamped to the visible frame (second screen left of the main one), moved inside, never off it;
+// every tab measured at its full content height outside a window
+let vis = NSRect(x: -1920, y: 90, width: 1920, height: 1050)
+let f1 = SettingsWindowSizer.frame(size: NSSize(width: 700, height: 1100), current: NSRect(x: -759, y: 615, width: 686, height: 517), visible: vis)
+let f2 = SettingsWindowSizer.frame(size: NSSize(width: 700, height: 600), current: NSRect(x: -100, y: 900, width: 686, height: 517), visible: vis)
+let f3 = SettingsWindowSizer.frame(size: NSSize(width: 2400, height: 300), current: NSRect(x: -1500, y: 500, width: 686, height: 517), visible: vis)
+let f4 = SettingsWindowSizer.frame(size: NSSize(width: 700, height: 400), current: NSRect(x: -1500, y: 500, width: 686, height: 517), visible: vis)
+let heights = ["general", "translation", "audio", "components", "advanced"].map { SettingsWindowSizer.contentHeight($0, width: 680) }
+let sizing = f1 == NSRect(x: -759, y: 90, width: 700, height: 1050) && f2 == NSRect(x: -700, y: 540, width: 700, height: 600)
+  && f3 == NSRect(x: -1920, y: 717, width: 1920, height: 300) && f4 == NSRect(x: -1500, y: 617, width: 700, height: 400)
+  && heights[1] > 800 && heights[3] > 500 && heights[4] > 280 && heights.allSatisfy { $0 >= 240 } ? "settingssize" : "no-settingssize \(heights) \(f1) \(f2) \(f3) \(f4)"
+// Fallback chain (Settings > Translation): the switched-on engines in the dragged order; an older file gets the full order
+let st0 = Store.shared
+st0.engineOrder = ["claude", "api:groq", "apple", "codex"]; st0.fallback = ["apple", "codex", "claude"]; st0.codexHost = "box"
+st0.fallback = st0.engineOrder.filter { st0.fallback.contains($0) }; st0.save()
+let reread = Store()
+let cm = Model(); cm.kind = .text; cm.typed = "Wer eine neue Sprache lernt, braucht Geduld."; cm.analyse(); cm.targets = ["tr"]; cm.engine = "api:groq"
+let ca = cm.command()?.1 ?? []
+let fb = ca.firstIndex(of: "--fallback").map { ca[$0 + 1] } ?? ""
+let summary = engineSummary(["langs": ["tr": ["engines": ["groq": 38, "groq (cache)": 2, "apple": 1, "kept": 3]], "en": ["engines": ["claude": 5]]]])
+let chain = reread.engineOrder == ["claude", "api:groq", "apple", "codex"] && reread.fallback == ["claude", "apple", "codex"]
+  && fb == "claude,apple,codex" && ca.contains("--codex-host") && summary == "Translated by: Groq 40 · Claude 5 · Apple 1" ? "chain" : "no-chain \(fb) \(reread.fallback) \(summary)"
+st0.codexHost = ""; st0.fallback = ["apple"]; st0.save()
+// A command-line job's result (bilingual-reader://finished?d=…) becomes a Ready row with its files and errors
+let hd = try! JSONSerialization.data(withJSONObject: ["results": [["source": "/tmp/a.md", "html": "/tmp/o/a/a.html", "folder": "/tmp/o/a"]],
+                                                     "errors": [["source": "/tmp/b.md", "detail": "file not found"]]])
+let hw = ServiceProvider.finishedWorker(hd.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: ""))
+let hq = JobQueue(); let hj = hw.map { hq.addFinished(label: "a.md", worker: $0) }
+let handoff = hw?.phase == .done && hw?.resultHTML == "/tmp/o/a/a.html" && hw?.fileErrors.first?.detail == "file not found"
+  && hj?.state == .ready && hq.busy.isEmpty && ServiceProvider.finishedWorker("bm90IGpzb24") == nil ? "handoff" : "no-handoff"
+// Shortcuts (Components): each key's state from NSServicesStatus, another service on the same key named
+let sid2 = "io.github.mehmet520.bilingual-reader"
+let sst: [String: Any] = ["\(sid2) - Make Bilingual Reading File - makeReadingFile": ["key_equivalent": "^~$r"],
+                          "\(sid2) - Make Bilingual Reading File from Selection - makeReadingFileFromSelection": ["key_equivalent": ""],
+                          "com.example.notes - Make Note from Selection - makeNote": ["key_equivalent": "^~@r"]]
+let rows = ShortcutState.read(sst, id: sid2, hotkey: false)
+let rowsHot = ShortcutState.read(sst, id: sid2, hotkey: true)
+let sc = rows.map { "\($0.id)=\($0.on)\($0.others.joined())" }.joined(separator: ",")
+let shortcuts = sc == "makeReadingFile=true,makeReadingFileFromSelection=false,openBilingualReader=falseMake Note from Selection"
+  && rowsHot[1].on && rowsHot[1].viaHotkey && ShortcutState.symbols("^~$r") == "⌃ ⌥ ⇧ R" && ShortcutState.symbols("@~^r") == "⌃ ⌥ ⌘ R" ? "shortcuts" : "no-shortcuts \(sc)"
+// Auto model: the picker's order, model names in the result; weekly update check compares versions
+let gp = APIPreset(id: "gemini", name: "Gemini", url: "", model: "gemini-flash-latest", key: true,
+                   candidates: ["^gemini-\\d+(\\.\\d+)?-flash$", "^gemini-flash-latest$", "^gemini-\\d+(\\.\\d+)?-flash-lite$"])
+let pref = gp.preferred(["gemini-2.5-flash-image", "gemini-3.5-flash", "gemini-3.6-flash", "gemini-flash-latest", "gemini-3.5-flash-lite", "antigravity-preview-1"])
+let autoOK = gp.defaultModel == "auto" && pref == ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-flash-latest", "gemini-3.5-flash-lite"]
+  && engineSummary(["langs": ["tr": ["engines": ["gemini:gemini-3.6-flash": 80, "gemini:gemini-3.5-flash-lite": 10]]]]) == "Translated by: Gemini 3.6 Flash 80 · Gemini 3.5 Flash Lite 10"
+  && Components.newer("3.15", than: "3.1.2") && !Components.newer("3.1.2", than: "3.1.2") && !Components.newer("24.1", than: "24.22.3") ? "automodel" : "no-automodel \(pref)"
+// Languages: the table has the first six and more; an old settings file keeps the languages it used
+let ls0 = Store.shared; ls0.languages = []; ls0.last.targets = ["nl"]; ls0.defaults.targets = []
+var lraw = (try? JSONSerialization.jsonObject(with: Data(contentsOf: ls0.url))) as? [String: Any] ?? [:]
+ls0.save(); lraw = (try? JSONSerialization.jsonObject(with: Data(contentsOf: ls0.url))) as? [String: Any] ?? [:]
+var lg = lraw["general"] as? [String: Any] ?? [:]; lg.removeValue(forKey: "languages"); lraw["general"] = lg
+var lc = lraw["last"] as? [String: Any] ?? [:]; lc["targets"] = ["nl"]; lraw["last"] = lc
+try? JSONSerialization.data(withJSONObject: lraw).write(to: ls0.url)
+let migratedLangs = Store().languages
+let langs = LanguageTable.all.count >= 40 && Set(["de", "tr", "en", "es", "nl", "ar", "fr", "ru", "el", "fa"]).isSubset(of: LanguageTable.all.map(\.code))
+  && migratedLangs == ["en", "de", "tr", "ar", "nl"] && langName("fr").count > 2 && Store.defaultLanguages == ["en", "de", "tr", "ar"]
+  && Store().editIn == "app" ? "languages" : "no-languages \(migratedLangs)"
+// Recent reading files: newest first, the page's title, a file that is gone drops out
+let rdir = FileManager.default.temporaryDirectory.appendingPathComponent("recent-\(getpid())")
+try? FileManager.default.createDirectory(at: rdir, withIntermediateDirectories: true)
+let p1 = rdir.appendingPathComponent("a.html").path, p2 = rdir.appendingPathComponent("b.html").path
+try? "<html><head><title>Eine neue Sprache &amp; Geduld</title>".write(toFile: p1, atomically: true, encoding: .utf8)
+try? "<html><head><title>Zweite</title>".write(toFile: p2, atomically: true, encoding: .utf8)
+Store.shared.recentFiles = []
+Store.shared.addRecent([FileResult(html: p1, folder: rdir.path, langs: ["de", "tr"])])
+Store.shared.addRecent([FileResult(html: p2, folder: rdir.path, langs: ["en"])])
+try? FileManager.default.trashItem(at: URL(fileURLWithPath: p2), resultingItemURL: nil)
+let rr = Store().recentFiles, ex = Store.shared.existingRecent
+let recent = rr.map(\.title) == ["Zweite", "Eine neue Sprache & Geduld"] && rr[1].langs == ["de", "tr"] && ex.map(\.html) == [p1] ? "recent" : "no-recent \(rr.map(\.title))"
+try? FileManager.default.trashItem(at: rdir, resultingItemURL: nil)
+// Round 1 checks: a recorded key, the report of several files, where the text goes, the same job, several files' languages
+let ev = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.control, .option], timestamp: 0, windowNumber: 0, context: nil,
+                          characters: "k", charactersIgnoringModifiers: "k", isARepeat: false, keyCode: 40)
+let ev0 = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                           characters: "k", charactersIgnoringModifiers: "k", isARepeat: false, keyCode: 40)
+let changed = ShortcutState.read(["\(sid2) - Make Bilingual Reading File - makeReadingFile": ["key_equivalent": "^~k"]], id: sid2, hotkey: false)
+let rec1 = ev.flatMap { ShortcutState.keyString($0) } == "^~k" && ev0.flatMap { ShortcutState.keyString($0) } == nil
+  && changed[0].key == "^~k" && changed[0].on
+let mw = Worker()
+mw.report = Worker.merge(Worker.merge([:], ["langs": ["tr": ["engines": ["groq": 3], "untranslated": 1]]]), ["langs": ["tr": ["engines": ["groq": 2, "apple": 1], "untranslated": 1]]])
+let mq = JobQueue(); let mj = mq.addFinished(label: "x", worker: { mw.phase = .done; mw.results = [FileResult(html: "/tmp/x.html", folder: "/tmp")]; return mw }())
+let rep = mw.untranslated == 2 && engineSummary(mw.report) == "Translated by: Groq 5 · Apple 1" && mq.stateText(mj) == "Ready, 2 sentences untranslated"
+let st1 = Store.shared; st1.apiPreset = "ollama"; st1.apiURLs["ollama"] = "http://192.168.1.20:11434/v1"
+let dest1 = st1.destination("api:ollama"); st1.apiURLs["ollama"] = nil
+let where1 = dest1 != nil && st1.destination("api:ollama") == nil && st1.destination("apple") == nil && st1.destination("claude") == "Anthropic"
+st1.apiPreset = "groq"
+let im = Model(); im.kind = .text; im.typed = "Ein Satz."; im.targets = ["tr"]; let id1 = JobPanel.identity(im); im.targets = ["en"]
+let same1 = id1 != JobPanel.identity(im)
+let fmod = Model(); fmod.kind = .file; fmod.files = [URL(fileURLWithPath: "/tmp/a.md"), URL(fileURLWithPath: "/tmp/b.md")]; fmod.detected = "de"; fmod.targets = ["tr"]
+let fa = fmod.command()?.1 ?? []; fmod.manualLang = "en"; let fb2 = fmod.command()?.1 ?? []
+let perFile = !fa.contains("--source-lang") && fb2.contains("--source-lang")
+let round1 = rec1 && rep && where1 && same1 && perFile ? "round1" : "no-round1 \(rec1) \(rep) \(where1) \(same1) \(perFile) \(mq.stateText(mj))"
+// A reading file given again: its languages; the layout goes to the worker; Edit Text…'s Markdown replaces the page
+let rfd = FileManager.default.temporaryDirectory.appendingPathComponent("rf-\(getpid())")
+try? FileManager.default.createDirectory(at: rfd, withIntermediateDirectories: true)
+let rfp = rfd.appendingPathComponent("brief.html")
+try? "<html><body><article class=\"item\"><h3>x</h3><div class=\"v\" data-v=\"de\">a</div><div class=\"v\" data-v=\"tr\">b</div></article></body></html>".write(to: rfp, atomically: true, encoding: .utf8)
+Store.shared.languages = ["en", "de", "tr"]; Store.shared.outputLayout = "file"
+let rm = Model(); rm.kind = .file; rm.files = [rfp]; rm.output = "source"
+let ra = rm.command()?.1 ?? []
+rm.editFolder = rfd.appendingPathComponent("edit"); rm.editOf = rfp
+let rb = rm.command()?.1 ?? []
+let rebuildOK = rm.readingFile?.source == "de" && rm.readingFile?.langs == ["de", "tr"] && rm.targets == ["tr"]
+  && ra.contains(rfp.path) && ra.firstIndex(of: "--layout").map { ra[$0 + 1] } == "file"
+  && rb.contains(rfd.appendingPathComponent("edit/de.md").path) && rb.firstIndex(of: "--hedef").map { rb[$0 + 1] } == rfd.path ? "rebuild" : "no-rebuild \(rm.targets) \(ra)"
+try? FileManager.default.trashItem(at: rfd, resultingItemURL: nil)
+// Hand test 09.12: dragging reorders (the worker's order follows); the global hotkey's key is changeable; a folder as source
+let ds = Store.shared; ds.engineOrder = ["api:groq", "claude", "codex", "apple"]; ds.fallback = ["claude", "codex", "apple"]
+ds.moveEngine("apple", to: "claude")
+let dm2 = Model(); dm2.kind = .text; dm2.typed = "Ein Satz hier."; dm2.targets = ["tr"]; dm2.engine = "api:groq"
+let dfb = (dm2.command()?.1 ?? []).firstIndex(of: "--fallback").map { (dm2.command()?.1 ?? [])[$0 + 1] } ?? ""
+let drag = ds.engineOrder == ["api:groq", "apple", "claude", "codex"] && dfb == "apple,claude,codex"
+  && Store.move("a", to: "c", in: ["a", "b", "c"]) == ["b", "c", "a"] && Store.move("c", to: "a", in: ["a", "b", "c"]) == ["c", "a", "b"]
+ds.fallback = ["apple"]; ds.save()
+let hk = ShortcutState.read(["\(sid2) - Make Bilingual Reading File - makeReadingFile": ["key_equivalent": "^~$r"]], id: sid2, hotkey: true, hotkeyKey: "^~$r")
+let hc = SelectionHotKey.carbon("^~$t")
+let hotkeyOK = hk[1].viaHotkey && hk[1].key == "^~$r" && hk[1].others == ["Make Bilingual Reading File"]
+  && hc?.code == UInt32(kVK_ANSI_T) && hc?.mods == UInt32(controlKey | optionKey | shiftKey) && SelectionHotKey.carbon("^~$#") == nil
+let fdir = FileManager.default.temporaryDirectory.appendingPathComponent("fold-\(getpid())")
+try? FileManager.default.createDirectory(at: fdir.appendingPathComponent("de"), withIntermediateDirectories: true)
+try? "{\"name\": \"de\"}".write(to: fdir.appendingPathComponent("de/meta.json"), atomically: true, encoding: .utf8)
+try? "<html><div class=\"v\" data-v=\"de\">a</div></html>".write(to: fdir.appendingPathComponent("de/de.html"), atomically: true, encoding: .utf8)
+let fm2 = Model(); fm2.kind = .file; fm2.files = [fdir.appendingPathComponent("de")]
+let fm3 = Model(); fm3.kind = .file; fm3.files = [fdir]
+let folderOK = fm2.files == [fdir.appendingPathComponent("de/de.html")] && fm2.readingFile?.source == "de" && fm2.startBlocker == nil
+  && fm3.startBlocker != nil && !fm3.canStart
+try? FileManager.default.trashItem(at: fdir, resultingItemURL: nil)
+let hand = drag && hotkeyOK && folderOK ? "handtest" : "no-handtest \(drag) \(hotkeyOK) \(folderOK) \(dfb) \(hk[1].others)"
+print(auto, src(), ui, Store().skippedComponents.contains("node") ? "skip" : "no-skip", defaults, kept ? "keep" : "no-keep", notified ? "notify" : "no-notify", migrated ? "migrate" : "no-migrate", api, hotkey, sourceOnly, sizing, chain, handoff, shortcuts, autoOK, langs, recent, round1, rebuildOK, hand)
 exit(0)

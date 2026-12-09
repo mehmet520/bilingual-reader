@@ -62,13 +62,46 @@ final class SelectionHotKey: ObservableObject {
       DispatchQueue.main.async { SelectionHotKey.shared.pressed() }
       return noErr
     }, 1, &spec, nil, &handler)
-    let r = RegisterEventHotKey(UInt32(kVK_ANSI_T), UInt32(controlKey | optionKey | shiftKey),
-                                EventHotKeyID(signature: OSType(0x4252_5254), id: 1), GetApplicationEventTarget(), 0, &ref)
-    if r != noErr { note = L("⌃ ⌥ ⇧ T is already used by another app; the option can't work until that app gives it up.") }
+    let r = register(Store.shared.hotkeyKey)
+    if r != noErr { note = LF("%@ is already used by another app; the option can't work until that app gives it up or you choose another key (Components > Shortcuts > Change…).", ShortcutState.symbols(Store.shared.hotkeyKey)) }
     setServicesKey(on: false)
     statusIcon(true)
     login(true)
     SelectionHotKey.log.notice("hotkey on: register=\(r, privacy: .public)")
+  }
+
+  /// "^~$t" -> the Carbon key code and modifiers (letters and digits)
+  static func carbon(_ key: String) -> (code: UInt32, mods: UInt32)? {
+    let codes: [Character: Int] = ["a": kVK_ANSI_A, "b": kVK_ANSI_B, "c": kVK_ANSI_C, "d": kVK_ANSI_D, "e": kVK_ANSI_E, "f": kVK_ANSI_F,
+      "g": kVK_ANSI_G, "h": kVK_ANSI_H, "i": kVK_ANSI_I, "j": kVK_ANSI_J, "k": kVK_ANSI_K, "l": kVK_ANSI_L, "m": kVK_ANSI_M, "n": kVK_ANSI_N,
+      "o": kVK_ANSI_O, "p": kVK_ANSI_P, "q": kVK_ANSI_Q, "r": kVK_ANSI_R, "s": kVK_ANSI_S, "t": kVK_ANSI_T, "u": kVK_ANSI_U, "v": kVK_ANSI_V,
+      "w": kVK_ANSI_W, "x": kVK_ANSI_X, "y": kVK_ANSI_Y, "z": kVK_ANSI_Z, "0": kVK_ANSI_0, "1": kVK_ANSI_1, "2": kVK_ANSI_2, "3": kVK_ANSI_3,
+      "4": kVK_ANSI_4, "5": kVK_ANSI_5, "6": kVK_ANSI_6, "7": kVK_ANSI_7, "8": kVK_ANSI_8, "9": kVK_ANSI_9]
+    guard let ch = key.last, let code = codes[Character(ch.lowercased())] else { return nil }
+    let m = key.dropLast()
+    let mods = (m.contains("^") ? controlKey : 0) | (m.contains("~") ? optionKey : 0) | (m.contains("$") ? shiftKey : 0) | (m.contains("@") ? cmdKey : 0)
+    return (UInt32(code), UInt32(mods))
+  }
+
+  private func register(_ key: String) -> OSStatus {
+    guard let c = SelectionHotKey.carbon(key) else { return OSStatus(paramErr) }
+    return RegisterEventHotKey(c.code, c.mods, EventHotKeyID(signature: OSType(0x4252_5254), id: 1), GetApplicationEventTarget(), 0, &ref)
+  }
+
+  /// Change… on the ⌃⌥⇧T row in "every app" mode: the new key is registered at once; if another app holds it the old key
+  /// stays and the reason comes back
+  func change(to key: String) -> String? {
+    guard on else { Store.shared.hotkeyKey = key; Store.shared.save(); return nil }
+    let old = Store.shared.hotkeyKey
+    if let r = ref { UnregisterEventHotKey(r) }; ref = nil
+    if register(key) != noErr {
+      _ = register(old)
+      return LF("%@ is already used by another app; the shortcut stays %@.", ShortcutState.symbols(key), ShortcutState.symbols(old))
+    }
+    Store.shared.hotkeyKey = key; Store.shared.save(); note = ""
+    menuTitle()
+    SelectionHotKey.log.notice("hotkey changed to \(key, privacy: .public)")
+    return nil
   }
 
   func disable() {
@@ -116,13 +149,14 @@ final class SelectionHotKey: ObservableObject {
     img?.isTemplate = true; img?.size = NSSize(width: 18, height: 18); img?.accessibilityDescription = "Bilingual Reader"
     i.button?.image = img; i.button?.imagePosition = .imageLeading
     let m = NSMenu()
-    m.addItem(withTitle: L("Make Reading File from Selected Text (⌃ ⌥ ⇧ T)"), action: #selector(menuPress), keyEquivalent: "").target = self
+    let press = m.addItem(withTitle: "", action: #selector(menuPress), keyEquivalent: ""); press.target = self; press.tag = 9
     m.addItem(withTitle: L("Open Bilingual Reader"), action: #selector(menuOpen), keyEquivalent: "").target = self
     m.addItem(.separator())
     m.addItem(withTitle: L("Quit Bilingual Reader"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
     i.menu = m
     i.isVisible = true
     item = i
+    menuTitle()
     if !observing { observing = true; JobQueue.shared.observe { [weak self] in self?.showJobs() } }
     showJobs()
     // where macOS put it (a crowded menu bar hides items behind the notch; System Settings > Menu Bar can hide it)
@@ -148,6 +182,10 @@ final class SelectionHotKey: ObservableObject {
     if !busy.isEmpty { let s = NSMenuItem.separator(); s.tag = 7; m.insertItem(s, at: busy.count) }
   }
   @objc private func menuJobs() { JobPanel.shared.show() }
+  /// The menu's first command names the current key
+  private func menuTitle() {
+    item?.menu?.item(withTag: 9)?.title = LF("Make Reading File from Selected Text (%@)", ShortcutState.symbols(Store.shared.hotkeyKey))
+  }
   @objc private func menuPress() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self.pressed() } }   // the menu closes first
   @objc private func menuOpen() { NSApp.setActivationPolicy(.regular); ServiceProvider.openWindow() }
 

@@ -12,20 +12,19 @@ import array, asyncio, base64, datetime, hashlib, json, os, pathlib, re, shutil,
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = pathlib.Path(__file__).resolve().parent
-LOCALE = {"en": "en_GB", "de": "de_DE", "tr": "tr_TR", "es": "es_ES", "nl": "nl_NL", "ar": "ar_SA"}  # the same as LOCALE in the page
+LANG_TABLE = json.loads((HERE / "languages.json").read_text(encoding="utf-8"))   # the same table as the page
+LOCALE = {x["code"]: x["locale"].replace("-", "_") for x in LANG_TABLE}
 sys.path.insert(0, str(HERE))
 from reader_messages import lang_name, msg  # noqa: E402
 from reader_page import NOVELTY  # noqa: E402  novelty voices; shared with the page's voice list
 # Microsoft neural male voices (edge-tts --list-voices); the Multilingual voices guess the language from the sentence, so
 # single-language ones were chosen (German Florian/Killian or English en-GB-RyanNeural can be chosen with --voice)
-EDGE_VOICE = {"en": "en-US-AndrewNeural", "de": "de-DE-ChristophNeural", "tr": "tr-TR-AhmetNeural", "es": "es-ES-AlvaroNeural",
-              "nl": "nl-NL-MaartenNeural", "ar": "ar-SA-HamedNeural"}
+EDGE_VOICE = {x["code"]: x["voices"][0] for x in LANG_TABLE}
 # Last resort (when macOS has no high-quality voice either): the language's second neural voice. Measured: tr-TR-AhmetNeural
 # returned NoAudioReceived on every request while EmelNeural worked; a service-side fault, maybe temporary. Measured again the
 # same evening: 0 of 15 requests (1 of 2 one by one); Turkish recording stays with Cem (Enhanced).
 # A female voice in English too (en-GB-RyanNeural, male, before).
-EDGE_ALT = {"en": "en-US-AriaNeural", "de": "de-DE-KatjaNeural", "tr": "tr-TR-EmelNeural", "es": "es-ES-ElviraNeural",
-            "nl": "nl-NL-FennaNeural", "ar": "ar-SA-ZariyahNeural"}
+EDGE_ALT = {x["code"]: x["voices"][1] for x in LANG_TABLE}
 EDGE_LIB = pathlib.Path.home() / "Library/Caches/bilingual-reader/pylib"  # edge-tts is installed here (pip --target)
 # male macOS voices (by name; `say` gives no gender)
 MALE = {"Cem", "Yannick", "Evan", "Jamie", "Daniel", "Xander", "Alex", "Aaron", "Arthur", "Oliver", "Tom", "Nathan", "Jorge",

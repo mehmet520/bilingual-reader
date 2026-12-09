@@ -18,11 +18,9 @@ import app_paths  # noqa: E402
 sys.path.insert(0, app_paths.READER)
 import reader_audio as ra  # noqa: E402
 
-LANGS = ("de", "tr", "en", "es", "nl", "ar")
+LANGS = tuple(x["code"] for x in app_paths.languages())
 CACHE = os.path.join(HOME, "Library/Caches", app_paths.APP_ID, "microsoft_voices.json")
-SAMPLE = {"de": "Guten Tag. So klingt diese Stimme beim Vorlesen.", "tr": "Merhaba. Bu ses okuma dosyasını böyle okur.",
-          "en": "Hello. This is how this voice reads your text.", "es": "Hola. Así suena esta voz al leer el texto.",
-          "nl": "Hallo. Zo klinkt deze stem bij het voorlezen.", "ar": "مرحبا. هكذا يبدو هذا الصوت عند القراءة."}
+SAMPLE = {x["code"]: x["sample"] for x in app_paths.languages()}
 
 
 def quality(name):

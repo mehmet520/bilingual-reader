@@ -17,10 +17,11 @@ Engines may return wrong or missing items; the caller (translate_doc.py) validat
   apple   on-device Apple Translation through bin/apple-text (language packs must be installed).
   mock    deterministic fake for tests; faults are injected with OKUMA_MOCK_FAULT (drop, merge, badjson, same, fail).
 """
-import json, os, queue, re, shlex, shutil, subprocess, tempfile, threading, time, urllib.error, urllib.request
+import json, os, queue, re, shlex, shutil, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-LANG_NAME = {"de": "German", "tr": "Turkish", "en": "English", "es": "Spanish", "nl": "Dutch", "ar": "Arabic"}
+import app_paths  # noqa: E402
+LANG_NAME = {x["code"]: x["name"]["en"] for x in app_paths.languages()}
 PROMPT_VERSION = 1
 
 
@@ -100,11 +101,47 @@ def load_presets():
 
 PRESETS = load_presets()
 GROQ_LEGACY = "Dosya-Adlandirma-Groq"     # an older install kept the Groq key here; still read
+# Keys another tool of the user (File Namer) already keeps: read when the app's own entry is missing, then copied once into
+# the app's entry, so deleting the other tool's entry later does not break this app
+NOTIFY = None                              # make_reader sets it to its event writer: the window shows a wait
+LEGACY = {"groq": GROQ_LEGACY, "gemini": "Dosya-Adlandirma-Gemini"}
+
+
+def keychain_read(service):
+    """The key of a Keychain entry, "" if there is none. 10 s at most: a Keychain that waits for a dialog is an error."""
+    try:
+        r = subprocess.run(["/usr/bin/security", "find-generic-password", "-s", service, "-w"], capture_output=True,
+                           text=True, timeout=10)
+    except subprocess.TimeoutExpired:
+        raise EngineError(f"the Keychain did not answer in 10 s (entry {service})", "keychain")
+    return r.stdout.strip()
+
+
+def keychain_write(service, key):
+    """Adds or updates a generic password; the key goes through security's stdin (-i), never into a command line."""
+    if not re.fullmatch(r"[\x21-\x7e]+", key) or '"' in key or "\\" in key:
+        return False
+    cmd = 'add-generic-password -U -s "%s" -a "%s" -w "%s"\n' % (service, os.environ.get("USER", "user"), key)
+    r = subprocess.run(["/usr/bin/security", "-i"], input=cmd, capture_output=True, text=True)
+    return r.returncode == 0
 
 
 def key_service(preset):
     """Keychain service of a provider's key: one per provider (Groq keeps the name it always had)."""
     return "bilingual-reader-" + preset
+
+
+def provider_message(body):
+    """The provider's own error text from an error body ({"error": {"message"}}, Google: a list of them), else the body"""
+    try:
+        d = json.loads(body)
+        d = d[0] if isinstance(d, list) and d else d
+        m = d.get("error", {}).get("message") if isinstance(d, dict) and isinstance(d.get("error"), dict) else None
+        if not m and isinstance(d, dict):
+            m = d.get("message") or (d.get("error") if isinstance(d.get("error"), str) else None)
+    except (ValueError, AttributeError):
+        m = None
+    return " ".join(str(m or body).split())[:300]
 
 
 class OpenAICompatible:
@@ -122,39 +159,52 @@ class OpenAICompatible:
         self.label = p["name"]
         self.url = (base_url or os.environ.get("OKUMA_API_URL") or p["url"]).rstrip("/")
         env_model = os.environ.get("OKUMA_GROQ_MODEL") if self.preset == "groq" else None
-        self.model = model or os.environ.get("OKUMA_API_MODEL") or env_model or p["model"]
+        self.model = model or os.environ.get("OKUMA_API_MODEL") or env_model or ("auto" if p.get("candidates") else p["model"])
+        # Auto (presets with a candidate list): the model is chosen at the first request (auto_models: a short probe, or
+        # the answer remembered for a day); when it fails (404, 503, timeout) the next one that answered takes over
+        self.auto = self.model == "auto"
+        self.cache_model = self.model           # the translation cache keeps "auto" as the model of an Auto job
+        self.chain = []                         # Auto: the models that answered, fastest first
+        self.probe_seconds = {}
         self.services = [keychain_service or (os.environ.get("OKUMA_GROQ_KEYCHAIN") if self.preset == "groq" else None)
-                         or key_service(self.preset)] + ([GROQ_LEGACY] if self.preset == "groq" else [])
+                         or key_service(self.preset)] + ([LEGACY[self.preset]] if self.preset in LEGACY else [])
         self.service = self.services[0]
         self.timeout = timeout
         self.format = p.get("format", "none")
         self._key = None
+        self.deadline = None                    # Test: the whole request must end by then (time.monotonic())
+        self.no_wait = False                    # Test: a limit (429) is reported at once, not waited out
         # cache key: a custom or local server is told apart by its address (two Ollama models of one name on two hosts)
         self.cache_name = self.name + ("@" + self.url.lower() if self.preset in ("custom", "ollama", "lmstudio") else "")
 
     def key(self):
         if self._key is None:
             self._key = os.environ.get("OKUMA_API_KEY", "")
-            for service in ([] if self._key else self.services):
-                r = subprocess.run(["/usr/bin/security", "find-generic-password", "-s", service, "-w"],
-                                   capture_output=True, text=True)
-                self._key = r.stdout.strip()
+            for i, service in enumerate([] if self._key else self.services):
+                self._key = keychain_read(service)
                 if self._key:
+                    if i and self.services[0] == key_service(self.preset):   # found in the other tool's entry: copy once
+                        keychain_write(self.services[0], self._key)
                     break
             if not self._key and self.p.get("key"):
                 raise EngineError(f"{self.label} key not found in the Keychain (service {self.service})", "no_key")
         return self._key
 
     def _error(self, code, body):
-        """HTTP error -> EngineError with a code the window can explain."""
-        low = body.lower()
+        """HTTP error -> EngineError with a code the window can explain; the text quotes the provider's own message.
+        no_model only when that message is about the model (a 404 may also mean a retired model or a wrong path)."""
+        msg = provider_message(body)
+        said = f" (HTTP {code}): {msg}" if msg else f" (HTTP {code})"
+        low = msg.lower()
         if code in (401, 403):
-            return EngineError(f"{self.label} refused the key (HTTP {code})", "wrong_key")
-        if code == 404 or (code == 400 and "model" in low and re.search(r"not found|does not exist|not exist|invalid model|unknown model|model_not_found", low)):
-            return EngineError(f"{self.label}: no model named {self.model or '(empty)'} (HTTP {code})", "no_model")
+            return EngineError(f"{self.label} refused the key{said}", "wrong_key")
+        if code in (400, 404) and "model" in low and re.search(r"not found|does not exist|not exist|invalid model|unknown model|model_not_found|no longer available|not supported", low):
+            return EngineError(f"{self.label}: model {self.model or '(empty)'} can't be used{said}", "no_model")
         if code == 429:
-            return EngineError(f"{self.label} limit reached (HTTP 429)", "limit")
-        return EngineError(f"{self.label} HTTP {code}: {body[:160]}", "http")
+            return EngineError(f"{self.label} limit reached{said}", "limit")
+        if code == 503:
+            return EngineError(f"{self.label} is busy{said}", "unavailable")
+        return EngineError(f"{self.label}{said}", "http")
 
     def chat(self, messages, schema=None):
         """One chat completion -> the reply text. 429: waits as long as the server says (up to 3 times). A server that
@@ -163,6 +213,8 @@ class OpenAICompatible:
             raise EngineError("No base URL for the OpenAI-compatible engine", "no_url")
         if not self.model:
             raise EngineError(f"No model chosen for {self.label}", "no_model")
+        if self.auto and self.model == "auto":
+            self.auto_models()
         body = {"model": self.model, "messages": messages, **self.p.get("extra", {})}
         if schema and self.format == "schema":
             body["response_format"] = {"type": "json_schema", "json_schema": {"name": "translation", "strict": True, "schema": schema}}
@@ -172,33 +224,147 @@ class OpenAICompatible:
         headers = {"Content-Type": "application/json", "User-Agent": "bilingual-reader/1.0"}
         if self.key():
             headers["Authorization"] = f"Bearer {self.key()}"
-        for attempt in range(5):
+        waits = 0
+        for attempt in range(12):
             req = urllib.request.Request(self.url + "/chat/completions", data=json.dumps(body).encode(), headers=headers)
             try:
-                with API_OPENER.open(req, timeout=self.timeout) as f:
+                with API_OPENER.open(req, timeout=self._time_left()) as f:
                     d = json.load(f)
                 return d["choices"][0]["message"]["content"] or ""
             except urllib.error.HTTPError as e:
                 text = e.read().decode("utf-8", "replace")
-                if e.code == 429 and attempt < 3:              # minute limit: wait as long as the server says
-                    time.sleep(min(float(e.headers.get("retry-after") or 10), 60))
+                if e.code == 429 and waits < 3 and not self.no_wait:   # minute limit: wait as long as the server says
+                    waits += 1
+                    s = min(float(e.headers.get("retry-after") or 10), 60)
+                    if NOTIFY:
+                        NOTIFY({"event": "waiting", "engine": self.label, "seconds": s, "reason": "limit"})
+                    time.sleep(s)
                     continue
                 if e.code == 400 and "response_format" in body and re.search(r"response_format|json_schema|json_object", text):
                     body.pop("response_format")
                     continue
-                raise self._error(e.code, text)
+                err = self._error(e.code, text)
             except urllib.error.URLError as e:
                 refused = isinstance(e.reason, ConnectionRefusedError) or "refused" in str(e.reason).lower()
                 if refused:
                     raise EngineError(f"{self.label}: no server at {self.url} (is it running?)", "not_running")
-                if isinstance(e.reason, TimeoutError):
-                    raise EngineError(f"{self.label} did not answer in time", "timeout")
-                raise EngineError(f"{self.label} not reachable ({e.reason})", "network")
+                if not isinstance(e.reason, TimeoutError):
+                    raise EngineError(f"{self.label} not reachable ({e.reason})", "network")
+                err = EngineError(f"{self.label} did not answer in time", "timeout")
             except TimeoutError:                           # a read timeout comes unwrapped, not as URLError (measured)
-                raise EngineError(f"{self.label} did not answer in time", "timeout")
+                err = EngineError(f"{self.label} did not answer in time", "timeout")
             except (KeyError, IndexError, ValueError) as e:
                 raise EngineError(f"{self.label}: unexpected answer ({e})", "http")
+            # Auto: a model that is gone, busy (503) or too slow hands the request to the next one that answered
+            if self.auto and err.code in ("no_model", "unavailable", "timeout") and self._next_model():
+                body["model"] = self.model
+                continue
+            raise err
         raise EngineError(f"{self.label} limit reached", "limit")
+
+    # Auto model ------------------------------------------------------------------------------------------------------
+    def candidates(self, ids):
+        """The short list to probe: per rule of the preset ("candidates", regexes in order of preference) its 3 newest
+        numbered models; at most 6. Gemini, measured 08.12.2026: of 3.8/3.7/3.6-flash, flash-latest and 3.5/2.5-flash-lite,
+        3.6-flash and 3.5-flash-lite answered (21 s, 19 s); the others were busy (503), silent for 30 s or retired (404)."""
+        num = lambda i: [int(x) for x in re.findall(r"\d+", i)]
+        out = []
+        for rx in self.p.get("candidates", []):
+            for m in sorted((i for i in ids if re.search(rx, i) and i not in out), key=num, reverse=True)[:3]:
+                out.append(m)
+        return out[:6]
+
+    def probe(self, models, limit=30, wait_all=False):
+        """One short translation to each model at once (at most `limit` s each); returns when the first one answers
+        correctly (wait_all: when all have ended). self.chain fills with the models that answered, fastest first;
+        later ones are added as they answer and the remembered list is written again."""
+        lock, first, ended = threading.Lock(), threading.Event(), []
+        msg = [{"role": "user", "content": "Translate into Turkish. Answer with the translation only: Guten Morgen."}]
+
+        def one(m):
+            e = OpenAICompatible(self.preset, base_url=self.url, model=m, timeout=limit)
+            e._key = self.key(); e.deadline = time.monotonic() + limit; e.no_wait = True
+            t0 = time.monotonic()
+            try:
+                ok = bool(re.search(r"\w", e.chat(msg)))
+            except EngineError:
+                ok = False
+            with lock:
+                if ok:
+                    self.chain.append(m); self.probe_seconds[m] = round(time.monotonic() - t0, 1)
+                    auto_remember(self, self.chain)
+                    first.set()
+                ended.append(m)
+                if len(ended) == len(models):
+                    first.set()
+        self.chain = []; self.probe_t = time.time()
+        threads = [threading.Thread(target=one, args=(m,), daemon=True) for m in models]
+        for th in threads:
+            th.start()
+        if wait_all:
+            for th in threads:
+                th.join(limit + 1)
+        else:
+            first.wait(limit + 1)
+        with lock:
+            return list(self.chain)
+
+    def auto_models(self, fresh=False, wait_all=False):
+        """Auto: the remembered models (a day old at most) or a probe of the candidates; the first becomes self.model"""
+        chain = [] if fresh else auto_recall(self)
+        if not chain:
+            cands = self.candidates(self.models())
+            if not cands:
+                raise EngineError(f"{self.label}: no model to try in its list", "no_model")
+            chain = self.probe(cands, wait_all=wait_all)
+            if not chain:
+                raise EngineError(f"{self.label}: none of {', '.join(cands)} answered in 30 s", "timeout")
+        self.chain = list(chain)
+        self.model = self.chain[0]
+        return self.chain
+
+    def _next_model(self):
+        """Auto: drops the failing model (also from the remembered list) and takes the next one that answered"""
+        if self.model in self.chain:
+            self.chain.remove(self.model)
+            auto_remember(self, self.chain)
+        if not self.chain:
+            return False
+        self.model = self.chain[0]
+        return True
+
+    @property
+    def report_name(self):
+        """The name in the job's report: with Auto the model that translated ("gemini:gemini-3.6-flash")"""
+        return f"{self.preset}:{self.model}" if self.auto else self.name
+
+    def _time_left(self):
+        """The socket timeout of the next request: the engine's timeout, or what is left until the deadline"""
+        if self.deadline is None:
+            return self.timeout
+        left = self.deadline - time.monotonic()
+        if left <= 0.5:
+            raise EngineError(f"{self.label} did not answer in time", "timeout")
+        return min(self.timeout, left)
+
+    def models(self):
+        """The model names the server offers: GET {base}/models (OpenAI's list format). Gemini's OpenAI-compatible endpoint
+        names them "models/gemini-…"; the prefix is dropped (the chat request takes the plain name)."""
+        if not self.url:
+            raise EngineError("No base URL for the OpenAI-compatible engine", "no_url")
+        headers = {"User-Agent": "bilingual-reader/1.0"}
+        if self.key():
+            headers["Authorization"] = f"Bearer {self.key()}"
+        try:
+            with API_OPENER.open(urllib.request.Request(self.url + "/models", headers=headers), timeout=min(30, self._time_left())) as f:
+                d = json.load(f)
+        except urllib.error.HTTPError as e:
+            raise self._error(e.code, e.read().decode("utf-8", "replace"))
+        except (urllib.error.URLError, TimeoutError) as e:
+            raise EngineError(f"{self.label}: no model list ({getattr(e, 'reason', e)})", "network")
+        except ValueError as e:
+            raise EngineError(f"{self.label}: unexpected model list ({e})", "http")
+        return sorted({re.sub(r"^models/", "", m["id"]) for m in d.get("data", []) if isinstance(m, dict) and m.get("id")})
 
     @engine_errors
     def translate(self, src, tgt, items, before=(), after=()):
@@ -568,29 +734,112 @@ class Mock:
         pass
 
 
+def api_config(preset):
+    """The URL and model the window set for one API provider (OKUMA_API_CONFIG: {"groq": {"url", "model"}, ...}); {} if none"""
+    try:
+        return json.loads(os.environ.get("OKUMA_API_CONFIG") or "{}").get(preset, {})
+    except ValueError:
+        return {}
+
+
 def make(name, **kw):
+    """An engine by name: "api:<provider>" is that provider of the OpenAI-compatible engine (several can be in one chain:
+    Groq, then Gemini …); "openai" is the provider of OKUMA_API_PRESET (the older single slot)"""
+    if name.startswith("api:"):
+        c = api_config(name[4:])
+        return OpenAICompatible(name[4:], base_url=c.get("url") or None, model=c.get("model") or None, **kw)
     return {"groq": Groq, "openai": OpenAICompatible, "claude": Claude, "codex": Codex, "apple": Apple, "mock": Mock}[name](**kw)
 
 
-def test_api(preset=None, url=None, model=None):
-    """The Settings Test button: one tiny request. -> {"state": ok | wrong_key | no_model | not_running | no_key | ..., "detail"}"""
+AUTO_DAY = 86400
+
+
+def _auto_file():
+    return os.environ.get("OKUMA_AUTO_CACHE") or os.path.join(os.path.expanduser("~"), "Library", "Caches",
+                                                              "io.github.mehmet520.bilingual-reader", "auto-models.json")
+
+
+def _auto_key(e):
+    return e.preset + "|" + e.url
+
+
+def auto_recall(e):
+    """The models that answered the last probe, if it is less than a day old"""
     try:
-        e = OpenAICompatible(preset, base_url=url, model=model, timeout=30)
-        reply = e.chat([{"role": "user", "content": "Reply with the single word OK."}])
-        return {"state": "ok", "detail": reply.strip()[:60]}
+        d = json.load(open(_auto_file())).get(_auto_key(e), {})
+    except (OSError, ValueError):
+        return []
+    return d.get("models", []) if time.time() - d.get("t", 0) < AUTO_DAY else []
+
+
+def auto_remember(e, chain):
+    try:
+        f = _auto_file()
+        os.makedirs(os.path.dirname(f), exist_ok=True)
+        try:
+            d = json.load(open(f))
+        except (OSError, ValueError):
+            d = {}
+        d[_auto_key(e)] = {"t": getattr(e, "probe_t", None) or d.get(_auto_key(e), {}).get("t", time.time()), "models": list(chain)}
+        with open(f + ".tmp", "w") as out:
+            json.dump(d, out)
+        os.replace(f + ".tmp", f)
+    except OSError:
+        pass
+
+
+def list_models(preset=None, url=None):
+    """The Settings model picker and the Terminal check: {"state": "ok", "models": [...]} or {"state": code, "detail"}"""
+    try:
+        return {"state": "ok", "models": OpenAICompatible(preset, base_url=url, timeout=30).models()}
     except EngineError as e:
         return {"state": e.code, "detail": str(e)}
 
 
+def test_api(preset=None, url=None, model=None, limit=30):
+    """The Settings Test button: one tiny request, at most `limit` seconds in all; a limit (429) is reported, not waited out.
+    -> {"state": ok | wrong_key | no_model | not_running | no_key | timeout | limit | ..., "detail": the provider's message}"""
+    out = {}
+
+    def run():
+        try:
+            e = OpenAICompatible(preset, base_url=url, model=model, timeout=limit)
+            if e.auto:                                  # Auto: a fresh probe; which answered and how fast
+                e.no_wait = True
+                chain = e.auto_models(fresh=True, wait_all=True)
+                out.update({"state": "ok", "model": chain[0], "models": chain,
+                            "detail": ", ".join(f"{m} {e.probe_seconds.get(m, 0)} s" for m in chain)})
+                return
+            e.deadline = time.monotonic() + limit - 2; e.no_wait = True
+            reply = e.chat([{"role": "user", "content": "Reply with the single word OK."}])
+            out.update({"state": "ok", "detail": reply.strip()[:60], "model": e.model})
+        except EngineError as x:
+            out.update({"state": x.code, "detail": str(x)})
+            if x.code == "no_model" and e.deadline - time.monotonic() > 3:   # say which ones exist
+                try:
+                    ms = e.models()
+                except EngineError:
+                    ms = []
+                if ms:
+                    out.update({"detail": str(x) + "; available: " + ", ".join(ms[:15]), "models": ms})
+    t = threading.Thread(target=run, daemon=True)
+    t.start(); t.join(limit)
+    return dict(out) if out else {"state": "timeout", "detail": f"no answer in {limit} s"}
+
+
 def main(argv):
     """translate_engines.py status claude|codex [--host H]      -> JSON {"state", "detail"} (no model call)
-       translate_engines.py test openai [--preset P] [--url U] [--model M]   -> JSON {"state", "detail"} (one tiny request)"""
+       translate_engines.py test openai [--preset P] [--url U] [--model M]   -> JSON {"state", "detail"} (one tiny request)
+       translate_engines.py models openai [--preset P] [--url U]   -> JSON {"state": "ok", "models": [...]} (no key printed)"""
     opts = {argv[i][2:]: argv[i + 1] for i in range(2, len(argv) - 1, 2) if argv[i].startswith("--")}
     if len(argv) >= 2 and argv[0] == "status" and argv[1] in CLI_STATUS:
         print(json.dumps(status(argv[1], opts.get("host", ""))))
         return 0
     if len(argv) >= 2 and argv[0] == "test" and argv[1] in ("openai", "groq"):
         print(json.dumps(test_api(opts.get("preset") or (argv[1] if argv[1] == "groq" else None), opts.get("url"), opts.get("model")), ensure_ascii=False))
+        return 0
+    if len(argv) >= 2 and argv[0] == "models" and argv[1] in ("openai", "groq"):
+        print(json.dumps(list_models(opts.get("preset") or (argv[1] if argv[1] == "groq" else None), opts.get("url")), ensure_ascii=False))
         return 0
     print(main.__doc__)
     return 2

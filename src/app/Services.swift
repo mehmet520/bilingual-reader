@@ -91,9 +91,39 @@ final class ServiceProvider: NSObject {
   /// job at a time, the others wait in line; the same source again marks its row), then the worker starts.
   static func runWithoutWindow(_ m: Model) {
     if Date().timeIntervalSince(launchedAt) < 5 { startedForService = true; NSApp.windows.forEach { $0.orderOut(nil) } }
-    JobQueue.shared.add(label: JobPanel.label(m), command: { m.command().map { (python: $0.0, arguments: $0.1, targets: m.targets) } })
+    JobQueue.shared.add(label: JobPanel.label(m), key: JobPanel.identity(m), command: { m.command().map { (python: $0.0, arguments: $0.1, targets: m.targets) } })
     JobPanel.shared.show()
     JobQueue.shared.pump()
+  }
+
+  /// A job run from the command line (make_reader.py: ~/.local/bin, agents) ended: it ends like a job of the app, a Ready
+  /// or Failed row in the job list with Open, Show in Finder or Open Log; nothing opens by itself. d: base64url JSON
+  /// {"results": [{source, html, folder}], "errors": [{source, detail}]}
+  static func showFinished(_ url: URL) {
+    guard let d = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "d" })?.value,
+          let w = finishedWorker(d) else { return }
+    if Date().timeIntervalSince(launchedAt) < 5 { startedForService = true; NSApp.windows.forEach { $0.orderOut(nil) } }
+    let names = (w.results.map { ($0.source as NSString).lastPathComponent } + w.fileErrors.map { ($0.source as NSString).lastPathComponent })
+    JobQueue.shared.addFinished(label: names.joined(separator: ", "), worker: w)
+    log.notice("command-line job handed over: \(w.results.count) ready, \(w.fileErrors.count) failed")
+    JobPanel.shared.show()
+  }
+
+  /// The handed-over result as a finished Worker (the row reads the same fields as for the app's own jobs)
+  static func finishedWorker(_ b64: String) -> Worker? {
+    var s = b64.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+    while s.count % 4 != 0 { s += "=" }
+    guard let data = Data(base64Encoded: s), let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
+    let w = Worker()
+    w.results = (o["results"] as? [[String: String]] ?? []).compactMap { r in
+      r["html"].map { FileResult(html: $0, folder: r["folder"] ?? ($0 as NSString).deletingLastPathComponent, source: r["source"] ?? $0,
+                                 langs: (r["langs"] ?? "").split(separator: ",").map(String.init)) } }
+    w.fileErrors = (o["errors"] as? [[String: String]] ?? []).map { FileError(source: $0["source"] ?? "", detail: $0["detail"] ?? "") }
+    guard !w.results.isEmpty || !w.fileErrors.isEmpty else { return nil }
+    w.resultHTML = w.results.first?.html ?? ""; w.resultFolder = w.results.first?.folder ?? ""
+    w.error = w.fileErrors.first?.detail ?? ""
+    w.phase = w.results.isEmpty ? .failed : .done
+    return w
   }
 
   /// The panel was closed and nothing runs: an app started only for this job quits again

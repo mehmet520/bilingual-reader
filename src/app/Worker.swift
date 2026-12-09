@@ -2,13 +2,17 @@
 import AppKit
 
 struct LangProgress: Identifiable { let id: String; var done = 0; var total = 0; var engine = "" }
-struct FileResult: Identifiable { let id = UUID(); let html: String; let folder: String }
+struct FileResult: Identifiable { let id = UUID(); let html: String; let folder: String; var source = ""; var langs: [String] = []; var report: [String: Any] = [:] }
 struct FileError: Identifiable { let id = UUID(); let source: String; let detail: String }
 
 enum Phase: Equatable { case idle, running, done, failed, stopped }
 
 final class Worker: ObservableObject {
   @Published var phase: Phase = .idle
+  @Published var stopping = false               // Stop was pressed; the process has not ended yet
+  @Published var startedAt = Date()             // the progress shows the time since
+  @Published var waiting = ""                   // why the job waits (a provider's limit), until the next progress
+  @Published var source = ""                    // the job's source, for the progress title
   @Published var stage = ""                     // the window's steps: split | translate | check | page (read, language -> split; audio -> page)
   @Published var step = ""                      // the worker's own stage: read | language | split | translate | check | audio | page
   @Published var steps: [String] = []           // the stages in the order they came (the panel lists them)
@@ -37,7 +41,7 @@ final class Worker: ObservableObject {
 
   func start(python: String, arguments: [String], targets: [String]) {
     phase = .running; stage = ""; step = ""; steps = []; missing = []; results = []; fileErrors = []
-    ended = false; stopRequested = false; finished = nil; seconds = 0; runID = UUID(); let id = runID; punctDone = 0; punctTotal = 0; punctSkipped = false; warnings = []; error = ""; resultHTML = ""; resultFolder = ""; report = [:]
+    ended = false; stopRequested = false; stopping = false; waiting = ""; startedAt = Date(); finished = nil; seconds = 0; runID = UUID(); let id = runID; punctDone = 0; punctTotal = 0; punctSkipped = false; warnings = []; error = ""; resultHTML = ""; resultFolder = ""; report = [:]
     langOrder = targets; langs = Dictionary(uniqueKeysWithValues: targets.map { ($0, LangProgress(id: $0)) })
     buffer = Data()
     let p = Process()
@@ -79,7 +83,7 @@ final class Worker: ObservableObject {
   /// reading file was made (the "finished" event or the files themselves; failed sources are listed); else failed.
   private func finish(exitCode: Int32) {
     guard !ended else { return }
-    ended = true
+    ended = true; stopping = false; waiting = ""
     if stopRequested { phase = .stopped }
     else if !results.isEmpty && (finished?.ok ?? results.count) > 0 {
       phase = .done
@@ -101,13 +105,28 @@ final class Worker: ObservableObject {
     return h
   }
 
+  /// Two reports of the same job (one per file): the engine counts and untranslated sentences add up per language
+  static func merge(_ a: [String: Any], _ b: [String: Any]) -> [String: Any] {
+    var langs = a["langs"] as? [String: Any] ?? [:]
+    for (l, v) in b["langs"] as? [String: Any] ?? [:] {
+      let x = langs[l] as? [String: Any] ?? [:], y = v as? [String: Any] ?? [:]
+      var eng = x["engines"] as? [String: Int] ?? [:]
+      for (k, n) in y["engines"] as? [String: Int] ?? [:] { eng[k, default: 0] += n }
+      langs[l] = ["engines": eng, "untranslated": (x["untranslated"] as? Int ?? 0) + (y["untranslated"] as? Int ?? 0)]
+    }
+    var out = a; out["langs"] = langs
+    return out
+  }
+  /// Sentences that stayed in the source language, over every target language
+  var untranslated: Int { (report["langs"] as? [String: Any] ?? [:]).values.reduce(0) { $0 + (($1 as? [String: Any])?["untranslated"] as? Int ?? 0) } }
+
   /// Stops the whole process group (worker, claude/ssh, build_reader). The worker removes its temporary files.
   func stop() {
     guard let p = proc, p.isRunning else { return }
     stopRequested = true
     kill(-p.processIdentifier, SIGTERM)
     p.terminate()
-    phase = .stopped                              // onFinish follows when the process has ended
+    stopping = true                               // phase becomes .stopped in finish(), when the process has ended
   }
 
   private func consume(_ d: Data) {
@@ -122,7 +141,10 @@ final class Worker: ObservableObject {
 
   private func handle(_ e: [String: Any]) {
     switch e["event"] as? String {
+    case "waiting":                               // a provider's limit: the job waits as long as the provider says
+      waiting = LF("%@ limit: waiting %d s", e["engine"] as? String ?? "", Int(e["seconds"] as? Double ?? 0))
     case "progress":
+      waiting = ""
       step = e["stage"] as? String ?? step
       if !step.isEmpty && steps.last != step { steps.append(step) }
       stage = ["read": "split", "language": "split", "audio": "page"][step] ?? step
@@ -146,15 +168,20 @@ final class Worker: ObservableObject {
         let ls = (e["langs"] as? [String] ?? []).map { langName($0) }.joined(separator: ", ")
         warnings.append(LF("No recorded audio for %@; the page reads it with the browser's voice.", ls))
       case "engine_failed":
-        warnings.append(LF("%@: %@ failed (%@); the next engine took over.", lang, e["engine"] as? String ?? "", e["detail"] as? String ?? ""))
+        let next = e["next"] as? String ?? ""
+        warnings.append(next.isEmpty ? LF("%@: %@ failed (%@); no other engine was left.", lang, e["engine"] as? String ?? "", e["detail"] as? String ?? "")
+                                     : LF("%@: %@ failed (%@); %@ took over.", lang, e["engine"] as? String ?? "", e["detail"] as? String ?? "", next))
+      case "engine_slow":
+        warnings.append(LF("%@: %@ was slow; %@ took over the rest.", lang, e["engine"] as? String ?? "", e["next"] as? String ?? ""))
       default:
         warnings.append(e["detail"] as? String ?? "\(e)")
       }
     case "file_done":                             // one source made; the job may go on with the next
       let html = e["html"] as? String ?? "", folder = e["folder"] as? String ?? ""
-      results.append(FileResult(html: html, folder: folder))
+      let r = e["report"] as? [String: Any] ?? [:]
+      results.append(FileResult(html: html, folder: folder, source: e["source"] as? String ?? "", langs: e["langs"] as? [String] ?? [], report: r))
       if resultHTML.isEmpty { resultHTML = html; resultFolder = folder }
-      seconds += e["seconds"] as? Double ?? 0; report = e["report"] as? [String: Any] ?? report
+      seconds += e["seconds"] as? Double ?? 0; report = Worker.merge(report, r)   // every file's engines and untranslated sentences
     case "file_error", "error":
       let d = e["detail"] as? String ?? ""
       fileErrors.append(FileError(source: e["source"] as? String ?? "", detail: d))

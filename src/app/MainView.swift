@@ -41,7 +41,7 @@ struct MainView: View {
   @ObservedObject var m: Model
   @ObservedObject var w: Worker
   @State private var showInfo = false
-  @State private var firstLaunch = false        // the Components sheet, once
+  @State private var firstLaunch = false        // the first-launch sheet (how to start), once
   @Environment(\.openWindow) private var openWindow
 
   /// Runs the job with the current choices (again after a missing component was added or skipped)
@@ -64,10 +64,10 @@ struct MainView: View {
     .frame(minWidth: 620, idealWidth: 720, minHeight: 640, idealHeight: 760)
     .toolbar {
       ToolbarItemGroup(placement: .primaryAction) {
-        Button { showInfo.toggle() } label: { Image(systemName: "info.circle") }
+        Button { showInfo.toggle() } label: { Image(systemName: "info.circle") }.accessibilityLabel(L("About this tool"))
           .help(L("Shows what this tool does and where the text goes"))
           .popover(isPresented: $showInfo, arrowEdge: .bottom) { InfoView() }
-        SettingsLink { Image(systemName: "gearshape") }.help(L("Opens the settings (⌘,)"))
+        SettingsLink { Image(systemName: "gearshape") }.help(L("Opens the settings (⌘,)")).accessibilityLabel(L("Settings"))
       }
     }
     .onAppear {
@@ -79,7 +79,7 @@ struct MainView: View {
       }
     }
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Components.shared.refresh() }
-    .sheet(isPresented: $firstLaunch) { ComponentsSheet { firstLaunch = false } }
+    .sheet(isPresented: $firstLaunch) { FirstLaunchSheet { firstLaunch = false } }
     .background(DropCatcher(
       files: { urls in for u in urls where !m.files.contains(u) { m.files.append(u) }; m.kind = .file },
       text: { s in m.typed = youtubeLink(s) ?? s; m.kind = .text }))
@@ -109,7 +109,7 @@ struct FormView: View {
       Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 14) {
         GridRow {
           Label2(text: L("Source"))
-          Picker("", selection: $m.kind) {
+          Picker(L("Source"), selection: $m.kind) {
             Text(L("File")).tag(SourceKind.file)
             Text(L("Clipboard")).tag(SourceKind.clipboard)
             Text(L("Text")).tag(SourceKind.text)
@@ -121,7 +121,7 @@ struct FormView: View {
         GridRow {
           Label2(text: L("Source language"))
           HStack(spacing: 10) {
-            Picker("", selection: $m.manualLang) {
+            Picker(L("Source language"), selection: $m.manualLang) {
               Text(L("Detect automatically")).tag("auto")
               Divider()
               ForEach(allLangs, id: \.self) { Text(langName($0)).tag($0) }
@@ -136,7 +136,7 @@ struct FormView: View {
           }.leadingCell()
         }
         GridRow {
-          Label2(text: L("Reading file languages"))
+          Label2(text: L("Translate into"))
           HStack(spacing: 8) {
             ForEach(allLangs, id: \.self) { l in LangChip(m: m, code: l) }
           }
@@ -144,9 +144,11 @@ struct FormView: View {
         GridRow {
           Label2(text: L("Translation"))
           VStack(alignment: .leading, spacing: 6) {
-            Picker("", selection: $m.engine) {
-              Text(m.store.preset.name).tag("openai"); Text("Claude").tag("claude"); Text("Codex").tag("codex")
-              Text("Apple").tag("apple")                   // the note under it says the text stays on this Mac
+            Picker(L("Translation"), selection: $m.engine) {
+              // one segment per set-up API provider (Groq, Gemini …), then Claude, Codex, Apple: the order of the chain
+              ForEach(m.store.engineList.contains(m.engine) ? m.store.engineList : m.store.engineList + [m.engine], id: \.self) { e in
+                Text(m.store.engineName(e)).tag(e)
+              }
             }.pickerStyle(.segmented).labelsHidden().fixedSize()
             EngineNote(m: m)
           }
@@ -154,7 +156,7 @@ struct FormView: View {
         GridRow {
           Label2(text: L("Audio"))
           VStack(alignment: .leading, spacing: 6) {
-            Picker("", selection: $m.audio) {
+            Picker(L("Audio"), selection: $m.audio) {
               Text(L("None")).tag("none"); Text(L("Mac voice (offline)")).tag("mac"); Text(L("Microsoft voice (online)")).tag("microsoft")
             }.pickerStyle(.segmented).labelsHidden().fixedSize().disabled(!comps.audioReady)
               .help(L("Mac voice: the text stays on this Mac. Microsoft voice: the text is sent to Microsoft to create the audio."))
@@ -192,26 +194,38 @@ struct FormView: View {
             Note(m.shortcutSummary)
           }
         }
+        let recent = Array(m.store.existingRecent.prefix(4))
+        if !recent.isEmpty {
+          GridRow {
+            Label2(text: L("Recent"))
+            VStack(alignment: .leading, spacing: 3) {
+              ForEach(recent) { r in RecentRow(r: r) }
+            }
+          }
+        }
       }
       .padding(20)
       .frame(maxWidth: .infinity, alignment: .leading)
     }
     Divider()
     HStack {
-      Text(m.hasInput && m.source.isEmpty ? L("Choose the text language.") : "").font(.callout).foregroundStyle(.orange)
+      Text(m.startBlocker ?? (m.hasInput && m.source.isEmpty ? L("Choose the text language.") : "")).font(.callout).foregroundStyle(.orange)
+        .fixedSize(horizontal: false, vertical: true)
       Spacer()
-      Button(L("Make Reading File")) { start() }
+      Button(m.targets.isEmpty ? L("Make Source-Only Reading File") : L("Make Reading File")) { start() }
         .keyboardShortcut(.return, modifiers: .command)
         .buttonStyle(.borderedProminent).controlSize(.large)
         .disabled(!m.canStart)
         .help(L("Builds the reading file with these choices (⌘ ↩)"))
     }
     .padding(16)
+    .sheet(isPresented: $m.editorOpen) { TextEditorSheet(m: m) { start() } }
   }
 
   func start() {
     guard let (py, args) = m.command() else { return }
     m.remember()
+    JobQueue.shared.addWindow(worker: w, label: JobPanel.label(m))   // a row in the job list and the menu-bar count
     w.start(python: py, arguments: args, targets: m.targets)
   }
 }
@@ -283,6 +297,7 @@ struct Note: View {
 
 struct SourceBox: View {
   @ObservedObject var m: Model
+  @State private var editError = ""
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
       switch m.kind {
@@ -310,7 +325,7 @@ struct SourceBox: View {
         Button(L("Refresh")) { m.refreshClipboard() }.help(L("Reads the clipboard again"))
       case .file:
         Group {
-          if m.files.isEmpty { Text(L("Drop a file here (.docx .md .txt .pdf or an image) or choose one.")).foregroundStyle(.secondary) }
+          if m.files.isEmpty { Text(L("Drop a file here (.docx .md .txt .pdf, an image or a reading file) or choose one.")).foregroundStyle(.secondary) }
           else {
             VStack(alignment: .leading, spacing: 2) {
               ForEach(m.files, id: \.self) { u in
@@ -320,10 +335,23 @@ struct SourceBox: View {
                     Text(u.deletingLastPathComponent().path).font(.system(size: 11)).foregroundStyle(Color.brown)
                   }
                   Spacer()
-                  Button { m.files.removeAll { $0 == u } } label: { Image(systemName: "xmark.circle.fill") }
+                  Button { m.files.removeAll { $0 == u } } label: { Image(systemName: "xmark.circle.fill") }.accessibilityLabel(LF("Remove %@", u.lastPathComponent))
                     .buttonStyle(.borderless).foregroundStyle(.secondary)
                     .help(L("Removes the file from this list; the file itself stays"))
                 }
+              }
+              if let rf = m.readingFile {
+                Note(LF("A reading file (%@). Make Reading File keeps its languages, adds the chosen ones and audio; the new file goes next to it, the old one stays.",
+                        rf.langs.map { $0.uppercased() }.joined(separator: " · ")))
+                HStack {
+                  Button(L("Edit Text…")) { editError = m.editText() ?? "" }
+                    .help(L("Opens the text of the source language for fixing; Make Reading File then builds from it"))
+                  if m.editFolder != nil {
+                    Label(L("Fixed text in use"), systemImage: "pencil").font(.callout).foregroundStyle(.green)
+                    if m.store.editIn == "app" { Button(L("Open Editor")) { m.editorOpen = true } }
+                  }
+                }
+                if !editError.isEmpty { Warn(editError) }
               }
               if m.ocrLoading { ProgressView().controlSize(.small).padding(.top, 4) }
               else if !m.sample.isEmpty { Text(m.sample).lineLimit(2).foregroundStyle(.secondary).padding(.top, 4) }
@@ -367,6 +395,7 @@ struct LangChip: View {
     let on = isSource || m.targets.contains(code)
     Button { m.toggle(code) } label: {
       HStack(spacing: 4) {
+        if on && !isSource { Image(systemName: "checkmark").font(.caption.weight(.bold)) }
         Text(code.uppercased()).fontWeight(.semibold)
         if isSource { Text(L("source")).font(.caption2) }
         else if on && m.engine == "apple" && m.appleReady[code] == false { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow) }
@@ -380,6 +409,8 @@ struct LangChip: View {
     }
     .buttonStyle(.plain)
     .disabled(isSource)
+    .accessibilityLabel(langName(code) + (isSource ? ", " + L("source") : ""))
+    .accessibilityAddTraits(on ? .isSelected : [])
     .help(isSource ? LF("%@ is the language of the text", langName(code))
                    : (on ? LF("Removes %@ from the reading file", langName(code)) : LF("Adds a %@ translation", langName(code))))
   }
@@ -387,6 +418,11 @@ struct LangChip: View {
 
 struct EngineNote: View {
   @ObservedObject var m: Model
+  @Environment(\.openSettings) private var openSettings
+  var setUp: some View {
+    Button(L("Set Up Translation…")) { UserDefaults.standard.set("translation", forKey: "settingsTab"); openSettings() }
+      .help(L("Opens Settings > Translation"))
+  }
   var body: some View {
     let missingApple = m.targets.filter { m.appleReady[$0] == false }
     VStack(alignment: .leading, spacing: 4) {
@@ -394,12 +430,12 @@ struct EngineNote: View {
         Note(L("No target language: a reading page of the source text only; nothing is translated."))
       } else {
       switch m.engine {
-      case "openai":
-        let p = m.store.preset
-        if p.isLocal { Note(LF("The text stays on this computer (%@). About %d s.", p.name, m.secondsEstimate)) }
-        else { Note(LF("The text is sent to %@. About %d s.", p.id == "custom" ? (URL(string: m.store.apiURL)?.host ?? m.store.apiURL) : p.name, m.secondsEstimate)) }
-        if p.key && !Keychain.hasKey(service: p.service) { Warn(LF("No %@ key in the Keychain. Add it in Settings > Translation.", p.name)) }
-        else if m.store.apiModel.isEmpty { Warn(LF("No model chosen for %@. Choose one in Settings > Translation.", p.name)) }
+      case let e where e.hasPrefix("api:"):
+        let p = APIPreset.get(String(e.dropFirst(4)))
+        if m.store.apiIsLocal(for: p.id) { Note(LF("The text stays on this computer (%@). About %d s.", p.name, m.secondsEstimate)) }
+        else { Note(LF("The text is sent to %@. About %d s.", m.store.destination(e) ?? p.name, m.secondsEstimate)) }
+        if p.key && !Keychain.hasKey(service: p.service) { Warn(LF("No %@ key in the Keychain. Add it in Settings > Translation.", p.name)); setUp }
+        else if m.store.apiModel(for: p.id).isEmpty { Warn(LF("No model chosen for %@. Choose one in Settings > Translation.", p.name)); setUp }
       case "codex":
         Note(LF("The text is sent to OpenAI with your ChatGPT login (Codex runs on %@). About %d s.",
                 m.store.codexHost.isEmpty ? L("this Mac") : m.store.codexHost, m.secondsEstimate))
@@ -412,6 +448,9 @@ struct EngineNote: View {
           Warn(LF("Language pack missing: %@. Download it in Settings > Translation.", missingApple.map { langName($0) }.joined(separator: ", ")))
         }
       }
+      // the fallback chain may send the text elsewhere: said here, not hidden behind "stays on this Mac"
+      let fb = Array(NSOrderedSet(array: m.store.fallback.filter { $0 != m.engine }.compactMap { m.store.destination($0) })) as? [String] ?? []
+      if !fb.isEmpty { Note(LF("If it fails, the text may be sent to %@ (Settings > Translation > If the engine fails).", fb.joined(separator: ", "))) }
       }
     }
   }
@@ -454,7 +493,16 @@ struct ProgressPane: View {
   @ObservedObject var w: Worker
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
-      Text(L("Making the reading file…")).font(.title3.weight(.semibold))
+      HStack(alignment: .firstTextBaseline) {
+        Text(L("Making the reading file…")).font(.title3.weight(.semibold))
+        Spacer()
+        TimelineView(.periodic(from: w.startedAt, by: 1)) { c in
+          Text(Duration.seconds(c.date.timeIntervalSince(w.startedAt)).formatted(.time(pattern: .minuteSecond)))
+            .monospacedDigit().foregroundStyle(.secondary).accessibilityLabel(L("Time so far"))
+        }
+      }
+      if !w.source.isEmpty { Text(w.source).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle) }
+      if !w.waiting.isEmpty { Label(w.waiting, systemImage: "hourglass").foregroundStyle(.orange) }
       if !m.ytURL.isEmpty {
         StepRow(title: L("Getting the captions from YouTube"), state: w.stage.isEmpty || w.stage == "captions" ? .active : .done)
         if m.yt?.captions == "auto" && m.punctuate, let e = m.punctuationEngine {
@@ -479,7 +527,12 @@ struct ProgressPane: View {
               state: w.stage == "page" ? .active : .waiting)
       ForEach(w.warnings, id: \.self) { Warn($0) }
       Spacer()
-      HStack { Spacer(); Button(L("Stop")) { w.stop() }.controlSize(.large).help(L("Stops the work; nothing is left behind (⌘ .)")).keyboardShortcut(".", modifiers: .command) }
+      HStack {
+        Spacer()
+        if w.stopping { ProgressView().controlSize(.small); Text(L("Stopping…")).foregroundStyle(.secondary) }
+        Button(L("Stop")) { w.stop() }.controlSize(.large).disabled(w.stopping)
+          .help(L("Stops the work; nothing is left behind (⌘ .)")).keyboardShortcut(".", modifiers: .command)
+      }
     }
     .padding(24)
   }
@@ -515,6 +568,7 @@ struct ResultPane: View {
     if id == "edge-tts" { m.audio = "mac" } else { m.audio = "none"; w.missing.removeAll { ["node", "browser", "edge-tts"].contains($0) } }
     if w.missing.isEmpty { rerun() }
   }
+  @Environment(\.openSettings) private var openSettings
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       switch w.phase {
@@ -524,12 +578,15 @@ struct ResultPane: View {
         if w.results.count > 1 { ResultList(w: w) }   // several sources: every reading file, each opens on a click
         Text(w.resultFolder).font(.system(size: 11)).foregroundStyle(Color.brown).textSelection(.enabled)
         Text(LF("%.0f s", w.seconds)).foregroundStyle(.secondary)
+        let by = engineSummary(w.report)
+        if !by.isEmpty { Text(by).foregroundStyle(.secondary) }
         ForEach(w.warnings, id: \.self) { Warn($0) }
         HStack {
           Button(L("Open")) { NSWorkspace.shared.open(URL(fileURLWithPath: w.resultHTML)) }
             .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).help(L("Opens the reading file in the browser"))
           Button(L("Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: w.resultHTML)]) }
             .help(L("Selects the reading file in Finder"))
+          ShareLink(item: URL(fileURLWithPath: w.resultHTML)) { Text(L("Share…")) }.help(L("Sends the reading file with Mail, Messages, AirDrop …"))
         }
       case .stopped:
         Label(L("Stopped"), systemImage: "stop.circle").font(.title3.weight(.semibold))
@@ -540,6 +597,13 @@ struct ResultPane: View {
         Label(L("The reading file could not be made"), systemImage: "xmark.octagon.fill").font(.title3.weight(.semibold)).foregroundStyle(.red)
         Text(w.error).textSelection(.enabled)
         ForEach(w.warnings, id: \.self) { Warn($0) }
+        HStack {
+          Button(L("Try Again")) { rerun() }.buttonStyle(.borderedProminent).help(L("Runs the job again with the same choices"))
+          // an engine's problem (key, model, limit, no engine left): its settings are one click away
+          if !m.targets.isEmpty && w.error.range(of: "key|model|limit|engine|translate|answer|busy", options: [.regularExpression, .caseInsensitive]) != nil {
+            Button(L("Open Translation Settings…")) { UserDefaults.standard.set("translation", forKey: "settingsTab"); openSettings() }
+          }
+        }
       }
       Spacer()
       HStack { Spacer(); Button(L("New Reading File")) { w.phase = .idle }.controlSize(.large).help(L("Back to the form; your choices stay")) }
@@ -553,6 +617,7 @@ struct InfoView: View {
     VStack(alignment: .leading, spacing: 8) {
       Text(L("Make Reading File")).font(.headline)
       Text(L("Turns a file, the clipboard or typed text into a reading file: the text and its translations side by side, sentence by sentence, optionally with recorded audio."))
+      Text(L("A reading file given again (drop, Choose File, ⌃ ⌥ ⇧ R) is rebuilt: add a language or audio, or fix its text with Edit Text…"))
       Text(L("Steps")).font(.subheadline.weight(.semibold))
       Text(L("1. The text is read and split into sentences.\n2. Each sentence is translated; bad answers are asked again, then the fallback engine (Apple) is used.\n3. The structure is checked and the HTML page is built (with audio if chosen)."))
       Text(L("Where the text goes")).font(.subheadline.weight(.semibold))
@@ -580,6 +645,22 @@ struct ResultList: View {
       ForEach(w.fileErrors) { e in
         Label(LF("%@: %@", (e.source as NSString).lastPathComponent, e.detail), systemImage: "xmark.circle").foregroundStyle(.orange).font(.callout)
       }
+    }
+  }
+}
+
+/// One recent reading file: its title opens it; languages and date beside it
+struct RecentRow: View {
+  let r: RecentFile
+  var body: some View {
+    HStack(spacing: 8) {
+      Button(r.title) { NSWorkspace.shared.open(URL(fileURLWithPath: r.html)) }.buttonStyle(.link).lineLimit(1).truncationMode(.middle)
+        .help(r.html)
+      Text(r.langs.map { $0.uppercased() }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+      Text(r.date.formatted(Calendar.current.isDateInToday(r.date) ? .dateTime.hour().minute() : .dateTime.day().month(.abbreviated)))
+        .font(.caption).foregroundStyle(.secondary)
+      Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: r.html)]) } label: { Image(systemName: "folder") }
+        .buttonStyle(.borderless).help(L("Show in Finder")).accessibilityLabel(L("Show in Finder"))
     }
   }
 }

@@ -1,0 +1,28 @@
+{
+ "name": "settings-tabs",
+ "steps": [
+  {"do": "quit", "app": "io.github.mehmet520.bilingual-reader", "optional": true},
+  {"do": "launch", "app": "io.github.mehmet520.bilingual-reader"},
+  {"do": "sleep", "seconds": 2},
+  {"do": "activate", "app": "io.github.mehmet520.bilingual-reader"},
+  {"do": "keys", "combo": "cmd+,"},
+  {"do": "sleep", "seconds": 2},
+  {"do": "click", "app": "io.github.mehmet520.bilingual-reader", "title": "General"},
+  {"do": "sleep", "seconds": 1.5},
+  {"do": "screenshot", "name": "general"},
+  {"do": "click", "app": "io.github.mehmet520.bilingual-reader", "title": "Translation"},
+  {"do": "sleep", "seconds": 1.5},
+  {"do": "screenshot", "name": "translation"},
+  {"do": "click", "app": "io.github.mehmet520.bilingual-reader", "title": "Audio"},
+  {"do": "sleep", "seconds": 1.5},
+  {"do": "screenshot", "name": "audio"},
+  {"do": "click", "app": "io.github.mehmet520.bilingual-reader", "title": "Components"},
+  {"do": "sleep", "seconds": 1.5},
+  {"do": "screenshot", "name": "components"},
+  {"do": "click", "app": "io.github.mehmet520.bilingual-reader", "title": "Advanced"},
+  {"do": "sleep", "seconds": 1.5},
+  {"do": "screenshot", "name": "advanced"},
+  {"do": "keys", "combo": "cmd+w", "optional": true},
+  {"do": "quit", "app": "io.github.mehmet520.bilingual-reader", "optional": true}
+ ]
+}

@@ -73,7 +73,7 @@ def main():
     ap = argparse.ArgumentParser(description=msg("Turns raw text into a reading file source."))
     ap.add_argument("input", type=pathlib.Path)
     ap.add_argument("dest", type=pathlib.Path)
-    ap.add_argument("--lang", default="en", choices=["en", "de", "tr", "es", "nl"])
+    ap.add_argument("--lang", default="en", choices=[x["code"] for x in json.loads((pathlib.Path(__file__).parent / "languages.json").read_text(encoding="utf-8"))])
     ap.add_argument("--title", required=True)
     ap.add_argument("--url")
     a = ap.parse_args()

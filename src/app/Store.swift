@@ -6,15 +6,59 @@ import Security
 func L(_ key: String) -> String { NSLocalizedString(key, comment: "") }
 func LF(_ key: String, _ args: CVarArg...) -> String { String(format: NSLocalizedString(key, comment: ""), arguments: args) }
 
-let allLangs = ["de", "tr", "en", "es", "nl", "ar"]
+/// The languages the user works with (Settings > Languages): the window's language chips, the voices, the language packs
+var allLangs: [String] { Store.shared.languages }
+/// A language's name in the interface language (languages.json)
 func langName(_ code: String) -> String {
-  ["de": L("German"), "tr": L("Turkish"), "en": L("English"), "es": L("Spanish"), "nl": L("Dutch"), "ar": L("Arabic")][code] ?? code
+  let ui = String((Bundle.main.preferredLocalizations.first ?? "en").prefix(2))
+  let n = LanguageTable.info(code)?.name
+  return n?[ui] ?? n?["en"] ?? code
+}
+
+/// One language a reading file can have (the bilingual-reader skill's languages.json, shared with the worker and the page)
+struct LanguageInfo: Decodable, Equatable {
+  let code: String
+  let locale: String
+  let name: [String: String]
+  let native: String
+  let script: String
+}
+
+extension AppPaths {
+  /// The bilingual-reader skill's scripts the worker uses (inside the app, the developer folder's vendor/, the skill)
+  static var readerDir: String {
+    var dirs = [resources + "/scripts/bilingual-reader/scripts"]
+    if let d = devScripts { dirs.insert(d + "/vendor/bilingual-reader/scripts", at: 0) }
+    if let r = ProcessInfo.processInfo.environment["OKUMA_READER"] { dirs.insert(r, at: 0) }
+    dirs.append(NSHomeDirectory() + "/.agent-skills/bilingual-reader/scripts")
+    return dirs.first { FileManager.default.fileExists(atPath: $0 + "/build_reader.py") } ?? dirs[0]
+  }
+}
+
+enum LanguageTable {
+  /// Every language, in the table's order. Found next to the worker's scripts (inside the app, the developer folder's
+  /// vendor/, the skill on this Mac); the six of the first versions if none is found.
+  static let all: [LanguageInfo] = {
+    var dirs = [AppPaths.resources + "/scripts/bilingual-reader/scripts"]
+    if let d = AppPaths.devScripts { dirs.append(d + "/vendor/bilingual-reader/scripts") }
+    if let r = ProcessInfo.processInfo.environment["OKUMA_READER"] { dirs.insert(r, at: 0) }
+    dirs.append(NSHomeDirectory() + "/.agent-skills/bilingual-reader/scripts")
+    for d in dirs {
+      if let data = FileManager.default.contents(atPath: d + "/languages.json"),
+         let a = try? JSONDecoder().decode([LanguageInfo].self, from: data), !a.isEmpty { return a }
+    }
+    let six: [(String, String, String, String, String)] = [("de", "German", "Deutsch", "Almanca", "Deutsch"), ("tr", "Turkish", "Türkisch", "Türkçe", "Türkçe"),
+      ("en", "English", "Englisch", "İngilizce", "English"), ("es", "Spanish", "Spanisch", "İspanyolca", "Español"),
+      ("nl", "Dutch", "Niederländisch", "Hollandaca", "Nederlands"), ("ar", "Arabic", "Arabisch", "Arapça", "العربية")]
+    return six.map { LanguageInfo(code: $0.0, locale: $0.0, name: ["en": $0.1, "de": $0.2, "tr": $0.3], native: $0.4, script: $0.0 == "ar" ? "Arab" : "Latn") }
+  }()
+  static func info(_ code: String) -> LanguageInfo? { all.first { $0.code == code } }
 }
 
 /// Choices for one reading file. Stored as "last" (every start) and "default" (used by ⌃⌥⇧R / ⌃⌥⇧T).
 struct Choices: Codable, Equatable {
   var targets: [String] = []      // empty = a reading page of the source only (no translation)
-  var engine = "openai"          // openai (OpenAI-compatible API: Groq ...) | claude | codex | apple
+  var engine = "api:groq"        // api:<provider> (OpenAI-compatible API: Groq, Gemini …) | claude | codex | apple
   var audio = "none"          // none | mac | microsoft
   var terms = false
   var output = "source"       // source | downloads | <absolute folder>
@@ -32,13 +76,21 @@ final class Store: ObservableObject {
 
   @Published var last = Choices()
   @Published var defaults = Choices()
-  @Published var fallback = ["apple"]
+  @Published var fallback = ["apple"]             // the enabled engines of engineOrder, in its order: the fallback chain
+  @Published var engineOrder = ["api:groq"] + Store.cliEngines      // Settings > Translation: every engine, dragged into the wanted order
+  static let cliEngines = ["claude", "codex", "apple"]   // the engines besides the API providers (api:<provider>)
   @Published var claudeHost = ""                   // "" = this Mac; else an SSH host with Claude Code
   @Published var codexHost = ""                    // "" = this Mac; else an SSH host with the Codex CLI
   @Published var apiPreset = "groq"                // provider of the OpenAI-compatible engine (api_presets.json)
   @Published var apiModels: [String: String] = [:] // provider -> model ("" or missing = the preset's)
   @Published var apiURLs: [String: String] = [:]   // provider -> base URL ("" or missing = the preset's)
   @Published var recentFolders: [String] = []
+  @Published var languages = Store.defaultLanguages  // Settings > Languages: the languages to choose from, in this order
+  static let defaultLanguages = ["en", "de", "tr", "ar"]
+  @Published var outputLayout = "file"               // Settings > General > Output: "file" (.html only) or "folder"
+  @Published var hotkeyKey = "^~$t"                  // the key of "selected text in every app" (Carbon hotkey), Change…
+  @Published var editIn = "app"                      // Edit Text…: "app" (the editor in Bilingual Reader) or "external" (.md app)
+  @Published var recentFiles: [RecentFile] = []      // the last reading files made (the main window lists them)
   @Published var skippedComponents: [String] = []   // shown as "Skipped"; still asked again when a job needs one
   @Published var componentsShown = false             // the Components sheet opens once, on the first launch
   @Published var globalHotkey = false             // ⌃⌥⇧T in every app (SelectionHotKey): menu-bar icon, login item
@@ -71,17 +123,35 @@ final class Store: ObservableObject {
     if let c = decode(raw["last"]) { last = c }
     if let c = decode(raw["default"]) { defaults = c } else { defaults = last }
     // Groq became a preset of the OpenAI-compatible engine: an older "groq" choice is that engine with the Groq preset
-    if last.engine == "groq" { last.engine = "openai" }
-    if defaults.engine == "groq" { defaults.engine = "openai" }
+
     let g = raw["general"] as? [String: Any] ?? [:]
     fallback = g["fallback"] as? [String] ?? fallback
     claudeHost = g["claudeHost"] as? String ?? claudeHost
     codexHost = g["codexHost"] as? String ?? codexHost
     apiPreset = g["apiPreset"] as? String ?? apiPreset
+    // One API slot became one engine per provider: "openai" (and the older "groq") is the provider that was chosen
+    let api = "api:" + apiPreset, up = { (e: String) in e == "openai" || e == "groq" ? api : e }
+    last.engine = up(last.engine); defaults.engine = up(defaults.engine)
+    var order: [String] = []
+    for e in (g["engineOrder"] as? [String] ?? []).map(up) + [api] + Store.cliEngines
+      where (e.hasPrefix("api:") || Store.cliEngines.contains(e)) && !order.contains(e) { order.append(e) }
+    engineOrder = order
+    fallback = engineOrder.filter { fallback.map(up).contains($0) }
     apiModels = g["apiModels"] as? [String: String] ?? [:]
     apiURLs = g["apiURLs"] as? [String: String] ?? [:]
     if apiModels["groq"] == nil, let m = g["groqModel"] as? String, m != "openai/gpt-oss-120b", !m.isEmpty { apiModels["groq"] = m }
     recentFolders = g["recentFolders"] as? [String] ?? []
+    // the language list; before it existed, every language of the first versions was offered: the ones in use stay
+    let known = Set(LanguageTable.all.map(\.code))
+    if let l = g["languages"] as? [String], !l.isEmpty {
+      languages = l.filter { known.contains($0) }
+      if languages == ["en", "de", "tr"] { languages.append("ar") }   // the earlier default list, never changed: Arabic joins it
+    } else { languages = Store.defaultLanguages + ["es", "nl"].filter { (last.targets + defaults.targets).contains($0) } }
+    if languages.isEmpty { languages = Store.defaultLanguages }
+    outputLayout = g["outputLayout"] as? String == "folder" ? "folder" : "file"
+    hotkeyKey = (g["hotkeyKey"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "^~$t"
+    editIn = g["editIn"] as? String == "external" ? "external" : "app"
+    recentFiles = (g["recentFiles"] as? [[String: Any]] ?? []).compactMap(RecentFile.init)
     skippedComponents = g["skippedComponents"] as? [String] ?? []
     componentsShown = g["componentsShown"] as? Bool ?? false
     globalHotkey = g["globalHotkey"] as? Bool ?? false
@@ -98,11 +168,13 @@ final class Store: ObservableObject {
     raw["default"] = encode(defaults)
     var g = raw["general"] as? [String: Any] ?? [:]
     g.removeValue(forKey: "targetOrder")              // an invented default target is gone: no target = source only
-    g["fallback"] = fallback; g["claudeHost"] = claudeHost; g["codexHost"] = codexHost
+    g["fallback"] = fallback; g["engineOrder"] = engineOrder; g["claudeHost"] = claudeHost; g["codexHost"] = codexHost
     g["apiPreset"] = apiPreset; g["apiModels"] = apiModels; g["apiURLs"] = apiURLs
     g.removeValue(forKey: "groqModel"); g.removeValue(forKey: "groqKeychainService")
     g.removeValue(forKey: "openAfter")                // a window or panel always shows the result: no automatic opening
     g["recentFolders"] = recentFolders
+    g["languages"] = languages; g["outputLayout"] = outputLayout; g["hotkeyKey"] = hotkeyKey; g["editIn"] = editIn
+    g["recentFiles"] = recentFiles.map(\.dict)
     g["skippedComponents"] = skippedComponents; g["componentsShown"] = componentsShown; g.removeValue(forKey: "useAsDefault"); g["globalHotkey"] = globalHotkey
     g["macVoices"] = macVoices; g["msVoices"] = msVoices; g.removeValue(forKey: "voices")
     g["workerPython"] = workerPython == AppPaths.python ? nil : workerPython
@@ -114,6 +186,29 @@ final class Store: ObservableObject {
     if !FileManager.default.fileExists(atPath: url.path) { try? FileManager.default.moveItem(at: tmp, to: url) }
   }
 
+  /// A finished job's reading files go to the top of the recent list (10 at most, each file once)
+  func addRecent(_ results: [FileResult], now: Date = Date()) {
+    guard !results.isEmpty else { return }
+    for r in results.reversed() {
+      recentFiles.removeAll { $0.html == r.html }
+      recentFiles.insert(RecentFile(html: r.html, title: RecentFile.title(of: r.html), langs: r.langs, date: now), at: 0)
+    }
+    recentFiles = Array(recentFiles.prefix(10)); save()
+  }
+  /// The recent reading files whose file is still there (one that was moved or deleted drops out)
+  var existingRecent: [RecentFile] { recentFiles.filter { FileManager.default.fileExists(atPath: $0.html) } }
+
+  /// A dragged row dropped on another one takes its place (Settings > Translation, Settings > Languages)
+  func moveEngine(_ e: String, to target: String) {
+    engineOrder = Store.move(e, to: target, in: engineOrder)
+    fallback = engineOrder.filter { fallback.contains($0) }; save()
+  }
+  func moveLanguage(_ l: String, to target: String) { languages = Store.move(l, to: target, in: languages); save() }
+  static func move(_ x: String, to target: String, in list: [String]) -> [String] {
+    guard x != target, let from = list.firstIndex(of: x), let to = list.firstIndex(of: target) else { return list }
+    var l = list; l.remove(at: from); l.insert(x, at: to); return l
+  }
+
   func rememberFolder(_ path: String) {
     recentFolders.removeAll { $0 == path }
     recentFolders.insert(path, at: 0)
@@ -122,15 +217,16 @@ final class Store: ObservableObject {
 }
 
 enum Keychain {
-  static let groqService = "bilingual-reader-groq"
-  static let groqLegacy = "Dosya-Adlandirma-Groq"     // an older install kept the Groq key here; still read
+  /// Keys another tool of the user (File Namer) keeps: read when the app's own entry is missing; the worker copies such a
+  /// key once into the app's entry (translate_engines.py LEGACY)
+  static let legacy = ["bilingual-reader-groq": "Dosya-Adlandirma-Groq", "bilingual-reader-gemini": "Dosya-Adlandirma-Gemini"]
   static func hasKey(service: String) -> Bool {
     let found = { (s: String) -> Bool in
       let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: s,
                               kSecReturnAttributes as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
       return SecItemCopyMatching(q as CFDictionary, nil) == errSecSuccess
     }
-    return found(service) || (service == groqService && found(groqLegacy))
+    return found(service) || legacy[service].map(found) == true
   }
   @discardableResult
   static func setKey(service: String, value: String) -> Bool {
@@ -194,5 +290,33 @@ extension AppPaths {
       }
       try? fm.trashItem(at: old, resultingItemURL: nil)
     }
+  }
+}
+
+/// A reading file in the main window's recent list: its page, title, languages and when it was made
+struct RecentFile: Identifiable, Equatable {
+  var id: String { html }
+  let html: String
+  let title: String
+  let langs: [String]
+  let date: Date
+  init(html: String, title: String, langs: [String], date: Date) { self.html = html; self.title = title; self.langs = langs; self.date = date }
+  init?(_ d: [String: Any]) {
+    guard let h = d["html"] as? String else { return nil }
+    html = h; title = d["title"] as? String ?? (h as NSString).lastPathComponent
+    langs = d["langs"] as? [String] ?? []; date = Date(timeIntervalSince1970: d["date"] as? Double ?? 0)
+  }
+  var dict: [String: Any] { ["html": html, "title": title, "langs": langs, "date": date.timeIntervalSince1970] }
+  /// The page's <title>, else the file name
+  static func title(of html: String) -> String {
+    let head = (try? FileHandle(forReadingFrom: URL(fileURLWithPath: html)))?.readData(ofLength: 16_384) ?? Data()
+    let s = String(decoding: head, as: UTF8.self)
+    if let r = s.range(of: "<title>"), let e = s.range(of: "</title>", range: r.upperBound..<s.endIndex) {
+      let t = String(s[r.upperBound..<e.lowerBound]).replacingOccurrences(of: "&amp;", with: "&").replacingOccurrences(of: "&lt;", with: "<")
+        .replacingOccurrences(of: "&gt;", with: ">").replacingOccurrences(of: "&quot;", with: "\"").replacingOccurrences(of: "&#x27;", with: "'")
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+      if !t.isEmpty { return t }
+    }
+    return ((html as NSString).lastPathComponent as NSString).deletingPathExtension
   }
 }

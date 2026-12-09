@@ -27,6 +27,14 @@ class Mock(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b)))
         self.end_headers(); self.wfile.write(b)
 
+    def do_GET(self):                                # the model list, Gemini style ("models/…")
+        if self.path != "/v1/models":
+            return self.reply(404, {"error": {"message": "not found"}})
+        if self.headers.get("Authorization") not in ("Bearer good-key", None):
+            return self.reply(401, {"error": {"message": "Invalid API Key"}})
+        self.reply(200, {"object": "list", "data": [{"id": "models/" + i, "object": "model"} for i in
+                                                     ("m1", "gemini-2.0-flash", "gemini-3-flash", "gemini-3-flash-lite", "gemini-3-pro", "gemini-3.5-flash-preview")]})
+
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         seen.append({"path": self.path, "auth": self.headers.get("Authorization"), "body": body})
@@ -35,7 +43,18 @@ class Mock(http.server.BaseHTTPRequestHandler):
         if self.headers.get("Authorization") not in ("Bearer good-key", None):
             return self.reply(401, {"error": {"message": "Invalid API Key"}})
         m = body.get("model")
-        if m not in ("m1", "m-noformat", "m429", "slow"):
+        if m == "retired":                               # Google: listed, but closed to new users; the body is a list
+            return self.reply(404, [{"error": {"code": 404, "status": "NOT_FOUND", "message":
+                              "This model models/retired is no longer available to new users. Please update your code."}}])
+        if m == "busy429":
+            return self.reply(429, {"error": {"message": "Rate limit reached"}}, [("retry-after", "0.1")])
+        if m == "busy503":
+            return self.reply(503, {"error": {"message": "The model is overloaded. Please try again later."}})
+        if m == "busy":
+            return self.reply(429, {"error": {"message": "Resource has been exhausted (e.g. check quota)."}}, [("retry-after", "50")])
+        if m == "nopath":
+            return self.reply(404, {"error": {"message": "Requested entity was not found."}})
+        if m not in ("m1", "m-noformat", "m429", "slow", "gemini-3-flash"):
             return self.reply(404, {"error": {"message": f"The model `{m}` does not exist", "code": "model_not_found"}})
         if m == "m-noformat" and "response_format" in body:
             return self.reply(400, {"error": {"message": "response_format is not supported"}})
@@ -70,8 +89,8 @@ check("presets: Ollama localhost:11434/v1 and LM Studio localhost:1234/v1 withou
       p["ollama"]["url"] == "http://localhost:11434/v1" and p["lmstudio"]["url"] == "http://localhost:1234/v1"
       and not p["ollama"]["key"] and not p["lmstudio"]["key"])
 g = E.make("groq")
-check("groq is the Groq preset: its URL, model, key services (new name, then the older one), reasoning_effort low",
-      g.url == "https://api.groq.com/openai/v1" and g.model == "openai/gpt-oss-120b" and g.services == ["bilingual-reader-groq", E.GROQ_LEGACY]
+check("groq is the Groq preset: its URL, Auto model, key services (new name, then the older one), reasoning_effort low",
+      g.url == "https://api.groq.com/openai/v1" and g.model == "auto" and g.p["model"] == "openai/gpt-oss-120b" and g.services == ["bilingual-reader-groq", E.GROQ_LEGACY]
       and g.p["extra"] == {"reasoning_effort": "low"} and g.name == "groq")
 check("key service per provider", E.OpenAICompatible("mistral").service == "bilingual-reader-mistral")
 
@@ -106,7 +125,79 @@ try:
     e.key(); check("Test: no key saved", False, "a key was found")
 except E.EngineError as x:
     check("Test: no key saved", x.code == "no_key", x.code)
+# Gemini: its own entry first, else File Namer's "Dosya-Adlandirma-Gemini", which is copied once into the app's entry
+store = {"Dosya-Adlandirma-Gemini": "gem-key"}; writes = []
+real_read, real_write = E.keychain_read, E.keychain_write
+E.keychain_read = lambda s: store.get(s, "")
+E.keychain_write = lambda s, k: (writes.append(s), store.__setitem__(s, k))[0] is None
+del os.environ["OKUMA_GROQ_KEYCHAIN"]
+k1 = E.OpenAICompatible("gemini").key(); k2 = E.OpenAICompatible("gemini").key()
+del store["Dosya-Adlandirma-Gemini"]; k3 = E.OpenAICompatible("gemini").key()
+check("Gemini key: the other tool's entry is read and copied once; it works after that entry is deleted",
+      k1 == k2 == k3 == "gem-key" and writes == ["bilingual-reader-gemini"]
+      and E.OpenAICompatible("gemini").services == ["bilingual-reader-gemini", "Dosya-Adlandirma-Gemini"], writes)
+E.keychain_read, E.keychain_write = real_read, real_write
+check("keychain_write refuses a key it can't pass safely", not E.keychain_write("bilingual-reader-test-none", 'a"b'))
 os.environ["OKUMA_API_KEY"] = "good-key"
+
+# The model list: GET {base}/models, "models/" dropped; Test names the available models; a retired preset default is
+# replaced by the newest listed one of its class (Gemini: flash), a model the user chose is not
+lm = E.list_models("gemini", URL)
+check("model list from GET /models, without the models/ prefix",
+      lm == {"state": "ok", "models": ["gemini-2.0-flash", "gemini-3-flash", "gemini-3-flash-lite", "gemini-3-pro", "gemini-3.5-flash-preview", "m1"]}, lm)
+t1 = E.test_api("gemini", URL)
+check("Auto (Gemini's default): Test probes the candidates, the one that answers is named", t1.get("state") == "ok" and t1.get("model") == "gemini-3-flash" and t1.get("models") == ["gemini-3-flash"], t1)
+t2 = E.test_api("gemini", URL, "gemini-9-flash")
+check("a chosen model that does not exist: no_model with the available names",
+      t2.get("state") == "no_model" and "gemini-3-flash" in t2.get("detail", "") and "gemini-3-flash" in t2.get("models", []), t2)
+# Auto: candidates per rule (the 3 newest of each), the probe's answer remembered for a day, a busy model hands over
+ids = ["gemini-2.5-flash", "gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.7-flash", "gemini-3.8-flash", "gemini-flash-latest",
+       "gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-3.5-pro", "gemini-2.5-flash-image", "antigravity-preview-1"]
+check("Auto candidates (Gemini): newest flash first, then flash-latest, then flash-lite; at most 6",
+      E.OpenAICompatible("gemini", base_url=URL).candidates(ids) == ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash",
+                                                                     "gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite"])
+check("Auto is the default of the presets with a candidate list; a chosen model is used as it is",
+      E.OpenAICompatible("gemini", base_url=URL).auto and E.OpenAICompatible("groq", base_url=URL).auto
+      and not E.OpenAICompatible("gemini", base_url=URL, model="m1").auto and not E.OpenAICompatible("mistral", base_url=URL).auto)
+import tempfile as _tf
+os.environ["OKUMA_AUTO_CACHE"] = os.path.join(_tf.mkdtemp(), "auto.json")
+a1 = E.OpenAICompatible("gemini", base_url=URL); a1.auto_models()
+check("Auto: the probe's answer is remembered", E.auto_recall(a1) == ["gemini-3-flash"] and a1.model == "gemini-3-flash", (E.auto_recall(a1), a1.model))
+d = json.load(open(os.environ["OKUMA_AUTO_CACHE"])); k = next(iter(d)); d[k]["t"] -= 2 * 86400; json.dump(d, open(os.environ["OKUMA_AUTO_CACHE"], "w"))
+check("Auto: a day later it is probed again", E.auto_recall(a1) == [])
+a2 = E.OpenAICompatible("gemini", base_url=URL); a2.chain = ["busy503", "gemini-3-flash"]; a2.model = "busy503"
+r = a2.translate("de", "tr", [{"id": "1", "t": "Hallo Welt"}])
+check("Auto: a busy model (503) hands the request to the next one that answered; the report names it",
+      r.get("1", "").startswith("[x]") and a2.report_name == "gemini:gemini-3-flash" and a2.chain == ["gemini-3-flash"], (r, a2.report_name, a2.chain))
+
+# Errors quote the provider; no_model only when its message is about the model; Test ends within its limit and does
+# not wait out a 429
+import time as _t
+r1 = E.test_api("openai", URL, "retired")
+check("a retired model: no_model with the provider's own words", r1["state"] == "no_model" and "no longer available to new users" in r1["detail"], r1)
+r2 = E.test_api("openai", URL, "nopath")
+check("a 404 that is not about the model is not called no_model", r2["state"] == "http" and "Requested entity was not found" in r2["detail"], r2)
+t0 = _t.monotonic(); r3 = E.test_api("openai", URL, "busy")
+check("Test on a 429: limit and the provider's message at once, no waiting", r3["state"] == "limit" and "exhausted" in r3["detail"] and _t.monotonic() - t0 < 5, (r3, _t.monotonic() - t0))
+t0 = _t.monotonic(); r4 = E.test_api("openai", URL, "slow", limit=3)
+check("Test ends within its limit (3 s here, 30 s in the app)", r4["state"] == "timeout" and _t.monotonic() - t0 < 3.5, (r4, _t.monotonic() - t0))
+
+# A provider's limit in a job: the wait is told (the window shows "Groq limit: waiting 40 s"), three times, then an error
+told = []; E.NOTIFY = told.append
+try:
+    E.OpenAICompatible("openai", base_url=URL, model="busy429").chat([{"role": "user", "content": "x"}])
+except E.EngineError as x:
+    told.append(x.code)
+E.NOTIFY = None
+check("429 in a job: each wait is told with its seconds, then the limit error",
+      [t.get("event") for t in told[:3]] == ["waiting"] * 3 and told[0]["seconds"] == 0.1 and told[-1] == "limit", told)
+
+# Several providers at once: "api:<provider>" takes its own URL and model from OKUMA_API_CONFIG
+os.environ["OKUMA_API_CONFIG"] = json.dumps({"gemini": {"url": URL, "model": "m1"}})
+g2 = E.make("api:gemini"); g3 = E.make("api:groq")
+check("api:<provider> engines: each with its own address and model", g2.preset == "gemini" and g2.url == URL and g2.model == "m1"
+      and g3.preset == "groq" and g3.model == "auto", (g2.url, g2.model, g3.model))
+del os.environ["OKUMA_API_CONFIG"]
 
 # A bad answer that is valid JSON but no object is asked again (ValueError), not a crash
 try:

@@ -118,12 +118,15 @@ class Apple:
 
 def order(engine):
     """Engines that may fix punctuation, in order: the chosen one if Claude or Groq, then Apple Intelligence."""
-    return ([engine] if engine in ("claude", "groq", "openai") else []) + ["apple"]
+    return ([engine] if engine in ("claude", "groq", "openai") or engine.startswith("api:") else []) + ["apple"]
 
 
 def make(name, claude_host=None):
     if name == "claude":
         return Claude(host=claude_host)
+    if name.startswith("api:"):
+        c = E.api_config(name[4:])
+        return API(name[4:], base_url=c.get("url") or None, model=c.get("model") or None)
     if name in ("groq", "openai"):
         return API("groq" if name == "groq" else None)
     return Apple()
@@ -141,7 +144,7 @@ def punctuate(paras, lang, engine, emit=lambda e: None, claude_host=None):
         return paras, report
     for name in names:
         eng = make(name, claude_host)
-        parts = chunks(paras, CHUNK[name])
+        parts = chunks(paras, CHUNK.get(name, 350))
         out = [[] for _ in paras]
         try:
             for n, (i, t) in enumerate(parts):

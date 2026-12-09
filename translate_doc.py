@@ -28,6 +28,7 @@ import app_paths  # noqa: E402
 CACHE = os.environ.get("OKUMA_CACHE", os.path.join(os.path.expanduser("~/Library/Caches"), app_paths.APP_ID, "translations.sqlite"))
 FENCE = re.compile(r"^\s*```")
 SURE_P = 0.9
+SLOW = float(os.environ.get("OKUMA_SLOW_S") or 90)   # a part that takes longer: the rest goes to the next engine
 
 ABBREV = {
     "de": "Dr Prof Nr Str Std ca bzw usw evtl ggf inkl vgl z.B u.a d.h s.o s.u u.U o.ä Hr Fr Abs Abb Kap Jh Mio Mrd Tel",
@@ -220,7 +221,7 @@ def translate_items(items, src, tgt, engines, cache, emit, label, detected=None)
             done[it["id"]], by[it["id"]] = it["t"], "kept"
             continue
         own[it["id"]] = lang or src
-        k = Cache.key(getattr(first, "cache_name", first.name), getattr(first, "model", ""), own[it["id"]], tgt, it["t"])
+        k = Cache.key(getattr(first, "cache_name", first.name), getattr(first, "cache_model", getattr(first, "model", "")), own[it["id"]], tgt, it["t"])
         v = cache.get(k)
         if v is not None:
             done[it["id"]], by[it["id"]] = v, first.name + " (cache)"
@@ -228,26 +229,31 @@ def translate_items(items, src, tgt, engines, cache, emit, label, detected=None)
             todo.append(it)
     total, pos = len(items), {it["id"]: n for n, it in enumerate(items)}
     emit({"event": "progress", "stage": "translate", "lang": tgt, "done": len(done), "total": total, "engine": first.name})
-    for eng in engines:
+    for n_eng, eng in enumerate(engines):
         if not todo:
             break
-        model = getattr(eng, "model", "")
+        model = getattr(eng, "cache_model", getattr(eng, "model", ""))
         pending, failed = todo, set()                  # failed: source languages this engine cannot do
+        slow = False                                   # a chunk took longer than SLOW: the rest goes to the next engine
         for attempt in range(3):                       # first try + 2 retries for the items that came back bad
-            if not pending:
+            if not pending or slow:
                 break
             bad = []
             for s in dict.fromkeys(own[it["id"]] for it in pending):
                 group = [it for it in pending if own[it["id"]] == s]
                 for b in range(0, len(group), eng.batch):
+                    if slow:
+                        break
                     batch = group[b:b + eng.batch]
                     i0, i1 = pos[batch[0]["id"]], pos[batch[-1]["id"]] + 1
                     before = [x["t"] for x in items[max(0, i0 - 2):i0]]
                     after = [x["t"] for x in items[i1:i1 + 2]]
+                    t0 = time.monotonic()
                     try:
                         got = eng.translate(s, tgt, batch, before, after)
                     except E.EngineError as e:
-                        emit({"event": "warning", "code": "engine_failed", "engine": eng.name, "lang": tgt, "detail": str(e)})
+                        emit({"event": "warning", "code": "engine_failed", "engine": eng.name, "lang": tgt, "detail": str(e),
+                              "next": engines[n_eng + 1].name if n_eng + 1 < len(engines) else ""})
                         failed.add(s)
                         break
                     except (ValueError, KeyError, TypeError):
@@ -257,11 +263,15 @@ def translate_items(items, src, tgt, engines, cache, emit, label, detected=None)
                             bad.append(it)
                         else:
                             done[it["id"]] = got[it["id"]].strip().replace("\n", " ")
-                            by[it["id"]] = eng.name
+                            by[it["id"]] = getattr(eng, "report_name", eng.name)
                             cache.put(Cache.key(getattr(eng, "cache_name", eng.name), model, s, tgt, it["t"]), done[it["id"]], eng.name)
                     emit({"event": "progress", "stage": "translate", "lang": tgt, "done": len(done), "total": total,
                           "engine": eng.name})
-            pending = [it for it in bad if own[it["id"]] not in failed]
+                    if time.monotonic() - t0 > SLOW and n_eng < len(engines) - 1:
+                        slow = True
+                        emit({"event": "warning", "code": "engine_slow", "engine": eng.name, "lang": tgt, "next": engines[n_eng + 1].name,
+                              "detail": "a part took %d s; the rest goes to %s" % (time.monotonic() - t0, engines[n_eng + 1].name)})
+            pending = [] if slow else [it for it in bad if own[it["id"]] not in failed]
         todo = [it for it in todo if it["id"] not in done]     # left for the next engine
     missing = [it["id"] for it in items if it["id"] not in done]
     return done, by, missing

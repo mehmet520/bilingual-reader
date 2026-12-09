@@ -19,6 +19,17 @@ def msg(text):
     return _TABLE.get(text, {}).get(lang) or text
 
 
+_NAMES = None
+
+
 def lang_name(code):
-    return {"tr": msg("Turkish"), "de": msg("German"), "en": msg("English"), "es": msg("Spanish"), "nl": msg("Dutch"),
-            "ar": msg("Arabic")}.get(code, code)
+    """The language's name in the interface language (languages.json)"""
+    global _NAMES
+    if _NAMES is None:
+        try:
+            _NAMES = {x["code"]: x["name"] for x in json.loads((pathlib.Path(__file__).parent / "languages.json").read_text(encoding="utf-8"))}
+        except (OSError, ValueError):
+            _NAMES = {}
+    ui = (os.environ.get("READER_UI_LANG") or "en")[:2].lower()
+    n = _NAMES.get(code, {})
+    return n.get(ui) or n.get("en") or code

@@ -13,7 +13,7 @@ sys.path.insert(0, str(HERE))
 from prepare_source import cues, paragraphs_from_cues, slug  # noqa: E402
 from reader_messages import msg  # noqa: E402
 
-LANGS = ("en", "de", "tr", "es", "nl")
+LANGS = tuple(x["code"] for x in json.loads((pathlib.Path(__file__).parent / "languages.json").read_text(encoding="utf-8")))
 
 
 KOMUT, ORTAM, SERTIFIKASIZ = None, None, []
@@ -24,8 +24,12 @@ def ytdlp_bul():
     global KOMUT, ORTAM
     if KOMUT:
         return
-    if importlib.util.find_spec("yt_dlp"):
+    spec = importlib.util.find_spec("yt_dlp")
+    if spec and spec.origin:
         KOMUT = [sys.executable, "-m", "yt_dlp"]
+        # found through this process's sys.path (a folder the caller added): the child gets that folder too
+        d = os.path.dirname(os.path.dirname(spec.origin))
+        ORTAM = {**os.environ, "PYTHONPATH": os.pathsep.join(p for p in (d, os.environ.get("PYTHONPATH")) if p)}
     elif shutil.which("yt-dlp"):
         KOMUT = [shutil.which("yt-dlp")]
     else:
@@ -54,7 +58,7 @@ def ytdlp(*args):
 def main():
     ap = argparse.ArgumentParser(description=msg("Builds a reading file source from a YouTube link."))
     ap.add_argument("url")
-    ap.add_argument("--lang", help=msg("caption language (en, de, tr, es, nl); default: the video's language"))
+    ap.add_argument("--lang", help=msg("caption language (a code of languages.json); default: the video's language"))
     ap.add_argument("--dest", type=pathlib.Path, help=msg("source folder; default: a temporary folder"))
     a = ap.parse_args()
     info = json.loads(ytdlp("--skip-download", "--dump-single-json", a.url))

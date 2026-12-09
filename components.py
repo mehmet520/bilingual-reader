@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """components.py - status and installation of the external components the worker needs (the Components window uses it).
 
-  components.py status            -> JSON {component: path or null, "homebrew": path or null}
+  components.py status            -> JSON {component: path or null, "homebrew": path or null,
+                                     "versions": {component: version}, "app_copies": [components the app downloaded]}
+  components.py check-updates     -> JSON {component: {"installed": v, "latest": v, "update": bool}} for the app's own
+                                     copies (pandoc, Node.js, yt-dlp, edge-tts): the latest official release (pandoc on
+                                     GitHub, the latest Node.js LTS, PyPI); the update is the same checked download as install
   components.py fetch-font        -> the Arabic font from its publisher into a temporary file: {"event": "license", ...}
   components.py add-font FILE [--confirm]   -> copies a font into the app's fonts folder ({"event": "confirm"} asks first)
   components.py install NAME      -> NDJSON lines: {"event": "progress", "detail": ...}, then {"event": "done", "path": ...}
@@ -12,7 +16,7 @@ pandoc and Node.js go into the app's tools folder (no admin password), checked a
 Poppler: `brew install poppler`; without Homebrew its official .pkg installer is downloaded and opened (the user enters the
 admin password there), then Install again runs brew. Chrome and Edge can't be installed by the app.
 OKUMA_COMPONENTS_DRY=1 (tests): brew and the .pkg are not run or opened; the command is printed instead."""
-import hashlib, json, os, shutil, subprocess, sys, tarfile, tempfile, urllib.request
+import hashlib, json, os, re, shutil, subprocess, sys, tarfile, tempfile, urllib.request
 
 import app_paths as P
 
@@ -34,10 +38,11 @@ def download(url, dest, sha256):
     h = hashlib.sha256()
     with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=120) as r, open(dest, "wb") as f:
         total, done, step = int(r.headers.get("Content-Length") or 0), 0, 0
-        while chunk := r.read(1 << 20):
+        while chunk := r.read(1 << 18):
             f.write(chunk); h.update(chunk); done += len(chunk)
-            if total and done * 10 // total > step:
-                step = done * 10 // total; say("progress", detail="%d%%" % (step * 10))
+            if total and done * 50 // total > step:             # every 2 %: the window's progress bar
+                step = done * 50 // total
+                say("progress", detail="%d%% of %.0f MB" % (step * 2, total / 1e6), fraction=round(done / total, 3))
     if sha256 and h.hexdigest() != sha256.lower():
         raise RuntimeError("checksum differs for %s" % url.rsplit("/", 1)[-1])
 
@@ -76,12 +81,82 @@ def install_node(tmp):
 
 
 def install_pip(package):
+    """yt-dlp and edge-tts into the app's tools folder, the newest release (YouTube and Microsoft's voice service change, so
+    these follow them; Components offers an update once a week). pip checks every file against the SHA-256 PyPI publishes
+    for it (the #sha256= of the index link)."""
     os.makedirs(P.PYLIB, exist_ok=True)
     say("progress", detail="pip install %s" % package)
-    r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--upgrade", "--target", P.PYLIB, package],
+    r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--upgrade", "--only-binary=:all:", "--target", P.PYLIB, package],
                        capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError((r.stderr.strip().splitlines() or ["pip failed"])[-1])
+
+
+def _run(args, timeout=10):
+    try:
+        r = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+        return (r.stdout or r.stderr).strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def _module_version(path):
+    """yt_dlp/version.py, edge_tts/version.py: __version__ = '...'"""
+    for name in ("version.py", "__init__.py"):
+        try:
+            m = re.search(r"__version__\s*=\s*['\"]([^'\"]+)", open(os.path.join(path, name), encoding="utf-8").read())
+            if m:
+                return m.group(1)
+        except OSError:
+            pass
+    return None
+
+
+def version(c, path):
+    """The version of a found component (Components shows it next to the path), or None."""
+    if not path:
+        return None
+    if c == "pandoc":
+        m = re.search(r"pandoc\S* ([\d.]+)", _run([path, "--version"]))
+    elif c == "node":
+        m = re.search(r"v?([\d.]+)", _run([path, "--version"]))
+    elif c == "poppler":
+        m = re.search(r"version ([\d.]+)", _run([os.path.join(os.path.dirname(path), "pdftotext"), "-v"]))
+    elif c == "codex":
+        m = re.search(r"([\d]+\.[\d.]+)", _run([path, "--version"]))
+    elif c in ("yt-dlp", "edge-tts"):
+        if os.path.isdir(path):
+            return _module_version(path)
+        m = re.search(r"([\d.]{4,})", _run([path, "--version"]))
+    elif c == "browser":
+        try:
+            import plistlib
+            with open(os.path.join(path.split(".app/")[0] + ".app", "Contents", "Info.plist"), "rb") as f:
+                return plistlib.load(f).get("CFBundleShortVersionString")
+        except (OSError, ValueError):
+            return None
+    else:
+        return None
+    return m.group(1) if m else None
+
+
+def latest(c):
+    """The latest official release of an app-downloaded component (the same source install uses). OKUMA_LATEST (tests):
+    {"pandoc": "3.15"} instead of asking the network."""
+    if os.environ.get("OKUMA_LATEST"):
+        return json.loads(os.environ["OKUMA_LATEST"]).get(c)
+    if c == "pandoc":
+        return json.loads(get("https://api.github.com/repos/jgm/pandoc/releases/latest"))["tag_name"].lstrip("v")
+    if c == "node":
+        return next(r for r in json.loads(get("https://nodejs.org/dist/index.json")) if r.get("lts"))["version"].lstrip("v")
+    if c in ("yt-dlp", "edge-tts"):                   # the version PyPI lists as newest
+        return json.loads(get("https://pypi.org/pypi/%s/json" % c))["info"]["version"]
+    return None
+
+
+def _newer(a, b):
+    key = lambda v: [int(x) for x in re.findall(r"\d+", v or "")]
+    return key(a) > key(b)
 
 
 def check_pkg(pkg, publisher="Homebrew"):
@@ -178,7 +253,24 @@ def main(argv):
         return add_font(argv[1], "--confirm" in argv)
     if argv[:1] == ["status"]:
         out = {c: P.path_of(c) for c in P.COMPONENTS}
+        versions = {c: version(c, p) for c, p in out.items()}
         out["homebrew"] = P.program("brew")
+        out["versions"] = {c: v for c, v in versions.items() if v}
+        out["app_copies"] = [c for c in P.COMPONENTS if P.is_app_copy(out[c])]
+        print(json.dumps(out))
+        return 0
+    if argv[:1] == ["check-updates"]:
+        out = {}
+        for c in ("pandoc", "node", "yt-dlp", "edge-tts"):
+            path = P.path_of(c)
+            if not P.is_app_copy(path):
+                continue
+            try:
+                new = latest(c)
+            except Exception as e:                  # offline, rate limit: said, not hidden
+                out[c] = {"installed": version(c, path), "error": str(e)[:200]}
+                continue
+            out[c] = {"installed": version(c, path), "latest": new, "update": _newer(new, version(c, path))}
         print(json.dumps(out))
         return 0
     if len(argv) == 2 and argv[0] == "install" and argv[1] in P.COMPONENTS:

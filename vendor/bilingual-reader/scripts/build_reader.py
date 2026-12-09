@@ -1,7 +1,7 @@
 # Builds a multilingual HTML reading file from any text (a YouTube transcript, an article, notes).
 # Usage: python3 build_reader.py <source folder> [--out-dir FOLDER] [--name NAME] [--check] [--no-glossary]
 #           [--audio [local] [--voice LANG=VOICE ...] [--audio-langs tr,de]]
-#   source folder: meta.json + <lang>.md for each language (en, de, tr; es and nl instead of or next to German).
+#   source folder: meta.json + <lang>.md for each language (any code of languages.json).
 #   prepare_source.py writes it; the translations are written with the same headings and paragraph/list structure.
 #   --check: only compares the structure of the languages (sections, texts, number and kind of blocks); exit 1 on a mismatch.
 #   --out-dir: output folder; default <place>/<name>/, where <place> is the folder of the given file (meta.json "input_dir");
@@ -16,16 +16,17 @@
 # meta.json: {"title": "...", "source_lang": "en", "source_url": "...", "name": "...", "input_dir": "...", "footer": "...",
 #             "block_langs": {"<section>-<text>": {"<block>": {"l": "ar", "s": [["sentence", "de"]]}}}}
 #   block_langs (optional): blocks in another language in the source tab (l) and such sentences inside a paragraph (s)
+#     an "s" entry may be a run inside a sentence (as written, with ** or ` marks): the page reads that sentence in parts
 import argparse, datetime, html, json, os, pathlib, re, shutil, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from reader_page import LANG_NAME, blocks_of, page, render_blocks  # noqa: E402
+from reader_page import LANG_NAME, LANG_TABLE, blocks_of, page, render_blocks  # noqa: E402
 from prepare_source import slug  # noqa: E402
 from reader_messages import msg  # noqa: E402
 
 # Order in the menus (number keys): the source language first, then this order; the page shows only languages with a <lang>.md
-LANGS = {l: LANG_NAME[l] for l in ("de", "tr", "en", "es", "nl", "ar")}   # tab order: the source language first, then this order
+LANGS = {x["code"]: LANG_NAME[x["code"]] for x in LANG_TABLE}   # tab order: the source language first, then languages.json's order
 
 
 def parse(md):

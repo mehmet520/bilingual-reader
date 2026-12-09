@@ -9,7 +9,35 @@ enum SourceKind: String, CaseIterable { case file, clipboard, text }
 final class Model: ObservableObject {
   let store = Store.shared
   @Published var kind: SourceKind = .text { didSet { analyse() } }
-  @Published var files: [URL] = [] { didSet { analyse() } }
+  @Published var files: [URL] = [] {
+    didSet {
+      // a reading file's folder (the folder layout: <name>.html with meta.json) stands for its reading file
+      if !normalizing { let n = Model.normalize(files); if n != files { normalizing = true; files = n; normalizing = false } }
+      if files.first != editOf { editFolder = nil; editOf = nil }; analyse()
+    }
+  }
+  private var normalizing = false
+  static func isFolder(_ u: URL) -> Bool { (try? u.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
+  static func normalize(_ fs: [URL]) -> [URL] { fs.map { isFolder($0) ? (readingPage(in: $0) ?? $0) : $0 } }
+  /// The reading file in a folder of the folder layout: meta.json's name + .html, else the folder's one .html page
+  static func readingPage(in dir: URL) -> URL? {
+    let fm = FileManager.default
+    guard fm.fileExists(atPath: dir.appendingPathComponent("meta.json").path) else { return nil }
+    let meta = (try? JSONSerialization.jsonObject(with: Data(contentsOf: dir.appendingPathComponent("meta.json")))) as? [String: Any]
+    let pages = ((try? fm.contentsOfDirectory(atPath: dir.path)) ?? []).filter { $0.lowercased().hasSuffix(".html") }.sorted()
+    let named = (meta?["name"] as? String).map { $0 + ".html" }
+    return (named.flatMap { pages.contains($0) ? $0 : nil } ?? (pages.count == 1 ? pages[0] : nil)).map { dir.appendingPathComponent($0) }
+  }
+  /// Why the job can't start yet (shown under the form, the button is off), nil when it can
+  var startBlocker: String? {
+    if kind == .file, let d = files.first(where: Model.isFolder) {
+      return LF("%@ is a folder. Choose a file in it, or a reading file's .html (or its folder with meta.json).", d.lastPathComponent)
+    }
+    return nil
+  }
+  @Published var editFolder: URL?                    // Edit Text…: the reading file's text as Markdown, fixed by hand
+  @Published var editOf: URL?                        // the reading file that text came from
+  @Published var editorOpen = false                  // the text editor sheet (Settings: Edit text in Bilingual Reader)
   @Published var typed = "" { didSet { if kind == .text { analyse() } } }
   @Published var clip = ""
   @Published var sample = ""                  // first lines for the preview
@@ -17,7 +45,7 @@ final class Model: ObservableObject {
   @Published var detected = ""                // language code found in the text
   @Published var manualLang = "auto" { didSet { syncTargets() } }
   @Published var targets: [String] = [] { didSet { choicesChanged() } }
-  @Published var engine = "openai" { didSet { choicesChanged() } }
+  @Published var engine = "api:groq" { didSet { choicesChanged() } }
   @Published var audio = "none" { didSet { choicesChanged() } }
   @Published var terms = false { didSet { choicesChanged() } }
   @Published var output = "source" { didSet { choicesChanged() } }
@@ -75,7 +103,7 @@ final class Model: ObservableObject {
   }
   /// A file whose language the preview could not find (a scanned PDF without a text layer) can start too: the worker
   /// reads it with OCR and detects the language itself
-  var canStart: Bool { hasInput && (!source.isEmpty || kind == .file) }
+  var canStart: Bool { hasInput && (!source.isEmpty || kind == .file) && startBlocker == nil }
   var hasPDF: Bool { kind == .file && files.contains { $0.pathExtension.lowercased() == "pdf" } }
   var hasSourceFolder: Bool { kind == .file && !files.isEmpty }
 
@@ -110,13 +138,43 @@ final class Model: ObservableObject {
     }
   }
 
+  /// The language the window shows (its own choice in Settings, or the first of the Mac's languages it has: en, de, tr):
+  /// the worker's messages use the same one. The Mac's first language alone was wrong for "System Language" with e.g.
+  /// French, German (window German, worker English).
+  static var uiLanguage: String {
+    let l = String((Bundle.main.preferredLocalizations.first ?? "en").prefix(2))
+    return ["en", "de", "tr"].contains(l) ? l : "en"
+  }
+
+  /// A reading file given again (one .html made by this app): its source language and languages, else nil
+  var readingFile: (source: String, langs: [String])? {
+    guard kind == .file, files.count == 1, let u = files.first, ["html", "htm"].contains(u.pathExtension.lowercased()),
+          let h = try? FileHandle(forReadingFrom: u) else { return nil }
+    let s = String(decoding: h.readData(ofLength: 4_000_000), as: UTF8.self)
+    let re = try! NSRegularExpression(pattern: #"<div class="v" data-v="([a-z]{2,3})""#)
+    let langs = re.matches(in: s, range: NSRange(s.startIndex..., in: s)).compactMap { Range($0.range(at: 1), in: s).map { String(s[$0]) } }
+    guard let first = langs.first else { return nil }
+    var seen: [String] = []; for l in langs where !seen.contains(l) { seen.append(l) }
+    return (first, seen)
+  }
+
   func analyse() {
+    if let rf = readingFile {                         // the page's own languages: source and the translations it has
+      detected = rf.source; sample = LF("Reading file in %@", rf.langs.map { $0.uppercased() }.joined(separator: " · "))
+      // the words of one language (the page holds every language): the time estimate and the word count
+      let page = (try? String(contentsOf: files[0], encoding: .utf8)) ?? ""
+      let text = page.replacingOccurrences(of: "<script[^>]*>[\\s\\S]*?</script>|<style[^>]*>[\\s\\S]*?</style>|<[^>]+>", with: " ", options: .regularExpression)
+      words = text.split(whereSeparator: \.isWhitespace).count / max(1, rf.langs.count)
+      targets = Array(Set(targets + rf.langs.dropFirst()))
+      syncTargets(); targets.sort { (allLangs.firstIndex(of: $0) ?? Int.max) < (allLangs.firstIndex(of: $1) ?? Int.max) }
+      return
+    }
     let t = previewText()
     let lines = t.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     sample = lines.prefix(2).joined(separator: "\n")
     words = t.split(whereSeparator: { $0.isWhitespace }).count
     let r = NLLanguageRecognizer()
-    r.languageConstraints = allLangs.map { NLLanguage(rawValue: $0) }
+    r.languageConstraints = LanguageTable.all.map { NLLanguage(rawValue: $0.code) }   // the text may be in any of them
     r.processString(String(t.prefix(8000)))
     let best = r.languageHypotheses(withMaximum: 1).first
     detected = (best?.value ?? 0) >= 0.5 ? (best?.key.rawValue ?? "") : ""
@@ -130,14 +188,38 @@ final class Model: ObservableObject {
 
   /// Source is never a target. No target is allowed: the job makes a reading page of the source only.
   func syncTargets() {
-    targets.removeAll { $0 == source }
+    targets.removeAll { $0 == source || !allLangs.contains($0) }   // a language taken out of Settings > Languages goes too
     checkApple()
+  }
+
+  /// Edit Text…: the reading file's languages as Markdown (the skill's from_html.py, pandoc) in the app's cache; the source
+  /// language's file opens in the default editor; Make Reading File then builds from the fixed text
+  func editText() -> String? {
+    guard let page = files.first, let rf = readingFile else { return nil }
+    let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+      .appendingPathComponent(AppPaths.appID + "/edit/" + page.deletingPathExtension().lastPathComponent)
+    try? FileManager.default.trashItem(at: dir, resultingItemURL: nil)
+    let p = Process(); let err = Pipe(); p.standardError = err; p.standardOutput = Pipe()
+    p.executableURL = URL(fileURLWithPath: store.workerPython)
+    p.arguments = ["-B", AppPaths.readerDir + "/from_html.py", page.path, dir.path]
+    var env = ProcessInfo.processInfo.environment
+    if let pd = Components.shared.paths["pandoc"] { env["READER_PANDOC"] = pd }
+    p.environment = env
+    guard (try? p.run()) != nil else { return L("The worker's Python could not be started") }
+    p.waitUntilExit()
+    guard p.terminationStatus == 0 else {
+      return String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    editFolder = dir; editOf = page
+    if store.editIn == "external" { NSWorkspace.shared.open(dir.appendingPathComponent(rf.source + ".md")) }
+    else { editorOpen = true }                        // the editor in the window (TextEditorSheet)
+    return nil
   }
 
   func toggle(_ l: String) {
     if l == source { return }
     if let i = targets.firstIndex(of: l) { targets.remove(at: i) } else { targets.append(l) }
-    targets.sort { allLangs.firstIndex(of: $0)! < allLangs.firstIndex(of: $1)! }
+    targets.sort { (allLangs.firstIndex(of: $0) ?? Int.max) < (allLangs.firstIndex(of: $1) ?? Int.max) }
   }
 
   func checkApple() {
@@ -198,7 +280,10 @@ final class Model: ObservableObject {
   func command() -> (String, [String])? {
     var a = [store.workerScript]
     switch kind {
-    case .file: a += files.map { $0.path }
+    case .file:
+      // Edit Text…: the fixed Markdown of the reading file instead of the page; the result goes next to the page
+      if let d = editFolder, let src = readingFile?.source, files.first == editOf { a.append(d.appendingPathComponent(src + ".md").path) }
+      else { a += files.map { $0.path } }
     case .clipboard where clipImage != nil:
       // a fresh copy per job: the worker moves its input to the Trash
       let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("okuma-\(UUID().uuidString).png")
@@ -212,25 +297,28 @@ final class Model: ObservableObject {
       guard (try? t.write(to: tmp, atomically: true, encoding: .utf8)) != nil else { return nil }
       a += ["--metin", tmp.path]                      // the worker moves the temporary file to the Trash
     }
+    a += ["--layout", store.outputLayout]
     a += ["--langs", targets.joined(separator: ","), "--engine", engine,
           "--fallback", store.fallback.filter { $0 != engine }.joined(separator: ",").isEmpty ? "none" : store.fallback.filter { $0 != engine }.joined(separator: ","),
           "--audio", audioLangs.isEmpty || !Components.shared.audioReady ? "none" : audio, "--claude-host", store.claudeHost]
-    if engine == "openai" || store.fallback.contains("openai") {
-      a += ["--api-preset", store.apiPreset, "--api-url", store.apiURL, "--api-model", store.apiModel]
-    }
-    if engine == "codex" && !store.codexHost.isEmpty { a += ["--codex-host", store.codexHost] }
+    let chain = [engine] + store.fallback.filter { $0 != engine }
+    if chain.contains(where: { $0.hasPrefix("api:") }) { a += ["--api-config", store.apiConfig(chain)] }   // each provider's URL and model
+    if (engine == "codex" || store.fallback.contains("codex")) && !store.codexHost.isEmpty { a += ["--codex-host", store.codexHost] }
     if audio != "none" && audioLangs.count < jobLangs.count && !audioLangs.isEmpty { a += ["--audio-langs", audioLangs.joined(separator: ",")] }
     // the language shown in the window, also when detected: the worker reads pictures too and could decide otherwise
-    if !source.isEmpty { a += ["--source-lang", source] }
+    // several files with "Detect automatically": the worker finds each file's language itself
+    if !source.isEmpty && !(kind == .file && files.count > 1 && manualLang == "auto") { a += ["--source-lang", source] }
     // the worker's messages in the window's interface language (the same setting as in SettingsView)
-    a += ["--ui-lang", (UserDefaults.standard.array(forKey: "AppleLanguages") as? [String])?.first.map { String($0.prefix(2)) } ?? "en"]
+    a += ["--ui-lang", Model.uiLanguage]
     if hasPDF && !pictureText { a.append("--no-picture-text") }
     if terms && termsAvailable { a.append("--terms") }
     let chosen = audio == "microsoft" ? store.msVoices : store.macVoices   // Auto: no --voice, reader_audio.py decides
     if audio != "none" { for l in [source] + targets { if let v = chosen[l], !v.isEmpty { a += ["--voice", "\(l)=\(v)"] } } }
     let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0].path
     switch output {
-    case "source": if !hasSourceFolder { a += ["--hedef", downloads] }
+    case "source":
+      if !hasSourceFolder { a += ["--hedef", downloads] }
+      else if editFolder != nil, let o = editOf { a += ["--hedef", o.deletingLastPathComponent().path] }
     case "downloads": a += ["--hedef", downloads]
     default: a += ["--hedef", output]
     }
@@ -268,7 +356,7 @@ extension Model {
   var shortcutSummary: String {
     let d = store.defaults
     let langs = d.targets.isEmpty ? L("source only") : d.targets.map { $0.uppercased() }.joined(separator: ", ")
-    let engine = ["openai": store.preset.name, "claude": "Claude", "codex": "Codex", "apple": "Apple"][d.engine] ?? d.engine
+    let engine = store.engineName(d.engine)
     let audio = d.audio == "mac" ? L("Mac voice") : d.audio == "microsoft" ? L("Microsoft voice") : L("no audio")
     let out = d.output == "source" ? L("next to the source") : d.output == "downloads" ? L("in Downloads") : (d.output as NSString).lastPathComponent
     return LF("Shortcuts use: %@", (d.targets.isEmpty ? [langs, audio, out] : [langs, engine, audio, out]).joined(separator: " · "))

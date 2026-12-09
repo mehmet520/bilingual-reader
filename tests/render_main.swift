@@ -97,7 +97,7 @@ comps.paths = found.filter { !["poppler", "browser", "edge-tts"].contains($0.key
 Store.shared.skippedComponents = ["edge-tts"]
 UserDefaults.standard.set("components", forKey: "settingsTab")
 for dark in [false, true] { shot(SettingsView(), "12-settings-components", dark: dark, size: NSSize(width: 680, height: 900)) }
-for dark in [false, true] { shot(ComponentsSheet {}, "15-first-launch-sheet", dark: dark, size: NSSize(width: 640, height: 720)) }
+for dark in [false, true] { shot(FirstLaunchSheet {}, "15-first-launch-sheet", dark: dark, size: NSSize(width: 560, height: 520)) }
 // Node.js missing: the audio choices are dimmed with a note
 comps.paths = found.filter { $0.key != "node" }; Store.shared.skippedComponents = []
 w.phase = .idle; m.files = []; m.kind = .text; m.typed = "Eine neue Sprache lernen. Wer eine neue Sprache lernt, braucht vor allem Geduld und jeden Tag ein wenig Zeit."
@@ -106,6 +106,69 @@ for dark in [false, true] { shot(MainView(m: m, w: w), "13-form-audio-dimmed", d
 // A job found Node.js missing: the question in the window
 w.phase = .failed; w.missing = ["node"]; w.error = "Node.js is missing (needed for recorded audio). Open Bilingual Reader > Components."
 for dark in [false, true] { shot(MainView(m: m, w: w), "14-missing-node", dark: dark, size: NSSize(width: 720, height: 420)) }
+// Settings: every tab's content at the height SettingsWindowSizer measures for it (the window gets this plus its title bar and tabs)
+comps.paths = found; Store.shared.skippedComponents = []
+Store.shared.languages = ["en", "de", "tr", "fr", "es", "ru", "fa"]
+// the shortcuts as the installed app sees them (the renderer has another bundle id: it would see the app's own entries as others)
+ShortcutsBox.frozen = [ShortcutState(id: "makeReadingFile", title: "A reading file from the files selected in Finder", key: "^~$r", on: true, viaHotkey: false, others: []),
+                       ShortcutState(id: "makeReadingFileFromSelection", title: "A reading file from the selected text", key: "^~$t", on: true, viaHotkey: true, others: []),
+                       ShortcutState(id: "openBilingualReader", title: "Opens this window", key: "@~^r", on: true, viaHotkey: false, others: [])]
+for t in ["general", "languages", "translation", "audio", "shortcuts", "components", "advanced"] {
+  UserDefaults.standard.set(t, forKey: "settingsTab")
+  let h = SettingsWindowSizer.contentHeight(t, width: 680)
+  for dark in [false, true] { shot(SettingsView.content(t), "21-settings-\(t)", dark: dark, size: NSSize(width: 680, height: h)) }
+}
+// Components with versions; pandoc is the app's own copy and a newer release exists (Check for Updates)
+comps.versions = ["pandoc": "3.1.2", "poppler": "26.12.0", "yt-dlp": "2026.12.06", "edge-tts": "7.3.1", "node": "24.22.3", "browser": "158.0.4370.61", "codex": "0.174.0"]
+comps.paths["pandoc"] = NSHomeDirectory() + "/Library/Application Support/io.github.mehmet520.bilingual-reader/tools/pandoc/bin/pandoc"
+comps.appCopies = ["pandoc"]; comps.latest = ["pandoc": "3.15"]
+// the shortcuts: one on, one off (Turn On), one whose key another service has too
+ShortcutsBox.frozen = [ShortcutState(id: "makeReadingFile", title: "A reading file from the files selected in Finder", key: "^~$r", on: true, viaHotkey: false, others: []),
+                       ShortcutState(id: "makeReadingFileFromSelection", title: "A reading file from the selected text", key: "^~$t", on: false, viaHotkey: false, others: []),
+                       ShortcutState(id: "openBilingualReader", title: "Opens this window", key: "@~^r", on: true, viaHotkey: false, others: ["Make Note from Selection"])]
+for dark in [false, true] { shot(SettingsView.content("components"), "22-components-update", dark: dark, size: NSSize(width: 680, height: SettingsWindowSizer.contentHeight("components", width: 680))) }
+comps.appCopies = []; comps.latest = [:]; ShortcutsBox.frozen = nil
+// Translation settings, Gemini: the Model picker filled from the provider's list; Test named a model the server lacks
+let rst = EngineStatus.shared, rs = Store.shared, oldPreset = rs.apiPreset
+rs.apiPreset = "gemini"
+rst.models["gemini|" + rs.apiURL] = ["gemini-2.5-flash-image", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.7-flash", "gemini-flash-latest", "gemma-3-27b-it"]
+rst.api = ("ok", "gemini-3.6-flash 21.4 s, gemini-3.5-flash-lite 18.7 s")
+rs.apiModels["gemini"] = nil
+for dark in [false, true] { shot(SettingsView.content("translation"), "23-settings-model-picker", dark: dark, size: NSSize(width: 680, height: SettingsWindowSizer.contentHeight("translation", width: 680))) }
+rs.apiModels["gemini"] = nil; rs.apiPreset = oldPreset; rst.api = ("", "")
+// The main window with recent reading files (two pages that exist)
+let rdir = FileManager.default.temporaryDirectory.appendingPathComponent("render-recent")
+try? FileManager.default.createDirectory(at: rdir, withIntermediateDirectories: true)
+for (n, title) in [("a", "Eine neue Sprache lernen"), ("b", "Mitarbeiter gesucht für unser Team in Jena")] {
+  try? "<html><head><title>\(title)</title>".write(toFile: rdir.path + "/\(n).html", atomically: true, encoding: .utf8)
+}
+Store.shared.recentFiles = [RecentFile(html: rdir.path + "/a.html", title: "Eine neue Sprache lernen", langs: ["de", "tr", "en"], date: Date()),
+                            RecentFile(html: rdir.path + "/b.html", title: "Mitarbeiter gesucht für unser Team in Jena", langs: ["de", "fr"], date: Date(timeIntervalSinceNow: -3 * 86400))]
+w.phase = .idle; m.kind = .text; m.files = []; m.typed = "Eine neue Sprache lernen. Wer eine neue Sprache lernt, braucht vor allem Geduld."
+m.targets = ["tr", "fr"]; m.audio = "none"; m.analyse()
+for dark in [false, true] { shot(MainView(m: m, w: w), "24-form-languages-recent", dark: dark, size: NSSize(width: 720, height: 900)) }
+Store.shared.recentFiles = []; Store.shared.languages = ["en", "de", "tr"]
+// The progress with the source, the time so far and a provider's limit; the error screen with Try Again
+w.phase = .running; w.source = "Mitarbeiter gesucht für unser Team in Jena …"; w.startedAt = Date(timeIntervalSinceNow: -83)
+w.stage = "translate"; w.langOrder = ["tr"]; w.langs = ["tr": LangProgress(id: "tr", done: 20, total: 40, engine: "Groq")]
+w.waiting = "Groq limit: waiting 40 s"; m.targets = ["tr"]
+for dark in [false, true] { shot(MainView(m: m, w: w), "25-progress-waiting", dark: dark, size: NSSize(width: 720, height: 520)) }
+w.waiting = ""; w.phase = .failed; w.missing = []; w.warnings = ["Turkish: Groq failed (limit reached (HTTP 429): Rate limit reached); no other engine was left."]
+w.error = "no engine could translate into tr (openai)"
+for dark in [false, true] { shot(MainView(m: m, w: w), "26-error-try-again", dark: dark, size: NSSize(width: 720, height: 420)) }
+w.phase = .idle; w.warnings = []; w.error = ""
+// A reading file given again: its languages, Edit Text…
+let rfp = rdir.appendingPathComponent("eine-neue-sprache.html")
+try? "<html><body><article class=\"item\"><h3>x</h3><div class=\"v\" data-v=\"de\">a</div><div class=\"v\" data-v=\"tr\">b</div></article></body></html>".write(to: rfp, atomically: true, encoding: .utf8)
+w.phase = .idle; m.kind = .file; m.files = [rfp]; m.targets.append("en")
+for dark in [false, true] { shot(MainView(m: m, w: w), "27-form-reading-file", dark: dark, size: NSSize(width: 720, height: 760)) }
+// Edit Text… in the app: the source language's text, the translations locked
+let ed = rdir.appendingPathComponent("edit"); try? FileManager.default.createDirectory(at: ed, withIntermediateDirectories: true)
+try? "# Eine neue Sprache lernen\n\n## Geduld\n\nWer eine neue Sprache lernt, braucht vor allem Geduld.\n\nEs hilft, jeden Tag ein wenig zu lesen.\n".write(to: ed.appendingPathComponent("de.md"), atomically: true, encoding: .utf8)
+try? "# Yeni bir dil öğrenmek\n\n## Sabır\n\nYeni bir dil öğrenen kişinin en çok sabra ihtiyacı vardır.\n\nHer gün biraz okumak yardımcı olur.\n".write(to: ed.appendingPathComponent("tr.md"), atomically: true, encoding: .utf8)
+m.editFolder = ed; m.editOf = rfp
+for dark in [false, true] { shot(TextEditorSheet(m: m) {}, "28-text-editor", dark: dark, size: NSSize(width: 760, height: 520)) }
+m.files = []
 // RENDER_MEASURE=1: tall light shots for measuring how much height each view needs (window sizes)
 if ProcessInfo.processInfo.environment["RENDER_MEASURE"] == "1" {
   comps.paths = found; Store.shared.skippedComponents = []
@@ -124,7 +187,8 @@ if ProcessInfo.processInfo.environment["RENDER_MEASURE"] == "1" {
 // quick presses: starting and queued (2nd)
 let rq = JobQueue(); rq.launch = { _ in }; rq.halt = { _ in }
 func rjob(_ label: String) -> Job { let j = rq.add(label: label, command: { nil }); rq.pump(); return j }
-let r1 = rjob("lebenslauf.pdf"); r1.worker.resultHTML = NSHomeDirectory() + "/Downloads/lebenslauf/lebenslauf.html"; rq.progressed(r1); rq.ended(r1, .done)
+let r1 = rjob("lebenslauf.pdf"); r1.worker.resultHTML = NSHomeDirectory() + "/Downloads/lebenslauf/lebenslauf.html"
+r1.worker.report = ["langs": ["tr": ["engines": ["groq": 38, "apple": 2], "untranslated": 2]]]; rq.progressed(r1); rq.ended(r1, .done)
 let r2 = rjob("vertrag.docx"); r2.worker.error = "pandoc is missing (needed for .docx files). Open Bilingual Reader > Components."; rq.ended(r2, .failed)
 let r3 = rjob("Mitarbeiter gesucht für unser Team in Jena …")
 r3.worker.phase = .running; r3.worker.steps = ["read", "language", "split", "translate"]; r3.worker.stage = "translate"

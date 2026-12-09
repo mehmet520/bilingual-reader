@@ -1,5 +1,6 @@
 #!/bin/bash
-# build_app.sh - builds Bilingual-Reader.app (SwiftUI) with the Command Line Tools only (no Xcode).
+# build_app.sh - builds Bilingual-Reader.app (SwiftUI) with swiftc: Xcode's toolchain, or the Command Line Tools while they
+# have a macOS 26 SDK (the macOS 27 SDK's SwiftUI needs Xcode's macro plugin).
 # Usage: bash build_app.sh [output dir]   -> <dir>/Bilingual-Reader.app; without a folder a new temporary one.
 #        The last line printed is the app's path. install.sh builds with it and installs the only copy into /Applications.
 # Services (NSServices): the shortcuts ⌃⌥⇧R, ⌃⌥⇧T and ⌃⌥⌘R; menu names in ServicesMenu.strings, keys in Services.swift.
@@ -19,10 +20,17 @@ VERSION="${APP_VERSION:-1.0}"; BUILD="${APP_BUILD:-0}"
 SYNC=0; [ "${1:-}" = "--sync-vendor" ] && { SYNC=1; shift; }
 K="$(cd "$(dirname "$0")" && pwd)"; OUT="${1:-$(mktemp -d -t bilingual-reader-build)}"; SRC="$K/src/app"
 # SDK 27 (CLT 27.2): SwiftUI @State is a macro whose plugin ships only with Xcode; the 26.x SDK has the property wrapper
+# (Xcode brings that plugin: without a 26.x SDK the build uses Xcode's SDK)
 SDK="$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.*.sdk 2>/dev/null | sort -V | tail -1)"
+[ -n "$SDK" ] || SDK="$(xcrun --show-sdk-path)"
 APP="$OUT/Bilingual-Reader.app"; T="$(mktemp -d)/Bilingual-Reader.app"
-mkdir -p "$T/Contents/MacOS" "$T/Contents/Resources"
-/usr/bin/swiftc -O -parse-as-library -target arm64-apple-macos26.0 -sdk "$SDK" -o "$T/Contents/MacOS/Bilingual-Reader" "$SRC"/*.swift
+mkdir -p "$T/Contents/MacOS" "$T/Contents/Resources" "$T/Contents/Frameworks"
+# Sparkle (in-app updates, scripts/sparkle.sh): the framework goes into Contents/Frameworks, the app links it there
+. "$K/scripts/sparkle.sh"; SP="$(sparkle_dir)"
+/usr/bin/ditto "$SP/Sparkle.framework" "$T/Contents/Frameworks/Sparkle.framework"
+/usr/bin/swiftc -O -parse-as-library -target arm64-apple-macos26.0 -sdk "$SDK" -F "$SP" -framework Sparkle \
+  -Xlinker -rpath -Xlinker @executable_path/../Frameworks -o "$T/Contents/MacOS/Bilingual-Reader" "$SRC"/*.swift
+EDKEY="$(cat "$K/sparkle_public_key.txt" 2>/dev/null || true)"    # sparkle_keys.sh; without it the app has no updater
 for l in "$SRC"/Resources/*.lproj; do cp -R "$l" "$T/Contents/Resources/"; done
 [ -f "$SRC/Resources/AppIcon.icns" ] && cp "$SRC/Resources/AppIcon.icns" "$T/Contents/Resources/"
 cp "$SRC"/Resources/MenuBarIcon*.png "$T/Contents/Resources/"     # the menu-bar icon (make_menubar_icon.swift draws it)
@@ -31,7 +39,7 @@ cp "$SRC"/Resources/MenuBarIcon*.png "$T/Contents/Resources/"     # the menu-bar
 V="$K/vendor"; SKT="$HOME/.agent-skills/arac-gelistirme/scripts"
 if [ $SYNC = 1 ]; then
   [ -f "$SKT/bundle_python.sh" ] || { echo "--sync-vendor: no ~/.agent-skills/arac-gelistirme/scripts" >&2; exit 1; }
-  mkdir -p "$V/arac-gelistirme"; cp "$SKT/bundle_python.sh" "$SKT/make_dmg.sh" "$V/arac-gelistirme/"
+  mkdir -p "$V/arac-gelistirme"; cp "$SKT/bundle_python.sh" "$SKT/make_dmg.sh" "$SKT/dmg-background.tiff" "$V/arac-gelistirme/"
 fi
 
 # Python: downloaded once into the cache, checked against the release's SHA256SUMS, pruned (bundle_python.sh)
@@ -41,14 +49,19 @@ bash "$V/arac-gelistirme/bundle_python.sh" "$R" "$HOME/Library/Caches/io.github.
 
 # Worker scripts, helpers and the bilingual-reader skill
 S="$R/scripts"; SK="$HOME/.agent-skills"; mkdir -p "$S/bin" "$K/bin"
-# What the app takes from the bilingual-reader skill: not the term tools, tests, from_html.py (agents only) or the
+# What the app takes from the bilingual-reader skill: not the term tools, tests or the
 # Shaikh Hamdullah Mushaf font (its license allows no redistribution; the user adds it in Components)
 if [ $SYNC = 1 ]; then
   [ -d "$SK/bilingual-reader/scripts" ] && [ -f "$SK/icerik-cikarma/scripts/ocr.swift" ] || { echo "--sync-vendor: skills missing in ~/.agent-skills" >&2; exit 1; }
   mkdir -p "$V/bilingual-reader/scripts" "$V/icerik-cikarma"
-  /usr/bin/rsync -a --delete --exclude terms --exclude __pycache__ --exclude 'test_*' --exclude from_html.py \
+  /usr/bin/rsync -a --delete --exclude terms --exclude __pycache__ --exclude 'test_*' \
     --exclude 'shaikh-hamdullah-mushaf*' --exclude 'Shaikh-Hamdullah-Mushaf*' "$SK/bilingual-reader/scripts/" "$V/bilingual-reader/scripts/"
   cp "$SK/icerik-cikarma/scripts/ocr.swift" "$V/icerik-cikarma/ocr.swift"
+  # which commit of the skills vendor/ comes from; "with changes" when those folders had uncommitted edits (a release stops)
+  P=(bilingual-reader/scripts icerik-cikarma/scripts/ocr.swift arac-gelistirme/scripts/bundle_python.sh arac-gelistirme/scripts/make_dmg.sh arac-gelistirme/scripts/dmg-background.tiff)
+  st="$(git -C "$SK" status --porcelain -- "${P[@]}" 2>/dev/null)"
+  printf '%s\n' "agent-skills $(git -C "$SK" rev-parse --short HEAD 2>/dev/null || echo unknown) $([ -z "$st" ] && echo committed || echo "with changes")" \
+    "${P[@]}" > "$V/SOURCES.txt"
 fi
 cp "$K"/{make_reader,app_paths,components,translate_doc,translate_engines,punctuate,youtube_source,voice_catalog}.py \
   "$K/messages.json" "$K/api_presets.json" "$K/downloads.json" "$S/"
@@ -74,13 +87,20 @@ cat > "$T/Contents/Info.plist" <<PL
   <key>CFBundleLocalizations</key><array><string>en</string><string>de</string><string>tr</string></array>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>LSMinimumSystemVersion</key><string>26.0</string>
+  <key>SUFeedURL</key><string>$SPARKLE_FEED</string>
+  <key>SUPublicEDKey</key><string>$EDKEY</string>
+  <key>SUEnableAutomaticChecks</key><true/>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSAppleEventsUsageDescription</key><string>Reads the files selected in Finder when you press Control Option Command R.</string>
+  <key>CFBundleURLTypes</key><array><dict>
+    <key>CFBundleURLName</key><string>io.github.mehmet520.bilingual-reader.finished</string>
+    <key>CFBundleURLSchemes</key><array><string>bilingual-reader</string></array>
+  </dict></array>
   <key>NSServices</key><array>
     <dict><key>NSMenuItem</key><dict><key>default</key><string>Make Bilingual Reading File</string></dict>
       <key>NSMessage</key><string>makeReadingFile</string><key>NSPortName</key><string>Bilingual Reader</string>
       <key>NSSendFileTypes</key><array><string>net.daringfireball.markdown</string><string>public.plain-text</string>
-        <string>org.openxmlformats.wordprocessingml.document</string><string>com.adobe.pdf</string><string>public.image</string></array></dict>
+        <string>org.openxmlformats.wordprocessingml.document</string><string>com.adobe.pdf</string><string>public.image</string><string>public.html</string></array></dict>
     <dict><key>NSMenuItem</key><dict><key>default</key><string>Make Bilingual Reading File from Selection</string></dict>
       <key>NSMessage</key><string>makeReadingFileFromSelection</string><key>NSPortName</key><string>Bilingual Reader</string>
       <key>NSSendTypes</key><array><string>public.utf8-plain-text</string></array></dict>
@@ -90,7 +110,7 @@ cat > "$T/Contents/Info.plist" <<PL
   <key>CFBundleDocumentTypes</key><array><dict>
     <key>CFBundleTypeRole</key><string>Viewer</string>
     <key>LSItemContentTypes</key><array><string>public.plain-text</string><string>net.daringfireball.markdown</string>
-      <string>org.openxmlformats.wordprocessingml.document</string><string>com.adobe.pdf</string></array>
+      <string>org.openxmlformats.wordprocessingml.document</string><string>com.adobe.pdf</string><string>public.image</string><string>public.html</string></array>
   </dict></array>
 </dict></plist>
 PL

@@ -1,0 +1,5 @@
+/* The app's name in Finder, the Dock and the menu bar (a name, the same in every language) */
+"CFBundleDisplayName" = "Bilingual Reader";
+"CFBundleName" = "Bilingual Reader";
+/* Asked when ⌃⌥⌘R reads Finder's selection */
+"NSAppleEventsUsageDescription" = "Control Option Command R'ye bastığınızda Finder'da seçili dosyaları okur.";

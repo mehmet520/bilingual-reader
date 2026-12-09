@@ -1,0 +1,6 @@
+agent-skills 1b836e2 committed
+bilingual-reader/scripts
+icerik-cikarma/scripts/ocr.swift
+arac-gelistirme/scripts/bundle_python.sh
+arac-gelistirme/scripts/make_dmg.sh
+arac-gelistirme/scripts/dmg-background.tiff

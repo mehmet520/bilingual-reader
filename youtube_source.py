@@ -15,7 +15,7 @@ HOME = os.path.expanduser("~")
 import app_paths  # noqa: E402
 sys.path.insert(0, app_paths.READER)
 
-LANGS = ("de", "tr", "en", "es", "nl", "ar")
+LANGS = tuple(x["code"] for x in app_paths.languages())
 URL = re.compile(r"^\s*(https?://)?(www\.|m\.|music\.)?(youtube\.com/(watch\?\S*v=|shorts/|live/|embed/)|youtu\.be/)[\w-]{6,}\S*\s*$")
 
 
@@ -79,8 +79,7 @@ if __name__ == "__main__":
         if not app_paths.path_of("yt-dlp"):              # the window asks for it (Components); never installed silently
             print(json.dumps({"error": "yt-dlp is missing", "missing": "yt-dlp"}))
             sys.exit(1)
-        if app_paths.module_dir("yt_dlp"):
-            sys.path.insert(0, app_paths.module_dir("yt_dlp"))
+        app_paths.use_ytdlp()
         try:
             print(json.dumps(info(sys.argv[2]), ensure_ascii=False))
         except BaseException as e:                        # yt-dlp exits with SystemExit on errors

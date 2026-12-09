@@ -20,6 +20,7 @@ final class Job: ObservableObject, Identifiable {
   typealias Command = () -> (python: String, arguments: [String], targets: [String])?
   let id = UUID()
   let label: String
+  var key = ""                                  // source and settings: a second press with the same key marks this row
   let fromWindow: Bool
   let worker: Worker
   let command: Command                          // nil result: the command could not be made, the job fails
@@ -42,6 +43,8 @@ final class JobQueue: ObservableObject {
   var halt: ((Job) -> Void)?
   /// A job ended (ready, failed or stopped after it ran)
   var onEnd: ((Job) -> Void)?
+  /// A job made its reading files (the app puts them into the recent list)
+  var onReady: ((Job) -> Void)?
   private var observers: [() -> Void] = []
 
   /// Called after every change of the list or of a row's state (the menu-bar icon, the panel's size)
@@ -64,13 +67,15 @@ final class JobQueue: ObservableObject {
   /// A press: a new row at once (starting, or queued behind a running job); the same source again marks its row.
   /// The worker starts with pump(), after the caller has shown the row.
   @discardableResult
-  func add(label: String, command: @escaping Job.Command, worker: Worker = Worker()) -> Job {
-    if let same = jobs.first(where: { !$0.fromWindow && $0.label == label && ($0.state == .queued || $0.state == .starting || $0.state == .running) }) {
+  func add(label: String, key: String = "", command: @escaping Job.Command, worker: Worker = Worker()) -> Job {
+    let k = key.isEmpty ? label : key
+    if let same = jobs.first(where: { !$0.fromWindow && ($0.key.isEmpty ? $0.label : $0.key) == k && ($0.state == .queued || $0.state == .starting || $0.state == .running) }) {
       same.note = same.state == .queued ? L("Already in the queue") : L("Already working on this")
       changed()
       return same
     }
     let j = Job(label: label, fromWindow: false, worker: worker, command: command, state: current == nil ? .starting : .queued)
+    j.key = k; worker.source = label
     JobQueue.log.notice("job \(label.prefix(30), privacy: .public): added \(String(describing: j.state), privacy: .public)")
     jobs.append(j); changed()
     return j
@@ -80,9 +85,20 @@ final class JobQueue: ObservableObject {
   @discardableResult
   func addWindow(worker: Worker, label: String) -> Job {
     let j = Job(label: label, fromWindow: true, worker: worker, command: { nil }, state: .starting)
+    worker.source = label
     j.launched = true
     jobs.append(j); changed()
     wire(j)
+    return j
+  }
+
+  /// A job that ran outside the app (the command line) and ended: a finished row (Ready or Failed) in the list
+  @discardableResult
+  func addFinished(label: String, worker: Worker) -> Job {
+    let j = Job(label: label, fromWindow: false, worker: worker, command: { nil }, state: worker.phase == .done ? .ready : .failed)
+    j.launched = true
+    jobs.append(j); changed()
+    if j.state == .ready { onReady?(j) }
     return j
   }
 
@@ -114,8 +130,8 @@ final class JobQueue: ObservableObject {
       guard let self, let j, !s.isEmpty else { return }
       DispatchQueue.main.async { self.progressed(j) }
     }.store(in: &j.subs)
-    j.worker.$phase.sink { [weak self, weak j] p in
-      guard let self, let j, p == .stopped, j.state == .starting || j.state == .running else { return }
+    j.worker.$stopping.sink { [weak self, weak j] s in
+      guard let self, let j, s, j.state == .starting || j.state == .running else { return }
       DispatchQueue.main.async { if j.state == .starting || j.state == .running { self.set(j, .stopping) } }
     }.store(in: &j.subs)
     let previous = j.worker.onFinish
@@ -131,6 +147,7 @@ final class JobQueue: ObservableObject {
   func ended(_ j: Job, _ p: Phase) {
     j.subs.removeAll()
     set(j, p == .done ? .ready : p == .stopped ? .stopped : .failed)
+    if j.state == .ready { onReady?(j) }
     onEnd?(j)
     pump()
   }
@@ -174,7 +191,7 @@ final class JobQueue: ObservableObject {
       let f = NumberFormatter(); f.numberStyle = .ordinal
       f.locale = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
       return LF("Queued (%@)", f.string(from: NSNumber(value: position(j))) ?? "\(position(j))")
-    case .ready: return L("Ready")
+    case .ready: return j.worker.untranslated > 0 ? LF("Ready, %d sentences untranslated", j.worker.untranslated) : L("Ready")
     case .failed: return L("Failed")
     case .stopped: return L("Stopped")
     }
