@@ -5,7 +5,7 @@ import Foundation
 struct PageColors: Codable, Equatable {
   // the page's own values (reader_page.py CSS --c0..c11, --hl); test_all checks they are the same
   static let defaultLight = ["#c6e6e1", "#f5cba3", "#d9f2df", "#ffcccc", "#cceeff", "#e5d8bd", "#cdebc6", "#fce1e8", "#c6dbe6", "#fde3cc", "#ccddaa", "#fbe4f8"]
-  static let defaultDark = ["#4f5a57", "#5e5143", "#555e56", "#615250", "#515c61", "#59554b", "#515c4e", "#605859", "#4f5659", "#615950", "#515745", "#60595e"]
+  static let defaultDark = ["#39413f", "#483e34", "#3b413c", "#493d3c", "#394145", "#423f38", "#3a4238", "#443e3f", "#3b4043", "#443f38", "#3d4134", "#433e42"]
   static let styles = ["solid", "dashed", "dotted", "none"]
   var light = PageColors.defaultLight     // the sentence and paragraph colours, used in turn (light themes)
   var dark = PageColors.defaultDark       // the same for the dark themes
@@ -14,6 +14,9 @@ struct PageColors: Codable, Equatable {
   var width = 2                           // frame width in px
   var style = "solid"                     // solid | dashed | dotted | none
   var text: String?                       // the text on the highlight: nil = Auto (dark or light, 7:1 on the fill), else #rrggbb
+  /// The sentence colours of one value with the highlight of another (the two sections of Settings > Reading Page)
+  func sentences(from o: PageColors) -> PageColors { var c = self; c.light = o.light; c.dark = o.dark; return c }
+  func follow(from o: PageColors) -> PageColors { var c = self; c.fill = o.fill; c.frame = o.frame; c.width = o.width; c.style = o.style; c.text = o.text; return c }
   var sentencesDefault: Bool { light == PageColors.defaultLight && dark == PageColors.defaultDark }
   var followDefault: Bool { fill == PageColors().fill && frame == PageColors().frame && width == PageColors().width && style == PageColors().style && text == nil }
   /// --colors for the worker: only what differs from the page's own values ("" when nothing does)

@@ -93,7 +93,7 @@ struct Label2: View {
   var body: some View {
     // uppercased with the interface language: Turkish needs dotted capital İ ("ÇEVİRİ", not "ÇEVIRI")
     Text(text.uppercased(with: Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")))
-      .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+      .font(.caption.weight(.semibold)).foregroundStyle(Color.subtle)
       .frame(width: 128, alignment: .leading)
   }
 }
@@ -127,11 +127,11 @@ struct FormView: View {
               ForEach(allLangs, id: \.self) { Text(langName($0)).tag($0) }
             }.labelsHidden().fixedSize()
             if m.detected.isEmpty && m.kind == .file && m.hasInput {
-              Text(L("Found while reading the file")).font(.callout).foregroundStyle(.secondary)   // a scan: the worker reads it
+              Text(L("Found while reading the file")).font(.callout).foregroundStyle(Color.subtle)   // a scan: the worker reads it
             }
             if !m.detected.isEmpty {
               Text(m.manualLang == "auto" ? LF("Detected: %@", langName(m.detected)) : LF("Detected: %@, not used", langName(m.detected)))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(Color.subtle)
             }
           }.leadingCell()
         }
@@ -185,7 +185,7 @@ struct FormView: View {
           VStack(alignment: .leading, spacing: 4) {
             Button(L("Use these settings for the shortcuts")) { m.useForShortcuts() }
               .help(L("Saves the choices above for ⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T and the Services menu, which work without this window"))
-            if m.savedAsDefaults { Label(L("Saved as shortcut defaults"), systemImage: "checkmark").foregroundStyle(.green).font(.callout) }
+            if m.savedAsDefaults { Label(L("Saved as shortcut defaults"), systemImage: "checkmark").foregroundStyle(Color.okGreen).font(.callout) }
             Note(m.shortcutSummary)
           }
         }
@@ -204,8 +204,8 @@ struct FormView: View {
     }
     Divider()
     HStack {
-      Text(m.startBlocker ?? (m.hasInput && m.source.isEmpty ? L("Choose the text language.") : "")).font(.callout).foregroundStyle(.orange)
-        .fixedSize(horizontal: false, vertical: true)
+      let blocker = m.startBlocker ?? (m.hasInput && m.source.isEmpty ? L("Choose the text language.") : "")
+      if !blocker.isEmpty { Banner(.warn, blocker).font(.callout) }
       Spacer()
       Button(m.targets.isEmpty ? L("Make Source-Only Reading File") : L("Make Reading File")) { start() }
         .keyboardShortcut(.return, modifiers: .command)
@@ -231,26 +231,30 @@ struct AudioLangs: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
       HStack(spacing: 6) {
-        Text(L("Record audio for:")).font(.callout).foregroundStyle(.secondary)
+        Text(L("Record audio for:")).font(.callout).foregroundStyle(Color.subtle)
         ForEach(m.jobLangs, id: \.self) { l in
           let on = !m.audioOff.contains(l)
           Button { if on { m.audioOff.insert(l) } else { m.audioOff.remove(l) } } label: {
-            Text(l.uppercased()).font(.caption.weight(.semibold))
+            HStack(spacing: 3) {
+              if on && m.store.showMarks { Image(systemName: "checkmark").font(.caption2.weight(.bold)) }
+              Text(l.uppercased()).font(.caption.weight(.semibold))
+            }
               .padding(.horizontal, 8).padding(.vertical, 3)
-              .background(RoundedRectangle(cornerRadius: 6).fill(on ? Color.accentColor.opacity(0.85) : Color.clear))
-              .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.accentColor, lineWidth: 1))
+              .background(RoundedRectangle(cornerRadius: 6).fill(on ? Color.chipFill : Color.clear))
+              .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.chipBorder, lineWidth: 1.5))
               .foregroundStyle(on ? Color.white : Color.primary)
           }
           .buttonStyle(.plain)
+          .accessibilityAddTraits(on ? .isSelected : [])
           .help(LF("Records %@ audio into the file; without it the browser's voice reads it, but not while the screen is locked", langName(l)))
         }
       }
-      if m.audioLangs.isEmpty { Text(L("No language chosen: no audio is recorded.")).font(.callout).foregroundStyle(.orange) }
+      if m.audioLangs.isEmpty { Banner(.warn, L("No language chosen: no audio is recorded.")).font(.callout) }
     }
   }
 }
 
-/// Mac voice chosen: one orange line per language that gets no audio or only a basic voice. Information only, the choice stays.
+/// Mac voice chosen: one warning per language that gets no audio or only a basic voice. Information only, the choice stays.
 struct MacVoiceWarning: View {
   @ObservedObject var m: Model
   @ObservedObject var c = VoiceCatalog.shared
@@ -259,16 +263,15 @@ struct MacVoiceWarning: View {
     if !ps.isEmpty {
       VStack(alignment: .leading, spacing: 4) {
         ForEach(ps, id: \.lang) { p in
-          Text(p.chosen == nil ? LF("%@: no high-quality Mac voice; this language gets no audio.", langName(p.lang))
-                               : LF("%@: %@ is a basic voice and sounds mechanical.", langName(p.lang), p.chosen!))
-            .font(.callout).foregroundStyle(.orange)
+          Banner(.warn, p.chosen == nil ? LF("%@: no high-quality Mac voice; this language gets no audio.", langName(p.lang))
+                                        : LF("%@: %@ is a basic voice and sounds mechanical.", langName(p.lang), p.chosen!)).font(.callout)
         }
         HStack(spacing: 12) {
           Button(L("Download a Better Voice…")) { openVoiceDownload() }
             .help(L("Opens System Settings > Accessibility > Read and Speak"))
           Button(L("Use Microsoft Voice")) { m.audio = "microsoft" }.help(L("The text is sent to Microsoft to create the audio"))
         }.controlSize(.small)
-        Text(voiceDownloadPath(ps.map { $0.lang })).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+        Text(voiceDownloadPath(ps.map { $0.lang })).font(.caption).foregroundStyle(Color.subtle).textSelection(.enabled)
       }
     }
   }
@@ -287,7 +290,7 @@ func openVoiceDownload() {
 struct Note: View {
   let text: String
   init(_ t: String) { text = t }
-  var body: some View { Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+  var body: some View { Text(text).font(.callout).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true) }
 }
 
 struct SourceBox: View {
@@ -299,20 +302,21 @@ struct SourceBox: View {
       case .text:
         TextEditor(text: $m.typed).font(.body).frame(minHeight: 110, maxHeight: 180)
           .overlay(alignment: .topLeading) {
-            if m.typed.isEmpty { Text(L("Type or paste text here, or drop a file")).foregroundStyle(.tertiary).padding(6).allowsHitTesting(false) }
+            if m.typed.isEmpty { Text(L("Type or paste text here, or drop a file")).foregroundStyle(Color.subtle).padding(6).allowsHitTesting(false) }
           }
-          .overlay(RoundedRectangle(cornerRadius: 6).stroke(.separator))
+          .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.fieldBorder))
+          .overlay(alignment: .bottom) { Rectangle().fill(Color.fieldLine).frame(height: 1.5).padding(.horizontal, 3) }
       case .clipboard:
         Group {
           if m.clipImage != nil {
             VStack(alignment: .leading, spacing: 4) {
-              Label(L("Image in the clipboard; its text is read on this Mac"), systemImage: "photo").font(.callout).foregroundStyle(.secondary)
+              Label(L("Image in the clipboard; its text is read on this Mac"), systemImage: "photo").font(.callout).foregroundStyle(Color.subtle)
               if m.ocrLoading { ProgressView().controlSize(.small) }
-              else if m.sample.isEmpty { Text(L("No text found in the image.")).foregroundStyle(.orange) }
+              else if m.sample.isEmpty { Banner(.warn, L("No text found in the image.")) }
               else { Text(m.sample).lineLimit(2) }
             }
           }
-          else if m.clip.isEmpty { Text(L("The clipboard has no text. Copy some text and press Refresh.")).foregroundStyle(.secondary) }
+          else if m.clip.isEmpty { Text(L("The clipboard has no text. Copy some text and press Refresh.")).foregroundStyle(Color.subtle) }
           else { Text(m.sample).lineLimit(2) }
         }
         .frame(maxWidth: .infinity, minHeight: 50, alignment: .topLeading).padding(8)
@@ -320,18 +324,18 @@ struct SourceBox: View {
         Button(L("Refresh")) { m.refreshClipboard() }.help(L("Reads the clipboard again"))
       case .file:
         Group {
-          if m.files.isEmpty { Text(L("Drop a file here (.docx .md .txt .pdf, an image or a reading file) or choose one.")).foregroundStyle(.secondary) }
+          if m.files.isEmpty { Text(L("Drop a file here (.docx .md .txt .pdf, an image or a reading file) or choose one.")).foregroundStyle(Color.subtle) }
           else {
             VStack(alignment: .leading, spacing: 2) {
               ForEach(m.files, id: \.self) { u in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                   VStack(alignment: .leading, spacing: 1) {
                     Text(u.lastPathComponent).fontWeight(.medium)
-                    Text(u.deletingLastPathComponent().path).font(.system(size: 11)).foregroundStyle(Color.brown)
+                    Text(u.deletingLastPathComponent().path).font(.system(size: 11)).foregroundStyle(Color.pathBrown)
                   }
                   Spacer()
                   Button { m.files.removeAll { $0 == u } } label: { Image(systemName: "xmark.circle.fill") }.accessibilityLabel(LF("Remove %@", u.lastPathComponent))
-                    .buttonStyle(.borderless).foregroundStyle(.secondary)
+                    .buttonStyle(.borderless).foregroundStyle(Color.subtle)
                     .help(L("Removes the file from this list; the file itself stays"))
                 }
               }
@@ -342,15 +346,15 @@ struct SourceBox: View {
                   Button(L("Edit Text…")) { editError = m.editText() ?? "" }
                     .help(L("Opens the text of the source language for fixing; Make Reading File then builds from it"))
                   if m.editFolder != nil {
-                    Label(L("Fixed text in use"), systemImage: "pencil").font(.callout).foregroundStyle(.green)
+                    Label(L("Fixed text in use"), systemImage: "pencil").font(.callout).foregroundStyle(Color.okGreen)
                     if m.store.editIn == "app" { Button(L("Open Editor")) { m.editorOpen = true } }
                   }
                 }
                 if !editError.isEmpty { Warn(editError) }
               }
               if m.ocrLoading { ProgressView().controlSize(.small).padding(.top, 4) }
-              else if !m.sample.isEmpty { Text(m.sample).lineLimit(2).foregroundStyle(.secondary).padding(.top, 4) }
-              else if m.files.first.map(isImage) == true { Text(L("No text found in the image.")).foregroundStyle(.orange).padding(.top, 4) }
+              else if !m.sample.isEmpty { Text(m.sample).lineLimit(2).foregroundStyle(Color.subtle).padding(.top, 4) }
+              else if m.files.first.map(isImage) == true { Banner(.warn, L("No text found in the image.")).padding(.top, 4) }
             }
           }
         }
@@ -370,7 +374,7 @@ struct SourceBox: View {
       if !m.ytURL.isEmpty { YouTubeBox(m: m) }
       if m.hasInput && m.ytURL.isEmpty {
         Text(LF("%d words", m.words) + (m.detected.isEmpty ? "" : " · " + langName(m.detected)))
-          .font(.caption).foregroundStyle(.secondary)
+          .font(.caption).foregroundStyle(Color.subtle)
       }
     }
   }
@@ -390,20 +394,20 @@ struct LangChip: View {
     let on = isSource || m.targets.contains(code)
     Button { m.toggle(code) } label: {
       HStack(spacing: 4) {
-        if on && !isSource { Image(systemName: "checkmark").font(.caption.weight(.bold)) }
+        if on && !isSource && m.store.showMarks { Image(systemName: "checkmark").font(.caption.weight(.bold)) }
         Text(code.uppercased()).fontWeight(.semibold)
         if isSource { Text(L("source")).font(.caption2) }
-        else if on && m.engine == "apple" && m.appleReady[code] == false { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow) }
+        else if on && m.engine == "apple" && m.appleReady[code] == false { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.warnYellow) }
       }
       .fixedSize()
       .padding(.horizontal, 10).padding(.vertical, 6)
       .frame(minWidth: 44, minHeight: 30)
-      .background(RoundedRectangle(cornerRadius: 8).fill(on ? Color.accentColor.opacity(isSource ? 0.15 : 0.85) : Color.clear))
-      .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.accentColor, lineWidth: 1))
+      .background(RoundedRectangle(cornerRadius: 8).fill(isSource ? Color.chipBorder.opacity(0.12) : on ? Color.chipFill : Color.clear))
+      .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.chipBorder, lineWidth: 1.5))
       .foregroundStyle(on && !isSource ? Color.white : Color.primary)
     }
     .buttonStyle(.plain)
-    .disabled(isSource)
+    .allowsHitTesting(!isSource)
     .accessibilityLabel(langName(code) + (isSource ? ", " + L("source") : ""))
     .accessibilityAddTraits(on ? .isSelected : [])
     .help(isSource ? LF("%@ is the language of the text", langName(code))
@@ -434,14 +438,14 @@ struct EngineChips: View {
       HStack(spacing: 4) {
         if let r = rank { Text("\(r)").font(.caption.weight(.bold)).monospacedDigit() }
         Text(s.engineName(e)).fontWeight(first ? .semibold : .regular)
-        if warn { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow) }
+        if warn { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.warnYellow) }
       }
       .fixedSize()
       .padding(.horizontal, 10).padding(.vertical, 6)
       .frame(minHeight: 30)
-      .background(RoundedRectangle(cornerRadius: 8).fill(first ? Color.accentColor.opacity(0.85) : rank != nil ? Color.accentColor.opacity(0.18) : Color.clear))
-      .overlay(RoundedRectangle(cornerRadius: 8).stroke(rank != nil ? Color.accentColor : Color.secondary.opacity(0.5), lineWidth: 1))
-      .foregroundStyle(first ? Color.white : rank != nil ? Color.primary : Color.secondary)
+      .background(RoundedRectangle(cornerRadius: 8).fill(first ? Color.chipFill : rank != nil ? Color.chipBorder.opacity(0.14) : Color.clear))
+      .overlay(RoundedRectangle(cornerRadius: 8).stroke(rank != nil ? Color.chipBorder : Color.subtle, lineWidth: 1.5))
+      .foregroundStyle(first ? Color.white : rank != nil ? Color.primary : Color.subtle)
       .contentShape(RoundedRectangle(cornerRadius: 8))
     }
     .buttonStyle(.plain)
@@ -548,8 +552,7 @@ struct Warn: View {
   let text: String
   init(_ t: String) { text = t }
   var body: some View {
-    Label(text, systemImage: "exclamationmark.triangle.fill").font(.callout)
-      .foregroundStyle(.primary).symbolRenderingMode(.multicolor)
+    Banner(.warn, text).font(.callout)
   }
 }
 
@@ -586,11 +589,11 @@ struct ProgressPane: View {
         Spacer()
         TimelineView(.periodic(from: w.startedAt, by: 1)) { c in
           Text(Duration.seconds(c.date.timeIntervalSince(w.startedAt)).formatted(.time(pattern: .minuteSecond)))
-            .monospacedDigit().foregroundStyle(.secondary).accessibilityLabel(L("Time so far"))
+            .monospacedDigit().foregroundStyle(Color.subtle).accessibilityLabel(L("Time so far"))
         }
       }
-      if !w.source.isEmpty { Text(w.source).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle) }
-      if !w.waiting.isEmpty { Label(w.waiting, systemImage: "hourglass").foregroundStyle(.orange) }
+      if !w.source.isEmpty { Text(w.source).foregroundStyle(Color.subtle).lineLimit(1).truncationMode(.middle) }
+      if !w.waiting.isEmpty { Banner(.warn, w.waiting, symbol: "hourglass") }
       if !m.ytURL.isEmpty {
         StepRow(title: L("Getting the captions from YouTube"), state: w.stage.isEmpty || w.stage == "captions" ? .active : .done)
         if m.yt?.captions == "auto" && m.punctuate, let e = m.punctuationEngine {
@@ -617,7 +620,7 @@ struct ProgressPane: View {
       Spacer()
       HStack {
         Spacer()
-        if w.stopping { ProgressView().controlSize(.small); Text(L("Stopping…")).foregroundStyle(.secondary) }
+        if w.stopping { ProgressView().controlSize(.small); Text(L("Stopping…")).foregroundStyle(Color.subtle) }
         Button(L("Stop")) { w.stop() }.controlSize(.large).disabled(w.stopping)
           .help(L("Stops the work; nothing is left behind (⌘ .)")).keyboardShortcut(".", modifiers: .command)
       }
@@ -633,14 +636,14 @@ struct StepRow: View {
     HStack(spacing: 10) {
       Group {
         switch state {
-        case .waiting: Image(systemName: "circle").foregroundStyle(.tertiary)
+        case .waiting: Image(systemName: "circle").foregroundStyle(Color.pendingStep)
         case .active: ProgressView().controlSize(.small)
-        case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+        case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.okGreen)
         }
       }.frame(width: 16)
-      Text(title).foregroundStyle(state == .waiting ? .secondary : .primary)
+      Text(title).foregroundStyle(state == .waiting ? Color.subtle : Color.primary)
       Spacer()
-      Text(detail).monospacedDigit().foregroundStyle(.secondary)
+      Text(detail).monospacedDigit().foregroundStyle(Color.subtle)
     }
   }
 }
@@ -661,13 +664,13 @@ struct ResultPane: View {
     VStack(alignment: .leading, spacing: 14) {
       switch w.phase {
       case .done:
-        Label(L("Reading file ready"), systemImage: "checkmark.circle.fill").font(.title3.weight(.semibold)).foregroundStyle(.green)
+        Label(L("Reading file ready"), systemImage: "checkmark.circle.fill").font(.title3.weight(.semibold)).foregroundStyle(Color.okGreen)
         Text((w.resultHTML as NSString).lastPathComponent).fontWeight(.medium)
         if w.results.count > 1 { ResultList(w: w) }   // several sources: every reading file, each opens on a click
-        Text(w.resultFolder).font(.system(size: 11)).foregroundStyle(Color.brown).textSelection(.enabled)
-        Text(LF("%.0f s", w.seconds)).foregroundStyle(.secondary)
+        Text(w.resultFolder).font(.system(size: 11)).foregroundStyle(Color.pathBrown).textSelection(.enabled)
+        Text(LF("%.0f s", w.seconds)).foregroundStyle(Color.subtle)
         let by = engineSummary(w.report)
-        if !by.isEmpty { Text(by).foregroundStyle(.secondary) }
+        if !by.isEmpty { Text(by).foregroundStyle(Color.subtle) }
         ForEach(w.warnings, id: \.self) { Warn($0) }
         HStack {
           Button(L("Open")) { NSWorkspace.shared.open(URL(fileURLWithPath: w.resultHTML)) }
@@ -682,8 +685,7 @@ struct ResultPane: View {
       case .failed where !w.missing.isEmpty && Components.shared.info(w.missing[0]) != nil:
         MissingPane(id: w.missing[0], skip: { skip(w.missing[0]) }, rerun: rerun)
       default:
-        Label(L("The reading file could not be made"), systemImage: "xmark.octagon.fill").font(.title3.weight(.semibold)).foregroundStyle(.red)
-        Text(w.error).textSelection(.enabled)
+        Banner(.error, w.error, title: L("The reading file could not be made"), symbol: "xmark.octagon.fill")
         ForEach(w.warnings, id: \.self) { Warn($0) }
         HStack {
           Button(L("Try Again")) { rerun() }.buttonStyle(.borderedProminent).help(L("Runs the job again with the same choices"))
@@ -731,7 +733,7 @@ struct ResultList: View {
           .buttonStyle(.link).font(.callout).help(r.html)
       }
       ForEach(w.fileErrors) { e in
-        Label(LF("%@: %@", (e.source as NSString).lastPathComponent, e.detail), systemImage: "xmark.circle").foregroundStyle(.orange).font(.callout)
+        Banner(.error, e.detail, title: (e.source as NSString).lastPathComponent).font(.callout)
       }
     }
   }
@@ -744,9 +746,9 @@ struct RecentRow: View {
     HStack(spacing: 8) {
       Button(r.title) { NSWorkspace.shared.open(URL(fileURLWithPath: r.html)) }.buttonStyle(.link).lineLimit(1).truncationMode(.middle)
         .help(r.html)
-      Text(r.langs.map { $0.uppercased() }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+      Text(r.langs.map { $0.uppercased() }.joined(separator: " · ")).font(.caption).foregroundStyle(Color.subtle)
       Text(r.date.formatted(Calendar.current.isDateInToday(r.date) ? .dateTime.hour().minute() : .dateTime.day().month(.abbreviated)))
-        .font(.caption).foregroundStyle(.secondary)
+        .font(.caption).foregroundStyle(Color.subtle)
       Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: r.html)]) } label: { Image(systemName: "folder") }
         .buttonStyle(.borderless).help(L("Show in Finder")).accessibilityLabel(L("Show in Finder"))
     }

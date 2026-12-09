@@ -453,7 +453,6 @@
 "Dark" = "Koyu";
 "A sentence of the reading page" = "Okuma sayfasından bir cümle";
 "Colour %d" = "Renk %d";
-"Restore Defaults" = "Varsayılanlara Dön";
 "Sentence and paragraph colours" = "Cümle ve paragraf renkleri";
 "With Colours on (⋮ in the reading page), sentences or paragraphs get these colours in turn; the same sentence has the same colour in every language. Drag to change the order." = "Renkler açıkken (okuma sayfasında ⋮) cümleler ya da paragraflar sırayla bu renkleri alır; aynı cümle her dilde aynı renktedir. Sırayı değiştirmek için sürükleyin.";
 "Highlight" = "Vurgu";
@@ -474,3 +473,13 @@
 "Auto (readable, 7:1)" = "Otomatik (okunur, 7:1)";
 "Chosen colour" = "Seçilen renk";
 "Text colour" = "Metin rengi";
+"Restore Factory Defaults" = "Fabrika Ayarlarına Dön";
+"Save as My Defaults" = "Varsayılanım Olarak Kaydet";
+"Restore My Defaults" = "Varsayılanlarıma Dön";
+"The colours built into the app" = "Uygulamanın kendi renkleri";
+"These colours become your own standard" = "Bu renkler sizin standardınız olur";
+"Back to the colours you saved as your own standard" = "Kendi standardınız olarak kaydettiğiniz renklere döner";
+"Show marks besides colours (✓, ★, labels)" = "Renklerin yanında işaret göster (✓, ★, etiket)";
+"Besides colour, a mark says the same: a ✓ on chosen chips" = "Renkle birlikte bir işaret de aynı şeyi söyler: seçili çiplerde ✓";
+"Warning" = "Uyarı";
+"Error" = "Hata";

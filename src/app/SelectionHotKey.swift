@@ -274,15 +274,15 @@ struct GlobalHotkeyRow: View {
       Toggle(L("Make reading files from selected text in every app (⌃ ⌥ ⇧ T)"), isOn: Binding(get: { s.globalHotkey },
                                                                                       set: { s.globalHotkey = $0; s.save(); h.apply($0) }))
       Text(L("Needs Device Control and Data Access to read the selection; while on, a small icon stays in the menu bar and the app starts at login."))
-        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        .font(.callout).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
       Text(L("Without it, ⌃ ⌥ ⇧ T works only in apps that support macOS Services (Safari, TextEdit, Mail…)."))
-        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        .font(.callout).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
       if s.globalHotkey {
         HStack(spacing: 8) {
           if h.trusted {
-            Label(L("Device Control and Data Access: on"), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+            Label(L("Device Control and Data Access: on"), systemImage: "checkmark.circle.fill").foregroundStyle(Color.okGreen)
           } else {
-            Label(L("Device Control and Data Access: off"), systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            WarnLabel(L("Device Control and Data Access: off"))
             Button(L("Open System Settings")) {
               _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: false] as CFDictionary)
               NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)

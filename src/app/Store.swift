@@ -91,6 +91,8 @@ final class Store: ObservableObject {
   @Published var hotkeyKey = "^~$t"                  // the key of "selected text in every app" (Carbon hotkey), Change…
   @Published var editIn = "app"                      // Edit Text…: "app" (the editor in Bilingual Reader) or "external" (.md app)
   @Published var pageColors = PageColors()          // Settings > Reading Page: the colours of new reading pages
+  @Published var pageColorsMine: PageColors?        // Save as My Defaults (Restore My Defaults goes back to it)
+  @Published var showMarks = true                   // Settings > General: marks besides colours (✓ on chosen chips)
   @Published var recentFiles: [RecentFile] = []      // the last reading files made (the main window lists them)
   @Published var skippedComponents: [String] = []   // shown as "Skipped"; still asked again when a job needs one
   @Published var componentsShown = false             // the Components sheet opens once, on the first launch
@@ -159,6 +161,8 @@ final class Store: ObservableObject {
     editIn = g["editIn"] as? String == "external" ? "external" : "app"
     recentFiles = (g["recentFiles"] as? [[String: Any]] ?? []).compactMap(RecentFile.init)
     pageColors = (g["pageColors"]).flatMap { try? JSONSerialization.data(withJSONObject: $0) }.flatMap { try? JSONDecoder().decode(PageColors.self, from: $0) } ?? PageColors()
+    pageColorsMine = (g["pageColorsMine"]).flatMap { try? JSONSerialization.data(withJSONObject: $0) }.flatMap { try? JSONDecoder().decode(PageColors.self, from: $0) }
+    showMarks = g["showMarks"] as? Bool ?? true
     if pageColors.light.count != 12 { pageColors.light = PageColors.defaultLight }
     if pageColors.dark.count != 12 { pageColors.dark = PageColors.defaultDark }
     skippedComponents = g["skippedComponents"] as? [String] ?? []
@@ -185,6 +189,8 @@ final class Store: ObservableObject {
     g["languages"] = languages; g["outputLayout"] = outputLayout; g["hotkeyKey"] = hotkeyKey; g["editIn"] = editIn
     g["recentFiles"] = recentFiles.map(\.dict)
     g["pageColors"] = pageColors == PageColors() ? nil : (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(pageColors)))
+    g["pageColorsMine"] = pageColorsMine.flatMap { try? JSONSerialization.jsonObject(with: JSONEncoder().encode($0)) }
+    g["showMarks"] = showMarks
     g["skippedComponents"] = skippedComponents; g["componentsShown"] = componentsShown; g.removeValue(forKey: "useAsDefault"); g["globalHotkey"] = globalHotkey
     g["macVoices"] = macVoices; g["msVoices"] = msVoices; g.removeValue(forKey: "voices")
     g["workerPython"] = workerPython == AppPaths.python ? nil : workerPython

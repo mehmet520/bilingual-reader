@@ -55,15 +55,17 @@ struct GeneralTab: View {
         restart = true
       }
       if restart {
-        HStack { Text(L("Takes effect after a restart.")).foregroundStyle(.secondary); Button(L("Restart Now")) { relaunch() } }
+        HStack { Text(L("Takes effect after a restart.")).foregroundStyle(Color.subtle); Button(L("Restart Now")) { relaunch() } }
       }
+      Toggle(L("Show marks besides colours (✓, ★, labels)"), isOn: Binding(get: { s.showMarks }, set: { s.showMarks = $0; s.save() }))
+        .help(L("Besides colour, a mark says the same: a ✓ on chosen chips"))
       Section(L("Output")) {
         Picker(L("A reading file is saved as"), selection: Binding(get: { s.outputLayout }, set: { s.outputLayout = $0; s.save() })) {
           Text(L("Reading file only (.html)")).tag("file")
           Text(L("Folder (HTML, Markdown and settings)")).tag("folder")
         }
         Text(L("The .html holds everything: the languages, the audio, the fonts. A reading file given to the app again can be rebuilt from it (add a language or audio, fix the text)."))
-          .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+          .font(.callout).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
         Picker(L("Edit text in"), selection: Binding(get: { s.editIn }, set: { s.editIn = $0; s.save() })) {
           Text("Bilingual Reader").tag("app")
           Text(L("the app for Markdown files")).tag("external")
@@ -126,7 +128,7 @@ struct APIProviderSection: View {
             }
           }
         }
-        if let e = st.modelsError[mk], st.loadingModels != mk { Text(LF("No model list: %@", e)).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+        if let e = st.modelsError[mk], st.loadingModels != mk { Text(LF("No model list: %@", e)).font(.caption).foregroundStyle(Color.subtle).lineLimit(2) }
       }
       if s.preset.key || s.apiPreset == "custom" {
         LabeledContent(L("Key")) {
@@ -155,7 +157,7 @@ struct APIProviderSection: View {
               .help(s.apiModel == "auto" ? L("Sends one short request to each model Auto would try and names the ones that answer")
                                          : L("Sends one tiny request with this provider, URL, model and key"))
             if st.api.state == "checking" { ProgressView().controlSize(.small) }
-            Text(apiTestText(st.api, s)).foregroundStyle(st.api.state == "ok" ? .green : .secondary).lineLimit(2)
+            Text(apiTestText(st.api, s)).foregroundStyle(st.api.state == "ok" ? Color.okGreen : Color.subtle).lineLimit(2)
             Spacer()
             if s.preset.isLocal, let page = s.preset.keyPage, let u = URL(string: page) { Link(LF("Get %@…", s.preset.name), destination: u) }
           }
@@ -170,7 +172,7 @@ struct APIProviderSection: View {
                              : L("The text is sent to this provider. The key stays in the Keychain."))
            + " " + L("Every provider with a key is its own engine: in the window and in the list above.")
            + (s.apiModel == "auto" ? " " + L("Auto tries the newest models at the start of a job and takes the first that answers; it remembers the answer for a day. A model that fails during the job hands over to the next one.") : ""))
-        .font(.callout).foregroundStyle(.secondary)
+        .font(.callout).foregroundStyle(Color.subtle)
     }
   }
 }
@@ -199,12 +201,12 @@ struct TranslationTab: View {
           HStack {
             // the handle and the name drag the row (a grouped Form ignored onMove: in the user's test nothing moved)
             HStack {
-              Image(systemName: "line.3.horizontal").foregroundStyle(.secondary)
+              Image(systemName: "line.3.horizontal").foregroundStyle(Color.subtle)
               Text(engineName(e))
               Spacer()
             }
             .contentShape(Rectangle()).draggable(e).help(L("Drag to change the order"))
-            if e == s.chain.first { Text(L("translates first")).foregroundStyle(.secondary) }
+            if e == s.chain.first { Text(L("translates first")).foregroundStyle(Color.subtle) }
             Toggle(engineName(e), isOn: Binding(get: { s.fallback.contains(e) }, set: { on in refused = !s.setEngine(e, on: on) })).labelsHidden()
           }
           .dropDestination(for: String.self) { items, _ in
@@ -219,7 +221,7 @@ struct TranslationTab: View {
         if refused { Warn(L("One engine stays on: it translates the text. Switch another one on first.")) }
       } header: { Text(L("If the engine fails")) } footer: {
         Text(L("The first switched-on engine translates; a sentence it can't translate goes to the switched-on engines below it, in this order. The window shows the same order as chips. Drag to change it."))
-          .font(.callout).foregroundStyle(.secondary)
+          .font(.callout).foregroundStyle(Color.subtle)
       }
       APIProviderSection(s: s)
       cliSection("claude", title: "Claude", host: $s.claudeHost, ssh: $ssh)
@@ -232,13 +234,13 @@ struct TranslationTab: View {
             Text("\(langName(from)) → \(langName(t))")
             Spacer()
             switch status[t] ?? "" {
-            case "installed": Text(L("✓ installed")).foregroundStyle(.secondary)
+            case "installed": Text(L("✓ installed")).foregroundStyle(Color.subtle)
             case "supported":
               Button(L("Download")) {
                 downloadConfig = TranslationSession.Configuration(source: Locale.Language(identifier: from), target: Locale.Language(identifier: t))
               }.help(L("macOS asks before downloading the language pack"))
             case "": ProgressView().controlSize(.small)
-            default: Text(L("not available")).foregroundStyle(.secondary)
+            default: Text(L("not available")).foregroundStyle(Color.subtle)
             }
           }
         }
@@ -289,7 +291,7 @@ struct TranslationTab: View {
           .help(name == "codex" ? L("Asks Codex whether you are signed in, on the chosen computer")
                                 : L("Asks Claude whether you are signed in, on the chosen computer"))
         Text(name == "codex" ? L("Uses your ChatGPT login; no API key.") : L("Uses your Claude login; no API key."))
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Color.subtle)
       }
     } header: {
       HStack(spacing: 10) { Text(title); EngineBadge(name: name, state: st.cli[name]) }
@@ -315,8 +317,7 @@ struct AudioTab: View {
               VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 4) { MacPicker(s: s, c: c, lang: l); PlayButton(c: c, lang: l, voice: s.macVoices[l].flatMap { $0.isEmpty ? nil : $0 } ?? c.auto(l, "mac")) }
                 if let v = c.langs[l], !v.mac_good {
-                  Text(v.mac.isEmpty ? L("No Mac voice installed") : L("Only basic voices: Auto makes no audio"))
-                    .font(.caption).foregroundStyle(.orange)
+                  WarnLabel(v.mac.isEmpty ? L("No Mac voice installed") : L("Only basic voices: Auto makes no audio")).font(.caption)
                   Button(L("Download a Better Voice…")) { openVoiceDownload() }.controlSize(.small).help(voiceDownloadPath([l]))
                 }
               }
@@ -324,14 +325,14 @@ struct AudioTab: View {
             }
           }
         }
-        if c.loading && c.langs.isEmpty { HStack { ProgressView().controlSize(.small); Text(L("Reading the voice list…")).foregroundStyle(.secondary) } }
+        if c.loading && c.langs.isEmpty { HStack { ProgressView().controlSize(.small); Text(L("Reading the voice list…")).foregroundStyle(Color.subtle) } }
       } header: {
         Text(L("Voice per language"))
       } footer: {
         VStack(alignment: .leading, spacing: 4) {
           Text(L("Auto: male voice first. Microsoft: the language's male voice, then the female one, then the Mac voice. Mac: only Premium or Enhanced voices; a basic voice is used only when you choose it."))
           Text(L("The main window decides per job whether the Mac or the Microsoft voice is used."))
-        }.font(.callout).foregroundStyle(.secondary)
+        }.font(.callout).foregroundStyle(Color.subtle)
       }
       Section {
         Button(L("Mac Voices in System Settings…")) { openVoiceDownload() }
@@ -340,7 +341,7 @@ struct AudioTab: View {
         VStack(alignment: .leading, spacing: 4) {
           Text(voiceDownloadPath([L("the language")]))
           Text(L("Siri voices cannot be used: macOS does not give them to other apps."))
-        }.font(.callout).foregroundStyle(.secondary)
+        }.font(.callout).foregroundStyle(Color.subtle)
       }
     }
     .formStyle(.grouped)
@@ -417,11 +418,11 @@ struct AdvancedTab: View {
       }
       if let d = dev {                                 // developer mode (devScripts): which copy runs
         Section {
-          Text(LF("Using scripts from: %@", d)).foregroundStyle(.orange)
+          Banner(.warn, LF("Using scripts from: %@", d))
           TextField("Python", text: $s.workerPython).onSubmit { s.save() }
           TextField(L("Script"), text: $s.workerScript).onSubmit { s.save() }
         } header: { Text(L("Developer")) } footer: {
-          Text(L("Which Python and which copy of the scripts the app runs.")).font(.callout).foregroundStyle(.secondary)
+          Text(L("Which Python and which copy of the scripts the app runs.")).font(.callout).foregroundStyle(Color.subtle)
         }
       }
     }
@@ -509,9 +510,9 @@ struct LanguagesTab: View {
           ForEach(s.languages, id: \.self) { c in
             HStack {
               Text(langName(c))
-              Text(LanguageTable.info(c)?.native ?? "").foregroundStyle(.secondary)
+              Text(LanguageTable.info(c)?.native ?? "").foregroundStyle(Color.subtle)
               Spacer()
-              Text(c.uppercased()).font(.caption.monospaced()).foregroundStyle(.secondary)
+              Text(c.uppercased()).font(.caption.monospaced()).foregroundStyle(Color.subtle)
             }
             .contentShape(Rectangle()).tag(c).draggable(c)
             .dropDestination(for: String.self) { items, _ in
@@ -534,7 +535,7 @@ struct LanguagesTab: View {
         }.buttonStyle(.borderless)
       } header: { Text(L("Languages")) } footer: {
         Text(L("The languages the window offers for the reading file, in this order. Every language can be translated and read aloud (Microsoft voices); Mac voices and Apple's language packs exist for some."))
-          .font(.callout).foregroundStyle(.secondary)
+          .font(.callout).foregroundStyle(Color.subtle)
       }
     }
     .formStyle(.grouped)

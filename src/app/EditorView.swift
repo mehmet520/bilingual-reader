@@ -32,7 +32,7 @@ struct TextEditorSheet: View {
         Toggle(L("Edit translations too"), isOn: $translationsToo)
           .help(L("A changed translation is used as it is; a translation that no longer fits the source is translated again"))
         Spacer()
-        Text(L("Paragraphs are separated by an empty line; # starts a section, ## a text.")).font(.caption).foregroundStyle(.secondary)
+        Text(L("Paragraphs are separated by an empty line; # starts a section, ## a text.")).font(.caption).foregroundStyle(Color.subtle)
       }
       HStack {
         Button(L("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)

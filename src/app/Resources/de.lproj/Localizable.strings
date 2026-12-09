@@ -453,7 +453,6 @@
 "Dark" = "Dunkel";
 "A sentence of the reading page" = "Ein Satz der Leseseite";
 "Colour %d" = "Farbe %d";
-"Restore Defaults" = "Standard wiederherstellen";
 "Sentence and paragraph colours" = "Farben der Sätze und Absätze";
 "With Colours on (⋮ in the reading page), sentences or paragraphs get these colours in turn; the same sentence has the same colour in every language. Drag to change the order." = "Mit eingeschalteten Farben (⋮ in der Leseseite) bekommen Sätze oder Absätze diese Farben der Reihe nach; derselbe Satz hat in jeder Sprache dieselbe Farbe. Zum Ändern der Reihenfolge ziehen.";
 "Highlight" = "Hervorhebung";
@@ -474,3 +473,13 @@
 "Auto (readable, 7:1)" = "Automatisch (lesbar, 7:1)";
 "Chosen colour" = "Gewählte Farbe";
 "Text colour" = "Textfarbe";
+"Restore Factory Defaults" = "Werkseinstellungen wiederherstellen";
+"Save as My Defaults" = "Als meine Standards sichern";
+"Restore My Defaults" = "Meine Standards wiederherstellen";
+"The colours built into the app" = "Die eingebauten Farben der App";
+"These colours become your own standard" = "Diese Farben werden Ihr eigener Standard";
+"Back to the colours you saved as your own standard" = "Zurück zu den Farben, die Sie als Ihren Standard gesichert haben";
+"Show marks besides colours (✓, ★, labels)" = "Neben Farben auch Zeichen zeigen (✓, ★, Beschriftungen)";
+"Besides colour, a mark says the same: a ✓ on chosen chips" = "Neben der Farbe sagt ein Zeichen dasselbe: ein ✓ auf gewählten Chips";
+"Warning" = "Warnung";
+"Error" = "Fehler";

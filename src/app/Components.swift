@@ -166,12 +166,12 @@ struct ComponentRow: View {
       HStack(alignment: .firstTextBaseline) {
         Text(info.name).fontWeight(.semibold)
         if c.paths[info.id] != nil {
-          Label(c.versions[info.id].map { LF("Found · %@", $0) } ?? L("Found"), systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.callout)
+          Label(c.versions[info.id].map { LF("Found · %@", $0) } ?? L("Found"), systemImage: "checkmark.circle.fill").foregroundStyle(Color.okGreen).font(.callout)
         } else if !c.loaded {
-          Text(L("Checking…")).foregroundStyle(.secondary).font(.callout)
+          Text(L("Checking…")).foregroundStyle(Color.subtle).font(.callout)
         } else {
-          Label(c.skipped.contains(info.id) ? L("Skipped") : L("Missing"), systemImage: "exclamationmark.circle")
-            .foregroundStyle(c.skipped.contains(info.id) ? Color.secondary : Color.orange).font(.callout)
+          if c.skipped.contains(info.id) { Label(L("Skipped"), systemImage: "exclamationmark.circle").foregroundStyle(Color.subtle).font(.callout) }
+          else { WarnLabel(L("Missing"), symbol: "exclamationmark.circle").font(.callout) }
         }
         Spacer()
         if c.loaded && c.paths[info.id] == nil { ComponentButtons(info: info) }
@@ -182,11 +182,11 @@ struct ComponentRow: View {
       }
       if let p = c.paths[info.id] {
         Text((c.appCopies.contains(info.id) ? L("The app's own copy: ") : "") + p)
-          .font(.system(size: 11)).foregroundStyle(Color.brown).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+          .font(.system(size: 11)).foregroundStyle(Color.pathBrown).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
       }
       Text(info.purpose).font(.callout).fixedSize(horizontal: false, vertical: true)
       if c.paths[info.id] == nil && c.loaded {
-        Text(info.without).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        Text(info.without).font(.callout).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
         if info.id == "poppler" && c.homebrew.isEmpty {
           Note(L("Poppler is installed with Homebrew, which is missing too: Install opens Homebrew's installer first (it asks for your password)."))
         }
@@ -229,7 +229,7 @@ struct ComponentsView: View {
         }
       }
       Text(L("Bilingual Reader uses these programs. Homebrew's and the system's copies come first; the app's own downloaded copy is used only when there is none. A missing one is asked for when a reading file needs it."))
-        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        .font(.callout).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
       ScrollView {
         VStack(alignment: .leading, spacing: 14) {
           ForEach(c.all) { i in ComponentRow(info: i); Divider() }
@@ -254,9 +254,9 @@ struct MissingPane: View {
   var body: some View {
     let info = c.info(id)!
     VStack(alignment: .leading, spacing: 10) {
-      Label(LF("%@ is missing", info.name), systemImage: "puzzlepiece.extension").font(.title3.weight(.semibold)).foregroundStyle(.orange)
+      WarnLabel(LF("%@ is missing", info.name), symbol: "puzzlepiece.extension").font(.title3.weight(.semibold))
       Text(info.purpose).fixedSize(horizontal: false, vertical: true)
-      Text(info.without).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      Text(info.without).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
       if info.id == "poppler" && c.homebrew.isEmpty {
         Note(L("Poppler is installed with Homebrew, which is missing too: Install opens Homebrew's installer first (it asks for your password)."))
       }
@@ -294,7 +294,7 @@ struct FirstLaunchSheet: View {
         Step(n: 3, text: L("Press Make Reading File (⌘ ↩). Open shows the reading file in your browser."))
       }
       Text(L("From Finder and other apps: ⌃ ⌥ ⇧ R makes a reading file from the selected files, ⌃ ⌥ ⇧ T from the selected text."))
-        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        .font(.callout).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
       if !missingRequired.isEmpty {
         Warn(LF("Missing for some files: %@. Download them in Settings > Components.", missingRequired.map(\.name).joined(separator: ", ")))
         Button(L("Open Components…")) { UserDefaults.standard.set("components", forKey: "settingsTab"); openSettings() }
@@ -334,10 +334,10 @@ struct ArabicFontRow: View {
       HStack(alignment: .firstTextBaseline) {
         Text(info.name).fontWeight(.semibold)
         if let p = c.paths[info.id] {
-          Label(L("Found"), systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.callout)
-          Text(p).font(.system(size: 11)).foregroundStyle(Color.brown).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+          Label(L("Found"), systemImage: "checkmark.circle.fill").foregroundStyle(Color.okGreen).font(.callout)
+          Text(p).font(.system(size: 11)).foregroundStyle(Color.pathBrown).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
         } else if c.loaded {
-          Label(L("Amiri in use (built in)"), systemImage: "textformat").foregroundStyle(.secondary).font(.callout)
+          Label(L("Amiri in use (built in)"), systemImage: "textformat").foregroundStyle(Color.subtle).font(.callout)
         }
         Spacer()
         if busy { ProgressView().controlSize(.small) }
@@ -510,12 +510,12 @@ struct ShortcutsBox: View {
             Text(r.title).font(.callout)
             Spacer()
             if recording == r.id {
-              Text(L("Press the new keys (Esc cancels)")).foregroundStyle(.blue).font(.callout)
+              Text(L("Press the new keys (Esc cancels)")).foregroundStyle(Color.infoBlue).font(.callout)
             } else if r.on {
-              Label(r.viaHotkey ? L("On (in every app)") : L("On"), systemImage: "checkmark").foregroundStyle(.green).font(.callout)
+              Label(r.viaHotkey ? L("On (in every app)") : L("On"), systemImage: "checkmark").foregroundStyle(Color.okGreen).font(.callout)
               Button(L("Change…")) { record(r.id, hotkey: r.viaHotkey) }.controlSize(.small).help(L("Records a new key combination for this shortcut"))
             } else {
-              Text(L("Off")).foregroundStyle(.orange).font(.callout)
+              WarnLabel(L("Off"), symbol: "exclamationmark.circle").font(.callout)
               Button(L("Turn On")) { ShortcutState.turnOn(r); load() }.controlSize(.small)
                 .help(L("Gives the service its key again in the Services settings"))
             }
@@ -544,7 +544,7 @@ struct InstallProgress: View {
     HStack(spacing: 8) {
       if let f = c.fraction { ProgressView(value: f).frame(maxWidth: 220).accessibilityLabel(L("Download")) }
       else { ProgressView().controlSize(.small) }
-      Text(c.progress).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+      Text(c.progress).font(.callout).foregroundStyle(Color.subtle).lineLimit(1)
       Button(L("Cancel")) { c.cancelInstall() }.controlSize(.small)
     }
   }

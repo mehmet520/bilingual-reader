@@ -179,17 +179,16 @@ struct EngineBadge: View {
   var body: some View {
     HStack(spacing: 6) {
       switch state?.state ?? "" {
-      case "active": Label(L("Active"), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+      case "active": Label(L("Active"), systemImage: "checkmark.circle.fill").foregroundStyle(Color.okGreen)
       case "login":
-        Label(name == "codex" ? L("Login required – run `codex login` once in Terminal and sign in")
-                              : L("Login required – run `claude` once in Terminal and sign in"), systemImage: "person.crop.circle.badge.exclamationmark")
-          .foregroundStyle(.orange)
+        WarnLabel(name == "codex" ? L("Login required – run `codex login` once in Terminal and sign in")
+                                  : L("Login required – run `claude` once in Terminal and sign in"), symbol: "person.crop.circle.badge.exclamationmark")
       case "missing":
-        Label(L("Not installed"), systemImage: "xmark.circle").foregroundStyle(.orange)
+        WarnLabel(L("Not installed"), symbol: "xmark.circle")
         if let u = cliInstallPage[name] { Link(L("Install…"), destination: URL(string: u)!) }
-      case "unreachable": Label(L("The computer can't be reached over SSH"), systemImage: "network.slash").foregroundStyle(.orange)
-      case "checking": ProgressView().controlSize(.small); Text(L("Checking…")).foregroundStyle(.secondary)
-      case "error": Label(LF("Error: %@", state?.detail ?? ""), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+      case "unreachable": WarnLabel(L("The computer can't be reached over SSH"), symbol: "network.slash")
+      case "checking": ProgressView().controlSize(.small); Text(L("Checking…")).foregroundStyle(Color.subtle)
+      case "error": WarnLabel(LF("Error: %@", state?.detail ?? ""), symbol: "exclamationmark.triangle")
       default: EmptyView()
       }
     }
@@ -227,8 +226,8 @@ struct APITestRows: View {
     Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 3) {
       ForEach(rows, id: \.self) { r in
         GridRow {
-          Text(r.model).foregroundStyle(r.seconds == nil ? .secondary : .primary).lineLimit(1).truncationMode(.middle)
-          Text(r.result).monospacedDigit().foregroundStyle(r.seconds == nil ? Color.orange : Color.secondary)
+          Text(r.model).foregroundStyle(r.seconds == nil ? Color.subtle : Color.primary).lineLimit(1).truncationMode(.middle)
+          Group { if r.seconds == nil { WarnLabel(r.result) } else { Text(r.result).monospacedDigit().foregroundStyle(Color.subtle) } }
             .gridColumnAlignment(.trailing)
         }
         .accessibilityElement(children: .combine)

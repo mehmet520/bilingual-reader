@@ -173,12 +173,17 @@ shortcut instead:
 
 - **Settings > Reading Page** sets the colours of new reading pages: the twelve sentence and paragraph colours used in turn
   (light and dark, each changeable, drag to reorder) and the highlight of the sentence being read aloud (fill, frame colour,
-  width and style). **Restore Defaults** brings back the page's own colours. Reading files made earlier keep their
+  width and style). Each section has **Restore Factory Defaults** (the built-in colours), **Save as My Defaults** and
+  **Restore My Defaults**. Reading files made earlier keep their
   colours; rebuilding one gives it the new ones. Inside a reading file the same colours can be changed again (⋮ > **Edit
-  colours…**; the player's ⚙ > **Highlight of the sentence being read**): at once, kept for that file in the browser, **Reset**
-  goes back to the colours the file was made with. The highlight is opaque: it looks the same on every sentence colour.
+  colours…**, light and dark palette; the player's ⚙ > **Highlight of the sentence being read**): at once, kept for that file
+  in the browser, with the same three levels (My Defaults there are the browser's: a file without its own colours starts with them). The highlight is opaque: it looks the same on every sentence colour.
   Its frame is drawn outside it (a wider frame does not cover the text). The text on it is **Auto** (dark on a light fill,
   light on a dark one, at least 7:1 where a colour reaches it) or a chosen colour.
+- Text in the app and the reading page reaches 7:1 contrast, chip borders and marks 4.5:1, in light and dark mode
+  (`docs/contrast-decisions.md`). **Show marks besides colours (✓, ★, labels)** (Settings > General; in the reading page ⋮)
+  is on by default: a ✓ on chosen chips; in the page on/off on switches, item types in the contents and, with Colours on, a
+  frame around the matching sentence of the other language when a sentence is clicked.
 - **Settings > General > Output** chooses what is saved: **Reading file only (.html)** (the default) or **Folder (HTML,
   Markdown and settings)**.
 - Reading file only: a file becomes `<name>.html` next to it; selected text, typed text and YouTube links go to

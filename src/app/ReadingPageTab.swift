@@ -35,8 +35,8 @@ struct ReadingPageTab: View {
           HStack {
             // the handle, number and sample drag the row (a grouped Form ignores onMove)
             HStack {
-              Image(systemName: "line.3.horizontal").foregroundStyle(.secondary)
-              Text("\(i + 1)").monospacedDigit().foregroundStyle(.secondary).frame(width: 20, alignment: .trailing)
+              Image(systemName: "line.3.horizontal").foregroundStyle(Color.subtle)
+              Text("\(i + 1)").monospacedDigit().foregroundStyle(Color.subtle).frame(width: 20, alignment: .trailing)
               Text(L("A sentence of the reading page"))
                 .padding(.horizontal, 8).padding(.vertical, 3)
                 .background(RoundedRectangle(cornerRadius: 4).fill(Color(hex: hex)))
@@ -60,14 +60,10 @@ struct ReadingPageTab: View {
           .accessibilityAction(named: L("Move Up")) { move(i, -1) }
           .accessibilityAction(named: L("Move Down")) { move(i, 1) }
         }
-        HStack {
-          Spacer()
-          Button(L("Restore Defaults")) { s.pageColors.light = PageColors.defaultLight; s.pageColors.dark = PageColors.defaultDark; s.save() }
-            .disabled(s.pageColors.sentencesDefault)
-        }
+        LevelButtons(s: s, factory: s.pageColors.sentencesDefault, apply: { $0.sentences(from: $1) })
       } header: { Text(L("Sentence and paragraph colours")) } footer: {
         Text(L("With Colours on (⋮ in the reading page), sentences or paragraphs get these colours in turn; the same sentence has the same colour in every language. Drag to change the order."))
-          .font(.callout).foregroundStyle(.secondary)
+          .font(.callout).foregroundStyle(Color.subtle)
       }
       Section {
         ColorPicker(L("Highlight"), selection: Binding(get: { Color(hex: s.pageColors.fill) }, set: { s.pageColors.fill = $0.hex(alpha: true); s.save() }), supportsOpacity: true)
@@ -86,15 +82,10 @@ struct ReadingPageTab: View {
           ColorPicker(L("Text colour"), selection: Binding(get: { Color(hex: tc) }, set: { s.pageColors.text = $0.hex(alpha: false); s.save() }), supportsOpacity: false)
         }
         LabeledContent(L("Preview")) { FollowPreview(c: s.pageColors) }
-        HStack {
-          Spacer()
-          Button(L("Restore Defaults")) {
-            let d = PageColors(); s.pageColors.fill = d.fill; s.pageColors.frame = d.frame; s.pageColors.width = d.width; s.pageColors.style = d.style; s.pageColors.text = nil; s.save()
-          }.disabled(s.pageColors.followDefault)
-        }
+        LevelButtons(s: s, factory: s.pageColors.followDefault, apply: { $0.follow(from: $1) })
       } header: { Text(L("Sentence being read aloud")) } footer: {
         Text(L("New reading files and rebuilt ones start with these colours; reading files made earlier keep theirs. In a reading file they can be changed again (⋮ > Edit colours…, ⚙ of the player > Highlight); Reset there goes back to these."))
-          .font(.callout).foregroundStyle(.secondary)
+          .font(.callout).foregroundStyle(Color.subtle)
       }
     }
     .formStyle(.grouped)
@@ -120,11 +111,30 @@ struct FollowPreview: View {
                       dash: c.style == "dashed" ? [CGFloat(c.width) * 3, CGFloat(c.width) * 2] : c.style == "dotted" ? [CGFloat(c.width), CGFloat(c.width)] : []))
           }
         }
-      Text(L("The next one follows.")).foregroundStyle(.secondary)
+      Text(L("The next one follows.")).foregroundStyle(Color.subtle)
     }
     .padding(4)
     .background(Color(hex: bg))
     .fixedSize()
     .accessibilityElement(children: .combine)
+  }
+}
+
+/// Three levels for one section: the built-in values, the user's own standard (saved here), back to that standard.
+/// apply(current, source) takes this section's part of source into current.
+struct LevelButtons: View {
+  @ObservedObject var s: Store
+  let factory: Bool                     // the section has the built-in values
+  let apply: (PageColors, PageColors) -> PageColors
+  var body: some View {
+    HStack {
+      Spacer()
+      Button(L("Restore Factory Defaults")) { s.pageColors = apply(s.pageColors, PageColors()); s.save() }.disabled(factory)
+        .help(L("The colours built into the app"))
+      Button(L("Save as My Defaults")) { s.pageColorsMine = apply(s.pageColorsMine ?? s.pageColors, s.pageColors); s.save() }
+        .help(L("These colours become your own standard"))
+      Button(L("Restore My Defaults")) { if let m = s.pageColorsMine { s.pageColors = apply(s.pageColors, m); s.save() } }
+        .disabled(s.pageColorsMine == nil).help(L("Back to the colours you saved as your own standard"))
+    }
   }
 }

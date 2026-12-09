@@ -241,5 +241,20 @@
 ["Auto", "Otomatik", "Automatisch"],
 ["Chosen colour", "Seçilen renk", "Gewählte Farbe"],
 ["Text colour on the highlight", "Vurgu üzerindeki metin rengi", "Textfarbe auf der Hervorhebung"],
-["Auto: dark text on a light highlight, light text on a dark one (contrast at least 7:1)", "Otomatik: açık vurguda koyu, koyu vurguda açık metin (kontrast en az 7:1)", "Automatisch: dunkler Text auf heller Hervorhebung, heller auf dunkler (Kontrast mindestens 7:1)"]
+["Auto: dark text on a light highlight, light text on a dark one (contrast at least 7:1)", "Otomatik: açık vurguda koyu, koyu vurguda açık metin (kontrast en az 7:1)", "Automatisch: dunkler Text auf heller Hervorhebung, heller auf dunkler (Kontrast mindestens 7:1)"],
+["Show marks besides colours (✓, ★, labels)", "Renklerin yanında işaret göster (✓, ★, etiket)", "Neben Farben auch Zeichen zeigen (✓, ★, Beschriftungen)"],
+["Besides colour, a mark says the same: on/off on switches, item types in the contents, the matching sentence framed on click", "Renkle birlikte bir işaret de aynı şeyi söyler: düğmelerde açık/kapalı, içindekilerde öğe türü, tıklanınca karşılık gelen cümle çerçevelenir", "Neben der Farbe sagt ein Zeichen dasselbe: an/aus bei Schaltern, Art der Einträge im Inhalt, der passende Satz wird beim Klicken umrahmt"],
+["Palette", "Renk listesi", "Farbliste"],
+["Restore Factory Defaults", "Fabrika ayarlarına dön", "Werkseinstellungen wiederherstellen"],
+["Save as My Defaults", "Varsayılanım olarak kaydet", "Als meine Standards sichern"],
+["Restore My Defaults", "Varsayılanlarıma dön", "Meine Standards wiederherstellen"],
+["The colours built into the reading page", "Okuma sayfasının kendi renkleri", "Die eingebauten Farben der Leseseite"],
+["These colours become your own standard in this browser: new reading files start with them", "Bu renkler bu tarayıcıda sizin standardınız olur: yeni okuma dosyaları bunlarla başlar", "Diese Farben werden Ihr eigener Standard in diesem Browser: neue Lesedateien beginnen damit"],
+["Back to the colours you saved as your own standard", "Kendi standardınız olarak kaydettiğiniz renklere döner", "Zurück zu den Farben, die Sie als Ihren Standard gesichert haben"],
+["The highlight built into the reading page", "Okuma sayfasının kendi vurgusu", "Die eingebaute Hervorhebung der Leseseite"],
+["This highlight becomes your own standard in this browser: new reading files start with it", "Bu vurgu bu tarayıcıda sizin standardınız olur: yeni okuma dosyaları bununla başlar", "Diese Hervorhebung wird Ihr eigener Standard in diesem Browser: neue Lesedateien beginnen damit"],
+["Back to the highlight you saved as your own standard", "Kendi standardınız olarak kaydettiğiniz vurguya döner", "Zurück zur Hervorhebung, die Sie als Ihren Standard gesichert haben"],
+["Saved as your defaults: new reading files start with them", "Varsayılanınız olarak kaydedildi: yeni okuma dosyaları bunlarla başlar", "Als Ihre Standards gesichert: neue Lesedateien beginnen damit"],
+["on", "açık", "an"],
+["Task", "Ödev", "Aufgabe"]
 ]

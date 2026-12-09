@@ -131,22 +131,22 @@ struct JobRow: View {
       switch j.state {
       case .running:
         StepList(w: w).padding(.leading, 20)
-        if !w.waiting.isEmpty { Label(w.waiting, systemImage: "hourglass").font(.caption).foregroundStyle(.orange).padding(.leading, 20) }
+        if !w.waiting.isEmpty { Banner(.warn, w.waiting, symbol: "hourglass").font(.caption).padding(.leading, 20) }
       case .ready:
         Group {
           if w.results.count > 1 || !w.fileErrors.isEmpty { ResultList(w: w) }
-          else { Text((w.resultHTML as NSString).lastPathComponent).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle) }
+          else { Text((w.resultHTML as NSString).lastPathComponent).font(.caption).foregroundStyle(Color.subtle).lineLimit(1).truncationMode(.middle) }
           let by = engineSummary(w.report)
-          if !by.isEmpty { Text(by).font(.caption).foregroundStyle(.secondary) }
-          ForEach(w.warnings.prefix(3), id: \.self) { Text($0).font(.caption).foregroundStyle(.orange).lineLimit(2) }
+          if !by.isEmpty { Text(by).font(.caption).foregroundStyle(Color.subtle) }
+          ForEach(w.warnings.prefix(3), id: \.self) { Banner(.warn, $0).font(.caption).lineLimit(2) }
         }.padding(.leading, 20)
       case .failed:
-        Text(w.error).font(.callout).foregroundStyle(.orange).lineLimit(4).fixedSize(horizontal: false, vertical: true).padding(.leading, 20)
+        Banner(.error, w.error).font(.callout).lineLimit(4).padding(.leading, 20)
       case .stopped:
-        Text(j.launched ? L("Stopped; nothing is left behind.") : L("Stopped before it started.")).font(.caption).foregroundStyle(.secondary).padding(.leading, 20)
+        Text(j.launched ? L("Stopped; nothing is left behind.") : L("Stopped before it started.")).font(.caption).foregroundStyle(Color.subtle).padding(.leading, 20)
       default: EmptyView()
       }
-      if !j.note.isEmpty && !j.state.over { Text(j.note).font(.caption).foregroundStyle(.blue).padding(.leading, 20) }
+      if !j.note.isEmpty && !j.state.over { Text(j.note).font(.caption).foregroundStyle(Color.infoBlue).padding(.leading, 20) }
       HStack {
         Spacer()
         switch j.state {
@@ -166,18 +166,18 @@ struct JobRow: View {
   @ViewBuilder var mark: some View {
     switch j.state {
     case .starting, .running, .stopping: ProgressView().controlSize(.mini)
-    case .queued: Image(systemName: "clock").foregroundStyle(.secondary)
-    case .ready: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-    case .failed: Image(systemName: "xmark.circle.fill").foregroundStyle(.red)
-    case .stopped: Image(systemName: "stop.circle").foregroundStyle(.secondary)
+    case .queued: Image(systemName: "clock").foregroundStyle(Color.subtle)
+    case .ready: Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.okGreen)
+    case .failed: Image(systemName: "xmark.circle.fill").foregroundStyle(Color.errRed)
+    case .stopped: Image(systemName: "stop.circle").foregroundStyle(Color.subtle)
     }
   }
   var color: Color {
     switch j.state {
-    case .ready: return .green
-    case .failed: return .red
-    case .stopping: return .orange
-    default: return .secondary
+    case .ready: return .okGreen
+    case .failed: return .errRed
+    case .stopping: return .warnMark
+    default: return .subtle
     }
   }
 }
@@ -190,10 +190,10 @@ struct StepList: View {
       ForEach(Array(w.steps.enumerated()), id: \.offset) { i, st in
         HStack(spacing: 6) {
           if i == w.steps.count - 1 { ProgressView().controlSize(.mini).frame(width: 14) }
-          else { Image(systemName: "checkmark").foregroundStyle(.green).frame(width: 14) }
+          else { Image(systemName: "checkmark").foregroundStyle(Color.okGreen).frame(width: 14) }
           Text(stepName(st)).font(.callout)
           Spacer()
-          if st == "translate", let p = translating, p.total > 0 { Text("\(p.done)/\(p.total)").font(.caption).monospacedDigit().foregroundStyle(.secondary) }
+          if st == "translate", let p = translating, p.total > 0 { Text("\(p.done)/\(p.total)").font(.caption).monospacedDigit().foregroundStyle(Color.subtle) }
         }
       }
     }

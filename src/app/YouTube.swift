@@ -73,24 +73,24 @@ struct YouTubeBox: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 5) {
       if m.ytLoading {
-        HStack(spacing: 6) { ProgressView().controlSize(.small); Text(L("Reading the video…")).foregroundStyle(.secondary) }
+        HStack(spacing: 6) { ProgressView().controlSize(.small); Text(L("Reading the video…")).foregroundStyle(Color.subtle) }
       } else if let i = m.yt {
         HStack(spacing: 6) {
-          Image(systemName: "play.rectangle.fill").foregroundStyle(.red)
+          Image(systemName: "play.rectangle.fill").foregroundStyle(Color.errRed)
           Text(i.title).fontWeight(.medium).lineLimit(2)
-          if !i.duration.isEmpty { Text("(\(i.duration))").foregroundStyle(.secondary) }
+          if !i.duration.isEmpty { Text("(\(i.duration))").foregroundStyle(Color.subtle) }
         }
-        if !i.channel.isEmpty { Text(i.channel).font(.caption).foregroundStyle(.secondary) }
+        if !i.channel.isEmpty { Text(i.channel).font(.caption).foregroundStyle(Color.subtle) }
         if !i.supported {
           Warn(LF("The video is in %@; reading files work with German, Turkish, English, Spanish, Dutch and Arabic.", i.lang))
         } else {
           switch i.captions {
           case "none":
-            Text(L("This video has no captions.")).font(.callout).foregroundStyle(.orange)
+            Banner(.warn, L("This video has no captions.")).font(.callout)
           case "manual":
-            Text(LF("Captions: written by the uploader (%@)", langName(i.lang))).font(.callout).foregroundStyle(.secondary)
+            Text(LF("Captions: written by the uploader (%@)", langName(i.lang))).font(.callout).foregroundStyle(Color.subtle)
           default:
-            Text(LF("Captions: automatic (%@)", langName(i.lang))).font(.callout).foregroundStyle(.secondary)
+            Text(LF("Captions: automatic (%@)", langName(i.lang))).font(.callout).foregroundStyle(Color.subtle)
             if let e = m.punctuationEngine {
               Toggle(LF("Fix punctuation first (%@)", e), isOn: $m.punctuate)
                 .help(L("Adds punctuation and capitals before translating; the words stay as spoken. Skipped when YouTube already punctuated the captions."))
@@ -101,9 +101,9 @@ struct YouTubeBox: View {
           }
         }
       } else if !m.ytError.isEmpty {
-        Text(m.ytError).font(.callout).foregroundStyle(.orange)
+        Banner(.warn, m.ytError).font(.callout)
         if m.ytMissing, let info = Components.shared.info("yt-dlp") {
-          Text(info.purpose).font(.callout).foregroundStyle(.secondary)
+          Text(info.purpose).font(.callout).foregroundStyle(Color.subtle)
           HStack {
             ComponentButtons(info: info) { ok in if ok { let u = m.ytURL; m.ytURL = ""; m.checkYouTube(u) } }
             Button(L("Skip")) { Components.shared.skip("yt-dlp") }.help(L("YouTube links can't be used without it"))
