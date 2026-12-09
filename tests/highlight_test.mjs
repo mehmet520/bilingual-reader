@@ -45,23 +45,42 @@ async function shot(name) {
   writeFileSync(join(SHOTS, name + '.png'), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'))
 }
 const out = {}
+const setCU = (o) => js(`(()=>{CU=${JSON.stringify(o)};colSave();return 1})()`)
+// one sentence of colour c (several sentences in its paragraph: drawn as boxes) highlighted; its box, text and the pixels
+async function measure(c) {
+  const ok = await js(`(()=>{const e=[...document.querySelectorAll('.v.on span.s[data-c="${c}"]')].find(x=>x.parentElement.querySelectorAll('span.s').length>1);
+    if(!e)return false;e.scrollIntoView({block:'center'});ttsHi({el:e});window.__e=e;return true;})()`)
+  await sleep(350)
+  const r = ok && await js(`(()=>{const b=hlBox[0];if(!b)return null;const q=b.getBoundingClientRect(),s=getComputedStyle(b),t=window.__e.getClientRects()[0];
+    return {x:q.left+q.width/2+scrollX,top:q.top+scrollY,ow:parseFloat(s.outlineWidth)||0,os:s.outlineStyle,text:[t.left+scrollX,t.top+scrollY],
+      fg:getComputedStyle(window.__e).color.match(/[0-9.]+/g).slice(0,3).map(Number)};})()`)
+  if (!r) return { c, missing: true }
+  const fill = await pixel(Math.round(r.x), Math.round(r.top + 2)), outside = r.ow ? await pixel(Math.round(r.x), Math.round(r.top - r.ow / 2 - 0.5)) : null
+  const hex = (p) => p && '#' + p.map((v) => v.toString(16).padStart(2, '0')).join('')
+  return { c, rgb: hex(fill), contrast: contrast(fill, r.fg), outline: r.os + ' ' + r.ow, outside: hex(outside), text: r.text.map(Math.round).join(',') }
+}
+const near = (a, b) => a && b && [1, 3, 5].every((i) => Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)) <= 24)
 for (const mode of ['light', 'dark']) {
   await js(`document.querySelector('#themebox [data-mode="${mode}"]').click(); setCol('s'); 1`)
-  await sleep(300)
+  await sleep(300); await setCU({})
   const res = []
-  for (let c = 0; c < 12; c++) {
-    // a sentence of this colour inside a paragraph of several sentences (drawn as boxes) in the main language
-    const ok = await js(`(()=>{const e=[...document.querySelectorAll('.v.on span.s[data-c="${c}"]')].find(x=>x.parentElement.querySelectorAll('span.s').length>1);
-      if(!e)return false;e.scrollIntoView({block:'center'});ttsHi({el:e});window.__e=e;return true;})()`)
-    await sleep(400)
-    const r = ok && await js(`(()=>{const b=hlBox[0];if(!b)return null;const q=b.getBoundingClientRect(),w=parseFloat(getComputedStyle(root).getPropertyValue('--spw'))||2;
-      const m=getComputedStyle(window.__e).color.match(/[0-9.]+/g).map(Number);return {x:q.left+q.width/2+scrollX,y:q.top+w+1+scrollY,fg:m.slice(0,3),bg:getComputedStyle(window.__e.closest('[data-p]')).backgroundColor,own:'${c}'};})()`)
-    if (!r) { res.push({ c, missing: true }); continue }
-    const px = await pixel(Math.round(r.x), Math.round(r.y))
-    if (SHOTS && c === 3) await shot(`highlight-pink-${mode}`)
-    res.push({ c, rgb: '#' + px.map((v) => v.toString(16).padStart(2, '0')).join(''), contrast: contrast(px, r.fg) })
+  for (let c = 0; c < 12; c++) { res.push(await measure(c)); if (SHOTS && c === 3) await shot(`highlight-pink-${mode}`) }
+  // the frame on the pink sentence: widths 1, 2, 4 and every style, Dashed first (Solid after Dashed did not come back);
+  // it grows outward (the pixel above the highlight is the frame colour, the text does not move)
+  const frames = []
+  for (const style of ['dashed', 'dotted', 'solid', 'none']) for (const width of [1, 2, 4]) {
+    await setCU({ style, width, frame: '#d01060' })
+    const m = await measure(3)
+    frames.push({ style, width, outline: m.outline, outside: m.outside, text: m.text, ok: (style === 'none' ? m.outline.startsWith('none') : m.outline === style + ' ' + width) && (style !== 'solid' || near(m.outside, '#d01060')) })
+    if (SHOTS && width === 4 && style !== 'none') await shot(`frame-${style}-4px-${mode}`)
   }
-  out[mode] = res
+  // a light fill in the dark theme and a dark fill in the light theme: Auto text stays readable (>= 7:1) on all 12 colours
+  await setCU({ fill: mode === 'dark' ? '#fff3b0ff' : '#203040ff' })
+  const opposite = []
+  for (let c = 0; c < 12; c++) opposite.push(await measure(c))
+  if (SHOTS) await shot(`highlight-opposite-fill-${mode}`)
+  await setCU({})
+  out[mode] = { colours: res, frames, textMoved: new Set(frames.map((f) => f.text)).size > 1, opposite }
 }
 await js('ttsHi(null)')
 // The page's own colour settings: a colour, its order, the highlight; kept for this file after a reload; Reset

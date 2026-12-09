@@ -236,5 +236,10 @@
 ["Dashed", "Kesik çizgili", "Gestrichelt"],
 ["Dotted", "Noktalı", "Gepunktet"],
 ["No frame", "Çerçevesiz", "Kein Rahmen"],
-["Back to the highlight this file was made with", "Dosyanın yapıldığı vurguya döner", "Zurück zur Hervorhebung, mit der die Datei erstellt wurde"]
+["Back to the highlight this file was made with", "Dosyanın yapıldığı vurguya döner", "Zurück zur Hervorhebung, mit der die Datei erstellt wurde"],
+["Text", "Metin", "Text"],
+["Auto", "Otomatik", "Automatisch"],
+["Chosen colour", "Seçilen renk", "Gewählte Farbe"],
+["Text colour on the highlight", "Vurgu üzerindeki metin rengi", "Textfarbe auf der Hervorhebung"],
+["Auto: dark text on a light highlight, light text on a dark one (contrast at least 7:1)", "Otomatik: açık vurguda koyu, koyu vurguda açık metin (kontrast en az 7:1)", "Automatisch: dunkler Text auf heller Hervorhebung, heller auf dunkler (Kontrast mindestens 7:1)"]
 ]

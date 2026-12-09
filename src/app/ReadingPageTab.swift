@@ -78,11 +78,18 @@ struct ReadingPageTab: View {
         Picker(L("Frame style"), selection: Binding(get: { s.pageColors.style }, set: { s.pageColors.style = $0; s.save() })) {
           Text(L("Solid")).tag("solid"); Text(L("Dashed")).tag("dashed"); Text(L("Dotted")).tag("dotted"); Text(L("No frame")).tag("none")
         }
+        Picker(L("Text on the highlight"), selection: Binding(get: { s.pageColors.text == nil ? "auto" : "custom" },
+                                                       set: { s.pageColors.text = $0 == "auto" ? nil : (s.pageColors.text ?? "#000000"); s.save() })) {
+          Text(L("Auto (readable, 7:1)")).tag("auto"); Text(L("Chosen colour")).tag("custom")
+        }
+        if let tc = s.pageColors.text {
+          ColorPicker(L("Text colour"), selection: Binding(get: { Color(hex: tc) }, set: { s.pageColors.text = $0.hex(alpha: false); s.save() }), supportsOpacity: false)
+        }
         LabeledContent(L("Preview")) { FollowPreview(c: s.pageColors) }
         HStack {
           Spacer()
           Button(L("Restore Defaults")) {
-            let d = PageColors(); s.pageColors.fill = d.fill; s.pageColors.frame = d.frame; s.pageColors.width = d.width; s.pageColors.style = d.style; s.save()
+            let d = PageColors(); s.pageColors.fill = d.fill; s.pageColors.frame = d.frame; s.pageColors.width = d.width; s.pageColors.style = d.style; s.pageColors.text = nil; s.save()
           }.disabled(s.pageColors.followDefault)
         }
       } header: { Text(L("Sentence being read aloud")) } footer: {
@@ -97,20 +104,26 @@ struct ReadingPageTab: View {
 /// The sentence being read as the page draws it: the highlight, its frame; the next sentence plain
 struct FollowPreview: View {
   let c: PageColors
+  @Environment(\.colorScheme) private var scheme
   var body: some View {
-    HStack(spacing: 4) {
+    // the page's background and text colour (Classic, Night) under the highlight; the frame outside, as in the page
+    let bg = scheme == .dark ? "#000000" : "#fbfaf7", fg = scheme == .dark ? "#d9d4c7" : "#1e1f1c"
+    HStack(spacing: 6) {
       Text(L("This sentence is being read."))
+        .foregroundStyle(Color(hex: c.text ?? autoHighlightText(fill: c.fill, page: bg, text: fg)))
         .padding(.horizontal, 4).padding(.vertical, 2)
         .background(RoundedRectangle(cornerRadius: 3).fill(Color(hex: c.fill)))
         .overlay {
           if c.style != "none" {
-            RoundedRectangle(cornerRadius: 3).inset(by: CGFloat(c.width) / 2)
+            RoundedRectangle(cornerRadius: 3 + CGFloat(c.width) / 2).inset(by: -CGFloat(c.width) / 2)
               .stroke(Color(hex: c.frame), style: StrokeStyle(lineWidth: CGFloat(c.width),
                       dash: c.style == "dashed" ? [CGFloat(c.width) * 3, CGFloat(c.width) * 2] : c.style == "dotted" ? [CGFloat(c.width), CGFloat(c.width)] : []))
           }
         }
       Text(L("The next one follows.")).foregroundStyle(.secondary)
     }
+    .padding(4)
+    .background(Color(hex: bg))
     .fixedSize()
     .accessibilityElement(children: .combine)
   }

@@ -470,3 +470,7 @@
 "This sentence is being read." = "Bu cümle okunuyor.";
 "The next one follows." = "Sonraki gelir.";
 "New reading files and rebuilt ones start with these colours; reading files made earlier keep theirs. In a reading file they can be changed again (⋮ > Edit colours…, ⚙ of the player > Highlight); Reset there goes back to these." = "Yeni ve yeniden kurulan okuma dosyaları bu renklerle başlar; daha önce yapılanlar kendi renklerini korur. Okuma dosyasında yeniden değiştirilebilir (⋮ > Renkleri düzenle…, oynatıcının ⚙ > Vurgu); oradaki Sıfırla bu renklere döner.";
+"Text on the highlight" = "Vurgu üzerindeki metin";
+"Auto (readable, 7:1)" = "Otomatik (okunur, 7:1)";
+"Chosen colour" = "Seçilen renk";
+"Text colour" = "Metin rengi";

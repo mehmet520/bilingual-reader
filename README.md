@@ -177,6 +177,8 @@ shortcut instead:
   colours; rebuilding one gives it the new ones. Inside a reading file the same colours can be changed again (⋮ > **Edit
   colours…**; the player's ⚙ > **Highlight of the sentence being read**): at once, kept for that file in the browser, **Reset**
   goes back to the colours the file was made with. The highlight is opaque: it looks the same on every sentence colour.
+  Its frame is drawn outside it (a wider frame does not cover the text). The text on it is **Auto** (dark on a light fill,
+  light on a dark one, at least 7:1 where a colour reaches it) or a chosen colour.
 - **Settings > General > Output** chooses what is saved: **Reading file only (.html)** (the default) or **Folder (HTML,
   Markdown and settings)**.
 - Reading file only: a file becomes `<name>.html` next to it; selected text, typed text and YouTube links go to

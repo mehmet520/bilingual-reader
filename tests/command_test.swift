@@ -245,12 +245,13 @@ ks.engineOrder = ["api:groq"] + Store.cliEngines; ks.fallback = ["api:groq", "ap
 // Reading page colours: nothing passed while they are the page's own; a changed colour and frame style go as --colors
 let pm = Model(); pm.kind = .text; pm.typed = "Ein Satz hier."; pm.targets = ["tr"]
 let noColors = !(pm.command()?.1 ?? []).contains("--colors")
-ks.pageColors.light[0] = "#123456"; ks.pageColors.style = "dashed"; ks.save()
+ks.pageColors.light[0] = "#123456"; ks.pageColors.style = "dashed"; ks.pageColors.text = "#112233"; ks.save()
 let pa = pm.command()?.1 ?? []
 let pj = pa.firstIndex(of: "--colors").map { pa[$0 + 1] } ?? ""
 let pr = Store()
-let colorsOK = noColors && pj.contains("\"#123456\"") && pj.contains("\"style\":\"dashed\"") && !pj.contains("dark") && !pj.contains("fill")
-  && pr.pageColors.light[0] == "#123456" && Color(hex: "#f4ce144d").hex(alpha: true) == "#f4ce144d"
+let colorsOK = noColors && pj.contains("\"#123456\"") && pj.contains("\"style\":\"dashed\"") && pj.contains("\"text\":\"#112233\"") && !pj.contains("dark") && !pj.contains("fill")
+  && pr.pageColors.light[0] == "#123456" && pr.pageColors.text == "#112233"
+  && autoHighlightText(fill: "#fff3b0ff", page: "#000000", text: "#d9d4c7") == "#000000" && autoHighlightText(fill: "#f4ce144d", page: "#000000", text: "#d9d4c7") == "#d9d4c7" && Color(hex: "#f4ce144d").hex(alpha: true) == "#f4ce144d"
 let colors = colorsOK ? "colors" : "no-colors \(noColors) \(pj)"
 ks.pageColors = PageColors(); ks.save()
 print(auto, src(), ui, Store().skippedComponents.contains("node") ? "skip" : "no-skip", defaults, kept ? "keep" : "no-keep", notified ? "notify" : "no-notify", migrated ? "migrate" : "no-migrate", api, hotkey, sourceOnly, sizing, chain, handoff, shortcuts, autoOK, langs, recent, round1, rebuildOK, hand, chips, colors)

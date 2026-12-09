@@ -13,8 +13,9 @@ struct PageColors: Codable, Equatable {
   var frame = "#f4ce14"                   // its frame
   var width = 2                           // frame width in px
   var style = "solid"                     // solid | dashed | dotted | none
+  var text: String?                       // the text on the highlight: nil = Auto (dark or light, 7:1 on the fill), else #rrggbb
   var sentencesDefault: Bool { light == PageColors.defaultLight && dark == PageColors.defaultDark }
-  var followDefault: Bool { fill == PageColors().fill && frame == PageColors().frame && width == PageColors().width && style == PageColors().style }
+  var followDefault: Bool { fill == PageColors().fill && frame == PageColors().frame && width == PageColors().width && style == PageColors().style && text == nil }
   /// --colors for the worker: only what differs from the page's own values ("" when nothing does)
   var argument: String {
     var o: [String: Any] = [:]
@@ -25,7 +26,23 @@ struct PageColors: Codable, Equatable {
     if frame != d.frame { o["frame"] = frame }
     if width != d.width { o["width"] = width }
     if style != d.style { o["style"] = style }
+    if let t = text { o["text"] = t }
     guard !o.isEmpty, let data = try? JSONSerialization.data(withJSONObject: o, options: .sortedKeys) else { return "" }
     return String(decoding: data, as: UTF8.self)
   }
+}
+
+/// Auto text on the highlight (the reading page does the same): the page's text colour when it reaches 7:1 on the fill laid
+/// over the page background, else black or white, whichever is higher
+func autoHighlightText(fill: String, page bg: String, text fg: String) -> String {
+  let rgb = { (h: String) -> [Double] in [1, 3, 5].map { i in Double(Int(h.dropFirst(i).prefix(2), radix: 16) ?? 0) } }
+  let lum = { (c: [Double]) -> Double in
+    let f = { (v: Double) -> Double in let x = v / 255; return x <= 0.03928 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4) }
+    return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2])
+  }
+  let ratio = { (a: [Double], b: [Double]) -> Double in let x = lum(a), y = lum(b); return (max(x, y) + 0.05) / (min(x, y) + 0.05) }
+  let a = fill.count > 7 ? Double(Int(fill.dropFirst(7).prefix(2), radix: 16) ?? 255) / 255 : 1
+  let f = rgb(fill), b = rgb(bg), m = (0..<3).map { (f[$0] * a + b[$0] * (1 - a)).rounded() }
+  if ratio(rgb(fg), m) >= 7 { return fg }
+  return ratio([0, 0, 0], m) >= ratio([255, 255, 255], m) ? "#000000" : "#ffffff"
 }

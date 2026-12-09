@@ -470,3 +470,7 @@
 "This sentence is being read." = "Dieser Satz wird vorgelesen.";
 "The next one follows." = "Der nächste folgt.";
 "New reading files and rebuilt ones start with these colours; reading files made earlier keep theirs. In a reading file they can be changed again (⋮ > Edit colours…, ⚙ of the player > Highlight); Reset there goes back to these." = "Neue und neu erstellte Lesedateien beginnen mit diesen Farben; früher erstellte behalten ihre. In einer Lesedatei lassen sie sich wieder ändern (⋮ > Farben bearbeiten…, ⚙ des Players > Hervorhebung); Zurücksetzen kehrt dort zu diesen zurück.";
+"Text on the highlight" = "Text auf der Hervorhebung";
+"Auto (readable, 7:1)" = "Automatisch (lesbar, 7:1)";
+"Chosen colour" = "Gewählte Farbe";
+"Text colour" = "Textfarbe";

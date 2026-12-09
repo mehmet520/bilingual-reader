@@ -368,7 +368,7 @@ hl = re.search(r"--hl:(#[0-9a-f]{6})", css).group(1)
 print("same" if pick(light) == arr("defaultLight") and pick(dark) == arr("defaultDark") and '"%s4d"' % hl in sw and '"%s"' % hl in sw else "differ")
 PY
 )
-grep -q '<style id="reader-colors">:root{--c0:#123456}' "$h" && grep -q -- '--spw:3px' "$h" && grep -q 'outline:var(--spw,2px) dotted' "$h" \
+grep -q '<style id="reader-colors">:root{--c0:#123456}' "$h" && grep -q -- '--spw:3px' "$h" && grep -q -- '--sps:dotted' "$h" \
   && ! grep -q 'id="reader-colors"' "$h0" && [ "$pal" = same ] \
   && grep -q '<script id="colorDefaults" type="application/json">{"light": \["#123456", "#f5cba3"' "$h" \
   && pass "reading page colours: --colors goes into the page and is its default for the page's own colour settings, a page without it keeps its own; the app's defaults are the page's" \
@@ -382,9 +382,11 @@ if [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ]; then
   hv=$("$PY" -c "import json,sys
 d=json.loads(sys.argv[1]); out=[]
 for m in ('light','dark'):
-    r=d[m]; out.append(len(r)==12 and len({x.get('rgb') for x in r})<=2 and all(x.get('contrast',0)>=4.5 for x in r))
+    x=d[m]; r=x['colours']; o=x['opposite']
+    out.append(len(r)==12 and len({v.get('rgb') for v in r})<=2 and all(v.get('contrast',0)>=7 for v in r))
+    out.append(all(f['ok'] for f in x['frames']) and not x['textMoved'] and len(o)==12 and all(v.get('contrast',0)>=7 for v in o))
 print('ok' if all(out) and d['editor']['ok'] else 'bad')" "$hj" 2>&1)
-  [ "$hv" = ok ] && pass "read-aloud highlight: one opaque colour on all 12 sentence colours, light and dark, text readable; the page's own colour settings work and are kept" \
+  [ "$hv" = ok ] && pass "read-aloud highlight: one opaque colour on all 12 sentence colours, light and dark, text >= 7:1 (also on a light fill in dark and a dark fill in light); the frame (1, 2, 4 px; dashed, dotted, solid, none) grows outward, the text does not move; the page's own colour settings work and are kept" \
     || fail "read-aloud highlight: $(echo "$hj" | head -c 600)"
 else info "read-aloud highlight check skipped: no Microsoft Edge"; fi
 printf 'Bugün hava çok güzel ve biz dışarıda kalıyoruz.\n\nاللهم إني أسألك العفو والعافية في الدنيا والآخرة\n' > "$T10/ses2.txt"
