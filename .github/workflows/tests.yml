@@ -1,0 +1,17 @@
+name: Tests
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches
+          key: caches-v1
+      - name: Install tools
+        run: brew install pandoc poppler yt-dlp node python@3.14
+      - name: Install edge-tts
+        run: '"$(brew --prefix python@3.14)/bin/python3.14" -m pip install --break-system-packages edge-tts'
+      - name: Run tests
+        run: OKUMA_PYTHON="$(brew --prefix python@3.14)/bin/python3.14" bash test_all.sh --offline
