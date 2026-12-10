@@ -1,4 +1,4 @@
-agent-skills 5992440 committed
+agent-skills 250b1af committed
 bilingual-reader/scripts
 icerik-cikarma/scripts/ocr.swift
 arac-gelistirme/scripts/bundle_python.sh

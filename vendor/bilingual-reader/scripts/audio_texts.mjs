@@ -38,11 +38,13 @@ const ARGS = ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-
 // itself. As a child, a pending self-update of Edge was charged to the app that started the worker, and macOS showed
 // '"Bilingual-Reader.app" was prevented from modifying apps on your Mac'. It is stopped by its own profile folder.
 const APP = EDGE.includes('.app/Contents/MacOS/') ? EDGE.slice(0, EDGE.indexOf('.app/') + 4) : null
-const edge = APP ? spawn('/usr/bin/open', ['-n', '-g', '-j', '-a', APP, '--args', ...ARGS], { stdio: 'ignore', env: BENV })
-  : spawn(EDGE, ARGS, { stdio: 'ignore', detached: true, env: BENV })
+// On a CI runner (a VM, no logged-in desktop) open -a started no browser: the port never answered. When the port stays
+// silent for 8 s the browser is started directly as our child (READER_NO_OPEN=1 does that at once).
+const direct = () => spawn(EDGE, ARGS, { stdio: 'ignore', detached: true, env: BENV })
+let viaOpen = APP && !process.env.READER_NO_OPEN
+const edge = viaOpen ? spawn(process.env.READER_OPEN || '/usr/bin/open', ['-n', '-g', '-j', '-a', APP, '--args', ...ARGS], { stdio: 'ignore', env: BENV }) : direct()
 const stopEdge = () => {
-  if (APP) spawnSync('/usr/bin/pkill', ['-KILL', '-f', '--', `--user-data-dir=${prof}`])
-  else { try { process.kill(-edge.pid, 'SIGKILL') } catch {} }
+  spawnSync('/usr/bin/pkill', ['-KILL', '-f', '--', `--user-data-dir=${prof}`])
   spawnSync('/bin/sleep', ['0.5']); if (existsSync('/usr/bin/trash')) spawnSync('/usr/bin/trash', [prof])
 }
 process.on('exit', stopEdge)
@@ -50,9 +52,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 let ws, id = 0
 const pending = new Map()
 // a cold start on a clean machine (CI runner) took longer than 10 s; without a page the run ends with a message, not a TypeError
+let answered = false
 for (let i = 0; i < 150 && !ws; i++) {
+  if (i === 40 && viaOpen && !answered) { viaOpen = false; direct() }
   try {
-    const page = (await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()).find((t) => t.type === 'page' && decodeURI(t.url) === `file://${FILE}`)
+    const list = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json(); answered = true
+    const page = list.find((t) => t.type === 'page' && decodeURI(t.url).replace('file:///private/', 'file:///') === `file://${FILE}`.replace('file:///private/', 'file:///'))
     if (page) ws = new WebSocket(page.webSocketDebuggerUrl)
   } catch {}
   if (!ws) await sleep(200)

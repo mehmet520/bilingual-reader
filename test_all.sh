@@ -43,6 +43,18 @@ bad=""; for f in "$OKUMA_READER"/*.mjs; do node --check "$f" 2>/dev/null || bad=
 [ -z "$bad" ] && pass "the skill's .mjs scripts parse (node --check)" || fail "syntax error in:$bad"
 # Mac voices (recorded audio with --audio mac): a runner may have no German or Turkish voice installed
 need_voice() { /usr/bin/say -v '?' 2>/dev/null | grep -q "$1" && return 0; skip "no $1 Mac voice here" "$2"; return 1; }
+# The hidden browser of recorded audio (audio_texts.mjs): probed once on a tiny page; when it can't open a page here the
+# tests that need it are skipped with the browser's own message
+BROWSER_OK=""
+need_browser() {
+  if [ -z "$BROWSER_OK" ]; then
+    local d; d=$(mktemp -d); printf 'Ein Satz. Noch einer.\n' > "$d/p.txt"
+    OKUMA_HEDEF="$d" "$PY" "$K/make_reader.py" "$d/p.txt" >/dev/null 2>&1
+    BROWSER_MSG=$(node "$OKUMA_READER/audio_texts.mjs" "$(find "$d" -name '*.html' | head -1)" 2>&1 | tail -1)
+    case "$BROWSER_MSG" in '{'*) BROWSER_OK=1;; *) BROWSER_OK=0;; esac; /usr/bin/trash "$d"
+  fi
+  [ "$BROWSER_OK" = 1 ] && return 0; skip "the browser could not open a page here: ${BROWSER_MSG:0:90}" "$1"; return 1
+}
 need_ocr() { [ $OCR_OK = 1 ] && return 0; skip "no text recognition here" "$1"; return 1; }
 bash "$K/make_samples.sh" "$T/o" >/dev/null 2>&1
 # the two PDFs need typst and Ghostscript; without them their tests are skipped, the others run
@@ -385,10 +397,10 @@ printf 'Heute gehen wir in den Park und spielen Fußball. The weather is really 
 s=$(S "$(C "$T10/karisik.md" --hedef "$T10/k" --langs en,tr --engine mock --fallback none)")
 grep -q '"en": {"engines": {"kept": 1, "mock": 2}, "untranslated": 0}' <<<"$s" && grep -q ' The weather is really nice today, so we stay outside. \[en\]' "$T10/k/karisik/en.md" && grep -q '\[tr\] The weather' "$T10/k/karisik/tr.md" && pass "a sentence already in the target language stayed as is, not counted as untranslated" || fail "sentence in target language: $s"
 printf 'Bugün hava çok güzel. Yarın denize gideceğiz.\n' > "$T10/ses.txt"
-if need_voice tr_TR "--audio-langs tr"; then
-C "$T10/ses.txt" --hedef "$T10/s1" --langs de --engine mock --fallback none --audio mac --audio-langs tr >/dev/null
+if need_voice tr_TR "--audio-langs tr" && need_browser "--audio-langs tr"; then
+ao=$(C "$T10/ses.txt" --hedef "$T10/s1" --langs de --engine mock --fallback none --audio mac --audio-langs tr)
 h=$(ls "$T10"/s1/*/*.html 2>/dev/null | head -1); a=$(grep -o 'id="aud-[a-z]*"' "$h" 2>/dev/null | tr '\n' ' ')
-[ "$a" = 'id="aud-tr" ' ] && pass "--audio-langs tr: only Turkish audio embedded" || fail "--audio-langs: $a"
+[ "$a" = 'id="aud-tr" ' ] && pass "--audio-langs tr: only Turkish audio embedded" || fail "--audio-langs: audio ids '$a'; $(grep -E '"warning"|"error"' <<<"$ao" | head -2 | cut -c1-200)"
 fi
 # Settings > Reading Page: --colors reaches the page (reader_page.colors_css); without it the page has only its own colours;
 # the app's default colours are the page's own (PageColors.swift = reader_page.py)
@@ -503,10 +515,11 @@ done
 [ "$ok11" = "$WANT11" ] && [ ! -e "$E11/home/Agent-Works" ] && ! find "$R11" -name __pycache__ -newer "$A11/Contents/Info.plist" | grep -q . \
   && pass "the app alone (empty HOME, its own python) made reading files from .md, .txt and an image:$ok11" || fail "app alone:$ok11"
 snap > "$E11/after.txt"
-AUD11=1; /usr/bin/say -v '?' 2>/dev/null | grep -q de_DE || { AUD11=0; skip "no de_DE Mac voice here" "recorded audio in the app-alone job (the bundle check still runs)"; }
+AUD11=1; need_browser "recorded audio in the app-alone job (the bundle check still runs)" || AUD11=0
+[ $AUD11 = 0 ] || /usr/bin/say -v '?' 2>/dev/null | grep -q de_DE || { AUD11=0; skip "no de_DE Mac voice here" "recorded audio in the app-alone job (the bundle check still runs)"; }
 cmp -s "$E11/before.txt" "$E11/after.txt" && [ "$(pgrep -f reader-edge-audio | wc -l | tr -d ' ')" = 0 ] && { [ $AUD11 = 0 ] || grep -q 'id="aud-de"' "$E11"/out/a.html; } \
   && pass "a job with recorded audio leaves the app bundle unchanged (file list, sizes, times) and no hidden browser behind" \
-  || fail "bundle changed or browser left: $(diff "$E11/before.txt" "$E11/after.txt" | head -3)"
+  || fail "bundle changed or browser left: bundle $(cmp -s "$E11/before.txt" "$E11/after.txt" && echo same || diff "$E11/before.txt" "$E11/after.txt" | head -3 | tr '\n' ' '); browsers left $(pgrep -f reader-edge-audio | wc -l | tr -d ' '); aud-de $(grep -c 'id="aud-de"' "$E11"/out/a.html 2>/dev/null)"
 /usr/bin/trash "$E11"
 m=$(vtool -show-build "$T11/Bilingual-Reader.app/Contents/MacOS/Bilingual-Reader" 2>/dev/null | awk '/minos/{print $2}'); [ "$m" = "26.0" ] && pass "minimum macOS 26.0 (target written explicitly)" || fail "minos $m"
 for l in de tr; do plutil -lint "$K/src/app/Resources/$l.lproj/Localizable.strings" >/dev/null && pass "$l interface texts valid" || fail "$l .strings"; done
@@ -582,7 +595,7 @@ r=$("$PY" "$K/tests/rebuild_test.py" "$K" 2>&1) && pass "$r" || fail "reading fi
 r=$("$PY" "$K/tests/slow_engine_test.py" "$K" 2>&1) && pass "a translation part slower than 90 s hands the rest to the next engine of the fallback order ($r)" || fail "slow engine: $r"
 r=$("$PY" "$K/tests/ytdlp_path_test.py" "$K" 2>&1) && pass "yt-dlp in the app's tools folder or \$TMPDIR: the child process (python -m yt_dlp) imports it too" || fail "yt-dlp path: $r"
 r=$("$PY" "$K/tests/components_order_test.py" "$K" 2>&1) && pass "components: Homebrew and system copies before the app's own download; status shows version and path; Check for Updates compares only the app's copies (3.1.2 < 3.15)" || fail "components order: $r"
-r=$("$PY" "$K/tests/own_lang_test.py" "$K" 2>&1) && pass "an English sentence in a Turkish paragraph is marked for its own voice (plain, bold, code, list item); an English run of 4+ words set off by quotes or bold too, and the page reads that sentence in parts (tr, en, tr); a plain or short run is not ($r)" || fail "own-language sentences: $r"
+if need_browser "own-language sentences (read in parts in the page)"; then r=$("$PY" "$K/tests/own_lang_test.py" "$K" 2>&1) && pass "an English sentence in a Turkish paragraph is marked for its own voice (plain, bold, code, list item); an English run of 4+ words set off by quotes or bold too, and the page reads that sentence in parts (tr, en, tr); a plain or short run is not ($r)" || fail "own-language sentences: $r"; fi
 r=$("$PY" "$K/tests/stop_test.py" "$K/make_reader.py" 2>&1) && pass "Stop at each of the first steps (read, language, split): a stopped event, nothing left" || fail "Stop at each step: $r"
 mkdir "$T11/q"; cp "$K/tests/jobqueue_test.swift" "$T11/q/main.swift"
 /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/jq" "$K/src/app/JobQueue.swift" "$K/src/app/Worker.swift" "$K/src/app/Store.swift" "$K/src/app/PageColors.swift" "$T11/q/main.swift" 2>/dev/null
