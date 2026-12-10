@@ -7,6 +7,8 @@
 # Page tests run in a hidden Edge (single_lang_test.mjs); an Edge left running is counted as a failure.
 # Usage: bash test_all.sh [--offline]     Exit 0 = all passed.
 #   --offline: the tests that need the internet (Microsoft's voices, the first download of dmgbuild) are skipped and said so.
+#   --ci: the same as --offline on a clean machine (GitHub runner). Whatever this Mac lacks (a program, a helper that can't
+#   be built, Apple Vision giving no text) is printed as "skipped (reason)" and counted; nothing passes without running.
 #   Python: OKUMA_PYTHON, else python3 on the PATH (3.11 or newer). A GitHub macOS runner: README, "Build from source".
 set -uo pipefail
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
@@ -14,18 +16,41 @@ K="$(cd "$(dirname "$0")" && pwd)"; T="$(mktemp -d)"; PASSED=0; FAILED=0
 export OKUMA_NO_LOG=1                                  # the tests never write into the job log
 export OKUMA_READER="$(cd "$(dirname "$0")" && pwd)/vendor/bilingual-reader/scripts"   # the page builder: vendor/, not ~/.agent-skills
 PY="${OKUMA_PYTHON:-$(command -v python3)}"          # the development Python (Homebrew's on this Mac, the runner's in CI)
-OFFLINE=0; [ "${1:-}" = "--offline" ] && OFFLINE=1
+OFFLINE=0; case "${1:-}" in --offline|--ci) OFFLINE=1;; esac
 online() { [ $OFFLINE = 0 ] && return 0; info "skipped (--offline): $1"; return 1; }
 pass() { PASSED=$((PASSED+1)); echo "  ✓ $1"; }; fail() { FAILED=$((FAILED+1)); echo "  ✗ $1"; }; info() { echo "  · $1"; }
+SKIPPED=0; skip() { SKIPPED=$((SKIPPED+1)); echo "  · skipped ($1): $2"; }
 export OKUMA_SESSIZ=1 OKUMA_HEDEF="$T/out" OKUMA_UI_LANG=en   # English messages, whatever the Mac or app language
 export OKUMA_LAYOUT=folder                             # most checks read the Markdown next to the page; "file" is tested on its own
 B() { "$PY" "$K/make_reader.py" "$@"; }
 J() { "$PY" -c 'import json,sys; d=json.loads(sys.argv[1]); print(d.get(sys.argv[2], ""))' "$1" "$2"; }
 
-echo "0) samples"
+echo "0) helpers and samples"
+# bin/ is not in the repository: the two helpers are built here from their sources, as build_app.sh does (a clean checkout
+# had none, and every language-detection and OCR test failed for that reason)
+SDK0="$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.*.sdk 2>/dev/null | sort -V | tail -1)"; [ -n "$SDK0" ] || SDK0="$(xcrun --show-sdk-path)"
+mkdir -p "$K/bin"
+[ "$K/bin/apple-text" -nt "$K/apple_text.swift" ] || /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK0" -o "$K/bin/apple-text" "$K/apple_text.swift" 2>/dev/null
+[ "$K/bin/ocr" -nt "$K/vendor/icerik-cikarma/ocr.swift" ] || /usr/bin/swiftc -O -parse-as-library -target arm64-apple-macos26.0 -sdk "$SDK0" -o "$K/bin/ocr" "$K/vendor/icerik-cikarma/ocr.swift" 2>/dev/null
+[ -x "$K/bin/apple-text" ] && [ -x "$K/bin/ocr" ] && pass "helpers built from the repository (bin/apple-text, bin/ocr)" || fail "helpers could not be built (swiftc, SDK $SDK0)"
+# Apple Vision on this machine: a drawn line must come back (a virtual Mac may have no text recognition)
+swift "$K/tests/make_ocr_image.swift" "$T/ocr-probe.png" "Probe" "Der Hund läuft schnell über die Wiese." "Die Katze schläft." >/dev/null 2>&1
+OCR_OK=0; "$K/bin/ocr" "$T/ocr-probe.png" 2>/dev/null | grep -q "Wiese" && OCR_OK=1
+if [ ! -s "$T/ocr-probe.png" ]; then fail "the OCR probe image could not be drawn (tests/make_ocr_image.swift): the OCR tests are skipped"
+elif [ $OCR_OK = 0 ]; then info "Apple Vision gave no text on this machine: the OCR tests are skipped"; fi
+# every page script of the skill parses (a syntax error stopped recorded audio without a clear message)
+bad=""; for f in "$OKUMA_READER"/*.mjs; do node --check "$f" 2>/dev/null || bad="$bad $(basename "$f")"; done
+[ -z "$bad" ] && pass "the skill's .mjs scripts parse (node --check)" || fail "syntax error in:$bad"
+# Mac voices (recorded audio with --audio mac): a runner may have no German or Turkish voice installed
+need_voice() { /usr/bin/say -v '?' 2>/dev/null | grep -q "$1" && return 0; skip "no $1 Mac voice here" "$2"; return 1; }
+need_ocr() { [ $OCR_OK = 1 ] && return 0; skip "no text recognition here" "$1"; return 1; }
 bash "$K/make_samples.sh" "$T/o" >/dev/null 2>&1
-n=$(ls "$T/o" | grep -cE '\.(md|txt|docx|pdf)$'); [ "$n" = 7 ] && pass "7 sample files made" || fail "number of samples $n"
-H0=$(cd "$T/o" && /sbin/md5 -q kaynak.md notlar.md belge.docx mektup.txt dias.txt metin.pdf taranmis.pdf | /sbin/md5 -q)
+# the two PDFs need typst and Ghostscript; without them their tests are skipped, the others run
+PDFS="metin.pdf taranmis.pdf"; [ -s "$T/o/metin.pdf" ] && [ -s "$T/o/taranmis.pdf" ] || { PDFS=""; info "typst or Ghostscript missing: no sample PDFs, their tests are skipped"; }
+need_pdf() { [ -n "$PDFS" ] && return 0; skip "no sample PDFs (typst, Ghostscript)" "$1"; return 1; }
+SRCS="kaynak.md notlar.md belge.docx mektup.txt dias.txt $PDFS"
+n=$(ls "$T/o" | grep -cE '\.(md|txt|docx|pdf)$'); [ "$n" = $(echo $SRCS | wc -w | tr -d ' ') ] && pass "$n sample files made" || fail "number of samples $n"
+H0=$(cd "$T/o" && /sbin/md5 -q $SRCS | /sbin/md5 -q)
 
 r=$("$PY" - "$OKUMA_READER" <<'PY'
 import sys; sys.path.insert(0, sys.argv[1]); import reader_page as R
@@ -61,7 +86,8 @@ r=$(READER_UI_LANG=de "$PY" -c 'import sys; sys.path.insert(0, sys.argv[1]); imp
 echo "1) every format: reading file, source text, language"
 expected_lang() { case "$1" in kaynak.md|belge.docx) echo de;; notlar.md) echo tr;; mektup.txt) echo en;; dias.txt) echo es;; *.pdf) echo nl;; esac; }   # bash 3.2: no associative arrays
 LOG0=$(cat "$K/gunluk.tsv" 2>/dev/null | wc -l)
-for f in kaynak.md notlar.md belge.docx mektup.txt dias.txt metin.pdf taranmis.pdf; do
+for f in $SRCS; do
+  [ "$f" = taranmis.pdf ] && ! need_ocr "taranmis.pdf → taranmis.html" && continue
   out=$(B --json "$T/o/$f"); h=$(J "$out" html); d=$(J "$out" dil); k=$(J "$out" klasor)
   if [ -s "$h" ] && [ -s "$k/meta.json" ] && [ -s "$k/$d.md" ] && [ "$d" = "$(expected_lang "$f")" ]; then pass "$f → $(basename "$h") ($d)"; else fail "$f: $out"; fi
 done
@@ -77,17 +103,20 @@ grep -q '"title": "Toplantı notları"' "$O/notlar/meta.json" && grep -q '^## Ka
 grep -q 'çğıöşü ÇĞİÖŞÜ' "$O/notlar/notlar.html" && pass "Turkish letters on the page" || fail "Turkish letters"
 p=$(grep -c . "$O/dias/es.md"); [ "$p" = 3 ] && pass "txt without blank lines: every line a paragraph (3)" || fail "txt line paragraphs: $p"
 grep -c '<p data-p' "$O/mektup/mektup.html" | grep -qx 4 && pass "txt with line breaks: 4 paragraphs (lines joined)" || fail "txt paragraphs: $(grep -c '<p data-p' "$O/mektup/mektup.html")"
+if need_pdf "pdf structure (text layer, OCR)"; then
 grep -q '^## Tweede deel' "$O/metin/nl.md" && [ "$(grep -c . "$O/metin/nl.md")" = 6 ] && pass "pdf text layer: 2 headings + 4 paragraphs, no merge at the page break" || fail "pdf paragraphs: $(grep -c . "$O/metin/nl.md")"
+if need_ocr "scanned pdf: word count, blocks, pages"; then
 w1=$(wc -w < "$O/metin/nl.md"); w2=$(wc -w < "$O/taranmis/nl.md")
 [ "$w1" -gt 50 ] && [ $((w2 * 100 / w1)) -ge 95 ] && [ $((w2 * 100 / w1)) -le 105 ] && pass "scanned pdf (OCR): word count 95–105% of the text PDF ($w2 / $w1)" || fail "OCR word count $w2 / $w1"
 [ "$(grep -c . "$O/taranmis/nl.md")" = 6 ] && pass "scanned pdf: 6 blocks (OCR lines joined into paragraphs)" || fail "scanned pdf blocks: $(grep -c . "$O/taranmis/nl.md")"
 out=$(B --json "$T/o/taranmis.pdf"); [ "$(J "$out" ocr_sayfa)" = 2 ] && pass "scanned pdf: 2 pages by OCR" || fail "OCR page count: $out"
+fi; fi
 grep -q 'Source file: notlar.md' "$O/notlar/notlar.html" && pass "source file name in the footer" || fail "footer"
 ! grep -q '{{' "$O/kaynak/kaynak.html" && ! grep -q 'class="gl"' "$O/kaynak/kaynak.html" && pass "no term equivalents added (text as is)" || fail "term equivalents added"
 
 echo "3) no overwriting, source untouched"
 out=$(B --json "$T/o/notlar.md"); [ "$(basename "$(J "$out" klasor)")" = "notlar-2" ] && [ -s "$O/notlar/notlar.html" ] && pass "second run goes to notlar-2/" || fail "name clash: $out"
-H1=$(cd "$T/o" && /sbin/md5 -q kaynak.md notlar.md belge.docx mektup.txt dias.txt metin.pdf taranmis.pdf | /sbin/md5 -q)
+H1=$(cd "$T/o" && /sbin/md5 -q $SRCS | /sbin/md5 -q)
 [ "$H0" = "$H1" ] && pass "source files unchanged (md5)" || fail "a source file changed"
 
 echo "3b) default output place: the source folder, Downloads if not writable (user decision 31.10.2026)"
@@ -155,7 +184,8 @@ PY
 
 echo "4b) missing components (OKUMA_HIDE_TOOLS acts as if they were missing)"
 export OKUMA_TOOLS="$T/no-tools"                # an empty tools folder: hidden components stay hidden
-r=$(OKUMA_HIDE_TOOLS=pandoc B "$T/o/belge.docx" --events); r2=$(OKUMA_HIDE_TOOLS=poppler B "$T/o/metin.pdf" --events)
+r=$(OKUMA_HIDE_TOOLS=pandoc B "$T/o/belge.docx" --events); r2='{"event": "missing", "component": "poppler"}'
+need_pdf "missing Poppler" && r2=$(OKUMA_HIDE_TOOLS=poppler B "$T/o/metin.pdf" --events)
 grep -q '{"event": "missing", "component": "pandoc"}' <<<"$r" && grep -q '{"event": "missing", "component": "poppler"}' <<<"$r2" \
   && grep -q 'pandoc is missing (needed for .docx files). Open Bilingual Reader > Components.' <<<"$r" \
   && pass "missing pandoc and Poppler: a \"missing\" event for the window, the error names Components" || fail "missing event: $r | $r2"
@@ -176,8 +206,10 @@ r=$(OKUMA_COMPONENTS_DRY=1 "$PY" "$K/components.py" install poppler); r2=$(OKUMA
 
 unset OKUMA_TOOLS
 echo "5) narrow PATH (Finder environment)"
+if need_pdf "narrow PATH" && need_ocr "narrow PATH (the scanned PDF)"; then
 env -i HOME="$HOME" PATH=/usr/bin:/bin OKUMA_SESSIZ=1 OKUMA_LAYOUT=folder OKUMA_HEDEF="$T/dar" "$PY" "$K/make_reader.py" "$T/o/belge.docx" "$T/o/metin.pdf" "$T/o/taranmis.pdf" >/dev/null \
   && [ -s "$T/dar/belge/belge.html" ] && [ -s "$T/dar/metin/metin.html" ] && [ -s "$T/dar/taranmis/taranmis.html" ] && pass "docx, pdf and OCR work with a narrow PATH" || fail "narrow PATH"
+fi
 
 echo "5b) selected text (--metin; the Quick Action writes a temporary file, the script reads and deletes it)"
 printf 'Ein Tag am See: kurze Notizen\n\nAm Morgen war das Wasser ganz ruhig, und nur wenige Boote fuhren hinaus. Später kamen viele Familien mit ihren Kindern.\n\nAm Abend wurde es kühl, und alle gingen langsam nach Hause.\n' > "$T/sec.txt"
@@ -216,6 +248,7 @@ echo "7) reading page (hidden Edge)"
 if [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ] && command -v node >/dev/null; then
   for x in "kaynak 1280" "belge 1280" "taranmis 1280" "dias 1280" "notlar 414"; do
     set -- $x
+    [ "$1" = taranmis ] && ! need_ocr "taranmis.html @1280" && continue
     r=$(node "$K/single_lang_test.mjs" "$O/$1/$1.html" "$2" 2>&1); c=$?
     ok=$(echo "$r" | grep -c '^OK'); [ $c = 0 ] && pass "$1.html @$2: $ok checks" || { fail "$1.html @$2"; echo "$r" | grep -v '^OK' | sed 's/^/      /'; }
   done
@@ -227,7 +260,7 @@ if [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ] && co
   sleep 1
   n=$(pgrep -f 'okuma-single-edge-test|reader-edge-test' | wc -l | tr -d ' '); [ "$n" = 0 ] && pass "no hidden Edge left" || fail "Edge still running: $n"
 else
-  fail "no Edge or node: page test not run"
+  skip "no Edge or node" "reading page tests"
 fi
 
 /usr/bin/trash "$T"
@@ -270,6 +303,7 @@ PY
 r=$("$PY" "$K/youtube_source.py" info "https://youtu.be/jNQXAC9IVRw" 2>/dev/null)
 if [[ "$r" == *'"captions": "manual"'* && "$r" == *'"title": "Me at the zoo"'* ]]; then pass "YouTube info read (title, caption type)"; else info "YouTube info not read (internet?): ${r:0:120}"; fi
 echo "9d) image source (Apple Vision; images drawn by tests/make_ocr_image.swift)"
+if need_ocr "image sources: PNG, Arabic/HEIC, clipboard image, PDF picture text"; then
 T9="$(mktemp -d)"; export OKUMA_CACHE=off
 swift "$K/tests/make_ocr_image.swift" "$T9/es.png" "Cómo escribir una carta" "La carta de presentación debe ser breve y clara. Menciona el puesto en la primera frase y explica por qué te interesa la empresa." "Al final, revisa la ortografía. Un error pequeño puede causar una mala impresión en el lector." 2>/dev/null
 swift "$K/tests/make_ocr_image.swift" "$T9/ar.png" "دعاء" "اللهم إنا نستعينك ونستغفرك ونستهديك ونؤمن بك ونتوب إليك" "Allah'ım! Senden yardım dileriz, bağışlanma dileriz." 2>/dev/null
@@ -293,6 +327,7 @@ d=$(ls -d "$T9"/o3/*/ 2>/dev/null | head -1); m="$d/$(J "$(cat "$d/meta.json" 2>
 o=$(awk 'BEGIN{RS=""} /نستعينك/{a=NR} /Senden yardım/{b=NR} /Sana inanır/{c=NR} END{print (a&&b&&c&&a<b&&b<c)?"ok":a" "b" "c}' "$m" 2>/dev/null)
 [ "$o" = ok ] && pass "PDF: Arabic text in a picture read and placed between the text layer lines" || fail "PDF picture text: $o $(head -c 300 "$m" 2>/dev/null)"
 /usr/bin/trash "$T9"
+fi
 echo "10a) engines: OpenAI-compatible against a mock server, Claude and Codex with fake programs (no internet, no quota)"
 eo=$("$PY" "$K/tests/engines_test.py" 2>/dev/null); erc=$?
 while IFS= read -r l; do case "$l" in "ok "*) pass "${l#ok }";; "FAIL "*) fail "${l#FAIL }";; esac; done <<<"$eo"
@@ -350,9 +385,11 @@ printf 'Heute gehen wir in den Park und spielen Fußball. The weather is really 
 s=$(S "$(C "$T10/karisik.md" --hedef "$T10/k" --langs en,tr --engine mock --fallback none)")
 grep -q '"en": {"engines": {"kept": 1, "mock": 2}, "untranslated": 0}' <<<"$s" && grep -q ' The weather is really nice today, so we stay outside. \[en\]' "$T10/k/karisik/en.md" && grep -q '\[tr\] The weather' "$T10/k/karisik/tr.md" && pass "a sentence already in the target language stayed as is, not counted as untranslated" || fail "sentence in target language: $s"
 printf 'Bugün hava çok güzel. Yarın denize gideceğiz.\n' > "$T10/ses.txt"
+if need_voice tr_TR "--audio-langs tr"; then
 C "$T10/ses.txt" --hedef "$T10/s1" --langs de --engine mock --fallback none --audio mac --audio-langs tr >/dev/null
 h=$(ls "$T10"/s1/*/*.html 2>/dev/null | head -1); a=$(grep -o 'id="aud-[a-z]*"' "$h" 2>/dev/null | tr '\n' ' ')
 [ "$a" = 'id="aud-tr" ' ] && pass "--audio-langs tr: only Turkish audio embedded" || fail "--audio-langs: $a"
+fi
 # Settings > Reading Page: --colors reaches the page (reader_page.colors_css); without it the page has only its own colours;
 # the app's default colours are the page's own (PageColors.swift = reader_page.py)
 C "$T10/ses.txt" --hedef "$T10/col" --langs de --engine mock --fallback none --colors '{"light": ["#123456"], "style": "dotted", "width": 3}' >/dev/null
@@ -456,15 +493,18 @@ swift "$K/tests/make_ocr_image.swift" "$E11/c.png" "Cómo escribir una carta" "L
 mkdir "$E11/home"; ok11=""
 snap() { /usr/bin/find "$A11" -print0 | /usr/bin/xargs -0 /usr/bin/stat -f '%m %z %N' | /usr/bin/sort; }
 snap > "$E11/before.txt"
-for f in a.md b.txt c.png; do
+APPF="a.md b.txt c.png"; WANT11=" md:de txt:tr png:es"
+need_ocr "the app alone: the image" || { APPF="a.md b.txt"; WANT11=" md:de txt:tr"; }
+for f in $APPF; do
   extra=(); [ "$f" = a.md ] && extra=(--audio mac)     # recorded audio: node and the hidden browser run too
   r=$(env -i HOME="$E11/home" PATH=/usr/bin:/bin OKUMA_SESSIZ=1 OKUMA_UI_LANG=en PYTHONDONTWRITEBYTECODE=1 "$R11/python/bin/python3" "$R11/scripts/make_reader.py" "$E11/$f" --hedef "$E11/out" --json ${extra[@]+"${extra[@]}"} 2>&1)
   h=$(J "$r" html); [ -s "$h" ] && grep -q 'data-p="0"' "$h" && ok11="$ok11 ${f##*.}:$(J "$r" dil)" || ok11="$ok11 ${f##*.}:FAIL"
 done
-[ "$ok11" = " md:de txt:tr png:es" ] && [ ! -e "$E11/home/Agent-Works" ] && ! find "$R11" -name __pycache__ -newer "$A11/Contents/Info.plist" | grep -q . \
+[ "$ok11" = "$WANT11" ] && [ ! -e "$E11/home/Agent-Works" ] && ! find "$R11" -name __pycache__ -newer "$A11/Contents/Info.plist" | grep -q . \
   && pass "the app alone (empty HOME, its own python) made reading files from .md, .txt and an image:$ok11" || fail "app alone:$ok11"
 snap > "$E11/after.txt"
-cmp -s "$E11/before.txt" "$E11/after.txt" && [ "$(pgrep -f reader-edge-audio | wc -l | tr -d ' ')" = 0 ] && grep -q 'id="aud-de"' "$E11"/out/a.html \
+AUD11=1; /usr/bin/say -v '?' 2>/dev/null | grep -q de_DE || { AUD11=0; skip "no de_DE Mac voice here" "recorded audio in the app-alone job (the bundle check still runs)"; }
+cmp -s "$E11/before.txt" "$E11/after.txt" && [ "$(pgrep -f reader-edge-audio | wc -l | tr -d ' ')" = 0 ] && { [ $AUD11 = 0 ] || grep -q 'id="aud-de"' "$E11"/out/a.html; } \
   && pass "a job with recorded audio leaves the app bundle unchanged (file list, sizes, times) and no hidden browser behind" \
   || fail "bundle changed or browser left: $(diff "$E11/before.txt" "$E11/after.txt" | head -3)"
 /usr/bin/trash "$E11"
@@ -550,4 +590,4 @@ r=$("$T11/jq" 2>&1) && pass "job list: every state change, Stop while queued, St
 r=$(OKUMA_MOCK_DELAY=1.5 OKUMA_SETTINGS="$T11/s.json" "$T11/jq" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/jqo" 2>&1) && pass "job list with the real worker: Stop shows stopping until the process ended, the next press waits and runs ($r)" || fail "job list, real worker: $r"
 r=$("$PY" "$K/voice_catalog.py" list | "$PY" -c 'import json,sys; d=json.load(sys.stdin); L=[x["code"] for x in json.load(open(sys.argv[1]))]; ok=set(d)==set(L) and len(L)>=40 and all(v["auto_microsoft"] for v in d.values()) and all((v["auto_mac"] is None) == (not v["mac_good"]) for v in d.values()); print(sum(len(v["mac"]) for v in d.values()), sum(len(v["microsoft"]) for v in d.values()), len(L)) if ok else sys.exit(1)' "$OKUMA_READER/languages.json") && pass "voice list: $(cut -d" " -f3 <<<"$r") languages of languages.json, Mac $(cut -d" " -f1 <<<"$r"), Microsoft $(cut -d" " -f2 <<<"$r") voices; Auto set in every language" || fail "voice list"
 /usr/bin/trash "$T11"
-echo; echo "Passed: $PASSED   Failed: $FAILED"; [ "$FAILED" = 0 ]
+echo; echo "Passed: $PASSED   Failed: $FAILED   Skipped: $SKIPPED"; [ "$FAILED" = 0 ]

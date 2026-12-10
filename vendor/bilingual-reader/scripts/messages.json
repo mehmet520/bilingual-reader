@@ -68,6 +68,7 @@
  "Audio skipped: node (Node.js) not found.": {"de": "Audio übersprungen: node (Node.js) nicht gefunden.", "tr": "Ses atlandı: node (Node.js) bulunamadı."},
  "usage: reader_audio.py cache-list | cache-clean | ayah-words <surah:ayah>": {"de": "Aufruf: reader_audio.py cache-list | cache-clean | ayah-words <Sure:Vers>", "tr": "kullanım: reader_audio.py cache-list | cache-clean | ayah-words <sure:ayet>"},
  "Audio skipped: Edge, Chrome or Chromium not found (the path can be given with READER_BROWSER).": {"de": "Audio übersprungen: Edge, Chrome oder Chromium nicht gefunden (Pfad mit READER_BROWSER angeben).", "tr": "Ses atlandı: Edge, Chrome ya da Chromium bulunamadı (yolu READER_BROWSER ile verilebilir)."},
+ "Audio skipped: the browser did not open the page in 30 s.": {"de": "Audio übersprungen: Der Browser hat die Seite nicht in 30 s geöffnet.", "tr": "Ses atlandı: tarayıcı sayfayı 30 sn içinde açmadı."},
  "Audio skipped: sentences could not be read": {"de": "Audio übersprungen: Sätze konnten nicht gelesen werden", "tr": "Ses atlandı: cümleler alınamadı"},
  "Single HTML reading file from a multi-page source folder.": {"de": "Eine HTML-Lesedatei aus einem mehrseitigen Quellordner.", "tr": "Çok sayfalı kaynak klasöründen tek HTML okuma dosyası."},
  "%d pages -> %s": {"de": "%d Seiten -> %s", "tr": "%d sayfa -> %s"},

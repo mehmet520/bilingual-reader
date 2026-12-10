@@ -49,14 +49,16 @@ process.on('exit', stopEdge)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 let ws, id = 0
 const pending = new Map()
-for (let i = 0; i < 50 && !ws; i++) {
+// a cold start on a clean machine (CI runner) took longer than 10 s; without a page the run ends with a message, not a TypeError
+for (let i = 0; i < 150 && !ws; i++) {
   try {
     const page = (await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()).find((t) => t.type === 'page' && decodeURI(t.url) === `file://${FILE}`)
     if (page) ws = new WebSocket(page.webSocketDebuggerUrl)
   } catch {}
   if (!ws) await sleep(200)
 }
-await new Promise((r) => (ws.onopen = r))
+if (!ws) { console.error(msg('Audio skipped: the browser did not open the page in 30 s.')); process.exit(3) }
+if (ws.readyState !== 1) await new Promise((r) => (ws.onopen = r))
 ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id) } }
 const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })) })
 await sleep(1500)
