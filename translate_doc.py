@@ -19,7 +19,7 @@ Pipeline per target language:
      and is counted (no silent loss)
 Progress is reported through emit(dict) (NDJSON events in make_reader.py --events).
 """
-import hashlib, json, os, re, sqlite3, subprocess, time
+import hashlib, json, os, re, sqlite3, subprocess, time, unicodedata
 
 import translate_engines as E
 
@@ -30,14 +30,18 @@ FENCE = re.compile(r"^\s*```")
 SURE_P = 0.9
 SLOW = float(os.environ.get("OKUMA_SLOW_S") or 90)   # a part that takes longer: the rest goes to the next engine
 
-ABBREV = {
-    "de": "Dr Prof Nr Str Std ca bzw usw evtl ggf inkl vgl z.B u.a d.h s.o s.u u.U o.ä Hr Fr Abs Abb Kap Jh Mio Mrd Tel",
-    "tr": "Dr Prof Doç Av Op Yrd Uzm Sn Bkz vb vs No No.lu St Cad Sok Mah Apt Tel Yy",
-    "en": "Mr Mrs Ms Dr Prof Inc Ltd Jr Sr St vs etc e.g i.e Jan Feb Mar Apr Jun Jul Aug Sep Sept Oct Nov Dec No Fig U.S",
-    "es": "Sr Sra Srta Dr Dra Prof etc pág núm Ud Uds",
-    "nl": "dhr mevr dr prof bijv d.w.z o.a nr blz enz",
-    "ar": "",
-}
+# Abbreviations per language: the skill's languages.json ("abbr"), the same list the reading page's splitter uses (segCuts),
+# so both count the same sentences. The keys are also the languages sentence-language detection chooses from.
+def _abbrev():
+    try:
+        table = json.load(open(os.path.join(app_paths.READER, "languages.json"), encoding="utf-8"))
+    except (OSError, ValueError):
+        table = []
+    have = {x["code"]: " ".join(x.get("abbr", [])) for x in table}
+    return {c: have.get(c, "") for c in ("de", "tr", "en", "es", "nl", "ar")}
+
+
+ABBREV = _abbrev()
 MONTHS = ("januar februar märz maerz april mai juni juli august september oktober november dezember "
           "ocak şubat mart nisan mayıs haziran temmuz ağustos eylül ekim kasım aralık "
           "january february march april may june july august september october november december "
@@ -102,7 +106,8 @@ def split_sentences(paras, lang, helper=None):
         except ValueError:
             pieces = None
     if pieces is None:                                         # fallback: punctuation + space + capital letter
-        pieces = [re.split(r"(?<=[.!?…])\s+(?=[\"„“«(]?[A-ZÄÖÜÇĞİŞÁÉÍÓÚÑ0-9])", p) for p in paras]
+        # (Arabic script has no capitals: after . ! ? ؟ ۔ any Arabic letter may start the next sentence; ، and ؛ never end one)
+        pieces = [re.split(r"(?<=[.!?…؟۔])\s+(?=[\"„“«(]?[A-ZÄÖÜÇĞİŞÁÉÍÓÚÑ0-9\u0600-\u06FF])", p) for p in paras]
     return [repair(s, lang) for s in pieces]
 
 
@@ -113,13 +118,16 @@ def repair(sents, lang):
     for s in sents:
         if out:
             prev = out[-1]
-            last = re.search(r"(\S+)\.$", prev)
-            word = last.group(1).lower() if last else ""
+            last = re.search(r"(\S+)\.$", prev.rstrip())
+            word = last.group(1).lower().lstrip("(\"„“«") if last else ""
             nxt = s.split()[0].lower().strip("„“\"«(") if s.split() else ""
-            if (word in abbr or (word and word.replace(".", "") in abbr)
+            # an abbreviation of the language, a number before a month or a small letter, a single Latin letter ("A. Demir",
+            # "z. B."; an Arabic letter only when listed, so a year marker م. still ends a sentence): not a sentence end
+            # (reader_page.py abbrEnd: the same rule)
+            if (word in abbr
                     or (re.fullmatch(r"\d{1,2}", word or "") and (nxt in MONTHS or nxt[:1].islower()))
-                    or re.fullmatch(r"[A-ZÄÖÜÇĞİŞ]", last.group(1) if last else "")):   # initials "A. Demir"
-                out[-1] = prev + " " + s
+                    or (len(word) == 1 and word.isalpha() and unicodedata.name(word, "").startswith("LATIN"))):
+                out[-1] = prev + ("" if prev[-1:].isspace() else " ") + s
                 continue
         out.append(s)
     return out

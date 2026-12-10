@@ -580,7 +580,15 @@ const SEG={};const segOf=l=>SEG[l]||(SEG[l]=new Intl.Segmenter(l,{granularity:'s
 // 127 of 381 paragraphs longer than 400 characters, the longest 2,059). A sentence over 300 characters is split at ، ؛ : and pause marks;
 // a part has at least 120 characters. A verse paragraph is split the same way; only with an embedded recording it stays whole (ayWhole).
 const LONG=300,PIECE=120,CLAUSE=/[\u060C\u061B:\u06D6-\u06DC]\\s*/g;
-function segCuts(t,l){const c=[];if(!window.Intl||!Intl.Segmenter)return c;for(const g of segOf(l).segment(t)){if(g.index>0)c.push(g.index);
+// Abbreviations: Intl.Segmenter ends a sentence after "z. B." or "Fr." before a capital ("Man kann z. | B. unter …"); a cut whose text
+// ends in an abbreviation of the language (languages.json "abbr") or in a single letter with a dot is not a sentence end. Python
+// (translate_doc.repair) uses the same list and rule, so the page and the translation count the same sentences. The rule
+// for a single letter holds for Latin letters only ("z. B."); Arabic letters count only when listed (د. أ. ص.), so a year
+// marker م. or هـ. at the end of a sentence still ends it. ، and ؛ never end a sentence, ؟ does (the browser's rules).
+const ABBR=__ABBR__;
+function abbrEnd(s,l){const m=s.replace(/\\s+$/,'').match(/(\\S+)\\.$/);if(!m)return false;const w=m[1].replace(/^[("„“«]+/,'');
+ return /^\\p{Script=Latin}$/u.test(w)||(ABBR[l.slice(0,2)]||[]).includes(w.toLowerCase());}
+function segCuts(t,l){const c=[];if(!window.Intl||!Intl.Segmenter)return c;for(const g of segOf(l).segment(t)){if(g.index>0&&!abbrEnd(t.slice(0,g.index),l))c.push(g.index);
  if(RTL.has(l)&&g.segment.length>LONG){let last=0;for(const m of g.segment.matchAll(CLAUSE)){const k=m.index+m[0].length;
   if(k-last>=PIECE&&g.segment.slice(k).trim().length>=PIECE/2){c.push(g.index+k);last=k;}}}}return c;}
 function ayWhole(b){if(!b.dataset.ayah)return false;if(window.AYAH_WHOLE)return true;try{return !!AUD[langOf(b)]?.t?.[cleanText(b)]}catch(e){return false}}
@@ -1622,7 +1630,8 @@ LOCALE = {x["code"]: x["locale"] for x in LANG_TABLE}
 # the voices a language's list shows: its locale (English: British and American); Arabic: every Arabic voice
 VLOC = {c: ([l.lower()] + (["en-us"] if c == "en" else [])) for c, l in LOCALE.items() if c != "ar"}
 JS = (JS.replace("__NOVELTY__", json.dumps(sorted(NOVELTY))).replace("__KEY_OF__", json.dumps(KEY_OF))
-      .replace("__LOCALE__", json.dumps(LOCALE)).replace("__VLOC__", json.dumps(VLOC)).replace("__RTL__", json.dumps(RTL)))
+      .replace("__LOCALE__", json.dumps(LOCALE)).replace("__VLOC__", json.dumps(VLOC)).replace("__RTL__", json.dumps(RTL))
+      .replace("__ABBR__", json.dumps({x["code"]: sorted({a.lower() for a in x.get("abbr", [])}) for x in LANG_TABLE if x.get("abbr")}, ensure_ascii=False)))
 CSS = CSS.replace('[lang="ar"]', RTL_SEL)               # Persian, Urdu and Pashto read right to left like Arabic
 # The comments stay in this file, not in every page: they were about 44 of the 204 KB of a page without audio
 CSS = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
