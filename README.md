@@ -120,6 +120,9 @@ How they are installed:
   Services menu, which run without the window. "✓ Saved as shortcut defaults" confirms it until something in the window
   changes; a line shows what the shortcuts use, for example "Shortcuts use: DE, AR · Groq · no audio · next to the source"
   (Groq is the API engine's provider).
+- **A provider's limit:** when an engine has to wait for its limit ("Groq limit: waiting 40 s"), the progress shows
+  **Continue with …** for each switched-on engine after it (the remaining parts go to that one at once, also for the next
+  languages) and **Wait**. Without a press the job waits and goes on as before.
 - **The result** stays in the window, or in the panel for shortcut jobs, with **Open** and **Show in Finder**; nothing
   opens by itself.
 
@@ -180,7 +183,7 @@ shortcut instead:
   read-aloud highlight under them), at once and kept for that file in the browser. Which colours a file shows: its own
   change in the browser, else the colours it was built with from the app, else the browser's **Save as Default** (only for
   files built without colours of their own), else the page's own. **Restore Original** goes back to the colours the file
-  was built with. The highlight is opaque: it looks the same on every sentence colour. A sentence over several lines gets
+  was built with. The highlight is opaque: it looks the same on every sentence colour. Only the sentence being read fades in; its counterpart in the other language gets its frame at once (the other animations to choose from: `docs/highlight-animations.html`). A sentence over several lines gets
   one outline, like a text selection; the frame lies in the sentence's own line spacing and in the space between two
   sentences, so it covers neither its own letters nor those of the lines above and below (measured at 1, 2 and 4 px). The
   text on it is **Auto** (dark on a light fill, light on a dark one, at least 7:1 where a colour reaches it) or a chosen colour.
@@ -211,10 +214,15 @@ shortcut instead:
 
 - **⋮ Settings** has four tabs, the same as the app's Settings: **Languages** (main and second language, layout),
   **Appearance** (theme, font System or Serif, text size, line spacing, Colors, Edit Colors…), **Audio** (Read aloud,
-  voice, continuous reading, pause, repeat, sleep timer) and **General** (view, bar, marks, single-key shortcuts,
-  interface language with Browser Language first, **Keyboard Shortcuts**, **How This Page Works**). Each tab says what its
-  settings apply to (this file, every reading file in this browser, per language) and has **Restore Defaults**; General
-  also has **Reset This File**. Save as PDF…, Translation Flags and Hide Empty Items are above the tabs.
+  voice, continuous reading, pause, repeat, sleep timer) and **General** (view, Always show toolbar, Differentiate without color,
+  Single-key shortcuts, Display language with Browser Language first, **Keyboard Shortcuts**, **How This Page Works**). Each
+  tab says what its settings apply to (this file, every reading file in this browser, per language) and has **Restore
+  Defaults**; General also has **Clear Website Data…** (this file's data in this browser). Save as PDF…, Translation Issues and Hide Empty Items are
+  above the tabs. A new display language applies at once, without reloading the page. The read-aloud highlight's
+  **Animation** (Edit Colors… and the app's Settings > Reading Page): Fade In (default), Pulse Once, Underline Sweep,
+  Wipe, Glow or None; only the sentence read moves, and nothing moves when the device asks for reduced motion.
+- **Sizes:** with a mouse or trackpad the controls have the app's sizes (13 px text, 24 px controls, 8 px corners,
+  16 px symbols, 36 × 20 switches), also the language buttons, headings (title ×1.31, text title ×1.15 of the text size), contents, player and bar; on a touch screen they stay 44–48 px.
 - **Search:** 🔍 in the bar or `/` opens a find bar: `3 / 35`, ↑ ↓ (Enter, ⇧ Enter), the current match in its own colour,
   the number of matches of each text in the contents. Esc closes it.
 - **Keys:** a language's letter (or number) makes it the main language, ⇧ + the letter the second one; a note says
@@ -233,6 +241,8 @@ shortcut instead:
 |---|---|
 | 11.12.2026 | The page keeps theme colours for its chips (language buttons, tabs); the ✓ on a chosen one and the label style are the app's. The app's chips stay blue: the page follows its theme (ÖNERİ-266) |
 | 11.12.2026 | English buttons, menu and list items in Title Case, labels in sentence case (Apple); Turkish in sentence case in the page and the app (ÖNERİ-270, 271) |
+| 11.12.2026 | Names from platform terms (Apple, Safari, Microsoft): Differentiate without color (Apple), Clear Website Data… (Safari), Display language with Browser Language (app: System Default), Always show toolbar, Translation Issues, When Text Ends (tr Metnin sonunda), Sleep timer (Uyku sayacı) |
+| 11.12.2026 | The display language changes in place: reloading a file that was moved since it was opened showed "File not found" |
 
 ---
 

@@ -42,6 +42,10 @@ w.phase = .running; w.stage = "translate"; w.langOrder = m.targets
 for (i, l) in m.targets.enumerated() { w.langs[l] = LangProgress(id: l, done: i == 0 ? 34 : 0, total: 120, engine: "groq") }
 w.warnings = []
 for dark in [false, true] { shot(MainView(m: m, w: w), "2-progress", dark: dark) }
+// ÖNERİ-275: a provider's limit: Continue with the next engines, or Wait
+w.waiting = LF("%@ limit: waiting %d s", "Groq", 40); w.waitNext = [Worker.WaitEngine(name: "codex", label: "Codex"), Worker.WaitEngine(name: "apple", label: "Apple")]
+for dark in [false, true] { shot(MainView(m: m, w: w), "2b-progress-limit-wait", dark: dark) }
+w.waiting = ""; w.waitNext = []
 w.phase = .done; w.resultHTML = NSHomeDirectory() + "/Downloads/Mein-Weg-in-die-IT/Mein-Weg-in-die-IT.html"
 w.resultFolder = NSHomeDirectory() + "/Downloads/Mein-Weg-in-die-IT"; w.seconds = 41
 w.warnings = [LF("%@: %d sentences stayed in the source language.", langName("tr"), 2)]

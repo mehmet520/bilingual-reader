@@ -64,7 +64,7 @@
 "Where the text goes" = "Wohin der Text geht";
 "General" = "Allgemein";
 "Advanced" = "Erweitert";
-"Interface language" = "Sprache der Oberfläche";
+"Display language" = "Anzeigesprache";
 "Takes effect after a restart." = "Gilt nach einem Neustart.";
 "Restart Now" = "Jetzt neu starten";
 "If the engine fails" = "Wenn die Engine ausfällt";
@@ -387,7 +387,7 @@
 "Start" = "Los geht’s";
 "Stop and Quit" = "Stoppen und beenden";
 "Stop the sample" = "Hörprobe stoppen";
-"System Language" = "Systemsprache";
+"System Default" = "Systemstandard";
 "Time so far" = "Bisherige Zeit";
 "Translate into" = "Übersetzen in";
 "Try Again" = "Erneut versuchen";
@@ -509,3 +509,14 @@
 "New reading files and rebuilt ones start with these colors; reading files made earlier keep theirs. In a reading file they can be changed again (⋮ > Appearance > Edit Colors…)." = "Neue und neu erstellte Lesedateien beginnen mit diesen Farben; früher erstellte behalten ihre. In einer Lesedatei lassen sie sich wieder ändern (⋮ > Erscheinungsbild > Farben bearbeiten …).";
 "Besides colour, a mark says the same: a ✓ on chosen chips. Only this app; a reading page has its own setting (⋮ > General)." = "Neben der Farbe sagt ein Zeichen dasselbe: ein ✓ auf gewählten Chips. Nur diese App; eine Leseseite hat ihre eigene Einstellung (⋮ > Allgemein).";
 "OK" = "OK";
+"Continue with %@" = "Mit %@ fortfahren";
+"Wait" = "Warten";
+"Sends the remaining parts to %@ now instead of waiting" = "Schickt die restlichen Teile jetzt an %@, statt zu warten";
+"Keeps waiting for the limit; the job goes on by itself" = "Wartet weiter auf das Limit; der Auftrag geht von selbst weiter";
+"%@: %@ was not waited for (its limit); %@ took over." = "%@: auf %@ wurde nicht gewartet (Limit); %@ hat übernommen.";
+"Fade In" = "Einblenden";
+"Pulse Once" = "Einmal pulsieren";
+"Underline Sweep" = "Unterstreichung wischen";
+"Wipe" = "Wischen";
+"Glow" = "Leuchten";
+"How the highlight appears on the next sentence; only the sentence read moves, never when the device asks for reduced motion" = "Wie die Hervorhebung beim nächsten Satz erscheint; nur der gelesene Satz bewegt sich, nie wenn das Gerät reduzierte Bewegung wünscht";

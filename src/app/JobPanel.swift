@@ -131,7 +131,7 @@ struct JobRow: View {
       switch j.state {
       case .running:
         StepList(w: w).padding(.leading, 20)
-        if !w.waiting.isEmpty { Banner(.warn, w.waiting, symbol: "hourglass").font(.caption).padding(.leading, 20) }
+        if !w.waiting.isEmpty { WaitBanner(w: w).font(.caption).padding(.leading, 20) }
       case .ready:
         Group {
           if w.results.count > 1 || !w.fileErrors.isEmpty { ResultList(w: w) }

@@ -378,7 +378,14 @@ body.tts main .v [data-p],body.tts main .ilc{cursor:pointer}.speaking{position:r
 .v:not([lang="ar"]) span:is(.speaking,.speaking2){padding-block:max(0px,calc((1.65*var(--ls,1) - 1.18)*.5em))}
 /* The space at the start and end of the sentence is highlighted too; a negative margin keeps the layout in place */
 span:is(.speaking,.speaking2){padding-inline:.22em;margin-inline:-.22em}
-@keyframes hlIn{from{opacity:0}to{opacity:1}}.hlb,.hlf{animation:hlIn .22s ease-out}body.hlnoanim :is(.hlb,.hlf){animation:none}@media (prefers-reduced-motion:reduce){.hlb,.hlf{animation:none}}.hlhost{position:relative;isolation:isolate}
+@keyframes hlIn{from{opacity:0}to{opacity:1}}.hlb:not(.hlb2),.hlf:not(.hlf2){animation:hlIn .22s ease-out}body:is(.hla-none,.hla-pulse,.hla-wipe,.hla-glow) :is(.hlb,.hlf){animation:none}
+@keyframes hlPulse{from{stroke-width:6px;opacity:.4}}body.hla-pulse .hlf:not(.hlf2) .hfr{animation:hlPulse .6s ease-out}
+:is(.hlf,.hlu) .hsw{display:none;fill:none;stroke:var(--spb,var(--hlmark,var(--hl)));stroke-width:3px}@keyframes hlSweep{to{stroke-dashoffset:0}}@keyframes hlOut{to{opacity:0}}
+body.hla-sweep :is(.hlf:not(.hlf2),.hlu) .hsw{display:inline;stroke-dasharray:100;stroke-dashoffset:100;animation:hlSweep .35s ease-out forwards,hlOut .2s linear .5s forwards}
+body.hla-sweep :is(.hlb:not(.hlb2),.hlf:not(.hlf2) .hfr){animation:hlIn .2s ease-out .35s both}body.hla-sweep .hlf:not(.hlf2){animation:none}
+@keyframes hlWipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}body.hla-wipe :is(.hlb:not(.hlb2),.hlf:not(.hlf2)) path{animation:hlWipe .3s ease-out}
+@keyframes hlGlow{from{filter:drop-shadow(0 0 7px var(--hl)) drop-shadow(0 0 3px var(--hl))}to{filter:drop-shadow(0 0 0 transparent)}}body.hla-glow .hlf:not(.hlf2){animation:hlGlow .5s ease-out}
+@media (prefers-reduced-motion:reduce){:is(.hlf,.hlu) .hsw{display:none!important}}@media (prefers-reduced-motion:reduce){.hlb,.hlf{animation:none}}.hlhost{position:relative;isolation:isolate}
 span.boxed:is(.speaking,.speaking2),body:is(.col-s,.col-p) span.boxed:is(.speaking,.speaking2)[data-c]:not(#_){background:transparent;box-shadow:none;outline:none}
 @media print{.hlb,.hlf{display:none}}
 #palbox .palin{display:flex;flex-direction:column;gap:6px;padding:8px 2px 2px}#palbox .sws{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}#palbox .sw{display:flex;flex-direction:column;align-items:center;gap:2px;cursor:grab;font-size:12px;color:var(--muted);border-radius:6px}#palbox .sw.drop{outline:2px dashed var(--accent)}.lv{display:flex;flex-wrap:wrap;gap:6px}#palmode{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--outline);border-radius:10px;overflow:hidden}#palmode button{min-height:40px;border:0;border-radius:0;background:var(--side);color:var(--fg)}#palmode button+button{border-left:1px solid var(--outline)}#palmode button[aria-checked="true"]{background:var(--accent);color:var(--bg);font-weight:600}:is(#palbox,#pHi) input[type=color]{width:44px;height:32px;padding:0 2px;border:1px solid var(--outline);border-radius:6px;background:var(--side);cursor:pointer}@media (pointer:fine){#pHi :is(select,input[type=color],button),#pHi .lv .sb,#palbox .lv button,#palmode button{min-height:30px;height:30px;padding-block:2px;font-size:14px}#pHi input[type=color]{width:44px}nav .phd button,#tools .phd button{min-height:32px;padding:4px 10px;font-size:14px}}#pHi{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}#pHi .pgt{flex:1 1 100%;font-weight:600}#pHi .lv .sb{font-size:14px;padding:4px 10px}#pHi label{display:inline-flex;align-items:center;gap:6px}#pHi #hiOp{width:110px}
@@ -512,8 +519,6 @@ header strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp
 button.sw{display:inline-flex;align-items:center;justify-content:space-between;gap:10px}
 button.sw::after{content:"";flex:none;width:52px;height:32px;border-radius:16px;border:2px solid var(--muted);box-sizing:border-box;background:radial-gradient(circle at 14px 50%,var(--muted) 9px,transparent 10px) var(--side)}
 button.sw[aria-checked="true"]::after{border-color:var(--accent);background:radial-gradient(circle at 36px 50%,var(--bg) 9px,transparent 10px) var(--accent)}
-#pin.sw::after{width:40px;height:24px;border-radius:12px;background-size:auto}#pin.sw[aria-checked="true"]::after{background:radial-gradient(circle at 28px 50%,var(--bg) 7px,transparent 8px) var(--accent)}
-#pin.sw:not([aria-checked="true"])::after{background:radial-gradient(circle at 10px 50%,var(--muted) 7px,transparent 8px) var(--side)}
 #tools input[type=checkbox][role=switch]:not(#pset *){-webkit-appearance:none;appearance:none;flex:none;position:relative;width:52px;height:32px;margin:0;border:2px solid var(--muted);border-radius:16px;background:radial-gradient(circle at 14px 50%,var(--muted) 9px,transparent 10px) var(--side);cursor:pointer}
 #tools input[type=checkbox][role=switch]:not(#pset *):checked{border-color:var(--accent);background:radial-gradient(circle at 36px 50%,var(--bg) 9px,transparent 10px) var(--accent)}
 /* H-11 the read mark is real text; .sr: for screen readers only */
@@ -592,6 +597,45 @@ article:not(.sbs)>.v.on{max-width:68ch}
 body.pmini #player :is(#pPrev,#pNext,#pStop,#pOther,#pEnd){display:none!important}#tools .phd{flex-wrap:wrap}#tools .phd .ttabs{flex:1 1 100%;margin-top:2px}
 @media (max-width:520px){body.pmini #player .rate{flex-basis:auto!important;order:5}body.pmini #player :is(#pRate,#pRateM,#pRateP){display:none}body.pmini #player .pr{flex-wrap:nowrap;justify-content:space-between}body.pmini #player #pSet{order:6}#pCount{order:-1;flex:1 1 100%;text-align:center;font-size:12px;line-height:1.2}}
 @media print{svg.hlb,svg.hlf,svg.mtf,.tall{display:none}.ilc[data-lab]::before{content:none}}
+/* Switch rows: the name on the left, on one line when it fits; the switch at the right edge (macOS and iOS settings rows) */
+#tools label.sel.swrow{display:flex;justify-content:space-between;gap:12px}#tools label.sel.swrow>span{flex:1 1 auto;min-width:0}
+#pHi{align-items:stretch}#tools #pHi label.sel{display:grid;grid-template-columns:minmax(0,1fr) auto;justify-items:start;text-align:left}#tools #pHi label.sel>:last-child{justify-self:end}#pHi .pgt{text-align:left}
+#tools button.sw{width:100%;border:0!important;background:transparent!important;box-shadow:none!important;padding:2px 0!important;color:var(--fg);font-weight:400}
+#tools .hint{margin:-4px 0 2px;font-size:13px;line-height:1.3;color:var(--muted)}
+/* Desktop (mouse or trackpad): the sizes of the Bilingual Reader app's own controls (macOS 26, measured in tests/render.sh
+   output, 1 pt = 1 px): text 13, controls 24 high with 8 px corners, symbols 16, settings switch 36 × 20. Touch screens keep 44–48. */
+@media (pointer:fine){
+#tools{font-size:13px;gap:6px}#pHi :is(select,input[type=color],button),#palbox .lv button{height:24px!important;min-height:24px!important;font-size:13px!important}#fontseg button,#palmode button{min-height:24px!important;padding:2px 8px!important;font-size:13px!important;line-height:1.25!important}#palbox .sws{gap:4px}
+#tools :is(button,select,summary,input:not([type=checkbox]):not([type=range]):not([type=color])),#tools #pdf .menu :is(button,label,select),#tools .row2 input,
+.phd button,header :is(button,select,input),:is(.tabs,.tabs2) button,.readbtn,.pager button,:is(#player,#pset) :is(button,select),#pHi :is(select,input,button),
+#palbox button,#palmode button,#themebox .seg button,.ttabs [role=tab]{min-height:24px!important;font-size:13px!important;line-height:1.25}
+#tools :is(button,summary):not(.tl):not(.seg button):not([role=tab]):not([role=radio]):not(.swon),#tools #pdf summary,#tools #flagbox summary,.phd button,:is(.tabs,.tabs2) button,.readbtn,.pager button,:is(#player,#pset) select{padding:3px 10px!important;border-radius:8px!important}
+#tools select,header select{padding:2px 6px!important;border-radius:6px!important}
+.ttabs{border-radius:8px}.ttabs [role=tab]{padding:2px 4px!important}#palmode{border-radius:8px}#palmode button{min-height:24px}
+label.sel,.row2,#tools label.sel,#pHi label.sel{font-size:13px;min-height:28px}#tools .scope,#keylist ul,#howlist ul{font-size:12px}#keylist h3{font-size:13px}
+#tools .phd h2,.phd h2{font-size:15px}
+.val{min-height:24px;border-radius:6px}.val input{min-height:22px!important;font-size:13px!important}.val .unit{font-size:12px}
+.row2 .ctl{grid-template-columns:28px 76px 28px;gap:6px}#tools .row2 .ctl button,#tools .row2 .ctl button{min-width:28px!important;padding:2px!important}
+.ic{width:16px;height:16px}
+#navbtn,#menubtn,#findbtn,#findbar button{min-width:28px!important;min-height:28px!important;padding:4px!important;font-size:16px}#navbtn svg{width:18px;height:14px}
+#themebox .tl{min-height:48px;border-radius:8px}
+nav{font-size:13px}nav a{min-height:28px;padding:4px 8px}nav .mod>a{padding:6px 44px 6px 10px}nav .fold{width:40px;height:32px}nav .fold svg{width:16px;height:16px}
+:is(#player,#pset) .tb{min-width:28px!important;min-height:28px!important;padding:4px 8px!important;font-size:16px}#player .tb .ic{width:16px;height:16px}:is(#player,#pset) #pPlay{min-width:40px!important}
+#player{font-size:13px}:is(#player,#pset) button:not(.tb){padding:2px 8px!important}:is(#player,#pset) .sb{min-width:24px!important;padding:0 6px!important}
+:is(#player,#pset) .val{min-width:4.2em}:is(.tabs,.tabs2) button{border-radius:12px!important}
+#tools input[type=checkbox][role=switch]:not(#pset *){min-height:0!important;width:36px;height:20px;border-width:1.5px;border-radius:10px;background:radial-gradient(circle at 8.5px 50%,var(--muted) 6px,transparent 7px) var(--side)}
+#tools input[type=checkbox][role=switch]:not(#pset *):checked{background:radial-gradient(circle at 24.5px 50%,var(--bg) 6px,transparent 7px) var(--accent)}
+:is(#player,#pset) input[type=checkbox]{width:36px;height:20px;border-width:1.5px;border-radius:10px}
+:is(#player,#pset) input[type=checkbox]::before{left:3px;width:11px;height:11px}:is(#player,#pset) input[type=checkbox]:checked::before{left:18px;width:13px;height:13px}
+button.sw::after{width:36px;height:20px;border-width:1.5px;border-radius:10px;background:radial-gradient(circle at 8.5px 50%,var(--muted) 6px,transparent 7px) var(--side)}
+button.sw[aria-checked="true"]::after{background:radial-gradient(circle at 24.5px 50%,var(--bg) 6px,transparent 7px) var(--accent)}
+#pin.sw::after{width:36px;height:20px;border-radius:10px}#pin.sw:not([aria-checked="true"])::after{background:radial-gradient(circle at 8.5px 50%,var(--muted) 6px,transparent 7px) var(--side)}
+#pin.sw[aria-checked="true"]::after{background:radial-gradient(circle at 24.5px 50%,var(--bg) 6px,transparent 7px) var(--accent)}
+header{padding-top:5px;padding-bottom:5px}header .ttl strong{font-size:13px!important}#hpos{font-size:11px}#note{font-size:13px;padding:6px 12px}
+h1{font-size:calc(var(--fs,17px)*1.31);margin:28px 0 8px;padding:6px 12px}article h3{font-size:calc(var(--fs,17px)*1.15)}h4.sub{font-size:var(--fs,17px)}
+h2.lesson{font-size:13px;margin-top:24px}.tall,.pgn,.pcount{font-size:12px}
+:is(#player,#pset) .val input{font-size:13px!important;min-height:22px!important}:is(#player,#pset) .val .unit{font-size:12px}
+}
 """
 JS = """
 // Silent copy: in a file with recorded audio "Save copy without audio" in the PDF box downloads the file strip_audio.py
@@ -617,19 +661,47 @@ function defSide(){const c=root.dataset.lang,w=c==='tr'?'de':'tr';return w!==c&&
 const FK=k=>'f:'+location.pathname+(new URLSearchParams(location.search).get('f')||'')+':'+k;
 function note(t){const n=document.getElementById('note');n.textContent=t;n.classList.add('on');clearTimeout(note.t);note.t=setTimeout(()=>n.classList.remove('on'),3000);}
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
-// Interface language: menus, buttons, tooltips and messages in en / tr / de. The dictionary is embedded at build time from ui_text.json (#ui18n),
+// Display language: menus, buttons, tooltips and messages in en / tr / de. The dictionary is embedded at build time from ui_text.json (#ui18n),
 // keyed by the English text. Fixed texts are translated once at start (not the text content .v, headings and contents names),
 // changing texts through T(). The choice is per device and shared by all files; default the browser's language (tr, de; else en). A change
-// reloads the page. The first untouched copy (PRISTINE) is taken before translating; the silent copy opens in its own language too.
+// applies at once, without reloading: a reload of a file that was moved or renamed since it was opened shows "File not found"
+// (11.12.2026). The first untouched copy (PRISTINE) is taken before translating; the silent copy opens in its own language too.
 const I18N=(()=>{try{return JSON.parse(document.getElementById('ui18n').textContent)}catch(e){return {}}})();
-const UIL=(()=>{const s=store.get('uiLang');if(s==='en'||s==='tr'||s==='de')return s;const n=(navigator.language||'').slice(0,2).toLowerCase();return n==='tr'||n==='de'?n:'en';})();
+let UIL=(()=>{const s=store.get('uiLang');if(s==='en'||s==='tr'||s==='de')return s;const n=(navigator.language||'').slice(0,2).toLowerCase();return n==='tr'||n==='de'?n:'en';})();
 function T(s,o){let r=UIL!=='en'&&I18N[s]&&I18N[s][UIL]||s;if(o)r=r.replace(/\\{(\\w+)\\}/g,(m,k)=>k in o?o[k]:m);return r;}
-(()=>{const ul=document.getElementById('uilang');if(ul){const s=store.get('uiLang');ul.value=s==='en'||s==='tr'||s==='de'?s:'';ul.addEventListener('change',()=>{if(ul.value)store.set('uiLang',ul.value);else try{localStorage.removeItem('uiLang')}catch(e){}location.reload();});}
- if(UIL==='en')return;const tr=s=>{const k=s.trim();const v=k&&I18N[k]&&I18N[k][UIL];return v?s.replace(k,v):null;};
+// On a Mac, iPhone or iPad the modifier is written ⌥ (Option-click), elsewhere Alt+ (H-52)
+const MACK=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent)?s=>s.replace(/Alt\\+(?=[←→])/g,'⌥').replace(/Alt\\+/g,'⌥-'):s=>s;
+// Reverse dictionary of a language: its text -> the English key; texts with {placeholders} as patterns
+const I18R={};
+function i18nRev(l){if(I18R[l])return I18R[l];const ex={},tp=[];const esc=x=>x.replace(/[.*+?^$()|[\\]\\\\]/g,'\\\\$&');
+ for(const k in I18N){const v=l==='en'?k:I18N[k]&&I18N[k][l];if(!v)continue;ex[v]=k;ex[MACK(v)]=k;
+  if(/\\{\\w+\\}/.test(v)){const ns=[];const src='^'+v.split(/\\{(\\w+)\\}/).map((x,i)=>i%2?(ns.push(x),'([\\\\s\\\\S]+?)'):esc(x)).join('')+'$';tp.push([new RegExp(src),k,ns]);}}
+ return I18R[l]={ex,tp};}
+// One text from language a to language b; null when it is not an interface text
+// Two English texts can share a translation (Auto, Automatic: Automatisch); the English key of a text written here is kept
+// with its node and attribute (TK) and used again while the text is unchanged
+const TK=new WeakMap();
+function trText(x,a,b,tpl,node,att){const k=x.trim();if(!k)return null;const to=en=>b==='en'?en:(I18N[en]&&I18N[en][b])||en;
+ const put=(en,g)=>{let v=to(en);if(g)Object.keys(g).forEach(n=>{v=v.split('{'+n+'}').join(g[n]);});v=MACK(v);const r=x.replace(k,v);if(node){const m=TK.get(node)||{};m[att]={w:r,en,g};TK.set(node,m);}return r===x?null:r;};
+ const kept=node&&TK.get(node)?.[att];if(kept&&kept.w===x)return put(kept.en,kept.g);
+ const R=i18nRev(a),e=R.ex[k];if(e!=null)return put(e);
+ if(tpl)for(const [re,en,ns] of R.tp){const m=k.match(re);if(!m)continue;const g={};ns.forEach((n,i)=>{g[n]=m[i+1];});return put(en,g);}
+ return null;}
+// Every interface text of the page from language a to b (not the texts themselves, their headings and the contents names)
+function retranslate(a,b,tpl){if(a===b)return;
  const w=document.createTreeWalker(document.body,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT,{acceptNode:n=>n.nodeType===1&&(n.classList.contains('v')||n.tagName==='SCRIPT'||n.tagName==='STYLE'||n.tagName==='H3'||(n.tagName==='STRONG'&&n.parentElement.tagName==='HEADER'))?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
- let n;while(n=w.nextNode()){if(n.nodeType===3){if(n.parentElement.tagName==='A'&&n.parentElement.closest('nav'))continue;const v=tr(n.nodeValue);if(v!=null)n.nodeValue=v;}
-  else for(const a of ['title','aria-label','placeholder']){const x=n.getAttribute(a);if(x){const v=tr(x);if(v!=null)n.setAttribute(a,v);}}}
- document.querySelectorAll('h3 .tag,h3 a.src').forEach(e=>{if(e.title){const v=tr(e.title);if(v!=null)e.title=v;}const v=e.classList.contains('tag')&&tr(e.textContent);if(v)e.textContent=v;});})();
+ let n;while(n=w.nextNode()){if(n.nodeType===3){if(n.parentElement.tagName==='A'&&n.parentElement.closest('nav'))continue;const v=trText(n.nodeValue,a,b,tpl,n,'#');if(v!=null)n.nodeValue=v;}
+  else for(const t of ['title','aria-label','placeholder','aria-valuetext']){const x=n.getAttribute(t);if(x){const v=trText(x,a,b,tpl,n,t);if(v!=null)n.setAttribute(t,v);}}}
+ document.querySelectorAll('h3 .tag,h3 a.src').forEach(e=>{if(e.title){const v=trText(e.title,a,b,tpl);if(v!=null)e.title=v;}const v=e.classList.contains('tag')&&trText(e.textContent,a,b,tpl);if(v)e.textContent=v;});}
+retranslate('en',UIL,false);
+// Display language changed in ⋮ Settings > General: the page changes language in place; texts made by the page itself
+// (key list, tooltips with a language name, counters) are made again (relang, filled further down)
+const RELANG=[];
+function setUIL(l){const a=UIL;if(l===a)return;retranslate(a,l,true);UIL=l;RELANG.forEach(f=>{try{f()}catch(e){}});}
+(()=>{const ul=document.getElementById('uilang');if(!ul)return;const s=store.get('uiLang');ul.value=s==='en'||s==='tr'||s==='de'?s:'';
+ ul.addEventListener('change',()=>{if(ul.value)store.set('uiLang',ul.value);else try{localStorage.removeItem('uiLang')}catch(e){}
+  const n=(navigator.language||'').slice(0,2).toLowerCase();setUIL(ul.value||(n==='tr'||n==='de'?n:'en'));
+  note(T('Display language: {l}',{l:ul.options[ul.selectedIndex].textContent}));});})();
 // When the language changes the paragraph at the top of the screen stays in place: find it first, change, then scroll to the same paragraph.
 // Reading line: the first third of the area below the top bar (above the middle of the screen, where the eye usually is).
 // The first visible text block (paragraph, heading, list line, code) that crosses the line or lies below it counts.
@@ -835,7 +907,7 @@ document.addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||e.tar
   setLay(store.get('layLast')||'p');if(!v)setSide(store.get('sideLast')||defSide());sayLay();return;}
  if(k==='+'||k==='='){fontStep(1);return;}if(k==='-'){fontStep(-1);return;}
  if(k==='r'){if(selInfo())readSel();else fromHere();return;}if(k==='f'){toggleFlag();return;}if(k==='x'){ttsOther();return;}
- if(k==='c'){toggleNav();note(T(document.body.classList.contains('nonav')?'Contents: hidden':'Contents: shown'));return;}if(k==='h'){hdrHide(!document.body.classList.contains('hdr-hidden'),true);note(T(document.body.classList.contains('hdr-hidden')?'Bar: hidden':'Bar: shown'));return;}
+ if(k==='c'){toggleNav();note(T(document.body.classList.contains('nonav')?'Contents: hidden':'Contents: shown'));return;}if(k==='h'){hdrHide(!document.body.classList.contains('hdr-hidden'),true);note(T(document.body.classList.contains('hdr-hidden')?'Toolbar: hidden':'Toolbar: shown'));return;}
  const v=KEYS[dig||k];if(!v||!LANGS.includes(v))return;e.preventDefault();langKey(v,e.shiftKey);});
 // The same rule for every key: without ⇧ the main language, with ⇧ the second language. The language already in its place:
 // while reading, back to the paragraph being read (refocus); the note says what is shown.
@@ -871,10 +943,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('.tabs button');i
  if(b.closest('.tabs2')){if(v===R){refocus();return;}if(v===L){if(R)setLang(R);}else setSide(v);}else{if(v===L){refocus();return;}setLang(v);}});
 // Language buttons of the right column: a copy of the buttons at the start of the article, visible only side by side
 // The tooltip says which button changes which column (left: main language, all texts; right: second language)
-document.querySelectorAll('article>.tabs').forEach(t=>{const k=t.cloneNode(true);k.classList.add('tabs2');k.setAttribute('aria-label',T('Right column language (all texts)'));t.after(k);
+document.querySelectorAll('article>.tabs').forEach(t=>{const k=t.cloneNode(true);k.classList.add('tabs2');t.after(k);});
+function tabTitles(){document.querySelectorAll('article>.tabs').forEach(t=>{const k=t.nextElementSibling;k.setAttribute('aria-label',T('Right column language (all texts)'));
  t.setAttribute('aria-label',T('Left column language (all texts)'));
  t.querySelectorAll('button').forEach(b=>b.title=T('Shows all texts in {l} in the left column (main language)',{l:langName(b.dataset.v)}));
- k.querySelectorAll('button').forEach(b=>b.title=T('Shows {l} in the right column of all texts (key {k})',{l:langName(b.dataset.v),k:KEY_OF[b.dataset.v]||''}));});
+ k.querySelectorAll('button').forEach(b=>b.title=T('Shows {l} in the right column of all texts (key {k})',{l:langName(b.dataset.v),k:KEY_OF[b.dataset.v]||''}));});}
+tabTitles();RELANG.push(tabTitles);
 document.getElementById('lang').addEventListener('change',e=>{setLang(e.target.value);e.target.blur();});
 // Hidden if there is no element without text (general texts)
 if(!document.querySelector('article.empty'))document.getElementById('empty').hidden=true;
@@ -995,7 +1069,9 @@ document.querySelectorAll('.ttabs [role=tab]').forEach(b=>{b.addEventListener('c
   setTab(all[Math.max(0,Math.min(all.length-1,d===-99?0:d===99?all.length-1:(i+d+all.length)%all.length))].dataset.tab,true);});});
 document.getElementById('toolsx').addEventListener('click',()=>setTools(false));
 menuBtn.addEventListener('click',()=>{TOPEN=menuBtn;setTools(!document.body.classList.contains('tools-open'));});
-document.addEventListener('click',e=>{if(document.body.classList.contains('tools-open')&&!e.target.closest('#tools,#menubtn,#pSet,#pRep'))setTools(false);});
+// the path at the time of the click: a control that is drawn again on click (a colour's On/Off) is no longer in the panel
+// when this runs, but it was clicked inside it (11.12.2026: the menu closed)
+document.addEventListener('click',e=>{if(document.body.classList.contains('tools-open')&&!e.composedPath().some(n=>n.nodeType===1&&n.matches('#tools,#menubtn,#pSet,#pRep')))setTools(false);});
 // Esc: with a menu open it only closes the menu; a second Esc stops reading
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!byId('findbar').hidden&&(e.target.closest?.('#findbar')||document.activeElement===document.body)){e.preventDefault();findClose();return;}
  if(document.body.classList.contains('tools-open')){e.preventDefault();const t=TOPEN||menuBtn;setTools(false);t.focus();return;}if(document.body.classList.contains('navover')){navOverClose();return;}userStop();});
@@ -1233,17 +1309,18 @@ function polyOf(e,w){const p=e.closest('.ilc:not(.s),[data-p]');if(!p)return nul
   pts.push([g[k-1].s,g[k-1].b-o]);
   for(let i=k-1;i>0;i--){const y=g[i].t,yy=g[i-1].s>g[i].s?y+o:g[i-1].s<g[i].s?y-o:y;pts.push([g[i].s,yy],[g[i-1].s,yy]);}
   d+='M'+pts.map(q=>f(q[0],q[1])).join('L')+'Z';}
- return {p,d};}
+ const u=R.map(r=>'M'+f(r.s,r.b-o)+'L'+f(r.z,r.b-o)).join('');
+ return {p,d,u};}
 const SVGNS='http://www.w3.org/2000/svg';
 function hlSvg(p,cls,z,inner){const s=document.createElementNS(SVGNS,'svg');s.setAttribute('class',cls);s.setAttribute('aria-hidden','true');
  s.style.cssText='position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none;z-index:'+z;s.innerHTML=inner;p.classList.add('hlhost');p.appendChild(s);hlBox.push(s);return s;}
 // the frame: the shape's line, width w, solid / dashed / dotted
-function frameSvg(p,d,cls,w,st){const da=st==='dashed'?' stroke-dasharray="'+3*w+' '+2*w+'"':st==='dotted'?' stroke-dasharray="'+w+' '+w+'"':'';
- return hlSvg(p,cls,2,'<path class="hfr" d="'+d+'" stroke-width="'+w+'"'+da+'/>');}
+function frameSvg(p,d,cls,w,st,u){const da=st==='dashed'?' stroke-dasharray="'+3*w+' '+2*w+'"':st==='dotted'?' stroke-dasharray="'+w+' '+w+'"':'';
+ return hlSvg(p,cls,2,'<path class="hfr" d="'+d+'" stroke-width="'+w+'"'+da+'/>'+(u?'<path class="hsw" d="'+u+'" pathLength="100"/>':''));}
 function hlDraw(){hlBox.forEach(b=>{b.parentElement&&b.parentElement.classList.remove('hlhost');b.remove();});hlBox=[];
  for(const e of hlEls){if(e.tagName!=='SPAN'||!e.isConnected)continue;const q=polyOf(e,0);if(!q)continue;const two=e===speakingEl?'':'2',cs=getComputedStyle(q.p);
   hlSvg(q.p,'hlb'+(two?' hlb2':''),-1,'<path class="hbg" d="'+q.d+'"/><path class="hfl" d="'+q.d+'"/>');
-  const w=parseFloat(cs.getPropertyValue('--spw'))||2,st=(cs.getPropertyValue('--sps')||'solid').trim();if(st!=='none')frameSvg(q.p,polyOf(e,w).d,'hlf'+(two?' hlf2':''),w,st);
+  const w=parseFloat(cs.getPropertyValue('--spw'))||2,st=(cs.getPropertyValue('--sps')||'solid').trim();const q2=polyOf(e,w);if(st!=='none')frameSvg(q.p,q2.d,'hlf'+(two?' hlf2':''),w,st,two?'':q2.u);else if(!two)hlSvg(q.p,'hlu',2,'<path class="hsw" d="'+q2.u+'" pathLength="100"/>');
   e.classList.add('boxed');}
  matchDraw();}
 // The matching sentence of the other language (a click with Differentiate without color and Colours on): a 1.5 px frame in the
@@ -1695,7 +1772,7 @@ function toggleFlag(){const s=getSelection(),n=s.rangeCount&&!s.isCollapsed?s.an
  let el=n&&(n.nodeType===1?n:n.parentElement).closest('main .ilc,main .v [data-p]');if(!el){const an=topAnchor();el=an&&an.el;}
  const k=flagKey(el);if(!k){note(T('Select a paragraph first.'));return;}const on=!flags.has(k);if(on){flags.add(k);flagH[k]=flagHash(k);}else flags.delete(k);
  flagEls(k).forEach(e=>e.classList.toggle('flagged',on));saveFlags();showFlags();
- note(T(on?'⚑ Flagged. ⋮ Settings > Translation Flags > Copy Flagged':'Flag removed'));}
+ note(T(on?'⚑ Flagged. ⋮ Settings > Translation Issues > Copy Flagged':'Flag removed'));}
 function showFlags(){document.getElementById('flagcopy').textContent=T('Copy Flagged ({n})',{n:flags.size});document.getElementById('flagn').textContent=flags.size;
  document.getElementById('flagcopy').disabled=document.getElementById('flagclear').disabled=!flags.size;}
 function flagText(){
@@ -1807,7 +1884,9 @@ const cv=k=>getComputedStyle(root).getPropertyValue(k);
 function fillHex(c){if(c.fill!=='auto')return c.fill;return hex2(cssRgb(cv('--hl')))+Math.round((parseFloat(cv('--spfa'))||30)*2.55).toString(16).padStart(2,'0');}
 function autoText(fill,k){const bg=cssRgb(cv('--bg')),fg=cssRgb(cv('--fg')),f=hexRgb(fill),a=(fill.length>7?parseInt(fill.slice(7,9),16)/255:1)*k;
  const m=bg.map((v,i)=>Math.round(f[i]*a+v*(1-a)));if(ctr(fg,m)>=7)return 'var(--fg)';return ctr([0,0,0],m)>=ctr([255,255,255],m)?'#000000':'#ffffff';}
-function spText(){if(!CD)return;const c=eff(),r=root.style;document.body.classList.toggle('hlnoanim',c.anim===false);
+// highlight animation: true (and older files) fade in, false none, else the name (pulse, sweep, wipe, glow)
+function animMode(v){return v===false?'none':['pulse','sweep','wipe','glow','none','fade'].includes(v)?v:'fade';}
+function spText(){if(!CD)return;const c=eff(),r=root.style;const am=animMode(c.anim);['fade','pulse','sweep','wipe','glow','none'].forEach(k=>document.body.classList.toggle('hla-'+k,k===am));
  if(c.text&&c.text!=='auto'){r.setProperty('--spt',c.text);r.setProperty('--spt2',c.text);}else{const f=fillHex(c);r.setProperty('--spt',autoText(f,1));r.setProperty('--spt2',autoText(f,0.55));}}
 function colApply(){let s=byId('userColors');if(!s){s=document.createElement('style');s.id='userColors';document.head.appendChild(s);}s.textContent=CD&&Object.keys(CU).length?colCss(eff()):'';spText();}
 function colSave(){if(Object.keys(CU).length)store.set(FK('colors'),JSON.stringify(CU));else try{localStorage.removeItem(FK('colors'))}catch(e){}colApply();cRecolor();if(hlBox.length)hlDraw();lvShow();}
@@ -1831,9 +1910,9 @@ function palShow(){if(!sws||!CD)return;const k=palK||(isDark()?'dark':'light');
   sws.appendChild(s);});}
 function hiShow(){if(!CD||!byId('hiFill'))return;const c=eff(),f=fillHex(c);byId('hiFill').value=f.slice(0,7);byId('hiOp').value=Math.round(parseInt(f.slice(7,9)||'ff',16)/2.55);
  byId('hiFrame').value=c.frame==='auto'?hex2(cssRgb(cv('--hlmark')||cv('--hl'))):c.frame;byId('hiW').value=String(c.width);byId('hiS').value=c.style;
- byId('hiAn').checked=c.anim!==false;byId('hiT').value=c.text&&c.text!=='auto'?'custom':'auto';byId('hiTc').value=c.text&&c.text!=='auto'?c.text:'#000000';byId('hiTc').hidden=byId('hiT').value==='auto';}
+ byId('hiAn').value=animMode(c.anim);byId('hiT').value=c.text&&c.text!=='auto'?'custom':'auto';byId('hiTc').value=c.text&&c.text!=='auto'?c.text:'#000000';byId('hiTc').hidden=byId('hiT').value==='auto';}
 const hiOn={hiFill:()=>{CU.fill=byId('hiFill').value+Math.round(byId('hiOp').value*2.55).toString(16).padStart(2,'0');},hiOp:()=>hiOn.hiFill(),hiFrame:()=>{CU.frame=byId('hiFrame').value;},
- hiW:()=>{CU.width=+byId('hiW').value;},hiS:()=>{CU.style=byId('hiS').value;},hiT:()=>{CU.text=byId('hiT').value==='auto'?'auto':byId('hiTc').value;},hiAn:()=>{CU.anim=byId('hiAn').checked;},hiTc:()=>{CU.text=byId('hiTc').value;}};
+ hiW:()=>{CU.width=+byId('hiW').value;},hiS:()=>{CU.style=byId('hiS').value;},hiT:()=>{CU.text=byId('hiT').value==='auto'?'auto':byId('hiTc').value;},hiAn:()=>{const v=byId('hiAn').value;CU.anim=v==='fade'?true:v==='none'?false:v;},hiTc:()=>{CU.text=byId('hiTc').value;}};
 // the three levels for a group of keys (PALK: the sentence colours, HIK: the highlight)
 function lvFactory(ks){ks.forEach(k=>delete CU[k]);colSave();note(T('Back to the colors this file was made with'));}
 function lvSave(ks){MY=Object.assign(MY,pick(eff(),ks));store.set('myColors',JSON.stringify(MY));lvShow();note(T('Saved as default in this browser. It applies to reading files made without their own colors; files made with colors from the app keep theirs.'));}
@@ -1848,7 +1927,7 @@ if(CD){colApply();palShow();hiShow();lvShow();
 // Marks besides colours (one switch, on by default; this browser): on/off on switches, item types in the contents,
 // the matching sentence of the other language framed when a sentence is clicked with Colours on
 {const mk=byId('marks'),on=()=>store.get('marks')!=='0',set=()=>{document.body.classList.toggle('marks',on());if(mk)mk.checked=on();};
- [['--t-on','on'],['--t-off','off'],['--t-quiz','Quiz'],['--t-task','Task'],['--t-coach','Coach']].forEach(([k,s])=>root.style.setProperty(k,JSON.stringify(' '+T(s))));
+ const tv=()=>[['--t-on','on'],['--t-off','off'],['--t-quiz','Quiz'],['--t-task','Task'],['--t-coach','Coach']].forEach(([k,s])=>root.style.setProperty(k,JSON.stringify(' '+T(s))));tv();RELANG.push(tv);
  set();if(mk)mk.addEventListener('change',()=>{store.set('marks',mk.checked?'1':'0');set();});
  document.addEventListener('click',e=>{document.querySelectorAll('.match').forEach(x=>x.classList.remove('match','mboxed'));
   if(!document.body.classList.contains('marks')||!document.body.matches('.col-s,.col-p'))return;
@@ -1862,13 +1941,13 @@ function matchOf(el){const m=mates(el);if(m.length)return m;const p=el.closest('
 // H-06: single-key shortcuts on/off (this browser, every file)
 {const k=byId('keys');if(k){k.checked=store.get('keys')!=='0';k.addEventListener('change',()=>store.set('keys',k.checked?'1':'0'));}}
 // H-52: on a Mac, iPhone or iPad the modifier is written ⌥ (Option-click), elsewhere Alt+
-if(/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent)){const fx=s=>s.replace(/Alt\\+(?=[←→])/g,'⌥').replace(/Alt\\+/g,'⌥-');
- document.querySelectorAll('[title]').forEach(e=>{const v=e.getAttribute('title');if(v.includes('Alt+'))e.setAttribute('title',fx(v));});
- document.querySelectorAll('#palbox .palin .muted').forEach(e=>{if(e.textContent.includes('Alt+'))e.textContent=fx(e.textContent);});}
+function macKeys(){document.querySelectorAll('[title]').forEach(e=>{const v=e.getAttribute('title');if(v.includes('Alt+'))e.setAttribute('title',MACK(v));});
+ document.querySelectorAll('#palbox .palin .muted').forEach(e=>{if(e.textContent.includes('Alt+'))e.textContent=MACK(e.textContent);});}
+macKeys();RELANG.push(macKeys);
 // H-32, H-36: the interface is marked with the interface language; language buttons and options with their own language,
 // Arabic script right to left (dir) as well as by CSS
-{const ui=['header','#tools','nav .phd','#player','#note','.tabs','.tabs2','.readbtn','.pager','#scrim'];
- document.querySelectorAll(ui.join(',')).forEach(e=>e.setAttribute('lang',UIL));
+{const ui=['header','#tools','nav .phd','#player','#note','.tabs','.tabs2','.readbtn','.pager','#scrim'],mark=()=>document.querySelectorAll(ui.join(',')).forEach(e=>e.setAttribute('lang',UIL));
+ mark();RELANG.push(mark);
  document.querySelectorAll('.tabs button[data-v],.tabs2 button[data-v],#lang option,#side option').forEach(b=>{const l=b.dataset.v||b.value;if(!l)return;b.lang=l;if(RTL.has(l))b.dir='rtl';});
  document.querySelectorAll('.v[lang],.ilc[lang]').forEach(v=>{if(RTL.has(v.lang))v.dir='rtl';});}
 // H-01: fixed names for the two language lists (the position is the Layout row's business)
@@ -1923,11 +2002,11 @@ const ALTK=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent)?'⌥-
 // H-16, ÖNERİ-254: ⇄ names the language reading moves to: the main language while the second one is read, else the second
 function otherLang(){const x=ttsCur(),e=x&&x.el,s=e&&(e.closest('.v.side')||e.closest('.ilc'));return s?root.dataset.lang:(root.dataset.side||'');}
 // ÖNERİ-254: "All texts" next to the language buttons (they change every text); every change of language says so in a note
-document.querySelectorAll('article>.tabs,article>.tabs2').forEach(t=>{const x=document.createElement('span');x.className='tall';x.textContent=T('All texts');t.append(x);});
+document.querySelectorAll('article>.tabs,article>.tabs2').forEach(t=>{const x=document.createElement('span');x.className='tall';x.textContent=T('All texts');t.append(x);});RELANG.push(()=>document.querySelectorAll('.tall').forEach(x=>{x.textContent=T('All texts');}));
 function sayLangs(){const nl=root.dataset.lang,ns=root.dataset.side||'';note(T('Main language: {l}',{l:langName(nl)})+(ns?' | '+T('Second language: {l}',{l:langName(ns)}):''));}
 document.addEventListener('click',e=>{if(e.target.closest('.tabs button,.tabs2 button'))setTimeout(sayLangs,0);});
 ['lang','side'].forEach(id=>byId(id).addEventListener('change',()=>setTimeout(sayLangs,0)));
-// ÖNERİ-247: each tab's Restore Defaults; General: Reset This File. The keys of the tab are removed from this browser and the page
+// ÖNERİ-247: each tab's Restore Defaults; General: Clear Website Data…. The keys of the tab are removed from this browser and the page
 // reloads (every setting starts from its default); the reading position of the file is kept, the note says what happened.
 const TABKEYS={lang:[FK('lang'),FK('side'),'lay','layLast','sideLast'],look:['rmode','rlight','rdark','fs','fsAr','ls','col','font',FK('colors')],
  audio:['tts','ttsCont','ttsBoth','ttsDocEnd','ttsGapOn','ttsGap','ttsRep','ttsRepX','ttsRepAll','ttsBroken','ttsFail'],gen:[FK('view'),'pin','marks','keys','uiLang','flagbox','toolsTab']};
@@ -1942,14 +2021,14 @@ byId('resetfile').addEventListener('click',()=>{if(!confirm(T('Forget read marks
 try{const t=sessionStorage.getItem('rnote');if(t){sessionStorage.removeItem('rnote');setTimeout(()=>note(t),300);}}catch(e){}
 // ÖNERİ-252: the keys of this page in ⋮ Settings > General (Name (Key): what it does), only the keys that work in this file;
 // ? opens it. A short "How this page works" for what cannot be guessed.
-{const two=LANGS.length>1,many=TEXTS.length>1,kb=s=>'<kbd>'+s+'</kbd>',G=[];
+function buildKeys(){const two=LANGS.length>1,many=TEXTS.length>1,kb=s=>'<kbd>'+s+'</kbd>',G=[];
  const L1=LANGS.map((l,i)=>kb(KEY_OF[l]||String(i+1))).join(' ');
  if(two)G.push([T('Languages'),[[T('Main language'),L1+' '+T('or')+' '+LANGS.map((l,i)=>kb(i+1)).join(' '),T('shows that language in the left column of all texts')],
   [T('Second language'),'⇧ + '+L1,T('shows that language next to or under all texts')],[T('Side by Side'),kb('S'),T('turns the second language next to the text on or off')],
   [T('Under Each Paragraph'),kb('A'),T('turns the second language under each paragraph on or off')]]]);
  G.push([T('Reading'),[...(many?[[T('Next / Previous Text'),kb('N')+' '+kb('P'),T('goes to the next or previous text')],[T('Single Page'),kb('←')+' '+kb('→'),T('previous or next text while not reading aloud')]]:[]),
   [T('Search'),kb('/'),T('opens the search bar; Enter and ⇧ Enter go to the next and previous match')],[T('Text size'),kb('+')+' '+kb('−'),T('larger or smaller text (speed while reading aloud)')],
-  [T('Contents'),kb('C'),T('shows or hides the list of texts')],[T('Keep bar visible'),kb('H'),T('shows or hides the top bar')],[T('Flag Translation'),kb('F'),T('marks the paragraph at the reading line as badly translated')],
+  [T('Contents'),kb('C'),T('shows or hides the list of texts')],[T('Always show toolbar'),kb('H'),T('shows or hides the toolbar')],[T('Flag Translation'),kb('F'),T('marks the paragraph at the reading line as badly translated')],
   [T('Keyboard Shortcuts'),kb('?'),T('opens this list')]]]);
  G.push([T('Read aloud'),[[T('Read aloud'),kb('R'),T('reads from the reading line to the end; with text selected, the selection')],[T('Read from here'),ALTK+T('click'),T('reads from the clicked sentence to the end')],
   [T('Play / Pause'),kb(T('Space bar')),T('while reading; otherwise the page scrolls')],[T('Sentence'),kb('←')+' '+kb('→'),T('previous or next sentence while reading')],[T('Paragraph'),kb('↑')+' '+kb('↓'),T('previous or next paragraph while playing')],
@@ -1960,6 +2039,10 @@ try{const t=sessionStorage.getItem('rnote');if(t){sessionStorage.removeItem('rno
   T('Colors, flags, read marks, the reading position and the languages belong to this file; theme, text size and read-aloud settings to every reading file in this browser.'),
   T('Nothing leaves the device: everything is kept in this browser.')];
  byId('howlist').innerHTML='<ul>'+H.map(x=>'<li>'+x+'</li>').join('')+'</ul>';}
+buildKeys();RELANG.push(buildKeys);
+// texts the page makes itself, again in the new display language
+RELANG.push(()=>{langLabels();laySync();foldUi();if(SP.on)spMark();fillVoices(true);ui();showFlags();hitsText();palShow();hiShow();
+ if(typeof sleepUi==='function')sleepUi();dispatchEvent(new Event('scroll'));});
 function showKeys(){openTools('gen');const k=byId('keybox');k.open=true;k.querySelector('summary').focus();k.scrollIntoView({block:'start'});}
 // ÖNERİ-255: under each other, the first line of the second language in a text says which language it is (TR)
 {const so=sideOf;sideOf=function(a){so(a);a.querySelectorAll('.ilc[data-lab]').forEach(x=>x.removeAttribute('data-lab'));const f=a.querySelector('.v.on .ilc');if(f)f.dataset.lab=(f.lang||'').toUpperCase();};
@@ -1986,7 +2069,7 @@ const mmss=t=>{t=Math.round(t);return Math.floor(t/60)+':'+String(t%60).padStart
   const o=q.U[j],s=TS.src;s.alt=0;s.P=null;s.b=o.b;s.U=null;s.k=o.k;if(s.unit!=='all')s.rep=0;if(TS.st==='play')ttsPlay();else{if(TS.u){TS.gen++;TS.u=null;audStop();}ttsHi(ttsCur());savePos(ttsCur());ui();}});
  ui();}
 // ÖNERİ-259: sleep timer (not kept: every reading starts with Off). 15 / 30 min: reading pauses at the end of the sentence read when the
-// time is up; End of Text: it pauses when reading would go on into the next text. ▶ goes on from there.
+// time is up; When Text Ends: it pauses when reading would go on into the next text. ▶ goes on from there.
 const SLEEP={m:'0',until:0};
 function sleepUi(){byId('pSleep').querySelectorAll('button').forEach(b=>b.setAttribute('aria-checked',b.dataset.m===SLEEP.m));
  byId('pSleepT').textContent=SLEEP.until?T('Pauses at {t}',{t:new Date(SLEEP.until).toLocaleTimeString(UIL,{hour:'2-digit',minute:'2-digit'})}):'';}
@@ -2166,15 +2249,17 @@ def color_defaults(cfg=None):
     if cfg.get("style") in ("solid", "dashed", "dotted", "none"):
         d["style"] = cfg["style"]
     d["text"] = cfg["text"][:7] if ok(cfg.get("text")) else "auto"
-    if cfg.get("anim") is False:
+    if cfg.get("anim") is False or cfg.get("anim") == "none":
         d["anim"] = False
+    elif cfg.get("anim") in ("pulse", "sweep", "wipe", "glow"):
+        d["anim"] = cfg["anim"]
     return d
 
 
 def colors_css(cfg=None):
     """The reader's own colours (READER_COLORS, JSON; the Bilingual Reader app sets it from Settings > Reading Page):
     {"light": [12 colours], "dark": [12 colours], "off": [positions switched off], "fill": "#rrggbbaa", "frame": "#rrggbb", "width": 2,
-    "style": "solid|dashed|dotted|none", "text": "auto|#rrggbb", "anim": true|false}. The frame is an outline outside the highlight (the text
+    "style": "solid|dashed|dotted|none", "text": "auto|#rrggbb", "anim": true (fade in) | false (none) | "pulse" | "sweep" | "wipe" | "glow"}. The frame is an outline outside the highlight (the text
     does not move); text "auto": dark or light text, whichever reaches 7:1 on the fill (the page computes it per theme). light / dark: the sentence and paragraph colours --c0..c11 in turn; fill, frame,
     width, style: the sentence being read aloud (its counterpart in the second language gets about half the fill).
     Every key is optional; a missing one keeps the page's own value. -> a <style> after the page CSS, or ""."""
@@ -2239,7 +2324,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
     cmds = ('<div class="cmds"><details id="pdf" class="box"><summary title="Sets orientation, paper size and range, then saves the PDF">Save as PDF…</summary><div class="menu"><label>Orientation <select id="pdforient"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>\n'
             '<label>Paper size <select id="pdfsize"><option value="A4">A4</option><option value="A5">A5</option></select></label>\n'
             '<label id="pdfwhatrow" title="This text: only the text you are reading (View Single Page: the text shown; Continuous Scroll: the text at the reading line), with its module and lesson headings. All texts: the whole file. Until you choose, it follows the View setting; your choice then stays for this file, also after printing and when View changes. Also used by the browser\'s own Print.">Range <select id="pdfwhat"><option value="this">This Text</option><option value="all">All Texts</option></select></label><button id="savepdf" type="button" title="Saves what you see: one language, or two. Choose “Save as PDF” in the dialog.">Save</button><button id="savenoaud" type="button" hidden title="Downloads a copy of this file without the recorded audio (much smaller). The copy reads aloud with the voices of the device. On iPad: choose “Save to Files”.">Save Copy Without Audio</button></div></details>\n'
-            '<details class="box" id="flagbox"><summary title="Collects badly translated paragraphs to copy for the AI (F flags even when this box is closed)">' + ic("flag") + ' <span>Translation Flags</span> (<span id="flagn">0</span>)</summary><div class="boxb"><button id="flag" type="button" title="Marks the selected paragraph, or the one at the reading line, as badly translated; again to remove (F)">Flag Translation</button>\n'
+            '<details class="box" id="flagbox"><summary title="Collects badly translated paragraphs to copy for the AI (F flags even when this box is closed)">' + ic("flag") + ' <span>Translation Issues</span> (<span id="flagn">0</span>)</summary><div class="boxb"><button id="flag" type="button" title="Marks the selected paragraph, or the one at the reading line, as badly translated; again to remove (F)">Flag Translation</button>\n'
             '<button id="flagcopy" type="button" title="Copies every flagged paragraph in all languages; paste it to the AI to fix">Copy Flagged (0)</button><button id="flagclear" type="button">Remove All Flags</button></div></details>\n'
             '<button id="empty" type="button" title="Hides or shows items whose text was not collected, e.g. quizzes, exercises, discussions">Hide Empty Items</button></div>\n')
     tabs = ('<div class="ttabs" role="tablist" aria-label="Settings">'
@@ -2259,7 +2344,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
               '<label class="sel">Colors <select id="col" title="Colors the same paragraph or sentence alike in every language (pastel background)"><option value="">Off</option><option value="p">Paragraphs</option><option value="s">Sentences</option></select></label>'
               '<details id="palbox" class="box"><summary title="The sentence and paragraph colors of this file and the highlight of the sentence read aloud">Edit Colors…</summary><div class="palin"><div class="seg2" id="palmode" role="radiogroup" aria-label="Palette"><button type="button" role="radio" data-k="light">Light Appearance</button><button type="button" role="radio" data-k="dark">Dark Appearance</button></div><div class="sws" id="sws"></div><span class="muted">Drag a number to change the order (Alt+← → on a color). A switched-off color keeps its place and is skipped.</span>'
               '<span class="lv"><button id="palfac" type="button" title="Back to the colors this file was made with">Restore Original</button><button id="palsave" type="button" title="These colors become your standard in this browser: reading files made without their own colors start with them">Save as Default</button><button id="palmine" type="button" title="Back to the colors you saved as your standard">Restore Default</button></span>'
-              '<div id="pHi"><span class="pgt">Read-aloud highlight</span><label class="sel">Background color <input id="hiFill" type="color"></label><label class="sel">Opacity <span class="opr"><input id="hiOp" type="range" min="10" max="100" step="5" aria-label="Background opacity in percent"><output id="hiOpV" for="hiOp"></output></span></label><label class="sel">Border color <input id="hiFrame" type="color"></label><label class="sel">Border width <select id="hiW"><option value="1">1 px</option><option value="2">2 px</option><option value="3">3 px</option><option value="4">4 px</option></select></label><label class="sel">Border style <select id="hiS"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option><option value="none">None</option></select></label><label class="sel" title="Automatic: dark text on a light highlight, light text on a dark one (contrast at least 7:1)">Text color <select id="hiT"><option value="auto">Automatic</option><option value="custom">Custom</option></select></label><input id="hiTc" type="color" aria-label="Custom text color" hidden><label class="sel" title="A short fade-in when the highlight moves to the next sentence (off: it changes at once; also off when the device asks for reduced motion)"><span>Animation</span> <input id="hiAn" type="checkbox" role="switch"></label>'
+              '<div id="pHi"><span class="pgt">Read-aloud highlight</span><label class="sel">Background color <input id="hiFill" type="color"></label><label class="sel">Opacity <span class="opr"><input id="hiOp" type="range" min="10" max="100" step="5" aria-label="Background opacity in percent"><output id="hiOpV" for="hiOp"></output></span></label><label class="sel">Border color <input id="hiFrame" type="color"></label><label class="sel">Border width <select id="hiW"><option value="1">1 px</option><option value="2">2 px</option><option value="3">3 px</option><option value="4">4 px</option></select></label><label class="sel">Border style <select id="hiS"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option><option value="none">None</option></select></label><label class="sel" title="Automatic: dark text on a light highlight, light text on a dark one (contrast at least 7:1)">Text color <select id="hiT"><option value="auto">Automatic</option><option value="custom">Custom</option></select></label><input id="hiTc" type="color" aria-label="Custom text color" hidden><label class="sel" title="How the highlight appears on the next sentence; only the sentence read moves, never when the device asks for reduced motion">Animation <select id="hiAn"><option value="fade">Fade In</option><option value="pulse">Pulse Once</option><option value="sweep">Underline Sweep</option><option value="wipe">Wipe</option><option value="glow">Glow</option><option value="none">None</option></select></label>'
               '<span class="lv"><button id="hiFac" type="button" title="Back to the highlight this file was made with">Restore Original</button><button id="hiSave" type="button" title="This highlight becomes your standard in this browser: reading files made without their own colors start with it">Save as Default</button><button id="hiMine" type="button" title="Back to the highlight you saved as your standard">Restore Default</button></span></div></div></details>'
               + restore("look") + '</div>\n')
     p_audio = ('<div class="tpan" id="tp-audio" role="tabpanel" aria-labelledby="tab-audio" hidden><p class="scope">Every reading file in this browser. Speed and voice: per language.</p>'
@@ -2268,17 +2353,17 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
                '<div class="pgrp"><label title="On: reading goes on to the end of the text. Off: a click reads only that sentence or paragraph."><input id="pContin" type="checkbox" role="switch"> Continuous reading</label><label title="Each sentence is read in the column where reading started, then in the other column (needs a second language). X swaps the order."><input id="pBoth" type="checkbox" role="switch"> Both languages</label><label id="pDocRow" title="View Single Page: reading goes on into the next sections up to the end of the document. Off: it stops at the end of the section shown."><input id="pDocEnd" type="checkbox" role="switch"> Read to the end of the document</label></div>'
                '<div class="pgrp"><span class="pg"><label title="Silence after each sentence, also between repeats (off: no pause)"><input id="pGapOn" type="checkbox" role="switch"> Pause between sentences</label><button id="pGapM" class="sb" type="button" aria-label="Shorter pause" title="Shortens the pause by 0.1 s">−</button><input id="pGapR" type="range" min="0.3" max="5" step="0.1" aria-label="Pause in seconds" title="Silence between sentences in total, 0.3–5 s (type a longer pause in the box)"><button id="pGapP" class="sb" type="button" aria-label="Longer pause" title="Lengthens the pause by 0.1 s">+</button><span class="val"><input id="pGapN" class="num" type="number" min="0.3" step="any" aria-label="Pause value in seconds" title="Silence between sentences in seconds, at least 0.3"><span class="unit">s</span></span></span></div>'
                '<div class="pgrp"><span class="pg"><label title="Read again: a clicked sentence or paragraph, a selection; with Continuous reading each sentence (or paragraph) before moving on. The number is how many extra times (1 = read twice)."><input id="pRepOn" type="checkbox" role="switch"> Repeat</label><button id="pRepM" class="sb" type="button" aria-label="Fewer repeats" title="Reads each part one time less">−</button><span class="val"><input id="pRepN" class="num" type="number" min="1" step="1" aria-label="Extra times" title="How many extra times (at least 1; 1 = read twice)"><span class="unit">×</span></span><button id="pRepP" class="sb" type="button" aria-label="More repeats" title="Reads each part one time more">+</button></span><label hidden><input id="pRepAll" type="checkbox"> Whole reading</label><div class="seg2" id="pRepU" role="radiogroup" aria-label="What is repeated" hidden><button type="button" role="radio" data-u="0" title="Each sentence is read again before moving on">Each Sentence</button><button type="button" role="radio" data-u="1" title="Reads to the end, then starts again from the same point">Start to End</button></div></div>'
-               '<div class="pgrp"><span class="pgt">Sleep timer</span><div class="seg2 seg4" id="pSleep" role="radiogroup" aria-label="Sleep timer"><button type="button" role="radio" data-m="0" title="Reading does not stop by itself">Off</button><button type="button" role="radio" data-m="15" title="Reading pauses after 15 minutes, at the end of a sentence; ▶ goes on from there">15 min</button><button type="button" role="radio" data-m="30" title="Reading pauses after 30 minutes, at the end of a sentence; ▶ goes on from there">30 min</button><button type="button" role="radio" data-m="end" title="Reading pauses at the end of the text being read; ▶ goes on with the next text">End of Text</button></div><span id="pSleepT" class="muted" role="status"></span></div></div>'
+               '<div class="pgrp"><span class="pgt">Sleep timer</span><div class="seg2 seg4" id="pSleep" role="radiogroup" aria-label="Sleep timer"><button type="button" role="radio" data-m="0" title="Reading does not stop by itself">Off</button><button type="button" role="radio" data-m="15" title="Reading pauses after 15 minutes, at the end of a sentence; ▶ goes on from there">15 min</button><button type="button" role="radio" data-m="30" title="Reading pauses after 30 minutes, at the end of a sentence; ▶ goes on from there">30 min</button><button type="button" role="radio" data-m="end" title="Reading pauses at the end of the text being read; ▶ goes on with the next text">When Text Ends</button></div><span id="pSleepT" class="muted" role="status"></span></div></div>'
                + restore("audio") + '</div>\n')
     p_gen = ('<div class="tpan" id="tp-gen" role="tabpanel" aria-labelledby="tab-gen" hidden><p class="scope">Every reading file in this browser. View: this file.</p>'
              '<label class="sel" id="viewrow">View <select id="view" title="Continuous Scroll: all texts on one page. Single Page: one text at a time; the ← → buttons and keys, swiping, the contents and N / P change the text."><option value="seamless">Continuous Scroll</option><option value="single">Single Page</option></select></label>'
-             '<button id="pin" class="sw" type="button" role="switch" aria-checked="false" title="Stops the bar from hiding while you scroll down (H)">' + ic("pin") + ' <span>Keep bar visible</span></button>'
-             '<label class="sel" title="Besides color, a mark says the same: on/off on switches, item types in the contents, the matching sentence framed on click"><span>Differentiate without color</span> <input id="marks" type="checkbox" role="switch"></label>'
-             '<label class="sel" title="Letters and number keys as shortcuts (S, A, N, P, R, F, C, H, language keys). Off: only keys with Ctrl, ⌘ or arrows work; a screen reader or speech input then never triggers them."><span>Single-key shortcuts</span> <input id="keys" type="checkbox" role="switch"></label>'
-             '<label class="sel" id="uirow"><span>' + ic("globe") + ' <span>Interface language</span></span> <select id="uilang" title="Language of menus, buttons and messages"><option value="">Browser Language</option><option value="en">English</option><option value="tr">Türkçe</option><option value="de">Deutsch</option></select></label>'
+             '<button id="pin" class="sw" type="button" role="switch" aria-checked="false" title="Stops the toolbar from hiding while you scroll down (H)">' + ic("pin") + ' <span>Always show toolbar</span></button>'
+             '<label class="sel swrow" title="Besides color: ✓ on chosen items, on/off on switches, item types in the contents, the matching sentence framed on click"><span>Differentiate without color</span> <input id="marks" type="checkbox" role="switch"></label>'
+             '<label class="sel swrow" title="Letters and number keys as shortcuts (S, A, N, P, R, F, C, H, language keys). Off: only keys with Ctrl, ⌘ or arrows work; a screen reader or speech input then never triggers them."><span>Single-key shortcuts</span> <input id="keys" type="checkbox" role="switch" aria-describedby="keyshint"></label><p class="hint" id="keyshint">Turn off so that speech input and screen readers do not trigger them by accident</p>'
+             '<label class="sel" id="uirow"><span>' + ic("globe") + ' <span>Display language</span></span> <select id="uilang" title="Language of menus, buttons and messages"><option value="">Browser Language</option><option value="en">English</option><option value="tr">Türkçe</option><option value="de">Deutsch</option></select></label>'
              '<details class="box" id="keybox"><summary title="Every key of this page and what it does (?)">Keyboard Shortcuts</summary><div id="keylist"></div></details>'
              '<details class="box" id="howbox"><summary>How This Page Works</summary><div id="howlist"></div></details>'
-             + restore("gen") + '<button id="resetfile" type="button" title="Forgets everything this browser keeps for this file: read marks, reading position, flags, colors, languages, view">Reset This File</button></div>\n')
+             + restore("gen") + '<button id="resetfile" type="button" title="Removes the data of this file in this browser: read marks, reading position, flags, colors, languages, view. The file itself is not changed">Clear Website Data…</button></div>\n')
     tools = ('<div id="tools" role="dialog" aria-labelledby="toolsT"><div class="phd"><h2 id="toolsT">Settings</h2><button id="toolsx" class="xbtn" type="button" title="Closes the settings (Esc)">' + ic("close") + ' <span>Close</span></button>' + tabs + '</div>'
              + cmds + p_lang + p_look + p_audio + p_gen + '</div></header>\n')
     player = ('<div id="player" role="region" aria-label="Read aloud player"><div id="pprog" role="slider" tabindex="-1" aria-label="Position in the text" aria-valuemin="1" title="Goes to a sentence: click or tap on the line"><span id="pprogf"></span></div><div class="pr"><span class="tp">'

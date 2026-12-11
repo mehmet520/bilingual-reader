@@ -89,8 +89,12 @@ struct ReadingPageTab: View {
         if let tc = s.pageColors.text {
           ColorPicker(L("Custom Text Color"), selection: Binding(get: { Color(hex: tc) }, set: { s.pageColors.text = $0.hex(alpha: false); s.save() }), supportsOpacity: false)
         }
-        Toggle(L("Animation"), isOn: Binding(get: { s.pageColors.anim != false }, set: { s.pageColors.anim = $0 ? nil : false; s.save() }))
-          .help(L("A short fade-in when the highlight moves to the next sentence (off: it changes at once; also off when the device asks for reduced motion)"))
+        Picker(L("Animation"), selection: Binding(get: { s.pageColors.animMode },
+                                                  set: { s.pageColors.animation = $0 == "fade" ? nil : $0; s.pageColors.anim = nil; s.save() })) {
+          Text(L("Fade In")).tag("fade"); Text(L("Pulse Once")).tag("pulse"); Text(L("Underline Sweep")).tag("sweep")
+          Text(L("Wipe")).tag("wipe"); Text(L("Glow")).tag("glow"); Text(L("None")).tag("none")
+        }
+        .help(L("How the highlight appears on the next sentence; only the sentence read moves, never when the device asks for reduced motion"))
         LabeledContent(L("Preview")) { FollowPreview(c: s.pageColors) }
         LevelButtons(s: s, factory: s.pageColors.followDefault, apply: { $0.follow(from: $1) })
       } header: { Text(L("Read-Aloud Highlight")) } footer: {

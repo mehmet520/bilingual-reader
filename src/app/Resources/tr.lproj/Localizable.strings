@@ -64,7 +64,7 @@
 "Where the text goes" = "Metin nereye gider";
 "General" = "Genel";
 "Advanced" = "Gelişmiş";
-"Interface language" = "Arayüz dili";
+"Display language" = "Görüntüleme dili";
 "Takes effect after a restart." = "Yeniden başlatınca geçerli olur.";
 "Restart Now" = "Şimdi yeniden başlat";
 "If the engine fails" = "Motor çalışmazsa";
@@ -387,7 +387,7 @@
 "Start" = "Başla";
 "Stop and Quit" = "Durdur ve çık";
 "Stop the sample" = "Örneği durdur";
-"System Language" = "Sistem dili";
+"System Default" = "Sistem varsayılanı";
 "Time so far" = "Geçen süre";
 "Translate into" = "Çevrilecek diller";
 "Try Again" = "Yeniden dene";
@@ -509,3 +509,14 @@
 "New reading files and rebuilt ones start with these colors; reading files made earlier keep theirs. In a reading file they can be changed again (⋮ > Appearance > Edit Colors…)." = "Yeni ve yeniden kurulan okuma dosyaları bu renklerle başlar; daha önce yapılanlar kendi renklerini korur. Okuma dosyasında yeniden değiştirilebilir (⋮ > Görünüş > Renkleri düzenle…).";
 "Besides colour, a mark says the same: a ✓ on chosen chips. Only this app; a reading page has its own setting (⋮ > General)." = "Rengin yanında bir işaret de aynı şeyi söyler: seçili çiplerde ✓. Yalnız bu uygulama; okuma sayfasının kendi ayarı var (⋮ > Genel).";
 "OK" = "OK";
+"Continue with %@" = "%@ ile devam et";
+"Wait" = "Bekle";
+"Sends the remaining parts to %@ now instead of waiting" = "Kalan bölümleri beklemeden hemen %@ motoruna gönderir";
+"Keeps waiting for the limit; the job goes on by itself" = "Sınır için beklemeyi sürdürür; iş kendiliğinden devam eder";
+"%@: %@ was not waited for (its limit); %@ took over." = "%@: %@ beklenmedi (sınır); %@ devraldı.";
+"Fade In" = "Belirme";
+"Pulse Once" = "Bir kez nabız";
+"Underline Sweep" = "Alt çizgi süpürmesi";
+"Wipe" = "Soldan sağa açılış";
+"Glow" = "Parıltı";
+"How the highlight appears on the next sentence; only the sentence read moves, never when the device asks for reduced motion" = "Vurgunun sonraki cümlede nasıl belireceği; yalnız okunan cümle hareket eder, cihaz hareketi azaltmayı isterse hiç";

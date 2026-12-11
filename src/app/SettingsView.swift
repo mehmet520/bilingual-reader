@@ -45,8 +45,8 @@ struct GeneralTab: View {
   @State private var restart = false
   var body: some View {
     Form {
-      Picker(L("Interface language"), selection: $ui) {
-        Text(L("System Language")).tag("system")
+      Picker(L("Display language"), selection: $ui) {
+        Text(L("System Default")).tag("system")
         Text("English").tag("en"); Text("Deutsch").tag("de"); Text("Türkçe").tag("tr")
       }
       .onChange(of: ui) { _, v in

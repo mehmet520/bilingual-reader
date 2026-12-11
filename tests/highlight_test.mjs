@@ -108,10 +108,11 @@ if (SHOTS) {
   await js(`(()=>{document.body.classList.add('player');const e=[...document.querySelectorAll('.v.on span.s[data-c="3"]')][1];e.scrollIntoView({block:'center'});ttsHi({el:e});byId('pHi').scrollIntoView({block:'center'});return 1})()`)
   await sleep(500); await shot('page-highlight-settings')
 }
-// animation: on by default (a fade-in on the boxes), the switch turns it off for this file
-out.anim = await js(`(()=>{const a=[document.body.classList.contains('hlnoanim'),byId('hiAn').checked];byId('hiAn').click();
-  const b=[document.body.classList.contains('hlnoanim'),JSON.parse(localStorage.getItem(FK('colors'))||'{}').anim];byId('hiAn').click();return a.concat(b)})()`)
-out.anim = { ok: JSON.stringify(out.anim) === JSON.stringify([false, true, true, false]), v: out.anim }
+// animation: Fade In by default; None stops it for this file (saved as false), a named one is saved by name
+out.anim = await js(`(()=>{const h=byId('hiAn'),set=v=>{h.value=v;h.dispatchEvent(new Event('change'));};const a=[document.body.classList.contains('hla-fade'),h.value];
+  set('none');const b=[document.body.classList.contains('hla-none'),JSON.parse(localStorage.getItem(FK('colors'))||'{}').anim];set('wipe');const c=JSON.parse(localStorage.getItem(FK('colors'))||'{}').anim;
+  set('fade');return a.concat(b,[c,h.options.length])})()`)
+out.anim = { ok: JSON.stringify(out.anim) === JSON.stringify([true, 'fade', true, false, 'wipe', 6]), v: out.anim }
 // marks: on by default; a click on a coloured sentence frames its counterpart; off: no frame
 const m1 = await js(`(()=>{ttsHi(null);if(byId('two').getAttribute('aria-checked')!=='true')byId('two').click();setCol('s');const e=document.querySelector('.v.on p[data-p] span.s');e.click();return [document.body.classList.contains('marks'),document.querySelectorAll('.match').length,mates(e).length,e.parentElement.className,e.dataset.g,document.querySelectorAll('.v.side').length,document.body.className]})()`)
 if (SHOTS) { await js(`(()=>{document.body.classList.remove('player');setTools(false);const m=document.querySelector('.match');if(m)m.scrollIntoView({block:'center'});return 1})()`); await sleep(300); await shot('page-matching-sentence') }

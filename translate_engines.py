@@ -114,6 +114,41 @@ PRESETS = load_presets()
 GROQ_LEGACY = "Dosya-Adlandirma-Groq"     # an older install kept the Groq key here; still read
 # Keys another tool of the user (File Namer) already keeps: read when the app's own entry is missing, then copied once into
 # the app's entry, so deleting the other tool's entry later does not break this app
+# ÖNERİ-275: while a provider's limit makes the job wait, the window can send the rest to another engine. It passes a
+# control file (OKUMA_CONTROL); a line "skip <engine name>" ends the wait at once with EngineError code "skip" (target:
+# that engine). NEXT: the engines after the one translating ({name, label}), sent with the "waiting" event for the buttons.
+CONTROL = os.environ.get("OKUMA_CONTROL") or ""
+NEXT = []
+SKIPPED = set()                            # engines the user left while they waited for a limit (this job)
+
+
+def control_skip():
+    """The engine the user chose instead of waiting, or None. The line is read once (the file is emptied)."""
+    if not CONTROL:
+        return None
+    try:
+        with open(CONTROL, "r+", encoding="utf-8") as f:
+            t = f.read().strip()
+            if not t:
+                return None
+            f.seek(0); f.truncate()
+    except OSError:
+        return None
+    return t[5:].strip() if t.startswith("skip ") else None
+
+
+def limit_wait(seconds):
+    """Waits like time.sleep(seconds); a "skip" line from the window ends it with EngineError code "skip"."""
+    end = time.monotonic() + seconds
+    while (left := end - time.monotonic()) > 0:
+        to = control_skip()
+        if to:
+            e = EngineError(f"waiting for the limit stopped; {to} takes over", "skip")
+            e.target = to
+            raise e
+        time.sleep(min(0.2, left))
+
+
 NOTIFY = None                              # make_reader sets it to its event writer: the window shows a wait
 LEGACY = {"groq": GROQ_LEGACY, "gemini": "Dosya-Adlandirma-Gemini"}
 
@@ -249,8 +284,8 @@ class OpenAICompatible:
                     waits += 1
                     s = min(float(e.headers.get("retry-after") or 10), 60)
                     if NOTIFY:
-                        NOTIFY({"event": "waiting", "engine": self.label, "seconds": s, "reason": "limit"})
-                    time.sleep(s)
+                        NOTIFY({"event": "waiting", "engine": self.label, "seconds": s, "reason": "limit", "next": [dict(x) for x in NEXT]})
+                    limit_wait(s)
                     continue
                 # The model's JSON did not match the schema (Groq: code json_validate_failed, with the text it generated in
                 # failed_generation): that text is the reply (parse_reply repairs what is unambiguous); without it the

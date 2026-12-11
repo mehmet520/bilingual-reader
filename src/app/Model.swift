@@ -141,7 +141,7 @@ final class Model: ObservableObject {
   }
 
   /// The language the window shows (its own choice in Settings, or the first of the Mac's languages it has: en, de, tr):
-  /// the worker's messages use the same one. The Mac's first language alone was wrong for "System Language" with e.g.
+  /// the worker's messages use the same one. The Mac's first language alone was wrong for "System Default" with e.g.
   /// French, German (window German, worker English).
   static var uiLanguage: String {
     let l = String((Bundle.main.preferredLocalizations.first ?? "en").prefix(2))

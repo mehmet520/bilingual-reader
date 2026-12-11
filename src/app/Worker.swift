@@ -12,6 +12,18 @@ final class Worker: ObservableObject {
   @Published var stopping = false               // Stop was pressed; the process has not ended yet
   @Published var startedAt = Date()             // the progress shows the time since
   @Published var waiting = ""                   // why the job waits (a provider's limit), until the next progress
+  /// ÖNERİ-275: while a limit makes the job wait, the engines after the waiting one (name, label): "Continue with …" sends
+  /// the rest to one of them at once (a "skip" line in the control file the worker reads); "Wait" hides the choice
+  struct WaitEngine: Identifiable { let name: String; let label: String; var id: String { name } }
+  @Published var waitNext: [WaitEngine] = []
+  @Published var waitChosen = false
+  private var controlFile: URL?
+  func continueWith(_ name: String) {
+    guard let f = controlFile else { return }
+    try? Data("skip \(name)\n".utf8).write(to: f)
+    waitChosen = true
+  }
+  func keepWaiting() { waitChosen = true }
   @Published var source = ""                    // the job's source, for the progress title
   @Published var stage = ""                     // the window's steps: split | translate | check | page (read, language -> split; audio -> page)
   @Published var step = ""                      // the worker's own stage: read | language | split | translate | check | audio | page
@@ -52,6 +64,9 @@ final class Worker: ObservableObject {
     env["PYTHONDONTWRITEBYTECODE"] = "1"          // never write __pycache__ into the signed app
     env["OKUMA_SESSIZ"] = "1"                     // the window reports; no notification, no Finder window
     env["OKUMA_T0"] = String(Date().timeIntervalSince1970)   // the job log's step times start here
+    let cf = FileManager.default.temporaryDirectory.appendingPathComponent("bilingual-reader-control-\(id.uuidString)")
+    FileManager.default.createFile(atPath: cf.path, contents: Data()); controlFile = cf; waitNext = []; waitChosen = false
+    env["OKUMA_CONTROL"] = cf.path                // ÖNERİ-275: "Continue with …" while a limit makes the job wait
     p.environment = env
     let out = Pipe(); p.standardOutput = out
     // stderr into the log folder, never into an unread pipe (a full pipe would block the worker)
@@ -143,8 +158,10 @@ final class Worker: ObservableObject {
     switch e["event"] as? String {
     case "waiting":                               // a provider's limit: the job waits as long as the provider says
       waiting = LF("%@ limit: waiting %d s", e["engine"] as? String ?? "", Int(e["seconds"] as? Double ?? 0))
+      waitNext = (e["next"] as? [[String: Any]] ?? []).compactMap { x in (x["name"] as? String).map { WaitEngine(name: $0, label: x["label"] as? String ?? $0) } }
+      waitChosen = false
     case "progress":
-      waiting = ""
+      waiting = ""; waitNext = []
       step = e["stage"] as? String ?? step
       if !step.isEmpty && steps.last != step { steps.append(step) }
       stage = ["read": "split", "language": "split", "audio": "page"][step] ?? step
@@ -171,6 +188,8 @@ final class Worker: ObservableObject {
         let next = e["next"] as? String ?? ""
         warnings.append(next.isEmpty ? LF("%@: %@ failed (%@); no other engine was left.", lang, e["engine"] as? String ?? "", e["detail"] as? String ?? "")
                                      : LF("%@: %@ failed (%@); %@ took over.", lang, e["engine"] as? String ?? "", e["detail"] as? String ?? "", next))
+      case "engine_skipped":
+        warnings.append(LF("%@: %@ was not waited for (its limit); %@ took over.", lang, e["engine"] as? String ?? "", e["next"] as? String ?? ""))
       case "engine_slow":
         warnings.append(LF("%@: %@ was slow; %@ took over the rest.", lang, e["engine"] as? String ?? "", e["next"] as? String ?? ""))
       default:

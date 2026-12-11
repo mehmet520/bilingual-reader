@@ -237,9 +237,14 @@ def translate_items(items, src, tgt, engines, cache, emit, label, detected=None)
             todo.append(it)
     total, pos = len(items), {it["id"]: n for n, it in enumerate(items)}
     emit({"event": "progress", "stage": "translate", "lang": tgt, "done": len(done), "total": total, "engine": first.name})
+    jump = None                                        # ÖNERİ-275: the engine the user sent the rest to while waiting
     for n_eng, eng in enumerate(engines):
         if not todo:
             break
+        if eng.name in E.SKIPPED or (jump and eng.name != jump):
+            continue
+        jump = None
+        E.NEXT[:] = [{"name": x.name, "label": getattr(x, "label", x.name)} for x in engines[n_eng + 1:] if x.name not in E.SKIPPED]
         model = getattr(eng, "cache_model", getattr(eng, "model", ""))
         pending, failed = todo, set()                  # failed: source languages this engine cannot do
         slow = False                                   # a chunk took longer than SLOW: the rest goes to the next engine
@@ -248,6 +253,8 @@ def translate_items(items, src, tgt, engines, cache, emit, label, detected=None)
                 break
             bad = []
             for s in dict.fromkeys(own[it["id"]] for it in pending):
+                if s in failed:                        # this engine gave up on that language (failed, or left by the user)
+                    continue
                 group = [it for it in pending if own[it["id"]] == s]
                 for b in range(0, len(group), eng.batch):
                     if slow:
@@ -260,6 +267,14 @@ def translate_items(items, src, tgt, engines, cache, emit, label, detected=None)
                     try:
                         got = eng.translate(s, tgt, batch, before, after)
                     except E.EngineError as e:
+                        if getattr(e, "code", "") == "skip":
+                            # the user chose another engine instead of waiting for this one's limit: the rest of the job
+                            # (this language and the next ones) goes to it at once
+                            E.SKIPPED.add(eng.name)
+                            jump = getattr(e, "target", None)
+                            emit({"event": "warning", "code": "engine_skipped", "engine": eng.name, "lang": tgt, "next": jump or ""})
+                            failed.update(own.values())
+                            break
                         if getattr(e, "code", "") == "bad_json":
                             # one malformed answer (JSON not matching the schema): this part is asked again in two
                             # halves; what still fails is retried below and only then goes to the next engine, the

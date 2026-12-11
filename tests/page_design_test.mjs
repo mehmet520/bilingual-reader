@@ -120,6 +120,9 @@ for (const lay of ['sbs', 'p']) for (const w of [1, 2, 4]) {
   out.frame[lay + w] = r
   if (SHOTS && w === 4) await shot(`b-frame-${lay}-4px-${W}-${TH}`)
 }
+// only the sentence being read fades in; its counterpart in the other language gets its frame at once
+out.animOne = await js(`(()=>{setLay('sbs');setCol('s');CU={};colSave();const e=document.querySelector('.v.on p.sm span.s');ttsHi({el:e});const a=hlBox.find(b=>b.classList.contains('hlf')&&!b.classList.contains('hlf2')),b=hlBox.find(b=>b.classList.contains('hlf2'));
+  return !!a&&!!b&&getComputedStyle(a).animationName==='hlIn'&&getComputedStyle(b).animationName==='none'})()`)
 await js(`ttsHi(null);CU={};colSave();setLay('sbs');1`)
 out.frameOk = Object.values(out.frame).every((r) => r.missing || (r.frames >= 1 && r.shapes.every((n) => n === 1) && r.neighbourOverlap === 0 && r.mates.every((n) => n === 1)))
 // 267 the matching sentence: 1.5 px, one shape

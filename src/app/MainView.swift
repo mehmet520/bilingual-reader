@@ -593,7 +593,7 @@ struct ProgressPane: View {
         }
       }
       if !w.source.isEmpty { Text(w.source).foregroundStyle(Color.subtle).lineLimit(1).truncationMode(.middle) }
-      if !w.waiting.isEmpty { Banner(.warn, w.waiting, symbol: "hourglass") }
+      if !w.waiting.isEmpty { WaitBanner(w: w) }
       if !m.ytURL.isEmpty {
         StepRow(title: L("Getting the captions from YouTube"), state: w.stage.isEmpty || w.stage == "captions" ? .active : .done)
         if m.yt?.captions == "auto" && m.punctuate, let e = m.punctuationEngine {
@@ -751,6 +751,26 @@ struct RecentRow: View {
         .font(.caption).foregroundStyle(Color.subtle)
       Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: r.html)]) } label: { Image(systemName: "folder") }
         .buttonStyle(.borderless).help(L("Show in Finder")).accessibilityLabel(L("Show in Finder"))
+    }
+  }
+}
+
+/// A provider's limit makes the job wait (ÖNERİ-275): "Continue with <engine>" for each engine after it sends the rest to
+/// that engine at once; "Wait" keeps waiting. Without a press the job waits, then goes on as before.
+struct WaitBanner: View {
+  @ObservedObject var w: Worker
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Banner(.warn, w.waiting, symbol: "hourglass")
+      if !w.waitNext.isEmpty && !w.waitChosen {
+        HStack(spacing: 8) {
+          ForEach(w.waitNext) { e in
+            Button(LF("Continue with %@", e.label)) { w.continueWith(e.name) }
+              .help(LF("Sends the remaining parts to %@ now instead of waiting", e.label))
+          }
+          Button(L("Wait")) { w.keepWaiting() }.help(L("Keeps waiting for the limit; the job goes on by itself"))
+        }
+      }
     }
   }
 }

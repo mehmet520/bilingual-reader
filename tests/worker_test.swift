@@ -17,6 +17,32 @@ func waitEnd(_ w: Worker, _ s: Double = 120) {
 }
 let w = Worker()
 switch mode {
+case "skipwait":
+  // ÖNERİ-275: a fake worker reports a limit wait with the engines after it; "Continue with Apple" reaches it through the
+  // control file (it writes what it read into <out dir>/control.txt)
+  let fake = a[4] + "/fake.py"
+  try? FileManager.default.createDirectory(atPath: a[4], withIntermediateDirectories: true)
+  try! """
+  import json, os, sys, time
+  print(json.dumps({"event": "waiting", "engine": "Groq", "seconds": 40, "reason": "limit", "next": [{"name": "apple", "label": "Apple"}]}), flush=True)
+  f = os.environ["OKUMA_CONTROL"]; t = ""
+  for _ in range(100):
+      t = open(f).read().strip()
+      if t: break
+      time.sleep(0.1)
+  open(os.path.join(sys.argv[1], "control.txt"), "w").write(t)
+  print(json.dumps({"event": "progress", "stage": "translate", "lang": "tr", "done": 1, "total": 1, "engine": "apple"}), flush=True)
+  """.write(toFile: fake, atomically: true, encoding: .utf8)
+  w.onFinish = { _ in ends += 1 }
+  w.start(python: a[1], arguments: [fake, a[4]], targets: ["tr"])
+  let until = Date(timeIntervalSinceNow: 10)
+  while w.waitNext.isEmpty && Date() < until { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1)) }
+  let shown = w.waitNext.map { $0.label } == ["Apple"] && !w.waiting.isEmpty
+  w.continueWith("apple")
+  waitEnd(w, 15)
+  let got = (try? String(contentsOfFile: a[4] + "/control.txt", encoding: .utf8)) ?? ""
+  print("shown=\(shown) control=\(got) waiting=\(w.waiting.isEmpty ? "cleared" : w.waiting)")
+  exit(shown && got == "skip apple" && w.waiting.isEmpty ? 0 : 1)
 case "stop", "stop-next":
   job(w, inputs: [a[3]], out: a[4])
   RunLoop.main.run(until: Date(timeIntervalSinceNow: 2.0))

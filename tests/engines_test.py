@@ -63,6 +63,8 @@ class Mock(http.server.BaseHTTPRequestHandler):
                 return self.reply(400, {"error": {"message": "Generated JSON does not match the expected schema. Please adjust your prompt. See 'failed_generation' for more details. Details: error at /s/3: '/s/3' does not validate with /properties/s/items/type: expected object, but got string",
                                                   "type": "invalid_request_error", "code": "json_validate_failed", **({"failed_generation": gen} if m == "schema400" else {})}})
             m = "m1"
+        if m == "limit40":                               # a minute limit that would last 40 s (ÖNERİ-275)
+            return self.reply(429, {"error": {"message": "Rate limit reached for model"}}, [("retry-after", "40")])
         if m not in ("m1", "m-noformat", "m429", "slow", "gemini-3-flash"):
             return self.reply(404, {"error": {"message": f"The model `{m}` does not exist", "code": "model_not_found"}})
         if m == "m-noformat" and "response_format" in body:
@@ -128,6 +130,20 @@ g = E.OpenAICompatible("groq", base_url=URL, model="schema400bad"); g.batch = 4
 done, by, miss = TD.translate_items(items4, "de", "en", [g, E.make("mock")], TD.Cache(os.path.join(tempfile.mkdtemp(), "c.sqlite")), ev.append, "en")
 check("schema 400 without the text: the part is asked again in halves, the engine stays (no hand-over)",
       len(done) == 8 and not miss and set(by.values()) == {g.report_name if hasattr(g, "report_name") else "groq"} and not any(x.get("code") == "engine_failed" for x in ev), (by, miss, ev[-2:]))
+# ÖNERİ-275: during a 40 s limit wait the window's "Continue with mock" (a "skip mock" line in the control file) sends the
+# rest to that engine at once; the waiting event names it; the engine left is not asked again in this job
+import time as _t
+ctl = os.path.join(tempfile.mkdtemp(), "control"); open(ctl, "w").close(); E.CONTROL = ctl
+waits = []; E.NOTIFY = waits.append
+threading.Timer(0.6, lambda: open(ctl, "w").write("skip mock\n")).start()
+ev = []; t0 = _t.monotonic()
+done, by, miss = TD.translate_items(items4, "de", "en", [E.OpenAICompatible("groq", base_url=URL, model="limit40"), E.make("mock")],
+                                    TD.Cache(os.path.join(tempfile.mkdtemp(), "c.sqlite")), ev.append, "en")
+el = _t.monotonic() - t0
+check("limit wait: Continue with the next engine sends the rest at once (%.1f s instead of 40)" % el,
+      el < 5 and len(done) == 8 and set(by.values()) == {"mock"} and waits and waits[0]["next"] == [{"name": "mock", "label": E.make("mock").label if hasattr(E.make("mock"), "label") else "mock"}]
+      and any(x.get("code") == "engine_skipped" and x.get("next") == "mock" for x in ev) and "groq" in E.SKIPPED and open(ctl).read() == "", (el, by, waits[:1], ev[-2:]))
+E.CONTROL = ""; E.NOTIFY = None; E.SKIPPED.clear()
 
 # The Test button's answers
 check("Test: ok", E.test_api("openai", URL, "m1")["state"] == "ok")

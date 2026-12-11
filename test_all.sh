@@ -463,6 +463,12 @@ if [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ]; then
     pd=$(THEME=$2 node "$K/tests/page_design_test.mjs" "$(find "$sgd" -maxdepth 1 -name '*.html' | head -1)" "" "$1" 2>&1 | tail -1)
     grep -q '"ok":true' <<<"$pd" && pass "reading page design decisions @$1 $2" || fail "reading page design decisions @$1 $2: $pd"
   done
+  # Round of 11.12.2026: standard names, switch rows, app-sized controls on a desktop and touch sizes on a touch screen,
+  # the highlight animation is a choice, a colour's On/Off keeps Settings open, display language in place (no reload)
+  for c in "1280,900 light 0" "1280,900 dark 0" "390,844 light 1"; do set -- $c
+    nl=$(THEME=$2 TOUCH=$3 node "$K/tests/names_layout_test.mjs" "$(find "$sgd" -maxdepth 1 -name '*.html' | head -1)" "" "$1" 2>&1 | tail -1)
+    grep -q '"ok":true' <<<"$nl" && pass "reading page names, sizes, display language in place @$1 $2 touch=$3" || fail "reading page names and layout @$1 $2 touch=$3: $nl"
+  done
 else skip "no Microsoft Edge" "colours by sentence in every text"; fi
 # The read-aloud highlight on the 12 sentence colours, light and dark (headless Edge): the same opaque colour on every one,
 # the text readable on it (contrast >= 4.5); the page's own colour settings change, reorder, stay after a reload, Reset
@@ -600,6 +606,7 @@ r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md"
 r=$(OKUMA_MOCK_DELAY=1.5 OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o2" stop) && pass "Stop: process group stopped, no folder left" || fail "Stop: $r"
 r=$(OKUMA_MOCK_DELAY=1.5 OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o3" stop-next) && pass "Stop, then a new job on the same worker: its own result, one end per job ($r)" || fail "stop then next: $r"
 r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o4" multi) && pass "two sources, one missing: done with one file and the error listed, one end ($r)" || fail "multi: $r"
+r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o6" skipwait) && pass "a limit wait shows Continue with the next engines; the choice reaches the worker ($r)" || fail "continue while waiting: $r"
 r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o5" runfail) && pass "a worker that can't start: failed with the reason, one end ($r)" || fail "run failure: $r"
 # The command line (~/.local/bin, agents) ends like a job of the app: the result goes to the app's job list, nothing opens
 TH="$(mktemp -d)"; printf 'Erster Satz hier ist lang genug. Zweiter Satz ist auch lang genug.\n' > "$TH/h.md"

@@ -14,14 +14,17 @@ struct PageColors: Codable, Equatable {
   var width = 2                           // frame width in px
   var style = "solid"                     // solid | dashed | dotted | none
   var text: String?                       // the text on the highlight: nil = Auto (dark or light, 7:1 on the fill), else #rrggbb
-  var anim: Bool?                         // a short fade-in of the highlight: nil = on, false = off
+  var anim: Bool?                         // older setting: false = no animation (read only, see animMode)
+  var animation: String?                  // how the highlight appears: nil = fade, else pulse | sweep | wipe | glow | none
+  static let animations = ["fade", "pulse", "sweep", "wipe", "glow", "none"]
+  var animMode: String { animation ?? (anim == false ? "none" : "fade") }
   var off: [Int]?                         // colour positions switched off (skipped in turn, kept in place); nil = all on; at least two stay on
   /// The sentence colours of one value with the highlight of another (the two sections of Settings > Reading Page)
   func sentences(from o: PageColors) -> PageColors { var c = self; c.light = o.light; c.dark = o.dark; c.off = o.off; return c }
-  func follow(from o: PageColors) -> PageColors { var c = self; c.fill = o.fill; c.frame = o.frame; c.width = o.width; c.style = o.style; c.text = o.text; c.anim = o.anim; return c }
+  func follow(from o: PageColors) -> PageColors { var c = self; c.fill = o.fill; c.frame = o.frame; c.width = o.width; c.style = o.style; c.text = o.text; c.anim = o.anim; c.animation = o.animation; return c }
   var sentencesDefault: Bool { light == PageColors.defaultLight && dark == PageColors.defaultDark && (off ?? []).isEmpty }
   func isOff(_ i: Int) -> Bool { (off ?? []).contains(i) }
-  var followDefault: Bool { fill == PageColors().fill && frame == PageColors().frame && width == PageColors().width && style == PageColors().style && text == nil && anim == nil }
+  var followDefault: Bool { fill == PageColors().fill && frame == PageColors().frame && width == PageColors().width && style == PageColors().style && text == nil && animMode == "fade" }
   /// --colors for the worker: only what differs from the page's own values ("" when nothing does)
   var argument: String {
     var o: [String: Any] = [:]
@@ -34,7 +37,7 @@ struct PageColors: Codable, Equatable {
     if width != d.width { o["width"] = width }
     if style != d.style { o["style"] = style }
     if let t = text { o["text"] = t }
-    if anim == false { o["anim"] = false }
+    if animMode != "fade" { o["anim"] = animMode == "none" ? (false as Any) : (animMode as Any) }
     guard !o.isEmpty, let data = try? JSONSerialization.data(withJSONObject: o, options: .sortedKeys) else { return "" }
     return String(decoding: data, as: UTF8.self)
   }
