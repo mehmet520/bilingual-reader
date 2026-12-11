@@ -1,7 +1,8 @@
 // palette_test.mjs - the colour palettes of the reading page (ÖNERİ-290) in a headless Edge: File Colors and Original locked,
 // this browser's palettes (localStorage, shared by every file), the app's embedded palettes taken once, each file's own choice,
 // a new file with the palette chosen last, a change to a locked palette goes into a copy, + − ⋯ (Duplicate Palette, Rename…),
-// rename in place, older data (Set as Default, a file's own change) become palettes, Reset All Settings keeps the palettes.
+// rename in place, older data (Set as Default, a file's own change) become palettes, Reset All Settings keeps the palettes;
+// the theme tiles at the app's scale.
 // Usage: node palette_test.mjs <file without colours of its own> <file made in the app with a palette> [folder for screenshots]
 //        [width,height]   THEME=light|dark TOUCH=1
 // Prints one JSON line; "ok" is true when every check passed.
@@ -59,6 +60,8 @@ out.appStart = await js(`palSel()==='file'&&OWN&&localStorage.getItem('palettesI
 const K = await js(`isDark()?'dark':'light'`)
 out.appColor = (await v('--c0')) === (await js(`CD[${JSON.stringify(K)}][0]`))
 await openLook(); await shot(`palettes-app-${W}-${TH}${TOUCH ? '-touch' : ''}`)
+// theme tiles at the app's scale (12.12.2026): 44 px high, "Aa" 15–17 px, the name 12 px
+out.tile = await js(`(()=>{const t=[...document.querySelectorAll('#themebox .tl')].find(x=>x.offsetParent);const b=t.getBoundingClientRect();return {h:Math.round(b.height),aa:parseFloat(getComputedStyle(t.querySelector('.aa')).fontSize),tn:parseFloat(getComputedStyle(t.querySelector('.tn')).fontSize)}})()`)
 // a click on a palette row selects it: its colours at once, this file remembers it, it becomes the browser's last palette
 const other = await js(`PALS[1].id`)
 await click(`#palList [data-id="${other}"]`)
@@ -132,6 +135,6 @@ await cdp('Target.closeTarget', { targetId: t2 })
 
 const exp = { appStart: true, appColor: true, select: true, keys: true, plainStart: true, copy: true, addRename: true, renamed: true, menu: true, taken: true, escKeeps: true, removed: true, locked: true, kept: true, migrate: true, reset: true, storage: true }
 out.ok = Object.entries(exp).every(([k, x]) => out[k] === x) && out.addName === 'Original copy 2' && (!TOUCH || out.rowHeight >= 44)
-  && out.contrast.text >= 7 && out.contrast.mark >= 4.5 && out.contrast.ring >= 4.5
+  && out.tile.h >= 44 && out.tile.h <= 46 && out.tile.aa >= 15 && out.tile.aa <= 17 && out.tile.tn >= 12 && out.contrast.text >= 7 && out.contrast.mark >= 4.5 && out.contrast.ring >= 4.5
 console.log(JSON.stringify(out))
 process.exit(0)

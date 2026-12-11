@@ -165,7 +165,7 @@ struct FormView: View {
             if comps.audioReady {                                // dimmed: no audio is recorded, so no notes about it
               if m.audio == "microsoft" { Note(L("The text is sent to Microsoft's speech service; if it fails, Mac voices are used.")) }
               if m.audio == "mac" { Note(L("Only high-quality voices installed on this Mac are used; nothing leaves the Mac.")) }
-              if m.audio != "none" && m.jobLangs.count > 1 { AudioLangs(m: m) }
+              if m.audio != "none" && !m.jobLangs.isEmpty { AudioLangs(m: m) }   // source only: its one chip, selected
               MacVoiceWarning(m: m)
             }
           }
@@ -234,7 +234,7 @@ struct AudioLangs: View {
         Text(L("Record audio for:")).font(.callout).foregroundStyle(Color.subtle)
         ForEach(m.jobLangs, id: \.self) { l in
           let on = m.audioLangs.contains(l)
-          Button { m.toggleAudio(l) } label: {
+          Button { if m.jobLangs.count > 1 { m.toggleAudio(l) } } label: {
             HStack(spacing: 3) {
               if on && m.store.showMarks { Image(systemName: "checkmark").font(.caption2.weight(.bold)) }
               Text(l.uppercased()).font(.caption.weight(.semibold))
@@ -246,7 +246,8 @@ struct AudioLangs: View {
           }
           .buttonStyle(.plain)
           .accessibilityAddTraits(on ? .isSelected : [])
-          .help(LF("Records %@ audio into the file; without it the browser's voice reads it, but not while the screen is locked", langName(l)))
+          .help(m.jobLangs.count > 1 ? LF("Records %@ audio into the file; without it the browser's voice reads it, but not while the screen is locked", langName(l))
+                : LF("Records %@ audio into the file (the only language of this file); choose None above for no audio", langName(l)))
         }
       }
       if m.audioLangs.isEmpty { Banner(.warn, L("No language chosen: no audio is recorded.")).font(.callout) }

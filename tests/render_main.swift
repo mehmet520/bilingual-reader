@@ -78,6 +78,10 @@ for dark in [false, true] { shot(MainView(m: m, w: w), "7-form-mac-voice", dark:
 // Audio languages: a saved choice with every language off (left from an earlier job) does not silence this one: chips on, no warning
 m.audio = "microsoft"; m.targets = ["tr"]; m.audioOff = ["tr", "de", "es"]
 for dark in [false, true] { shot(MainView(m: m, w: w), "7b-form-audio-langs", dark: dark, size: NSSize(width: 720, height: 760)) }
+// Source only (12.12.2026): the source language is recorded, its one chip shown selected
+m.targets = []
+for dark in [false, true] { shot(MainView(m: m, w: w), "7c-form-audio-source-only", dark: dark, size: NSSize(width: 720, height: 760)) }
+m.targets = ["tr"]
 // YouTube link: real video facts from youtube_source.py info (network), Apple engine -> Apple Intelligence
 m.audio = "none"; m.targets = ["de"]; m.engine = "apple"; m.kind = .text; m.typed = "https://www.youtube.com/watch?v=GB_ZIlKsHSs"
 let until2 = Date(timeIntervalSinceNow: 40)

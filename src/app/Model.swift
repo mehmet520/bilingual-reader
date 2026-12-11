@@ -316,7 +316,8 @@ final class Model: ObservableObject {
     a += ["--layout", store.outputLayout]
     a += ["--langs", targets.joined(separator: ","), "--engine", engine,
           "--fallback", store.fallback.filter { $0 != engine }.joined(separator: ",").isEmpty ? "none" : store.fallback.filter { $0 != engine }.joined(separator: ","),
-          "--audio", audioLangs.isEmpty || !Components.shared.audioReady ? "none" : audio, "--claude-host", store.claudeHost]
+          // a source whose language is not known yet (found by the worker) is recorded too: no chip, nothing switched off
+          "--audio", (audioLangs.isEmpty && !jobLangs.isEmpty) || !Components.shared.audioReady ? "none" : audio, "--claude-host", store.claudeHost]
     let chain = [engine] + store.fallback.filter { $0 != engine }
     if chain.contains(where: { $0.hasPrefix("api:") }) { a += ["--api-config", store.apiConfig(chain)] }   // each provider's URL and model
     if !store.pageColors.argument.isEmpty { a += ["--colors", store.pageColors.argument] }   // Settings > Reading Page: the selected palette

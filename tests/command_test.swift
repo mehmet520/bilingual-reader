@@ -285,6 +285,14 @@ let am = Model(); am.kind = .text; am.typed = "Bugün hava çok güzel ve biz d�
 am.audio = "microsoft"; am.audioOff = ["tr", "de"]; am.targets = []
 let a1 = am.audioLangs; am.targets = ["de"]; let a2 = am.audioLangs
 am.toggleAudio("de"); let a3 = am.audioLangs, s3 = am.audioOff; am.toggleAudio("tr"); let a4 = am.audioLangs
-let audioL = a1 == ["tr"] && a2 == ["tr", "de"] && a3 == ["tr"] && s3 == ["de"] && a4.isEmpty ? "audiolangs" : "no-audiolangs \(a1) \(a2) \(a3) \(s3) \(a4)"
+// source only (no target): the source is recorded (its one chip shown selected, a click does not switch it off); a source whose
+// language is not known yet is recorded too (the worker finds it)
+let so = Model(); so.kind = .text; so.typed = am.typed; so.analyse(); so.manualLang = "tr"; so.targets = []; so.audio = "microsoft"; so.audioOff = ["tr"]
+let want = Components.shared.audioReady ? "microsoft" : "none", arg = { (a: [String]) in a.firstIndex(of: "--audio").map { a[$0 + 1] } ?? "" }
+let soA = so.command()?.1 ?? []; so.toggleAudio("tr")
+let soLangs = so.jobLangs.count < 2 ? so.audioLangs : []
+so.manualLang = "auto"; so.detected = ""; let soB = so.command()?.1 ?? []
+let soOK = arg(soA) == want && !soA.contains("--audio-langs") && soLangs == ["tr"] && arg(soB) == want
+let audioL = a1 == ["tr"] && a2 == ["tr", "de"] && a3 == ["tr"] && s3 == ["de"] && a4.isEmpty && soOK ? "audiolangs" : "no-audiolangs \(a1) \(a2) \(a3) \(s3) \(a4) \(soOK) \(arg(soA)) \(arg(soB)) \(soLangs)"
 print(auto, src(), ui, Store().skippedComponents.contains("node") ? "skip" : "no-skip", defaults, kept ? "keep" : "no-keep", notified ? "notify" : "no-notify", migrated ? "migrate" : "no-migrate", api, hotkey, sourceOnly, sizing, chain, handoff, shortcuts, autoOK, langs, recent, round1, rebuildOK, hand, chips, colors, audioL)
 exit(0)

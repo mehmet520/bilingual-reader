@@ -465,7 +465,7 @@ input[type=range]{accent-color:var(--accent)}header :is(button,select,input),#to
 #themebox .seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--outline);border-radius:10px;overflow:hidden}
 #themebox .seg button{min-height:44px;border:0;border-radius:0;background:var(--side);color:var(--fg);font-size:15px;text-align:center}#themebox .seg button+button{border-left:1px solid var(--outline)}
 #themebox .seg button[aria-checked="true"]{background:var(--accent);color:var(--bg);font-weight:700}
-#themebox .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#themebox.g-dark .tl[data-g="light"],#themebox:not(.g-dark) .tl[data-g="dark"]{display:none}
+#themebox .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#themebox.g-dark .tl[data-g="light"],#themebox:not(.g-dark) .tl[data-g="dark"]{display:none}
 #themebox .tl{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:76px;padding:6px;border:1px solid var(--outline);border-radius:12px;text-align:center;cursor:pointer}
 #themebox .tl .aa{font-size:24px;font-weight:700;line-height:1}#themebox .tl .tn{font-size:13px}
 #themebox .tl[aria-checked="true"]{outline:3px solid var(--accent);outline-offset:1px}#themebox .tl[aria-checked="true"]::after{content:"✓";position:absolute;top:4px;right:7px;font-size:13px;font-weight:700}
@@ -619,7 +619,7 @@ label.sel,.row2,#tools label.sel,#pHi label.sel{font-size:13px;min-height:28px}#
 .row2 .ctl{grid-template-columns:28px 76px 28px;gap:6px}#tools .row2 .ctl button,#tools .row2 .ctl button{min-width:28px!important;padding:2px!important}
 .ic{width:16px;height:16px}
 #navbtn,#menubtn,#morebtn,#findbtn,#findbar button{min-width:28px!important;min-height:28px!important;padding:4px!important;font-size:16px}#navbtn svg{width:18px;height:14px}
-#themebox .tl{min-height:48px;border-radius:8px}
+#tools #themebox .tl{min-height:44px!important;padding:3px 6px;gap:1px;border-radius:8px}#themebox .tl .aa{font-size:15px}#themebox .tl .tn{font-size:12px;line-height:1.2}#themebox .tl[aria-checked="true"]{outline-width:2px}#themebox .tl[aria-checked="true"]::after{top:2px;right:5px;font-size:11px}
 nav{font-size:13px}nav a{min-height:28px;padding:4px 8px}nav .mod>a{padding:6px 44px 6px 10px}nav .fold{width:40px;height:32px}nav .fold svg{width:16px;height:16px}
 :is(#player,#pset) .tb{min-width:28px!important;min-height:28px!important;padding:4px 8px!important;font-size:16px}#player .tb .ic{width:16px;height:16px}:is(#player,#pset) #pPlay{min-width:40px!important}
 #player{font-size:13px}:is(#player,#pset) button:not(.tb){padding:2px 8px!important}:is(#player,#pset) .sb{min-width:24px!important;padding:0 6px!important}
