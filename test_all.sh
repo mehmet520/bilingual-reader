@@ -42,7 +42,9 @@ elif [ $OCR_OK = 0 ]; then info "Apple Vision gave no text on this machine: the 
 bad=""; for f in "$OKUMA_READER"/*.mjs; do node --check "$f" 2>/dev/null || bad="$bad $(basename "$f")"; done
 [ -z "$bad" ] && pass "the skill's .mjs scripts parse (node --check)" || fail "syntax error in:$bad"
 # Mac voices (recorded audio with --audio mac): a runner may have no German or Turkish voice installed
-need_voice() { /usr/bin/say -v '?' 2>/dev/null | grep -q "$1" && return 0; skip "no $1 Mac voice here" "$2"; return 1; }
+# the worker records only with a high-quality voice (voice_catalog.py auto_mac); a basic voice listed by say does not count
+need_voice() { "$PY" "$K/voice_catalog.py" list 2>/dev/null | "$PY" -c 'import json,sys; sys.exit(0 if (json.load(sys.stdin).get(sys.argv[1]) or {}).get("auto_mac") else 1)' "${1%%_*}" && return 0
+  skip "no high-quality ${1%%_*} Mac voice here" "$2"; return 1; }
 # The hidden browser of recorded audio (audio_texts.mjs): probed once on a tiny page; when it can't open a page here the
 # tests that need it are skipped with the browser's own message
 BROWSER_OK=""
@@ -516,7 +518,9 @@ done
   && pass "the app alone (empty HOME, its own python) made reading files from .md, .txt and an image:$ok11" || fail "app alone:$ok11"
 snap > "$E11/after.txt"
 AUD11=1; need_browser "recorded audio in the app-alone job (the bundle check still runs)" || AUD11=0
-[ $AUD11 = 0 ] || /usr/bin/say -v '?' 2>/dev/null | grep -q de_DE || { AUD11=0; skip "no de_DE Mac voice here" "recorded audio in the app-alone job (the bundle check still runs)"; }
+[ $AUD11 = 0 ] || need_voice de_DE "recorded audio in the app-alone job (the bundle check still runs)" || AUD11=0
+# a browser that open -a started late is removed by audio_texts.mjs's sweeper within 45 s: wait for it, then count
+for _ in $(seq 50); do [ "$(pgrep -f reader-edge-audio | wc -l | tr -d ' ')" = 0 ] && break; sleep 1; done
 cmp -s "$E11/before.txt" "$E11/after.txt" && [ "$(pgrep -f reader-edge-audio | wc -l | tr -d ' ')" = 0 ] && { [ $AUD11 = 0 ] || grep -q 'id="aud-de"' "$E11"/out/a.html; } \
   && pass "a job with recorded audio leaves the app bundle unchanged (file list, sizes, times) and no hidden browser behind" \
   || fail "bundle changed or browser left: bundle $(cmp -s "$E11/before.txt" "$E11/after.txt" && echo same || diff "$E11/before.txt" "$E11/after.txt" | head -3 | tr '\n' ' '); browsers left $(pgrep -f reader-edge-audio | wc -l | tr -d ' '); aud-de $(grep -c 'id="aud-de"' "$E11"/out/a.html 2>/dev/null)"

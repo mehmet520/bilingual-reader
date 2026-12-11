@@ -54,7 +54,13 @@ const pending = new Map()
 // a cold start on a clean machine (CI runner) took longer than 10 s; without a page the run ends with a message, not a TypeError
 let answered = false
 for (let i = 0; i < 150 && !ws; i++) {
-  if (i === 40 && viaOpen && !answered) { viaOpen = false; direct() }
+  if (i === 40 && viaOpen && !answered) {
+    // open -a may still start the browser later (CI runner: after this run had ended, 4 processes were left): the open
+    // request is stopped, and a sweeper outliving this run removes whatever starts later with this run's own profile
+    viaOpen = false; try { edge.kill('SIGKILL') } catch {}
+    spawn('/bin/sh', ['-c', `sleep 45; /usr/bin/pkill -KILL -f -- '--user-data-dir=${prof}'`], { stdio: 'ignore', detached: true }).unref()
+    direct()
+  }
   try {
     const list = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json(); answered = true
     const page = list.find((t) => t.type === 'page' && decodeURI(t.url).replace('file:///private/', 'file:///') === `file://${FILE}`.replace('file:///private/', 'file:///'))
