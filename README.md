@@ -179,7 +179,7 @@ shortcut instead:
   faded and is skipped; two stay on) and the highlight of the sentence being read aloud (fill, frame colour, width and
   style). Each section has **Restore Original** (the built-in colours), **Save as My Defaults** and **Restore My Defaults**.
   Reading files made earlier keep their colours; rebuilding one gives it the new ones. Inside a reading file the same
-  colours can be changed again (⋮ > **Appearance** > **Edit Colors…**: both palettes with their on/off switches, and the
+  colours can be changed again (⚙ > **Appearance** > **Edit Colors…**: both palettes with their on/off switches, and the
   read-aloud highlight under them), at once and kept for that file in the browser. Which colours a file shows: its own
   change in the browser, else the colours it was built with from the app, else the browser's **Save as Default** (only for
   files built without colours of their own), else the page's own. **Restore Original** goes back to the colours the file
@@ -188,7 +188,7 @@ shortcut instead:
   sentences, so it covers neither its own letters nor those of the lines above and below (measured at 1, 2 and 4 px). The
   text on it is **Auto** (dark on a light fill, light on a dark one, at least 7:1 where a colour reaches it) or a chosen colour.
 - Text in the app and the reading page reaches 7:1 contrast, chip borders and marks 4.5:1, in light and dark mode
-  (`docs/contrast-decisions.md`). **Show marks besides colours (✓, ★, labels)** (Settings > General; in the reading page ⋮)
+  (`docs/contrast-decisions.md`). **Show marks besides colours (✓, ★, labels)** (Settings > General; in the reading page ⚙ > General)
   is on by default: a ✓ on chosen chips; in the page on/off on switches, item types in the contents and, with Colours on, a
   frame around the matching sentence of the other language when a sentence is clicked.
 - **Settings > General > Output** chooses what is saved: **Reading file only (.html)** (the default) or **Folder (HTML,
@@ -212,17 +212,25 @@ shortcut instead:
 - a flag on a sentence whose translation looks wrong, with a list to copy;
 - "Mark as read" per text, and Save as PDF.
 
-- **⋮ Settings** has four tabs, the same as the app's Settings: **Languages** (main and second language, layout),
-  **Appearance** (theme, font System or Serif, text size, line spacing, Colors, Edit Colors…), **Audio** (Read aloud,
-  voice, continuous reading, pause, repeat, sleep timer) and **General** (view, Always show toolbar, Differentiate without color,
-  Single-key shortcuts, Display language with Browser Language first, **Keyboard Shortcuts**, **How This Page Works**). Each
-  tab says what its settings apply to (this file, every reading file in this browser, per language) and has **Restore
-  Defaults**; General also has **Clear Website Data…** (this file's data in this browser). Save as PDF…, Translation Issues and Hide Empty Items are
-  above the tabs. A new display language applies at once, without reloading the page. The read-aloud highlight's
-  **Animation** (Edit Colors… and the app's Settings > Reading Page): Fade In (default), Pulse Once, Underline Sweep,
-  Wipe, Glow or None; only the sentence read moves, and nothing moves when the device asks for reduced motion.
-- **Sizes:** with a mouse or trackpad the controls have the app's sizes (13 px text, 24 px controls, 8 px corners,
-  16 px symbols, 36 × 20 switches), also the language buttons, headings (title ×1.31, text title ×1.15 of the text size), contents, player and bar; on a touch screen they stay 44–48 px.
+- **⚙ Settings** (toolbar) has four tabs, the same as the app's Settings: **Languages** (main and second language, layout),
+  **Appearance** (theme, font System or Serif, text size with **Reset Text Size**, line spacing, Colors, Edit Colors…),
+  **Audio** (Read aloud, voice, continuous reading, pause, repeat, sleep timer) and **General** (view, Always show toolbar,
+  Differentiate without color, Single-key shortcuts, Display language with Browser Language first, and at the end
+  **Reset All Settings…**). The last tab opened comes back. Each tab says what its settings apply to (this file, every
+  reading file in this browser, per language). The player's ⚙ (**Audio Settings**) opens the same panel on its Audio tab.
+- **Colors and the read-aloud highlight** belong to the file: **Set as Default** (the default for files made without their
+  own colours), **Reset to Default** (that default, else the standard colours), **Restore Original** only in a file made
+  with its own colours in the app. The highlight's **Animation**: Fade In (default), Pulse Once, Underline Sweep, Wipe,
+  Glow or None; only the sentence read moves, nothing moves when the device asks for reduced motion.
+- **⋯ More** (toolbar) holds the commands: **Save as PDF…** (a small dialog: orientation, paper, range), **Translation
+  Issues (n)**, Hide Empty Items, **Keyboard Shortcuts**, **How This Page Works** and **Clear Website Data…** (this file's
+  data in this browser). Translation Issues, Keyboard Shortcuts and How This Page Works open in the side panel where the
+  contents are (‹ Contents goes back). Reset All Settings…, Clear Website Data… and a new display language apply at
+  once, without reloading the page (a file moved since it was opened would reload as "File not found").
+- **Sizes:** on every screen the controls look like the app's (13 px text, 24 px controls, 8 px corners, 16 px symbols,
+  36 × 20 switches), also the language buttons, headings (title ×1.31, text title ×1.15 of the text size), contents,
+  player and bar. On a touch screen every control keeps an invisible hit area of at least 44 × 44 px (Apple HIG), and
+  text in a field stays 16 px.
 - **Search:** 🔍 in the bar or `/` opens a find bar: `3 / 35`, ↑ ↓ (Enter, ⇧ Enter), the current match in its own colour,
   the number of matches of each text in the contents. Esc closes it.
 - **Keys:** a language's letter (or number) makes it the main language, ⇧ + the letter the second one; a note says
@@ -243,6 +251,7 @@ shortcut instead:
 | 11.12.2026 | English buttons, menu and list items in Title Case, labels in sentence case (Apple); Turkish in sentence case in the page and the app (ÖNERİ-270, 271) |
 | 11.12.2026 | Names from platform terms (Apple, Safari, Microsoft): Differentiate without color (Apple), Clear Website Data… (Safari), Display language with Browser Language (app: System Default), Always show toolbar, Translation Issues, When Text Ends (tr Metnin sonunda), Sleep timer (Uyku sayacı) |
 | 11.12.2026 | The display language changes in place: reloading a file that was moved since it was opened showed "File not found" |
+| 11.12.2026 | Settings research (docs/page-review/I-settings-research.md, ÖNERİ-280…289): ⚙ Settings and ⋯ More in the toolbar, the player's ⚙ is Audio Settings; one Reset All Settings…, Reset Text Size; Set as Default / Reset to Default only for the file's colours, Restore Original only with the app's own colours; commands in ⋯ More, Translation Issues in the side panel; resets in place; touch screens look like the app with a 44 px hit area |
 
 ---
 

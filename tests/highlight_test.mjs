@@ -96,7 +96,7 @@ const d0 = await v('--c0')
 await js(`(()=>{byId('palbox').open=true;palK='light';palShow();const i=byId('sws').children[0].querySelector('input');i.value='#123456';i.dispatchEvent(new Event('input'));palMove('light',0,11);
   byId('palmode').querySelector('[data-k="dark"]').click();const j=byId('sws').children[1].querySelector('input');j.value='#222244';j.dispatchEvent(new Event('input'));
   byId('hiFill').value='#ff0000';byId('hiOp').value=100;byId('hiFill').dispatchEvent(new Event('input'));byId('hiS').value='dashed';byId('hiS').dispatchEvent(new Event('change'));return 1})()`)
-const a1 = [await v('--c11'), await v('--spf'), await js(`eff().dark[1]`), await js(`byId('palmine').disabled`)]
+const a1 = [await v('--c11'), await v('--spf'), await js(`eff().dark[1]`), await js(`byId('palfac').hidden`)]
 await cdp('Page.reload'); await sleep(1500)
 const a2 = [await v('--c11'), await v('--spf')]
 await js(`(()=>{byId('palsave').click();byId('hiSave').click();byId('palfac').click();byId('hiFac').click();return 1})()`)

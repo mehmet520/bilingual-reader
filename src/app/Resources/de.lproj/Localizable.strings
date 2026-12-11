@@ -452,7 +452,7 @@
 "A sentence of the reading page" = "Ein Satz der Leseseite";
 "Colour %d" = "Farbe %d";
 "Sentence and paragraph colours" = "Farben der Sätze und Absätze";
-"With Colours on (⋮ in the reading page), sentences or paragraphs get these colours in turn; the same sentence has the same colour in every language. Drag to change the order." = "Mit eingeschalteten Farben (⋮ in der Leseseite) bekommen Sätze oder Absätze diese Farben der Reihe nach; derselbe Satz hat in jeder Sprache dieselbe Farbe. Zum Ändern der Reihenfolge ziehen.";
+"With Colours on (⚙ in the reading page), sentences or paragraphs get these colours in turn; the same sentence has the same colour in every language. Drag to change the order." = "Mit eingeschalteten Farben (⚙ in der Leseseite) bekommen Sätze oder Absätze diese Farben der Reihe nach; derselbe Satz hat in jeder Sprache dieselbe Farbe. Zum Ändern der Reihenfolge ziehen.";
 "Highlight" = "Hervorhebung";
 "Frame colour" = "Rahmenfarbe";
 "Frame width" = "Rahmenbreite";
@@ -466,7 +466,7 @@
 "Sentence being read aloud" = "Satz, der vorgelesen wird";
 "This sentence is being read." = "Dieser Satz wird vorgelesen.";
 "The next one follows." = "Der nächste folgt.";
-"New reading files and rebuilt ones start with these colours; reading files made earlier keep theirs. In a reading file they can be changed again (⋮ > Edit colours…, ⚙ of the player > Highlight); Reset there goes back to these." = "Neue und neu erstellte Lesedateien beginnen mit diesen Farben; früher erstellte behalten ihre. In einer Lesedatei lassen sie sich wieder ändern (⋮ > Farben bearbeiten…, ⚙ des Players > Hervorhebung); Zurücksetzen kehrt dort zu diesen zurück.";
+"New reading files and rebuilt ones start with these colours; reading files made earlier keep theirs. In a reading file they can be changed again (⚙ > Edit colours…, ⚙ of the player > Highlight); Reset there goes back to these." = "Neue und neu erstellte Lesedateien beginnen mit diesen Farben; früher erstellte behalten ihre. In einer Lesedatei lassen sie sich wieder ändern (⚙ > Farben bearbeiten…, ⚙ des Players > Hervorhebung); Zurücksetzen kehrt dort zu diesen zurück.";
 "Text on the highlight" = "Text auf der Hervorhebung";
 "Auto (readable, 7:1)" = "Automatisch (lesbar, 7:1)";
 "Chosen colour" = "Gewählte Farbe";
@@ -481,7 +481,7 @@
 "Warning" = "Warnung";
 "Error" = "Fehler";
 "Sentence and Paragraph Colors" = "Farben der Sätze und Absätze";
-"With Colors on (⋮ in the reading page), sentences or paragraphs get these colors in turn; the same sentence has the same color in every language. Drag to change the order." = "Mit eingeschalteten Farben (⋮ in der Leseseite) bekommen Sätze oder Absätze diese Farben der Reihe nach; derselbe Satz hat in jeder Sprache dieselbe Farbe. Zum Ändern der Reihenfolge ziehen.";
+"With Colors on (⚙ in the reading page), sentences or paragraphs get these colors in turn; the same sentence has the same color in every language. Drag to change the order." = "Mit eingeschalteten Farben (⚙ in der Leseseite) bekommen Sätze oder Absätze diese Farben der Reihe nach; derselbe Satz hat in jeder Sprache dieselbe Farbe. Zum Ändern der Reihenfolge ziehen.";
 "Background Color" = "Hintergrundfarbe";
 "Border Color" = "Rahmenfarbe";
 "Border Width" = "Rahmenstärke";
@@ -492,7 +492,7 @@
 "Custom" = "Eigene";
 "Custom Text Color" = "Benutzerdefinierte Textfarbe";
 "Read-Aloud Highlight" = "Vorlese-Hervorhebung";
-"New reading files and rebuilt ones start with these colors; reading files made earlier keep theirs. In a reading file they can be changed again (⋮ > Edit Colors…, the player's ⚙ > Read-aloud highlight)." = "Neue und neu erstellte Lesedateien beginnen mit diesen Farben; früher erstellte behalten ihre. In einer Lesedatei lassen sie sich wieder ändern (⋮ > Farben bearbeiten…, ⚙ des Players > Vorlese-Hervorhebung).";
+"New reading files and rebuilt ones start with these colors; reading files made earlier keep theirs. In a reading file they can be changed again (⚙ > Edit Colors…, the player's ⚙ > Read-aloud highlight)." = "Neue und neu erstellte Lesedateien beginnen mit diesen Farben; früher erstellte behalten ihre. In einer Lesedatei lassen sie sich wieder ändern (⚙ > Farben bearbeiten…, ⚙ des Players > Vorlese-Hervorhebung).";
 "Save as Default" = "Als Standard sichern";
 "Restore Default" = "Standard wiederherstellen";
 "Restore Factory Defaults" = "Auf Werkseinstellungen zurücksetzen";
@@ -505,9 +505,9 @@
 "Restore Original" = "Original wiederherstellen";
 "At least two colors stay on" = "Mindestens zwei Farben bleiben an";
 "Neighbouring paragraphs need two colors to be told apart. Switch another color on first." = "Benachbarte Absätze brauchen zwei Farben, um unterscheidbar zu sein. Schalten Sie zuerst eine andere Farbe an.";
-"With Colors on (⋮ in the reading page), sentences or paragraphs get these colors in turn; the same sentence has the same color in every language. Drag to change the order; a color switched off keeps its place and is skipped." = "Mit Farben an (⋮ in der Leseseite) bekommen Sätze oder Absätze diese Farben der Reihe nach; derselbe Satz hat in jeder Sprache dieselbe Farbe. Ziehen ändert die Reihenfolge; eine ausgeschaltete Farbe bleibt an ihrem Platz und wird übersprungen.";
-"New reading files and rebuilt ones start with these colors; reading files made earlier keep theirs. In a reading file they can be changed again (⋮ > Appearance > Edit Colors…)." = "Neue und neu erstellte Lesedateien beginnen mit diesen Farben; früher erstellte behalten ihre. In einer Lesedatei lassen sie sich wieder ändern (⋮ > Erscheinungsbild > Farben bearbeiten …).";
-"Besides colour, a mark says the same: a ✓ on chosen chips. Only this app; a reading page has its own setting (⋮ > General)." = "Neben der Farbe sagt ein Zeichen dasselbe: ein ✓ auf gewählten Chips. Nur diese App; eine Leseseite hat ihre eigene Einstellung (⋮ > Allgemein).";
+"With Colors on (⚙ in the reading page), sentences or paragraphs get these colors in turn; the same sentence has the same color in every language. Drag to change the order; a color switched off keeps its place and is skipped." = "Mit Farben an (⚙ in der Leseseite) bekommen Sätze oder Absätze diese Farben der Reihe nach; derselbe Satz hat in jeder Sprache dieselbe Farbe. Ziehen ändert die Reihenfolge; eine ausgeschaltete Farbe bleibt an ihrem Platz und wird übersprungen.";
+"New reading files and rebuilt ones start with these colors; reading files made earlier keep theirs. In a reading file they can be changed again (⚙ > Appearance > Edit Colors…)." = "Neue und neu erstellte Lesedateien beginnen mit diesen Farben; früher erstellte behalten ihre. In einer Lesedatei lassen sie sich wieder ändern (⚙ > Erscheinungsbild > Farben bearbeiten …).";
+"Besides colour, a mark says the same: a ✓ on chosen chips. Only this app; a reading page has its own setting (⚙ > General)." = "Neben der Farbe sagt ein Zeichen dasselbe: ein ✓ auf gewählten Chips. Nur diese App; eine Leseseite hat ihre eigene Einstellung (⚙ > Allgemein).";
 "OK" = "OK";
 "Continue with %@" = "Mit %@ fortfahren";
 "Wait" = "Warten";
@@ -520,3 +520,6 @@
 "Wipe" = "Wischen";
 "Glow" = "Leuchten";
 "How the highlight appears on the next sentence; only the sentence read moves, never when the device asks for reduced motion" = "Wie die Hervorhebung beim nächsten Satz erscheint; nur der gelesene Satz bewegt sich, nie wenn das Gerät reduzierte Bewegung wünscht";
+"Set as Default" = "Als Standard festlegen";
+"Reset to Default" = "Auf Standard zurücksetzen";
+"Back to the default: the colors you set as default, else the standard colors" = "Zurück zum Standard: die als Standard festgelegten Farben, sonst die Standardfarben";

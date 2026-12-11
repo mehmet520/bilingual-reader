@@ -70,7 +70,7 @@ struct ReadingPageTab: View {
         }
         LevelButtons(s: s, factory: s.pageColors.sentencesDefault, apply: { $0.sentences(from: $1) })
       } header: { Text(L("Sentence and Paragraph Colors")) } footer: {
-        Text(L("With Colors on (⋮ in the reading page), sentences or paragraphs get these colors in turn; the same sentence has the same color in every language. Drag to change the order; a color switched off keeps its place and is skipped."))
+        Text(L("With Colors on (⚙ in the reading page), sentences or paragraphs get these colors in turn; the same sentence has the same color in every language. Drag to change the order; a color switched off keeps its place and is skipped."))
           .font(.callout).foregroundStyle(Color.subtle)
       }
       Section {
@@ -98,7 +98,7 @@ struct ReadingPageTab: View {
         LabeledContent(L("Preview")) { FollowPreview(c: s.pageColors) }
         LevelButtons(s: s, factory: s.pageColors.followDefault, apply: { $0.follow(from: $1) })
       } header: { Text(L("Read-Aloud Highlight")) } footer: {
-        Text(L("New reading files and rebuilt ones start with these colors; reading files made earlier keep theirs. In a reading file they can be changed again (⋮ > Appearance > Edit Colors…)."))
+        Text(L("New reading files and rebuilt ones start with these colors; reading files made earlier keep theirs. In a reading file they can be changed again (⚙ > Appearance > Edit Colors…)."))
           .font(.callout).foregroundStyle(Color.subtle)
       }
     }
@@ -148,10 +148,10 @@ struct LevelButtons: View {
       Spacer()
       Button(L("Restore Original")) { s.pageColors = apply(s.pageColors, PageColors()); s.save() }.disabled(factory)
         .help(L("The colors built into the app"))
-      Button(L("Save as Default")) { s.pageColorsMine = apply(s.pageColorsMine ?? s.pageColors, s.pageColors); s.save() }
+      Button(L("Set as Default")) { s.pageColorsMine = apply(s.pageColorsMine ?? s.pageColors, s.pageColors); s.save() }
         .help(L("These colors become your default"))
-      Button(L("Restore Default")) { if let m = s.pageColorsMine { s.pageColors = apply(s.pageColors, m); s.save() } }
-        .disabled(s.pageColorsMine == nil).help(L("Back to the colors you saved as your default"))
+      Button(L("Reset to Default")) { s.pageColors = apply(s.pageColors, s.pageColorsMine ?? PageColors()); s.save() }
+        .help(L("Back to the default: the colors you set as default, else the standard colors"))
     }
   }
 }

@@ -49,22 +49,46 @@ const openTab = async (t) => { if (!(await js(`document.body.classList.contains(
 // 1 names: the General tab and the commands, in English
 await openTab('gen')
 out.names = await js(`(()=>{const t=s=>document.querySelector(s)?.textContent.trim();return t('#pin span')==='Always show toolbar'&&t('label:has(#marks)>span')==='Differentiate without color'
-  &&t('#uirow>span')==='Display language'&&byId('uilang').options[0].textContent==='Browser Language'&&t('#resetfile')==='Clear Website Data…'&&t('#pSleep [data-m=end]')==='When Text Ends'&&t('#flagbox summary span')==='Translation Issues'
+  &&t('#uirow>span')==='Display language'&&byId('uilang').options[0].textContent==='Browser Language'&&t('#resetfile')==='Clear Website Data…'&&t('#pSleep [data-m=end]')==='When Text Ends'&&t('#mFlags span span')==='Translation Issues'&&t('#resetall')==='Reset All Settings…'&&t('#palsave')==='Set as Default'&&t('#palmine')==='Reset to Default'
   &&t('#keyshint').length>20&&byId('keys').getAttribute('aria-describedby')==='keyshint'})()`)
 // 2 switch rows: name on one line on the left, switch at the right edge of the row
 out.swrow = await js(`[...document.querySelectorAll('#tp-gen label.sel.swrow')].every(l=>{const s=l.querySelector('span'),i=l.querySelector('input'),L=l.getBoundingClientRect(),S=s.getBoundingClientRect(),I=i.getBoundingClientRect();
-  const lh=parseFloat(getComputedStyle(s).lineHeight)||parseFloat(getComputedStyle(s).fontSize)*1.4;return S.height<=lh*1.5&&S.left<I.left&&Math.abs(I.right-L.right)<=2})`)
+  const lh=parseFloat(getComputedStyle(s).lineHeight)||parseFloat(getComputedStyle(s).fontSize)*1.4;return S.height<=lh*1.5&&S.left<I.left&&Math.abs(I.right-(L.right-parseFloat(getComputedStyle(l).paddingRight)))<=2})`)
 await shot(`n-general-${W}-${TH}${TOUCH ? '-touch' : ''}`)
 // 3 sizes: compact like the app on a desktop, touch sizes on a touch screen
 const H = async (s) => js(`(()=>{const e=document.querySelector(${JSON.stringify(s)});if(!e)return 0;const r=e.getBoundingClientRect();return Math.round(r.height)})()`)
-out.sizes = { menubtn: await H('#menubtn'), tab: await H('#tab-gen'), select: await H('#view'), button: await H('#resetfile'), switch: await H('#keys'), play: await H('#pPlay') }
-out.fontPx = await js(`parseFloat(getComputedStyle(byId('resetfile')).fontSize)`)
+out.sizes = { menubtn: await H('#menubtn'), tab: await H('#tab-gen'), select: await H('#view'), button: await H('#resetall'), switch: await H('#keys'), play: await H('#pPlay') }
+out.fontPx = await js(`parseFloat(getComputedStyle(byId('resetall')).fontSize)`)
 out.page = await js(`(()=>{const fs=parseFloat(getComputedStyle(document.querySelector('main p')).fontSize),f=s=>{const e=document.querySelector(s);return e?Math.round(parseFloat(getComputedStyle(e).fontSize)/fs*100)/100:0},h=s=>{const e=document.querySelector(s);return e?Math.round(e.getBoundingClientRect().height):0};
   return {h1:f('main h1'),h3:f('article h3'),h1h:h('main h1'),chip:h('article>.tabs button'),chipFont:parseFloat(getComputedStyle(document.querySelector('article>.tabs button')).fontSize),navItem:h('nav li li a'),title:parseFloat(getComputedStyle(document.querySelector('header strong')).fontSize)}})()`)
-out.sizeOk = TOUCH ? out.sizes.tab >= 44 && out.sizes.select >= 44 && out.sizes.button >= 44 && out.fontPx >= 16
+// hit area: 21 px above, below, left and right of the centre still hit the control (a point off the screen, e.g. above the
+// toolbar at the top edge, counts as hit); the controls in Settings with the panel open, the others with it closed
+const hitOf = (list) => js(`(()=>{const r={};for(const s of ${JSON.stringify(list)}){const e=document.querySelector(s);if(!e||!e.getClientRects().length){r[s]='-';continue;}
+  e.scrollIntoView({block:'center',inline:'nearest'});const b=e.getBoundingClientRect(),cx=b.left+b.width/2,cy=b.top+b.height/2,own=p=>{if(p[1]<0||p[1]>=innerHeight||p[0]<0||p[0]>=innerWidth)return true;const x=document.elementFromPoint(p[0],p[1]);return !!x&&(x===e||e.contains(x)||!!x.closest("label")?.contains(e));};
+  r[s]=[Math.round(b.height),[[cx,cy-21],[cx,cy+21],[cx-21,cy],[cx+21,cy]].every(own)];}return r;})()`)
+out.hit = await hitOf(['#tab-gen','#resetall','#keys'])
+await js(`setTools(false);setTts(true);1`); await sleep(150)
+Object.assign(out.hit, await hitOf(['#menubtn','#morebtn','#navbtn','#findbtn','#pPlay','#pSet','article>.tabs button','.readbtn']))
+await click('#menubtn'); await click('#tab-gen')
+out.sizeOk = TOUCH ? out.sizes.tab <= 28 && out.sizes.button <= 28 && Object.values(out.hit).every(v => v === '-' || v[1])
   : out.page.h1 <= 1.32 && out.page.h3 <= 1.16 && out.page.chip <= 28 && out.page.chipFont === 13 && out.page.navItem <= 32 && out.page.title === 13 && out.sizes.tab <= 28 && out.sizes.select <= 28 && out.sizes.button <= 28 && out.sizes.menubtn <= 32 && out.fontPx === 13 && out.sizes.switch <= 22
 // 5 (on hold, the user decides where they go): the rarely used commands exist once
-out.cmds = await js(`document.querySelectorAll('#tools .cmds').length===1&&document.querySelectorAll('#pdf').length===1&&document.querySelectorAll('#flagbox').length===1`)
+out.cmds = await js(`[...byId('moremenu').querySelectorAll('[role=menuitem]')].map(b=>b.id).join()==='mPdf,mFlags,empty,mKeys,mHow,resetfile'&&!document.querySelector('.rdef')`)
+// ÖNERİ-283, 288: ⋯ More opens the menu; Translation Issues opens in the side panel; Save as PDF… is its own dialog
+await click('#morebtn'); out.more = await js(`!byId('moremenu').hidden&&byId('morebtn').getAttribute('aria-expanded')==='true'`)
+await shot(`n-more-${W}-${TH}${TOUCH ? '-touch' : ''}`)
+await click('#mFlags'); out.sideFlags = await js(`byId('moremenu').hidden&&!byId('sv-flags').hidden&&byId('toc').hidden&&byId('navT').textContent==='Translation Issues'&&!document.body.classList.contains('nonav')`)
+await shot(`n-issues-${W}-${TH}${TOUCH ? '-touch' : ''}`)
+await click('#navback'); out.sideBack = await js(`!byId('toc').hidden&&byId('sv-flags').hidden`)
+await js('navOverClose();1'); await click('#morebtn'); await click('#mPdf'); out.pdfDlg = await js(`!byId('pdf').hidden&&!byId('pdf').closest('#tools')`)
+await shot(`n-pdf-${W}-${TH}${TOUCH ? '-touch' : ''}`); await click('#pdfx')
+// ÖNERİ-280: Reset All Settings… and Clear Website Data… in place (no reload): the values are the defaults again, the page stays
+await js(`window.__same=7;fontSet(24);setCol('s');byId('pBoth').checked=true;store.set('ttsBoth','1');markRead(TEXTS[0].id,true);window.confirm=()=>true;byId('resetall').click();1`); await sleep(300)
+out.resetAll = await js(`window.__same===7&&byId('fsin').value==='17'&&col==='p'&&!byId('pBoth').checked&&localStorage.getItem('fs')===null&&read.has(TEXTS[0].id)`)
+await js(`byId('resetfile').click();1`); await sleep(300)
+out.clearData = await js(`window.__same===7&&read.size===0&&!Object.keys(localStorage).some(k=>k.startsWith(FK('readMarks')))`)
+// ÖNERİ-287: Restore Original only for a file made with its own colours (this one is not)
+out.levels = await js(`byId('palfac').hidden&&byId('hiFac').hidden&&!byId('palmine').disabled`)
 // highlight animation: a choice of six, Fade In by default
 out.anim = await js(`byId('hiAn').tagName==='SELECT'&&[...byId('hiAn').options].map(o=>o.value).join()==='fade,pulse,sweep,wipe,glow,none'&&byId('hiAn').value==='fade'&&document.body.classList.contains('hla-fade')`)
 // 7 Appearance: Edit Colors… opens and closes, a colour's On/Off is drawn again on click: Settings stays open
@@ -97,7 +121,7 @@ out.backToBrowser = await js(`window.__same===2&&localStorage.getItem('uiLang')=
 await open()
 out.enDiff = diff(liveEn, await js(texts))
 out.langOk = out.noReload && out.backToBrowser && out.deDiff.length === 0 && out.enDiff.length === 0 && out.liveNote === 'Anzeigesprache: Browserstandard'.replace('Browserstandard', 'Deutsch')
-out.ok = out.names === true && out.swrow === true && out.sizeOk && out.cmds === true && out.anim === true
+out.ok = out.names === true && out.swrow === true && out.sizeOk && out.cmds === true && out.anim === true && out.more && out.sideFlags && out.sideBack && out.pdfDlg && out.resetAll && out.clearData && out.levels
   && out.palOpen === true && out.swonKeepsOpen === true && out.palCloseKeepsOpen === true && out.langOk
 console.log(JSON.stringify(out))
 process.exit(0)

@@ -41,9 +41,11 @@ const out = {}, W = Number((process.argv[4] || '1280').split(',')[0]), TH = proc
 await js(`document.querySelector('#themebox [data-mode="${TH}"]').click(); 1`)
 const key = (k, o = {}) => js(`(()=>{const e=new KeyboardEvent('keydown',Object.assign({key:${JSON.stringify(k)},bubbles:true,cancelable:true},${JSON.stringify(o)}));(document.activeElement||document.body).dispatchEvent(e);return 1})()`)
 const noteText = () => js(`byId('note').textContent`)
-// 243, 244, 245: ⋮ is Settings with four tabs, the commands above them, the highlight under the colours; ⚙ opens the Audio tab
-out.tabs = await js(`(()=>{const t=[...document.querySelectorAll('.ttabs [role=tab]')].map(b=>b.dataset.tab).join();const c=document.querySelector('#tools .cmds');
-  return t==='lang,look,audio,gen'&&menuBtn.getAttribute('aria-label')==='Settings'&&!!c.querySelector('#pdf')&&!!c.querySelector('#flagbox')&&!!document.querySelector('#tools .phd .ttabs')&&document.querySelector('#tools .phd').compareDocumentPosition(c)===4&&!!byId('palbox').querySelector('#pHi')&&!!byId('tp-audio').querySelector('#pVoice')})()`)
+// 243, 245, ÖNERİ-281…288: ⚙ Settings with four tabs, the commands in ⋯ More (not in the tabs), the highlight under the colours; ⚙ opens the Audio tab
+out.tabs = await js(`(()=>{const t=[...document.querySelectorAll('.ttabs [role=tab]')].map(b=>b.dataset.tab).join();
+  return t==='lang,look,audio,gen'&&menuBtn.getAttribute('aria-label')==='Settings'&&menuBtn.innerHTML.includes('i-gear')&&!byId('tools').querySelector('#pdf,#mFlags,#resetfile,.rdef,#keylist')
+   &&!!byId('moremenu').querySelector('#mPdf')&&!!byId('moremenu').querySelector('#resetfile')&&!!document.querySelector('#tools .phd .ttabs')&&!!byId('palbox').querySelector('#pHi')&&!!byId('tp-audio').querySelector('#pVoice')
+   &&byId('pSet').getAttribute('aria-label')==='Audio Settings'&&byId('pSet').innerHTML.includes('i-gear')})()`)
 await js(`setTts(true);byId('pSet').click();1`); await sleep(200)
 out.gearAudio = await js(`document.body.classList.contains('tools-open')&&!byId('tp-audio').hidden&&byId('tp-lang').hidden`)
 if (SHOTS) await shot(`b-menu-audio-${W}-${TH}`)
@@ -58,7 +60,8 @@ await js(`byId('q').focus();1`); await key('Escape')
 out.findClose = await js(`byId('findbar').hidden&&!document.querySelector('main mark')`)
 // 252 ? opens the key list in General; only keys of this file
 await js(`document.activeElement&&document.activeElement.blur();1`); await key('?')
-out.keys = await js(`!byId('tp-gen').hidden&&byId('keybox').open&&byId('keylist').querySelectorAll('li').length>10&&byId('howlist').querySelectorAll('li').length>=3`)
+out.keys = await js(`!byId('sv-keys').hidden&&byId('navT').textContent==='Keyboard Shortcuts'&&byId('keylist').querySelectorAll('li').length>10&&byId('howlist').querySelectorAll('li').length>=3`)
+await js(`sideView('toc');1`)
 if (SHOTS) { await sleep(200); await shot(`b-keys-${W}-${TH}`) }
 await js(`setTools(false);1`)
 // 253 Space with nothing read scrolls (does not start reading)
