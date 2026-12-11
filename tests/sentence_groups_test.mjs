@@ -50,7 +50,13 @@ for (const mode of ['light', 'dark']) {
   out[mode] = await js(`[...document.querySelectorAll('article')].map(a=>[a.querySelectorAll('.v.on p.has-s').length,a.querySelectorAll('.v.on .sm').length,
     a.querySelectorAll('.v.on span.s[data-g]').length])`)
   if (SHOTS) await shot(`colours-by-sentence-${mode}`)
+  // the sentence read and its counterpart in the other column: both framed
+  out[mode + 'Frame'] = await js(`(()=>{const e=document.querySelector('article .v.on p.sm span.s[data-g="1"]');e.scrollIntoView({block:'center'});ttsHi({el:e});
+    const f=hlBox.filter(b=>b.classList.contains('hlf')),m=f.filter(b=>b.classList.contains('hlf2'));return [f.length-m.length,m.length,m[0]?getComputedStyle(m[0]).outlineStyle:'']})()`)
+  await sleep(400)
+  if (SHOTS) await shot(`highlight-both-columns-${mode}`)
+  await js('ttsHi(null)')
 }
-out.ok = ['light', 'dark'].every((m) => out[m].length > 1 && out[m].every(([w, g, s]) => w === 0 || (g === w && s > 0)))
+out.ok = ['light', 'dark'].every((m) => out[m].length > 1 && out[m].every(([w, g, s]) => w === 0 || (g === w && s > 0)) && out[m + 'Frame'][0] > 0 && out[m + 'Frame'][1] > 0 && out[m + 'Frame'][2] === 'solid')
 console.log(JSON.stringify(out))
 process.exit(0)

@@ -57,7 +57,7 @@ struct GeneralTab: View {
       if restart {
         HStack { Text(L("Takes effect after a restart.")).foregroundStyle(Color.subtle); Button(L("Restart Now")) { relaunch() } }
       }
-      Toggle(L("Show marks besides colours (✓, ★, labels)"), isOn: Binding(get: { s.showMarks }, set: { s.showMarks = $0; s.save() }))
+      Toggle(L("Differentiate Without Color"), isOn: Binding(get: { s.showMarks }, set: { s.showMarks = $0; s.save() }))
         .help(L("Besides colour, a mark says the same: a ✓ on chosen chips"))
       Section(L("Output")) {
         Picker(L("A reading file is saved as"), selection: Binding(get: { s.outputLayout }, set: { s.outputLayout = $0; s.save() })) {

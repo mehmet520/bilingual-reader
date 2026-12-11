@@ -61,30 +61,32 @@ struct ReadingPageTab: View {
           .accessibilityAction(named: L("Move Down")) { move(i, 1) }
         }
         LevelButtons(s: s, factory: s.pageColors.sentencesDefault, apply: { $0.sentences(from: $1) })
-      } header: { Text(L("Sentence and paragraph colours")) } footer: {
-        Text(L("With Colours on (⋮ in the reading page), sentences or paragraphs get these colours in turn; the same sentence has the same colour in every language. Drag to change the order."))
+      } header: { Text(L("Sentence and Paragraph Colors")) } footer: {
+        Text(L("With Colors on (⋮ in the reading page), sentences or paragraphs get these colors in turn; the same sentence has the same color in every language. Drag to change the order."))
           .font(.callout).foregroundStyle(Color.subtle)
       }
       Section {
-        ColorPicker(L("Highlight"), selection: Binding(get: { Color(hex: s.pageColors.fill) }, set: { s.pageColors.fill = $0.hex(alpha: true); s.save() }), supportsOpacity: true)
-        ColorPicker(L("Frame colour"), selection: Binding(get: { Color(hex: s.pageColors.frame) }, set: { s.pageColors.frame = $0.hex(alpha: false); s.save() }), supportsOpacity: false)
-        Picker(L("Frame width"), selection: Binding(get: { s.pageColors.width }, set: { s.pageColors.width = $0; s.save() })) {
+        ColorPicker(L("Background Color"), selection: Binding(get: { Color(hex: s.pageColors.fill) }, set: { s.pageColors.fill = $0.hex(alpha: true); s.save() }), supportsOpacity: true)
+        ColorPicker(L("Border Color"), selection: Binding(get: { Color(hex: s.pageColors.frame) }, set: { s.pageColors.frame = $0.hex(alpha: false); s.save() }), supportsOpacity: false)
+        Picker(L("Border Width"), selection: Binding(get: { s.pageColors.width }, set: { s.pageColors.width = $0; s.save() })) {
           ForEach(1...4, id: \.self) { Text(LF("%d px", $0)).tag($0) }
         }
-        Picker(L("Frame style"), selection: Binding(get: { s.pageColors.style }, set: { s.pageColors.style = $0; s.save() })) {
-          Text(L("Solid")).tag("solid"); Text(L("Dashed")).tag("dashed"); Text(L("Dotted")).tag("dotted"); Text(L("No frame")).tag("none")
+        Picker(L("Border Style"), selection: Binding(get: { s.pageColors.style }, set: { s.pageColors.style = $0; s.save() })) {
+          Text(L("Solid")).tag("solid"); Text(L("Dashed")).tag("dashed"); Text(L("Dotted")).tag("dotted"); Text(L("None")).tag("none")
         }
-        Picker(L("Text on the highlight"), selection: Binding(get: { s.pageColors.text == nil ? "auto" : "custom" },
+        Picker(L("Text Color"), selection: Binding(get: { s.pageColors.text == nil ? "auto" : "custom" },
                                                        set: { s.pageColors.text = $0 == "auto" ? nil : (s.pageColors.text ?? "#000000"); s.save() })) {
-          Text(L("Auto (readable, 7:1)")).tag("auto"); Text(L("Chosen colour")).tag("custom")
+          Text(L("Automatic")).tag("auto"); Text(L("Custom")).tag("custom")
         }
         if let tc = s.pageColors.text {
-          ColorPicker(L("Text colour"), selection: Binding(get: { Color(hex: tc) }, set: { s.pageColors.text = $0.hex(alpha: false); s.save() }), supportsOpacity: false)
+          ColorPicker(L("Custom Text Color"), selection: Binding(get: { Color(hex: tc) }, set: { s.pageColors.text = $0.hex(alpha: false); s.save() }), supportsOpacity: false)
         }
+        Toggle(L("Animation"), isOn: Binding(get: { s.pageColors.anim != false }, set: { s.pageColors.anim = $0 ? nil : false; s.save() }))
+          .help(L("A short fade-in when the highlight moves to the next sentence (off: it changes at once; also off when the device asks for reduced motion)"))
         LabeledContent(L("Preview")) { FollowPreview(c: s.pageColors) }
         LevelButtons(s: s, factory: s.pageColors.followDefault, apply: { $0.follow(from: $1) })
-      } header: { Text(L("Sentence being read aloud")) } footer: {
-        Text(L("New reading files and rebuilt ones start with these colours; reading files made earlier keep theirs. In a reading file they can be changed again (⋮ > Edit colours…, ⚙ of the player > Highlight); Reset there goes back to these."))
+      } header: { Text(L("Read-Aloud Highlight")) } footer: {
+        Text(L("New reading files and rebuilt ones start with these colors; reading files made earlier keep theirs. In a reading file they can be changed again (⋮ > Edit Colors…, the player's ⚙ > Read-aloud highlight)."))
           .font(.callout).foregroundStyle(Color.subtle)
       }
     }
@@ -130,11 +132,11 @@ struct LevelButtons: View {
     HStack {
       Spacer()
       Button(L("Restore Factory Defaults")) { s.pageColors = apply(s.pageColors, PageColors()); s.save() }.disabled(factory)
-        .help(L("The colours built into the app"))
-      Button(L("Save as My Defaults")) { s.pageColorsMine = apply(s.pageColorsMine ?? s.pageColors, s.pageColors); s.save() }
-        .help(L("These colours become your own standard"))
-      Button(L("Restore My Defaults")) { if let m = s.pageColorsMine { s.pageColors = apply(s.pageColors, m); s.save() } }
-        .disabled(s.pageColorsMine == nil).help(L("Back to the colours you saved as your own standard"))
+        .help(L("The colors built into the app"))
+      Button(L("Save as Default")) { s.pageColorsMine = apply(s.pageColorsMine ?? s.pageColors, s.pageColors); s.save() }
+        .help(L("These colors become your default"))
+      Button(L("Restore Default")) { if let m = s.pageColorsMine { s.pageColors = apply(s.pageColors, m); s.save() } }
+        .disabled(s.pageColorsMine == nil).help(L("Back to the colors you saved as your default"))
     }
   }
 }
