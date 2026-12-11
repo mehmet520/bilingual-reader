@@ -199,21 +199,21 @@
 "Using scripts from: %@" = "Skripte aus: %@";
 
 /* Translation engines: API presets, Claude, Codex */
-"%@ runs on this computer: the text stays here. Start it and load a model first." = "%@ läuft auf diesem Computer: Der Text bleibt hier. Starte es vorher und lade ein Modell.";
+"%@ runs on this computer: the text stays here. Start it and load a model first." = "%@ läuft auf diesem Computer: Der Text bleibt hier. Starten Sie es vorher und laden Sie ein Modell.";
 "API (OpenAI-compatible)" = "API (OpenAI-kompatibel)";
 "API: the provider chosen in Settings (Groq, OpenAI, OpenRouter, Mistral, Gemini; Ollama and LM Studio stay on this computer). Claude: Anthropic. Codex: OpenAI. Apple: stays on this Mac. Microsoft voice: Microsoft's speech service." = "API: der in den Einstellungen gewählte Anbieter (Groq, OpenAI, OpenRouter, Mistral, Gemini; Ollama und LM Studio bleiben auf diesem Computer). Claude: Anthropic. Codex: OpenAI. Apple: bleibt auf diesem Mac. Microsoft-Stimme: Microsofts Sprachdienst.";
 "Active" = "Aktiv";
-"Asks Claude whether you are signed in, on the chosen computer" = "Fragt Claude auf dem gewählten Computer, ob du angemeldet bist";
-"Asks Codex whether you are signed in, on the chosen computer" = "Fragt Codex auf dem gewählten Computer, ob du angemeldet bist";
+"Asks Claude whether you are signed in, on the chosen computer" = "Fragt Claude auf dem gewählten Computer, ob Sie angemeldet sind";
+"Asks Codex whether you are signed in, on the chosen computer" = "Fragt Codex auf dem gewählten Computer, ob Sie angemeldet sind";
 "Base URL" = "Basis-URL";
 "Error: %@" = "Fehler: %@";
 "Get %@…" = "%@ laden …";
 "Get a key…" = "Schlüssel holen …";
 "Install…" = "Installieren …";
-"Login required – run `claude` once in Terminal and sign in" = "Anmeldung nötig – führe einmal `claude` im Terminal aus und melde dich an";
-"Login required – run `codex login` once in Terminal and sign in" = "Anmeldung nötig – führe einmal `codex login` im Terminal aus und melde dich an";
-"No %@ key in the Keychain. Add it in Settings > Translation." = "Kein %@-Schlüssel im Schlüsselbund. Füge ihn unter Einstellungen > Übersetzung hinzu.";
-"No model chosen for %@. Choose one in Settings > Translation." = "Kein Modell für %@ gewählt. Wähle eines unter Einstellungen > Übersetzung.";
+"Login required – run `claude` once in Terminal and sign in" = "Anmeldung nötig – führen Sie einmal `claude` im Terminal aus und melden Sie sich an";
+"Login required – run `codex login` once in Terminal and sign in" = "Anmeldung nötig – führen Sie einmal `codex login` im Terminal aus und melden Sie sich an";
+"No %@ key in the Keychain. Add it in Settings > Translation." = "Kein %@-Schlüssel im Schlüsselbund. Fügen Sie ihn unter Einstellungen > Übersetzung hinzu.";
+"No model chosen for %@. Choose one in Settings > Translation." = "Kein Modell für %@ gewählt. Wählen Sie eines unter Einstellungen > Übersetzung.";
 "Not installed" = "Nicht installiert";
 "Provider" = "Anbieter";
 "Sends one tiny request with this provider, URL, model and key" = "Sendet eine winzige Anfrage mit diesem Anbieter, dieser URL, diesem Modell und Schlüssel";
@@ -233,7 +233,7 @@
 "⚠ No key saved." = "⚠ Kein Schlüssel gespeichert.";
 "⚠ No server at %@. Is it running?" = "⚠ Kein Server unter %@. Läuft er?";
 "⚠ Not reachable (network)." = "⚠ Nicht erreichbar (Netzwerk).";
-"⚠ The key was refused. Save the right key." = "⚠ Der Schlüssel wurde abgelehnt. Speichere den richtigen.";
+"⚠ The key was refused. Save the right key." = "⚠ Der Schlüssel wurde abgelehnt. Speichern Sie den richtigen.";
 "✓ Works: %@ answered" = "✓ Funktioniert: %@ hat geantwortet";
 
 /* Arabic font */
@@ -241,8 +241,8 @@
 "Amiri in use (built in)" = "Amiri wird verwendet (eingebaut)";
 "Arabic font (Shaikh Hamdullah Mushaf)" = "Arabische Schrift (Shaikh Hamdullah Mushaf)";
 "Cancel" = "Abbrechen";
-"Choose the Shaikh Hamdullah Mushaf font file (.ttf, .otf or .woff2)" = "Wähle die Schriftdatei Shaikh Hamdullah Mushaf (.ttf, .otf oder .woff2)";
-"Download failed – Amiri stays in use; you can add the font file later here" = "Download fehlgeschlagen – Amiri bleibt in Gebrauch; du kannst die Schriftdatei später hier hinzufügen";
+"Choose the Shaikh Hamdullah Mushaf font file (.ttf, .otf or .woff2)" = "Wählen Sie die Schriftdatei Shaikh Hamdullah Mushaf (.ttf, .otf oder .woff2)";
+"Download failed – Amiri stays in use; you can add the font file later here" = "Download fehlgeschlagen – Amiri bleibt in Gebrauch; Sie können die Schriftdatei später hier hinzufügen";
 "Downloads the font from its publisher after showing its license line" = "Lädt die Schrift vom Herausgeber, nachdem ihre Lizenzzeile angezeigt wurde";
 "Get font…" = "Schrift holen …";
 "Open the publisher's page…" = "Seite des Herausgebers öffnen …";
@@ -340,7 +340,7 @@
 "Off" = "Aus";
 "Turn On" = "Einschalten";
 "Gives the service its key again in the Services settings" = "Gibt dem Dienst in den Diensteinstellungen seine Taste zurück";
-"Another service, %@, uses %@. Open Keyboard Shortcuts… > Services and turn one of them off or give it another key." = "Ein anderer Dienst, %@, nutzt %@. Öffne Tastaturkurzbefehle … > Dienste und schalte einen davon aus oder gib ihm eine andere Taste.";
+"Another service, %@, uses %@. Open Keyboard Shortcuts… > Services and turn one of them off or give it another key." = "Ein anderer Dienst, %@, nutzt %@. Öffnen Sie Tastaturkurzbefehle … > Dienste und schalten Sie einen davon aus oder geben Sie ihm eine andere Taste.";
 "Languages" = "Sprachen";
 "Adds a language" = "Fügt eine Sprache hinzu";
 "Removes the selected language" = "Entfernt die gewählte Sprache";
@@ -357,7 +357,7 @@
 "Add Language" = "Sprache hinzufügen";
 "Cancelled; nothing was installed." = "Abgebrochen; nichts wurde installiert.";
 "Change…" = "Ändern …";
-"Choose the languages to translate into. Settings > Languages adds more." = "Wähle die Zielsprachen. Einstellungen > Sprachen fügt weitere hinzu.";
+"Choose the languages to translate into. Settings > Languages adds more." = "Wählen Sie die Zielsprachen. Einstellungen > Sprachen fügt weitere hinzu.";
 "Continue Without Audio" = "Ohne Audio fortfahren";
 "From Finder and other apps: ⌃ ⌥ ⇧ R makes a reading file from the selected files, ⌃ ⌥ ⇧ T from the selected text." = "Aus dem Finder und anderen Apps: ⌃ ⌥ ⇧ R erstellt eine Lesedatei aus den gewählten Dateien, ⌃ ⌥ ⇧ T aus dem markierten Text.";
 "If it fails, the text may be sent to %@ (Settings > Translation > If the engine fails)." = "Schlägt er fehl, kann der Text an %@ gehen (Einstellungen > Übersetzung > Wenn der Dienst ausfällt).";
@@ -365,13 +365,13 @@
 "Mac voice for %@" = "Mac-Stimme für %@";
 "Make Source-Only Reading File" = "Lesedatei nur mit dem Ausgangstext";
 "Microsoft voice for %@" = "Microsoft-Stimme für %@";
-"Missing for some files: %@. Download them in Settings > Components." = "Für manche Dateien fehlt: %@. Lade es unter Einstellungen > Komponenten.";
+"Missing for some files: %@. Download them in Settings > Components." = "Für manche Dateien fehlt: %@. Laden Sie es unter Einstellungen > Komponenten.";
 "Open Components…" = "Komponenten öffnen …";
 "Open Translation Settings…" = "Übersetzungseinstellungen öffnen …";
 "Opens Settings > Translation" = "Öffnet Einstellungen > Übersetzung";
-"Paste or type a text, choose a file, or paste a YouTube link." = "Füge einen Text ein oder tippe ihn, wähle eine Datei oder füge einen YouTube-Link ein.";
+"Paste or type a text, choose a file, or paste a YouTube link." = "Fügen Sie einen Text ein oder tippen Sie ihn, wählen Sie eine Datei oder fügen Sie einen YouTube-Link ein.";
 "Play a sample" = "Hörprobe abspielen";
-"Press Make Reading File (⌘ ↩). Open shows the reading file in your browser." = "Drücke „Lesedatei erstellen“ (⌘ ↩). Öffnen zeigt die Lesedatei im Browser.";
+"Press Make Reading File (⌘ ↩). Open shows the reading file in your browser." = "Drücken Sie „Lesedatei erstellen“ (⌘ ↩). Öffnen zeigt die Lesedatei im Browser.";
 "Press the new keys (Esc cancels)" = "Neue Tasten drücken (Esc bricht ab)";
 "Ready, %d sentences untranslated" = "Fertig, %d Sätze unübersetzt";
 "Records a new key combination for this shortcut" = "Nimmt eine neue Tastenkombination für diesen Kurzbefehl auf";
@@ -405,9 +405,9 @@
 "The .html holds everything: the languages, the audio, the fonts. A reading file given to the app again can be rebuilt from it (add a language or audio, fix the text)." = "Die .html enthält alles: Sprachen, Audio, Schriften. Eine Lesedatei, die der App erneut gegeben wird, lässt sich daraus neu bauen (Sprache oder Audio hinzufügen, Text korrigieren).";
 "A reading file given again (drop, Choose File, ⌃ ⌥ ⇧ R) is rebuilt: add a language or audio, or fix its text with Edit Text…" = "Eine erneut gegebene Lesedatei (ablegen, Datei wählen, ⌃ ⌥ ⇧ R) wird neu gebaut: Sprache oder Audio hinzufügen oder den Text mit „Text bearbeiten …“ korrigieren";
 "Make Reading File from Selected Text (%@)" = "Lesedatei aus markiertem Text (%@)";
-"%@ is already used by another app; the option can't work until that app gives it up or you choose another key (Components > Shortcuts > Change…)." = "%@ wird schon von einer anderen App benutzt; die Option geht erst, wenn diese App sie freigibt oder du eine andere Taste wählst (Komponenten > Kurzbefehle > Ändern …).";
+"%@ is already used by another app; the option can't work until that app gives it up or you choose another key (Components > Shortcuts > Change…)." = "%@ wird schon von einer anderen App benutzt; die Option geht erst, wenn diese App sie freigibt oder Sie eine andere Taste wählen (Komponenten > Kurzbefehle > Ändern …).";
 "%@ is already used by another app; the shortcut stays %@." = "%@ wird schon von einer anderen App benutzt; der Kurzbefehl bleibt %@.";
-"%@ is a folder. Choose a file in it, or a reading file's .html (or its folder with meta.json)." = "%@ ist ein Ordner. Wähle eine Datei darin oder die .html einer Lesedatei (oder ihren Ordner mit meta.json).";
+"%@ is a folder. Choose a file in it, or a reading file's .html (or its folder with meta.json)." = "%@ ist ein Ordner. Wählen Sie eine Datei darin oder die .html einer Lesedatei (oder ihren Ordner mit meta.json).";
 "Text of %@" = "Text von %@";
 "Language" = "Sprache";
 "Text in %@" = "Text auf %@";
@@ -501,4 +501,4 @@
 "Back to the colors you saved as your default" = "Zurück zu den Farben, die Sie als Standard gesichert haben";
 "Animation" = "Animation";
 "A short fade-in when the highlight moves to the next sentence (off: it changes at once; also off when the device asks for reduced motion)" = "Kurzes Einblenden, wenn die Hervorhebung zum nächsten Satz wechselt (aus: sofort; auch aus, wenn das Gerät reduzierte Bewegung verlangt)";
-"Differentiate Without Color" = "Ohne Farbe unterscheiden";
+"Differentiate Without Color" = "Ohne Farben differenzieren";

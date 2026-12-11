@@ -442,6 +442,15 @@ def _html_state(idx):
     return "yok", None
 
 
+def _idle_day(idx, d, now):
+    """The cache was last used more than a day ago (index.json last_used, else the folder's time)."""
+    try:
+        last = datetime.datetime.fromisoformat(idx.get("last_used") or "").timestamp()
+    except (TypeError, ValueError):
+        last = d.stat().st_mtime
+    return now.timestamp() - last > 86400
+
+
 def cache_clean(keep=None, log=print):
     """Cleaning; the keep folder is not touched. Returns [(folder, index)] that remain."""
     if not CACHE.is_dir():
@@ -458,8 +467,11 @@ def cache_clean(keep=None, log=print):
                 _trash(d, msg("index.json missing"), log)
             continue
         st, path = _html_state(idx)
-        if st == "yok":
+        # another build may be writing this cache right now (its HTML comes last): only a cache unused for a day goes
+        if st == "yok" and _idle_day(idx, d, now):
             _trash(d, msg("HTML file missing"), log)
+            continue
+        if st == "yok":
             continue
         if st == "var" and path != idx.get("html"):
             idx["html"] = path

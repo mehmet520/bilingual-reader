@@ -446,7 +446,7 @@
 "empty answer" = "boş yanıt";
 "server error" = "sunucu hatası";
 "Reading Page" = "Okuma Sayfası";
-"Appearance" = "Görünüm";
+"Appearance" = "Görünüş";
 "Light" = "Açık";
 "Dark" = "Koyu";
 "A sentence of the reading page" = "Okuma sayfasından bir cümle";
@@ -501,4 +501,4 @@
 "Back to the colors you saved as your default" = "Varsayılan olarak kaydettiğiniz renklere döner";
 "Animation" = "Animasyon";
 "A short fade-in when the highlight moves to the next sentence (off: it changes at once; also off when the device asks for reduced motion)" = "Vurgu sonraki cümleye geçerken kısa bir belirme (kapalıyken hemen değişir; cihaz hareketi azaltmayı istiyorsa da kapalı)";
-"Differentiate Without Color" = "Renk olmadan ayırt et";
+"Differentiate Without Color" = "Renk olmadan farklılaştır";

@@ -434,6 +434,12 @@ if [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ]; then
   "$PY" "$OKUMA_READER/build_reader.py" "$sgd" --out-dir "$sgd" >/dev/null 2>&1
   sj=$(node "$K/tests/sentence_groups_test.mjs" "$(find "$sgd" -maxdepth 1 -name '*.html' | head -1)" 2>&1 | tail -1)
   grep -q '"ok":true' <<<"$sj" && pass "colours by sentence: every text of the page has its sentence groups, light and dark ($sj)" || fail "colours by sentence: $sj"
+  # Reading-page review, group a (docs/page-review): search both languages, Esc order, single-key shortcuts, history,
+  # switches, interface language; on a phone the read-aloud options fit on the screen
+  for wh in 1280,900 390,844; do
+    pr=$(node "$K/tests/page_review_test.mjs" "$(find "$sgd" -maxdepth 1 -name '*.html' | head -1)" "" "$wh" 2>&1 | tail -1)
+    grep -q '"ok":true' <<<"$pr" && pass "reading page review fixes @$wh ($pr)" || fail "reading page review fixes @$wh: $pr"
+  done
 else skip "no Microsoft Edge" "colours by sentence in every text"; fi
 # The read-aloud highlight on the 12 sentence colours, light and dark (headless Edge): the same opaque colour on every one,
 # the text readable on it (contrast >= 4.5); the page's own colour settings change, reorder, stay after a reload, Reset
@@ -614,6 +620,7 @@ if need_browser "own-language sentences (read in parts in the page)"; then r=$("
 # German abbreviations followed by a capital ("z. B. unter", "Fr. Cordes") are not sentence ends, in the page (segCuts, node:
 # the same ICU sentence rules as Chrome) and in the translation (translate_doc.repair); both read the list from languages.json
 r=$("$PY" "$K/tests/sentence_split_test.py" "$K" 2>&1) && pass "abbreviations: the page and the translation split sentences alike ($r: z. B., Fr., d. h., usw., S. 12, no-break space, Arabic د. ص. ؟ ، ؛; so., us., م. stay ends)" || fail "abbreviations: $r"
+r=$("$PY" "$K/tests/page_review_py_test.py" "$OKUMA_READER" 2>&1) && pass "reading page review (Python): a fresh audio cache without its page is kept, German Tag (day) is not glossed" || fail "reading page review (Python): $r"
 r=$("$PY" "$K/tests/stop_test.py" "$K/make_reader.py" 2>&1) && pass "Stop at each of the first steps (read, language, split): a stopped event, nothing left" || fail "Stop at each step: $r"
 mkdir "$T11/q"; cp "$K/tests/jobqueue_test.swift" "$T11/q/main.swift"
 /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/jq" "$K/src/app/JobQueue.swift" "$K/src/app/Worker.swift" "$K/src/app/Store.swift" "$K/src/app/PageColors.swift" "$T11/q/main.swift" 2>/dev/null

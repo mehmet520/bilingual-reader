@@ -147,7 +147,8 @@ def main():
     # Footer: "Translations: <date>"; the translating agent's name is not written ("Translations: Claude." in older
     # meta.json files is removed too)
     url = meta.get("source_url")
-    note = re.sub(r"\s*(?:·\s*)?Translations:\s*Claude\.?", "", meta.get("footer") or "").strip(" ·").rstrip(".")
+    # an older footer's "Translations: Claude." and "Translations: <date>" go: the date is written below once
+    note = re.sub(r"\s*(?:·\s*)?Translations:\s*(?:Claude\.?|\d{1,2}\.\d{1,2}\.\d{4})", "", meta.get("footer") or "").strip(" ·").rstrip(".")
     parts = ([f'<span>Source:</span> <a href="{html.escape(url)}" target="_blank" rel="noopener">{html.escape(url)}</a>'] if url else []) + \
         ([html.escape(note)] if note else []) + ([f"<span>Translations:</span> {datetime.date.today():%d.%m.%Y}"] if len(langs) > 1 else [])  # one language: no translations
     foot = f'<p class="muted">{" · ".join(parts)}</p>'
