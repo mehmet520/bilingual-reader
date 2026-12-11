@@ -45,7 +45,8 @@ async function shot(name) {
   writeFileSync(join(SHOTS, name + '.png'), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'))
 }
 const out = {}
-const setCU = (o) => js(`(()=>{CU=${JSON.stringify(o)};colSave();return 1})()`)
+const SETP = `window.__set=o=>{if(!Object.keys(o).length){palSelect('original');return;}let t=PALS.find(p=>p.id==='t');if(!t){t={id:'t',name:'Test'};PALS.push(t);}Object.assign(t,pvals(CF),o);palWrite();palSelect('t');};`
+const setCU = (o) => js(`(()=>{${SETP}__set(${JSON.stringify(o)});return 1})()`)
 // one sentence of colour c (several sentences in its paragraph: drawn as boxes) highlighted; its box, text and the pixels
 async function measure(c) {
   const ok = await js(`(()=>{const e=[...document.querySelectorAll('.v.on span.s[data-c="${c}"]')].find(x=>x.parentElement.querySelectorAll('span.s').length>1);
@@ -88,29 +89,30 @@ for (const mode of ['light', 'dark']) {
   out[mode] = { colours: res, frames, textMoved: new Set(frames.map((f) => f.text)).size > 1, opposite }
 }
 await js('ttsHi(null)')
-// The page's own colour settings: a colour, its order (the dark palette edited from the light theme), the highlight; kept for
-// this file after a reload; Save as Default, Restore Original, Restore Default; the marks switch
+// The page's own colour settings: a colour, its order (the dark colours edited from the light theme), the highlight; Original
+// stays: the change goes into "Original copy", this file's palette after a reload; back to Original and to the copy; the marks switch
 await js(`document.querySelector('#themebox [data-mode="light"]').click(); 1`)
 const v = (k) => js(`getComputedStyle(root).getPropertyValue('${k}').trim()`)
 const d0 = await v('--c0')
-await js(`(()=>{byId('palbox').open=true;palK='light';palShow();const i=byId('sws').children[0].querySelector('input');i.value='#123456';i.dispatchEvent(new Event('input'));palMove('light',0,11);
+await js(`(()=>{palSelect('original');byId('palbox').open=true;palK='light';palShow();const i=byId('sws').children[0].querySelector('input');i.value='#123456';i.dispatchEvent(new Event('input'));palMove('light',0,11);
   byId('palmode').querySelector('[data-k="dark"]').click();const j=byId('sws').children[1].querySelector('input');j.value='#222244';j.dispatchEvent(new Event('input'));
   byId('hiFill').value='#ff0000';byId('hiOp').value=100;byId('hiFill').dispatchEvent(new Event('input'));byId('hiS').value='dashed';byId('hiS').dispatchEvent(new Event('change'));return 1})()`)
-const a1 = [await v('--c11'), await v('--spf'), await js(`eff().dark[1]`), await js(`byId('palfac').hidden`)]
+const a1 = [await v('--c11'), await v('--spf'), await js(`eff().dark[1]`), await js(`palById(palSel()).name==='Original copy'&&palById('original').light[0]===CF.light[0]&&palById('original').fill==='auto'`)]
 await cdp('Page.reload'); await sleep(1500)
 const a2 = [await v('--c11'), await v('--spf')]
-await js(`(()=>{byId('palsave').click();byId('hiSave').click();byId('palfac').click();byId('hiFac').click();return 1})()`)
-const a3 = [await v('--c0'), await js(`eff().fill`), await js(`byId('palmine').disabled`)]
-await js(`(()=>{byId('palmine').click();byId('hiMine').click();return 1})()`)
+const copyId = await js(`palSel()`)
+await js(`(()=>{palSelect('original');return 1})()`)
+const a3 = [await v('--c0'), await js(`eff().fill`), await js(`byId('palDel').disabled`)]
+await js(`(()=>{palSelect(${JSON.stringify(copyId)});return 1})()`)
 const a4 = [await v('--c11'), await js(`eff().fill`)]
 if (SHOTS) {
   await js(`(()=>{setCol('s');byId('menubtn').click();byId('palbox').open=true;palK='dark';palShow();byId('palbox').scrollIntoView({block:'center'});return 1})()`); await sleep(400); await shot('page-edit-colours')
   await js(`(()=>{document.body.classList.add('player');const e=[...document.querySelectorAll('.v.on span.s[data-c="3"]')][1];e.scrollIntoView({block:'center'});ttsHi({el:e});byId('pHi').scrollIntoView({block:'center'});return 1})()`)
   await sleep(500); await shot('page-highlight-settings')
 }
-// animation: Fade In by default; None stops it for this file (saved as false), a named one is saved by name
+// animation: Fade In by default; None stops it (saved in the palette as false), a named one is saved by name
 out.anim = await js(`(()=>{const h=byId('hiAn'),set=v=>{h.value=v;h.dispatchEvent(new Event('change'));};const a=[document.body.classList.contains('hla-fade'),h.value];
-  set('none');const b=[document.body.classList.contains('hla-none'),JSON.parse(localStorage.getItem(FK('colors'))||'{}').anim];set('wipe');const c=JSON.parse(localStorage.getItem(FK('colors'))||'{}').anim;
+  set('none');const b=[document.body.classList.contains('hla-none'),JSON.parse(localStorage.getItem('palettes')).find(p=>p.id===palSel()).anim];set('wipe');const c=JSON.parse(localStorage.getItem('palettes')).find(p=>p.id===palSel()).anim;
   set('fade');return a.concat(b,[c,h.options.length])})()`)
 out.anim = { ok: JSON.stringify(out.anim) === JSON.stringify([true, 'fade', true, false, 'wipe', 6]), v: out.anim }
 // marks: on by default; a click on a coloured sentence frames its counterpart; off: no frame
@@ -119,10 +121,10 @@ if (SHOTS) { await js(`(()=>{document.body.classList.remove('player');setTools(f
 const m2 = await js(`(()=>{byId('marks').click();const e=document.querySelector('.v.on p[data-p] span.s');e.click();return [document.body.classList.contains('marks'),document.querySelectorAll('.match').length]})()`)
 await js(`(()=>{byId('marks').click();localStorage.removeItem('myColors');return 1})()`)
 out.editor = { ok: a1[0] === '#123456' && a1[1] === '#ff0000ff' && a1[2] === '#222244' && a1[3] === true && a2[0] === '#123456' && a2[1] === '#ff0000ff'
-  && a3[0] === d0 && a3[1] === 'auto' && a3[2] === false && a4[0] === '#123456' && a4[1] === '#ff0000ff', a1, a2, a3, a4, d0 }
+  && a3[0] === d0 && a3[1] === 'auto' && a3[2] === true && a4[0] === '#123456' && a4[1] === '#ff0000ff', a1, a2, a3, a4, d0 }
 out.marks = { ok: m1[0] === true && m1[1] > 0 && m2[0] === false && m2[1] === 0, m1, m2 }
 // text on the 12 sentence colours in every theme (the sentence's own text colour against --c0..--c11)
-out.palette = await js(`(()=>{CU={};colSave();const r={},keep=root.dataset.theme,e=document.querySelector('.v.on p[data-p] span.s[data-c]');
+out.palette = await js(`(()=>{palSelect('original');const r={},keep=root.dataset.theme,e=document.querySelector('.v.on p[data-p] span.s[data-c]');
   for(const th of ['classic','light','sepia','green','night','dark','calm','paper','focus','quiet']){if(th==='classic')delete root.dataset.theme;else root.dataset.theme=th;
    const fg=cssRgb(getComputedStyle(e).color),all=[...Array(12).keys()].map(i=>Math.round(ctr(fg,cssRgb(cv('--c'+i)))*100)/100);r[th]=Math.min(...all);if(th==='night')r.nightAll=all.concat([hex2(fg)]);}
   if(keep)root.dataset.theme=keep;else delete root.dataset.theme;return r;})()`)

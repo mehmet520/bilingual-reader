@@ -49,7 +49,7 @@ const openTab = async (t) => { if (!(await js(`document.body.classList.contains(
 // 1 names: the General tab and the commands, in English
 await openTab('gen')
 out.names = await js(`(()=>{const t=s=>document.querySelector(s)?.textContent.trim();return t('#pin span')==='Always show toolbar'&&t('label:has(#marks)>span')==='Differentiate without color'
-  &&t('#uirow>span')==='Display language'&&byId('uilang').options[0].textContent==='Browser Language'&&t('#resetfile')==='Clear Website Data…'&&t('#pSleep [data-m=end]')==='When Text Ends'&&t('#mFlags span span')==='Translation Issues'&&t('#resetall')==='Reset All Settings…'&&t('#palsave')==='Set as Default'&&t('#palmine')==='Reset to Default'
+  &&t('#uirow>span')==='Display language'&&byId('uilang').options[0].textContent==='Browser Language'&&t('#resetfile')==='Clear Website Data…'&&t('#pSleep [data-m=end]')==='When Text Ends'&&t('#mFlags span span')==='Translation Issues'&&t('#resetall')==='Reset All Settings…'&&t('#palL')==='Color Palettes'&&t('#palDup')==='Duplicate Palette'&&t('#palRen')==='Rename…'
   &&t('#keyshint').length>20&&byId('keys').getAttribute('aria-describedby')==='keyshint'})()`)
 // 2 switch rows: name on one line on the left, switch at the right edge of the row
 out.swrow = await js(`[...document.querySelectorAll('#tp-gen label.sel.swrow')].every(l=>{const s=l.querySelector('span'),i=l.querySelector('input'),L=l.getBoundingClientRect(),S=s.getBoundingClientRect(),I=i.getBoundingClientRect();
@@ -87,8 +87,8 @@ await js(`window.__same=7;fontSet(24);setCol('s');byId('pBoth').checked=true;sto
 out.resetAll = await js(`window.__same===7&&byId('fsin').value==='17'&&col==='p'&&!byId('pBoth').checked&&localStorage.getItem('fs')===null&&read.has(TEXTS[0].id)`)
 await js(`byId('resetfile').click();1`); await sleep(300)
 out.clearData = await js(`window.__same===7&&read.size===0&&!Object.keys(localStorage).some(k=>k.startsWith(FK('readMarks')))`)
-// ÖNERİ-287: Restore Original only for a file made with its own colours (this one is not)
-out.levels = await js(`byId('palfac').hidden&&byId('hiFac').hidden&&!byId('palmine').disabled`)
+// ÖNERİ-290: palettes instead of Set as Default / Reset to Default / Restore Original; Original (locked) selected, − off
+out.levels = await js(`!byId('palfac')&&!byId('palsave')&&!byId('hiMine')&&palSel()==='original'&&byId('palList').querySelector('[aria-checked=true]').dataset.id==='original'&&byId('palDel').disabled`)
 // highlight animation: a choice of six, Fade In by default
 out.anim = await js(`byId('hiAn').tagName==='SELECT'&&[...byId('hiAn').options].map(o=>o.value).join()==='fade,pulse,sweep,wipe,glow,none'&&byId('hiAn').value==='fade'&&document.body.classList.contains('hla-fade')`)
 // 7 Appearance: Edit Colors… opens and closes, a colour's On/Off is drawn again on click: Settings stays open

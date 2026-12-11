@@ -319,7 +319,8 @@ final class Model: ObservableObject {
           "--audio", audioLangs.isEmpty || !Components.shared.audioReady ? "none" : audio, "--claude-host", store.claudeHost]
     let chain = [engine] + store.fallback.filter { $0 != engine }
     if chain.contains(where: { $0.hasPrefix("api:") }) { a += ["--api-config", store.apiConfig(chain)] }   // each provider's URL and model
-    if !store.pageColors.argument.isEmpty { a += ["--colors", store.pageColors.argument] }   // Settings > Reading Page
+    if !store.pageColors.argument.isEmpty { a += ["--colors", store.pageColors.argument] }   // Settings > Reading Page: the selected palette
+    if !store.palettesArgument.isEmpty { a += ["--palettes", store.palettesArgument] }      // and the others, for the page's palette list
     if (engine == "codex" || store.fallback.contains("codex")) && !store.codexHost.isEmpty { a += ["--codex-host", store.codexHost] }
     if audio != "none" && audioLangs.count < jobLangs.count && !audioLangs.isEmpty { a += ["--audio-langs", audioLangs.joined(separator: ",")] }
     // the language shown in the window, also when detected: the worker reads pictures too and could decide otherwise

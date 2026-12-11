@@ -441,6 +441,21 @@ grep -q '<style id="reader-colors">:root{--c0:#123456}' "$h" && grep -q -- '--sp
   && grep -q '<script id="colorDefaults" type="application/json">{"light": \["#123456", "#f5cba3"' "$h" \
   && pass "reading page colours: --colors goes into the page and is its default for the page's own colour settings, a page without it keeps its own; the app's defaults are the page's" \
   || fail "reading page colours: $pal $(grep -o '<style id="reader-colors">[^<]*' "$h" | head -c 300)"
+# Colour palettes (ÖNERİ-290): the palettes the app ships reach text 7:1 on every colour and on the read-aloud highlight, the
+# frame 4.5:1 on every colour and the page, in every light and dark theme (scripts/palette_contrast.py); --palettes goes into the page
+pc=$("$PY" "$K/scripts/palette_contrast.py" "$OKUMA_READER/reader_page.py" "$K/src/app/PageColors.swift" --json 2>&1 | "$PY" -c 'import json,sys
+d=json.load(sys.stdin); bad=[f"{n} {m} {k} {v[m][k]}" for n,v in d.items() for m in ("light","dark") for k,lim in (("text",7),("hl",7),("frame",4.5)) if v[m][k] is not None and v[m][k]<lim]
+print("ok "+" ".join(n+":"+str(v["light"]["text"])+"/"+str(v["dark"]["text"]) for n,v in d.items()) if len(d)>=3 and not bad else "bad "+" ".join(bad))' 2>&1)
+[ "${pc%% *}" = ok ] && pass "shipped palettes: text >= 7:1, highlight text >= 7:1, frame >= 4.5:1 in every theme (${pc#ok })" || fail "shipped palettes contrast: $pc"
+PALJ=$("$PY" -c 'import json,re,sys; s=open(sys.argv[1]).read(); a=json.loads(re.search(r"shippedJSON = \"\"\"\n(.*?)\n\s*\"\"\"", s, re.S).group(1)); n={"pastel":"Pastel","highContrast":"High Contrast","warm":"Warm"}
+for p in a: p["name"] = n[p["id"]]
+print(json.dumps(a))' "$K/src/app/PageColors.swift")
+PALC=$("$PY" -c 'import json,sys; p=json.loads(sys.argv[1])[0]; p.pop("id"); p.pop("name"); print(json.dumps(p))' "$PALJ")
+C "$T10/ses.txt" --hedef "$T10/palf" --langs de --engine mock --fallback none --colors "$PALC" --palettes "$PALJ" >/dev/null
+hpal=$(find "$T10/palf" -name '*.html' | head -1)
+grep -q '<script id="palettes" type="application/json">\[{"id": "pastel", "name": "Pastel"' "$hpal" && grep -q '"id": "warm", "name": "Warm"' "$hpal" && ! grep -q 'id="palettes"' "$h0" \
+  && pass "--palettes: the app's palettes go into the reading file (a browser without palettes takes them once); a file without them has none" \
+  || fail "--palettes: $(grep -o '<script id="palettes"[^<]*' "$hpal" | head -c 200)"
 # Colours by sentence on a page with three texts, side by side: a paragraph with line breaks in the third text wraps every
 # sentence while that text is laid out; the texts laid out before it must get their sentence groups too (Kita file: 4 of 5 had none)
 if [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ]; then
@@ -468,6 +483,12 @@ if [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ]; then
   for c in "1280,900 light 0" "1280,900 dark 0" "390,844 light 1"; do set -- $c
     nl=$(THEME=$2 TOUCH=$3 node "$K/tests/names_layout_test.mjs" "$(find "$sgd" -maxdepth 1 -name '*.html' | head -1)" "" "$1" 2>&1 | tail -1)
     grep -q '"ok":true' <<<"$nl" && pass "reading page names, sizes, display language in place @$1 $2 touch=$3" || fail "reading page names and layout @$1 $2 touch=$3: $nl"
+  done
+  # Colour palettes in the page (ÖNERİ-290): File Colors and Original locked, the browser's palettes, each file's choice, + − ⋯, rename
+  # in place, a change to a locked palette goes into a copy, older data become palettes, Reset All Settings keeps them
+  for c in "1280,900 light 0" "1280,900 dark 0" "390,844 light 1"; do set -- $c
+    pt=$(THEME=$2 TOUCH=$3 node "$K/tests/palette_test.mjs" "$(find "$sgd" -maxdepth 1 -name '*.html' | head -1)" "$hpal" "" "$1" 2>&1 | tail -1)
+    grep -q '"ok":true' <<<"$pt" && pass "reading page colour palettes @$1 $2 touch=$3" || fail "reading page colour palettes @$1 $2 touch=$3: $pt"
   done
 else skip "no Microsoft Edge" "colours by sentence in every text"; fi
 # The read-aloud highlight on the 12 sentence colours, light and dark (headless Edge): the same opaque colour on every one,

@@ -1,5 +1,6 @@
 // PageColors.swift - Settings > Reading Page: the colours of new reading pages (the worker gets them as --colors,
 // the skill's reader_page.colors_css writes them into the page). Reading files made earlier keep theirs.
+// Palette: a named set of them (ÖNERİ-290; Original, the colours below, is locked; the app ships Pastel, High Contrast, Warm).
 import Foundation
 
 struct PageColors: Codable, Equatable {
@@ -41,6 +42,68 @@ struct PageColors: Codable, Equatable {
     guard !o.isEmpty, let data = try? JSONSerialization.data(withJSONObject: o, options: .sortedKeys) else { return "" }
     return String(decoding: data, as: UTF8.self)
   }
+}
+
+
+extension PageColors {
+  /// From the reading page's format (reader_page.color_defaults): "auto" fill, frame and text are the page's own
+  init(page o: [String: Any]) {
+    self.init()
+    if let l = o["light"] as? [String], l.count == 12 { light = l }
+    if let d = o["dark"] as? [String], d.count == 12 { dark = d }
+    if let x = o["off"] as? [Int], !x.isEmpty { off = x.sorted() }
+    if let f = o["fill"] as? String, f != "auto" { fill = f.count == 7 ? f + "ff" : f }
+    if let f = o["frame"] as? String, f != "auto" { frame = String(f.prefix(7)) }
+    if let w = o["width"] as? Int, (1...4).contains(w) { width = w }
+    if let st = o["style"] as? String, PageColors.styles.contains(st) { style = st }
+    if let t = o["text"] as? String, t != "auto" { text = String(t.prefix(7)) }
+    if let a = o["anim"] as? String, PageColors.animations.contains(a) { animation = a == "fade" ? nil : a }
+    else if let a = o["anim"] as? Bool, !a { animation = "none" }
+  }
+  /// Every key in the reading page's format (the palettes embedded in a reading file)
+  var page: [String: Any] {
+    let d = PageColors()
+    let a: Any = animMode == "fade" ? true as Any : animMode == "none" ? false as Any : animMode as Any
+    return ["light": light, "dark": dark, "off": (off ?? []).sorted(), "fill": fill == d.fill ? "auto" : fill,
+            "frame": frame == d.frame ? "auto" : frame, "width": width, "style": style, "text": text ?? "auto", "anim": a]
+  }
+}
+
+/// A colour palette (Settings > Reading Page, like the profiles of macOS Terminal): the 12 sentence and paragraph colours of the
+/// light and the dark themes with their on/off state, and the read-aloud highlight. Original (the colours above) is locked: a
+/// change to it goes into a copy. The palettes the app ships besides it are ordinary palettes: they can be changed and removed.
+struct Palette: Codable, Equatable, Identifiable {
+  var id: String
+  var name: String?               // nil: a palette shipped with the app, named in the interface language
+  var colors: PageColors
+  static let originalID = "original"
+  static let original = Palette(id: originalID, name: nil, colors: PageColors())
+  var locked: Bool { id == Palette.originalID }
+  var title: String {
+    if let n = name { return n }
+    switch id {
+    case "original": return L("Original")
+    case "pastel": return L("Pastel")
+    case "highContrast": return L("High Contrast")
+    case "warm": return L("Warm")
+    default: return id
+    }
+  }
+  /// The palettes shipped with the app, in the reading page's format. Each reaches text 7:1 on every colour and the frame
+  /// 4.5:1 on every colour and the page in every theme (scripts/palette_contrast.py; test_all checks it).
+  static let shippedJSON = """
+    [
+    {"id": "pastel", "light": ["#b0f4ee", "#f8e4d1", "#bbf5c9", "#fbe1e1", "#d1ebf8", "#f6e6c0", "#c7f4b0", "#fbe1eb", "#dce8fa", "#f9e4d7", "#dbf099", "#fadefa"], "dark": ["#283c3b", "#42372c", "#293d2e", "#4a3232", "#2c3a42", "#3e3729", "#2f3c28", "#4a323c", "#2f3947", "#44352d", "#363b27", "#483048"], "fill": "auto", "frame": "auto", "width": 2, "style": "solid", "text": "auto", "anim": true},
+    {"id": "highContrast", "light": ["#9be8f7", "#fdd4ac", "#b9e8b9", "#fdd0d8", "#d2dafd", "#f3db67", "#b6e7ce", "#f8cef8", "#bce0fa", "#fcd3c8", "#cde4a0", "#e5d5fa"], "dark": ["#0e3e47", "#542f0b", "#1c411c", "#711222", "#172c90", "#41380c", "#1b402d", "#611861", "#113b5a", "#662211", "#303d18", "#491d85"], "fill": "auto", "frame": "auto", "width": 3, "style": "solid", "text": "auto", "anim": true},
+    {"id": "warm", "light": ["#eadac9", "#f3d5d8", "#fbd5ba", "#eddc9a", "#efd9ce", "#f7da96", "#f8d5d1", "#efdabd", "#f3d6d1", "#e6deaa", "#fbd5c8", "#f7d3dc"], "dark": ["#443629", "#542d31", "#4f321e", "#40381b", "#48342b", "#43371a", "#592b26", "#433624", "#522f28", "#3d3921", "#552e20", "#582b36"], "fill": "auto", "frame": "auto", "width": 2, "style": "solid", "text": "auto", "anim": true}
+    ]
+    """
+  static let shipped: [Palette] = {
+    guard let a = try? JSONSerialization.jsonObject(with: Data(shippedJSON.utf8)) as? [[String: Any]] else { return [] }
+    return a.compactMap { o in (o["id"] as? String).map { Palette(id: $0, name: nil, colors: PageColors(page: o)) } }
+  }()
+  /// For the reading file: id, name and every colour key (reader_page.palettes_json)
+  var page: [String: Any] { var o = colors.page; o["id"] = id; o["name"] = title; return o }
 }
 
 /// Auto text on the highlight (the reading page does the same): the page's text colour when it reaches 7:1 on the fill laid

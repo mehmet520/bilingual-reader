@@ -252,14 +252,33 @@ let pr = Store()
 let colorsOK = noColors && pj.contains("\"#123456\"") && pj.contains("\"style\":\"dashed\"") && pj.contains("\"text\":\"#112233\"") && !pj.contains("dark") && !pj.contains("fill")
   && pr.pageColors.light[0] == "#123456" && pr.pageColors.text == "#112233"
   && autoHighlightText(fill: "#fff3b0ff", page: "#000000", text: "#d9d4c7") == "#000000" && autoHighlightText(fill: "#f4ce144d", page: "#000000", text: "#d9d4c7") == "#d9d4c7" && Color(hex: "#f4ce144d").hex(alpha: true) == "#f4ce144d"
-// three levels: My Defaults kept in the settings; one section taken from it leaves the other section as it is
-ks.pageColorsMine = PageColors().sentences(from: ks.pageColors); ks.showMarks = false; ks.save()
-let lv = Store(), mine = lv.pageColorsMine
-let levelsOK = mine?.light[0] == "#123456" && mine?.style == "solid" && !lv.showMarks
-  && ks.pageColors.follow(from: PageColors()).style == "solid" && ks.pageColors.follow(from: PageColors()).light[0] == "#123456"
-ks.pageColorsMine = nil; ks.showMarks = true
-let colors = colorsOK && levelsOK ? "colors" : "no-colors \(noColors) \(levelsOK) \(pj)"
-ks.pageColors = PageColors(); ks.save()
+// Palettes (ÖNERİ-290): a change to Original went into "Original copy" (selected), Original stays; the others go as --palettes;
+// + copies the selected palette right after it; − selects the next; a name another palette has is refused; the colours of
+// earlier versions (pageColors, pageColorsMine) become palettes, the one in use selected
+let copy = ks.selectedPalette
+let palOK1 = copy.title == "Original copy" && !copy.locked && Palette.original.colors == PageColors() && ks.allPalettes.first?.locked == true
+  && ks.palettes.map(\.id).starts(with: ["pastel", "highContrast", "warm"]) && pr.paletteID == copy.id
+let pp = pm.command()?.1 ?? [], pjs = pp.firstIndex(of: "--palettes").map { pp[$0 + 1] } ?? ""
+let palOK2 = pjs.contains("\"name\":\"Original copy\"") && pjs.contains("\"id\":\"pastel\"") && pjs.contains("\"name\":\"Pastel\"") && !pjs.contains("\"id\":\"original\"")
+ks.selectPalette("pastel"); let dup = ks.duplicatePalette("pastel")
+let palOK3 = dup?.title == "Pastel copy" && ks.palettes.firstIndex { $0.id == dup?.id } == 1 && ks.paletteID == dup?.id && ks.duplicatePalette("pastel")?.title == "Pastel copy 2"
+  && !ks.renamePalette(dup!.id, to: "Warm") && ks.renamePalette(dup!.id, to: "Mine") && ks.selectedPalette.title == "Pastel copy 2"
+ks.selectPalette(dup!.id); let di = ks.palettes.firstIndex { $0.id == dup!.id } ?? 0; ks.removePalette(dup!.id)
+let palOK4 = ks.paletteID == ks.palettes[di].id && !ks.palettes.contains { $0.id == dup!.id } && !ks.allPalettes.contains { $0.title == "Mine" }
+ks.showMarks = false; ks.save(); let marksKept = !Store().showMarks; ks.showMarks = true
+var praw = (try? JSONSerialization.jsonObject(with: Data(contentsOf: ks.url))) as? [String: Any] ?? [:]
+var pg = praw["general"] as? [String: Any] ?? [:]
+let oldMine = PageColors().sentences(from: ks.pageColors).follow(from: PageColors()), oldCur: PageColors = { var c = PageColors(); c.light[0] = "#654321"; c.style = "dotted"; return c }()
+pg.removeValue(forKey: "palettes"); pg.removeValue(forKey: "palette")
+pg["pageColorsMine"] = try? JSONSerialization.jsonObject(with: JSONEncoder().encode(oldMine)); pg["pageColors"] = try? JSONSerialization.jsonObject(with: JSONEncoder().encode(oldCur))
+praw["general"] = pg; try? JSONSerialization.data(withJSONObject: praw).write(to: ks.url)
+let mg = Store(); mg.save()
+let mgRaw = ((try? JSONSerialization.jsonObject(with: Data(contentsOf: mg.url))) as? [String: Any])?["general"] as? [String: Any] ?? [:]
+let palOK5 = mg.palettes.contains { $0.title == "My Default Colors" && $0.colors == oldMine } && mg.selectedPalette.title == "My Colors" && mg.pageColors == oldCur
+  && mgRaw["pageColors"] == nil && mgRaw["pageColorsMine"] == nil && (mgRaw["palettes"] as? [Any])?.count == 5
+let levelsOK = palOK1 && palOK2 && palOK3 && palOK4 && palOK5 && marksKept
+let colors = colorsOK && levelsOK ? "colors" : "no-colors \(noColors) \(palOK1) \(palOK2) \(palOK3) \(palOK4) \(palOK5) \(pj) \(mg.allPalettes.map(\.title))"
+ks.palettes = Palette.shipped; ks.paletteID = Palette.originalID; ks.save()
 // Audio languages: a saved choice with every language off does not silence a new job (chips on, no warning); source only
 // records its one language; a click is the user's choice and is kept, all off then shows the warning
 let am = Model(); am.kind = .text; am.typed = "Bugün hava çok güzel ve biz dışarıda kalıyoruz. Yarın yine geleceğiz."; am.analyse(); am.manualLang = "tr"

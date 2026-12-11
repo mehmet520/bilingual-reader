@@ -90,8 +90,8 @@ final class Store: ObservableObject {
   @Published var outputLayout = "file"               // Settings > General > Output: "file" (.html only) or "folder"
   @Published var hotkeyKey = "^~$t"                  // the key of "selected text in every app" (Carbon hotkey), Change…
   @Published var editIn = "app"                      // Edit Text…: "app" (the editor in Bilingual Reader) or "external" (.md app)
-  @Published var pageColors = PageColors()          // Settings > Reading Page: the colours of new reading pages
-  @Published var pageColorsMine: PageColors?        // Save as My Defaults (Restore My Defaults goes back to it)
+  @Published var palettes: [Palette] = []           // Settings > Reading Page: the colour palettes besides Original, in list order
+  @Published var paletteID = Palette.originalID      // the selected palette: its colours go into new reading pages
   @Published var showMarks = true                   // Settings > General: marks besides colours (✓ on chosen chips)
   @Published var recentFiles: [RecentFile] = []      // the last reading files made (the main window lists them)
   @Published var skippedComponents: [String] = []   // shown as "Skipped"; still asked again when a job needs one
@@ -160,11 +160,8 @@ final class Store: ObservableObject {
     hotkeyKey = (g["hotkeyKey"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "^~$t"
     editIn = g["editIn"] as? String == "external" ? "external" : "app"
     recentFiles = (g["recentFiles"] as? [[String: Any]] ?? []).compactMap(RecentFile.init)
-    pageColors = (g["pageColors"]).flatMap { try? JSONSerialization.data(withJSONObject: $0) }.flatMap { try? JSONDecoder().decode(PageColors.self, from: $0) } ?? PageColors()
-    pageColorsMine = (g["pageColorsMine"]).flatMap { try? JSONSerialization.data(withJSONObject: $0) }.flatMap { try? JSONDecoder().decode(PageColors.self, from: $0) }
+    loadPalettes(g)
     showMarks = g["showMarks"] as? Bool ?? true
-    if pageColors.light.count != 12 { pageColors.light = PageColors.defaultLight }
-    if pageColors.dark.count != 12 { pageColors.dark = PageColors.defaultDark }
     skippedComponents = g["skippedComponents"] as? [String] ?? []
     componentsShown = g["componentsShown"] as? Bool ?? false
     globalHotkey = g["globalHotkey"] as? Bool ?? false
@@ -188,8 +185,9 @@ final class Store: ObservableObject {
     g["recentFolders"] = recentFolders
     g["languages"] = languages; g["outputLayout"] = outputLayout; g["hotkeyKey"] = hotkeyKey; g["editIn"] = editIn
     g["recentFiles"] = recentFiles.map(\.dict)
-    g["pageColors"] = pageColors == PageColors() ? nil : (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(pageColors)))
-    g["pageColorsMine"] = pageColorsMine.flatMap { try? JSONSerialization.jsonObject(with: JSONEncoder().encode($0)) }
+    g["palettes"] = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(palettes))) ?? []
+    g["palette"] = paletteID
+    g.removeValue(forKey: "pageColors"); g.removeValue(forKey: "pageColorsMine")   // became palettes (loadPalettes)
     g["showMarks"] = showMarks
     g["skippedComponents"] = skippedComponents; g["componentsShown"] = componentsShown; g.removeValue(forKey: "useAsDefault"); g["globalHotkey"] = globalHotkey
     g["macVoices"] = macVoices; g["msVoices"] = msVoices; g.removeValue(forKey: "voices")
@@ -200,6 +198,88 @@ final class Store: ObservableObject {
     let tmp = url.deletingLastPathComponent().appendingPathComponent(".settings.\(getpid()).tmp")
     if (try? d.write(to: tmp)) != nil { _ = try? FileManager.default.replaceItemAt(url, withItemAt: tmp) }
     if !FileManager.default.fileExists(atPath: url.path) { try? FileManager.default.moveItem(at: tmp, to: url) }
+  }
+
+  // MARK: Colour palettes (Settings > Reading Page, ÖNERİ-290)
+
+  /// Original first (locked), then the others in list order
+  var allPalettes: [Palette] { [Palette.original] + palettes }
+  var selectedPalette: Palette { allPalettes.first { $0.id == paletteID } ?? .original }
+  /// The colours of new reading pages: the selected palette's. A change is saved in it at once; a change to Original goes into
+  /// a new copy ("Original copy"), which becomes the selected palette, and Original stays as it is.
+  var pageColors: PageColors {
+    get { selectedPalette.colors }
+    set {
+      guard newValue != selectedPalette.colors else { return }
+      if let i = palettes.firstIndex(where: { $0.id == paletteID }) { palettes[i].colors = newValue }
+      else { let c = Palette(id: UUID().uuidString, name: copyName(selectedPalette.title), colors: newValue); palettes.append(c); paletteID = c.id }
+      save()
+    }
+  }
+  /// The palettes for the reading file (--palettes): every palette besides Original, which every page has on its own
+  var palettesArgument: String {
+    guard !palettes.isEmpty, let d = try? JSONSerialization.data(withJSONObject: palettes.map(\.page), options: .sortedKeys) else { return "" }
+    return String(decoding: d, as: UTF8.self)
+  }
+  /// A name no other palette has: "Pastel copy", "Pastel copy 2" … (Finder)
+  func uniqueName(_ base: String, except id: String? = nil) -> String {
+    let used = Set(allPalettes.filter { $0.id != id }.map(\.title))
+    if !used.contains(base) { return base }
+    var n = 2; while used.contains("\(base) \(n)") { n += 1 }
+    return "\(base) \(n)"
+  }
+  /// The name of a copy: "Pastel copy"; a copy of "Pastel copy" is "Pastel copy 2" (Finder)
+  func copyName(_ name: String) -> String {
+    let suffix = LF("%@ copy", ""), base = name.replacingOccurrences(of: #" [0-9]+$"#, with: "", options: .regularExpression)
+    return uniqueName(base.hasSuffix(suffix) && base.count > suffix.count ? base : name + suffix)
+  }
+  func selectPalette(_ id: String) { guard allPalettes.contains(where: { $0.id == id }) else { return }; paletteID = id; save() }
+  /// + and Duplicate Palette: a copy of the palette right after it, selected
+  @discardableResult func duplicatePalette(_ id: String) -> Palette? {
+    guard let p = allPalettes.first(where: { $0.id == id }) else { return nil }
+    let c = Palette(id: UUID().uuidString, name: copyName(p.title), colors: p.colors)
+    palettes.insert(c, at: (palettes.firstIndex { $0.id == id }).map { $0 + 1 } ?? 0)
+    paletteID = c.id; save(); return c
+  }
+  /// − (after asking): the next palette in the list is selected when the removed one was
+  func removePalette(_ id: String) {
+    guard let i = palettes.firstIndex(where: { $0.id == id }) else { return }
+    palettes.remove(at: i)
+    if paletteID == id { paletteID = (palettes.indices.contains(i) ? palettes[i] : palettes.last ?? .original).id }
+    save()
+  }
+  /// Rename in place: false when the name is empty or another palette has it
+  func renamePalette(_ id: String, to name: String) -> Bool {
+    let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !n.isEmpty, let i = palettes.firstIndex(where: { $0.id == id }) else { return false }
+    if n == palettes[i].title { return true }
+    if allPalettes.contains(where: { $0.id != id && $0.title == n }) { return false }
+    palettes[i].name = n; save(); return true
+  }
+  /// The palettes of settings.json; the first time the shipped ones, and the colours of earlier versions become palettes:
+  /// Save as My Defaults ("pageColorsMine") and the colours in use ("pageColors", then selected)
+  private func loadPalettes(_ g: [String: Any]) {
+    let dec = { (v: Any?) -> PageColors? in
+      guard let v, let d = try? JSONSerialization.data(withJSONObject: v), var c = try? JSONDecoder().decode(PageColors.self, from: d) else { return nil }
+      if c.light.count != 12 { c.light = PageColors.defaultLight }
+      if c.dark.count != 12 { c.dark = PageColors.defaultDark }
+      return c
+    }
+    if let a = g["palettes"], let d = try? JSONSerialization.data(withJSONObject: a), let p = try? JSONDecoder().decode([Palette].self, from: d) {
+      palettes = p.filter { !$0.locked && $0.colors.light.count == 12 && $0.colors.dark.count == 12 }
+    } else {
+      palettes = Palette.shipped
+      var mineID: String?
+      if let mine = dec(g["pageColorsMine"]), mine != PageColors() {
+        let p = Palette(id: UUID().uuidString, name: uniqueName(L("My Default Colors")), colors: mine); palettes.append(p); mineID = p.id
+      }
+      if let cur = dec(g["pageColors"]), cur != PageColors() {
+        if let m = palettes.first(where: { $0.colors == cur }) { paletteID = m.id }
+        else { let p = Palette(id: UUID().uuidString, name: uniqueName(L("My Colors")), colors: cur); palettes.append(p); paletteID = p.id }
+      } else if mineID == nil { paletteID = Palette.originalID }
+    }
+    if let id = g["palette"] as? String, allPalettes.contains(where: { $0.id == id }) { paletteID = id }
+    if !allPalettes.contains(where: { $0.id == paletteID }) { paletteID = Palette.originalID }
   }
 
   /// A finished job's reading files go to the top of the recent list (10 at most, each file once)

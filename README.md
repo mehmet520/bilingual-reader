@@ -174,16 +174,17 @@ shortcut instead:
 
 ### Output
 
-- **Settings > Reading Page** sets the colours of new reading pages: the twelve sentence and paragraph colours used in turn
-  (light and dark, each changeable, drag to reorder, each with an on/off switch: an off colour keeps its place, shows
-  faded and is skipped; two stay on) and the highlight of the sentence being read aloud (fill, frame colour, width and
-  style). Each section has **Restore Original** (the built-in colours), **Save as My Defaults** and **Restore My Defaults**.
-  Reading files made earlier keep their colours; rebuilding one gives it the new ones. Inside a reading file the same
-  colours can be changed again (⚙ > **Appearance** > **Edit Colors…**: both palettes with their on/off switches, and the
-  read-aloud highlight under them), at once and kept for that file in the browser. Which colours a file shows: its own
-  change in the browser, else the colours it was built with from the app, else the browser's **Save as Default** (only for
-  files built without colours of their own), else the page's own. **Restore Original** goes back to the colours the file
-  was built with. The highlight is opaque: it looks the same on every sentence colour. Only the sentence being read fades in; its counterpart in the other language gets its frame at once (the other animations to choose from: `docs/highlight-animations.html`). A sentence over several lines gets
+- **Settings > Reading Page** holds the **color palettes**, like the profiles of macOS Terminal. A palette is the twelve
+  sentence and paragraph colours used in turn (light and dark, each changeable, drag to reorder, each with an on/off switch:
+  an off colour keeps its place, shows faded and is skipped; two stay on) and the highlight of the sentence being read aloud
+  (fill, opacity, frame colour, width and style, text colour, animation). The list has a radio button per palette, **+** (a
+  copy of the selected palette, "Pastel copy", its name ready to change), **−** (removes it after asking) and **⋯**
+  (**Duplicate Palette**, **Rename…**; the name is changed in its row). **Original**, the developer's colours, is locked: a
+  change to it goes into a new copy ("Original copy"), which is then selected. The app ships **Pastel**, **High Contrast**
+  and **Warm** besides it; they can be changed and removed. Every change is saved at once. New reading files and rebuilt
+  ones get the selected palette's colours (in the page: **File Colors**); the app's other palettes go into the file too.
+  Reading files made earlier keep their colours. Saved defaults of earlier versions became palettes ("My Default Colors",
+  "My Colors"). The highlight is opaque: it looks the same on every sentence colour. Only the sentence being read fades in; its counterpart in the other language gets its frame at once (the other animations to choose from: `docs/highlight-animations.html`). A sentence over several lines gets
   one outline, like a text selection; the frame lies in the sentence's own line spacing and in the space between two
   sentences, so it covers neither its own letters nor those of the lines above and below (measured at 1, 2 and 4 px). The
   text on it is **Auto** (dark on a light fill, light on a dark one, at least 7:1 where a colour reaches it) or a chosen colour.
@@ -213,14 +214,19 @@ shortcut instead:
 - "Mark as read" per text, and Save as PDF.
 
 - **⚙ Settings** (toolbar) has four tabs, the same as the app's Settings: **Languages** (main and second language, layout),
-  **Appearance** (theme, font System or Serif, text size with **Reset Text Size**, line spacing, Colors, Edit Colors…),
+  **Appearance** (theme, font System or Serif, text size with **Reset Text Size**, line spacing, Colors, Color Palettes, Edit Colors…),
   **Audio** (Read aloud, voice, continuous reading, pause, repeat, sleep timer) and **General** (view, Always show toolbar,
   Differentiate without color, Single-key shortcuts, Display language with Browser Language first, and at the end
   **Reset All Settings…**). The last tab opened comes back. Each tab says what its settings apply to (this file, every
   reading file in this browser, per language). The player's ⚙ (**Audio Settings**) opens the same panel on its Audio tab.
-- **Colors and the read-aloud highlight** belong to the file: **Set as Default** (the default for files made without their
-  own colours), **Reset to Default** (that default, else the standard colours), **Restore Original** only in a file made
-  with its own colours in the app. The highlight's **Animation**: Fade In (default), Pulse Once, Underline Sweep, Wipe,
+- **Color Palettes** (⚙ > **Appearance**): **File Colors** (the colours the file was made with in the app, locked, with the
+  app palette's name; only when they differ from Original), **Original** (locked) and this browser's palettes, with the same
+  + − ⋯ as in the app. **Edit Colors…** changes the selected palette; a change to File Colors or Original goes into a copy. The
+  browser's palettes are shared by every reading file in it (localStorage; Safari 27 and Edge share it between all local
+  files, measured); a browser without palettes takes the ones embedded in the file once. Each file remembers its palette; a
+  file without a choice opens with File Colors when it has them, else with the palette chosen last in this browser. A
+  browser's earlier **Set as Default** and a file's own colour change became palettes ("My Default Colors", "Colors of
+  “title”"). **Reset All Settings…** resets the choices, not the palettes. The highlight's **Animation**: Fade In (default), Pulse Once, Underline Sweep, Wipe,
   Glow or None; only the sentence read moves, nothing moves when the device asks for reduced motion.
 - **⋯ More** (toolbar) holds the commands: **Save as PDF…** (a small dialog: orientation, paper, range), **Translation
   Issues (n)**, Hide Empty Items, **Keyboard Shortcuts**, **How This Page Works** and **Clear Website Data…** (this file's
@@ -251,6 +257,7 @@ shortcut instead:
 | 11.12.2026 | English buttons, menu and list items in Title Case, labels in sentence case (Apple); Turkish in sentence case in the page and the app (ÖNERİ-270, 271) |
 | 11.12.2026 | Names from platform terms (Apple, Safari, Microsoft): Differentiate without color (Apple), Clear Website Data… (Safari), Display language with Browser Language (app: System Default), Always show toolbar, Translation Issues, When Text Ends (tr Metnin sonunda), Sleep timer (Uyku sayacı) |
 | 11.12.2026 | The display language changes in place: reloading a file that was moved since it was opened showed "File not found" |
+| 11.12.2026 | Color palettes instead of Set as Default / Reset to Default / Restore Original, in the app and the page (ÖNERİ-290; Terminal profiles, Apple's Colors panel names): Original locked, a change to it goes into a copy, + copies the selected palette, Pastel / High Contrast / Warm shipped (text ≥ 7:1, frame ≥ 4.5:1 in every theme: `scripts/palette_contrast.py`) |
 | 11.12.2026 | Settings research (docs/page-review/I-settings-research.md, ÖNERİ-280…289): ⚙ Settings and ⋯ More in the toolbar, the player's ⚙ is Audio Settings; one Reset All Settings…, Reset Text Size; Set as Default / Reset to Default only for the file's colours, Restore Original only with the app's own colours; commands in ⋯ More, Translation Issues in the side panel; resets in place; touch screens look like the app with a 44 px hit area |
 
 ---
@@ -393,6 +400,7 @@ The runner has Chrome and Edge already. The first run downloads Python for the a
 | `downloads.json` | the publisher's link of the optional Arabic font (Components > Get font…) |
 | `make_licenses.py`, `THIRD_PARTY_LICENSES`, `LICENSE` | the licenses: third-party texts and this project's own |
 | `test_all.sh`, `tests/`, `make_samples.sh`, `single_lang_test.mjs` | the test suite and its samples |
+| `scripts/palette_contrast.py` | contrast of colour palettes in every theme of the reading page (the shipped ones are checked by `test_all.sh`) |
 | inside the app: `bilingual-reader/scripts` | the reading-page builder (HTML, CSS, JavaScript), the Amiri font and recorded audio |
 
 ---

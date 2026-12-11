@@ -644,6 +644,21 @@ header #moremenu button{display:flex;align-items:center;gap:8px;width:100%;min-h
 header #moremenu button:hover,header #moremenu button:focus-visible{background:var(--line)}header #moremenu button[hidden]{display:none}#moremenu .msep{height:1px;margin:4px 6px;background:var(--line)}
 #pdf{width:min(300px,calc(100vw - 16px));padding:0 12px 12px}#pdf>.phd{margin:0!important;padding:8px 0!important;background:transparent!important;position:static}#pdf .phd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0}#pdf .phd h2{font-size:15px;margin:0}
 #pdf .menu{position:static;box-shadow:none;border:0;padding:0;margin:0;min-width:0;background:transparent;font-size:13px}
+/* Color palettes (ÖNERİ-290): radio rows in a box (name, a lock on the locked ones, the first colours), + − ⋯ under it */
+#palgrp{display:flex;flex-direction:column;gap:6px}#palgrp .pgt{font-weight:600}
+#palList{display:flex;flex-direction:column;border:1px solid var(--outline);border-radius:8px;overflow:hidden;background:var(--bg)}
+#palList .prow{display:flex;align-items:center;gap:8px;min-height:28px;padding:2px 10px;cursor:pointer;border-top:1px solid var(--line);color:var(--fg)}#palList .prow:first-child{border-top:0}
+#palList .prow[aria-checked="true"]{background:var(--side);font-weight:600}#palList .prow:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#palList .prd{flex:none;width:14px;height:14px;border:1.5px solid var(--outline);border-radius:50%;box-sizing:border-box}#palList .prow[aria-checked="true"] .prd{border-color:var(--accent);background:radial-gradient(circle,var(--accent) 3px,transparent 3.5px)}
+#palList .pnm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#palList .psub{flex:none;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:400;color:var(--muted)}
+#palList .plk{flex:none;display:inline-flex;color:var(--muted)}#palList .plk .ic{width:14px;height:14px}
+#palList .psw{flex:none;display:flex;gap:2px}#palList .psw i{width:9px;height:14px;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line)}
+#palList .pren{flex:1 1 auto;min-width:0;font:inherit;font-size:13px;padding:1px 4px;border:1px solid var(--accent);border-radius:4px;background:var(--bg);color:var(--fg)}
+#tools .palbar{display:flex;gap:4px;align-items:center;position:relative}#tools .palbar>button{min-width:28px;padding:2px 6px!important}#tools .palbar>button:disabled{opacity:.45;cursor:default}
+#palMenu{position:absolute;left:0;top:calc(100% + 4px);z-index:9;display:flex;flex-direction:column;min-width:200px;padding:6px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+#palMenu[hidden]{display:none}#tools #palMenu button{display:flex;width:100%;min-height:28px;padding:4px 10px!important;border:0!important;border-radius:6px;background:none!important;box-shadow:none!important;color:var(--fg);font:inherit;font-size:13px;text-align:left;white-space:nowrap}
+#tools #palMenu button:hover,#tools #palMenu button:focus-visible{background:var(--line)!important}#tools #palMenu button:disabled{color:var(--muted);cursor:default}
+@media (pointer:coarse){#palList .prow{min-height:44px}#tools .palbar{gap:16px}#palList .pren{font-size:16px}#tools #palMenu button{min-height:44px;font-size:15px}}
 /* side panel views (ÖNERİ-288): Translation Issues, Keyboard Shortcuts, How This Page Works in the contents' place */
 nav .sv{padding:8px 2px 24px;font-size:13px;line-height:1.4}nav .sv[hidden],nav ol[hidden]{display:none}nav .sv .lv{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 nav .sv button{min-height:24px;padding:3px 10px;border:1px solid var(--outline);border-radius:8px;background:var(--side);color:var(--fg);font:inherit;font-size:13px;cursor:pointer}nav .sv button:disabled{color:var(--muted);cursor:default}
@@ -752,10 +767,47 @@ let lay=store.get('lay')||'sbs',col=store.get('col')??'p';
 const effLay=()=>lay==='sbs'&&!wide()?'p':lay;
 // Colours that are off (ÖNERİ-273: the 12 colours each have an on/off switch; an off colour stays in its place and is skipped):
 // the n-th paragraph or sentence gets the n-th colour that is on. data-cn keeps the number, data-c the colour; cRecolor after a change.
-// The state comes from the colours the file was built with (#colorDefaults "off") and this file's change (FK colors), read here
-// before the colour code below runs.
-function cOff(){try{const c=JSON.parse(localStorage.getItem(FK('colors'))||'null');if(c&&Array.isArray(c.off))return c.off;}catch(e){}
- try{const d=JSON.parse(document.getElementById('colorDefaults').textContent);if(Array.isArray(d.off))return d.off;}catch(e){}return [];}
+// The state comes from the selected palette (below), read here before the colour code runs.
+// Color palettes (ÖNERİ-290, like the profiles of macOS Terminal): a palette is the 12 sentence and paragraph colours of the light
+// and the dark themes (with their on/off state) and the read-aloud highlight. The list: File Colors (the colours the file was built
+// with in the app; locked; only when they differ from Original), Original (the page's own colours; locked) and this browser's
+// palettes (localStorage "palettes", shared by every reading file). A browser without palettes takes the file's embedded ones
+// (#palettes: the app's palettes) once. Each file remembers its palette (FK palette); a file without a choice opens with File
+// Colors when it has them (ÖNERİ-246), else with the palette chosen last in this browser ("lastPalette"). A change to a locked
+// palette goes into a copy. Older data become palettes once: the browser's Set as Default (myColors) and this file's change (FK colors).
+const PK=['light','dark','off','fill','frame','width','style','text','anim'];
+const pjs=id=>{try{return JSON.parse(document.getElementById(id).textContent)}catch(e){return null}},jg=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
+const CD=pjs('colorDefaults'),CF=pjs('colorFactory')||CD;
+const pvals=o=>{const r={};PK.forEach(k=>{if(o&&o[k]!==undefined)r[k]=Array.isArray(o[k])?[...o[k]]:o[k];});return r;};
+// o over base: the 12 light and dark colours position by position (an older value may hold fewer), the other keys whole
+const pmerge=(base,o)=>{const r=Object.assign(pvals(base),pvals(o));['light','dark'].forEach(k=>{const a=[...(base[k]||[])];(Array.isArray(o&&o[k])?o[k]:[]).slice(0,12).forEach((c,i)=>{if(typeof c==='string'&&/^#[0-9a-fA-F]{6}$/.test(c))a[i]=c;});r[k]=a;});return r;};
+const psame=(a,b)=>PK.every(k=>JSON.stringify(a&&a[k]!==undefined?a[k]:null)===JSON.stringify(b&&b[k]!==undefined?b[k]:null));
+const OWN=!!CD&&!!CF&&!psame(CD,CF);
+const palNewId=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const palOk=x=>!!x&&typeof x.id==='string'&&!!x.id&&x.id!=='file'&&x.id!=='original'&&typeof x.name==='string'&&Array.isArray(x.light)&&x.light.length===12&&Array.isArray(x.dark)&&x.dark.length===12;
+function palRead(){const p=jg('palettes');return Array.isArray(p)?p.filter(palOk):null;}
+let PALS=[];
+function palWrite(){store.set('palettes',JSON.stringify(PALS));}
+function palAll(){const r=[];if(OWN)r.push(Object.assign({id:'file',name:T('File Colors'),locked:true},pvals(CD)));
+ if(CF)r.push(Object.assign({id:'original',name:T('Original'),locked:true},pvals(CF)));return r.concat(PALS);}
+const palById=id=>palAll().find(p=>p.id===id)||null;
+// a name no other palette has: "Pastel copy", "Pastel copy 2" … (Finder); a copy of "Pastel copy" is "Pastel copy 2" too
+function palUniq(n,skip){const used=new Set(palAll().filter(p=>p.id!==skip).map(p=>p.name));if(!used.has(n))return n;let k=2;while(used.has(n+' '+k))k++;return n+' '+k;}
+function palCopyName(n){const suf=T('{n} copy',{n:''}),b=n.replace(/ [0-9]+$/,'');return palUniq(b.endsWith(suf)&&b.length>suf.length?b:n+suf);}
+function palSel(){const s=store.get(FK('palette'));if(s&&palById(s))return s;if(OWN)return 'file';const l=store.get('lastPalette');return l&&l!=='file'&&palById(l)?l:'original';}
+const eff=()=>Object.assign(pvals(CF),pvals(palById(palSel())));
+// the app palette the file's colours come from (its name under File Colors)
+function palSrc(){const e=(pjs('palettes')||[]).find(p=>p&&Array.isArray(p.light)&&psame(Object.assign(pvals(CF),pvals(p)),CD));return e&&e.name?String(e.name):'';}
+function palInit(){if(!CD)return;let p=palRead();const emb=(pjs('palettes')||[]).filter(x=>x&&Array.isArray(x.light)).map(x=>Object.assign({id:String(x.id||palNewId()),name:String(x.name||'')},pmerge(CF,x))).filter(palOk);
+ if((p===null||(!p.length&&!store.get('palettesIn')))&&emb.length){p=emb;store.set('palettesIn','1');}
+ PALS=p||[];let ch=false;
+ const add=(v,name)=>{let x=PALS.find(y=>psame(y,v));if(!x){x=Object.assign({id:palNewId(),name:palUniq(name)},v);PALS.push(x);}ch=true;return x;};
+ const my=jg('myColors');if(my&&typeof my==='object'&&Object.keys(my).length){const x=add(pmerge(CF,my),T('My Default Colors'));if(!store.get('lastPalette'))store.set('lastPalette',x.id);}
+ const fc=jg(FK('colors'));if(fc&&typeof fc==='object'&&Object.keys(fc).length){const t=(document.querySelector('header strong')||{}).textContent||document.title;
+  const x=add(pmerge(CD,fc),T('Colors of “{t}”',{t:t.trim().slice(0,40)}));if(!store.get(FK('palette')))store.set(FK('palette'),x.id);}
+ if(ch||store.get('palettes')===null&&PALS.length)palWrite();try{localStorage.removeItem('myColors');localStorage.removeItem(FK('colors'));}catch(e){}}
+palInit();
+function cOff(){const o=CD?eff().off:null;return Array.isArray(o)?o:[];}
 let CON=null;const cOn=()=>CON||(CON=(o=>{const r=[...Array(12).keys()].filter(i=>!o.includes(i));return r.length>=2?r:[...Array(12).keys()];})(cOff()));
 function cSet(e,n){e.dataset.cn=n;const o=cOn();e.dataset.c=o[((n%o.length)+o.length)%o.length];}
 function cRecolor(){CON=null;document.querySelectorAll('[data-cn]').forEach(e=>{const o=cOn(),n=+e.dataset.cn;e.dataset.c=o[n%o.length];});}
@@ -1911,23 +1963,14 @@ else ['viewrow','pdfwhatrow'].forEach(id=>byId(id).classList.add('hidden'));
 if(!location.hash){try{const p=JSON.parse(store.get(FK('pos'))||'null');const a=p&&document.getElementById(p.a);
  if(a&&!(SP.on&&a!==SP.cur)){const t=(p.p!==null&&a.querySelector('.v.on [data-p="'+p.p+'"]'))||a;const hb=document.querySelector('header').getBoundingClientRect().bottom;
   scrollBy(0,t.getBoundingClientRect().top-(hb+(innerHeight-hb)/3));}}catch(e){}}
-// Colours of this file: ⚙ Settings > Appearance > Edit Colors… (sentence colours of the light and dark themes, each on or off,
-// and the highlight of the sentence being read). Precedence (ÖNERİ-246): this file's own change (FK colors) > the colours the
-// file was built with (Settings > Reading Page of the app: #colorDefaults differs from #colorFactory) > the browser's
-// "Save as Default" (myColors; only for a file built without its own colours) > the page's factory colours.
-// Restore Original goes back to the colours the file was built with; Restore Default to the saved default. A group (palette,
-// highlight) counts as built-in on its own. fill / frame "auto": the theme's own highlight (--spfa, --hlmark).
-const CD=(()=>{try{return JSON.parse(byId('colorDefaults').textContent)}catch(e){return null}})(),
- CF=(()=>{try{return JSON.parse(byId('colorFactory').textContent)}catch(e){return CD}})();
-const jget=k=>{try{return JSON.parse(store.get(k)||'null')}catch(e){return null}};
-const DKT=['dark','calm','paper','focus','quiet','night'],PALK=['light','dark','off'],HIK=['fill','frame','width','style','text','anim'];
-const pick=(o,ks)=>{const r={};ks.forEach(k=>{if(o&&o[k]!==undefined)r[k]=Array.isArray(o[k])?[...o[k]]:o[k];});return r;};
-const sameKs=(a,b,ks)=>ks.every(k=>JSON.stringify(a&&a[k]!==undefined?a[k]:null)===JSON.stringify(b&&b[k]!==undefined?b[k]:null));
-const EMB={pal:!!CD&&!sameKs(CD,CF,PALK),hi:!!CD&&!sameKs(CD,CF,HIK)};
-let MY=jget('myColors')||{},CU=jget(FK('colors'))||Object.assign({},EMB.pal?{}:pick(MY,PALK),EMB.hi?{}:pick(MY,HIK));
-const eff=()=>Object.assign({},CD,CU);
+// Colours of this file: ⚙ Settings > Appearance: the palette list (radio rows; + copies the selected palette, − removes it after
+// asking, ⋯ Duplicate Palette and Rename…) and Edit Colors… (the selected palette's sentence colours of the light and dark themes,
+// each on or off, and the highlight of the sentence being read). Changes are saved at once (Apple HIG: no Save button); a change
+// to File Colors or Original goes into a copy, which becomes this file's palette. fill / frame "auto": the theme's own highlight.
+const jget=jg;
+const DKT=['dark','calm','paper','focus','quiet','night'];
 function colCss(c){const pal=a=>a.map((x,i)=>'--c'+i+':'+x).join(';'),ds=':root:is('+DKT.map(t=>'[data-theme="'+t+'"]').join(',')+')';
- let v=pal(c.light)+';--spw:'+c.width+'px;--sps:'+c.style;if(c.fill!=='auto')v+=';--spf:'+c.fill+';--spf2:color-mix(in srgb,'+c.fill+' 55%,transparent)';if(c.frame!=='auto')v+=';--spb:'+c.frame;
+ let v=pal(c.light)+';--spw:'+c.width+'px;--sps:'+c.style;v+=c.fill!=='auto'?';--spf:'+c.fill+';--spf2:color-mix(in srgb,'+c.fill+' 55%,transparent)':';--spf:initial;--spf2:initial';v+=c.frame!=='auto'?';--spb:'+c.frame:';--spb:initial';
  return ':root{'+v+'}@media (prefers-color-scheme:dark){:root:not([data-theme]){'+pal(c.dark)+'}}'+ds+'{'+pal(c.dark)+'}';}
 // Text on the highlight: a chosen colour, or Auto: the theme's text colour when it reaches 7:1 on the fill (laid over the page
 // background), else black or white, whichever is higher. Computed again on every theme and colour change.
@@ -1943,11 +1986,19 @@ function autoText(fill,k){const bg=cssRgb(cv('--bg')),fg=cssRgb(cv('--fg')),f=he
 function animMode(v){return v===false?'none':['pulse','sweep','wipe','glow','none','fade'].includes(v)?v:'fade';}
 function spText(){if(!CD)return;const c=eff(),r=root.style;const am=animMode(c.anim);['fade','pulse','sweep','wipe','glow','none'].forEach(k=>document.body.classList.toggle('hla-'+k,k===am));
  if(c.text&&c.text!=='auto'){r.setProperty('--spt',c.text);r.setProperty('--spt2',c.text);}else{const f=fillHex(c);r.setProperty('--spt',autoText(f,1));r.setProperty('--spt2',autoText(f,0.55));}}
-function colApply(){let s=byId('userColors');if(!s){s=document.createElement('style');s.id='userColors';document.head.appendChild(s);}s.textContent=CD&&Object.keys(CU).length?colCss(eff()):'';spText();}
-function colSave(){if(Object.keys(CU).length)store.set(FK('colors'),JSON.stringify(CU));else try{localStorage.removeItem(FK('colors'))}catch(e){}colApply();cRecolor();if(hlBox.length)hlDraw();lvShow();}
+// the file's own colours are in the page's CSS (#reader-colors); any other palette is written over them
+function colApply(){let s=byId('userColors');if(!s){s=document.createElement('style');s.id='userColors';document.head.appendChild(s);}const id=palSel();
+ s.textContent=CD&&id!=='file'&&(OWN||id!=='original')?colCss(eff()):'';spText();}
+function palApply(){colApply();cRecolor();if(hlBox.length)hlDraw();palShow();hiShow();palList();}
+function palSelect(id){if(!palById(id))return;store.set(FK('palette'),id);if(id!=='file')store.set('lastPalette',id);palApply();}
+// a change goes into the selected palette (every file using it); File Colors and Original stay: the change goes into a copy first
+function palEdit(f,redraw){let p=palById(palSel());if(!p)return;
+ if(p.locked){const x=Object.assign({id:palNewId(),name:palCopyName(p.name)},pvals(CF),pvals(p));PALS.push(x);store.set(FK('palette'),x.id);store.set('lastPalette',x.id);
+  note(T('{a} stays as it is: the change went into “{b}”.',{a:p.name,b:x.name}));p=x;}
+ f(p);palWrite();colApply();cRecolor();if(hlBox.length)hlDraw();palList();if(redraw)palShow();}
 const isDark=()=>getComputedStyle(root).colorScheme.includes('dark'),sws=byId('sws');let palK=null;
-function palMove(k,a,b,focus){const q=[...eff()[k]];if(b<0||b>=q.length||a===b)return;const x=q.splice(a,1)[0];q.splice(b,0,x);CU[k]=q;colSave();palShow();if(focus)sws.children[b].querySelector('input').focus();}
-// the palette shown: the light or the dark one (switch); at first the one of the theme shown
+function palMove(k,a,b,focus){const q=[...eff()[k]];if(b<0||b>=q.length||a===b)return;const x=q.splice(a,1)[0];q.splice(b,0,x);palEdit(v=>{v[k]=q;},true);if(focus)sws.children[b].querySelector('input').focus();}
+// the colours shown: the light or the dark ones (switch); at first the ones of the theme shown
 function palShow(){if(!sws||!CD)return;const k=palK||(isDark()?'dark':'light');
  byId('palmode').querySelectorAll('button').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.k===k)));sws.textContent='';
  eff()[k].forEach((x,i)=>{const s=document.createElement('span');s.className='sw';s.draggable=true;const b=document.createElement('b');b.textContent=i+1;
@@ -1956,8 +2007,8 @@ function palShow(){if(!sws||!CD)return;const k=palK||(isDark()?'dark':'light');
   const off=(eff().off||[]).includes(i),t=document.createElement('button');t.type='button';t.className='swon';t.setAttribute('role','switch');t.setAttribute('aria-checked',String(!off));
   t.setAttribute('aria-label',T('Color {n}',{n:i+1}));t.textContent=T(off?'Off':'On');s.classList.toggle('off',off);s.append(b,inp,t);
   t.addEventListener('click',()=>{const o=[...(eff().off||[])];if(off)o.splice(o.indexOf(i),1);else{if(12-o.length<=2){note(T('At least two colors stay on: neighbouring paragraphs need two colors to be told apart.'));return;}o.push(i);o.sort((a,b)=>a-b);}
-   CU.off=o;colSave();palShow();sws.children[i].querySelector('.swon').focus();});
-  inp.addEventListener('input',()=>{const q=[...eff()[k]];q[i]=inp.value;CU[k]=q;colSave();});
+   palEdit(v=>{v.off=o;},true);sws.children[i].querySelector('.swon').focus();});
+  inp.addEventListener('input',()=>{const q=[...eff()[k]];q[i]=inp.value;palEdit(v=>{v[k]=q;});});
   inp.addEventListener('keydown',e=>{if(e.altKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();palMove(k,i,i+(e.key==='ArrowLeft'?-1:1),true);}});
   s.addEventListener('dragstart',e=>e.dataTransfer.setData('text/plain',String(i)));
   s.addEventListener('dragover',e=>{e.preventDefault();s.classList.add('drop');});s.addEventListener('dragleave',()=>s.classList.remove('drop'));
@@ -1966,20 +2017,51 @@ function palShow(){if(!sws||!CD)return;const k=palK||(isDark()?'dark':'light');
 function hiShow(){if(!CD||!byId('hiFill'))return;const c=eff(),f=fillHex(c);byId('hiFill').value=f.slice(0,7);byId('hiOp').value=Math.round(parseInt(f.slice(7,9)||'ff',16)/2.55);
  byId('hiFrame').value=c.frame==='auto'?hex2(cssRgb(cv('--hlmark')||cv('--hl'))):c.frame;byId('hiW').value=String(c.width);byId('hiS').value=c.style;
  byId('hiAn').value=animMode(c.anim);byId('hiT').value=c.text&&c.text!=='auto'?'custom':'auto';byId('hiTc').value=c.text&&c.text!=='auto'?c.text:'#000000';byId('hiTc').hidden=byId('hiT').value==='auto';}
-const hiOn={hiFill:()=>{CU.fill=byId('hiFill').value+Math.round(byId('hiOp').value*2.55).toString(16).padStart(2,'0');},hiOp:()=>hiOn.hiFill(),hiFrame:()=>{CU.frame=byId('hiFrame').value;},
- hiW:()=>{CU.width=+byId('hiW').value;},hiS:()=>{CU.style=byId('hiS').value;},hiT:()=>{CU.text=byId('hiT').value==='auto'?'auto':byId('hiTc').value;},hiAn:()=>{const v=byId('hiAn').value;CU.anim=v==='fade'?true:v==='none'?false:v;},hiTc:()=>{CU.text=byId('hiTc').value;}};
-// the three levels for a group of keys (PALK: the sentence colours, HIK: the highlight)
-function lvFactory(ks){ks.forEach(k=>delete CU[k]);colSave();note(T('Back to the colors this file was made with'));}
-function lvSave(ks){MY=Object.assign(MY,pick(eff(),ks));store.set('myColors',JSON.stringify(MY));lvShow();note(T('Saved as default in this browser. It applies to reading files made without their own colors; files made with colors from the app keep theirs.'));}
-function lvMine(ks){const own=ks===PALK?EMB.pal:EMB.hi;ks.forEach(k=>{if(k in MY)CU[k]=Array.isArray(MY[k])?[...MY[k]]:MY[k];else if(own&&CF&&CF[k]!==undefined)CU[k]=Array.isArray(CF[k])?[...CF[k]]:CF[k];else delete CU[k];});colSave();}
-function lvShow(){if(!byId('palfac'))return;byId('palfac').hidden=!EMB.pal;byId('hiFac').hidden=!EMB.hi;}
-if(CD){colApply();palShow();hiShow();lvShow();
- Object.keys(hiOn).forEach(id=>byId(id).addEventListener(['hiW','hiS','hiT','hiAn'].includes(id)?'change':'input',()=>{hiOn[id]();byId('hiTc').hidden=byId('hiT').value==='auto';colSave();}));
+const hiOn={hiFill:v=>{v.fill=byId('hiFill').value+Math.round(byId('hiOp').value*2.55).toString(16).padStart(2,'0');},hiOp:v=>hiOn.hiFill(v),hiFrame:v=>{v.frame=byId('hiFrame').value;},
+ hiW:v=>{v.width=+byId('hiW').value;},hiS:v=>{v.style=byId('hiS').value;},hiT:v=>{v.text=byId('hiT').value==='auto'?'auto':byId('hiTc').value;},hiAn:v=>{const x=byId('hiAn').value;v.anim=x==='fade'?true:x==='none'?false:x;},hiTc:v=>{v.text=byId('hiTc').value;}};
+// the list: one radio row per palette (name, a lock on File Colors and Original, the first colours of the theme shown)
+function palList(){const L=byId('palList');if(!L||!CD)return;const had=L.contains(document.activeElement)&&!document.activeElement.matches('input'),sel=palSel(),k=isDark()?'dark':'light';L.textContent='';
+ palAll().forEach(p=>{const r=document.createElement('div');r.className='prow';r.setAttribute('role','radio');r.setAttribute('aria-checked',String(p.id===sel));r.tabIndex=p.id===sel?0:-1;r.dataset.id=p.id;
+  const d=document.createElement('span');d.className='prd';d.setAttribute('aria-hidden','true');const nm=document.createElement('span');nm.className='pnm';nm.textContent=p.name;r.append(d,nm);
+  const src=p.id==='file'?palSrc():'';if(src){const x=document.createElement('span');x.className='psub';x.textContent=src;r.append(x);}
+  if(p.locked){const l=document.createElement('span');l.className='plk';l.innerHTML='<svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg>';r.append(l);r.title=T('Locked: a change goes into a copy');}
+  r.setAttribute('aria-label',p.name+(src?' ('+src+')':'')+(p.locked?', '+T('Locked'):''));
+  const sw=document.createElement('span');sw.className='psw';sw.setAttribute('aria-hidden','true');
+  (p[k]||[]).filter((c,i)=>!(p.off||[]).includes(i)).slice(0,6).forEach(c=>{const b=document.createElement('i');b.style.background=c;sw.append(b);});r.append(sw);L.append(r);});
+ const lk=palById(sel).locked;byId('palDel').disabled=lk;byId('palRen').disabled=lk;
+ if(had){const c=L.querySelector('[aria-checked="true"]');if(c)c.focus();}}
+// Rename in place (Finder): Return keeps the name, Esc goes back; a name another palette has is refused
+function palRename(){const id=palSel(),p=palById(id);if(!p||p.locked)return;const r=byId('palList').querySelector('.prow[aria-checked="true"]');if(!r)return;
+ const nm=r.querySelector('.pnm'),inp=document.createElement('input');inp.type='text';inp.className='pren';inp.value=p.name;inp.maxLength=60;inp.setAttribute('aria-label',T('Palette name'));nm.replaceWith(inp);inp.focus();inp.select();
+ let done=false;const end=(ok,stay)=>{if(done)return;const v=inp.value.trim();
+  if(ok&&v&&v!==p.name){if(palAll().some(x=>x.id!==id&&x.name===v)){note(T('A color palette with that name already exists.'));if(stay){inp.focus();inp.select();return;}}else{p.name=v;palWrite();}}
+  done=true;palList();const c=byId('palList').querySelector('[aria-checked="true"]');if(c)c.focus();};
+ inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();end(true,true);}else if(e.key==='Escape'){e.preventDefault();end(false);}});
+ inp.addEventListener('blur',()=>end(true,false));['click','pointerdown'].forEach(t=>inp.addEventListener(t,e=>e.stopPropagation()));}
+// + and Duplicate Palette: a copy of the selected palette right after it, selected, its name ready to change
+function palDup(){const p=palById(palSel());if(!p)return;const x=Object.assign({id:palNewId(),name:palCopyName(p.name)},pvals(CF),pvals(p));
+ const i=PALS.findIndex(y=>y.id===p.id);PALS.splice(i<0?0:i+1,0,x);palWrite();palSelect(x.id);palRename();}
+// − asks first (Apple's Colors panel); the next palette in the list is selected
+function palRemove(){const id=palSel(),p=palById(id);if(!p||p.locked)return;
+ if(!confirm(T('Remove color palette “{n}”?',{n:p.name})+' '+T('Removing a color palette is permanent.')))return;
+ const i=palAll().findIndex(x=>x.id===id);PALS=PALS.filter(x=>x.id!==id);palWrite();const rest=palAll();palSelect(rest[Math.min(i,rest.length-1)].id);
+ const c=byId('palList').querySelector('[aria-checked="true"]');if(c)c.focus();}
+if(CD){const pm=byId('palMenu'),pb=byId('palMore');
+ const menu=o=>{pm.hidden=!o;pb.setAttribute('aria-expanded',String(o));if(o)(pm.querySelector('button:not(:disabled)')||pm).focus();};
+ colApply();palShow();hiShow();palList();
+ Object.keys(hiOn).forEach(id=>byId(id).addEventListener(['hiW','hiS','hiT','hiAn'].includes(id)?'change':'input',()=>{byId('hiTc').hidden=byId('hiT').value==='auto';palEdit(hiOn[id]);}));
  byId('palmode').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{palK=b.dataset.k;palShow();}));
- [['palfac',lvFactory,PALK],['palsave',lvSave,PALK],['palmine',lvMine,PALK],['hiFac',lvFactory,HIK],['hiSave',lvSave,HIK],['hiMine',lvMine,HIK]]
-  .forEach(([id,f,ks])=>byId(id).addEventListener('click',()=>{f(ks);palShow();hiShow();}));
- RESET.push(()=>{MY=jget('myColors')||{};CU=jget(FK('colors'))||Object.assign({},EMB.pal?{}:pick(MY,PALK),EMB.hi?{}:pick(MY,HIK));colApply();cRecolor();if(hlBox.length)hlDraw();palShow();hiShow();lvShow();});
- byId('themebox').addEventListener('click',()=>setTimeout(()=>{palShow();spText();hiShow();},0));matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{palShow();spText();hiShow();});}
+ byId('palList').addEventListener('click',e=>{const r=e.target.closest('.prow');if(r&&!e.target.closest('input')&&r.dataset.id!==palSel())palSelect(r.dataset.id);});
+ byId('palList').addEventListener('keydown',e=>{const r=e.target.closest('.prow');if(!r)return;if(e.key===' '){e.preventDefault();palSelect(r.dataset.id);}else if(e.key==='Enter'){e.preventDefault();palRename();}});
+ byId('palAdd').addEventListener('click',palDup);byId('palDel').addEventListener('click',palRemove);
+ pb.addEventListener('click',()=>menu(pm.hidden));byId('palDup').addEventListener('click',()=>{menu(false);palDup();});byId('palRen').addEventListener('click',()=>{menu(false);palRename();});
+ pm.addEventListener('keydown',e=>{const it=[...pm.querySelectorAll('button:not(:disabled)')],i=it.indexOf(document.activeElement);
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();(it[(i+(e.key==='ArrowDown'?1:-1)+it.length)%it.length]||pm).focus();}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();menu(false);pb.focus();}else if(e.key==='Tab')menu(false);});
+ document.addEventListener('click',e=>{if(!pm.hidden&&!e.composedPath().some(n=>n===pm||n===pb))menu(false);});
+ // another tab of this browser changed the palettes: read them again
+ addEventListener('storage',e=>{if(e.key==='palettes'||e.key===null){PALS=palRead()||[];palApply();}});
+ RELANG.push(palList);RESET.push(()=>{PALS=palRead()||[];palApply();});
+ byId('themebox').addEventListener('click',()=>setTimeout(()=>{palShow();spText();hiShow();palList();},0));matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{palShow();spText();hiShow();palList();});}
 // Marks besides colours (one switch, on by default; this browser): on/off on switches, item types in the contents,
 // the matching sentence of the other language framed when a sentence is clicked with Colours on
 {const mk=byId('marks'),on=()=>store.get('marks')!=='0',set=()=>{document.body.classList.toggle('marks',on());if(mk)mk.checked=on();};
@@ -2020,10 +2102,10 @@ addEventListener('resize',()=>requestAnimationFrame(laySync));
 function navMarks(){document.querySelectorAll('nav a').forEach(a=>{a.classList.contains('cur')?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current');
  const r=a.classList.contains('read'),s=a.querySelector(':scope>.rd');if(r&&!s){const k=document.createElement('span');k.className='rd';k.innerHTML='<span aria-hidden="true">✓</span><span class="sr">'+T('Read')+'</span>';a.append(k);}else if(!r&&s)s.remove();});}
 new MutationObserver(navMarks).observe(document.querySelector('nav')||document.body,{subtree:true,attributes:true,attributeFilter:['class']});navMarks();
-// H-23: with "Differentiate without color" a selected segment, tab or tile carries ✓ besides its colour
+// H-23: with "Differentiate without color" a selected segment, tab or tile carries ✓ besides its colour (a palette row has its filled radio dot)
 // H-38: a radio group has one tab stop (the selected option); arrow keys choose
 function selMarks(){const on=document.body.classList.contains('marks');
- document.querySelectorAll('.tabs button,.tabs2 button,[role=radio]:not(.tl)').forEach(b=>{const sel=b.getAttribute('aria-pressed')==='true'||b.getAttribute('aria-checked')==='true';
+ document.querySelectorAll('.tabs button,.tabs2 button,[role=radio]:not(.tl):not(.prow)').forEach(b=>{const sel=b.getAttribute('aria-pressed')==='true'||b.getAttribute('aria-checked')==='true';
   let c=b.querySelector(':scope>.ck');if(on&&sel&&!c){c=document.createElement('span');c.className='ck';c.setAttribute('aria-hidden','true');c.textContent='✓ ';b.prepend(c);}else if((!on||!sel)&&c)c.remove();});
  document.querySelectorAll('[role=radiogroup]').forEach(g=>{const r=[...g.querySelectorAll('[role=radio]')].filter(x=>x.offsetParent!==null);if(!r.length)return;
   const s=r.find(x=>x.getAttribute('aria-checked')==='true')||r[0];r.forEach(x=>x.tabIndex=x===s?0:-1);});}
@@ -2064,7 +2146,7 @@ document.addEventListener('click',e=>{if(e.target.closest('.tabs button,.tabs2 b
 ['lang','side'].forEach(id=>byId(id).addEventListener('change',()=>setTimeout(sayLangs,0)));
 // ÖNERİ-285: one Reset All Settings… (General) instead of a Restore Defaults per tab; ÖNERİ-280: it and Clear Website Data…
 // apply in place: the keys are removed, every setting is read again (RESET) and applied like a change by hand
-const TABKEYS={lang:[FK('lang'),FK('side'),'lay','layLast','sideLast'],look:['rmode','rlight','rdark','fs','fsAr','ls','col','font',FK('colors'),'myColors'],
+const TABKEYS={lang:[FK('lang'),FK('side'),'lay','layLast','sideLast'],look:['rmode','rlight','rdark','fs','fsAr','ls','col','font',FK('palette'),'lastPalette'],
  audio:['tts','ttsCont','ttsBoth','ttsDocEnd','ttsGapOn','ttsGap','ttsRep','ttsRepX','ttsRepAll','ttsBroken','ttsFail'],gen:[FK('view'),'pin','marks','keys','uiLang','flagbox']};
 function lsKeys(){const r=[];try{for(let i=0;i<localStorage.length;i++)r.push(localStorage.key(i));}catch(e){}return r;}
 function lsDel(ks){ks.forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});}
@@ -2087,7 +2169,7 @@ RESET.push(()=>{const r=new Set(jget(FK('readMarks'))||[]);TEXTS.concat([...docu
  const fl=new Set(jget(FK('flags'))||[]);flags.forEach(k=>{if(!fl.has(k))flagEls(k).forEach(e=>e.classList.remove('flagged'));});flags.clear();fl.forEach(k=>{flags.add(k);flagEls(k).forEach(e=>e.classList.add('flagged'));});showFlags();});
 // the keys are removed again afterwards: applying a default stores it (the same value), the store stays as after a fresh start
 function resetDone(ks,t){lsDel(ks());RESET.forEach(f=>{try{f()}catch(e){console.error(e)}});lsDel(ks());note(t);}
-byId('resetall').addEventListener('click',()=>{if(!confirm(T('Reset every setting of the reading files in this browser, also your default colors? Read marks, flags and the reading position stay.')))return;
+byId('resetall').addEventListener('click',()=>{if(!confirm(T('Reset every setting of the reading files in this browser, also the palette chosen? Your palettes, read marks, flags and the reading position stay.')))return;
  resetDone(()=>[].concat(...Object.values(TABKEYS),lsKeys().filter(k=>/^ttsRate:|^ttsVoice:/.test(k)||k.startsWith(FK('voice:')))),T('All settings are back to their defaults.'));});
 byId('resetfile').addEventListener('click',()=>{if(!confirm(T('Remove the data of this file in this browser: read marks, reading position, flags, colors and languages?')))return;
  resetDone(()=>lsKeys().filter(k=>k.startsWith(FK(''))),T('The data of this file in this browser was removed.'));});
@@ -2247,6 +2329,9 @@ ICONS = {
  "search": '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/>',
  "up": '<path d="M6 15l6-6 6 6"/>',
  "down": '<path d="M6 9l6 6 6-6"/>',
+ "plus": '<path d="M12 5v14M5 12h14"/>',
+ "minus": '<path d="M5 12h14"/>',
+ "lock": '<rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8.5 11V7.5a3.5 3.5 0 0 1 7 0V11"/>',
 }
 SPRITE = ('<svg width="0" height="0" style="position:absolute" aria-hidden="true">'
           + "".join(f'<symbol id="i-{k}" viewBox="0 0 24 24">{v}</symbol>' for k, v in ICONS.items()) + "</svg>")
@@ -2365,6 +2450,26 @@ def colors_css(cfg=None):
     return f'<style id="reader-colors">{"".join(out)}</style>' if out else ""
 
 
+def palettes_json():
+    """The app's colour palettes (READER_PALETTES, JSON: [{"id", "name", and the keys of colors_css}], from Settings > Reading Page):
+    a browser without palettes of its own takes them once (ÖNERİ-290). -> a <script id="palettes"> or ""."""
+    try:
+        ps = json.loads(os.environ.get("READER_PALETTES") or "[]")
+    except ValueError:
+        return ""
+    out = []
+    for p in ps if isinstance(ps, list) else []:
+        if not isinstance(p, dict) or not isinstance(p.get("name"), str) or not p["name"].strip():
+            continue
+        pid = p.get("id") if isinstance(p.get("id"), str) and re.fullmatch(r"[\w.-]{1,64}", p.get("id") or "") else f"app{len(out)}"
+        if pid in ("file", "original"):
+            continue
+        out.append({"id": pid, "name": p["name"].strip()[:60], **color_defaults(p)})
+    if not out:
+        return ""
+    return '<script id="palettes" type="application/json">' + json.dumps(out[:50], ensure_ascii=False).replace("</", "<\\/") + "</script>"
+
+
 def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, audio=""):
     """The whole page: top bar (side panel, file name and position, search, ⚙ settings), contents, text. toc and main are ready HTML.
     audio: output of reader_audio.html_of() (recorded audio and time table), else empty.
@@ -2385,6 +2490,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
     head = ('<!doctype html>\n<html lang="' + lang + '" data-langs="' + " ".join(langs) + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
             '<title>' + html.escape(title) + '</title><style>' + CSS + '</style>' + colors_css()
             + '<script id="colorDefaults" type="application/json">' + json.dumps(color_defaults()) + '</script><script id="colorFactory" type="application/json">' + json.dumps(color_defaults({})) + '</script>'
+            + palettes_json()
             + ar_font + '<script id="ui18n" type="application/json">' + ui_json(langs) + '</script></head>\n')
     bar = ('<body>' + SPRITE + '<div id="prog" role="progressbar" aria-label="Position in the file" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div><header>'
            '<button id="navbtn" type="button" aria-label="Contents" aria-controls="navpanel" aria-expanded="false" title="Shows or hides the list of texts (C)"><svg width="20" height="16" viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1" y="1" width="18" height="14" rx="2"/><line x1="7" y1="1" x2="7" y2="15"/></svg></button>\n'
@@ -2416,16 +2522,16 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
               '<label class="sel twoon"><span id="sidelbl">Second language</span> <select id="side" title="Second language of all texts: right column, or under each paragraph on narrow screens. Keys ⇧ + {letters}; choosing the main language swaps the two.">' + opts + '<option value="">None</option></select></label>\n'
               '<label class="sel twoon">Layout <select id="lay" title="Where the second language goes (key A). Below 700 px side by side becomes \'under each paragraph\'."><option value="sbs">Side by Side</option><option value="p">Under Each Paragraph</option><option value="s">Under Each Sentence</option></select></label></div>'
                 + '</div>\n').replace("{letters}", letters)
-    p_look = ('<div class="tpan" id="tp-look" role="tabpanel" aria-labelledby="tab-look" hidden><p class="scope">Every reading file in this browser. Colors: this file.</p>'
+    p_look = ('<div class="tpan" id="tp-look" role="tabpanel" aria-labelledby="tab-look" hidden><p class="scope">Every reading file in this browser. Palette: this file.</p>'
               '<div class="grp" id="themebox"><div class="seg" role="radiogroup" aria-label="Appearance"><button type="button" role="radio" data-mode="light">Light</button><button type="button" role="radio" data-mode="dark">Dark</button><button type="button" role="radio" data-mode="system" title="Follows the device: light by day, dark at night">System</button></div><div class="tiles" role="radiogroup" aria-label="Theme">' + tiles + '</div></div>\n'
               '<div class="row2">Font <span class="seg3" id="fontseg" role="radiogroup" aria-label="Font"><button type="button" role="radio" data-f="sans">System</button><button type="button" role="radio" data-f="serif" style="font-family:ui-serif,\'Iowan Old Style\',Charter,Georgia,serif">Serif</button></span></div>\n'
               '<div class="row2">Text size <span class="ctl"><button id="fsm" type="button" aria-label="Smaller text">A−</button><span class="val"><input id="fsin" type="number" inputmode="numeric" min="6" step="1" aria-label="Text size in pixels" title="Text size in px; type a value"><span class="unit">px</span></span><button id="fsp" type="button" aria-label="Larger text">A+</button></span><button id="fsr" class="rst" type="button" aria-label="Reset Text Size" title="Back to the standard text size (17 px)" hidden>' + ic("repeat") + '</button></div>' + ar_row + '\n'
               '<div class="row2">Line spacing <span class="ctl"><button id="lsm" type="button" aria-label="Less line spacing">−</button><span class="val"><input id="lsin" type="number" inputmode="decimal" min="0.5" step="0.1" aria-label="Line spacing factor" title="Line, paragraph and list spacing together; 1 = normal"><span class="unit">×</span></span><button id="lsp" type="button" aria-label="More line spacing">+</button></span></div>\n'
               '<label class="sel">Colors <select id="col" title="Colors the same paragraph or sentence alike in every language (pastel background)"><option value="">Off</option><option value="p">Paragraphs</option><option value="s">Sentences</option></select></label>'
-              '<details id="palbox" class="box"><summary title="The sentence and paragraph colors of this file and the highlight of the sentence read aloud">Edit Colors…</summary><div class="palin"><div class="seg2" id="palmode" role="radiogroup" aria-label="Palette"><button type="button" role="radio" data-k="light">Light Appearance</button><button type="button" role="radio" data-k="dark">Dark Appearance</button></div><div class="sws" id="sws"></div><span class="muted">Drag a number to change the order (Alt+← → on a color). A switched-off color keeps its place and is skipped.</span>'
-              '<span class="lv"><button id="palfac" type="button" hidden title="Back to the colors this file was made with in the app">Restore Original</button><button id="palsave" type="button" title="These colors become the default in this browser: reading files made without their own colors start with them">Set as Default</button><button id="palmine" type="button" title="Back to the default: the colors you set as default, else the standard colors">Reset to Default</button></span>'
-              '<div id="pHi"><span class="pgt">Read-aloud highlight</span><label class="sel">Background color <input id="hiFill" type="color"></label><label class="sel">Opacity <span class="opr"><input id="hiOp" type="range" min="10" max="100" step="5" aria-label="Background opacity in percent"><output id="hiOpV" for="hiOp"></output></span></label><label class="sel">Border color <input id="hiFrame" type="color"></label><label class="sel">Border width <select id="hiW"><option value="1">1 px</option><option value="2">2 px</option><option value="3">3 px</option><option value="4">4 px</option></select></label><label class="sel">Border style <select id="hiS"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option><option value="none">None</option></select></label><label class="sel" title="Automatic: dark text on a light highlight, light text on a dark one (contrast at least 7:1)">Text color <select id="hiT"><option value="auto">Automatic</option><option value="custom">Custom</option></select></label><input id="hiTc" type="color" aria-label="Custom text color" hidden><label class="sel" title="How the highlight appears on the next sentence; only the sentence read moves, never when the device asks for reduced motion">Animation <select id="hiAn"><option value="fade">Fade In</option><option value="pulse">Pulse Once</option><option value="sweep">Underline Sweep</option><option value="wipe">Wipe</option><option value="glow">Glow</option><option value="none">None</option></select></label>'
-              '<span class="lv"><button id="hiFac" type="button" hidden title="Back to the highlight this file was made with in the app">Restore Original</button><button id="hiSave" type="button" title="This highlight becomes the default in this browser: reading files made without their own colors start with it">Set as Default</button><button id="hiMine" type="button" title="Back to the default: the highlight you set as default, else the standard one">Reset to Default</button></span></div></div></details>'
+              '<div class="grp" id="palgrp"><span class="pgt" id="palL">Color Palettes</span><div id="palList" role="radiogroup" aria-labelledby="palL"></div><div class="palbar"><button id="palAdd" type="button" aria-label="Add Palette" title="Adds a copy of the selected palette: change only what you want">' + ic("plus") + '</button><button id="palDel" type="button" aria-label="Remove Palette" title="Removes the selected palette after asking">' + ic("minus") + '</button><button id="palMore" type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false" aria-controls="palMenu" title="Duplicates or renames the selected palette">' + ic("ellipsis") + '</button><div id="palMenu" role="menu" aria-label="More" hidden><button id="palDup" type="button" role="menuitem">Duplicate Palette</button><button id="palRen" type="button" role="menuitem">Rename…</button></div></div><p class="hint">A change is saved in the selected palette at once, for every file that uses it. File Colors and Original stay as they are: a change goes into a copy.</p></div>'
+              '<details id="palbox" class="box"><summary title="Changes the sentence and paragraph colors and the read-aloud highlight of the selected palette">Edit Colors…</summary><div class="palin"><div class="seg2" id="palmode" role="radiogroup" aria-label="Palette"><button type="button" role="radio" data-k="light">Light Appearance</button><button type="button" role="radio" data-k="dark">Dark Appearance</button></div><div class="sws" id="sws"></div><span class="muted">Drag a number to change the order (Alt+← → on a color). A switched-off color keeps its place and is skipped.</span>'
+                            '<div id="pHi"><span class="pgt">Read-aloud highlight</span><label class="sel">Background color <input id="hiFill" type="color"></label><label class="sel">Opacity <span class="opr"><input id="hiOp" type="range" min="10" max="100" step="5" aria-label="Background opacity in percent"><output id="hiOpV" for="hiOp"></output></span></label><label class="sel">Border color <input id="hiFrame" type="color"></label><label class="sel">Border width <select id="hiW"><option value="1">1 px</option><option value="2">2 px</option><option value="3">3 px</option><option value="4">4 px</option></select></label><label class="sel">Border style <select id="hiS"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option><option value="none">None</option></select></label><label class="sel" title="Automatic: dark text on a light highlight, light text on a dark one (contrast at least 7:1)">Text color <select id="hiT"><option value="auto">Automatic</option><option value="custom">Custom</option></select></label><input id="hiTc" type="color" aria-label="Custom text color" hidden><label class="sel" title="How the highlight appears on the next sentence; only the sentence read moves, never when the device asks for reduced motion">Animation <select id="hiAn"><option value="fade">Fade In</option><option value="pulse">Pulse Once</option><option value="sweep">Underline Sweep</option><option value="wipe">Wipe</option><option value="glow">Glow</option><option value="none">None</option></select></label>'
+              '</div></div></details>'
                 + '</div>\n')
     p_audio = ('<div class="tpan" id="tp-audio" role="tabpanel" aria-labelledby="tab-audio" hidden><p class="scope">Every reading file in this browser. Speed and voice: per language.</p>'
                '<button id="tts" class="sw" type="button" role="switch" aria-checked="false" title="Reads a clicked sentence aloud and shows a player at the bottom. ▶ goes on after a pause; after Stop it starts at the reading line. R reads from the reading line to the end (with text selected: the selection), Alt+click from that sentence, Space bar plays / pauses while reading, Esc stops. Uses the voices of this device.">' + ic("speaker") + ' <span>Read aloud</span></button>'
@@ -2441,7 +2547,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
              '<label class="sel swrow" title="Besides color: ✓ on chosen items, on/off on switches, item types in the contents, the matching sentence framed on click"><span>Differentiate without color</span> <input id="marks" type="checkbox" role="switch"></label>'
              '<label class="sel swrow" title="Letters and number keys as shortcuts (S, A, N, P, R, F, C, H, language keys). Off: only keys with Ctrl, ⌘ or arrows work; a screen reader or speech input then never triggers them."><span>Single-key shortcuts</span> <input id="keys" type="checkbox" role="switch" aria-describedby="keyshint"></label><p class="hint" id="keyshint">Turn off so that speech input and screen readers do not trigger them by accident</p>'
              '<label class="sel" id="uirow"><span>' + ic("globe") + ' <span>Display language</span></span> <select id="uilang" title="Language of menus, buttons and messages"><option value="">Browser Language</option><option value="en">English</option><option value="tr">Türkçe</option><option value="de">Deutsch</option></select></label>'
-             '<button id="resetall" type="button" title="Every setting of the reading files in this browser back to its default, also your saved default colors. Read marks, flags and the reading position stay">Reset All Settings…</button></div>\n')
+             '<button id="resetall" type="button" title="Every setting of the reading files in this browser back to its default, also the palette chosen. Your palettes, read marks, flags and the reading position stay">Reset All Settings…</button></div>\n')
     tools = ('<div id="tools" role="dialog" aria-labelledby="toolsT"><div class="phd"><h2 id="toolsT">Settings</h2><button id="toolsx" class="xbtn" type="button" title="Closes the settings (Esc)">' + ic("close") + ' <span>Close</span></button>' + tabs + '</div>'
              + p_lang + p_look + p_audio + p_gen + '</div>' + more + '</header>\n')
     player = ('<div id="player" role="region" aria-label="Read aloud player"><div id="pprog" role="slider" tabindex="-1" aria-label="Position in the text" aria-valuemin="1" title="Goes to a sentence: click or tap on the line"><span id="pprogf"></span></div><div class="pr"><span class="tp">'

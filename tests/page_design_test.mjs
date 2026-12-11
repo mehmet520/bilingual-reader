@@ -97,18 +97,15 @@ await js(`userStop();setLay('sbs');1`)
 out.swipe = await js(`(()=>{setView('single');showText(TEXTS[0],true,false);const m=document.querySelector('main'),T0=SP.cur,t=(x,y)=>new Touch({identifier:1,target:m,clientX:x,clientY:y});
   m.dispatchEvent(new TouchEvent('touchstart',{touches:[t(300,300)],changedTouches:[t(300,300)],bubbles:true}));m.dispatchEvent(new TouchEvent('touchend',{touches:[],changedTouches:[t(180,310)],bubbles:true}));
   const ok=SP.cur!==T0;setView('seamless');return ok})()`)
-// 273 colours on/off: 3 and 7 off are skipped; two stay on; Restore Original brings them back
-out.colOff = await js(`(()=>{setCol('p');CU.off=[2,6];colSave();const cs=[...document.querySelectorAll('.v.on p[data-p]')].map(p=>+p.dataset.c);const skip=!cs.includes(2)&&!cs.includes(6);
-  CU.off=[0,1,2,3,4,5,6,7,8];colSave();palShow();const sw=byId('sws').children[9].querySelector('.swon');sw.click();const nine=eff().off.length===10;byId('sws').children[10].querySelector('.swon').click();const stays=eff().off.length===10;
-  byId('palfac').click();return skip&&nine&&stays&&(eff().off||[]).length===0})()`)
-if (SHOTS) { await js(`(()=>{CU.off=[2,6];colSave();setTools(true);setTab('look');byId('palbox').open=true;palShow();byId('palbox').scrollIntoView({block:'start'});return 1})()`); await sleep(300); await shot(`b-colours-off-${W}-${TH}`); await js(`byId('palfac').click();setTools(false);1`) }
-// 246 precedence: a browser default applies to a file without its own colours; Restore Original goes back to the file's
-out.prec = await js(`(()=>{const e=EMB.pal;CU={light:['#111111']};colSave();lvSave(PALK);const saved=JSON.parse(localStorage.getItem('myColors')).light[0];byId('palfac').click();return !e&&saved==='#111111'&&eff().light[0]===CD.light[0]&&byId('palfac').textContent==='Restore Original'})()`)
-await js(`localStorage.removeItem('myColors');1`)
+// 273 colours on/off: 3 and 7 off are skipped; two stay on; Original has them all on
+out.colOff = await js(`(()=>{window.__set=o=>{if(!Object.keys(o).length){palSelect('original');return;}let t=PALS.find(p=>p.id==='t');if(!t){t={id:'t',name:'Test'};PALS.push(t);}Object.assign(t,pvals(CF),o);palWrite();palSelect('t');};setCol('p');__set({off:[2,6]});const cs=[...document.querySelectorAll('.v.on p[data-p]')].map(p=>+p.dataset.c);const skip=!cs.includes(2)&&!cs.includes(6);
+  __set({off:[0,1,2,3,4,5,6,7,8]});palShow();const sw=byId('sws').children[9].querySelector('.swon');sw.click();const nine=eff().off.length===10;byId('sws').children[10].querySelector('.swon').click();const stays=eff().off.length===10;
+  palSelect('original');return skip&&nine&&stays&&(eff().off||[]).length===0})()`)
+if (SHOTS) { await js(`(()=>{__set({off:[2,6]});setTools(true);setTab('look');byId('palbox').open=true;palShow();byId('palbox').scrollIntoView({block:'start'});return 1})()`); await sleep(300); await shot(`b-colours-off-${W}-${TH}`); await js(`palSelect('original');setTools(false);1`) }
 // one frame around a sentence over several lines, not on the text of the lines above and below (1, 2, 4 px), in both layouts
 out.frame = {}
 for (const lay of ['sbs', 'p']) for (const w of [1, 2, 4]) {
-  const r = await js(`(async()=>{setLay('${lay}');setCol('s');CU={width:${w},style:'solid',frame:'#d01060'};colSave();await new Promise(r=>setTimeout(r,150));
+  const r = await js(`(async()=>{setLay('${lay}');setCol('s');__set({width:${w},style:'solid',frame:'#d01060'});await new Promise(r=>setTimeout(r,150));
    const e=[...document.querySelectorAll('.v.on p[data-p] span.s')].find(x=>x.getClientRects().length>=2);if(!e)return {missing:true};e.scrollIntoView({block:'center'});ttsHi({el:e});
    await new Promise(r=>setTimeout(r,300));const fr=hlBox.filter(b=>b.classList.contains('hlf'));const out={frames:fr.length,shapes:fr.map(b=>(b.querySelector('.hfr').getAttribute('d').match(/M/g)||[]).length)};
    // the frame's band (each edge of the path, w wide) against the letters of the other sentences (must not touch) and of its own (overlap)
@@ -124,9 +121,9 @@ for (const lay of ['sbs', 'p']) for (const w of [1, 2, 4]) {
   if (SHOTS && w === 4) await shot(`b-frame-${lay}-4px-${W}-${TH}`)
 }
 // only the sentence being read fades in; its counterpart in the other language gets its frame at once
-out.animOne = await js(`(()=>{setLay('sbs');setCol('s');CU={};colSave();const e=document.querySelector('.v.on p.sm span.s');ttsHi({el:e});const a=hlBox.find(b=>b.classList.contains('hlf')&&!b.classList.contains('hlf2')),b=hlBox.find(b=>b.classList.contains('hlf2'));
+out.animOne = await js(`(()=>{setLay('sbs');setCol('s');__set({});const e=document.querySelector('.v.on p.sm span.s');ttsHi({el:e});const a=hlBox.find(b=>b.classList.contains('hlf')&&!b.classList.contains('hlf2')),b=hlBox.find(b=>b.classList.contains('hlf2'));
   return !!a&&!!b&&getComputedStyle(a).animationName==='hlIn'&&getComputedStyle(b).animationName==='none'})()`)
-await js(`ttsHi(null);CU={};colSave();setLay('sbs');1`)
+await js(`ttsHi(null);__set({});setLay('sbs');1`)
 out.frameOk = Object.values(out.frame).every((r) => r.missing || (r.frames >= 1 && r.shapes.every((n) => n === 1) && r.neighbourOverlap === 0 && r.mates.every((n) => n === 1)))
 // 267 the matching sentence: 1.5 px, one shape
 out.match = await js(`(()=>{setTts(false);setCol('s');const e=document.querySelector('.v.on p[data-p] span.s');e.click();const m=[...document.querySelectorAll('svg.mtf .hfr')];return m.length>0&&m.every(p=>p.getAttribute('stroke-width')==='1.5')})()`)

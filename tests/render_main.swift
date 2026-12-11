@@ -59,11 +59,12 @@ Store.shared.apiPreset = "ollama"; Store.shared.apiModels["ollama"] = "qwen3:8b"
 es.api = ("not_running", ""); es.cli = ["claude": ("active", "claude.ai"), "codex": ("missing", "")]
 for dark in [false, true] { shot(SettingsView(), "5b-settings-translation-ollama", dark: dark, size: NSSize(width: 680, height: 1200)) }
 Store.shared.apiPreset = "groq"; Store.shared.apiModels = [:]; Store.shared.claudeHost = ""
-// Reading Page: two of the twelve colours switched off (ÖNERİ-273: faded, "Off", kept in place)
-Store.shared.pageColors.off = [2, 6]
+// Reading Page: the palette list (ÖNERİ-290) with Pastel selected; two of its twelve colours switched off (ÖNERİ-273: faded, "Off", kept in place)
+let keepPalettes = Store.shared.palettes
+Store.shared.selectPalette("pastel"); Store.shared.pageColors.off = [2, 6]
 UserDefaults.standard.set("readingPage", forKey: "settingsTab")
-for dark in [false, true] { shot(SettingsView(), "5d-settings-reading-page", dark: dark, size: NSSize(width: 680, height: 980)) }
-Store.shared.pageColors.off = nil
+for dark in [false, true] { shot(SettingsView(), "5d-settings-reading-page", dark: dark, size: NSSize(width: 680, height: 1180)) }
+Store.shared.palettes = keepPalettes; Store.shared.selectPalette(Palette.originalID)
 UserDefaults.standard.set("components", forKey: "settingsTab")
 for dark in [false, true] { shot(SettingsView(), "5c-settings-components", dark: dark, size: NSSize(width: 680, height: 932)) }
 // Audio: voice list from voice_catalog.py; main window with Spanish target and Mac voice (no high-quality Mac voice -> warning)
@@ -261,11 +262,13 @@ for dark in [false, true] {
 cm.followOrder(); cm.toggleChip("api:groq")
 for dark in [false, true] { shot(MainView(m: cm, w: Worker()), "29b-form-engine-chips-first-off", dark: dark, size: NSSize(width: 720, height: 760)) }
 cs.engineOrder = keepOrder; cs.fallback = keepFallback; cs.apiModels = [:]
-// Settings > Reading Page with changed colours: colour 1 moved to the end, a dashed 3 px frame in another colour
-cs.pageColors.light = Array(PageColors.defaultLight.dropFirst()) + [PageColors.defaultLight[0]]
+// Settings > Reading Page with changed colours: a change to Original went into "Original copy" (selected; ÖNERİ-290),
+// colour 1 moved to the end, a dashed 3 px frame in another colour
+let keepPal = cs.palettes
+cs.selectPalette(Palette.originalID); cs.pageColors.light = Array(PageColors.defaultLight.dropFirst()) + [PageColors.defaultLight[0]]
 cs.pageColors.fill = "#7cc4ff59"; cs.pageColors.frame = "#1d6fd1"; cs.pageColors.width = 3; cs.pageColors.style = "dashed"
 for dark in [false, true] { shot(SettingsView.content("readingPage"), "30-reading-page-changed", dark: dark, size: NSSize(width: 680, height: SettingsWindowSizer.contentHeight("readingPage", width: 680))) }
-cs.pageColors = PageColors()
+cs.palettes = keepPal; cs.selectPalette(Palette.originalID)
 UserDefaults.standard.set("general", forKey: "settingsTab")
 print("ok \(outDir)")
 exit(0)

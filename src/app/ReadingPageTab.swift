@@ -1,4 +1,4 @@
-// ReadingPageTab.swift - Settings > Reading Page: the colours of new reading pages (PageColors).
+// ReadingPageTab.swift - Settings > Reading Page: the colour palettes (Palette) and the selected one's colours (PageColors).
 import SwiftUI
 
 extension Color {
@@ -30,6 +30,7 @@ struct ReadingPageTab: View {
   }
   var body: some View {
     Form {
+      PaletteSection(s: s)
       Section {
         Picker(L("Appearance"), selection: $dark) { Text(L("Light")).tag(false); Text(L("Dark")).tag(true) }.pickerStyle(.segmented)
         ForEach(Array(palette.enumerated()), id: \.offset) { i, hex in
@@ -68,8 +69,7 @@ struct ReadingPageTab: View {
           .accessibilityAction(named: L("Move Up")) { move(i, -1) }
           .accessibilityAction(named: L("Move Down")) { move(i, 1) }
         }
-        LevelButtons(s: s, factory: s.pageColors.sentencesDefault, apply: { $0.sentences(from: $1) })
-      } header: { Text(L("Sentence and Paragraph Colors")) } footer: {
+      } header: { Text(LF("Sentence and Paragraph Colors: %@", s.selectedPalette.title)) } footer: {
         Text(L("With Colors on (⚙ in the reading page), sentences or paragraphs get these colors in turn; the same sentence has the same color in every language. Drag to change the order; a color switched off keeps its place and is skipped."))
           .font(.callout).foregroundStyle(Color.subtle)
       }
@@ -96,11 +96,7 @@ struct ReadingPageTab: View {
         }
         .help(L("How the highlight appears on the next sentence; only the sentence read moves, never when the device asks for reduced motion"))
         LabeledContent(L("Preview")) { FollowPreview(c: s.pageColors) }
-        LevelButtons(s: s, factory: s.pageColors.followDefault, apply: { $0.follow(from: $1) })
-      } header: { Text(L("Read-Aloud Highlight")) } footer: {
-        Text(L("New reading files and rebuilt ones start with these colors; reading files made earlier keep theirs. In a reading file they can be changed again (⚙ > Appearance > Edit Colors…)."))
-          .font(.callout).foregroundStyle(Color.subtle)
-      }
+      } header: { Text(LF("Read-Aloud Highlight: %@", s.selectedPalette.title)) }
     }
     .formStyle(.grouped)
     .alert(L("At least two colors stay on"), isPresented: $lastTwo) { Button(L("OK")) {} } message: {
@@ -137,21 +133,79 @@ struct FollowPreview: View {
   }
 }
 
-/// Three levels for one section: the built-in values, the user's own standard (saved here), back to that standard.
-/// apply(current, source) takes this section's part of source into current.
-struct LevelButtons: View {
+/// The palette list (macOS Terminal's profiles): one radio row per palette, + (a copy of the selected one), − (after asking),
+/// ⋯ Duplicate Palette and Rename…; Original is locked. The selected palette colours new reading files and rebuilt ones.
+struct PaletteSection: View {
   @ObservedObject var s: Store
-  let factory: Bool                     // the section has the built-in values
-  let apply: (PageColors, PageColors) -> PageColors
+  @State private var renaming: String?            // the palette whose name is being edited in its row
+  @State private var draft = ""
+  @State private var removing: Palette?
+  @State private var taken = false                // the name another palette has
+  @FocusState private var nameFocus: Bool
+  @Environment(\.colorScheme) private var scheme
+  func startRename(_ id: String) {
+    guard let p = s.allPalettes.first(where: { $0.id == id }), !p.locked else { return }
+    draft = p.title; renaming = id; DispatchQueue.main.async { nameFocus = true }
+  }
+  func commit() {
+    guard let id = renaming else { return }
+    if s.renamePalette(id, to: draft) || draft.trimmingCharacters(in: .whitespaces).isEmpty { renaming = nil } else { taken = true }
+  }
+  func add(_ id: String) { if let c = s.duplicatePalette(id) { startRename(c.id) } }
   var body: some View {
-    HStack {
-      Spacer()
-      Button(L("Restore Original")) { s.pageColors = apply(s.pageColors, PageColors()); s.save() }.disabled(factory)
-        .help(L("The colors built into the app"))
-      Button(L("Set as Default")) { s.pageColorsMine = apply(s.pageColorsMine ?? s.pageColors, s.pageColors); s.save() }
-        .help(L("These colors become your default"))
-      Button(L("Reset to Default")) { s.pageColors = apply(s.pageColors, s.pageColorsMine ?? PageColors()); s.save() }
-        .help(L("Back to the default: the colors you set as default, else the standard colors"))
+    Section {
+      ForEach(s.allPalettes) { p in row(p) }
+      HStack(spacing: 6) {
+        Button { add(s.paletteID) } label: { Image(systemName: "plus").frame(width: 16, height: 16) }
+          .help(L("Adds a copy of the selected palette: change only what you want")).accessibilityLabel(L("Add Palette"))
+        Button { removing = s.selectedPalette } label: { Image(systemName: "minus").frame(width: 16, height: 16) }
+          .disabled(s.selectedPalette.locked).help(L("Removes the selected palette after asking")).accessibilityLabel(L("Remove Palette"))
+        Menu {
+          Button(L("Duplicate Palette")) { add(s.paletteID) }
+          Button(L("Rename…")) { startRename(s.paletteID) }.disabled(s.selectedPalette.locked)
+        } label: { Image(systemName: "ellipsis").frame(width: 16, height: 16) }
+          .menuStyle(.button).menuIndicator(.hidden).fixedSize()
+          .help(L("Duplicates or renames the selected palette")).accessibilityLabel(L("More"))
+        Spacer()
+      }
+    } header: { Text(L("Color Palettes")) } footer: {
+      Text(L("New reading files and rebuilt ones get the selected palette; the others go into the file too, so the reading page can switch to them. A change is saved at once; Original stays as it is: a change goes into a copy."))
+        .font(.callout).foregroundStyle(Color.subtle)
     }
+    .alert(LF("Remove color palette “%@”?", removing?.title ?? ""), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
+      Button(L("Remove"), role: .destructive) { if let p = removing { s.removePalette(p.id) }; removing = nil }
+      Button(L("Cancel"), role: .cancel) { removing = nil }
+    } message: { Text(L("Removing a color palette is permanent.")) }
+    .alert(L("A color palette with that name already exists."), isPresented: $taken) { Button(L("OK")) { nameFocus = true } }
+  }
+  func row(_ p: Palette) -> some View {
+    let on = p.id == s.paletteID
+    return HStack(spacing: 8) {
+      Image(systemName: on ? "largecircle.fill.circle" : "circle").foregroundStyle(on ? Color.accentColor : Color.subtle)
+      if renaming == p.id {
+        TextField(L("Palette name"), text: $draft).textFieldStyle(.roundedBorder).focused($nameFocus)
+          .onSubmit { commit() }.onExitCommand { renaming = nil }
+      } else {
+        Text(p.title).fontWeight(on ? .semibold : .regular).lineLimit(1)
+      }
+      if p.locked { Image(systemName: "lock.fill").foregroundStyle(Color.subtle).help(L("Locked: a change goes into a copy")).accessibilityLabel(L("Locked")) }
+      Spacer()
+      HStack(spacing: 2) {
+        ForEach(Array((scheme == .dark ? p.colors.dark : p.colors.light).enumerated().filter { !p.colors.isOff($0.offset) }.prefix(6)), id: \.offset) { _, c in
+          RoundedRectangle(cornerRadius: 3).fill(Color(hex: c)).frame(width: 10, height: 16)
+            .overlay(RoundedRectangle(cornerRadius: 3).stroke(Color.primary.opacity(0.15)))
+        }
+      }.accessibilityHidden(true)
+    }
+    .contentShape(Rectangle())
+    .onTapGesture { if renaming != p.id { s.selectPalette(p.id) } }
+    .contextMenu {
+      Button(L("Duplicate Palette")) { add(p.id) }
+      Button(L("Rename…")) { s.selectPalette(p.id); startRename(p.id) }.disabled(p.locked)
+      Button(L("Remove…")) { removing = p }.disabled(p.locked)
+    }
+    .accessibilityElement(children: .combine)
+    .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+    .accessibilityAction { s.selectPalette(p.id) }
   }
 }
