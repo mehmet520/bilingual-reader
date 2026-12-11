@@ -424,6 +424,17 @@ grep -q '<style id="reader-colors">:root{--c0:#123456}' "$h" && grep -q -- '--sp
   && grep -q '<script id="colorDefaults" type="application/json">{"light": \["#123456", "#f5cba3"' "$h" \
   && pass "reading page colours: --colors goes into the page and is its default for the page's own colour settings, a page without it keeps its own; the app's defaults are the page's" \
   || fail "reading page colours: $pal $(grep -o '<style id="reader-colors">[^<]*' "$h" | head -c 300)"
+# Colours by sentence on a page with three texts, side by side: a paragraph with line breaks in the third text wraps every
+# sentence while that text is laid out; the texts laid out before it must get their sentence groups too (Kita file: 4 of 5 had none)
+if [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ]; then
+  printf '# Lesetexte\n\n## Erster Text\n\nHeute lernen wir eine neue Sprache. Das braucht vor allem Geduld. Jeden Tag lesen wir ein wenig.\n\nWir spielen im Garten. Danach essen wir zusammen.\n\n## Zweiter Text\n\nDie Kinder malen Bilder. Sie zeigen sie den Eltern.\n\n## Dritter Text\n\nErste Zeile des Liedes\\\nzweite Zeile des Liedes\n\nAm Ende singen alle. Dann gehen wir nach Hause.\n' > "$T10/sg.md"
+  OKUMA_LAYOUT=folder C "$T10/sg.md" --hedef "$T10/sg" --langs tr --engine mock --fallback none >/dev/null
+  sgd=$(dirname "$(find "$T10/sg" -name '*.html' | head -1)")
+  printf '# Okuma metinleri\n\n## Birinci metin\n\nBugün yeni bir dil öğreniyoruz. Bunun için her şeyden önce sabır gerekir. Her gün biraz okuyoruz.\n\nBahçede oynuyoruz. Sonra birlikte yemek yiyoruz.\n\n## İkinci metin\n\nÇocuklar resim yapıyor. Resimleri ailelerine gösteriyorlar.\n\n## Üçüncü metin\n\nŞarkının ilk satırı\\\nşarkının ikinci satırı\n\nSonunda herkes şarkı söylüyor. Sonra eve gidiyoruz.\n' > "$sgd/tr.md"
+  "$PY" "$OKUMA_READER/build_reader.py" "$sgd" --out-dir "$sgd" >/dev/null 2>&1
+  sj=$(node "$K/tests/sentence_groups_test.mjs" "$(find "$sgd" -maxdepth 1 -name '*.html' | head -1)" 2>&1 | tail -1)
+  grep -q '"ok":true' <<<"$sj" && pass "colours by sentence: every text of the page has its sentence groups, light and dark ($sj)" || fail "colours by sentence: $sj"
+else skip "no Microsoft Edge" "colours by sentence in every text"; fi
 # The read-aloud highlight on the 12 sentence colours, light and dark (headless Edge): the same opaque colour on every one,
 # the text readable on it (contrast >= 4.5); the page's own colour settings change, reorder, stay after a reload, Reset
 if [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ]; then

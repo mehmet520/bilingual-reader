@@ -615,8 +615,14 @@ let sentDone=false;
 // Each paragraph is split in its own language; sentence by sentence display and sentence colours apply only when the two languages on screen
 // have the same sentence count (sm class, sideOf), else that paragraph stays a paragraph. Measured: when all languages had to match
 // only 255 of 339 multi-sentence paragraphs were split; translations split long English sentences in two.
+// Sentences are wrapped once, by whoever needs them first (colours by sentence, read-aloud, a paragraph with line breaks while an
+// article is being laid out). The sentence groups of an article (sideOf: .sm, data-g, the colour per sentence) were made only
+// when the caller ran sideOf afterwards: wrapped during the layout of one article, the articles laid out before it stayed
+// without groups and showed the paragraph colour in "sentences" mode (Kita file: articles 0–3 of 5). After wrapping, every
+// article is grouped again once the current step is done.
 function ensureSentences(){if(sentDone)return false;sentDone=true;
- document.querySelectorAll('.v p[data-p],.v li[data-p]').forEach(e=>{if(ayWhole(e))return;const c=cutsOf(e,e.closest('.v').lang);if(c&&c.length)wrapS(e,c);});return true;}
+ document.querySelectorAll('.v p[data-p],.v li[data-p]').forEach(e=>{if(ayWhole(e))return;const c=cutsOf(e,e.closest('.v').lang);if(c&&c.length)wrapS(e,c);});
+ setTimeout(()=>keep(topAnchor(),()=>document.querySelectorAll('article').forEach(sideOf)),0);return true;}
 function layoutBody(){const v=root.dataset.side||'',e=effLay(),b=document.body.classList;
  if(v&&e==='s')ensureSentences();b.toggle('sbs',!!v&&e==='sbs');b.toggle('il',!!v&&e!=='sbs');
  document.getElementById('langlbl').textContent=T(v?(e==='sbs'?'Left column (main)':'Main language'):'Language');
