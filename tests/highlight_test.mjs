@@ -51,15 +51,18 @@ async function measure(c) {
   const ok = await js(`(()=>{const e=[...document.querySelectorAll('.v.on span.s[data-c="${c}"]')].find(x=>x.parentElement.querySelectorAll('span.s').length>1);
     if(!e)return false;e.scrollIntoView({block:'center'});ttsHi({el:e});window.__e=e;return true;})()`)
   await sleep(350)
-  const r = ok && await js(`(()=>{const b=hlBox.find(x=>x.classList.contains('hlf'));if(!b)return null;const q=b.getBoundingClientRect(),s=getComputedStyle(b),t=window.__e.getClientRects()[0];
-    return {x:q.left+q.width/2+scrollX,top:q.top+scrollY,left:q.left+scrollX,mid:q.top+q.height/2+scrollY,ow:parseFloat(s.outlineWidth)||0,os:s.outlineStyle,text:[t.left+scrollX,t.top+scrollY],
-      fg:getComputedStyle(window.__e).color.match(/[0-9.]+/g).slice(0,3).map(Number)};})()`)
+  // the frame (one SVG path around the sentence's lines): its top edge lies inside the sentence's first line box, never above it
+  const r = ok && await js(`(()=>{const e=window.__e,L=e.getClientRects()[0],b=hlBox.find(x=>x.classList.contains('hlb')),f=hlBox.find(x=>x.classList.contains('hlf')),t=e.getClientRects()[0];
+    const pb=b.querySelector('.hfl').getBoundingClientRect(),fr=f&&f.querySelector('.hfr'),q=fr?fr.getBoundingClientRect():pb,w=fr?+fr.getAttribute('stroke-width'):0,da=fr?fr.getAttribute('stroke-dasharray'):null;
+    const st=!fr?'none':!da?'solid':da.split(' ')[0]===da.split(' ')[1]?'dotted':'dashed';
+    return {x:pb.left+pb.width/2+scrollX,top:pb.top+scrollY,lineTop:L.top+scrollY,ftop:q.top+scrollY,left:q.left+scrollX,mid:pb.top+Math.min(pb.height,L.height)/2+scrollY,ow:w,os:st,text:[t.left+scrollX,t.top+scrollY],
+      fg:getComputedStyle(e).color.match(/[0-9.]+/g).slice(0,3).map(Number)};})()`)
   if (!r) return { c, missing: true }
-  const fill = await pixel(Math.round(r.x), Math.round(r.top + 2)), outside = r.ow ? await pixel(Math.round(r.x), Math.round(r.top - r.ow / 2 - 0.5)) : null
-  // the left side of the frame, where the neighbouring sentence's colour hid it
-  const side = r.ow ? await pixel(Math.round(r.left - r.ow / 2 - 0.5), Math.round(r.mid)) : null
+  const fill = await pixel(Math.round(r.x), Math.round(r.top + (r.ow || 0) + 1.5)), outside = r.ow ? await pixel(Math.round(r.x), Math.floor(r.ftop)) : null
+  // the left side of the frame (where the neighbouring sentence's colour hid it before)
+  const side = r.ow ? await pixel(Math.floor(r.left), Math.round(r.mid)) : null
   const hex = (p) => p && '#' + p.map((v) => v.toString(16).padStart(2, '0')).join('')
-  return { c, rgb: hex(fill), contrast: contrast(fill, r.fg), outline: r.os + ' ' + r.ow, outside: hex(outside), side: hex(side), text: r.text.map(Math.round).join(',') }
+  return { c, rgb: hex(fill), contrast: contrast(fill, r.fg), outline: r.os + ' ' + r.ow, outside: hex(outside), side: hex(side), text: r.text.map(Math.round).join(','), inside: r.ftop >= r.lineTop - 0.6 }
 }
 const near = (a, b) => a && b && [1, 3, 5].every((i) => Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)) <= 24)
 for (const mode of ['light', 'dark']) {
@@ -68,12 +71,12 @@ for (const mode of ['light', 'dark']) {
   const res = []
   for (let c = 0; c < 12; c++) { res.push(await measure(c)); if (SHOTS && c === 3) await shot(`highlight-pink-${mode}`) }
   // the frame on the pink sentence: widths 1, 2, 4 and every style, Dashed first (Solid after Dashed did not come back);
-  // it grows outward (the pixel above the highlight is the frame colour, the text does not move)
+  // its top edge lies inside the sentence's line box (not on the line above), the text does not move
   const frames = []
   for (const style of ['dashed', 'dotted', 'solid', 'none']) for (const width of [1, 2, 4]) {
     await setCU({ style, width, frame: '#d01060' })
     const m = await measure(3)
-    frames.push({ style, width, outline: m.outline, outside: m.outside, text: m.text, side: m.side, ok: (style === 'none' ? m.outline.startsWith('none') : m.outline === style + ' ' + width) && (style !== 'solid' || (near(m.outside, '#d01060') && near(m.side, '#d01060'))) })
+    frames.push({ style, width, outline: m.outline, outside: m.outside, text: m.text, side: m.side, inside: m.inside, ok: (style === 'none' ? m.outline.startsWith('none') : m.outline === style + ' ' + width && m.inside) && (style !== 'solid' || (near(m.outside, '#d01060') && near(m.side, '#d01060'))) })
     if (SHOTS && width === 4 && style !== 'none') await shot(`frame-${style}-4px-${mode}`)
   }
   // a light fill in the dark theme and a dark fill in the light theme: Auto text stays readable (>= 7:1) on all 12 colours
@@ -86,12 +89,12 @@ for (const mode of ['light', 'dark']) {
 }
 await js('ttsHi(null)')
 // The page's own colour settings: a colour, its order (the dark palette edited from the light theme), the highlight; kept for
-// this file after a reload; Save as My Defaults, Restore Factory Defaults, Restore My Defaults; the marks switch
+// this file after a reload; Save as Default, Restore Original, Restore Default; the marks switch
 await js(`document.querySelector('#themebox [data-mode="light"]').click(); 1`)
 const v = (k) => js(`getComputedStyle(root).getPropertyValue('${k}').trim()`)
 const d0 = await v('--c0')
-await js(`(()=>{byId('palbox').open=true;palK='light';palShow();const i=byId('sws').children[0].lastChild;i.value='#123456';i.dispatchEvent(new Event('input'));palMove('light',0,11);
-  byId('palmode').querySelector('[data-k="dark"]').click();const j=byId('sws').children[1].lastChild;j.value='#222244';j.dispatchEvent(new Event('input'));
+await js(`(()=>{byId('palbox').open=true;palK='light';palShow();const i=byId('sws').children[0].querySelector('input');i.value='#123456';i.dispatchEvent(new Event('input'));palMove('light',0,11);
+  byId('palmode').querySelector('[data-k="dark"]').click();const j=byId('sws').children[1].querySelector('input');j.value='#222244';j.dispatchEvent(new Event('input'));
   byId('hiFill').value='#ff0000';byId('hiOp').value=100;byId('hiFill').dispatchEvent(new Event('input'));byId('hiS').value='dashed';byId('hiS').dispatchEvent(new Event('change'));return 1})()`)
 const a1 = [await v('--c11'), await v('--spf'), await js(`eff().dark[1]`), await js(`byId('palmine').disabled`)]
 await cdp('Page.reload'); await sleep(1500)
@@ -102,7 +105,7 @@ await js(`(()=>{byId('palmine').click();byId('hiMine').click();return 1})()`)
 const a4 = [await v('--c11'), await js(`eff().fill`)]
 if (SHOTS) {
   await js(`(()=>{setCol('s');byId('menubtn').click();byId('palbox').open=true;palK='dark';palShow();byId('palbox').scrollIntoView({block:'center'});return 1})()`); await sleep(400); await shot('page-edit-colours')
-  await js(`(()=>{byId('menubtn').click();document.body.classList.add('player');byId('pset').hidden=false;const e=[...document.querySelectorAll('.v.on span.s[data-c="3"]')][1];e.scrollIntoView({block:'center'});ttsHi({el:e});return 1})()`)
+  await js(`(()=>{document.body.classList.add('player');const e=[...document.querySelectorAll('.v.on span.s[data-c="3"]')][1];e.scrollIntoView({block:'center'});ttsHi({el:e});byId('pHi').scrollIntoView({block:'center'});return 1})()`)
   await sleep(500); await shot('page-highlight-settings')
 }
 // animation: on by default (a fade-in on the boxes), the switch turns it off for this file
@@ -111,7 +114,7 @@ out.anim = await js(`(()=>{const a=[document.body.classList.contains('hlnoanim')
 out.anim = { ok: JSON.stringify(out.anim) === JSON.stringify([false, true, true, false]), v: out.anim }
 // marks: on by default; a click on a coloured sentence frames its counterpart; off: no frame
 const m1 = await js(`(()=>{ttsHi(null);if(byId('two').getAttribute('aria-checked')!=='true')byId('two').click();setCol('s');const e=document.querySelector('.v.on p[data-p] span.s');e.click();return [document.body.classList.contains('marks'),document.querySelectorAll('.match').length,mates(e).length,e.parentElement.className,e.dataset.g,document.querySelectorAll('.v.side').length,document.body.className]})()`)
-if (SHOTS) { await js(`(()=>{document.body.classList.remove('player');byId('pset').hidden=true;const m=document.querySelector('.match');if(m)m.scrollIntoView({block:'center'});return 1})()`); await sleep(300); await shot('page-matching-sentence') }
+if (SHOTS) { await js(`(()=>{document.body.classList.remove('player');setTools(false);const m=document.querySelector('.match');if(m)m.scrollIntoView({block:'center'});return 1})()`); await sleep(300); await shot('page-matching-sentence') }
 const m2 = await js(`(()=>{byId('marks').click();const e=document.querySelector('.v.on p[data-p] span.s');e.click();return [document.body.classList.contains('marks'),document.querySelectorAll('.match').length]})()`)
 await js(`(()=>{byId('marks').click();localStorage.removeItem('myColors');return 1})()`)
 out.editor = { ok: a1[0] === '#123456' && a1[1] === '#ff0000ff' && a1[2] === '#222244' && a1[3] === true && a2[0] === '#123456' && a2[1] === '#ff0000ff'

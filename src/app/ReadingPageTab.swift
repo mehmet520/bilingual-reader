@@ -21,6 +21,7 @@ extension Color {
 struct ReadingPageTab: View {
   @ObservedObject var s: Store
   @State private var dark = false                 // which palette the list shows
+  @State private var lastTwo = false              // tried to switch off one of the last two colours
   var palette: [String] { dark ? s.pageColors.dark : s.pageColors.light }
   func setPalette(_ p: [String]) { if dark { s.pageColors.dark = p } else { s.pageColors.light = p }; s.save() }
   func move(_ i: Int, _ d: Int) {
@@ -46,7 +47,14 @@ struct ReadingPageTab: View {
             .contentShape(Rectangle()).draggable("\(i)").help(L("Drag to change the order"))
             ColorPicker(LF("Colour %d", i + 1), selection: Binding(get: { Color(hex: hex) }, set: { c in
               var p = palette; p[i] = c.hex(alpha: false); setPalette(p) }), supportsOpacity: false).labelsHidden()
+            // ÖNERİ-273: each colour on or off; an off colour stays in place (faded, "Off") and is skipped; two stay on
+            Toggle(LF("Colour %d", i + 1), isOn: Binding(get: { !s.pageColors.isOff(i) }, set: { on in
+              var o = Set(s.pageColors.off ?? [])
+              if on { o.remove(i) } else { if 12 - o.count <= 2 { lastTwo = true; return }; o.insert(i) }
+              s.pageColors.off = o.isEmpty ? nil : o.sorted(); s.save() })).labelsHidden().toggleStyle(.switch).controlSize(.small)
+            Text(L(s.pageColors.isOff(i) ? "Off" : "On")).font(.caption).foregroundStyle(Color.subtle).frame(width: 30, alignment: .leading)
           }
+          .opacity(s.pageColors.isOff(i) ? 0.45 : 1)
           .dropDestination(for: String.self) { items, _ in
             guard let x = items.first.flatMap(Int.init), palette.indices.contains(x), x != i else { return false }
             var p = palette; let c = p.remove(at: x); p.insert(c, at: i); setPalette(p); return true
@@ -62,7 +70,7 @@ struct ReadingPageTab: View {
         }
         LevelButtons(s: s, factory: s.pageColors.sentencesDefault, apply: { $0.sentences(from: $1) })
       } header: { Text(L("Sentence and Paragraph Colors")) } footer: {
-        Text(L("With Colors on (⋮ in the reading page), sentences or paragraphs get these colors in turn; the same sentence has the same color in every language. Drag to change the order."))
+        Text(L("With Colors on (⋮ in the reading page), sentences or paragraphs get these colors in turn; the same sentence has the same color in every language. Drag to change the order; a color switched off keeps its place and is skipped."))
           .font(.callout).foregroundStyle(Color.subtle)
       }
       Section {
@@ -86,11 +94,14 @@ struct ReadingPageTab: View {
         LabeledContent(L("Preview")) { FollowPreview(c: s.pageColors) }
         LevelButtons(s: s, factory: s.pageColors.followDefault, apply: { $0.follow(from: $1) })
       } header: { Text(L("Read-Aloud Highlight")) } footer: {
-        Text(L("New reading files and rebuilt ones start with these colors; reading files made earlier keep theirs. In a reading file they can be changed again (⋮ > Edit Colors…, the player's ⚙ > Read-aloud highlight)."))
+        Text(L("New reading files and rebuilt ones start with these colors; reading files made earlier keep theirs. In a reading file they can be changed again (⋮ > Appearance > Edit Colors…)."))
           .font(.callout).foregroundStyle(Color.subtle)
       }
     }
     .formStyle(.grouped)
+    .alert(L("At least two colors stay on"), isPresented: $lastTwo) { Button(L("OK")) {} } message: {
+      Text(L("Neighbouring paragraphs need two colors to be told apart. Switch another color on first."))
+    }
   }
 }
 
@@ -131,7 +142,7 @@ struct LevelButtons: View {
   var body: some View {
     HStack {
       Spacer()
-      Button(L("Restore Factory Defaults")) { s.pageColors = apply(s.pageColors, PageColors()); s.save() }.disabled(factory)
+      Button(L("Restore Original")) { s.pageColors = apply(s.pageColors, PageColors()); s.save() }.disabled(factory)
         .help(L("The colors built into the app"))
       Button(L("Save as Default")) { s.pageColorsMine = apply(s.pageColorsMine ?? s.pageColors, s.pageColors); s.save() }
         .help(L("These colors become your default"))

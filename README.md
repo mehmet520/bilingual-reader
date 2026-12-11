@@ -172,14 +172,18 @@ shortcut instead:
 ### Output
 
 - **Settings > Reading Page** sets the colours of new reading pages: the twelve sentence and paragraph colours used in turn
-  (light and dark, each changeable, drag to reorder) and the highlight of the sentence being read aloud (fill, frame colour,
-  width and style). Each section has **Restore Factory Defaults** (the built-in colours), **Save as My Defaults** and
-  **Restore My Defaults**. Reading files made earlier keep their
-  colours; rebuilding one gives it the new ones. Inside a reading file the same colours can be changed again (⋮ > **Edit
-  colours…**, light and dark palette; the player's ⚙ > **Highlight of the sentence being read**): at once, kept for that file
-  in the browser, with the same three levels (My Defaults there are the browser's: a file without its own colours starts with them). The highlight is opaque: it looks the same on every sentence colour.
-  Its frame is drawn outside it (a wider frame does not cover the text). The text on it is **Auto** (dark on a light fill,
-  light on a dark one, at least 7:1 where a colour reaches it) or a chosen colour.
+  (light and dark, each changeable, drag to reorder, each with an on/off switch: an off colour keeps its place, shows
+  faded and is skipped; two stay on) and the highlight of the sentence being read aloud (fill, frame colour, width and
+  style). Each section has **Restore Original** (the built-in colours), **Save as My Defaults** and **Restore My Defaults**.
+  Reading files made earlier keep their colours; rebuilding one gives it the new ones. Inside a reading file the same
+  colours can be changed again (⋮ > **Appearance** > **Edit Colors…**: both palettes with their on/off switches, and the
+  read-aloud highlight under them), at once and kept for that file in the browser. Which colours a file shows: its own
+  change in the browser, else the colours it was built with from the app, else the browser's **Save as Default** (only for
+  files built without colours of their own), else the page's own. **Restore Original** goes back to the colours the file
+  was built with. The highlight is opaque: it looks the same on every sentence colour. A sentence over several lines gets
+  one outline, like a text selection; the frame lies in the sentence's own line spacing and in the space between two
+  sentences, so it covers neither its own letters nor those of the lines above and below (measured at 1, 2 and 4 px). The
+  text on it is **Auto** (dark on a light fill, light on a dark one, at least 7:1 where a colour reaches it) or a chosen colour.
 - Text in the app and the reading page reaches 7:1 contrast, chip borders and marks 4.5:1, in light and dark mode
   (`docs/contrast-decisions.md`). **Show marks besides colours (✓, ★, labels)** (Settings > General; in the reading page ⋮)
   is on by default: a ✓ on chosen chips; in the page on/off on switches, item types in the contents and, with Colours on, a
@@ -204,6 +208,31 @@ shortcut instead:
 - contents, search, text size, light and dark colours;
 - a flag on a sentence whose translation looks wrong, with a list to copy;
 - "Mark as read" per text, and Save as PDF.
+
+- **⋮ Settings** has four tabs, the same as the app's Settings: **Languages** (main and second language, layout),
+  **Appearance** (theme, font System or Serif, text size, line spacing, Colors, Edit Colors…), **Audio** (Read aloud,
+  voice, continuous reading, pause, repeat, sleep timer) and **General** (view, bar, marks, single-key shortcuts,
+  interface language with Browser Language first, **Keyboard Shortcuts**, **How This Page Works**). Each tab says what its
+  settings apply to (this file, every reading file in this browser, per language) and has **Restore Defaults**; General
+  also has **Reset This File**. Save as PDF…, Translation Flags and Hide Empty Items are above the tabs.
+- **Search:** 🔍 in the bar or `/` opens a find bar: `3 / 35`, ↑ ↓ (Enter, ⇧ Enter), the current match in its own colour,
+  the number of matches of each text in the contents. Esc closes it.
+- **Keys:** a language's letter (or number) makes it the main language, ⇧ + the letter the second one; a note says
+  which language went where. "All texts" next to the language buttons: they change every text. R reads from the reading
+  line (with text selected: the selection). Space plays and pauses only while reading; otherwise it scrolls. `?` lists
+  every key of the file.
+- **Player:** one row (▶, speed, ⚙) until reading starts; while reading a line on its top edge and `12 / 38 · −3:40`
+  (time left with recorded audio) show where reading is in the text; a click on the line goes to that sentence. ⚙ opens
+  the Audio tab. The voice list is grouped: the recorded voice (reads with the screen locked too), the voices of this
+  device, online voices. With recorded audio the lock screen shows the app icon.
+- **Text:** at most 68 characters per line in one column; under each paragraph the first line of the second language
+  says its language (`TR`); the bar shows "Text 2 / 5 · 38 %"; in Single Page a horizontal swipe changes the text. Arabic
+  verses keep the mushaf script, other Arabic text is set in Naskh (Amiri). The icons are one embedded SVG set.
+
+| Date | Decision (reading page) |
+|---|---|
+| 11.12.2026 | The page keeps theme colours for its chips (language buttons, tabs); the ✓ on a chosen one and the label style are the app's. The app's chips stay blue: the page follows its theme (ÖNERİ-266) |
+| 11.12.2026 | English buttons, menu and list items in Title Case, labels in sentence case (Apple); Turkish in sentence case in the page and the app (ÖNERİ-270, 271) |
 
 ---
 

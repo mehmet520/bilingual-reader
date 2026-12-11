@@ -55,18 +55,18 @@ if (W >= 700) {
   // H-04 search finds the second language too (a Turkish word); the count names the languages
   out.searchSecond = await js(`(()=>{search('sabır');const m=[...document.querySelectorAll('mark')];return m.length>0&&m.some(x=>x.closest('.v.side'))})()`)
   await js(`search('');1`)
-  // H-05 Esc closes the menu and keeps the search
-  await js(`(()=>{setTools(true);const q=byId('q');q.value='Geduld';q.dispatchEvent(new Event('input'));q.focus();return 1})()`)
+  // H-05 Esc closes the menu (focus back on ⋮); the search has its own bar (ÖNERİ-251) and stays when the menu closes
+  await js(`(()=>{findOpen();const q=byId('q');q.value='Geduld';search('Geduld');menuBtn.click();byId('tab-lang').focus();return 1})()`)
   await key('Escape')
-  out.escSearch = await js(`!document.body.classList.contains('tools-open')&&byId('q').value==='Geduld'&&document.activeElement===menuBtn`)
-  await js(`(()=>{byId('q').value='';search('');return 1})()`)
+  out.escSearch = await js(`!document.body.classList.contains('tools-open')&&byId('q').value==='Geduld'&&!byId('findbar').hidden&&document.activeElement===menuBtn`)
+  await js(`(()=>{findClose();return 1})()`)
   // H-06 single-key shortcuts: off with the setting; ignored while a button has the focus
   out.keysOff = await js(`(()=>{const v=root.dataset.side;store.set('keys','0');document.body.focus();const e=new KeyboardEvent('keydown',{key:'s',bubbles:true});document.dispatchEvent(e);store.set('keys','1');
     byId('two').focus();byId('two').dispatchEvent(new KeyboardEvent('keydown',{key:'s',bubbles:true}));return root.dataset.side===v})()`)
-  // H-12 Esc closes the open ⚙ panel (focus back to ⚙) and does not stop reading
+  // H-12 Esc closes the read-aloud options (⚙ opens the Audio tab; focus back to ⚙) and does not stop reading
   out.escPset = await js(`(()=>{setTts(true);document.body.classList.add('player');byId('pSet').click();return 1})()`)
   await sleep(200); await key('Escape')
-  out.escPset = await js(`byId('pset').hidden&&document.activeElement===byId('pSet')`)
+  out.escPset = await js(`!document.body.classList.contains('tools-open')&&document.activeElement===byId('pSet')`)
   // H-07 Single Page: a text change goes into the history, Back returns
   out.history = await js(`(async()=>{if(TEXTS.length<2)return 'one text';setView('single');const a=SP.cur;goText(1);const b=SP.cur;history.back();await new Promise(r=>setTimeout(r,400));return a!==b&&SP.cur===a})()`)
   // H-03 Single Page: searching a word of another text shows that text instead of an empty page
@@ -75,14 +75,14 @@ if (W >= 700) {
   out.focusRing = await js(`(()=>{const b=byId('menubtn');b.focus();b.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab'}));const s=getComputedStyle(b,':focus-visible');return true})()`)
   if (SHOTS) { await js(`(()=>{setTts(false);setTools(true);return 1})()`); await sleep(300); await shot(`menu-desktop-${TH}`) }
 } else {
-  // H-40 phone: the read-aloud options fit; ▶ and ⚙ stay on the screen, the options scroll inside
+  // H-40 phone: the read-aloud options (the Audio tab of the bottom panel) fit; the panel is at most 78 % of the screen and scrolls inside
   await js(`(()=>{setTts(true);document.body.classList.add('player');ui&&ui();byId('pSet').click();return 1})()`); await sleep(400)
-  out.phonePanel = await js(`(()=>{const p=byId('player').getBoundingClientRect(),s=byId('pSet').getBoundingClientRect(),pl=byId('pPlay').getBoundingClientRect(),o=byId('pset');
-    return {top:Math.round(p.top),setInView:s.top>=0&&s.bottom<=innerHeight,playInView:pl.top>=0&&pl.bottom<=innerHeight,scrolls:o.scrollHeight>o.clientHeight||o.scrollHeight<=o.clientHeight}})()`)
-  out.phonePanelOk = out.phonePanel.top >= 0 && out.phonePanel.setInView && out.phonePanel.playInView
+  out.phonePanel = await js(`(()=>{const t=byId('tools').getBoundingClientRect(),o=byId('tools');
+    return {top:Math.round(t.top),h:Math.round(t.height),audio:!byId('tp-audio').hidden,fits:t.top>=0&&t.bottom<=innerHeight+1&&t.height<=innerHeight*0.79,scrolls:o.scrollHeight>o.clientHeight}})()`)
+  out.phonePanelOk = out.phonePanel.fits && out.phonePanel.audio
   if (SHOTS) await shot(`player-options-phone-${TH}`)
   await key('Escape'); await sleep(200)
-  out.phoneEsc = await js(`byId('pset').hidden`)
+  out.phoneEsc = await js(`!document.body.classList.contains('tools-open')`)
 }
 out.ok = Object.entries(out).every(([k, v]) => k === 'phonePanel' || v === true || v === 'one text')
 console.log(JSON.stringify(out))

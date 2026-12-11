@@ -1,5 +1,5 @@
 /* Keys are the English texts */
-"Make Reading File" = "Okuma Dosyası Yap";
+"Make Reading File" = "Okuma dosyası yap";
 "Shows what this tool does and where the text goes" = "Bu aracın ne yaptığını ve metnin nereye gittiğini gösterir";
 "Opens the settings (⌘,)" = "Ayarları açar (⌘,)";
 "Source" = "Kaynak";
@@ -23,7 +23,7 @@
 "The clipboard has no text. Copy some text and press Refresh." = "Panoda metin yok. Bir metin kopyalayıp Yenile'ye basın.";
 "Refresh" = "Yenile";
 "Reads the clipboard again" = "Panoyu yeniden okur";
-"Choose File…" = "Dosya Seç…";
+"Choose File…" = "Dosya seç…";
 "Opens a file dialog" = "Dosya seçme penceresini açar";
 "%d words" = "%d kelime";
 "source" = "kaynak";
@@ -37,7 +37,7 @@
 "Next to the source file" = "Kaynak dosyanın yanında";
 "Next to the source file (no file: Downloads)" = "Kaynak dosyanın yanında (dosya yoksa İndirilenler)";
 "Downloads" = "İndirilenler";
-"Choose Folder…" = "Klasör Seç…";
+"Choose Folder…" = "Klasör seç…";
 "Where the reading file folder is created" = "Okuma dosyası klasörünün açılacağı yer";
 "Making the reading file…" = "Okuma dosyası yapılıyor…";
 "Reading the text and finding sentences" = "Metin okunuyor, cümleler bulunuyor";
@@ -51,12 +51,12 @@
 "%.0f s" = "%.0f sn";
 "Open" = "Aç";
 "Opens the reading file in the browser" = "Okuma dosyasını tarayıcıda açar";
-"Show in Finder" = "Finder'da Göster";
+"Show in Finder" = "Finder'da göster";
 "Selects the reading file in Finder" = "Okuma dosyasını Finder'da seçili gösterir";
 "Stopped" = "Durduruldu";
 "Nothing was left behind. Translated sentences are kept in the cache, so a new attempt is faster." = "Geride hiçbir şey kalmadı. Çevrilen cümleler önbellekte duruyor, yeni deneme daha hızlı olur.";
 "The reading file could not be made" = "Okuma dosyası yapılamadı";
-"New Reading File" = "Yeni Okuma Dosyası";
+"New Reading File" = "Yeni okuma dosyası";
 "Back to the form; your choices stay" = "Forma döner; seçimleriniz kalır";
 "Turns a file, the clipboard or typed text into a reading file: the text and its translations side by side, sentence by sentence, optionally with recorded audio." = "Bir dosyayı, panodaki ya da yazılan metni okuma dosyasına çevirir: metin ve çevirileri yan yana, cümle cümle, istenirse kayıtlı sesle.";
 "Steps" = "Adımlar";
@@ -66,7 +66,7 @@
 "Advanced" = "Gelişmiş";
 "Interface language" = "Arayüz dili";
 "Takes effect after a restart." = "Yeniden başlatınca geçerli olur.";
-"Restart Now" = "Şimdi Yeniden Başlat";
+"Restart Now" = "Şimdi yeniden başlat";
 "If the engine fails" = "Motor çalışmazsa";
 "Key" = "Anahtar";
 "✓ in the Keychain" = "✓ Anahtar Zinciri'nde";
@@ -91,10 +91,10 @@
 "Mac Voices in System Settings…" = "Sistem Ayarları'nda Mac Sesleri…";
 "Translation cache" = "Çeviri önbelleği";
 "Size" = "Boyut";
-"Move Cache to Trash" = "Önbelleği Çöp Kutusuna At";
+"Move Cache to Trash" = "Önbelleği Çöp Kutusu'na at";
 "Translated sentences are asked again next time" = "Çevrilmiş cümleler bir dahaki sefer yeniden sorulur";
 "Script" = "Betik";
-"Open Log" = "Günlüğü Aç";
+"Open Log" = "Günlüğü aç";
 "The worker stopped without a result." = "Arka plan betiği sonuç vermeden bitti.";
 "%@: %d sentences stayed in the source language." = "%@: %d cümle kaynak dilde kaldı.";
 "%@ (not installed)" = "%@ (kurulu değil)";
@@ -104,7 +104,7 @@
 "Auto: %@" = "Otomatik: %@";
 "Auto: male voice first. Microsoft: the language's male voice, then the female one, then the Mac voice. Mac: only Premium or Enhanced voices; a basic voice is used only when you choose it." = "Otomatik: önce erkek sesi. Microsoft: dilin erkek sesi, olmazsa kadın sesi, o da olmazsa Mac sesi. Mac: yalnız Premium ya da Enhanced sesler; basit ses yalnız siz seçerseniz kullanılır.";
 "Auto: no audio" = "Otomatik: ses yok";
-"Download a Better Voice…" = "Daha İyi Ses İndir…";
+"Download a Better Voice…" = "Daha iyi ses indir…";
 "Enhanced" = "Enhanced";
 "Premium" = "Premium";
 "Mac voice (offline)" = "Mac sesi (çevrimdışı)";
@@ -118,7 +118,7 @@
 "Siri voices cannot be used: macOS does not give them to other apps." = "Siri sesleri kullanılamaz: macOS onları başka uygulamalara vermiyor.";
 "The main window decides per job whether the Mac or the Microsoft voice is used." = "Mac sesinin mi Microsoft sesinin mi kullanılacağını her iş için ana pencerede seçersiniz.";
 "The text is sent to Microsoft to create the audio" = "Ses üretmek için metin Microsoft'a gönderilir";
-"Use Microsoft Voice" = "Microsoft Sesini Kullan";
+"Use Microsoft Voice" = "Microsoft sesini kullan";
 "Voice per language" = "Dile göre ses";
 "basic" = "basit";
 "female" = "kadın";
@@ -148,7 +148,7 @@
 "Image in the clipboard; its text is read on this Mac" = "Panoda resim var; metni bu Mac'te okunuyor";
 "No text found in the image." = "Resimde metin bulunamadı.";
 "Removes the file from this list; the file itself stays" = "Dosyayı bu listeden çıkarır; dosyanın kendisi kalır";
-"Clear All" = "Hepsini Kaldır";
+"Clear All" = "Hepsini kaldır";
 "Removes all files from this list; the files themselves stay" = "Bütün dosyaları bu listeden çıkarır; dosyaların kendisi kalır";
 "Read text in pictures" = "Resimlerdeki yazıyı da oku";
 "Also reads text inside pictures on PDF pages that have text, e.g. lines printed as images. Turn off for magazines with many photos: faster, and no text from signs or logos. Scanned pages are always read." = "Metni olan PDF sayfalarındaki resimlerin içindeki yazıyı da okur (örneğin resim olarak basılmış satırlar). Çok fotoğraflı dergilerde kapatın: daha hızlı, tabela ve logo yazısı girmez. Taranmış sayfalar her zaman okunur.";
@@ -445,7 +445,7 @@
 "not reachable" = "ulaşılamıyor";
 "empty answer" = "boş yanıt";
 "server error" = "sunucu hatası";
-"Reading Page" = "Okuma Sayfası";
+"Reading Page" = "Okuma sayfası";
 "Appearance" = "Görünüş";
 "Light" = "Açık";
 "Dark" = "Koyu";
@@ -471,8 +471,8 @@
 "Auto (readable, 7:1)" = "Otomatik (okunur, 7:1)";
 "Chosen colour" = "Seçilen renk";
 "Text colour" = "Metin rengi";
-"Save as My Defaults" = "Varsayılanım Olarak Kaydet";
-"Restore My Defaults" = "Varsayılanlarıma Dön";
+"Save as My Defaults" = "Varsayılanım olarak kaydet";
+"Restore My Defaults" = "Varsayılanlarıma dön";
 "The colours built into the app" = "Uygulamanın kendi renkleri";
 "These colours become your own standard" = "Bu renkler sizin standardınız olur";
 "Back to the colours you saved as your own standard" = "Kendi standardınız olarak kaydettiğiniz renklere döner";
@@ -502,3 +502,10 @@
 "Animation" = "Animasyon";
 "A short fade-in when the highlight moves to the next sentence (off: it changes at once; also off when the device asks for reduced motion)" = "Vurgu sonraki cümleye geçerken kısa bir belirme (kapalıyken hemen değişir; cihaz hareketi azaltmayı istiyorsa da kapalı)";
 "Differentiate Without Color" = "Renk olmadan farklılaştır";
+"Restore Original" = "Özgün renklere dön";
+"At least two colors stay on" = "En az iki renk açık kalır";
+"Neighbouring paragraphs need two colors to be told apart. Switch another color on first." = "Komşu paragrafların ayırt edilmesi için iki renk gerekir. Önce başka bir rengi açın.";
+"With Colors on (⋮ in the reading page), sentences or paragraphs get these colors in turn; the same sentence has the same color in every language. Drag to change the order; a color switched off keeps its place and is skipped." = "Renkler açıkken (okuma sayfasında ⋮) cümleler ya da paragraflar sırayla bu renkleri alır; aynı cümle her dilde aynı renktedir. Sırayı değiştirmek için sürükleyin; kapatılan renk yerinde kalır, atlanır.";
+"New reading files and rebuilt ones start with these colors; reading files made earlier keep theirs. In a reading file they can be changed again (⋮ > Appearance > Edit Colors…)." = "Yeni ve yeniden kurulan okuma dosyaları bu renklerle başlar; daha önce yapılanlar kendi renklerini korur. Okuma dosyasında yeniden değiştirilebilir (⋮ > Görünüş > Renkleri düzenle…).";
+"Besides colour, a mark says the same: a ✓ on chosen chips. Only this app; a reading page has its own setting (⋮ > General)." = "Rengin yanında bir işaret de aynı şeyi söyler: seçili çiplerde ✓. Yalnız bu uygulama; okuma sayfasının kendi ayarı var (⋮ > Genel).";
+"OK" = "OK";

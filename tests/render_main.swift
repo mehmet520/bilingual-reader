@@ -55,6 +55,11 @@ Store.shared.apiPreset = "ollama"; Store.shared.apiModels["ollama"] = "qwen3:8b"
 es.api = ("not_running", ""); es.cli = ["claude": ("active", "claude.ai"), "codex": ("missing", "")]
 for dark in [false, true] { shot(SettingsView(), "5b-settings-translation-ollama", dark: dark, size: NSSize(width: 680, height: 1200)) }
 Store.shared.apiPreset = "groq"; Store.shared.apiModels = [:]; Store.shared.claudeHost = ""
+// Reading Page: two of the twelve colours switched off (ÖNERİ-273: faded, "Off", kept in place)
+Store.shared.pageColors.off = [2, 6]
+UserDefaults.standard.set("readingPage", forKey: "settingsTab")
+for dark in [false, true] { shot(SettingsView(), "5d-settings-reading-page", dark: dark, size: NSSize(width: 680, height: 980)) }
+Store.shared.pageColors.off = nil
 UserDefaults.standard.set("components", forKey: "settingsTab")
 for dark in [false, true] { shot(SettingsView(), "5c-settings-components", dark: dark, size: NSSize(width: 680, height: 932)) }
 // Audio: voice list from voice_catalog.py; main window with Spanish target and Mac voice (no high-quality Mac voice -> warning)

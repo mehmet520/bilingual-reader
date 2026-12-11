@@ -52,7 +52,7 @@ for (const mode of ['light', 'dark']) {
   if (SHOTS) await shot(`colours-by-sentence-${mode}`)
   // the sentence read and its counterpart in the other column: both framed
   out[mode + 'Frame'] = await js(`(()=>{const e=document.querySelector('article .v.on p.sm span.s[data-g="1"]');e.scrollIntoView({block:'center'});ttsHi({el:e});
-    const f=hlBox.filter(b=>b.classList.contains('hlf')),m=f.filter(b=>b.classList.contains('hlf2'));return [f.length-m.length,m.length,m[0]?getComputedStyle(m[0]).outlineStyle:'']})()`)
+    const f=hlBox.filter(b=>b.classList.contains('hlf')),m=f.filter(b=>b.classList.contains('hlf2'));return [f.length-m.length,m.length,m[0]&&m[0].querySelector('.hfr')&&!m[0].querySelector('.hfr').getAttribute('stroke-dasharray')?'solid':'']})()`)
   await sleep(400)
   if (SHOTS) await shot(`highlight-both-columns-${mode}`)
   await js('ttsHi(null)')

@@ -440,6 +440,12 @@ if [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ]; then
     pr=$(node "$K/tests/page_review_test.mjs" "$(find "$sgd" -maxdepth 1 -name '*.html' | head -1)" "" "$wh" 2>&1 | tail -1)
     grep -q '"ok":true' <<<"$pr" && pass "reading page review fixes @$wh ($pr)" || fail "reading page review fixes @$wh: $pr"
   done
+  # Design decisions of the review, group b (ÖNERİ-243…273): Settings tabs, find bar, keys, colours on/off and their precedence,
+  # player counter, sleep timer, swipe; the read-aloud frame is one shape and never on other text (1, 2, 4 px, both layouts)
+  for c in "1280,900 light" "1280,900 dark" "390,844 light"; do set -- $c
+    pd=$(THEME=$2 node "$K/tests/page_design_test.mjs" "$(find "$sgd" -maxdepth 1 -name '*.html' | head -1)" "" "$1" 2>&1 | tail -1)
+    grep -q '"ok":true' <<<"$pd" && pass "reading page design decisions @$1 $2" || fail "reading page design decisions @$1 $2: $pd"
+  done
 else skip "no Microsoft Edge" "colours by sentence in every text"; fi
 # The read-aloud highlight on the 12 sentence colours, light and dark (headless Edge): the same opaque colour on every one,
 # the text readable on it (contrast >= 4.5); the page's own colour settings change, reorder, stay after a reload, Reset
@@ -454,7 +460,7 @@ for m in ('light','dark'):
     out.append(len(r)==12 and len({v.get('rgb') for v in r})<=2 and all(v.get('contrast',0)>=7 for v in r))
     out.append(all(f['ok'] for f in x['frames']) and not x['textMoved'] and len(o)==12 and all(v.get('contrast',0)>=7 for v in o))
 print('ok' if all(out) and d['editor']['ok'] and d['marks']['ok'] and d['anim']['ok'] and min(v for k,v in d['palette'].items() if k!='nightAll')>=7 else 'bad')" "$hj" 2>&1)
-  [ "$hv" = ok ] && pass "read-aloud highlight: one opaque colour on all 12 sentence colours, light and dark, text >= 7:1 (also on a light fill in dark and a dark fill in light); the frame (1, 2, 4 px; dashed, dotted, solid, none) grows outward, the text does not move; the page's own colour settings work and are kept (both palettes, My Defaults, Factory Defaults); text >= 7:1 on the 12 colours in all 10 themes; marks switch and the matching sentence frame" \
+  [ "$hv" = ok ] && pass "read-aloud highlight: one opaque colour on all 12 sentence colours, light and dark, text >= 7:1 (also on a light fill in dark and a dark fill in light); the frame (1, 2, 4 px; dashed, dotted, solid, none) lies in the sentence's own line box, the text does not move; the page's own colour settings work and are kept (both palettes, Save as Default, Restore Original); text >= 7:1 on the 12 colours in all 10 themes; marks switch and the matching sentence frame" \
     || fail "read-aloud highlight: $(echo "$hj" | head -c 600)"
 else info "read-aloud highlight check skipped: no Microsoft Edge"; fi
 printf 'Bugün hava çok güzel ve biz dışarıda kalıyoruz.\n\nاللهم إني أسألك العفو والعافية في الدنيا والآخرة\n' > "$T10/ses2.txt"
@@ -497,13 +503,15 @@ r=$(FC add-font /System/Library/Fonts/Supplemental/Courier\ New.ttf --confirm)
 grep -q '"done"' <<<"$r" && [ "$(OKUMA_FONTS="$F10/fonts" "$PY" -c 'import app_paths; print(app_paths.arabic_font() or "")')" = "$F10/fonts/Courier New.ttf" ] \
   && pass "a confirmed font is copied into the fonts folder and found" || fail "add-font --confirm: $r"
 r=$(FC add-font "$K/README.md"); grep -q '"error"' <<<"$r" && pass "a file that is not a font is refused" || fail "add-font, not a font: $r"
-printf '# دعاء\n\nبسم الله الرحمن الرحيم. الحمد لله رب العالمين.\n' > "$F10/ar.md"
+# a verse ([1:2]) gets the mushaf font (the user's), the prose next to it Amiri (ÖNERİ-263)
+printf '# دعاء\n\n[1:2] الحمد لله رب العالمين.\n\nهذا الكتاب في المسجد.\n' > "$F10/ar.md"
 OKUMA_SESSIZ=1 OKUMA_FONTS="$F10/none" "$PY" "$K/make_reader.py" "$F10/ar.md" --hedef "$F10/o1" >/dev/null 2>&1
 OKUMA_SESSIZ=1 OKUMA_FONTS="$F10/fonts" "$PY" "$K/make_reader.py" "$F10/ar.md" --hedef "$F10/o2" >/dev/null 2>&1
 # without a user font: Amiri, or on this Mac the skill's own copy of the font (a woff2); never the user's .ttf
 grep -q '@font-face' "$F10/o1/ar/ar.html" && ! grep -q 'src:url(data:font/ttf' "$F10/o1/ar/ar.html" \
   && grep -q 'font-family:"Shaikh Hamdullah Mushaf";font-weight:400;font-display:swap;src:url(data:font/ttf' "$F10/o2/ar/ar.html" \
-  && pass "the reading page embeds the user's font (a .ttf) when there is one" || fail "Arabic font in the page"
+  && grep -q 'font-family:"Amiri"' "$F10/o2/ar/ar.html" \
+  && pass "the reading page embeds the user's font (a .ttf) for verses and Amiri for other Arabic" || fail "Arabic font in the page"
 /usr/bin/trash "$F10"
 
 echo "11) window app (build, worker link, Stop, texts in three languages)"

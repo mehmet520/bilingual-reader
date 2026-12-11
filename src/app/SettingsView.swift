@@ -58,7 +58,7 @@ struct GeneralTab: View {
         HStack { Text(L("Takes effect after a restart.")).foregroundStyle(Color.subtle); Button(L("Restart Now")) { relaunch() } }
       }
       Toggle(L("Differentiate Without Color"), isOn: Binding(get: { s.showMarks }, set: { s.showMarks = $0; s.save() }))
-        .help(L("Besides colour, a mark says the same: a ✓ on chosen chips"))
+        .help(L("Besides colour, a mark says the same: a ✓ on chosen chips. Only this app; a reading page has its own setting (⋮ > General)."))
       Section(L("Output")) {
         Picker(L("A reading file is saved as"), selection: Binding(get: { s.outputLayout }, set: { s.outputLayout = $0; s.save() })) {
           Text(L("Reading file only (.html)")).tag("file")
