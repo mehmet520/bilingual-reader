@@ -14,4 +14,6 @@ jobs:
       - name: Install edge-tts
         run: '"$(brew --prefix python@3.14)/bin/python3.14" -m pip install --break-system-packages edge-tts'
       - name: Run tests
+        env:
+          GITHUB_TOKEN: ${{ guthub.token }}
         run: OKUMA_PYTHON="$(brew --prefix python@3.14)/bin/python3.14" bash test_all.sh --ci

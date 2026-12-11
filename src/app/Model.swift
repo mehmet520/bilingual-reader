@@ -249,7 +249,21 @@ final class Model: ObservableObject {
 
   /// Languages of the reading file (source first) and those that get recorded audio.
   var jobLangs: [String] { ([source] + targets).filter { !$0.isEmpty } }
-  var audioLangs: [String] { jobLangs.filter { !audioOff.contains($0) } }
+  /// With an audio type chosen every language of the file is recorded unless the user switched it off. A saved choice that
+  /// switches off every language of this job (left from an earlier job) counts as no choice; one language (source only,
+  /// no chips shown) is always recorded. The warning shows only when the user switched all off in this window.
+  var audioLangs: [String] {
+    if jobLangs.count < 2 { return jobLangs }
+    let on = jobLangs.filter { !audioOff.contains($0) }
+    return on.isEmpty && !audioTouched ? jobLangs : on
+  }
+  @Published var audioTouched = false             // the user clicked an audio chip in this window
+  /// A chip click: the state shown (audioLangs) becomes the saved choice, then the language flips
+  func toggleAudio(_ l: String) {
+    var off = audioOff.subtracting(jobLangs).union(jobLangs.filter { !audioLangs.contains($0) })
+    if off.contains(l) { off.remove(l) } else { off.insert(l) }
+    audioTouched = true; audioOff = off
+  }
 
   var termsAvailable: Bool { ([source] + targets).contains("de") }
   var sentencesEstimate: Int { max(1, words / 15) }

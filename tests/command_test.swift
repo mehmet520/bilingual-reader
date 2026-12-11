@@ -260,5 +260,12 @@ let levelsOK = mine?.light[0] == "#123456" && mine?.style == "solid" && !lv.show
 ks.pageColorsMine = nil; ks.showMarks = true
 let colors = colorsOK && levelsOK ? "colors" : "no-colors \(noColors) \(levelsOK) \(pj)"
 ks.pageColors = PageColors(); ks.save()
-print(auto, src(), ui, Store().skippedComponents.contains("node") ? "skip" : "no-skip", defaults, kept ? "keep" : "no-keep", notified ? "notify" : "no-notify", migrated ? "migrate" : "no-migrate", api, hotkey, sourceOnly, sizing, chain, handoff, shortcuts, autoOK, langs, recent, round1, rebuildOK, hand, chips, colors)
+// Audio languages: a saved choice with every language off does not silence a new job (chips on, no warning); source only
+// records its one language; a click is the user's choice and is kept, all off then shows the warning
+let am = Model(); am.kind = .text; am.typed = "Bugün hava çok güzel ve biz dışarıda kalıyoruz. Yarın yine geleceğiz."; am.analyse(); am.manualLang = "tr"
+am.audio = "microsoft"; am.audioOff = ["tr", "de"]; am.targets = []
+let a1 = am.audioLangs; am.targets = ["de"]; let a2 = am.audioLangs
+am.toggleAudio("de"); let a3 = am.audioLangs, s3 = am.audioOff; am.toggleAudio("tr"); let a4 = am.audioLangs
+let audioL = a1 == ["tr"] && a2 == ["tr", "de"] && a3 == ["tr"] && s3 == ["de"] && a4.isEmpty ? "audiolangs" : "no-audiolangs \(a1) \(a2) \(a3) \(s3) \(a4)"
+print(auto, src(), ui, Store().skippedComponents.contains("node") ? "skip" : "no-skip", defaults, kept ? "keep" : "no-keep", notified ? "notify" : "no-notify", migrated ? "migrate" : "no-migrate", api, hotkey, sourceOnly, sizing, chain, handoff, shortcuts, autoOK, langs, recent, round1, rebuildOK, hand, chips, colors, audioL)
 exit(0)

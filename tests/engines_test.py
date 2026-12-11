@@ -54,6 +54,15 @@ class Mock(http.server.BaseHTTPRequestHandler):
             return self.reply(429, {"error": {"message": "Resource has been exhausted (e.g. check quota)."}}, [("retry-after", "50")])
         if m == "nopath":
             return self.reply(404, {"error": {"message": "Requested entity was not found."}})
+        # Groq's strict JSON check (11.12.2026): the model gave one item as a plain string. schema400: the text it generated
+        # comes in failed_generation; schema400bad: no text, and only parts of at most 2 sentences come back right
+        if m in ("schema400", "schema400bad"):
+            its = json.loads(body["messages"][-1]["content"])["items"]
+            gen = json.dumps({"s": [{"id": i["id"], "t": "[x] " + i["t"]} for i in its[:-1]] + ["[x] " + its[-1]["t"]]})
+            if m == "schema400" or len(its) > 2:
+                return self.reply(400, {"error": {"message": "Generated JSON does not match the expected schema. Please adjust your prompt. See 'failed_generation' for more details. Details: error at /s/3: '/s/3' does not validate with /properties/s/items/type: expected object, but got string",
+                                                  "type": "invalid_request_error", "code": "json_validate_failed", **({"failed_generation": gen} if m == "schema400" else {})}})
+            m = "m1"
         if m not in ("m1", "m-noformat", "m429", "slow", "gemini-3-flash"):
             return self.reply(404, {"error": {"message": f"The model `{m}` does not exist", "code": "model_not_found"}})
         if m == "m-noformat" and "response_format" in body:
@@ -108,6 +117,17 @@ seen.clear()
 out = E.OpenAICompatible("groq", base_url=URL, model="m429").translate("de", "en", items)
 check("429: waits for retry-after, then works (Groq behaviour)", out.get("2") == "[x] Guten Tag." and len(seen) == 2)
 check("Groq preset sends reasoning_effort low", seen[-1]["body"].get("reasoning_effort") == "low")
+# A malformed answer (an item as a plain string, HTTP 400 json_validate_failed): repaired by position from failed_generation;
+# without that text the part is asked again in halves, the engine keeps translating, nothing goes to the next engine
+items4 = [{"id": str(n), "t": f"Satz {n}."} for n in range(1, 9)]
+out = E.OpenAICompatible("groq", base_url=URL, model="schema400").translate("de", "en", items4[:4])
+check("schema 400: an item given as a plain string is taken by its place", out == {str(n): f"[x] Satz {n}." for n in range(1, 5)}, out)
+import translate_doc as TD
+ev = []
+g = E.OpenAICompatible("groq", base_url=URL, model="schema400bad"); g.batch = 4
+done, by, miss = TD.translate_items(items4, "de", "en", [g, E.make("mock")], TD.Cache(os.path.join(tempfile.mkdtemp(), "c.sqlite")), ev.append, "en")
+check("schema 400 without the text: the part is asked again in halves, the engine stays (no hand-over)",
+      len(done) == 8 and not miss and set(by.values()) == {g.report_name if hasattr(g, "report_name") else "groq"} and not any(x.get("code") == "engine_failed" for x in ev), (by, miss, ev[-2:]))
 
 # The Test button's answers
 check("Test: ok", E.test_api("openai", URL, "m1")["state"] == "ok")

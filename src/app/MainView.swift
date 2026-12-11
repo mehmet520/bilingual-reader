@@ -233,8 +233,8 @@ struct AudioLangs: View {
       HStack(spacing: 6) {
         Text(L("Record audio for:")).font(.callout).foregroundStyle(Color.subtle)
         ForEach(m.jobLangs, id: \.self) { l in
-          let on = !m.audioOff.contains(l)
-          Button { if on { m.audioOff.insert(l) } else { m.audioOff.remove(l) } } label: {
+          let on = m.audioLangs.contains(l)
+          Button { m.toggleAudio(l) } label: {
             HStack(spacing: 3) {
               if on && m.store.showMarks { Image(systemName: "checkmark").font(.caption2.weight(.bold)) }
               Text(l.uppercased()).font(.caption.weight(.semibold))

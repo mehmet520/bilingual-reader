@@ -70,6 +70,9 @@ UserDefaults.standard.set("audio", forKey: "settingsTab")
 for dark in [false, true] { shot(SettingsView(), "6-settings-audio", dark: dark, size: NSSize(width: 680, height: 820)) }
 w.phase = .idle; m.targets = ["tr", "es"]; m.audio = "mac"; m.audioOff = ["es"]
 for dark in [false, true] { shot(MainView(m: m, w: w), "7-form-mac-voice", dark: dark, size: NSSize(width: 720, height: 760)) }
+// Audio languages: a saved choice with every language off (left from an earlier job) does not silence this one: chips on, no warning
+m.audio = "microsoft"; m.targets = ["tr"]; m.audioOff = ["tr", "de", "es"]
+for dark in [false, true] { shot(MainView(m: m, w: w), "7b-form-audio-langs", dark: dark, size: NSSize(width: 720, height: 760)) }
 // YouTube link: real video facts from youtube_source.py info (network), Apple engine -> Apple Intelligence
 m.audio = "none"; m.targets = ["de"]; m.engine = "apple"; m.kind = .text; m.typed = "https://www.youtube.com/watch?v=GB_ZIlKsHSs"
 let until2 = Date(timeIntervalSinceNow: 40)

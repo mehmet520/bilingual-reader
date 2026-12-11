@@ -16,7 +16,7 @@ pandoc and Node.js go into the app's tools folder (no admin password), checked a
 Poppler: `brew install poppler`; without Homebrew its official .pkg installer is downloaded and opened (the user enters the
 admin password there), then Install again runs brew. Chrome and Edge can't be installed by the app.
 OKUMA_COMPONENTS_DRY=1 (tests): brew and the .pkg are not run or opened; the command is printed instead."""
-import hashlib, json, os, re, shutil, subprocess, sys, tarfile, tempfile, urllib.request
+import hashlib, json, os, re, shutil, subprocess, sys, tarfile, tempfile, urllib.parse, urllib.request
 
 import app_paths as P
 
@@ -29,7 +29,13 @@ def say(event, **kw):
 
 
 def get(url):
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
+    """GitHub's API allows 60 requests an hour per address without a token (a shared CI runner reached it: HTTP 403 rate
+    limit exceeded); a token in the environment (GITHUB_TOKEN, GH_TOKEN) is sent to api.github.com only."""
+    h = dict(UA)
+    tok = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if tok and urllib.parse.urlsplit(url).hostname == "api.github.com":
+        h["Authorization"] = f"Bearer {tok}"
+    with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=60) as r:
         return r.read()
 
 

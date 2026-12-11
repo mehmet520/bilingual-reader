@@ -260,10 +260,21 @@ def translate_items(items, src, tgt, engines, cache, emit, label, detected=None)
                     try:
                         got = eng.translate(s, tgt, batch, before, after)
                     except E.EngineError as e:
-                        emit({"event": "warning", "code": "engine_failed", "engine": eng.name, "lang": tgt, "detail": str(e),
-                              "next": engines[n_eng + 1].name if n_eng + 1 < len(engines) else ""})
-                        failed.add(s)
-                        break
+                        if getattr(e, "code", "") == "bad_json":
+                            # one malformed answer (JSON not matching the schema): this part is asked again in two
+                            # halves; what still fails is retried below and only then goes to the next engine, the
+                            # engine itself stays for the rest of the job
+                            got = {}
+                            for part in ([batch[:len(batch) // 2], batch[len(batch) // 2:]] if len(batch) > 1 else []):
+                                try:
+                                    got.update(eng.translate(s, tgt, part, before, after))
+                                except (E.EngineError, ValueError, KeyError, TypeError):
+                                    pass
+                        else:
+                            emit({"event": "warning", "code": "engine_failed", "engine": eng.name, "lang": tgt, "detail": str(e),
+                                  "next": engines[n_eng + 1].name if n_eng + 1 < len(engines) else ""})
+                            failed.add(s)
+                            break
                     except (ValueError, KeyError, TypeError):
                         got = {}
                     for it in batch:

@@ -52,8 +52,10 @@ def payload(items, before=(), after=()):
     return json.dumps(d, ensure_ascii=False)
 
 
-def parse_reply(text):
-    """Model reply -> {id: text}. Accepts a ```json fence and leading/trailing prose around one JSON object."""
+def parse_reply(text, ids=None):
+    """Model reply -> {id: text}. Accepts a ```json fence and leading/trailing prose around one JSON object.
+    ids: the ids asked for, in order. An item given as a plain string instead of {"id", "t"} (Groq, 11.12.2026:
+    "'/s/3' ... expected object, but got string") is taken by its place when the list has exactly one entry per id."""
     t = (text or "").strip()
     t = re.sub(r"^```(?:json)?\s*|\s*```$", "", t)
     if not t.startswith("{"):
@@ -62,7 +64,16 @@ def parse_reply(text):
     d = json.loads(t)
     if not isinstance(d, dict):                       # e.g. a bare list or a string: a bad answer, asked again
         raise ValueError("the reply is not a JSON object")
-    return {str(x["id"]): str(x["t"]) for x in d.get("s", d.get("items", []))}
+    s = d.get("s", d.get("items", []))
+    if not isinstance(s, list):
+        raise ValueError("the reply has no list of items")
+    out = {}
+    for k, x in enumerate(s):
+        if isinstance(x, dict):
+            out[str(x["id"])] = str(x["t"])
+        elif isinstance(x, str) and ids and len(s) == len(ids) and str(ids[k]) not in out:
+            out[str(ids[k])] = x
+    return out
 
 
 def engine_errors(translate):
@@ -241,6 +252,17 @@ class OpenAICompatible:
                         NOTIFY({"event": "waiting", "engine": self.label, "seconds": s, "reason": "limit"})
                     time.sleep(s)
                     continue
+                # The model's JSON did not match the schema (Groq: code json_validate_failed, with the text it generated in
+                # failed_generation): that text is the reply (parse_reply repairs what is unambiguous); without it the
+                # error is "bad_json": the caller asks again for this part only, the engine stays in use
+                if e.code == 400 and re.search(r"json_validate_failed|does not match the expected schema|failed to (generate|validate) json|failed_generation", text, re.I):
+                    try:
+                        fg = json.loads(text).get("error", {}).get("failed_generation")
+                    except (ValueError, AttributeError):
+                        fg = None
+                    if isinstance(fg, str) and fg.strip():
+                        return fg
+                    raise EngineError(f"{self.label}: the answer did not match the expected JSON ({provider_message(text)})", "bad_json")
                 if e.code == 400 and "response_format" in body and re.search(r"response_format|json_schema|json_object", text):
                     body.pop("response_format")
                     continue
@@ -380,7 +402,7 @@ class OpenAICompatible:
             "type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["id", "t"],
                                        "properties": {"id": {"type": "string"}, "t": {"type": "string"}}}}}}
         return parse_reply(self.chat([{"role": "system", "content": instructions(src, tgt)},
-                                      {"role": "user", "content": payload(items, before, after)}], schema))
+                                      {"role": "user", "content": payload(items, before, after)}], schema), [i["id"] for i in items])
 
     def close(self):
         pass

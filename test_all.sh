@@ -216,7 +216,24 @@ r=$(OKUMA_HIDE_TOOLS=pandoc,poppler,node,yt-dlp,edge-tts,browser "$PY" "$K/compo
   && pass "components.py status: all six found on this Mac, all null when hidden" || fail "status: $r | $r_all"
 r=$(OKUMA_COMPONENTS_DRY=1 "$PY" "$K/components.py" install poppler); r2=$(OKUMA_HIDE_TOOLS=homebrew OKUMA_COMPONENTS_DRY=1 "$PY" "$K/components.py" install poppler)
 [[ "$r" == '{"event": "dry", "command": ["/opt/homebrew/bin/brew", "install", "poppler"]}' && "$r2" =~ \"/usr/bin/open\",\ \"https://github.com/Homebrew/brew/releases/download/[^\"]+\.pkg\" ]] \
-  && pass "Poppler: brew install poppler; without Homebrew its .pkg from GitHub is opened (both only built, not run)" || fail "poppler install: $r | $r2"
+  && pass "Poppler: brew install poppler; without Homebrew its .pkg from GitHub is opened (both only built, not run)" \
+  || { [ $OFFLINE = 1 ] && [[ "$r2" == *"rate limit"* ]] && skip "GitHub API rate limit on this runner (HTTP 403); set GITHUB_TOKEN" "Poppler without Homebrew: the .pkg from GitHub"; } \
+  || fail "poppler install: $r | $r2"
+# GitHub API: a token in the environment (GITHUB_TOKEN / GH_TOKEN; the workflow passes the job's) goes to api.github.com only
+r=$("$PY" - "$K" <<'PY'
+import sys, os, urllib.request; sys.path.insert(0, sys.argv[1]); import components as C
+seen = []
+class R:
+    def __enter__(self): return self
+    def __exit__(self, *a): pass
+    def read(self): return b"{}"
+urllib.request.urlopen = lambda req, timeout=0: (seen.append((req.full_url, req.get_header("Authorization"))), R())[1]
+os.environ["GITHUB_TOKEN"] = "t0k"; C.get("https://api.github.com/repos/x/y/releases/latest"); C.get("https://github.com/x/y/releases/download/a.pkg")
+del os.environ["GITHUB_TOKEN"]; os.environ["GH_TOKEN"] = "t1"; C.get("https://api.github.com/x")
+print(seen == [("https://api.github.com/repos/x/y/releases/latest", "Bearer t0k"), ("https://github.com/x/y/releases/download/a.pkg", None), ("https://api.github.com/x", "Bearer t1")])
+PY
+)
+[ "$r" = True ] && pass "GitHub API requests carry GITHUB_TOKEN / GH_TOKEN, other hosts never" || fail "GitHub token: $r"
 
 unset OKUMA_TOOLS
 echo "5) narrow PATH (Finder environment)"
@@ -566,7 +583,7 @@ PY
 ); [ "${missing%% *}" = checked ] && [ "${missing#checked }" -gt 100 ] 2>/dev/null && pass "every interface text has German and Turkish (${missing#checked } texts)" || fail "translation missing: $missing"
 mkdir "$T11/c"; for f in "$K"/src/app/*.swift; do sed 's/^@main$//' "$f" > "$T11/c/$(basename "$f")"; done; cp "$K/tests/command_test.swift" "$T11/c/main.swift"
 /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/ct" "$T11"/c/*.swift 2>/dev/null
-r=$(OKUMA_DEV_SCRIPTS="$K" OKUMA_PYTHON="$PY" OKUMA_SETTINGS="$T11/s.json" "$T11/ct" 2>/dev/null); [ "$r" = "de tr ui skip defaults keep notify migrate api hotkey sourceonly settingssize chain handoff shortcuts automodel languages recent round1 rebuild handtest chips colors" ] && pass "the window passes the source language (detected de, chosen tr) and its interface language; a skipped component is remembered; a service uses the saved defaults; \"Use these settings for the shortcuts\" saves them without a job and its line goes with the next change; the notification payload (Open, Show in Finder, Open Log); the first version's folders move to the new bundle id; the API engine passes preset, URL and model, an older \"groq\" choice becomes it; the ⌃⌥⇧T option restores the pasteboard and takes the Services key away and back; no target means source only; Settings opens each tab at its measured content height, clamped to the screen's visible frame; the fallback chain follows the dragged order and switches, the result names the engines (Groq 40 · Claude 5 · Apple 1); a command-line result becomes a Ready row; each shortcut's state and a service on the same key; Auto's model order and names" || fail "source language command: $r"
+r=$(OKUMA_DEV_SCRIPTS="$K" OKUMA_PYTHON="$PY" OKUMA_SETTINGS="$T11/s.json" "$T11/ct" 2>/dev/null); [ "$r" = "de tr ui skip defaults keep notify migrate api hotkey sourceonly settingssize chain handoff shortcuts automodel languages recent round1 rebuild handtest chips colors audiolangs" ] && pass "the window passes the source language (detected de, chosen tr) and its interface language; a skipped component is remembered; a service uses the saved defaults; \"Use these settings for the shortcuts\" saves them without a job and its line goes with the next change; the notification payload (Open, Show in Finder, Open Log); the first version's folders move to the new bundle id; the API engine passes preset, URL and model, an older \"groq\" choice becomes it; the ⌃⌥⇧T option restores the pasteboard and takes the Services key away and back; no target means source only; Settings opens each tab at its measured content height, clamped to the screen's visible frame; the fallback chain follows the dragged order and switches, the result names the engines (Groq 40 · Claude 5 · Apple 1); a command-line result becomes a Ready row; each shortcut's state and a service on the same key; Auto's model order and names; audio languages: every language recorded unless switched off, source only records its language" || fail "source language command: $r"
 # Developer mode: devScripts (here OKUMA_DEV_SCRIPTS, the test override) points to a copy of the repository
 D11="$T11/devcopy"; mkdir -p "$D11"; cp "$K"/*.py "$K/messages.json" "$K/api_presets.json" "$D11/"; cp -R "$K/bin" "$D11/"
 s_dev=$(OKUMA_DEV_SCRIPTS="$D11" OKUMA_SETTINGS="$T11/s.json" "$T11/ct" --script 2>/dev/null)
