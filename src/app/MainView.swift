@@ -125,7 +125,7 @@ struct FormView: View {
               Text(L("Detect automatically")).tag("auto")
               Divider()
               ForEach(allLangs, id: \.self) { Text(langName($0)).tag($0) }
-            }.labelsHidden().fixedSize()
+            }.labelsHidden().fixedSize().disabled(m.page != nil)   // a reading file: its own source language
             if m.detected.isEmpty && m.kind == .file && m.hasInput {
               Text(L("Found while reading the file")).font(.callout).foregroundStyle(Color.subtle)   // a scan: the worker reads it
             }
@@ -155,6 +155,7 @@ struct FormView: View {
               Text(L("None")).tag("none"); Text(L("Mac voice (offline)")).tag("mac"); Text(L("Microsoft voice (online)")).tag("microsoft")
             }.pickerStyle(.segmented).labelsHidden().fixedSize().disabled(!comps.audioReady)
               .help(L("Mac voice: the text stays on this Mac. Microsoft voice: the text is sent to Microsoft to create the audio."))
+            if let w = m.audioDropped { Banner(.warn, w).font(.callout) }   // a reading file's recordings would be lost
             if !comps.audioReady {
               HStack {
                 Note(L("Recorded audio needs Node.js and Chrome or Edge."))
@@ -341,11 +342,17 @@ struct SourceBox: View {
                 }
               }
               if let rf = m.readingFile {
-                Note(LF("A reading file (%@). Make Reading File keeps its languages, adds the chosen ones and audio; the new file goes next to it, the old one stays.",
-                        rf.langs.map { $0.uppercased() }.joined(separator: " · ")))
+                Note(LF("A reading file (%@). Make Reading File keeps its languages, adds the chosen ones and audio. The new file goes to: %@; the old one stays.",
+                        rf.langs.map { $0.uppercased() }.joined(separator: " · "), m.outputLabel))
                 HStack {
                   Button(L("Edit Text…")) { editError = m.editText() ?? "" }
                     .help(L("Opens the text of the source language for fixing; Make Reading File then builds from it"))
+                  Button(L("Export Markdown…")) {
+                    let p = NSOpenPanel(); p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true
+                    p.prompt = L("Export"); p.directoryURL = m.files.first?.deletingLastPathComponent()
+                    p.message = L("Each language's text as Markdown and meta.json go into a new folder here")
+                    if p.runModal() == .OK, let u = p.url { editError = m.exportMarkdown(to: u) ?? "" }
+                  }.help(L("Saves each language's text as Markdown, with meta.json (how the file was made), into a folder you choose; nothing is translated"))
                   if m.editFolder != nil {
                     Label(L("Fixed text in use"), systemImage: "pencil").font(.callout).foregroundStyle(Color.okGreen)
                     if m.store.editIn == "app" { Button(L("Open Editor")) { m.editorOpen = true } }

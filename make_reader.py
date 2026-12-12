@@ -736,6 +736,11 @@ def slug(name):
     return s(name)
 
 
+# Settings > Output: "file" (the .html alone in the target folder) or "folder" (the .html with its Markdown and settings);
+# set by main() for every job, "folder" for callers that import this module
+OPTIONS = {"layout": "folder"}
+
+
 def fixed_target():
     """Fixed output folder (--hedef, OKUMA_HEDEF; tests); otherwise None: every file into its own folder."""
     h = os.environ.get("OKUMA_HEDEF")
@@ -763,6 +768,26 @@ def output_folder(source, fixed, name):
     raise RuntimeError(_("could not create the output folder (%s)") % (fixed or os.path.dirname(source)))
 
 
+def output_root(source, fixed):
+    """Layout "file": the folder the .html goes into (the source file's folder, else ~/Downloads); nothing is created in it"""
+    for root in ([fixed] if fixed else [os.path.dirname(source), fallback_folder()]):
+        try:
+            os.makedirs(root, exist_ok=True)
+        except OSError:
+            continue
+        if os.access(root, os.W_OK):
+            return root
+    raise RuntimeError(_("could not create the output folder (%s)") % (fixed or os.path.dirname(source)))
+
+
+def free_html(root, name):
+    """name, name-2, name-3 … for which root/<name>.html does not exist yet"""
+    n, a = 2, name
+    while os.path.exists(os.path.join(root, a + ".html")):
+        a, n = "%s-%d" % (name, n), n + 1
+    return a
+
+
 def free_name(root, name):
     if not os.path.exists(os.path.join(root, name)):
         return name
@@ -772,7 +797,10 @@ def free_name(root, name):
     return "%s-%d" % (name, n)
 
 
-def make_reading_file(source, target, footer=None, translation=None, emit=lambda e: None):
+def make_reading_file(source, target, footer=None, translation=None, emit=lambda e: None, strict=False, old_audio=None):
+    """strict (rebuild of a reading file whose text was not fixed by hand): kept languages that no longer match the source
+    are an error, not translated again. old_audio: the reading file being rebuilt; its recorded audio is reused where the
+    sentence and the voice are unchanged (only new or changed sentences are recorded)"""
     ext = os.path.splitext(source)[1].lower()
     kind = KINDS.get(ext)
     if not kind:
@@ -781,7 +809,21 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
         raise RuntimeError(_("the bilingual-reader skill was not found (%s)") % READER)
     ocr_n = 0
     emit({"event": "progress", "stage": "read"})
-    if kind == "md":
+    stem = os.path.splitext(os.path.basename(source))[0]
+    # A language file of an earlier reading file (en.md next to its meta.json; from_html.py: rebuild, Edit Text…): name and
+    # title come from that reading file; otherwise the new file was called "en" (en/en.html, title "en")
+    parent = None
+    if stem.lower() in LANGS:
+        try:
+            with open(os.path.join(os.path.dirname(source), "meta.json"), encoding="utf-8") as f:
+                parent = json.load(f)
+        except (OSError, ValueError):
+            pass
+    if kind == "md" and parent is not None:
+        # already in the reading file's form (# section, ## text): taken as it is, only the line ends; normalize_md would
+        # shift the headings and split numbered lists, and the kept translations would no longer match
+        md, title = read_text(source).replace("\r\n", "\n").replace("\r", "\n"), None
+    elif kind == "md":
         md, title = normalize_md(yt_transcript(read_text(source)))
     elif kind == "txt":
         md, title = txt_md(source)
@@ -793,18 +835,10 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
         md, title, ocr_n = pdf_md(source)
     if word_count(md) == 0:
         raise RuntimeError(_("no text to read in the file"))
-    stem = os.path.splitext(os.path.basename(source))[0]
-    # A language file of an earlier reading file (en.md next to its meta.json): name and title come from that reading
-    # file; otherwise the new file was called "en" (en/en.html, title "en")
-    parent = None
-    if stem.lower() in LANGS:
-        try:
-            with open(os.path.join(os.path.dirname(source), "meta.json"), encoding="utf-8") as f:
-                parent = json.load(f)
-            stem = parent.get("name") or stem
-            title = title or parent.get("title")
-        except (OSError, ValueError):
-            pass
+    base = slug(stem)
+    if parent is not None:
+        title = title or parent.get("title")
+        base = parent.get("name") or base                # the reading file's own name stays (not made ASCII again)
     title = (title or stem).strip()
     emit({"event": "progress", "stage": "language"})
     lang, method = detect_language(md)
@@ -820,8 +854,17 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
             if os.path.isfile(p):
                 with open(p, encoding="utf-8") as f:
                     existing[l] = f.read()
-    target, name = output_folder(source, target or (fallback_folder() if footer else None), slug(stem))
-    od = os.path.join(target, name)
+    fixed = target or (fallback_folder() if footer else None)
+    if OPTIONS["layout"] == "file":
+        # only the .html goes into the user's folder: it is built in a temporary folder and moved there at the end
+        target = output_root(source, fixed)
+        name = free_html(target, base)
+        work = tempfile.mkdtemp(prefix="okuma-out-")
+        od = os.path.join(work, name)
+        os.makedirs(od)
+    else:
+        target, name = output_folder(source, fixed, base)
+        od, work = os.path.join(target, name), None
     tmp = tempfile.mkdtemp(prefix="okuma-")
     try:
         meta = {"title": title, "name": name, "source_lang": lang, "origin": "file",
@@ -859,10 +902,6 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
             for l, m in mds.items():
                 with open(os.path.join(tmp, l + ".md"), "w", encoding="utf-8") as f:
                     f.write(m)
-            meta["settings"] = {"langs": [lang] + targets, "engines": (translation or {}).get("engines", []),
-                                "audio": (translation or {}).get("audio", "none"), "report": report}
-            with open(os.path.join(tmp, "meta.json"), "w", encoding="utf-8") as f:
-                f.write(json.dumps(meta, ensure_ascii=False, indent=1) + "\n")
             emit({"event": "progress", "stage": "check"})
 
             def check():
@@ -872,6 +911,9 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
             rc, mismatch = check()
             # the source text was changed (fixed before rebuilding): a kept language that no longer matches is translated again
             stale = [l for l in existing if any(s.startswith("MISMATCH %s:" % l) for s in mismatch)]
+            if rc != 0 and stale and strict:              # the text was not fixed: a mismatch is a fault, nothing is re-translated
+                raise RuntimeError(_("the reading file's languages do not match each other (%s); nothing was translated again")
+                                   % "; ".join(mismatch[:3]))
             if rc != 0 and stale and engines:
                 emit({"event": "warning", "code": "retranslated", "langs": stale,
                       "detail": _("The source text changed; translated again: %s") % ", ".join(stale)})
@@ -903,25 +945,42 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
                 cmd += ["--voice", v]
             if (translation or {}).get("audio_langs"):        # recorded audio only for the chosen languages
                 cmd += ["--audio-langs", ",".join(translation["audio_langs"])]
+            if old_audio:
+                cmd += ["--old-audio", old_audio]
+        # the build settings: build_reader.py writes them into the page (buildinfo), the window shows them when it is given again
+        tl = translation or {}
+        voices = dict(v.split("=", 1) for v in tl.get("voices", []) if "=" in v)
+        meta["settings"] = {"langs": [lang] + targets, "engines": tl.get("engines", []), "audio": audio if "--audio" in cmd else "none",
+                            "voices": voices, "audio_langs": tl.get("audio_langs") or ([lang] + targets if "--audio" in cmd else []),
+                            "terms": "--no-glossary" not in cmd, "report": report}
+        with open(os.path.join(tmp, "meta.json"), "w", encoding="utf-8") as f:
+            f.write(json.dumps(meta, ensure_ascii=False, indent=1) + "\n")
         emit({"event": "progress", "stage": "audio" if "--audio" in cmd else "page"})   # build_reader records the audio first
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=3600, env=env)
         html_path = os.path.join(od, name + ".html")
         rep = next((json.loads(l[13:]) for l in (r.stdout or "").splitlines() if l.startswith("AUDIO_REPORT ")), None)
+        if rep and rep.get("kept"):
+            log("audio_kept", source, ",".join(rep["kept"]))    # recordings taken over unchanged from the rebuilt page
         if rep and rep.get("skipped"):                 # recorded audio asked for but not made for these languages
             emit({"event": "warning", "code": "audio_skipped", "langs": rep["skipped"], "recorded": rep.get("recorded", []),
                   "detail": _("No recorded audio for: %s (the page reads them with the browser's voice).") % ", ".join(rep["skipped"])})
         if r.returncode != 0 or not os.path.isfile(html_path):
             lines = (r.stderr or r.stdout or _("error")).strip().splitlines()
             raise RuntimeError("build_reader.py: " + (lines[-1] if lines else _("error"))[:200])
-        for f in ["meta.json"] + [l + ".md" for l in [lang] + targets]:
-            shutil.copy2(os.path.join(tmp, f), os.path.join(od, f))
+        if work:                                       # layout "file": the .html alone into the target folder
+            dest = os.path.join(target, free_html(target, name) + ".html")
+            shutil.move(html_path, dest)
+            html_path, od = dest, target
+        else:
+            for f in ["meta.json"] + [l + ".md" for l in [lang] + targets]:
+                shutil.copy2(os.path.join(tmp, f), os.path.join(od, f))
     except Exception:
         # If the build failed, the new folder is removed when empty: otherwise the next try wrote to <name>-2
-        if os.path.isdir(od) and not os.listdir(od):
+        if not work and os.path.isdir(od) and not os.listdir(od):
             subprocess.run(["/usr/bin/trash", od], capture_output=True)
         raise
     finally:
-        subprocess.run(["/usr/bin/trash", tmp], capture_output=True)
+        subprocess.run(["/usr/bin/trash", tmp] + ([work] if work else []), capture_output=True)
     blocks = len([p for p in re.split(r"\n\s*\n", md) if p.strip()])
     # result keys are the --json output read by tests and callers
     return {"kaynak": source, "html": html_path, "klasor": od, "dil": lang, "dil_yontemi": method, "baslik": title,
@@ -951,7 +1010,9 @@ def reading_page_in(folder):
 def rebuild(page, target, translation, emit):
     """An existing reading file again: its languages come back as Markdown (the skill's from_html.py, pandoc); the new file
     has the chosen languages (those the page has are reused, the others translated, the ones not chosen left out) and the
-    chosen audio; a text fixed by hand is rebuilt as it is. It goes next to the old one (the old one stays: <name>-2)."""
+    chosen audio; a text fixed by hand is rebuilt as it is (Edit Text…). The page's Markdown is taken as it is (strict: a kept
+    language that does not match is an error, not re-translated). It goes to the chosen output folder with the page's name
+    (the old one stays: <name>-2)."""
     sys.path.insert(0, READER)
     import from_html
     if not PANDOC:
@@ -963,27 +1024,18 @@ def rebuild(page, target, translation, emit):
         langs, meta = from_html.extract(page, d)
         tr = dict(translation or {})
         tr["source_lang"] = meta["source_lang"]          # the chosen languages decide; the page's ones are reused, not translated
+        # the same audio type as the page: a language without a chosen voice keeps the page's voice (its recording is reused)
+        st = meta.get("settings") or {}
+        if tr.get("audio") in ("mac", "microsoft") and tr.get("audio") == st.get("audio"):
+            given = {v.split("=", 1)[0] for v in tr.get("voices", [])}
+            tr["voices"] = list(tr.get("voices", [])) + ["%s=%s" % (l, v) for l, v in (st.get("voices") or {}).items() if v and l not in given]
         footer = meta.get("footer") or "Source file: %s" % os.path.basename(page)
         r = make_reading_file(os.path.join(d, meta["source_lang"] + ".md"), target or os.path.dirname(page),
-                              footer=footer, translation=tr, emit=emit)
+                              footer=footer, translation=tr, emit=emit, strict=True, old_audio=page)
         r["kaynak"] = page
         return r
     finally:
         subprocess.run(["/usr/bin/trash", d], capture_output=True)
-
-
-def only_html(r):
-    """Settings > Output "Reading file only": the .html goes into the folder the reading file's folder was made in (same name
-    there: name-2, name-3 …); the folder with its Markdown and settings goes to the Trash."""
-    folder, page = r["klasor"], r["html"]
-    parent = os.path.dirname(folder)
-    stem = os.path.splitext(os.path.basename(page))[0]
-    dest, n = os.path.join(parent, stem + ".html"), 2
-    while os.path.exists(dest):
-        dest, n = os.path.join(parent, "%s-%d.html" % (stem, n)), n + 1
-    shutil.move(page, dest)
-    subprocess.run(["/usr/bin/trash", folder], capture_output=True)
-    return dict(r, html=dest, klasor=parent)
 
 
 def E_PRESET_NAME(engine):
@@ -1187,6 +1239,7 @@ def main(argv):
             raise Stopped(_("stopped"))
         signal.signal(signal.SIGTERM, stop)
     done, failed = [], []
+    OPTIONS["layout"] = layout
     import youtube_source
     for k in files:
         link = youtube_source.is_youtube(k)
@@ -1210,8 +1263,6 @@ def main(argv):
                 r = rebuild(k, target, translation, emit)
             else:
                 r = make_reading_file(k, target, translation=translation, emit=emit)
-            if layout == "file":
-                r = only_html(r)
             r["sure"] = round(time.time() - t0, 1)
             r["source"] = k
             done.append(r)

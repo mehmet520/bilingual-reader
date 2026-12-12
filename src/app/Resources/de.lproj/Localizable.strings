@@ -394,7 +394,11 @@
 "Welcome to Bilingual Reader" = "Willkommen bei Bilingual Reader";
 "Check for Updates…" = "Nach Updates suchen …";
 "Reading file in %@" = "Lesedatei in %@";
-"A reading file (%@). Make Reading File keeps its languages, adds the chosen ones and audio; the new file goes next to it, the old one stays." = "Eine Lesedatei (%@). „Lesedatei erstellen“ behält ihre Sprachen, fügt die gewählten und Audio hinzu; die neue Datei kommt daneben, die alte bleibt.";
+"A reading file (%@). Make Reading File keeps its languages, adds the chosen ones and audio. The new file goes to: %@; the old one stays." = "Eine Lesedatei (%@). „Lesedatei erstellen“ behält ihre Sprachen, fügt die gewählten und Audio hinzu. Die neue Datei kommt nach: %@; die alte bleibt.";
+"Export Markdown…" = "Markdown exportieren …";
+"Export" = "Exportieren";
+"Each language's text as Markdown and meta.json go into a new folder here" = "Der Text jeder Sprache als Markdown und meta.json kommen hier in einen neuen Ordner";
+"Saves each language's text as Markdown, with meta.json (how the file was made), into a folder you choose; nothing is translated" = "Speichert den Text jeder Sprache als Markdown, mit meta.json (wie die Datei erstellt wurde), in einen Ordner deiner Wahl; nichts wird übersetzt";
 "Edit Text…" = "Text bearbeiten …";
 "Opens the text of the source language for fixing; Make Reading File then builds from it" = "Öffnet den Text der Ausgangssprache zum Korrigieren; „Lesedatei erstellen“ baut dann daraus";
 "Fixed text in use" = "Korrigierter Text wird verwendet";
@@ -550,3 +554,4 @@
 "Read-Aloud Highlight: %@" = "Vorlese-Hervorhebung: %@";
 "New reading files and rebuilt ones get the selected palette; the others go into the file too, so the reading page can switch to them. A change is saved at once; Original stays as it is: a change goes into a copy." = "Neue und neu erstellte Lesedateien erhalten die ausgewählte Palette; die anderen kommen ebenfalls in die Datei, damit die Leseseite zu ihnen wechseln kann. Eine Änderung wird sofort gesichert; Original bleibt, wie es ist: eine Änderung geht in eine Kopie.";
 "Records %@ audio into the file (the only language of this file); choose None above for no audio" = "Nimmt %@ als Audio in die Datei auf (die einzige Sprache dieser Datei); für kein Audio oben „Keins“ wählen";
+"The recorded audio in this file (%@ · %@) will not be in the new version." = "Die aufgenommenen Audios dieser Datei (%@ · %@) sind in der neuen Version nicht enthalten.";

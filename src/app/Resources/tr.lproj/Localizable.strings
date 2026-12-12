@@ -394,7 +394,11 @@
 "Welcome to Bilingual Reader" = "Bilingual Reader'a hoş geldiniz";
 "Check for Updates…" = "Güncellemeleri denetle…";
 "Reading file in %@" = "Okuma dosyası: %@";
-"A reading file (%@). Make Reading File keeps its languages, adds the chosen ones and audio; the new file goes next to it, the old one stays." = "Bir okuma dosyası (%@). Okuma Dosyası Yap dillerini korur, seçilen dilleri ve sesi ekler; yeni dosya yanına gelir, eskisi kalır.";
+"A reading file (%@). Make Reading File keeps its languages, adds the chosen ones and audio. The new file goes to: %@; the old one stays." = "Bir okuma dosyası (%@). Okuma Dosyası Yap dillerini korur, seçilen dilleri ve sesi ekler. Yeni dosyanın yeri: %@; eskisi kalır.";
+"Export Markdown…" = "Markdown Olarak Dışa Aktar…";
+"Export" = "Dışa Aktar";
+"Each language's text as Markdown and meta.json go into a new folder here" = "Her dilin metni Markdown olarak ve meta.json burada yeni bir klasöre yazılır";
+"Saves each language's text as Markdown, with meta.json (how the file was made), into a folder you choose; nothing is translated" = "Her dilin metnini Markdown olarak, meta.json ile (dosyanın nasıl yapıldığı) seçtiğiniz klasöre kaydeder; hiçbir şey çevrilmez";
 "Edit Text…" = "Metni düzenle…";
 "Opens the text of the source language for fixing; Make Reading File then builds from it" = "Kaynak dilin metnini düzeltmek için açar; Okuma Dosyası Yap sonra ondan yapar";
 "Fixed text in use" = "Düzeltilmiş metin kullanılıyor";
@@ -550,3 +554,4 @@
 "Read-Aloud Highlight: %@" = "Sesli okuma vurgusu: %@";
 "New reading files and rebuilt ones get the selected palette; the others go into the file too, so the reading page can switch to them. A change is saved at once; Original stays as it is: a change goes into a copy." = "Yeni ve yeniden kurulan okuma dosyaları seçili paleti alır; ötekiler de dosyaya girer, okuma sayfası onlara geçebilsin diye. Değişiklik hemen kaydedilir; Orijinal olduğu gibi kalır: değişiklik bir kopyaya gider.";
 "Records %@ audio into the file (the only language of this file); choose None above for no audio" = "%@ sesi dosyaya kaydedilir (bu dosyanın tek dili); ses istemiyorsanız yukarıda Yok'u seçin";
+"The recorded audio in this file (%@ · %@) will not be in the new version." = "Bu dosyadaki kayıtlı ses (%@ · %@) yeni sürümde olmayacak.";

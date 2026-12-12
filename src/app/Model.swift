@@ -68,6 +68,9 @@ final class Model: ObservableObject {
   var ocrCache: [String: String] = [:]
   var ocrBusy: Set<String> = []
   @Published var audioOff: Set<String> = [] { didSet { choicesChanged() } }   // languages of the job without recorded audio
+  @Published var page: PageInfo?                      // a reading file given again (one .html): how it was made
+  private var pageApplied: URL?                       // its settings went into the window once; then the user's choice counts
+  private var beforePage: (choices: Choices, manualLang: String)?   // the window's choices before; back when the file goes
 
   init() {
     let c = store.last
@@ -94,7 +97,7 @@ final class Model: ObservableObject {
   /// Any change in the window: the "saved" line goes, it no longer describes what is on screen
   func choicesChanged() { if ready && savedAsDefaults { savedAsDefaults = false } }
 
-  var source: String { manualLang == "auto" ? detected : manualLang }
+  var source: String { page?.source ?? (manualLang == "auto" ? detected : manualLang) }   // a reading file: its own source language
   var hasInput: Bool {
     switch kind {
     case .file: return !files.isEmpty
@@ -149,27 +152,45 @@ final class Model: ObservableObject {
   }
 
   /// A reading file given again (one .html made by this app): its source language and languages, else nil
-  var readingFile: (source: String, langs: [String])? {
-    guard kind == .file, files.count == 1, let u = files.first, ["html", "htm"].contains(u.pathExtension.lowercased()),
-          let h = try? FileHandle(forReadingFrom: u) else { return nil }
-    let s = String(decoding: h.readData(ofLength: 4_000_000), as: UTF8.self)
-    let re = try! NSRegularExpression(pattern: #"<div class="v" data-v="([a-z]{2,3})""#)
-    let langs = re.matches(in: s, range: NSRange(s.startIndex..., in: s)).compactMap { Range($0.range(at: 1), in: s).map { String(s[$0]) } }
-    guard let first = langs.first else { return nil }
-    var seen: [String] = []; for l in langs where !seen.contains(l) { seen.append(l) }
-    return (first, seen)
+  var readingFile: (source: String, langs: [String])? { page.map { ($0.source, $0.langs) } }
+
+  /// The reading file's own settings into the window, once per file: exactly its languages, its recorded audio (type and
+  /// languages), terms and engine when the page says so (buildinfo); the window's earlier choices come back when it goes
+  /// A reading file with recorded audio and None chosen: the warning that the new version has no recorded audio, else nil
+  var audioDropped: String? {
+    guard let p = page, p.audio != "none", !p.audioLangs.isEmpty, audio == "none" else { return nil }
+    return LF("The recorded audio in this file (%@ · %@) will not be in the new version.",
+              p.audioLangs.map { langName($0) }.joined(separator: ", "), p.audio == "microsoft" ? "Microsoft" : "Mac")
+  }
+
+  func applyPage(_ p: PageInfo) {
+    if beforePage == nil { beforePage = (choices, manualLang) }
+    pageApplied = files.first
+    manualLang = "auto"
+    targets = Array(p.langs.dropFirst())
+    audio = p.audio
+    audioOff = p.audio == "none" ? [] : Set(p.langs.filter { !p.audioLangs.contains($0) })
+    audioTouched = false
+    if let t = p.terms { terms = t }
+    if let e = p.engines.first, store.engineOrder.contains(e) { engine = e }
   }
 
   func analyse() {
-    if let rf = readingFile {                         // the page's own languages: source and the translations it has
+    page = kind == .file && files.count == 1 ? PageInfo.read(files[0]) : nil
+    if let rf = page {                                // the page's own languages: source and the translations it has
+      if pageApplied != files[0] { applyPage(rf) }
       detected = rf.source; sample = LF("Reading file in %@", rf.langs.map { $0.uppercased() }.joined(separator: " · "))
       // the words of one language (the page holds every language): the time estimate and the word count
       let page = (try? String(contentsOf: files[0], encoding: .utf8)) ?? ""
       let text = page.replacingOccurrences(of: "<script[^>]*>[\\s\\S]*?</script>|<style[^>]*>[\\s\\S]*?</style>|<[^>]+>", with: " ", options: .regularExpression)
       words = text.split(whereSeparator: \.isWhitespace).count / max(1, rf.langs.count)
-      targets = Array(Set(targets + rf.langs.dropFirst()))
       syncTargets(); targets.sort { (allLangs.firstIndex(of: $0) ?? Int.max) < (allLangs.firstIndex(of: $1) ?? Int.max) }
       return
+    }
+    if let b = beforePage {                           // the reading file went: the window's choices from before it
+      beforePage = nil; pageApplied = nil
+      manualLang = b.manualLang; targets = b.choices.targets; engine = b.choices.engine; audio = b.choices.audio
+      terms = b.choices.terms; audioOff = Set(b.choices.audioOff ?? [])
     }
     let t = previewText()
     let lines = t.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
@@ -201,6 +222,27 @@ final class Model: ObservableObject {
     let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
       .appendingPathComponent(AppPaths.appID + "/edit/" + page.deletingPathExtension().lastPathComponent)
     try? FileManager.default.trashItem(at: dir, resultingItemURL: nil)
+    if let e = fromHTML(page, dir) { return e }
+    editFolder = dir; editOf = page
+    if store.editIn == "external" { NSWorkspace.shared.open(dir.appendingPathComponent(rf.source + ".md")) }
+    else { editorOpen = true }                        // the editor in the window (TextEditorSheet)
+    return nil
+  }
+
+  /// Export Markdown…: the reading file's languages as Markdown with meta.json (how it was made) into <folder>/<page name>/
+  /// (-2, -3 … when that exists), shown in Finder; nothing is translated. nil, or the error
+  func exportMarkdown(to folder: URL) -> String? {
+    guard let page = files.first, readingFile != nil else { return nil }
+    let stem = page.deletingPathExtension().lastPathComponent
+    var dir = folder.appendingPathComponent(stem), n = 2
+    while FileManager.default.fileExists(atPath: dir.path) { dir = folder.appendingPathComponent("\(stem)-\(n)"); n += 1 }
+    if let e = fromHTML(page, dir) { return e }
+    NSWorkspace.shared.activateFileViewerSelecting([dir])
+    return nil
+  }
+
+  /// The skill's from_html.py (pandoc): <dir>/<lang>.md for every language of the page and meta.json. nil, or the error
+  func fromHTML(_ page: URL, _ dir: URL) -> String? {
     let p = Process(); let err = Pipe(); p.standardError = err; p.standardOutput = Pipe()
     p.executableURL = URL(fileURLWithPath: store.workerPython)
     p.arguments = ["-B", AppPaths.readerDir + "/from_html.py", page.path, dir.path]
@@ -212,9 +254,6 @@ final class Model: ObservableObject {
     guard p.terminationStatus == 0 else {
       return String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
     }
-    editFolder = dir; editOf = page
-    if store.editIn == "external" { NSWorkspace.shared.open(dir.appendingPathComponent(rf.source + ".md")) }
-    else { editorOpen = true }                        // the editor in the window (TextEditorSheet)
     return nil
   }
 
@@ -331,7 +370,9 @@ final class Model: ObservableObject {
     a += ["--ui-lang", Model.uiLanguage]
     if hasPDF && !pictureText { a.append("--no-picture-text") }
     if terms && termsAvailable { a.append("--terms") }
-    let chosen = audio == "microsoft" ? store.msVoices : store.macVoices   // Auto: no --voice, reader_audio.py decides
+    var chosen = audio == "microsoft" ? store.msVoices : store.macVoices   // Auto: no --voice, reader_audio.py decides
+    // a reading file with the same audio type: its own voices, so its recordings are reused (only new sentences are recorded)
+    if let p = page, audio == p.audio { chosen.merge(p.voices.filter { !$0.value.isEmpty }) { _, page in page } }
     if audio != "none" { for l in [source] + targets { if let v = chosen[l], !v.isEmpty { a += ["--voice", "\(l)=\(v)"] } } }
     let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0].path
     switch output {
@@ -408,5 +449,50 @@ extension Model {
       let ok = Set(self.store.engineList)
       if let f = o.first(where: { ok.contains($0) && on.contains($0) }), f != self.engine { self.engine = f }
     }
+  }
+}
+
+/// A reading file given again: how it was made. Its languages (the language blocks, source first); build_reader.py's
+/// buildinfo (audio type, recorded languages, terms, engines); an older page without it: the recorded audio of its audmap
+/// (a Microsoft voice ends in "Neural", the others are Mac voices).
+struct PageInfo: Equatable {
+  var source: String
+  var langs: [String]
+  var audio = "none"                       // none | mac | microsoft
+  var audioLangs: [String] = []
+  var terms: Bool?
+  var engines: [String] = []
+  var voices: [String: String] = [:]       // the recorded languages' voices
+
+  static func read(_ u: URL) -> PageInfo? {
+    guard ["html", "htm"].contains(u.pathExtension.lowercased()), let d = try? Data(contentsOf: u, options: .mappedIfSafe) else { return nil }
+    let s = String(decoding: d, as: UTF8.self)
+    let re = try! NSRegularExpression(pattern: #"<div class="v" data-v="([a-z]{2,3})""#)
+    var langs: [String] = []
+    for m in re.matches(in: s, range: NSRange(s.startIndex..., in: s)) {
+      if let r = Range(m.range(at: 1), in: s), !langs.contains(String(s[r])) { langs.append(String(s[r])) }
+    }
+    guard let first = langs.first else { return nil }
+    var p = PageInfo(source: first, langs: langs)
+    func json(_ id: String) -> [String: Any]? {
+      guard let a = s.range(of: "<script type=\"application/json\" id=\"\(id)\">"),
+            let b = s.range(of: "</script>", range: a.upperBound..<s.endIndex) else { return nil }
+      return (try? JSONSerialization.jsonObject(with: Data(s[a.upperBound..<b.lowerBound].utf8))) as? [String: Any]
+    }
+    if let b = json("buildinfo") {
+      p.audio = b["audio"] as? String ?? "none"; p.audioLangs = (b["audio_langs"] as? [String] ?? []).filter { langs.contains($0) }
+      p.terms = b["terms"] as? Bool; p.engines = b["engines"] as? [String] ?? []; p.voices = b["voices"] as? [String: String] ?? [:]
+    } else {
+      p.terms = s.contains("<span class=\"gl\"") ? true : nil   // term equivalents in the text: built with terms
+    }
+    if json("buildinfo") == nil, let a = json("audmap") {
+      let voices = a.compactMapValues { ($0 as? [String: Any])?["voice"] as? String }.filter { langs.contains($0.key) }
+      if !voices.isEmpty {
+        p.audio = voices.values.contains { $0.hasSuffix("Neural") } ? "microsoft" : "mac"
+        p.audioLangs = langs.filter { voices[$0] != nil }; p.voices = voices
+      }
+    }
+    if !["mac", "microsoft"].contains(p.audio) || p.audioLangs.isEmpty { p.audio = "none"; p.audioLangs = [] }
+    return p
   }
 }

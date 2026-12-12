@@ -90,6 +90,23 @@ def meta_of(text, stem):
             note.append(html.unescape(re.sub(r"<[^>]+>", "", part)).strip())
     if note:
         meta["footer"] = " · ".join(note)
+    # how the page was made (build_reader.py's buildinfo); an older page: its languages and the recorded audio (audmap)
+    m = re.search(r'<script type="application/json" id="buildinfo">(.*?)</script>', text, re.S)
+    try:
+        meta["settings"] = json.loads(m.group(1)) if m else None
+    except ValueError:
+        meta["settings"] = None
+    if not meta["settings"]:
+        langs = list(dict.fromkeys(re.findall(r'<div class="v" data-v="([a-z]{2,3})"', text)))
+        m = re.search(r'<script type="application/json" id="audmap">(.*?)</script>', text, re.S)
+        try:
+            amap = json.loads(m.group(1)) if m else {}
+        except ValueError:
+            amap = {}
+        voices = {l: v.get("voice", "") for l, v in amap.items() if isinstance(v, dict) and l in langs}
+        meta["settings"] = {"langs": langs, "audio": ("microsoft" if any(v.endswith("Neural") for v in voices.values()) else "mac")
+                            if voices else "none", "audio_langs": list(voices), "voices": voices,
+                            "terms": '<span class="gl"' in text}   # term equivalents in the text: built with terms
     return meta
 
 

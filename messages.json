@@ -175,6 +175,16 @@
   "de": "nötig für aufgenommenes Audio",
   "tr": "kayıtlı ses için gerekli"
  },
- "No recorded audio for: %s (the page reads them with the browser's voice).": {"de": "Keine Tonaufnahme für: %s (die Seite liest sie mit der Stimme des Browsers).", "tr": "Ses kaydı yapılamayan diller: %s (sayfa bunları tarayıcının sesiyle okur)."},
- "this video has no %s captions": {"de": "dieses Video hat keine Untertitel auf %s", "tr": "bu videoda %s altyazı yok"}
+ "No recorded audio for: %s (the page reads them with the browser's voice).": {
+  "de": "Keine Tonaufnahme für: %s (die Seite liest sie mit der Stimme des Browsers).",
+  "tr": "Ses kaydı yapılamayan diller: %s (sayfa bunları tarayıcının sesiyle okur)."
+ },
+ "this video has no %s captions": {
+  "de": "dieses Video hat keine Untertitel auf %s",
+  "tr": "bu videoda %s altyazı yok"
+ },
+ "the reading file's languages do not match each other (%s); nothing was translated again": {
+  "de": "die Sprachen der Lesedatei passen nicht zueinander (%s); nichts wurde neu übersetzt",
+  "tr": "okuma dosyasının dilleri birbirine uymuyor (%s); hiçbir şey yeniden çevrilmedi"
+ }
 }

@@ -190,15 +190,29 @@ let round1 = rec1 && rep && where1 && same1 && perFile ? "round1" : "no-round1 \
 let rfd = FileManager.default.temporaryDirectory.appendingPathComponent("rf-\(getpid())")
 try? FileManager.default.createDirectory(at: rfd, withIntermediateDirectories: true)
 let rfp = rfd.appendingPathComponent("brief.html")
-try? "<html><body><article class=\"item\"><h3>x</h3><div class=\"v\" data-v=\"de\">a</div><div class=\"v\" data-v=\"tr\">b</div></article></body></html>".write(to: rfp, atomically: true, encoding: .utf8)
+try? "<html><body><article class=\"item\"><h3>x</h3><div class=\"v\" data-v=\"de\">a <span class=\"gl\" title=\"x\">(y)</span></div><div class=\"v\" data-v=\"tr\">b</div></article><script type=\"application/json\" id=\"audmap\">{\"de\": {\"voice\": \"de-DE-ChristophNeural\", \"t\": {}}}</script></body></html>".write(to: rfp, atomically: true, encoding: .utf8)
+// a newer page says how it was made (buildinfo): Mac voices for both languages, terms on
+let rfq = rfd.appendingPathComponent("neu.html")
+try? "<html><body><article class=\"item\"><h3>x</h3><div class=\"v\" data-v=\"de\">a</div><div class=\"v\" data-v=\"tr\">b</div></article><script type=\"application/json\" id=\"buildinfo\">{\"langs\": [\"de\", \"tr\"], \"audio\": \"mac\", \"audio_langs\": [\"de\", \"tr\"], \"terms\": true}</script></body></html>".write(to: rfq, atomically: true, encoding: .utf8)
 Store.shared.languages = ["en", "de", "tr"]; Store.shared.outputLayout = "file"
-let rm = Model(); rm.kind = .file; rm.files = [rfp]; rm.output = "source"
+let rm = Model(); rm.kind = .file; rm.targets = ["en"]; rm.audio = "none"; rm.terms = false; rm.manualLang = "en"
+rm.files = [rfp]; rm.output = "source"
+// the page's own settings: exactly its languages (en from before goes), its source language, its recorded audio (audmap: DE, Microsoft)
+let pageOK1 = rm.terms && rm.targets == ["tr"] && rm.source == "de" && rm.audio == "microsoft" && rm.audioLangs == ["de"] && rm.audioOff == ["tr"]
+let dropped0 = rm.audioDropped == nil; rm.audio = "none"
+let dropped = dropped0 && (rm.audioDropped ?? "").contains("German") && (rm.audioDropped ?? "").contains("Microsoft"); rm.audio = "microsoft"
 let ra = rm.command()?.1 ?? []
 rm.editFolder = rfd.appendingPathComponent("edit"); rm.editOf = rfp
 let rb = rm.command()?.1 ?? []
 let rebuildOK = rm.readingFile?.source == "de" && rm.readingFile?.langs == ["de", "tr"] && rm.targets == ["tr"]
   && ra.contains(rfp.path) && ra.firstIndex(of: "--layout").map { ra[$0 + 1] } == "file"
   && rb.contains(rfd.appendingPathComponent("edit/de.md").path) && rb.firstIndex(of: "--hedef").map { rb[$0 + 1] } == rfd.path ? "rebuild" : "no-rebuild \(rm.targets) \(ra)"
+let qm = Model(); qm.kind = .file; qm.targets = ["en"]; qm.audio = "none"; qm.terms = false; qm.files = [rfq]
+let pageOK2 = qm.audio == "mac" && qm.audioLangs == ["de", "tr"] && qm.terms && qm.targets == ["tr"]
+qm.files = []                                       // the reading file goes: the window's choices from before it come back
+let pageOK3 = qm.targets == ["en"] && qm.audio == "none" && !qm.terms
+let rebuildAll = rebuildOK == "rebuild" && pageOK1 && pageOK2 && pageOK3 && dropped && qm.audioDropped == nil ? "rebuild"
+  : "no-rebuild(\(rebuildOK) page \(pageOK1) terms \(rm.terms) \(rm.page?.terms as Any) \(rm.targets) \(rm.audio) \(rm.audioLangs) | \(pageOK2) \(qm.audio) | \(pageOK3) \(qm.targets) | dropped \(dropped))"
 try? FileManager.default.trashItem(at: rfd, resultingItemURL: nil)
 // Hand test 09.12: dragging reorders (the worker's order follows); the global hotkey's key is changeable; a folder as source
 let ds = Store.shared; ds.engineOrder = ["api:groq", "claude", "codex", "apple"]; ds.fallback = ["claude", "codex", "apple"]
@@ -294,5 +308,5 @@ let soLangs = so.jobLangs.count < 2 ? so.audioLangs : []
 so.manualLang = "auto"; so.detected = ""; let soB = so.command()?.1 ?? []
 let soOK = arg(soA) == want && !soA.contains("--audio-langs") && soLangs == ["tr"] && arg(soB) == want
 let audioL = a1 == ["tr"] && a2 == ["tr", "de"] && a3 == ["tr"] && s3 == ["de"] && a4.isEmpty && soOK ? "audiolangs" : "no-audiolangs \(a1) \(a2) \(a3) \(s3) \(a4) \(soOK) \(arg(soA)) \(arg(soB)) \(soLangs)"
-print(auto, src(), ui, Store().skippedComponents.contains("node") ? "skip" : "no-skip", defaults, kept ? "keep" : "no-keep", notified ? "notify" : "no-notify", migrated ? "migrate" : "no-migrate", api, hotkey, sourceOnly, sizing, chain, handoff, shortcuts, autoOK, langs, recent, round1, rebuildOK, hand, chips, colors, audioL)
+print(auto, src(), ui, Store().skippedComponents.contains("node") ? "skip" : "no-skip", defaults, kept ? "keep" : "no-keep", notified ? "notify" : "no-notify", migrated ? "migrate" : "no-migrate", api, hotkey, sourceOnly, sizing, chain, handoff, shortcuts, autoOK, langs, recent, round1, rebuildAll, hand, chips, colors, audioL)
 exit(0)

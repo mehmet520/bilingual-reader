@@ -685,7 +685,10 @@ JS = """
 // are removed from the copy at once (the audio is not held twice in memory). This script is the file's last element: everything after it was added later.
 // The output has the same DOM as strip_audio.py's (not byte for byte: the browser rewrites, e.g. <rect/> → <rect></rect>).
 const PRISTINE=(()=>{if(!document.getElementById('audmap'))return null;const c=document.documentElement.cloneNode(true);
- c.querySelectorAll('script#audmap[type="application/json"],script[type="text/plain"][id^="aud-"]').forEach(e=>e.remove());return c;})();
+ c.querySelectorAll('script#audmap[type="application/json"],script[type="text/plain"][id^="aud-"]').forEach(e=>e.remove());
+ const bi=c.querySelector('script#buildinfo');if(bi)try{const d=JSON.parse(bi.textContent);Object.assign(d,{audio:'none',audio_langs:[],voices:{}});
+ bi.textContent=JSON.stringify(d).replace(/<\\//g,'<\\\\/');}catch(e){}   // the copy says it has no recorded audio
+ return c;})();
 function noAudioHtml(){const d=document.doctype;return (d?'<!doctype '+d.name+'>\\n':'')+PRISTINE.outerHTML;}
 const root=document.documentElement;
 // The page's languages in menu order; the original text first (build_reader: [source language] + the translations that exist)

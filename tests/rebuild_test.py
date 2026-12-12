@@ -53,6 +53,41 @@ r6 = mr(T + "/o2", "--langs", "en"); r7 = mr(T + "/nope.md", "--langs", "en")
 j5 = json.loads(r5.stdout.strip().splitlines()[-1]) if r5.stdout.strip() else {}
 if not str(j5.get("html", "")).endswith("brief-2.html") or "is a folder; choose a file in it" not in r6.stdout or "moved or deleted; choose it again" not in r7.stdout:
     bad.append("folder: %s | %s | %s" % (r5.stdout[-200:], r6.stdout[-200:], r7.stdout[-200:]))
+# A page with sections (#) and numbered lists, like the Kita reading files (12.12.2026): rebuilt with its own languages it
+# is not translated again, keeps its texts and its name; the folder layout gives back its Markdown as it was
+R = os.path.join(os.environ.get("OKUMA_READER") or os.path.join(K, "vendor/bilingual-reader/scripts"), "build_reader.py")
+DE = "# Teil A\n\n## Text 1\n\n1.  Erster Punkt ist hier.\n2.  Zweiter Punkt ist hier.\n\nEin Absatz folgt hier.\n\n## Text 2\n\n### Fragen\n\nNoch ein Text hier.\n\n# Teil B\n\n## Text 3\n\nLetzter Text ist da.\n"
+TR = DE.replace("Teil", "Bölüm").replace("hier", "burada").replace("da.", "orada.")
+def page_of(d, tr, name):
+    os.makedirs(d)
+    open(d + "/de.md", "w").write(DE); open(d + "/tr.md", "w").write(tr)
+    json.dump({"title": "Lesetexte", "source_lang": "de", "name": name}, open(d + "/meta.json", "w"))
+    subprocess.run([sys.executable, R, d, "--out-dir", T + "/k", "--name", name], capture_output=True, text=True)
+    return T + "/k/" + name + ".html"
+arts = lambda p: open(p).read().count("<article") if os.path.exists(p) else -1
+kp = page_of(T + "/ks", TR, "Kapitel-4_Lesetexte")
+r8 = subprocess.run([sys.executable, os.path.join(K, "make_reader.py"), kp, "--langs", "tr", "--engine", "mock", "--fallback", "none",
+                     "--events"], capture_output=True, text=True, env=env, timeout=300)
+k2 = T + "/k/Kapitel-4_Lesetexte-2.html"
+if "retranslated" in r8.stdout or arts(k2) != arts(kp) or arts(kp) != 3 or "[tr]" in open(k2).read() if os.path.exists(k2) else True:
+    bad.append("sections and lists: %s articles %d -> %d; %s" % (sorted(os.listdir(T + "/k")), arts(kp), arts(k2), r8.stdout[-300:]))
+# the build settings go into the page (buildinfo) and come back with from_html.py
+bi = re.search(r'<script type="application/json" id="buildinfo">(.*?)</script>', open(k2).read() if os.path.exists(k2) else "", re.S)
+bi = json.loads(bi.group(1)) if bi else {}
+_, m8 = from_html.extract(k2, T + "/k2md") if os.path.exists(k2) else (None, {})
+if bi.get("langs") != ["de", "tr"] or bi.get("audio") != "none" or m8.get("settings", {}).get("langs") != ["de", "tr"]:
+    bad.append("buildinfo: %s | %s" % (bi, m8.get("settings")))
+os.makedirs(T + "/kf")
+r9 = mr(kp, "--langs", "tr", "--hedef", T + "/kf", "--layout", "folder")
+md9 = T + "/kf/Kapitel-4_Lesetexte/de.md"
+if not os.path.exists(md9) or open(md9).read().count("\n# ") + open(md9).read().startswith("# ") != 2:
+    bad.append("folder layout from a page: %s" % (os.listdir(T + "/kf"), ))
+# languages that do not match (a page built without --check) and no fixed text: an error, nothing translated again
+bp = page_of(T + "/kb", re.sub(r"Ein Absatz[^\n]*\n\n", "", TR), "kaputt")
+r10 = subprocess.run([sys.executable, os.path.join(K, "make_reader.py"), bp, "--langs", "tr", "--engine", "mock", "--fallback", "none",
+                      "--events"], capture_output=True, text=True, env=env, timeout=300)
+if "retranslated" in r10.stdout or "do not match each other" not in r10.stdout or os.path.exists(T + "/k/kaputt-2.html"):
+    bad.append("mismatch without a fixed text: %s" % r10.stdout[-300:])
 subprocess.run(["/usr/bin/trash", T])
-print("file only (name-2), rebuild keeps tr and adds en, a language not chosen is left out, a fixed text re-translates tr, a reading file's folder is rebuilt, other folders and missing files say what to do" if not bad else "; ".join(bad))
+print("file only (name-2), rebuild keeps tr and adds en, a language not chosen is left out, a fixed text re-translates tr, a reading file's folder is rebuilt, other folders and missing files say what to do; a page with sections and numbered lists is rebuilt without re-translation (same texts, same name -2), its folder layout keeps the # sections, mismatching languages without a fixed text are an error" if not bad else "; ".join(bad))
 sys.exit(1 if bad else 0)

@@ -177,10 +177,15 @@ w.error = "no engine could translate into tr (groq)"
 for dark in [false, true] { shot(MainView(m: m, w: w), "26-error-try-again", dark: dark, size: NSSize(width: 720, height: 420)) }
 w.phase = .idle; w.warnings = []; w.error = ""
 // A reading file given again: its languages, Edit Text…
-let rfp = rdir.appendingPathComponent("eine-neue-sprache.html")
-try? "<html><body><article class=\"item\"><h3>x</h3><div class=\"v\" data-v=\"de\">a</div><div class=\"v\" data-v=\"tr\">b</div></article></body></html>".write(to: rfp, atomically: true, encoding: .utf8)
-w.phase = .idle; m.kind = .file; m.files = [rfp]; m.targets.append("en")
+// (RENDER_READING_FILE=<page.html>: a real reading file instead; its settings show as the window takes them)
+let rfp = ProcessInfo.processInfo.environment["RENDER_READING_FILE"].map { URL(fileURLWithPath: $0) } ?? rdir.appendingPathComponent("eine-neue-sprache.html")
+if ProcessInfo.processInfo.environment["RENDER_READING_FILE"] == nil {
+  try? "<html><body><article class=\"item\"><h3>x</h3><div class=\"v\" data-v=\"de\">a</div><div class=\"v\" data-v=\"tr\">b</div></article><script type=\"application/json\" id=\"audmap\">{\"de\": {\"voice\": \"de-DE-ChristophNeural\", \"t\": {}}}</script></body></html>".write(to: rfp, atomically: true, encoding: .utf8)
+}
+w.phase = .idle; m.targets = ["en"]; m.audio = "none"; m.kind = .file; m.files = [rfp]   // en and no audio from before: the file's own settings replace them
 for dark in [false, true] { shot(MainView(m: m, w: w), "27-form-reading-file", dark: dark, size: NSSize(width: 720, height: 760)) }
+m.audio = "none"   // None chosen for a file with recorded audio: the warning that the new version has none
+for dark in [false, true] { shot(MainView(m: m, w: w), "27b-form-reading-file-no-audio", dark: dark, size: NSSize(width: 720, height: 760)) }
 // Edit Text… in the app: the source language's text, the translations locked
 let ed = rdir.appendingPathComponent("edit"); try? FileManager.default.createDirectory(at: ed, withIntermediateDirectories: true)
 try? "# Eine neue Sprache lernen\n\n## Geduld\n\nWer eine neue Sprache lernt, braucht vor allem Geduld.\n\nEs hilft, jeden Tag ein wenig zu lesen.\n".write(to: ed.appendingPathComponent("de.md"), atomically: true, encoding: .utf8)

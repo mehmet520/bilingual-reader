@@ -666,6 +666,7 @@ PY
 ); [[ "$r" == ok* ]] && pass "every voice of languages.json is in Microsoft's list (${r#ok } voices there)" || fail "voices: $r"
 fi
 r=$("$PY" "$K/tests/rebuild_test.py" "$K" 2>&1) && pass "$r" || fail "reading file only / rebuild: $r"
+if need_browser "recorded audio of a rebuilt reading file"; then r=$("$PY" "$K/tests/old_audio_test.py" "$K" 2>&1) && pass "$r" || fail "old audio: $r"; fi
 r=$("$PY" "$K/tests/slow_engine_test.py" "$K" 2>&1) && pass "a translation part slower than 90 s hands the rest to the next engine of the fallback order ($r)" || fail "slow engine: $r"
 r=$("$PY" "$K/tests/ytdlp_path_test.py" "$K" 2>&1) && pass "yt-dlp in the app's tools folder or \$TMPDIR: the child process (python -m yt_dlp) imports it too" || fail "yt-dlp path: $r"
 r=$("$PY" "$K/tests/components_order_test.py" "$K" 2>&1) && pass "components: Homebrew and system copies before the app's own download; status shows version and path; Check for Updates compares only the app's copies (3.1.2 < 3.15)" || fail "components order: $r"

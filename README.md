@@ -197,11 +197,17 @@ shortcut instead:
 - Reading file only: a file becomes `<name>.html` next to it; selected text, typed text and YouTube links go to
   `~/Downloads/<name>.html` (the name comes from the first line or the video title). An existing file is never
   overwritten: `<name>-2.html`, `<name>-3.html` and so on. If the folder can't be written to, the output goes to
-  `~/Downloads`.
+  `~/Downloads`. The page is built in a temporary folder; only the .html is put into the chosen folder.
 - Folder: the same in a folder `<name>/` that also holds the text as Markdown (`<language>.md`) and `meta.json`.
-- The .html holds everything (languages, recorded audio, fonts). Give a reading file to the app again (drop it, Choose
-  File, ⌃⌥⇧R) to rebuild it: its languages stay, the chosen ones and audio are added; **Edit Text…** opens its text for
-  fixing first. pandoc reads the page (Components). The new file goes next to the old one.
+- The .html holds everything (languages, recorded audio, fonts) and how it was made (languages, engines, audio type,
+  voices, recorded languages, terms). Give a reading file to the app again (drop it, Choose File, ⌃⌥⇧R) to rebuild it:
+  the window takes its settings (exactly its languages, its source language, its recorded audio; an older page without
+  these settings: its languages and recorded audio); the chosen languages and audio are added. Its text is taken as it is:
+  kept languages are not translated again, and if they do not match the source the job stops with an error (only a text
+  fixed with **Edit Text…** has the kept languages translated again). The new file keeps the page's name and goes to the
+  Output folder (`<name>-2.html` next to the old one). With the page's audio type its recordings are reused as they are
+  (only new or changed sentences are recorded); with None the new version has no audio, and the window warns about it. **Export Markdown…** saves each language's text as Markdown with
+  `meta.json` into a chosen folder, without translating. pandoc reads the page (Components).
 - The original file is never changed.
 
 ### The reading page

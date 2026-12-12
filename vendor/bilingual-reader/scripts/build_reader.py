@@ -74,6 +74,9 @@ def main():
     ap.add_argument("--audio", nargs="?", const="online", choices=["online", "local"])
     ap.add_argument("--voice", action="append", default=[])
     ap.add_argument("--audio-langs")
+    # --old-audio: a reading file whose recorded audio is reused (sentence and voice unchanged), e.g. the page being rebuilt
+    # under another name; default: the output file itself when it exists
+    ap.add_argument("--old-audio", type=pathlib.Path)
     ap.add_argument("--reciter", default="Minshawy_Murattal_128kbps")   # verse audio: EveryAyah folder name (everyayah.com/data/)
     ap.add_argument("--audio-format", choices=["aac", "mp3"], default="aac")   # mp3: when MP3 / lossless / high-quality audio is asked for
     a = ap.parse_args()
@@ -151,7 +154,15 @@ def main():
     note = re.sub(r"\s*(?:·\s*)?Translations:\s*(?:Claude\.?|\d{1,2}\.\d{1,2}\.\d{4})", "", meta.get("footer") or "").strip(" ·").rstrip(".")
     parts = ([f'<span>Source:</span> <a href="{html.escape(url)}" target="_blank" rel="noopener">{html.escape(url)}</a>'] if url else []) + \
         ([html.escape(note)] if note else []) + ([f"<span>Translations:</span> {datetime.date.today():%d.%m.%Y}"] if len(langs) > 1 else [])  # one language: no translations
-    foot = f'<p class="muted">{" · ".join(parts)}</p>'
+    # buildinfo: how the page was made (languages, engines, audio type, voices, recorded languages, terms; meta.json "settings"
+    # without its report); from_html.py writes it back to meta.json, the Bilingual Reader app shows it when the page is given again
+    info = {k: v for k, v in (meta.get("settings") or {}).items() if k != "report"}
+    info.update(langs=langs, audio="none", audio_langs=[], voices={})
+
+    def foot_of(info):
+        return (f'<p class="muted">{" · ".join(parts)}</p><script type="application/json" id="buildinfo">'
+                + json.dumps(info, ensure_ascii=False).replace("</", "<\\/") + "</script>")
+    foot = foot_of(info)
 
     # Default output: <place>/<name>/<name>.html (out_dir()); with --out-dir that folder. The source (.md, meta.json)
     # is not kept: the HTML is the original; from_html.py recovers the source when needed.
@@ -160,7 +171,8 @@ def main():
     od = a.out_dir.expanduser().resolve() if a.out_dir else (out_dir(meta) / name).resolve()
     od.mkdir(parents=True, exist_ok=True)
     out = od / f"{name}.html"
-    old = out.read_text() if a.audio and out.exists() else None   # previously embedded audio (reader_audio.old_clips)
+    oa = a.old_audio.expanduser() if a.old_audio else out
+    old = oa.read_text() if a.audio and oa.exists() else None   # previously embedded audio (reader_audio.old_clips)
     args = (title, title, "".join(toc), "".join(body), foot, sl, langs)
     out.write_text(page(*args))
     if a.audio:
@@ -169,11 +181,19 @@ def main():
         t = texts_of(out, a.audio_langs)   # --audio-langs: tabs to record; a tab not chosen is read with the browser's voice
         res = make(t, dict(v.split("=", 1) for v in a.voice), a.audio, html_path=out, old_html=old, fmt=a.audio_format, reciter=a.reciter) if t else {}
         if res:
-            out.write_text(page(*args, audio=html_of(res)))
+            aud = html_of(res)
+            m = re.search(r'<script type="application/json" id="audmap">(.*?)</script>', aud, re.S)
+            amap = json.loads(m.group(1)) if m else {}
+            info.update(audio="mac" if a.audio == "local" else "microsoft", audio_langs=[l for l in langs if l in amap],
+                        voices={l: amap[l].get("voice", "") for l in langs if l in amap})
+            out.write_text(page(*args[:4], foot_of(info), *args[5:], audio=aud))
         # Which languages got recorded audio and which did not (no voice, no browser, an engine error): one JSON line
         # the caller (the Bilingual Reader app) turns into a warning; nothing silently missing
         asked = [l for l in langs if l in t] if t else list(a.audio_langs.split(",") if a.audio_langs else langs)
-        print("AUDIO_REPORT " + json.dumps({"recorded": sorted(k for k in (res or {}) if not k.startswith("_")),
+        # kept: languages whose recording came over from the previous HTML unchanged (no sentence recorded again)
+        kept = sorted(k for k, v in (res or {}).items() if not k.startswith("_") and old and v.get("b64")
+                      and f'id="aud-{k}">{v["b64"]}</script>' in old)
+        print("AUDIO_REPORT " + json.dumps({"recorded": sorted(k for k in (res or {}) if not k.startswith("_")), "kept": kept,
                                             "skipped": sorted(l for l in asked if l not in (res or {}))}))
     print(msg("%s  langs=%s texts=%d mismatches=%d size=%dKB") % (out, langs, n, len(problems), out.stat().st_size // 1024))
 
