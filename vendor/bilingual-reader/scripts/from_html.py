@@ -11,7 +11,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from reader_messages import msg  # noqa: E402
 
 LANG_BLOCK = re.compile(r'<div class="v" data-v="([a-z]{2,3})"[^>]*>(.*?)</div>', re.S)
-PART = re.compile(r'<section class="module"[^>]*>\s*<h1>(.*?)</h1>|<article class="item"[^>]*>\s*<h3>(.*?)</h3>(.*?)</article>', re.S)
+PART = re.compile(r'<section class="module"[^>]*>\s*<h[12][^>]*>(.*?)</h[12]>|<article class="item"[^>]*>\s*<h3>(.*?)</h3>(.*?)</article>', re.S)
 TERM = re.compile(r' ?<span class="gl"[^>]*>\((?:[^<]|<span[^>]*>[^<]*</span>)*\)</span>')
 
 
@@ -38,6 +38,13 @@ def term_mark(m):
     return (" " if m.group(0).startswith(" ") else "") + "{{" + "|".join("%s:%s" % (d, s) for d, s in parts) + "}}"
 
 
+def old_levels(s):
+    """A page with data-h (headings h4 from ###): back to the older levels this file reads (bold line h4, ### h5, #### h6)"""
+    s = re.sub(r'<h([4-6]) class="sub" data-h="b"([^>]*)>(.*?)</h\1>', r'<p\2><strong>\3</strong></p>', s, flags=re.S)
+    return re.sub(r'<h([4-6]) class="sub" data-h="(\d)"([^>]*)>(.*?)</h\1>',
+                  lambda m: '<h%d class="sub"%s>%s</h%d>' % (min(int(m.group(2)) + 2, 6), m.group(3), m.group(4), min(int(m.group(2)) + 2, 6)), s, flags=re.S)
+
+
 def languages_md(src, out):
     """Every language of the page -> out/<lang>.md, in the page's order; returns the languages"""
     pd = pandoc()
@@ -49,7 +56,7 @@ def languages_md(src, out):
         if m.group(1) is not None:
             parts.append(("<h1>%s</h1>" % m.group(1), {}))
             continue
-        v = {l: TERM.sub("" if l in ("en", "de", "tr") else term_mark, inner) for l, inner in LANG_BLOCK.findall(m.group(3))}
+        v = {l: old_levels(TERM.sub("" if l in ("en", "de", "tr") else term_mark, inner)) for l, inner in LANG_BLOCK.findall(m.group(3))}
         langs += [x for x in v if x not in langs]
         parts.append(("<h2>%s</h2>" % m.group(2), v))
     if not langs:

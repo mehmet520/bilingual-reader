@@ -79,7 +79,7 @@ await js(`setLay('p');1`); await sleep(200)
 out.ilcLabel = await js(`(document.querySelector('article .v.on .ilc[data-lab]')||{}).dataset?.lab==='TR'`)
 out.h16 = await js(`(()=>{document.body.classList.add('player');ui();return !byId('pOther').hidden&&getComputedStyle(byId('pOther')).display!=='none'||document.body.classList.contains('pmini')})()`)
 // 256 position under the file name
-out.hpos = await js(`/^(Text \\d+ \\/ \\d+ · )?\\d+ %$/.test(byId('hpos').textContent)&&byId('prog').getAttribute('role')==='progressbar'`)
+out.hpos = await js(`/^(\\d+ \\/ \\d+( · \\d+ %)?|\\d+ %)$/.test(byId('hpos').textContent)&&byId('prog').getAttribute('role')==='progressbar'`)
 // 261 one column: 68 characters at most
 out.measure = await js(`(()=>{const v=document.querySelector('article .v.on'),cs=getComputedStyle(v);return parseFloat(cs.maxWidth)>0&&parseFloat(cs.maxWidth)<=parseFloat(cs.fontSize)*0.62*68+40})()`)
 // 262 serif

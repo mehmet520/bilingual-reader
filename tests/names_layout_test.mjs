@@ -49,7 +49,7 @@ const openTab = async (t) => { if (!(await js(`document.body.classList.contains(
 // 1 names: the General tab and the commands, in English
 await openTab('gen')
 out.names = await js(`(()=>{const t=s=>document.querySelector(s)?.textContent.trim();return t('#pin span')==='Always show toolbar'&&t('label:has(#marks)>span')==='Differentiate without color'
-  &&t('#uirow>span')==='Display language'&&byId('uilang').options[0].textContent==='Browser Language'&&t('#resetfile')==='Clear Website Data…'&&t('#pSleep [data-m=end]')==='When Text Ends'&&t('#mFlags span span')==='Translation Issues'&&t('#resetall')==='Reset All Settings…'&&t('#palL')==='Color Palettes'&&t('#palDup')==='Duplicate Palette'&&t('#palRen')==='Rename…'
+  &&t('#uirow>span')==='Display language'&&byId('uilang').options[0].textContent==='Browser Language'&&t('#resetfile')==='Clear Website Data…'&&t('#pSleep [data-m=end]')==='End of Text'&&t('#mFlags span span')==='Translation Issues'&&t('#resetall')==='Reset All Settings…'&&t('#palL')==='Color Palettes'&&t('#palDup')==='Duplicate Palette'&&t('#palRen')==='Rename…'
   &&t('#keyshint').length>20&&byId('keys').getAttribute('aria-describedby')==='keyshint'})()`)
 // 2 switch rows: name on one line on the left, switch at the right edge of the row
 out.swrow = await js(`[...document.querySelectorAll('#tp-gen label.sel.swrow')].every(l=>{const s=l.querySelector('span'),i=l.querySelector('input'),L=l.getBoundingClientRect(),S=s.getBoundingClientRect(),I=i.getBoundingClientRect();
@@ -60,13 +60,13 @@ const H = async (s) => js(`(()=>{const e=document.querySelector(${JSON.stringify
 out.sizes = { menubtn: await H('#menubtn'), tab: await H('#tab-gen'), select: await H('#view'), button: await H('#resetall'), switch: await H('#keys'), play: await H('#pPlay') }
 out.fontPx = await js(`parseFloat(getComputedStyle(byId('resetall')).fontSize)`)
 out.page = await js(`(()=>{const fs=parseFloat(getComputedStyle(document.querySelector('main p')).fontSize),f=s=>{const e=document.querySelector(s);return e?Math.round(parseFloat(getComputedStyle(e).fontSize)/fs*100)/100:0},h=s=>{const e=document.querySelector(s);return e?Math.round(e.getBoundingClientRect().height):0};
-  return {h1:f('main h1'),h3:f('article h3'),h1h:h('main h1'),chip:h('article>.tabs button'),chipFont:parseFloat(getComputedStyle(document.querySelector('article>.tabs button')).fontSize),navItem:h('nav li li a'),title:parseFloat(getComputedStyle(document.querySelector('header strong')).fontSize)}})()`)
+  return {h1:f('main :is(h1,h2.modh)'),h3:f('article h3'),h1h:h('main :is(h1,h2.modh)'),chip:h('article>.tabs button'),chipFont:parseFloat(getComputedStyle(document.querySelector('article>.tabs button')).fontSize),navItem:h('nav li li a'),title:parseFloat(getComputedStyle(document.querySelector('header strong')).fontSize)}})()`)
 // hit area: 21 px above, below, left and right of the centre still hit the control (a point off the screen, e.g. above the
 // toolbar at the top edge, counts as hit); the controls in Settings with the panel open, the others with it closed
 const hitOf = (list) => js(`(()=>{const r={};for(const s of ${JSON.stringify(list)}){const e=document.querySelector(s);if(!e||!e.getClientRects().length){r[s]='-';continue;}
   e.scrollIntoView({block:'center',inline:'nearest'});const b=e.getBoundingClientRect(),cx=b.left+b.width/2,cy=b.top+b.height/2,own=p=>{if(p[1]<0||p[1]>=innerHeight||p[0]<0||p[0]>=innerWidth)return true;const x=document.elementFromPoint(p[0],p[1]);return !!x&&(x===e||e.contains(x)||!!x.closest("label")?.contains(e));};
   r[s]=[Math.round(b.height),[[cx,cy-21],[cx,cy+21],[cx-21,cy],[cx+21,cy]].every(own)];}return r;})()`)
-out.hit = await hitOf(['#tab-gen','#resetall','#keys'])
+out.hit = await hitOf(['#tab-gen','#resetall','#keys','#toolsx','#tab-look'])   // J-27: Close and the tabs keep their own area
 await js(`setTools(false);setTts(true);1`); await sleep(150)
 Object.assign(out.hit, await hitOf(['#menubtn','#morebtn','#navbtn','#findbtn','#pPlay','#pSet','article>.tabs button','.readbtn']))
 await click('#menubtn'); await click('#tab-gen')
@@ -75,6 +75,7 @@ out.sizeOk = TOUCH ? out.sizes.tab <= 28 && out.sizes.button <= 28 && Object.val
 // 5 (on hold, the user decides where they go): the rarely used commands exist once
 out.cmds = await js(`[...byId('moremenu').querySelectorAll('[role=menuitem]')].map(b=>b.id).join()==='mPdf,mFlags,empty,mKeys,mHow,resetfile'&&!document.querySelector('.rdef')`)
 // ÖNERİ-283, 288: ⋯ More opens the menu; Translation Issues opens in the side panel; Save as PDF… is its own dialog
+await js(`setTools(false);1`); await sleep(100)   // J-20: with Settings modal on a phone the bar behind it is inert
 await click('#morebtn'); out.more = await js(`!byId('moremenu').hidden&&byId('morebtn').getAttribute('aria-expanded')==='true'`)
 await shot(`n-more-${W}-${TH}${TOUCH ? '-touch' : ''}`)
 await click('#mFlags'); out.sideFlags = await js(`byId('moremenu').hidden&&!byId('sv-flags').hidden&&byId('toc').hidden&&byId('navT').textContent==='Translation Issues'&&!document.body.classList.contains('nonav')`)

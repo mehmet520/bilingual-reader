@@ -122,7 +122,7 @@ def main():
     for si, sec in enumerate(base):
         if sec[0]:
             toc.append(f'<li class="mod"><a href="#s{si}">{html.escape(sec[0])}</a><ol>')
-            body.append(f'<section class="module" id="s{si}"><h1>{html.escape(sec[0])}</h1>')
+            body.append(f'<section class="module" id="s{si}"><h2 class="modh">{html.escape(sec[0])}</h2>')
         for ai, art in enumerate(sec[1]):
             n += 1
             title = art[0] or sec[0] or meta.get("title", "")
@@ -136,13 +136,13 @@ def main():
                 texts = [b["s"] for b in lb]
                 if gloss and l in ("en", "de", "tr"):
                     texts = gloss.gloss(texts, l, heads)
-                tabs.append(f'<button type="button" data-v="{l}" aria-pressed="false">{LANGS[l]}</button>')
+                tabs.append(f'<button type="button" data-v="{l}" role="radio" aria-checked="false">{LANGS[l]}</button>')
                 divs.append(f'<div class="v" data-v="{l}" lang="{l}">'
                             f'{render_blocks(lb, texts, langs=own.get(f"{si}-{ai}") if l == sl else None, lang=l)}</div>')
             anchor = f"a{si}-{ai}"
             toc.append(f'<li><a href="#{anchor}">{html.escape(title)}</a></li>')
             body.append(f'<article class="item" id="{anchor}"><h3>{html.escape(title)}</h3>'
-                        f'<div class="tabs" role="group" aria-label="Language">{"".join(tabs)}</div>{"".join(divs)}</article>')
+                        f'<div class="tabs" role="radiogroup" aria-label="Language">{"".join(tabs)}</div>{"".join(divs)}</article>')
         if sec[0]:
             toc.append("</ol></li>")
             body.append("</section>")
@@ -153,7 +153,7 @@ def main():
     # an older footer's "Translations: Claude." and "Translations: <date>" go: the date is written below once
     note = re.sub(r"\s*(?:·\s*)?Translations:\s*(?:Claude\.?|\d{1,2}\.\d{1,2}\.\d{4})", "", meta.get("footer") or "").strip(" ·").rstrip(".")
     parts = ([f'<span>Source:</span> <a href="{html.escape(url)}" target="_blank" rel="noopener">{html.escape(url)}</a>'] if url else []) + \
-        ([html.escape(note)] if note else []) + ([f"<span>Translations:</span> {datetime.date.today():%d.%m.%Y}"] if len(langs) > 1 else [])  # one language: no translations
+        ([html.escape(note)] if note else []) + ([f"<span>Translations:</span> <time datetime=\"{datetime.date.today():%Y-%m-%d}\">{datetime.date.today():%d.%m.%Y}</time>"] if len(langs) > 1 else [])  # one language: no translations
     # buildinfo: how the page was made (languages, engines, audio type, voices, recorded languages, terms; meta.json "settings"
     # without its report); from_html.py writes it back to meta.json, the Bilingual Reader app shows it when the page is given again
     info = {k: v for k, v in (meta.get("settings") or {}).items() if k != "report"}
