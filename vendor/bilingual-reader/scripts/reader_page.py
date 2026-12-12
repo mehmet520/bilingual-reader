@@ -384,12 +384,13 @@ body.tts main .v [data-p],body.tts main .ilc{cursor:pointer}.speaking{position:r
 .v:not([lang="ar"]) span:is(.speaking,.speaking2){padding-block:max(0px,calc((1.65*var(--ls,1) - 1.18)*.5em))}
 /* The space at the start and end of the sentence is highlighted too; a negative margin keeps the layout in place */
 span:is(.speaking,.speaking2){padding-inline:.22em;margin-inline:-.22em}
-@keyframes hlIn{from{opacity:0}to{opacity:1}}.hlb:not(.hlb2),.hlf:not(.hlf2){animation:hlIn .22s ease-out}body:is(.hla-none,.hla-pulse,.hla-wipe,.hla-glow) :is(.hlb,.hlf){animation:none}
+@keyframes hlIn{from{opacity:0}to{opacity:1}}/* the fill appears at once (opaque, with the text colour that goes on it: never dark text on a dark sentence colour mid-fade); only the frame animates */
+.hlf:not(.hlf2){animation:hlIn .22s ease-out}body:is(.hla-none,.hla-pulse,.hla-wipe,.hla-glow) :is(.hlb,.hlf){animation:none}
 @keyframes hlPulse{from{stroke-width:6px;opacity:.4}}body.hla-pulse .hlf:not(.hlf2) .hfr{animation:hlPulse .6s ease-out}
 :is(.hlf,.hlu) .hsw{display:none;fill:none;stroke:var(--spb,var(--hlmark,var(--hl)));stroke-width:3px}@keyframes hlSweep{to{stroke-dashoffset:0}}@keyframes hlOut{to{opacity:0}}
 body.hla-sweep :is(.hlf:not(.hlf2),.hlu) .hsw{display:inline;stroke-dasharray:100;stroke-dashoffset:100;animation:hlSweep .35s ease-out forwards,hlOut .2s linear .5s forwards}
-body.hla-sweep :is(.hlb:not(.hlb2),.hlf:not(.hlf2) .hfr){animation:hlIn .2s ease-out .35s both}body.hla-sweep .hlf:not(.hlf2){animation:none}
-@keyframes hlWipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}body.hla-wipe :is(.hlb:not(.hlb2),.hlf:not(.hlf2)) path{animation:hlWipe .3s ease-out}
+body.hla-sweep .hlf:not(.hlf2) .hfr{animation:hlIn .2s ease-out .35s both}body.hla-sweep .hlf:not(.hlf2){animation:none}
+@keyframes hlWipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}body.hla-wipe .hlf:not(.hlf2) path{animation:hlWipe .3s ease-out}
 @keyframes hlGlow{from{filter:drop-shadow(0 0 7px var(--hl)) drop-shadow(0 0 3px var(--hl))}to{filter:drop-shadow(0 0 0 transparent)}}body.hla-glow .hlf:not(.hlf2){animation:hlGlow .5s ease-out}
 @media (prefers-reduced-motion:reduce){:is(.hlf,.hlu) .hsw{display:none!important}}@media (prefers-reduced-motion:reduce){.hlb,.hlf{animation:none}}.hlhost{position:relative;isolation:isolate}
 span.boxed:is(.speaking,.speaking2),body:is(.col-s,.col-p) span.boxed:is(.speaking,.speaking2)[data-c]:not(#_){background:transparent;box-shadow:none;outline:none}
