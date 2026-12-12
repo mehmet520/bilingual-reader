@@ -11,7 +11,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from reader_messages import msg  # noqa: E402
 
 LANG_BLOCK = re.compile(r'<div class="v" data-v="([a-z]{2,3})"[^>]*>(.*?)</div>', re.S)
-PART = re.compile(r'<section class="module"[^>]*>\s*<h[12][^>]*>(.*?)</h[12]>|<article class="item"[^>]*>\s*<h3>(.*?)</h3>(.*?)</article>', re.S)
+PART = re.compile(r'<section class="module"[^>]*>\s*<h[12][^>]*>(.*?)</h[12]>|<article class="item"[^>]*>\s*<h[23]>(.*?)</h[23]>(.*?)</article>', re.S)
 TERM = re.compile(r' ?<span class="gl"[^>]*>\((?:[^<]|<span[^>]*>[^<]*</span>)*\)</span>')
 
 
@@ -40,8 +40,8 @@ def term_mark(m):
 
 def old_levels(s):
     """A page with data-h (headings h4 from ###): back to the older levels this file reads (bold line h4, ### h5, #### h6)"""
-    s = re.sub(r'<h([4-6]) class="sub" data-h="b"([^>]*)>(.*?)</h\1>', r'<p\2><strong>\3</strong></p>', s, flags=re.S)
-    return re.sub(r'<h([4-6]) class="sub" data-h="(\d)"([^>]*)>(.*?)</h\1>',
+    s = re.sub(r'<h([3-6]) class="sub" data-h="b"([^>]*)>(.*?)</h\1>', r'<p\2><strong>\3</strong></p>', s, flags=re.S)
+    return re.sub(r'<h([3-6]) class="sub" data-h="(\d)"([^>]*)>(.*?)</h\1>',
                   lambda m: '<h%d class="sub"%s>%s</h%d>' % (min(int(m.group(2)) + 2, 6), m.group(3), m.group(4), min(int(m.group(2)) + 2, 6)), s, flags=re.S)
 
 

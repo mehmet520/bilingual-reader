@@ -121,7 +121,7 @@ def main():
     toc, body, n = [], [], 0
     for si, sec in enumerate(base):
         if sec[0]:
-            toc.append(f'<li class="mod"><a href="#s{si}">{html.escape(sec[0])}</a><ol>')
+            toc.append(f'<li class="mod"><button type="button" class="mh" data-href="#s{si}">{html.escape(sec[0])}</button><ol>')
             body.append(f'<section class="module" id="s{si}"><h2 class="modh">{html.escape(sec[0])}</h2>')
         for ai, art in enumerate(sec[1]):
             n += 1
@@ -138,10 +138,11 @@ def main():
                     texts = gloss.gloss(texts, l, heads)
                 tabs.append(f'<button type="button" data-v="{l}" role="radio" aria-checked="false">{LANGS[l]}</button>')
                 divs.append(f'<div class="v" data-v="{l}" lang="{l}">'
-                            f'{render_blocks(lb, texts, langs=own.get(f"{si}-{ai}") if l == sl else None, lang=l)}</div>')
+                            f'{render_blocks(lb, texts, langs=own.get(f"{si}-{ai}") if l == sl else None, lang=l, top=not sec[0])}</div>')
             anchor = f"a{si}-{ai}"
             toc.append(f'<li><a href="#{anchor}">{html.escape(title)}</a></li>')
-            body.append(f'<article class="item" id="{anchor}"><h3>{html.escape(title)}</h3>'
+            hl = 3 if sec[0] else 2          # J-24: without a module heading the text title is h2
+            body.append(f'<article class="item" id="{anchor}"><h{hl}>{html.escape(title)}</h{hl}>'
                         f'<div class="tabs" role="radiogroup" aria-label="Language">{"".join(tabs)}</div>{"".join(divs)}</article>')
         if sec[0]:
             toc.append("</ol></li>")

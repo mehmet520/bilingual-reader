@@ -70,7 +70,7 @@ struct ReadingPageTab: View {
           .accessibilityAction(named: L("Move Down")) { move(i, 1) }
         }
       } header: { Text(LF("Sentence and Paragraph Colors: %@", s.selectedPalette.title)) } footer: {
-        Text(L("With Colors on (⚙ in the reading page), sentences or paragraphs get these colors in turn; the same sentence has the same color in every language. Drag to change the order; a color switched off keeps its place and is skipped."))
+        Text(L("With Coloring on (⚙ in the reading page), sentences or paragraphs get these colors in turn; the same sentence has the same color in every language. Drag to change the order; a color switched off keeps its place and is skipped."))
           .font(.callout).foregroundStyle(Color.subtle)
       }
       Section {

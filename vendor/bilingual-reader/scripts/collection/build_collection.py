@@ -171,7 +171,7 @@ def main():
                 toc.append("</ol></li>"); main_.append("</section>")
             if mod is not None:
                 mt = (doc.get("modules") or {}).get(str(mod)) or f"Module {mod}"
-                toc.append(f'<li class="mod"><a href="#m{mod}">{html.escape(mt)}</a><ol>')
+                toc.append(f'<li class="mod"><button type="button" class="mh" data-href="#m{mod}">{html.escape(mt)}</button><ol>')
                 main_.append(f'<section class="module" id="m{mod}"><h1>{html.escape(mt)}</h1>')
             cur_mod, cur_les = mod, None
         if it.get("lesson") and it["lesson"] != cur_les:

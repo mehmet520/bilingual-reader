@@ -178,7 +178,7 @@ def _own_sents(h, sents):
     return h
 
 
-def render_blocks(blocks, texts, skip=None, langs=None, lang=None):
+def render_blocks(blocks, texts, skip=None, langs=None, lang=None, top=False):
     """texts[i] is the text shown for blocks[i] (the original or its translation). Every block is numbered with data-p.
     lang: the tab's language; if given, Arabic-script runs in non-Arabic blocks are marked.
     langs: in the source tab meta.json block_langs["<section>-<text>"]: {"<block>": {"l": block language, "s": [[sentence, lang]]}}."""
@@ -208,11 +208,13 @@ def render_blocks(blocks, texts, skip=None, langs=None, lang=None):
         elif b["t"] == "q":
             out.append(f'<blockquote><p data-p="{i}"{la}>{inline(t)}</p></blockquote>')
         elif b["t"] == "h" or re.fullmatch(r"\*\*[^*]{1,80}\*\*", b["s"].strip()):
-            # Headings inside a text are h4-h6 (module h2, article title h3: no level skipped); a paragraph that is only one bold
+            # Headings inside a text are h4-h6 (module h2, article title h3: no level skipped; without a module h2 title, h3-h5); a paragraph that is only one bold
             # line counts as a heading. data-h: the Markdown level (### = 3) or b (bold line), for from_html.py
+            # top: a text without a module heading has an h2 title (J-24), its headings are one level up; data-s keeps the look of the level
             lvl = max(b.get("lvl", 4), 4) if b["t"] == "h" else 4
             dh = b.get("md", 3) if b["t"] == "h" else "b"
-            out.append(f'<h{lvl} class="sub" data-h="{dh}" data-p="{i}"{la}>{inline(t).replace("<strong>", "").replace("</strong>", "")}</h{lvl}>')
+            tag, ds = (lvl - 1, f' data-s="{lvl}"') if top else (lvl, "")
+            out.append(f'<h{tag} class="sub" data-h="{dh}"{ds} data-p="{i}"{la}>{inline(t).replace("<strong>", "").replace("</strong>", "")}</h{tag}>')
         else:
             m = AYAH.match(t)
             ay = f' data-ayah="{m.group(1)}"' if m else ""
@@ -228,6 +230,8 @@ def paragraphs(parts):
 
 
 CSS = """
+@layer base,sizes,touch;
+@layer base{
 /* Quote box: the border on the side where the text starts (right in Arabic) */
 .v blockquote{margin:.9em 0;padding:.45em .9em;background:var(--side);border-inline-start:3px solid var(--accent);border-radius:4px}
 .v blockquote p{margin:0}
@@ -279,7 +283,7 @@ label.sel,.row2{display:flex;align-items:center;justify-content:space-between;ga
 /* Value box: the unit (px, ×, s) inside the value's box; − / + buttons apart from the value and in the same column on every row */
 .row2 .ctl{display:grid;grid-template-columns:48px 104px 48px;gap:10px;align-items:center}
 .val{display:inline-flex;align-items:center;min-height:48px;padding:0 10px 0 4px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}.val:focus-within{outline:2px solid var(--accent);outline-offset:1px}
-.val input{flex:1 1 auto;width:3em;min-width:0;border:0!important;outline:0;background:transparent!important;color:var(--fg);font:inherit;font-size:16px!important;text-align:right;padding:0 4px!important;min-height:44px!important;box-shadow:none}
+.val input{flex:1 1 auto;width:3em;min-width:0;border:0!important;outline:0;background:transparent!important;color:var(--fg);font:inherit;font-size:16px;text-align:right;padding:0 4px!important;min-height:44px;box-shadow:none}
 .val .unit{color:var(--muted);font-size:15px;-webkit-user-select:none;user-select:none}:is(#player,#pset) .val{min-width:5.2em}:is(#player,#pset) .rate,:is(#player,#pset) .pg{gap:10px}
 #two[aria-pressed="true"]{background:var(--accent);color:var(--bg);border-color:var(--accent)}#tools .twoon{display:none}body.two #tools .twoon{display:flex}
 #tools button,#tools summary{text-align:left}
@@ -295,7 +299,7 @@ header input{padding:6px 10px;border:1px solid var(--line);border-radius:6px;bac
 header button,header select{padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--side);color:var(--fg);font:inherit;font-size:14px;cursor:pointer}
 .wrap{display:grid;grid-template-columns:320px minmax(0,1fr)}
 nav{position:sticky;top:var(--hh,53px);height:calc(100vh - var(--hh,53px));height:calc(100dvh - var(--hh,53px));overflow:auto;padding:0 12px 96px;background:var(--side);border-right:1px solid var(--line);font-size:17px;line-height:1.35}
-nav ol{list-style:none;margin:0;padding:0}nav li{margin:0}nav .mod>a{display:flex;margin:14px 0 4px;font-weight:700;color:var(--fg)}
+nav ol{list-style:none;margin:0;padding:0}nav li{margin:0}nav .mod>.mh{width:100%;border:0;font:inherit;line-height:inherit;text-align:left}nav .mod>:is(a,.mh){display:flex;margin:14px 0 4px;font-weight:700;color:var(--fg)}
 nav a{color:var(--fg);text-decoration:none;display:flex;align-items:center;min-height:48px;padding:10px 10px;border-radius:6px}nav li li+li>a{border-top:1px solid var(--line)}nav a:is(:hover,:focus-visible){background:var(--code)}
 nav li.t-ungradedAssignment a,nav li.t-staffGraded a,nav li.t-coach a{color:var(--muted)}
 main{padding:16px 32px 80px;max-width:860px}
@@ -319,7 +323,7 @@ body.navover .wrap{grid-template-columns:minmax(0,1fr)}body.navover nav{position
 /* Contents: the text being read has a light yellow background and a yellow line; module titles a green band; texts read ✓ */
 nav a.cur{background:color-mix(in srgb,var(--hl) 28%,transparent);box-shadow:inset 3px 0 0 var(--hlmark);font-weight:600}
 nav a.read::after{content:" ✓";color:var(--accent);font-weight:700}
-nav .mod>a{background:var(--accent);color:var(--bg)!important;border-radius:8px;padding:12px 56px 12px 14px;cursor:pointer}nav .mod>a:hover{background:var(--accent);opacity:.9}
+nav .mod>:is(a,.mh){background:var(--accent);color:var(--bg)!important;border-radius:8px;padding:12px 56px 12px 14px;cursor:pointer}nav .mod>:is(a,.mh):hover{background:var(--accent);opacity:.9}
 .readrow{display:flex;align-items:center;gap:10px;margin:10px 0 0}.readst{display:none;color:var(--accent);font-size:13px;font-weight:600}.readrow.on .readst{display:inline}
 .readbtn{margin:0;min-height:44px;padding:6px 16px;border:1px solid var(--line);border-radius:22px;background:transparent;color:var(--muted);font-size:15px;cursor:pointer}
 article.sbs>.readrow{grid-column:1/-1}
@@ -336,14 +340,14 @@ article.il-s .v.on .sm>.s{display:block}article.il-s .v.on .sm>.s.ilc{margin:.15
 /* Pastel background: the paragraph or sentence with the same number has the same colour in every language and layout */
 [data-c="0"]{--cbg:var(--c0)}[data-c="1"]{--cbg:var(--c1)}[data-c="2"]{--cbg:var(--c2)}[data-c="3"]{--cbg:var(--c3)}[data-c="4"]{--cbg:var(--c4)}[data-c="5"]{--cbg:var(--c5)}[data-c="6"]{--cbg:var(--c6)}[data-c="7"]{--cbg:var(--c7)}[data-c="8"]{--cbg:var(--c8)}[data-c="9"]{--cbg:var(--c9)}[data-c="10"]{--cbg:var(--c10)}[data-c="11"]{--cbg:var(--c11)}
 body.col-p :is(.v,.cell) [data-p][data-c],body.col-p :is(.v,.cell) .ilc:not(.s)[data-c],body.col-s :is(.v,.cell) .sm>.s[data-c],body.col-s :is(.v,.cell) .s.ilc[data-c],body.col-s :is(.v,.cell) [data-p][data-c]:not(.sm),body.col-s :is(.v,.cell) .ilc:not(.s):not(.sm)[data-c]{background:var(--cbg);box-shadow:0 0 0 3px var(--cbg);border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-nav .mod{position:relative}nav .fold{position:absolute;right:0;top:0;z-index:1;width:56px;height:48px;display:flex;align-items:center;justify-content:center;border:0;background:none;color:var(--bg);cursor:pointer;padding:0}nav .fold svg{width:22px;height:22px;transition:transform .2s}nav .mod.folded .fold svg{transform:rotate(180deg)}@media (prefers-reduced-motion:reduce){nav .fold svg{transition:none}}
+nav .mod{position:relative}nav .fold{position:absolute;right:0;top:0;z-index:2;width:56px;height:48px;display:flex;align-items:center;justify-content:center;border:0;background:none;color:var(--bg);cursor:pointer;padding:0}nav .fold svg{width:22px;height:22px;transition:transform .2s}nav .mod.folded .fold svg{transform:rotate(180deg)}@media (prefers-reduced-motion:reduce){nav .fold svg{transition:none}}
 nav .mod.folded>ol{display:none}
 /* Module title a coloured band, lesson title coloured text and a left line */
 :is(h1,h2.modh){font-size:26px;margin:40px 0 8px;padding:10px 16px;border-radius:8px;background:var(--accent);color:var(--bg)}
 h2.lesson{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);margin:32px 0 0;padding:4px 10px;border-left:4px solid var(--hl);background:var(--side)}
-article{padding:6px 0 18px;border-bottom:1px dashed var(--line)}article h3{font-size:21px;margin:22px 0 8px;padding-bottom:4px;color:var(--accent);border-bottom:2px solid var(--line)}
+article{padding:6px 0 18px;border-bottom:1px dashed var(--line)}article>:is(h2,h3){font-size:21px;margin:22px 0 8px;padding-bottom:4px;color:var(--accent);border-bottom:2px solid var(--line)}
 /* Headings inside a text: the same look in every text */
-h4.sub,h5.sub,:is(h6.sub,h5.sub[data-h="4"]){margin:20px 0 6px;padding:1px 0 1px 10px;border-left:3px solid var(--hl);color:var(--accent)}h4.sub{font-size:18px}:is(h5.sub,h4.sub[data-h="3"]){font-size:16px}:is(h6.sub,h5.sub[data-h="4"]){font-size:15px}
+:is(h3,h4,h5,h6).sub{margin:20px 0 6px;padding:1px 0 1px 10px;border-left:3px solid var(--hl);color:var(--accent)}:is(h4.sub:not([data-s]),.sub[data-s="4"]){font-size:18px}:is(h5.sub:not([data-s]),h4.sub[data-h="3"]:not([data-s]),.sub[data-s="5"],.sub[data-s="4"][data-h="3"]){font-size:16px}:is(h6.sub:not([data-s]),h5.sub[data-h="4"]:not([data-s]),.sub[data-s="6"],.sub[data-s="5"][data-h="4"]){font-size:15px}
 article.empty h3{font-size:16px;color:var(--muted);margin:10px 0 0}article.empty p{margin:2px 0;font-size:14px}
 .tag{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:1px 6px;border-radius:4px;background:var(--side);color:var(--fg);vertical-align:middle}
 .src{font-size:15px;text-decoration:none;color:var(--muted)}
@@ -408,7 +412,7 @@ body.player #player{display:block}body.player{padding-bottom:var(--ph,64px)}body
    pushed the voices below off the screen. A browser without support (iOS) shows its own picker. */
 @supports (appearance:base-select){#pVoice,#pVoice::picker(select){appearance:base-select}#pVoice::picker(select){max-height:min(60vh,440px);max-height:min(60dvh,440px);overflow:auto;padding:4px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.2);position-try-order:most-block-size;position-try-fallbacks:flip-block}#pVoice option{padding:6px 10px;border-radius:6px}#pVoice option:hover{background:var(--code)}#pVoice option:checked{background:var(--hl);color:#000}}
 :is(#player,#pset) #pErr{color:var(--err);font-size:13px}
-#pRateN{width:4.6em;min-height:48px;font-size:16px!important;padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit;text-align:center}
+#pRateN{width:4.6em;min-height:48px;font-size:16px;padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit;text-align:center}
 :is(#player,#pset) [hidden]{display:none!important}:is(#player,#pset) #pFollow{background:var(--hl);color:#000;border-color:var(--hl)}
 /* Small buttons (− / +) and number boxes; the pause and repeat groups wrap inside themselves on a narrow screen */
 :is(#player,#pset) .sb{min-width:48px;padding:4px 8px;font-size:22px;line-height:1}/* Switch: settings apply at once, so a switch instead of a checkbox (Material, iOS). 52×32 px, the whole row
@@ -418,7 +422,7 @@ body.player #player{display:block}body.player{padding-bottom:var(--ph,64px)}body
 :is(#player,#pset) input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}:is(#player,#pset) input[type=checkbox]:checked::before{left:24px;width:22px;height:22px;background:var(--bg)}
 :is(#player,#pset) input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}:is(#player,#pset) input[type=checkbox]:disabled{cursor:default}
 @media (prefers-reduced-motion:reduce){:is(#player,#pset) input[type=checkbox],:is(#player,#pset) input[type=checkbox]::before{transition:none}}:is(#player,#pset) .pset label{min-height:48px}:is(#player,#pset) .pg{display:flex;flex-wrap:wrap;align-items:center;gap:5px;color:var(--muted)}
-:is(#player,#pset) .num{width:4.2em;min-height:48px;font-size:16px!important;padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit;text-align:center}
+:is(#player,#pset) .num{width:4.2em;min-height:48px;font-size:16px;padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit;text-align:center}
 #pGapR{width:110px}:is(#player,#pset) label.off{opacity:.5}body.marks button:is(#pin,#navbtn)[aria-pressed="true"]{background:var(--accent);color:var(--bg);opacity:1}body.marks button:is(#pin,#navbtn)[aria-pressed="true"]::after{content:var(--t-on);font-size:12px;margin-left:4px}body.marks button:is(#pin,#navbtn)[aria-pressed="false"]::after{content:var(--t-off);font-size:12px;margin-left:4px}body.marks nav li.t-ungradedAssignment>a::after{content:var(--t-quiz)}body.marks nav li.t-staffGraded>a::after{content:var(--t-task)}body.marks nav li.t-coach>a::after{content:var(--t-coach)}body.marks nav li:is(.t-ungradedAssignment,.t-staffGraded,.t-coach)>a::after{margin-left:auto;padding:1px 6px;border-radius:4px;background:var(--side);color:var(--fg);font-size:11px;font-weight:700;text-transform:uppercase}.match:not(.mboxed){outline:1.5px solid var(--fg);outline-offset:1px;border-radius:3px}#pRep{background:var(--hl);color:#000;border-color:var(--hl)}
 @media (max-width:520px){#pRate{flex:1 1 60px;width:auto;max-width:160px}#pGapR{width:80px}:is(#player,#pset) .pr{gap:4px}:is(#player,#pset) .rate{flex-basis:100%;justify-content:center;font-size:13px}:is(#player,#pset) .rtg>*{order:4}:is(#player,#pset) .pr .tb{order:0}:is(#player,#pset) .rtg>.rate{order:5}:is(#player,#pset) #pPlay{min-width:56px}#player{padding-left:6px;padding-right:6px}:is(#player,#pset) .rate,:is(#player,#pset) .pg{gap:6px;flex-wrap:nowrap;max-width:100%}:is(#player,#pset) .pg{flex:1 1 100%;justify-content:center}#pRate,#pGapR{flex:1 1 40px;min-width:40px;width:auto;max-width:140px}:is(#player,#pset) .val{min-width:4.4em}:is(#player,#pset) .pgrp .pg{flex-wrap:wrap;justify-content:flex-start}:is(#player,#pset) .pgrp .pg>label{flex:1 1 100%}:is(#player,#pset) .pgrp .pg #pGapR{flex:1 1 60px;max-width:none}}
 /* Wide screen: the speed group apart from the play buttons; audio settings in a two-column box, slider at most 200 px */
@@ -459,7 +463,7 @@ nav .phd{background:var(--side)}#tools .phd{background:var(--bg)}.phd strong{fle
  .rows .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:5mm;break-inside:avoid}
  .rows .cell+.cell{border-left:1px solid #ccc;padding-left:3mm}
  .rows .cell>*{margin-top:0}
- section.module+section.module :is(h1,h2.modh){break-before:page}p,li,pre,h3,h4,h5,h6{break-inside:avoid}h3,h4,h5,h6{break-after:avoid}
+ section.module+section.module :is(h1,h2.modh){break-before:page}p,li,pre,article>h2,h3,h4,h5,h6{break-inside:avoid}article>h2,h3,h4,h5,h6{break-after:avoid}
  article.empty{display:none}.flagged::before{content:none}body.pr-one .pr-off{display:none!important}}
 /* Control border outline, slider and switch in the accent colour, value box in the panel tone */
 input[type=range]{accent-color:var(--accent)}header :is(button,select,input),#tools :is(button,select,summary,input:not([type=checkbox])),#tools #pdf summary,#tools #flagbox summary,.tabs button,.pager button,.readbtn,.phd button,:is(#player,#pset) :is(button,select),:is(#player,#pset) .num,#pRateN,.val{border-color:var(--outline)}.val,header input{background:var(--side)}
@@ -499,7 +503,7 @@ button[aria-pressed="false"]#pin,button#navbtn[aria-pressed="false"],#pin,#navbt
 /* H-22 Close in Calm and Quiet */
 :root:is([data-theme="calm"],[data-theme="quiet"]) .phd .xbtn{background:var(--side);border-color:var(--accent)}
 /* H-24 headings grow with the text size */
-:is(h1,h2.modh){font-size:calc(var(--fs,17px)*1.53)}article h3{font-size:calc(var(--fs,17px)*1.24)}h4.sub{font-size:calc(var(--fs,17px)*1.06)}
+:is(h1,h2.modh){font-size:calc(var(--fs,17px)*1.53)}article>:is(h2,h3){font-size:calc(var(--fs,17px)*1.24)}:is(h4.sub:not([data-s]),.sub[data-s="4"]){font-size:calc(var(--fs,17px)*1.06)}
 /* H-25 margins on medium screens */
 @media (min-width:700px) and (max-width:1199px){main{padding-left:20px;padding-right:20px}article.sbs{column-gap:24px}}
 /* H-26 the settings rows: label and value in two aligned columns */
@@ -550,7 +554,7 @@ header{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,e
 /* ---- Design decisions (docs/page-review, group b) ---- */
 /* ÖNERİ-264 icons: one SVG set in the text colour */
 .ic{width:1.05em;height:1.05em;vertical-align:-.17em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
-#menubtn{font-size:24px}#findbtn{min-width:48px;min-height:48px;font-size:22px;padding:4px 10px}#player .tb .ic{width:26px;height:26px}#pOther{display:inline-flex;align-items:center;gap:2px;font-size:16px!important;font-weight:700}#pOther .ic{width:24px;height:24px}
+#menubtn{font-size:24px}#findbtn{min-width:48px;min-height:48px;font-size:22px;padding:4px 10px}#player .tb .ic{width:26px;height:26px}#pOther{display:inline-flex;align-items:center;gap:2px;font-size:16px;font-weight:700}#pOther .ic{width:24px;height:24px}
 /* Read-aloud highlight: one shape over every line of the sentence; frame on its inner edge (the line spacing), never on other lines */
 svg.hlb,svg.hlf,svg.mtf{position:absolute;pointer-events:none}.hlb .hbg{fill:var(--bg)}.hlb .hfl{fill:var(--spf,color-mix(in srgb,var(--hl) var(--spfa,30%),transparent))}
 .hlb2 .hfl{fill:var(--spf2,color-mix(in srgb,var(--hl) calc(var(--spfa,30%)*.55),transparent))}.hlf .hfr{fill:none;stroke:var(--spb,var(--hlmark,var(--hl)))}.mtf .hfr{fill:none;stroke:var(--fg)}
@@ -564,7 +568,7 @@ mark.cur{background:#ff9632;color:#000;outline:2px solid var(--fg);outline-offse
 /* ÖNERİ-244 commands at the top of the panel; ÖNERİ-243 four tabs */
 #tools .cmds{display:flex;flex-wrap:wrap;gap:6px;padding-top:8px}#tools .cmds>*{flex:1 1 auto}#tools .cmds details[open]{flex-basis:100%}
 .ttabs{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--outline);border-radius:10px;overflow:hidden;margin-top:4px}
-.ttabs [role=tab]{min-height:44px;border:0!important;border-radius:0!important;background:var(--side);color:var(--fg);font-size:14px!important;padding:6px 4px!important;text-align:center!important}
+.ttabs [role=tab]{min-height:44px;border:0!important;border-radius:0!important;background:var(--side);color:var(--fg);font-size:14px;padding:6px 4px;text-align:center!important}
 .ttabs [role=tab]+[role=tab]{border-left:1px solid var(--outline)!important}.ttabs [role=tab][aria-selected="true"]{background:var(--accent);color:var(--bg);font-weight:700}
 #tools .tpan{display:flex;flex-direction:column;gap:8px;padding-top:4px}#tools .tpan[hidden]{display:none}
 .scope{margin:0;font-size:13px;color:var(--muted)}
@@ -575,12 +579,12 @@ kbd{display:inline-block;min-width:1.4em;padding:0 5px;border:1px solid var(--ou
 #pset label{display:flex;align-items:center;gap:6px;color:var(--fg);min-height:48px}#pset .pgrp>label{max-width:none}#pset .pg{flex:1 1 100%;flex-wrap:wrap}#pset .pg>label{flex:1 1 100%}#pset .pgt{flex:1 1 100%;font-weight:600}
 #pset #pVoice{width:100%;max-width:none;min-width:0}#pset .pgv{flex-wrap:nowrap}#pset .pgv>label{flex:1 1 auto;min-width:0}#pGapR{flex:1 1 60px;min-width:40px}
 #tts{display:flex;align-items:center;gap:8px}#tts>span{flex:1 1 auto}#pin{display:flex;align-items:center;gap:8px}#pin>span{flex:1 1 auto}
-.seg2.seg4{grid-template-columns:repeat(4,1fr)!important}.seg2.seg4 button{font-size:14px;padding:4px 2px!important}
+.seg2.seg4{grid-template-columns:repeat(4,1fr)!important}.seg2.seg4 button{font-size:14px;padding:4px 2px}
 /* ÖNERİ-245, 265 B: the highlight settings under the colours, in the same rows as the other settings */
 #pHi{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}#pHi .pgt{font-weight:600}#pHi label.sel{min-height:40px}
 #pHi .opr{display:flex;align-items:center;gap:6px}#pHi #hiOp{flex:1 1 auto;width:auto;min-width:0}#pHi input[type=color]{justify-self:start}
 /* ÖNERİ-273 each colour on or off */
-#palbox .sw.off :is(b,input){opacity:.4}#palbox .swon{min-height:26px!important;padding:0 4px!important;font-size:11px!important;border-radius:6px;min-width:0;width:100%}
+#palbox .sw.off :is(b,input){opacity:.4}#palbox .swon{min-height:26px;padding:0 4px;font-size:11px;border-radius:6px;min-width:0;width:100%}
 #palbox .swon[aria-checked="true"]{background:var(--accent);color:var(--bg);border-color:var(--accent)}#palbox .sw.off .swon{font-weight:700}
 /* ÖNERİ-262 serif body text; ÖNERİ-261 line length 68 characters in one column */
 main{--tf:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}body.serif main{--tf:ui-serif,"New York","Iowan Old Style",Charter,Georgia,serif}main .v:not([lang="ar"]){font-family:var(--tf)}
@@ -593,40 +597,44 @@ article:not(.sbs)>.v.on{max-width:68ch}
 /* ÖNERİ-254 "All texts" next to the language buttons; ÖNERİ-255 the second language's name on its first line */
 .tall{align-self:center;font-size:13px;color:var(--muted)}.ilc[data-lab]::before{content:attr(data-lab);display:inline-block;margin-inline-end:6px;padding:0 5px;border:1px solid var(--outline);border-radius:4px;font-size:11px;font-weight:700;font-style:normal;color:var(--muted);vertical-align:.1em}
 /* ÖNERİ-257 player progress line and counter; ÖNERİ-268 one row until reading starts */
-#pprog{position:relative;height:6px;margin:-6px -8px 4px;cursor:pointer;background:color-mix(in srgb,var(--outline) 35%,transparent);touch-action:manipulation}#pprog[hidden]{display:none}
+#pprog{position:absolute;left:0;right:0;top:0;height:6px;margin:0;cursor:pointer;background:color-mix(in srgb,var(--outline) 35%,transparent);touch-action:manipulation}#pprog[hidden]{display:none}
 #pprog::after{content:"";position:absolute;left:0;right:0;top:-10px;bottom:-6px}#pprogf{display:block;height:100%;width:0;background:var(--accent)}
 .pcount{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}.pcount:empty{display:none}
 body.pmini #player :is(#pPrev,#pNext,#pStop,#pOther,#pEnd){display:none!important}#tools .phd{flex-wrap:wrap}#tools .phd .ttabs{flex:1 1 100%;margin-top:2px}
-@media (max-width:520px){body.pmini #player .rate{flex-basis:auto!important;order:5}body.pmini #player :is(#pRate,#pRateM,#pRateP){display:none}body.pmini #player .pr{flex-wrap:nowrap;justify-content:space-between}body.pmini #player #pSet{order:6}#pCount{order:-1;flex:1 1 100%;text-align:center;font-size:12px;line-height:1.2}}
+@media (max-width:520px){body #player .rate{flex-basis:auto;order:5}#player :is(#pRate,#pRateM,#pRateP){display:none}body:not(.pmini) #player .rate>span:first-child{display:none}body #player .pr{flex-wrap:nowrap;justify-content:center}body #player #pSet{order:6}#pCount{order:0;flex:none;font-size:12px;line-height:1.2}}
+/* Claude C2: on a phone the player is one row idle and playing (same height; the progress strip lies over its top edge); below 400 px tighter */
+@media (max-width:400px){body #player .pr{gap:2px}body #player .rate{gap:0}body #player .rate .val{flex:none;min-width:0;width:3.8em}}
 @media print{svg.hlb,svg.hlf,svg.mtf,.tall{display:none}.ilc[data-lab]::before{content:none}}
 /* Switch rows: the name on the left, on one line when it fits; the switch at the right edge (macOS and iOS settings rows) */
 #tools label.sel.swrow{display:flex;justify-content:space-between;gap:12px}#tools label.sel.swrow>span{flex:1 1 auto;min-width:0}.skip{position:fixed;left:8px;top:-60px;z-index:50;padding:4px 10px;background:var(--bg);color:var(--fg);border:2px solid var(--accent);border-radius:8px;font-size:13px}.skip:focus{top:8px}main:focus{outline:none}:is(#player,#pset) label.swrow{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%}:is(#player,#pset) label.swrow>span:first-child{flex:1 1 auto;min-width:0}:is(#player,#pset) .pg[hidden]{display:none!important}.swst{display:none;font-size:12px;color:var(--muted)}body.marks .swst{display:inline}#pSleep{align-items:stretch}#pSleep button{display:flex;align-items:center;justify-content:center;white-space:nowrap}
 #pHi{align-items:stretch}#tools #pHi label.sel{display:grid;grid-template-columns:minmax(0,1fr) auto;justify-items:start;text-align:left}#tools #pHi label.sel>:last-child{justify-self:end}#pHi .pgt{text-align:left}
-#tools button.sw{width:100%;border:0!important;background:transparent!important;box-shadow:none!important;padding:2px 0!important;color:var(--fg);font-weight:400}#tools :is(#tts,#pin,#two).sw{padding:2px 0!important}
+#tools button.sw{width:100%;border:0!important;background:transparent!important;box-shadow:none!important;color:var(--fg);font-weight:400}
 #tools .hint{margin:-4px 0 2px;font-size:13px;line-height:1.3;color:var(--muted)}
+}
 /* Every screen (ÖNERİ-289): the sizes of the Bilingual Reader app's own controls (macOS 26, measured in tests/render.sh
    output, 1 pt = 1 px): text 13, controls 24 high with 8 px corners, symbols 16, settings switch 36 × 20. On a touch screen the look
    is the same; every control keeps an invisible hit area of at least 44 px around it (Apple HIG), see the (pointer:coarse) block below. */
-@media all{
-#tools{font-size:13px;gap:6px}#pHi :is(select,input[type=color],button),#palbox .lv button{height:24px!important;min-height:24px!important;font-size:13px!important}#fontseg button,#palmode button{min-height:24px!important;padding:2px 8px!important;font-size:13px!important;line-height:1.25!important}#palbox .sws{gap:4px}
+@layer sizes{
+:root{--ui-fs:13px;--ui-fs-s:12px;--ctl-h:24px;--tb-h:28px}
+#tools{font-size:var(--ui-fs);gap:6px}#pHi :is(select,input[type=color],button),#palbox .lv button{height:var(--ctl-h);min-height:var(--ctl-h);font-size:var(--ui-fs)}#fontseg button,#palmode button{min-height:var(--ctl-h);padding:2px 8px;font-size:var(--ui-fs);line-height:1.25}#palbox .sws{gap:4px}
 #tools :is(button,select,summary,input:not([type=checkbox]):not([type=range]):not([type=color])),#tools #pdf .menu :is(button,label,select),#tools .row2 input,
 .phd button,header :is(button,select,input),:is(.tabs,.tabs2) button,.readbtn,.pager button,:is(#player,#pset) :is(button,select),#pHi :is(select,input,button),
-#palbox button,#palmode button,#themebox .seg button,.ttabs [role=tab]{min-height:24px!important;font-size:13px!important;line-height:1.25}
-#tools :is(button,summary):not(.tl):not(.seg button):not([role=tab]):not([role=radio]):not(.swon),#tools #pdf summary,#tools #flagbox summary,.phd button,:is(.tabs,.tabs2) button,.readbtn,.pager button,:is(#player,#pset) select{padding:3px 10px!important;border-radius:8px!important}
-#tools select,header select{padding:2px 6px!important;border-radius:6px!important}
-.ttabs{border-radius:8px}.ttabs [role=tab]{padding:2px 4px!important}#palmode{border-radius:8px}#palmode button{min-height:24px}
-label.sel,.row2,#tools label.sel,#pHi label.sel{font-size:13px;min-height:28px}#tools .scope,#keylist ul,#howlist ul{font-size:12px}#keylist h3{font-size:13px}
+#palbox button,#palmode button,#themebox .seg button,.ttabs [role=tab]{min-height:var(--ctl-h);font-size:var(--ui-fs);line-height:1.25}
+#tools :is(button,summary):not(.tl):not(.seg button):not([role=tab]):not([role=radio]):not(.swon),#tools #pdf summary,#tools #flagbox summary,.phd button,:is(.tabs,.tabs2) button,.readbtn,.pager button,:is(#player,#pset) select{padding:3px 10px;border-radius:8px}
+#tools select,header select{padding:2px 6px;border-radius:6px}
+.ttabs{border-radius:8px}.ttabs [role=tab]{padding:2px 4px}#palmode{border-radius:8px}#palmode button{min-height:var(--ctl-h)}
+label.sel,.row2,#tools label.sel,#pHi label.sel{font-size:var(--ui-fs);min-height:var(--tb-h)}#tools .scope,#keylist ul,#howlist ul{font-size:var(--ui-fs-s)}#keylist h3{font-size:var(--ui-fs)}
 #tools .phd h2,.phd h2{font-size:15px}
-.val{min-height:24px;border-radius:6px}.val input{min-height:22px!important;font-size:13px!important}.val .unit{font-size:12px}
-.row2 .ctl{grid-template-columns:28px 76px 28px;gap:6px}#tools .row2 .ctl button,#tools .row2 .ctl button{min-width:28px!important;padding:2px!important}
+.val{min-height:var(--ctl-h);border-radius:6px}.val input{min-height:22px;font-size:var(--ui-fs)}.val .unit{font-size:var(--ui-fs-s)}
+.row2 .ctl{grid-template-columns:28px 76px 28px;gap:6px}#tools .row2 .ctl button,#tools .row2 .ctl button{min-width:var(--tb-h);padding:2px}
 .ic{width:16px;height:16px}
-#navbtn,#menubtn,#morebtn,#findbtn,#findbar button{min-width:28px!important;min-height:28px!important;padding:4px!important;font-size:16px}#navbtn svg{width:18px;height:14px}
-#tools #themebox .tl{min-height:44px!important;padding:3px 6px;gap:1px;border-radius:8px}#themebox .tl .aa{font-size:15px}#themebox .tl .tn{font-size:12px;line-height:1.2}#themebox .tl[aria-checked="true"]{outline-width:2px}#themebox .tl[aria-checked="true"]::after{top:2px;right:5px;font-size:11px}
-nav{font-size:13px}nav a{min-height:28px;padding:4px 8px}nav .mod>a{padding:6px 44px 6px 10px;min-height:32px;align-items:center}nav .fold{width:40px;height:32px}nav .fold svg{width:16px;height:16px}
-:is(#player,#pset) .tb{min-width:28px!important;min-height:28px!important;padding:4px 8px!important;font-size:16px}#player .tb .ic{width:16px;height:16px}:is(#player,#pset) #pPlay{min-width:40px!important}
-#player{font-size:13px}:is(#player,#pset) button:not(.tb){padding:2px 8px!important}:is(#player,#pset) .sb{min-width:24px!important;padding:0 6px!important}
-:is(#player,#pset) .val{min-width:4.2em}:is(.tabs,.tabs2) button{border-radius:12px!important}
-#tools input[type=checkbox][role=switch]:not(#pset *){min-height:0!important;width:36px;height:20px;border-width:1.5px;border-radius:10px;background:radial-gradient(circle at 8.5px 50%,var(--muted) 6px,transparent 7px) var(--side)}
+#navbtn,#menubtn,#morebtn,#findbtn,#findbar button{min-width:var(--tb-h);min-height:var(--tb-h);padding:4px}#menubtn{line-height:1}#navbtn svg{width:18px;height:14px}
+#tools #themebox .tl{min-height:44px;padding:3px 6px;gap:1px;border-radius:8px}#themebox .tl .aa{font-size:15px}#themebox .tl .tn{font-size:var(--ui-fs-s);line-height:1.2}#themebox .tl[aria-checked="true"]{outline-width:2px}#themebox .tl[aria-checked="true"]::after{top:2px;right:5px;font-size:11px}
+nav{font-size:var(--ui-fs)}nav a{min-height:var(--tb-h);padding:4px 8px}nav .mod>:is(a,.mh){padding:6px 44px 6px 10px;min-height:32px;align-items:center}nav .fold{width:40px;height:32px}nav .fold svg{width:16px;height:16px}
+:is(#player,#pset) .tb{min-width:var(--tb-h);min-height:var(--tb-h);padding:4px 8px;line-height:1}#player .tb .ic{width:16px;height:16px}:is(#player,#pset) #pPlay{min-width:40px}
+#player{font-size:var(--ui-fs)}:is(#player,#pset) button:not(.tb){padding:2px 8px}:is(#player,#pset) .sb{min-width:var(--ctl-h);padding:0 6px;line-height:1}
+:is(#player,#pset) .val{min-width:4.2em}:is(.tabs,.tabs2) button{border-radius:12px}
+#tools input[type=checkbox][role=switch]:not(#pset *){min-height:0;width:36px;height:20px;border-width:1.5px;border-radius:10px;background:radial-gradient(circle at 8.5px 50%,var(--muted) 6px,transparent 7px) var(--side)}
 #tools input[type=checkbox][role=switch]:not(#pset *):checked{background:radial-gradient(circle at 24.5px 50%,var(--bg) 6px,transparent 7px) var(--accent)}
 :is(#player,#pset) input[type=checkbox]{width:36px;height:20px;border-width:1.5px;border-radius:10px}
 :is(#player,#pset) input[type=checkbox]::before{left:3px;width:11px;height:11px}:is(#player,#pset) input[type=checkbox]:checked::before{left:18px;width:13px;height:13px}
@@ -634,51 +642,55 @@ button.sw::after{width:36px;height:20px;border-width:1.5px;border-radius:10px;ba
 button.sw[aria-checked="true"]::after{background:radial-gradient(circle at 24.5px 50%,var(--bg) 6px,transparent 7px) var(--accent)}
 #pin.sw::after{width:36px;height:20px;border-radius:10px}#pin.sw:not([aria-checked="true"])::after{background:radial-gradient(circle at 8.5px 50%,var(--muted) 6px,transparent 7px) var(--side)}
 #pin.sw[aria-checked="true"]::after{background:radial-gradient(circle at 24.5px 50%,var(--bg) 6px,transparent 7px) var(--accent)}
-header{padding-top:max(5px,env(safe-area-inset-top));padding-bottom:5px}header .ttl strong{font-size:13px!important}#hpos{font-size:11px}#note{font-size:13px;padding:6px 12px}
-:is(h1,h2.modh){font-size:calc(var(--fs,17px)*1.31);margin:28px 0 8px;padding:6px 12px}article h3{font-size:calc(var(--fs,17px)*1.15)}h4.sub{font-size:var(--fs,17px)}
-h2.lesson{font-size:13px;margin-top:24px}.tall,.pgn,.pcount{font-size:12px}
-:is(#player,#pset) .val input{font-size:13px!important;min-height:22px!important}:is(#player,#pset) .val .unit{font-size:12px}
-}
-#pRate,#pRateN{min-height:24px}
+header{padding-top:max(5px,env(safe-area-inset-top));padding-bottom:5px}header .ttl strong{font-size:var(--ui-fs)}#hpos{font-size:11px}#note{font-size:var(--ui-fs);padding:6px 12px}
+:is(h1,h2.modh){font-size:calc(var(--fs,17px)*1.31);margin:28px 0 8px;padding:6px 12px}article>:is(h2,h3){font-size:calc(var(--fs,17px)*1.15)}:is(h4.sub:not([data-s]),.sub[data-s="4"]){font-size:var(--fs,17px)}
+h2.lesson{font-size:var(--ui-fs);margin-top:24px}.tall,.pgn,.pcount{font-size:var(--ui-fs-s)}
+:is(#player,#pset) .val input{font-size:var(--ui-fs);min-height:22px}:is(#player,#pset) .val .unit{font-size:var(--ui-fs-s)}
+
+#tools button.sw,#tools :is(#tts,#pin,#two).sw{padding:2px 0}#palbox .swon{padding:0 4px}
+#pRate,#pRateN{min-height:var(--ctl-h)}
 /* ⋯ More menu and the Save as PDF dialog (ÖNERİ-283): small panels under the toolbar's right end */
 #moremenu,#pdf{position:absolute;right:8px;top:calc(100% + 4px);z-index:9;display:flex;flex-direction:column;min-width:240px;max-width:calc(100vw - 16px);padding:6px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.18);text-align:left}
 #moremenu[hidden],#pdf[hidden]{display:none}
-header #moremenu button{display:flex;align-items:center;gap:8px;width:100%;min-height:28px;padding:4px 10px;border:0;border-radius:6px;background:none;color:var(--fg);font:inherit;font-size:13px;text-align:left;cursor:pointer;white-space:nowrap}
+header #moremenu button{display:flex;align-items:center;gap:8px;width:100%;min-height:var(--ctl-h);padding:4px 10px;border:0;border-radius:6px;background:none;color:var(--fg);font:inherit;font-size:var(--ui-fs);text-align:left;cursor:pointer;white-space:nowrap}
 header #moremenu button:hover,header #moremenu button:focus-visible{background:var(--code)}header #moremenu button[hidden]{display:none}#moremenu .msep{height:1px;margin:4px 6px;background:var(--line)}
-#pdf{width:min(300px,calc(100vw - 16px));padding:0 12px 12px}#pdf>.phd{margin:0!important;padding:8px 0!important;background:transparent!important;position:static}#pdf .phd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0}#pdf .phd h2{font-size:15px;margin:0}
-#pdf .menu{position:static;box-shadow:none;border:0;padding:0;margin:0;min-width:0;background:transparent;font-size:13px}
+#pdf{width:min(300px,calc(100vw - 16px));padding:0 12px 12px}#pdf>.phd{margin:0;padding:8px 0;background:transparent;position:static}#pdf .phd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0}#pdf .phd h2{font-size:15px;margin:0}
+#pdf .menu{position:static;box-shadow:none;border:0;padding:0;margin:0;min-width:0;background:transparent;font-size:var(--ui-fs)}
 /* Color palettes (ÖNERİ-290): radio rows in a box (name, a lock on the locked ones, the first colours), + − ⋯ under it */
 #palgrp{display:flex;flex-direction:column;gap:6px}#palgrp .pgt{font-weight:600}
 #palList{display:flex;flex-direction:column;border:1px solid var(--outline);border-radius:8px;overflow:hidden;background:var(--bg)}
-#palList .prow{display:flex;align-items:center;gap:8px;min-height:28px;padding:2px 10px;cursor:pointer;border-top:1px solid var(--line);color:var(--fg)}#palList .prow:first-child{border-top:0}
+#palList .prow{display:flex;align-items:center;gap:8px;min-height:var(--tb-h);padding:2px 10px;cursor:pointer;border-top:1px solid var(--line);color:var(--fg)}#palList .prow:first-child{border-top:0}
 #palList .prow[aria-checked="true"]{background:var(--side);font-weight:600}#palList .prow:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 #palList .prd{flex:none;width:14px;height:14px;border:1.5px solid var(--outline);border-radius:50%;box-sizing:border-box}#palList .prow[aria-checked="true"] .prd{border-color:var(--accent);background:radial-gradient(circle,var(--accent) 3px,transparent 3.5px)}
-#palList .pnm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#palList .psub{flex:none;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:400;color:var(--muted)}
+#palList .pnm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#palList .psub{flex:none;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--ui-fs-s);font-weight:400;color:var(--muted)}
 #palList .plk{flex:none;display:inline-flex;color:var(--muted)}#palList .plk .ic{width:14px;height:14px}
 #palList .psw{flex:none;display:flex;gap:2px}#palList .psw i{width:9px;height:14px;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line)}
-#palList .pren{flex:1 1 auto;min-width:0;font:inherit;font-size:13px;padding:1px 4px;border:1px solid var(--accent);border-radius:4px;background:var(--bg);color:var(--fg)}
-#tools .palbar{display:flex;gap:4px;align-items:center;position:relative}#tools .palbar>button{min-width:28px;padding:2px 6px!important}#tools .palbar>button:disabled{opacity:.45;cursor:default}
+#palList .pren{flex:1 1 auto;min-width:0;font:inherit;font-size:var(--ui-fs);padding:1px 4px;border:1px solid var(--accent);border-radius:4px;background:var(--bg);color:var(--fg)}
+#tools .palbar{display:flex;gap:4px;align-items:center;position:relative}#tools .palbar>button{min-width:var(--tb-h);padding:2px 6px}#tools .palbar>button:disabled{opacity:.45;cursor:default}
 #palMenu{position:absolute;left:0;top:calc(100% + 4px);z-index:9;display:flex;flex-direction:column;min-width:200px;padding:6px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
-#palMenu[hidden]{display:none}#tools #palMenu button{display:flex;width:100%;min-height:28px;padding:4px 10px!important;border:0!important;border-radius:6px;background:none!important;box-shadow:none!important;color:var(--fg);font:inherit;font-size:13px;text-align:left;white-space:nowrap}
-#tools #palMenu button:hover,#tools #palMenu button:focus-visible{background:var(--code)!important}#tools #palMenu button:disabled{color:var(--muted);cursor:default}
-@media (pointer:coarse){#palList .prow{min-height:44px}#tools .palbar{gap:16px}#palList .pren{font-size:16px}#tools #palMenu button{min-height:44px;font-size:15px}}
+#palMenu[hidden]{display:none}#tools #palMenu button{display:flex;width:100%;min-height:var(--tb-h);padding:4px 10px;border:0;border-radius:6px;background:none;box-shadow:none;color:var(--fg);font:inherit;font-size:var(--ui-fs);text-align:left;white-space:nowrap}
+#tools #palMenu button:hover,#tools #palMenu button:focus-visible{background:var(--code)}#tools #palMenu button:disabled{color:var(--muted);cursor:default}
+}@layer touch{@media (pointer:coarse){#palList .prow{min-height:44px}#tools .palbar{gap:16px}#palList .pren{font-size:16px}#tools #palMenu button{min-height:44px;font-size:15px}}}@layer sizes{
 /* side panel views (ÖNERİ-288): Translation Issues, Keyboard Shortcuts, How This Page Works in the contents' place */
-nav .sv{padding:8px 2px 24px;font-size:13px;line-height:1.4}nav .sv[hidden],nav ol[hidden]{display:none}nav .sv .lv{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
-nav .sv button{min-height:24px;padding:3px 10px;border:1px solid var(--outline);border-radius:8px;background:var(--side);color:var(--fg);font:inherit;font-size:13px;cursor:pointer}nav .sv button:disabled{color:var(--muted);cursor:default}
+nav .sv{padding:8px 2px 24px;font-size:var(--ui-fs);line-height:1.4}nav .sv[hidden],nav ol[hidden]{display:none}nav .sv .lv{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+nav .sv button{min-height:var(--ctl-h);padding:3px 10px;border:1px solid var(--outline);border-radius:8px;background:var(--side);color:var(--fg);font:inherit;font-size:var(--ui-fs);cursor:pointer}nav .sv button:disabled{color:var(--muted);cursor:default}
 nav .phd h2{flex:1 1 auto;min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal}nav .phd .phb{flex:none}
 #flaglist{list-style:none;margin:8px 0 0;padding:0}#flaglist li{margin:0;padding:0}#flaglist li.muted{padding:8px 0}#flaglist a{display:block;min-height:0;padding:6px 8px;border-radius:6px;color:var(--fg);text-decoration:none;border-top:1px solid var(--line)}
 /* Reset Text Size next to the value (Apple Books) */
-.row2 .ctl{margin-left:auto}.row2 .rst{flex:none;margin-left:6px;min-width:24px;padding:2px 4px!important}.row2 .rst[hidden]{display:none}
+.row2 .ctl{margin-left:auto}.row2 .rst{flex:none;margin-left:6px;min-width:24px;padding:2px 4px}.row2 .rst[hidden]{display:none}
+}
+@layer touch{
 /* Touch screens (ÖNERİ-289): the same look, a hit area of at least 44 × 44 px around every control (an invisible ::before); text in a
    field stays 16 px (iPhone Safari zooms into a smaller field); a setting row is 44 px high, a tap on its name works its switch or list */
 @media (pointer:coarse){
-#tools :is(select,input:not([type=checkbox]):not([type=range]):not([type=color])),header :is(select,input),#pdf select,.val input,#pRateN,:is(#player,#pset) select{font-size:16px!important}
+#tools :is(select,input:not([type=checkbox]):not([type=range]):not([type=color])),header :is(select,input:not([type=checkbox]):not([type=range]):not([type=color])),#pdf select,:is(#player,#pset) select{font-size:16px}
 #tools label.sel,#tools .row2,#pset label,#pHi label.sel,#pdf .menu label{min-height:44px}input[type=range]{height:44px}
 :is(button,summary,[role=tab],[role=radio]):not(.fold){position:relative;z-index:1}
-header>:is(button,.ttl)+:is(button,.ttl){margin-left:16px}:is(#player,#pset) .tp{gap:16px}:is(.tabs,.tabs2){gap:16px}header #moremenu button{min-height:44px;font-size:15px}#tools label.sel.swrow{margin-right:-10px;padding-right:10px}.ttabs,#palmode,#fontseg,#themebox .seg{overflow:visible}
+header>:is(button,.ttl)+:is(button,.ttl){margin-left:16px}:is(#player,#pset) .tp{gap:16px}:is(.tabs,.tabs2){gap:16px}#tools label.sel.swrow{margin-right:-10px;padding-right:10px}.ttabs,#palmode,#fontseg,#themebox .seg{overflow:visible}
 :is(button,summary,[role=tab],[role=radio]):not(#pSet)::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
 #pSet::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
 nav .fold{width:44px;height:44px}#tools .phd .ttabs{margin-top:20px}#tools .phd{padding-top:12px}
+}
 }
 """
 JS = """
@@ -746,7 +758,7 @@ retranslate('en',UIL,false);
 // Display language changed in ⚙ Settings > General: the page changes language in place; texts made by the page itself
 // (key list, tooltips with a language name, counters) are made again (relang, filled further down)
 const RELANG=[];
-// Reset All Settings… and Clear Website Data… (ÖNERİ-280): the keys are removed, then every setting is read again and applied
+// Reset All Settings… and Clear This File's Browser Data… (ÖNERİ-280): the keys are removed, then every setting is read again and applied
 // in place by the same code as a change by hand (no reload: a moved file reloads as "File not found"); filled further down
 const RESET=[];
 function setUIL(l){const a=UIL;if(l===a)return;retranslate(a,l,true);UIL=l;RELANG.forEach(f=>{try{f()}catch(e){}});}
@@ -1093,13 +1105,13 @@ document.getElementById('findbtn').addEventListener('click',()=>fbar.hidden?find
 document.getElementById('qnext').addEventListener('click',()=>goHit(HI+1));document.getElementById('qprev').addEventListener('click',()=>goHit(HI-1));
 document.getElementById('qx').addEventListener('click',()=>findClose());
 
-// The file name is not shortened: first one line 16 -> 14 px, if it does not fit two lines 14 -> 12 px (9 pt),
-// if it still does not fit as many lines as needed at 12 px; with several lines the bar's top/bottom padding shrinks.
+// The file name is not shortened: first one line at the interface size (--ui-fs, 13 px), if it does not fit two lines 13 -> 12 px
+// (9 pt), if it still does not fit as many lines as needed at 12 px; with several lines the bar's top/bottom padding shrinks.
 function fitTitle(){const t=document.querySelector('header strong'),h=t.closest('header');
  const lines=()=>Math.round(t.getBoundingClientRect().height/(parseFloat(getComputedStyle(t).fontSize)*1.2));
  const fits=(px,n)=>{t.style.fontSize=px+'px';t.style.whiteSpace=n===1?'nowrap':'normal';
   return n===1?t.scrollWidth<=t.clientWidth:lines()<=n;};
- let ok=[16,15,14].some(px=>fits(px,1));if(!ok)ok=[14,13,12].some(px=>fits(px,2));if(!ok)fits(12,99);
+ const f=parseFloat(getComputedStyle(root).getPropertyValue('--ui-fs'))||13;let ok=fits(f,1);if(!ok)ok=[f,12].some(px=>fits(px,2));if(!ok)fits(12,99);
  h.classList.toggle('multi',t.style.whiteSpace!=='nowrap'&&lines()>1);}
 fitTitle();
 const hh=()=>root.style.setProperty('--hh',document.querySelector('header').offsetHeight+'px');hh();
@@ -1155,7 +1167,7 @@ function applyNav(){const a=navAutoState();if(a!==navAuto){navAuto=a;navManual=n
  if(was&&!closed&&document.body.classList.contains('navover')&&nav){const h=nav.querySelector('.phd h2')||nav;h.tabIndex=-1;h.focus({preventScroll:true});}}
 // The line of the text being read stays visible in the panel; in a folded module the module line is shown
 function revealCur(force){const nav=document.querySelector('nav');if(!curLink||getComputedStyle(nav).display==='none')return;
- const l=curLink.offsetParent?curLink:curLink.closest('.mod')?.querySelector('a');if(!l)return;
+ const l=curLink.offsetParent?curLink:curLink.closest('.mod')?.querySelector(':scope>:is(.mh,a)');if(!l)return;
  const r=l.getBoundingClientRect(),nr=nav.getBoundingClientRect();
  if(force||r.top<nr.top+40||r.bottom>nr.bottom-40)nav.scrollTop+=r.top-nr.top-nr.height/3;}
 // An element without text is not in the contents: on such an element the line of the previous text is highlighted
@@ -1274,11 +1286,12 @@ const CHEV='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wi
 const MODS=[],foldAll=document.getElementById('foldall');
 const foldSave=()=>store.set(FK('folded'),JSON.stringify([...folded]));
 function foldUi(){if(!MODS.length)return;foldAll.hidden=false;foldAll.textContent=T(MODS.some(x=>x.m.classList.contains('folded'))?'Expand All':'Collapse All');}
-document.querySelectorAll('nav .mod').forEach(m=>{const a=m.querySelector(':scope>a'),id=a.getAttribute('href');const b=document.createElement('button');
+// J-04: the module line is a <button> (Enter and Space); data-href names its section (older files: a link with href)
+document.querySelectorAll('nav .mod').forEach(m=>{const a=m.querySelector(':scope>:is(.mh,a)'),id=a.dataset.href||a.getAttribute('href');const b=document.createElement('button');
  b.type='button';b.className='fold';b.setAttribute('aria-label',T('Collapse or expand module'));b.innerHTML=CHEV;m.prepend(b);
  const set=f=>{m.classList.toggle('folded',f);b.setAttribute('aria-expanded',!f);a.setAttribute('aria-expanded',!f);};set(folded.has(id));
  const flip=()=>{const f=!m.classList.contains('folded');set(f);f?folded.add(id):folded.delete(id);foldSave();foldUi();};
- b.addEventListener('click',e=>{e.stopPropagation();flip();});a.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();flip();});a.addEventListener('keydown',e=>{if(e.key===' '){e.preventDefault();flip();}});MODS.push({m,id,set});});
+ b.addEventListener('click',e=>{e.stopPropagation();flip();});a.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();flip();});if(a.tagName==='A')a.addEventListener('keydown',e=>{if(e.key===' '){e.preventDefault();flip();}});MODS.push({m,id,set});});
 foldAll.addEventListener('click',()=>{const f=!MODS.some(x=>x.m.classList.contains('folded'));MODS.forEach(x=>{x.set(f);f?folded.add(x.id):folded.delete(x.id);});foldSave();foldUi();});
 foldUi();
 // Appearance and theme: rmode light | dark | system (default system); the light and dark themes are stored separately
@@ -1587,7 +1600,7 @@ function audGap(w){const a=AU.el,S=AUD[AU.lang]&&AUD[AU.lang].sil;if(!a||!S)retu
 // Every later play unmutes (audSay, audResume, play from outside).
 function audStop(){clearTimeout(AU.timer);AU.last=null;audPause(AU.el,true);}
 function audMeta(x){const ms=navigator.mediaSession;if(!ms||!window.MediaMetadata)return;
- const t=x.el?.closest('article')?.querySelector('h3')?.textContent||document.title;
+ const t=x.el?.closest('article')?.querySelector(':scope>:is(h2,h3)')?.textContent||document.title;
  if(!ms.metadata||ms.metadata.title!==t)ms.metadata=new MediaMetadata({title:t,artist:document.title,album:langName(x.lang)});}
 // Pause with recorded audio is soft: only <audio> stops, the sentence and position (TS.u) stay; resume from the same place, without seeking back.
 // The lock screen's ▶ button calls play() first (iOS allows playing only inside the gesture), the state comes after.
@@ -1918,7 +1931,7 @@ function showFlags(){document.getElementById('flagcopy').textContent=T('Copy Fla
  if(!flags.size){const li=document.createElement('li');li.className='muted';li.textContent=T('No translation issues flagged. F flags the paragraph at the reading line.');L.appendChild(li);}}
 function flagText(){
  const out=['Flagged translations — '+document.title+' (fix with the bilingual-reader skill)','File: '+decodeURIComponent(location.pathname+(new URLSearchParams(location.search).get('f')||'')),''];
- [...flags].forEach(k=>{const [id,p]=k.split(':'),a=document.getElementById(id);if(!a)return;out.push('## '+a.querySelector('h3').textContent+' · block '+(+p+1));
+ [...flags].forEach(k=>{const [id,p]=k.split(':'),a=document.getElementById(id);if(!a)return;out.push('## '+a.querySelector(':scope>:is(h2,h3)').textContent+' · block '+(+p+1));
   a.querySelectorAll(':scope>.v').forEach(v=>{const e=v.querySelector('[data-p="'+p+'"]');if(e)out.push(v.dataset.v.toUpperCase()+(v.dataset.v===LANGS[0]?' (source)':'')+': '+cleanText(e));});out.push('');});
  return out.join('\\n');}
 document.getElementById('flag').addEventListener('click',toggleFlag);
@@ -1937,7 +1950,7 @@ function mkPager(){const d=document.createElement('div');d.className='pager';
  d.addEventListener('click',e=>{const b=e.target.closest('button');if(b)goText(+b.dataset.d);});return d;}
 const pgTop=mkPager(),pgBot=mkPager();
 const lessonOf=a=>{let n=a.previousElementSibling;while(n&&n.tagName==='ARTICLE')n=n.previousElementSibling;return n&&n.matches('h2.lesson')?n:null;};
-const titleOf=a=>{const k=a.querySelector('h3').cloneNode(true);k.querySelectorAll('.src').forEach(x=>x.remove());return k.textContent.trim();};
+const titleOf=a=>{const k=a.querySelector(':scope>:is(h2,h3)').cloneNode(true);k.querySelectorAll('.src').forEach(x=>x.remove());return k.textContent.trim();};
 // The element's text: itself or the article in it; for a section or an element without text the next text
 function textOf(n){const a=n.closest?.('article');if(a&&TEXTS.includes(a))return a;return TEXTS.find(t=>n.compareDocumentPosition(t)&Node.DOCUMENT_POSITION_FOLLOWING)||null;}
 function textAt(){const an=topAnchor();return (an&&textOf(an.el))||SP.cur||TEXTS[0];}
@@ -2018,7 +2031,7 @@ function spText(){if(!CD)return;const c=eff(),r=root.style;const am=animMode(c.a
  if(c.text&&c.text!=='auto'){r.setProperty('--spt',c.text);r.setProperty('--spt2',c.text);}else{const f=fillHex(c);r.setProperty('--spt',autoText(f,1));r.setProperty('--spt2',autoText(f,0.55));}}
 // the file's own colours are in the page's CSS (#reader-colors); any other palette is written over them
 function colApply(){let s=byId('userColors');if(!s){s=document.createElement('style');s.id='userColors';document.head.appendChild(s);}const id=palSel();
- s.textContent=CD&&id!=='file'&&(OWN||id!=='original')?colCss(eff()):'';spText();}
+ s.textContent=CD&&id!=='file'&&(OWN||id!=='original')?'@layer base{'+colCss(eff())+'}':'';spText();}
 function palApply(){colApply();cRecolor();if(hlBox.length)hlDraw();palShow();hiShow();palList();}
 function palSelect(id){if(!palById(id))return;store.set(FK('palette'),id);if(id!=='file')store.set('lastPalette',id);palApply();}
 // a change goes into the selected palette (every file using it); File Colors and Original stay: the change goes into a copy first
@@ -2054,7 +2067,7 @@ function palList(){const L=byId('palList');if(!L||!CD)return;const had=L.contain
  palAll().forEach(p=>{const r=document.createElement('div');r.className='prow';r.setAttribute('role','radio');r.setAttribute('aria-checked',String(p.id===sel));r.tabIndex=p.id===sel?0:-1;r.dataset.id=p.id;
   const d=document.createElement('span');d.className='prd';d.setAttribute('aria-hidden','true');const nm=document.createElement('span');nm.className='pnm';nm.textContent=p.name;r.append(d,nm);
   const src=p.id==='file'?palSrc():'';if(src){const x=document.createElement('span');x.className='psub';x.textContent=src;r.append(x);}
-  if(p.locked){const l=document.createElement('span');l.className='plk';l.innerHTML='<svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg>';r.append(l);r.title=T('Locked: a change goes into a copy');}
+  if(p.locked){const l=document.createElement('span');l.className='plk';l.innerHTML='<svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg>';r.append(l);r.title=T('Locked: File Colors and Original stay as they are; a change goes into a copy');}
   r.setAttribute('aria-label',p.name+(src?' ('+src+')':'')+(p.locked?', '+T('Locked'):''));
   const sw=document.createElement('span');sw.className='psw';sw.setAttribute('aria-hidden','true');
   (p[k]||[]).filter((c,i)=>!(p.off||[]).includes(i)).slice(0,6).forEach(c=>{const b=document.createElement('i');b.style.background=c;sw.append(b);});r.append(sw);L.append(r);});
@@ -2158,6 +2171,14 @@ document.addEventListener('keydown',e=>{const r=e.target.closest?.('[role=radio]
   const pl=byId('player');if(pl)pl.inert=modal||ov;const m=document.querySelector('main');if(m)m.inert=ov&&!modal;};
  setTools=function(o){const was=document.body.classList.contains('tools-open');st(o);const tl=byId('tools');tl.setAttribute('aria-modal',String(o&&narrow()));
   inertSync();if(o&&!was){setTab(TAB);(tl.querySelector('.ttabs [aria-selected=true]')||tl).focus();}if(!o&&was&&tl.contains(document.activeElement))(TOPEN||menuBtn).focus();};
+ // ÖNERİ-306: on a phone the bottom Settings panel keeps one height on every tab (the tallest tab, at most 78 % of the screen,
+ // iOS sheet detents); a shorter tab keeps its content at the top. Measured with each tab shown in turn, in one frame.
+ window.sheetH=()=>{const tl=byId('tools');tl.style.height='';if(!narrow()||!document.body.classList.contains('tools-open'))return;
+  const ps=[...tl.querySelectorAll('.tpan')],was=ps.map(p=>p.hidden),top=tl.scrollTop;let h=0;
+  ps.forEach(p=>{ps.forEach(q=>q.hidden=q!==p);h=Math.max(h,tl.scrollHeight);});ps.forEach((p,i)=>p.hidden=was[i]);
+  tl.style.height=Math.min(h+tl.offsetHeight-tl.clientHeight,innerHeight*.78)+'px';tl.scrollTop=top;};
+ {const so=setTools,sb=setTab;setTools=function(){so.apply(this,arguments);sheetH();};setTab=function(){sb.apply(this,arguments);sheetH();};
+  addEventListener('resize',()=>requestAnimationFrame(sheetH));RELANG.push(sheetH);}
  byId('tools').addEventListener('focusout',e=>{if(!narrow()&&e.relatedTarget&&!byId('tools').contains(e.relatedTarget)&&e.relatedTarget!==menuBtn&&e.relatedTarget!==byId('pSet')&&!e.relatedTarget.closest?.('#player'))setTools(false);});
  }
 // H-37: the bar comes back when the focus reaches it (it hides by moving, so its buttons stay in the tab order)
@@ -2191,7 +2212,7 @@ document.querySelectorAll('article>.tabs,article>.tabs2').forEach(t=>{const x=do
 function sayLangs(){const nl=root.dataset.lang,ns=root.dataset.side||'';note(T('Main language: {l}',{l:langName(nl)})+(ns?' | '+T('Second language: {l}',{l:langName(ns)}):''));}
 document.addEventListener('click',e=>{if(e.target.closest('.tabs button,.tabs2 button'))setTimeout(sayLangs,0);});
 ['lang','side'].forEach(id=>byId(id).addEventListener('change',()=>setTimeout(sayLangs,0)));
-// ÖNERİ-285: one Reset All Settings… (General) instead of a Restore Defaults per tab; ÖNERİ-280: it and Clear Website Data…
+// ÖNERİ-285: one Reset All Settings… (General) instead of a Restore Defaults per tab; ÖNERİ-280: it and Clear This File's Browser Data…
 // apply in place: the keys are removed, every setting is read again (RESET) and applied like a change by hand
 const TABKEYS={lang:[FK('lang'),FK('side'),'lay','layLast','sideLast'],look:['rmode','rlight','rdark','fs','fsAr','ls','col','font',FK('palette'),'lastPalette'],
  audio:['tts','ttsCont','ttsBoth','ttsDocEnd','ttsGapOn','ttsGap','ttsRep','ttsRepX','ttsRepAll','ttsBroken','ttsFail'],gen:[FK('view'),'pin','marks','keys','uiLang','flagbox']};
@@ -2237,6 +2258,8 @@ function buildKeys(){const two=LANGS.length>1,many=TEXTS.length>1,kb=s=>'<kbd>'+
  byId('keylist').innerHTML=G.map(([h,R])=>'<h3>'+h+'</h3><ul>'+R.map(([n,k,d])=>'<li><b>'+n+'</b> ('+k+'): '+d+'</li>').join('')+'</ul>').join('');
  const H=[...(two?[T('The language buttons above a text and the language keys change all texts, not only that one.'),T('A letter key sets the main language, ⇧ + the letter the second language.')]:[]),
   T('A click on a sentence reads it aloud (Read aloud on); {alt}click reads from there to the end.',{alt:ALTK}),
+  T('A change to a palette is saved in it at once, for every file that uses it; File Colors and Original stay as they are, a change to them goes into a copy.'),
+  T('Drag a color number in Edit Colors to change the order; a switched-off color keeps its place and is skipped.'),
   T('The palette chosen, flags, read marks, the reading position and the languages belong to this file; the palettes themselves, theme, text size and read-aloud settings to every reading file in this browser.'),
   T("Settings and reading data are kept only in this browser; with an online voice the text read goes to that voice's service.")];
  byId('howlist').innerHTML='<ul>'+H.map(x=>'<li>'+x+'</li>').join('')+'</ul>';}
@@ -2497,7 +2520,7 @@ def colors_css(cfg=None):
         v += [f"--spt:{cfg['text']}", f"--spt2:{cfg['text']}"]
     if v:
         out.append(":root{" + ";".join(v) + "}")
-    return f'<style id="reader-colors">{"".join(out)}</style>' if out else ""
+    return f'<style id="reader-colors">@layer base{{{"".join(out)}}}</style>' if out else ""
 
 
 def palettes_json():
@@ -2547,7 +2570,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
            '<div class="ttl"><strong>' + html.escape(heading) + '</strong><span id="hpos" class="muted" aria-live="off"></span></div>\n'
            '<button id="findbtn" type="button" aria-label="Search" aria-controls="findbar" aria-expanded="false" title="Finds a word in every language of the file (/)">' + ic("search") + '</button>'
            '<button id="menubtn" type="button" aria-label="Settings" aria-expanded="false" aria-controls="tools" title="Opens languages, appearance, audio and general settings">' + ic("gear") + '</button>'
-           '<button id="morebtn" type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false" aria-controls="moremenu" title="Save as PDF, translation issues, keyboard shortcuts, help, website data">' + ic("ellipsis") + '</button>'
+           '<button id="morebtn" type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false" aria-controls="moremenu" title="Save as PDF, translation issues, keyboard shortcuts, help, this file\'s browser data">' + ic("ellipsis") + '</button>'
            '<div id="findbar" role="search" hidden><input id="q" type="search" placeholder="Search…" aria-label="Search" enterkeyhint="search"><span id="hits" class="muted" role="status"></span>'
            '<button id="qprev" type="button" aria-label="Previous match" title="Goes to the previous match (⇧ Enter)">' + ic("up") + '</button><button id="qnext" type="button" aria-label="Next match" title="Goes to the next match (Enter)">' + ic("down") + '</button>'
            '<button id="qx" type="button" aria-label="Close search" title="Closes the search and removes the marks (Esc)">' + ic("close") + '</button></div>\n')
@@ -2559,7 +2582,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
             '<button id="empty" type="button" role="menuitem" title="Hides or shows items whose text was not collected, e.g. quizzes, exercises, discussions">Hide Empty Items</button>'
             '<button id="mKeys" type="button" role="menuitem" title="Every key of this page and what it does (?)">Keyboard Shortcuts</button>'
             '<button id="mHow" type="button" role="menuitem">How This Page Works</button><div class="msep" role="separator"></div>'
-            '<button id="resetfile" type="button" role="menuitem" title="Removes the data of this file in this browser: read marks, reading position, flags, colors, languages, view. The file itself is not changed">Clear Website Data…</button></div>\n'
+            '<button id="resetfile" type="button" role="menuitem" title="Removes the read marks, settings, palette choice, reading position and flags this browser keeps for this file. The file itself is unchanged">Clear This File\'s Browser Data…</button></div>\n'
             '<div id="pdf" role="dialog" aria-labelledby="pdfT" hidden><div class="phd"><h2 id="pdfT">Save as PDF</h2><button id="pdfx" class="xbtn" type="button" title="Closes (Esc)">' + ic("close") + ' <span>Close</span></button></div><div class="menu"><label>Orientation <select id="pdforient"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>\n'
             '<label>Paper size <select id="pdfsize"><option value="A4">A4</option><option value="A5">A5</option></select></label>\n'
             '<label id="pdfwhatrow" title="This text: only the text you are reading (View Single Page: the text shown; Continuous Scroll: the text at the reading line), with its module and lesson headings. All texts: the whole file. Until you choose, it follows the View setting; your choice then stays for this file, also after printing and when View changes. Also used by the browser\'s own Print.">Range <select id="pdfwhat"><option value="this">This Text</option><option value="all">All Texts</option></select></label><button id="savepdf" type="button" title="Saves what you see: one language, or two. Choose “Save as PDF” in the dialog.">Save</button><button id="savenoaud" type="button" hidden title="Downloads a copy of this file without the recorded audio (much smaller). The copy reads aloud with the voices of the device. On iPad: choose “Save to Files”.">Save Copy Without Audio</button></div></div>\n')
@@ -2577,9 +2600,9 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
               '<div class="row2">Font <span class="seg3" id="fontseg" role="radiogroup" aria-label="Font"><button type="button" role="radio" data-f="sans">System</button><button type="button" role="radio" data-f="serif" style="font-family:ui-serif,\'Iowan Old Style\',Charter,Georgia,serif">Serif</button></span></div>\n'
               '<div class="row2">Text size <span class="ctl"><button id="fsm" type="button" aria-label="Smaller text">A−</button><span class="val"><input id="fsin" type="number" inputmode="numeric" min="6" step="1" aria-label="Text size in pixels" title="Text size in px; type a value"><span class="unit">px</span></span><button id="fsp" type="button" aria-label="Larger text">A+</button></span><button id="fsr" class="rst" type="button" aria-label="Reset Text Size" title="Back to the standard text size (17 px)" hidden>' + ic("repeat") + '</button></div>' + ar_row + '\n'
               '<div class="row2">Line spacing <span class="ctl"><button id="lsm" type="button" aria-label="Less line spacing">−</button><span class="val"><input id="lsin" type="number" inputmode="decimal" min="0.5" step="0.1" aria-label="Line spacing factor" title="Line, paragraph and list spacing together; 1 = normal"><span class="unit">×</span></span><button id="lsp" type="button" aria-label="More line spacing">+</button></span></div>\n'
-              '<label class="sel">Colors <select id="col" title="Colors the same paragraph or sentence alike in every language (pastel background)"><option value="">Off</option><option value="p">Paragraphs</option><option value="s">Sentences</option></select></label>'
-              '<div class="grp" id="palgrp"><span class="pgt" id="palL">Color Palettes</span><div id="palList" role="radiogroup" aria-labelledby="palL"></div><div class="palbar"><button id="palAdd" type="button" aria-label="Add Palette" title="Adds a copy of the selected palette: change only what you want">' + ic("plus") + '</button><button id="palDel" type="button" aria-label="Remove Palette" title="Removes the selected palette after asking">' + ic("minus") + '</button><button id="palMore" type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false" aria-controls="palMenu" title="Duplicates or renames the selected palette">' + ic("ellipsis") + '</button><div id="palMenu" role="menu" aria-label="More" hidden><button id="palDup" type="button" role="menuitem">Duplicate Palette</button><button id="palRen" type="button" role="menuitem">Rename…</button></div></div><p class="hint">A change is saved in the selected palette at once, for every file that uses it. File Colors and Original stay as they are: a change goes into a copy.</p></div>'
-              '<details id="palbox" class="box"><summary title="Changes the sentence and paragraph colors and the read-aloud highlight of the selected palette">Edit Colors</summary><div class="palin"><div class="seg2" id="palmode" role="radiogroup" aria-label="Palette"><button type="button" role="radio" data-k="light">Light Appearance</button><button type="button" role="radio" data-k="dark">Dark Appearance</button></div><div class="sws" id="sws"></div><span class="muted">Drag a number to change the order (Alt+← → on a color). A switched-off color keeps its place and is skipped.</span>'
+              '<label class="sel">Coloring <select id="col" title="Colors the same paragraph or sentence alike in every language (pastel background)"><option value="">Off</option><option value="p">Paragraphs</option><option value="s">Sentences</option></select></label>'
+              '<div class="grp" id="palgrp"><span class="pgt" id="palL">Color Palettes</span><div id="palList" role="radiogroup" aria-labelledby="palL" title="A change is saved in the selected palette at once, for every file that uses it"></div><div class="palbar"><button id="palAdd" type="button" aria-label="Add Palette" title="Adds a copy of the selected palette: change only what you want">' + ic("plus") + '</button><button id="palDel" type="button" aria-label="Remove Palette" title="Removes the selected palette after asking">' + ic("minus") + '</button><button id="palMore" type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false" aria-controls="palMenu" title="Duplicates or renames the selected palette">' + ic("ellipsis") + '</button><div id="palMenu" role="menu" aria-label="More" hidden><button id="palDup" type="button" role="menuitem">Duplicate Palette</button><button id="palRen" type="button" role="menuitem">Rename…</button></div></div></div>'
+              '<details id="palbox" class="box"><summary title="Changes the sentence and paragraph colors and the read-aloud highlight of the selected palette; a change is saved in it at once">Edit Colors</summary><div class="palin"><div class="seg2" id="palmode" role="radiogroup" aria-label="Palette"><button type="button" role="radio" data-k="light">Light Appearance</button><button type="button" role="radio" data-k="dark">Dark Appearance</button></div><div class="sws" id="sws" title="Drag a number to change the order (Alt+← → on a color). A switched-off color keeps its place and is skipped."></div>'
                             '<div id="pHi"><span class="pgt">Read-aloud highlight</span><label class="sel">Background color <input id="hiFill" type="color"></label><label class="sel">Opacity <span class="opr"><input id="hiOp" type="range" min="10" max="100" step="5" aria-label="Background opacity in percent"><output id="hiOpV" for="hiOp"></output></span></label><label class="sel">Border color <input id="hiFrame" type="color"></label><label class="sel">Border width <select id="hiW"><option value="1">1 px</option><option value="2">2 px</option><option value="3">3 px</option><option value="4">4 px</option></select></label><label class="sel">Border style <select id="hiS"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option><option value="none">None</option></select></label><label class="sel" title="Automatic: dark text on a light highlight, light text on a dark one (contrast at least 7:1)">Text color <select id="hiT"><option value="auto">Automatic</option><option value="custom">Custom</option></select></label><input id="hiTc" type="color" aria-label="Custom text color" hidden><label class="sel" title="How the highlight appears on the next sentence; only the sentence read moves, never when the device asks for reduced motion">Animation <select id="hiAn"><option value="fade">Fade In</option><option value="pulse">Pulse Once</option><option value="sweep">Underline Sweep</option><option value="wipe">Wipe</option><option value="glow">Glow</option><option value="none">None</option></select></label>'
               '</div></div></details>'
                 + '</div>\n')
