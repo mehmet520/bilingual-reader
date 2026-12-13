@@ -56,12 +56,13 @@ async function measure(c) {
   const r = ok && await js(`(()=>{const e=window.__e,L=e.getClientRects()[0],b=hlBox.find(x=>x.classList.contains('hlb')),f=hlBox.find(x=>x.classList.contains('hlf')),t=e.getClientRects()[0];
     const pb=b.querySelector('.hfl').getBoundingClientRect(),fr=f&&f.querySelector('.hfr'),q=fr?fr.getBoundingClientRect():pb,w=fr?+fr.getAttribute('stroke-width'):0,da=fr?fr.getAttribute('stroke-dasharray'):null;
     const st=!fr?'none':!da?'solid':da.split(' ')[0]===da.split(' ')[1]?'dotted':'dashed';
-    return {x:pb.left+pb.width/2+scrollX,top:pb.top+scrollY,lineTop:L.top+scrollY,ftop:q.top+scrollY,left:q.left+scrollX,mid:pb.top+Math.min(pb.height,L.height)/2+scrollY,ow:w,os:st,text:[t.left+scrollX,t.top+scrollY],
+    return {x:Math.max(pb.left,L.left)+(Math.min(pb.right,L.right)-Math.max(pb.left,L.left))/2+scrollX,top:pb.top+scrollY,lineTop:L.top+scrollY,ftop:q.top+scrollY,left:q.left+scrollX,mid:pb.top+Math.min(pb.height,L.height)/2+scrollY,ow:w,os:st,text:[t.left+scrollX,t.top+scrollY],
       fg:getComputedStyle(e).color.match(/[0-9.]+/g).slice(0,3).map(Number)};})()`)
   if (!r) return { c, missing: true }
   const fill = await pixel(Math.round(r.x), Math.round(r.top + (r.ow || 0) + 1.5)), outside = r.ow ? await pixel(Math.round(r.x), Math.floor(r.ftop)) : null
-  // the left side of the frame (where the neighbouring sentence's colour hid it before)
-  const side = r.ow ? await pixel(Math.floor(r.left), Math.round(r.mid)) : null
+  // the fill is read in the sentence's first line (a sentence that wraps has a box wider than that line); the left side of the
+  // frame (where the neighbouring sentence's colour hid it before) on the pixel the stroke's centre line covers most (a 1 px stroke on a fractional x is anti-aliased on both sides)
+  const side = r.ow ? await pixel(Math.round(r.left - 0.5), Math.round(r.mid)) : null
   const hex = (p) => p && '#' + p.map((v) => v.toString(16).padStart(2, '0')).join('')
   return { c, rgb: hex(fill), contrast: contrast(fill, r.fg), outline: r.os + ' ' + r.ow, outside: hex(outside), side: hex(side), text: r.text.map(Math.round).join(','), inside: r.ftop >= r.lineTop - 0.6 }
 }

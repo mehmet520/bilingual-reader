@@ -436,7 +436,7 @@ hl = re.search(r"--hl:(#[0-9a-f]{6})", css).group(1)
 print("same" if pick(light) == arr("defaultLight") and pick(dark) == arr("defaultDark") and '"%s4d"' % hl in sw and '"%s"' % hl in sw else "differ")
 PY
 )
-grep -q '<style id="reader-colors">:root{--c0:#123456}' "$h" && grep -q -- '--spw:3px' "$h" && grep -q -- '--sps:dotted' "$h" \
+grep -q '<style id="reader-colors">@layer base{:root{--c0:#123456}' "$h" && grep -q -- '--spw:3px' "$h" && grep -q -- '--sps:dotted' "$h" \
   && ! grep -q 'id="reader-colors"' "$h0" && [ "$pal" = same ] \
   && grep -q '<script id="colorDefaults" type="application/json">{"light": \["#123456", "#f5cba3"' "$h" \
   && pass "reading page colours: --colors goes into the page and is its default for the page's own colour settings, a page without it keeps its own; the app's defaults are the page's" \

@@ -1462,9 +1462,10 @@ function polyOf(e,w){const p=e.closest('.ilc:not(.s),[data-p]');if(!p)return nul
 const SVGNS='http://www.w3.org/2000/svg';
 function hlSvg(p,cls,z,inner){const s=document.createElementNS(SVGNS,'svg');s.setAttribute('class',cls);s.setAttribute('aria-hidden','true');
  s.style.cssText='position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none;z-index:'+z;s.innerHTML=inner;p.classList.add('hlhost');p.appendChild(s);hlBox.push(s);return s;}
-// the frame: the shape's line, width w, solid / dashed / dotted
+// the frame: the shape's line, width w, solid / dashed / dotted; its lines are horizontal and vertical only, so they are drawn on
+// whole pixels (crispEdges): a 1 px line at a fractional x (a sentence starting mid-line) is otherwise two pale half-lines
 function frameSvg(p,d,cls,w,st,u){const da=st==='dashed'?' stroke-dasharray="'+3*w+' '+2*w+'"':st==='dotted'?' stroke-dasharray="'+w+' '+w+'"':'';
- return hlSvg(p,cls,2,'<path class="hfr" d="'+d+'" stroke-width="'+w+'"'+da+'/>'+(u?'<path class="hsw" d="'+u+'" pathLength="100"/>':''));}
+ return hlSvg(p,cls,2,'<path class="hfr" d="'+d+'" stroke-width="'+w+'" shape-rendering="crispEdges"'+da+'/>'+(u?'<path class="hsw" d="'+u+'" pathLength="100"/>':''));}
 function hlDraw(){hlBox.forEach(b=>{b.parentElement&&b.parentElement.classList.remove('hlhost');b.remove();});hlBox=[];
  for(const e of hlEls){if(e.tagName!=='SPAN'||!e.isConnected)continue;const q=polyOf(e,0);if(!q)continue;const two=e===speakingEl?'':'2',cs=getComputedStyle(q.p);
   hlSvg(q.p,'hlb'+(two?' hlb2':''),-1,'<path class="hbg" d="'+q.d+'"/><path class="hfl" d="'+q.d+'"/>');
