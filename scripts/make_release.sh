@@ -26,7 +26,7 @@ T="$(mktemp -d)"
 APP_VERSION="$VERSION" APP_BUILD="$BUILD" bash "$K/build_app.sh" "$T" >/dev/null       # vendor/ as committed
 MAKE_DMG_IDENTITY="$ID" bash "$K/vendor/arac-gelistirme/make_dmg.sh" "$T/Bilingual-Reader.app" "$K/dist" "Bilingual-Reader-$VERSION.dmg" \
   "Bilingual Reader" "$K/LICENSE" "$K/THIRD_PARTY_LICENSES" || { /usr/bin/trash "$T"; exit 4; }
-/usr/bin/codesign -dv "$T/Bilingual-Reader.app" 2>&1 | grep -q "^Authority=$ID\$" \
+/usr/bin/codesign -dvv "$T/Bilingual-Reader.app" 2>&1 | grep -q "^Authority=$ID\$" \
   || { echo "make_release.sh: the app is not signed by \"$ID\"" >&2; /usr/bin/trash "$T" "$K/dist/Bilingual-Reader-$VERSION.dmg"*; exit 4; }
 /usr/bin/trash "$T"
 echo "commit $COMMIT, vendor: $(head -1 "$K/vendor/SOURCES.txt" 2>/dev/null || echo "no SOURCES.txt")" > "$K/dist/Bilingual-Reader-$VERSION.source.txt"
