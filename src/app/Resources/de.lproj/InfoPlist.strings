@@ -2,4 +2,4 @@
 "CFBundleDisplayName" = "Bilingual Reader";
 "CFBundleName" = "Bilingual Reader";
 /* Asked when ⌃⌥⌘R reads Finder's selection */
-"NSAppleEventsUsageDescription" = "Liest die im Finder ausgewählten Dateien, wenn du Control Option Command R drückst.";
+"NSAppleEventsUsageDescription" = "Ruft die im Finder ausgewählten Dateien ab, wenn Sie Control Option Command R drücken, um daraus zweisprachige Leseseiten zu erstellen.";

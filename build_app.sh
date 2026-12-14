@@ -91,7 +91,7 @@ cat > "$T/Contents/Info.plist" <<PL
   <key>SUPublicEDKey</key><string>$EDKEY</string>
   <key>SUEnableAutomaticChecks</key><true/>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSAppleEventsUsageDescription</key><string>Reads the files selected in Finder when you press Control Option Command R.</string>
+  <key>NSAppleEventsUsageDescription</key><string>Gets the files selected in Finder when you press Control Option Command R, to make bilingual reading pages from them.</string>
   <key>CFBundleURLTypes</key><array><dict>
     <key>CFBundleURLName</key><string>io.github.mehmet520.bilingual-reader.finished</string>
     <key>CFBundleURLSchemes</key><array><string>bilingual-reader</string></array>
