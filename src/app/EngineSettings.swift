@@ -104,6 +104,7 @@ extension Store {
 final class EngineStatus: ObservableObject {
   static let shared = EngineStatus()
   @Published var cli: [String: (state: String, detail: String)] = [:]   // claude | codex -> active, login, missing, unreachable, error, checking
+  @Published var loginCommand: [String: String] = [:]   // claude -> what to run in Terminal to sign in ("~/.local/bin/claude")
   @Published var api: (state: String, detail: String) = ("", "")
   @Published var apiRows: [APITestRow] = []        // Test with Auto: every model tried, with its seconds or why it gave no answer
   @Published var models: [String: [String]] = [:]       // "<preset>|<url>" -> the server's model names (GET /models)
@@ -128,7 +129,7 @@ final class EngineStatus: ObservableObject {
     cli[name] = ("checking", "")
     DispatchQueue.global().async {
       let r = self.run(["status", name] + (host.isEmpty ? [] : ["--host", host]))
-      DispatchQueue.main.async { self.cli[name] = (r["state"] ?? "error", r["detail"] ?? "") }
+      DispatchQueue.main.async { self.loginCommand[name] = r["command"]; self.cli[name] = (r["state"] ?? "error", r["detail"] ?? "") }
     }
   }
 
@@ -170,22 +171,26 @@ final class EngineStatus: ObservableObject {
 }
 
 /// Install pages of the CLI engines
-let cliInstallPage = ["claude": "https://docs.anthropic.com/en/docs/claude-code/setup", "codex": "https://developers.openai.com/codex/cli"]
+let cliInstallPage = ["claude": "https://code.claude.com/docs/en/setup", "codex": "https://developers.openai.com/codex/cli"]
 
 /// The status next to a CLI engine's title: Active, Login required (with the command), Not installed (with the install page)
 struct EngineBadge: View {
   let name: String
   let state: (state: String, detail: String)?
+  var local = true                                  // on this Mac (else an SSH host, which the app can't install on)
   var body: some View {
     HStack(spacing: 6) {
       switch state?.state ?? "" {
       case "active": Label(L("Active"), systemImage: "checkmark.circle.fill").foregroundStyle(Color.okGreen)
       case "login":
         WarnLabel(name == "codex" ? L("Login required – run `codex login` once in Terminal and sign in")
-                                  : L("Login required – run `claude` once in Terminal and sign in"), symbol: "person.crop.circle.badge.exclamationmark")
+                                  : LF("Login required – run `%@` once in Terminal and sign in", EngineStatus.shared.loginCommand[name] ?? "claude"), symbol: "person.crop.circle.badge.exclamationmark")
       case "missing":
         WarnLabel(L("Not installed"), symbol: "xmark.circle")
-        if let u = cliInstallPage[name] { Link(L("Install…"), destination: URL(string: u)!) }
+        if name == "claude" && local {                  // the app installs it: Components has the button
+          Button(L("Install…")) { UserDefaults.standard.set("components", forKey: "settingsTab") }.controlSize(.small)
+            .help(L("Opens Settings > Components, where it can be installed"))
+        } else if let u = cliInstallPage[name] { Link(L("Install…"), destination: URL(string: u)!) }
       case "unreachable": WarnLabel(L("The computer can't be reached over SSH"), symbol: "network.slash")
       case "checking": ProgressView().controlSize(.small); Text(L("Checking…")).foregroundStyle(Color.subtle)
       case "error": WarnLabel(LF("Error: %@", state?.detail ?? ""), symbol: "exclamationmark.triangle")

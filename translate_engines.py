@@ -575,23 +575,21 @@ class Apple:
 
 
 # CLI engines (Claude Code, Codex): where the program is, and whether it can work -------------------------------------
-CLI_PATHS = {"claude": ["~/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"],
-             "codex": ["/opt/homebrew/bin/codex", "/usr/local/bin/codex", "~/.local/bin/codex"]}
 CLI_STATUS = {"claude": ["auth", "status"], "codex": ["login", "status"]}
 REMOTE_PATH = 'PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"'
 SSH = ["/usr/bin/ssh", "-o", "BatchMode=yes", "-o", "ClearAllForwardings=yes", "-o", "ConnectTimeout=10"]
 
 
 def cli_path(name):
-    """Path of claude or codex on this Mac, or None (OKUMA_CLAUDE_PATH / OKUMA_CODEX_PATH first: tests)."""
-    env = os.environ.get(f"OKUMA_{name.upper()}_PATH")
-    if env:
-        return env if os.access(env, os.X_OK) else None
-    for p in CLI_PATHS[name]:
-        p = os.path.expanduser(p)
-        if os.access(p, os.X_OK):
-            return p
-    return shutil.which(name)
+    """Path of claude or codex on this Mac, or None (app_paths.cli: the same copy Components shows)."""
+    return app_paths.cli(name)
+
+
+def login_command(path):
+    """What the user types in Terminal to start Claude Code and sign in. ~/.local/bin is not on macOS's default PATH, so a
+    copy there is named with its folder (the plain name would be "command not found" after an install from Components)."""
+    local = os.path.expanduser("~/.local/bin/")
+    return "~/.local/bin/" + path[len(local):] if path.startswith(local) else os.path.basename(path)
 
 
 def parse_status(name, rc, out):
@@ -620,7 +618,7 @@ def parse_status(name, rc, out):
 
 def status(name, host=""):
     """Is the CLI engine ready on this Mac or on an SSH host? The cheapest reliable check: its own auth status command
-    (no model call, no quota). -> {"state", "detail"}"""
+    (no model call, no quota). -> {"state", "detail"}, for a local Claude login also "command" (login_command)"""
     args = CLI_STATUS[name]
     env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}
     if host:
@@ -640,6 +638,8 @@ def status(name, host=""):
     except OSError as e:
         return {"state": "missing", "detail": str(e)}
     state, detail = parse_status(name, r.returncode, (r.stdout or "") + "\n" + (r.stderr or ""))
+    if state == "login" and name == "claude" and not host:
+        return {"state": state, "detail": detail, "command": login_command(path)}
     return {"state": state, "detail": detail}
 
 

@@ -163,6 +163,8 @@
 "Gets the subtitles of YouTube videos." = "YouTube videolarının altyazısını alır.";
 "Homebrew's installer is open: enter your password there, then press Install again." = "Homebrew'un kurucusu açık: parolanızı orada girin, sonra yeniden Kur'a basın.";
 "Install" = "Kur";
+"Downloads Claude Code from Anthropic (about 320 MB), checks its checksum and signature and installs it into your home folder (~/.local); no password needed" = "Claude Code'u Anthropic'ten indirir (yaklaşık 320 MB), sağlama toplamını ve imzasını denetler, ev klasörünüze (~/.local) kurar; parola gerekmez";
+"Opens Settings > Components, where it can be installed" = "Kurulabildiği yeri, Ayarlar > Bileşenler'i açar";
 "Installs Poppler with Homebrew" = "Poppler'ı Homebrew ile kurar";
 "It could not be installed: %@" = "Kurulamadı: %@";
 "Makes the reading file without it" = "Okuma dosyasını onsuz yapar";
@@ -210,13 +212,14 @@
 "Get %@…" = "%@ indir…";
 "Get a key…" = "Anahtar al…";
 "Install…" = "Kur…";
-"Login required – run `claude` once in Terminal and sign in" = "Oturum gerekli – Terminal'de bir kez `claude` çalıştırıp oturum açın";
+"Login required – run `%@` once in Terminal and sign in" = "Oturum gerekli – Terminal'de bir kez `%@` çalıştırıp oturum açın";
 "Login required – run `codex login` once in Terminal and sign in" = "Oturum gerekli – Terminal'de bir kez `codex login` çalıştırıp oturum açın";
 "No %@ key in the Keychain. Add it in Settings > Translation." = "Anahtar Zinciri'nde %@ anahtarı yok. Ayarlar > Çeviri'de ekleyin.";
 "No model chosen for %@. Choose one in Settings > Translation." = "%@ için model seçilmedi. Ayarlar > Çeviri'de seçin.";
 "Not installed" = "Kurulu değil";
 "Provider" = "Sağlayıcı";
 "Sends one tiny request with this provider, URL, model and key" = "Bu sağlayıcı, adres, model ve anahtarla çok küçük bir istek gönderir";
+"The Claude translation engine: translates with your Claude login, no API key." = "Claude çeviri motoru: Claude oturumunuzla çevirir, API anahtarı gerekmez.";
 "The Codex translation engine: translates with your ChatGPT login, no API key." = "Codex çeviri motoru: ChatGPT oturumunuzla çevirir, API anahtarı gerekmez.";
 "The computer can't be reached over SSH" = "Bilgisayara SSH ile ulaşılamıyor";
 "The text is sent to %@. About %d s." = "Metin %@'a gönderilir. Yaklaşık %d sn.";
@@ -226,6 +229,7 @@
 "The worker's Python could not be started" = "İşçinin Python'u başlatılamadı";
 "Uses your ChatGPT login; no API key." = "ChatGPT oturumunuzu kullanır; API anahtarı gerekmez.";
 "Uses your Claude login; no API key." = "Claude oturumunuzu kullanır; API anahtarı gerekmez.";
+"Without it, the Claude engine can't be used; the other engines work." = "O olmadan Claude motoru kullanılamaz; öteki motorlar çalışır.";
 "Without it, the Codex engine can't be used; the other engines work." = "O olmadan Codex motoru kullanılamaz; öteki motorlar çalışır.";
 "a model you have loaded, e.g. qwen3:8b" = "yüklediğiniz bir model, ör. qwen3:8b";
 "none (optional)" = "yok (isteğe bağlı)";

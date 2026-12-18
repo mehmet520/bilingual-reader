@@ -44,7 +44,7 @@ On first launch a short sheet shows how to start and names any program a reading
 update is installed only when it is signed with the release key.
 
 **Optional programs** (Settings > Components): pandoc (`.docx`), Poppler (PDF), yt-dlp (YouTube), edge-tts (Microsoft
-voices), Node.js and Chrome or Edge (recorded audio), the Codex CLI (AI engine) and an Arabic mushaf font.
+voices), Node.js and Chrome or Edge (recorded audio), Claude Code and the Codex CLI (AI engines) and an Arabic mushaf font.
 Copies from Homebrew or the system are used first. When one is missing, the app says what it is for and offers
 **Download**, **Install** or a link to its install page; nothing is installed without your click.
 
@@ -53,7 +53,7 @@ Copies from Homebrew or the system are used first. When one is missing, the app 
 | Engine | What you need |
 |---|---|
 | Apple | nothing; macOS downloads the language once |
-| Claude | [Claude Code](https://code.claude.com/docs/en/setup), installed and logged in with a paid Claude plan or a Console account |
+| Claude | [Claude Code](https://code.claude.com/docs/en/setup) (**Install** in Settings > Components), logged in with a paid Claude plan or a Console account |
 | Codex | Codex CLI (install page linked in Settings > Components), logged in with your ChatGPT account |
 | Groq, OpenAI, OpenRouter, Mistral, Gemini | an API key from the provider |
 | Ollama, LM Studio | the program running on your computer, with a model |

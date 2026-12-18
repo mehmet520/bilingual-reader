@@ -14,7 +14,8 @@
 pandoc and Node.js go into the app's tools folder (no admin password), checked against the checksum their release gives
 (GitHub's asset digest for pandoc, SHASUMS256.txt for Node.js). yt-dlp and edge-tts: pip --target into tools/python.
 Poppler: `brew install poppler`; without Homebrew its official .pkg installer is downloaded and opened (the user enters the
-admin password there), then Install again runs brew. Chrome and Edge can't be installed by the app.
+admin password there), then Install again runs brew. Claude Code: Anthropic's own installer, install.sh (install_claude). Chrome, Edge
+and the Codex CLI can't be installed by the app.
 OKUMA_COMPONENTS_DRY=1 (tests): brew and the .pkg are not run or opened; the command is printed instead."""
 import hashlib, json, os, re, shutil, subprocess, sys, tarfile, tempfile, urllib.parse, urllib.request
 
@@ -128,7 +129,7 @@ def version(c, path):
         m = re.search(r"v?([\d.]+)", _run([path, "--version"]))
     elif c == "poppler":
         m = re.search(r"version ([\d.]+)", _run([os.path.join(os.path.dirname(path), "pdftotext"), "-v"]))
-    elif c == "codex":
+    elif c in ("claude", "codex"):
         m = re.search(r"([\d]+\.[\d.]+)", _run([path, "--version"]))
     elif c in ("yt-dlp", "edge-tts"):
         if os.path.isdir(path):
@@ -201,6 +202,56 @@ def install_poppler():
     subprocess.run(["/usr/bin/open", pkg])
     say("opened", url=a["browser_download_url"], path=pkg)
     sys.exit(0)
+
+
+CLAUDE_INSTALLER = "https://claude.ai/install.sh"     # Anthropic's installer (code.claude.com/docs/en/setup, Native Install)
+# Anthropic's Developer ID (team Q6L2SF6YDW), issued by Apple; the docs: "signed by Anthropic PBC", codesign --verify
+CLAUDE_SIGNER = ('=identifier "com.anthropic.claude-code" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists '
+                 'and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "Q6L2SF6YDW"')
+ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+
+
+def signed_by(program, requirement=CLAUDE_SIGNER):
+    """True when the program carries its publisher's valid Developer ID signature"""
+    r = subprocess.run(["/usr/bin/codesign", "--verify", "--strict", "-R", requirement, program], capture_output=True, text=True)
+    return r.returncode == 0
+
+
+def install_claude(tmp):
+    """Claude Code with Anthropic's own installer, so a change of its download address needs no update here. The documented
+    way is `curl -fsSL https://claude.ai/install.sh | bash`; the script is the same, but it is saved first: an error page
+    (a region without Claude Code) is told apart from a script, and it runs with a time limit and no input. It checks the
+    binary against the release's SHA-256 itself and puts it into ~/.local (no sudo). The result is read from the installed
+    program (--version), not from the script's text; Anthropic's signature on it is checked after and reported. It updates
+    itself from then on, so check-updates leaves it out. An existing copy, wherever it came from, is left as it is."""
+    if P.path_of("claude"):
+        return
+    script = os.path.join(tmp, "install.sh")
+    with open(script, "wb") as f:
+        f.write(get(CLAUDE_INSTALLER))
+    if not open(script, "rb").read(2) == b"#!":
+        raise RuntimeError("claude.ai gave no installer (Claude Code may not be offered in this region)")
+    say("progress", detail="Downloading Claude Code (about 320 MB) with Anthropic's installer")
+    env = {k: x for k, x in os.environ.items() if k != "ANTHROPIC_API_KEY"}
+    p = subprocess.Popen(["/bin/bash", script], cwd=tmp, env=dict(env, PATH=P.env_path()), stdin=subprocess.DEVNULL,
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+    out = []
+    try:
+        out = p.communicate(timeout=CLAUDE_TIMEOUT)[0].splitlines()
+    except BaseException:                       # time limit, or Cancel (SIGINT): the script and its downloads stop too
+        os.killpg(p.pid, 9); p.wait()
+        if isinstance(sys.exc_info()[1], subprocess.TimeoutExpired):
+            raise RuntimeError("Anthropic's installer did not finish in %d minutes" % (CLAUDE_TIMEOUT // 60))
+        raise
+    path = os.path.join(P.HOME, ".local", "bin", "claude")
+    if not version("claude", path):
+        last = next((x for x in reversed([ANSI.sub("", x).strip() for x in out]) if x), "exit %d" % p.returncode)
+        raise RuntimeError("Anthropic's installer: " + last[:200])
+    if not signed_by(os.path.realpath(path)):
+        say("warning", detail="installed, but %s is not signed by Anthropic; check it with codesign --verify" % path)
+
+
+CLAUDE_TIMEOUT = 900
 
 
 def font_check(path):
@@ -291,6 +342,8 @@ def main(argv):
                     install_pip(c)
                 elif c == "poppler":
                     install_poppler()
+                elif c == "claude":
+                    install_claude(tmp)
                 else:
                     raise RuntimeError("Chrome, Edge and the Codex CLI can't be installed by the app")
         except Exception as e:

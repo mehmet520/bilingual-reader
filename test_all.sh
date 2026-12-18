@@ -9,7 +9,7 @@
 #   --offline: the tests that need the internet (Microsoft's voices, the first download of dmgbuild) are skipped and said so.
 #   --ci: the same as --offline on a clean machine (GitHub runner). Whatever this Mac lacks (a program, a helper that can't
 #   be built, Apple Vision giving no text) is printed as "skipped (reason)" and counted; nothing passes without running.
-#   Python: OKUMA_PYTHON, else python3 on the PATH (3.11 or newer). A GitHub macOS runner: README, "Build from source".
+#   Python: OKUMA_PYTHON, else python3 on the PATH (3.11 or newer). A GitHub macOS runner: .github/workflows/tests.yml.
 set -uo pipefail
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 K="$(cd "$(dirname "$0")" && pwd)"; T="$(mktemp -d)"; PASSED=0; FAILED=0
@@ -670,6 +670,7 @@ if need_browser "recorded audio of a rebuilt reading file"; then r=$("$PY" "$K/t
 r=$("$PY" "$K/tests/slow_engine_test.py" "$K" 2>&1) && pass "a translation part slower than 90 s hands the rest to the next engine of the fallback order ($r)" || fail "slow engine: $r"
 r=$("$PY" "$K/tests/ytdlp_path_test.py" "$K" 2>&1) && pass "yt-dlp in the app's tools folder or \$TMPDIR: the child process (python -m yt_dlp) imports it too" || fail "yt-dlp path: $r"
 r=$("$PY" "$K/tests/components_order_test.py" "$K" 2>&1) && pass "components: Homebrew and system copies before the app's own download; status shows version and path; Check for Updates compares only the app's copies (3.1.2 < 3.15)" || fail "components order: $r"
+r=$("$PY" "$K/tests/claude_code_test.py" "$K" 2>&1) && pass "Claude Code in Components: an existing copy (native, npm) is used and kept; Anthropic.s install.sh runs saved, without input or API key, with a time limit; the result is read from the installed program, its signature checked after; the engine then names the login command" || fail "Claude Code: $r"
 if need_browser "own-language sentences (read in parts in the page)"; then r=$("$PY" "$K/tests/own_lang_test.py" "$K" 2>&1) && pass "an English sentence in a Turkish paragraph is marked for its own voice (plain, bold, code, list item); an English run of 4+ words set off by quotes or bold too, and the page reads that sentence in parts (tr, en, tr); a plain or short run is not ($r)" || fail "own-language sentences: $r"; fi
 # German abbreviations followed by a capital ("z. B. unter", "Fr. Cordes") are not sentence ends, in the page (segCuts, node:
 # the same ICU sentence rules as Chrome) and in the translation (translate_doc.repair); both read the list from languages.json

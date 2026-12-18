@@ -163,6 +163,8 @@
 "Gets the subtitles of YouTube videos." = "Holt die Untertitel von YouTube-Videos.";
 "Homebrew's installer is open: enter your password there, then press Install again." = "Das Installationsprogramm von Homebrew ist offen: dort das Passwort eingeben, dann erneut Installieren drücken.";
 "Install" = "Installieren";
+"Downloads Claude Code from Anthropic (about 320 MB), checks its checksum and signature and installs it into your home folder (~/.local); no password needed" = "Lädt Claude Code von Anthropic (etwa 320 MB), prüft Prüfsumme und Signatur und installiert es in Ihren Benutzerordner (~/.local); kein Passwort nötig";
+"Opens Settings > Components, where it can be installed" = "Öffnet Einstellungen > Komponenten, wo es installiert werden kann";
 "Installs Poppler with Homebrew" = "Installiert Poppler mit Homebrew";
 "It could not be installed: %@" = "Es konnte nicht installiert werden: %@";
 "Makes the reading file without it" = "Erstellt die Lesedatei ohne es";
@@ -210,13 +212,14 @@
 "Get %@…" = "%@ laden …";
 "Get a key…" = "Schlüssel holen …";
 "Install…" = "Installieren …";
-"Login required – run `claude` once in Terminal and sign in" = "Anmeldung nötig – führen Sie einmal `claude` im Terminal aus und melden Sie sich an";
+"Login required – run `%@` once in Terminal and sign in" = "Anmeldung nötig – führen Sie einmal `%@` im Terminal aus und melden Sie sich an";
 "Login required – run `codex login` once in Terminal and sign in" = "Anmeldung nötig – führen Sie einmal `codex login` im Terminal aus und melden Sie sich an";
 "No %@ key in the Keychain. Add it in Settings > Translation." = "Kein %@-Schlüssel im Schlüsselbund. Fügen Sie ihn unter Einstellungen > Übersetzung hinzu.";
 "No model chosen for %@. Choose one in Settings > Translation." = "Kein Modell für %@ gewählt. Wählen Sie eines unter Einstellungen > Übersetzung.";
 "Not installed" = "Nicht installiert";
 "Provider" = "Anbieter";
 "Sends one tiny request with this provider, URL, model and key" = "Sendet eine winzige Anfrage mit diesem Anbieter, dieser URL, diesem Modell und Schlüssel";
+"The Claude translation engine: translates with your Claude login, no API key." = "Die Übersetzungs-Engine Claude: übersetzt mit deinem Claude-Login, ohne API-Schlüssel.";
 "The Codex translation engine: translates with your ChatGPT login, no API key." = "Die Übersetzungs-Engine Codex: übersetzt mit deinem ChatGPT-Login, ohne API-Schlüssel.";
 "The computer can't be reached over SSH" = "Der Computer ist über SSH nicht erreichbar";
 "The text is sent to %@. About %d s." = "Der Text wird an %@ gesendet. Etwa %d s.";
@@ -226,6 +229,7 @@
 "The worker's Python could not be started" = "Das Python des Workers konnte nicht gestartet werden";
 "Uses your ChatGPT login; no API key." = "Nutzt deinen ChatGPT-Login; kein API-Schlüssel.";
 "Uses your Claude login; no API key." = "Nutzt deinen Claude-Login; kein API-Schlüssel.";
+"Without it, the Claude engine can't be used; the other engines work." = "Ohne ihn kann die Engine Claude nicht verwendet werden; die anderen funktionieren.";
 "Without it, the Codex engine can't be used; the other engines work." = "Ohne ihn kann die Engine Codex nicht verwendet werden; die anderen funktionieren.";
 "a model you have loaded, e.g. qwen3:8b" = "ein geladenes Modell, z. B. qwen3:8b";
 "none (optional)" = "keiner (optional)";

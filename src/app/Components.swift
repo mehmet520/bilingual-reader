@@ -1,5 +1,5 @@
 // Components.swift - the external programs the worker needs (pandoc, Poppler, yt-dlp, edge-tts, Node.js, Chrome or Edge,
-// Codex CLI):
+// Claude Code, Codex CLI):
 // their status, the Components window, and the question shown when a job finds one missing. The lookup itself is in
 // app_paths.py (components.py status); installing is components.py install. Nothing is installed without the user's click.
 import AppKit
@@ -14,7 +14,14 @@ struct ComponentInfo: Identifiable {
   var installable: Bool { !["browser", "codex", "arabic-font"].contains(id) }
   /// Download pages of the components the app can't install
   var links: [(String, String)] { id == "codex" ? [("Install Codex CLI", cliInstallPage["codex"]!)] : Components.browserLinks }
-  var action: String { id == "poppler" ? L("Install") : L("Download") }
+  var action: String { ["poppler", "claude"].contains(id) ? L("Install") : L("Download") }
+  var actionHelp: String {
+    switch id {
+    case "poppler": return L("Installs Poppler with Homebrew")
+    case "claude": return L("Downloads Claude Code from Anthropic (about 320 MB), checks its checksum and signature and installs it into your home folder (~/.local); no password needed")
+    default: return L("Downloads it into the app's own folder; no password needed")
+    }
+  }
 }
 
 final class Components: ObservableObject {
@@ -47,6 +54,8 @@ final class Components: ObservableObject {
     ComponentInfo(id: "arabic-font", name: L("Arabic font (Shaikh Hamdullah Mushaf)"),
                   purpose: L("The mushaf script for Arabic text in reading files. You download it from its publisher for your own use; the app carries Amiri."),
                   without: L("Amiri in use (built in)"), required: false),
+    ComponentInfo(id: "claude", name: "Claude Code", purpose: L("The Claude translation engine: translates with your Claude login, no API key."),
+                  without: L("Without it, the Claude engine can't be used; the other engines work."), required: false),
     ComponentInfo(id: "codex", name: "Codex CLI", purpose: L("The Codex translation engine: translates with your ChatGPT login, no API key."),
                   without: L("Without it, the Codex engine can't be used; the other engines work."), required: false),
   ]
@@ -106,6 +115,7 @@ final class Components: ObservableObject {
         case "done": ok = true
         case "opened": msg = L("Homebrew's installer is open: enter your password there, then press Install again.")
         case "error": msg = LF("It could not be installed: %@", e["detail"] as? String ?? "")
+        case "warning": msg = e["detail"] as? String ?? ""            // installed, with something to check (Claude Code's signature)
         default: break
         }
       }
@@ -113,6 +123,7 @@ final class Components: ObservableObject {
         if self.cancelled { msg = L("Cancelled; nothing was installed.") }
         self.busy = ""; self.progress = ""; self.fraction = nil; self.installing = nil; self.message = msg
         if ok { self.unskip(id) }
+        if ok && id == "claude" { EngineStatus.shared.check(id, host: Store.shared.claudeHost) }   // Settings > Translation and the row: Login required
         self.refresh { done(ok) }
       }
     }
@@ -157,7 +168,12 @@ final class Components: ObservableObject {
 /// One component: what it is for, its status, its button, what does not work without it
 struct ComponentRow: View {
   @ObservedObject var c = Components.shared
+  @ObservedObject var engines = EngineStatus.shared
   let info: ComponentInfo
+  /// Just installed here and not signed in yet: the row names the next step (later Settings > Translation shows it)
+  var needsLogin: Bool {
+    info.id == "claude" && c.lastID == info.id && c.paths[info.id] != nil && Store.shared.claudeHost.isEmpty && engines.cli[info.id]?.state == "login"
+  }
   var body: some View {
     if info.id == "arabic-font" { ArabicFontRow(info: info) } else { row }
   }
@@ -191,8 +207,9 @@ struct ComponentRow: View {
           Note(L("Poppler is installed with Homebrew, which is missing too: Install opens Homebrew's installer first (it asks for your password)."))
         }
       }
+      if needsLogin { EngineBadge(name: info.id, state: engines.cli[info.id]) }
       if c.busy == info.id { InstallProgress() }
-      if !c.message.isEmpty && c.busy.isEmpty && c.paths[info.id] == nil && c.lastID == info.id { Warn(c.message) }
+      if !c.message.isEmpty && c.busy.isEmpty && c.lastID == info.id && (c.paths[info.id] == nil || info.id == "claude") { Warn(c.message) }
     }
   }
 }
@@ -207,7 +224,7 @@ struct ComponentButtons: View {
       if info.installable {
         Button(info.action) { c.lastID = info.id; c.install(info.id) { ok in after?(ok) } }
           .disabled(!c.busy.isEmpty)
-          .help(info.id == "poppler" ? L("Installs Poppler with Homebrew") : L("Downloads it into the app's own folder; no password needed"))
+          .help(info.actionHelp)
       } else {
         ForEach(info.links, id: \.0) { l in
           Button(L(l.0)) { NSWorkspace.shared.open(URL(string: l.1)!) }.help(LF("Opens the download page: %@", l.1))

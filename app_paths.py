@@ -3,10 +3,10 @@
 Inside the app (Bilingual-Reader.app/Contents/Resources/scripts) everything is next to the scripts: bin/apple-text, bin/ocr,
 bilingual-reader/scripts. On the development Mac the skills come from ~/.agent-skills. The first path that exists wins.
 
-External components (pandoc, Poppler, yt-dlp, edge-tts, Node.js, Chrome or Edge, Codex CLI, the Arabic font) are looked up here too, every time they
+External components (pandoc, Poppler, yt-dlp, edge-tts, Node.js, Chrome or Edge, Claude Code, Codex CLI, the Arabic font) are looked up here too, every time they
 are needed: Homebrew and the system first (kept up to date by their owner), the copy the app downloaded into its tools folder
 (components.py) only when there is none. A component installed later is found by the next job. `python3 components.py status` gives the window the same answer."""
-import importlib.util, os, shutil, sys
+import glob, importlib.util, os, shutil, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOME = os.path.expanduser("~")
@@ -34,7 +34,7 @@ LOG = (os.path.join(HOME, "Library", "Logs", APP_ID, "gunluk.tsv") if BUNDLED
 TOOLS = os.environ.get("OKUMA_TOOLS") or os.path.join(HOME, "Library", "Application Support", APP_ID, "tools")
 PYLIB = os.path.join(TOOLS, "python")                  # pip --target for yt-dlp and edge-tts
 HIDDEN = {x.strip() for x in os.environ.get("OKUMA_HIDE_TOOLS", "").split(",") if x.strip()}
-COMPONENTS = ("pandoc", "poppler", "yt-dlp", "edge-tts", "node", "browser", "codex", "arabic-font")
+COMPONENTS = ("pandoc", "poppler", "yt-dlp", "edge-tts", "node", "browser", "claude", "codex", "arabic-font")
 # The user's Arabic font (Shaikh Hamdullah Mushaf): downloaded or added in Components; the app carries only Amiri
 FONTS = os.environ.get("OKUMA_FONTS") or os.path.join(HOME, "Library", "Application Support", APP_ID, "fonts")
 FONT_EXTS = (".ttf", ".otf", ".woff2")
@@ -69,6 +69,28 @@ def program(name):
 def is_app_copy(path):
     """True if a component's path is the copy the app downloaded (Check for Updates is for these)."""
     return bool(path) and os.path.abspath(path).startswith(os.path.abspath(TOOLS) + os.sep)
+
+
+# The CLI engines. An app opened from Finder has a short PATH, so the usual places are listed: Anthropic's native installer
+# (~/.local/bin), Homebrew, npm (its default folder is Homebrew's; a user prefix, nvm, the older local install)
+CLI_PATHS = {"claude": ["~/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude", "~/.npm-global/bin/claude",
+                        "~/.claude/local/claude", "~/.nvm/versions/node/*/bin/claude"],
+             "codex": ["/opt/homebrew/bin/codex", "/usr/local/bin/codex", "~/.local/bin/codex"]}
+
+
+def cli(name):
+    """Path of claude or codex on this Mac, or None: Components and the engines use this one answer
+    (OKUMA_CLAUDE_PATH / OKUMA_CODEX_PATH first: tests)."""
+    env = os.environ.get("OKUMA_%s_PATH" % name.upper())
+    if env:
+        return env if os.access(env, os.X_OK) else None
+    if name in HIDDEN:
+        return None
+    for pattern in CLI_PATHS[name]:
+        for p in sorted(glob.glob(os.path.expanduser(pattern)), reverse=True):
+            if os.access(p, os.X_OK):
+                return p
+    return shutil.which(name)
 
 
 def browser():
@@ -152,13 +174,8 @@ def path_of(component):
         return browser()
     if component == "arabic-font":
         return arabic_font()
-    if component == "codex":                           # the Codex CLI engine; installed by the user (npm or Homebrew)
-        if "codex" in HIDDEN:
-            return None
-        for p in ("/opt/homebrew/bin/codex", "/usr/local/bin/codex", os.path.join(HOME, ".local", "bin", "codex")):
-            if os.access(p, os.X_OK):
-                return p
-        return shutil.which("codex")
+    if component in CLI_PATHS:
+        return cli(component)
     return program(component)
 
 

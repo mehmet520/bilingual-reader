@@ -25,7 +25,7 @@ func shot<V: View>(_ v: V, _ name: String, dark: Bool, size: NSSize = NSSize(wid
 let comps = Components.shared; comps.frozen = true; comps.loaded = true
 let found = ["pandoc": "/opt/homebrew/bin/pandoc", "poppler": "/opt/homebrew/bin/pdftotext", "yt-dlp": "/opt/homebrew/bin/yt-dlp",
              "edge-tts": "/opt/homebrew/lib/python3.14/site-packages/edge_tts", "node": "/opt/homebrew/bin/node",   // no home folder in screenshots
-             "browser": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "codex": "/opt/homebrew/bin/codex"]
+             "browser": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "claude": "/opt/homebrew/bin/claude", "codex": "/opt/homebrew/bin/codex"]
 // Engine status: fixed (no CLI or network call); Claude active, Codex needs a login
 let es = EngineStatus.shared; es.frozen = true; es.cli = ["claude": ("active", "claude.ai"), "codex": ("login", "")]
 comps.paths = found; comps.homebrew = "/opt/homebrew/bin/brew"; Store.shared.componentsShown = true
@@ -135,8 +135,18 @@ for t in ["general", "languages", "translation", "audio", "readingPage", "shortc
   let h = SettingsWindowSizer.contentHeight(t, width: 680)
   for dark in [false, true] { shot(SettingsView.content(t), "21-settings-\(t)", dark: dark, size: NSSize(width: 680, height: h)) }
 }
+// Claude Code: missing (Install), then just installed from here and not signed in yet (the row names the command)
+let cliBefore = es.cli
+comps.paths["claude"] = nil; es.cli["claude"] = ("missing", "")
+for dark in [false, true] { shot(SettingsView.content("components"), "31-components-claude-missing", dark: dark, size: NSSize(width: 680, height: 820)) }
+for dark in [false, true] { shot(SettingsView.content("translation"), "31b-translation-claude-missing", dark: dark, size: NSSize(width: 680, height: SettingsWindowSizer.contentHeight("translation", width: 680))) }
+comps.paths["claude"] = "/Users/sample/.local/bin/claude"; comps.versions = ["claude": "2.1.345"]; comps.lastID = "claude"
+es.cli["claude"] = ("login", ""); es.loginCommand["claude"] = "~/.local/bin/claude"
+for dark in [false, true] { shot(SettingsView.content("components"), "32-components-claude-login", dark: dark, size: NSSize(width: 680, height: 820)) }
+for dark in [false, true] { shot(SettingsView.content("translation"), "32b-translation-claude-login", dark: dark, size: NSSize(width: 680, height: SettingsWindowSizer.contentHeight("translation", width: 680))) }
+es.cli = cliBefore; es.loginCommand = [:]; comps.paths = found; comps.versions = [:]; comps.lastID = ""
 // Components with versions; pandoc is the app's own copy and a newer release exists (Check for Updates)
-comps.versions = ["pandoc": "3.1.2", "poppler": "26.12.0", "yt-dlp": "2026.12.06", "edge-tts": "7.3.1", "node": "24.22.3", "browser": "158.0.4370.61", "codex": "0.174.0"]
+comps.versions = ["pandoc": "3.1.2", "poppler": "26.12.0", "yt-dlp": "2026.12.06", "edge-tts": "7.3.1", "node": "24.22.3", "browser": "158.0.4370.61", "claude": "2.1.345", "codex": "0.174.0"]
 comps.paths["pandoc"] = NSHomeDirectory() + "/Library/Application Support/io.github.mehmet520.bilingual-reader/tools/pandoc/bin/pandoc"
 comps.appCopies = ["pandoc"]; comps.latest = ["pandoc": "3.15"]
 // the shortcuts: one on, one off (Turn On), one whose key another service has too

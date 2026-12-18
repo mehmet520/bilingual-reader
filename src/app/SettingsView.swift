@@ -294,7 +294,7 @@ struct TranslationTab: View {
           .foregroundStyle(Color.subtle)
       }
     } header: {
-      HStack(spacing: 10) { Text(title); EngineBadge(name: name, state: st.cli[name]) }
+      HStack(spacing: 10) { Text(title); EngineBadge(name: name, state: st.cli[name], local: host.wrappedValue.isEmpty) }
     }
   }
 }
