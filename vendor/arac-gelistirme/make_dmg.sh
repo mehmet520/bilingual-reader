@@ -11,9 +11,14 @@
 # window on screen): dmgbuild, ds_store and mac_alias are pure-Python wheels, downloaded once from PyPI into
 # ~/Library/Caches/make_dmg (pinned by version and SHA-256) and run with a Python 3.11 or newer (MAKE_DMG_PYTHON, else
 # Homebrew's or the system's python3). The background is dmg-background.tiff next to this script (make_dmg_background.swift).
+# MAKE_DMG_BACKGROUND: another picture (1x and 2x in one TIFF), e.g. with first-launch instructions; the window takes its
+# size, the extra files are 70 points above the bottom. MAKE_DMG_ICON_Y: the height of the two icons' centres from the top
+# (190); with text below them put them high (80): Finder may open the image as a tab of a lower window.
 set -euo pipefail
 APP="$1"; OUT="$2"; NAME="$3"; VOL="$4"; shift 4
-D="$(cd "$(dirname "$0")" && pwd)"
+D="$(cd "$(dirname "$0")" && pwd)"; BG="${MAKE_DMG_BACKGROUND:-$D/dmg-background.tiff}"
+[ -f "$BG" ] || { echo "make_dmg.sh: no background picture $BG" >&2; exit 1; }
+read -r BW BH <<< "$(/usr/bin/sips -g pixelWidth -g pixelHeight "$BG" | awk '/pixel/{printf "%s ", $2}')"
 mkdir -p "$OUT"; DMG="$OUT/$NAME"
 if [ -n "${MAKE_DMG_IDENTITY:-}" ]; then
   E="$(mktemp)"
@@ -54,15 +59,17 @@ S="$(mktemp -d)"
 ICON="$(/usr/bin/defaults read "$APP/Contents/Info" CFBundleIconFile 2>/dev/null || true)"
 ICNS=""; [ -n "$ICON" ] && [ -f "$APP/Contents/Resources/${ICON%.icns}.icns" ] && ICNS="$APP/Contents/Resources/${ICON%.icns}.icns"
 # the settings dmgbuild reads (a Python file): the drag window 640 × 400, icons 128 pt, extras in a row below
-"$PY" - "$S/settings.py" "$APP" "$ICNS" "$D/dmg-background.tiff" "$@" <<'PYS'
+"$PY" - "$S/settings.py" "$APP" "$ICNS" "$BG" "$BW" "$BH" "${MAKE_DMG_ICON_Y:-190}" "$@" <<'PYS'
 import os, sys
-out, app, icns, bg, extra = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5:]
+out, app, icns, bg = sys.argv[1:5]
+w, h, y = map(int, sys.argv[5:8])
+extra = sys.argv[8:]
 a = os.path.basename(app)
-pos = {a: (160, 190), "Applications": (480, 190)}
+pos = {a: (160, y), "Applications": (480, y)}
 for i, f in enumerate(extra):
-    pos[os.path.basename(f)] = (160 + 320 * (i % 2), 330 + 100 * (i // 2))
+    pos[os.path.basename(f)] = (160 + 320 * (i % 2), h - 70 + 100 * (i // 2))
 s = {"files": [app] + extra, "symlinks": {"Applications": "/Applications"}, "icon_locations": pos, "background": bg,
-     "window_rect": ((200, 120), (640, 400)), "icon_size": 96, "text_size": 13, "show_status_bar": False,
+     "window_rect": ((200, 120), (w, h)), "icon_size": 96, "text_size": 13, "show_status_bar": False,
      "show_tab_view": False, "show_toolbar": False, "show_pathbar": False, "show_sidebar": False,
      "default_view": "icon-view", "format": "UDZO", "filesystem": "APFS"}
 if icns:

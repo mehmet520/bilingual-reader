@@ -24,7 +24,7 @@ grep -q " committed$" "$K/vendor/SOURCES.txt" 2>/dev/null || {
 BUILD="$(git -C "$K" rev-list --count HEAD 2>/dev/null || date +%Y%m%d)"
 T="$(mktemp -d)"
 APP_VERSION="$VERSION" APP_BUILD="$BUILD" bash "$K/build_app.sh" "$T" >/dev/null       # vendor/ as committed
-MAKE_DMG_IDENTITY="$ID" bash "$K/vendor/arac-gelistirme/make_dmg.sh" "$T/Bilingual-Reader.app" "$K/dist" "Bilingual-Reader-$VERSION.dmg" \
+MAKE_DMG_BACKGROUND="$K/assets/dmg-background.tiff" MAKE_DMG_ICON_Y=80 MAKE_DMG_IDENTITY="$ID" bash "$K/vendor/arac-gelistirme/make_dmg.sh" "$T/Bilingual-Reader.app" "$K/dist" "Bilingual-Reader-$VERSION.dmg" \
   "Bilingual Reader" "$K/LICENSE" "$K/THIRD_PARTY_LICENSES" || { /usr/bin/trash "$T"; exit 4; }
 /usr/bin/codesign -dvv "$T/Bilingual-Reader.app" 2>&1 | grep -q "^Authority=$ID\$" \
   || { echo "make_release.sh: the app is not signed by \"$ID\"" >&2; /usr/bin/trash "$T" "$K/dist/Bilingual-Reader-$VERSION.dmg"*; exit 4; }
