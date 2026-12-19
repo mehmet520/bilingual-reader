@@ -121,6 +121,18 @@ struct JobRow: View {
   @ObservedObject var j: Job
   @ObservedObject var w: Worker
   var body: some View {
+    if j.notice { notice } else { job }
+  }
+  /// The main window waits behind the other apps: Open brings it forward
+  var notice: some View {
+    HStack(spacing: 6) {
+      Image(systemName: "macwindow").foregroundStyle(Color.infoBlue).frame(width: 14)
+      Text(j.label).font(.callout.weight(.semibold)).lineLimit(1)
+      Spacer(minLength: 8)
+      Button(L("Open")) { q.removeNotices(); ServiceProvider.openWindow() }.controlSize(.small)
+    }
+  }
+  var job: some View {
     VStack(alignment: .leading, spacing: 5) {
       HStack(spacing: 6) {
         mark.frame(width: 14)

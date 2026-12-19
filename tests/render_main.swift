@@ -233,6 +233,9 @@ for dark in [false, true] { shot(JobPanelView(q: rq, close: {}), "16-panel-list"
 let pq = JobQueue(); pq.launch = { _ in }
 _ = pq.add(label: "Eine neue Sprache lernen. Wer eine …", command: { nil }); pq.pump(); _ = pq.add(label: "Stop test from TextEdit. A short …", command: { nil })
 for dark in [false, true] { shot(JobPanelView(q: pq, close: {}), "17-panel-two-presses", dark: dark, size: NSSize(width: 400, height: 190)) }
+// ⌃⌥⌘R from Finder while macOS kept the window behind: the line about the window, with Open
+let nq = JobQueue(); nq.addNotice(LF("%d files ready in the window", 2))
+for dark in [false, true] { shot(JobPanelView(q: nq, close: {}), "17b-panel-window-notice", dark: dark, size: NSSize(width: 400, height: 110)) }
 // "Use these settings for the shortcuts" pressed: the saved line under the button
 w.phase = .idle; m.kind = .text; m.files = []; m.typed = "Eine neue Sprache lernen. Wer eine neue Sprache lernt, braucht vor allem Geduld."
 m.targets = ["tr"]; m.audio = "none"; m.engine = "api:groq"; m.analyse(); m.useForShortcuts()

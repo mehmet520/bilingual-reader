@@ -63,7 +63,7 @@ if [ $SYNC = 1 ]; then
   printf '%s\n' "agent-skills $(git -C "$SK" rev-parse --short HEAD 2>/dev/null || echo unknown) $([ -z "$st" ] && echo committed || echo "with changes")" \
     "${P[@]}" > "$V/SOURCES.txt"
 fi
-cp "$K"/{make_reader,app_paths,components,translate_doc,translate_engines,punctuate,youtube_source,voice_catalog}.py \
+cp "$K"/{make_reader,app_paths,components,translate_doc,translate_engines,punctuate,boundaries,youtube_source,voice_catalog}.py \
   "$K/messages.json" "$K/api_presets.json" "$K/downloads.json" "$S/"
 [ "$K/bin/apple-text" -nt "$K/apple_text.swift" ] || /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK" -o "$K/bin/apple-text" "$K/apple_text.swift"
 [ "$K/bin/ocr" -nt "$V/icerik-cikarma/ocr.swift" ] || /usr/bin/swiftc -O -parse-as-library -target arm64-apple-macos26.0 -sdk "$SDK" -o "$K/bin/ocr" "$V/icerik-cikarma/ocr.swift"

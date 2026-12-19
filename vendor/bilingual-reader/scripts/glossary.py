@@ -38,8 +38,12 @@ def _pattern(s, lang):
 
 
 def _forms(row, lang):
-    out = [row.get(COL[lang], "")] + (row.get(f"{lang}_forms") or "").split(";")
-    return [f.strip() for f in out if f.strip()]
+    """The forms searched in a text. "!Karte" in <lang>_forms: the word is shown as an equivalent but never searched (an everyday
+    word with another meaning: Karte is a map or a ticket, Schleife a bow; measured on the Kita texts)."""
+    extra = [f.strip() for f in (row.get(f"{lang}_forms") or "").split(";") if f.strip()]
+    off = {f[1:].strip().casefold() for f in extra if f.startswith("!")}
+    out = [row.get(COL[lang], "").strip()] + [f for f in extra if not f.startswith("!")]
+    return [f for f in out if f and f.casefold() not in off]
 
 
 class Glossary:

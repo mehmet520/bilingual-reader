@@ -370,6 +370,7 @@ final class Model: ObservableObject {
     a += ["--ui-lang", Model.uiLanguage]
     if hasPDF && !pictureText { a.append("--no-picture-text") }
     if terms && termsAvailable { a.append("--terms") }
+    if store.checkBreaks { a.append("--check-breaks") }     // Settings > Translation: paragraph breaks checked by the engines
     var chosen = audio == "microsoft" ? store.msVoices : store.macVoices   // Auto: no --voice, reader_audio.py decides
     // a reading file with the same audio type: its own voices, so its recordings are reused (only new sentences are recorded)
     if let p = page, audio == p.audio { chosen.merge(p.voices.filter { !$0.value.isEmpty }) { _, page in page } }
@@ -481,7 +482,8 @@ struct PageInfo: Equatable {
     }
     if let b = json("buildinfo") {
       p.audio = b["audio"] as? String ?? "none"; p.audioLangs = (b["audio_langs"] as? [String] ?? []).filter { langs.contains($0) }
-      p.terms = b["terms"] as? Bool; p.engines = b["engines"] as? [String] ?? []; p.voices = b["voices"] as? [String: String] ?? [:]
+      // terms only when the page really shows term equivalents: an older page could carry "terms": true without any
+      p.terms = (b["terms"] as? Bool).map { $0 && s.contains("<span class=\"gl\"") }; p.engines = b["engines"] as? [String] ?? []; p.voices = b["voices"] as? [String: String] ?? [:]
     } else {
       p.terms = s.contains("<span class=\"gl\"") ? true : nil   // term equivalents in the text: built with terms
     }

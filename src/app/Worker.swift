@@ -164,7 +164,7 @@ final class Worker: ObservableObject {
       waiting = ""; waitNext = []
       step = e["stage"] as? String ?? step
       if !step.isEmpty && steps.last != step { steps.append(step) }
-      stage = ["read": "split", "language": "split", "audio": "page"][step] ?? step
+      stage = ["read": "split", "language": "split", "breaks": "split", "audio": "page"][step] ?? step
       if stage == "punctuate" && e["skipped"] != nil { punctSkipped = true }
       if stage == "punctuate" { punctDone = e["done"] as? Int ?? punctDone; punctTotal = e["total"] as? Int ?? punctTotal }
       if stage == "translate", let l = e["lang"] as? String {

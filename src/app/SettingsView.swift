@@ -223,6 +223,12 @@ struct TranslationTab: View {
         Text(L("The first switched-on engine translates; a sentence it can't translate goes to the switched-on engines below it, in this order. The window shows the same order as chips. Drag to change it."))
           .font(.callout).foregroundStyle(Color.subtle)
       }
+      Section {
+        Toggle(L("Check paragraph breaks inside sentences"), isOn: Binding(get: { s.checkBreaks }, set: { s.checkBreaks = $0; s.save() }))
+      } footer: {
+        Text(L("A PDF or a picture can break a sentence where its line ended. Most breaks are fixed by the layout; with this on, the engines above are asked about the remaining ones before translating (one short request). They only decide which breaks to join; the text itself does not change."))
+          .font(.callout).foregroundStyle(Color.subtle)
+      }
       APIProviderSection(s: s)
       cliSection("claude", title: "Claude", host: $s.claudeHost, ssh: $ssh)
       cliSection("codex", title: "Codex", host: $s.codexHost, ssh: $codexSSH)

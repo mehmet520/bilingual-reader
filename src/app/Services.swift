@@ -42,21 +42,33 @@ final class ServiceProvider: NSObject {
     let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
     let from = front == nil || front == Bundle.main.bundleIdentifier ? ServiceProvider.previousApp : front
     ServiceProvider.log.notice("Open Bilingual Reader: front=\(front ?? "-", privacy: .public) from=\(from ?? "-", privacy: .public)")
+    JobPanel.pressedAt = Date()
     ServiceProvider.openWindow()
     // Finder's selection becomes the source (macOS asks once for Automation permission); the window may not be there yet
     if from == "com.apple.finder" { if let m = AppDelegate.model { m.takeFinderSelection() } else { AppDelegate.pendingFinder = true } }
+    // macOS may refuse to bring the window forward (measured: 4 of 5 presses from Finder): the Dock icon bounces once and
+    // the job list says what is waiting in the window, with Open
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+      guard !NSApp.isActive else { JobQueue.shared.removeNotices(); return }
+      NSApp.requestUserAttention(.informationalRequest)
+      let n = AppDelegate.model?.files.count ?? 0
+      JobQueue.shared.addNotice(n > 0 ? (n == 1 ? L("1 file ready in the window") : LF("%d files ready in the window", n))
+                                      : L("Bilingual Reader is open"))
+      JobPanel.shared.show()
+      ServiceProvider.log.notice("window not in front: notice shown (\(n, privacy: .public) files)")
+    }
   }
 
   /// The main window, opened if needed and brought to the front (the window service, the menu-bar icon)
   static func openWindow() {
-    if !NSApp.windows.contains(where: { $0.identifier?.rawValue.hasPrefix("main") == true && $0.isVisible }) {
-      if let open = AppDelegate.openMain { open() }       // the app was running without its main window (Settings only)
-      else {
-        // Started by this service: SwiftUI opens no window then (no "open application" event comes; measured: NSApp.windows
-        // empty after 2 s). A reopen event to ourselves opens the main window like a click on the Dock icon.
-        let c = NSWorkspace.OpenConfiguration(); c.activates = true
-        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: c)
-      }
+    let open = NSApp.windows.contains(where: { $0.identifier?.rawValue.hasPrefix("main") == true && $0.isVisible })
+    if !open, let show = AppDelegate.openMain { show() }  // the app was running without its main window (Settings only)
+    // An open request to ourselves through Launch Services: started by this service, SwiftUI opens no window (no "open
+    // application" event comes; measured: NSApp.windows empty after 2 s) and this opens it like a click on the Dock icon;
+    // with the window open, it asks for the activation that NSApp.activate() alone was refused (cooperative activation)
+    if open || AppDelegate.openMain == nil {
+      let c = NSWorkspace.OpenConfiguration(); c.activates = true
+      NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: c)
     }
     bringToFront()
   }

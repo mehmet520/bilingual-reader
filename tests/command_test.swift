@@ -191,9 +191,10 @@ let rfd = FileManager.default.temporaryDirectory.appendingPathComponent("rf-\(ge
 try? FileManager.default.createDirectory(at: rfd, withIntermediateDirectories: true)
 let rfp = rfd.appendingPathComponent("brief.html")
 try? "<html><body><article class=\"item\"><h3>x</h3><div class=\"v\" data-v=\"de\">a <span class=\"gl\" title=\"x\">(y)</span></div><div class=\"v\" data-v=\"tr\">b</div></article><script type=\"application/json\" id=\"audmap\">{\"de\": {\"voice\": \"de-DE-ChristophNeural\", \"t\": {}}}</script></body></html>".write(to: rfp, atomically: true, encoding: .utf8)
-// a newer page says how it was made (buildinfo): Mac voices for both languages, terms on
+// a newer page says how it was made (buildinfo): Mac voices for both languages, terms on (and term equivalents in its text:
+// buildinfo "terms" alone no longer switches Terms on)
 let rfq = rfd.appendingPathComponent("neu.html")
-try? "<html><body><article class=\"item\"><h3>x</h3><div class=\"v\" data-v=\"de\">a</div><div class=\"v\" data-v=\"tr\">b</div></article><script type=\"application/json\" id=\"buildinfo\">{\"langs\": [\"de\", \"tr\"], \"audio\": \"mac\", \"audio_langs\": [\"de\", \"tr\"], \"terms\": true}</script></body></html>".write(to: rfq, atomically: true, encoding: .utf8)
+try? "<html><body><article class=\"item\"><h3>x</h3><div class=\"v\" data-v=\"de\">a</div><div class=\"v\" data-v=\"tr\">b <span class=\"gl\">(x)</span></div></article><script type=\"application/json\" id=\"buildinfo\">{\"langs\": [\"de\", \"tr\"], \"audio\": \"mac\", \"audio_langs\": [\"de\", \"tr\"], \"terms\": true}</script></body></html>".write(to: rfq, atomically: true, encoding: .utf8)
 Store.shared.languages = ["en", "de", "tr"]; Store.shared.outputLayout = "file"
 let rm = Model(); rm.kind = .file; rm.targets = ["en"]; rm.audio = "none"; rm.terms = false; rm.manualLang = "en"
 rm.files = [rfp]; rm.output = "source"

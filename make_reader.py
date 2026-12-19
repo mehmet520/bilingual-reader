@@ -8,7 +8,8 @@ The Make Reading File service (shortcut Control Option Shift R) and the Bilingua
   .txt             paragraphs separated by blank lines; without any blank line every line is a paragraph
   .docx            pandoc to Markdown (headings, lists, tables), then like .md
   .pdf             text layer (pdftotext); a page without text through the `ocr` tool of the icerik-cikarma skill
-                   (Apple Vision); lines are joined into paragraphs (short line = paragraph end, lone short line = subheading)
+                   (Apple Vision); lines are joined into paragraphs (a paragraph gap in the layout or a short line after a sentence end
+                   ends one, a lone short line = subheading)
   .png .jpg .heic  text read with the same `ocr` tool
 
 The language is detected (macOS NaturalLanguage). The source folder (meta.json + <lang>.md) is prepared in a temporary
@@ -383,19 +384,23 @@ def pdf_pages(pdf):
     """Lines of every page. Text layer first (pdftotext). A page without text (scan) is rendered at 300 dpi and read with
     the `ocr` tool (Latin languages and Arabic when needed); only its lines are taken, pdf_md builds the paragraphs with
     the rules tested on text layers (the image source's spacing rule merged heading and paragraphs on a scanned sample). Pictures on pages with text are read by page_picture_lines when PICTURE_TEXT is on.
-    Returns (pages, number of pages read by OCR)."""
+    Returns (pages, number of pages read by OCR, the pages whose lines come from layout_lines)."""
     if not PDFTOTEXT:
         raise MissingComponent(["poppler"])
     n = page_count(pdf)
     raw = run([PDFTOTEXT, "-enc", "UTF-8", pdf, "-"], timeout=600).split("\f")
     pages = [p.split("\n") for p in raw][: max(n, 1)] if n else [p.split("\n") for p in raw if p.strip()]
+    laid = set()                                           # pages whose lines come from the layout (pdf_md: their own rule)
+    for k, lines in enumerate((layout_lines(pdf) if LAYOUT_GAPS else [])[: len(pages)]):
+        if lines and re.sub(r"[\W_]+", "", "".join(lines)) == re.sub(r"[\W_]+", "", "".join(pages[k])):
+            pages[k] = lines; laid.add(k)                  # the same text, with a blank line where a paragraph gap is
     missing = [k for k, p in enumerate(pages) if word_count("\n".join(p)) < 5]
     if missing:
         pdftoppm = tool_path("pdftoppm")
         if not (pdftoppm and os.access(OCR, os.X_OK)):
             if len(missing) == len(pages):
                 raise RuntimeError(_("the PDF has no text layer and the image reader was not found (%s)") % OCR)
-            return pages, 0
+            return pages, 0, laid
         if len(missing) >= 3:
             notify(_("%s: reading %d pages with OCR") % (os.path.basename(pdf), len(missing)))
         tmp = tempfile.mkdtemp(prefix="okuma-tarama-")
@@ -405,7 +410,7 @@ def pdf_pages(pdf):
                 run([pdftoppm, "-r", "300", "-f", no, "-l", no] + JPEG + [pdf, os.path.join(tmp, "s%s" % no)], timeout=300)
                 png = next((os.path.join(tmp, f) for f in os.listdir(tmp) if f.startswith("s%s-" % no)), None)
                 if png:
-                    pages[k] = image_lines(png)
+                    pages[k] = image_lines(png); laid.discard(k)
         finally:
             subprocess.run(["/usr/bin/trash", tmp], capture_output=True)
     with_pictures = 0
@@ -416,8 +421,55 @@ def pdf_pages(pdf):
             except Exception:                              # if the picture cannot be read the page keeps its text layer
                 new = None
             if new:
-                pages[k] = new; with_pictures += 1
-    return pages, len(missing) + with_pictures
+                pages[k] = new; with_pictures += 1; laid.discard(k)
+    return pages, len(missing) + with_pictures, laid
+
+
+LINE = re.compile(r'<line xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">(.*?)</line>', re.S)
+LAYOUT_GAPS = os.environ.get("OKUMA_PDF_GAPS") != "off"   # off: the plain text only (to compare)
+
+
+def layout_lines(pdf):
+    """Lines of every page from the text layer's positions (pdftotext -bbox-layout), with a blank line where the vertical
+    gap to the previous line is a paragraph gap: larger than the document's usual line gap by 0.3 line heights (and 1.6
+    times it). The plain output has no blank lines: a PDF stores positioned lines, the paragraph is only the larger gap
+    (measured: Hacet PDF, line gap 1.1 pt, paragraph gap 21-31 pt at 35 pt line height). A clearly different text size
+    also starts a paragraph (heading). A line that ends although the next line's first word would have fitted on it is a
+    break made by the author (address, list, verse): a blank line too. A line above the previous one (next column) adds
+    nothing. [] if it can't be read."""
+    try:
+        bbox = run([PDFTOTEXT, "-enc", "UTF-8", "-bbox-layout", pdf, "-"], timeout=600)
+    except Exception:
+        return []
+    pages = []
+    for pg in re.findall(r"<page[^>]*>(.*?)</page>", bbox, re.S):
+        rows = []
+        for m in LINE.finditer(pg):
+            t = " ".join(html.unescape(w) for w in re.findall(r">([^<]*)</word>", m.group(5))).strip()
+            if t:
+                rows.append((float(m.group(2)), float(m.group(4)), t, float(m.group(1)), float(m.group(3))))
+        pages.append(rows)
+    gaps = sorted(b[0] - a[1] for p in pages for a, b in zip(p, p[1:]) if 0 <= b[0] - a[1] < 3 * (a[1] - a[0]))
+    usual = gaps[len(gaps) // 2] if gaps else 0.0
+    out = []
+    for p in pages:
+        def right(x0):
+            """the right edge of the text column a line starting at x0 is in (lines starting within 20 pt; two columns)"""
+            col = sorted(r[4] for r in p if abs(r[3] - x0) <= 20)
+            col = col if len(col) >= 3 else sorted(r[4] for r in p)
+            return col[int(len(col) * 0.9)]
+        lines, prev = [], None
+        for y0, y1, t, x0, x1 in p:
+            if prev is not None:
+                py0, py1, pt, px0, px1 = prev
+                h, gap = py1 - py0, y0 - py1
+                width = (px1 - px0) / max(len(pt), 1) * (len(t.split()[0]) + 1)   # the first word, by the line's letter width
+                if gap >= 0 and (gap > max(1.6 * usual, usual + 0.3 * h) or (y1 - y0) > 1.2 * h or h > 1.2 * (y1 - y0)
+                                 or (not pt.endswith("-") and 1.15 * width < right(px0) - px1)):
+                    lines.append("")
+            lines.append(t); prev = (y0, y1, t, x0, x1)
+        out.append(lines)
+    return out
 
 
 def is_arabic(s):
@@ -610,7 +662,7 @@ def clipboard_image(temp, target, translation=None, emit=lambda e: None):
 
 
 def pdf_md(path):
-    pages, ocr_n = pdf_pages(path)
+    pages, ocr_n, laid = pdf_pages(path)
     # Header/footer repeated on every page (in a document of 3+ pages, the same line on half of the pages) and page
     # numbers are dropped
     repeated = set()
@@ -620,13 +672,18 @@ def pdf_md(path):
             for s in {x.strip() for x in p if x.strip()}:
                 count[s] = count.get(s, 0) + 1
         repeated = {s for s, c in count.items() if c >= max(3, len(pages) / 2) and len(s) < 120}
-    lines = []                                             # (text, or None at a page break)
-    for p in pages:
+    lines, from_layout = [], []                            # (text, or None at a page break); its page's lines from the layout?
+    for k, p in enumerate(pages):
         kept = [s.rstrip() for s in p]
         kept = [s for s in kept if not PAGE_NO.match(s) and s.strip() not in repeated]
+        # a blank line left at the top or bottom of a page by a dropped page number or header says nothing (the page break decides)
+        while kept and not kept[-1].strip():
+            kept.pop()
+        while kept and not kept[0].strip():
+            kept.pop(0)
         for s in kept:
-            lines.append(s.strip())
-        lines.append(None)                                 # page break
+            lines.append(s.strip()); from_layout.append(k in laid)
+        lines.append(None); from_layout.append(False)      # page break
     # length of a full line (90th percentile), separately for Arabic and Latin lines: Arabic lines made Latin lines look short
     short_at = {}
     for ar in (False, True):
@@ -659,11 +716,16 @@ def pdf_md(path):
                 paras.append(" ".join(cur)); cur = []
             paras.append("### " + s); prev_ended = True
             continue
+        if cur and re.match(r"([•·▪◦‣]|\d{1,3}[.)])\s", s):     # a list item starts a paragraph
+            paras.append(" ".join(cur)); cur = []
         if cur and cur[-1].endswith("-") and re.match(r"[a-zäöüßçğıöşáéíóúñ]", s) and re.search(r"\w-$", cur[-1]):
             cur[-1] = cur[-1][:-1] + s                     # hyphenation at line end: the word is joined
         else:
             cur.append(s)
-        if len(s) < short:                                 # short line: the paragraph ends here
+        # A short line ends the paragraph; on a page read with its layout only after a sentence end (the layout already
+        # gave the paragraph gaps and the author's line breaks: a short line there is a wrapped line of a narrow column).
+        # A table of contents line (dot leader and page number) is a paragraph of its own.
+        if (len(s) < short and (not from_layout[j] or re.search(r"[.!?:…\"”»]$", s))) or re.search(r"(?:\.\s?){4,}\s*\d+$", s):
             paras.append(" ".join(cur)); cur = []; prev_ended = True
         else:
             prev_ended = False
@@ -854,6 +916,19 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
             if os.path.isfile(p):
                 with open(p, encoding="utf-8") as f:
                     existing[l] = f.read()
+    if (translation or {}).get("check_breaks"):
+        # Paragraph breaks inside a sentence (a PDF's line ends): the engines decide, the text itself does not change. A
+        # rebuilt reading file's kept languages get the same joins (their blocks match the source's one to one).
+        import boundaries
+        new_md, joined, brep = boundaries.check(md, lang, (translation or {}).get("engines") or ENGINES or [], emit,
+                                                (translation or {}).get("claude_host"))
+        log("breaks", json.dumps(brep, ensure_ascii=False))
+        if joined:
+            nb = len(boundaries.blocks(md))
+            if all(len(boundaries.blocks(t)) == nb for t in existing.values()):
+                md, existing = new_md, {l: boundaries.join(t, joined) for l, t in existing.items()}
+            else:
+                emit({"event": "warning", "code": "breaks_not_applied", "detail": "the kept languages have other paragraphs"})
     fixed = target or (fallback_folder() if footer else None)
     if OPTIONS["layout"] == "file":
         # only the .html goes into the user's folder: it is built in a temporary folder and moved there at the end
@@ -1129,6 +1204,7 @@ def main(argv):
     # Translation options: --langs tr,en --engine groq --fallback apple|none --audio none|mac|microsoft
     # --audio-langs tr,de (recorded audio only for these languages)
     # --voice de=Anna (repeatable) --terms --source-lang de --claude-host HOST --events (NDJSON events, stdout)
+    # --check-breaks: the engines are asked about paragraph breaks inside a sentence (boundaries.py)
     # --engine api:<provider> (several in --fallback too) with --api-config '{"groq": {"url": .., "model": ..}}';
     # --colors '{"light": [12 colours], "dark": [...], "fill", "frame", "width", "style"}' (the reading page's colours: the selected palette)
     # --palettes '[{"id", "name", "light", ...}]' (the app's palettes, embedded: a browser without palettes takes them once)
@@ -1170,6 +1246,8 @@ def main(argv):
             punctuation = value == "on"; i += 2; continue
         if a == "--terms":
             cv["terms"] = True
+        elif a == "--check-breaks":
+            cv["check_breaks"] = True
         elif a == "--events":
             events = True
             global WINDOW

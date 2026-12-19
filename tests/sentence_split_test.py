@@ -17,6 +17,8 @@ CASES = [  # (lang, text, expected sentences)
     ("de", "Das steht auf S. 12 im Buch. Danke.", ["Das steht auf S. 12 im Buch.", "Danke."]),
     ("en", "Mr. Smith came e.g. on Monday. Then he left.", ["Mr. Smith came e.g. on Monday.", "Then he left."]),
     ("tr", "Dr. Ayşe Hanım geldi. Sonra gitti.", ["Dr. Ayşe Hanım geldi.", "Sonra gitti."]),
+    # a capital with an apostrophe before the dot is a word, not an initial; Â starts a sentence (Hacet PDF, 18.12.2026)
+    ("tr", "Anılmaya layık yalnız O’dur. Âlemlerin Rabbi Yüce Allah’a sonsuz hamd.", ["Anılmaya layık yalnız O’dur.", "Âlemlerin Rabbi Yüce Allah’a sonsuz hamd."]),
     ("de", "Er kam. Sie ging. Wir blieben.", ["Er kam.", "Sie ging.", "Wir blieben."]),
     ("de", "Das ist so. Ja.", ["Das ist so.", "Ja."]),
     ("ar", "قال د. أحمد إن الدرس مفيد. ثم خرج.", ["قال د. أحمد إن الدرس مفيد.", "ثم خرج."]),

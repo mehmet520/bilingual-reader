@@ -159,6 +159,8 @@ def main():
     # without its report); from_html.py writes it back to meta.json, the Bilingual Reader app shows it when the page is given again
     info = {k: v for k, v in (meta.get("settings") or {}).items() if k != "report"}
     info.update(langs=langs, audio="none", audio_langs=[], voices={})
+    if "terms" in info or gloss:
+        info["terms"] = gloss is not None        # what the page really has: settings carried over from an older page may say otherwise
 
     def foot_of(info):
         return (f'<p class="muted">{" · ".join(parts)}</p><script type="application/json" id="buildinfo">'

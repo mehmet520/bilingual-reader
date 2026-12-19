@@ -27,6 +27,7 @@ final class Job: ObservableObject, Identifiable {
   @Published fileprivate(set) var state: JobState
   @Published var note = ""                      // "Already working on this"
   fileprivate(set) var launched = false         // the worker was started (a job stopped in the queue never was)
+  fileprivate(set) var notice = false           // not a job: what waits in the main window (it could not come forward)
   fileprivate var subs: Set<AnyCancellable> = []
   init(label: String, fromWindow: Bool, worker: Worker, command: @escaping Command, state: JobState) {
     self.label = label; self.fromWindow = fromWindow; self.worker = worker; self.command = command; self.state = state
@@ -101,6 +102,14 @@ final class JobQueue: ObservableObject {
     if j.state == .ready { onReady?(j) }
     return j
   }
+
+  /// A line about the main window, which macOS did not bring forward (⌃⌥⌘R from Finder): its Open brings it; one at a time
+  func addNotice(_ label: String) {
+    jobs.removeAll { $0.notice }
+    let j = Job(label: label, fromWindow: false, worker: Worker(), command: { nil }, state: .ready)
+    j.notice = true; jobs.append(j); changed()
+  }
+  func removeNotices() { if jobs.contains(where: { $0.notice }) { jobs.removeAll { $0.notice }; changed() } }
 
   /// Starts the next job when none runs
   func pump() {

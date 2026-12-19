@@ -435,6 +435,9 @@ struct EngineChips: View {
       FlowLayout(spacing: 6) {
         ForEach(order, id: \.self) { e in chip(e, order: order, rank: chain.firstIndex(of: e).map { $0 + 1 }) }
       }
+      // the order is not visible on chips: said in words, always (System Settings' ordered lists do the same with a footer)
+      Text(L("1 translates; the next ones take over what it can't. Click to switch on or off, drag to change the order."))
+        .font(.caption).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
       if refused { Warn(L("One engine stays on: it translates the text. Switch another one on first.")) }
     }
     .onChange(of: chain) { _, _ in refused = false }
@@ -457,6 +460,7 @@ struct EngineChips: View {
       .contentShape(RoundedRectangle(cornerRadius: 8))
     }
     .buttonStyle(.plain)
+    .pointerStyle(.grabIdle)                     // the open hand: it can be dragged
     .draggable(e)
     .dropDestination(for: String.self) { items, _ in
       guard let x = items.first, order.contains(x) else { return false }
