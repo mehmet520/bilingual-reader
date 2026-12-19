@@ -312,14 +312,15 @@ let soOK = arg(soA) == want && !soA.contains("--audio-langs") && soLangs == ["tr
 let audioL = a1 == ["tr"] && a2 == ["tr", "de"] && a3 == ["tr"] && s3 == ["de"] && a4.isEmpty && soOK ? "audiolangs" : "no-audiolangs \(a1) \(a2) \(a3) \(s3) \(a4) \(soOK) \(arg(soA)) \(arg(soB)) \(soLangs)"
 // Output and web pages (19.12.2026): 00 BR Files is the default and the folder of a source without a file (OKUMA_BR_FOLDER in
 // tests); a palette shipped later (Bright) joins an existing list once, after the shipped ones, and stays away once removed;
-// the web page's author, date and address go as --web-info
+// Source details go as --source-info for every source
 let ow = Model(); ow.kind = .text; ow.typed = "https://example.org/artikel"; ow.analyse(); ow.output = "source"
 let owA = ow.command()?.1 ?? [], hedef = { (a: [String]) in a.firstIndex(of: "--hedef").map { a[$0 + 1] } ?? "" }
-Store.shared.webInfo = "top"; let owB = ow.command()?.1 ?? []; Store.shared.webInfo = "none"
+Store.shared.sourceInfo = "top"; let owB = ow.command()?.1 ?? []; Store.shared.sourceInfo = "none"
 ow.output = "brfiles"; let owC = ow.command()?.1 ?? []; ow.store.rememberFolder("/tmp/x"); ow.remember()
 let brOK = Choices().output == "brfiles" && hedef(owA) == Store.brFolder && FileManager.default.fileExists(atPath: Store.brFolder)
   && hedef(owC) == Store.brFolder && !ow.store.recentFolders.contains(Store.brFolder) && ow.outputLabel == "00 BR Files"
-let webOK = owA.contains("--web-info") && owA[owA.firstIndex(of: "--web-info")! + 1] == "none" && owB[owB.firstIndex(of: "--web-info")! + 1] == "top"
+let sinfo = { (a: [String]) in a.firstIndex(of: "--source-info").map { a[$0 + 1] } ?? "" }
+let webOK = sinfo(owA) == "none" && sinfo(owB) == "top" && sinfo(m.command()?.1 ?? []) == "none"
 var sraw = (try? JSONSerialization.jsonObject(with: Data(contentsOf: Store.shared.url))) as? [String: Any] ?? [:]
 var sg = sraw["general"] as? [String: Any] ?? [:]
 let mine = Palette(id: "mine-1", name: "Mine", colors: PageColors())

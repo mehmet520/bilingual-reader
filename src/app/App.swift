@@ -29,7 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   }
   func applicationDidFinishLaunching(_ n: Notification) {
     _ = ServiceProvider.launchedAt
-    if !Store.shared.brFolderMade { _ = Store.makeBRFolder(); Store.shared.brFolderMade = true; Store.shared.save() }   // the default output folder, once
+    _ = Store.makeBRFolder()                       // the default output folder, at every launch when missing (new install, update)
     NSApp.servicesProvider = AppDelegate.services
     JobQueue.shared.onReady = { Store.shared.addRecent($0.worker.results) }
     _ = AppUpdater.shared                          // Sparkle's daily check starts with the app

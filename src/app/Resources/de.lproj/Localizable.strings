@@ -628,9 +628,10 @@
 "Bright" = "Leuchtend";
 "Clear Menu" = "Menü löschen";
 "To change a reading file (languages, engines, audio): on the page choose [[⋯ More]] > [[Open in Bilingual Reader]]; the browser asks once whether it may. The file opens here as the source; click [[Make Reading File]]." = "Um eine Lesedatei zu ändern (Sprachen, Engines, Audio): Wählen Sie auf der Seite [[⋯ Mehr]] > [[In Bilingual Reader öffnen]]; der Browser fragt einmal, ob er darf. Die Datei öffnet sich hier als Quelle; klicken Sie auf [[Lesedatei erstellen]].";
-"Author, date and address of a web page" = "Autor, Datum und Adresse einer Webseite";
 "At the Beginning" = "Am Anfang";
 "At the End" = "Am Ende";
-"Where a reading file made from a web page shows the page's author, date and address" = "Wo eine Lesedatei aus einer Webseite deren Autor, Datum und Adresse zeigt";
 "Nothing was selected in %@." = "In %@ war nichts ausgewählt.";
 "Text selected in %@ can't be read: allow Bilingual Reader in System Settings > Privacy & Security > Accessibility." = "Der in %@ ausgewählte Text kann nicht gelesen werden: Erlauben Sie Bilingual Reader unter Systemeinstellungen > Datenschutz & Sicherheit > Bedienungshilfen.";
+"Source details" = "Quellenangaben";
+"Where the reading file names its source: a file's name; YouTube: channel, date and address; a web page: author, date and address. Text and the clipboard have none. None: the page doesn't name its source." = "Wo die Lesedatei ihre Quelle nennt: bei einer Datei der Dateiname; bei YouTube Kanal, Datum und Adresse; bei einer Webseite Autor, Datum und Adresse. Text und Zwischenablage haben keine. Keins: Die Seite nennt ihre Quelle nicht.";
+"[[Settings]] > [[General]] > [[Source details]]: the file name, or for YouTube and web pages the author or channel, date and address, at the beginning or the end of the page. [[None]] (the default): the page doesn't name its source, so it can be shared as it is. A rebuilt reading file keeps its own." = "[[Einstellungen]] > [[Allgemein]] > [[Quellenangaben]]: der Dateiname, bei YouTube und Webseiten Autor oder Kanal, Datum und Adresse, am Anfang oder am Ende der Seite. [[Keins]] (Standard): Die Seite nennt ihre Quelle nicht und kann so weitergegeben werden. Eine neu erstellte Lesedatei behält ihre eigenen.";

@@ -3,13 +3,23 @@
 # adverts, footers and comments go. A list or topic page (headlines and teasers, no one article) gives its blocks in page
 # order. An MSN article (msn.com/.../ar-<id>, its page is built by JavaScript) is read from the JSON its page loads. A page
 # that gives very little text (login, paywall, a page built by JavaScript) is an error that tells the user what to do.
-# One request with a browser-like User-Agent (no personal data).
+# One request that names the app as its User-Agent (no personal data).
 #   is_web(text) -> the URL or None          fetch(url) -> {"title", "author", "date", "site", "url", "markdown", "words"}
-import json, re, unicodedata, urllib.error, urllib.parse, urllib.request
+import json, os, re, unicodedata, urllib.error, urllib.parse, urllib.request
 
 URL = re.compile(r"^\s*(https?://[^\s<>\"]+)\s*$", re.I)
-UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) "
-      "Version/18.0 Safari/605.1.15")
+def _version():
+    """The app's version (Contents/Info.plist, two folders above Contents/Resources/scripts); "dev" outside the app"""
+    import plistlib
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Info.plist"), "rb") as f:
+            return plistlib.load(f).get("CFBundleShortVersionString") or "dev"
+    except (OSError, ValueError):
+        return "dev"
+
+
+# The app names itself (Wikimedia's User-Agent policy; RFC 9110 product token: no space, so "Bilingual-Reader")
+UA = "Bilingual-Reader/%s (+https://github.com/mehmet520/bilingual-reader)" % _version()
 MIN_WORDS = 80                                   # fewer: not the article (measured on login and JavaScript-only pages)
 MAX_BYTES = 15 * 1024 * 1024
 MSN = re.compile(r"^https?://(?:www\.)?msn\.com/([a-z]{2}-[a-z]{2})/.*?/ar-([A-Za-z0-9]+)", re.I)

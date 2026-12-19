@@ -89,13 +89,13 @@ def meta_of(text, stem):
     foot = re.findall(r'<p class="muted"(?: id="src-top")?>(.*?)</p>', text, re.S)
     if '<p class="muted" id="src-top">' in text:
         meta["source_at"] = "top"                         # the source line under the title (build_reader.py)
-    foot = next((f for f in reversed(foot) if "Translations:" in f or "Source:" in f), "")
+    foot = next((f for f in reversed(foot) if "Translations:" in f or "Source" in f or f.startswith(("Web:", "YouTube:"))), "")
     note = []
     for part in foot.split(" · "):
         m = re.match(r'Source: <a href="([^"]+)"', part)
         if m:
             meta["source_url"] = html.unescape(m.group(1))
-        elif part.strip() and not part.startswith("Translations:"):
+        elif part.strip() and not re.sub(r"<[^>]+>", "", part).strip().startswith("Translations:"):
             note.append(html.unescape(re.sub(r"<[^>]+>", "", part)).strip())
     if note:
         meta["footer"] = " · ".join(note)

@@ -247,7 +247,7 @@ printf 'Ein Tag am See: kurze Notizen\n\nAm Morgen war das Wasser ganz ruhig, un
 out=$(B --json --metin "$T/sec.txt"); h=$(J "$out" html); k=$(J "$out" klasor)
 [ -s "$h" ] && [ "$(J "$out" dil)" = de ] && [ "$(basename "$k")" = "$(B_SLUG="Ein Tag am See kurze Notizen" "$PY" -c 'import os,sys; sys.path.insert(0, os.environ["OKUMA_READER"]); from prepare_source import slug; print(slug("Ein Tag am See kurze Notizen"))')" ] \
   && pass "selected text → $(basename "$k")/ (de), name from the first line" || fail "selected text: $out"
-grep -q '"title": "Ein Tag am See kurze Notizen"' "$k/meta.json" && grep -q 'Source: selected text' "$h" && pass "title from the first line, 'selected text' in the footer" || fail "selected text title / footer"
+grep -q '"title": "Ein Tag am See kurze Notizen"' "$k/meta.json" && ! grep -q 'Source: selected text' "$h" && pass "title from the first line, no source line for selected text (Source details)" || fail "selected text title / footer"
 [ ! -e "$T/sec.txt" ] && pass "temporary input file deleted" || fail "temporary input file left"
 printf 'Kurz.\n' > "$T/sec2.txt"; env -u OKUMA_HEDEF OKUMA_YEDEK="$T/home/Downloads" "$PY" "$K/make_reader.py" --metin "$T/sec2.txt" >/dev/null 2>&1
 [ -s "$T/home/Downloads/kurz/kurz.html" ] && pass "default output place Downloads (no source folder)" || fail "selected text not written to Downloads: $(ls "$T/home/Downloads")"

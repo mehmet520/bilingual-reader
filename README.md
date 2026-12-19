@@ -20,8 +20,11 @@ A reading file with German on the left and the Turkish translation on the right:
 - **YouTube:** the video's captions; automatic captions without punctuation can be punctuated first.
 - **Web pages:** a link to an article or blog post gives its main text, with title, headings and lists, without
   menus, adverts and comments (trafilatura, installed from Settings > Components when first needed). A list or topic
-  page gives its headlines in page order; MSN articles are read too. Author, date and address: Settings > General
-  (none, at the beginning or at the end).
+  page gives its headlines in page order; MSN articles are read too. The app names itself when it downloads a page
+  (`Bilingual-Reader/<version>`).
+- **Source details:** Settings > General shows the source in the page (a file's name; YouTube: channel, date and
+  address; a web page: author, date and address) at the beginning or the end, or not at all (the default), so a
+  reading file can be shared without naming its source.
 - **50 languages** in Latin, Cyrillic, Greek and Arabic script; the source language is detected automatically.
 - **Several translation engines** in one ordered list: if the first one fails or is too slow, the next one takes over.
 - **One self-contained HTML file** that works offline in any browser: language tabs, side by side or one under the
@@ -88,7 +91,7 @@ in a small job list at the top right of the screen. **Settings > Shortcuts** sho
 and has the option to use ⌃⌥⇧T in every app (it needs the Accessibility permission, shown in System Settings as
 Device Control and Data Access).
 
-**Output:** `<name>.html` in `~/Downloads/00 BR Files` (the default, created on first launch), next to the source file,
+**Output:** `<name>.html` in `~/Downloads/00 BR Files` (the default, created at launch when missing), next to the source file,
 in Downloads or in a folder you choose; text, clipboard, web page and YouTube sources go to `00 BR Files` unless a
 folder is chosen. **Clear Menu** removes the recent folders from the Output menu. An existing file is never overwritten (`<name>-2.html`). The original file is never changed. Settings >
 General can save a folder with each language's text as Markdown instead.

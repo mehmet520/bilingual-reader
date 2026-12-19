@@ -151,18 +151,29 @@ try:
     page = next((os.path.join(T, "o", f) for f in os.listdir(os.path.join(T, "o"))) if os.path.isdir(os.path.join(T, "o")) else iter(()), None)
     ok(page and page.endswith(".html"), "reading file from a link: %s" % (r.stdout[-300:] + r.stderr[-300:]))
     s = open(page, encoding="utf-8").read()
-    ok("Neue Radwege am Fluss" in s and "Anna Berg" not in s and "Source: web page" in s, "default: no author, date or URL (Settings > General)")
+    ok("Neue Radwege am Fluss" in s and "Anna Berg" in s and base + "news.html" in s, "without --source-info: author and URL at the end")
+    r = subprocess.run([sys.executable, os.path.join(K, "make_reader.py"), base + "news.html", "--hedef", os.path.join(T, "none"),
+                        "--langs", "tr", "--engine", "mock", "--fallback", "none", "--source-info", "none"], env=env, capture_output=True, text=True, timeout=300)
+    f = os.path.join(T, "none", os.listdir(os.path.join(T, "none"))[0]); s = open(f, encoding="utf-8").read()
+    ok("Anna Berg" not in s and base not in s and "Stadtzeitung" not in s.split('<main')[1], "Source details None: the page names no source")
+    sys.path.insert(0, app_paths.READER)
+    import from_html as fh
+    ok(not fh.meta_of(s, "x").get("footer") and not fh.meta_of(s, "x").get("source_at"), "from_html: a page without a source line: %r %r" % ({k: v for k, v in fh.meta_of(s, "x").items() if k != "settings"}, re.findall(r"<p class=.muted[^>]*>[^<]*", s)))
     for where in ("top", "end"):
         r = subprocess.run([sys.executable, os.path.join(K, "make_reader.py"), base + "news.html", "--hedef", os.path.join(T, where),
-                            "--langs", "tr", "--engine", "mock", "--fallback", "none", "--web-info", where], env=env, capture_output=True, text=True, timeout=300)
+                            "--langs", "tr", "--engine", "mock", "--fallback", "none", "--source-info", where], env=env, capture_output=True, text=True, timeout=300)
         f = os.path.join(T, where, os.listdir(os.path.join(T, where))[0]); s = open(f, encoding="utf-8").read()
         line = re.search(r'<p class="muted"( id="src-top")?>([^<]*Anna Berg[^<]*' + re.escape(base) + ')', s)
         ok(line and bool(line.group(1)) == (where == "top") and (s.find("Anna Berg") < s.find('class="item"')) == (where == "top"),
            "author, date and URL %s: %r" % (where, line and line.group(0)[:200]))
         if where == "top":                              # the reading file rebuilt keeps the line at the top
-            sys.path.insert(0, app_paths.READER)
-            import from_html as fh
             ok(fh.meta_of(s, "x").get("source_at") == "top" and "Anna Berg" in fh.meta_of(s, "x").get("footer", ""), "from_html: source_at top")
+            # rebuilt (a reading file given again) with another setting: the page keeps its own source line and place
+            r = subprocess.run([sys.executable, os.path.join(K, "make_reader.py"), f, "--hedef", os.path.join(T, "rb"), "--langs", "tr",
+                                "--engine", "mock", "--fallback", "none", "--source-info", "none"], env=env, capture_output=True, text=True, timeout=300)
+            rb = [x for x in os.listdir(os.path.join(T, "rb")) if x.endswith(".html")] if os.path.isdir(os.path.join(T, "rb")) else []
+            t2 = open(os.path.join(T, "rb", rb[0]), encoding="utf-8").read() if rb else ""
+            ok('<p class="muted" id="src-top">' in t2 and "Anna Berg" in t2, "rebuild keeps the line at the top: %s" % (r.stdout[-300:] + r.stderr[-300:]))
     r = subprocess.run([sys.executable, os.path.join(K, "make_reader.py"), base + "login.html", "--hedef", os.path.join(T, "x"),
                         "--langs", "tr", "--engine", "mock", "--fallback", "none", "--events"], env=env, capture_output=True, text=True, timeout=300)
     ok("Safari, Edge or Chrome" in r.stdout, "too short: the hint says to open the page in the browser: %r" % r.stdout[-400:])

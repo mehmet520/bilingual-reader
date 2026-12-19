@@ -66,7 +66,11 @@ struct MainView: View {
       ToolbarItemGroup(placement: .primaryAction) {
         Button { showInfo.toggle() } label: { Image(systemName: "info.circle") }.accessibilityLabel(L("About this tool"))
           .help(L("Shows what this tool does and where the text goes"))
-          .popover(isPresented: $showInfo, arrowEdge: .bottom) { InfoView() }
+          .popover(isPresented: $showInfo, arrowEdge: .bottom) {
+            // opened with keyboard navigation on, the first topic got the focus ring (user's screenshot 19.12.2026 08:26):
+            // nothing is focused until Tab is pressed
+            InfoView().onAppear { DispatchQueue.main.async { NSApp.keyWindow?.makeFirstResponder(nil) } }
+          }
         SettingsLink { Image(systemName: "gearshape") }.help(L("Opens the settings (⌘,)")).accessibilityLabel(L("Settings"))
       }
     }
@@ -213,7 +217,6 @@ struct FormView: View {
       Spacer()
       Button(m.targets.isEmpty ? L("Make Source-Only Reading File") : L("Make Reading File")) { start() }
         .keyboardShortcut(.return, modifiers: .command)
-        .focusable(false)                                // with keyboard navigation on, the focus ring stayed on it; ⌘ ↩ starts it
         .buttonStyle(.borderedProminent).controlSize(.large)
         .disabled(!m.canStart)
         .help(L("Builds the reading file with these choices (⌘ ↩)"))
@@ -224,6 +227,8 @@ struct FormView: View {
   }
 
   func start() {
+    // a mouse click leaves no focus ring on the button (as Safari's buttons); Tab still reaches it and shows the ring
+    if let e = NSApp.currentEvent, [.leftMouseDown, .leftMouseUp].contains(e.type) { e.window?.makeFirstResponder(nil) }
     guard let (py, args) = m.command() else { return }
     m.remember()
     JobQueue.shared.addWindow(worker: w, label: JobPanel.label(m))   // a row in the job list and the menu-bar count
@@ -787,7 +792,8 @@ struct InfoView: View {
       L("Clipboard, typed text, web pages and YouTube go to 00 BR Files unless a folder is chosen; the name comes from the first line or the title."),
       L("If the source file's folder can't be written to, the file is saved in Downloads."),
       L("An existing file stays; the new one gets a number (name-2.html). A rebuilt reading file is saved next to the old one."),
-      L("[[Settings]] > [[General]] > [[Output]] > [[Folder (HTML, Markdown and settings)]] also saves each language's text as Markdown.")]),
+      L("[[Settings]] > [[General]] > [[Output]] > [[Folder (HTML, Markdown and settings)]] also saves each language's text as Markdown."),
+      L("[[Settings]] > [[General]] > [[Source details]]: the file name, or for YouTube and web pages the author or channel, date and address, at the beginning or the end of the page. [[None]] (the default): the page doesn't name its source, so it can be shared as it is. A rebuilt reading file keeps its own.")]),
     InfoTopic(title: L("Reading Page"), summary: L("Language tabs, side by side or one under the other, read-aloud, search."), details: [
       L("Its own help is on the page: [[⋯ More]] > [[How This Page Works]]; [[⋯ More]] > [[Keyboard Shortcuts]] (or the ? key) lists its keys.")]),
     InfoTopic(title: L("Wrong Translations"), summary: L("Flag them on the page, then retranslate them here or copy them for an AI."), details: [

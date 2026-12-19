@@ -98,9 +98,8 @@ final class Store: ObservableObject {
   @Published var componentsShown = false             // the Components sheet opens once, on the first launch
   @Published var globalHotkey = false             // ⌃⌥⇧T in every app (SelectionHotKey): menu-bar icon, login item
   @Published var checkBreaks = false              // the engines check paragraph breaks inside a sentence (boundaries.py)
-  @Published var webInfo = "none"                 // Settings > General: a web page's author, date and address: none | top | end
+  @Published var sourceInfo = "none"              // Settings > General > Source details: none | top | end (--source-info)
   var palettesSeen: [String] = []                 // the shipped palettes already offered (a later version adds its new ones once)
-  var brFolderMade = false                        // 00 BR Files was created once (on the first launch); not again if removed
 
   /// The default output folder: ~/Downloads/00 BR Files (the user, 19.12.2026)
   static let brFolderName = "00 BR Files"
@@ -181,8 +180,7 @@ final class Store: ObservableObject {
     componentsShown = g["componentsShown"] as? Bool ?? false
     globalHotkey = g["globalHotkey"] as? Bool ?? false
     checkBreaks = g["checkBreaks"] as? Bool ?? false
-    webInfo = ["top", "end"].contains(g["webInfo"] as? String ?? "") ? g["webInfo"] as! String : "none"
-    brFolderMade = g["brFolderMade"] as? Bool ?? false
+    sourceInfo = ["top", "end"].contains(g["sourceInfo"] as? String ?? "") ? g["sourceInfo"] as! String : "none"
     macVoices = g["macVoices"] as? [String: String] ?? [:]
     msVoices = g["msVoices"] as? [String: String] ?? [:]
     // a saved path counts only when it was set in Settings (not a default) and still exists
@@ -208,7 +206,7 @@ final class Store: ObservableObject {
     g.removeValue(forKey: "pageColors"); g.removeValue(forKey: "pageColorsMine")   // became palettes (loadPalettes)
     g["showMarks"] = showMarks
     g["skippedComponents"] = skippedComponents; g["componentsShown"] = componentsShown; g.removeValue(forKey: "useAsDefault"); g["globalHotkey"] = globalHotkey
-    g["checkBreaks"] = checkBreaks; g["webInfo"] = webInfo; g["palettesSeen"] = palettesSeen; g["brFolderMade"] = brFolderMade
+    g["checkBreaks"] = checkBreaks; g["sourceInfo"] = sourceInfo; g["palettesSeen"] = palettesSeen
     g["macVoices"] = macVoices; g["msVoices"] = msVoices; g.removeValue(forKey: "voices")
     g["workerPython"] = workerPython == AppPaths.python ? nil : workerPython
     g["workerScript"] = workerScript == AppPaths.script ? nil : workerScript

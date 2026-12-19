@@ -164,7 +164,7 @@ def main():
 
     # meta "source_at": "top" (the Bilingual Reader app, a web page's author, date and URL): the line goes under the title
     top = meta.get("source_at") == "top" and parts
-    line = ('<p class="muted" id="src-top">' if top else '<p class="muted">') + " · ".join(parts) + "</p>"
+    line = (('<p class="muted" id="src-top">' if top else '<p class="muted">') + " · ".join(parts) + "</p>") if parts else ""
 
     def foot_of(info):
         return ("" if top else line) + ('<script type="application/json" id="buildinfo">'

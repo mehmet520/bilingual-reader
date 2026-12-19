@@ -362,7 +362,6 @@ final class Model: ObservableObject {
       a += [ytURL, "--punctuate", punctuate && punctuationEngine != nil ? "on" : "off"]
     case .clipboard where !webURL.isEmpty, .text where !webURL.isEmpty:
       a.append(webURL)                                // web_source.py reads the page
-      a += ["--web-info", store.webInfo]              // Settings > General: author, date and address none, at the top or the end
       if let p = pageFromBrowser, p.url == webURL { a += ["--page-html", p.file] }   // as the browser showed it
     case .clipboard, .text:
       let t = kind == .text ? typed : clip
@@ -370,7 +369,7 @@ final class Model: ObservableObject {
       guard (try? t.write(to: tmp, atomically: true, encoding: .utf8)) != nil else { return nil }
       a += ["--metin", tmp.path]                      // the worker moves the temporary file to the Trash
     }
-    a += ["--layout", store.outputLayout]
+    a += ["--layout", store.outputLayout, "--source-info", store.sourceInfo]   // Settings > General: Source details
     a += ["--langs", targets.joined(separator: ","), "--engine", engine,
           "--fallback", store.fallback.filter { $0 != engine }.joined(separator: ",").isEmpty ? "none" : store.fallback.filter { $0 != engine }.joined(separator: ","),
           // a source whose language is not known yet (found by the worker) is recorded too: no chip, nothing switched off

@@ -628,9 +628,10 @@
 "Bright" = "Parlak";
 "Clear Menu" = "Menüyü Temizle";
 "To change a reading file (languages, engines, audio): on the page choose [[⋯ More]] > [[Open in Bilingual Reader]]; the browser asks once whether it may. The file opens here as the source; click [[Make Reading File]]." = "Bir okuma dosyasını değiştirmek için (diller, motorlar, ses): sayfada [[⋯ Diğer]] > [[Bilingual Reader'da Aç]]'ı seçin; tarayıcı buna bir kez izin ister. Dosya burada kaynak olarak açılır; [[Okuma Dosyası Yap]]'a tıklayın.";
-"Author, date and address of a web page" = "Web sayfasının yazarı, tarihi ve adresi";
 "At the Beginning" = "Başta";
 "At the End" = "Sonda";
-"Where a reading file made from a web page shows the page's author, date and address" = "Web sayfasından yapılan okuma dosyasında sayfanın yazarı, tarihi ve adresinin yeri";
 "Nothing was selected in %@." = "%@'da bir şey seçili değildi.";
 "Text selected in %@ can't be read: allow Bilingual Reader in System Settings > Privacy & Security > Accessibility." = "%@'da seçili metin okunamıyor: Sistem Ayarları > Gizlilik ve Güvenlik > Erişilebilirlik'te Bilingual Reader'a izin verin.";
+"Source details" = "Kaynak bilgisi";
+"Where the reading file names its source: a file's name; YouTube: channel, date and address; a web page: author, date and address. Text and the clipboard have none. None: the page doesn't name its source." = "Okuma dosyasının kaynağını nerede yazdığı: dosyada dosya adı; YouTube'da kanal, tarih ve adres; web sayfasında yazar, tarih ve adres. Metin ve panonun kaynak bilgisi yoktur. Yok: sayfa kaynağını yazmaz.";
+"[[Settings]] > [[General]] > [[Source details]]: the file name, or for YouTube and web pages the author or channel, date and address, at the beginning or the end of the page. [[None]] (the default): the page doesn't name its source, so it can be shared as it is. A rebuilt reading file keeps its own." = "[[Ayarlar]] > [[Genel]] > [[Kaynak bilgisi]]: dosya adı, YouTube ve web sayfalarında yazar ya da kanal, tarih ve adres; sayfanın başında ya da sonunda. [[Yok]] (varsayılan): sayfa kaynağını yazmaz, olduğu gibi paylaşılabilir. Yeniden kurulan okuma dosyası kendi bilgisini korur.";

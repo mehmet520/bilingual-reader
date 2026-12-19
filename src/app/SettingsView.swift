@@ -70,11 +70,11 @@ struct GeneralTab: View {
           Text("Bilingual Reader").tag("app")
           Text(L("the app for Markdown files")).tag("external")
         }.help(L("Where Edit Text… opens the text of a reading file"))
-        Picker(L("Author, date and address of a web page"), selection: Binding(get: { s.webInfo }, set: { s.webInfo = $0; s.save() })) {
+        Picker(L("Source details"), selection: Binding(get: { s.sourceInfo }, set: { s.sourceInfo = $0; s.save() })) {
           Text(L("None")).tag("none")
           Text(L("At the Beginning")).tag("top")
           Text(L("At the End")).tag("end")
-        }.help(L("Where a reading file made from a web page shows the page's author, date and address"))
+        }.help(L("Where the reading file names its source: a file's name; YouTube: channel, date and address; a web page: author, date and address. Text and the clipboard have none. None: the page doesn't name its source."))
       }
     }
     .formStyle(.grouped)

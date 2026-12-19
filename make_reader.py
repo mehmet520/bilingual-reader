@@ -859,7 +859,7 @@ def free_name(root, name):
     return "%s-%d" % (name, n)
 
 
-def make_reading_file(source, target, footer=None, translation=None, emit=lambda e: None, strict=False, old_audio=None, footer_top=False):
+def make_reading_file(source, target, footer=None, translation=None, emit=lambda e: None, strict=False, old_audio=None, source_at=None):
     """strict (rebuild of a reading file whose text was not fixed by hand): kept languages that no longer match the source
     are an error, not translated again. old_audio: the reading file being rebuilt; its recorded audio is reused where the
     sentence and the voice are unchanged (only new or changed sentences are recorded)"""
@@ -942,9 +942,14 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
         od, work = os.path.join(target, name), None
     tmp = tempfile.mkdtemp(prefix="okuma-")
     try:
-        meta = {"title": title, "name": name, "source_lang": lang, "origin": "file",
-                "footer": footer or "Source file: %s" % os.path.basename(source)}
-        if footer_top:                                  # the source line under the title (build_reader.py "source_at")
+        # Source details (Settings > General, --source-info): none (no line names the source), top (under the title,
+        # build_reader.py "source_at") or end. A file: its name; YouTube and web pages: their footer; selected text and
+        # the clipboard: nothing. source_at: a rebuilt page keeps its own placement.
+        where = source_at or (translation or {}).get("source_info") or "end"
+        note = "" if where == "none" or (footer or "").startswith(("Source: selected text", "Source: clipboard")) \
+            else (footer if footer is not None else "Source file: %s" % os.path.basename(source))
+        meta = {"title": title, "name": name, "source_lang": lang, "origin": "file", "footer": note}
+        if where == "top" and note:
             meta["source_at"] = "top"
         try:
             bd = block_langs(md, lang)
@@ -1106,7 +1111,7 @@ def rebuild(page, target, translation, emit):
         if tr.get("audio") in ("mac", "microsoft") and tr.get("audio") == st.get("audio"):
             given = {v.split("=", 1)[0] for v in tr.get("voices", [])}
             tr["voices"] = list(tr.get("voices", [])) + ["%s=%s" % (l, v) for l, v in (st.get("voices") or {}).items() if v and l not in given]
-        footer = meta.get("footer") or "Source file: %s" % os.path.basename(page)
+        footer = meta.get("footer") or ""             # the page's own source line (none: the page named no source)
         if tr.get("retranslate"):
             # flagged paragraphs (the page's Translation Issues): translated again into the chosen languages the page has;
             # the rest of the page, and the recorded audio of unchanged sentences, stay
@@ -1118,7 +1123,7 @@ def rebuild(page, target, translation, emit):
             log("retranslate", json.dumps({"keys": keys, "replaced": n}))
         r = make_reading_file(os.path.join(d, meta["source_lang"] + ".md"), target or os.path.dirname(page),
                               footer=footer, translation=tr, emit=emit, strict=True, old_audio=page,
-                              footer_top=meta.get("source_at") == "top")
+                              source_at=meta.get("source_at") or ("end" if footer else "none"))
         r["kaynak"] = page
         return r
     finally:
@@ -1214,8 +1219,8 @@ def from_youtube(url, target, translation=None, emit=lambda e: None, punctuation
 
 
 def from_web(url, target, translation=None, emit=lambda e: None, html_file=None):
-    """A web page: its main text (web_source.py, trafilatura) with title and headings. Author, date, site and URL: none,
-    at the top or at the end of the page (translation["web_info"], Settings > General; default none).
+    """A web page: its main text (web_source.py, trafilatura) with title and headings; author, date, site and URL are its
+    source details (make_reading_file: none, at the top or at the end).
     Output ~/Downloads/<title>.html (or --hedef). html_file: the page as the browser shows it (browser_page.py, the
     user's session; --page-html), else the app downloads it without a session. Too little text: an error that says what
     to do (a downloaded page: open it in the browser and press the shortcut there; the browser's page: select the text)."""
@@ -1256,12 +1261,8 @@ def from_web(url, target, translation=None, emit=lambda e: None, html_file=None)
         source = os.path.join(tmp, text_name(title) + ".md")
         with open(source, "w", encoding="utf-8") as f:
             f.write("# %s\n\n%s\n" % (title.replace("#", "").strip(), body))
-        where = (translation or {}).get("web_info") or "none"
-        if where == "none":
-            footer = "Source: web page, %s" % time.strftime("%d.%m.%Y")
-        else:
-            footer = "Web: %s" % ", ".join(x for x in (v["author"], v["date"], v["site"] if v["site"] != v["author"] else "", url) if x)
-        return make_reading_file(source, target, footer=footer, translation=translation, emit=emit, footer_top=where == "top")
+        footer = "Web: %s" % ", ".join(x for x in (v["author"], v["date"], v["site"] if v["site"] != v["author"] else "", url) if x)
+        return make_reading_file(source, target, footer=footer, translation=translation, emit=emit)
     finally:
         for y in (tmp, html_file):
             if y and os.path.exists(y):
@@ -1325,8 +1326,8 @@ def main(argv):
             cv["terms"] = True
         elif a == "--check-breaks":
             cv["check_breaks"] = True
-        elif a == "--web-info" and value in ("none", "top", "end"):   # a web page's author, date and URL (Settings > General)
-            cv["web_info"] = value; i += 2; continue
+        elif a == "--source-info" and value in ("none", "top", "end"):   # Source details (Settings > General); default end
+            cv["source_info"] = value; i += 2; continue
         elif a == "--page-html" and value is not None:       # the browser's front tab (browser_page.py) for the link given
             page_html = value; i += 2; continue
         elif a == "--retranslate" and value is not None:
@@ -1361,7 +1362,7 @@ def main(argv):
     global ENGINES
     ENGINES = cv["engines"]
     # a chosen source language counts also without translation (the window always sends it)
-    translation = cv if cv["langs"] or cv["audio"] != "none" or cv["terms"] or cv.get("source_lang") else None
+    translation = cv if cv["langs"] or cv["audio"] != "none" or cv["terms"] or cv.get("source_lang") or cv.get("source_info") else None
     os.environ["PATH"] = app_paths.env_path() + ":" + os.environ.get("PATH", "")   # the skill finds yt-dlp, node too
     os.environ["READER_UI_LANG"] = ui_lang()
     if app_paths.arabic_font():                   # the reading page embeds it instead of Amiri (reader_page.arabic_fonts)
