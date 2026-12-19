@@ -6,6 +6,9 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
   static var model: Model?
   static var pendingFinder = false              // "Open Bilingual Reader" came from Finder before the window was there
+  static var pendingRetranslate: RetranslateRequest?   // bilingual-reader://retranslate came before the window was there
+  static var pendingText: String?                // ⌃⌥⌘R in another app: its selection, before the window was there
+  static var pendingPage: BrowserPage?           // ⌃⌥⌘R in a browser with nothing selected: its front tab
   static let services = ServiceProvider()
   static var openMain: (() -> Void)?             // opens the main window again (set by the window's view)
   static var launchedAtLogin = false             // started as a login item (the ⌃⌥⇧T option): no window
@@ -50,7 +53,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   }
   func application(_ sender: NSApplication, open urls: [URL]) {
     // bilingual-reader://finished?d=…: a job run from the command line ended; its row goes to the job list
-    for u in urls where u.scheme == "bilingual-reader" { ServiceProvider.showFinished(u) }
+    // bilingual-reader://retranslate?file=…&paras=…: the page's Retranslate in Bilingual Reader; the window shows the sheet
+    for u in urls where u.scheme == "bilingual-reader" {
+      if let r = RetranslateRequest.from(u) {
+        ServiceProvider.openWindow()
+        if let m = AppDelegate.model { m.retranslate = r } else { AppDelegate.pendingRetranslate = r }
+      } else { ServiceProvider.showFinished(u) }
+    }
     guard let m = AppDelegate.model, urls.contains(where: { $0.isFileURL }) else { return }
     m.files = urls.filter { $0.isFileURL }; m.kind = .file
   }
@@ -92,6 +101,9 @@ struct ReadingFileApp: App {
           VoiceCatalog.shared.load()
           let a = CommandLine.arguments
           if AppDelegate.pendingFinder { AppDelegate.pendingFinder = false; model.takeFinderSelection() }
+          if let r = AppDelegate.pendingRetranslate { AppDelegate.pendingRetranslate = nil; model.retranslate = r }
+          if let t = AppDelegate.pendingText { AppDelegate.pendingText = nil; model.takeText(t) }
+          if let p = AppDelegate.pendingPage { AppDelegate.pendingPage = nil; model.takeBrowserPage(p) }
           let paths = a.dropFirst().filter { $0.hasPrefix("/") && FileManager.default.fileExists(atPath: $0) }
           if !paths.isEmpty { model.files = paths.map { URL(fileURLWithPath: $0) }; model.kind = .file }
         }

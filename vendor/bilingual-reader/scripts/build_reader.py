@@ -157,7 +157,7 @@ def main():
         ([html.escape(note)] if note else []) + ([f"<span>Translations:</span> <time datetime=\"{datetime.date.today():%Y-%m-%d}\">{datetime.date.today():%d.%m.%Y}</time>"] if len(langs) > 1 else [])  # one language: no translations
     # buildinfo: how the page was made (languages, engines, audio type, voices, recorded languages, terms; meta.json "settings"
     # without its report); from_html.py writes it back to meta.json, the Bilingual Reader app shows it when the page is given again
-    info = {k: v for k, v in (meta.get("settings") or {}).items() if k != "report"}
+    info = {k: v for k, v in (meta.get("settings") or {}).items() if k not in ("report", "flags")}   # a rebuilt page has no flags
     info.update(langs=langs, audio="none", audio_langs=[], voices={})
     if "terms" in info or gloss:
         info["terms"] = gloss is not None        # what the page really has: settings carried over from an older page may say otherwise

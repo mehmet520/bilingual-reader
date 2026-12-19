@@ -13,9 +13,13 @@ A reading file with German on the left and the Turkish translation on the right:
 
 ## Features
 
-- **Sources:** a file (`.md`, `.txt`, `.docx`, `.pdf`, an image), the clipboard, typed text or a YouTube link.
+- **Sources:** a file (`.md`, `.txt`, `.docx`, `.pdf`, an image), the clipboard, typed text, a YouTube link or a web page link.
 - **Text recognition on the Mac:** scanned PDFs, images and text inside PDF pictures are read with Apple Vision, including Arabic.
+- **PDF sentences kept whole:** paragraphs come from the page layout; **Join split sentences** (Settings > Translation)
+  can also ask the first engine where a paragraph ends in the middle of a sentence, without changing the text.
 - **YouTube:** the video's captions; automatic captions without punctuation can be punctuated first.
+- **Web pages:** a link to an article or blog post gives its main text, with title, headings and lists, without
+  menus, adverts and comments (trafilatura, installed from Settings > Components when first needed).
 - **50 languages** in Latin, Cyrillic, Greek and Arabic script; the source language is detected automatically.
 - **Several translation engines** in one ordered list: if the first one fails or is too slow, the next one takes over.
 - **One self-contained HTML file** that works offline in any browser: language tabs, side by side or one under the
@@ -24,6 +28,8 @@ A reading file with German on the left and the Turkish translation on the right:
   screen locked.
 - **Shortcuts and Services:** make a reading file from Finder or from selected text without opening the window.
 - **Rebuild:** give a reading file back to the app to add a language or audio, or to fix its text.
+- **Retranslate flagged paragraphs:** flag a wrong translation on the page, then **Retranslate in Bilingual Reader**
+  translates only those paragraphs again with the engine you choose (a copy saved with its flags works on another Mac).
 - **Interface** in English, German and Turkish.
 
 ## Install
@@ -70,9 +76,9 @@ The result shows **Open**, **Show in Finder** and **Share…**; nothing opens by
 
 | Key | What it does |
 |---|---|
-| ⌃⌥⌘R | opens the window; in Finder, the selected files become the source |
+| ⌃⌥⌘R | opens the window with the selection as the source: the files selected in Finder, or the text or link selected in another app; in Safari, Edge or Chrome with nothing selected, the page in the front tab |
 | ⌃⌥⇧R | makes a reading file from the files selected in Finder, without the window |
-| ⌃⌥⇧T | makes a reading file from the text selected in an app that supports Services |
+| ⌃⌥⇧T | makes a reading file from the text selected in an app that supports Services; in Safari, Edge or Chrome with nothing selected, the page in the front tab (with your login) |
 
 The two keys without the window use the choices saved with **Use these settings for the shortcuts**. Their jobs appear
 in a small job list at the top right of the screen. **Settings > Shortcuts** shows each key's state, lets you change it
@@ -97,6 +103,8 @@ General can save a folder with each language's text as Markdown instead.
 - API keys are stored only in the macOS Keychain, never in a file. Claude and Codex use their own login; no key.
 - Recorded audio with the Microsoft voice sends the text to Microsoft's speech service; the Mac voice stays on the Mac.
 - Language detection, sentence splitting and text recognition always run on the Mac.
+- With nothing selected in Safari, Edge or Chrome, the shortcuts read the page of the front tab on this Mac (macOS asks
+  once for the Automation permission); a link given to the app is downloaded by the app, without the browser's login.
 - Translated sentences are cached on the Mac; Settings > Advanced empties the cache.
 - The update check reads this repository's release feed; programs the app downloaded itself are compared with their
   latest official release once a week.

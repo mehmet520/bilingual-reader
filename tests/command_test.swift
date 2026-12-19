@@ -258,6 +258,7 @@ chipsOK = chipsOK && km.engine == "apple" && ks.chain == ["apple", "codex"]
 let chips = chipsOK ? "chips" : "no-chips \(km.engine) \(ks.engineOrder) \(ks.fallback) \(kfb())"
 ks.engineOrder = ["api:groq"] + Store.cliEngines; ks.fallback = ["api:groq", "apple"]; ks.save()
 // Reading page colours: nothing passed while they are the page's own; a changed colour and frame style go as --colors
+ks.selectPalette(Palette.originalID)   // the default is Pastel; Original keeps the page's own colours
 let pm = Model(); pm.kind = .text; pm.typed = "Ein Satz hier."; pm.targets = ["tr"]
 let noColors = !(pm.command()?.1 ?? []).contains("--colors")
 ks.pageColors.light[0] = "#123456"; ks.pageColors.style = "dashed"; ks.pageColors.text = "#112233"; ks.save()
@@ -290,7 +291,7 @@ praw["general"] = pg; try? JSONSerialization.data(withJSONObject: praw).write(to
 let mg = Store(); mg.save()
 let mgRaw = ((try? JSONSerialization.jsonObject(with: Data(contentsOf: mg.url))) as? [String: Any])?["general"] as? [String: Any] ?? [:]
 let palOK5 = mg.palettes.contains { $0.title == "My Default Colors" && $0.colors == oldMine } && mg.selectedPalette.title == "My Colors" && mg.pageColors == oldCur
-  && mgRaw["pageColors"] == nil && mgRaw["pageColorsMine"] == nil && (mgRaw["palettes"] as? [Any])?.count == 5
+  && mgRaw["pageColors"] == nil && mgRaw["pageColorsMine"] == nil && (mgRaw["palettes"] as? [Any])?.count == 6
 let levelsOK = palOK1 && palOK2 && palOK3 && palOK4 && palOK5 && marksKept
 let colors = colorsOK && levelsOK ? "colors" : "no-colors \(noColors) \(palOK1) \(palOK2) \(palOK3) \(palOK4) \(palOK5) \(pj) \(mg.allPalettes.map(\.title))"
 ks.palettes = Palette.shipped; ks.paletteID = Palette.originalID; ks.save()

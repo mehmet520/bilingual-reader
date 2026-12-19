@@ -46,7 +46,7 @@ class MissingComponent(RuntimeError):
 
 
 def component_name(c):
-    return {"pandoc": "pandoc", "poppler": "Poppler", "yt-dlp": "yt-dlp", "edge-tts": "edge-tts", "node": "Node.js",
+    return {"pandoc": "pandoc", "poppler": "Poppler", "yt-dlp": "yt-dlp", "edge-tts": "edge-tts", "trafilatura": "trafilatura", "node": "Node.js",
             "browser": _("Chrome or Edge")}[c]
 
 
@@ -1105,6 +1105,15 @@ def rebuild(page, target, translation, emit):
             given = {v.split("=", 1)[0] for v in tr.get("voices", [])}
             tr["voices"] = list(tr.get("voices", [])) + ["%s=%s" % (l, v) for l, v in (st.get("voices") or {}).items() if v and l not in given]
         footer = meta.get("footer") or "Source file: %s" % os.path.basename(page)
+        if tr.get("retranslate"):
+            # flagged paragraphs (the page's Translation Issues): translated again into the chosen languages the page has;
+            # the rest of the page, and the recorded audio of unchanged sentences, stay
+            import retranslate
+            keys = retranslate.keys_of(tr["retranslate"])
+            emit({"event": "progress", "stage": "translate", "retranslate": len(keys)})
+            n = retranslate.splice(d, keys, meta["source_lang"], tr.get("langs", []), tr.get("engines") or ENGINES or [], emit,
+                                   tr.get("claude_host"))
+            log("retranslate", json.dumps({"keys": keys, "replaced": n}))
         r = make_reading_file(os.path.join(d, meta["source_lang"] + ".md"), target or os.path.dirname(page),
                               footer=footer, translation=tr, emit=emit, strict=True, old_audio=page)
         r["kaynak"] = page
@@ -1140,6 +1149,9 @@ def selected_text(temp, target, translation=None, emit=lambda e: None, punctuati
         import youtube_source
         if youtube_source.is_youtube(text):                 # a selected or copied YouTube link
             return from_youtube(text.strip(), target, translation, emit, punctuation)
+        import web_source
+        if web_source.is_web(text):                         # a selected or copied link to a web page
+            return from_web(web_source.is_web(text), target, translation, emit)
         source = os.path.join(tmp, text_name(text) + ".txt")
         with open(source, "w", encoding="utf-8") as f:
             f.write(text)
@@ -1198,13 +1210,63 @@ def from_youtube(url, target, translation=None, emit=lambda e: None, punctuation
         subprocess.run(["/usr/bin/trash", tmp], capture_output=True)
 
 
+def from_web(url, target, translation=None, emit=lambda e: None, html_file=None):
+    """A web page: its main text (web_source.py, trafilatura) with title and headings; header line author · date · URL.
+    Output ~/Downloads/<title>.html (or --hedef). html_file: the page as the browser shows it (browser_page.py, the
+    user's session; --page-html), else the app downloads it without a session. Too little text: an error that says what
+    to do (a downloaded page: open it in the browser and press the shortcut there; the browser's page: select the text)."""
+    import web_source as W
+    emit({"event": "progress", "stage": "read"})
+    d = app_paths.module_dir("trafilatura")
+    if d is None:
+        raise MissingComponent(["trafilatura"])
+    if d and d not in sys.path:
+        sys.path.insert(0, d)
+    try:
+        if html_file:
+            with open(html_file, "rb") as f:
+                v = W.extract(f.read(), url)
+        else:
+            v = W.fetch(url)
+    except W.TooShort as e:
+        if html_file:
+            raise RuntimeError(_("the page in the browser has only %d words of main text. Select the text you want and press ⌃ ⌥ ⇧ T.") % e.args[0])
+        raise RuntimeError(_("the web page gave only %d words (a login, a paywall or a page built by JavaScript). "
+                             "Open the page in Safari, Edge or Chrome and press the shortcut again with nothing selected.") % e.args[0])
+    except (OSError, ValueError) as e:
+        raise RuntimeError(_("the web page could not be read: %s") % str(e)[-200:])
+    title = v["title"] or urllib_host(url)
+    body = v["markdown"]
+    first = re.match(r"#+\s+(.*)\n", body)
+    if first and first.group(1).strip() == title:              # the page's own heading repeats the title
+        body = body[first.end():].lstrip()
+    tmp = tempfile.mkdtemp(prefix="okuma-web-")
+    try:
+        source = os.path.join(tmp, text_name(title) + ".md")
+        with open(source, "w", encoding="utf-8") as f:
+            f.write("# %s\n\n%s\n" % (title.replace("#", "").strip(), body))
+        footer = "Web: %s" % ", ".join(x for x in (v["author"], v["date"], v["site"] if v["site"] != v["author"] else "", url) if x)
+        return make_reading_file(source, target, footer=footer, translation=translation, emit=emit)
+    finally:
+        for y in (tmp, html_file):
+            if y and os.path.exists(y):
+                subprocess.run(["/usr/bin/trash", y], capture_output=True)
+
+
+def urllib_host(url):
+    import urllib.parse
+    return urllib.parse.urlparse(url).netloc or url
+
+
 def main(argv):
     target, as_json, text_mode = fixed_target(), False, False
+    page_html = None
     files, i = [], 0
     # Translation options: --langs tr,en --engine groq --fallback apple|none --audio none|mac|microsoft
     # --audio-langs tr,de (recorded audio only for these languages)
     # --voice de=Anna (repeatable) --terms --source-lang de --claude-host HOST --events (NDJSON events, stdout)
     # --check-breaks: the engines are asked about paragraph breaks inside a sentence (boundaries.py)
+    # --retranslate a0-0:2,a0-1:5 (a reading file): only these flagged paragraphs are translated again (retranslate.py)
     # --engine api:<provider> (several in --fallback too) with --api-config '{"groq": {"url": .., "model": ..}}';
     # --colors '{"light": [12 colours], "dark": [...], "fill", "frame", "width", "style"}' (the reading page's colours: the selected palette)
     # --palettes '[{"id", "name", "light", ...}]' (the app's palettes, embedded: a browser without palettes takes them once)
@@ -1248,6 +1310,10 @@ def main(argv):
             cv["terms"] = True
         elif a == "--check-breaks":
             cv["check_breaks"] = True
+        elif a == "--page-html" and value is not None:       # the browser's front tab (browser_page.py) for the link given
+            page_html = value; i += 2; continue
+        elif a == "--retranslate" and value is not None:
+            cv["retranslate"] = value; i += 2; continue
         elif a == "--events":
             events = True
             global WINDOW
@@ -1319,13 +1385,17 @@ def main(argv):
     done, failed = [], []
     OPTIONS["layout"] = layout
     import youtube_source
+    import web_source
     for k in files:
         link = youtube_source.is_youtube(k)
-        k = k.strip() if link else os.path.abspath(k)
+        web = None if link or os.path.exists(k) else web_source.is_web(k)
+        k = k.strip() if link or web else os.path.abspath(k)
         t0 = time.time()
         try:
             if link:
                 r = from_youtube(k, target, translation, emit, punctuation)
+            elif web:
+                r = from_web(web, target, translation, emit, html_file=page_html)
             elif text_mode == "image":
                 r = clipboard_image(k, target, translation, emit); k = _("clipboard image")
             elif text_mode:

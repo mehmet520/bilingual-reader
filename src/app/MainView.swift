@@ -216,6 +216,7 @@ struct FormView: View {
     }
     .padding(16)
     .sheet(isPresented: $m.editorOpen) { TextEditorSheet(m: m) { start() } }
+    .sheet(item: $m.retranslate) { r in RetranslateSheet(request: r, s: m.store) { m.retranslate = nil } }
   }
 
   func start() {
@@ -380,7 +381,14 @@ struct SourceBox: View {
         }
       }
       if !m.ytURL.isEmpty { YouTubeBox(m: m) }
-      if m.hasInput && m.ytURL.isEmpty {
+      if let p = m.pageFromBrowser {
+        Text(LF("Page from %@: %@. Its main text becomes the reading file.", p.browser, p.title.isEmpty ? p.url : p.title))
+          .font(.caption).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
+      } else if !m.webURL.isEmpty {
+        Text(LF("Web page (%@): its main text becomes the reading file; menus and adverts are left out.", URL(string: m.webURL)?.host ?? m.webURL))
+          .font(.caption).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
+      }
+      if m.hasInput && m.ytURL.isEmpty && m.webURL.isEmpty {
         Text(LF("%d words", m.words) + (m.detected.isEmpty ? "" : " · " + langName(m.detected)))
           .font(.caption).foregroundStyle(Color.subtle)
       }
@@ -429,15 +437,19 @@ struct EngineChips: View {
   @ObservedObject var m: Model
   @ObservedObject var s: Store
   @State private var refused = false             // the last switched-on engine was clicked
+  @State private var help = false                // ⓘ next to the chips: how they work (once learnt, a fixed line is clutter)
   var body: some View {
     let order = m.chipOrder, chain = s.chain
     VStack(alignment: .leading, spacing: 4) {
-      FlowLayout(spacing: 6) {
-        ForEach(order, id: \.self) { e in chip(e, order: order, rank: chain.firstIndex(of: e).map { $0 + 1 }) }
+      HStack(alignment: .top, spacing: 6) {
+        FlowLayout(spacing: 6) {
+          ForEach(order, id: \.self) { e in chip(e, order: order, rank: chain.firstIndex(of: e).map { $0 + 1 }) }
+        }
+        Button { help.toggle() } label: { Image(systemName: "info.circle") }
+          .buttonStyle(.borderless).foregroundStyle(Color.subtle).frame(minHeight: 30)
+          .accessibilityLabel(L("About the engines"))
+          .popover(isPresented: $help, arrowEdge: .bottom) { EngineHelp() }
       }
-      // the order is not visible on chips: said in words, always (System Settings' ordered lists do the same with a footer)
-      Text(L("1 translates; the next ones take over what it can't. Click to switch on or off, drag to change the order."))
-        .font(.caption).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
       if refused { Warn(L("One engine stays on: it translates the text. Switch another one on first.")) }
     }
     .onChange(of: chain) { _, _ in refused = false }
@@ -484,6 +496,14 @@ struct EngineChips: View {
     .help((first ? L("Translates first. Click to switch it off: the next one translates.")
                  : rank != nil ? L("Takes over the sentences the engines before it can't translate. Click to switch it off.")
                                : L("Off. Click to switch it on.")) + " " + L("Drag or ⌥← ⌥→ to change the order."))
+  }
+}
+
+/// ⓘ next to the engine chips: what the numbers mean and how to change the order
+struct EngineHelp: View {
+  var body: some View {
+    Text(L("1 translates; the next ones take over what it can't. Click to switch on or off, drag to change the order."))
+      .font(.callout).fixedSize(horizontal: false, vertical: true).frame(width: 300, alignment: .leading).padding(12)
   }
 }
 
@@ -714,19 +734,105 @@ struct ResultPane: View {
   }
 }
 
+struct InfoTopic { let title: String; let summary: String; let details: [String] }
+
+/// ⓘ: how to use the app, one line per topic; a click opens the topic in place. Names of buttons, options and menus are in a
+/// small tinted box ([[Name]] in the text; the arayuz-tasarimi skill's rule for help text), not in bold: bold reads as a heading.
 struct InfoView: View {
+  var expandAll = false                          // the screenshots (tests/render_main.swift) show every topic open
+  @State private var open: Set<Int> = []
+  static var topics: [InfoTopic] { [
+    InfoTopic(title: L("Reading File"), summary: L("One HTML page: the text and its translations side by side, sentence by sentence."), details: [
+      L("Choose a source, the languages under [[Translate into]] and the engines, then click [[Make Reading File]]."),
+      L("The page works offline in any browser. Nothing opens by itself: click [[Open]], [[Show in Finder]] or [[Share…]]."),
+      L("No language under [[Translate into]]: a page with the source text only."),
+      L("The source file is never changed.")]),
+    InfoTopic(title: L("Sources"), summary: L("Files, the clipboard, typed text, YouTube and web page links."), details: [
+      L("[[File]]: PDF, Word (.docx), Markdown, text or a picture (PNG, JPEG, HEIC, TIFF, WebP). Drop it on the window or the Dock icon, or click [[Choose File…]]. Several files make one reading file each."),
+      L("Scanned pages and pictures: the text is recognized on this Mac. [[Read text in pictures]] also reads pictures inside PDFs that have text."),
+      L("[[Clipboard]]: copied text or a screenshot (⌃ ⇧ ⌘ 4). After copying something new, click [[Refresh]] in the window."),
+      L("[[Text]]: type or paste."),
+      L("YouTube link: paste it under [[Clipboard]] or [[Text]], or drag it from the browser; the video's captions are used. For automatic captions, [[Fix punctuation first]] adds punctuation."),
+      L("Web page link: paste it under [[Clipboard]] or [[Text]], or drag it from the browser; the app downloads the page itself (without your browser's login) and uses its main text, without menus and adverts. A page that shows its text only after logging in: open it in Safari, Edge or Chrome and press ⌃ ⌥ ⇧ T or ⌃ ⌥ ⌘ R there with nothing selected."),
+      L("Reading file: to add a language or audio, open the file again in the app. [[Edit Text…]] fixes its text before rebuilding; [[Export Markdown…]] saves each language's text as a separate .md file."),
+      L("A missing program (pandoc for Word, Poppler for PDF, yt-dlp for YouTube) is offered when needed; see [[Settings]] > [[Components]].")]),
+    InfoTopic(title: L("Translation"), summary: L("The switched-on engines work in order: 1 translates, the next ones take over."), details: [
+      L("Click an engine to switch it on or off; one always stays on."),
+      L("The number is the order. A sentence engine 1 can't translate, or the rest after a very slow part, goes to 2, then to 3."),
+      L("To change the order, drag an engine onto another, or Control-click it and choose [[Translate First]], [[Move Left]] or [[Move Right]]."),
+      L("The line under the engines says where the text is sent."),
+      L("Set API keys and models in [[Settings]] > [[Translation]]. A change to the engines in the window also changes them in Settings."),
+      L("[[Join split sentences]] (in [[Settings]] > [[Translation]]) asks the first engine where a paragraph of a PDF or a picture ends in the middle of a sentence.")]),
+    InfoTopic(title: L("Audio"), summary: L("The page reads aloud; recorded audio is optional."), details: [
+      L("Every reading page reads aloud with the browser's voices."),
+      L("[[Mac voice (offline)]] or [[Microsoft voice (online)]] records the audio into the file; it keeps playing with the screen locked. [[Record audio for:]] chooses the languages."),
+      L("[[Mac voice (offline)]] uses only high-quality voices installed on this Mac. [[Microsoft voice (online)]] sends the text to Microsoft; if that fails, Mac voices are used."),
+      L("Recording needs Node.js and Chrome or Edge ([[Settings]] > [[Components]]).")]),
+    InfoTopic(title: L("Shortcuts"), summary: L("Reading files from Finder or another app."), details: [
+      L("⌃ ⌥ ⌘ R opens this window with the selection as the source: the files selected in Finder, or the text or link selected in another app. In Safari, Edge or Chrome with nothing selected: the page in the front tab, as you see it (also behind a login). Then click [[Make Reading File]]."),
+      L("⌃ ⌥ ⇧ R makes a reading file at once from each file selected in Finder."),
+      L("⌃ ⌥ ⇧ T makes a reading file at once from the text selected in an app (a selected YouTube or web link: from the video or the page). In Safari, Edge or Chrome with nothing selected: from the page in the front tab. Edge and Chrome ask once for View > Developer > Allow JavaScript from Apple Events; macOS asks once for the Automation permission."),
+      L("⌃ ⌥ ⇧ R and ⌃ ⌥ ⇧ T use the choices saved with [[Use these settings for the shortcuts]]; the line under the button lists them. Their jobs appear in a list at the top right of the screen."),
+      L("The same commands are in the Services menu and in Finder's Quick Actions."),
+      L("To check or change a key, or to use ⌃ ⌥ ⇧ T in every app: [[Settings]] > [[Shortcuts]].")]),
+    InfoTopic(title: L("Output"), summary: L("Next to the source file or in Downloads; nothing is overwritten."), details: [
+      L("[[Output]] offers [[Next to the source file]], [[Downloads]] or a folder ([[Choose Folder…]])."),
+      L("Clipboard, typed text and YouTube are saved in Downloads unless a folder is chosen; the name comes from the first line or the video title."),
+      L("If the source file's folder can't be written to, the file is saved in Downloads."),
+      L("An existing file stays; the new one gets a number (name-2.html). A rebuilt reading file is saved next to the old one."),
+      L("[[Settings]] > [[General]] > [[Output]] > [[Folder (HTML, Markdown and settings)]] also saves each language's text as Markdown.")]),
+    InfoTopic(title: L("Reading Page"), summary: L("Language tabs, side by side or one under the other, read-aloud, search."), details: [
+      L("Its own help is on the page: [[⋯ More]] > [[How This Page Works]]; [[⋯ More]] > [[Keyboard Shortcuts]] (or the ? key) lists its keys.")]),
+    InfoTopic(title: L("Wrong Translations"), summary: L("Flag them on the page, then retranslate them here or copy them for an AI."), details: [
+      L("On the page, select a paragraph (or read up to it) and press F, or choose [[⋯ More]] > [[Translation Issues]] > [[Flag Translation]]. A ⚑ appears at the start of the paragraph."),
+      L("[[Retranslate in Bilingual Reader]] (in [[Translation Issues]]) opens this app with the flagged paragraphs; the browser asks once whether it may. Choose an engine and click [[Retranslate]]: only those paragraphs are translated again, a new file is saved next to the old one and the flags clear."),
+      L("On a computer without the app: [[Save Copy with Flags…]] saves a copy with the flags inside. Open that copy in Bilingual Reader on a Mac that has it; the same window opens."),
+      L("[[Copy Flagged]] copies every flagged paragraph in all languages; paste it into an AI chat to have it fixed.")])
+  ] }
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      Text(L("Make Reading File")).font(.headline)
-      Text(L("Turns a file, the clipboard or typed text into a reading file: the text and its translations side by side, sentence by sentence, optionally with recorded audio."))
-      Text(L("A reading file given again (drop, Choose File, ⌃ ⌥ ⇧ R) is rebuilt: add a language or audio, or fix its text with Edit Text…"))
-      Text(L("Steps")).font(.subheadline.weight(.semibold))
-      Text(L("1. The text is read and split into sentences.\n2. Each sentence is translated; bad answers are asked again, then the fallback engine (Apple) is used.\n3. The structure is checked and the HTML page is built (with audio if chosen)."))
-      Text(L("Where the text goes")).font(.subheadline.weight(.semibold))
-      Text(L("API: the provider chosen in Settings (Groq, OpenAI, OpenRouter, Mistral, Gemini; Ollama and LM Studio stay on this computer). Claude: Anthropic. Codex: OpenAI. Apple: stays on this Mac. Microsoft voice: Microsoft's speech service."))
+    ScrollView {
+      VStack(alignment: .leading, spacing: 8) {
+        ForEach(Array(InfoView.topics.enumerated()), id: \.offset) { i, t in
+          DisclosureGroup(isExpanded: Binding(get: { expandAll || open.contains(i) },
+                                              set: { if $0 { open.insert(i) } else { open.remove(i) } })) {
+            VStack(alignment: .leading, spacing: 5) {
+              ForEach(t.details, id: \.self) { UIName.text($0).fixedSize(horizontal: false, vertical: true) }
+            }
+            .font(.callout).padding(.top, 4).padding(.leading, 2).frame(maxWidth: .infinity, alignment: .leading)
+          } label: {
+            (Text(t.title).fontWeight(.semibold) + Text("  ") + Text(t.summary).foregroundColor(Color.subtle))
+              .font(.callout).fixedSize(horizontal: false, vertical: true)
+              .contentShape(Rectangle()).onTapGesture { if open.contains(i) { open.remove(i) } else { open.insert(i) } }
+          }
+        }
+      }
+      .padding(16)
     }
-    .frame(width: 380).padding(16)
+    .frame(width: 460).frame(maxHeight: expandAll ? .infinity : 560)
   }
+}
+
+/// [[Name]] in a help text: the name of a button, option or menu in a small tinted box (light fill, the text colour)
+enum UIName {
+  static func text(_ s: String) -> Text {
+    var out = AttributedString(), rest = Substring(s)
+    while let a = rest.range(of: "[["), let b = rest.range(of: "]]", range: a.upperBound..<rest.endIndex) {
+      out += AttributedString(String(rest[..<a.lowerBound]))
+      // no-break spaces: a name is never split over two lines
+      let name = rest[a.upperBound..<b.lowerBound].replacingOccurrences(of: " ", with: "\u{00A0}")
+      var box = AttributedString("\u{202F}" + name + "\u{202F}")   // narrow no-break spaces: the padding stays with the name
+      box.backgroundColor = Color.uiName; box.foregroundColor = Color.primary
+      out += box; rest = rest[b.upperBound...]
+    }
+    out += AttributedString(String(rest))
+    return Text(out)
+  }
+}
+
+extension Color {
+  /// The box of a UI name in help text: the accent tint, light in both appearances
+  static let uiName = Color(nsColor: NSColor(name: nil) { a in
+    a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor.systemBlue.withAlphaComponent(0.32) : NSColor.systemBlue.withAlphaComponent(0.13) })
 }
 
 extension View {

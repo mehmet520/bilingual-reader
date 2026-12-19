@@ -77,6 +77,7 @@ struct Palette: Codable, Equatable, Identifiable {
   var name: String?               // nil: a palette shipped with the app, named in the interface language
   var colors: PageColors
   static let originalID = "original"
+  static let defaultID = "pastel"                 // new files and a fresh install use Pastel; Original stays, locked (user 19.12.2026)
   static let original = Palette(id: originalID, name: nil, colors: PageColors())
   var locked: Bool { id == Palette.originalID }
   var title: String {
@@ -86,16 +87,19 @@ struct Palette: Codable, Equatable, Identifiable {
     case "pastel": return L("Pastel")
     case "highContrast": return L("High Contrast")
     case "warm": return L("Warm")
+    case "bright": return L("Bright")   // the colours of the user's Notability PDF (Hacet Duası, 19.12.2026), light and dark
     default: return id
     }
   }
   /// The palettes shipped with the app, in the reading page's format. Each reaches text 7:1 on every colour and the frame
   /// 4.5:1 on every colour and the page in every theme (scripts/palette_contrast.py; test_all checks it).
+  // "bright": the colours of the user's Notability PDF, light and dark mode as Notability shows them (measured 19.12.2026)
   static let shippedJSON = """
     [
     {"id": "pastel", "light": ["#b0f4ee", "#f8e4d1", "#bbf5c9", "#fbe1e1", "#d1ebf8", "#f6e6c0", "#c7f4b0", "#fbe1eb", "#dce8fa", "#f9e4d7", "#dbf099", "#fadefa"], "dark": ["#283c3b", "#42372c", "#293d2e", "#4a3232", "#2c3a42", "#3e3729", "#2f3c28", "#4a323c", "#2f3947", "#44352d", "#363b27", "#483048"], "fill": "auto", "frame": "auto", "width": 2, "style": "solid", "text": "auto", "anim": true},
     {"id": "highContrast", "light": ["#9be8f7", "#fdd4ac", "#b9e8b9", "#fdd0d8", "#d2dafd", "#f3db67", "#b6e7ce", "#f8cef8", "#bce0fa", "#fcd3c8", "#cde4a0", "#e5d5fa"], "dark": ["#0e3e47", "#542f0b", "#1c411c", "#711222", "#172c90", "#41380c", "#1b402d", "#611861", "#113b5a", "#662211", "#303d18", "#491d85"], "fill": "auto", "frame": "auto", "width": 3, "style": "solid", "text": "auto", "anim": true},
-    {"id": "warm", "light": ["#eadac9", "#f3d5d8", "#fbd5ba", "#eddc9a", "#efd9ce", "#f7da96", "#f8d5d1", "#efdabd", "#f3d6d1", "#e6deaa", "#fbd5c8", "#f7d3dc"], "dark": ["#443629", "#542d31", "#4f321e", "#40381b", "#48342b", "#43371a", "#592b26", "#433624", "#522f28", "#3d3921", "#552e20", "#582b36"], "fill": "auto", "frame": "auto", "width": 2, "style": "solid", "text": "auto", "anim": true}
+    {"id": "warm", "light": ["#eadac9", "#f3d5d8", "#fbd5ba", "#eddc9a", "#efd9ce", "#f7da96", "#f8d5d1", "#efdabd", "#f3d6d1", "#e6deaa", "#fbd5c8", "#f7d3dc"], "dark": ["#443629", "#542d31", "#4f321e", "#40381b", "#48342b", "#43371a", "#592b26", "#433624", "#522f28", "#3d3921", "#552e20", "#582b36"], "fill": "auto", "frame": "auto", "width": 2, "style": "solid", "text": "auto", "anim": true},
+    {"id": "bright", "light": ["#d6eaff", "#ffe0cc", "#dff7e3", "#fff6cc", "#e6dbff", "#ffdbe5", "#d7f1f3", "#ffeacc", "#e6ffd6", "#ffd6d6", "#d6fff5", "#fff0d6"], "dark": ["#021329", "#331402", "#09210c", "#332a03", "#0c0224", "#24020b", "#0c2628", "#331e03", "#0f2a03", "#290301", "#01291f", "#281a03"], "fill": "auto", "frame": "auto", "width": 2, "style": "solid", "text": "auto", "anim": true}
     ]
     """
   static let shipped: [Palette] = {

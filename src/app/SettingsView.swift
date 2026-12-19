@@ -224,9 +224,9 @@ struct TranslationTab: View {
           .font(.callout).foregroundStyle(Color.subtle)
       }
       Section {
-        Toggle(L("Check paragraph breaks inside sentences"), isOn: Binding(get: { s.checkBreaks }, set: { s.checkBreaks = $0; s.save() }))
+        Toggle(L("Join split sentences"), isOn: Binding(get: { s.checkBreaks }, set: { s.checkBreaks = $0; s.save() }))
       } footer: {
-        Text(L("A PDF or a picture can break a sentence where its line ended. Most breaks are fixed by the layout; with this on, the engines above are asked about the remaining ones before translating (one short request). They only decide which breaks to join; the text itself does not change."))
+        Text(L("Asks the first engine where a paragraph ends in the middle of a sentence; the text itself is not changed."))
           .font(.callout).foregroundStyle(Color.subtle)
       }
       APIProviderSection(s: s)

@@ -63,7 +63,7 @@ if [ $SYNC = 1 ]; then
   printf '%s\n' "agent-skills $(git -C "$SK" rev-parse --short HEAD 2>/dev/null || echo unknown) $([ -z "$st" ] && echo committed || echo "with changes")" \
     "${P[@]}" > "$V/SOURCES.txt"
 fi
-cp "$K"/{make_reader,app_paths,components,translate_doc,translate_engines,punctuate,boundaries,youtube_source,voice_catalog}.py \
+cp "$K"/{make_reader,app_paths,components,translate_doc,translate_engines,punctuate,boundaries,retranslate,web_source,browser_page,youtube_source,voice_catalog}.py \
   "$K/messages.json" "$K/api_presets.json" "$K/downloads.json" "$S/"
 [ "$K/bin/apple-text" -nt "$K/apple_text.swift" ] || /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK" -o "$K/bin/apple-text" "$K/apple_text.swift"
 [ "$K/bin/ocr" -nt "$V/icerik-cikarma/ocr.swift" ] || /usr/bin/swiftc -O -parse-as-library -target arm64-apple-macos26.0 -sdk "$SDK" -o "$K/bin/ocr" "$V/icerik-cikarma/ocr.swift"
@@ -91,7 +91,7 @@ cat > "$T/Contents/Info.plist" <<PL
   <key>SUPublicEDKey</key><string>$EDKEY</string>
   <key>SUEnableAutomaticChecks</key><true/>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSAppleEventsUsageDescription</key><string>Gets the files selected in Finder when you press Control Option Command R, to make bilingual reading pages from them.</string>
+  <key>NSAppleEventsUsageDescription</key><string>Gets the files selected in Finder, or the page in the front tab of Safari, Edge or Chrome, when you press a Bilingual Reader shortcut, to make bilingual reading pages from them. Only the front tab is read; nothing is changed.</string>
   <key>CFBundleURLTypes</key><array><dict>
     <key>CFBundleURLName</key><string>io.github.mehmet520.bilingual-reader.finished</string>
     <key>CFBundleURLSchemes</key><array><string>bilingual-reader</string></array>

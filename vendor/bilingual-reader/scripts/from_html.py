@@ -101,6 +101,8 @@ def meta_of(text, stem):
     m = re.search(r'<script type="application/json" id="buildinfo">(.*?)</script>', text, re.S)
     try:
         meta["settings"] = json.loads(m.group(1)) if m else None
+        if meta["settings"]:
+            meta["settings"].pop("flags", None)          # a copy's flags (Save Copy with Flags…) are not part of the rebuilt page
     except ValueError:
         meta["settings"] = None
     if not meta["settings"]:

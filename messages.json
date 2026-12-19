@@ -1,10 +1,10 @@
 {
  "%s is a folder; choose a file in it, or a reading file (.html)": {
-  "de": "%s ist ein Ordner; wähle eine Datei darin oder eine Lesedatei (.html)",
+  "de": "%s ist ein Ordner; wählen Sie eine Datei darin oder eine Lesedatei (.html)",
   "tr": "%s bir klasör; içindeki bir dosyayı ya da bir okuma dosyasını (.html) seçin"
  },
  "file not found: it was moved or deleted; choose it again": {
-  "de": "Datei nicht gefunden: sie wurde verschoben oder gelöscht; wähle sie erneut",
+  "de": "Datei nicht gefunden: Sie wurde verschoben oder gelöscht; wählen Sie sie erneut",
   "tr": "dosya bulunamadı: taşınmış ya da silinmiş; yeniden seçin"
  },
  "The source text changed; translated again: %s": {
@@ -186,5 +186,17 @@
  "the reading file's languages do not match each other (%s); nothing was translated again": {
   "de": "die Sprachen der Lesedatei passen nicht zueinander (%s); nichts wurde neu übersetzt",
   "tr": "okuma dosyasının dilleri birbirine uymuyor (%s); hiçbir şey yeniden çevrilmedi"
+ },
+ "the web page could not be read: %s": {
+  "de": "Die Webseite konnte nicht gelesen werden: %s",
+  "tr": "Web sayfası okunamadı: %s"
+ },
+ "the web page gave only %d words (a login, a paywall or a page built by JavaScript). Open the page in Safari, Edge or Chrome and press the shortcut again with nothing selected.": {
+  "de": "Die Webseite lieferte nur %d Wörter (Anmeldung, Bezahlschranke oder eine mit JavaScript gebaute Seite). Öffnen Sie die Seite in Safari, Edge oder Chrome und drücken Sie den Kurzbefehl dort erneut, ohne etwas auszuwählen.",
+  "tr": "Web sayfası yalnız %d kelime verdi (giriş, ödeme duvarı ya da JavaScript ile kurulan bir sayfa). Sayfayı Safari, Edge ya da Chrome'da açın ve hiçbir şey seçmeden kısayola orada yeniden basın."
+ },
+ "the page in the browser has only %d words of main text. Select the text you want and press ⌃ ⌥ ⇧ T.": {
+  "de": "Die Seite im Browser hat nur %d Wörter Haupttext. Wählen Sie den gewünschten Text aus und drücken Sie ⌃ ⌥ ⇧ T.",
+  "tr": "Tarayıcıdaki sayfanın ana metni yalnız %d kelime. İstediğiniz metni seçip ⌃ ⌥ ⇧ T'ye basın."
  }
 }

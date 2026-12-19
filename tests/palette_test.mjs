@@ -38,8 +38,9 @@ await cdp('Page.enable')
 const open = async (f) => { await cdp('Page.navigate', { url: 'file://' + f }); await sleep(1500); await js(`window.confirm=()=>true;1`) }
 async function shot(name) { if (!SHOTS) return; mkdirSync(SHOTS, { recursive: true }); writeFileSync(join(SHOTS, name + '.png'), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
 // a real mouse click (or a tap) at the middle of an element
+// centred: at 'nearest' a row could stop under the panel's sticky tab bar (phone size, six palettes) and the tap hit the tab
 async function click(sel) {
-  const r = await js(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e)return null;e.scrollIntoView({block:'nearest'});const b=e.getBoundingClientRect();return [b.x+b.width/2,b.y+b.height/2]})()`)
+  const r = await js(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e)return null;e.scrollIntoView({block:'center'});const b=e.getBoundingClientRect();return [b.x+b.width/2,b.y+b.height/2]})()`)
   if (!r) return false
   if (TOUCH) { for (const t of ['touchStart', 'touchEnd']) await cdp('Input.dispatchTouchEvent', { type: t, touchPoints: t === 'touchEnd' ? [] : [{ x: r[0], y: r[1] }] }) }
   else for (const t of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type: t, x: r[0], y: r[1], button: 'left', clickCount: 1 })
@@ -120,7 +121,7 @@ out.migrate = await js(`palAll().some(p=>p.name==='My Default Colors'&&p.light[0
 // 4 Reset All Settings: the palettes stay, the choices go (this file: Original again)
 const n4 = await js(`PALS.length`)
 await js(`byId('resetall').click();1`); await sleep(300)
-out.reset = await js(`PALS.length===${n4}&&JSON.parse(localStorage.getItem('palettes')).length===${n4}&&localStorage.getItem('lastPalette')===null&&localStorage.getItem(FK('palette'))===null&&palSel()==='original'`)
+out.reset = await js(`PALS.length===${n4}&&JSON.parse(localStorage.getItem('palettes')).length===${n4}&&localStorage.getItem('lastPalette')===null&&localStorage.getItem(FK('palette'))===null&&palSel()===(palById('pastel')?'pastel':'original')`)   // the default: Pastel when the app embedded it
 
 // 5 another tab of this browser changes the palettes: this one follows (storage event)
 const t2 = (await cdp('Target.createTarget', { url: 'file://' + APP })).result?.targetId

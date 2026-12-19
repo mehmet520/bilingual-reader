@@ -23,6 +23,7 @@ USER_DOWNLOADED = [
     ("Node.js", "MIT and the licenses of its dependencies", "https://github.com/nodejs/node/blob/main/LICENSE"),
     ("yt-dlp", "Unlicense", "https://github.com/yt-dlp/yt-dlp/blob/master/LICENSE"),
     ("edge-tts", "LGPL-3.0", "https://github.com/rany2/edge-tts/blob/master/LICENSE"),
+    ("trafilatura", "Apache-2.0", "https://github.com/adbar/trafilatura/blob/master/LICENSE"),
     ("Shaikh Hamdullah Mushaf (font)", "Copyright (c) 2011 Muhammet Abay, all rights reserved; published for free download by "
      "Diyanet İşleri Başkanlığı", "https://kuran.diyanet.gov.tr/yayinlarimiz"),
 ]

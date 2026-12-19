@@ -233,6 +233,13 @@ for dark in [false, true] { shot(JobPanelView(q: rq, close: {}), "16-panel-list"
 let pq = JobQueue(); pq.launch = { _ in }
 _ = pq.add(label: "Eine neue Sprache lernen. Wer eine …", command: { nil }); pq.pump(); _ = pq.add(label: "Stop test from TextEdit. A short …", command: { nil })
 for dark in [false, true] { shot(JobPanelView(q: pq, close: {}), "17-panel-two-presses", dark: dark, size: NSSize(width: 400, height: 190)) }
+// ⓘ with every topic open; the engines' ⓘ; the sheet for flagged paragraphs (Retranslate in Bilingual Reader)
+for dark in [false, true] { shot(InfoView(expandAll: true), "18-info-open", dark: dark, size: NSSize(width: 460, height: 2000)) }
+for dark in [false, true] { shot(EngineHelp(), "18b-engine-help", dark: dark, size: NSSize(width: 324, height: 90)) }
+let fpJSON = #"{"source": "tr", "langs": ["tr", "de"], "engines": ["groq", "apple"], "paragraphs": [{"key": "a0-0:2", "texts": {"tr": "Hüzünümü ve kederimi başkasına değil, yalnızca Sana şikâyet ediyorum, Rabbim!", "de": "Meinen Kummer und mein Leid klage ich nicht anderen, sondern nur Dir, mein Herr!"}}, {"key": "a0-0:5", "texts": {"tr": "Yegâne ilah Sensin; Senden başka hakiki ma’bud yoktur.", "de": "Du bist der einzige Gott; außer Dir gibt es keinen wahren Angebeteten."}}]}"#
+let fp = try! JSONDecoder().decode(FlaggedParagraphs.self, from: Data(fpJSON.utf8))
+let rr = RetranslateRequest(page: URL(fileURLWithPath: "/Users/me/Downloads/hacet-duasi.html"), keys: ["a0-0:2", "a0-0:5"])
+for dark in [false, true] { shot(RetranslateSheet(request: rr, s: Store.shared, done: {}, preview: fp), "19-retranslate-sheet", dark: dark, size: NSSize(width: 520, height: 600)) }
 // ⌃⌥⌘R from Finder while macOS kept the window behind: the line about the window, with Open
 let nq = JobQueue(); nq.addNotice(LF("%d files ready in the window", 2))
 for dark in [false, true] { shot(JobPanelView(q: nq, close: {}), "17b-panel-window-notice", dark: dark, size: NSSize(width: 400, height: 110)) }
@@ -291,6 +298,10 @@ cs.selectPalette(Palette.originalID); cs.pageColors.light = Array(PageColors.def
 cs.pageColors.fill = "#7cc4ff59"; cs.pageColors.frame = "#1d6fd1"; cs.pageColors.width = 3; cs.pageColors.style = "dashed"
 for dark in [false, true] { shot(SettingsView.content("readingPage"), "30-reading-page-changed", dark: dark, size: NSSize(width: 680, height: SettingsWindowSizer.contentHeight("readingPage", width: 680))) }
 cs.palettes = keepPal; cs.selectPalette(Palette.originalID)
+// the Bright palette shipped with the app (the light colours of the user's PDF), selected
+cs.selectPalette("bright")
+for dark in [false, true] { shot(SettingsView.content("readingPage"), "30b-reading-page-bright", dark: dark, size: NSSize(width: 680, height: SettingsWindowSizer.contentHeight("readingPage", width: 680))) }
+cs.selectPalette(Palette.originalID)
 UserDefaults.standard.set("general", forKey: "settingsTab")
 print("ok \(outDir)")
 exit(0)

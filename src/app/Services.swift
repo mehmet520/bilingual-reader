@@ -2,10 +2,11 @@
 // interface language from ServicesMenu.strings). They replace the Automator workflows of the first version.
 //   Make Bilingual Reading File                 files from Finder, no window, the saved defaults   ⌃⌥⇧R
 //   Make Bilingual Reading File from Selection  selected text in any app, no window, the defaults  ⌃⌥⇧T
-//   Open Bilingual Reader                       no input, any app: the window; Finder's selection    ⌃⌥⌘R
+//   Open Bilingual Reader                       the window; Finder files or another app selection    ⌃⌥⌘R
 // Services in Info.plist can only carry Command (and Shift) keys, so the app writes its default keys into the user's
 // Services settings (defaults domain pbs, NSServicesStatus) once; a key the user changed in System Settings stays.
 import AppKit
+import ApplicationServices
 import os
 
 final class ServiceProvider: NSObject {
@@ -43,9 +44,26 @@ final class ServiceProvider: NSObject {
     let from = front == nil || front == Bundle.main.bundleIdentifier ? ServiceProvider.previousApp : front
     ServiceProvider.log.notice("Open Bilingual Reader: front=\(front ?? "-", privacy: .public) from=\(from ?? "-", privacy: .public)")
     JobPanel.pressedAt = Date()
+    // Another app: its selected text (or link) becomes the source, read before this app comes forward (the same way as
+    // ⌃⌥⇧T: the focused text field, else ⌘C; needs the Accessibility permission, without it the window opens empty)
+    var selected: String?
+    if let f = from, f != "com.apple.finder", f != Bundle.main.bundleIdentifier, AXIsProcessTrusted() {
+      selected = (SelectionHotKey.axSelection() ?? SelectionHotKey.copySelection())?.trimmingCharacters(in: .whitespacesAndNewlines)
+      if selected?.isEmpty == true { selected = nil }
+      ServiceProvider.log.notice("Open Bilingual Reader: \(selected?.count ?? 0, privacy: .public) characters selected")
+    }
+    // A browser with nothing selected: its front tab, with the user's session (browser_page.py)
+    var page: BrowserPage?, failure: BrowserError?
+    if selected == nil, let f = from, BrowserPage.isBrowser(f) {
+      switch BrowserPage.read(f) { case .success(let p): page = p; case .failure(let e): failure = e }
+      ServiceProvider.log.notice("Open Bilingual Reader: front tab \(page != nil ? "read" : (failure?.code ?? "-"), privacy: .public)")
+    }
     ServiceProvider.openWindow()
+    if let p = page { if let m = AppDelegate.model { m.takeBrowserPage(p) } else { AppDelegate.pendingPage = p } }
+    if let e = failure, let f = from { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { BrowserPage.explain(e, bundle: f) } }
     // Finder's selection becomes the source (macOS asks once for Automation permission); the window may not be there yet
     if from == "com.apple.finder" { if let m = AppDelegate.model { m.takeFinderSelection() } else { AppDelegate.pendingFinder = true } }
+    if let t = selected { if let m = AppDelegate.model { m.takeText(t) } else { AppDelegate.pendingText = t } }
     // macOS may refuse to bring the window forward (measured: 4 of 5 presses from Finder): the Dock icon bounces once and
     // the job list says what is waiting in the window, with Open
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {

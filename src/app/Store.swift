@@ -91,7 +91,7 @@ final class Store: ObservableObject {
   @Published var hotkeyKey = "^~$t"                  // the key of "selected text in every app" (Carbon hotkey), Change…
   @Published var editIn = "app"                      // Edit Text…: "app" (the editor in Bilingual Reader) or "external" (.md app)
   @Published var palettes: [Palette] = []           // Settings > Reading Page: the colour palettes besides Original, in list order
-  @Published var paletteID = Palette.originalID      // the selected palette: its colours go into new reading pages
+  @Published var paletteID = Palette.defaultID       // the selected palette: its colours go into new reading pages
   @Published var showMarks = true                   // Settings > General: marks besides colours (✓ on chosen chips)
   @Published var recentFiles: [RecentFile] = []      // the last reading files made (the main window lists them)
   @Published var skippedComponents: [String] = []   // shown as "Skipped"; still asked again when a job needs one
@@ -279,10 +279,10 @@ final class Store: ObservableObject {
       if let cur = dec(g["pageColors"]), cur != PageColors() {
         if let m = palettes.first(where: { $0.colors == cur }) { paletteID = m.id }
         else { let p = Palette(id: UUID().uuidString, name: uniqueName(L("My Colors")), colors: cur); palettes.append(p); paletteID = p.id }
-      } else if mineID == nil { paletteID = Palette.originalID }
+      } else if mineID == nil { paletteID = Palette.defaultID }
     }
     if let id = g["palette"] as? String, allPalettes.contains(where: { $0.id == id }) { paletteID = id }
-    if !allPalettes.contains(where: { $0.id == paletteID }) { paletteID = Palette.originalID }
+    if !allPalettes.contains(where: { $0.id == paletteID }) { paletteID = allPalettes.contains(where: { $0.id == Palette.defaultID }) ? Palette.defaultID : Palette.originalID }
   }
 
   /// A finished job's reading files go to the top of the recent list (10 at most, each file once)

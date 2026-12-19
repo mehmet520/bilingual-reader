@@ -32,9 +32,9 @@ LOG = (os.path.join(HOME, "Library", "Logs", APP_ID, "gunluk.tsv") if BUNDLED
 # OKUMA_TOOLS: another tools folder (tests); OKUMA_HIDE_TOOLS=pandoc,poppler,...: act as if these were not installed
 # outside the tools folder (Homebrew, PATH, an agent's copy); a copy the app downloaded into the tools folder is still found
 TOOLS = os.environ.get("OKUMA_TOOLS") or os.path.join(HOME, "Library", "Application Support", APP_ID, "tools")
-PYLIB = os.path.join(TOOLS, "python")                  # pip --target for yt-dlp and edge-tts
+PYLIB = os.path.join(TOOLS, "python")                  # pip --target for yt-dlp, edge-tts and trafilatura
 HIDDEN = {x.strip() for x in os.environ.get("OKUMA_HIDE_TOOLS", "").split(",") if x.strip()}
-COMPONENTS = ("pandoc", "poppler", "yt-dlp", "edge-tts", "node", "browser", "claude", "codex", "arabic-font")
+COMPONENTS = ("pandoc", "poppler", "yt-dlp", "edge-tts", "trafilatura", "node", "browser", "claude", "codex", "arabic-font")
 # The user's Arabic font (Shaikh Hamdullah Mushaf): downloaded or added in Components; the app carries only Amiri
 FONTS = os.environ.get("OKUMA_FONTS") or os.path.join(HOME, "Library", "Application Support", APP_ID, "fonts")
 FONT_EXTS = (".ttf", ".otf", ".woff2")
@@ -149,7 +149,7 @@ def module_dir(module):
     a half-removed package would break the job."""
     if os.path.isdir(os.path.join(PYLIB, module)):
         return PYLIB
-    if {"yt_dlp": "yt-dlp", "edge_tts": "edge-tts"}[module] in HIDDEN:
+    if {"yt_dlp": "yt-dlp", "edge_tts": "edge-tts", "trafilatura": "trafilatura"}[module] in HIDDEN:
         return None
     skill = os.path.join(HOME, "Library", "Caches", "bilingual-reader", "pylib")
     if module == "edge_tts" and os.path.isdir(os.path.join(skill, module)):
@@ -167,6 +167,9 @@ def path_of(component):
             return p
         d = module_dir("yt_dlp")
         return None if d is None else (os.path.join(d, "yt_dlp") if d else sys.executable)
+    if component == "trafilatura":                     # web pages as a source (web_source.py)
+        d = module_dir("trafilatura")
+        return None if d is None else (os.path.join(d, "trafilatura") if d else sys.executable)
     if component == "edge-tts":
         d = module_dir("edge_tts")
         return None if d is None else (os.path.join(d, "edge_tts") if d else sys.executable)

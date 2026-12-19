@@ -39,6 +39,8 @@ final class Model: ObservableObject {
   }
   @Published var editFolder: URL?                    // Edit Text…: the reading file's text as Markdown, fixed by hand
   @Published var editOf: URL?                        // the reading file that text came from
+  @Published var retranslate: RetranslateRequest?   // the sheet for flagged paragraphs (Retranslate.swift)
+  var retranslateKeys: String?                      // a retranslate job: only these flagged paragraphs (--retranslate)
   @Published var editorOpen = false                  // the text editor sheet (Settings: Edit text in Bilingual Reader)
   @Published var typed = "" { didSet { if kind == .text { analyse() } } }
   @Published var clip = ""
@@ -56,6 +58,8 @@ final class Model: ObservableObject {
   @Published var appleReady: [String: Bool] = [:]   // target -> pack installed (for the current source)
   @Published var apiReady = false             // the API engine's provider has its key, URL and model
   @Published var ytURL = ""                    // YouTube link in the clipboard or the text box
+  @Published var webURL = ""                   // a link to a web page (not YouTube): its main text is the source (web_source.py)
+  @Published var browserPage: BrowserPage?     // the browser's front tab (⌃⌥⌘R / ⌃⌥⇧T with nothing selected)
   @Published var yt: YTInfo?
   @Published var ytLoading = false
   @Published var ytError = ""
@@ -103,12 +107,12 @@ final class Model: ObservableObject {
     case .file: return !files.isEmpty
     case .clipboard, .text:
       if !ytURL.isEmpty { return yt.map { $0.supported && $0.captions != "none" } ?? false }
-      return words > 0
+      return words > 0 || !webURL.isEmpty
     }
   }
   /// A file whose language the preview could not find (a scanned PDF without a text layer) can start too: the worker
   /// reads it with OCR and detects the language itself
-  var canStart: Bool { hasInput && (!source.isEmpty || kind == .file) && startBlocker == nil }
+  var canStart: Bool { hasInput && (!source.isEmpty || kind == .file || !webURL.isEmpty) && startBlocker == nil }
   var hasPDF: Bool { kind == .file && files.contains { $0.pathExtension.lowercased() == "pdf" } }
   var hasSourceFolder: Bool { kind == .file && !files.isEmpty }
 
@@ -178,7 +182,11 @@ final class Model: ObservableObject {
   func analyse() {
     page = kind == .file && files.count == 1 ? PageInfo.read(files[0]) : nil
     if let rf = page {                                // the page's own languages: source and the translations it has
-      if pageApplied != files[0] { applyPage(rf) }
+      if pageApplied != files[0] {
+        applyPage(rf)
+        // a copy saved with its flags (the page's Save Copy with Flags…): the window offers to retranslate them
+        if !rf.flags.isEmpty && AppDelegate.model === self { retranslate = RetranslateRequest(page: files[0], keys: rf.flags) }
+      }
       detected = rf.source; sample = LF("Reading file in %@", rf.langs.map { $0.uppercased() }.joined(separator: " · "))
       // the words of one language (the page holds every language): the time estimate and the word count
       let page = (try? String(contentsOf: files[0], encoding: .utf8)) ?? ""
@@ -202,6 +210,10 @@ final class Model: ObservableObject {
     let best = r.languageHypotheses(withMaximum: 1).first
     detected = (best?.value ?? 0) >= 0.5 ? (best?.key.rawValue ?? "") : ""
     checkYouTube(kind == .file ? "" : t)
+    // one link to a web page: the worker reads the page; its language is found from the page's text, not from the link
+    let link = t.trimmingCharacters(in: .whitespacesAndNewlines)
+    webURL = kind != .file && ytURL.isEmpty && link.count < 2000 && link.range(of: #"^https?://[^\s<>"]+$"#, options: [.regularExpression, .caseInsensitive]) != nil ? link : ""
+    if !webURL.isEmpty { words = 0; detected = "" }
     if !ytURL.isEmpty {                                // the video decides, not the text of the link
       words = yt.map { max(1, ($0.seconds ?? 0) * 13 / 6) } ?? 0
       detected = yt.map { $0.supported ? $0.lang : "" } ?? ""
@@ -346,6 +358,9 @@ final class Model: ObservableObject {
       a += ["--pano-resim", tmp.path]
     case .clipboard where !ytURL.isEmpty, .text where !ytURL.isEmpty:
       a += [ytURL, "--punctuate", punctuate && punctuationEngine != nil ? "on" : "off"]
+    case .clipboard where !webURL.isEmpty, .text where !webURL.isEmpty:
+      a.append(webURL)                                // web_source.py reads the page
+      if let p = pageFromBrowser, p.url == webURL { a += ["--page-html", p.file] }   // as the browser showed it
     case .clipboard, .text:
       let t = kind == .text ? typed : clip
       let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("okuma-\(UUID().uuidString).txt")
@@ -370,7 +385,8 @@ final class Model: ObservableObject {
     a += ["--ui-lang", Model.uiLanguage]
     if hasPDF && !pictureText { a.append("--no-picture-text") }
     if terms && termsAvailable { a.append("--terms") }
-    if store.checkBreaks { a.append("--check-breaks") }     // Settings > Translation: paragraph breaks checked by the engines
+    if store.checkBreaks { a.append("--check-breaks") }
+    if let k = retranslateKeys { a += ["--retranslate", k] }   // flagged paragraphs only (Retranslate.swift)     // Settings > Translation: paragraph breaks checked by the engines
     var chosen = audio == "microsoft" ? store.msVoices : store.macVoices   // Auto: no --voice, reader_audio.py decides
     // a reading file with the same audio type: its own voices, so its recordings are reused (only new sentences are recorded)
     if let p = page, audio == p.audio { chosen.merge(p.voices.filter { !$0.value.isEmpty }) { _, page in page } }
@@ -394,6 +410,13 @@ final class Model: ObservableObject {
   }
 
   /// Finder's selection, read with Apple Events (asked once by macOS). Used when ⌃⌥⌘R is pressed in Finder.
+  /// ⌃⌥⌘R in another app: the selected text (a YouTube or web link in it is recognised as for typed text) becomes the source
+  func takeText(_ t: String) { kind = .text; typed = t; browserPage = nil }
+  /// ⌃⌥⌘R in a browser with nothing selected: its front tab as the browser shows it (the link stays in the text box)
+  func takeBrowserPage(_ p: BrowserPage) { browserPage = p; kind = .text; typed = p.url }
+  /// The front tab read from the browser, while the text box still holds its link (an edited link is downloaded instead)
+  var pageFromBrowser: BrowserPage? { browserPage.flatMap { kind != .file && typed.trimmingCharacters(in: .whitespacesAndNewlines) == $0.url ? $0 : nil } }
+
   func takeFinderSelection() {
     let src = """
     tell application "Finder"
@@ -464,6 +487,7 @@ struct PageInfo: Equatable {
   var terms: Bool?
   var engines: [String] = []
   var voices: [String: String] = [:]       // the recorded languages' voices
+  var flags: [String] = []                 // flagged paragraphs written into a copy (Save Copy with Flags…)
 
   static func read(_ u: URL) -> PageInfo? {
     guard ["html", "htm"].contains(u.pathExtension.lowercased()), let d = try? Data(contentsOf: u, options: .mappedIfSafe) else { return nil }
@@ -484,6 +508,7 @@ struct PageInfo: Equatable {
       p.audio = b["audio"] as? String ?? "none"; p.audioLangs = (b["audio_langs"] as? [String] ?? []).filter { langs.contains($0) }
       // terms only when the page really shows term equivalents: an older page could carry "terms": true without any
       p.terms = (b["terms"] as? Bool).map { $0 && s.contains("<span class=\"gl\"") }; p.engines = b["engines"] as? [String] ?? []; p.voices = b["voices"] as? [String: String] ?? [:]
+      p.flags = b["flags"] as? [String] ?? []
     } else {
       p.terms = s.contains("<span class=\"gl\"") ? true : nil   // term equivalents in the text: built with terms
     }

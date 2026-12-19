@@ -207,6 +207,16 @@ final class SelectionHotKey: ObservableObject {
     let ax = SelectionHotKey.axSelection()
     let text = ax ?? SelectionHotKey.copySelection()
     SelectionHotKey.log.notice("pressed in \(front, privacy: .public): \(ax != nil ? "AXSelectedText" : "copy", privacy: .public), \(text?.count ?? 0) characters")
+    // a browser with nothing selected: its front tab, with the user's session (browser_page.py)
+    if text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true, BrowserPage.isBrowser(front) {
+      switch BrowserPage.read(front) {
+      case .success(let p):
+        let m = ServiceProvider.modelWithDefaults(); m.takeBrowserPage(p)
+        m.analyse(); ServiceProvider.runWithoutWindow(m)
+      case .failure(let e): BrowserPage.explain(e, bundle: front)
+      }
+      return
+    }
     guard let t = text, !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
       Notifier.shared.say(L("No text selected"), LF("Select text in %@, then press ⌃ ⌥ ⇧ T.", NSWorkspace.shared.frontmostApplication?.localizedName ?? L("the app")))
       return

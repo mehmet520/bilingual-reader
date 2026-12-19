@@ -131,7 +131,7 @@ def version(c, path):
         m = re.search(r"version ([\d.]+)", _run([os.path.join(os.path.dirname(path), "pdftotext"), "-v"]))
     elif c in ("claude", "codex"):
         m = re.search(r"([\d]+\.[\d.]+)", _run([path, "--version"]))
-    elif c in ("yt-dlp", "edge-tts"):
+    elif c in ("yt-dlp", "edge-tts", "trafilatura"):
         if os.path.isdir(path):
             return _module_version(path)
         m = re.search(r"([\d.]{4,})", _run([path, "--version"]))
@@ -156,7 +156,7 @@ def latest(c):
         return json.loads(get("https://api.github.com/repos/jgm/pandoc/releases/latest"))["tag_name"].lstrip("v")
     if c == "node":
         return next(r for r in json.loads(get("https://nodejs.org/dist/index.json")) if r.get("lts"))["version"].lstrip("v")
-    if c in ("yt-dlp", "edge-tts"):                   # the version PyPI lists as newest
+    if c in ("yt-dlp", "edge-tts", "trafilatura"):    # the version PyPI lists as newest
         return json.loads(get("https://pypi.org/pypi/%s/json" % c))["info"]["version"]
     return None
 
@@ -318,7 +318,7 @@ def main(argv):
         return 0
     if argv[:1] == ["check-updates"]:
         out = {}
-        for c in ("pandoc", "node", "yt-dlp", "edge-tts"):
+        for c in ("pandoc", "node", "yt-dlp", "edge-tts", "trafilatura"):
             path = P.path_of(c)
             if not P.is_app_copy(path):
                 continue
@@ -338,7 +338,7 @@ def main(argv):
                     install_pandoc(tmp)
                 elif c == "node":
                     install_node(tmp)
-                elif c in ("yt-dlp", "edge-tts"):
+                elif c in ("yt-dlp", "edge-tts", "trafilatura"):
                     install_pip(c)
                 elif c == "poppler":
                     install_poppler()

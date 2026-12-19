@@ -46,6 +46,7 @@ final class Components: ObservableObject {
     ComponentInfo(id: "pandoc", name: "pandoc", purpose: L("Reads .docx files."), without: L("Without it, .docx files can't be read."), required: true),
     ComponentInfo(id: "poppler", name: "Poppler", purpose: L("Reads the text of PDF files."), without: L("Without it, PDF files can't be read."), required: true),
     ComponentInfo(id: "yt-dlp", name: "yt-dlp", purpose: L("Gets the subtitles of YouTube videos."), without: L("Without it, YouTube links can't be used."), required: true),
+    ComponentInfo(id: "trafilatura", name: "trafilatura", purpose: L("Takes the main text of web pages, without menus and adverts."), without: L("Without it, links to web pages can't be used; YouTube links and copied text work."), required: false),
     ComponentInfo(id: "edge-tts", name: "edge-tts", purpose: L("Records audio with Microsoft's natural voices."), without: L("Without it, the Mac voice is used."), required: false),
     ComponentInfo(id: "node", name: "Node.js", purpose: L("Needed to record audio into the reading file with a natural voice, so it can be read aloud with the screen locked."),
                   without: L("Without it, no audio is recorded; the browser still reads the file aloud, but not with a natural voice and not while the screen is locked."), required: false),

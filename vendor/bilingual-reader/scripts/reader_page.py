@@ -706,6 +706,9 @@ const PRISTINE=(()=>{if(!document.getElementById('audmap'))return null;const c=d
  bi.textContent=JSON.stringify(d).replace(/<\\//g,'<\\\\/');}catch(e){}   // the copy says it has no recorded audio
  return c;})();
 function noAudioHtml(){const d=document.doctype;return (d?'<!doctype '+d.name+'>\\n':'')+PRISTINE.outerHTML;}
+// The whole document as it came, recorded audio included, for Save Copy with Flags… (the browsers share the text of the
+// cloned script blocks, the audio is not copied in memory)
+const ORIG=document.documentElement.cloneNode(true);
 const root=document.documentElement;
 // The page's languages in menu order; the original text first (build_reader: [source language] + the translations that exist)
 const LANGS=(root.dataset.langs||'en de tr').split(' ');
@@ -815,7 +818,8 @@ const palById=id=>palAll().find(p=>p.id===id)||null;
 // a name no other palette has: "Pastel copy", "Pastel copy 2" … (Finder); a copy of "Pastel copy" is "Pastel copy 2" too
 function palUniq(n,skip){const used=new Set(palAll().filter(p=>p.id!==skip).map(p=>p.name));if(!used.has(n))return n;let k=2;while(used.has(n+' '+k))k++;return n+' '+k;}
 function palCopyName(n){const suf=T('{n} copy',{n:''}),b=n.replace(/ [0-9]+$/,'');return palUniq(b.endsWith(suf)&&b.length>suf.length?b:n+suf);}
-function palSel(){const s=store.get(FK('palette'));if(s&&palById(s))return s;if(OWN)return 'file';const l=store.get('lastPalette');return l&&l!=='file'&&palById(l)?l:'original';}
+// Nothing chosen yet: Pastel when the app embedded it (the app's default palette), else Original
+function palSel(){const s=store.get(FK('palette'));if(s&&palById(s))return s;if(OWN)return 'file';const l=store.get('lastPalette');return l&&l!=='file'&&palById(l)?l:(palById('pastel')?'pastel':'original');}
 const eff=()=>Object.assign(pvals(CF),pvals(palById(palSel())));
 // the app palette the file's colours come from (its name under File Colors)
 function palSrc(){const e=(pjs('palettes')||[]).find(p=>p&&Array.isArray(p.light)&&psame(Object.assign(pvals(CF),pvals(p)),CD));return e&&e.name?String(e.name):'';}
@@ -1907,6 +1911,8 @@ document.addEventListener('click',e=>{if(e.target.closest('nav a'))manualScroll(
 // "Copy flagged" copies every flagged paragraph with all its languages, to paste into an AI and fix. The first line names the skill,
 // "(source)" names the original language: whichever agent the list is pasted into understands what to do.
 const flags=new Set(JSON.parse(store.get(FK('flags'))||'[]'));
+// A copy saved with its flags (Save Copy with Flags…) carries them in buildinfo: they come back when this browser has none for the file
+try{const bi=JSON.parse(document.getElementById('buildinfo')?.textContent||'{}');if(Array.isArray(bi.flags)&&!store.get(FK('flags')))bi.flags.forEach(k=>flags.add(k));}catch(e){}
 function flagKey(el){const a=el?.closest('article'),p=el?.classList.contains('ilc')?el.dataset.ilp:el?.closest('[data-p]')?.dataset.p;return a&&p!=null?a.id+':'+p:null;}
 // A flag clears itself when fixed: when it is set a short hash of the paragraph's text in all languages
 // (FNV-1a) is stored (FK('flagh')); when the page opens and the text has changed (the AI fixed it, the file was rebuilt) the flag silently clears.
@@ -1925,7 +1931,8 @@ function toggleFlag(){const s=getSelection(),n=s.rangeCount&&!s.isCollapsed?s.an
  flagEls(k).forEach(e=>e.classList.toggle('flagged',on));saveFlags();showFlags();
  note(T(on?'⚑ Flagged. ⋯ More > Translation Issues > Copy Flagged':'Flag removed'));}
 function showFlags(){document.getElementById('flagcopy').textContent=T('Copy Flagged ({n})',{n:flags.size});document.getElementById('flagn').textContent=flags.size;
- document.getElementById('flagcopy').disabled=document.getElementById('flagclear').disabled=!flags.size;
+ document.getElementById('flagcopy').disabled=document.getElementById('flagclear').disabled=document.getElementById('flagsave').disabled=!flags.size;
+ document.getElementById('flagapp').disabled=!flags.size||location.protocol!=='file:';
  // the list (ÖNERİ-288): each flagged paragraph with its text title and first words; a click goes there
  const L=byId('flaglist');L.textContent='';[...flags].forEach(k=>{const [id,p]=k.split(':'),a=document.getElementById(id),e=flagEls(k)[0];if(!a||!e)return;
   const li=document.createElement('li'),b=document.createElement('a');b.href='#'+id;const t=cleanText(e);b.textContent=titleOf(a)+' · '+(t.length>90?t.slice(0,90)+'…':t);
@@ -1940,6 +1947,15 @@ document.getElementById('flag').addEventListener('click',toggleFlag);
 document.getElementById('flagcopy').addEventListener('click',()=>{const t=flagText(),done=()=>note(flags.size===1?T('Copied: 1 flagged paragraph'):T('Copied: {n} flagged paragraphs',{n:flags.size}));
  const old=()=>{const x=document.createElement('textarea');x.value=t;document.body.appendChild(x);x.select();document.execCommand('copy');x.remove();done();};
  navigator.clipboard?.writeText(t).then(done,old)??old();});
+// Retranslate in Bilingual Reader: the app on this Mac opens with these paragraphs (bilingual-reader://; the browser asks once)
+document.getElementById('flagapp').addEventListener('click',()=>{if(!flags.size)return;
+ location.href='bilingual-reader://retranslate?file='+encodeURIComponent(decodeURIComponent(location.pathname))+'&paras='+encodeURIComponent([...flags].join(','));});
+// Save Copy with Flags…: the file with its flags written inside; opened in Bilingual Reader on any Mac, it offers to retranslate them
+document.getElementById('flagsave').addEventListener('click',()=>{if(!flags.size)return;const c=ORIG.cloneNode(true);
+ let bi=c.querySelector('script#buildinfo');if(!bi){bi=document.createElement('script');bi.type='application/json';bi.id='buildinfo';bi.textContent='{}';c.querySelector('body').appendChild(bi);}
+ let d={};try{d=JSON.parse(bi.textContent)||{}}catch(e){}d.flags=[...flags];bi.textContent=JSON.stringify(d).replace(/<\\//g,'<\\\\/');
+ const f=new URLSearchParams(location.search).get('f')||decodeURIComponent(location.pathname.split('/').pop())||'reader.html',n=f.replace(/\\.html?$/i,'')+'-flags.html';
+ const dt=document.doctype;dlBlob(new Blob([(dt?'<!doctype '+dt.name+'>\\n':'')+c.outerHTML],{type:'text/html'}),n);});
 document.getElementById('flagclear').addEventListener('click',()=>{if(!confirm(flags.size===1?T('Remove the flag?'):T('Remove all {n} flags?',{n:flags.size})))return;
  flags.forEach(k=>flagEls(k).forEach(e=>e.classList.remove('flagged')));flags.clear();saveFlags();showFlags();});
 // View: Seamless all texts on one page; Single page one text at a time (article; elements without text
@@ -2640,7 +2656,9 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
     body = ('<a id="skip" class="skip" href="#main">Skip to Text</a><div id="scrim" aria-hidden="true"></div><div class="wrap"><nav id="navpanel" aria-labelledby="navT"><div class="phd"><h2 id="navT">Contents</h2><span class="phb"><button id="navback" type="button" hidden title="Back to the contents">‹ <span>Contents</span></button><button id="foldall" type="button" hidden title="Collapses or expands every section">Collapse All</button><button id="navx" class="xbtn" type="button" title="Closes the contents panel (key C)">' + ic("close") + ' <span>Close</span></button></span></div><ol id="toc">' + toc + '</ol>'
             '<section id="sv-flags" class="sv" hidden><p class="muted">Paragraphs flagged as badly translated in this file. Copy them and paste them to the AI to fix; a flag clears itself when the text changes.</p>'
             '<div class="lv"><button id="flag" type="button" title="Marks the selected paragraph, or the one at the reading line, as badly translated; again to remove (F)">Flag Translation</button>'
-            '<button id="flagcopy" type="button" title="Copies every flagged paragraph in all languages; paste it to the AI to fix">Copy Flagged (0)</button><button id="flagclear" type="button">Remove All Flags</button></div><ol id="flaglist"></ol></section>'
+            '<button id="flagcopy" type="button" title="Copies every flagged paragraph in all languages; paste it to the AI to fix">Copy Flagged (0)</button><button id="flagclear" type="button">Remove All Flags</button></div>'
+            '<div class="lv"><button id="flagapp" type="button" title="Opens Bilingual Reader on this Mac with the flagged paragraphs to translate them again; needs the app on this Mac">Retranslate in Bilingual Reader</button>'
+            '<button id="flagsave" type="button" title="Saves a copy of this file with its flags inside; open it in Bilingual Reader on any Mac to translate them again">Save Copy with Flags…</button></div><ol id="flaglist"></ol></section>'
             '<section id="sv-keys" class="sv" hidden><div id="keylist"></div></section><section id="sv-how" class="sv" hidden><div id="howlist"></div></section></nav><main id="main" tabindex="-1">' + main + '\n'
             + footer + '\n</main></div><div id="note" role="status" aria-live="polite"></div>')
     return head + bar + tools + body + player + audio + art + '<script>' + JS + '</script></body></html>'

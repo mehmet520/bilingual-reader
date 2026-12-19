@@ -447,7 +447,7 @@ pc=$("$PY" "$K/scripts/palette_contrast.py" "$OKUMA_READER/reader_page.py" "$K/s
 d=json.load(sys.stdin); bad=[f"{n} {m} {k} {v[m][k]}" for n,v in d.items() for m in ("light","dark") for k,lim in (("text",7),("hl",7),("frame",4.5)) if v[m][k] is not None and v[m][k]<lim]
 print("ok "+" ".join(n+":"+str(v["light"]["text"])+"/"+str(v["dark"]["text"]) for n,v in d.items()) if len(d)>=3 and not bad else "bad "+" ".join(bad))' 2>&1)
 [ "${pc%% *}" = ok ] && pass "shipped palettes: text >= 7:1, highlight text >= 7:1, frame >= 4.5:1 in every theme (${pc#ok })" || fail "shipped palettes contrast: $pc"
-PALJ=$("$PY" -c 'import json,re,sys; s=open(sys.argv[1]).read(); a=json.loads(re.search(r"shippedJSON = \"\"\"\n(.*?)\n\s*\"\"\"", s, re.S).group(1)); n={"pastel":"Pastel","highContrast":"High Contrast","warm":"Warm"}
+PALJ=$("$PY" -c 'import json,re,sys; s=open(sys.argv[1]).read(); a=json.loads(re.search(r"shippedJSON = \"\"\"\n(.*?)\n\s*\"\"\"", s, re.S).group(1)); n={"pastel":"Pastel","highContrast":"High Contrast","warm":"Warm","bright":"Bright"}
 for p in a: p["name"] = n[p["id"]]
 print(json.dumps(a))' "$K/src/app/PageColors.swift")
 PALC=$("$PY" -c 'import json,sys; p=json.loads(sys.argv[1])[0]; p.pop("id"); p.pop("name"); print(json.dumps(p))' "$PALJ")
@@ -675,6 +675,8 @@ if need_browser "own-language sentences (read in parts in the page)"; then r=$("
 # German abbreviations followed by a capital ("z. B. unter", "Fr. Cordes") are not sentence ends, in the page (segCuts, node:
 # the same ICU sentence rules as Chrome) and in the translation (translate_doc.repair); both read the list from languages.json
 r=$("$PY" "$K/tests/breaks_test.py" "$K" 2>&1) && pass "PDF paragraphs from the layout keep sentences whole; the paragraph break check joins only suspicious breaks, never changes the text; glossary \"!\" forms; buildinfo terms ($r)" || fail "paragraph breaks: $r"
+r=$("$PY" -W ignore "$K/tests/web_test.py" "$K" 2>&1); case "$r" in skipped*) info "web pages: $r";; *checks) pass "web pages as a source (local pages): main text with title, headings and lists; menu, advert, footer, comments removed; blocks of a list page in order; a login page fails with the ⌃ ⌥ ⇧ T hint ($r)";; *) fail "web pages: $r";; esac
+r=$("$PY" "$K/tests/retranslate_test.py" "$K" 2>&1) && pass "flagged paragraphs translated again: only the flagged one changes, a copy's flags do not reach the rebuilt page ($r)" || fail "retranslate: $r"
 r=$("$PY" "$K/tests/sentence_split_test.py" "$K" 2>&1) && pass "abbreviations: the page and the translation split sentences alike ($r: z. B., Fr., d. h., usw., S. 12, no-break space, Arabic د. ص. ؟ ، ؛; so., us., م. stay ends)" || fail "abbreviations: $r"
 r=$("$PY" "$K/tests/page_review_py_test.py" "$OKUMA_READER" 2>&1) && pass "reading page review (Python): a fresh audio cache without its page is kept, German Tag (day) is not glossed" || fail "reading page review (Python): $r"
 r=$("$PY" "$K/tests/stop_test.py" "$K/make_reader.py" 2>&1) && pass "Stop at each of the first steps (read, language, split): a stopped event, nothing left" || fail "Stop at each step: $r"
