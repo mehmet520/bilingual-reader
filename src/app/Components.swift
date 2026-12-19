@@ -283,7 +283,7 @@ struct MissingPane: View {
       HStack {
         ComponentButtons(info: info) { ok in if ok { rerun() } }
         Button(["node", "browser", "edge-tts"].contains(id) ? L("Continue Without Audio") : L("Skip")) { c.skip(id); skip() }.disabled(!c.busy.isEmpty)
-          .help(info.required ? L("This file can't be made without it") : L("Makes the reading file without it"))
+          .help(info.required || !["node", "browser", "edge-tts"].contains(id) ? L("This file can't be made without it") : L("Makes the reading file without it"))
       }
     }
     // a program installed outside the app (Chrome, Edge, Codex) is found when the user comes back: the job runs again

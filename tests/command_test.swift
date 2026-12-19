@@ -310,5 +310,34 @@ let soLangs = so.jobLangs.count < 2 ? so.audioLangs : []
 so.manualLang = "auto"; so.detected = ""; let soB = so.command()?.1 ?? []
 let soOK = arg(soA) == want && !soA.contains("--audio-langs") && soLangs == ["tr"] && arg(soB) == want
 let audioL = a1 == ["tr"] && a2 == ["tr", "de"] && a3 == ["tr"] && s3 == ["de"] && a4.isEmpty && soOK ? "audiolangs" : "no-audiolangs \(a1) \(a2) \(a3) \(s3) \(a4) \(soOK) \(arg(soA)) \(arg(soB)) \(soLangs)"
-print(auto, src(), ui, Store().skippedComponents.contains("node") ? "skip" : "no-skip", defaults, kept ? "keep" : "no-keep", notified ? "notify" : "no-notify", migrated ? "migrate" : "no-migrate", api, hotkey, sourceOnly, sizing, chain, handoff, shortcuts, autoOK, langs, recent, round1, rebuildAll, hand, chips, colors, audioL)
+// Output and web pages (19.12.2026): 00 BR Files is the default and the folder of a source without a file (OKUMA_BR_FOLDER in
+// tests); a palette shipped later (Bright) joins an existing list once, after the shipped ones, and stays away once removed;
+// the web page's author, date and address go as --web-info
+let ow = Model(); ow.kind = .text; ow.typed = "https://example.org/artikel"; ow.analyse(); ow.output = "source"
+let owA = ow.command()?.1 ?? [], hedef = { (a: [String]) in a.firstIndex(of: "--hedef").map { a[$0 + 1] } ?? "" }
+Store.shared.webInfo = "top"; let owB = ow.command()?.1 ?? []; Store.shared.webInfo = "none"
+ow.output = "brfiles"; let owC = ow.command()?.1 ?? []; ow.store.rememberFolder("/tmp/x"); ow.remember()
+let brOK = Choices().output == "brfiles" && hedef(owA) == Store.brFolder && FileManager.default.fileExists(atPath: Store.brFolder)
+  && hedef(owC) == Store.brFolder && !ow.store.recentFolders.contains(Store.brFolder) && ow.outputLabel == "00 BR Files"
+let webOK = owA.contains("--web-info") && owA[owA.firstIndex(of: "--web-info")! + 1] == "none" && owB[owB.firstIndex(of: "--web-info")! + 1] == "top"
+var sraw = (try? JSONSerialization.jsonObject(with: Data(contentsOf: Store.shared.url))) as? [String: Any] ?? [:]
+var sg = sraw["general"] as? [String: Any] ?? [:]
+let mine = Palette(id: "mine-1", name: "Mine", colors: PageColors())
+sg["palettes"] = try? JSONSerialization.jsonObject(with: JSONEncoder().encode(Palette.shipped.filter { $0.id != "bright" } + [mine]))
+sg.removeValue(forKey: "palettesSeen"); sraw["general"] = sg
+try? JSONSerialization.data(withJSONObject: sraw).write(to: Store.shared.url)
+let ps1 = Store(); let ids1 = ps1.palettes.map(\.id)
+ps1.palettes.removeAll { $0.id == "bright" }; ps1.save(); let ids2 = Store().palettes.map(\.id)
+let seenOK = ids1 == ["pastel", "highContrast", "warm", "bright", "mine-1"] && ids2 == ["pastel", "highContrast", "warm", "mine-1"]
+Store.shared.palettes = Palette.shipped; Store.shared.save()
+// the page's ⋯ More > Open in Bilingual Reader: bilingual-reader://open?file=<the page's path, encoded as the page does>
+let opage = FileManager.default.temporaryDirectory.appendingPathComponent("Über die Stadt \(UUID().uuidString).html")
+try? "<html></html>".write(to: opage, atomically: true, encoding: .utf8)
+let oq = opage.path.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+let openOK = AppDelegate.openFile(URL(string: "bilingual-reader://open?file=" + oq)!)?.path == opage.path
+  && AppDelegate.openFile(URL(string: "bilingual-reader://open?file=%2Ftmp%2Fno-such-file.html")!) == nil
+  && AppDelegate.openFile(URL(string: "bilingual-reader://retranslate?file=" + oq + "&paras=a0-0:1")!) == nil
+try? FileManager.default.removeItem(at: opage)
+let outweb = brOK && webOK && seenOK && openOK ? "outweb" : "no-outweb \(brOK) \(webOK) \(seenOK) \(openOK) \(hedef(owA)) \(ids1) \(ids2)"
+print(auto, src(), ui, Store().skippedComponents.contains("node") ? "skip" : "no-skip", defaults, kept ? "keep" : "no-keep", notified ? "notify" : "no-notify", migrated ? "migrate" : "no-migrate", api, hotkey, sourceOnly, sizing, chain, handoff, shortcuts, autoOK, langs, recent, round1, rebuildAll, hand, chips, colors, audioL, outweb)
 exit(0)

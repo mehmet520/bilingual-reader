@@ -41,7 +41,7 @@ class MissingComponent(RuntimeError):
     asks Download or Skip; without the window a notification points to Bilingual Reader > Components. Nothing is installed here."""
     def __init__(self, components):
         self.components = components
-        super().__init__(" ".join(_("%s is missing (%s). Open Bilingual Reader > Components.") % (component_name(c), component_use(c))
+        super().__init__(" ".join(_("%s is missing (%s). Install it in Settings > Components.") % (component_name(c), component_use(c))
                                   for c in components))
 
 
@@ -52,7 +52,7 @@ def component_name(c):
 
 def component_use(c):
     return {"pandoc": _("needed for .docx files"), "poppler": _("needed for PDF files"), "yt-dlp": _("needed for YouTube links"),
-            "edge-tts": _("needed for Microsoft voices"), "node": _("needed for recorded audio"),
+            "edge-tts": _("needed for Microsoft voices"), "trafilatura": _("needed for web pages"), "node": _("needed for recorded audio"),
             "browser": _("needed for recorded audio")}[c]
 
 
@@ -859,7 +859,7 @@ def free_name(root, name):
     return "%s-%d" % (name, n)
 
 
-def make_reading_file(source, target, footer=None, translation=None, emit=lambda e: None, strict=False, old_audio=None):
+def make_reading_file(source, target, footer=None, translation=None, emit=lambda e: None, strict=False, old_audio=None, footer_top=False):
     """strict (rebuild of a reading file whose text was not fixed by hand): kept languages that no longer match the source
     are an error, not translated again. old_audio: the reading file being rebuilt; its recorded audio is reused where the
     sentence and the voice are unchanged (only new or changed sentences are recorded)"""
@@ -944,6 +944,8 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
     try:
         meta = {"title": title, "name": name, "source_lang": lang, "origin": "file",
                 "footer": footer or "Source file: %s" % os.path.basename(source)}
+        if footer_top:                                  # the source line under the title (build_reader.py "source_at")
+            meta["source_at"] = "top"
         try:
             bd = block_langs(md, lang)
         except Exception as e:                          # marks only; without them the page is built as before
@@ -1115,7 +1117,8 @@ def rebuild(page, target, translation, emit):
                                    tr.get("claude_host"))
             log("retranslate", json.dumps({"keys": keys, "replaced": n}))
         r = make_reading_file(os.path.join(d, meta["source_lang"] + ".md"), target or os.path.dirname(page),
-                              footer=footer, translation=tr, emit=emit, strict=True, old_audio=page)
+                              footer=footer, translation=tr, emit=emit, strict=True, old_audio=page,
+                              footer_top=meta.get("source_at") == "top")
         r["kaynak"] = page
         return r
     finally:
@@ -1211,7 +1214,8 @@ def from_youtube(url, target, translation=None, emit=lambda e: None, punctuation
 
 
 def from_web(url, target, translation=None, emit=lambda e: None, html_file=None):
-    """A web page: its main text (web_source.py, trafilatura) with title and headings; header line author · date · URL.
+    """A web page: its main text (web_source.py, trafilatura) with title and headings. Author, date, site and URL: none,
+    at the top or at the end of the page (translation["web_info"], Settings > General; default none).
     Output ~/Downloads/<title>.html (or --hedef). html_file: the page as the browser shows it (browser_page.py, the
     user's session; --page-html), else the app downloads it without a session. Too little text: an error that says what
     to do (a downloaded page: open it in the browser and press the shortcut there; the browser's page: select the text)."""
@@ -1223,16 +1227,23 @@ def from_web(url, target, translation=None, emit=lambda e: None, html_file=None)
     if d and d not in sys.path:
         sys.path.insert(0, d)
     try:
-        if html_file:
+        v = None
+        try:
+            v = W.msn(url)                                     # MSN: the browser's page has no text either (JavaScript)
+        except (OSError, ValueError) as e:
+            log("msn", repr(e))
+        if v is None and html_file:
             with open(html_file, "rb") as f:
                 v = W.extract(f.read(), url)
-        else:
+        elif v is None:
             v = W.fetch(url)
     except W.TooShort as e:
         if html_file:
-            raise RuntimeError(_("the page in the browser has only %d words of main text. Select the text you want and press ⌃ ⌥ ⇧ T.") % e.args[0])
+            raise RuntimeError(_("the page in the browser has only %d words of main text. Select the text you want in the browser and press the shortcut again.") % e.args[0])
         raise RuntimeError(_("the web page gave only %d words (a login, a paywall or a page built by JavaScript). "
                              "Open the page in Safari, Edge or Chrome and press the shortcut again with nothing selected.") % e.args[0])
+    except W.Refused as e:
+        raise RuntimeError(_("the website lets only browsers in (HTTP %d). Open the page in Safari, Edge or Chrome and press the shortcut again with nothing selected.") % e.args[0])
     except (OSError, ValueError) as e:
         raise RuntimeError(_("the web page could not be read: %s") % str(e)[-200:])
     title = v["title"] or urllib_host(url)
@@ -1245,8 +1256,12 @@ def from_web(url, target, translation=None, emit=lambda e: None, html_file=None)
         source = os.path.join(tmp, text_name(title) + ".md")
         with open(source, "w", encoding="utf-8") as f:
             f.write("# %s\n\n%s\n" % (title.replace("#", "").strip(), body))
-        footer = "Web: %s" % ", ".join(x for x in (v["author"], v["date"], v["site"] if v["site"] != v["author"] else "", url) if x)
-        return make_reading_file(source, target, footer=footer, translation=translation, emit=emit)
+        where = (translation or {}).get("web_info") or "none"
+        if where == "none":
+            footer = "Source: web page, %s" % time.strftime("%d.%m.%Y")
+        else:
+            footer = "Web: %s" % ", ".join(x for x in (v["author"], v["date"], v["site"] if v["site"] != v["author"] else "", url) if x)
+        return make_reading_file(source, target, footer=footer, translation=translation, emit=emit, footer_top=where == "top")
     finally:
         for y in (tmp, html_file):
             if y and os.path.exists(y):
@@ -1310,6 +1325,8 @@ def main(argv):
             cv["terms"] = True
         elif a == "--check-breaks":
             cv["check_breaks"] = True
+        elif a == "--web-info" and value in ("none", "top", "end"):   # a web page's author, date and URL (Settings > General)
+            cv["web_info"] = value; i += 2; continue
         elif a == "--page-html" and value is not None:       # the browser's front tab (browser_page.py) for the link given
             page_html = value; i += 2; continue
         elif a == "--retranslate" and value is not None:

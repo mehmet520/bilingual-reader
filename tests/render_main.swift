@@ -7,7 +7,10 @@ let outDir = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "/tmp"
 let app = NSApplication.shared
 app.setActivationPolicy(.prohibited)
 
+// RENDER_ONLY=13-,21-settings-general: only the shots whose names start with one of these (a changed screen)
+let only = (ProcessInfo.processInfo.environment["RENDER_ONLY"] ?? "").split(separator: ",").map(String.init)
 func shot<V: View>(_ v: V, _ name: String, dark: Bool, size: NSSize = NSSize(width: 720, height: 640)) {
+  if !only.isEmpty && !only.contains(where: { name.hasPrefix($0) }) { return }
   let host = NSHostingView(rootView: v.background(Color(nsColor: .windowBackgroundColor)).environment(\.colorScheme, dark ? .dark : .light))
   let w = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
   w.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
@@ -123,6 +126,14 @@ for dark in [false, true] { shot(MainView(m: m, w: w), "13-form-audio-dimmed", d
 // A job found Node.js missing: the question in the window
 w.phase = .failed; w.missing = ["node"]; w.error = "Node.js is missing (needed for recorded audio). Open Bilingual Reader > Components."
 for dark in [false, true] { shot(MainView(m: m, w: w), "14-missing-node", dark: dark, size: NSSize(width: 720, height: 420)) }
+// A web page link without trafilatura: Install, or Skip (the job ends; a web page can't be read without it)
+comps.paths = found.filter { $0.key != "trafilatura" }
+w.missing = ["trafilatura"]; w.error = "trafilatura is missing (needed for web pages). Install it in Settings > Components."
+for dark in [false, true] { shot(MainView(m: m, w: w), "14b-missing-trafilatura", dark: dark, size: NSSize(width: 720, height: 420)) }
+// ⌃⌥⌘R in an app with nothing selected: the line under Source
+w.phase = .idle; w.missing = []; w.error = ""
+let nm = Model(); nm.kind = .text; nm.typed = ""; nm.analyse(); nm.selectionNote = LF("Nothing was selected in %@.", "Notes")
+for dark in [false, true] { shot(MainView(m: nm, w: w), "14c-form-nothing-selected", dark: dark, size: NSSize(width: 720, height: 560)) }
 // Settings: every tab's content at the height SettingsWindowSizer measures for it (the window gets this plus its title bar and tabs)
 comps.paths = found; Store.shared.skippedComponents = []
 Store.shared.languages = ["en", "de", "tr", "fr", "es", "ru", "fa"]

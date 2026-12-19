@@ -1271,6 +1271,10 @@ moreM.addEventListener('keydown',e=>{const it=[...moreM.querySelectorAll('[role=
 moreM.addEventListener('click',e=>{if(e.target.closest('[role=menuitem]'))moreOpen(false);});
 document.getElementById('mPdf').addEventListener('click',()=>pdfDlg(true));document.getElementById('pdfx').addEventListener('click',()=>{pdfDlg(false);moreBtn.focus();});
 document.getElementById('pdf').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();pdfDlg(false);moreBtn.focus();}});
+// Open in Bilingual Reader: the app on this Mac takes this file as its source (bilingual-reader://; the browser asks once);
+// only for a file opened from disk
+if(location.protocol==='file:'){const b=document.getElementById('mApp');b.hidden=false;
+ b.addEventListener('click',()=>{location.href='bilingual-reader://open?file='+encodeURIComponent(decodeURIComponent(location.pathname));});}
 document.getElementById('mFlags').addEventListener('click',()=>sideView('flags'));document.getElementById('mKeys').addEventListener('click',()=>sideView('keys'));document.getElementById('mHow').addEventListener('click',()=>sideView('how'));
 document.addEventListener('click',e=>{const p=e.composedPath();if(!moreM.hidden&&!p.some(n=>n===moreM||n===moreBtn))moreOpen(false);
  if(!document.getElementById('pdf').hidden&&!p.some(n=>n.nodeType===1&&n.matches('#pdf,#moremenu,#morebtn')))pdfDlg(false);});
@@ -2595,6 +2599,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
     # ⋯ More (ÖNERİ-283): the commands; Save as PDF… opens its own small dialog, Translation Issues, Keyboard Shortcuts and
     # How This Page Works open in the side panel (where Contents opens)
     more = ('<div id="moremenu" role="menu" aria-label="More" hidden>'
+            '<button id="mApp" type="button" role="menuitem" title="Opens this reading file in Bilingual Reader to change its languages, engines or audio; needs the app on this Mac" hidden>Open in Bilingual Reader</button>'
             '<button id="mPdf" type="button" role="menuitem" title="Sets orientation, paper size and range, then saves the PDF">Save as PDF…</button>'
             '<button id="mFlags" type="button" role="menuitem" title="Paragraphs flagged as badly translated, to copy for the AI (F flags a paragraph)"><span><span>Translation Issues</span> (<span id="flagn">0</span>)</span></button>'
             '<button id="empty" type="button" role="menuitem" title="Hides or shows items whose text was not collected, e.g. quizzes, exercises, discussions">Hide Empty Items</button>'

@@ -61,7 +61,7 @@ struct Choices: Codable, Equatable {
   var engine = "api:groq"        // api:<provider> (OpenAI-compatible API: Groq, Gemini …) | claude | codex | apple
   var audio = "none"          // none | mac | microsoft
   var terms = false
-  var output = "source"       // source | downloads | <absolute folder>
+  var output = "brfiles"      // brfiles (~/Downloads/00 BR Files) | source | downloads | <absolute folder>
   var punctuate: Bool?        // YouTube automatic captions: fix punctuation first (nil = yes)
   var pictureText: Bool?      // PDF: read text in pictures on pages with text (nil = yes)
   var audioOff: [String]?     // languages without recorded audio (nil = every language gets audio)
@@ -98,6 +98,20 @@ final class Store: ObservableObject {
   @Published var componentsShown = false             // the Components sheet opens once, on the first launch
   @Published var globalHotkey = false             // ⌃⌥⇧T in every app (SelectionHotKey): menu-bar icon, login item
   @Published var checkBreaks = false              // the engines check paragraph breaks inside a sentence (boundaries.py)
+  @Published var webInfo = "none"                 // Settings > General: a web page's author, date and address: none | top | end
+  var palettesSeen: [String] = []                 // the shipped palettes already offered (a later version adds its new ones once)
+  var brFolderMade = false                        // 00 BR Files was created once (on the first launch); not again if removed
+
+  /// The default output folder: ~/Downloads/00 BR Files (the user, 19.12.2026)
+  static let brFolderName = "00 BR Files"
+  static var brFolder: String {     // OKUMA_BR_FOLDER: tests (no folder in the real Downloads)
+    ProcessInfo.processInfo.environment["OKUMA_BR_FOLDER"]
+      ?? FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0].appendingPathComponent(brFolderName).path
+  }
+  /// The folder for a job: created when missing (the worker writes into it)
+  static func makeBRFolder() -> String {
+    try? FileManager.default.createDirectory(atPath: brFolder, withIntermediateDirectories: true); return brFolder
+  }
   @Published var macVoices: [String: String] = [:]     // lang -> Mac voice ("" or missing = Auto)
   @Published var msVoices: [String: String] = [:]      // lang -> Microsoft voice ("" or missing = Auto)
   @Published var workerPython = AppPaths.python
@@ -167,6 +181,8 @@ final class Store: ObservableObject {
     componentsShown = g["componentsShown"] as? Bool ?? false
     globalHotkey = g["globalHotkey"] as? Bool ?? false
     checkBreaks = g["checkBreaks"] as? Bool ?? false
+    webInfo = ["top", "end"].contains(g["webInfo"] as? String ?? "") ? g["webInfo"] as! String : "none"
+    brFolderMade = g["brFolderMade"] as? Bool ?? false
     macVoices = g["macVoices"] as? [String: String] ?? [:]
     msVoices = g["msVoices"] as? [String: String] ?? [:]
     // a saved path counts only when it was set in Settings (not a default) and still exists
@@ -192,7 +208,7 @@ final class Store: ObservableObject {
     g.removeValue(forKey: "pageColors"); g.removeValue(forKey: "pageColorsMine")   // became palettes (loadPalettes)
     g["showMarks"] = showMarks
     g["skippedComponents"] = skippedComponents; g["componentsShown"] = componentsShown; g.removeValue(forKey: "useAsDefault"); g["globalHotkey"] = globalHotkey
-    g["checkBreaks"] = checkBreaks
+    g["checkBreaks"] = checkBreaks; g["webInfo"] = webInfo; g["palettesSeen"] = palettesSeen; g["brFolderMade"] = brFolderMade
     g["macVoices"] = macVoices; g["msVoices"] = msVoices; g.removeValue(forKey: "voices")
     g["workerPython"] = workerPython == AppPaths.python ? nil : workerPython
     g["workerScript"] = workerScript == AppPaths.script ? nil : workerScript
@@ -270,6 +286,13 @@ final class Store: ObservableObject {
     }
     if let a = g["palettes"], let d = try? JSONSerialization.data(withJSONObject: a), let p = try? JSONDecoder().decode([Palette].self, from: d) {
       palettes = p.filter { !$0.locked && $0.colors.light.count == 12 && $0.colors.dark.count == 12 }
+      // a palette shipped by a later version (Bright) joins the user's list once, after the last shipped one; one the
+      // user removed stays removed. Settings from before "palettesSeen": Pastel, High Contrast and Warm were offered.
+      let seen = g["palettesSeen"] as? [String] ?? ["pastel", "highContrast", "warm"]
+      for n in Palette.shipped where !seen.contains(n.id) && !palettes.contains(where: { $0.id == n.id }) {
+        let after = palettes.lastIndex { p in Palette.shipped.contains { $0.id == p.id } }
+        palettes.insert(n, at: after.map { $0 + 1 } ?? palettes.count)
+      }
     } else {
       palettes = Palette.shipped
       var mineID: String?
@@ -283,6 +306,7 @@ final class Store: ObservableObject {
     }
     if let id = g["palette"] as? String, allPalettes.contains(where: { $0.id == id }) { paletteID = id }
     if !allPalettes.contains(where: { $0.id == paletteID }) { paletteID = allPalettes.contains(where: { $0.id == Palette.defaultID }) ? Palette.defaultID : Palette.originalID }
+    palettesSeen = Palette.shipped.map(\.id)
   }
 
   /// A finished job's reading files go to the top of the recent list (10 at most, each file once)

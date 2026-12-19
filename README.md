@@ -19,7 +19,9 @@ A reading file with German on the left and the Turkish translation on the right:
   can also ask the first engine where a paragraph ends in the middle of a sentence, without changing the text.
 - **YouTube:** the video's captions; automatic captions without punctuation can be punctuated first.
 - **Web pages:** a link to an article or blog post gives its main text, with title, headings and lists, without
-  menus, adverts and comments (trafilatura, installed from Settings > Components when first needed).
+  menus, adverts and comments (trafilatura, installed from Settings > Components when first needed). A list or topic
+  page gives its headlines in page order; MSN articles are read too. Author, date and address: Settings > General
+  (none, at the beginning or at the end).
 - **50 languages** in Latin, Cyrillic, Greek and Arabic script; the source language is detected automatically.
 - **Several translation engines** in one ordered list: if the first one fails or is too slow, the next one takes over.
 - **One self-contained HTML file** that works offline in any browser: language tabs, side by side or one under the
@@ -27,7 +29,8 @@ A reading file with German on the left and the Turkish translation on the right:
 - **Read-aloud** with the browser's voices, or with recorded audio (Mac or Microsoft voices) that keeps playing with the
   screen locked.
 - **Shortcuts and Services:** make a reading file from Finder or from selected text without opening the window.
-- **Rebuild:** give a reading file back to the app to add a language or audio, or to fix its text.
+- **Rebuild:** give a reading file back to the app to add a language or audio, or to fix its text; on the page,
+  **⋯ More > Open in Bilingual Reader** opens it in the app directly.
 - **Retranslate flagged paragraphs:** flag a wrong translation on the page, then **Retranslate in Bilingual Reader**
   translates only those paragraphs again with the engine you choose (a copy saved with its flags works on another Mac).
 - **Interface** in English, German and Turkish.
@@ -85,8 +88,9 @@ in a small job list at the top right of the screen. **Settings > Shortcuts** sho
 and has the option to use ⌃⌥⇧T in every app (it needs the Accessibility permission, shown in System Settings as
 Device Control and Data Access).
 
-**Output:** `<name>.html` next to the source file, or in Downloads for text, clipboard and YouTube sources, or in a folder
-you choose. An existing file is never overwritten (`<name>-2.html`). The original file is never changed. Settings >
+**Output:** `<name>.html` in `~/Downloads/00 BR Files` (the default, created on first launch), next to the source file,
+in Downloads or in a folder you choose; text, clipboard, web page and YouTube sources go to `00 BR Files` unless a
+folder is chosen. **Clear Menu** removes the recent folders from the Output menu. An existing file is never overwritten (`<name>-2.html`). The original file is never changed. Settings >
 General can save a folder with each language's text as Markdown instead.
 
 ## Privacy

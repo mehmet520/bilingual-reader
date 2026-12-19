@@ -13,7 +13,7 @@
 #     --audio-langs tr,de: recorded audio only for these languages; the page reads the others with the browser's voice (not locked).
 #   The source is not embedded in the HTML and not kept: fetch_youtube.py writes it to a temporary folder.
 # Markdown: "# " section (a module in the contents), "## " text (an article), "### " and below: headings in a text; blank lines separate paragraphs.
-# meta.json: {"title": "...", "source_lang": "en", "source_url": "...", "name": "...", "input_dir": "...", "footer": "...",
+# meta.json: {"title": "...", "source_lang": "en", "source_url": "...", "name": "...", "input_dir": "...", "footer": "...", "source_at": "top" (optional),
 #             "block_langs": {"<section>-<text>": {"<block>": {"l": "ar", "s": [["sentence", "de"]]}}}}
 #   block_langs (optional): blocks in another language in the source tab (l) and such sentences inside a paragraph (s)
 #     an "s" entry may be a run inside a sentence (as written, with ** or ` marks): the page reads that sentence in parts
@@ -162,8 +162,12 @@ def main():
     if "terms" in info or gloss:
         info["terms"] = gloss is not None        # what the page really has: settings carried over from an older page may say otherwise
 
+    # meta "source_at": "top" (the Bilingual Reader app, a web page's author, date and URL): the line goes under the title
+    top = meta.get("source_at") == "top" and parts
+    line = ('<p class="muted" id="src-top">' if top else '<p class="muted">') + " · ".join(parts) + "</p>"
+
     def foot_of(info):
-        return (f'<p class="muted">{" · ".join(parts)}</p><script type="application/json" id="buildinfo">'
+        return ("" if top else line) + ('<script type="application/json" id="buildinfo">'
                 + json.dumps(info, ensure_ascii=False).replace("</", "<\\/") + "</script>")
     foot = foot_of(info)
 
@@ -176,7 +180,7 @@ def main():
     out = od / f"{name}.html"
     oa = a.old_audio.expanduser() if a.old_audio else out
     old = oa.read_text() if a.audio and oa.exists() else None   # previously embedded audio (reader_audio.old_clips)
-    args = (title, title, "".join(toc), "".join(body), foot, sl, langs)
+    args = (title, title, "".join(toc), (line if top else "") + "".join(body), foot, sl, langs)
     out.write_text(page(*args))
     if a.audio:
         # Sentences come from the page itself (as read-aloud splits them); the page is written again with the audio

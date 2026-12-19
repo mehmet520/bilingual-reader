@@ -86,7 +86,9 @@ def meta_of(text, stem):
     title = html.unescape(re.search(r"<title>(.*?)</title>", text, re.S).group(1))
     sl = re.search(r'<div class="v" data-v="([a-z]{2,3})"', text).group(1)
     meta = {"title": title, "source_lang": sl, "name": stem}
-    foot = re.findall(r'<p class="muted">(.*?)</p>', text, re.S)
+    foot = re.findall(r'<p class="muted"(?: id="src-top")?>(.*?)</p>', text, re.S)
+    if '<p class="muted" id="src-top">' in text:
+        meta["source_at"] = "top"                         # the source line under the title (build_reader.py)
     foot = next((f for f in reversed(foot) if "Translations:" in f or "Source:" in f), "")
     note = []
     for part in foot.split(" · "):

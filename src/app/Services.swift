@@ -59,6 +59,13 @@ final class ServiceProvider: NSObject {
       ServiceProvider.log.notice("Open Bilingual Reader: front tab \(page != nil ? "read" : (failure?.code ?? "-"), privacy: .public)")
     }
     ServiceProvider.openWindow()
+    // nothing came from another app: the window says why it is empty
+    if let f = from, f != "com.apple.finder", f != Bundle.main.bundleIdentifier, selected == nil, page == nil, failure == nil {
+      let name = NSRunningApplication.runningApplications(withBundleIdentifier: f).first?.localizedName ?? f
+      let note = AXIsProcessTrusted() ? LF("Nothing was selected in %@.", name)
+        : LF("Text selected in %@ can't be read: allow Bilingual Reader in System Settings > Privacy & Security > Accessibility.", name)
+      if let m = AppDelegate.model { m.selectionNote = note } else { AppDelegate.pendingNote = note }
+    }
     if let p = page { if let m = AppDelegate.model { m.takeBrowserPage(p) } else { AppDelegate.pendingPage = p } }
     if let e = failure, let f = from { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { BrowserPage.explain(e, bundle: f) } }
     // Finder's selection becomes the source (macOS asks once for Automation permission); the window may not be there yet

@@ -117,6 +117,9 @@ struct FormView: View {
           .pickerStyle(.segmented).labelsHidden().fixedSize().leadingCell()
           .onChange(of: m.kind) { _, k in if k == .clipboard { m.refreshClipboard() } }
         }
+        if !m.selectionNote.isEmpty && !m.hasInput {   // ⌃⌥⌘R in another app that had nothing selected (Services.swift)
+          GridRow { Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]); Note(m.selectionNote).leadingCell() }
+        }
         GridRow { Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]); SourceBox(m: m) }
         GridRow {
           Label2(text: L("Source language"))
@@ -210,6 +213,7 @@ struct FormView: View {
       Spacer()
       Button(m.targets.isEmpty ? L("Make Source-Only Reading File") : L("Make Reading File")) { start() }
         .keyboardShortcut(.return, modifiers: .command)
+        .focusable(false)                                // with keyboard navigation on, the focus ring stayed on it; ⌘ ↩ starts it
         .buttonStyle(.borderedProminent).controlSize(.large)
         .disabled(!m.canStart)
         .help(L("Builds the reading file with these choices (⌘ ↩)"))
@@ -592,11 +596,13 @@ struct OutputMenu: View {
   @ObservedObject var m: Model
   var body: some View {
     Menu(m.outputLabel) {
-      Button(m.hasSourceFolder ? L("Next to the source file") : L("Next to the source file (no file: Downloads)")) { m.output = "source" }
+      Button(m.hasSourceFolder ? L("Next to the source file") : LF("Next to the source file (no file: %@)", Store.brFolderName)) { m.output = "source" }
+      Button(Store.brFolderName) { m.output = "brfiles" }.help(Store.brFolder)
       Button(L("Downloads")) { m.output = "downloads" }
-      if !m.store.recentFolders.isEmpty {
+      if !m.store.recentFolders.isEmpty {   // the last chosen folders; Clear Menu empties only this part
         Divider()
         ForEach(m.store.recentFolders, id: \.self) { f in Button((f as NSString).lastPathComponent) { m.output = f }.help(f) }
+        Button(L("Clear Menu")) { m.store.recentFolders = []; m.store.save() }
       }
       Divider()
       Button(L("Choose Folder…")) {
@@ -687,7 +693,7 @@ struct ResultPane: View {
   /// Skip: a required component ends the job (its message stays); without an optional one the job runs again with less audio
   func skip(_ id: String) {
     w.missing.removeAll { $0 == id }
-    if Components.shared.info(id)?.required == true { w.missing = []; return }
+    if Components.shared.info(id)?.required == true || !["node", "browser", "edge-tts"].contains(id) { w.missing = []; return }
     if id == "edge-tts" { m.audio = "mac" } else { m.audio = "none"; w.missing.removeAll { ["node", "browser", "edge-tts"].contains($0) } }
     if w.missing.isEmpty { rerun() }
   }
@@ -746,6 +752,7 @@ struct InfoView: View {
       L("Choose a source, the languages under [[Translate into]] and the engines, then click [[Make Reading File]]."),
       L("The page works offline in any browser. Nothing opens by itself: click [[Open]], [[Show in Finder]] or [[Share…]]."),
       L("No language under [[Translate into]]: a page with the source text only."),
+      L("To change a reading file (languages, engines, audio): on the page choose [[⋯ More]] > [[Open in Bilingual Reader]]; the browser asks once whether it may. The file opens here as the source; click [[Make Reading File]]."),
       L("The source file is never changed.")]),
     InfoTopic(title: L("Sources"), summary: L("Files, the clipboard, typed text, YouTube and web page links."), details: [
       L("[[File]]: PDF, Word (.docx), Markdown, text or a picture (PNG, JPEG, HEIC, TIFF, WebP). Drop it on the window or the Dock icon, or click [[Choose File…]]. Several files make one reading file each."),
@@ -775,9 +782,9 @@ struct InfoView: View {
       L("⌃ ⌥ ⇧ R and ⌃ ⌥ ⇧ T use the choices saved with [[Use these settings for the shortcuts]]; the line under the button lists them. Their jobs appear in a list at the top right of the screen."),
       L("The same commands are in the Services menu and in Finder's Quick Actions."),
       L("To check or change a key, or to use ⌃ ⌥ ⇧ T in every app: [[Settings]] > [[Shortcuts]].")]),
-    InfoTopic(title: L("Output"), summary: L("Next to the source file or in Downloads; nothing is overwritten."), details: [
-      L("[[Output]] offers [[Next to the source file]], [[Downloads]] or a folder ([[Choose Folder…]])."),
-      L("Clipboard, typed text and YouTube are saved in Downloads unless a folder is chosen; the name comes from the first line or the video title."),
+    InfoTopic(title: L("Output"), summary: L("In 00 BR Files (in Downloads), next to the source file or in a folder; nothing is overwritten."), details: [
+      L("[[Output]] offers [[Next to the source file]], [[00 BR Files]] (in Downloads), [[Downloads]] or a folder ([[Choose Folder…]]); [[Clear Menu]] removes the recent folders from it."),
+      L("Clipboard, typed text, web pages and YouTube go to 00 BR Files unless a folder is chosen; the name comes from the first line or the title."),
       L("If the source file's folder can't be written to, the file is saved in Downloads."),
       L("An existing file stays; the new one gets a number (name-2.html). A rebuilt reading file is saved next to the old one."),
       L("[[Settings]] > [[General]] > [[Output]] > [[Folder (HTML, Markdown and settings)]] also saves each language's text as Markdown.")]),
@@ -800,7 +807,7 @@ struct InfoView: View {
             }
             .font(.callout).padding(.top, 4).padding(.leading, 2).frame(maxWidth: .infinity, alignment: .leading)
           } label: {
-            (Text(t.title).fontWeight(.semibold) + Text("  ") + Text(t.summary).foregroundColor(Color.subtle))
+            Text("\(Text(t.title).fontWeight(.semibold))  \(Text(t.summary).foregroundColor(Color.subtle))")
               .font(.callout).fixedSize(horizontal: false, vertical: true)
               .contentShape(Rectangle()).onTapGesture { if open.contains(i) { open.remove(i) } else { open.insert(i) } }
           }

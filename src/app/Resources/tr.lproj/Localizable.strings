@@ -35,7 +35,7 @@
 "The text stays on this Mac. About %d s." = "Metin bu Mac'te kalır. Yaklaşık %d sn.";
 "Language pack missing: %@. Download it in Settings > Translation." = "Dil paketi eksik: %@. Ayarlar > Çeviri'den indirin.";
 "Next to the source file" = "Kaynak dosyanın yanında";
-"Next to the source file (no file: Downloads)" = "Kaynak dosyanın yanında (dosya yoksa İndirilenler)";
+"Next to the source file (no file: %@)" = "Kaynak Dosyanın Yanında (dosya yoksa %@)";
 "Downloads" = "İndirilenler";
 "Choose Folder…" = "Klasör Seç…";
 "Where the reading file folder is created" = "Okuma dosyası klasörünün açılacağı yer";
@@ -589,9 +589,9 @@
 "⌃ ⌥ ⇧ R and ⌃ ⌥ ⇧ T use the choices saved with [[Use these settings for the shortcuts]]; the line under the button lists them. Their jobs appear in a list at the top right of the screen." = "⌃ ⌥ ⇧ R ve ⌃ ⌥ ⇧ T, [[Bu ayarları kısayollar için kullan]] ile kaydedilen seçimleri kullanır; düğmenin altındaki satır onları sayar. İşleri ekranın sağ üstündeki bir listede görünür.";
 "The same commands are in the Services menu and in Finder's Quick Actions." = "Aynı komutlar Hizmetler menüsünde ve Finder'ın Hızlı İşlemler'inde de var.";
 "To check or change a key, or to use ⌃ ⌥ ⇧ T in every app: [[Settings]] > [[Shortcuts]]." = "Bir tuşu denetlemek, değiştirmek ya da ⌃ ⌥ ⇧ T'yi her uygulamada kullanmak için: [[Ayarlar]] > [[Kısayollar]].";
-"Next to the source file or in Downloads; nothing is overwritten." = "Kaynak dosyanın yanına ya da İndirilenler'e; hiçbir şeyin üzerine yazılmaz.";
-"[[Output]] offers [[Next to the source file]], [[Downloads]] or a folder ([[Choose Folder…]])." = "[[Çıktı]] menüsü: [[Kaynak dosyanın yanında]], [[İndirilenler]] ya da bir klasör ([[Klasör Seç…]]).";
-"Clipboard, typed text and YouTube are saved in Downloads unless a folder is chosen; the name comes from the first line or the video title." = "Pano, yazılan metin ve YouTube, ayrıca klasör seçilmezse İndirilenler'e kaydedilir; ad ilk satırdan ya da video başlığından alınır.";
+"In 00 BR Files (in Downloads), next to the source file or in a folder; nothing is overwritten." = "00 BR Files'a (İndirilenler'de), kaynak dosyanın yanına ya da bir klasöre; hiçbir şeyin üzerine yazılmaz.";
+"[[Output]] offers [[Next to the source file]], [[00 BR Files]] (in Downloads), [[Downloads]] or a folder ([[Choose Folder…]]); [[Clear Menu]] removes the recent folders from it." = "[[Çıktı]] menüsü: [[Kaynak dosyanın yanında]], [[00 BR Files]] (İndirilenler'de), [[İndirilenler]] ya da bir klasör ([[Klasör Seç…]]); [[Menüyü Temizle]] son klasörleri menüden kaldırır.";
+"Clipboard, typed text, web pages and YouTube go to 00 BR Files unless a folder is chosen; the name comes from the first line or the title." = "Pano, yazılan metin, web sayfaları ve YouTube, ayrıca klasör seçilmezse 00 BR Files'a kaydedilir; ad ilk satırdan ya da başlıktan alınır.";
 "If the source file's folder can't be written to, the file is saved in Downloads." = "Kaynak dosyanın klasörüne yazılamazsa dosya İndirilenler'e kaydedilir.";
 "An existing file stays; the new one gets a number (name-2.html). A rebuilt reading file is saved next to the old one." = "Var olan dosya kalır; yenisi numara alır (ad-2.html). Yeniden yapılan okuma dosyası eskisinin yanına kaydedilir.";
 "[[Settings]] > [[General]] > [[Output]] > [[Folder (HTML, Markdown and settings)]] also saves each language's text as Markdown." = "[[Ayarlar]] > [[Genel]] > [[Çıktı]] > [[Klasör (HTML, Markdown ve ayarlar)]] her dilin metnini Markdown olarak da kaydeder.";
@@ -626,3 +626,11 @@
 "⌃ ⌥ ⇧ T makes a reading file at once from the text selected in an app (a selected YouTube or web link: from the video or the page). In Safari, Edge or Chrome with nothing selected: from the page in the front tab. Edge and Chrome ask once for View > Developer > Allow JavaScript from Apple Events; macOS asks once for the Automation permission." = "⌃ ⌥ ⇧ T, bir uygulamada seçili metinden hemen bir okuma dosyası yapar (seçili bir YouTube ya da web bağlantısında videodan ya da sayfadan). Safari, Edge ya da Chrome'da hiçbir şey seçili değilse öndeki sekmenin sayfasından. Edge ve Chrome bir kez View > Developer > Allow JavaScript from Apple Events ister; macOS bir kez Otomasyon izni sorar.";
 "Web page link: paste it under [[Clipboard]] or [[Text]], or drag it from the browser; the app downloads the page itself (without your browser's login) and uses its main text, without menus and adverts. A page that shows its text only after logging in: open it in Safari, Edge or Chrome and press ⌃ ⌥ ⇧ T or ⌃ ⌥ ⌘ R there with nothing selected." = "Web sayfası bağlantısı: [[Pano]] ya da [[Metin]] altına yapıştırın veya tarayıcıdan sürükleyin; uygulama sayfayı kendisi indirir (tarayıcınızdaki giriş olmadan) ve menü ve reklamlar olmadan ana metnini kullanır. Metnini yalnız giriş yaptıktan sonra gösteren sayfayı Safari, Edge ya da Chrome'da açın ve orada hiçbir şey seçmeden ⌃ ⌥ ⇧ T ya da ⌃ ⌥ ⌘ R'ye basın.";
 "Bright" = "Parlak";
+"Clear Menu" = "Menüyü Temizle";
+"To change a reading file (languages, engines, audio): on the page choose [[⋯ More]] > [[Open in Bilingual Reader]]; the browser asks once whether it may. The file opens here as the source; click [[Make Reading File]]." = "Bir okuma dosyasını değiştirmek için (diller, motorlar, ses): sayfada [[⋯ Diğer]] > [[Bilingual Reader'da Aç]]'ı seçin; tarayıcı buna bir kez izin ister. Dosya burada kaynak olarak açılır; [[Okuma Dosyası Yap]]'a tıklayın.";
+"Author, date and address of a web page" = "Web sayfasının yazarı, tarihi ve adresi";
+"At the Beginning" = "Başta";
+"At the End" = "Sonda";
+"Where a reading file made from a web page shows the page's author, date and address" = "Web sayfasından yapılan okuma dosyasında sayfanın yazarı, tarihi ve adresinin yeri";
+"Nothing was selected in %@." = "%@'da bir şey seçili değildi.";
+"Text selected in %@ can't be read: allow Bilingual Reader in System Settings > Privacy & Security > Accessibility." = "%@'da seçili metin okunamıyor: Sistem Ayarları > Gizlilik ve Güvenlik > Erişilebilirlik'te Bilingual Reader'a izin verin.";

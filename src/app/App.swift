@@ -7,6 +7,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   static var model: Model?
   static var pendingFinder = false              // "Open Bilingual Reader" came from Finder before the window was there
   static var pendingRetranslate: RetranslateRequest?   // bilingual-reader://retranslate came before the window was there
+  static var pendingNote: String?                // ⌃⌥⌘R in another app with nothing selected, before the window was there
+  static var pendingOpen: URL?                   // bilingual-reader://open?file=… came before the window was there
   static var pendingText: String?                // ⌃⌥⌘R in another app: its selection, before the window was there
   static var pendingPage: BrowserPage?           // ⌃⌥⌘R in a browser with nothing selected: its front tab
   static let services = ServiceProvider()
@@ -27,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   }
   func applicationDidFinishLaunching(_ n: Notification) {
     _ = ServiceProvider.launchedAt
+    if !Store.shared.brFolderMade { _ = Store.makeBRFolder(); Store.shared.brFolderMade = true; Store.shared.save() }   // the default output folder, once
     NSApp.servicesProvider = AppDelegate.services
     JobQueue.shared.onReady = { Store.shared.addRecent($0.worker.results) }
     _ = AppUpdater.shared                          // Sparkle's daily check starts with the app
@@ -51,11 +54,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       if (n.object as? NSWindow)?.identifier?.rawValue.hasPrefix("main") == true { NSApp.setActivationPolicy(.regular); JobQueue.shared.removeNotices() }
     }
   }
+  /// bilingual-reader://open?file=<path of a reading file that exists> -> the file
+  static func openFile(_ u: URL) -> URL? {
+    guard u.scheme == "bilingual-reader", u.host == "open",
+          let f = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "file" })?.value,
+          f.lowercased().hasSuffix(".html"), FileManager.default.fileExists(atPath: f) else { return nil }
+    return URL(fileURLWithPath: f)
+  }
   func application(_ sender: NSApplication, open urls: [URL]) {
     // bilingual-reader://finished?d=…: a job run from the command line ended; its row goes to the job list
     // bilingual-reader://retranslate?file=…&paras=…: the page's Retranslate in Bilingual Reader; the window shows the sheet
+    // bilingual-reader://open?file=…: the page's ⋯ More > Open in Bilingual Reader; the file becomes the source
     for u in urls where u.scheme == "bilingual-reader" {
-      if let r = RetranslateRequest.from(u) {
+      if let url = AppDelegate.openFile(u) {
+        // the page's ⋯ More > Open in Bilingual Reader: this reading file as the source, its settings in the window
+        ServiceProvider.openWindow()
+        if let m = AppDelegate.model { m.files = [url]; m.kind = .file } else { AppDelegate.pendingOpen = url }
+      } else if let r = RetranslateRequest.from(u) {
         ServiceProvider.openWindow()
         if let m = AppDelegate.model { m.retranslate = r } else { AppDelegate.pendingRetranslate = r }
       } else { ServiceProvider.showFinished(u) }
@@ -102,6 +117,8 @@ struct ReadingFileApp: App {
           let a = CommandLine.arguments
           if AppDelegate.pendingFinder { AppDelegate.pendingFinder = false; model.takeFinderSelection() }
           if let r = AppDelegate.pendingRetranslate { AppDelegate.pendingRetranslate = nil; model.retranslate = r }
+          if let n = AppDelegate.pendingNote { AppDelegate.pendingNote = nil; model.selectionNote = n }
+          if let u = AppDelegate.pendingOpen { AppDelegate.pendingOpen = nil; model.files = [u]; model.kind = .file }
           if let t = AppDelegate.pendingText { AppDelegate.pendingText = nil; model.takeText(t) }
           if let p = AppDelegate.pendingPage { AppDelegate.pendingPage = nil; model.takeBrowserPage(p) }
           let paths = a.dropFirst().filter { $0.hasPrefix("/") && FileManager.default.fileExists(atPath: $0) }

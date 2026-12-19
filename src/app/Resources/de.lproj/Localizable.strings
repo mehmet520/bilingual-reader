@@ -35,7 +35,7 @@
 "The text stays on this Mac. About %d s." = "Der Text bleibt auf diesem Mac. Etwa %d s.";
 "Language pack missing: %@. Download it in Settings > Translation." = "Sprachpaket fehlt: %@. In Einstellungen > Übersetzung laden.";
 "Next to the source file" = "Neben der Quelldatei";
-"Next to the source file (no file: Downloads)" = "Neben der Quelldatei (ohne Datei: Downloads)";
+"Next to the source file (no file: %@)" = "Neben der Quelldatei (ohne Datei: %@)";
 "Downloads" = "Downloads";
 "Choose Folder…" = "Ordner auswählen …";
 "Where the reading file folder is created" = "Wo der Ordner der Lesedatei angelegt wird";
@@ -589,9 +589,9 @@
 "⌃ ⌥ ⇧ R and ⌃ ⌥ ⇧ T use the choices saved with [[Use these settings for the shortcuts]]; the line under the button lists them. Their jobs appear in a list at the top right of the screen." = "⌃ ⌥ ⇧ R und ⌃ ⌥ ⇧ T verwenden die mit [[Diese Einstellungen für die Kurzbefehle verwenden]] gesicherte Auswahl; die Zeile unter der Taste nennt sie. Ihre Aufträge erscheinen in einer Liste oben rechts auf dem Bildschirm.";
 "The same commands are in the Services menu and in Finder's Quick Actions." = "Dieselben Befehle stehen im Dienste-Menü und in den Schnellaktionen des Finder.";
 "To check or change a key, or to use ⌃ ⌥ ⇧ T in every app: [[Settings]] > [[Shortcuts]]." = "Eine Taste prüfen oder ändern oder ⌃ ⌥ ⇧ T in jeder App verwenden: [[Einstellungen]] > [[Kurzbefehle]].";
-"Next to the source file or in Downloads; nothing is overwritten." = "Neben der Quelldatei oder in Downloads; nichts wird überschrieben.";
-"[[Output]] offers [[Next to the source file]], [[Downloads]] or a folder ([[Choose Folder…]])." = "[[Ausgabe]] bietet [[Neben der Quelldatei]], [[Downloads]] oder einen Ordner ([[Ordner auswählen …]]).";
-"Clipboard, typed text and YouTube are saved in Downloads unless a folder is chosen; the name comes from the first line or the video title." = "Zwischenablage, eingegebener Text und YouTube werden in Downloads gesichert, wenn kein Ordner gewählt ist; der Name kommt aus der ersten Zeile oder dem Videotitel.";
+"In 00 BR Files (in Downloads), next to the source file or in a folder; nothing is overwritten." = "In 00 BR Files (in Downloads), neben der Quelldatei oder in einem Ordner; nichts wird überschrieben.";
+"[[Output]] offers [[Next to the source file]], [[00 BR Files]] (in Downloads), [[Downloads]] or a folder ([[Choose Folder…]]); [[Clear Menu]] removes the recent folders from it." = "[[Ausgabe]] bietet [[Neben der Quelldatei]], [[00 BR Files]] (in Downloads), [[Downloads]] oder einen Ordner ([[Ordner auswählen …]]); [[Menü löschen]] entfernt die letzten Ordner daraus.";
+"Clipboard, typed text, web pages and YouTube go to 00 BR Files unless a folder is chosen; the name comes from the first line or the title." = "Zwischenablage, eingegebener Text, Webseiten und YouTube werden in 00 BR Files gesichert, wenn kein Ordner gewählt ist; der Name kommt aus der ersten Zeile oder dem Titel.";
 "If the source file's folder can't be written to, the file is saved in Downloads." = "Ist der Ordner der Quelldatei nicht beschreibbar, wird die Datei in Downloads gesichert.";
 "An existing file stays; the new one gets a number (name-2.html). A rebuilt reading file is saved next to the old one." = "Eine vorhandene Datei bleibt; die neue erhält eine Nummer (name-2.html). Eine neu gebaute Lesedatei wird neben der alten gesichert.";
 "[[Settings]] > [[General]] > [[Output]] > [[Folder (HTML, Markdown and settings)]] also saves each language's text as Markdown." = "[[Einstellungen]] > [[Allgemein]] > [[Ausgabe]] > [[Ordner (HTML, Markdown und Einstellungen)]] sichert den Text jeder Sprache auch als Markdown.";
@@ -626,3 +626,11 @@
 "⌃ ⌥ ⇧ T makes a reading file at once from the text selected in an app (a selected YouTube or web link: from the video or the page). In Safari, Edge or Chrome with nothing selected: from the page in the front tab. Edge and Chrome ask once for View > Developer > Allow JavaScript from Apple Events; macOS asks once for the Automation permission." = "⌃ ⌥ ⇧ T erstellt sofort eine Lesedatei aus dem in einer App ausgewählten Text (bei einem ausgewählten YouTube- oder Web-Link aus dem Video oder der Seite). In Safari, Edge oder Chrome ohne Auswahl: aus der Seite im vorderen Tab. Edge und Chrome verlangen einmal View > Developer > Allow JavaScript from Apple Events; macOS fragt einmal nach der Automation-Berechtigung.";
 "Web page link: paste it under [[Clipboard]] or [[Text]], or drag it from the browser; the app downloads the page itself (without your browser's login) and uses its main text, without menus and adverts. A page that shows its text only after logging in: open it in Safari, Edge or Chrome and press ⌃ ⌥ ⇧ T or ⌃ ⌥ ⌘ R there with nothing selected." = "Link zu einer Webseite: unter [[Zwischenablage]] oder [[Text]] einsetzen oder aus dem Browser ziehen; die App lädt die Seite selbst (ohne die Anmeldung Ihres Browsers) und verwendet ihren Haupttext, ohne Menüs und Werbung. Zeigt eine Seite ihren Text erst nach der Anmeldung: Öffnen Sie sie in Safari, Edge oder Chrome und drücken Sie dort ohne Auswahl ⌃ ⌥ ⇧ T oder ⌃ ⌥ ⌘ R.";
 "Bright" = "Leuchtend";
+"Clear Menu" = "Menü löschen";
+"To change a reading file (languages, engines, audio): on the page choose [[⋯ More]] > [[Open in Bilingual Reader]]; the browser asks once whether it may. The file opens here as the source; click [[Make Reading File]]." = "Um eine Lesedatei zu ändern (Sprachen, Engines, Audio): Wählen Sie auf der Seite [[⋯ Mehr]] > [[In Bilingual Reader öffnen]]; der Browser fragt einmal, ob er darf. Die Datei öffnet sich hier als Quelle; klicken Sie auf [[Lesedatei erstellen]].";
+"Author, date and address of a web page" = "Autor, Datum und Adresse einer Webseite";
+"At the Beginning" = "Am Anfang";
+"At the End" = "Am Ende";
+"Where a reading file made from a web page shows the page's author, date and address" = "Wo eine Lesedatei aus einer Webseite deren Autor, Datum und Adresse zeigt";
+"Nothing was selected in %@." = "In %@ war nichts ausgewählt.";
+"Text selected in %@ can't be read: allow Bilingual Reader in System Settings > Privacy & Security > Accessibility." = "Der in %@ ausgewählte Text kann nicht gelesen werden: Erlauben Sie Bilingual Reader unter Systemeinstellungen > Datenschutz & Sicherheit > Bedienungshilfen.";

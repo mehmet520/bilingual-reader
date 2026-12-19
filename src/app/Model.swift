@@ -60,6 +60,7 @@ final class Model: ObservableObject {
   @Published var ytURL = ""                    // YouTube link in the clipboard or the text box
   @Published var webURL = ""                   // a link to a web page (not YouTube): its main text is the source (web_source.py)
   @Published var browserPage: BrowserPage?     // the browser's front tab (⌃⌥⌘R / ⌃⌥⇧T with nothing selected)
+  @Published var selectionNote = ""            // ⌃⌥⌘R in an app with nothing selected: said under Source until there is a source
   @Published var yt: YTInfo?
   @Published var ytLoading = false
   @Published var ytError = ""
@@ -337,7 +338,8 @@ final class Model: ObservableObject {
   /// The effective output folder name for the menu label.
   var outputLabel: String {
     switch output {
-    case "source": return hasSourceFolder ? L("Next to the source file") : L("Downloads")
+    case "source": return hasSourceFolder ? L("Next to the source file") : Store.brFolderName
+    case "brfiles": return Store.brFolderName
     case "downloads": return L("Downloads")
     default: return (output as NSString).lastPathComponent
     }
@@ -360,6 +362,7 @@ final class Model: ObservableObject {
       a += [ytURL, "--punctuate", punctuate && punctuationEngine != nil ? "on" : "off"]
     case .clipboard where !webURL.isEmpty, .text where !webURL.isEmpty:
       a.append(webURL)                                // web_source.py reads the page
+      a += ["--web-info", store.webInfo]              // Settings > General: author, date and address none, at the top or the end
       if let p = pageFromBrowser, p.url == webURL { a += ["--page-html", p.file] }   // as the browser showed it
     case .clipboard, .text:
       let t = kind == .text ? typed : clip
@@ -394,8 +397,9 @@ final class Model: ObservableObject {
     let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0].path
     switch output {
     case "source":
-      if !hasSourceFolder { a += ["--hedef", downloads] }
+      if !hasSourceFolder { a += ["--hedef", Store.makeBRFolder()] }
       else if editFolder != nil, let o = editOf { a += ["--hedef", o.deletingLastPathComponent().path] }
+    case "brfiles": a += ["--hedef", Store.makeBRFolder()]
     case "downloads": a += ["--hedef", downloads]
     default: a += ["--hedef", output]
     }
@@ -405,15 +409,15 @@ final class Model: ObservableObject {
   func remember() {
     let c = choices
     store.last = c
-    if output != "source" && output != "downloads" { store.rememberFolder(output) }
+    if !["source", "downloads", "brfiles"].contains(output) { store.rememberFolder(output) }
     store.save()
   }
 
   /// Finder's selection, read with Apple Events (asked once by macOS). Used when ⌃⌥⌘R is pressed in Finder.
   /// ⌃⌥⌘R in another app: the selected text (a YouTube or web link in it is recognised as for typed text) becomes the source
-  func takeText(_ t: String) { kind = .text; typed = t; browserPage = nil }
+  func takeText(_ t: String) { kind = .text; typed = t; browserPage = nil; selectionNote = "" }
   /// ⌃⌥⌘R in a browser with nothing selected: its front tab as the browser shows it (the link stays in the text box)
-  func takeBrowserPage(_ p: BrowserPage) { browserPage = p; kind = .text; typed = p.url }
+  func takeBrowserPage(_ p: BrowserPage) { browserPage = p; kind = .text; typed = p.url; selectionNote = "" }
   /// The front tab read from the browser, while the text box still holds its link (an edited link is downloaded instead)
   var pageFromBrowser: BrowserPage? { browserPage.flatMap { kind != .file && typed.trimmingCharacters(in: .whitespacesAndNewlines) == $0.url ? $0 : nil } }
 
@@ -431,7 +435,8 @@ final class Model: ObservableObject {
     guard let r = NSAppleScript(source: src)?.executeAndReturnError(&err).stringValue else { return }
     let urls = r.split(separator: "\n").map { URL(fileURLWithPath: String($0)) }
       .filter { sourceExts.contains($0.pathExtension.lowercased()) }
-    if !urls.isEmpty { files = urls; kind = .file }
+    if !urls.isEmpty { files = urls; kind = .file; selectionNote = "" }
+    else if r.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { selectionNote = LF("Nothing was selected in %@.", "Finder") }
   }
 }
 
@@ -442,7 +447,7 @@ extension Model {
     let langs = d.targets.isEmpty ? L("source only") : d.targets.map { $0.uppercased() }.joined(separator: ", ")
     let engine = store.engineName(d.engine)
     let audio = d.audio == "mac" ? L("Mac voice") : d.audio == "microsoft" ? L("Microsoft voice") : L("no audio")
-    let out = d.output == "source" ? L("next to the source") : d.output == "downloads" ? L("in Downloads") : (d.output as NSString).lastPathComponent
+    let out = d.output == "source" ? L("next to the source") : d.output == "downloads" ? L("in Downloads") : d.output == "brfiles" ? Store.brFolderName : (d.output as NSString).lastPathComponent
     return LF("Shortcuts use: %@", (d.targets.isEmpty ? [langs, audio, out] : [langs, engine, audio, out]).joined(separator: " · "))
   }
 }
