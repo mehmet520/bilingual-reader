@@ -11,7 +11,7 @@
 "Detected: %@" = "Tanınan: %@";
 "Detected: %@, not used" = "Tanınan: %@, kullanılmıyor";
 "Translation" = "Çeviri";
-"Audio" = "Seslendirme";
+"Audio" = "Ses";
 "The text is sent to Microsoft's speech service; if it fails, Mac voices are used." = "Metin Microsoft'un ses hizmetine gider; olmazsa Mac sesleri kullanılır.";
 "Only high-quality voices installed on this Mac are used; nothing leaves the Mac." = "Yalnız bu Mac'te kurulu yüksek kaliteli sesler kullanılır; hiçbir şey Mac'ten çıkmaz.";
 "Terms" = "Terimler";
@@ -116,7 +116,7 @@
 "The main window decides per job whether the Mac or the Microsoft voice is used." = "Mac sesinin mi Microsoft sesinin mi kullanılacağını her iş için ana pencerede seçersiniz.";
 "The text is sent to Microsoft to create the audio" = "Ses üretmek için metin Microsoft'a gönderilir";
 "Use Microsoft Voice" = "Microsoft Sesini Kullan";
-"Voice per language" = "Dile göre ses";
+"Voice per language" = "Dile göre okuyan ses";
 "basic" = "basit";
 "female" = "kadın";
 "male" = "erkek";
