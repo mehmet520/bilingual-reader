@@ -28,10 +28,14 @@ struct ReadingPageTab: View {
     var p = palette; guard p.indices.contains(i + d) else { return }
     p.swapAt(i, i + d); setPalette(p)
   }
+  @AppStorage("readingColorsOpen") private var colorsOpen = false        // the two groups open and close; the last state stays
+  @AppStorage("readingHighlightOpen") private var highlightOpen = false
   var body: some View {
     Form {
       PaletteSection(s: s)
       Section {
+        DisclosureRow(title: LF("Sentence and Paragraph Colors: %@", s.selectedPalette.title), open: $colorsOpen)
+        if colorsOpen {
         Picker(L("Appearance"), selection: $dark) { Text(L("Light")).tag(false); Text(L("Dark")).tag(true) }.pickerStyle(.segmented)
         ForEach(Array(palette.enumerated()), id: \.offset) { i, hex in
           HStack {
@@ -69,11 +73,16 @@ struct ReadingPageTab: View {
           .accessibilityAction(named: L("Move Up")) { move(i, -1) }
           .accessibilityAction(named: L("Move Down")) { move(i, 1) }
         }
-      } header: { Text(LF("Sentence and Paragraph Colors: %@", s.selectedPalette.title)) } footer: {
+        }
+      } footer: {
+        if colorsOpen {
         Text(L("With Coloring on (⚙ in the reading page), sentences or paragraphs get these colors in turn; the same sentence has the same color in every language. Drag to change the order; a color switched off keeps its place and is skipped."))
           .font(.callout).foregroundStyle(Color.subtle)
+        }
       }
       Section {
+        DisclosureRow(title: LF("Read-Aloud Highlight: %@", s.selectedPalette.title), open: $highlightOpen)
+        if highlightOpen {
         ColorPicker(L("Background Color"), selection: Binding(get: { Color(hex: s.pageColors.fill) }, set: { s.pageColors.fill = $0.hex(alpha: true); s.save() }), supportsOpacity: true)
         ColorPicker(L("Border Color"), selection: Binding(get: { Color(hex: s.pageColors.frame) }, set: { s.pageColors.frame = $0.hex(alpha: false); s.save() }), supportsOpacity: false)
         Picker(L("Border Width"), selection: Binding(get: { s.pageColors.width }, set: { s.pageColors.width = $0; s.save() })) {
@@ -96,7 +105,8 @@ struct ReadingPageTab: View {
         }
         .help(L("How the highlight appears on the next sentence; only the sentence read moves, never when the device asks for reduced motion"))
         LabeledContent(L("Preview")) { FollowPreview(c: s.pageColors) }
-      } header: { Text(LF("Read-Aloud Highlight: %@", s.selectedPalette.title)) }
+        }
+      }
     }
     .formStyle(.grouped)
     .alert(L("At least two colors stay on"), isPresented: $lastTwo) { Button(L("OK")) {} } message: {
@@ -207,5 +217,25 @@ struct PaletteSection: View {
     .accessibilityElement(children: .combine)
     .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     .accessibilityAction { s.selectPalette(p.id) }
+  }
+}
+
+/// A row that opens and closes the group under it (› turns ⌄), like the rows of System Settings
+struct DisclosureRow: View {
+  let title: String
+  @Binding var open: Bool
+  var body: some View {
+    Button { withAnimation(.easeInOut(duration: 0.15)) { open.toggle() } } label: {
+      HStack {
+        Text(title).fontWeight(.semibold)
+        Spacer()
+        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Color.subtle)
+          .rotationEffect(.degrees(open ? 90 : 0))
+      }
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityValue(open ? L("Expanded") : L("Collapsed"))
+    .accessibilityHint(L("Shows or hides the settings of this group"))
   }
 }

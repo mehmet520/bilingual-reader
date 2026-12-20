@@ -313,9 +313,9 @@ check("status: codex not installed", E.status("codex")["state"] == "missing")
 log = os.path.join(tmp, "calls")
 os.environ["OKUMA_CODEX_PATH"] = fake("codex", f'''echo "$*" >> {log}
 in=$(cat)
-ids=$(printf '%s' "$in" | tail -1 | python3 -c 'import json,sys; print(json.dumps({{"s":[{{"id":i["id"],"t":"[c] "+i["t"]}} for i in json.load(sys.stdin)["items"]]}}))')
+ids=$(printf '%s' "$in" | tail -1 | {sys.executable} -c 'import json,sys; print(json.dumps({{"s":[{{"id":i["id"],"t":"[c] "+i["t"]}} for i in json.load(sys.stdin)["items"]]}}))')
 echo '{{"type":"thread.started","thread_id":"t-123"}}'
-python3 -c 'import json,sys; print(json.dumps({{"type":"item.completed","item":{{"type":"agent_message","text":sys.argv[1]}}}}))' "$ids"
+{sys.executable} -c 'import json,sys; print(json.dumps({{"type":"item.completed","item":{{"type":"agent_message","text":sys.argv[1]}}}}))' "$ids"
 ''')
 c = E.make("codex", host="")
 a = c.translate("de", "tr", items); b = c.translate("de", "tr", [{"id": "3", "t": "Danke."}]); c.close()

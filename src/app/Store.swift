@@ -3,8 +3,27 @@ import Foundation
 import os
 import Security
 
-func L(_ key: String) -> String { NSLocalizedString(key, comment: "") }
-func LF(_ key: String, _ args: CVarArg...) -> String { String(format: NSLocalizedString(key, comment: ""), arguments: args) }
+func L(_ key: String) -> String { NSLocalizedString(key, bundle: UILang.shared.bundle, comment: "") }
+func LF(_ key: String, _ args: CVarArg...) -> String { String(format: NSLocalizedString(key, bundle: UILang.shared.bundle, comment: ""), arguments: args) }
+
+/// The interface language chosen in Settings > General, applied at once: L() reads that language's strings and the
+/// window, Settings and the app's own menu commands are drawn again (their .id is the version). The menu items macOS
+/// itself adds (About, Hide, Quit, Services, Edit and Window menus) keep the language the app started with until a restart.
+final class UILang: ObservableObject {
+  static let shared = UILang()
+  @Published private(set) var version = 0
+  @Published private(set) var needsRestart = false
+  private(set) var bundle = Bundle.main
+  private(set) var current: String?              // nil: as the app started (Bundle.main's language)
+  /// "system", "en", "de" or "tr"
+  func set(_ v: String) {
+    if v == "system" { UserDefaults.standard.removeObject(forKey: "AppleLanguages") }   // the Mac's language (en, de, tr; else English)
+    else { UserDefaults.standard.set([v], forKey: "AppleLanguages") }
+    let lang = v == "system" ? (Bundle.preferredLocalizations(from: Bundle.main.localizations, forPreferences: Locale.preferredLanguages).first ?? "en") : v
+    bundle = Bundle.main.path(forResource: lang, ofType: "lproj").flatMap { Bundle(path: $0) } ?? Bundle.main
+    current = String(lang.prefix(2)); needsRestart = true; version += 1
+  }
+}
 
 /// The languages the user works with (Settings > Languages): the window's language chips, the voices, the language packs
 var allLangs: [String] { Store.shared.languages }

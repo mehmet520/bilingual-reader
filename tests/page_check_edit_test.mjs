@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path'
 
 const K = resolve(process.argv[2]), SHOTS = process.argv[3]
 const T = mkdtempSync(join(tmpdir(), 'check-edit-page-'))
-const PY = process.env.OKUMA_PYTHON || 'python3'
+const PY = process.env.OKUMA_PYTHON || join(process.env.HOME, 'Agent-Works/00_Ortak/python3')   // the project's Python
 const env = { ...process.env, OKUMA_CACHE: 'off', OKUMA_SESSIZ: '1' }
 const make = (...a) => spawnSync(PY, [join(K, 'make_reader.py'), ...a], { env, encoding: 'utf8', timeout: 300000 })
 const htmlIn = (d) => { try { return join(d, readdirSync(d).find((f) => f.endsWith('.html'))) } catch { return null } }
@@ -42,10 +42,11 @@ await sleep(1500)
 const out = {}
 // the check: nothing on the text; the summary in How This Page Works and in Translation Issues (closed)
 out.noMarks = await js(`[(document.querySelector('main').innerText.match(/checked by|corrected|Mock|✎/i)||[null])[0], [...document.querySelectorAll('main .v[data-v="tr"]')].map(v=>v.textContent).join(' ').includes('WRONG')]`)
-out.how = await js(`byId('howlist').textContent.includes('checked by Mock')`)
+out.how = await js(`byId('howlist').textContent.includes('Translated by Mock and checked by Mock (')`)
 out.ckinfo = await js(`(()=>{const d=byId('ckinfo');return [!d.hidden,d.open,byId('cklist').children.length,byId('cksum').textContent]})()`)
 await js(`sideView('flags');byId('ckinfo').open=true;1`); await sleep(300); await shot('translation-issues-check-info')
-await js(`byId('ckinfo').open=false;1`)
+await js(`byId('ckinfo').open=false;sideView('how');1`); await sleep(200); await shot('how-this-page-works-translated-by')
+await js(`sideView('flags');1`)
 // review mode: a click flags the sentence and does not read
 out.review = await js(`(()=>{byId('review').click();const s=document.querySelector('main .v[data-v="de"] p[data-p="1"] .s[data-s="1"]')||document.querySelector('main .v[data-v="de"] p[data-p="1"]');
   s.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));return [[...flags],!!speakingEl,byId('review').getAttribute('aria-checked'),document.querySelectorAll('main .flagged').length]})()`)
@@ -59,6 +60,11 @@ await js(`byId('edit').click();1`)
 out.editOpen = await click('main .v[data-v="de"] p[data-p="0"] .s[data-s="0"]')
 await shot('edit-sentence-dialog')
 await js(`byId('edtext').value='Erster Satz ist neu.';byId('edok').click();1`)
+// several at once: ⌘ click two neighbours of one paragraph, Edit Selected… opens one dialog with Merge enabled; Cancel changes nothing
+out.multi = await js(`(()=>{const c=s=>document.querySelector('main .v[data-v="de"] p[data-p="1"] .s[data-s="'+s+'"]').dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,metaKey:true}));
+  c(0);c(1);const n=SEL.length,bar=!byId('edsel').hidden;byId('edselgo').click();return [n,bar,byId('edbox').classList.contains('multi'),byId('edmergeall').disabled,byId('edlist').children.length]})()`)
+await sleep(200); await shot('edit-several-sentences-dialog')
+await js(`byId('edcancel').click();byId('edselx').click();1`)
 await click('main .v[data-v="de"] p[data-p="1"] .s[data-s="0"]')
 await js(`const x=byId('edtext');x.value='Der zweite Absatz ist da.';x.selectionStart=x.selectionEnd=11;byId('edsplit').click();1`)
 await click('main .v[data-v="de"] p[data-p="1"] .s[data-s="1"]')
@@ -85,6 +91,7 @@ const checks = {
   ckinfo: out.ckinfo?.[0] === true && out.ckinfo?.[1] === false && out.ckinfo?.[2] >= 1,
   review: Array.isArray(out.review) && out.review[0].length === 1 && /\.\d$|:1$/.test(out.review[0][0]) && out.review[1] === false && out.review[2] === 'true',
   flagAll: out.flagAll === 4, editOpen: out.editOpen === true, edits: out.edits?.length === 3,
+  multi: JSON.stringify(out.multi) === JSON.stringify([2, true, true, false, 2]),
   copy: out.copy?.[1] === 3 && /-changes\.html$/.test(out.copy?.[0] || ''),
   edited: N(a['a0-0:0']?.de) === 'Erster Satz ist neu. Zweiter Satz ist WRONG hier.' && /^\[tr\] Erster Satz ist neu\./.test(a['a0-0:0']?.tr || ''),
   split: N(a['a0-0:1']?.de) === 'Der zweite. Absatz ist da. Er hat zwei Sätze.' && (a['a0-0:1']?.tr || '').startsWith('[tr] Der zweite.'),

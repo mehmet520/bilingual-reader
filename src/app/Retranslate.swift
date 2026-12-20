@@ -98,7 +98,11 @@ struct RetranslateSheet: View {
     return can.first { $0 != engines.first } ?? can.first ?? ""
   }
 
+  /// The page sends flagged paragraphs and sentence edits together: one job does both (retranslate first, then the edits)
+  var both: Bool { request.mode != .check && !PageEdit.parse(request.edits).isEmpty && !(info?.paragraphs.isEmpty ?? true) }
+
   var title: String {
+    if both { return L("Retranslate and Apply Text Changes") }
     switch request.mode {
     case .retranslate: return L("Retranslate Flagged Paragraphs")
     case .check: return L("Check Translations with a Second Engine")
@@ -113,9 +117,13 @@ struct RetranslateSheet: View {
       if loading { ProgressView().controlSize(.small) }
       else if let info {
         switch request.mode {
-        case .retranslate: paragraphs(info)
+        case .retranslate:
+          paragraphs(info)
+          if both { changes }
         case .check: checkScope(info)
-        case .edit: changes
+        case .edit:
+          changes
+          if both { paragraphs(info) }
         }
         engineRows
         Text(note).font(.caption).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
@@ -242,6 +250,12 @@ struct RetranslateSheet: View {
     if let i = engines.firstIndex(of: e) { if engines.count > 1 { engines.remove(at: i) } } else { engines.append(e) }
   }
 
+  /// The page's edits in a temporary file for the worker (--edits)
+  func editsFile() -> String? {
+    let f = FileManager.default.temporaryDirectory.appendingPathComponent("okuma-edits-\(UUID().uuidString).json")
+    return (try? request.edits.write(to: f, atomically: true, encoding: .utf8)) != nil ? f.path : nil
+  }
+
   /// A job like the shortcuts' (its row in the job list): the page rebuilt with its own languages and audio
   func start() {
     guard let info else { return }
@@ -250,14 +264,15 @@ struct RetranslateSheet: View {
     switch request.mode {
     case .retranslate:
       m.retranslateKeys = info.paragraphs.map(\.key).joined(separator: ",")
+      if both, let f = editsFile() { m.editsFile = f }
       if check { m.checkWith = checker }
     case .check:
       m.checkWith = checker
       if !wholeFile { m.checkKeys = request.keys.joined(separator: ",") }
     case .edit:
-      let f = FileManager.default.temporaryDirectory.appendingPathComponent("okuma-edits-\(UUID().uuidString).json")
-      guard (try? request.edits.write(to: f, atomically: true, encoding: .utf8)) != nil else { return }
-      m.editsFile = f.path
+      guard let f = editsFile() else { return }
+      m.editsFile = f
+      if both { m.retranslateKeys = info.paragraphs.map(\.key).joined(separator: ",") }
       if check { m.checkWith = checker }
     }
     ServiceProvider.runWithoutWindow(m)

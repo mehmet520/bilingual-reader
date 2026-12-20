@@ -472,7 +472,7 @@
 ["Opens Bilingual Reader on this Mac: a second engine checks the flagged paragraphs (nothing flagged: the whole file) and what it reports is translated again", "Bu Mac'te Bilingual Reader'ı açar: ikinci bir motor işaretli paragrafları (işaretli yoksa bütün dosyayı) kontrol eder, bildirdikleri yeniden çevrilir", "Öffnet Bilingual Reader auf diesem Mac: Eine zweite Engine prüft die markierten Absätze (nichts markiert: die ganze Datei), und was sie meldet, wird neu übersetzt"],
 ["Second-Engine Check", "İkinci Motorla Kontrol", "Prüfung durch eine zweite Engine"],
 ["Edit Text", "Metni Düzenle", "Text bearbeiten"],
-["Correct the original text: with Edit Text on, a click on a sentence opens it. Bilingual Reader translates and voices only the changed sentences again.", "Özgün metni düzeltin: Metni Düzenle açıkken bir cümleye tıklamak onu açar. Bilingual Reader yalnız değişen cümleleri yeniden çevirir ve seslendirir.", "Korrigieren Sie den Originaltext: Mit „Text bearbeiten“ öffnet ein Klick einen Satz. Bilingual Reader übersetzt und vertont nur die geänderten Sätze neu."],
+["Correct the original text: with Edit Text on, a click on a sentence opens it; ⌘ click or ⇧ click (a tap on a touch screen) selects several to delete or merge at once. Bilingual Reader translates and voices only the changed sentences again.", "Özgün metni düzeltin: Metni Düzenle açıkken bir cümleye tıklamak onu açar; ⌘ ya da ⇧ ile tıklamak (dokunmatik ekranda dokunmak) birden çok cümleyi birlikte silmek ya da birleştirmek için seçer. Bilingual Reader yalnız değişen cümleleri yeniden çevirir ve seslendirir.", "Korrigieren Sie den Originaltext: Mit „Text bearbeiten“ öffnet ein Klick einen Satz; ⌘-Klick oder ⇧-Klick (auf einem Touchscreen Tippen) wählt mehrere aus, um sie gemeinsam zu löschen oder zusammenzuführen. Bilingual Reader übersetzt und vertont nur die geänderten Sätze neu."],
 ["On: a click on a sentence of the original language opens it for editing", "Açıkken özgün dildeki bir cümleye tıklamak onu düzenlemek için açar", "Ein: Ein Klick auf einen Satz der Originalsprache öffnet ihn zum Bearbeiten"],
 ["Apply in Bilingual Reader", "Bilingual Reader'da Uygula", "In Bilingual Reader anwenden"],
 ["Opens Bilingual Reader on this Mac with the changes; it makes a new reading file", "Bu Mac'teki Bilingual Reader'ı değişikliklerle açar; uygulama yeni bir okuma dosyası yapar", "Öffnet Bilingual Reader auf diesem Mac mit den Änderungen; die App erstellt eine neue Lesedatei"],
@@ -500,5 +500,16 @@
 ["Changed paragraphs: {n}", "Değişen paragraf: {n}", "Geänderte Absätze: {n}"],
 ["Edit the sentence in the original language; its translations follow.", "Cümleyi özgün dilde düzenleyin; çevirileri ona göre yenilenir.", "Bearbeiten Sie den Satz in der Originalsprache; die Übersetzungen folgen."],
 ["Put the cursor where the sentence should be split.", "İmleci cümlenin bölüneceği yere koyun.", "Setzen Sie den Cursor dorthin, wo der Satz geteilt werden soll."],
-["Discard the changes in {n} paragraphs?", "{n} paragraftaki değişiklikler atılsın mı?", "Die Änderungen in {n} Absätzen verwerfen?"]
+["Discard the changes in {n} paragraphs?", "{n} paragraftaki değişiklikler atılsın mı?", "Die Änderungen in {n} Absätzen verwerfen?"],
+["Translated by {e}.", "{e} çevirdi.", "Übersetzt von {e}."],
+["Selected: {n}", "Seçili: {n}", "Ausgewählt: {n}"],
+["Edit Selected…", "Seçilenleri Düzenle…", "Auswahl bearbeiten …"],
+["Clear Selection", "Seçimi Kaldır", "Auswahl aufheben"],
+["Edit {n} Sentences", "{n} Cümleyi Düzenle", "{n} Sätze bearbeiten"],
+["Delete Selected", "Seçilenleri Sil", "Auswahl löschen"],
+["Merge Selected", "Seçilenleri Birleştir", "Auswahl zusammenführen"],
+["Joins the selected sentences of one paragraph that follow each other", "Bir paragrafta art arda gelen seçili cümleleri birleştirir", "Führt die ausgewählten, aufeinanderfolgenden Sätze eines Absatzes zusammen"],
+["Translated by {e} and checked by {c} ({d}).", "{e} çevirdi, {c} kontrol etti ({d}).", "Übersetzt von {e}, geprüft von {c} ({d})."],
+["Translated by {e} and checked by {c}.", "{e} çevirdi, {c} kontrol etti.", "Übersetzt von {e}, geprüft von {c}."],
+["Translated by {e} ({d}).", "{e} çevirdi ({d}).", "Übersetzt von {e} ({d})."]
 ]

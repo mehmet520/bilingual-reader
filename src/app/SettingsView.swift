@@ -42,20 +42,20 @@ struct GeneralTab: View {
   // the app's own language setting, or "system" when the app follows the Mac's language (no AppleLanguages of its own)
   @State private var ui = (UserDefaults.standard.persistentDomain(forName: Bundle.main.bundleIdentifier ?? AppPaths.appID)?["AppleLanguages"] as? [String])?
     .first.map { String($0.prefix(2)) } ?? "system"
-  @State private var restart = false
+  @ObservedObject private var lang = UILang.shared
   var body: some View {
     Form {
       Picker(L("Display language"), selection: $ui) {
         Text(L("System Default")).tag("system")
         Text("English").tag("en"); Text("Deutsch").tag("de"); Text("Türkçe").tag("tr")
       }
-      .onChange(of: ui) { _, v in
-        if v == "system" { UserDefaults.standard.removeObject(forKey: "AppleLanguages") }   // the Mac's language (en, de, tr; else English)
-        else { UserDefaults.standard.set([v], forKey: "AppleLanguages") }
-        restart = true
-      }
-      if restart {
-        HStack { Text(L("Takes effect after a restart.")).foregroundStyle(Color.subtle); Button(L("Restart Now")) { relaunch() } }
+      .onChange(of: ui) { _, v in lang.set(v) }      // applied at once (UILang)
+      if lang.needsRestart {
+        HStack {
+          Text(L("Some menu items from macOS (About, Hide, Quit, Services) change after the app restarts.")).foregroundStyle(Color.subtle)
+            .fixedSize(horizontal: false, vertical: true)
+          Button(L("Restart Now")) { relaunch() }
+        }
       }
       Toggle(L("Differentiate Without Color"), isOn: Binding(get: { s.showMarks }, set: { s.showMarks = $0; s.save() }))
         .help(L("Besides colour, a mark says the same: a ✓ on chosen chips. Only this app; a reading page has its own setting (⚙ > General)."))
@@ -248,6 +248,7 @@ struct TranslationTab: View {
   @State private var from = "de"
   @State private var status: [String: String] = [:]
   @State private var downloadConfig: TranslationSession.Configuration?
+  @State private var sheet: SheetID?               // Claude, Codex or Apple: its settings in a sheet
   @StateObject private var chips = Model()        // the window's engine chips, the same order (Store.engineOrder, fallback)
   /// A switch with its one-line explanation under the title (a macOS settings row)
   func toggle(_ title: String, _ note: String, _ on: Binding<Bool>) -> some View {
@@ -269,11 +270,11 @@ struct TranslationTab: View {
           .font(.callout).foregroundStyle(Color.subtle)
       }
       Section {
-        toggle(L("Join split sentences"), L("Asks the first engine where a paragraph ends in the middle of a sentence; the text itself is not changed."),
+        toggle(L("Join split sentences (uses AI)"), L("Joins sentences cut at line ends, using the AI engine."),
                Binding(get: { s.checkBreaks }, set: { s.checkBreaks = $0; s.save() }))
-        toggle(L("Clean web pages"), L("Asks the engine which parts of a web page are not the article (banners, menus) and leaves them out; it does not rewrite the text."),
+        toggle(L("Clean web pages (uses AI)"), L("Removes text and marks outside the article on a web page."),
                Binding(get: { s.cleanWeb }, set: { s.cleanWeb = $0; s.save() }))
-        toggle(L("Check translations with a second engine"), L("A second engine compares each sentence with its translation; what it reports, the first engine translates again. The page does not mark the sentences."),
+        toggle(L("Check translations with a second engine (uses AI)"), L("A second engine compares each sentence with its translation; the first engine retranslates what it reports."),
                Binding(get: { s.checkWhileMaking }, set: { s.checkWhileMaking = $0; s.save() }))
         if s.checkWhileMaking {
           Picker(L("Checking engine"), selection: Binding(get: { s.checkers.contains(s.checkEngine) ? s.checkEngine : "" }, set: { s.checkEngine = $0; s.save() })) {
@@ -282,38 +283,14 @@ struct TranslationTab: View {
           }
         }
       } header: { Text(L("Checks by the Engines")) }
-      // Engines: one heading, each engine's settings numbered under it
+      // Engines: one line each (System Settings > Internet Accounts); a click opens the engine's settings in a sheet
       Section {
         APIProviderList(s: s)
+        engineRow("claude", "Claude", status: cliStatus("claude"))
+        engineRow("codex", "Codex", status: cliStatus("codex"))
+        engineRow("apple", L("Apple (on This Mac)"), status: AnyView(Text(L("Language Packs")).foregroundStyle(Color.subtle)))
       } header: {
-        VStack(alignment: .leading, spacing: 6) {
-          Text(L("Engines")).font(.title3.weight(.semibold)).foregroundStyle(Color.primary)
-          HStack(spacing: 6) { Text("1  " + L("API Providers (OpenAI-compatible)")); APIProviderInfo() }
-        }
-      }
-      cliSection("claude", title: "2  Claude", host: $s.claudeHost, ssh: $ssh)
-      cliSection("codex", title: "3  Codex", host: $s.codexHost, ssh: $codexSSH)
-      Section("4  " + L("Apple (on This Mac): Language Packs")) {
-        Picker(L("From"), selection: $from) { ForEach(allLangs, id: \.self) { Text(langName($0)).tag($0) } }
-          .onChange(of: from) { _, _ in refresh() }
-        // the pairs as one compact block: one group, not separate settings
-        VStack(alignment: .leading, spacing: 4) {
-          ForEach(allLangs.filter { $0 != from }, id: \.self) { t in
-            HStack {
-              Text("\(langName(from)) → \(langName(t))")
-              Spacer()
-              switch status[t] ?? "" {
-              case "installed": Text(L("✓ installed")).foregroundStyle(Color.subtle)
-              case "supported":
-                Button(L("Download")) {
-                  downloadConfig = TranslationSession.Configuration(source: Locale.Language(identifier: from), target: Locale.Language(identifier: t))
-                }.help(L("macOS asks before downloading the language pack")).controlSize(.small)
-              case "": ProgressView().controlSize(.small)
-              default: Text(L("not available")).foregroundStyle(Color.subtle)
-              }
-            }
-          }
-        }
+        HStack(spacing: 6) { Text(L("Engines")); APIProviderInfo() }
       }
     }
     .formStyle(.grouped)
@@ -322,9 +299,72 @@ struct TranslationTab: View {
       st.check("claude", host: s.claudeHost); st.check("codex", host: s.codexHost)
       if s.apiPreset != "custom" && st.models[s.apiPreset + "|" + s.apiURL] == nil { st.loadModels(s) }
     }
-    .translationTask(downloadConfig) { session in
-      try? await session.prepareTranslation()
-      await MainActor.run { refresh() }
+    .sheet(item: $sheet) { e in
+      VStack(spacing: 0) {
+        Form {
+          switch e.id {
+          case "claude": cliSection("claude", title: "Claude", host: $s.claudeHost, ssh: $ssh)
+          case "codex": cliSection("codex", title: "Codex", host: $s.codexHost, ssh: $codexSSH)
+          default: applePacks
+          }
+        }.formStyle(.grouped)
+        HStack { Spacer(); Button(L("Done")) { s.save(); sheet = nil }.keyboardShortcut(.defaultAction) }.padding(14)
+      }
+      .frame(width: 560, height: e.id == "apple" ? 460 : 300)
+      .translationTask(downloadConfig) { session in
+        try? await session.prepareTranslation()
+        await MainActor.run { refresh() }
+      }
+    }
+  }
+
+  struct SheetID: Identifiable { let id: String }
+  /// One engine as one line: its name, its state, › ; a click opens its settings
+  func engineRow(_ id: String, _ title: String, status: AnyView) -> some View {
+    Button { sheet = SheetID(id: id) } label: {
+      HStack {
+        Text(title)
+        Spacer()
+        status
+        Image(systemName: "chevron.right").font(.caption).foregroundStyle(Color.subtle)
+      }
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+  }
+  /// Claude's or Codex's state in a few words (the sheet has the details)
+  func cliStatus(_ name: String) -> AnyView {
+    switch st.cli[name]?.state ?? "" {
+    case "active": return AnyView(Label(L("Active"), systemImage: "checkmark.circle.fill").foregroundStyle(Color.okGreen))
+    case "login": return AnyView(WarnLabel(L("Login required"), symbol: "person.crop.circle.badge.exclamationmark"))
+    case "missing": return AnyView(Text(L("Not installed")).foregroundStyle(Color.subtle))
+    case "checking": return AnyView(ProgressView().controlSize(.small))
+    case "": return AnyView(EmptyView())
+    default: return AnyView(WarnLabel(L("Not reachable"), symbol: "exclamationmark.triangle"))
+    }
+  }
+  /// Apple's language packs: from one language to the others, downloaded by macOS
+  @ViewBuilder var applePacks: some View {
+    Section(L("Apple (on This Mac): Language Packs")) {
+      Picker(L("From"), selection: $from) { ForEach(allLangs, id: \.self) { Text(langName($0)).tag($0) } }
+        .onChange(of: from) { _, _ in refresh() }
+      VStack(alignment: .leading, spacing: 4) {
+        ForEach(allLangs.filter { $0 != from }, id: \.self) { t in
+          HStack {
+            Text("\(langName(from)) → \(langName(t))")
+            Spacer()
+            switch status[t] ?? "" {
+            case "installed": Text(L("✓ installed")).foregroundStyle(Color.subtle)
+            case "supported":
+              Button(L("Download")) {
+                downloadConfig = TranslationSession.Configuration(source: Locale.Language(identifier: from), target: Locale.Language(identifier: t))
+              }.help(L("macOS asks before downloading the language pack")).controlSize(.small)
+            case "": ProgressView().controlSize(.small)
+            default: Text(L("not available")).foregroundStyle(Color.subtle)
+            }
+          }
+        }
+      }
     }
   }
 

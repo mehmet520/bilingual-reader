@@ -51,6 +51,9 @@ try:
     ck = info(page).get("check") or {}
     ok(ck.get("checker") == "mock" and ck.get("translator") == "mock" and ck.get("corrected") == 2 and ck.get("checked") >= 3,
        "buildinfo check counts: %r" % {k: v for k, v in ck.items() if k != "items"})
+    hist = info(page).get("history") or []
+    ok([h["a"] for h in hist] == ["translate", "check"] and hist[0]["engine"] == "mock" and hist[1]["corrected"] == 2 and hist[1]["main"],
+       "history: the translation, then the check: %r" % hist)
     it = {x["k"]: x for x in ck.get("items", [])}
     ok("WRONG" in it.get("a0-0:0", it.get("a0-0:0.1", {})).get("before", "") and "a0-0:2" in it, "items keep the earlier translation: %r" % it)
     ok("WRONG" not in re.sub(r'<script type="application/json" id="buildinfo">.*?</script>', "",
@@ -90,6 +93,14 @@ try:
        "edited sentence translated, merged ones joined: %r" % got.get("a0-0:0"))
     ok(got["a0-0:1"]["tr"] == "[tr] Vier [tr] bleibt hier.", "split: both parts translated: %r" % got.get("a0-0:1"))
     ok("a0-0:2" not in got, "deleted paragraph gone: %r" % got.get("a0-0:2"))
+    ok([h["a"] for h in info(pn).get("history", [])] == ["translate", "edit"], "history: translation, then the edit: %r" % info(pn).get("history"))
+    # edits and a retranslation in one job (the page sends both), then a check of only what they changed
+    r = run(pe, "--hedef", os.path.join(T, "e3"), "--edits", ef, "--retranslate", "a0-0:1", "--check-with", "mock", *MOCK)
+    p3 = html_in(os.path.join(T, "e3"))
+    h3 = info(p3).get("history", []) if p3 else []
+    ok([h["a"] for h in h3] == ["translate", "retranslate", "edit", "check"] and h3[-1]["main"] is False,
+       "one job: retranslate, edit, check (not the main translation's): %r" % (h3 or (r.stdout + r.stderr)[-300:]))
+    ok(h3[-1]["checked"] <= 3, "the check covered only the changed paragraphs: %r" % h3[-1].get("checked"))
     bad = os.path.join(T, "bad.json"); open(bad, "w").write('[{"k": "x", "old": [], "new": []}]')
     r = run(pe, "--hedef", os.path.join(T, "e2"), "--edits", bad, "--events", *MOCK)
     ok(html_in(os.path.join(T, "e2")) is None and "error" in r.stdout, "malformed edits: an error, no file")

@@ -39,9 +39,10 @@ A reading file with German on the left and the Turkish translation on the right:
   **Check Translations** on the page flags a sentence with one click or tap (⚑ in the player flags the one being read).
 - **Second-engine check:** a second engine compares each sentence with its translation; what it reports, the first engine
   translates again (Settings > Translation, or **Check in Bilingual Reader** on the page). The text is not marked;
-  How This Page Works names both engines, Translation Issues lists the corrections.
-- **Edit Text on the page:** change, delete, merge or split sentences of the original text; **Apply in Bilingual Reader**
-  translates and voices only the changed sentences again.
+  Translation Issues lists the corrections.
+- **Edit Text on the page:** change, delete, merge or split sentences of the original text (⌘ click selects several);
+  **Apply in Bilingual Reader** translates and voices only the changed sentences again, together with flagged paragraphs.
+- **Translation history:** How This Page Works lists who translated the page and each later check, retranslation and edit.
 - **Interface** in English, German and Turkish.
 
 ## Install

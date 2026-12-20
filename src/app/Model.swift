@@ -156,7 +156,7 @@ final class Model: ObservableObject {
   /// the worker's messages use the same one. The Mac's first language alone was wrong for "System Default" with e.g.
   /// French, German (window German, worker English).
   static var uiLanguage: String {
-    let l = String((Bundle.main.preferredLocalizations.first ?? "en").prefix(2))
+    let l = UILang.shared.current ?? String((Bundle.main.preferredLocalizations.first ?? "en").prefix(2))
     return ["en", "de", "tr"].contains(l) ? l : "en"
   }
 
@@ -384,7 +384,8 @@ final class Model: ObservableObject {
           // a source whose language is not known yet (found by the worker) is recorded too: no chip, nothing switched off
           "--audio", (audioLangs.isEmpty && !jobLangs.isEmpty) || !Components.shared.audioReady ? "none" : audio, "--claude-host", store.claudeHost]
     // the second engine's check: the sheet's choice, or Settings > Translation > Check translations while making
-    let checker = checkWith ?? (store.checkWhileMaking && !targets.isEmpty ? store.checker(for: order) : nil)
+    // (only for a new translation: a reading file rebuilt, retranslated or edited is checked only when its sheet asks)
+    let checker = checkWith ?? (store.checkWhileMaking && !targets.isEmpty && page == nil ? store.checker(for: order) : nil)
     let chain = order + (checker.map { [$0] } ?? [])
     if chain.contains(where: { $0.hasPrefix("api:") }) { a += ["--api-config", store.apiConfig(chain)] }   // each provider's URL and model
     if let c = checker, !c.isEmpty { a += ["--check-with", c] }

@@ -1050,6 +1050,10 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
         meta["settings"] = {"langs": [lang] + targets, "engines": tl.get("engines", []), "audio": audio if "--audio" in cmd else "none",
                             "voices": voices, "audio_langs": tl.get("audio_langs") or ([lang] + targets if "--audio" in cmd else []),
                             "terms": "--no-glossary" not in cmd, "report": report}
+        # the history (data; the page shows only the main translation and its check), then the main check's details
+        hist = history_add(tl, report, new if targets else [], engines if targets else [])
+        if hist:
+            meta["settings"]["history"] = hist
         if tl.get("check_info"):                       # the second engine's check: on the page only on request (Translation Issues)
             meta["settings"]["check"] = tl["check_info"]
         with open(os.path.join(tmp, "meta.json"), "w", encoding="utf-8") as f:
@@ -1106,6 +1110,61 @@ def reading_page_in(folder):
     return os.path.join(folder, page) if page and is_reading_page(os.path.join(folder, page)) else None
 
 
+def _engine_names(es):
+    import translation_check
+    return {e: translation_check.name_of(e) for e in es if e}
+
+
+def history_of(settings):
+    """The page's history (buildinfo "history"); a page made before it had one: its first engine and its last check"""
+    h = settings.get("history")
+    if isinstance(h, list):
+        return h
+    out = []
+    ck = settings.get("check") or {}
+    first = ck.get("translator") or (settings.get("engines") or [None])[0]
+    if first:
+        out.append({"a": "translate", "engine": first, "names": _engine_names([first])})
+    if ck:
+        out.append({"a": "check", "engine": ck.get("checker"), "translator": ck.get("translator"), "date": ck.get("date"),
+                    "checked": ck.get("checked", 0), "corrected": ck.get("corrected", 0), "names": ck.get("names") or {},
+                    "main": True})
+    return out
+
+
+def history_add(tl, report, new_langs, engines):
+    """buildinfo "history": what made the page, oldest first: its translation (engine, date, languages), then each later
+    step (a second engine's check, retranslated paragraphs, edits) with its engines, date and counts. The page shows it on request."""
+    import datetime
+    today = datetime.date.today().isoformat()
+    h = list(tl.get("history_prev") or [])
+    used = engines[0] if engines else None
+    if report and new_langs:                       # the engine that translated most sentences
+        counts = {}
+        for l in new_langs:
+            for e, n in ((report.get("langs") or {}).get(l, {}).get("engines") or {}).items():
+                if e != "kept":
+                    counts[e] = counts.get(e, 0) + n
+        used = max(counts, key=counts.get) if counts else used
+        h.append({"a": "translate", "engine": used, "date": today, "langs": new_langs, "names": _engine_names([used])})
+    if tl.get("done_retranslate"):
+        h.append({"a": "retranslate", "engine": used, "date": today, "paragraphs": tl["done_retranslate"]["paragraphs"],
+                  "names": _engine_names([used])})
+    if tl.get("done_edits"):
+        r = tl["done_edits"]
+        h.append({"a": "edit", "engine": used if r.get("translated") else None, "date": today, "paragraphs": r.get("paragraphs", 0),
+                  "removed": r.get("removed", 0), "translated": r.get("translated", 0), "names": _engine_names([used])})
+    ci = tl.get("check_info")
+    main = bool(report and new_langs)              # this job translated the page: its check is part of the main translation
+    if ci and tl.get("check_with"):                # a check of this job (a carried one is in the history already)
+        h.append({"a": "check", "engine": ci.get("checker"), "translator": ci.get("translator"), "date": ci.get("date"),
+                  "checked": ci.get("checked", 0), "corrected": ci.get("corrected", 0), "names": ci.get("names") or {},
+                  "main": main})
+        if not main and tl.get("check_prev"):      # a later, smaller check: the page keeps showing the main one
+            tl["check_info"] = tl["check_prev"]
+    return h
+
+
 def rebuild(page, target, translation, emit):
     """An existing reading file again: its languages come back as Markdown (the skill's from_html.py, pandoc); the new file
     has the chosen languages (those the page has are reused, the others translated, the ones not chosen left out) and the
@@ -1138,15 +1197,30 @@ def rebuild(page, target, translation, emit):
             n = retranslate.splice(d, keys, meta["source_lang"], tr.get("langs", []), tr.get("engines") or ENGINES or [], emit,
                                    tr.get("claude_host"))
             log("retranslate", json.dumps({"keys": keys, "replaced": n}))
+            tr["done_retranslate"] = {"paragraphs": len(keys)}
         if tr.get("edits"):
             # the page's Edit mode: changed sentences into the Markdown; only they are translated (page_edits.py)
             import page_edits
-            rep = page_edits.apply(d, page_edits.load(tr["edits"]), meta["source_lang"], tr.get("langs", []),
+            edits = page_edits.load(tr["edits"])
+            rep = page_edits.apply(d, edits, meta["source_lang"], tr.get("langs", []),
                                    tr.get("engines") or ENGINES or [], emit, tr.get("claude_host"))
             log("edits", json.dumps(rep))
-        # the page's earlier check stays with it (a new --check-with replaces it)
-        if (meta.get("settings") or {}).get("check") and not tr.get("check_with"):
-            tr["check_info"] = meta["settings"]["check"]
+            tr["done_edits"] = rep
+        # a check asked together with a retranslation or edits: only the paragraphs they changed (keys after removed ones move up)
+        if tr.get("check_with") and not tr.get("check_keys") and (tr.get("retranslate") or tr.get("edits")):
+            import page_edits, retranslate
+            gone = [tuple(map(int, retranslate.KEY.match(e["k"]).groups()[:3])) for e in edits if not e["new"]] if tr.get("edits") else []
+            mine = set(retranslate.keys_of(tr.get("retranslate") or "")) | {e["k"] for e in (edits if tr.get("edits") else []) if e["new"]}
+            def moved(k):
+                a, b, p = map(int, retranslate.KEY.match(k).groups()[:3])
+                return "a%d-%d:%d" % (a, b, p - sum(1 for x in gone if x[:2] == (a, b) and x[2] < p))
+            tr["check_keys"] = sorted(moved(k) for k in mine)
+        # the page's earlier check and history stay with it (a new --check-with replaces the check; the history grows)
+        old = meta.get("settings") or {}
+        if old.get("check") and not tr.get("check_with"):
+            tr["check_info"] = old["check"]
+        tr["check_prev"] = old.get("check")
+        tr["history_prev"] = history_of(old)
         r = make_reading_file(os.path.join(d, meta["source_lang"] + ".md"), target or os.path.dirname(page),
                               footer=footer, translation=tr, emit=emit, strict=True, old_audio=page,
                               source_at=meta.get("source_at") or ("end" if footer else "none"))

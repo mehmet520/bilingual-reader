@@ -9,13 +9,17 @@
 #   --offline: the tests that need the internet (Microsoft's voices, the first download of dmgbuild) are skipped and said so.
 #   --ci: the same as --offline on a clean machine (GitHub runner). Whatever this Mac lacks (a program, a helper that can't
 #   be built, Apple Vision giving no text) is printed as "skipped (reason)" and counted; nothing passes without running.
-#   Python: OKUMA_PYTHON, else python3 on the PATH (3.11 or newer). A GitHub macOS runner: .github/workflows/tests.yml.
+#   Python: OKUMA_PYTHON (the GitHub runner sets it: .github/workflows/tests.yml), else the project's Python
+#   ~/Agent-Works/00_Ortak/python3; never the python3 on the PATH (Homebrew moves it to a new version the tools folder's
+#   compiled modules don't fit: lxml for 3.14 under 3.15, 20.12.2026).
 set -uo pipefail
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 K="$(cd "$(dirname "$0")" && pwd)"; T="$(mktemp -d)"; PASSED=0; FAILED=0
 export OKUMA_NO_LOG=1                                  # the tests never write into the job log
 export OKUMA_READER="$(cd "$(dirname "$0")" && pwd)/vendor/bilingual-reader/scripts"   # the page builder: vendor/, not ~/.agent-skills
-PY="${OKUMA_PYTHON:-$(command -v python3)}"          # the development Python (Homebrew's on this Mac, the runner's in CI)
+PY="${OKUMA_PYTHON:-$HOME/Agent-Works/00_Ortak/python3}"   # the project's Python (the runner's in CI)
+[ -x "$PY" ] || { echo "No Python: set OKUMA_PYTHON or create ~/Agent-Works/00_Ortak/python3"; exit 2; }
+export OKUMA_PYTHON="$PY"                             # the tests and helpers it starts use the same one
 OFFLINE=0; case "${1:-}" in --offline|--ci) OFFLINE=1;; esac
 online() { [ $OFFLINE = 0 ] && return 0; info "skipped (--offline): $1"; return 1; }
 pass() { PASSED=$((PASSED+1)); echo "  ✓ $1"; }; fail() { FAILED=$((FAILED+1)); echo "  ✗ $1"; }; info() { echo "  · $1"; }

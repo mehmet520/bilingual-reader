@@ -107,10 +107,12 @@ struct ReadingFileApp: App {
   @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
   @StateObject private var model = Model()
   @StateObject private var worker = Worker()
+  @StateObject private var lang = UILang.shared  // Settings > General > Display language: everything drawn again at once
 
   var body: some Scene {
     Window("Bilingual Reader", id: "main") {
       MainView(m: model, w: worker)
+        .id(lang.version)
         .onAppear {
           AppDelegate.model = model
           model.followOrder()
@@ -137,7 +139,7 @@ struct ReadingFileApp: App {
         Button(L("Check for Updates…")) { AppUpdater.shared.check() }.disabled(!AppUpdater.shared.available)
       }
     }
-    Settings { SettingsView() }
+    Settings { SettingsView().id(lang.version) }
       .windowResizability(.contentMinSize)
   }
 }

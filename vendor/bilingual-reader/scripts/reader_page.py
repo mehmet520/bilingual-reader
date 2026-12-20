@@ -681,6 +681,12 @@ nav .sv{padding:8px 2px 24px;font-size:var(--ui-fs);line-height:1.4}nav .sv[hidd
 nav .sv h3.svh{font-size:var(--ui-fs);margin:18px 0 4px}nav .sv details{margin:10px 0}nav .sv details li{margin:6px 0}
 body.review main .v [data-p]{cursor:pointer}body.editing main .v .s,body.editing main .v [data-p]{cursor:text}
 .edited::before{content:"✎\\FE0E  ";color:var(--muted);font-style:normal}
+main .esel{outline:2px solid var(--accent);outline-offset:1px;border-radius:3px}main .esel::before{content:"☑\\FE0E ";font-style:normal}
+#edbox #edlist{display:none;max-height:40vh;overflow:auto;margin:4px 0 0;padding-left:20px;font-size:var(--ui-fs-s)}#edbox.multi #edlist{display:block}
+#edbox.multi textarea,#edbox.multi .edone,#edbox .edmany{display:none}#edbox.multi .edmany{display:flex}
+#edsel{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:60;display:flex;gap:8px;align-items:center;padding:6px 10px;border:1px solid var(--outline);border-radius:10px;background:var(--side);color:var(--fg);font-size:var(--ui-fs);box-shadow:0 2px 10px rgba(0,0,0,.2)}#edsel[hidden]{display:none}
+#edsel button{min-height:var(--ctl-h);padding:3px 10px;border:1px solid var(--outline);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit;cursor:pointer}
+#tools .kbox{border:1px solid var(--line);border-radius:8px;padding:6px 8px}#tools .kbox .hint{margin:4px 0 0}
 @media print{.edited::before{content:none}}
 nav .sv button{min-height:var(--ctl-h);padding:3px 10px;border:1px solid var(--outline);border-radius:8px;background:var(--side);color:var(--fg);font:inherit;font-size:var(--ui-fs);cursor:pointer}nav .sv button:disabled{color:var(--muted);cursor:default}
 nav .phd h2{flex:1 1 auto;min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal}nav .phd .phb{flex:none}
@@ -1964,7 +1970,8 @@ document.getElementById('flagcopy').addEventListener('click',()=>{const t=flagTe
  navigator.clipboard?.writeText(t).then(done,old)??old();});
 // Retranslate in Bilingual Reader: the app on this Mac opens with these paragraphs (bilingual-reader://; the browser asks once)
 document.getElementById('flagapp').addEventListener('click',()=>{if(!flags.size)return;
- location.href='bilingual-reader://retranslate?file='+encodeURIComponent(decodeURIComponent(location.pathname))+'&paras='+encodeURIComponent([...flags].join(','));});
+ const ed=typeof editList==='function'?editList():[];
+ location.href='bilingual-reader://retranslate?file='+encodeURIComponent(decodeURIComponent(location.pathname))+'&paras='+encodeURIComponent([...flags].join(','))+(ed.length?'&edits='+encodeURIComponent(JSON.stringify(ed)):'');});
 // Save Copy with Flags…: the file with its flags written inside; opened in Bilingual Reader on any Mac, it offers to retranslate them
 document.getElementById('flagsave').addEventListener('click',()=>{if(!flags.size)return;const c=ORIG.cloneNode(true);
  let bi=c.querySelector('script#buildinfo');if(!bi){bi=document.createElement('script');bi.type='application/json';bi.id='buildinfo';bi.textContent='{}';c.querySelector('body').appendChild(bi);}
@@ -1994,7 +2001,7 @@ byId('pFlag').addEventListener('click',()=>{if(!speakingEl){note(T('Nothing is b
 // before the read-aloud click (capture): in these modes a click flags or edits
 document.addEventListener('click',e=>{if(!REVIEW&&!EDITING)return;if(e.target.closest('a,button,input,textarea,header,nav,.tabs,.readrow,#player,#edbox'))return;
  const el=e.target.closest('main .s,main .ilc,main .v [data-p]');if(!el||String(getSelection()).trim())return;e.preventDefault();e.stopPropagation();
- if(EDITING)openEdit(el);else flipFlag(sKey(el));},true);
+ if(EDITING){if(e.metaKey||e.ctrlKey||e.shiftKey||COARSE)selPick(el,e.shiftKey);else openEdit(el);}else flipFlag(sKey(el));},true);
 // Check in Bilingual Reader: a second engine checks the flagged paragraphs (none flagged: the whole file) in the app
 byId('checkapp').disabled=location.protocol!=='file:';
 byId('checkapp').addEventListener('click',()=>{location.href='bilingual-reader://check?file='+encodeURIComponent(decodeURIComponent(location.pathname))+'&keys='+encodeURIComponent([...flags].join(','));});
@@ -2004,6 +2011,15 @@ const CK=(()=>{try{return JSON.parse(byId('buildinfo')?.textContent||'{}').check
 function checkLine(c){const nm=c.names||{},d=new Date(c.date);
  return T('Translated by {a} and checked by {b} on {d}: {n} of {m} sentences corrected.',{a:nm[c.translator]||c.translator,b:nm[c.checker]||c.checker,
   d:isNaN(d)?c.date:d.toLocaleDateString(UIL),n:c.corrected||0,m:c.checked||0});}
+// Who made the page (shown on request: How This Page Works): the engine that translated it and, when a second engine checked it
+// while it was made, that engine. Later small fixes (checks, retranslations, edits) stay in buildinfo "history" and are not shown.
+// A page made before the history: its check's translator and checker.
+const MAINTR=(()=>{try{const b=JSON.parse(byId('buildinfo')?.textContent||'{}'),h=Array.isArray(b.history)?b.history:null;
+ if(h){const i=h.findIndex(x=>x.a==='translate');if(i<0)return null;const t=h[i],c=h.slice(i+1).find(x=>x.a==='check'&&x.main);
+  return {t:(t.names||{})[t.engine]||t.engine,c:c?((c.names||{})[c.engine]||c.engine):'',d:t.date||(c&&c.date)||''};}
+ const c=b.check;return c?{t:(c.names||{})[c.translator]||c.translator,c:(c.names||{})[c.checker]||c.checker,d:c.date||''}:null;}catch(e){return null}})();
+function mainLine(){if(!MAINTR||!MAINTR.t)return '';const x=new Date(MAINTR.d),d=isNaN(x)?'':x.toLocaleDateString(UIL);
+ return T(MAINTR.c?(d?'Translated by {e} and checked by {c} ({d}).':'Translated by {e} and checked by {c}.'):(d?'Translated by {e} ({d}).':'Translated by {e}.'),{e:MAINTR.t,c:MAINTR.c,d});}
 function showCheck(){const box=byId('ckinfo');if(!CK||!box)return;box.hidden=false;byId('cksum').textContent=checkLine(CK);const L=byId('cklist');L.textContent='';
  (CK.items||[]).forEach(x=>{const li=document.createElement('li'),b=document.createElement('a'),e=flagEls(x.k)[0];b.href='#';
   b.textContent=(x.lang||'').toUpperCase()+' · '+x.problem;b.addEventListener('click',ev=>{ev.preventDefault();if(!e)return;const a=e.closest('article');if(SP.on&&SP.cur!==a)showText(a,true);e.scrollIntoView({block:'center'});e.classList.add('flash');});
@@ -2024,6 +2040,31 @@ function showEdits(){const n=Object.keys(EDITS).length;byId('edcount').textConte
  byId('edsave').disabled=byId('edclear').disabled=!n;byId('edapp').disabled=!n||location.protocol!=='file:';}
 function saveEdits(){store.set(FK('edits'),JSON.stringify(EDITS));showEdits();}
 let edK=null,edI=0;
+// Several sentences at once (⌘ or Ctrl click, ⇧ click for a range; on a touch screen a tap): the bar shows how many, Edit Selected…
+// opens one dialog to delete them all or merge neighbours of one paragraph
+const COARSE=matchMedia('(pointer: coarse)').matches;let SEL=[],selLast=null;
+function unitOf(el){const p=el.closest('[data-p]'),v=el.closest('.v');if(!p||!v||v.dataset.v!==LANGS[0])return null;const s=el.closest('.s[data-s]');return s||p;}
+function units(){return [...document.querySelectorAll('main article>.v[data-v="'+LANGS[0]+'"] [data-p]')].flatMap(p=>{const s=[...p.querySelectorAll(':scope>.s[data-s]')];return s.length?s:[p];});}
+function selPick(el,range){const u=unitOf(el);if(!u){note(T('Edit the sentence in the original language; its translations follow.'));return;}
+ if(range&&selLast){const all=units(),a=all.indexOf(selLast),b=all.indexOf(u);if(a>=0&&b>=0)all.slice(Math.min(a,b),Math.max(a,b)+1).forEach(x=>{if(!SEL.includes(x))SEL.push(x);});}
+ else if(SEL.includes(u))SEL=SEL.filter(x=>x!==u);else SEL.push(u);
+ selLast=u;showSel();}
+function showSel(){document.querySelectorAll('main .esel').forEach(x=>x.classList.remove('esel'));SEL=SEL.filter(x=>x.isConnected);SEL.forEach(x=>x.classList.add('esel'));
+ const b=byId('edsel');b.hidden=!SEL.length;byId('edseln').textContent=T('Selected: {n}',{n:SEL.length});}
+function selInfo(){const it=SEL.map(u=>{const p=u.closest('[data-p]');return {u,k:flagKey(p),p,i:u.classList.contains('s')?+u.dataset.s:0};});
+ const one=new Set(it.map(x=>x.k)).size===1,ix=it.map(x=>x.i).sort((a,b)=>a-b),adj=one&&ix.every((x,j)=>!j||x===ix[j-1]+1);return {it,merge:it.length>1&&adj};}
+function prepEdit(p){const k=flagKey(p);if(!EDITS[k]){const o=sentsOf(p);EDITS[k]={old:o,new:o.map((t,i)=>({t,from:[i]}))};}return k;}
+byId('edselgo').addEventListener('click',()=>{if(!SEL.length)return;if(SEL.length===1){const u=SEL[0];SEL=[];showSel();openEdit(u);return;}
+ const {it,merge}=selInfo(),L=byId('edlist');L.textContent='';it.forEach(x=>{const li=document.createElement('li');li.textContent=cleanText(x.u).trim();L.appendChild(li);});
+ byId('edbox').classList.add('multi');byId('edmergeall').disabled=!merge;byId('edT').textContent=T('Edit {n} Sentences',{n:it.length});byId('edbox').showModal();});
+byId('edselx').addEventListener('click',()=>{SEL=[];showSel();});
+byId('edcancel2').addEventListener('click',()=>byId('edbox').close());
+function multiDone(){byId('edbox').close();byId('edbox').classList.remove('multi');byId('edT').textContent=T('Edit Sentence');SEL=[];showSel();saveEdits();}
+byId('eddelall').addEventListener('click',()=>{const {it}=selInfo(),by={};it.forEach(x=>{const k=prepEdit(x.p);(by[k]=by[k]||[]).push(x.i);});
+ Object.entries(by).forEach(([k,ix])=>{ix.sort((a,b)=>b-a).forEach(i=>EDITS[k].new.splice(i,1));drawEdit(k);});multiDone();});
+byId('edmergeall').addEventListener('click',()=>{const {it,merge}=selInfo();if(!merge)return;const k=prepEdit(it[0].p),d=EDITS[k],ix=it.map(x=>x.i).sort((a,b)=>a-b),a=ix[0],b=ix[ix.length-1];
+ const part=d.new.slice(a,b+1);d.new.splice(a,b-a+1,{t:part.map(n=>n.t).join(' '),from:part.flatMap(n=>n.from),changed:part.some(n=>n.changed)});drawEdit(k);multiDone();});
+byId('edbox').addEventListener('close',()=>{if(byId('edbox').classList.contains('multi')){byId('edbox').classList.remove('multi');byId('edT').textContent=T('Edit Sentence');}});
 function openEdit(el){const p=el.closest('[data-p]'),v=el.closest('.v');
  if(!p||!v||v.dataset.v!==LANGS[0]){note(T('Edit the sentence in the original language; its translations follow.'));return;}
  const k=flagKey(p);if(!k)return;if(!EDITS[k]){const o=sentsOf(p);EDITS[k]={old:o,new:o.map((t,i)=>({t,from:[i]}))};}
@@ -2042,9 +2083,10 @@ byId('edsplit').addEventListener('click',()=>{const x=byId('edtext'),v=x.value,i
  if(!c||!p[0]||!p[1]){note(T('Put the cursor where the sentence should be split.'));return;}
  if(!/[.!?…:;。？！]$/.test(p[0]))p[0]+='.';   // the page splits sentences at their end marks: without one the split would not last
  d.new.splice(edI,1,{t:p[0],from:c.from,changed:true},{t:p[1],from:c.from,changed:true});edClose();});
-byId('edcancel').addEventListener('click',()=>{const d=EDITS[edK];if(d&&JSON.stringify(d.new)===JSON.stringify(d.old.map((t,i)=>({t,from:[i]}))))delete EDITS[edK];byId('edbox').close();});
+byId('edcancel').addEventListener('click',()=>{if(byId('edbox').classList.contains('multi')){byId('edbox').close();return;}const d=EDITS[edK];if(d&&JSON.stringify(d.new)===JSON.stringify(d.old.map((t,i)=>({t,from:[i]}))))delete EDITS[edK];byId('edbox').close();});
+// Apply and Retranslate carry each other's part: flagged paragraphs and sentence edits go to the app in one job
 byId('edapp').addEventListener('click',()=>{const l=editList();if(!l.length)return;
- location.href='bilingual-reader://edit?file='+encodeURIComponent(decodeURIComponent(location.pathname))+'&edits='+encodeURIComponent(JSON.stringify(l));});
+ location.href='bilingual-reader://edit?file='+encodeURIComponent(decodeURIComponent(location.pathname))+'&edits='+encodeURIComponent(JSON.stringify(l))+(flags.size?'&paras='+encodeURIComponent([...flags].join(',')):'');});
 byId('edsave').addEventListener('click',()=>{const l=editList();if(!l.length)return;const c=ORIG.cloneNode(true);
  let bi=c.querySelector('script#buildinfo');if(!bi){bi=document.createElement('script');bi.type='application/json';bi.id='buildinfo';bi.textContent='{}';c.querySelector('body').appendChild(bi);}
  let d={};try{d=JSON.parse(bi.textContent)||{}}catch(e){}d.edits=l;bi.textContent=JSON.stringify(d).replace(/<\\//g,'<\\\\/');
@@ -2247,7 +2289,7 @@ function macKeys(){document.querySelectorAll('[title]').forEach(e=>{const v=e.ge
 macKeys();RELANG.push(macKeys);
 // H-32, H-36: the interface is marked with the interface language; language buttons and options with their own language,
 // Arabic script right to left (dir) as well as by CSS
-{const ui=['header','#tools','nav .phd','#sv-flags','#sv-keys','#sv-how','#player','#note','.tabs','.tabs2','.readbtn','.pager','#scrim','#edbox'],mark=()=>document.querySelectorAll(ui.join(',')).forEach(e=>e.setAttribute('lang',UIL));
+{const ui=['header','#tools','nav .phd','#sv-flags','#sv-keys','#sv-how','#player','#note','.tabs','.tabs2','.readbtn','.pager','#scrim','#edbox','#edsel'],mark=()=>document.querySelectorAll(ui.join(',')).forEach(e=>e.setAttribute('lang',UIL));
  mark();RELANG.push(mark);
  document.querySelectorAll('.tabs button[data-v],.tabs2 button[data-v],#lang option,#side option').forEach(b=>{const l=b.dataset.v||b.value;if(!l)return;b.lang=l;if(RTL.has(l))b.dir='rtl';});
  document.querySelectorAll('.v[lang],.ilc[lang]').forEach(v=>{if(RTL.has(v.lang))v.dir='rtl';});}
@@ -2375,7 +2417,7 @@ function buildKeys(){const two=LANGS.length>1,many=TEXTS.length>1,kb=s=>'<kbd>'+
   T('Drag a color number in Edit Colors to change the order; a switched-off color keeps its place and is skipped.'),
   T('The palette chosen, flags, read marks, the reading position and the languages belong to this file; the palettes themselves, theme, text size and read-aloud settings to every reading file in this browser.'),
   T("Settings and reading data are kept only in this browser; with an online voice the text read goes to that voice's service."),
-  ...(CK?[checkLine(CK)]:[])];
+  ...(mainLine()?[mainLine().replace(/&/g,'&amp;').replace(/</g,'&lt;')]:[])];
  byId('howlist').innerHTML='<ul>'+H.map(x=>'<li>'+x+'</li>').join('')+'</ul>';}
 buildKeys();RELANG.push(buildKeys);
 // texts the page makes itself, again in the new display language
@@ -2733,7 +2775,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
              '<label class="sel" id="viewrow">View <select id="view" title="Continuous Scroll: all texts on one page. Single Page: one text at a time; the ← → buttons and keys, swiping, the contents and N / P change the text."><option value="seamless">Continuous Scroll</option><option value="single">Single Page</option></select></label>'
              '<button id="pin" class="sw" type="button" role="switch" aria-checked="false" title="Stops the toolbar from hiding while you scroll down (H)">' + ic("pin") + ' <span>Always show toolbar</span></button>'
              '<label class="sel swrow" title="Besides color: ✓ on chosen items, on/off on switches, item types in the contents, the matching sentence framed on click"><span>Differentiate without color</span> <input id="marks" type="checkbox" role="switch"></label>'
-             '<label class="sel swrow" title="Letters and number keys as shortcuts (S, A, N, P, R, F, C, H, language keys). Off: only keys with Ctrl, ⌘ or arrows work; a screen reader or speech input then never triggers them."><span>Single-key shortcuts</span> <input id="keys" type="checkbox" role="switch" aria-describedby="keyshint"></label><p class="hint" id="keyshint">Turn off so that speech input and screen readers do not trigger them by accident</p>'
+             '<div class="kbox" role="group" aria-labelledby="keysL"><label class="sel swrow" title="Letters and number keys as shortcuts (S, A, N, P, R, F, C, H, language keys). Off: only keys with Ctrl, ⌘ or arrows work; a screen reader or speech input then never triggers them."><span id="keysL">Single-key shortcuts</span> <input id="keys" type="checkbox" role="switch" aria-describedby="keyshint"></label><p class="hint" id="keyshint">Turn off so that speech input and screen readers do not trigger them by accident</p></div>'
              '<label class="sel" id="uirow"><span>' + ic("globe") + ' <span>Display language</span></span> <select id="uilang" title="Language of menus, buttons and messages"><option value="">Browser Language</option><option value="en">English</option><option value="tr">Türkçe</option><option value="de">Deutsch</option></select></label>'
              '<button id="resetall" type="button" title="Every setting of the reading files in this browser back to its default, also the palette chosen. Your palettes, read marks, flags and the reading position stay">Reset All Settings…</button></div>\n')
     tools = ('<div id="tools" role="dialog" aria-labelledby="toolsT"><div class="phd"><h2 id="toolsT">Settings</h2><button id="toolsx" class="xbtn" type="button" title="Closes the settings (Esc)">' + ic("close") + ' <span>Close</span></button>' + tabs + '</div>'
@@ -2761,14 +2803,17 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
             '<button id="flagsave" type="button" title="Saves a copy of this file with its flags inside; open it in Bilingual Reader on any Mac to translate them again">Save Copy with Flags…</button>'
             '<button id="checkapp" type="button" title="Opens Bilingual Reader on this Mac: a second engine checks the flagged paragraphs (nothing flagged: the whole file) and what it reports is translated again">Check in Bilingual Reader</button></div><ol id="flaglist"></ol>'
             '<details id="ckinfo" hidden><summary>Second-Engine Check</summary><p id="cksum" class="muted"></p><ol id="cklist"></ol></details>'
-            '<h3 class="svh">Edit Text</h3><p class="muted">Correct the original text: with Edit Text on, a click on a sentence opens it. Bilingual Reader translates and voices only the changed sentences again.</p>'
+            '<h3 class="svh">Edit Text</h3><p class="muted">Correct the original text: with Edit Text on, a click on a sentence opens it; ⌘ click or ⇧ click (a tap on a touch screen) selects several to delete or merge at once. Bilingual Reader translates and voices only the changed sentences again.</p>'
             '<div class="lv"><button id="edit" class="sw" type="button" role="switch" aria-checked="false" title="On: a click on a sentence of the original language opens it for editing">Edit Text</button></div><p id="edcount" class="muted"></p>'
             '<div class="lv"><button id="edapp" type="button" title="Opens Bilingual Reader on this Mac with the changes; it makes a new reading file">Apply in Bilingual Reader</button>'
             '<button id="edsave" type="button" title="Saves a copy of this file with the changes inside; open it in Bilingual Reader on any Mac to apply them">Save Copy with Changes…</button><button id="edclear" type="button">Discard Changes</button></div></section>'
             '<section id="sv-keys" class="sv" hidden><div id="keylist"></div></section><section id="sv-how" class="sv" hidden><div id="howlist"></div></section></nav><main id="main" tabindex="-1">' + main + '\n'
             + footer + '\n</main></div><div id="note" role="status" aria-live="polite"></div>'
             '<dialog id="edbox" aria-labelledby="edT"><h2 id="edT">Edit Sentence</h2><textarea id="edtext" rows="4" aria-labelledby="edT"></textarea>'
-            '<p class="muted">Split at Cursor makes two sentences where the cursor is (a period is added when the first part has no end mark).</p><div class="lv"><button id="edok" type="button">Save</button>'
+            '<ol id="edlist"></ol><p class="muted edone">Split at Cursor makes two sentences where the cursor is (a period is added when the first part has no end mark).</p>'
+            '<div class="lv edmany"><button id="eddelall" type="button">Delete Selected</button><button id="edmergeall" type="button" title="Joins the selected sentences of one paragraph that follow each other">Merge Selected</button><button id="edcancel2" type="button">Cancel</button></div>'
+            '<div class="lv edone"><button id="edok" type="button">Save</button>'
             '<button id="edsplit" type="button">Split at Cursor</button><button id="edmerge" type="button">Merge with Next</button><button id="eddel" type="button">Delete Sentence</button>'
-            '<button id="edcancel" type="button">Cancel</button></div></dialog>')
+            '<button id="edcancel" type="button">Cancel</button></div></dialog>'
+            '<div id="edsel" hidden role="status"><span id="edseln"></span><button id="edselgo" type="button">Edit Selected…</button><button id="edselx" type="button">Clear Selection</button></div>')
     return head + bar + tools + body + player + audio + art + '<script>' + JS + '</script></body></html>'
