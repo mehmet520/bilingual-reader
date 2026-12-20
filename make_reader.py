@@ -1007,6 +1007,21 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
                 rc, mismatch = check()
             if rc != 0:
                 raise RuntimeError(_("the translation's structure does not match the source: %s") % "; ".join(mismatch[:3]))
+            # a second engine checks the translations (--check-with; translation_check.py): engine 1 fixes what it reports
+            if tl.get("check_with") and engines:
+                import translation_check
+                try:
+                    ci = translation_check.check(tmp, lang, targets, engines, tl["check_with"], tl.get("check_keys"), emit,
+                                                 tl.get("claude_host"))
+                except (OSError, ValueError, RuntimeError) as e:
+                    log("check", repr(e)); ci = None
+                    emit({"event": "warning", "code": "check_failed", "detail": str(e)[:300]})
+                if ci:
+                    log("check", json.dumps({k: v for k, v in ci.items() if k != "items"}, ensure_ascii=False))
+                    tl["check_info"] = ci
+                    rc, mismatch = check()
+                    if rc != 0:
+                        raise RuntimeError(_("the translation's structure does not match the source: %s") % "; ".join(mismatch[:3]))
         # build_reader.py writes only the HTML with --out-dir; the sources (meta.json, <lang>.md) are copied beside it here.
         # Term equivalents only on request and when German is present (--terms).
         cmd = [PY, os.path.join(READER, "build_reader.py"), tmp, "--out-dir", od, "--name", name]
@@ -1035,6 +1050,8 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
         meta["settings"] = {"langs": [lang] + targets, "engines": tl.get("engines", []), "audio": audio if "--audio" in cmd else "none",
                             "voices": voices, "audio_langs": tl.get("audio_langs") or ([lang] + targets if "--audio" in cmd else []),
                             "terms": "--no-glossary" not in cmd, "report": report}
+        if tl.get("check_info"):                       # the second engine's check: on the page only on request (Translation Issues)
+            meta["settings"]["check"] = tl["check_info"]
         with open(os.path.join(tmp, "meta.json"), "w", encoding="utf-8") as f:
             f.write(json.dumps(meta, ensure_ascii=False, indent=1) + "\n")
         emit({"event": "progress", "stage": "audio" if "--audio" in cmd else "page"})   # build_reader records the audio first
@@ -1121,6 +1138,15 @@ def rebuild(page, target, translation, emit):
             n = retranslate.splice(d, keys, meta["source_lang"], tr.get("langs", []), tr.get("engines") or ENGINES or [], emit,
                                    tr.get("claude_host"))
             log("retranslate", json.dumps({"keys": keys, "replaced": n}))
+        if tr.get("edits"):
+            # the page's Edit mode: changed sentences into the Markdown; only they are translated (page_edits.py)
+            import page_edits
+            rep = page_edits.apply(d, page_edits.load(tr["edits"]), meta["source_lang"], tr.get("langs", []),
+                                   tr.get("engines") or ENGINES or [], emit, tr.get("claude_host"))
+            log("edits", json.dumps(rep))
+        # the page's earlier check stays with it (a new --check-with replaces it)
+        if (meta.get("settings") or {}).get("check") and not tr.get("check_with"):
+            tr["check_info"] = meta["settings"]["check"]
         r = make_reading_file(os.path.join(d, meta["source_lang"] + ".md"), target or os.path.dirname(page),
                               footer=footer, translation=tr, emit=emit, strict=True, old_audio=page,
                               source_at=meta.get("source_at") or ("end" if footer else "none"))
@@ -1218,6 +1244,47 @@ def from_youtube(url, target, translation=None, emit=lambda e: None, punctuation
         subprocess.run(["/usr/bin/trash", tmp], capture_output=True)
 
 
+def web_tab(W, url):
+    """--tabs: the link's page from an open tab of a running browser (browser_page.find: every window and tab of Safari,
+    Edge and Chrome; no browser is started, no tab is switched): the user's session, the page as JavaScript built it.
+    None when no tab shows the page or its text is too short (the reason goes to the log): the caller downloads it."""
+    import browser_page
+    tmp = tempfile.mkdtemp(prefix="okuma-tab-")
+    try:
+        f = browser_page.find(url, os.path.join(tmp, "page.html"))
+        if not f.get("file"):
+            log("web tab", "not found", url, "; ".join(f.get("reasons", [])))
+            return None
+        with open(f["file"], "rb") as h:
+            v = W.extract(h.read(), url)
+        log("web tab", f["browser"], url)
+        return v
+    except W.TooShort as e:
+        log("web tab", "too short (%d words)" % e.args[0], url)
+        return None
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def web_clean(W, v, url, translation, emit):
+    """What the cleaning removed goes to the log and to the window (progress "read" with "removed": crumbs, "containers":
+    banner and dialog containers, "ai_removed": paragraphs a language model removed). --clean-web: the engines are asked
+    which paragraphs are not the article (web_source.ai_clean); a failure changes nothing (warning web_clean_failed)."""
+    crumbs, boxes, ai = v.get("dropped") or [], v.get("containers") or [], []
+    if boxes:
+        log("web cleaned", url, "containers: " + " | ".join(boxes)[:2000])
+    if crumbs:
+        log("web cleaned", url, "crumbs: " + " | ".join(x.replace("\n", " / ")[:80] for x in crumbs)[:2000])
+    if OPTIONS.get("clean_web"):
+        v["markdown"], ai, rep = W.ai_clean(v["markdown"], v["title"], (translation or {}).get("engines") or ENGINES or [], emit,
+                                            (translation or {}).get("claude_host") or OPTIONS.get("claude_host"))
+        log("web cleaned (AI)", url, rep["engine"] or "none", "%d paragraphs" % len(ai),
+            " | ".join(x.replace("\n", " / ")[:80] for x in ai)[:2000], "; ".join(rep["failed"])[:500])
+        v["words"] = W.count(v["markdown"])
+    if crumbs or boxes or ai:
+        emit({"event": "progress", "stage": "read", "removed": len(crumbs), "containers": len(boxes), "ai_removed": len(ai)})
+
+
 def from_web(url, target, translation=None, emit=lambda e: None, html_file=None):
     """A web page: its main text (web_source.py, trafilatura) with title and headings; author, date, site and URL are its
     source details (make_reading_file: none, at the top or at the end).
@@ -1241,7 +1308,9 @@ def from_web(url, target, translation=None, emit=lambda e: None, html_file=None)
             with open(html_file, "rb") as f:
                 v = W.extract(f.read(), url)
         elif v is None:
-            v = W.fetch(url)
+            v = web_tab(W, url) if OPTIONS.get("tabs") else None
+            if v is None:
+                v = W.fetch(url)
     except W.TooShort as e:
         if html_file:
             raise RuntimeError(_("the page in the browser has only %d words of main text. Select the text you want in the browser and press the shortcut again.") % e.args[0])
@@ -1251,6 +1320,7 @@ def from_web(url, target, translation=None, emit=lambda e: None, html_file=None)
         raise RuntimeError(_("the website lets only browsers in (HTTP %d). Open the page in Safari, Edge or Chrome and press the shortcut again with nothing selected.") % e.args[0])
     except (OSError, ValueError) as e:
         raise RuntimeError(_("the web page could not be read: %s") % str(e)[-200:])
+    web_clean(W, v, url, translation, emit)
     title = v["title"] or urllib_host(url)
     body = v["markdown"]
     first = re.match(r"#+\s+(.*)\n", body)
@@ -1282,6 +1352,8 @@ def main(argv):
     # --audio-langs tr,de (recorded audio only for these languages)
     # --voice de=Anna (repeatable) --terms --source-lang de --claude-host HOST --events (NDJSON events, stdout)
     # --check-breaks: the engines are asked about paragraph breaks inside a sentence (boundaries.py)
+    # --tabs: a web link's page is first looked for in the open tabs of Safari, Edge and Chrome (browser_page.find), else downloaded
+    # --clean-web: the engines are asked which paragraphs of a web page are not the article (web_source.ai_clean)
     # --retranslate a0-0:2,a0-1:5 (a reading file): only these flagged paragraphs are translated again (retranslate.py)
     # --engine api:<provider> (several in --fallback too) with --api-config '{"groq": {"url": .., "model": ..}}';
     # --colors '{"light": [12 colours], "dark": [...], "fill", "frame", "width", "style"}' (the reading page's colours: the selected palette)
@@ -1326,12 +1398,22 @@ def main(argv):
             cv["terms"] = True
         elif a == "--check-breaks":
             cv["check_breaks"] = True
+        elif a == "--tabs":                                  # a link: an open browser tab with its page first (web_tab)
+            OPTIONS["tabs"] = True
+        elif a == "--clean-web":                             # a web page: a language model removes what is not the article
+            OPTIONS["clean_web"] = True
         elif a == "--source-info" and value in ("none", "top", "end"):   # Source details (Settings > General); default end
             cv["source_info"] = value; i += 2; continue
         elif a == "--page-html" and value is not None:       # the browser's front tab (browser_page.py) for the link given
             page_html = value; i += 2; continue
         elif a == "--retranslate" and value is not None:
             cv["retranslate"] = value; i += 2; continue
+        elif a == "--check-with" and value is not None:     # a second engine checks the translations (translation_check.py)
+            cv["check_with"] = value; i += 2; continue
+        elif a == "--check-keys" and value is not None:     # only these paragraphs (a reading file's flags)
+            cv["check_keys"] = [k for k in value.split(",") if k]; i += 2; continue
+        elif a == "--edits" and value is not None:          # the page's Edit mode (page_edits.py): a JSON file
+            cv["edits"] = value; i += 2; continue
         elif a == "--events":
             events = True
             global WINDOW
@@ -1402,6 +1484,7 @@ def main(argv):
         signal.signal(signal.SIGTERM, stop)
     done, failed = [], []
     OPTIONS["layout"] = layout
+    OPTIONS["claude_host"] = cv["claude_host"]
     import youtube_source
     import web_source
     for k in files:

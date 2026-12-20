@@ -1,21 +1,40 @@
 import SwiftUI
 
-/// Flagged paragraphs of a reading file to translate again: from the page (⋯ More > Translation Issues > Retranslate in
-/// Bilingual Reader: bilingual-reader://retranslate?file=…&paras=a0-0:2,…) or a copy saved with its flags (buildinfo
-/// "flags"). Only those paragraphs are translated again (retranslate.py); the rest and its recorded audio stay.
+/// The reading page asks the app to fix the file (bilingual-reader://, or a copy saved with its flags or changes):
+/// - retranslate?file=…&paras=…  flagged paragraphs translated again (retranslate.py)
+/// - check?file=…&keys=…         a second engine checks the flagged paragraphs, or the whole file without keys (translation_check.py)
+/// - edit?file=…&edits=<JSON>    the page's Edit Text changes applied; only changed sentences are translated (page_edits.py)
+/// The rest of the file and its recorded audio stay; a new reading file is saved next to the page.
 struct RetranslateRequest: Identifiable, Equatable {
+  enum Mode: String { case retranslate, check, edit }
   let id = UUID()
   let page: URL
   let keys: [String]
+  var mode: Mode = .retranslate
+  var edits: String = ""                         // edit: the page's list of changes (JSON)
 
-  /// bilingual-reader://retranslate?file=<path>&paras=<keys>
   static func from(_ u: URL) -> RetranslateRequest? {
-    guard u.scheme == "bilingual-reader", u.host == "retranslate",
+    guard u.scheme == "bilingual-reader", let mode = Mode(rawValue: u.host ?? ""),
           let q = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems,
           let f = q.first(where: { $0.name == "file" })?.value, FileManager.default.fileExists(atPath: f) else { return nil }
-    let keys = (q.first { $0.name == "paras" }?.value ?? "").split(separator: ",").map(String.init)
-    return keys.isEmpty ? nil : RetranslateRequest(page: URL(fileURLWithPath: f), keys: keys)
+    let keys = (q.first { $0.name == "paras" || $0.name == "keys" }?.value ?? "").split(separator: ",").map(String.init)
+    let edits = q.first { $0.name == "edits" }?.value ?? ""
+    switch mode {
+    case .retranslate where keys.isEmpty: return nil
+    case .edit where PageEdit.parse(edits).isEmpty: return nil
+    default: return RetranslateRequest(page: URL(fileURLWithPath: f), keys: keys, mode: mode, edits: edits)
+    }
   }
+}
+
+/// One paragraph changed on the page: its sentences before and after (page_edits.py reads the same JSON)
+struct PageEdit: Decodable, Identifiable {
+  struct Sentence: Decodable { let t: String; let changed: Bool? }
+  let k: String
+  let old: [String]
+  let new: [Sentence]
+  var id: String { k }
+  static func parse(_ s: String) -> [PageEdit] { (try? JSONDecoder().decode([PageEdit].self, from: Data(s.utf8))) ?? [] }
 }
 
 /// retranslate.py --paragraphs: the flagged paragraphs in every language, the page's languages and engines
@@ -44,82 +63,203 @@ struct RetranslateSheet: View {
   let preview: FlaggedParagraphs?                // the screenshots: the paragraphs without the worker
   @State private var info: FlaggedParagraphs?
   @State private var loading = true
-  @State private var engine = ""
+  @State private var engines: [String] = []      // the chosen engines in order: 1 translates, the next ones take over
+  @State private var check = false               // retranslate / edit: a second engine checks the new translations
+  @State private var checker = ""
+  @State private var wholeFile = false           // check: the whole file instead of the flagged paragraphs
 
   init(request: RetranslateRequest, s: Store, done: @escaping () -> Void, preview: FlaggedParagraphs? = nil) {
     self.request = request; self.s = s; self.done = done; self.preview = preview
     if let p = preview {                         // the screenshots: laid out complete from the start
       _info = State(initialValue: p); _loading = State(initialValue: false)
-      _engine = State(initialValue: RetranslateSheet.defaultEngine(p.engines, s))
+      let e = RetranslateSheet.defaultEngines(p.engines, s, mode: request.mode)
+      _engines = State(initialValue: e); _checker = State(initialValue: RetranslateSheet.defaultChecker(e, s))
     }
+    _wholeFile = State(initialValue: request.keys.isEmpty)
   }
 
-  /// The engine after the one that translated the page (its buildinfo), else the chain's first
-  static func defaultEngine(_ used: [String], _ s: Store) -> String {
+  /// Retranslate: the engine after the one that translated the page (its buildinfo), then the rest of the order;
+  /// check and edit: the page's own engine first (it fixes what the checker reports, it translates the changes)
+  static func defaultEngines(_ used: [String], _ s: Store, mode: RetranslateRequest.Mode) -> [String] {
     let all = s.engineList, chain = s.chain
-    if let first = used.first, let i = all.firstIndex(of: first) {
-      if let next = chain.first(where: { (all.firstIndex(of: $0) ?? -1) > i }) { return next }
-      if let other = chain.first(where: { $0 != first }) { return other }
+    var first = chain.first ?? all.first ?? "apple"
+    if let u = used.first, all.contains(u) {
+      if mode != .retranslate { first = u }
+      else if let i = all.firstIndex(of: u) {
+        first = chain.first(where: { (all.firstIndex(of: $0) ?? -1) > i }) ?? chain.first(where: { $0 != u }) ?? first
+      }
     }
-    return chain.first ?? all.first ?? "apple"
+    return [first] + chain.filter { $0 != first }
+  }
+  /// The checker: Settings > Translation's choice, else the first engine with a free prompt that is not the translator
+  static func defaultChecker(_ engines: [String], _ s: Store) -> String {
+    let can = s.checkers
+    if can.contains(s.checkEngine) && s.checkEngine != engines.first { return s.checkEngine }
+    return can.first { $0 != engines.first } ?? can.first ?? ""
+  }
+
+  var title: String {
+    switch request.mode {
+    case .retranslate: return L("Retranslate Flagged Paragraphs")
+    case .check: return L("Check Translations with a Second Engine")
+    case .edit: return L("Apply Text Changes")
+    }
   }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text(L("Retranslate Flagged Paragraphs")).font(.headline)
+      Text(title).font(.headline)
       Text(request.page.lastPathComponent).font(.callout).foregroundStyle(Color.subtle).lineLimit(1).truncationMode(.middle)
       if loading { ProgressView().controlSize(.small) }
-      else if let info, !info.paragraphs.isEmpty {
-        let list = VStack(alignment: .leading, spacing: 10) {
-            ForEach(info.paragraphs) { p in
-              VStack(alignment: .leading, spacing: 3) {
-                ForEach(info.langs.filter { p.texts[$0] != nil }, id: \.self) { l in
-                  HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(l.uppercased()).font(.caption.weight(.bold)).foregroundStyle(Color.subtle).frame(width: 24, alignment: .leading)
-                    Text(p.texts[l] ?? "").font(l == info.source ? .callout : .callout.italic()).lineLimit(4)
-                      .fixedSize(horizontal: false, vertical: true)
-                  }
-                }
-              }
-              .padding(8).frame(maxWidth: .infinity, alignment: .leading)
-              .background(RoundedRectangle(cornerRadius: 6).fill(Color.chipBorder.opacity(0.08)))
-            }
-          }
-        // a few paragraphs: shown as they are; more: in a scroll view
-        if info.paragraphs.count <= 3 { list } else { ScrollView { list }.frame(maxHeight: 320) }
-        Picker(L("Translate with"), selection: $engine) {
-          ForEach(s.engineList, id: \.self) { Text(s.engineName($0)).tag($0) }
-        }.frame(maxWidth: 320)
-        Text(L("Only these paragraphs are translated again. A new reading file is saved next to this one; the rest of the text and its recorded audio stay the same."))
-          .font(.caption).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
+      else if let info {
+        switch request.mode {
+        case .retranslate: paragraphs(info)
+        case .check: checkScope(info)
+        case .edit: changes
+        }
+        engineRows
+        Text(note).font(.caption).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
       } else {
         Warn(L("The flagged paragraphs were not found in this file."))
       }
       HStack {
         Spacer()
         Button(L("Cancel")) { done() }.keyboardShortcut(.cancelAction)
-        Button(L("Retranslate")) { start(); done() }
+        Button(request.mode == .check ? L("Check") : request.mode == .edit ? L("Apply") : L("Retranslate")) { start(); done() }
           .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
-          .disabled(loading || (info?.paragraphs.isEmpty ?? true) || engine.isEmpty)
+          .disabled(!ready)
       }
     }
-    .padding(20).frame(width: 520).fixedSize(horizontal: false, vertical: true)   // the sheet takes the height of its content
+    .padding(20).frame(width: 540).fixedSize(horizontal: false, vertical: true)   // the sheet takes the height of its content
     .task {
       if preview != nil { return }
-      let r = request, pv = preview
-      let i = pv != nil ? pv : await Task.detached { FlaggedParagraphs.load(r) }.value
+      let r = request
+      let i = await Task.detached { FlaggedParagraphs.load(r) }.value
       info = i; loading = false
-      engine = RetranslateSheet.defaultEngine(i?.engines ?? [], s)
+      engines = RetranslateSheet.defaultEngines(i?.engines ?? [], s, mode: request.mode)
+      checker = RetranslateSheet.defaultChecker(engines, s)
     }
   }
 
-  /// A job like the shortcuts' (its row in the job list): the page rebuilt with its own languages and audio, the flagged
-  /// paragraphs translated again with the chosen engine first
+  var ready: Bool {
+    guard !loading, let info, !engines.isEmpty else { return false }
+    switch request.mode {
+    case .retranslate: return !info.paragraphs.isEmpty && (!check || !checker.isEmpty)
+    case .check: return !checker.isEmpty && info.langs.count > 1 && (wholeFile || !info.paragraphs.isEmpty)
+    case .edit: return !PageEdit.parse(request.edits).isEmpty && (!check || !checker.isEmpty)
+    }
+  }
+
+  var note: String {
+    switch request.mode {
+    case .retranslate: return L("Only these paragraphs are translated again. A new reading file is saved next to this one; the rest of the text and its recorded audio stay the same.")
+    case .check: return LF("%@ compares each sentence with its translation; what it reports, %@ translates again with that note. The text is not marked: ⋯ More > Translation Issues lists the corrections.", s.engineName(checker), s.engineName(engines.first ?? ""))
+    case .edit: return L("Only the changed sentences are translated and voiced again. A new reading file is saved next to this one.")
+    }
+  }
+
+  func paragraphs(_ info: FlaggedParagraphs) -> some View {
+    let list = VStack(alignment: .leading, spacing: 10) {
+      ForEach(info.paragraphs) { p in
+        VStack(alignment: .leading, spacing: 3) {
+          ForEach(info.langs.filter { p.texts[$0] != nil }, id: \.self) { l in
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+              Text(l.uppercased()).font(.caption.weight(.bold)).foregroundStyle(Color.subtle).frame(width: 24, alignment: .leading)
+              Text(p.texts[l] ?? "").font(l == info.source ? .callout : .callout.italic()).lineLimit(4)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+          }
+        }
+        .padding(8).frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 6).fill(Color.chipBorder.opacity(0.08)))
+      }
+    }
+    // a few paragraphs: shown as they are; more: in a scroll view
+    return Group { if info.paragraphs.count <= 3 { list } else { ScrollView { list }.frame(maxHeight: 320) } }
+  }
+
+  @ViewBuilder func checkScope(_ info: FlaggedParagraphs) -> some View {
+    if info.langs.count < 2 { Warn(L("This reading file has no translation to check.")) }
+    else if !request.keys.isEmpty {
+      Picker(L("Check"), selection: $wholeFile) {
+        Text(LF("Flagged paragraphs (%d)", info.paragraphs.count)).tag(false)
+        Text(L("The whole file")).tag(true)
+      }.pickerStyle(.radioGroup)
+    } else {
+      Text(L("Nothing is flagged on the page: the whole file is checked.")).font(.callout)
+    }
+  }
+
+  var changes: some View {
+    let list = VStack(alignment: .leading, spacing: 8) {
+      ForEach(PageEdit.parse(request.edits)) { e in
+        VStack(alignment: .leading, spacing: 2) {
+          Text(L("Before") + ": " + e.old.joined(separator: " ")).font(.callout).foregroundStyle(Color.subtle).strikethrough()
+            .fixedSize(horizontal: false, vertical: true)
+          Text(L("After") + ": " + (e.new.isEmpty ? L("(paragraph deleted)") : e.new.map(\.t).joined(separator: " "))).font(.callout)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(8).frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 6).fill(Color.chipBorder.opacity(0.08)))
+      }
+    }
+    return ScrollView { list }.frame(maxHeight: 300)
+  }
+
+  /// The engines as numbered chips (click: on/off; the order of clicking is the order) and the checker
+  @ViewBuilder var engineRows: some View {
+    LabeledContent(request.mode == .check ? L("Fixes with") : L("Translate with")) {
+      FlowLayout(spacing: 6) {
+        ForEach(s.engineList, id: \.self) { e in
+          let rank = engines.firstIndex(of: e).map { $0 + 1 }
+          Button { toggle(e) } label: {
+            HStack(spacing: 4) {
+              if let r = rank { Text("\(r)").font(.caption.weight(.bold)).monospacedDigit() }
+              Text(s.engineName(e))
+            }
+            .padding(.horizontal, 9).padding(.vertical, 4)
+            .background(RoundedRectangle(cornerRadius: 7).fill(rank == 1 ? Color.chipFill : rank != nil ? Color.chipBorder.opacity(0.14) : Color.clear))
+            .overlay(RoundedRectangle(cornerRadius: 7).stroke(rank != nil ? Color.chipBorder : Color.subtle, lineWidth: 1.5))
+            .foregroundStyle(rank == 1 ? Color.white : rank != nil ? Color.primary : Color.subtle)
+          }
+          .buttonStyle(.plain)
+          .accessibilityValue(rank.map { LF("engine %d", $0) } ?? L("off"))
+          .help(rank == 1 ? L("Translates first.") : rank != nil ? L("Takes over what the engines before it can't translate.") : L("Off. Click to add it."))
+        }
+      }
+    }
+    if request.mode != .check {
+      Toggle(L("Then check with a second engine"), isOn: $check).disabled(s.checkers.isEmpty)
+    }
+    if request.mode == .check || check {
+      Picker(L("Check with"), selection: $checker) {
+        ForEach(s.checkers, id: \.self) { Text(s.engineName($0)).tag($0) }
+      }.frame(maxWidth: 340)
+    }
+  }
+
+  func toggle(_ e: String) {
+    if let i = engines.firstIndex(of: e) { if engines.count > 1 { engines.remove(at: i) } } else { engines.append(e) }
+  }
+
+  /// A job like the shortcuts' (its row in the job list): the page rebuilt with its own languages and audio
   func start() {
     guard let info else { return }
     let m = Model(); m.kind = .file; m.files = [request.page]
-    m.engine = engine
-    m.retranslateKeys = info.paragraphs.map(\.key).joined(separator: ",")
+    m.engine = engines.first ?? m.engine; m.engineChain = engines
+    switch request.mode {
+    case .retranslate:
+      m.retranslateKeys = info.paragraphs.map(\.key).joined(separator: ",")
+      if check { m.checkWith = checker }
+    case .check:
+      m.checkWith = checker
+      if !wholeFile { m.checkKeys = request.keys.joined(separator: ",") }
+    case .edit:
+      let f = FileManager.default.temporaryDirectory.appendingPathComponent("okuma-edits-\(UUID().uuidString).json")
+      guard (try? request.edits.write(to: f, atomically: true, encoding: .utf8)) != nil else { return }
+      m.editsFile = f.path
+      if check { m.checkWith = checker }
+    }
     ServiceProvider.runWithoutWindow(m)
   }
 }

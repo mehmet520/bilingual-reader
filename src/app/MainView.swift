@@ -468,6 +468,7 @@ struct EngineChips: View {
     let warn = s.provider(e) != nil && !s.apiReady(for: String(e.dropFirst(4)))
     return Button { refused = !m.toggleChip(e) } label: {
       HStack(spacing: 4) {
+        Image(systemName: "line.3.horizontal").font(.caption2).opacity(0.75).accessibilityHidden(true)   // ≡: it can be dragged
         if let r = rank { Text("\(r)").font(.caption.weight(.bold)).monospacedDigit() }
         Text(s.engineName(e)).fontWeight(first ? .semibold : .regular)
         if warn { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.warnYellow) }
@@ -602,7 +603,7 @@ struct OutputMenu: View {
   var body: some View {
     Menu(m.outputLabel) {
       Button(m.hasSourceFolder ? L("Next to the source file") : LF("Next to the source file (no file: %@)", Store.brFolderName)) { m.output = "source" }
-      Button(Store.brFolderName) { m.output = "brfiles" }.help(Store.brFolder)
+      Button(Store.brFolderName) { m.output = "brfiles"; _ = Store.makeBRFolder() }.help(Store.brFolder)   // made again if deleted
       Button(L("Downloads")) { m.output = "downloads" }
       if !m.store.recentFolders.isEmpty {   // the last chosen folders; Clear Menu empties only this part
         Divider()

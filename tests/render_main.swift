@@ -250,7 +250,13 @@ for dark in [false, true] { shot(EngineHelp(), "18b-engine-help", dark: dark, si
 let fpJSON = #"{"source": "tr", "langs": ["tr", "de"], "engines": ["groq", "apple"], "paragraphs": [{"key": "a0-0:2", "texts": {"tr": "Hüzünümü ve kederimi başkasına değil, yalnızca Sana şikâyet ediyorum, Rabbim!", "de": "Meinen Kummer und mein Leid klage ich nicht anderen, sondern nur Dir, mein Herr!"}}, {"key": "a0-0:5", "texts": {"tr": "Yegâne ilah Sensin; Senden başka hakiki ma’bud yoktur.", "de": "Du bist der einzige Gott; außer Dir gibt es keinen wahren Angebeteten."}}]}"#
 let fp = try! JSONDecoder().decode(FlaggedParagraphs.self, from: Data(fpJSON.utf8))
 let rr = RetranslateRequest(page: URL(fileURLWithPath: "/Users/me/Downloads/hacet-duasi.html"), keys: ["a0-0:2", "a0-0:5"])
-for dark in [false, true] { shot(RetranslateSheet(request: rr, s: Store.shared, done: {}, preview: fp), "19-retranslate-sheet", dark: dark, size: NSSize(width: 520, height: 600)) }
+for dark in [false, true] { shot(RetranslateSheet(request: rr, s: Store.shared, done: {}, preview: fp), "19-retranslate-sheet", dark: dark, size: NSSize(width: 540, height: 600)) }
+// the page's Check in Bilingual Reader (flagged or whole file) and Apply in Bilingual Reader (Edit Text changes)
+let rc = RetranslateRequest(page: rr.page, keys: ["a0-0:2.1", "a0-0:5"], mode: .check)
+for dark in [false, true] { shot(RetranslateSheet(request: rc, s: Store.shared, done: {}, preview: fp), "19b-check-sheet", dark: dark, size: NSSize(width: 540, height: 420)) }
+let edJSON = #"[{"k":"a0-0:2","old":["Hüzünümü ve kederimi başkasına değil, yalnızca Sana şikâyet ediyorum, Rabbim!"],"new":[{"t":"Hüznümü ve kederimi başkasına değil, yalnız Sana açıyorum, Rabbim!","from":[0],"changed":true}]},{"k":"a0-0:7","old":["Bu cümle fazla."],"new":[]}]"#
+let re = RetranslateRequest(page: rr.page, keys: [], mode: .edit, edits: edJSON)
+for dark in [false, true] { shot(RetranslateSheet(request: re, s: Store.shared, done: {}, preview: fp), "19c-edit-sheet", dark: dark, size: NSSize(width: 540, height: 460)) }
 // ⌃⌥⌘R from Finder while macOS kept the window behind: the line about the window, with Open
 let nq = JobQueue(); nq.addNotice(LF("%d files ready in the window", 2))
 for dark in [false, true] { shot(JobPanelView(q: nq, close: {}), "17b-panel-window-notice", dark: dark, size: NSSize(width: 400, height: 110)) }

@@ -97,8 +97,11 @@ final class Store: ObservableObject {
   @Published var skippedComponents: [String] = []   // shown as "Skipped"; still asked again when a job needs one
   @Published var componentsShown = false             // the Components sheet opens once, on the first launch
   @Published var globalHotkey = false             // ⌃⌥⇧T in every app (SelectionHotKey): menu-bar icon, login item
-  @Published var checkBreaks = false              // the engines check paragraph breaks inside a sentence (boundaries.py)
+  @Published var checkBreaks = true               // Join split sentences: the engines check paragraph breaks inside a sentence (boundaries.py)
   @Published var sourceInfo = "none"              // Settings > General > Source details: none | top | end (--source-info)
+  @Published var cleanWeb = false                 // an engine names the parts of a web page that are not the article (--clean-web)
+  @Published var checkWhileMaking = false         // a second engine checks every new translation (--check-with)
+  @Published var checkEngine = ""                 // the checker; "" = the first engine with a free prompt after the translator
   var palettesSeen: [String] = []                 // the shipped palettes already offered (a later version adds its new ones once)
 
   /// The default output folder: ~/Downloads/00 BR Files (the user, 19.12.2026)
@@ -110,6 +113,15 @@ final class Store: ObservableObject {
   /// The folder for a job: created when missing (the worker writes into it)
   static func makeBRFolder() -> String {
     try? FileManager.default.createDirectory(atPath: brFolder, withIntermediateDirectories: true); return brFolder
+  }
+  /// The first launch of a version (a new install or an update) creates the folder when it is missing; a folder the user
+  /// deleted is not made again at every launch (the Output menu, or a job that writes there, makes it)
+  func makeBRFolderOncePerVersion() {
+    let v = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev") + "-" + (Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "")
+    var g = raw["general"] as? [String: Any] ?? [:]
+    if g["brFolderVersion"] as? String == v { return }
+    _ = Store.makeBRFolder()
+    g["brFolderVersion"] = v; raw["general"] = g; save()
   }
   @Published var macVoices: [String: String] = [:]     // lang -> Mac voice ("" or missing = Auto)
   @Published var msVoices: [String: String] = [:]      // lang -> Microsoft voice ("" or missing = Auto)
@@ -179,8 +191,12 @@ final class Store: ObservableObject {
     skippedComponents = g["skippedComponents"] as? [String] ?? []
     componentsShown = g["componentsShown"] as? Bool ?? false
     globalHotkey = g["globalHotkey"] as? Bool ?? false
-    checkBreaks = g["checkBreaks"] as? Bool ?? false
+    // Join split sentences is on by default (the user, 19.12.2026); a setting saved before that (always false) is switched on once
+    checkBreaks = g["checkBreaksOn"] == nil ? true : g["checkBreaks"] as? Bool ?? true
     sourceInfo = ["top", "end"].contains(g["sourceInfo"] as? String ?? "") ? g["sourceInfo"] as! String : "none"
+    cleanWeb = g["cleanWeb"] as? Bool ?? false
+    checkWhileMaking = g["checkWhileMaking"] as? Bool ?? false
+    checkEngine = g["checkEngine"] as? String ?? ""
     macVoices = g["macVoices"] as? [String: String] ?? [:]
     msVoices = g["msVoices"] as? [String: String] ?? [:]
     // a saved path counts only when it was set in Settings (not a default) and still exists
@@ -206,7 +222,8 @@ final class Store: ObservableObject {
     g.removeValue(forKey: "pageColors"); g.removeValue(forKey: "pageColorsMine")   // became palettes (loadPalettes)
     g["showMarks"] = showMarks
     g["skippedComponents"] = skippedComponents; g["componentsShown"] = componentsShown; g.removeValue(forKey: "useAsDefault"); g["globalHotkey"] = globalHotkey
-    g["checkBreaks"] = checkBreaks; g["sourceInfo"] = sourceInfo; g["palettesSeen"] = palettesSeen
+    g["checkBreaks"] = checkBreaks; g["checkBreaksOn"] = true; g["sourceInfo"] = sourceInfo
+    g["cleanWeb"] = cleanWeb; g["checkWhileMaking"] = checkWhileMaking; g["checkEngine"] = checkEngine; g["palettesSeen"] = palettesSeen
     g["macVoices"] = macVoices; g["msVoices"] = msVoices; g.removeValue(forKey: "voices")
     g["workerPython"] = workerPython == AppPaths.python ? nil : workerPython
     g["workerScript"] = workerScript == AppPaths.script ? nil : workerScript

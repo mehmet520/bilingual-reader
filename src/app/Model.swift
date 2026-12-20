@@ -41,6 +41,10 @@ final class Model: ObservableObject {
   @Published var editOf: URL?                        // the reading file that text came from
   @Published var retranslate: RetranslateRequest?   // the sheet for flagged paragraphs (Retranslate.swift)
   var retranslateKeys: String?                      // a retranslate job: only these flagged paragraphs (--retranslate)
+  var engineChain: [String]?                        // the Retranslate sheet's engines in order (else engine + Settings' order)
+  var checkWith: String?                            // a second engine checks the translations (--check-with; the sheet)
+  var checkKeys: String?                            // only these flagged paragraphs are checked (--check-keys)
+  var editsFile: String?                            // the page's Edit Text changes (--edits; page_edits.py)
   @Published var editorOpen = false                  // the text editor sheet (Settings: Edit text in Bilingual Reader)
   @Published var typed = "" { didSet { if kind == .text { analyse() } } }
   @Published var clip = ""
@@ -186,7 +190,9 @@ final class Model: ObservableObject {
       if pageApplied != files[0] {
         applyPage(rf)
         // a copy saved with its flags (the page's Save Copy with Flags…): the window offers to retranslate them
-        if !rf.flags.isEmpty && AppDelegate.model === self { retranslate = RetranslateRequest(page: files[0], keys: rf.flags) }
+        // a copy saved with its changes (Save Copy with Changes…): the window offers to apply them
+        if !rf.edits.isEmpty && AppDelegate.model === self { retranslate = RetranslateRequest(page: files[0], keys: [], mode: .edit, edits: rf.edits) }
+        else if !rf.flags.isEmpty && AppDelegate.model === self { retranslate = RetranslateRequest(page: files[0], keys: rf.flags) }
       }
       detected = rf.source; sample = LF("Reading file in %@", rf.langs.map { $0.uppercased() }.joined(separator: " · "))
       // the words of one language (the page holds every language): the time estimate and the word count
@@ -363,6 +369,8 @@ final class Model: ObservableObject {
     case .clipboard where !webURL.isEmpty, .text where !webURL.isEmpty:
       a.append(webURL)                                // web_source.py reads the page
       if let p = pageFromBrowser, p.url == webURL { a += ["--page-html", p.file] }   // as the browser showed it
+      else { a.append("--tabs") }                     // the same page open in a browser tab is read from there (browser_page.find)
+      if store.cleanWeb { a.append("--clean-web") }   // Settings > Translation: an engine names the parts that are not the article
     case .clipboard, .text:
       let t = kind == .text ? typed : clip
       let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("okuma-\(UUID().uuidString).txt")
@@ -370,15 +378,21 @@ final class Model: ObservableObject {
       a += ["--metin", tmp.path]                      // the worker moves the temporary file to the Trash
     }
     a += ["--layout", store.outputLayout, "--source-info", store.sourceInfo]   // Settings > General: Source details
-    a += ["--langs", targets.joined(separator: ","), "--engine", engine,
-          "--fallback", store.fallback.filter { $0 != engine }.joined(separator: ",").isEmpty ? "none" : store.fallback.filter { $0 != engine }.joined(separator: ","),
+    let order = engineChain ?? ([engine] + store.fallback.filter { $0 != engine })
+    a += ["--langs", targets.joined(separator: ","), "--engine", order.first ?? engine,
+          "--fallback", order.count > 1 ? order.dropFirst().joined(separator: ",") : "none",
           // a source whose language is not known yet (found by the worker) is recorded too: no chip, nothing switched off
           "--audio", (audioLangs.isEmpty && !jobLangs.isEmpty) || !Components.shared.audioReady ? "none" : audio, "--claude-host", store.claudeHost]
-    let chain = [engine] + store.fallback.filter { $0 != engine }
+    // the second engine's check: the sheet's choice, or Settings > Translation > Check translations while making
+    let checker = checkWith ?? (store.checkWhileMaking && !targets.isEmpty ? store.checker(for: order) : nil)
+    let chain = order + (checker.map { [$0] } ?? [])
     if chain.contains(where: { $0.hasPrefix("api:") }) { a += ["--api-config", store.apiConfig(chain)] }   // each provider's URL and model
+    if let c = checker, !c.isEmpty { a += ["--check-with", c] }
+    if let k = checkKeys, !k.isEmpty { a += ["--check-keys", k] }
+    if let e = editsFile { a += ["--edits", e] }
     if !store.pageColors.argument.isEmpty { a += ["--colors", store.pageColors.argument] }   // Settings > Reading Page: the selected palette
     if !store.palettesArgument.isEmpty { a += ["--palettes", store.palettesArgument] }      // and the others, for the page's palette list
-    if (engine == "codex" || store.fallback.contains("codex")) && !store.codexHost.isEmpty { a += ["--codex-host", store.codexHost] }
+    if chain.contains("codex") && !store.codexHost.isEmpty { a += ["--codex-host", store.codexHost] }
     if audio != "none" && audioLangs.count < jobLangs.count && !audioLangs.isEmpty { a += ["--audio-langs", audioLangs.joined(separator: ",")] }
     // the language shown in the window, also when detected: the worker reads pictures too and could decide otherwise
     // several files with "Detect automatically": the worker finds each file's language itself
@@ -492,6 +506,7 @@ struct PageInfo: Equatable {
   var engines: [String] = []
   var voices: [String: String] = [:]       // the recorded languages' voices
   var flags: [String] = []                 // flagged paragraphs written into a copy (Save Copy with Flags…)
+  var edits = ""                           // sentence changes written into a copy (Save Copy with Changes…), JSON
 
   static func read(_ u: URL) -> PageInfo? {
     guard ["html", "htm"].contains(u.pathExtension.lowercased()), let d = try? Data(contentsOf: u, options: .mappedIfSafe) else { return nil }
@@ -513,6 +528,7 @@ struct PageInfo: Equatable {
       // terms only when the page really shows term equivalents: an older page could carry "terms": true without any
       p.terms = (b["terms"] as? Bool).map { $0 && s.contains("<span class=\"gl\"") }; p.engines = b["engines"] as? [String] ?? []; p.voices = b["voices"] as? [String: String] ?? [:]
       p.flags = b["flags"] as? [String] ?? []
+      if let e = b["edits"] as? [Any], !e.isEmpty, let d = try? JSONSerialization.data(withJSONObject: e) { p.edits = String(decoding: d, as: UTF8.self) }
     } else {
       p.terms = s.contains("<span class=\"gl\"") ? true : nil   // term equivalents in the text: built with terms
     }

@@ -105,6 +105,7 @@ def meta_of(text, stem):
         meta["settings"] = json.loads(m.group(1)) if m else None
         if meta["settings"]:
             meta["settings"].pop("flags", None)          # a copy's flags (Save Copy with Flags…) are not part of the rebuilt page
+            meta["settings"].pop("edits", None)          # and its sentence edits (Save Copy with Changes…): applied, not kept
     except ValueError:
         meta["settings"] = None
     if not meta["settings"]:

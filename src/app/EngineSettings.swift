@@ -56,6 +56,13 @@ extension Store {
   }
   /// The switched-on engines in order: the first translates (the window's engine), the others take over what it can't
   var chain: [String] { engineList.filter { fallback.contains($0) } }
+  /// Engines that can check a translation (a free prompt: every engine but Apple's)
+  var checkers: [String] { engineList.filter { $0 != "apple" } }
+  /// The second engine for a translation made with this order: the chosen one, else the first checker that is not the translator
+  func checker(for order: [String]) -> String? {
+    if checkers.contains(checkEngine) && checkEngine != order.first { return checkEngine }
+    return checkers.first { $0 != order.first && chain.contains($0) } ?? checkers.first { $0 != order.first }
+  }
   /// Switches an engine on or off; false (nothing changes) when it is the last one on
   @discardableResult func setEngine(_ e: String, on: Bool) -> Bool {
     let next = engineList.filter { $0 == e ? on : fallback.contains($0) }

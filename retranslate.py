@@ -11,11 +11,11 @@ import app_paths
 
 sys.path.insert(0, app_paths.READER)
 
-KEY = re.compile(r"^a(\d+)-(\d+):(\d+)$")
+KEY = re.compile(r"^a(\d+)-(\d+):(\d+)(?:\.(\d+))?$")   # a sentence flag (".<n>", the page's Check Translations) counts as its paragraph
 
 
 def keys_of(s):
-    return [k for k in dict.fromkeys(x.strip() for x in (s or "").split(",")) if KEY.match(k)]
+    return [k for k in dict.fromkeys(x.strip().split(".")[0] for x in (s or "").split(",")) if KEY.match(k)]
 
 
 def buildinfo(text):
@@ -107,7 +107,7 @@ def splice(folder, keys, src, langs, engines, emit=lambda e: None, claude_host=N
         md = f.read()
     picked = []
     for k in keys:
-        a, b, p = map(int, KEY.match(k).groups())
+        a, b, p = map(int, KEY.match(k).groups()[:3])
         try:
             blk = _block(md, a, b, p)
         except (IndexError, KeyError):

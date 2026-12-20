@@ -29,7 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   }
   func applicationDidFinishLaunching(_ n: Notification) {
     _ = ServiceProvider.launchedAt
-    _ = Store.makeBRFolder()                       // the default output folder, at every launch when missing (new install, update)
+    Store.shared.makeBRFolderOncePerVersion()      // the default output folder: at the first launch of each version (install, update)
     NSApp.servicesProvider = AppDelegate.services
     JobQueue.shared.onReady = { Store.shared.addRecent($0.worker.results) }
     _ = AppUpdater.shared                          // Sparkle's daily check starts with the app
@@ -63,7 +63,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   }
   func application(_ sender: NSApplication, open urls: [URL]) {
     // bilingual-reader://finished?d=…: a job run from the command line ended; its row goes to the job list
-    // bilingual-reader://retranslate?file=…&paras=…: the page's Retranslate in Bilingual Reader; the window shows the sheet
+    // bilingual-reader://retranslate?file=…&paras=…, check?file=…&keys=…, edit?file=…&edits=…: the page's Retranslate,
+    // Check and Apply in Bilingual Reader; the window shows the sheet (Retranslate.swift)
     // bilingual-reader://open?file=…: the page's ⋯ More > Open in Bilingual Reader; the file becomes the source
     for u in urls where u.scheme == "bilingual-reader" {
       if let url = AppDelegate.openFile(u) {

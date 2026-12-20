@@ -3,7 +3,9 @@ article keeps its title, headings and list and loses menu, advert, footer and co
 date; a list page without one article gives its blocks in page order; a topic page of headlines gives them in page order; an MSN
 article comes from its JSON (a fake answer); a login page is too short and a 403 is refused, both with the hint to open
 the page in the browser; a whole reading file is made from a link with the mock engine, the author, date and address
-none (default), at the top or at the end; without trafilatura the window is asked to install it.
+none (default), at the top or at the end; without trafilatura the window is asked to install it. Cleaning: a donation
+banner and a cookie dialog removed before extraction, crumbs after; the optional cleaning by a language model (mock
+engine; a malformed or greedy reply changes nothing). --tabs: the link's page from any open tab (fake osascript).
 Usage: python3 web_test.py <repo>   (trafilatura importable: the app's tools folder or PYTHONPATH)"""
 import http.server, json, os, re, shutil, subprocess, sys, tempfile, threading
 K = sys.argv[1]
@@ -40,6 +42,61 @@ try:
     os.environ.pop("OKUMA_OSASCRIPT")
 finally:
     shutil.rmtree(_bt, ignore_errors=True)
+# --tabs: the link's page from any open tab of a running browser (browser_page.find), with a fake osascript that answers
+# from a JSON file like the browsers would; the user's browsers are never asked
+_ft = tempfile.mkdtemp(prefix="web-test-tabs-")
+try:
+    FAKE_TABS = os.path.join(_ft, "tabs.json")
+    fake_osa = os.path.join(_ft, "osa")
+    open(fake_osa, "w").write("""#!%s
+import json, os, re, sys
+s = sys.argv[2]
+open(os.environ["FAKE_TABS"] + ".log", "a").write(s + "\\n----\\n")
+c = json.load(open(os.environ["FAKE_TABS"])).get(re.search(r'application id "([^"]+)"', s).group(1))
+if not c:
+    print("not running"); sys.exit(0)
+if c.get("error"):
+    sys.stderr.write(c["error"]); sys.exit(1)
+m = re.search(r"set w to window (\\d+)\\nset t to tab (\\d+)", s)
+if m:
+    k = "%%s,%%s" %% m.groups()
+    u = next(u for w, t, u in c["tabs"] if "%%d,%%d" %% (w, t) == k)
+    sys.stdout.write(u + "\\x1e" + "A tab" + "\\x1e" + c.get("pages", {}).get(k, "missing value") + "\\n")
+else:
+    print("".join("%%d\\t%%d\\t%%s\\n" %% (w, t, u) for w, t, u in c["tabs"]))
+""" % sys.executable)
+    os.chmod(fake_osa, 0o755)
+    os.environ.update(OKUMA_OSASCRIPT=fake_osa, FAKE_TABS=FAKE_TABS)
+    def tabs(cfg):
+        json.dump(cfg, open(FAKE_TABS, "w"))
+    ok(B.same_page("https://WWW.Example.org/a/#teil") == B.same_page("https://example.org/a") and
+       B.same_page("https://de.wikipedia.org/wiki/Fu%c3%9Fball") == B.same_page("https://de.wikipedia.org/wiki/Fußball") and
+       B.same_page("https://example.org/a?x=1") != B.same_page("https://example.org/a?x=2"),
+       "same page: case, www, fragment, trailing slash and %%xx ignored, query kept: %r" % B.same_page("https://WWW.Example.org/a/#teil"))
+    tabs({"com.microsoft.edgemac": {"tabs": [[1, 1, "https://example.org/other"], [2, 1, "https://example.org/x"],
+                                             [2, 3, "https://www.example.org/a/#top"]], "pages": {"2,3": "<html><body><p>tab page</p></body></html>"}}})
+    r = B.find("https://example.org/a", os.path.join(_ft, "p.html"))
+    ok(r.get("browser") == "Microsoft Edge" and open(r["file"]).read().startswith("<html><body><p>tab page") and
+       "Safari: not running" not in str(r), "found in a background tab of the second window: %r" % r)
+    scripts = open(FAKE_TABS + ".log").read().split("\n----\n")[:-1]
+    ok(all(x.startswith('if application id "') and " is running then" in x.split("\n")[0] for x in scripts) and
+       not any(w in x for x in scripts for w in ("activate", "set active tab", "set current tab", "set index")),
+       "only running browsers are asked, no tab is switched: %r" % scripts[:2])
+    tabs({"com.apple.Safari": {"tabs": [[1, 1, "https://example.org/a"]]}})
+    r = B.find("https://example.org/a", os.path.join(_ft, "q.html"))
+    ok(r.get("error") == "not_found" and any("no page" in x for x in r["reasons"]), "a tab without a page (asleep): not found: %r" % r)
+    tabs({"com.apple.Safari": {"error": "execution error: Not authorized to send Apple events to Safari. (-1743)"},
+          "com.microsoft.edgemac": {"error": "Executing JavaScript through AppleScript is turned off. (12)"}})
+    r = B.find("https://example.org/a", os.path.join(_ft, "q.html"))
+    ok(r.get("error") == "not_found" and "Safari: no Automation permission" in r["reasons"] and
+       "Google Chrome: not running" in r["reasons"] and any("JavaScript" in x for x in r["reasons"]), "permission errors: not found: %r" % r)
+    tabs({})
+    r = subprocess.run([sys.executable, os.path.join(K, "browser_page.py"), "--find", "https://example.org/a", os.path.join(_ft, "q.html")],
+                       capture_output=True, text=True, timeout=60)
+    ok(json.loads(r.stdout).get("reasons") == ["Safari: not running", "Microsoft Edge: not running", "Google Chrome: not running"],
+       "browser_page.py --find: %r" % r.stdout)
+finally:
+    os.environ.pop("OKUMA_OSASCRIPT", None)
 # trafilatura missing: the window gets a "missing" event (Install / Skip) and the message names Settings > Components
 _mt = tempfile.mkdtemp(prefix="web-test-missing-")
 try:
@@ -83,9 +140,54 @@ PAGES = {
    + NAV + '<a href="#main">Zum Inhalt springen</a><main id="main"><h2>Neueste Meldungen</h2>'
    + "".join('<div class="teaser"><a href="/a%d"><h3>Meldung %d: Neue Regeln für Heizungen und Solaranlagen ab nächstem Jahr</h3></a></div>' % (i, i) for i in range(12))
    + '<h2>Videos</h2><video src="v.mp4">To view this video please enable JavaScript</video><h2>Mehr</h2></main>' + FOOT + '</body></html>',
+ "donate.html": f'''<!doctype html><html lang="de"><head><title>Radwege</title><meta property="og:type" content="article"></head><body>
+<article><h1>Radwege</h1><p>{P}</p><p>previous-slide next-slide</p><p>Bitte beachten Sie unseren Spendenaufruf. Wir freuen uns über jede Spende.</p><p>{P}</p></article></body></html>''',
  "login.html": f'''<!doctype html><html><head><title>Anmelden</title></head><body>{NAV}<form><h1>Bitte melden Sie sich an</h1>
 <input name="u"><input type="password"><button>Anmelden</button></form><script>render()</script>{FOOT}</body></html>''',
 }
+# Cleaning: containers named as not the article (a donation banner, a cookie dialog) go before extraction; crumbs
+# (slide controls, one or two words without punctuation, runs of short lines) after; Wikipedia's banner as measured
+BANNER = ('<div id="wmde-banner-app"><div class="wmde-b-slider"><p>previous-slide next-slide</p></div>'
+          '<p>Heute sind es nur noch 13 Tage bis zum Ende unserer Spendenkampagne. Bitte spenden Sie jetzt.</p>'
+          '<p>Betrag wählen</p><p>5 €10 €20 €</p><p>PayPal Kreditkarte Lastschrift Überweisung</p></div>')
+COOKIE = '<div class="cookie-dialog"><h1>Datenschutz</h1><p>Wir nutzen Cookies, um Besuche zu zählen und die Seite zu verbessern.</p></div>'
+page = ('<html><body class="cookie-consent-given">' + BANNER + COOKIE + '<div class="share-box"><h1>Cell (Zeitschrift)</h1></div>'
+        '<main><article><p>' + P + '</p><p>' + P + '</p></article></main></body></html>')
+clean, gone = W.preclean(page.encode("utf-8"))
+ok("Spendenkampagne" not in clean and "PayPal" not in clean and "Cookies" not in clean and "Cell (Zeitschrift)" in clean
+   and "Radwege" in clean and len(gone) == 2, "preclean: banner and cookie dialog (also with an h1) removed, a share box with the h1 kept: %r" % gone)
+same, none = W.preclean(PAGES["blog.html"].encode("utf-8"))
+ok(same == PAGES["blog.html"].encode("utf-8") and none == [], "preclean: a page without such containers stays as it is")
+big = '<html><body><div class="slider">' + "<p>%s</p>" % P * 3 + '</div><p>Kurz.</p></body></html>'
+ok(W.preclean(big)[1] == [], "preclean: a container with most of the page's text stays")
+md = "\n\n".join(["## Cell", "previous-slide next-slide", "- slide-page\n- slide-page\n- slide-page\n- slide-page", "Häufigkeit wählen",
+                  "**", "**Fazit**", "Betrag wählen jetzt hier", "5 €10 €20 €", "Wahlbetrag bitte eingeben", "Ja.", P,
+                  "1. Tulpenzwiebeln\n2. Knoblauch", "```\nx = 1\n\ny\n```", "| a | b |", "Kurz gesagt: ja", P])
+out, dropped = W.decrumb(md)
+ok(dropped == ["previous-slide next-slide", "- slide-page\n- slide-page\n- slide-page\n- slide-page", "Häufigkeit wählen", "**",
+               "Betrag wählen jetzt hier", "5 €10 €20 €", "Wahlbetrag bitte eingeben"]
+   and all(x in out for x in ("## Cell", "**Fazit**", "Ja.", "Tulpenzwiebeln", "x = 1\n\ny", "| a | b |", "Kurz gesagt: ja")),
+   "decrumb: crumbs, a repeated list and a run of short lines go; headings, bold headings, a short real list, code, tables and sentences stay: %r" % dropped)
+ok(W.decrumb(P + "\n\n" + P) == (P + "\n\n" + P, []), "decrumb: an article without crumbs stays as it is")
+# the optional cleaning by a language model: it only names paragraphs; the mock drops donation paragraphs
+art = "\n\n".join(["## Cell", "Bitte unterstützen Sie uns mit einer Spende über PayPal.", P, P])
+ok(W.ai_parse('Sure: {"drop": ["2", 9, "x", "1"]}', 4) == [0, 1], "ai_parse: ids in range only")
+for bad in ("no json", '{"keep": [1]}'):
+    try:
+        W.ai_parse(bad, 3); ok(False, "ai_parse should refuse %r" % bad)
+    except ValueError:
+        ok(True, "")
+events = []
+new, gone, rep = W.ai_clean(art, "Cell", ["apple", "mock"], events.append)
+ok("Spende" not in new and P in new and gone == ["Bitte unterstützen Sie uns mit einer Spende über PayPal."] and rep["engine"] == "mock"
+   and rep["failed"] and rep["failed"][0].startswith("apple"), "ai_clean: Apple skipped, the mock removes the donation paragraph: %r" % rep)
+for fault, why in (("badjson", "no JSON"), ("greedy", "would remove")):
+    os.environ["OKUMA_MOCK_FAULT"] = fault
+    events = []
+    new, gone, rep = W.ai_clean(art, "Cell", ["mock"], events.append)
+    os.environ.pop("OKUMA_MOCK_FAULT")
+    ok(new == art and gone == [] and why in rep["failed"][0] and events and events[0]["code"] == "web_clean_failed",
+       "ai_clean %s: nothing changes, a warning: %r" % (fault, rep))
 T = tempfile.mkdtemp(prefix="web-test-")
 try:
     for k, v in PAGES.items():
@@ -183,6 +285,32 @@ try:
     made = os.listdir(os.path.join(T, "b")) if os.path.isdir(os.path.join(T, "b")) else []
     ok(made and "Neue Radwege" in open(os.path.join(T, "b", made[0]), encoding="utf-8").read(), "the browser's page is used, nothing downloaded: %s" % (r.stdout[-200:] + r.stderr[-200:]))
     ok(not os.path.exists(h), "the browser's temporary page goes to the Trash")
+    # --tabs: the link's page from a browser tab (fake osascript); without --tabs the app only downloads (here: nothing there)
+    _ft2 = tempfile.mkdtemp(prefix="web-test-tabs2-")
+    try:
+        osa = os.path.join(_ft2, "osa"); open(osa, "w").write(open(fake_osa).read()); os.chmod(osa, 0o755)
+        json.dump({"com.apple.Safari": {"tabs": [[1, 2, "http://127.0.0.1:9/behind-login"]], "pages": {"1,2": PAGES["news.html"]}}},
+                  open(os.path.join(_ft2, "tabs.json"), "w"))
+        tenv = dict(env, OKUMA_OSASCRIPT=osa, FAKE_TABS=os.path.join(_ft2, "tabs.json"))
+        for flag in (["--tabs"], []):
+            out = os.path.join(T, "tabs%d" % len(flag))
+            r = subprocess.run([sys.executable, os.path.join(K, "make_reader.py"), "http://127.0.0.1:9/behind-login", "--hedef", out, "--langs", "",
+                                "--engine", "mock", "--fallback", "none"] + flag, env=tenv, capture_output=True, text=True, timeout=300)
+            made = os.listdir(out) if os.path.isdir(out) else []
+            ok(bool(made) == bool(flag) and (not made or "Neue Radwege" in open(os.path.join(out, made[0]), encoding="utf-8").read()),
+               "%s: %s" % ("--tabs: the page of a Safari tab" if flag else "no --tabs: no tab is read", r.stdout[-300:] + r.stderr[-300:]))
+        ok(os.path.getsize(os.path.join(_ft2, "tabs.json.log")) > 0 and open(os.path.join(_ft2, "tabs.json.log")).read().count("is running then") >= 2,
+           "--tabs asked the browsers once (no --tabs: not at all)")
+    finally:
+        shutil.rmtree(_ft2, ignore_errors=True)
+    # --clean-web: the mock engine removes the donation appeal; the window gets the counts
+    r = subprocess.run([sys.executable, os.path.join(K, "make_reader.py"), base + "donate.html", "--hedef", os.path.join(T, "cw"), "--langs", "",
+                        "--engine", "mock", "--fallback", "none", "--clean-web", "--events"], env=env, capture_output=True, text=True, timeout=300)
+    ev = [json.loads(x) for x in r.stdout.splitlines() if x.startswith("{")]
+    made = os.listdir(os.path.join(T, "cw")) if os.path.isdir(os.path.join(T, "cw")) else []
+    s = open(os.path.join(T, "cw", made[0]), encoding="utf-8").read() if made else ""
+    ok(any(e.get("ai_removed") == 1 and e.get("removed") == 1 for e in ev) and "Radwege" in s and "Spendenaufruf" not in s
+       and "previous-slide" not in s, "--clean-web: crumbs and the appeal removed, counted in an event: %r" % [e for e in ev if "removed" in e or e.get("event") == "file_error"])
     srv.shutdown()
 finally:
     shutil.rmtree(T, ignore_errors=True)

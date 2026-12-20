@@ -182,6 +182,56 @@ struct APIProviderSection: View {
   }
 }
 
+/// API providers as a list (System Settings > Internet Accounts): each provider with its state; a click opens its settings
+struct APIProviderList: View {
+  @ObservedObject var s: Store
+  @State private var open = false
+  var body: some View {
+    ForEach(APIPreset.all) { p in
+      Button {
+        s.apiPreset = p.id; s.save(); EngineStatus.shared.api = ("", "")
+        if p.id != "custom" { EngineStatus.shared.loadModels(s) }
+        open = true
+      } label: {
+        HStack {
+          Text(p.id == "custom" ? L("Custom") : p.name)
+          if p.isLocal { Text(L("on this Mac")).font(.caption).foregroundStyle(Color.subtle) }
+          Spacer()
+          if s.configured(p) {
+            Label(L("Active"), systemImage: "checkmark.circle.fill").foregroundStyle(Color.okGreen)
+          } else {
+            Text(L("Not set up")).foregroundStyle(Color.subtle)
+          }
+          Image(systemName: "chevron.right").font(.caption).foregroundStyle(Color.subtle)
+        }
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityValue(s.configured(p) ? L("Active") : L("Not set up"))
+    }
+    .sheet(isPresented: $open) {
+      VStack(spacing: 0) {
+        Form { APIProviderSection(s: s) }.formStyle(.grouped)
+        HStack { Spacer(); Button(L("Done")) { s.save(); open = false }.keyboardShortcut(.defaultAction) }.padding(14)
+      }
+      .frame(width: 560, height: 520)
+    }
+  }
+}
+
+/// ⓘ next to API Providers: several can be set up at once
+struct APIProviderInfo: View {
+  @State private var shown = false
+  var body: some View {
+    Button { shown.toggle() } label: { Image(systemName: "info.circle") }
+      .buttonStyle(.borderless).foregroundStyle(Color.subtle).accessibilityLabel(L("About API providers"))
+      .popover(isPresented: $shown, arrowEdge: .bottom) {
+        Text(L("You can set up several providers. Each one with a key is its own engine: it gets a chip in the engine order and in the window. Active: set up and ready."))
+          .font(.callout).fixedSize(horizontal: false, vertical: true).frame(width: 300, alignment: .leading).padding(12)
+      }
+  }
+}
+
 struct TranslationTab: View {
   @ObservedObject var s: Store
   func engineName(_ e: String) -> String { e == "apple" ? L("Apple (on this Mac)") : s.engineName(e) }
@@ -198,60 +248,69 @@ struct TranslationTab: View {
   @State private var from = "de"
   @State private var status: [String: String] = [:]
   @State private var downloadConfig: TranslationSession.Configuration?
+  @StateObject private var chips = Model()        // the window's engine chips, the same order (Store.engineOrder, fallback)
+  /// A switch with its one-line explanation under the title (a macOS settings row)
+  func toggle(_ title: String, _ note: String, _ on: Binding<Bool>) -> some View {
+    Toggle(isOn: on) {
+      VStack(alignment: .leading, spacing: 2) {
+        Text(title)
+        Text(note).font(.caption).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
+      }
+    }
+  }
 
   var body: some View {
     Form {
+      // The order of the engines: the same numbered chips as in the window (one setting, one look)
       Section {
-        ForEach(s.engineList, id: \.self) { e in
-          HStack {
-            // the handle and the name drag the row (a grouped Form ignored onMove: in the user's test nothing moved)
-            HStack {
-              Image(systemName: "line.3.horizontal").foregroundStyle(Color.subtle)
-              Text(engineName(e))
-              Spacer()
-            }
-            .contentShape(Rectangle()).draggable(e).help(L("Drag to change the order"))
-            if e == s.chain.first { Text(L("translates first")).foregroundStyle(Color.subtle) }
-            Toggle(engineName(e), isOn: Binding(get: { s.fallback.contains(e) }, set: { on in refused = !s.setEngine(e, on: on) })).labelsHidden()
-          }
-          .dropDestination(for: String.self) { items, _ in
-            guard let i = items.first, s.engineList.contains(i) else { return false }
-            s.engineOrder = s.engineList; s.moveEngine(i, to: e); return true
-          }
-          .contextMenu {
-            Button(L("Move Up")) { move(e, -1) }.disabled(s.engineList.first == e)
-            Button(L("Move Down")) { move(e, 1) }.disabled(s.engineList.last == e)
+        EngineChips(m: chips, s: s)
+      } header: { Text(L("Engine Order")) } footer: {
+        Text(L("1 translates; a sentence it can't translate goes to 2, then 3. Click a chip to switch it on or off; drag it by ≡ to change the order. The window shows the same chips."))
+          .font(.callout).foregroundStyle(Color.subtle)
+      }
+      Section {
+        toggle(L("Join split sentences"), L("Asks the first engine where a paragraph ends in the middle of a sentence; the text itself is not changed."),
+               Binding(get: { s.checkBreaks }, set: { s.checkBreaks = $0; s.save() }))
+        toggle(L("Clean web pages"), L("Asks the engine which parts of a web page are not the article (banners, menus) and leaves them out; it does not rewrite the text."),
+               Binding(get: { s.cleanWeb }, set: { s.cleanWeb = $0; s.save() }))
+        toggle(L("Check translations with a second engine"), L("A second engine compares each sentence with its translation; what it reports, the first engine translates again. The page does not mark the sentences."),
+               Binding(get: { s.checkWhileMaking }, set: { s.checkWhileMaking = $0; s.save() }))
+        if s.checkWhileMaking {
+          Picker(L("Checking engine"), selection: Binding(get: { s.checkers.contains(s.checkEngine) ? s.checkEngine : "" }, set: { s.checkEngine = $0; s.save() })) {
+            Text(L("Automatic (the next engine in the order)")).tag("")
+            ForEach(s.checkers, id: \.self) { Text(engineName($0)).tag($0) }
           }
         }
-        if refused { Warn(L("One engine stays on: it translates the text. Switch another one on first.")) }
-      } header: { Text(L("If the engine fails")) } footer: {
-        Text(L("The first switched-on engine translates; a sentence it can't translate goes to the switched-on engines below it, in this order. The window shows the same order as chips. Drag to change it."))
-          .font(.callout).foregroundStyle(Color.subtle)
-      }
+      } header: { Text(L("Checks by the Engines")) }
+      // Engines: one heading, each engine's settings numbered under it
       Section {
-        Toggle(L("Join split sentences"), isOn: Binding(get: { s.checkBreaks }, set: { s.checkBreaks = $0; s.save() }))
-      } footer: {
-        Text(L("Asks the first engine where a paragraph ends in the middle of a sentence; the text itself is not changed."))
-          .font(.callout).foregroundStyle(Color.subtle)
+        APIProviderList(s: s)
+      } header: {
+        VStack(alignment: .leading, spacing: 6) {
+          Text(L("Engines")).font(.title3.weight(.semibold)).foregroundStyle(Color.primary)
+          HStack(spacing: 6) { Text("1  " + L("API Providers (OpenAI-compatible)")); APIProviderInfo() }
+        }
       }
-      APIProviderSection(s: s)
-      cliSection("claude", title: "Claude", host: $s.claudeHost, ssh: $ssh)
-      cliSection("codex", title: "Codex", host: $s.codexHost, ssh: $codexSSH)
-      Section(L("Apple language packs")) {
+      cliSection("claude", title: "2  Claude", host: $s.claudeHost, ssh: $ssh)
+      cliSection("codex", title: "3  Codex", host: $s.codexHost, ssh: $codexSSH)
+      Section("4  " + L("Apple (on This Mac): Language Packs")) {
         Picker(L("From"), selection: $from) { ForEach(allLangs, id: \.self) { Text(langName($0)).tag($0) } }
           .onChange(of: from) { _, _ in refresh() }
-        ForEach(allLangs.filter { $0 != from }, id: \.self) { t in
-          HStack {
-            Text("\(langName(from)) → \(langName(t))")
-            Spacer()
-            switch status[t] ?? "" {
-            case "installed": Text(L("✓ installed")).foregroundStyle(Color.subtle)
-            case "supported":
-              Button(L("Download")) {
-                downloadConfig = TranslationSession.Configuration(source: Locale.Language(identifier: from), target: Locale.Language(identifier: t))
-              }.help(L("macOS asks before downloading the language pack"))
-            case "": ProgressView().controlSize(.small)
-            default: Text(L("not available")).foregroundStyle(Color.subtle)
+        // the pairs as one compact block: one group, not separate settings
+        VStack(alignment: .leading, spacing: 4) {
+          ForEach(allLangs.filter { $0 != from }, id: \.self) { t in
+            HStack {
+              Text("\(langName(from)) → \(langName(t))")
+              Spacer()
+              switch status[t] ?? "" {
+              case "installed": Text(L("✓ installed")).foregroundStyle(Color.subtle)
+              case "supported":
+                Button(L("Download")) {
+                  downloadConfig = TranslationSession.Configuration(source: Locale.Language(identifier: from), target: Locale.Language(identifier: t))
+                }.help(L("macOS asks before downloading the language pack")).controlSize(.small)
+              case "": ProgressView().controlSize(.small)
+              default: Text(L("not available")).foregroundStyle(Color.subtle)
+              }
             }
           }
         }

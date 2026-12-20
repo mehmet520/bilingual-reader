@@ -674,6 +674,14 @@ header #moremenu button:hover,header #moremenu button:focus-visible{background:v
 }@layer touch{@media (pointer:coarse){#palList .prow{min-height:44px}#tools .palbar{gap:16px}#palList .pren{font-size:16px}#tools #palMenu button{min-height:44px;font-size:15px}}}@layer sizes{
 /* side panel views (ÖNERİ-288): Translation Issues, Keyboard Shortcuts, How This Page Works in the contents' place */
 nav .sv{padding:8px 2px 24px;font-size:var(--ui-fs);line-height:1.4}nav .sv[hidden],nav ol[hidden]{display:none}nav .sv .lv{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#edbox{max-width:min(560px,92vw);width:560px;border:1px solid var(--outline);border-radius:12px;background:var(--side);color:var(--fg);padding:14px 16px}
+#edbox h2{font-size:var(--ui-fs);margin:0 0 8px}#edbox textarea{width:100%;box-sizing:border-box;font:inherit;font-size:var(--ui-fs);padding:6px 8px;border:1px solid var(--outline);border-radius:8px;background:var(--bg);color:var(--fg)}
+#edbox p{font-size:var(--ui-fs-s);margin:6px 0}#edbox .lv{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#edbox button{min-height:var(--ctl-h);padding:3px 10px;border:1px solid var(--outline);border-radius:8px;background:var(--side);color:var(--fg);font:inherit;font-size:var(--ui-fs);cursor:pointer}#edbox button:disabled{color:var(--muted);cursor:default}
+nav .sv h3.svh{font-size:var(--ui-fs);margin:18px 0 4px}nav .sv details{margin:10px 0}nav .sv details li{margin:6px 0}
+body.review main .v [data-p]{cursor:pointer}body.editing main .v .s,body.editing main .v [data-p]{cursor:text}
+.edited::before{content:"✎\\FE0E  ";color:var(--muted);font-style:normal}
+@media print{.edited::before{content:none}}
 nav .sv button{min-height:var(--ctl-h);padding:3px 10px;border:1px solid var(--outline);border-radius:8px;background:var(--side);color:var(--fg);font:inherit;font-size:var(--ui-fs);cursor:pointer}nav .sv button:disabled{color:var(--muted);cursor:default}
 nav .phd h2{flex:1 1 auto;min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal}nav .phd .phb{flex:none}
 #flaglist{list-style:none;margin:8px 0 0;padding:0}#flaglist li{margin:0;padding:0}#flaglist li.muted{padding:8px 0}#flaglist a{display:block;min-height:0;padding:6px 8px;border-radius:6px;color:var(--fg);text-decoration:none;border-top:1px solid var(--line)}
@@ -1921,14 +1929,17 @@ function flagKey(el){const a=el?.closest('article'),p=el?.classList.contains('il
 // A flag clears itself when fixed: when it is set a short hash of the paragraph's text in all languages
 // (FNV-1a) is stored (FK('flagh')); when the page opens and the text has changed (the AI fixed it, the file was rebuilt) the flag silently clears.
 // Old flags without a hash get one on the first opening. Term glosses (.gl) are not part of the hash: a glossary change does not clear a flag.
-function flagHash(k){const [id,p]=k.split(':'),a=document.getElementById(id);if(!a)return '';let h=0x811c9dc5;
+function flagHash(k){const [id,pp]=k.split(':'),p=(pp||'').split('.')[0],a=document.getElementById(id);if(!a)return '';let h=0x811c9dc5;
  const t=[...a.querySelectorAll(':scope>.v')].map(v=>{const e=v.querySelector('[data-p="'+p+'"]');if(!e)return '';const c=e.cloneNode(true);
   c.querySelectorAll('.gl,.ilc').forEach(g=>g.remove());return v.dataset.v+':'+c.textContent.replace(/\\s+/g,' ').trim();}).join('\\n');
  for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(36);}
 const flagH=(()=>{try{return JSON.parse(store.get(FK('flagh'))||'{}')||{}}catch(e){return {}}})();
 function saveFlags(){for(const k in flagH)if(!flags.has(k))delete flagH[k];store.set(FK('flags'),JSON.stringify([...flags]));store.set(FK('flagh'),JSON.stringify(flagH));}
 {let ch=0;[...flags].forEach(k=>{const h=flagHash(k);if(!(k in flagH)){flagH[k]=h;ch=1;}else if(flagH[k]!==h){flags.delete(k);ch=1;}});if(ch)saveFlags();}
-function flagEls(k){const [id,p]=k.split(':'),a=document.getElementById(id);return a?[...a.querySelectorAll('.v [data-p="'+p+'"],.ilc[data-ilp="'+p+'"]')]:[];}
+// A sentence flag (Check Translations: "<article>:<block>.<sentence>") marks that sentence once the page has split it, else its paragraph
+function flagEls(k){const [id,pp]=k.split(':'),[p,s]=(pp||'').split('.'),a=document.getElementById(id);if(!a)return [];
+ if(s!=null){const x=[...a.querySelectorAll('.v [data-p="'+p+'"]>.s[data-s="'+s+'"]')];if(x.length)return x;}
+ return [...a.querySelectorAll('.v [data-p="'+p+'"],.ilc[data-ilp="'+p+'"]')];}
 function toggleFlag(){const s=getSelection(),n=s.rangeCount&&!s.isCollapsed?s.anchorNode:null;
  let el=n&&(n.nodeType===1?n:n.parentElement).closest('main .ilc,main .v [data-p]');if(!el){const an=topAnchor();el=an&&an.el;}
  const k=flagKey(el);if(!k){note(T('Select a paragraph first.'));return;}const on=!flags.has(k);if(on){flags.add(k);flagH[k]=flagHash(k);}else flags.delete(k);
@@ -1944,7 +1955,7 @@ function showFlags(){document.getElementById('flagcopy').textContent=T('Copy Fla
  if(!flags.size){const li=document.createElement('li');li.className='muted';li.textContent=T('No translation issues flagged. F flags the paragraph at the reading line.');L.appendChild(li);}}
 function flagText(){
  const out=['Flagged translations — '+document.title+' (fix with the bilingual-reader skill)','File: '+decodeURIComponent(location.pathname+(new URLSearchParams(location.search).get('f')||'')),''];
- [...flags].forEach(k=>{const [id,p]=k.split(':'),a=document.getElementById(id);if(!a)return;out.push('## '+a.querySelector(':scope>:is(h2,h3)').textContent+' · block '+(+p+1));
+ [...flags].forEach(k=>{const [id,pp]=k.split(':'),[p,s]=pp.split('.'),a=document.getElementById(id);if(!a)return;out.push('## '+a.querySelector(':scope>:is(h2,h3)').textContent+' · block '+(+p+1)+(s!=null?' · sentence '+(+s+1):''));
   a.querySelectorAll(':scope>.v').forEach(v=>{const e=v.querySelector('[data-p="'+p+'"]');if(e)out.push(v.dataset.v.toUpperCase()+(v.dataset.v===LANGS[0]?' (source)':'')+': '+cleanText(e));});out.push('');});
  return out.join('\\n');}
 document.getElementById('flag').addEventListener('click',toggleFlag);
@@ -1962,6 +1973,86 @@ document.getElementById('flagsave').addEventListener('click',()=>{if(!flags.size
  const dt=document.doctype;dlBlob(new Blob([(dt?'<!doctype '+dt.name+'>\\n':'')+c.outerHTML],{type:'text/html'}),n);});
 document.getElementById('flagclear').addEventListener('click',()=>{if(!confirm(flags.size===1?T('Remove the flag?'):T('Remove all {n} flags?',{n:flags.size})))return;
  flags.forEach(k=>flagEls(k).forEach(e=>e.classList.remove('flagged')));flags.clear();saveFlags();showFlags();});
+// Check Translations (the panel's switch, review mode): a click or tap on a sentence flags it instead of reading it aloud; ⚑ in
+// the player flags the sentence being read; Flag This Text / Flag All flag every paragraph of the text on screen / the document.
+// The app retranslates or checks a flagged sentence's whole paragraph (retranslate.py keys_of).
+let REVIEW=false,EDITING=false;
+function sKey(el){const k=flagKey(el),s=el&&el.closest&&el.closest('.s[data-s]');return k&&s&&!s.classList.contains('ilc')?k+'.'+s.dataset.s:k;}
+function setFlag(k,on){if(!k)return;if(on){flags.add(k);flagH[k]=flagHash(k);}else flags.delete(k);flagEls(k).forEach(e=>e.classList.toggle('flagged',on));}
+function flipFlag(k){if(!k)return;const on=!flags.has(k);setFlag(k,on);saveFlags();showFlags();note(T(on?'⚑ Flagged':'Flag removed'));}
+function paraKeys(arts){const out=[];arts.forEach(a=>a&&a.querySelectorAll(':scope>.v[data-v="'+LANGS[0]+'"] [data-p]').forEach(e=>{const k=flagKey(e);if(k)out.push(k);}));return out;}
+function flagMany(ks){let n=0;ks.forEach(k=>{if(!flags.has(k)){setFlag(k,true);n++;}});saveFlags();showFlags();note(T('Flagged: {n} paragraphs',{n}));}
+function setReview(on){REVIEW=on;if(on&&EDITING)setEditing(false);if(on){needS();flags.forEach(k=>flagEls(k).forEach(e=>e.classList.add('flagged')));}
+ document.body.classList.toggle('review',on);swSet('review',on);note(T(on?'Check Translations is on: a click or tap flags a sentence.':'Check Translations is off.'));}
+function setEditing(on){EDITING=on;if(on&&REVIEW)setReview(false);if(on)needS();document.body.classList.toggle('editing',on);swSet('edit',on);
+ note(T(on?'Edit Text is on: click a sentence of the original text.':'Edit Text is off.'));}
+byId('review').addEventListener('click',()=>setReview(!REVIEW));
+byId('edit').addEventListener('click',()=>setEditing(!EDITING));
+byId('flagtext').addEventListener('click',()=>{const a=(SP.on&&SP.cur)||topAnchor()?.el?.closest('article');if(a)flagMany(paraKeys([a]));});
+byId('flagall').addEventListener('click',()=>flagMany(paraKeys(TEXTS)));
+byId('pFlag').addEventListener('click',()=>{if(!speakingEl){note(T('Nothing is being read.'));return;}flipFlag(sKey(speakingEl));});
+// before the read-aloud click (capture): in these modes a click flags or edits
+document.addEventListener('click',e=>{if(!REVIEW&&!EDITING)return;if(e.target.closest('a,button,input,textarea,header,nav,.tabs,.readrow,#player,#edbox'))return;
+ const el=e.target.closest('main .s,main .ilc,main .v [data-p]');if(!el||String(getSelection()).trim())return;e.preventDefault();e.stopPropagation();
+ if(EDITING)openEdit(el);else flipFlag(sKey(el));},true);
+// Check in Bilingual Reader: a second engine checks the flagged paragraphs (none flagged: the whole file) in the app
+byId('checkapp').disabled=location.protocol!=='file:';
+byId('checkapp').addEventListener('click',()=>{location.href='bilingual-reader://check?file='+encodeURIComponent(decodeURIComponent(location.pathname))+'&keys='+encodeURIComponent([...flags].join(','));});
+// The second engine's check is a step of making the file: nothing marks the text; How This Page Works says who translated and
+// checked it, and Translation Issues lists each correction (closed until opened)
+const CK=(()=>{try{return JSON.parse(byId('buildinfo')?.textContent||'{}').check||null}catch(e){return null}})();
+function checkLine(c){const nm=c.names||{},d=new Date(c.date);
+ return T('Translated by {a} and checked by {b} on {d}: {n} of {m} sentences corrected.',{a:nm[c.translator]||c.translator,b:nm[c.checker]||c.checker,
+  d:isNaN(d)?c.date:d.toLocaleDateString(UIL),n:c.corrected||0,m:c.checked||0});}
+function showCheck(){const box=byId('ckinfo');if(!CK||!box)return;box.hidden=false;byId('cksum').textContent=checkLine(CK);const L=byId('cklist');L.textContent='';
+ (CK.items||[]).forEach(x=>{const li=document.createElement('li'),b=document.createElement('a'),e=flagEls(x.k)[0];b.href='#';
+  b.textContent=(x.lang||'').toUpperCase()+' · '+x.problem;b.addEventListener('click',ev=>{ev.preventDefault();if(!e)return;const a=e.closest('article');if(SP.on&&SP.cur!==a)showText(a,true);e.scrollIntoView({block:'center'});e.classList.add('flash');});
+  li.appendChild(b);[[T('Before'),x.before],[T('Now'),x.after||T('unchanged')]].forEach(([h,t])=>{const d=document.createElement('div');d.className='muted';d.textContent=h+': '+t;li.appendChild(d);});L.appendChild(li);});}
+showCheck();RELANG.push(showCheck);
+// Edit Text (the panel's switch): a click on a sentence of the original language opens a small editor: change it, delete it, merge
+// it with the next one or split it at the cursor. The changes stay per file in this browser and go to the app (Apply in Bilingual
+// Reader, or Save Copy with Changes… opened there): only changed sentences are translated and voiced again (page_edits.py).
+// "old" is the paragraph's sentences as this page split them; "from" ties each new sentence to them.
+const EDITS=(()=>{try{return JSON.parse(store.get(FK('edits'))||'{}')||{}}catch(e){return {}}})();
+function srcEl(k){const [id,p]=k.split(':'),a=document.getElementById(id);return a&&a.querySelector(':scope>.v[data-v="'+LANGS[0]+'"] [data-p="'+p+'"]');}
+function sentsOf(e){const s=[...e.querySelectorAll(':scope>.s')];return (s.length?s:[e]).map(x=>cleanText(x).trim()).filter(Boolean);}
+function drawEdit(k){const e=srcEl(k),d=EDITS[k];if(!e||!d)return;e.textContent='';
+ d.new.forEach((n,i)=>{const s=document.createElement('span');s.className='s';s.dataset.s=i;s.textContent=n.t+(i<d.new.length-1?' ':'');e.appendChild(s);});
+ if(!d.new.length){const s=document.createElement('span');s.className='muted';s.textContent=T('(paragraph deleted)');e.appendChild(s);}e.classList.add('has-s','edited');}
+function editList(){return Object.entries(EDITS).map(([k,d])=>({k,old:d.old,new:d.new.map(n=>({t:n.t,from:n.from,changed:!!n.changed}))}));}
+function showEdits(){const n=Object.keys(EDITS).length;byId('edcount').textContent=T('Changed paragraphs: {n}',{n});
+ byId('edsave').disabled=byId('edclear').disabled=!n;byId('edapp').disabled=!n||location.protocol!=='file:';}
+function saveEdits(){store.set(FK('edits'),JSON.stringify(EDITS));showEdits();}
+let edK=null,edI=0;
+function openEdit(el){const p=el.closest('[data-p]'),v=el.closest('.v');
+ if(!p||!v||v.dataset.v!==LANGS[0]){note(T('Edit the sentence in the original language; its translations follow.'));return;}
+ const k=flagKey(p);if(!k)return;if(!EDITS[k]){const o=sentsOf(p);EDITS[k]={old:o,new:o.map((t,i)=>({t,from:[i]}))};}
+ const s=el.closest('.s[data-s]'),d=EDITS[k];edK=k;edI=s&&d.new[+s.dataset.s]?+s.dataset.s:0;
+ byId('edtext').value=d.new[edI]?d.new[edI].t:'';byId('edmerge').disabled=edI>=d.new.length-1;byId('eddel').disabled=byId('edsplit').disabled=!d.new.length;
+ byId('edbox').showModal();byId('edtext').focus();}
+function edClose(){const d=EDITS[edK];if(d){drawEdit(edK);if(JSON.stringify(d.new)===JSON.stringify(d.old.map((t,i)=>({t,from:[i]})))){delete EDITS[edK];srcEl(edK)?.classList.remove('edited');}}
+ saveEdits();byId('edbox').close();}
+const edVal=()=>byId('edtext').value.split(/\\s+/).join(' ').trim();
+byId('edok').addEventListener('click',()=>{const d=EDITS[edK],t=edVal(),c=d.new[edI];
+ if(!c){if(t)d.new.push({t,from:[],changed:true});}else if(!t)d.new.splice(edI,1);else if(t!==c.t)d.new[edI]={t,from:c.from,changed:true};edClose();});
+byId('eddel').addEventListener('click',()=>{EDITS[edK].new.splice(edI,1);edClose();});
+byId('edmerge').addEventListener('click',()=>{const d=EDITS[edK],a=d.new[edI],b=d.new[edI+1];if(!a||!b)return;const t=edVal()||a.t;
+ d.new.splice(edI,2,{t:t+' '+b.t,from:[...a.from,...b.from],changed:!!(a.changed||b.changed||t!==a.t)});edClose();});
+byId('edsplit').addEventListener('click',()=>{const x=byId('edtext'),v=x.value,i=x.selectionStart,p=[v.slice(0,i).trim(),v.slice(i).trim()],d=EDITS[edK],c=d.new[edI];
+ if(!c||!p[0]||!p[1]){note(T('Put the cursor where the sentence should be split.'));return;}
+ if(!/[.!?…:;。？！]$/.test(p[0]))p[0]+='.';   // the page splits sentences at their end marks: without one the split would not last
+ d.new.splice(edI,1,{t:p[0],from:c.from,changed:true},{t:p[1],from:c.from,changed:true});edClose();});
+byId('edcancel').addEventListener('click',()=>{const d=EDITS[edK];if(d&&JSON.stringify(d.new)===JSON.stringify(d.old.map((t,i)=>({t,from:[i]}))))delete EDITS[edK];byId('edbox').close();});
+byId('edapp').addEventListener('click',()=>{const l=editList();if(!l.length)return;
+ location.href='bilingual-reader://edit?file='+encodeURIComponent(decodeURIComponent(location.pathname))+'&edits='+encodeURIComponent(JSON.stringify(l));});
+byId('edsave').addEventListener('click',()=>{const l=editList();if(!l.length)return;const c=ORIG.cloneNode(true);
+ let bi=c.querySelector('script#buildinfo');if(!bi){bi=document.createElement('script');bi.type='application/json';bi.id='buildinfo';bi.textContent='{}';c.querySelector('body').appendChild(bi);}
+ let d={};try{d=JSON.parse(bi.textContent)||{}}catch(e){}d.edits=l;bi.textContent=JSON.stringify(d).replace(/<\\//g,'<\\\\/');
+ const f=new URLSearchParams(location.search).get('f')||decodeURIComponent(location.pathname.split('/').pop())||'reader.html',n=f.replace(/\\.html?$/i,'')+'-changes.html';
+ const dt=document.doctype;dlBlob(new Blob([(dt?'<!doctype '+dt.name+'>\\n':'')+c.outerHTML],{type:'text/html'}),n);});
+byId('edclear').addEventListener('click',()=>{const n=Object.keys(EDITS).length;if(!n||!confirm(T('Discard the changes in {n} paragraphs?',{n})))return;
+ Object.keys(EDITS).forEach(k=>delete EDITS[k]);saveEdits();location.reload();});
+Object.keys(EDITS).forEach(drawEdit);showEdits();
 // View: Seamless all texts on one page; Single page one text at a time (article; elements without text
 // hidden). Changing text: ← → buttons and keys, contents, N / P; read aloud moves on to the next text when one ends (spFollow).
 // Only in a file with several texts. The mode and the text being read are per file. Hidden on screen only (@media screen);
@@ -2156,7 +2247,7 @@ function macKeys(){document.querySelectorAll('[title]').forEach(e=>{const v=e.ge
 macKeys();RELANG.push(macKeys);
 // H-32, H-36: the interface is marked with the interface language; language buttons and options with their own language,
 // Arabic script right to left (dir) as well as by CSS
-{const ui=['header','#tools','nav .phd','#sv-flags','#sv-keys','#sv-how','#player','#note','.tabs','.tabs2','.readbtn','.pager','#scrim'],mark=()=>document.querySelectorAll(ui.join(',')).forEach(e=>e.setAttribute('lang',UIL));
+{const ui=['header','#tools','nav .phd','#sv-flags','#sv-keys','#sv-how','#player','#note','.tabs','.tabs2','.readbtn','.pager','#scrim','#edbox'],mark=()=>document.querySelectorAll(ui.join(',')).forEach(e=>e.setAttribute('lang',UIL));
  mark();RELANG.push(mark);
  document.querySelectorAll('.tabs button[data-v],.tabs2 button[data-v],#lang option,#side option').forEach(b=>{const l=b.dataset.v||b.value;if(!l)return;b.lang=l;if(RTL.has(l))b.dir='rtl';});
  document.querySelectorAll('.v[lang],.ilc[lang]').forEach(v=>{if(RTL.has(v.lang))v.dir='rtl';});}
@@ -2283,7 +2374,8 @@ function buildKeys(){const two=LANGS.length>1,many=TEXTS.length>1,kb=s=>'<kbd>'+
   T('A change to a palette is saved in it at once, for every file that uses it; File Colors and Original stay as they are, a change to them goes into a copy.'),
   T('Drag a color number in Edit Colors to change the order; a switched-off color keeps its place and is skipped.'),
   T('The palette chosen, flags, read marks, the reading position and the languages belong to this file; the palettes themselves, theme, text size and read-aloud settings to every reading file in this browser.'),
-  T("Settings and reading data are kept only in this browser; with an online voice the text read goes to that voice's service.")];
+  T("Settings and reading data are kept only in this browser; with an online voice the text read goes to that voice's service."),
+  ...(CK?[checkLine(CK)]:[])];
  byId('howlist').innerHTML='<ul>'+H.map(x=>'<li>'+x+'</li>').join('')+'</ul>';}
 buildKeys();RELANG.push(buildKeys);
 // texts the page makes itself, again in the new display language
@@ -2653,6 +2745,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
               '<button id="pOther" class="tb" type="button" aria-label="Read the other column" title="Goes on reading in the other column (the other language) from the same sentence; while stopped, moves the reading place (X)">' + ic("swap") + '<span class="pol"></span></button>'
               '<button id="pNext" class="tb" type="button" aria-label="Next sentence" title="Goes forward one sentence (→); ↓ goes forward one paragraph">' + ic("next") + '</button>'
               '<button id="pStop" class="tb" type="button" aria-label="Stop" title="Stops reading; the next ▶ starts at the reading line (Esc)">' + ic("stop") + '</button>'
+              '<button id="pFlag" class="tb" type="button" aria-label="Flag Translation" title="Flags the sentence being read as badly translated; again to remove">⚑\uFE0E</button>'
               '<button id="pRep" type="button" hidden title="Repeat is on: repeats done / repeats set. Click for the repeat settings">' + ic("repeat") + '<span class="prn"></span></button>'
               '<button id="pFollow" type="button" hidden title="Scrolls the page along with the sentence being read again">Follow</button><button id="pSel" type="button" hidden title="Reads the selected text aloud (R)">Speak Selection</button><button id="pErr" type="button" hidden title="Last read-aloud error (click to clear)"></button>'
               '<span id="pCount" class="pcount" aria-live="off"></span></span>'
@@ -2660,10 +2753,22 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
               '<button id="pSet" class="tb" type="button" aria-expanded="false" aria-controls="tools" aria-label="Audio Settings" title="Opens voice, continuous reading, pause, repeat and sleep timer settings">' + ic("gear") + '</button></span></div></div>')
     body = ('<a id="skip" class="skip" href="#main">Skip to Text</a><div id="scrim" aria-hidden="true"></div><div class="wrap"><nav id="navpanel" aria-labelledby="navT"><div class="phd"><h2 id="navT">Contents</h2><span class="phb"><button id="navback" type="button" hidden title="Back to the contents">‹ <span>Contents</span></button><button id="foldall" type="button" hidden title="Collapses or expands every section">Collapse All</button><button id="navx" class="xbtn" type="button" title="Closes the contents panel (key C)">' + ic("close") + ' <span>Close</span></button></span></div><ol id="toc">' + toc + '</ol>'
             '<section id="sv-flags" class="sv" hidden><p class="muted">Paragraphs flagged as badly translated in this file. Copy them and paste them to the AI to fix; a flag clears itself when the text changes.</p>'
+            '<div class="lv"><button id="review" class="sw" type="button" role="switch" aria-checked="false" title="On: a click or tap on a sentence flags it instead of reading it aloud; ⚑ in the player flags the sentence being read">Check Translations</button>'
+            '<button id="flagtext" type="button" title="Flags every paragraph of the text on screen">Flag This Text</button><button id="flagall" type="button" title="Flags every paragraph of the document">Flag All</button></div>'
             '<div class="lv"><button id="flag" type="button" title="Marks the selected paragraph, or the one at the reading line, as badly translated; again to remove (F)">Flag Translation</button>'
             '<button id="flagcopy" type="button" title="Copies every flagged paragraph in all languages; paste it to the AI to fix">Copy Flagged (0)</button><button id="flagclear" type="button">Remove All Flags</button></div>'
             '<div class="lv"><button id="flagapp" type="button" title="Opens Bilingual Reader on this Mac with the flagged paragraphs to translate them again; needs the app on this Mac">Retranslate in Bilingual Reader</button>'
-            '<button id="flagsave" type="button" title="Saves a copy of this file with its flags inside; open it in Bilingual Reader on any Mac to translate them again">Save Copy with Flags…</button></div><ol id="flaglist"></ol></section>'
+            '<button id="flagsave" type="button" title="Saves a copy of this file with its flags inside; open it in Bilingual Reader on any Mac to translate them again">Save Copy with Flags…</button>'
+            '<button id="checkapp" type="button" title="Opens Bilingual Reader on this Mac: a second engine checks the flagged paragraphs (nothing flagged: the whole file) and what it reports is translated again">Check in Bilingual Reader</button></div><ol id="flaglist"></ol>'
+            '<details id="ckinfo" hidden><summary>Second-Engine Check</summary><p id="cksum" class="muted"></p><ol id="cklist"></ol></details>'
+            '<h3 class="svh">Edit Text</h3><p class="muted">Correct the original text: with Edit Text on, a click on a sentence opens it. Bilingual Reader translates and voices only the changed sentences again.</p>'
+            '<div class="lv"><button id="edit" class="sw" type="button" role="switch" aria-checked="false" title="On: a click on a sentence of the original language opens it for editing">Edit Text</button></div><p id="edcount" class="muted"></p>'
+            '<div class="lv"><button id="edapp" type="button" title="Opens Bilingual Reader on this Mac with the changes; it makes a new reading file">Apply in Bilingual Reader</button>'
+            '<button id="edsave" type="button" title="Saves a copy of this file with the changes inside; open it in Bilingual Reader on any Mac to apply them">Save Copy with Changes…</button><button id="edclear" type="button">Discard Changes</button></div></section>'
             '<section id="sv-keys" class="sv" hidden><div id="keylist"></div></section><section id="sv-how" class="sv" hidden><div id="howlist"></div></section></nav><main id="main" tabindex="-1">' + main + '\n'
-            + footer + '\n</main></div><div id="note" role="status" aria-live="polite"></div>')
+            + footer + '\n</main></div><div id="note" role="status" aria-live="polite"></div>'
+            '<dialog id="edbox" aria-labelledby="edT"><h2 id="edT">Edit Sentence</h2><textarea id="edtext" rows="4" aria-labelledby="edT"></textarea>'
+            '<p class="muted">Split at Cursor makes two sentences where the cursor is (a period is added when the first part has no end mark).</p><div class="lv"><button id="edok" type="button">Save</button>'
+            '<button id="edsplit" type="button">Split at Cursor</button><button id="edmerge" type="button">Merge with Next</button><button id="eddel" type="button">Delete Sentence</button>'
+            '<button id="edcancel" type="button">Cancel</button></div></dialog>')
     return head + bar + tools + body + player + audio + art + '<script>' + JS + '</script></body></html>'
