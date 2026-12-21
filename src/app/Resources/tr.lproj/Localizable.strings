@@ -687,3 +687,10 @@
 "Expanded" = "Açık";
 "Collapsed" = "Kapalı";
 "Shows or hides the settings of this group" = "Bu grubun ayarlarını gösterir ya da gizler";
+"Differentiate without color" = "Renk olmadan farklılaştır";
+"Besides colour, a mark says the same: a ✓ on chosen chips. Only this app; a reading page has its own setting (⚙ > Appearance)." = "Renkle birlikte bir işaret de aynı şeyi söyler: seçili çiplerde ✓. Yalnız bu uygulama; okuma sayfasının kendi ayarı var (⚙ > Görünüm).";
+"Reset All Settings…" = "Tüm Ayarları Sıfırla…";
+"Every setting back to its default. Your palettes, API keys and installed components stay." = "Her ayar varsayılanına döner. Paletleriniz, API anahtarlarınız ve kurulu bileşenler kalır.";
+"Reset all settings?" = "Bütün ayarlar sıfırlansın mı?";
+"Reset" = "Sıfırla";
+"Every setting goes back to its default. Your palettes, API keys, installed components, the recent files and the shortcut keys stay." = "Her ayar varsayılanına döner. Paletleriniz, API anahtarlarınız, kurulu bileşenler, son dosyalar ve kısayol tuşları kalır.";

@@ -223,6 +223,21 @@ final class Store: ObservableObject {
     if let p = g["workerScript"] as? String, p != AppPaths.script, FileManager.default.fileExists(atPath: p) { workerScript = p }
   }
 
+  /// Settings > General > Reset All Settings…: every choice back to its default. What the user made or set up stays:
+  /// palettes, the recent files and folders, the API providers' addresses and models (their keys are in the Keychain),
+  /// installed components and the shortcut keys (they are registered with macOS).
+  func resetAll() {
+    let keep: Set<String> = ["palettes", "palette", "palettesSeen", "recentFiles", "recentFolders", "apiModels", "apiURLs", "apiPreset",
+                             "componentsShown", "brFolderVersion", "checkBreaksOn", "chainHasFirst", "globalHotkey", "hotkeyKey",
+                             "workerPython", "workerScript"]
+    let g = (raw["general"] as? [String: Any] ?? [:]).filter { keep.contains($0.key) }
+    var fresh: [String: Any] = ["version": 1, "general": g]
+    for (k, v) in raw where !["last", "default", "general", "version"].contains(k) { fresh[k] = v }
+    if let d = try? JSONSerialization.data(withJSONObject: fresh, options: [.prettyPrinted, .sortedKeys]) { try? d.write(to: url, options: .atomic) }
+    last = Choices(); defaults = Choices()
+    load(); save()
+  }
+
   func save() {
     raw["version"] = 1
     raw["last"] = encode(last)

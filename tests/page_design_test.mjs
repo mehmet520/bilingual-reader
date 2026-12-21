@@ -45,7 +45,7 @@ const key = (k, o = {}) => js(`(()=>{const e=new KeyboardEvent('keydown',Object.
 const noteText = () => js(`byId('note').textContent`)
 // 243, 245, ÖNERİ-281…288: ⚙ Settings with four tabs, the commands in ⋯ More (not in the tabs), the highlight under the colours; ⚙ opens the Audio tab
 out.tabs = await js(`(()=>{const t=[...document.querySelectorAll('.ttabs [role=tab]')].map(b=>b.dataset.tab).join();
-  return t==='lang,look,audio,gen'&&menuBtn.getAttribute('aria-label')==='Settings'&&menuBtn.innerHTML.includes('i-gear')&&!byId('tools').querySelector('#pdf,#mFlags,#resetfile,.rdef,#keylist')
+  return t==='gen,look,audio,lang'&&menuBtn.getAttribute('aria-label')==='Settings'&&menuBtn.innerHTML.includes('i-gear')&&!byId('tools').querySelector('#pdf,#mFlags,#resetfile,.rdef,#keylist')
    &&!!byId('moremenu').querySelector('#mPdf')&&!!byId('moremenu').querySelector('#resetfile')&&!!document.querySelector('#tools .phd .ttabs')&&!!byId('palbox').querySelector('#pHi')&&!!byId('tp-audio').querySelector('#pVoice')
    &&byId('pSet').getAttribute('aria-label')==='Audio Settings'&&byId('pSet').innerHTML.includes('i-gear')})()`)
 await js(`setTts(true);byId('pSet').click();1`); await sleep(200)

@@ -107,7 +107,7 @@ struct ReadingFileApp: App {
   @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
   @StateObject private var model = Model()
   @StateObject private var worker = Worker()
-  @StateObject private var lang = UILang.shared  // Settings > General > Display language: everything drawn again at once
+  @StateObject private var lang = UILang.shared  // Settings > Languages > Display language: everything drawn again at once
 
   var body: some Scene {
     Window("Bilingual Reader", id: "main") {

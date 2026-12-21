@@ -687,3 +687,10 @@
 "Expanded" = "Aufgeklappt";
 "Collapsed" = "Zugeklappt";
 "Shows or hides the settings of this group" = "Blendet die Einstellungen dieser Gruppe ein oder aus";
+"Differentiate without color" = "Ohne Farben differenzieren";
+"Besides colour, a mark says the same: a ✓ on chosen chips. Only this app; a reading page has its own setting (⚙ > Appearance)." = "Neben der Farbe sagt ein Zeichen dasselbe: ein ✓ auf ausgewählten Chips. Nur diese App; eine Leseseite hat ihre eigene Einstellung (⚙ > Erscheinungsbild).";
+"Reset All Settings…" = "Alle Einstellungen zurücksetzen …";
+"Every setting back to its default. Your palettes, API keys and installed components stay." = "Jede Einstellung zurück auf den Standard. Ihre Paletten, API-Schlüssel und installierten Komponenten bleiben.";
+"Reset all settings?" = "Alle Einstellungen zurücksetzen?";
+"Reset" = "Zurücksetzen";
+"Every setting goes back to its default. Your palettes, API keys, installed components, the recent files and the shortcut keys stay." = "Jede Einstellung kehrt zum Standard zurück. Ihre Paletten, API-Schlüssel, installierten Komponenten, die letzten Dateien und die Kurzbefehle bleiben.";

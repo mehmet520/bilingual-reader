@@ -58,6 +58,8 @@ await shot(`n-general-${W}-${TH}${TOUCH ? '-touch' : ''}`)
 // 3 sizes: compact like the app on a desktop, touch sizes on a touch screen
 const H = async (s) => js(`(()=>{const e=document.querySelector(${JSON.stringify(s)});if(!e)return 0;const r=e.getBoundingClientRect();return Math.round(r.height)})()`)
 out.sizes = { menubtn: await H('#menubtn'), tab: await H('#tab-gen'), select: await H('#view'), button: await H('#resetall'), switch: await H('#keys'), play: await H('#pPlay') }
+// View sits in Appearance (the common order: General · Appearance · Audio · Languages): measured there, then back to General
+out.sizes.select = await js(`(()=>{byId('tab-look').click();const h=Math.round(byId('view').getBoundingClientRect().height);byId('tab-gen').click();return h})()`)
 out.fontPx = await js(`parseFloat(getComputedStyle(byId('resetall')).fontSize)`)
 out.page = await js(`(()=>{const fs=parseFloat(getComputedStyle(document.querySelector('main p')).fontSize),f=s=>{const e=document.querySelector(s);return e?Math.round(parseFloat(getComputedStyle(e).fontSize)/fs*100)/100:0},h=s=>{const e=document.querySelector(s);return e?Math.round(e.getBoundingClientRect().height):0};
   return {h1:f('main :is(h1,h2.modh)'),h3:f('article h3'),h1h:h('main :is(h1,h2.modh)'),chip:h('article>.tabs button'),chipFont:parseFloat(getComputedStyle(document.querySelector('article>.tabs button')).fontSize),navItem:h('nav li li a'),title:parseFloat(getComputedStyle(document.querySelector('header strong')).fontSize)}})()`)

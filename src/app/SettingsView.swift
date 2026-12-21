@@ -39,26 +39,11 @@ struct SettingsView: View {
 
 struct GeneralTab: View {
   @ObservedObject var s: Store
-  // the app's own language setting, or "system" when the app follows the Mac's language (no AppleLanguages of its own)
-  @State private var ui = (UserDefaults.standard.persistentDomain(forName: Bundle.main.bundleIdentifier ?? AppPaths.appID)?["AppleLanguages"] as? [String])?
-    .first.map { String($0.prefix(2)) } ?? "system"
-  @ObservedObject private var lang = UILang.shared
+  @State private var confirmReset = false
   var body: some View {
     Form {
-      Picker(L("Display language"), selection: $ui) {
-        Text(L("System Default")).tag("system")
-        Text("English").tag("en"); Text("Deutsch").tag("de"); Text("Türkçe").tag("tr")
-      }
-      .onChange(of: ui) { _, v in lang.set(v) }      // applied at once (UILang)
-      if lang.needsRestart {
-        HStack {
-          Text(L("Some menu items from macOS (About, Hide, Quit, Services) change after the app restarts.")).foregroundStyle(Color.subtle)
-            .fixedSize(horizontal: false, vertical: true)
-          Button(L("Restart Now")) { relaunch() }
-        }
-      }
-      Toggle(L("Differentiate Without Color"), isOn: Binding(get: { s.showMarks }, set: { s.showMarks = $0; s.save() }))
-        .help(L("Besides colour, a mark says the same: a ✓ on chosen chips. Only this app; a reading page has its own setting (⚙ > General)."))
+      Toggle(L("Differentiate without color"), isOn: Binding(get: { s.showMarks }, set: { s.showMarks = $0; s.save() }))
+        .help(L("Besides colour, a mark says the same: a ✓ on chosen chips. Only this app; a reading page has its own setting (⚙ > Appearance)."))
       Section(L("Output")) {
         Picker(L("A reading file is saved as"), selection: Binding(get: { s.outputLayout }, set: { s.outputLayout = $0; s.save() })) {
           Text(L("Reading file only (.html)")).tag("file")
@@ -76,10 +61,24 @@ struct GeneralTab: View {
           Text(L("At the End")).tag("end")
         }.help(L("Where the reading file names its source: a file's name; YouTube: channel, date and address; a web page: author, date and address. Text and the clipboard have none. None: the page doesn't name its source."))
       }
+      // the common template: Reset All Settings… once, at the end of General (arayuz-tasarimi references/ortak-duzen.md)
+      Section {
+        HStack {
+          Spacer()
+          Button(L("Reset All Settings…")) { confirmReset = true }
+            .help(L("Every setting back to its default. Your palettes, API keys and installed components stay."))
+        }
+      }
     }
     .formStyle(.grouped)
+    .alert(L("Reset all settings?"), isPresented: $confirmReset) {
+      Button(L("Reset"), role: .destructive) { s.resetAll(); UILang.shared.set("system") }
+      Button(L("Cancel"), role: .cancel) {}
+    } message: {
+      Text(L("Every setting goes back to its default. Your palettes, API keys, installed components, the recent files and the shortcut keys stay."))
+    }
   }
-  func relaunch() {
+  static func relaunch() {
     let path = Bundle.main.bundlePath
     let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/sh")
     p.arguments = ["-c", "sleep 1; /usr/bin/open \"\(path)\""]
@@ -613,8 +612,27 @@ struct SettingsWindowSizer: NSViewRepresentable {
 struct LanguagesTab: View {
   @ObservedObject var s: Store
   @State private var selected: String?
+  // the app's own language setting, or "system" when the app follows the Mac's language (no AppleLanguages of its own)
+  @State private var ui = (UserDefaults.standard.persistentDomain(forName: Bundle.main.bundleIdentifier ?? AppPaths.appID)?["AppleLanguages"] as? [String])?
+    .first.map { String($0.prefix(2)) } ?? "system"
+  @ObservedObject private var lang = UILang.shared
   var body: some View {
     Form {
+      // Display language in Languages (the common template; Chrome and Edge keep it there too)
+      Section {
+        Picker(L("Display language"), selection: $ui) {
+          Text(L("System Default")).tag("system")
+          Text("English").tag("en"); Text("Deutsch").tag("de"); Text("Türkçe").tag("tr")
+        }
+        .onChange(of: ui) { _, v in lang.set(v) }      // applied at once (UILang)
+        if lang.needsRestart {
+          HStack {
+            Text(L("Some menu items from macOS (About, Hide, Quit, Services) change after the app restarts.")).foregroundStyle(Color.subtle)
+              .fixedSize(horizontal: false, vertical: true)
+            Button(L("Restart Now")) { GeneralTab.relaunch() }
+          }
+        }
+      }
       Section {
         List(selection: $selected) {
           ForEach(s.languages, id: \.self) { c in
