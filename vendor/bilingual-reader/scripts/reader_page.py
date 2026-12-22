@@ -685,7 +685,7 @@ body.review main .v [data-p]{cursor:pointer}body.editing main .v .s,body.editing
 #wpop p{margin:6px 0;line-height:1.4}#wpop .wph b{font-size:calc(var(--ui-fs) + 3px)}#wpop .lv{display:flex;gap:6px;flex-wrap:wrap}
 #wpop button{min-height:var(--ctl-h);padding:3px 10px;border:1px solid var(--outline);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit;cursor:pointer}#wpop button:disabled{color:var(--muted)}
 @media (pointer:coarse){#wpop{left:8px!important;right:8px;bottom:84px;top:auto!important;max-width:none}}
-body.lookup main .v [data-p]{cursor:help}#cardlist .xs{border:0;background:none;color:var(--muted);cursor:pointer;font:inherit}
+#wpop #wpopM{font-weight:600}main{touch-action:manipulation}#cardlist .xs{border:0;background:none;color:var(--muted);cursor:pointer;font:inherit}
 #player #pFlag{margin-left:10px}   /* its own hit area: not within reach of ▶ (21 px around the centre, touch) */
 main .esel{outline:2px solid var(--accent);outline-offset:1px;border-radius:3px}main .esel::before{content:"☑\\FE0E ";font-style:normal}
 #edbox #edlist{display:none;max-height:40vh;overflow:auto;margin:4px 0 0;padding-left:20px;font-size:var(--ui-fs-s)}#edbox.multi #edlist{display:block}
@@ -2109,16 +2109,16 @@ Object.keys(EDITS).forEach(drawEdit);showEdits();
 // Add to Word Cards collects it per file in this browser; Add to Word Cards in Bilingual Reader sends the list to the app
 // (bilingual-reader://cards), whose AI engine writes complete cards into the user's word list (word_cards.py, the Kelime Kartı
 // format); Copy for an AI is the way without the app (phone, another computer). On a touch screen the window sits at the bottom.
-let LOOKUP=false;const CARDS=(()=>{try{return JSON.parse(store.get(FK('cards'))||'[]')||[]}catch(e){return []}})();let WPICK=null;
+let LOOKUP=store.get('lookup')!=='0';const CARDS=(()=>{try{return JSON.parse(store.get(FK('cards'))||'[]')||[]}catch(e){return []}})();let WPICK=null;
 function saveCards(){store.set(FK('cards'),JSON.stringify(CARDS));showCards();}
 function showCards(){byId('cardn').textContent=CARDS.length;const L=byId('cardlist');L.textContent='';
  CARDS.forEach((c,i)=>{const li=document.createElement('li'),x=document.createElement('button');li.textContent=c.w+' ('+c.lang.toUpperCase()+') · '+(c.s.length>70?c.s.slice(0,70)+'…':c.s)+' ';
   x.type='button';x.className='xs';x.textContent='×';x.setAttribute('aria-label',T('Remove {w}',{w:c.w}));x.addEventListener('click',()=>{CARDS.splice(i,1);saveCards();});li.appendChild(x);L.appendChild(li);});
- if(!CARDS.length){const li=document.createElement('li');li.className='muted';li.textContent=T('No words yet. Switch on Look Up Words and click a word.');L.appendChild(li);}
+ if(!CARDS.length){const li=document.createElement('li');li.className='muted';li.textContent=T('No words yet. Double-click or double-tap a word.');L.appendChild(li);}
  byId('cardcopy').disabled=byId('cardclear').disabled=!CARDS.length;byId('cardapp').disabled=!CARDS.length||location.protocol!=='file:';}
-function setLookup(on){LOOKUP=on;if(on){if(REVIEW)setReview(false);if(EDITING)setEditing(false);needS();}document.body.classList.toggle('lookup',on);swSet('lookup',on);
- if(!on)byId('wpop').hidden=true;note(T(on?'Look Up Words is on: click or tap a word.':'Look Up Words is off.'));}
-byId('lookup').addEventListener('click',()=>setLookup(!LOOKUP));
+function setLookup(on){LOOKUP=on;store.set('lookup',on?'1':'0');if(on){if(REVIEW)setReview(false);if(EDITING)setEditing(false);}document.body.classList.toggle('lookup',on);swSet('lookup',on);
+ if(!on)byId('wpop').hidden=true;note(T(on?'Look Up Words is on: double-click or double-tap a word.':'Look Up Words is off.'));}
+byId('lookup').addEventListener('click',()=>setLookup(!LOOKUP));swSet('lookup',LOOKUP);document.body.classList.toggle('lookup',LOOKUP);
 // the word under the pointer: the browser's caret at that point, widened to the word (Intl.Segmenter, the text's language)
 function wordAt(x,y){let n,o;if(document.caretPositionFromPoint){const c=document.caretPositionFromPoint(x,y);n=c&&c.offsetNode;o=c&&c.offset;}
  else if(document.caretRangeFromPoint){const r=document.caretRangeFromPoint(x,y);n=r&&r.startContainer;o=r&&r.startOffset;}
@@ -2128,15 +2128,28 @@ function wordAt(x,y){let n,o;if(document.caretPositionFromPoint){const c=documen
 function pairOf(el){const s=el.closest('.s[data-s]'),p=el.closest('[data-p]'),a=el.closest('article'),v=el.closest('.v');if(!p||!a||!v)return '';
  const other=[...a.querySelectorAll(':scope>.v')].find(x=>x!==v&&x.dataset.v!==v.dataset.v);if(!other)return '';const op=other.querySelector('[data-p="'+p.dataset.p+'"]');if(!op)return '';
  const os=s&&op.querySelector(':scope>.s[data-s="'+s.dataset.s+'"]');return cleanText(os||op).trim();}
-document.addEventListener('click',e=>{if(!LOOKUP||REVIEW||EDITING)return;if(e.target.closest('a,button,input,select,textarea,header,nav,.tabs,.readrow,#player,#wpop'))return;
- const host=e.target.closest('main .v [data-p],main .ilc');if(!host)return;const w=wordAt(e.clientX,e.clientY);if(!w)return;e.preventDefault();e.stopPropagation();
+// Double-click (desktop) or double-tap (touch) on a word opens the word window; a single click still reads aloud. With Look
+// Up Words off a double-click only selects the word, as the browser does. The meaning comes from the page itself (buildinfo
+// "words", written by the AI engine while the file was made: word_meanings.py), so it works offline and on the phone.
+const WORDS=(()=>{try{return JSON.parse(byId('buildinfo')?.textContent||'{}').words||null}catch(e){return null}})();
+function meaningOf(w,host){if(!WORDS||!WORDS.items)return null;const v=host.closest('.v');if(!v||v.dataset.v!==LANGS[0])return null;
+ const p=host.closest('[data-p]'),k=p&&flagKey(p),l=k&&WORDS.items[k];if(!l)return null;const x=w.toLowerCase();
+ return l.find(e=>e.w.toLowerCase()===x)||l.find(e=>(e.l||'').toLowerCase().replace(/^(der|die|das) /,'')===x)||l.find(e=>e.w.toLowerCase().startsWith(x)||x.startsWith(e.w.toLowerCase()))||null;}
+function openLookup(x,y,target){if(!LOOKUP||REVIEW||EDITING)return false;if(target.closest('a,button,input,select,textarea,header,nav,.tabs,.readrow,#player,#wpop'))return false;
+ const host=target.closest('main .v [data-p],main .ilc');if(!host)return false;needS();const w=wordAt(x,y);if(!w)return false;
  const unit=w.node.parentElement.closest('.s[data-s]')||host,gl=w.node.parentElement.closest('.gt')?.querySelector('.gl')||(w.node.nextSibling?.classList?.contains('gl')?w.node.nextSibling:null);
- WPICK={w:w.w,lang:(w.lang||'').slice(0,2),s:cleanText(unit).trim(),t:pairOf(unit)};
+ const mean=meaningOf(w.w,host);
+ WPICK={w:w.w,lang:(w.lang||'').slice(0,2),s:cleanText(unit).trim(),t:pairOf(unit)};if(mean){WPICK.l=mean.l||mean.w;WPICK.m=mean.m;}
  byId('wpopW').textContent=WPICK.w;byId('wpopL').textContent=WPICK.lang.toUpperCase();byId('wpopS').textContent=WPICK.s;
+ const M=byId('wpopM');M.hidden=!mean;M.textContent=mean?(mean.l&&mean.l!==mean.w?mean.l+' — ':'')+mean.m:'';
  byId('wpopT').textContent=WPICK.t?T('In the translation: {t}',{t:WPICK.t}):'';const g=byId('wpopG');g.hidden=!gl;g.textContent=gl?gl.textContent.replace(/^[(]|[)]$/g,''):'';
- const pop=byId('wpop');pop.hidden=false;if(!COARSE){const r=w.node.parentElement.getBoundingClientRect(),pw=pop.offsetWidth,ph=pop.offsetHeight;
-  pop.style.left=Math.max(8,Math.min(innerWidth-pw-8,e.clientX-pw/2))+'px';pop.style.top=(e.clientY+ph+24<innerHeight?e.clientY+18:Math.max(8,e.clientY-ph-18))+'px';}
- byId('wadd').disabled=CARDS.some(c=>c.w.toLowerCase()===WPICK.w.toLowerCase()&&c.lang===WPICK.lang);byId('wadd').focus();},true);
+ const pop=byId('wpop');pop.hidden=false;if(!COARSE){const pw=pop.offsetWidth,ph=pop.offsetHeight;
+  pop.style.left=Math.max(8,Math.min(innerWidth-pw-8,x-pw/2))+'px';pop.style.top=(y+ph+24<innerHeight?y+18:Math.max(8,y-ph-18))+'px';}
+ byId('wadd').disabled=CARDS.some(c=>c.w.toLowerCase()===WPICK.w.toLowerCase()&&c.lang===WPICK.lang);byId('wadd').focus({preventScroll:true});return true;}
+document.addEventListener('dblclick',e=>{if(openLookup(e.clientX,e.clientY,e.target)){getSelection()?.removeAllRanges();}});
+{let last=null;document.addEventListener('pointerup',e=>{if(e.pointerType!=='touch')return;const now=Date.now();
+ if(last&&now-last.t<350&&Math.hypot(e.clientX-last.x,e.clientY-last.y)<30){last=null;if(openLookup(e.clientX,e.clientY,e.target))e.preventDefault();return;}
+ last={t:now,x:e.clientX,y:e.clientY};});}
 byId('wadd').addEventListener('click',()=>{if(!WPICK)return;CARDS.push(WPICK);saveCards();byId('wpop').hidden=true;note(T('Added to the word list: {w}',{w:WPICK.w}));});
 byId('wclose').addEventListener('click',()=>{byId('wpop').hidden=true;});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!byId('wpop').hidden){byId('wpop').hidden=true;e.stopPropagation();}},true);
@@ -2860,8 +2873,8 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
             '<div class="lv"><button id="edit" class="sw" type="button" role="switch" aria-checked="false" title="On: a click on a sentence of the original language opens it for editing">Edit Text</button></div><p id="edcount" class="muted"></p>'
             '<div class="lv"><button id="edapp" type="button" title="Opens Bilingual Reader on this Mac with the changes; it makes a new reading file">Apply in Bilingual Reader</button>'
             '<button id="edsave" type="button" title="Saves a copy of this file with the changes inside; open it in Bilingual Reader on any Mac to apply them">Save Copy with Changes…</button><button id="edclear" type="button">Discard Changes</button></div></section>'
-            '<section id="sv-cards" class="sv" hidden><p class="muted">With Look Up Words on, a click or tap on a word shows it with its sentence and the translation of that sentence. Add it to your word cards: Bilingual Reader writes complete cards into your word list (the list Kelime Kartı opens); without the app, copy the list for an AI.</p>'
-            '<div class="lv"><button id="lookup" class="sw" type="button" role="switch" aria-checked="false" title="On: a click or tap on a word shows its meaning in context instead of reading aloud">Look Up Words</button></div>'
+            '<section id="sv-cards" class="sv" hidden><p class="muted">With Look Up Words on, a double-click or double-tap on a word shows its meaning, its sentence and the translation of that sentence. Add it to your word cards: Bilingual Reader writes complete cards into your word list (the list Kelime Kartı opens); without the app, copy the list for an AI.</p>'
+            '<div class="lv"><button id="lookup" class="sw" type="button" role="switch" aria-checked="false" title="On: a double-click or double-tap on a word shows its meaning in context; a single click still reads aloud">Look Up Words</button></div>'
             '<ol id="cardlist"></ol><div class="lv"><button id="cardapp" type="button" title="Opens Bilingual Reader on this Mac: an AI engine writes a card for each word into your word list">Add to Word Cards in Bilingual Reader</button>'
             '<button id="cardcopy" type="button" title="Copies the words with their sentences, to paste into an AI chat that writes the cards">Copy for an AI</button><button id="cardclear" type="button">Clear List</button></div></section>'
             '<section id="sv-keys" class="sv" hidden><div id="keylist"></div></section><section id="sv-how" class="sv" hidden><div id="howlist"></div></section></nav><main id="main" tabindex="-1">' + main + '\n'
@@ -2873,6 +2886,6 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
             '<button id="edsplit" type="button">Split at Cursor</button><button id="edmerge" type="button">Merge with Next</button><button id="eddel" type="button">Delete Sentence</button>'
             '<button id="edcancel" type="button">Cancel</button></div></dialog>'
             '<div id="wpop" role="dialog" aria-labelledby="wpopW" hidden><div class="wph"><b id="wpopW"></b> <span id="wpopL" class="muted"></span></div>'
-            '<p id="wpopG" hidden></p><p id="wpopS"></p><p id="wpopT" class="muted"></p><div class="lv"><button id="wadd" type="button">Add to Word Cards</button><button id="wclose" type="button">Close</button></div></div>'
+            '<p id="wpopM" hidden></p><p id="wpopG" hidden></p><p id="wpopS"></p><p id="wpopT" class="muted"></p><div class="lv"><button id="wadd" type="button">Add to Word Cards</button><button id="wclose" type="button">Close</button></div></div>'
             '<div id="edsel" hidden role="status"><span id="edseln"></span><button id="edselgo" type="button">Edit Selected…</button><button id="edselx" type="button">Clear Selection</button></div>')
     return head + bar + tools + body + player + audio + art + '<script>' + JS + '</script></body></html>'

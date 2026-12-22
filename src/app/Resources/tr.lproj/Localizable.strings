@@ -716,3 +716,7 @@
 "Open List" = "Listeyi Aç";
 "Already in the list: %@" = "Listede zaten var: %@";
 "No cards written: %@" = "Kart yazılmadı: %@";
+"Word meanings (uses AI)" = "Kelime anlamları (yapay zekâ kullanır)";
+"The AI engine also writes the meaning of the important words of each sentence into the reading file; a double-click on a word shows it, also offline and on a phone." = "Yapay zekâ motoru her cümlenin önemli kelimelerinin anlamını da okuma dosyasına yazar; kelimeye çift tıklayınca görünür, çevrimdışı ve telefonda da.";
+"Turn On %@" = "%@ Motorunu Aç";
+"Open Settings > Translation" = "Ayarlar > Çeviri'yi Aç";

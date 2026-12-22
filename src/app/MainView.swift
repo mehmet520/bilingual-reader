@@ -157,7 +157,7 @@ struct FormView: View {
         }
         GridRow {
           Label2(text: L("Level"))
-          LevelRow(level: $m.level, mode: $m.levelMode, possible: m.levelPossible)
+          LevelRow(level: $m.level, mode: $m.levelMode, possible: m.levelPossible, s: m.store)
         }
         GridRow {
           Label2(text: L("Audio"))
@@ -520,6 +520,15 @@ struct LevelRow: View {
   @Binding var level: String
   @Binding var mode: String
   let possible: Bool
+  @ObservedObject var s: Store
+  @ObservedObject var st = EngineStatus.shared
+  @Environment(\.openSettings) private var openSettings
+  /// AI engines that are set up but switched off: each gets a button that switches it on before Apple
+  var ready: [String] {
+    s.engineList.filter { e in
+      e != "apple" && !s.chain.contains(e) && (s.provider(e) != nil ? s.apiReady(for: String(e.dropFirst(4))) : st.cli[e]?.state == "active")
+    }
+  }
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
       HStack(spacing: 8) {
@@ -536,7 +545,21 @@ struct LevelRow: View {
         }
       }
       .disabled(!possible)
-      if !possible { Note(L("A level needs an AI engine (Claude, Codex or an API provider) switched on.")) }
+      if !possible {
+        Note(L("A level needs an AI engine (Claude, Codex or an API provider) switched on."))
+        HStack(spacing: 6) {
+          ForEach(ready, id: \.self) { e in
+            Button(LF("Turn On %@", s.engineName(e))) {
+              s.setEngine(e, on: true); s.engineOrder = s.engineList
+              if let a = s.engineOrder.firstIndex(of: "apple"), let i = s.engineOrder.firstIndex(of: e), i > a { s.moveEngine(e, to: "apple") }   // before Apple
+            }.controlSize(.small)
+          }
+          if ready.isEmpty {
+            Button(L("Open Settings > Translation")) { UserDefaults.standard.set("translation", forKey: "settingsTab"); openSettings() }.controlSize(.small)
+          }
+        }
+        .onAppear { st.check("claude", host: s.claudeHost); st.check("codex", host: s.codexHost) }   // which CLI engines are ready
+      }
       else if !level.isEmpty { Note(L("Uses AI: costs more requests to the engine.")) }
     }
   }

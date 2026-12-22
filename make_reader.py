@@ -1029,6 +1029,23 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
                     rc, mismatch = check()
                     if rc != 0:
                         raise RuntimeError(_("the translation's structure does not match the source: %s") % "; ".join(mismatch[:3]))
+        # Word meanings (--word-meanings): the important words of each source sentence with their meaning in the first target
+        # language. A rebuilt page keeps its lists; only paragraphs whose words no longer stand in them are asked again.
+        wprev = (translation or {}).get("words_prev") or {}
+        if targets and ((translation or {}).get("word_meanings") or wprev):
+            import word_meanings as WM
+            with open(os.path.join(tmp, lang + ".md"), encoding="utf-8") as f:
+                keep, gone = WM.still_valid(f.read(), wprev.get("items"))
+            wl = wprev.get("lang") if wprev.get("lang") in targets else targets[0]
+            if (translation or {}).get("word_meanings") and (gone if wprev else True):
+                stale = [k for k in gone if k in (wprev.get("items") or {})] if wprev else None
+                if stale is None or stale:
+                    new_items, wrep = WM.meanings(tmp, lang, wl, (translation or {}).get("engines") or ENGINES or [], stale, emit,
+                                                  (translation or {}).get("claude_host"))
+                    log("words", json.dumps(wrep))
+                    keep.update(new_items)
+            if keep:
+                translation["words_info"] = {"lang": wl, "items": keep}
         # build_reader.py writes only the HTML with --out-dir; the sources (meta.json, <lang>.md) are copied beside it here.
         # Term equivalents only on request and when German is present (--terms).
         cmd = [PY, os.path.join(READER, "build_reader.py"), tmp, "--out-dir", od, "--name", name]
@@ -1057,6 +1074,8 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
         meta["settings"] = {"langs": [lang] + targets, "engines": tl.get("engines", []), "audio": audio if "--audio" in cmd else "none",
                             "voices": voices, "audio_langs": tl.get("audio_langs") or ([lang] + targets if "--audio" in cmd else []),
                             "terms": "--no-glossary" not in cmd, "report": report}
+        if tl.get("words_info"):                       # word meanings for the page's word window (word_meanings.py)
+            meta["settings"]["words"] = tl["words_info"]
         # the history (data; the page shows only the main translation and its check), then the main check's details
         hist = history_add(tl, report, new if targets else [], engines if targets else [])
         if hist:
@@ -1230,6 +1249,7 @@ def rebuild(page, target, translation, emit):
             tr["check_info"] = old["check"]
         tr["check_prev"] = old.get("check")
         tr["history_prev"] = history_of(old)
+        tr["words_prev"] = old.get("words")             # the page's word meanings (kept where the paragraph is unchanged)
         # the page's level: kept when the window gives none; a simplified source is not simplified again
         ol = old.get("level") or {}
         if ol and not tr.get("level"):
@@ -1503,6 +1523,8 @@ def main(argv):
             cv["level"] = value if value in ("A1", "A2", "B1", "B2", "C1", "C2", "conv") else None; i += 2; continue
         elif a == "--level-mode" and value in ("translate", "simplify"):   # the translation at the level, or the source simplified
             cv["level_mode"] = value; i += 2; continue
+        elif a == "--word-meanings":                        # the meanings of the important words, for the page's word window
+            cv["word_meanings"] = True
         elif a == "--check-with" and value is not None:     # a second engine checks the translations (translation_check.py)
             cv["check_with"] = value; i += 2; continue
         elif a == "--check-keys" and value is not None:     # only these paragraphs (a reading file's flags)

@@ -401,6 +401,10 @@ final class Model: ObservableObject {
     if let k = checkKeys, !k.isEmpty { a += ["--check-keys", k] }
     if let e = editsFile { a += ["--edits", e] }
     // the language level (only with an AI engine in the order; the worker leaves Apple out then)
+    // word meanings for the page's word window: a new translation, or a page that has them (its changed paragraphs get new ones)
+    if store.wordMeanings && !targets.isEmpty && order.contains(where: { $0 != "apple" }) && (page == nil || page?.hasWords == true) {
+      a.append("--word-meanings")
+    }
     if !level.isEmpty && order.contains(where: { $0 != "apple" }) && (levelMode == "simplify" || !targets.isEmpty) {
       a += ["--level", level, "--level-mode", levelMode]
     }
@@ -523,6 +527,7 @@ struct PageInfo: Equatable {
   var edits = ""                           // sentence changes written into a copy (Save Copy with Changes…), JSON
   var level = ""                           // the page's language level (buildinfo "level"); a rebuild keeps it
   var levelMode = "translate"
+  var hasWords = false                     // the page carries word meanings (buildinfo "words")
 
   static func read(_ u: URL) -> PageInfo? {
     guard ["html", "htm"].contains(u.pathExtension.lowercased()), let d = try? Data(contentsOf: u, options: .mappedIfSafe) else { return nil }
@@ -545,6 +550,7 @@ struct PageInfo: Equatable {
       p.terms = (b["terms"] as? Bool).map { $0 && s.contains("<span class=\"gl\"") }; p.engines = b["engines"] as? [String] ?? []; p.voices = b["voices"] as? [String: String] ?? [:]
       p.flags = b["flags"] as? [String] ?? []
       if let l = b["level"] as? [String: String] { p.level = l["level"] ?? ""; p.levelMode = l["mode"] ?? "translate" }
+      p.hasWords = b["words"] != nil
       if let e = b["edits"] as? [Any], !e.isEmpty, let d = try? JSONSerialization.data(withJSONObject: e) { p.edits = String(decoding: d, as: UTF8.self) }
     } else {
       p.terms = s.contains("<span class=\"gl\"") ? true : nil   // term equivalents in the text: built with terms

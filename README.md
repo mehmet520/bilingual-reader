@@ -45,8 +45,10 @@ A reading file with German on the left and the Turkish translation on the right:
 - **Who translated it:** How This Page Works names the engine that translated the page and the one that checked it.
 - **Language level:** translate at CEFR A1–C2 or in everyday spoken language, or simplify the source to that level first
   and translate it faithfully (AI engines only; the window's Level row, Settings > Translation for the shortcuts).
-- **Word cards:** ⋯ More > Word Cards > Look Up Words: click or tap a word to see it with its sentence and the translated
-  sentence; **Add to Word Cards in Bilingual Reader** writes complete cards (meaning, example, distractors, tests) into your
+- **Word meanings:** with Settings > Translation > Word meanings, the AI engine also writes the meaning of the important words
+  of each sentence into the reading file; a double-click (double-tap on a phone) on a word shows it, offline too.
+- **Word cards:** double-click or double-tap a word to see its meaning, its sentence and the translated
+  sentence (⋯ More > Word Cards > Look Up Words switches this off); **Add to Word Cards in Bilingual Reader** writes complete cards (meaning, example, distractors, tests) into your
   Markdown word list, the format the Kelime Kartı tool reads; without the app, **Copy for an AI**.
 - **Interface** in English, German and Turkish.
 

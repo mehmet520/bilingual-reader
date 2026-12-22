@@ -262,6 +262,8 @@ let wc = WordCardsRequest(page: rr.page, words: [.init(w: "Geduld", lang: "de", 
                                                  .init(w: "Termin", lang: "de", s: "Ich habe morgen einen Termin.", t: "Yarın bir randevum var.")])
 Store.shared.wordLists["de"] = "/Users/me/Documents/Almanca kelime gecmisi.md"
 for dark in [false, true] { shot(WordCardsSheet(request: wc, s: Store.shared, done: {}), "19d-word-cards-sheet", dark: dark, size: NSSize(width: 540, height: 420)) }
+// a level with only Apple switched on: the note and its way out (a button per ready AI engine, else Settings > Translation)
+for dark in [false, true] { shot(LevelRow(level: .constant("B1"), mode: .constant("translate"), possible: false, s: Store.shared).padding(16), "19e-level-needs-ai", dark: dark, size: NSSize(width: 560, height: 110)) }
 // ⌃⌥⌘R from Finder while macOS kept the window behind: the line about the window, with Open
 let nq = JobQueue(); nq.addNotice(LF("%d files ready in the window", 2))
 for dark in [false, true] { shot(JobPanelView(q: nq, close: {}), "17b-panel-window-notice", dark: dark, size: NSSize(width: 400, height: 110)) }

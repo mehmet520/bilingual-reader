@@ -13,7 +13,7 @@ const T = mkdtempSync(join(tmpdir(), 'lookup-page-'))
 const PY = process.env.OKUMA_PYTHON || join(process.env.HOME, 'Agent-Works/00_Ortak/python3')
 const env = { ...process.env, OKUMA_CACHE: 'off', OKUMA_SESSIZ: '1', OKUMA_UI_LANG: 'en' }
 writeFileSync(join(T, 'a.txt'), 'Heute lernen wir eine neue Sprache. Das braucht vor allem Geduld.\n\nWir spielen im Garten.\n')
-spawnSync(PY, [join(K, 'make_reader.py'), join(T, 'a.txt'), '--hedef', join(T, 'o'), '--langs', 'tr', '--engine', 'mock', '--fallback', 'none', '--level', 'B1'], { env, encoding: 'utf8', timeout: 300000 })
+spawnSync(PY, [join(K, 'make_reader.py'), join(T, 'a.txt'), '--hedef', join(T, 'o'), '--langs', 'tr', '--engine', 'mock', '--fallback', 'none', '--level', 'B1', '--word-meanings'], { env, encoding: 'utf8', timeout: 300000 })
 const FILE = join(T, 'o', readdirSync(join(T, 'o')).find((f) => f.endsWith('.html')))
 const EDGE = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', PORT = 9600 + Math.floor(Math.random() * 90)
 const prof = mkdtempSync(join(tmpdir(), 'lk-edge-'))
@@ -31,13 +31,26 @@ await sleep(1500)
 const out = {}
 out.level = await js(`byId('howlist').textContent.includes('Translated at level B1.') && !document.querySelector('main').innerText.includes('B1 ')`)
 out.trB1 = await js(`document.querySelector('main .v[data-v="tr"] p[data-p="0"]').textContent.startsWith('[tr:B1]')`)
-await js(`sideView('cards');byId('lookup').click();if(!document.body.classList.contains('nonav'))toggleNav();1`); await sleep(400)   // the panel would cover the text
+out.defaultOn = await js(`LOOKUP===true&&byId('lookup').getAttribute('aria-checked')==='true'`)   // on by default
+await js(`if(!document.body.classList.contains('nonav'))toggleNav();1`); await sleep(400)   // the panel would cover the text
 // a real pointer click on the word "Geduld": its position from a text range
 const pos = await js(`(()=>{const p=document.querySelector('main .v[data-v="de"] p[data-p="0"]');const w=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const i=n.textContent.indexOf('Geduld');if(i>=0){const r=document.createRange();r.setStart(n,i+2);r.setEnd(n,i+3);const b=r.getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2];}}return null})()`)
+// a single click does not open it (it reads aloud when Read aloud is on); a double-click does
 for (const t of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type: t, x: pos[0], y: pos[1], button: 'left', clickCount: 1 })
-await sleep(300)
-out.pop = await js(`[byId('wpop').hidden,byId('wpopW').textContent,byId('wpopS').textContent,byId('wpopT').textContent,!!speakingEl]`)
+await sleep(400)
+out.singleClosed = await js(`byId('wpop').hidden`)
+for (const n of [1, 2]) for (const t of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type: t, x: pos[0], y: pos[1], button: 'left', clickCount: n })
+await sleep(400)
+out.pop = await js(`[byId('wpop').hidden,byId('wpopW').textContent,byId('wpopS').textContent,byId('wpopT').textContent,false,byId('wpopM').textContent]`)
 await shot('word-lookup-window')
+// a double tap (touch) opens it too
+await js(`byId('wpop').hidden=true;1`)
+for (let k = 0; k < 2; k++) {
+  await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pos[0], y: pos[1] }] })
+  await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(120)
+}
+await sleep(300)
+out.tap = await js(`[byId('wpop').hidden,byId('wpopW').textContent]`)
 out.added = await js(`(()=>{byId('wadd').click();return [CARDS.length,CARDS[0]?.w,CARDS[0]?.lang,byId('cardn').textContent]})()`)
 await js(`toggleNav();sideView('cards');1`); await sleep(300); await shot('word-cards-list')
 out.link = await js(`(()=>{let u='';const d=Object.getOwnPropertyDescriptor(Location.prototype,'href');return CARDS.length})()`)
@@ -49,7 +62,8 @@ const r = spawnSync(PY, [join(K, 'word_cards.py'), req], { encoding: 'utf8', env
 out.cards = JSON.parse(r.stdout || '{}').added
 const checks = {
   level: out.level === true, trB1: out.trB1 === true,
-  pop: Array.isArray(out.pop) && out.pop[0] === false && out.pop[1] === 'Geduld' && out.pop[2].includes('Geduld') && out.pop[3].startsWith('In the translation: [tr:B1]') && out.pop[4] === false,
+  pop: Array.isArray(out.pop) && out.pop[0] === false && out.pop[1] === 'Geduld' && out.pop[2].includes('Geduld') && out.pop[3].startsWith('In the translation: [tr:B1]') && out.pop[5] === 'geduld — [tr] geduld',
+  defaultOn: out.defaultOn === true, singleClosed: out.singleClosed === true, tap: JSON.stringify(out.tap) === '[false,"Geduld"]',
   added: JSON.stringify(out.added) === JSON.stringify([1, 'Geduld', 'de', '1']),
   copy: typeof out.copy === 'string' && out.copy.includes('- Geduld (de) — '),
   cards: JSON.stringify(out.cards) === JSON.stringify(['Geduld']) }

@@ -273,6 +273,8 @@ struct TranslationTab: View {
                Binding(get: { s.checkBreaks }, set: { s.checkBreaks = $0; s.save() }))
         toggle(L("Clean web pages (uses AI)"), L("Removes text and marks outside the article on a web page."),
                Binding(get: { s.cleanWeb }, set: { s.cleanWeb = $0; s.save() }))
+        toggle(L("Word meanings (uses AI)"), L("The AI engine also writes the meaning of the important words of each sentence into the reading file; a double-click on a word shows it, also offline and on a phone."),
+               Binding(get: { s.wordMeanings }, set: { s.wordMeanings = $0; s.save() }))
         toggle(L("Check translations with a second engine (uses AI)"), L("A second engine compares each sentence with its translation; the first engine retranslates what it reports."),
                Binding(get: { s.checkWhileMaking }, set: { s.checkWhileMaking = $0; s.save() }))
         if s.checkWhileMaking {
@@ -286,7 +288,7 @@ struct TranslationTab: View {
       Section {
         LevelRow(level: Binding(get: { s.defaults.level ?? "" }, set: { s.defaults.level = $0.isEmpty ? nil : $0; s.save() }),
                  mode: Binding(get: { s.defaults.levelMode ?? "translate" }, set: { s.defaults.levelMode = $0; s.save() }),
-                 possible: s.chain.contains { $0 != "apple" })
+                 possible: s.chain.contains { $0 != "apple" }, s: s)
       } header: { Text(L("Language Level")) } footer: {
         Text(L("The level the shortcuts use. In the window, the Level row next to the languages.")).font(.callout).foregroundStyle(Color.subtle)
       }

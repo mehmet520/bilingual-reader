@@ -716,3 +716,7 @@
 "Open List" = "Liste öffnen";
 "Already in the list: %@" = "Schon in der Liste: %@";
 "No cards written: %@" = "Keine Karten geschrieben: %@";
+"Word meanings (uses AI)" = "Wortbedeutungen (nutzt KI)";
+"The AI engine also writes the meaning of the important words of each sentence into the reading file; a double-click on a word shows it, also offline and on a phone." = "Die KI-Engine schreibt auch die Bedeutung der wichtigen Wörter jedes Satzes in die Lesedatei; ein Doppelklick auf ein Wort zeigt sie, auch offline und auf dem Telefon.";
+"Turn On %@" = "%@ einschalten";
+"Open Settings > Translation" = "Einstellungen > Übersetzung öffnen";

@@ -124,6 +124,7 @@ final class Store: ObservableObject {
   @Published var globalHotkey = false             // ⌃⌥⇧T in every app (SelectionHotKey): menu-bar icon, login item
   @Published var checkBreaks = true               // Join split sentences: the engines check paragraph breaks inside a sentence (boundaries.py)
   @Published var sourceInfo = "none"              // Settings > General > Source details: none | top | end (--source-info)
+  @Published var wordMeanings = false              // the AI engine writes the meanings of the important words (--word-meanings)
   @Published var wordLists: [String: String] = [:] // language -> the word list (Markdown) cards from reading pages go into
   @Published var cleanWeb = false                 // an engine names the parts of a web page that are not the article (--clean-web)
   @Published var checkWhileMaking = false         // a second engine checks every new translation (--check-with)
@@ -222,6 +223,7 @@ final class Store: ObservableObject {
     sourceInfo = ["top", "end"].contains(g["sourceInfo"] as? String ?? "") ? g["sourceInfo"] as! String : "none"
     cleanWeb = g["cleanWeb"] as? Bool ?? false
     wordLists = g["wordLists"] as? [String: String] ?? [:]
+    wordMeanings = g["wordMeanings"] as? Bool ?? false
     checkWhileMaking = g["checkWhileMaking"] as? Bool ?? false
     checkEngine = g["checkEngine"] as? String ?? ""
     macVoices = g["macVoices"] as? [String: String] ?? [:]
@@ -265,7 +267,7 @@ final class Store: ObservableObject {
     g["showMarks"] = showMarks
     g["skippedComponents"] = skippedComponents; g["componentsShown"] = componentsShown; g.removeValue(forKey: "useAsDefault"); g["globalHotkey"] = globalHotkey
     g["checkBreaks"] = checkBreaks; g["checkBreaksOn"] = true; g["sourceInfo"] = sourceInfo
-    g["wordLists"] = wordLists; g["cleanWeb"] = cleanWeb; g["checkWhileMaking"] = checkWhileMaking; g["checkEngine"] = checkEngine; g["palettesSeen"] = palettesSeen
+    g["wordLists"] = wordLists; g["wordMeanings"] = wordMeanings; g["cleanWeb"] = cleanWeb; g["checkWhileMaking"] = checkWhileMaking; g["checkEngine"] = checkEngine; g["palettesSeen"] = palettesSeen
     g["macVoices"] = macVoices; g["msVoices"] = msVoices; g.removeValue(forKey: "voices")
     g["workerPython"] = workerPython == AppPaths.python ? nil : workerPython
     g["workerScript"] = workerScript == AppPaths.script ? nil : workerScript
