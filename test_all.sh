@@ -470,6 +470,9 @@ if [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ]; then
   "$PY" "$OKUMA_READER/build_reader.py" "$sgd" --out-dir "$sgd" >/dev/null 2>&1
   sj=$(node "$K/tests/sentence_groups_test.mjs" "$(find "$sgd" -maxdepth 1 -name '*.html' | head -1)" 2>&1 | tail -1)
   grep -q '"ok":true' <<<"$sj" && pass "colours by sentence: every text of the page has its sentence groups, light and dark ($sj)" || fail "colours by sentence: $sj"
+  # Word Cards (Look Up Words, the small window, the list, word_cards.py) and the level line in How This Page Works
+  wl=$(OKUMA_PYTHON="$PY" node "$K/tests/word_lookup_test.mjs" "$K" 2>&1 | tail -1)
+  grep -q '"ok":true' <<<"$wl" && pass "page Look Up Words: the word, its sentence and the translated sentence; the list; cards written by the app's worker; the level only in How This Page Works" || fail "word lookup: $wl"
   # Check Translations, the second engine's check (no mark on the text) and Edit Text, through make_reader --edits
   ce=$(OKUMA_PYTHON="$PY" node "$K/tests/page_check_edit_test.mjs" "$K" 2>&1 | tail -1)
   grep -q '"ok":true' <<<"$ce" && pass "page review mode, check info and Edit Text applied by the app's worker" || fail "page check/edit: $ce"
@@ -684,6 +687,8 @@ if need_browser "own-language sentences (read in parts in the page)"; then r=$("
 r=$("$PY" "$K/tests/breaks_test.py" "$K" 2>&1) && pass "PDF paragraphs from the layout keep sentences whole; the paragraph break check joins only suspicious breaks, never changes the text; glossary \"!\" forms; buildinfo terms ($r)" || fail "paragraph breaks: $r"
 r=$("$PY" -W ignore "$K/tests/web_test.py" "$K" 2>&1); case "$r" in skipped*) info "web pages: $r";; *checks) pass "web pages as a source (local pages): main text with title, headings and lists; menu, advert, footer, comments removed; blocks of a list or topic page in order; MSN from its JSON; author, date and address none, at the top or the end; a login page and a 403 say to open the page in the browser; a missing trafilatura asks to install it ($r)";; *) fail "web pages: $r";; esac
 r=$("$PY" "$K/tests/retranslate_test.py" "$K" 2>&1) && pass "flagged paragraphs translated again: only the flagged one changes, a copy's flags do not reach the rebuilt page ($r)" || fail "retranslate: $r"
+r=$("$PY" "$K/tests/level_test.py" "$K" 2>&1) && pass "language levels with the mock engine: translation at a level, simplified source as one sentence unit, malformed answers keep the source, rebuild keeps the level ($r)" || fail "levels: $r"
+r=$("$PY" "$K/tests/word_cards_test.py" "$K" 2>&1) && pass "word cards from the page with the mock engine: entries in the Kelime Kartı format, appended under a dated heading, duplicates skipped, malformed answers change nothing ($r)" || fail "word cards: $r"
 r=$("$PY" "$K/tests/check_edit_test.py" "$K" 2>&1) && pass "second-engine check and page edits with the mock engine: reported translations fixed, bad replies change nothing, only changed sentences translated ($r)" || fail "check/edit: $r"
 r=$("$PY" "$K/tests/sentence_split_test.py" "$K" 2>&1) && pass "abbreviations: the page and the translation split sentences alike ($r: z. B., Fr., d. h., usw., S. 12, no-break space, Arabic د. ص. ؟ ، ؛; so., us., م. stay ends)" || fail "abbreviations: $r"
 r=$("$PY" "$K/tests/page_review_py_test.py" "$OKUMA_READER" 2>&1) && pass "reading page review (Python): a fresh audio cache without its page is kept, German Tag (day) is not glossed" || fail "reading page review (Python): $r"

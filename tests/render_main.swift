@@ -257,6 +257,11 @@ for dark in [false, true] { shot(RetranslateSheet(request: rc, s: Store.shared, 
 let edJSON = #"[{"k":"a0-0:2","old":["Hüzünümü ve kederimi başkasına değil, yalnızca Sana şikâyet ediyorum, Rabbim!"],"new":[{"t":"Hüznümü ve kederimi başkasına değil, yalnız Sana açıyorum, Rabbim!","from":[0],"changed":true}]},{"k":"a0-0:7","old":["Bu cümle fazla."],"new":[]}]"#
 let re = RetranslateRequest(page: rr.page, keys: [], mode: .edit, edits: edJSON)
 for dark in [false, true] { shot(RetranslateSheet(request: re, s: Store.shared, done: {}, preview: fp), "19c-edit-sheet", dark: dark, size: NSSize(width: 540, height: 460)) }
+// the page's Word Cards > Add to Word Cards in Bilingual Reader
+let wc = WordCardsRequest(page: rr.page, words: [.init(w: "Geduld", lang: "de", s: "Das braucht vor allem Geduld.", t: "Bu her şeyden önce sabır ister."),
+                                                 .init(w: "Termin", lang: "de", s: "Ich habe morgen einen Termin.", t: "Yarın bir randevum var.")])
+Store.shared.wordLists["de"] = "/Users/me/Documents/Almanca kelime gecmisi.md"
+for dark in [false, true] { shot(WordCardsSheet(request: wc, s: Store.shared, done: {}), "19d-word-cards-sheet", dark: dark, size: NSSize(width: 540, height: 420)) }
 // ⌃⌥⌘R from Finder while macOS kept the window behind: the line about the window, with Open
 let nq = JobQueue(); nq.addNotice(LF("%d files ready in the window", 2))
 for dark in [false, true] { shot(JobPanelView(q: nq, close: {}), "17b-panel-window-notice", dark: dark, size: NSSize(width: 400, height: 110)) }

@@ -681,6 +681,11 @@ nav .sv{padding:8px 2px 24px;font-size:var(--ui-fs);line-height:1.4}nav .sv[hidd
 nav .sv h3.svh{font-size:var(--ui-fs);margin:18px 0 4px}nav .sv details{margin:10px 0}nav .sv details li{margin:6px 0}
 body.review main .v [data-p]{cursor:pointer}body.editing main .v .s,body.editing main .v [data-p]{cursor:text}
 .edited::before{content:"✎\\FE0E  ";color:var(--muted);font-style:normal}
+#wpop{position:fixed;z-index:70;max-width:min(420px,92vw);padding:10px 12px;border:1px solid var(--outline);border-radius:10px;background:var(--side);color:var(--fg);font-size:var(--ui-fs);box-shadow:0 4px 16px rgba(0,0,0,.25)}#wpop[hidden]{display:none}
+#wpop p{margin:6px 0;line-height:1.4}#wpop .wph b{font-size:calc(var(--ui-fs) + 3px)}#wpop .lv{display:flex;gap:6px;flex-wrap:wrap}
+#wpop button{min-height:var(--ctl-h);padding:3px 10px;border:1px solid var(--outline);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit;cursor:pointer}#wpop button:disabled{color:var(--muted)}
+@media (pointer:coarse){#wpop{left:8px!important;right:8px;bottom:84px;top:auto!important;max-width:none}}
+body.lookup main .v [data-p]{cursor:help}#cardlist .xs{border:0;background:none;color:var(--muted);cursor:pointer;font:inherit}
 #player #pFlag{margin-left:10px}   /* its own hit area: not within reach of ▶ (21 px around the centre, touch) */
 main .esel{outline:2px solid var(--accent);outline-offset:1px;border-radius:3px}main .esel::before{content:"☑\\FE0E ";font-style:normal}
 #edbox #edlist{display:none;max-height:40vh;overflow:auto;margin:4px 0 0;padding-left:20px;font-size:var(--ui-fs-s)}#edbox.multi #edlist{display:block}
@@ -1201,7 +1206,7 @@ document.getElementById('navbtn').addEventListener('click',toggleNav);
 // ☰ menu: stays open after a choice inside it (so the result is seen); closes with a click outside or Esc
 const menuBtn=document.getElementById('menubtn');
 function setTools(o){if(o){navOverClose();if(typeof moreOpen==='function'&&!byId('moremenu').hidden)moreOpen(false);if(typeof pdfDlg==='function')pdfDlg(false);}document.body.classList.toggle('tools-open',o);menuBtn.setAttribute('aria-expanded',o);byId('pSet').setAttribute('aria-expanded',o&&TAB==='audio');}
-// ⚙ Settings in four tabs: General, Appearance, Audio, Languages (the common order: arayuz-tasarimi references/ortak-duzen.md). The last tab is kept in this browser.
+// ⚙ Settings in four tabs: General, Appearance, Audio, Languages (the common order: arayuz-tasarimi references/ortak-sablon.md). The last tab is kept in this browser.
 // The player's ⚙ opens the Audio tab (the read-aloud options live there: on a phone the bottom panel scrolls, the player stays small).
 let TAB=['lang','look','audio','gen'].includes(store.get('toolsTab'))?store.get('toolsTab'):'gen';
 function setTab(t,focus){TAB=t;store.set('toolsTab',t);document.querySelectorAll('.ttabs [role=tab]').forEach(b=>{const on=b.dataset.tab===t;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;if(on&&focus)b.focus();});
@@ -1290,15 +1295,15 @@ document.getElementById('pdf').addEventListener('keydown',e=>{if(e.key==='Escape
 // only for a file opened from disk
 if(location.protocol==='file:'){const b=document.getElementById('mApp');b.hidden=false;
  b.addEventListener('click',()=>{location.href='bilingual-reader://open?file='+encodeURIComponent(decodeURIComponent(location.pathname));});}
-document.getElementById('mFlags').addEventListener('click',()=>sideView('flags'));document.getElementById('mKeys').addEventListener('click',()=>sideView('keys'));document.getElementById('mHow').addEventListener('click',()=>sideView('how'));
+document.getElementById('mFlags').addEventListener('click',()=>sideView('flags'));document.getElementById('mCards').addEventListener('click',()=>sideView('cards'));document.getElementById('mKeys').addEventListener('click',()=>sideView('keys'));document.getElementById('mHow').addEventListener('click',()=>sideView('how'));
 document.addEventListener('click',e=>{const p=e.composedPath();if(!moreM.hidden&&!p.some(n=>n===moreM||n===moreBtn))moreOpen(false);
  if(!document.getElementById('pdf').hidden&&!p.some(n=>n.nodeType===1&&n.matches('#pdf,#moremenu,#morebtn')))pdfDlg(false);});
 // The side panel (where Contents opens) also shows Translation Issues, Keyboard Shortcuts and How This Page Works (ÖNERİ-288,
 // Apple Books "Notes and Highlights"); ‹ Contents and ✕ go back to the contents
 let SV='toc';
-function sideView(v){SV=v;const n={toc:'Contents',flags:'Translation Issues',keys:'Keyboard Shortcuts',how:'How This Page Works'}[v];
- document.getElementById('navT').textContent=T(n);document.getElementById('toc').hidden=v!=='toc';['flags','keys','how'].forEach(k=>document.getElementById('sv-'+k).hidden=k!==v);document.getElementById('navback').hidden=v==='toc';
- if(v==='toc')foldUi();else document.getElementById('foldall').hidden=true;if(v==='flags')showFlags();
+function sideView(v){SV=v;const n={toc:'Contents',flags:'Translation Issues',cards:'Word Cards',keys:'Keyboard Shortcuts',how:'How This Page Works'}[v];
+ document.getElementById('navT').textContent=T(n);document.getElementById('toc').hidden=v!=='toc';['flags','cards','keys','how'].forEach(k=>document.getElementById('sv-'+k).hidden=k!==v);document.getElementById('navback').hidden=v==='toc';
+ if(v==='toc')foldUi();else document.getElementById('foldall').hidden=true;if(v==='flags')showFlags();if(v==='cards')showCards();
  if(v!=='toc'&&document.body.classList.contains('nonav'))toggleNav();if(v!=='toc')document.getElementById('navpanel').scrollTop=0;}
 document.getElementById('navback').addEventListener('click',()=>{sideView('toc');document.getElementById('navT').focus?.();});
 RELANG.push(()=>sideView(SV));
@@ -2019,6 +2024,9 @@ const MAINTR=(()=>{try{const b=JSON.parse(byId('buildinfo')?.textContent||'{}'),
  if(h){const i=h.findIndex(x=>x.a==='translate');if(i<0)return null;const t=h[i],c=h.slice(i+1).find(x=>x.a==='check'&&x.main);
   return {t:(t.names||{})[t.engine]||t.engine,c:c?((c.names||{})[c.engine]||c.engine):'',d:t.date||(c&&c.date)||''};}
  const c=b.check;return c?{t:(c.names||{})[c.translator]||c.translator,c:(c.names||{})[c.checker]||c.checker,d:c.date||''}:null;}catch(e){return null}})();
+// The language level (buildinfo "level"): shown on request only, like the engines
+function levelLine(){let l=null;try{l=JSON.parse(byId('buildinfo')?.textContent||'{}').level}catch(e){}if(!l||!l.level)return '';
+ const n=l.level==='conv'?T('Conversational'):l.level;return l.mode==='simplify'?T('Simplified ({l}): the original text was rewritten at this level, then translated.',{l:n}):T('Translated at level {l}.',{l:n});}
 function mainLine(){if(!MAINTR||!MAINTR.t)return '';const x=new Date(MAINTR.d),d=isNaN(x)?'':x.toLocaleDateString(UIL);
  return T(MAINTR.c?(d?'Translated by {e} and checked by {c} ({d}).':'Translated by {e} and checked by {c}.'):(d?'Translated by {e} ({d}).':'Translated by {e}.'),{e:MAINTR.t,c:MAINTR.c,d});}
 function showCheck(){const box=byId('ckinfo');if(!CK||!box)return;box.hidden=false;byId('cksum').textContent=checkLine(CK);const L=byId('cklist');L.textContent='';
@@ -2096,6 +2104,49 @@ byId('edsave').addEventListener('click',()=>{const l=editList();if(!l.length)ret
 byId('edclear').addEventListener('click',()=>{const n=Object.keys(EDITS).length;if(!n||!confirm(T('Discard the changes in {n} paragraphs?',{n})))return;
  Object.keys(EDITS).forEach(k=>delete EDITS[k]);saveEdits();location.reload();});
 Object.keys(EDITS).forEach(drawEdit);showEdits();
+// Word cards: with Look Up Words on (⋯ More > Word Cards), a click or tap on a word opens a small window: the word, its
+// sentence, that sentence in the other language on screen (the meaning in context) and a term gloss when the page has one.
+// Add to Word Cards collects it per file in this browser; Add to Word Cards in Bilingual Reader sends the list to the app
+// (bilingual-reader://cards), whose AI engine writes complete cards into the user's word list (word_cards.py, the Kelime Kartı
+// format); Copy for an AI is the way without the app (phone, another computer). On a touch screen the window sits at the bottom.
+let LOOKUP=false;const CARDS=(()=>{try{return JSON.parse(store.get(FK('cards'))||'[]')||[]}catch(e){return []}})();let WPICK=null;
+function saveCards(){store.set(FK('cards'),JSON.stringify(CARDS));showCards();}
+function showCards(){byId('cardn').textContent=CARDS.length;const L=byId('cardlist');L.textContent='';
+ CARDS.forEach((c,i)=>{const li=document.createElement('li'),x=document.createElement('button');li.textContent=c.w+' ('+c.lang.toUpperCase()+') · '+(c.s.length>70?c.s.slice(0,70)+'…':c.s)+' ';
+  x.type='button';x.className='xs';x.textContent='×';x.setAttribute('aria-label',T('Remove {w}',{w:c.w}));x.addEventListener('click',()=>{CARDS.splice(i,1);saveCards();});li.appendChild(x);L.appendChild(li);});
+ if(!CARDS.length){const li=document.createElement('li');li.className='muted';li.textContent=T('No words yet. Switch on Look Up Words and click a word.');L.appendChild(li);}
+ byId('cardcopy').disabled=byId('cardclear').disabled=!CARDS.length;byId('cardapp').disabled=!CARDS.length||location.protocol!=='file:';}
+function setLookup(on){LOOKUP=on;if(on){if(REVIEW)setReview(false);if(EDITING)setEditing(false);needS();}document.body.classList.toggle('lookup',on);swSet('lookup',on);
+ if(!on)byId('wpop').hidden=true;note(T(on?'Look Up Words is on: click or tap a word.':'Look Up Words is off.'));}
+byId('lookup').addEventListener('click',()=>setLookup(!LOOKUP));
+// the word under the pointer: the browser's caret at that point, widened to the word (Intl.Segmenter, the text's language)
+function wordAt(x,y){let n,o;if(document.caretPositionFromPoint){const c=document.caretPositionFromPoint(x,y);n=c&&c.offsetNode;o=c&&c.offset;}
+ else if(document.caretRangeFromPoint){const r=document.caretRangeFromPoint(x,y);n=r&&r.startContainer;o=r&&r.startOffset;}
+ if(!n||n.nodeType!==3)return null;const lang=n.parentElement.closest('[lang]')?.lang||LANGS[0],t=n.textContent;
+ if(window.Intl&&Intl.Segmenter)for(const g of new Intl.Segmenter(lang,{granularity:'word'}).segment(t)){if(g.isWordLike&&o>=g.index&&o<=g.index+g.segment.length)return {w:g.segment,node:n,lang};}
+ const m=/[\\p{L}\\p{M}'’-]+/u.exec(t.slice(Math.max(0,t.lastIndexOf(' ',o-1)+1)));return m?{w:m[0],node:n,lang}:null;}
+function pairOf(el){const s=el.closest('.s[data-s]'),p=el.closest('[data-p]'),a=el.closest('article'),v=el.closest('.v');if(!p||!a||!v)return '';
+ const other=[...a.querySelectorAll(':scope>.v')].find(x=>x!==v&&x.dataset.v!==v.dataset.v);if(!other)return '';const op=other.querySelector('[data-p="'+p.dataset.p+'"]');if(!op)return '';
+ const os=s&&op.querySelector(':scope>.s[data-s="'+s.dataset.s+'"]');return cleanText(os||op).trim();}
+document.addEventListener('click',e=>{if(!LOOKUP||REVIEW||EDITING)return;if(e.target.closest('a,button,input,select,textarea,header,nav,.tabs,.readrow,#player,#wpop'))return;
+ const host=e.target.closest('main .v [data-p],main .ilc');if(!host)return;const w=wordAt(e.clientX,e.clientY);if(!w)return;e.preventDefault();e.stopPropagation();
+ const unit=w.node.parentElement.closest('.s[data-s]')||host,gl=w.node.parentElement.closest('.gt')?.querySelector('.gl')||(w.node.nextSibling?.classList?.contains('gl')?w.node.nextSibling:null);
+ WPICK={w:w.w,lang:(w.lang||'').slice(0,2),s:cleanText(unit).trim(),t:pairOf(unit)};
+ byId('wpopW').textContent=WPICK.w;byId('wpopL').textContent=WPICK.lang.toUpperCase();byId('wpopS').textContent=WPICK.s;
+ byId('wpopT').textContent=WPICK.t?T('In the translation: {t}',{t:WPICK.t}):'';const g=byId('wpopG');g.hidden=!gl;g.textContent=gl?gl.textContent.replace(/^[(]|[)]$/g,''):'';
+ const pop=byId('wpop');pop.hidden=false;if(!COARSE){const r=w.node.parentElement.getBoundingClientRect(),pw=pop.offsetWidth,ph=pop.offsetHeight;
+  pop.style.left=Math.max(8,Math.min(innerWidth-pw-8,e.clientX-pw/2))+'px';pop.style.top=(e.clientY+ph+24<innerHeight?e.clientY+18:Math.max(8,e.clientY-ph-18))+'px';}
+ byId('wadd').disabled=CARDS.some(c=>c.w.toLowerCase()===WPICK.w.toLowerCase()&&c.lang===WPICK.lang);byId('wadd').focus();},true);
+byId('wadd').addEventListener('click',()=>{if(!WPICK)return;CARDS.push(WPICK);saveCards();byId('wpop').hidden=true;note(T('Added to the word list: {w}',{w:WPICK.w}));});
+byId('wclose').addEventListener('click',()=>{byId('wpop').hidden=true;});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!byId('wpop').hidden){byId('wpop').hidden=true;e.stopPropagation();}},true);
+byId('cardapp').addEventListener('click',()=>{if(!CARDS.length)return;
+ location.href='bilingual-reader://cards?file='+encodeURIComponent(decodeURIComponent(location.pathname))+'&words='+encodeURIComponent(JSON.stringify(CARDS));});
+byId('cardcopy').addEventListener('click',()=>{const t=['Word cards — '+document.title+' (write a card for each word in the word-list format of the dil-koclugu skill, kelime-listesi-bicimi.md)','']
+  .concat(CARDS.map(c=>'- '+c.w+' ('+c.lang+') — '+c.s+(c.t?' — '+c.t:''))).join('\\n');const done=()=>note(T('Copied: {n} words',{n:CARDS.length}));
+ navigator.clipboard?.writeText(t).then(done,()=>{})??0;});
+byId('cardclear').addEventListener('click',()=>{if(!confirm(T('Remove all {n} words from the list?',{n:CARDS.length})))return;CARDS.length=0;saveCards();});
+showCards();
 // View: Seamless all texts on one page; Single page one text at a time (article; elements without text
 // hidden). Changing text: ← → buttons and keys, contents, N / P; read aloud moves on to the next text when one ends (spFollow).
 // Only in a file with several texts. The mode and the text being read are per file. Hidden on screen only (@media screen);
@@ -2290,7 +2341,7 @@ function macKeys(){document.querySelectorAll('[title]').forEach(e=>{const v=e.ge
 macKeys();RELANG.push(macKeys);
 // H-32, H-36: the interface is marked with the interface language; language buttons and options with their own language,
 // Arabic script right to left (dir) as well as by CSS
-{const ui=['header','#tools','nav .phd','#sv-flags','#sv-keys','#sv-how','#player','#note','.tabs','.tabs2','.readbtn','.pager','#scrim','#edbox','#edsel'],mark=()=>document.querySelectorAll(ui.join(',')).forEach(e=>e.setAttribute('lang',UIL));
+{const ui=['header','#tools','nav .phd','#sv-flags','#sv-cards','#sv-keys','#sv-how','#player','#note','.tabs','.tabs2','.readbtn','.pager','#scrim','#edbox','#edsel','#wpop'],mark=()=>document.querySelectorAll(ui.join(',')).forEach(e=>e.setAttribute('lang',UIL));
  mark();RELANG.push(mark);
  document.querySelectorAll('.tabs button[data-v],.tabs2 button[data-v],#lang option,#side option').forEach(b=>{const l=b.dataset.v||b.value;if(!l)return;b.lang=l;if(RTL.has(l))b.dir='rtl';});
  document.querySelectorAll('.v[lang],.ilc[lang]').forEach(v=>{if(RTL.has(v.lang))v.dir='rtl';});}
@@ -2418,7 +2469,7 @@ function buildKeys(){const two=LANGS.length>1,many=TEXTS.length>1,kb=s=>'<kbd>'+
   T('Drag a color number in Edit Colors to change the order; a switched-off color keeps its place and is skipped.'),
   T('The palette chosen, flags, read marks, the reading position and the languages belong to this file; the palettes themselves, theme, text size and read-aloud settings to every reading file in this browser.'),
   T("Settings and reading data are kept only in this browser; with an online voice the text read goes to that voice's service."),
-  ...(mainLine()?[mainLine().replace(/&/g,'&amp;').replace(/</g,'&lt;')]:[])];
+  ...(mainLine()?[mainLine().replace(/&/g,'&amp;').replace(/</g,'&lt;')]:[]),...(levelLine()?[levelLine()]:[])];
  byId('howlist').innerHTML='<ul>'+H.map(x=>'<li>'+x+'</li>').join('')+'</ul>';}
 buildKeys();RELANG.push(buildKeys);
 // texts the page makes itself, again in the new display language
@@ -2737,6 +2788,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
             '<button id="mApp" type="button" role="menuitem" title="Opens this reading file in Bilingual Reader to change its languages, engines or audio; needs the app on this Mac" hidden>Open in Bilingual Reader</button>'
             '<button id="mPdf" type="button" role="menuitem" title="Sets orientation, paper size and range, then saves the PDF">Save as PDF…</button>'
             '<button id="mFlags" type="button" role="menuitem" title="Paragraphs flagged as badly translated, to copy for the AI (F flags a paragraph)"><span><span>Translation Issues</span> (<span id="flagn">0</span>)</span></button>'
+            '<button id="mCards" type="button" role="menuitem" title="Look up words on the page and collect them for your word cards"><span><span>Word Cards</span> (<span id="cardn">0</span>)</span></button>'
             '<button id="empty" type="button" role="menuitem" title="Hides or shows items whose text was not collected, e.g. quizzes, exercises, discussions">Hide Empty Items</button>'
             '<button id="mKeys" type="button" role="menuitem" title="Every key of this page and what it does (?)">Keyboard Shortcuts</button>'
             '<button id="mHow" type="button" role="menuitem">How This Page Works</button><div class="msep" role="separator"></div>'
@@ -2808,6 +2860,10 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
             '<div class="lv"><button id="edit" class="sw" type="button" role="switch" aria-checked="false" title="On: a click on a sentence of the original language opens it for editing">Edit Text</button></div><p id="edcount" class="muted"></p>'
             '<div class="lv"><button id="edapp" type="button" title="Opens Bilingual Reader on this Mac with the changes; it makes a new reading file">Apply in Bilingual Reader</button>'
             '<button id="edsave" type="button" title="Saves a copy of this file with the changes inside; open it in Bilingual Reader on any Mac to apply them">Save Copy with Changes…</button><button id="edclear" type="button">Discard Changes</button></div></section>'
+            '<section id="sv-cards" class="sv" hidden><p class="muted">With Look Up Words on, a click or tap on a word shows it with its sentence and the translation of that sentence. Add it to your word cards: Bilingual Reader writes complete cards into your word list (the list Kelime Kartı opens); without the app, copy the list for an AI.</p>'
+            '<div class="lv"><button id="lookup" class="sw" type="button" role="switch" aria-checked="false" title="On: a click or tap on a word shows its meaning in context instead of reading aloud">Look Up Words</button></div>'
+            '<ol id="cardlist"></ol><div class="lv"><button id="cardapp" type="button" title="Opens Bilingual Reader on this Mac: an AI engine writes a card for each word into your word list">Add to Word Cards in Bilingual Reader</button>'
+            '<button id="cardcopy" type="button" title="Copies the words with their sentences, to paste into an AI chat that writes the cards">Copy for an AI</button><button id="cardclear" type="button">Clear List</button></div></section>'
             '<section id="sv-keys" class="sv" hidden><div id="keylist"></div></section><section id="sv-how" class="sv" hidden><div id="howlist"></div></section></nav><main id="main" tabindex="-1">' + main + '\n'
             + footer + '\n</main></div><div id="note" role="status" aria-live="polite"></div>'
             '<dialog id="edbox" aria-labelledby="edT"><h2 id="edT">Edit Sentence</h2><textarea id="edtext" rows="4" aria-labelledby="edT"></textarea>'
@@ -2816,5 +2872,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
             '<div class="lv edone"><button id="edok" type="button">Save</button>'
             '<button id="edsplit" type="button">Split at Cursor</button><button id="edmerge" type="button">Merge with Next</button><button id="eddel" type="button">Delete Sentence</button>'
             '<button id="edcancel" type="button">Cancel</button></div></dialog>'
+            '<div id="wpop" role="dialog" aria-labelledby="wpopW" hidden><div class="wph"><b id="wpopW"></b> <span id="wpopL" class="muted"></span></div>'
+            '<p id="wpopG" hidden></p><p id="wpopS"></p><p id="wpopT" class="muted"></p><div class="lv"><button id="wadd" type="button">Add to Word Cards</button><button id="wclose" type="button">Close</button></div></div>'
             '<div id="edsel" hidden role="status"><span id="edseln"></span><button id="edselgo" type="button">Edit Selected…</button><button id="edselx" type="button">Clear Selection</button></div>')
     return head + bar + tools + body + player + audio + art + '<script>' + JS + '</script></body></html>'

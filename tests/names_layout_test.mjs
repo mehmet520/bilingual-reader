@@ -75,7 +75,7 @@ await click('#menubtn'); await click('#tab-gen')
 out.sizeOk = TOUCH ? out.sizes.tab <= 28 && out.sizes.button <= 28 && Object.values(out.hit).every(v => v === '-' || v[1])
   : out.page.h1 <= 1.32 && out.page.h3 <= 1.16 && out.page.chip <= 28 && out.page.chipFont === 13 && out.page.navItem <= 32 && out.page.title === 13 && out.sizes.tab <= 28 && out.sizes.select <= 28 && out.sizes.button <= 28 && out.sizes.menubtn <= 32 && out.fontPx === 13 && out.sizes.switch <= 22
 // 5 (on hold, the user decides where they go): the rarely used commands exist once
-out.cmds = await js(`[...byId('moremenu').querySelectorAll('[role=menuitem]')].map(b=>b.id).join()==='mApp,mPdf,mFlags,empty,mKeys,mHow,resetfile'&&!byId('mApp').hidden&&/needs the app on this Mac/.test(byId('mApp').title)&&!document.querySelector('.rdef')`)
+out.cmds = await js(`[...byId('moremenu').querySelectorAll('[role=menuitem]')].map(b=>b.id).join()==='mApp,mPdf,mFlags,mCards,empty,mKeys,mHow,resetfile'&&!byId('mApp').hidden&&/needs the app on this Mac/.test(byId('mApp').title)&&!document.querySelector('.rdef')`)
 // ÖNERİ-283, 288: ⋯ More opens the menu; Translation Issues opens in the side panel; Save as PDF… is its own dialog
 await js(`setTools(false);1`); await sleep(100)   // J-20: with Settings modal on a phone the bar behind it is inert
 await click('#morebtn'); out.more = await js(`!byId('moremenu').hidden&&byId('morebtn').getAttribute('aria-expanded')==='true'`)

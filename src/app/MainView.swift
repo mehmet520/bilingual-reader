@@ -156,6 +156,10 @@ struct FormView: View {
           }
         }
         GridRow {
+          Label2(text: L("Level"))
+          LevelRow(level: $m.level, mode: $m.levelMode, possible: m.levelPossible)
+        }
+        GridRow {
           Label2(text: L("Audio"))
           VStack(alignment: .leading, spacing: 6) {
             Picker(L("Audio"), selection: $m.audio) {
@@ -224,6 +228,7 @@ struct FormView: View {
     .padding(16)
     .sheet(isPresented: $m.editorOpen) { TextEditorSheet(m: m) { start() } }
     .sheet(item: $m.retranslate) { r in RetranslateSheet(request: r, s: m.store) { m.retranslate = nil } }
+    .sheet(item: $m.cards) { c in WordCardsSheet(request: c, s: m.store) { m.cards = nil } }
   }
 
   func start() {
@@ -506,6 +511,34 @@ struct EngineChips: View {
     .help((first ? L("Translates first. Click to switch it off: the next one translates.")
                  : rank != nil ? L("Takes over the sentences the engines before it can't translate. Click to switch it off.")
                                : L("Off. Click to switch it on.")) + " " + L("Drag or ⌥← ⌥→ to change the order."))
+  }
+}
+
+/// The language level of the translation (CEFR A1–C2, everyday spoken language) and how it is reached: the translation
+/// written at the level, or the source simplified first. AI engines only: without one the row says why and stays off.
+struct LevelRow: View {
+  @Binding var level: String
+  @Binding var mode: String
+  let possible: Bool
+  var body: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      HStack(spacing: 8) {
+        Picker(L("Level"), selection: $level) {
+          Text(L("Original")).tag("")
+          ForEach(levelCodes, id: \.self) { Text(levelName($0)).tag($0) }
+        }.labelsHidden().fixedSize()
+        if !level.isEmpty {
+          Picker(L("How"), selection: $mode) {
+            Text(L("Translate at This Level")).tag("translate")
+            Text(L("Simplify the Source, Then Translate")).tag("simplify")
+          }.labelsHidden().fixedSize()
+            .help(L("Translate at this level: the source stays as it is. Simplify the source: the original text is rewritten at this level, then translated faithfully."))
+        }
+      }
+      .disabled(!possible)
+      if !possible { Note(L("A level needs an AI engine (Claude, Codex or an API provider) switched on.")) }
+      else if !level.isEmpty { Note(L("Uses AI: costs more requests to the engine.")) }
+    }
   }
 }
 

@@ -61,7 +61,7 @@ struct GeneralTab: View {
           Text(L("At the End")).tag("end")
         }.help(L("Where the reading file names its source: a file's name; YouTube: channel, date and address; a web page: author, date and address. Text and the clipboard have none. None: the page doesn't name its source."))
       }
-      // the common template: Reset All Settings… once, at the end of General (arayuz-tasarimi references/ortak-duzen.md)
+      // the common template: Reset All Settings… once, at the end of General (arayuz-tasarimi references/ortak-sablon.md)
       Section {
         HStack {
           Spacer()
@@ -282,6 +282,14 @@ struct TranslationTab: View {
           }
         }
       } header: { Text(L("Checks by the Engines")) }
+      // the shortcuts' level (the window starts from its last choice and can save it with "Use these settings for the shortcuts")
+      Section {
+        LevelRow(level: Binding(get: { s.defaults.level ?? "" }, set: { s.defaults.level = $0.isEmpty ? nil : $0; s.save() }),
+                 mode: Binding(get: { s.defaults.levelMode ?? "translate" }, set: { s.defaults.levelMode = $0; s.save() }),
+                 possible: s.chain.contains { $0 != "apple" })
+      } header: { Text(L("Language Level")) } footer: {
+        Text(L("The level the shortcuts use. In the window, the Level row next to the languages.")).font(.callout).foregroundStyle(Color.subtle)
+      }
       // Engines: one line each (System Settings > Internet Accounts); a click opens the engine's settings in a sheet
       Section {
         APIProviderList(s: s)

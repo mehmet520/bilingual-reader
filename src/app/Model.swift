@@ -40,6 +40,7 @@ final class Model: ObservableObject {
   @Published var editFolder: URL?                    // Edit Text…: the reading file's text as Markdown, fixed by hand
   @Published var editOf: URL?                        // the reading file that text came from
   @Published var retranslate: RetranslateRequest?   // the sheet for flagged paragraphs (Retranslate.swift)
+  @Published var cards: WordCardsRequest?           // the sheet for words picked on a page (WordCards.swift)
   var retranslateKeys: String?                      // a retranslate job: only these flagged paragraphs (--retranslate)
   var engineChain: [String]?                        // the Retranslate sheet's engines in order (else engine + Settings' order)
   var checkWith: String?                            // a second engine checks the translations (--check-with; the sheet)
@@ -81,9 +82,15 @@ final class Model: ObservableObject {
   private var pageApplied: URL?                       // its settings went into the window once; then the user's choice counts
   private var beforePage: (choices: Choices, manualLang: String)?   // the window's choices before; back when the file goes
 
+  @Published var level = "" { didSet { choicesChanged() } }            // "" none, A1 … C2, conv (--level)
+  @Published var levelMode = "translate" { didSet { choicesChanged() } } // translate | simplify (--level-mode)
+  /// A level needs an AI engine switched on (Apple translates without one)
+  var levelPossible: Bool { store.chain.contains { $0 != "apple" } }
+
   init() {
     let c = store.last
     engine = c.engine; audio = c.audio; terms = c.terms; output = c.output; targets = c.targets
+    level = c.level ?? ""; levelMode = c.levelMode ?? "translate"
     punctuate = c.punctuate ?? true
     pictureText = c.pictureText ?? true
     audioOff = Set(c.audioOff ?? [])
@@ -97,7 +104,7 @@ final class Model: ObservableObject {
   private var ready = false                       // set at the end of init: loading the last choices saves nothing
   var choices: Choices {
     Choices(targets: targets, engine: engine, audio: audio, terms: terms, output: output, punctuate: punctuate,
-            pictureText: pictureText, audioOff: audioOff.sorted())
+            pictureText: pictureText, audioOff: audioOff.sorted(), level: level.isEmpty ? nil : level, levelMode: levelMode)
   }
   /// The button "Use these settings for the shortcuts": the current choices become the shortcuts' defaults
   func useForShortcuts() {
@@ -177,6 +184,7 @@ final class Model: ObservableObject {
     pageApplied = files.first
     manualLang = "auto"
     targets = Array(p.langs.dropFirst())
+    level = p.level; levelMode = p.levelMode          // the page's level (a simplified source is not simplified again)
     audio = p.audio
     audioOff = p.audio == "none" ? [] : Set(p.langs.filter { !p.audioLangs.contains($0) })
     audioTouched = false
@@ -206,6 +214,7 @@ final class Model: ObservableObject {
       beforePage = nil; pageApplied = nil
       manualLang = b.manualLang; targets = b.choices.targets; engine = b.choices.engine; audio = b.choices.audio
       terms = b.choices.terms; audioOff = Set(b.choices.audioOff ?? [])
+      level = b.choices.level ?? ""; levelMode = b.choices.levelMode ?? "translate"
     }
     let t = previewText()
     let lines = t.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
@@ -391,6 +400,10 @@ final class Model: ObservableObject {
     if let c = checker, !c.isEmpty { a += ["--check-with", c] }
     if let k = checkKeys, !k.isEmpty { a += ["--check-keys", k] }
     if let e = editsFile { a += ["--edits", e] }
+    // the language level (only with an AI engine in the order; the worker leaves Apple out then)
+    if !level.isEmpty && order.contains(where: { $0 != "apple" }) && (levelMode == "simplify" || !targets.isEmpty) {
+      a += ["--level", level, "--level-mode", levelMode]
+    }
     if !store.pageColors.argument.isEmpty { a += ["--colors", store.pageColors.argument] }   // Settings > Reading Page: the selected palette
     if !store.palettesArgument.isEmpty { a += ["--palettes", store.palettesArgument] }      // and the others, for the page's palette list
     if chain.contains("codex") && !store.codexHost.isEmpty { a += ["--codex-host", store.codexHost] }
@@ -508,6 +521,8 @@ struct PageInfo: Equatable {
   var voices: [String: String] = [:]       // the recorded languages' voices
   var flags: [String] = []                 // flagged paragraphs written into a copy (Save Copy with Flags…)
   var edits = ""                           // sentence changes written into a copy (Save Copy with Changes…), JSON
+  var level = ""                           // the page's language level (buildinfo "level"); a rebuild keeps it
+  var levelMode = "translate"
 
   static func read(_ u: URL) -> PageInfo? {
     guard ["html", "htm"].contains(u.pathExtension.lowercased()), let d = try? Data(contentsOf: u, options: .mappedIfSafe) else { return nil }
@@ -529,6 +544,7 @@ struct PageInfo: Equatable {
       // terms only when the page really shows term equivalents: an older page could carry "terms": true without any
       p.terms = (b["terms"] as? Bool).map { $0 && s.contains("<span class=\"gl\"") }; p.engines = b["engines"] as? [String] ?? []; p.voices = b["voices"] as? [String: String] ?? [:]
       p.flags = b["flags"] as? [String] ?? []
+      if let l = b["level"] as? [String: String] { p.level = l["level"] ?? ""; p.levelMode = l["mode"] ?? "translate" }
       if let e = b["edits"] as? [Any], !e.isEmpty, let d = try? JSONSerialization.data(withJSONObject: e) { p.edits = String(decoding: d, as: UTF8.self) }
     } else {
       p.terms = s.contains("<span class=\"gl\"") ? true : nil   // term equivalents in the text: built with terms

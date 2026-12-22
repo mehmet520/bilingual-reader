@@ -198,7 +198,8 @@ class Cache:
 
     @staticmethod
     def key(engine, model, src, tgt, text):
-        return hashlib.sha256(f"{engine}|{model}|{E.PROMPT_VERSION}|{src}|{tgt}|{text}".encode()).hexdigest()
+        lv = E.level()                                   # a translation at a level is another translation
+        return hashlib.sha256(f"{engine}|{model}|{E.PROMPT_VERSION}|{src}|{tgt}|{text}{'|' + lv if lv else ''}".encode()).hexdigest()
 
     def get(self, k):
         if not self.db:

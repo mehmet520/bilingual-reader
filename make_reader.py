@@ -929,6 +929,13 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
                 md, existing = new_md, {l: boundaries.join(t, joined) for l, t in existing.items()}
             else:
                 emit({"event": "warning", "code": "breaks_not_applied", "detail": "the kept languages have other paragraphs"})
+    # Level (--level, --level-mode simplify): the source is rewritten at the level before it is translated (level_source.py);
+    # a rebuilt page whose source was simplified already is not simplified again
+    lvl = translation or {}
+    if lvl.get("level") and lvl.get("level_mode") == "simplify" and not lvl.get("level_done"):
+        import level_source
+        md, lrep = level_source.simplify_markdown(md, lang, lvl["level"], lvl.get("engines") or ENGINES or [], emit, lvl.get("claude_host"))
+        log("simplify", json.dumps(lrep, ensure_ascii=False))
     fixed = target or (fallback_folder() if footer else None)
     if OPTIONS["layout"] == "file":
         # only the .html goes into the user's folder: it is built in a temporary folder and moved there at the end
@@ -1056,6 +1063,8 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
             meta["settings"]["history"] = hist
         if tl.get("check_info"):                       # the second engine's check: on the page only on request (Translation Issues)
             meta["settings"]["check"] = tl["check_info"]
+        if tl.get("level"):                            # the language level: How This Page Works names it; a rebuild keeps it
+            meta["settings"]["level"] = {"level": tl["level"], "mode": tl.get("level_mode") or "translate"}
         with open(os.path.join(tmp, "meta.json"), "w", encoding="utf-8") as f:
             f.write(json.dumps(meta, ensure_ascii=False, indent=1) + "\n")
         emit({"event": "progress", "stage": "audio" if "--audio" in cmd else "page"})   # build_reader records the audio first
@@ -1221,6 +1230,14 @@ def rebuild(page, target, translation, emit):
             tr["check_info"] = old["check"]
         tr["check_prev"] = old.get("check")
         tr["history_prev"] = history_of(old)
+        # the page's level: kept when the window gives none; a simplified source is not simplified again
+        ol = old.get("level") or {}
+        if ol and not tr.get("level"):
+            tr["level"], tr["level_mode"] = ol.get("level"), ol.get("mode") or "translate"
+        if ol.get("mode") == "simplify" and tr.get("level_mode") == "simplify":
+            tr["level_done"] = True
+        if tr.get("level") and tr.get("level_mode") != "simplify":
+            os.environ["OKUMA_LEVEL"] = tr["level"]
         r = make_reading_file(os.path.join(d, meta["source_lang"] + ".md"), target or os.path.dirname(page),
                               footer=footer, translation=tr, emit=emit, strict=True, old_audio=page,
                               source_at=meta.get("source_at") or ("end" if footer else "none"))
@@ -1482,6 +1499,10 @@ def main(argv):
             page_html = value; i += 2; continue
         elif a == "--retranslate" and value is not None:
             cv["retranslate"] = value; i += 2; continue
+        elif a == "--level" and value is not None:          # A1 … C2 or conv (translate_engines.LEVELS); "" none
+            cv["level"] = value if value in ("A1", "A2", "B1", "B2", "C1", "C2", "conv") else None; i += 2; continue
+        elif a == "--level-mode" and value in ("translate", "simplify"):   # the translation at the level, or the source simplified
+            cv["level_mode"] = value; i += 2; continue
         elif a == "--check-with" and value is not None:     # a second engine checks the translations (translation_check.py)
             cv["check_with"] = value; i += 2; continue
         elif a == "--check-keys" and value is not None:     # only these paragraphs (a reading file's flags)
@@ -1515,10 +1536,21 @@ def main(argv):
     if unknown:
         print(_("ERROR unknown language: %s (%s)") % (",".join(unknown), " ".join(LANGS))); return 2
     cv["engines"] = [cv["engine"]] + [e for e in cv["fallback"].split(",") if e and e != "none" and e != cv["engine"]]
+    if cv.get("level"):
+        # a level needs an AI engine: Apple translates without one, so it leaves the chain (and with it alone, no level)
+        ai = [e for e in cv["engines"] if e != "apple"]
+        if ai:
+            cv["engines"] = ai
+        else:
+            cv["level"] = None
+            print(json.dumps({"event": "warning", "code": "level_needs_ai", "detail": "the level needs an AI engine; translated without it"}), flush=True) if "--events" in argv else None
+        cv.setdefault("level_mode", "translate")
+        if cv.get("level") and cv["level_mode"] == "translate":
+            os.environ["OKUMA_LEVEL"] = cv["level"]
     global ENGINES
     ENGINES = cv["engines"]
     # a chosen source language counts also without translation (the window always sends it)
-    translation = cv if cv["langs"] or cv["audio"] != "none" or cv["terms"] or cv.get("source_lang") or cv.get("source_info") else None
+    translation = cv if cv["langs"] or cv["audio"] != "none" or cv["terms"] or cv.get("source_lang") or cv.get("source_info") or cv.get("level") else None
     os.environ["PATH"] = app_paths.env_path() + ":" + os.environ.get("PATH", "")   # the skill finds yt-dlp, node too
     os.environ["READER_UI_LANG"] = ui_lang()
     if app_paths.arabic_font():                   # the reading page embeds it instead of Amiri (reader_page.arabic_fonts)

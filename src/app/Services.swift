@@ -121,6 +121,7 @@ final class ServiceProvider: NSObject {
     let m = Model(), c = Store.shared.defaults
     m.engine = c.engine; m.audio = c.audio; m.terms = c.terms; m.output = c.output; m.targets = c.targets
     m.punctuate = c.punctuate ?? true; m.pictureText = c.pictureText ?? true; m.audioOff = Set(c.audioOff ?? [])
+    m.level = c.level ?? ""; m.levelMode = c.levelMode ?? "translate"   // Settings > Translation > Language Level (the shortcuts' default)
     return m
   }
 

@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   static var model: Model?
   static var pendingFinder = false              // "Open Bilingual Reader" came from Finder before the window was there
   static var pendingRetranslate: RetranslateRequest?   // bilingual-reader://retranslate came before the window was there
+  static var pendingCards: WordCardsRequest?           // bilingual-reader://cards came before the window was there
   static var pendingNote: String?                // ⌃⌥⌘R in another app with nothing selected, before the window was there
   static var pendingOpen: URL?                   // bilingual-reader://open?file=… came before the window was there
   static var pendingText: String?                // ⌃⌥⌘R in another app: its selection, before the window was there
@@ -71,6 +72,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // the page's ⋯ More > Open in Bilingual Reader: this reading file as the source, its settings in the window
         ServiceProvider.openWindow()
         if let m = AppDelegate.model { m.files = [url]; m.kind = .file } else { AppDelegate.pendingOpen = url }
+      } else if let c = WordCardsRequest.from(u) {
+        // the page's ⋯ More > Word Cards > Add to Word Cards in Bilingual Reader
+        ServiceProvider.openWindow()
+        if let m = AppDelegate.model { m.cards = c } else { AppDelegate.pendingCards = c }
       } else if let r = RetranslateRequest.from(u) {
         ServiceProvider.openWindow()
         if let m = AppDelegate.model { m.retranslate = r } else { AppDelegate.pendingRetranslate = r }
@@ -120,6 +125,7 @@ struct ReadingFileApp: App {
           let a = CommandLine.arguments
           if AppDelegate.pendingFinder { AppDelegate.pendingFinder = false; model.takeFinderSelection() }
           if let r = AppDelegate.pendingRetranslate { AppDelegate.pendingRetranslate = nil; model.retranslate = r }
+          if let c = AppDelegate.pendingCards { AppDelegate.pendingCards = nil; model.cards = c }
           if let n = AppDelegate.pendingNote { AppDelegate.pendingNote = nil; model.selectionNote = n }
           if let u = AppDelegate.pendingOpen { AppDelegate.pendingOpen = nil; model.files = [u]; model.kind = .file }
           if let t = AppDelegate.pendingText { AppDelegate.pendingText = nil; model.takeText(t) }

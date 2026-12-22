@@ -33,7 +33,34 @@ class EngineError(Exception):
         self.code = code
 
 
+# Language level (the window's Level, --level with --level-mode translate): the translation is written at a CEFR level or in
+# everyday spoken language; the source stays as it is. OKUMA_LEVEL: A1 A2 B1 B2 C1 C2 or conv (read at each call: one job, one level).
+LEVELS = {"A1": "CEFR level A1 (beginner: the most common words, present tense, very short simple sentences)",
+          "A2": "CEFR level A2 (elementary: common everyday words, simple past and future, short sentences)",
+          "B1": "CEFR level B1 (intermediate: everyday and familiar topics, clear standard language, few idioms)",
+          "B2": "CEFR level B2 (upper intermediate: varied vocabulary and complex sentences, still clear)",
+          "C1": "CEFR level C1 (advanced: precise, idiomatic, well-structured language)",
+          "C2": "CEFR level C2 (proficient: full native-like range and nuance)",
+          "conv": "everyday spoken language (conversational register, the words people use when they talk, short sentences)"}
+
+
+def level():
+    v = os.environ.get("OKUMA_LEVEL", "")
+    return v if v in LEVELS else ""
+
+
+def level_note(lang):
+    """The sentence that asks for the level, "" without one"""
+    v = level()
+    return (f" Write the {LANG_NAME.get(lang, lang)} at {LEVELS[v]}: simpler words and structures where the level needs "
+            f"them, but keep the meaning, names, numbers and dates of each item.") if v else ""
+
+
 def instructions(src, tgt):
+    return instructions_plain(src, tgt) + level_note(tgt)
+
+
+def instructions_plain(src, tgt):
     return (f"You translate from {LANG_NAME[src]} to {LANG_NAME[tgt]}. The input is JSON with \"items\": consecutive "
             f"sentences of one document, each {{\"id\", \"t\"}}. \"context_before\" and \"context_after\", if present, "
             f"are neighbouring sentences for understanding only: do not translate them. Translate every item into "
@@ -785,7 +812,7 @@ class Mock:
             raise EngineError("mock engine unavailable")
         if fault == "badjson":
             return parse_reply("this is not json")
-        out = {i["id"]: f"[{tgt}] {i['t']}" for i in items}
+        out = {i["id"]: f"[{tgt}{':' + level() if level() else ''}] {i['t']}" for i in items}   # the level shows in the test output
         if fault == "drop" and items:
             out.pop(items[-1]["id"])
         elif fault == "merge" and len(items) >= 2:

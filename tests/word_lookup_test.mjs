@@ -1,0 +1,57 @@
+// word_lookup_test.mjs - ⋯ More > Word Cards on the reading page and the level line (headless Edge with a throwaway profile,
+// mock engine): a page made with --level B1 names the level only in How This Page Works; with Look Up Words on a click on a
+// word opens the small window with the word, its sentence and the translated sentence, Add to Word Cards puts it in the list
+// (once), the app link carries the list, and the list goes to word_cards.py as the app would send it.
+// Usage: node word_lookup_test.mjs <repo> [folder for screenshots]   -> last line JSON {"ok": bool, "failed": [...]}
+import { spawn, spawnSync } from 'node:child_process'
+import { mkdtempSync, writeFileSync, readdirSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+
+const K = resolve(process.argv[2]), SHOTS = process.argv[3]
+const T = mkdtempSync(join(tmpdir(), 'lookup-page-'))
+const PY = process.env.OKUMA_PYTHON || join(process.env.HOME, 'Agent-Works/00_Ortak/python3')
+const env = { ...process.env, OKUMA_CACHE: 'off', OKUMA_SESSIZ: '1', OKUMA_UI_LANG: 'en' }
+writeFileSync(join(T, 'a.txt'), 'Heute lernen wir eine neue Sprache. Das braucht vor allem Geduld.\n\nWir spielen im Garten.\n')
+spawnSync(PY, [join(K, 'make_reader.py'), join(T, 'a.txt'), '--hedef', join(T, 'o'), '--langs', 'tr', '--engine', 'mock', '--fallback', 'none', '--level', 'B1'], { env, encoding: 'utf8', timeout: 300000 })
+const FILE = join(T, 'o', readdirSync(join(T, 'o')).find((f) => f.endsWith('.html')))
+const EDGE = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', PORT = 9600 + Math.floor(Math.random() * 90)
+const prof = mkdtempSync(join(tmpdir(), 'lk-edge-'))
+const edge = spawn(EDGE, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${prof}`, '--use-mock-keychain', '--window-size=1100,800', '--no-first-run', '--force-device-scale-factor=1', `file://${FILE}`], { stdio: 'ignore', detached: true })
+process.on('exit', () => { try { process.kill(-edge.pid, 'SIGKILL') } catch {}; spawnSync('/bin/rm', ['-rf', prof, T]) })
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); let ws, id = 0; const pend = new Map()
+for (let i = 0; i < 60 && !ws; i++) { try { const p = (await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()).find((t) => t.type === 'page'); if (p) ws = new WebSocket(p.webSocketDebuggerUrl) } catch {}; await sleep(200) }
+if (!ws) { console.log('{"ok": false, "failed": ["no Edge"]}'); process.exit(1) }
+if (ws.readyState !== 1) await new Promise((r) => (ws.onopen = r))
+ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id) } }
+const cdp = (method, params = {}) => new Promise((r) => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })) })
+const js = async (e) => { const r = await cdp('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); return r.result?.exceptionDetails ? 'EXC ' + JSON.stringify(r.result.exceptionDetails).slice(0, 300) : r.result?.result?.value }
+const shot = async (n) => { if (SHOTS) writeFileSync(join(SHOTS, n + '.png'), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
+await sleep(1500)
+const out = {}
+out.level = await js(`byId('howlist').textContent.includes('Translated at level B1.') && !document.querySelector('main').innerText.includes('B1 ')`)
+out.trB1 = await js(`document.querySelector('main .v[data-v="tr"] p[data-p="0"]').textContent.startsWith('[tr:B1]')`)
+await js(`sideView('cards');byId('lookup').click();if(!document.body.classList.contains('nonav'))toggleNav();1`); await sleep(400)   // the panel would cover the text
+// a real pointer click on the word "Geduld": its position from a text range
+const pos = await js(`(()=>{const p=document.querySelector('main .v[data-v="de"] p[data-p="0"]');const w=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const i=n.textContent.indexOf('Geduld');if(i>=0){const r=document.createRange();r.setStart(n,i+2);r.setEnd(n,i+3);const b=r.getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2];}}return null})()`)
+for (const t of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type: t, x: pos[0], y: pos[1], button: 'left', clickCount: 1 })
+await sleep(300)
+out.pop = await js(`[byId('wpop').hidden,byId('wpopW').textContent,byId('wpopS').textContent,byId('wpopT').textContent,!!speakingEl]`)
+await shot('word-lookup-window')
+out.added = await js(`(()=>{byId('wadd').click();return [CARDS.length,CARDS[0]?.w,CARDS[0]?.lang,byId('cardn').textContent]})()`)
+await js(`toggleNav();sideView('cards');1`); await sleep(300); await shot('word-cards-list')
+out.link = await js(`(()=>{let u='';const d=Object.getOwnPropertyDescriptor(Location.prototype,'href');return CARDS.length})()`)
+out.copy = await js(`(()=>{let t='';navigator.clipboard.writeText=x=>{t=x;return Promise.resolve()};byId('cardcopy').click();return t})()`)
+// the app's side: word_cards.py with this list (mock engine) into a new list file
+const req = join(T, 'req.json'), list = join(T, 'Almanca kelime gecmisi.md')
+writeFileSync(req, JSON.stringify({ file: list, lang: 'de', native: 'tr', title: 'a', engines: ['mock'], words: JSON.parse(await js(`JSON.stringify(CARDS)`)) }))
+const r = spawnSync(PY, [join(K, 'word_cards.py'), req], { encoding: 'utf8', env })
+out.cards = JSON.parse(r.stdout || '{}').added
+const checks = {
+  level: out.level === true, trB1: out.trB1 === true,
+  pop: Array.isArray(out.pop) && out.pop[0] === false && out.pop[1] === 'Geduld' && out.pop[2].includes('Geduld') && out.pop[3].startsWith('In the translation: [tr:B1]') && out.pop[4] === false,
+  added: JSON.stringify(out.added) === JSON.stringify([1, 'Geduld', 'de', '1']),
+  copy: typeof out.copy === 'string' && out.copy.includes('- Geduld (de) — '),
+  cards: JSON.stringify(out.cards) === JSON.stringify(['Geduld']) }
+out.failed = Object.keys(checks).filter((k) => !checks[k]); out.ok = !out.failed.length
+console.log(JSON.stringify(out)); process.exit(0)

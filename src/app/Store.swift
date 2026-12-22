@@ -84,7 +84,13 @@ struct Choices: Codable, Equatable {
   var punctuate: Bool?        // YouTube automatic captions: fix punctuation first (nil = yes)
   var pictureText: Bool?      // PDF: read text in pictures on pages with text (nil = yes)
   var audioOff: [String]?     // languages without recorded audio (nil = every language gets audio)
+  var level: String?          // A1 … C2, conv (everyday spoken language); nil or "" = none (--level)
+  var levelMode: String?      // translate (the translation at the level) | simplify (the source rewritten, then translated)
 }
+
+/// Language levels (translate_engines.py LEVELS): CEFR A1–C2 and everyday spoken language
+let levelCodes = ["A1", "A2", "B1", "B2", "C1", "C2", "conv"]
+func levelName(_ c: String) -> String { c == "conv" ? L("Conversational") : c }
 
 /// settings.json in ~/Library/Application Support/<bundle id>/. Unknown keys are kept (written by newer
 /// versions or by the worker); every write is atomic (temporary file + rename).
@@ -118,6 +124,7 @@ final class Store: ObservableObject {
   @Published var globalHotkey = false             // ⌃⌥⇧T in every app (SelectionHotKey): menu-bar icon, login item
   @Published var checkBreaks = true               // Join split sentences: the engines check paragraph breaks inside a sentence (boundaries.py)
   @Published var sourceInfo = "none"              // Settings > General > Source details: none | top | end (--source-info)
+  @Published var wordLists: [String: String] = [:] // language -> the word list (Markdown) cards from reading pages go into
   @Published var cleanWeb = false                 // an engine names the parts of a web page that are not the article (--clean-web)
   @Published var checkWhileMaking = false         // a second engine checks every new translation (--check-with)
   @Published var checkEngine = ""                 // the checker; "" = the first engine with a free prompt after the translator
@@ -214,6 +221,7 @@ final class Store: ObservableObject {
     checkBreaks = g["checkBreaksOn"] == nil ? true : g["checkBreaks"] as? Bool ?? true
     sourceInfo = ["top", "end"].contains(g["sourceInfo"] as? String ?? "") ? g["sourceInfo"] as! String : "none"
     cleanWeb = g["cleanWeb"] as? Bool ?? false
+    wordLists = g["wordLists"] as? [String: String] ?? [:]
     checkWhileMaking = g["checkWhileMaking"] as? Bool ?? false
     checkEngine = g["checkEngine"] as? String ?? ""
     macVoices = g["macVoices"] as? [String: String] ?? [:]
@@ -227,7 +235,7 @@ final class Store: ObservableObject {
   /// palettes, the recent files and folders, the API providers' addresses and models (their keys are in the Keychain),
   /// installed components and the shortcut keys (they are registered with macOS).
   func resetAll() {
-    let keep: Set<String> = ["palettes", "palette", "palettesSeen", "recentFiles", "recentFolders", "apiModels", "apiURLs", "apiPreset",
+    let keep: Set<String> = ["palettes", "palette", "palettesSeen", "recentFiles", "recentFolders", "apiModels", "apiURLs", "apiPreset", "wordLists",
                              "componentsShown", "brFolderVersion", "checkBreaksOn", "chainHasFirst", "globalHotkey", "hotkeyKey",
                              "workerPython", "workerScript"]
     let g = (raw["general"] as? [String: Any] ?? [:]).filter { keep.contains($0.key) }
@@ -257,7 +265,7 @@ final class Store: ObservableObject {
     g["showMarks"] = showMarks
     g["skippedComponents"] = skippedComponents; g["componentsShown"] = componentsShown; g.removeValue(forKey: "useAsDefault"); g["globalHotkey"] = globalHotkey
     g["checkBreaks"] = checkBreaks; g["checkBreaksOn"] = true; g["sourceInfo"] = sourceInfo
-    g["cleanWeb"] = cleanWeb; g["checkWhileMaking"] = checkWhileMaking; g["checkEngine"] = checkEngine; g["palettesSeen"] = palettesSeen
+    g["wordLists"] = wordLists; g["cleanWeb"] = cleanWeb; g["checkWhileMaking"] = checkWhileMaking; g["checkEngine"] = checkEngine; g["palettesSeen"] = palettesSeen
     g["macVoices"] = macVoices; g["msVoices"] = msVoices; g.removeValue(forKey: "voices")
     g["workerPython"] = workerPython == AppPaths.python ? nil : workerPython
     g["workerScript"] = workerScript == AppPaths.script ? nil : workerScript
