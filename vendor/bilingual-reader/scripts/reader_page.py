@@ -2180,7 +2180,7 @@ function markWords(){if(!WORDS||!WORDS.items)return;for(const [k,l] of Object.en
    const r=document.createRange();r.setStart(n,i);r.setEnd(n,i+e.w.length);const sp=document.createElement('span');sp.className='wm';r.surroundContents(sp);break;}}}}
 markWords();
 // The first page with word meanings in this browser: a note at the bottom says how to open them, once (closed: remembered)
-if(WORDS&&WORDS.items&&store.get('wordsTip')!=='1'){const b=byId('wtip');b.querySelector('span').textContent=T(COARSE?'Double-tap a word: its meaning and word card':'Double-click a word: its meaning and word card');
+if(WORDS&&WORDS.items&&store.get('wordsTip')!=='1'){const b=byId('wtip');b.querySelector('span').textContent=T(COARSE?'Words in slightly bolder type have a meaning: double-tap one.':'Words in slightly bolder type have a meaning: double-click one.');
  b.hidden=false;byId('wtipx').addEventListener('click',()=>{b.hidden=true;store.set('wordsTip','1');});}
 // View: Seamless all texts on one page; Single page one text at a time (article; elements without text
 // hidden). Changing text: ← → buttons and keys, contents, N / P; read aloud moves on to the next text when one ends (spFollow).

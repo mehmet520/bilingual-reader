@@ -40,7 +40,7 @@ try:
     ok({"w": "schwierige", "m": "schwierige"} in it["a0-0:0"] and {"w": "Ausdauer", "l": "ausdauer", "m": "ausdauer"} in it["a0-0:0"],
        "word, dictionary form, meaning without the engine's [tr] tag: %r" % it["a0-0:0"])
     ok(not any(x["w"] in ("wirklich", "unbedingt") for x in allw), "at most 2 words per sentence: %r" % it["a0-0:0"])
-    ok(len(allw) <= 3, "about 10 per 1000 words (at least 3): %d" % len(allw))
+    ok(len(allw) <= 4, "the safety limit (30 per 1000 words, at least 3; 2 per sentence): %d" % len(allw))
     # a technical text: terms explained in the text's own language, one per sentence
     tsrc = os.path.join(T, "q.txt")
     open(tsrc, "w").write("Quantenverschraenkung verbindet Teilchen miteinander. Die Wellenfunktion beschreibt Zustaende.\n")

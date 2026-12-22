@@ -1044,8 +1044,11 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
                                                   (translation or {}).get("claude_host"), (translation or {}).get("level"))
                     log("words", json.dumps(wrep))
                     keep.update(new_items)
+                    if stale is None:
+                        translation["words_technical"] = wrep.get("technical", False)
             if keep:
-                translation["words_info"] = {"lang": wl, "items": keep}
+                translation["words_info"] = {"lang": wl, "items": keep,
+                                             "technical": translation.get("words_technical", wprev.get("technical", False))}
         # build_reader.py writes only the HTML with --out-dir; the sources (meta.json, <lang>.md) are copied beside it here.
         # Term equivalents only on request and when German is present (--terms).
         cmd = [PY, os.path.join(READER, "build_reader.py"), tmp, "--out-dir", od, "--name", name]

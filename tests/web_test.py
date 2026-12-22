@@ -312,6 +312,9 @@ try:
     ok(any(e.get("ai_removed") == 1 and e.get("removed") == 1 for e in ev) and "Radwege" in s and "Spendenaufruf" not in s
        and "previous-slide" not in s, "--clean-web: crumbs and the appeal removed, counted in an event: %r" % [e for e in ev if "removed" in e or e.get("event") == "file_error"])
     srv.shutdown()
+    # a gallery's captions (Klexikon): an empty list marker with the text on tab-indented lines becomes one list line
+    md = W.tidy("Text davor.\n\n- \n\t\t\t\n\t\t\tDie Lava strömt vom Vulkan herab.\n- \n\t\t\tZweite Zeile.\n\n```\n\tcode\n```")
+    ok(md.startswith("Text davor.\n\n- Die Lava strömt vom Vulkan herab.\n- Zweite Zeile.") and "\tcode" in md, "tidy: list text joined, code kept: %r" % md)
 finally:
     shutil.rmtree(T, ignore_errors=True)
 print("%d checks" % n)

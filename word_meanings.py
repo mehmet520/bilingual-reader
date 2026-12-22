@@ -12,7 +12,7 @@ from translation_check import _ask, _blocks, _sentences
 
 BATCH = 30
 MAX_WORDS = 2                                     # per sentence: a reader looks up a few words, not every unknown one
-PER_1000 = 10                                     # about this many for the whole file per 1000 words (the user, 22.12.2026)
+PER_1000 = 30                                     # a safety limit per 1000 words; the engine picks by the criteria (the user, 22.12.2026)
 
 
 def technical_prompt(src, sample):

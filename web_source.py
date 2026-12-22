@@ -83,7 +83,32 @@ def _markdown(html, url, precision=False):
     md = trafilatura.extract(html, url=url, output_format="markdown", include_comments=False, include_tables=True,
                              include_links=False, include_images=False, include_formatting=True, favor_recall=not precision,
                              favor_precision=precision, deduplicate=True) or ""
-    return re.sub(r"\n{3,}", "\n\n", md).strip()
+    return tidy(re.sub(r"\n{3,}", "\n\n", md).strip())
+
+
+def tidy(md):
+    """trafilatura's Markdown as the reading file's blocks expect it: a list item whose text stands on the next, indented
+    lines (a gallery's captions: "- " then tab-indented text) gets its text on its own line, and tab indentation outside code
+    goes; otherwise the translation has other blocks than the source (measured: Klexikon pages, 20.12.2026)."""
+    out, code, lines = [], False, md.split("\n")
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if line.strip().startswith("```"):
+            code = not code
+        if not code:
+            m = re.match(r"^(\s*(?:[-*+]|\d{1,3}[.)]))\s*$", line)
+            if m:                                           # an empty list marker: its text is on the next lines
+                j = i + 1
+                while j < len(lines) and not lines[j].strip():
+                    j += 1
+                if j < len(lines) and re.match(r"^[ \t]+\S", lines[j]):
+                    out.append(m.group(1).strip() + " " + lines[j].strip()); i = j + 1; continue
+                i += 1; continue                            # a marker with nothing after it: dropped
+            if line.startswith("\t"):
+                line = line.lstrip("\t")
+        out.append(line); i += 1
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
 
 
 def count(md):

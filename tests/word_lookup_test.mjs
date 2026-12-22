@@ -34,7 +34,7 @@ out.trB1 = await js(`document.querySelector('main .v[data-v="tr"] p[data-p="0"]'
 out.defaultOn = await js(`LOOKUP===true&&byId('lookup').getAttribute('aria-checked')==='true'`)   // on by default
 // the one-time note at the bottom: shown on the first page with meanings, closed once and remembered
 await shot('word-meanings-note')
-out.tip = await js(`(()=>{const b=byId('wtip'),r=[!b.hidden,b.textContent.includes('Double-click a word')];byId('wtipx').click();return r.concat([b.hidden,store.get('wordsTip')])})()`)
+out.tip = await js(`(()=>{const b=byId('wtip'),r=[!b.hidden,b.textContent.includes('slightly bolder type')];byId('wtipx').click();return r.concat([b.hidden,store.get('wordsTip')])})()`)
 out.help = await js(`byId('howlist').textContent.includes('A double-click')&&byId('keylist').textContent.includes('Word window')`)
 await js(`setTts(true);1`)
 await js(`if(!document.body.classList.contains('nonav'))toggleNav();1`); await sleep(400)   // the panel would cover the text
