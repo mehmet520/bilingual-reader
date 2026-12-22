@@ -528,11 +528,17 @@
 ["No words yet. Double-click or double-tap a word.", "Henüz kelime yok. Bir kelimeye çift tıklayın ya da çift dokunun.", "Noch keine Wörter. Doppelklicken oder doppeltippen Sie auf ein Wort."],
 ["Look Up Words is on: double-click or double-tap a word.", "Kelimeye Bak açık: bir kelimeye çift tıklayın ya da çift dokunun.", "„Wörter nachschlagen“ ist ein: Doppelklicken oder doppeltippen Sie auf ein Wort."],
 ["Look Up Words is off.", "Kelimeye Bak kapalı.", "„Wörter nachschlagen“ ist aus."],
-["In the translation: {t}", "Çeviride: {t}", "In der Übersetzung: {t}"],
 ["Added to the word list: {w}", "Kelime listesine eklendi: {w}", "Zur Wortliste hinzugefügt: {w}"],
 ["Copied: {n} words", "Kopyalandı: {n} kelime", "Kopiert: {n} Wörter"],
 ["Remove all {n} words from the list?", "Listedeki {n} kelimenin hepsi kaldırılsın mı?", "Alle {n} Wörter aus der Liste entfernen?"],
 ["Conversational", "Konuşma dili", "Umgangssprache"],
 ["Simplified ({l}): the original text was rewritten at this level, then translated.", "Sadeleştirildi ({l}): özgün metin bu seviyede yeniden yazıldı, sonra çevrildi.", "Vereinfacht ({l}): Der Originaltext wurde auf diesem Niveau neu geschrieben und dann übersetzt."],
-["Translated at level {l}.", "{l} seviyesinde çevrildi.", "Auf Niveau {l} übersetzt."]
+["Translated at level {l}.", "{l} seviyesinde çevrildi.", "Auf Niveau {l} übersetzt."],
+["Double-click a word: its meaning and word card", "Kelimeye çift tıklayın: anlamı ve kelime kartı", "Doppelklick auf ein Wort: Bedeutung und Wortkarte"],
+["Double-tap a word: its meaning and word card", "Kelimeye çift dokunun: anlamı ve kelime kartı", "Doppeltippen auf ein Wort: Bedeutung und Wortkarte"],
+["OK", "Tamam", "OK"],
+["Word window", "Kelime penceresi", "Wortfenster"],
+["double-click", "çift tıklama", "Doppelklick"],
+["the meaning of a word and Add to Word Cards", "kelimenin anlamı ve Kelime Kartlarına Ekle", "die Bedeutung eines Worts und Zu Wortkarten hinzufügen"],
+["A double-click (a double tap on a phone) on a word shows its meaning, its sentence and Add to Word Cards; ⋯ More > Word Cards > Look Up Words switches this off.", "Bir kelimeye çift tıklamak (telefonda çift dokunmak) anlamını, cümlesini ve Kelime Kartlarına Ekle düğmesini gösterir; ⋯ Diğer > Kelime Kartları > Kelimeye Bak bunu kapatır.", "Ein Doppelklick (auf dem Telefon Doppeltippen) auf ein Wort zeigt seine Bedeutung, seinen Satz und Zu Wortkarten hinzufügen; ⋯ Mehr > Wortkarten > Wörter nachschlagen schaltet das aus."]
 ]

@@ -28,26 +28,35 @@ try:
     run = lambda *a, env=None: subprocess.run([sys.executable, os.path.join(K, "make_reader.py")] + list(a), env=env or base,
                                               capture_output=True, text=True, timeout=300)
     src = os.path.join(T, "a.txt")
-    open(src, "w").write("Heute lernen wir eine schwierige Sprache. Geduld braucht jeder Mensch.\n\nWir spielen gemeinsam im Garten.\n")
+    open(src, "w").write("Heute lernen wir eine schwierige Sprache. Ausdauer brauchen wirklich unbedingt Menschen.\n\n"
+                         "Wir spielen gemeinsam im Garten hinter dem Krankenhaus.\n")
     MOCK = ["--langs", "tr,en", "--engine", "mock", "--fallback", "none"]
     run(src, "--hedef", os.path.join(T, "w"), "--word-meanings", *MOCK)
     p = html_in(os.path.join(T, "w"))
     w = words(p) or {}
     it = w.get("items", {})
     ok(w.get("lang") == "tr" and set(it) == {"a0-0:0", "a0-0:1"}, "a list per paragraph, meanings in the first target language: %r" % w)
-    ok({"w": "schwierige", "m": "[tr] schwierige"} in it["a0-0:0"] and {"w": "Geduld", "l": "geduld", "m": "[tr] geduld"} in it["a0-0:0"]
-       and all(len(x["w"]) >= 6 for x in it["a0-0:0"]),
-       "word, dictionary form, meaning: %r" % it["a0-0:0"])
+    allw = [x for v in it.values() for x in v]
+    ok({"w": "schwierige", "m": "schwierige"} in it["a0-0:0"] and {"w": "Ausdauer", "l": "ausdauer", "m": "ausdauer"} in it["a0-0:0"],
+       "word, dictionary form, meaning without the engine's [tr] tag: %r" % it["a0-0:0"])
+    ok(not any(x["w"] in ("wirklich", "unbedingt") for x in allw), "at most 2 words per sentence: %r" % it["a0-0:0"])
+    ok(len(allw) <= 3, "about 10 per 1000 words (at least 3): %d" % len(allw))
+    # a technical text: terms explained in the text's own language, one per sentence
+    tsrc = os.path.join(T, "q.txt")
+    open(tsrc, "w").write("Quantenverschraenkung verbindet Teilchen miteinander. Die Wellenfunktion beschreibt Zustaende.\n")
+    run(tsrc, "--hedef", os.path.join(T, "q"), "--word-meanings", *MOCK)
+    tq = [x for v in ((words(html_in(os.path.join(T, "q"))) or {}).get("items") or {}).values() for x in v]
+    ok(tq and all(x.get("k") == "term" and x["m"].startswith("(Erklärung) ") for x in tq) and len(tq) <= 3, "technical: terms explained: %r" % tq)
     r = run(src, "--hedef", os.path.join(T, "bad"), "--word-meanings", "--events", *MOCK, env=dict(base, OKUMA_MOCK_WORDS="badjson"))
     pb = html_in(os.path.join(T, "bad"))
     ok(pb and words(pb) is None and "words_failed" in r.stdout, "malformed answer: no meanings, a warning")
     run(p, "--hedef", os.path.join(T, "r"), *MOCK)
     ok(words(html_in(os.path.join(T, "r"))) == w, "a rebuild keeps them")
     ef = os.path.join(T, "e.json")
-    json.dump([{"k": "a0-0:1", "old": ["Wir spielen gemeinsam im Garten."], "new": [{"t": "Wir arbeiten zusammen draussen.", "from": [0], "changed": True}]}], open(ef, "w"))
+    json.dump([{"k": "a0-0:1", "old": ["Wir spielen gemeinsam im Garten hinter dem Krankenhaus."], "new": [{"t": "Wir arbeiten zusammen draussen beim Spielplatz.", "from": [0], "changed": True}]}], open(ef, "w"))
     run(p, "--hedef", os.path.join(T, "e"), "--edits", ef, "--word-meanings", *MOCK)
     it2 = (words(html_in(os.path.join(T, "e"))) or {}).get("items", {})
-    ok(it2.get("a0-0:0") == it["a0-0:0"] and [x["w"] for x in it2.get("a0-0:1", [])] == ["arbeiten", "zusammen", "draussen"],
+    ok(it2.get("a0-0:0") == it["a0-0:0"] and [x["w"] for x in it2.get("a0-0:1", [])] == ["arbeiten", "zusammen"],
        "the edited paragraph gets new words, the other keeps its own: %r" % it2)
 finally:
     shutil.rmtree(T, ignore_errors=True)

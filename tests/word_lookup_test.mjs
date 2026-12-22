@@ -12,7 +12,7 @@ const K = resolve(process.argv[2]), SHOTS = process.argv[3]
 const T = mkdtempSync(join(tmpdir(), 'lookup-page-'))
 const PY = process.env.OKUMA_PYTHON || join(process.env.HOME, 'Agent-Works/00_Ortak/python3')
 const env = { ...process.env, OKUMA_CACHE: 'off', OKUMA_SESSIZ: '1', OKUMA_UI_LANG: 'en' }
-writeFileSync(join(T, 'a.txt'), 'Heute lernen wir eine neue Sprache. Das braucht vor allem Geduld.\n\nWir spielen im Garten.\n')
+writeFileSync(join(T, 'a.txt'), 'Heute lernen wir eine schwierige Sprache. Das braucht vor allem Geduld.\n\nWir spielen gemeinsam im Garten.\n')
 spawnSync(PY, [join(K, 'make_reader.py'), join(T, 'a.txt'), '--hedef', join(T, 'o'), '--langs', 'tr', '--engine', 'mock', '--fallback', 'none', '--level', 'B1', '--word-meanings'], { env, encoding: 'utf8', timeout: 300000 })
 const FILE = join(T, 'o', readdirSync(join(T, 'o')).find((f) => f.endsWith('.html')))
 const EDGE = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', PORT = 9600 + Math.floor(Math.random() * 90)
@@ -32,6 +32,11 @@ const out = {}
 out.level = await js(`byId('howlist').textContent.includes('Translated at level B1.') && !document.querySelector('main').innerText.includes('B1 ')`)
 out.trB1 = await js(`document.querySelector('main .v[data-v="tr"] p[data-p="0"]').textContent.startsWith('[tr:B1]')`)
 out.defaultOn = await js(`LOOKUP===true&&byId('lookup').getAttribute('aria-checked')==='true'`)   // on by default
+// the one-time note at the bottom: shown on the first page with meanings, closed once and remembered
+await shot('word-meanings-note')
+out.tip = await js(`(()=>{const b=byId('wtip'),r=[!b.hidden,b.textContent.includes('Double-click a word')];byId('wtipx').click();return r.concat([b.hidden,store.get('wordsTip')])})()`)
+out.help = await js(`byId('howlist').textContent.includes('A double-click')&&byId('keylist').textContent.includes('Word window')`)
+await js(`setTts(true);1`)
 await js(`if(!document.body.classList.contains('nonav'))toggleNav();1`); await sleep(400)   // the panel would cover the text
 // a real pointer click on the word "Geduld": its position from a text range
 const pos = await js(`(()=>{const p=document.querySelector('main .v[data-v="de"] p[data-p="0"]');const w=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const i=n.textContent.indexOf('Geduld');if(i>=0){const r=document.createRange();r.setStart(n,i+2);r.setEnd(n,i+3);const b=r.getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2];}}return null})()`)
@@ -39,10 +44,25 @@ const pos = await js(`(()=>{const p=document.querySelector('main .v[data-v="de"]
 for (const t of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type: t, x: pos[0], y: pos[1], button: 'left', clickCount: 1 })
 await sleep(400)
 out.singleClosed = await js(`byId('wpop').hidden`)
+out.singleReads = await js(`!!speakingEl`)                 // the single click read aloud after the double-click interval
+await js(`stopSpeak();ttsHi(null);1`); await sleep(200)
 for (const n of [1, 2]) for (const t of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type: t, x: pos[0], y: pos[1], button: 'left', clickCount: n })
 await sleep(400)
-out.pop = await js(`[byId('wpop').hidden,byId('wpopW').textContent,byId('wpopS').textContent,byId('wpopT').textContent,false,byId('wpopM').textContent]`)
+out.pop = await js(`[byId('wpop').hidden,byId('wpopW').textContent,byId('wpopM').textContent,byId('wpopT').textContent,document.activeElement===byId('wpop')]`)
+out.dblNoRead = await js(`!speakingEl`)                   // the double-click did not start reading
+out.meaning = await js(`(()=>{const p=document.querySelector('main .v[data-v="de"] p[data-p="0"]');return meaningOf('schwierige',p)?.m})()`)
+// the window for a marked word (with its meaning), for the screenshot
+await js(`(()=>{byId('wpop').hidden=true;const w=document.querySelector('main .v[data-v="de"] .wm');const b=w.getBoundingClientRect();openLookup(b.left+b.width/2,b.top+b.height/2,w);return 1})()`)
+await sleep(300); await shot('word-window-with-meaning'); await js(`closeWord();1`)
 await shot('word-lookup-window')
+// closing: Esc (focus back to the sentence), a click outside; × is there for touch
+out.close = await js(`(async()=>{const r=[];document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));r.push(byId('wpop').hidden,!!document.activeElement?.closest('main [data-p]'));
+  byId('wpop').hidden=false;document.querySelector('header').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));r.push(byId('wpop').hidden,!!byId('wclose'));return r})()`)
+// the marked words: bolder and further from the background than the text; contrast stays >= 7:1
+out.mark = await js(`(()=>{const w=document.querySelector('main .wm');if(!w)return null;const c=s=>{const v=s.match(/[\\d.]+/g).slice(0,3).map(Number);return s.startsWith('color(')?v.map(x=>x*255):v},L=([r,g,b])=>{const f=v=>{v/=255;return v<=0.03928?v/12.92:((v+0.055)/1.055)**2.4};return 0.2126*f(r)+0.7152*f(g)+0.0722*f(b)};
+  const cs=getComputedStyle(w),bgEl=w.closest('[data-p]');let bg=getComputedStyle(bgEl).backgroundColor;if(/rgba\\(0, 0, 0, 0\\)|transparent/.test(bg))bg=getComputedStyle(document.body).backgroundColor;
+  const a=L(c(cs.color)),b=L(c(bg)),ct=(Math.max(a,b)+0.05)/(Math.min(a,b)+0.05),pc=getComputedStyle(bgEl).color;const a2=L(c(pc)),ct2=(Math.max(a2,b)+0.05)/(Math.min(a2,b)+0.05);
+  return [document.querySelectorAll('main .wm').length,cs.fontWeight,Math.round(ct*10)/10,Math.round(ct2*10)/10,w.textContent]})()`)
 // a double tap (touch) opens it too
 await js(`byId('wpop').hidden=true;1`)
 for (let k = 0; k < 2; k++) {
@@ -62,7 +82,10 @@ const r = spawnSync(PY, [join(K, 'word_cards.py'), req], { encoding: 'utf8', env
 out.cards = JSON.parse(r.stdout || '{}').added
 const checks = {
   level: out.level === true, trB1: out.trB1 === true,
-  pop: Array.isArray(out.pop) && out.pop[0] === false && out.pop[1] === 'Geduld' && out.pop[2].includes('Geduld') && out.pop[3].startsWith('In the translation: [tr:B1]') && out.pop[5] === 'geduld — [tr] geduld',
+  pop: JSON.stringify(out.pop) === JSON.stringify([false, 'Geduld', '', 'Heute lernen wir eine schwierige Sprache. Das braucht vor allem Geduld.', true]) && out.meaning === 'schwierige',
+  close: JSON.stringify(out.close) === '[true,true,true,true]',
+  mark: Array.isArray(out.mark) && out.mark[0] >= 1 && +out.mark[1] >= 600 && out.mark[2] >= 7 && out.mark[2] >= out.mark[3],
+  tip: JSON.stringify(out.tip) === '[true,true,true,"1"]', help: out.help === true, singleReads: out.singleReads === true, dblNoRead: out.dblNoRead === true,
   defaultOn: out.defaultOn === true, singleClosed: out.singleClosed === true, tap: JSON.stringify(out.tap) === '[false,"Geduld"]',
   added: JSON.stringify(out.added) === JSON.stringify([1, 'Geduld', 'de', '1']),
   copy: typeof out.copy === 'string' && out.copy.includes('- Geduld (de) — '),

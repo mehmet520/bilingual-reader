@@ -685,7 +685,9 @@ body.review main .v [data-p]{cursor:pointer}body.editing main .v .s,body.editing
 #wpop p{margin:6px 0;line-height:1.4}#wpop .wph b{font-size:calc(var(--ui-fs) + 3px)}#wpop .lv{display:flex;gap:6px;flex-wrap:wrap}
 #wpop button{min-height:var(--ctl-h);padding:3px 10px;border:1px solid var(--outline);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit;cursor:pointer}#wpop button:disabled{color:var(--muted)}
 @media (pointer:coarse){#wpop{left:8px!important;right:8px;bottom:84px;top:auto!important;max-width:none}}
-#wpop #wpopM{font-weight:600}main{touch-action:manipulation}#cardlist .xs{border:0;background:none;color:var(--muted);cursor:pointer;font:inherit}
+#wpop .wph{margin:0 22px 4px 0;font-size:calc(var(--ui-fs) + 2px)}#wpop #wpopT{font-size:var(--ui-fs-s);color:var(--muted);margin:4px 0 8px}#wpop .wx{position:absolute;top:4px;right:4px;min-height:28px;min-width:28px;padding:0;border:0;background:none;font-size:18px;color:var(--muted)}main .wm{font-weight:600;color:light-dark(color-mix(in srgb,var(--fg) 75%,#000),color-mix(in srgb,var(--fg) 75%,#fff))}body.marks main .wm{text-decoration:underline dotted 1px;text-underline-offset:3px}main{touch-action:manipulation}#cardlist .xs{border:0;background:none;color:var(--muted);cursor:pointer;font:inherit}
+#wtip{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:55;display:flex;gap:10px;align-items:center;padding:6px 8px 6px 12px;border:1px solid var(--outline);border-radius:10px;background:var(--side);color:var(--fg);font-size:var(--ui-fs);box-shadow:0 2px 10px rgba(0,0,0,.2)}#wtip[hidden]{display:none}
+#wtip button{min-height:var(--ctl-h);padding:3px 12px;border:1px solid var(--outline);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit;cursor:pointer}
 #player #pFlag{margin-left:10px}   /* its own hit area: not within reach of ▶ (21 px around the centre, touch) */
 main .esel{outline:2px solid var(--accent);outline-offset:1px;border-radius:3px}main .esel::before{content:"☑\\FE0E ";font-style:normal}
 #edbox #edlist{display:none;max-height:40vh;overflow:auto;margin:4px 0 0;padding-left:20px;font-size:var(--ui-fs-s)}#edbox.multi #edlist{display:block}
@@ -1925,12 +1927,18 @@ function setTts(on){ttsOn=on;store.set('tts',on?'1':'0');document.body.classList
  if(on)needS();ui();}
 // Turning Read aloud off clears the reading position: the next ▶ starts from the reading line
 byId('tts').addEventListener('click',()=>{if(ttsOn)store.set(FK('ttsPos'),'');setTts(!ttsOn);});
+// With Look Up Words on, a click waits for the double-click interval (macOS: about 250 ms; a double tap: 350 ms): a second
+// click opens only the word window and reading does not start (openLookup clears the waiting click)
+let clickT=0;
 document.addEventListener('click',e=>{if(e.target.closest('nav a'))manualScroll(e);if(e.target.closest('a,button,header,nav,.tabs,.readrow,#player'))return;
+ if(e.detail>1){clearTimeout(clickT);return;}
  const sel='main .s,main .ilc,main .v [data-p]';let el=e.target.closest(sel);if(!el)return;
  if((!ttsOn&&!e.altKey)||String(getSelection()).trim())return;
- if(!ttsOn){setTts(true);el=document.elementFromPoint(e.clientX,e.clientY)?.closest(sel)||el;}
- // Click on the sentence being read: pauses, another click resumes from where it stopped
- if(el===speakingEl&&!e.altKey){toggleSpeak();return;}startAt(e.altKey?toMain(el):el,e.altKey,!e.altKey);});
+ const alt=e.altKey,x=e.clientX,y=e.clientY;
+ const go=()=>{if(!ttsOn){setTts(true);el=document.elementFromPoint(x,y)?.closest(sel)||el;}
+  // Click on the sentence being read: pauses, another click resumes from where it stopped
+  if(el===speakingEl&&!alt){toggleSpeak();return;}startAt(alt?toMain(el):el,alt,!alt);};
+ clearTimeout(clickT);if(LOOKUP&&!alt)clickT=setTimeout(go,COARSE?350:250);else go();});
 // Wrong translation flag (⚑): F or the button in the menu flags the paragraph of the selected text or on the reading line;
 // "Copy flagged" copies every flagged paragraph with all its languages, to paste into an AI and fix. The first line names the skill,
 // "(source)" names the original language: whichever agent the list is pasted into understands what to do.
@@ -2138,21 +2146,24 @@ function meaningOf(w,host){if(!WORDS||!WORDS.items)return null;const v=host.clos
 function openLookup(x,y,target){if(!LOOKUP||REVIEW||EDITING)return false;if(target.closest('a,button,input,select,textarea,header,nav,.tabs,.readrow,#player,#wpop'))return false;
  const host=target.closest('main .v [data-p],main .ilc');if(!host)return false;needS();const w=wordAt(x,y);if(!w)return false;
  const unit=w.node.parentElement.closest('.s[data-s]')||host,gl=w.node.parentElement.closest('.gt')?.querySelector('.gl')||(w.node.nextSibling?.classList?.contains('gl')?w.node.nextSibling:null);
- const mean=meaningOf(w.w,host);
- WPICK={w:w.w,lang:(w.lang||'').slice(0,2),s:cleanText(unit).trim(),t:pairOf(unit)};if(mean){WPICK.l=mean.l||mean.w;WPICK.m=mean.m;}
- byId('wpopW').textContent=WPICK.w;byId('wpopL').textContent=WPICK.lang.toUpperCase();byId('wpopS').textContent=WPICK.s;
- const M=byId('wpopM');M.hidden=!mean;M.textContent=mean?(mean.l&&mean.l!==mean.w?mean.l+' — ':'')+mean.m:'';
- byId('wpopT').textContent=WPICK.t?T('In the translation: {t}',{t:WPICK.t}):'';const g=byId('wpopG');g.hidden=!gl;g.textContent=gl?gl.textContent.replace(/^[(]|[)]$/g,''):'';
+ clearTimeout(clickT);const mean=meaningOf(w.w,host);
+ // the word, its meaning (or the page's term gloss), the sentence's translation; an engine's tags ([tr], [tr:B1]) never show
+ const clean=t=>(t||'').replace(/\\[[a-z]{2,3}(?::[A-Za-z0-9]+)?\\]\\s*/g,'').trim(),m=clean(mean?mean.m:gl?gl.textContent.replace(/^[(]|[)]$/g,''):'');
+ WPICK={w:w.w,lang:(w.lang||'').slice(0,2),s:cleanText(unit).trim(),t:clean(pairOf(unit))};if(mean){WPICK.l=mean.l||mean.w;}if(m)WPICK.m=m;WUNIT=unit;
+ byId('wpopW').textContent=WPICK.w;byId('wpopM').textContent=m?' — '+m:'';byId('wpopT').textContent=WPICK.t;byId('wpopT').hidden=!WPICK.t;
  const pop=byId('wpop');pop.hidden=false;if(!COARSE){const pw=pop.offsetWidth,ph=pop.offsetHeight;
   pop.style.left=Math.max(8,Math.min(innerWidth-pw-8,x-pw/2))+'px';pop.style.top=(y+ph+24<innerHeight?y+18:Math.max(8,y-ph-18))+'px';}
- byId('wadd').disabled=CARDS.some(c=>c.w.toLowerCase()===WPICK.w.toLowerCase()&&c.lang===WPICK.lang);byId('wadd').focus({preventScroll:true});return true;}
+ byId('wadd').disabled=CARDS.some(c=>c.w.toLowerCase()===WPICK.w.toLowerCase()&&c.lang===WPICK.lang);pop.focus({preventScroll:true});return true;}
+// closes with Esc, a click or tap outside it, or × (Space stays play / pause); the focus goes back to the word's sentence
+let WUNIT=null;function closeWord(){const pop=byId('wpop');if(pop.hidden)return;pop.hidden=true;if(WUNIT&&WUNIT.isConnected){if(!WUNIT.hasAttribute('tabindex'))WUNIT.tabIndex=-1;WUNIT.focus({preventScroll:true});}}
+document.addEventListener('pointerdown',e=>{if(!byId('wpop').hidden&&!e.target.closest('#wpop'))closeWord();},true);
 document.addEventListener('dblclick',e=>{if(openLookup(e.clientX,e.clientY,e.target)){getSelection()?.removeAllRanges();}});
 {let last=null;document.addEventListener('pointerup',e=>{if(e.pointerType!=='touch')return;const now=Date.now();
  if(last&&now-last.t<350&&Math.hypot(e.clientX-last.x,e.clientY-last.y)<30){last=null;if(openLookup(e.clientX,e.clientY,e.target))e.preventDefault();return;}
  last={t:now,x:e.clientX,y:e.clientY};});}
-byId('wadd').addEventListener('click',()=>{if(!WPICK)return;CARDS.push(WPICK);saveCards();byId('wpop').hidden=true;note(T('Added to the word list: {w}',{w:WPICK.w}));});
-byId('wclose').addEventListener('click',()=>{byId('wpop').hidden=true;});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!byId('wpop').hidden){byId('wpop').hidden=true;e.stopPropagation();}},true);
+byId('wadd').addEventListener('click',()=>{if(!WPICK)return;CARDS.push(WPICK);saveCards();closeWord();note(T('Added to the word list: {w}',{w:WPICK.w}));});
+byId('wclose').addEventListener('click',closeWord);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!byId('wpop').hidden){closeWord();e.stopPropagation();}},true);
 byId('cardapp').addEventListener('click',()=>{if(!CARDS.length)return;
  location.href='bilingual-reader://cards?file='+encodeURIComponent(decodeURIComponent(location.pathname))+'&words='+encodeURIComponent(JSON.stringify(CARDS));});
 byId('cardcopy').addEventListener('click',()=>{const t=['Word cards — '+document.title+' (write a card for each word in the word-list format of the dil-koclugu skill, kelime-listesi-bicimi.md)','']
@@ -2160,6 +2171,17 @@ byId('cardcopy').addEventListener('click',()=>{const t=['Word cards — '+docume
  navigator.clipboard?.writeText(t).then(done,()=>{})??0;});
 byId('cardclear').addEventListener('click',()=>{if(!confirm(T('Remove all {n} words from the list?',{n:CARDS.length})))return;CARDS.length=0;saveCards();});
 showCards();
+// Words with a meaning: one tone further from the background than the text (darker on light, lighter on dark themes: the
+// contrast only grows) and slightly bolder, so the mark never rests on colour alone; Differentiate without color adds a dotted line
+function markWords(){if(!WORDS||!WORDS.items)return;for(const [k,l] of Object.entries(WORDS.items)){const p=srcEl(k);if(!p)continue;
+ for(const e of l){const tw=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let n;
+  while(n=tw.nextNode()){if(n.parentElement.closest('.wm,.gl'))continue;const i=n.textContent.indexOf(e.w),L=/[\\p{L}\\p{M}]/u;
+   if(i<0||L.test(n.textContent[i-1]||'')||L.test(n.textContent[i+e.w.length]||''))continue;
+   const r=document.createRange();r.setStart(n,i);r.setEnd(n,i+e.w.length);const sp=document.createElement('span');sp.className='wm';r.surroundContents(sp);break;}}}}
+markWords();
+// The first page with word meanings in this browser: a note at the bottom says how to open them, once (closed: remembered)
+if(WORDS&&WORDS.items&&store.get('wordsTip')!=='1'){const b=byId('wtip');b.querySelector('span').textContent=T(COARSE?'Double-tap a word: its meaning and word card':'Double-click a word: its meaning and word card');
+ b.hidden=false;byId('wtipx').addEventListener('click',()=>{b.hidden=true;store.set('wordsTip','1');});}
 // View: Seamless all texts on one page; Single page one text at a time (article; elements without text
 // hidden). Changing text: ← → buttons and keys, contents, N / P; read aloud moves on to the next text when one ends (spFollow).
 // Only in a file with several texts. The mode and the text being read are per file. Hidden on screen only (@media screen);
@@ -2354,7 +2376,7 @@ function macKeys(){document.querySelectorAll('[title]').forEach(e=>{const v=e.ge
 macKeys();RELANG.push(macKeys);
 // H-32, H-36: the interface is marked with the interface language; language buttons and options with their own language,
 // Arabic script right to left (dir) as well as by CSS
-{const ui=['header','#tools','nav .phd','#sv-flags','#sv-cards','#sv-keys','#sv-how','#player','#note','.tabs','.tabs2','.readbtn','.pager','#scrim','#edbox','#edsel','#wpop'],mark=()=>document.querySelectorAll(ui.join(',')).forEach(e=>e.setAttribute('lang',UIL));
+{const ui=['header','#tools','nav .phd','#sv-flags','#sv-cards','#sv-keys','#sv-how','#player','#note','.tabs','.tabs2','.readbtn','.pager','#scrim','#edbox','#edsel','#wpop','#wtip'],mark=()=>document.querySelectorAll(ui.join(',')).forEach(e=>e.setAttribute('lang',UIL));
  mark();RELANG.push(mark);
  document.querySelectorAll('.tabs button[data-v],.tabs2 button[data-v],#lang option,#side option').forEach(b=>{const l=b.dataset.v||b.value;if(!l)return;b.lang=l;if(RTL.has(l))b.dir='rtl';});
  document.querySelectorAll('.v[lang],.ilc[lang]').forEach(v=>{if(RTL.has(v.lang))v.dir='rtl';});}
@@ -2470,6 +2492,7 @@ function buildKeys(){const two=LANGS.length>1,many=TEXTS.length>1,kb=s=>'<kbd>'+
   [T('Under Each Paragraph'),kb('A'),T('turns the second language under each paragraph on or off')]]]);
  G.push([T('Reading'),[...(many?[[T('Next / Previous Text'),kb('N')+' '+kb('P'),T('goes to the next or previous text')],[T('Single Page'),kb('←')+' '+kb('→'),T('previous or next text while not reading aloud')]]:[]),
   [T('Search'),kb('/'),T('opens the search bar; Enter and ⇧ Enter go to the next and previous match')],[T('Text size'),kb('+')+' '+kb('−'),T('larger or smaller text')],[T('Speed'),kb('<')+' '+kb('>'),T('slower or faster reading aloud')],
+  ...(WORDS&&WORDS.items?[[T('Word window'),T('double-click'),T('the meaning of a word and Add to Word Cards')]]:[]),
   [T('Contents'),kb('C'),T('shows or hides the list of texts')],[T('Always show toolbar'),kb('H'),T('shows or hides the toolbar')],[T('Flag Translation'),kb('F'),T('marks the paragraph at the reading line as badly translated')],
   [T('Keyboard Shortcuts'),kb('?'),T('opens this list')]]]);
  G.push([T('Read aloud'),[[T('Read aloud'),kb('R'),T('reads from the reading line to the end; with text selected, the selection')],[T('Read from here'),ALTK+T('click'),T('reads from the clicked sentence to the end')],
@@ -2482,7 +2505,8 @@ function buildKeys(){const two=LANGS.length>1,many=TEXTS.length>1,kb=s=>'<kbd>'+
   T('Drag a color number in Edit Colors to change the order; a switched-off color keeps its place and is skipped.'),
   T('The palette chosen, flags, read marks, the reading position and the languages belong to this file; the palettes themselves, theme, text size and read-aloud settings to every reading file in this browser.'),
   T("Settings and reading data are kept only in this browser; with an online voice the text read goes to that voice's service."),
-  ...(mainLine()?[mainLine().replace(/&/g,'&amp;').replace(/</g,'&lt;')]:[]),...(levelLine()?[levelLine()]:[])];
+  ...(mainLine()?[mainLine().replace(/&/g,'&amp;').replace(/</g,'&lt;')]:[]),...(levelLine()?[levelLine()]:[]),
+  ...(WORDS&&WORDS.items?[T('A double-click (a double tap on a phone) on a word shows its meaning, its sentence and Add to Word Cards; ⋯ More > Word Cards > Look Up Words switches this off.')]:[])];
  byId('howlist').innerHTML='<ul>'+H.map(x=>'<li>'+x+'</li>').join('')+'</ul>';}
 buildKeys();RELANG.push(buildKeys);
 // texts the page makes itself, again in the new display language
@@ -2885,7 +2909,8 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
             '<div class="lv edone"><button id="edok" type="button">Save</button>'
             '<button id="edsplit" type="button">Split at Cursor</button><button id="edmerge" type="button">Merge with Next</button><button id="eddel" type="button">Delete Sentence</button>'
             '<button id="edcancel" type="button">Cancel</button></div></dialog>'
-            '<div id="wpop" role="dialog" aria-labelledby="wpopW" hidden><div class="wph"><b id="wpopW"></b> <span id="wpopL" class="muted"></span></div>'
-            '<p id="wpopM" hidden></p><p id="wpopG" hidden></p><p id="wpopS"></p><p id="wpopT" class="muted"></p><div class="lv"><button id="wadd" type="button">Add to Word Cards</button><button id="wclose" type="button">Close</button></div></div>'
+            '<div id="wtip" role="status" hidden><span></span> <button id="wtipx" type="button">OK</button></div>'
+            '<div id="wpop" role="dialog" aria-labelledby="wpopW" tabindex="-1" hidden><button id="wclose" class="wx" type="button" aria-label="Close">×</button>'
+            '<p class="wph"><b id="wpopW"></b><span id="wpopM"></span></p><p id="wpopT"></p><div class="lv"><button id="wadd" type="button">Add to Word Cards</button></div></div>'
             '<div id="edsel" hidden role="status"><span id="edseln"></span><button id="edselgo" type="button">Edit Selected…</button><button id="edselx" type="button">Clear Selection</button></div>')
     return head + bar + tools + body + player + audio + art + '<script>' + JS + '</script></body></html>'

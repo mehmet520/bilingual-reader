@@ -1041,7 +1041,7 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
                 stale = [k for k in gone if k in (wprev.get("items") or {})] if wprev else None
                 if stale is None or stale:
                     new_items, wrep = WM.meanings(tmp, lang, wl, (translation or {}).get("engines") or ENGINES or [], stale, emit,
-                                                  (translation or {}).get("claude_host"))
+                                                  (translation or {}).get("claude_host"), (translation or {}).get("level"))
                     log("words", json.dumps(wrep))
                     keep.update(new_items)
             if keep:
