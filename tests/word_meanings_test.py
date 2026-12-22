@@ -46,7 +46,38 @@ try:
     open(tsrc, "w").write("Quantenverschraenkung verbindet Teilchen miteinander. Die Wellenfunktion beschreibt Zustaende.\n")
     run(tsrc, "--hedef", os.path.join(T, "q"), "--word-meanings", *MOCK)
     tq = [x for v in ((words(html_in(os.path.join(T, "q"))) or {}).get("items") or {}).values() for x in v]
-    ok(tq and all(x.get("k") == "term" and x["m"].startswith("(Erklärung) ") for x in tq) and len(tq) <= 3, "technical: terms explained: %r" % tq)
+    ok(tq and all(x.get("k") == "term" and x["m"].startswith("(Erklärung) ") and x.get("t") and not x["t"].startswith("[")
+                  for x in tq) and len(tq) <= 3, "technical: terms explained, with an equivalent in the target language: %r" % tq)
+    # the word level: chosen independently of the translation level, a higher level gives rarer words; the page records it
+    hsrc = os.path.join(T, "h.txt")
+    open(hsrc, "w").write("Die Bundesregierung beschloss gestern weitreichende Massnahmen gegen Energieverschwendung.\n")
+    got = {}
+    for lv in ("A2", "C2"):
+        run(hsrc, "--hedef", os.path.join(T, lv), "--word-meanings", "--word-level", lv, *MOCK)
+        wl = words(html_in(os.path.join(T, lv))) or {}
+        got[lv] = (wl.get("level"), [x["w"] for v in (wl.get("items") or {}).values() for x in v])
+    ok(got["A2"] == ("A2", ["Bundesregierung", "beschloss"]) and got["C2"] == ("C2", ["Bundesregierung", "weitreichende"]),
+       "word level A2 and C2: %r" % got)
+    # Text type: the user's choice overrides the engine (a technical text read as general, a general one as technical)
+    run(tsrc, "--hedef", os.path.join(T, "qg"), "--word-meanings", "--text-type", "general", *MOCK)
+    wg = words(html_in(os.path.join(T, "qg"))) or {}
+    run(hsrc, "--hedef", os.path.join(T, "ht"), "--word-meanings", "--text-type", "technical", *MOCK)
+    wt = words(html_in(os.path.join(T, "ht"))) or {}
+    ok(wg.get("technical") is False and not any(x.get("k") for v in wg["items"].values() for x in v)
+       and wt.get("technical") is True and all(x.get("k") == "term" for v in wt["items"].values() for x in v), "text type general / technical: %r %r" % (wg, wt))
+    # Meanings In: another language than the first translation language; a rebuild asking for a third one gets all lists new
+    run(src, "--hedef", os.path.join(T, "en"), "--word-meanings", "--word-lang", "en", *MOCK)
+    pe = html_in(os.path.join(T, "en"))
+    ok((words(pe) or {}).get("lang") == "en", "meanings in English while Turkish is the first translation language")
+    r2 = run(pe, "--hedef", os.path.join(T, "en2"), "--word-meanings", "--word-lang", "de", "--events", *MOCK)
+    ok((words(html_in(os.path.join(T, "en2"))) or {}).get("lang") == "de" and '"words_report"' in r2.stdout, "a rebuild in another meanings language asks again")
+    from importlib import util
+    spec = util.spec_from_file_location("wm", os.path.join(K, "word_meanings.py")); sys.path.insert(0, K)
+    wm = util.module_from_spec(spec); spec.loader.exec_module(wm)
+    pr = wm.prompt("de", "tr", [], "B2")
+    ok("CEFR level B2 or higher" in pr and "A1–B1" in pr and "Goethe-Institut" in pr and "Smartphone" in pr, "the prompt names the word level and its reference")
+    tp = wm.technical_prompt("de", "x")
+    ok("for children" in tp and "When in doubt, answer false" in tp, "a children's or general-knowledge text is not technical")
     r = run(src, "--hedef", os.path.join(T, "bad"), "--word-meanings", "--events", *MOCK, env=dict(base, OKUMA_MOCK_WORDS="badjson"))
     pb = html_in(os.path.join(T, "bad"))
     ok(pb and words(pb) is None and "words_failed" in r.stdout, "malformed answer: no meanings, a warning")

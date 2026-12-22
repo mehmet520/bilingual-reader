@@ -717,6 +717,16 @@
 "Already in the list: %@" = "Schon in der Liste: %@";
 "No cards written: %@" = "Keine Karten geschrieben: %@";
 "Word meanings (uses AI)" = "Wortbedeutungen (nutzt KI)";
+"Word level" = "Wortniveau";
+"Meanings in" = "Bedeutungen auf";
+"First Translation Language" = "Erste Übersetzungssprache";
+"The language of the meanings and of the technical terms' equivalents." = "Die Sprache der Bedeutungen und der Entsprechungen der Fachbegriffe.";
+"Text type" = "Textart";
+"Auto (AI)" = "Automatisch (KI)";
+"Technical" = "Fachtext";
+"Technical: specialist terms are explained in the text's language, with their equivalent. Auto: the AI engine decides for each file." = "Fachtext: Fachbegriffe werden in der Sprache des Textes erklärt, mit ihrer Entsprechung. Automatisch: die KI-Engine entscheidet für jede Datei.";
+"%@ and above" = "%@ und höher";
+"Words at this CEFR level or above get a meaning, whatever the level of the text and of the translation." = "Wörter ab diesem GER-Niveau bekommen eine Bedeutung, unabhängig vom Niveau des Textes und der Übersetzung.";
 "The AI engine also writes the meaning of the important words of each sentence into the reading file; a double-click on a word shows it, also offline and on a phone." = "Die KI-Engine schreibt auch die Bedeutung der wichtigen Wörter jedes Satzes in die Lesedatei; ein Doppelklick auf ein Wort zeigt sie, auch offline und auf dem Telefon.";
 "Turn On %@" = "%@ einschalten";
 "Open Settings > Translation" = "Einstellungen > Übersetzung öffnen";

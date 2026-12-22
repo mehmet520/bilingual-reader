@@ -403,7 +403,8 @@ final class Model: ObservableObject {
     // the language level (only with an AI engine in the order; the worker leaves Apple out then)
     // word meanings for the page's word window: a new translation, or a page that has them (its changed paragraphs get new ones)
     if store.wordMeanings && !targets.isEmpty && order.contains(where: { $0 != "apple" }) && (page == nil || page?.hasWords == true) {
-      a.append("--word-meanings")
+      a += ["--word-meanings", "--word-level", store.wordLevel, "--text-type", store.textType]
+      if !store.wordLang.isEmpty { a += ["--word-lang", store.wordLang] }   // Meanings In; otherwise the first translation language
     }
     if !level.isEmpty && order.contains(where: { $0 != "apple" }) && (levelMode == "simplify" || !targets.isEmpty) {
       a += ["--level", level, "--level-mode", levelMode]

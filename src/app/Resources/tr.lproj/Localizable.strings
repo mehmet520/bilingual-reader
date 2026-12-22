@@ -717,6 +717,16 @@
 "Already in the list: %@" = "Listede zaten var: %@";
 "No cards written: %@" = "Kart yazılmadı: %@";
 "Word meanings (uses AI)" = "Kelime anlamları (yapay zekâ kullanır)";
+"Word level" = "Kelime seviyesi";
+"Meanings in" = "Anlamların dili";
+"First Translation Language" = "İlk çeviri dili";
+"The language of the meanings and of the technical terms' equivalents." = "Anlamların ve teknik terim karşılıklarının dili.";
+"Text type" = "Metin türü";
+"Auto (AI)" = "Otomatik (YZ)";
+"Technical" = "Teknik";
+"Technical: specialist terms are explained in the text's language, with their equivalent. Auto: the AI engine decides for each file." = "Teknik: uzmanlık terimleri metnin dilinde açıklanır, karşılığıyla birlikte. Otomatik: yapay zekâ motoru her dosya için karar verir.";
+"%@ and above" = "%@ ve üstü";
+"Words at this CEFR level or above get a meaning, whatever the level of the text and of the translation." = "Bu CEFR seviyesindeki ve üstündeki kelimelere anlam yazılır; metnin ve çevirinin seviyesinden bağımsızdır.";
 "The AI engine also writes the meaning of the important words of each sentence into the reading file; a double-click on a word shows it, also offline and on a phone." = "Yapay zekâ motoru her cümlenin önemli kelimelerinin anlamını da okuma dosyasına yazar; kelimeye çift tıklayınca görünür, çevrimdışı ve telefonda da.";
 "Turn On %@" = "%@ Motorunu Aç";
 "Open Settings > Translation" = "Ayarlar > Çeviri'yi Aç";

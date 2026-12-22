@@ -2147,8 +2147,9 @@ function openLookup(x,y,target){if(!LOOKUP||REVIEW||EDITING)return false;if(targ
  const host=target.closest('main .v [data-p],main .ilc');if(!host)return false;needS();const w=wordAt(x,y);if(!w)return false;
  const unit=w.node.parentElement.closest('.s[data-s]')||host,gl=w.node.parentElement.closest('.gt')?.querySelector('.gl')||(w.node.nextSibling?.classList?.contains('gl')?w.node.nextSibling:null);
  clearTimeout(clickT);const mean=meaningOf(w.w,host);
- // the word, its meaning (or the page's term gloss), the sentence's translation; an engine's tags ([tr], [tr:B1]) never show
- const clean=t=>(t||'').replace(/\\[[a-z]{2,3}(?::[A-Za-z0-9]+)?\\]\\s*/g,'').trim(),m=clean(mean?mean.m:gl?gl.textContent.replace(/^[(]|[)]$/g,''):'');
+ // the word, its meaning (a technical term: its equivalent · its explanation; or the page's term gloss), the sentence's
+ // translation; an engine's tags ([tr], [tr:B1]) never show
+ const clean=t=>(t||'').replace(/\\[[a-z]{2,3}(?::[A-Za-z0-9]+)?\\]\\s*/g,'').trim(),m=clean(mean?(mean.t?mean.t+' · '+mean.m:mean.m):gl?gl.textContent.replace(/^[(]|[)]$/g,''):'');
  WPICK={w:w.w,lang:(w.lang||'').slice(0,2),s:cleanText(unit).trim(),t:clean(pairOf(unit))};if(mean){WPICK.l=mean.l||mean.w;}if(m)WPICK.m=m;WUNIT=unit;
  byId('wpopW').textContent=WPICK.w;byId('wpopM').textContent=m?' — '+m:'';byId('wpopT').textContent=WPICK.t;byId('wpopT').hidden=!WPICK.t;
  const pop=byId('wpop');pop.hidden=false;if(!COARSE){const pw=pop.offsetWidth,ph=pop.offsetHeight;

@@ -51,6 +51,11 @@ await sleep(400)
 out.pop = await js(`[byId('wpop').hidden,byId('wpopW').textContent,byId('wpopM').textContent,byId('wpopT').textContent,document.activeElement===byId('wpop')]`)
 out.dblNoRead = await js(`!speakingEl`)                   // the double-click did not start reading
 out.meaning = await js(`(()=>{const p=document.querySelector('main .v[data-v="de"] p[data-p="0"]');return meaningOf('schwierige',p)?.m})()`)
+// a technical term: its equivalent in the target language, then its explanation
+out.term = await js(`(()=>{byId('wpop').hidden=true;const p=document.querySelector('main .v[data-v="de"] p[data-p="1"]'),k=flagKey(p);(WORDS.items[k]=WORDS.items[k]||[]).unshift({w:'Garten',m:'Ort mit Pflanzen',t:'bahçe',k:'term'});
+  const w=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const i=n.textContent.indexOf('Garten');if(i>=0){const r=document.createRange();r.setStart(n,i+2);r.setEnd(n,i+3);const b=r.getBoundingClientRect();openLookup(b.left+b.width/2,b.top+b.height/2,n.parentElement);break;}}
+  return byId('wpopM').textContent})()`)
+await sleep(300); await shot('word-window-term'); await js(`closeWord();1`)
 // the window for a marked word (with its meaning), for the screenshot
 await js(`(()=>{byId('wpop').hidden=true;const w=document.querySelector('main .v[data-v="de"] .wm');const b=w.getBoundingClientRect();openLookup(b.left+b.width/2,b.top+b.height/2,w);return 1})()`)
 await sleep(300); await shot('word-window-with-meaning'); await js(`closeWord();1`)
@@ -83,6 +88,7 @@ out.cards = JSON.parse(r.stdout || '{}').added
 const checks = {
   level: out.level === true, trB1: out.trB1 === true,
   pop: JSON.stringify(out.pop) === JSON.stringify([false, 'Geduld', '', 'Heute lernen wir eine schwierige Sprache. Das braucht vor allem Geduld.', true]) && out.meaning === 'schwierige',
+  term: out.term === ' — bahçe · Ort mit Pflanzen',
   close: JSON.stringify(out.close) === '[true,true,true,true]',
   mark: Array.isArray(out.mark) && out.mark[0] >= 1 && +out.mark[1] >= 600 && out.mark[2] >= 7 && out.mark[2] >= out.mark[3],
   tip: JSON.stringify(out.tip) === '[true,true,true,"1"]', help: out.help === true, singleReads: out.singleReads === true, dblNoRead: out.dblNoRead === true,

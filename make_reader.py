@@ -1036,19 +1036,30 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
             import word_meanings as WM
             with open(os.path.join(tmp, lang + ".md"), encoding="utf-8") as f:
                 keep, gone = WM.still_valid(f.read(), wprev.get("items"))
-            wl = wprev.get("lang") if wprev.get("lang") in targets else targets[0]
+            # the meanings' language: Meanings In (--word-lang), else the page's own, else the first translation language;
+            # a page whose lists are in another language than the one asked gets them all new
+            want = (translation or {}).get("word_lang")
+            if want and wprev and wprev.get("lang") != want and (translation or {}).get("word_meanings"):
+                wprev, keep = {}, {}
+            wl = want or (wprev.get("lang") if wprev.get("lang") in targets else targets[0])
             if (translation or {}).get("word_meanings") and (gone if wprev else True):
                 stale = [k for k in gone if k in (wprev.get("items") or {})] if wprev else None
                 if stale is None or stale:
                     new_items, wrep = WM.meanings(tmp, lang, wl, (translation or {}).get("engines") or ENGINES or [], stale, emit,
-                                                  (translation or {}).get("claude_host"), (translation or {}).get("level"))
+                                                  (translation or {}).get("claude_host"), (translation or {}).get("word_level"),
+                                                  (translation or {}).get("text_type") or "auto")
                     log("words", json.dumps(wrep))
+                    emit({"event": "words_report"} | wrep)       # for a measurement (the window ignores it)
                     keep.update(new_items)
                     if stale is None:
                         translation["words_technical"] = wrep.get("technical", False)
+                        translation["words_level"] = wrep.get("level")
             if keep:
                 translation["words_info"] = {"lang": wl, "items": keep,
                                              "technical": translation.get("words_technical", wprev.get("technical", False))}
+                lv = translation.get("words_level") or wprev.get("level")
+                if lv:
+                    translation["words_info"]["level"] = lv            # the word level the lists were chosen at
         # build_reader.py writes only the HTML with --out-dir; the sources (meta.json, <lang>.md) are copied beside it here.
         # Term equivalents only on request and when German is present (--terms).
         cmd = [PY, os.path.join(READER, "build_reader.py"), tmp, "--out-dir", od, "--name", name]
@@ -1528,6 +1539,12 @@ def main(argv):
             cv["level_mode"] = value; i += 2; continue
         elif a == "--word-meanings":                        # the meanings of the important words, for the page's word window
             cv["word_meanings"] = True
+        elif a == "--word-lang" and value is not None:      # the meanings' language (Meanings In); "" the first translation language
+            cv["word_lang"] = value if re.fullmatch(r"[a-z]{2,3}", value) else None; i += 2; continue
+        elif a == "--text-type" and value in ("auto", "technical", "general"):   # Text Type: the engine decides, or the user
+            cv["text_type"] = value; i += 2; continue
+        elif a == "--word-level" and value is not None:     # the word meanings' CEFR level: words at it or above (default B1)
+            cv["word_level"] = value if value in ("A2", "B1", "B2", "C1", "C2") else None; i += 2; continue
         elif a == "--check-with" and value is not None:     # a second engine checks the translations (translation_check.py)
             cv["check_with"] = value; i += 2; continue
         elif a == "--check-keys" and value is not None:     # only these paragraphs (a reading file's flags)

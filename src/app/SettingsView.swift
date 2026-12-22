@@ -275,6 +275,21 @@ struct TranslationTab: View {
                Binding(get: { s.cleanWeb }, set: { s.cleanWeb = $0; s.save() }))
         toggle(L("Word meanings (uses AI)"), L("The AI engine also writes the meaning of the important words of each sentence into the reading file; a double-click on a word shows it, also offline and on a phone."),
                Binding(get: { s.wordMeanings }, set: { s.wordMeanings = $0; s.save() }))
+        if s.wordMeanings {
+          Picker(L("Word level"), selection: Binding(get: { s.wordLevel }, set: { s.wordLevel = $0; s.save() })) {
+            ForEach(wordLevelCodes, id: \.self) { Text(LF("%@ and above", $0)).tag($0) }
+          }
+          .help(L("Words at this CEFR level or above get a meaning, whatever the level of the text and of the translation."))
+          Picker(L("Meanings in"), selection: Binding(get: { s.wordLang }, set: { s.wordLang = $0; s.save() })) {
+            Text(L("First Translation Language")).tag("")
+            ForEach(s.languages, id: \.self) { Text(langName($0)).tag($0) }
+          }
+          .help(L("The language of the meanings and of the technical terms' equivalents."))
+          Picker(L("Text type"), selection: Binding(get: { s.textType }, set: { s.textType = $0; s.save() })) {
+            Text(L("Auto (AI)")).tag("auto"); Text(L("Technical")).tag("technical"); Text(L("General")).tag("general")
+          }
+          .help(L("Technical: specialist terms are explained in the text's language, with their equivalent. Auto: the AI engine decides for each file."))
+        }
         toggle(L("Check translations with a second engine (uses AI)"), L("A second engine compares each sentence with its translation; the first engine retranslates what it reports."),
                Binding(get: { s.checkWhileMaking }, set: { s.checkWhileMaking = $0; s.save() }))
         if s.checkWhileMaking {

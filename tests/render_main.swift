@@ -56,6 +56,7 @@ for dark in [false, true] { shot(MainView(m: m, w: w), "3-result", dark: dark) }
 for dark in [false, true] { shot(SettingsView(), "4-settings", dark: dark, size: NSSize(width: 680, height: 560)) }
 UserDefaults.standard.set("translation", forKey: "settingsTab")
 Store.shared.apiPreset = "groq"; es.api = ("ok", "OK")
+Store.shared.wordMeanings = true; Store.shared.wordLevel = "B1"   // Word meanings on: its Word level picker shows
 for dark in [false, true] { shot(SettingsView(), "5-settings-translation", dark: dark, size: NSSize(width: 680, height: 1200)) }
 // A local provider (Ollama, no key) whose server is not running; Codex not installed, Claude over SSH
 Store.shared.apiPreset = "ollama"; Store.shared.apiModels["ollama"] = "qwen3:8b"; Store.shared.claudeHost = "studio.local"
