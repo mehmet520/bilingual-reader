@@ -90,6 +90,11 @@ struct Choices: Codable, Equatable {
 
 /// Language levels (translate_engines.py LEVELS): CEFR A1–C2 and everyday spoken language
 let levelCodes = ["A1", "A2", "B1", "B2", "C1", "C2", "conv"]
+/// A min–max pair as stored or read from a page ([10, 15]); nil when it is not one
+func validRange(_ v: Any?) -> [Int]? {
+  guard let a = v as? [Any], a.count == 2, let lo = (a[0] as? NSNumber)?.intValue, let hi = (a[1] as? NSNumber)?.intValue, lo >= 0, hi >= lo, hi <= 999 else { return nil }
+  return [lo, hi]
+}
 let wordLevelCodes = ["A2", "B1", "B2", "C1", "C2"]   // Settings > Translation > Word level (word_meanings.WORD_LEVELS)
 func levelName(_ c: String) -> String { c == "conv" ? L("Conversational") : c }
 
@@ -128,6 +133,9 @@ final class Store: ObservableObject {
   @Published var wordMeanings = false              // the AI engine writes the meanings of the important words (--word-meanings)
   @Published var wordLevel = "B1"                  // the word meanings' level: words at it or above (--word-level), not the translation's
   @Published var wordLang = ""                     // Meanings In: "" the first translation language, or a language code (--word-lang)
+  @Published var wordRange = [10, 15]              // Settings > Words: words per file, min and max (--word-range)
+  @Published var termRange = [0, 5]                // technical terms per file, min and max (--term-range)
+  @Published var wordShow = "hover"                // Show Meaning on the page: hover, alt (hover with ⌥), dblclick (--word-show)
   @Published var textType = "auto"                 // Text Type: auto (the AI engine decides), technical, general (--text-type)
   @Published var wordLists: [String: String] = [:] // language -> the word list (Markdown) cards from reading pages go into
   @Published var cleanWeb = false                 // an engine names the parts of a web page that are not the article (--clean-web)
@@ -230,6 +238,8 @@ final class Store: ObservableObject {
     wordMeanings = g["wordMeanings"] as? Bool ?? false
     wordLevel = wordLevelCodes.contains(g["wordLevel"] as? String ?? "") ? g["wordLevel"] as! String : "B1"
     wordLang = g["wordLang"] as? String ?? ""
+    wordShow = ["hover", "alt", "dblclick"].contains(g["wordShow"] as? String ?? "") ? g["wordShow"] as! String : "hover"
+    wordRange = validRange(g["wordRange"]) ?? [10, 15]; termRange = validRange(g["termRange"]) ?? [0, 5]
     textType = ["auto", "technical", "general"].contains(g["textType"] as? String ?? "") ? g["textType"] as! String : "auto"
     checkWhileMaking = g["checkWhileMaking"] as? Bool ?? false
     checkEngine = g["checkEngine"] as? String ?? ""
@@ -274,7 +284,7 @@ final class Store: ObservableObject {
     g["showMarks"] = showMarks
     g["skippedComponents"] = skippedComponents; g["componentsShown"] = componentsShown; g.removeValue(forKey: "useAsDefault"); g["globalHotkey"] = globalHotkey
     g["checkBreaks"] = checkBreaks; g["checkBreaksOn"] = true; g["sourceInfo"] = sourceInfo
-    g["wordLists"] = wordLists; g["wordMeanings"] = wordMeanings; g["wordLevel"] = wordLevel; g["wordLang"] = wordLang; g["textType"] = textType; g["cleanWeb"] = cleanWeb; g["checkWhileMaking"] = checkWhileMaking; g["checkEngine"] = checkEngine; g["palettesSeen"] = palettesSeen
+    g["wordLists"] = wordLists; g["wordMeanings"] = wordMeanings; g["wordLevel"] = wordLevel; g["wordLang"] = wordLang; g["wordShow"] = wordShow; g["wordRange"] = wordRange; g["termRange"] = termRange; g["textType"] = textType; g["cleanWeb"] = cleanWeb; g["checkWhileMaking"] = checkWhileMaking; g["checkEngine"] = checkEngine; g["palettesSeen"] = palettesSeen
     g["macVoices"] = macVoices; g["msVoices"] = msVoices; g.removeValue(forKey: "voices")
     g["workerPython"] = workerPython == AppPaths.python ? nil : workerPython
     g["workerScript"] = workerScript == AppPaths.script ? nil : workerScript

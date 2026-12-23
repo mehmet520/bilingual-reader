@@ -224,6 +224,39 @@ def render_blocks(blocks, texts, skip=None, langs=None, lang=None, top=False):
     return "\n".join(out)
 
 
+_WMARK = re.compile(r"\[[a-z]{2,3}(?::[A-Za-z0-9]+)?\]\s*")
+
+
+def word_list(words, prefix, ident):
+    """The "Words and Terms" section at the end of a section's last text (an appendix; the contents list it after its texts): the
+    words and terms of buildinfo "words" whose paragraph key starts with prefix ("a0-": section 0), terms first, then words, each in
+    text order. One list per section, not per text: a web article's subheadings are texts too. A row as in a textbook's word
+    list and Kindle's Vocabulary Builder: the dictionary form (nouns with their article) — the meaning, and under it, smaller, the
+    sentence it stands in with the word marked (filled by the page); a term: — its equivalent, and under it its explanation in the
+    text's language. ↩ goes to the word's sentence, + adds it to Word Cards. "" when the section has none."""
+    items = [(k, e) for k, v in ((words or {}).get("items") or {}).items() if k.startswith(prefix) for e in v
+             if isinstance(e, dict) and e.get("w") and e.get("m")]
+    if not items:
+        return ""
+    esc = html.escape
+    lang = esc((words or {}).get("lang") or "")
+
+    def row(k, e):
+        term = e.get("k") == "term" and e.get("t")
+        mean = _WMARK.sub("", e["t"] if term else e["m"]).strip()
+        second = f'<div class="wl2 wle">{esc(_WMARK.sub("", e["m"]).strip())}</div>' if term else '<div class="wl2"></div>'
+        return (f'<li data-k="{esc(k)}" data-w="{esc(e["w"])}"><div class="wlt" translate="no"><div class="wl1"><b>{esc(e.get("l") or e["w"])}</b> — '
+                f'<span lang="{lang}">{esc(mean)}</span></div>{second}</div><span class="wlb"><button type="button" class="wgo" aria-label="Go to the Sentence" '
+                f'title="Go to the Sentence">↩</button><button type="button" class="wplus" aria-label="Add to Word Cards" '
+                f'title="Add to Word Cards">+</button></span></li>')
+    groups = [("Terms", [x for x in items if x[1].get("k") == "term"]), ("Words", [x for x in items if x[1].get("k") != "term"])]
+    groups = [g for g in groups if g[1]]
+    body = "".join((f'<p class="wlh">{h}</p>' if len(groups) > 1 else "") + '<ul>' + "".join(row(k, e) for k, e in g) + "</ul>"
+                   for h, g in groups)
+    return (f'<details class="wlist" id="{esc(ident)}" open><summary>Words and Terms <span class="wln">({len(items)})</span>'
+            f'</summary>{body}</details>')
+
+
 def paragraphs(parts):
     return "\n".join(f'<p data-p="{i}">' + glosses(html.escape(p)) + "</p>" for i, p in enumerate(parts))
 
@@ -345,6 +378,9 @@ nav .mod.folded>ol{display:none}
 /* Module title a coloured band, lesson title coloured text and a left line */
 :is(h1,h2.modh){font-size:26px;margin:40px 0 8px;padding:10px 16px;border-radius:8px;background:var(--accent);color:var(--bg)}
 h2.lesson{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);margin:32px 0 0;padding:4px 10px;border-left:4px solid var(--hl);background:var(--side)}
+.wlist{margin:16px 0 4px;border-top:1px solid var(--line);padding-top:4px}.wlist>summary{cursor:pointer;font-weight:600;color:var(--accent);min-height:44px;display:flex;align-items:center;gap:6px}.wlist>summary{list-style:none}.wlist>summary::-webkit-details-marker{display:none}.wlist>summary::before{content:"›";display:inline-block;width:1em;font-size:1.25em;transition:transform .15s}.wlist[open]>summary::before{transform:rotate(90deg)}.wlist .wln{color:var(--muted);font-weight:400}.wlist .wlh{margin:10px 0 2px;color:var(--muted);font-weight:600;font-size:.92em}.wlist ul{list-style:none;margin:0;padding:0}.wlist li{display:flex;align-items:center;gap:8px;padding:2px 0;border-bottom:1px solid var(--line)}.wlist .wlt{flex:1;min-width:0}.wlist .wl2{font-size:.88em;color:var(--muted);margin-top:1px}.wlist .wl2:empty{display:none}.wlist .wl2 mark{background:none;color:var(--fg);font-weight:600}.wlist .wlb{display:flex;gap:6px}.wlist button{min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg);font-size:17px;cursor:pointer}.wlist button:is(:hover,:focus-visible){background:var(--code)}article.sbs>.wlist{grid-column:1/-1}nav li.wl>a{padding-left:26px;font-size:.92em;color:var(--muted)}
+@media (max-width:560px){.wlist li{flex-wrap:wrap;padding:6px 0}.wlist .wlt{flex-basis:100%}.wlist .wlb{margin-left:auto}}
+@media print{.wlist .wlb{display:none}.wlist>summary{min-height:0;list-style:none}.wlist li{break-inside:avoid}}
 article{padding:6px 0 18px;border-bottom:1px dashed var(--line)}article>:is(h2,h3){font-size:21px;margin:22px 0 8px;padding-bottom:4px;color:var(--accent);border-bottom:2px solid var(--line)}
 /* Headings inside a text: the same look in every text */
 :is(h3,h4,h5,h6).sub{margin:20px 0 6px;padding:1px 0 1px 10px;border-left:3px solid var(--hl);color:var(--accent)}:is(h4.sub:not([data-s]),.sub[data-s="4"]){font-size:18px}:is(h5.sub:not([data-s]),h4.sub[data-h="3"]:not([data-s]),.sub[data-s="5"],.sub[data-s="4"][data-h="3"]){font-size:16px}:is(h6.sub:not([data-s]),h5.sub[data-h="4"]:not([data-s]),.sub[data-s="6"],.sub[data-s="5"][data-h="4"]){font-size:15px}
@@ -776,7 +812,7 @@ function trText(x,a,b,tpl,node,att){const k=x.trim();if(!k)return null;const to=
  return null;}
 // Every interface text of the page from language a to b (not the texts themselves, their headings and the contents names)
 function retranslate(a,b,tpl){if(a===b)return;
- const w=document.createTreeWalker(document.body,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT,{acceptNode:n=>n.nodeType===1&&(n.classList.contains('v')||n.tagName==='SCRIPT'||n.tagName==='STYLE'||n.tagName==='H3'||(n.tagName==='STRONG'&&n.parentElement.tagName==='HEADER'))?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+ const w=document.createTreeWalker(document.body,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT,{acceptNode:n=>n.nodeType===1&&(n.classList.contains('v')||n.getAttribute('translate')==='no'||n.tagName==='SCRIPT'||n.tagName==='STYLE'||n.tagName==='H3'||(n.tagName==='STRONG'&&n.parentElement.tagName==='HEADER'))?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
  let n;while(n=w.nextNode()){if(n.nodeType===3){if(n.parentElement.tagName==='A'&&n.parentElement.closest('nav'))continue;const v=trText(n.nodeValue,a,b,tpl,n,'#');if(v!=null)n.nodeValue=v;}
   else for(const t of ['title','aria-label','placeholder','aria-valuetext']){const x=n.getAttribute(t);if(x){const v=trText(x,a,b,tpl,n,t);if(v!=null)n.setAttribute(t,v);}}}
  document.querySelectorAll('h3 .tag,h3 a.src').forEach(e=>{if(e.title){const v=trText(e.title,a,b,tpl);if(v!=null)e.title=v;}const v=e.classList.contains('tag')&&trText(e.textContent,a,b,tpl);if(v)e.textContent=v;});}
@@ -1938,7 +1974,7 @@ document.addEventListener('click',e=>{if(e.target.closest('nav a'))manualScroll(
  const go=()=>{if(!ttsOn){setTts(true);el=document.elementFromPoint(x,y)?.closest(sel)||el;}
   // Click on the sentence being read: pauses, another click resumes from where it stopped
   if(el===speakingEl&&!alt){toggleSpeak();return;}startAt(alt?toMain(el):el,alt,!alt);};
- clearTimeout(clickT);if(LOOKUP&&!alt)clickT=setTimeout(go,COARSE?350:250);else go();});
+ clearTimeout(clickT);if(LOOKUP&&!alt&&(COARSE||wShow()==='dblclick'))clickT=setTimeout(go,COARSE?350:250);else go();});
 // Wrong translation flag (⚑): F or the button in the menu flags the paragraph of the selected text or on the reading line;
 // "Copy flagged" copies every flagged paragraph with all its languages, to paste into an AI and fix. The first line names the skill,
 // "(source)" names the original language: whichever agent the list is pasted into understands what to do.
@@ -2140,10 +2176,13 @@ function pairOf(el){const s=el.closest('.s[data-s]'),p=el.closest('[data-p]'),a=
 // Up Words off a double-click only selects the word, as the browser does. The meaning comes from the page itself (buildinfo
 // "words", written by the AI engine while the file was made: word_meanings.py), so it works offline and on the phone.
 const WORDS=(()=>{try{return JSON.parse(byId('buildinfo')?.textContent||'{}').words||null}catch(e){return null}})();
+// Show meaning (Settings > Words in the app, buildinfo words.show): hover (default), alt (hover with ⌥ / Alt held) or dblclick.
+// A touch screen always uses a double tap; a double-click opens the word window in every mode
+function wShow(){const v=WORDS&&WORDS.show;return v==='alt'||v==='dblclick'?v:'hover';}
 function meaningOf(w,host){if(!WORDS||!WORDS.items)return null;const v=host.closest('.v');if(!v||v.dataset.v!==LANGS[0])return null;
  const p=host.closest('[data-p]'),k=p&&flagKey(p),l=k&&WORDS.items[k];if(!l)return null;const x=w.toLowerCase();
  return l.find(e=>e.w.toLowerCase()===x)||l.find(e=>(e.l||'').toLowerCase().replace(/^(der|die|das) /,'')===x)||l.find(e=>e.w.toLowerCase().startsWith(x)||x.startsWith(e.w.toLowerCase()))||null;}
-function openLookup(x,y,target){if(!LOOKUP||REVIEW||EDITING)return false;if(target.closest('a,button,input,select,textarea,header,nav,.tabs,.readrow,#player,#wpop'))return false;
+function openLookup(x,y,target,hov){if(!LOOKUP||REVIEW||EDITING)return false;if(target.closest('a,button,input,select,textarea,header,nav,.tabs,.readrow,#player,#wpop'))return false;
  const host=target.closest('main .v [data-p],main .ilc');if(!host)return false;needS();const w=wordAt(x,y);if(!w)return false;
  const unit=w.node.parentElement.closest('.s[data-s]')||host,gl=w.node.parentElement.closest('.gt')?.querySelector('.gl')||(w.node.nextSibling?.classList?.contains('gl')?w.node.nextSibling:null);
  clearTimeout(clickT);const mean=meaningOf(w.w,host);
@@ -2154,9 +2193,9 @@ function openLookup(x,y,target){if(!LOOKUP||REVIEW||EDITING)return false;if(targ
  byId('wpopW').textContent=WPICK.w;byId('wpopM').textContent=m?' — '+m:'';byId('wpopT').textContent=WPICK.t;byId('wpopT').hidden=!WPICK.t;
  const pop=byId('wpop');pop.hidden=false;if(!COARSE){const pw=pop.offsetWidth,ph=pop.offsetHeight;
   pop.style.left=Math.max(8,Math.min(innerWidth-pw-8,x-pw/2))+'px';pop.style.top=(y+ph+24<innerHeight?y+18:Math.max(8,y-ph-18))+'px';}
- byId('wadd').disabled=CARDS.some(c=>c.w.toLowerCase()===WPICK.w.toLowerCase()&&c.lang===WPICK.lang);pop.focus({preventScroll:true});return true;}
+ byId('wadd').disabled=CARDS.some(c=>c.w.toLowerCase()===WPICK.w.toLowerCase()&&c.lang===WPICK.lang);WHOV=!!hov;if(!hov)pop.focus({preventScroll:true});return true;}
 // closes with Esc, a click or tap outside it, or × (Space stays play / pause); the focus goes back to the word's sentence
-let WUNIT=null;function closeWord(){const pop=byId('wpop');if(pop.hidden)return;pop.hidden=true;if(WUNIT&&WUNIT.isConnected){if(!WUNIT.hasAttribute('tabindex'))WUNIT.tabIndex=-1;WUNIT.focus({preventScroll:true});}}
+let WUNIT=null,WHOV=false;function closeWord(){const pop=byId('wpop');if(pop.hidden)return;pop.hidden=true;if(WHOV){WHOV=false;return;}if(WUNIT&&WUNIT.isConnected){if(!WUNIT.hasAttribute('tabindex'))WUNIT.tabIndex=-1;WUNIT.focus({preventScroll:true});}}
 document.addEventListener('pointerdown',e=>{if(!byId('wpop').hidden&&!e.target.closest('#wpop'))closeWord();},true);
 document.addEventListener('dblclick',e=>{if(openLookup(e.clientX,e.clientY,e.target)){getSelection()?.removeAllRanges();}});
 {let last=null;document.addEventListener('pointerup',e=>{if(e.pointerType!=='touch')return;const now=Date.now();
@@ -2172,6 +2211,38 @@ byId('cardcopy').addEventListener('click',()=>{const t=['Word cards — '+docume
  navigator.clipboard?.writeText(t).then(done,()=>{})??0;});
 byId('cardclear').addEventListener('click',()=>{if(!confirm(T('Remove all {n} words from the list?',{n:CARDS.length})))return;CARDS.length=0;saveCards();});
 showCards();
+// "Words and Terms" at the end of a text (word_list): ↩ goes to the word's sentence and marks it, + adds the word to Word Cards
+// as the word window does (its sentence and the sentence's translation); for printing every list is open
+document.addEventListener('click',e=>{const b=e.target.closest('.wlist button');if(!b)return;const li=b.closest('li'),p=srcEl(li.dataset.k),w=li.dataset.w;if(!p)return;
+ const unit=[...p.querySelectorAll('.s[data-s]')].find(x=>x.textContent.includes(w))||p;
+ if(b.classList.contains('wgo')){const a=unit.closest('article');if(SP.on&&SP.cur!==a)showText(a,true);unit.scrollIntoView({block:'center'});unit.classList.remove('flash');void unit.offsetWidth;unit.classList.add('flash');return;}
+ const mean=meaningOf(w,p),lang=LANGS[0].slice(0,2);if(CARDS.some(c=>c.w.toLowerCase()===w.toLowerCase()&&c.lang===lang)){note(T('Already in the word list: {w}',{w}));return;}
+ const c={w,lang,s:cleanText(unit).trim(),t:(pairOf(unit)||'').trim()};if(mean){c.l=mean.l||mean.w;c.m=mean.t?mean.t+' · '+mean.m:mean.m;}
+ CARDS.push(c);saveCards();note(T('Added to the word list: {w}',{w}));});
+// each word's row: its sentence under the meaning, the word marked (a term shows its explanation there instead)
+document.querySelectorAll('.wlist li').forEach(li=>{const c=li.querySelector('.wl2:not(.wle)'),p=srcEl(li.dataset.k),w=li.dataset.w;if(!c||!p)return;
+ const s=cleanText(p).split(/(?<=[.!?…])\s+/).find(x=>x.includes(w));if(!s)return;const i=s.indexOf(w),m=document.createElement('mark');m.textContent=w;
+ c.lang=LANGS[0];c.append(s.slice(0,i).trim()?s.slice(0,i):'',m,s.slice(i+w.length));});
+document.querySelectorAll('.wlist .wle').forEach(x=>x.lang=LANGS[0]);
+addEventListener('beforeprint',()=>document.querySelectorAll('details.wlist').forEach(d=>{d.dataset.was=d.open?'1':'';d.open=true;}));
+addEventListener('afterprint',()=>document.querySelectorAll('details.wlist').forEach(d=>{if(d.dataset.was==='')d.open=false;}));
+document.addEventListener('click',e=>{const a=e.target.closest('nav a[href$="-words"]');if(a){const d=document.getElementById(a.getAttribute('href').slice(1));if(d)d.open=true;}},true);
+// Hover (WCAG 1.4.13): a marked word opens the word window after the pointer rests on it (500 ms; with ⌥ held at once in alt
+// mode); not while text is being selected, a button is down or the page scrolls. It stays while the pointer is on the word or
+// in the window (the pointer can move into it) and closes 300 ms after it left both, or with Esc; it takes no focus.
+{let hT=0,cT=0,hw=null,lastScroll=0,px=0,py=0,alt=false;const MAC=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent);
+ addEventListener('scroll',()=>{lastScroll=Date.now();clearTimeout(hT);},{passive:true});
+ const quiet=()=>Date.now()-lastScroll>300&&!String(getSelection()).trim();
+ const open=()=>{if(hw&&hw.isConnected&&quiet()&&(wShow()!=='alt'||alt)&&byId('wpop').hidden)openLookup(px,py,hw,true);};
+ document.addEventListener('pointermove',e=>{if(e.pointerType==='touch'||!WORDS||!LOOKUP||wShow()==='dblclick')return;
+  px=e.clientX;py=e.clientY;alt=e.altKey;const pop=byId('wpop'),inPop=!!e.target.closest('#wpop'),m=e.target.closest('main .v .wm');
+  if(WHOV&&!pop.hidden){if(inPop||(m&&m===hw)){clearTimeout(cT);return;}clearTimeout(cT);cT=setTimeout(()=>{if(WHOV)closeWord();},300);}
+  if(m!==hw){hw=m;clearTimeout(hT);}
+  if(!m||e.buttons||!pop.hidden)return;
+  clearTimeout(hT);hT=setTimeout(open,wShow()==='alt'?(alt?60:1e9):500);},{passive:true});
+ document.addEventListener('keydown',e=>{if(e.key==='Alt'&&wShow()==='alt'&&hw){alt=true;clearTimeout(hT);hT=setTimeout(open,60);}});
+ document.addEventListener('keyup',e=>{if(e.key==='Alt')alt=false;});
+ window.wordHoverNote=()=>wShow()==='alt'?T('Words in slightly bolder type have a meaning: hold {k} and point at one.',{k:MAC?'⌥':'Alt'}):T('Words in slightly bolder type have a meaning: rest the pointer on one.');}
 // Words with a meaning: one tone further from the background than the text (darker on light, lighter on dark themes: the
 // contrast only grows) and slightly bolder, so the mark never rests on colour alone; Differentiate without color adds a dotted line
 function markWords(){if(!WORDS||!WORDS.items)return;for(const [k,l] of Object.entries(WORDS.items)){const p=srcEl(k);if(!p)continue;
@@ -2181,7 +2252,7 @@ function markWords(){if(!WORDS||!WORDS.items)return;for(const [k,l] of Object.en
    const r=document.createRange();r.setStart(n,i);r.setEnd(n,i+e.w.length);const sp=document.createElement('span');sp.className='wm';r.surroundContents(sp);break;}}}}
 markWords();
 // The first page with word meanings in this browser: a note at the bottom says how to open them, once (closed: remembered)
-if(WORDS&&WORDS.items&&store.get('wordsTip')!=='1'){const b=byId('wtip');b.querySelector('span').textContent=T(COARSE?'Words in slightly bolder type have a meaning: double-tap one.':'Words in slightly bolder type have a meaning: double-click one.');
+if(WORDS&&WORDS.items&&store.get('wordsTip')!=='1'){const b=byId('wtip');b.querySelector('span').textContent=COARSE?T('Words in slightly bolder type have a meaning: double-tap one.'):wShow()==='dblclick'?T('Words in slightly bolder type have a meaning: double-click one.'):wordHoverNote();
  b.hidden=false;byId('wtipx').addEventListener('click',()=>{b.hidden=true;store.set('wordsTip','1');});}
 // View: Seamless all texts on one page; Single page one text at a time (article; elements without text
 // hidden). Changing text: ← → buttons and keys, contents, N / P; read aloud moves on to the next text when one ends (spFollow).
@@ -2493,7 +2564,7 @@ function buildKeys(){const two=LANGS.length>1,many=TEXTS.length>1,kb=s=>'<kbd>'+
   [T('Under Each Paragraph'),kb('A'),T('turns the second language under each paragraph on or off')]]]);
  G.push([T('Reading'),[...(many?[[T('Next / Previous Text'),kb('N')+' '+kb('P'),T('goes to the next or previous text')],[T('Single Page'),kb('←')+' '+kb('→'),T('previous or next text while not reading aloud')]]:[]),
   [T('Search'),kb('/'),T('opens the search bar; Enter and ⇧ Enter go to the next and previous match')],[T('Text size'),kb('+')+' '+kb('−'),T('larger or smaller text')],[T('Speed'),kb('<')+' '+kb('>'),T('slower or faster reading aloud')],
-  ...(WORDS&&WORDS.items?[[T('Word window'),T('double-click'),T('the meaning of a word and Add to Word Cards')]]:[]),
+  ...(WORDS&&WORDS.items?[[T('Word window'),wShow()==='hover'?T('rest the pointer on a word in bolder type'):wShow()==='alt'?T('⌥ + point at a word in bolder type'):T('double-click'),T('the meaning of a word and Add to Word Cards')]]:[]),
   [T('Contents'),kb('C'),T('shows or hides the list of texts')],[T('Always show toolbar'),kb('H'),T('shows or hides the toolbar')],[T('Flag Translation'),kb('F'),T('marks the paragraph at the reading line as badly translated')],
   [T('Keyboard Shortcuts'),kb('?'),T('opens this list')]]]);
  G.push([T('Read aloud'),[[T('Read aloud'),kb('R'),T('reads from the reading line to the end; with text selected, the selection')],[T('Read from here'),ALTK+T('click'),T('reads from the clicked sentence to the end')],
@@ -2507,7 +2578,7 @@ function buildKeys(){const two=LANGS.length>1,many=TEXTS.length>1,kb=s=>'<kbd>'+
   T('The palette chosen, flags, read marks, the reading position and the languages belong to this file; the palettes themselves, theme, text size and read-aloud settings to every reading file in this browser.'),
   T("Settings and reading data are kept only in this browser; with an online voice the text read goes to that voice's service."),
   ...(mainLine()?[mainLine().replace(/&/g,'&amp;').replace(/</g,'&lt;')]:[]),...(levelLine()?[levelLine()]:[]),
-  ...(WORDS&&WORDS.items?[T('A double-click (a double tap on a phone) on a word shows its meaning, its sentence and Add to Word Cards; ⋯ More > Word Cards > Look Up Words switches this off.')]:[])];
+  ...(WORDS&&WORDS.items?[...(wShow()==='dblclick'?[]:[T(wShow()==='alt'?'Holding ⌥ while pointing at a word in bolder type shows its meaning.':'Resting the pointer on a word in bolder type shows its meaning.')]),T('A double-click (a double tap on a phone) on a word shows its meaning, its sentence and Add to Word Cards; ⋯ More > Word Cards > Look Up Words switches this off.')]:[])];
  byId('howlist').innerHTML='<ul>'+H.map(x=>'<li>'+x+'</li>').join('')+'</ul>';}
 buildKeys();RELANG.push(buildKeys);
 // texts the page makes itself, again in the new display language

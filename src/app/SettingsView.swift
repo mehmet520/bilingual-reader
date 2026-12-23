@@ -11,6 +11,7 @@ struct SettingsView: View {
       SettingsView.content("general").tabItem { Label(L("General"), systemImage: "gearshape") }.tag("general")
       SettingsView.content("languages").tabItem { Label(L("Languages"), systemImage: "globe") }.tag("languages")
       SettingsView.content("translation").tabItem { Label(L("Translation"), systemImage: "character.bubble") }.tag("translation")
+      SettingsView.content("words").tabItem { Label(L("Words"), systemImage: "character.book.closed") }.tag("words")
       SettingsView.content("audio").tabItem { Label(L("Audio"), systemImage: "speaker.wave.2") }.tag("audio")
       SettingsView.content("readingPage").tabItem { Label(L("Reading Page"), systemImage: "paintpalette") }.tag("readingPage")
       SettingsView.content("shortcuts").tabItem { Label(L("Shortcuts"), systemImage: "keyboard") }.tag("shortcuts")
@@ -27,6 +28,7 @@ struct SettingsView: View {
     switch tab {
     case "languages": LanguagesTab(s: Store.shared)
     case "translation": TranslationTab(s: Store.shared)
+    case "words": WordsTab(s: Store.shared)
     case "audio": AudioTab(s: Store.shared)
     case "readingPage": ReadingPageTab(s: Store.shared)
     case "shortcuts": ShortcutsTab()
@@ -273,23 +275,6 @@ struct TranslationTab: View {
                Binding(get: { s.checkBreaks }, set: { s.checkBreaks = $0; s.save() }))
         toggle(L("Clean web pages (uses AI)"), L("Removes text and marks outside the article on a web page."),
                Binding(get: { s.cleanWeb }, set: { s.cleanWeb = $0; s.save() }))
-        toggle(L("Word meanings (uses AI)"), L("The AI engine also writes the meaning of the important words of each sentence into the reading file; a double-click on a word shows it, also offline and on a phone."),
-               Binding(get: { s.wordMeanings }, set: { s.wordMeanings = $0; s.save() }))
-        if s.wordMeanings {
-          Picker(L("Word level"), selection: Binding(get: { s.wordLevel }, set: { s.wordLevel = $0; s.save() })) {
-            ForEach(wordLevelCodes, id: \.self) { Text(LF("%@ and above", $0)).tag($0) }
-          }
-          .help(L("Words at this CEFR level or above get a meaning, whatever the level of the text and of the translation."))
-          Picker(L("Meanings in"), selection: Binding(get: { s.wordLang }, set: { s.wordLang = $0; s.save() })) {
-            Text(L("First Translation Language")).tag("")
-            ForEach(s.languages, id: \.self) { Text(langName($0)).tag($0) }
-          }
-          .help(L("The language of the meanings and of the technical terms' equivalents."))
-          Picker(L("Text type"), selection: Binding(get: { s.textType }, set: { s.textType = $0; s.save() })) {
-            Text(L("Auto (AI)")).tag("auto"); Text(L("Technical")).tag("technical"); Text(L("General")).tag("general")
-          }
-          .help(L("Technical: specialist terms are explained in the text's language, with their equivalent. Auto: the AI engine decides for each file."))
-        }
         toggle(L("Check translations with a second engine (uses AI)"), L("A second engine compares each sentence with its translation; the first engine retranslates what it reports."),
                Binding(get: { s.checkWhileMaking }, set: { s.checkWhileMaking = $0; s.save() }))
         if s.checkWhileMaking {
@@ -429,6 +414,84 @@ struct TranslationTab: View {
       }
     } header: {
       HStack(spacing: 10) { Text(title); EngineBadge(name: name, state: st.cli[name], local: host.wrappedValue.isEmpty) }
+    }
+  }
+}
+
+/// Settings > Words: the word meanings of a reading file (word_meanings.py): on or off, which words, in which language, and how
+/// many per file. The window's Words row starts from the ranges here and can change them for one file.
+struct WordsTab: View {
+  @ObservedObject var s: Store
+  var body: some View {
+    Form {
+      Section {
+        Toggle(isOn: Binding(get: { s.wordMeanings }, set: { s.wordMeanings = $0; s.save() })) {
+          VStack(alignment: .leading, spacing: 2) {
+            Text(L("Word meanings (uses AI)"))
+            Text(L("The AI engine also writes the meaning of the words worth learning into the reading file: in the text and in a list at the end, also offline and on a phone."))
+              .font(.caption).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
+          }
+        }
+        .help(L("Words worth learning get their meaning in the reading file, and a list at the end of the text."))
+        if s.wordMeanings {
+          Picker(L("Show meaning"), selection: Binding(get: { s.wordShow }, set: { s.wordShow = $0; s.save() })) {
+            Text(L("Hover")).tag("hover"); Text(L("Hover with ⌥")).tag("alt"); Text(L("Double-click")).tag("dblclick")
+          }
+          .help(L("How the reading page shows a word's meaning. On a phone or tablet: a double tap."))
+          Picker(L("Word level"), selection: Binding(get: { s.wordLevel }, set: { s.wordLevel = $0; s.save() })) {
+            ForEach(wordLevelCodes, id: \.self) { Text(LF("%@ and above", $0)).tag($0) }
+          }
+          .help(L("Words at this CEFR level or above get a meaning, whatever the level of the text and of the translation."))
+          Picker(L("Meanings in"), selection: Binding(get: { s.wordLang }, set: { s.wordLang = $0; s.save() })) {
+            Text(L("First Translation Language")).tag("")
+            ForEach(s.languages, id: \.self) { Text(langName($0)).tag($0) }
+          }
+          .help(L("Only the language of the meaning, and of a technical term's equivalent. A technical term's explanation stays in the language of the text."))
+          Picker(L("Text type"), selection: Binding(get: { s.textType }, set: { s.textType = $0; s.save() })) {
+            Text(L("Auto (AI)")).tag("auto"); Text(L("Technical")).tag("technical"); Text(L("General")).tag("general")
+          }
+          .help(L("Technical: specialist terms are explained in the text's language, with their equivalent. Auto: the AI engine decides for each file."))
+        }
+      } header: { HStack(spacing: 6) { Text(L("Word Meanings")); WordsInfo() } }
+      if s.wordMeanings {
+        Section {
+          LabeledContent(L("Words")) { RangeField(range: Binding(get: { s.wordRange }, set: { s.wordRange = $0; s.save() })) }
+            .help(L("The fewest and the most words with a meaning in one file."))
+          LabeledContent(L("Technical terms")) { RangeField(range: Binding(get: { s.termRange }, set: { s.termRange = $0; s.save() })) }
+            .help(L("The fewest and the most technical terms in one file; only in a technical text."))
+        } header: { Text(L("How Many per File")) } footer: {
+          Text(L("The most important ones first, up to the maximum. Terms only in a technical text. The window can change the numbers for one file; a reading file given again with larger numbers keeps its words and adds new ones, with smaller numbers it keeps the most important."))
+            .font(.callout).foregroundStyle(Color.subtle)
+        }
+      }
+    }
+    .formStyle(.grouped)
+  }
+}
+
+/// ⓘ next to Word Meanings: what the settings and the numbers do, in one box
+struct WordsInfo: View {
+  @State private var shown = false
+  var body: some View {
+    Button { shown.toggle() } label: { Image(systemName: "info.circle") }
+      .buttonStyle(.borderless).foregroundStyle(Color.subtle).accessibilityLabel(L("About word meanings"))
+      .popover(isPresented: $shown, arrowEdge: .bottom) {
+        Text(L("Word meanings: the AI engine picks the words worth learning and writes their meaning into the reading file; the list at the end of the text shows them all.\nShow meaning: rest the pointer on a word in bolder type, hold ⌥ while pointing at it, or double-click it; on a phone, double-tap.\nWord level: only words at this CEFR level or above, whatever the level of the text or of the translation.\nMeanings in: the language of the meanings. A technical term is explained in the language of the text; this setting chooses its equivalent's language.\nText type: Auto lets the AI engine decide whether a file is technical. Technical gets specialist terms explained; General treats every file as an everyday text.\nHow many: the minimum and maximum per file, the most important first. The window can change them for one file; given again with larger numbers, a reading file keeps its words and adds new ones."))
+          .font(.callout).fixedSize(horizontal: false, vertical: true).frame(width: 400, alignment: .leading).padding(12)
+      }
+  }
+}
+
+/// Two numbers, minimum – maximum (0 … 999); the maximum never goes below the minimum
+struct RangeField: View {
+  @Binding var range: [Int]
+  var body: some View {
+    HStack(spacing: 4) {
+      TextField(L("Minimum"), value: Binding(get: { range[0] }, set: { v in let lo = max(0, min(999, v)); range = [lo, max(lo, range[1])] }), format: .number)
+        .labelsHidden().frame(width: 44).multilineTextAlignment(.trailing).accessibilityLabel(L("Minimum"))
+      Text("–")
+      TextField(L("Maximum"), value: Binding(get: { range[1] }, set: { v in let hi = max(0, min(999, v)); range = [min(range[0], hi), hi] }), format: .number)
+        .labelsHidden().frame(width: 44).multilineTextAlignment(.trailing).accessibilityLabel(L("Maximum"))
     }
   }
 }

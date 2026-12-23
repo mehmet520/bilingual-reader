@@ -84,6 +84,10 @@ final class Model: ObservableObject {
 
   @Published var level = "" { didSet { choicesChanged() } }            // "" none, A1 … C2, conv (--level)
   @Published var levelMode = "translate" { didSet { choicesChanged() } } // translate | simplify (--level-mode)
+  @Published var wordRange = Store.shared.wordRange   // this job's words per file (Settings > Words, or the page given again)
+  @Published var termRange = Store.shared.termRange   // this job's technical terms per file
+  /// The window's Words row: word meanings on, for a new translation or a page that has them
+  var wordsShown: Bool { store.wordMeanings && (page == nil || page?.hasWords == true) }
   /// A level needs an AI engine switched on (Apple translates without one)
   var levelPossible: Bool { store.chain.contains { $0 != "apple" } }
 
@@ -185,6 +189,8 @@ final class Model: ObservableObject {
     manualLang = "auto"
     targets = Array(p.langs.dropFirst())
     level = p.level; levelMode = p.levelMode          // the page's level (a simplified source is not simplified again)
+    if let r = p.wordRange { wordRange = r }          // the ranges the page was made with: a larger one adds words, a smaller removes
+    if let r = p.termRange { termRange = r }
     audio = p.audio
     audioOff = p.audio == "none" ? [] : Set(p.langs.filter { !p.audioLangs.contains($0) })
     audioTouched = false
@@ -212,6 +218,7 @@ final class Model: ObservableObject {
     }
     if let b = beforePage {                           // the reading file went: the window's choices from before it
       beforePage = nil; pageApplied = nil
+      wordRange = store.wordRange; termRange = store.termRange
       manualLang = b.manualLang; targets = b.choices.targets; engine = b.choices.engine; audio = b.choices.audio
       terms = b.choices.terms; audioOff = Set(b.choices.audioOff ?? [])
       level = b.choices.level ?? ""; levelMode = b.choices.levelMode ?? "translate"
@@ -403,7 +410,8 @@ final class Model: ObservableObject {
     // the language level (only with an AI engine in the order; the worker leaves Apple out then)
     // word meanings for the page's word window: a new translation, or a page that has them (its changed paragraphs get new ones)
     if store.wordMeanings && !targets.isEmpty && order.contains(where: { $0 != "apple" }) && (page == nil || page?.hasWords == true) {
-      a += ["--word-meanings", "--word-level", store.wordLevel, "--text-type", store.textType]
+      a += ["--word-meanings", "--word-level", store.wordLevel, "--text-type", store.textType, "--word-show", store.wordShow,
+            "--word-range", "\(wordRange[0])-\(wordRange[1])", "--term-range", "\(termRange[0])-\(termRange[1])"]
       if !store.wordLang.isEmpty { a += ["--word-lang", store.wordLang] }   // Meanings In; otherwise the first translation language
     }
     if !level.isEmpty && order.contains(where: { $0 != "apple" }) && (levelMode == "simplify" || !targets.isEmpty) {
@@ -529,6 +537,8 @@ struct PageInfo: Equatable {
   var level = ""                           // the page's language level (buildinfo "level"); a rebuild keeps it
   var levelMode = "translate"
   var hasWords = false                     // the page carries word meanings (buildinfo "words")
+  var wordRange: [Int]?                    // the ranges its words were chosen with (buildinfo "words" "range")
+  var termRange: [Int]?
 
   static func read(_ u: URL) -> PageInfo? {
     guard ["html", "htm"].contains(u.pathExtension.lowercased()), let d = try? Data(contentsOf: u, options: .mappedIfSafe) else { return nil }
@@ -552,6 +562,7 @@ struct PageInfo: Equatable {
       p.flags = b["flags"] as? [String] ?? []
       if let l = b["level"] as? [String: String] { p.level = l["level"] ?? ""; p.levelMode = l["mode"] ?? "translate" }
       p.hasWords = b["words"] != nil
+      if let r = (b["words"] as? [String: Any])?["range"] as? [String: Any] { p.wordRange = validRange(r["words"]); p.termRange = validRange(r["terms"]) }
       if let e = b["edits"] as? [Any], !e.isEmpty, let d = try? JSONSerialization.data(withJSONObject: e) { p.edits = String(decoding: d, as: UTF8.self) }
     } else {
       p.terms = s.contains("<span class=\"gl\"") ? true : nil   // term equivalents in the text: built with terms

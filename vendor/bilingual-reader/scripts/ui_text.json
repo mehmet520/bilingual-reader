@@ -540,5 +540,16 @@
 ["Word window", "Kelime penceresi", "Wortfenster"],
 ["double-click", "çift tıklama", "Doppelklick"],
 ["the meaning of a word and Add to Word Cards", "kelimenin anlamı ve Kelime Kartlarına Ekle", "die Bedeutung eines Worts und Zu Wortkarten hinzufügen"],
-["A double-click (a double tap on a phone) on a word shows its meaning, its sentence and Add to Word Cards; ⋯ More > Word Cards > Look Up Words switches this off.", "Bir kelimeye çift tıklamak (telefonda çift dokunmak) anlamını, cümlesini ve Kelime Kartlarına Ekle düğmesini gösterir; ⋯ Diğer > Kelime Kartları > Kelimeye Bak bunu kapatır.", "Ein Doppelklick (auf dem Telefon Doppeltippen) auf ein Wort zeigt seine Bedeutung, seinen Satz und Zu Wortkarten hinzufügen; ⋯ Mehr > Wortkarten > Wörter nachschlagen schaltet das aus."]
+["A double-click (a double tap on a phone) on a word shows its meaning, its sentence and Add to Word Cards; ⋯ More > Word Cards > Look Up Words switches this off.", "Bir kelimeye çift tıklamak (telefonda çift dokunmak) anlamını, cümlesini ve Kelime Kartlarına Ekle düğmesini gösterir; ⋯ Diğer > Kelime Kartları > Kelimeye Bak bunu kapatır.", "Ein Doppelklick (auf dem Telefon Doppeltippen) auf ein Wort zeigt seine Bedeutung, seinen Satz und Zu Wortkarten hinzufügen; ⋯ Mehr > Wortkarten > Wörter nachschlagen schaltet das aus."],
+["Words and Terms", "Kelimeler ve Terimler", "Wörter und Begriffe"],
+["Terms", "Terimler", "Begriffe"],
+["Words", "Kelimeler", "Wörter"],
+["Go to the Sentence", "Cümleye Git", "Zum Satz"],
+["Already in the word list: {w}", "Kelime listesinde zaten var: {w}", "Schon in der Wortliste: {w}"],
+["Words in slightly bolder type have a meaning: rest the pointer on one.", "Biraz daha kalın yazılan kelimelerin anlamı var: birinin üzerine gelin.", "Etwas fetter gedruckte Wörter haben eine Bedeutung: Zeigen Sie darauf."],
+["Words in slightly bolder type have a meaning: hold {k} and point at one.", "Biraz daha kalın yazılan kelimelerin anlamı var: {k} tuşunu basılı tutup birinin üzerine gelin.", "Etwas fetter gedruckte Wörter haben eine Bedeutung: {k} gedrückt halten und darauf zeigen."],
+["rest the pointer on a word in bolder type", "kalın yazılan bir kelimenin üzerine gelin", "auf ein fetter gedrucktes Wort zeigen"],
+["⌥ + point at a word in bolder type", "⌥ + kalın yazılan bir kelimenin üzerine gelin", "⌥ + auf ein fetter gedrucktes Wort zeigen"],
+["Resting the pointer on a word in bolder type shows its meaning.", "Kalın yazılan bir kelimenin üzerine gelince anlamı görünür.", "Wenn Sie auf ein fetter gedrucktes Wort zeigen, erscheint seine Bedeutung."],
+["Holding ⌥ while pointing at a word in bolder type shows its meaning.", "⌥ basılıyken kalın yazılan bir kelimenin üzerine gelince anlamı görünür.", "Wenn Sie ⌥ halten und auf ein fetter gedrucktes Wort zeigen, erscheint seine Bedeutung."]
 ]

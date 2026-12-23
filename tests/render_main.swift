@@ -38,6 +38,9 @@ m.typed = "Eine neue Sprache lernen\nWer eine neue Sprache lernt, braucht vor al
 m.analyse()
 let w = Worker()
 for dark in [false, true] { shot(MainView(m: m, w: w), "1-form", dark: dark) }
+Store.shared.wordMeanings = true                           // Settings > Words on: the window's Word Meanings row
+for dark in [false, true] { shot(MainView(m: m, w: w), "1w-form-word-meanings", dark: dark) }
+Store.shared.wordMeanings = false
 let keep = m.targets; m.manualLang = "tr"                  // chosen by hand: the button shows it, the note says "not used"
 for dark in [false, true] { shot(MainView(m: m, w: w), "1b-form-manual-language", dark: dark) }
 m.manualLang = "auto"; m.targets = keep
@@ -56,8 +59,11 @@ for dark in [false, true] { shot(MainView(m: m, w: w), "3-result", dark: dark) }
 for dark in [false, true] { shot(SettingsView(), "4-settings", dark: dark, size: NSSize(width: 680, height: 560)) }
 UserDefaults.standard.set("translation", forKey: "settingsTab")
 Store.shared.apiPreset = "groq"; es.api = ("ok", "OK")
-Store.shared.wordMeanings = true; Store.shared.wordLevel = "B1"   // Word meanings on: its Word level picker shows
 for dark in [false, true] { shot(SettingsView(), "5-settings-translation", dark: dark, size: NSSize(width: 680, height: 1200)) }
+UserDefaults.standard.set("words", forKey: "settingsTab")
+Store.shared.wordMeanings = true
+for dark in [false, true] { shot(SettingsView(), "5e-settings-words", dark: dark, size: NSSize(width: 680, height: 600)) }
+UserDefaults.standard.set("translation", forKey: "settingsTab")
 // A local provider (Ollama, no key) whose server is not running; Codex not installed, Claude over SSH
 Store.shared.apiPreset = "ollama"; Store.shared.apiModels["ollama"] = "qwen3:8b"; Store.shared.claudeHost = "studio.local"
 es.api = ("not_running", ""); es.cli = ["claude": ("active", "claude.ai"), "codex": ("missing", "")]
@@ -142,7 +148,7 @@ Store.shared.languages = ["en", "de", "tr", "fr", "es", "ru", "fa"]
 ShortcutsBox.frozen = [ShortcutState(id: "makeReadingFile", title: "A reading file from the files selected in Finder", key: "^~$r", on: true, viaHotkey: false, others: []),
                        ShortcutState(id: "makeReadingFileFromSelection", title: "A reading file from the selected text", key: "^~$t", on: true, viaHotkey: true, others: []),
                        ShortcutState(id: "openBilingualReader", title: "Opens this window", key: "@~^r", on: true, viaHotkey: false, others: [])]
-for t in ["general", "languages", "translation", "audio", "readingPage", "shortcuts", "components", "advanced"] {
+for t in ["general", "languages", "translation", "words", "audio", "readingPage", "shortcuts", "components", "advanced"] {
   UserDefaults.standard.set(t, forKey: "settingsTab")
   let h = SettingsWindowSizer.contentHeight(t, width: 680)
   for dark in [false, true] { shot(SettingsView.content(t), "21-settings-\(t)", dark: dark, size: NSSize(width: 680, height: h)) }

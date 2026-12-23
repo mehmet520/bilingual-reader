@@ -159,6 +159,16 @@ struct FormView: View {
           Label2(text: L("Level"))
           LevelRow(level: $m.level, mode: $m.levelMode, possible: m.levelPossible, s: m.store)
         }
+        if m.wordsShown {                         // Settings > Words: this file's numbers (a page given again: the ones it was made with)
+          GridRow {
+            Label2(text: L("Word Meanings"))
+            HStack(spacing: 10) {
+              HStack(spacing: 4) { Text(L("Words")).foregroundStyle(Color.subtle); RangeField(range: $m.wordRange) }
+              HStack(spacing: 4) { Text(L("Technical terms")).foregroundStyle(Color.subtle); RangeField(range: $m.termRange) }
+            }
+            .help(L("How many words and technical terms per file get a meaning, the most important first. A reading file given again with larger numbers keeps its words and adds new ones."))
+          }
+        }
         GridRow {
           Label2(text: L("Audio"))
           VStack(alignment: .leading, spacing: 6) {

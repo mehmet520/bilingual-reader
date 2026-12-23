@@ -13,7 +13,7 @@ const T = mkdtempSync(join(tmpdir(), 'lookup-page-'))
 const PY = process.env.OKUMA_PYTHON || join(process.env.HOME, 'Agent-Works/00_Ortak/python3')
 const env = { ...process.env, OKUMA_CACHE: 'off', OKUMA_SESSIZ: '1', OKUMA_UI_LANG: 'en' }
 writeFileSync(join(T, 'a.txt'), 'Heute lernen wir eine schwierige Sprache. Das braucht vor allem Geduld.\n\nWir spielen gemeinsam im Garten.\n')
-spawnSync(PY, [join(K, 'make_reader.py'), join(T, 'a.txt'), '--hedef', join(T, 'o'), '--langs', 'tr', '--engine', 'mock', '--fallback', 'none', '--level', 'B1', '--word-meanings'], { env, encoding: 'utf8', timeout: 300000 })
+spawnSync(PY, [join(K, 'make_reader.py'), join(T, 'a.txt'), '--hedef', join(T, 'o'), '--langs', 'tr', '--engine', 'mock', '--fallback', 'none', '--level', 'B1', '--word-meanings', '--word-range', '0-5', '--word-show', 'dblclick'], { env, encoding: 'utf8', timeout: 300000 })
 const FILE = join(T, 'o', readdirSync(join(T, 'o')).find((f) => f.endsWith('.html')))
 const EDGE = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', PORT = 9600 + Math.floor(Math.random() * 90)
 const prof = mkdtempSync(join(tmpdir(), 'lk-edge-'))
@@ -85,7 +85,43 @@ const req = join(T, 'req.json'), list = join(T, 'Almanca kelime gecmisi.md')
 writeFileSync(req, JSON.stringify({ file: list, lang: 'de', native: 'tr', title: 'a', engines: ['mock'], words: JSON.parse(await js(`JSON.stringify(CARDS)`)) }))
 const r = spawnSync(PY, [join(K, 'word_cards.py'), req], { encoding: 'utf8', env })
 out.cards = JSON.parse(r.stdout || '{}').added
+// Show meaning, hover (WCAG 1.4.13): opens after the pointer rests 500 ms on a marked word, takes no focus, stays while the
+// pointer moves into the window, closes after it left both or with Esc; with ⌥ (alt mode) only while Alt is held
+await js(`closeWord();if(!document.body.classList.contains('nonav'))toggleNav();WORDS.show='hover';scrollTo(0,0);1`); await sleep(400)
+const wmPos = await js(`(()=>{const b=document.querySelector('main .v[data-v="de"] .wm').getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]})()`)
+const move = (x, y, modifiers = 0) => cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, modifiers })
+await move(wmPos[0], wmPos[1]); await sleep(200)
+out.hover = [await js(`byId('wpop').hidden`)]; await sleep(500)
+out.hover.push(await js(`[byId('wpop').hidden,byId('wpopW').textContent,document.activeElement!==byId('wpop')]`))
+const popPos = await js(`(()=>{const b=byId('wpop').getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]})()`)
+await move(popPos[0], popPos[1]); await sleep(500); out.hover.push(await js(`byId('wpop').hidden`))
+await move(5, 700); await sleep(450); out.hover.push(await js(`byId('wpop').hidden`))
+await move(wmPos[0], wmPos[1]); await sleep(700)
+out.hover.push(await js(`(()=>{const a=byId('wpop').hidden;document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return [a,byId('wpop').hidden]})()`))
+await move(5, 700); await js(`WORDS.show='alt';1`); await sleep(200)
+await move(wmPos[0], wmPos[1]); await sleep(700); out.alt = [await js(`byId('wpop').hidden`)]
+await move(wmPos[0] + 1, wmPos[1], 1); await sleep(300); out.alt.push(await js(`byId('wpop').hidden`))
+await js(`closeWord();WORDS.show='dblclick';1`); await move(5, 700)
+// "Words and Terms" at the end of the text: open, rows as the word window writes them, listed under its text in the contents;
+// ↩ marks the sentence, + adds the word to Word Cards with its meaning; the heading follows the display language; printing opens it
+await js(`sideView('toc');1`); await sleep(200)
+out.wlist = await js(`(()=>{const d=document.querySelector('details.wlist');return [d.open,[...d.querySelectorAll('li .wl1')].map(x=>x.textContent),[...d.querySelectorAll('li .wl2')].map(x=>x.textContent+'|'+(x.querySelector('mark')?.textContent||'')),!!document.querySelector('nav li.wl a[href="#'+d.id+'"]'),d.closest('article')?.id]})()`)
+out.wgo = await js(`(()=>{document.querySelectorAll('.wlist .wgo')[1].click();const p=srcEl('a0-0:1');return !!(p.classList.contains('flash')||p.querySelector('.flash'))})()`)
+await js(`if(!document.body.classList.contains('nonav'))toggleNav();document.querySelector('details.wlist').scrollIntoView({block:'center'});1`); await sleep(400); await shot('words-and-terms')
+out.wplus = await js(`(()=>{document.querySelectorAll('.wlist .wplus')[0].click();const c=CARDS.find(x=>x.w==='schwierige');return c?[c.m,c.s]:null})()`)
+out.wlang = await js(`(()=>{setUIL('de');const r=[document.querySelector('.wlist summary').textContent,document.querySelector('.wlist .wl1').textContent,document.querySelector('nav li.wl a').textContent];setUIL('en');return r})()`)
+out.wprint = await js(`(()=>{const d=document.querySelector('details.wlist');d.open=false;dispatchEvent(new Event('beforeprint'));const a=d.open;dispatchEvent(new Event('afterprint'));return [a,d.open]})()`)
+await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 800, deviceScaleFactor: 1, mobile: true }); await sleep(500)
+await js(`document.querySelector('details.wlist').open=true;document.querySelector('details.wlist').scrollIntoView({block:'center'});1`); await sleep(300); await shot('words-and-terms-phone')
+out.wphone = await js(`(()=>{const l=document.querySelector('.wlist li'),t=l.querySelector('.wlt').getBoundingClientRect(),b=l.querySelector('.wlb').getBoundingClientRect();return b.top>=t.bottom-1})()`)
+await cdp('Emulation.clearDeviceMetricsOverride')
 const checks = {
+  hover: JSON.stringify(out.hover) === JSON.stringify([true, [false, 'schwierige', true], false, true, [false, true]]),
+  alt: JSON.stringify(out.alt) === '[true,false]',
+  wlist: JSON.stringify(out.wlist) === JSON.stringify([true, ['schwierige — schwierige', 'gemeinsam — gemeinsam'], ['Heute lernen wir eine schwierige Sprache.|schwierige', 'Wir spielen gemeinsam im Garten.|gemeinsam'], true, 'a0-0']),
+  wgo: out.wgo === true, wplus: JSON.stringify(out.wplus) === JSON.stringify(['schwierige', 'Heute lernen wir eine schwierige Sprache.']),
+  wlang: JSON.stringify(out.wlang) === JSON.stringify(['Wörter und Begriffe (2)', 'schwierige — schwierige', 'Wörter und Begriffe']),
+  wprint: JSON.stringify(out.wprint) === '[true,false]', wphone: out.wphone === true,
   level: out.level === true, trB1: out.trB1 === true,
   pop: JSON.stringify(out.pop) === JSON.stringify([false, 'Geduld', '', 'Heute lernen wir eine schwierige Sprache. Das braucht vor allem Geduld.', true]) && out.meaning === 'schwierige',
   term: out.term === ' — bahçe · Ort mit Pflanzen',
