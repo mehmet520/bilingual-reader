@@ -14,7 +14,7 @@ def ratio(a, b): x, y = sorted([lum(a), lum(b)], reverse=True); return (x + 0.05
 def themes(css):
     """theme -> {bg, fg (text on colour), dark, hl, hlmark, spfa}"""
     # every plain :root block (the colours, and the type scale and sizes in their own block)
-    root = dict(re.findall(r"--([\w-]+):([^;}]+)", " ".join(re.findall(r"^:root\{([^}]*)\}", css, re.M))))
+    root = dict(re.findall(r"--([\w-]+):([^;}]+)", ";".join(re.findall(r"^:root\{([^}]*)\}", css, re.M))))
     out = {}
     for t in ["classic", "light", "sepia", "green", "dark", "calm", "paper", "focus", "quiet", "night"]:
         v = dict(root)

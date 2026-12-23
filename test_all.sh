@@ -451,6 +451,11 @@ pc=$("$PY" "$K/scripts/palette_contrast.py" "$OKUMA_READER/reader_page.py" "$K/s
 d=json.load(sys.stdin); bad=[f"{n} {m} {k} {v[m][k]}" for n,v in d.items() for m in ("light","dark") for k,lim in (("text",7),("hl",7),("frame",4.5)) if v[m][k] is not None and v[m][k]<lim]
 print("ok "+" ".join(n+":"+str(v["light"]["text"])+"/"+str(v["dark"]["text"]) for n,v in d.items()) if len(d)>=3 and not bad else "bad "+" ".join(bad))' 2>&1)
 [ "${pc%% *}" = ok ] && pass "shipped palettes: text >= 7:1, highlight text >= 7:1, frame >= 4.5:1 in every theme (${pc#ok })" || fail "shipped palettes contrast: $pc"
+# Language colours (--g-en … --g-ar): >= 7:1 on every theme background and palette colour, light and dark (scripts/language_colors.py)
+lc=$("$PY" "$K/scripts/language_colors.py" "$OKUMA_READER/reader_page.py" "$K/src/app/PageColors.swift" --json 2>&1 | "$PY" -c 'import json,sys
+d=json.load(sys.stdin); c={m+" "+l: v for m in d for l, v in d[m]["contrast"].items()}
+print(("ok " if len(c) == 12 and min(c.values()) >= 7 else "bad ") + " ".join("%s %.2f" % kv for kv in c.items()))' 2>&1)
+[ "${lc%% *}" = ok ] && pass "language colours: six languages >= 7:1 on every background, light and dark" || fail "language colours: $lc"
 PALJ=$("$PY" -c 'import json,re,sys; s=open(sys.argv[1]).read(); a=json.loads(re.search(r"shippedJSON = \"\"\"\n(.*?)\n\s*\"\"\"", s, re.S).group(1)); n={"pastel":"Pastel","highContrast":"High Contrast","warm":"Warm","bright":"Bright"}
 for p in a: p["name"] = n[p["id"]]
 print(json.dumps(a))' "$K/src/app/PageColors.swift")

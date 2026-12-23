@@ -596,9 +596,12 @@ input[type=range]{accent-color:var(--accent)}header :is(button,select,input),#to
 
 /* ---- Review fixes (docs/page-review, group a) ---- */
 /* H-19 term colours 7:1 also on the pastel sentence colours */
-:root{--g-en:#4c3070;--g-de:#5c3600;--g-tr:#6c2737}
-@media (prefers-color-scheme:dark){:root:not([data-theme]){--g-en:#dfcdf6;--g-de:#edd1a1;--g-tr:#f3cbd2}}
-:root:is([data-theme="dark"],[data-theme="calm"],[data-theme="paper"],[data-theme="focus"],[data-theme="quiet"],[data-theme="night"]){--g-en:#dfcdf6;--g-de:#edd1a1;--g-tr:#f3cbd2}
+/* Language colours: one per language (en purple, de brown, tr wine, es cyan blue, nl green, ar olive); >= 7:1 on every theme's
+   background and every palette's sentence colours; another language takes a colour its file does not use (LANGS below).
+   Measured with scripts/language_colors.py (normal vision and Machado colour-blind simulations, 24.12.2026) */
+:root{--g-en:#4c3070;--g-de:#5c3600;--g-tr:#6c2737;--g-es:#0a4457;--g-nl:#12471b;--g-ar:#404007}
+@media (prefers-color-scheme:dark){:root:not([data-theme]){--g-en:#dfcdf6;--g-de:#edd1a1;--g-tr:#f3cbd2;--g-es:#9cdef4;--g-nl:#99e6a6;--g-ar:#dcdc18}}
+:root:is([data-theme="dark"],[data-theme="calm"],[data-theme="paper"],[data-theme="focus"],[data-theme="quiet"],[data-theme="night"]){--g-en:#dfcdf6;--g-de:#edd1a1;--g-tr:#f3cbd2;--g-es:#9cdef4;--g-nl:#99e6a6;--g-ar:#dcdc18}
 /* H-20 the text being read in the contents of a dark theme: the mark colour with black text */
 @media (prefers-color-scheme:dark){:root:not([data-theme]) nav a.cur{background:var(--hl);color:#000}}
 :root:is([data-theme="dark"],[data-theme="calm"],[data-theme="paper"],[data-theme="focus"],[data-theme="quiet"],[data-theme="night"]) nav a.cur{background:var(--hl);color:#000}
@@ -837,6 +840,8 @@ const ORIG=document.documentElement.cloneNode(true);
 const root=document.documentElement;
 // The page's languages in menu order; the original text first (build_reader: [source language] + the translations that exist)
 const LANGS=(root.dataset.langs||'en de tr').split(' ');
+// a language without its own colour takes one of the six its file does not use (--g-<lang> then works everywhere)
+{const six=['en','de','tr','es','nl','ar'],free=six.filter(l=>!LANGS.some(x=>x.slice(0,2)===l));LANGS.forEach(l=>{const k=l.slice(0,2);if(!six.includes(k)&&free.length)root.style.setProperty('--g-'+k,'var(--g-'+free.shift()+')');});}
 // One-language file: two-language controls are hidden, the key hint shows only keys that work
 if(LANGS.length<2)document.body.classList.add('one-lang');
 const KEY_OF=__KEY_OF__;

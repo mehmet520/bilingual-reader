@@ -963,8 +963,8 @@ struct InfoView: View {
 }
 
 /// The ⓘ information box (ui-template.md 10.8): a title with ✕, then one topic per setting in the settings' order, the name in
-/// the UI-name box in bold, one or two short lines after it ([[Name]] boxes the option names), 12 pt apart, thin lines between topics
-/// from four topics on, 13 pt text, 400 pt wide, at most 60 % of the screen high (the rest scrolls). Closes with ✕, Esc or a click
+/// the UI-name box in bold, one or two short lines after it ([[Name]] boxes the option names), thin lines between topics
+/// from four topics on with 8 pt above and below (17 pt from topic to topic, also without lines), 13 pt text on 16 pt lines, 400 pt wide, at most 60 % of the screen high (the rest scrolls). Closes with ✕, Esc or a click
 /// outside (a popover); the focus goes back to the ⓘ button.
 struct InfoTopicLine { let name: String; let text: String }
 struct InfoBox: View {
@@ -980,7 +980,7 @@ struct InfoBox: View {
           .accessibilityLabel(L("Close")).help(L("Close"))
       }
       ScrollView {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: topics.count >= 4 ? 8 : 17) {
           ForEach(Array(topics.enumerated()), id: \.offset) { i, t in
             if i > 0 && topics.count >= 4 { Divider() }
             UIName.text("[[!" + t.name + "]] — " + t.text).font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
