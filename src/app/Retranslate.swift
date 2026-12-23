@@ -3,7 +3,8 @@ import SwiftUI
 /// The reading page asks the app to fix the file (bilingual-reader://, or a copy saved with its flags or changes):
 /// - retranslate?file=…&paras=…  flagged paragraphs translated again (retranslate.py)
 /// - check?file=…&keys=…         a second engine checks the flagged paragraphs, or the whole file without keys (translation_check.py)
-/// - edit?file=…&edits=<JSON>    the page's Edit Text changes applied; only changed sentences are translated (page_edits.py)
+/// - edit?file=…&edits=<JSON>    the page's Edit Text changes applied; only changed sentences are translated (page_edits.py); the JSON is
+///                                the list, or {"edits": list, "words": …} with the All Words / All Terms changes (removed, order)
 /// The rest of the file and its recorded audio stay; a new reading file is saved next to the page.
 struct RetranslateRequest: Identifiable, Equatable {
   enum Mode: String { case retranslate, check, edit }
@@ -21,7 +22,7 @@ struct RetranslateRequest: Identifiable, Equatable {
     let edits = q.first { $0.name == "edits" }?.value ?? ""
     switch mode {
     case .retranslate where keys.isEmpty: return nil
-    case .edit where PageEdit.parse(edits).isEmpty: return nil
+    case .edit where PageEdit.parse(edits).isEmpty && PageEdit.wordChanges(edits) == 0: return nil
     default: return RetranslateRequest(page: URL(fileURLWithPath: f), keys: keys, mode: mode, edits: edits)
     }
   }
@@ -34,7 +35,16 @@ struct PageEdit: Decodable, Identifiable {
   let old: [String]
   let new: [Sentence]
   var id: String { k }
-  static func parse(_ s: String) -> [PageEdit] { (try? JSONDecoder().decode([PageEdit].self, from: Data(s.utf8))) ?? [] }
+  static func parse(_ s: String) -> [PageEdit] {
+    struct Wrap: Decodable { let edits: [PageEdit] }
+    let d = Data(s.utf8)
+    return (try? JSONDecoder().decode([PageEdit].self, from: d)) ?? (try? JSONDecoder().decode(Wrap.self, from: d))?.edits ?? []
+  }
+  /// The page's All Words / All Terms changes in the same JSON: removed entries plus lists whose order changed (0: none)
+  static func wordChanges(_ s: String) -> Int {
+    guard let o = try? JSONSerialization.jsonObject(with: Data(s.utf8)) as? [String: Any], let w = o["words"] as? [String: Any] else { return 0 }
+    return (w["removed"] as? [Any] ?? []).count + (w["order"] as? [String: Any] ?? [:]).count
+  }
 }
 
 /// retranslate.py --paragraphs: the flagged paragraphs in every language, the page's languages and engines
@@ -154,7 +164,7 @@ struct RetranslateSheet: View {
     switch request.mode {
     case .retranslate: return !info.paragraphs.isEmpty && (!check || !checker.isEmpty)
     case .check: return !checker.isEmpty && info.langs.count > 1 && (wholeFile || !info.paragraphs.isEmpty)
-    case .edit: return !PageEdit.parse(request.edits).isEmpty && (!check || !checker.isEmpty)
+    case .edit: return (!PageEdit.parse(request.edits).isEmpty || PageEdit.wordChanges(request.edits) > 0) && (!check || !checker.isEmpty)
     }
   }
 
@@ -200,6 +210,10 @@ struct RetranslateSheet: View {
 
   var changes: some View {
     let list = VStack(alignment: .leading, spacing: 8) {
+      if PageEdit.wordChanges(request.edits) > 0 {
+        Text(L("Word lists changed: All Words / All Terms with entries removed or moved. The file marks the first ones within the range from that order.")).font(.callout)
+          .fixedSize(horizontal: false, vertical: true)
+      }
       ForEach(PageEdit.parse(request.edits)) { e in
         VStack(alignment: .leading, spacing: 2) {
           Text(L("Before") + ": " + e.old.joined(separator: " ")).font(.callout).foregroundStyle(Color.subtle).strikethrough()

@@ -13,7 +13,7 @@ const T = mkdtempSync(join(tmpdir(), 'lookup-page-'))
 const PY = process.env.OKUMA_PYTHON || join(process.env.HOME, 'Agent-Works/00_Ortak/python3')
 const env = { ...process.env, OKUMA_CACHE: 'off', OKUMA_SESSIZ: '1', OKUMA_UI_LANG: 'en' }
 writeFileSync(join(T, 'a.txt'), 'Heute lernen wir eine schwierige Sprache. Das braucht vor allem Geduld.\n\nWir spielen gemeinsam im Garten.\n')
-spawnSync(PY, [join(K, 'make_reader.py'), join(T, 'a.txt'), '--hedef', join(T, 'o'), '--langs', 'tr', '--engine', 'mock', '--fallback', 'none', '--level', 'B1', '--word-meanings', '--word-range', '0-5', '--word-show', 'dblclick'], { env, encoding: 'utf8', timeout: 300000 })
+spawnSync(PY, [join(K, 'make_reader.py'), join(T, 'a.txt'), '--hedef', join(T, 'o'), '--langs', 'tr', '--engine', 'mock', '--fallback', 'none', '--level', 'B1', '--word-meanings', '--word-range', '100-150', '--word-show', 'dblclick'], { env, encoding: 'utf8', timeout: 300000 })
 const FILE = join(T, 'o', readdirSync(join(T, 'o')).find((f) => f.endsWith('.html')))
 const EDGE = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', PORT = 9600 + Math.floor(Math.random() * 90)
 const prof = mkdtempSync(join(tmpdir(), 'lk-edge-'))
@@ -101,7 +101,33 @@ out.hover.push(await js(`(()=>{const a=byId('wpop').hidden;document.dispatchEven
 await move(5, 700); await js(`WORDS.show='alt';1`); await sleep(200)
 await move(wmPos[0], wmPos[1]); await sleep(700); out.alt = [await js(`byId('wpop').hidden`)]
 await move(wmPos[0] + 1, wmPos[1], 1); await sleep(300); out.alt.push(await js(`byId('wpop').hidden`))
+// another marked word while a hover window is open: the old one closes at once, the new one opens without waiting
+await move(5, 700); await js(`closeWord();WORDS.show='hover';1`); await sleep(200)
+const wm2 = await js(`(()=>{const b=document.querySelector('main .v[data-v="de"] p[data-p="1"] .wm').getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]})()`)
+await move(wm2[0], wm2[1]); await sleep(700); out.swap = [await js(`byId('wpopW').textContent`)]   // the window opens under it
+await move(wmPos[0], wmPos[1]); await sleep(80); out.swap.push(await js(`[byId('wpop').hidden,byId('wpopW').textContent]`))
+await move(5, 700); await sleep(450)
+// Show meaning in ⚙ Settings > General: the reader's choice, kept in this browser, before the file's
+out.wshow = await js(`(()=>{const r=[!byId('wshowrow').hidden,byId('wshow').value];const s=byId('wshow');s.value='alt';s.dispatchEvent(new Event('change'));r.push(store.get('wordShow'),wShow());store.set('wordShow','');r.push(wShow());return r})()`)
 await js(`closeWord();WORDS.show='dblclick';1`); await move(5, 700)
+// All Words: the button opens the ranked list (marked first); ⌥↓ moves a row, × removes (a real click), Undo puts it back,
+// dragging by ≡ changes the order; the changes are part of what Apply in Bilingual Reader sends
+out.wall = await js(`(()=>{const b=document.querySelector('.wallbtn[data-kind="word"]');b.click();const l=[...byId('wall-word-l').children];
+  return [!byId('wall-word-p').hidden,b.getAttribute('aria-expanded'),l.map(x=>x.querySelector('.wlt').textContent),l.map(x=>x.className),!!document.querySelector('nav li.wl a[href="#wall-word"]'),byId('wall-word-n').textContent]})()`)
+out.wallKey = await js(`(()=>{const li=byId('wall-word-l').children[0];li.focus();li.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',altKey:true,bubbles:true}));
+  return [[...byId('wall-word-l').children].map(x=>x.dataset.id),document.activeElement.dataset.id,JSON.stringify(editPayload().words)]})()`)
+await js(`byId('wall-word-l').scrollIntoView({block:'center'});1`); await sleep(300)
+const xPos = await js(`(()=>{const b=byId('wall-word-l').children[0].querySelector('.wdel').getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]})()`)
+for (const t of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type: t, x: xPos[0], y: xPos[1], button: 'left', clickCount: 1 })
+await sleep(200)
+out.wallDel = await js(`[byId('wall-word-l').children.length,WED.removed.slice(),!byId('wall-word-u').hidden]`)
+await shot('all-words-list')
+out.wallUndo = await js(`(()=>{byId('wall-word-u').click();return [[...byId('wall-word-l').children].map(x=>x.dataset.id),WED.removed.length]})()`)
+out.wallDrag = await js(`(()=>{const l=byId('wall-word-l'),a=l.children[0],b=l.children[1],dt=new DataTransfer(),r=a.getBoundingClientRect();
+  b.dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:dt}));a.dispatchEvent(new DragEvent('dragover',{bubbles:true,cancelable:true,dataTransfer:dt,clientX:r.left+5,clientY:r.top+2}));
+  b.dispatchEvent(new DragEvent('dragend',{bubbles:true,dataTransfer:dt}));return [...l.children].map(x=>x.dataset.id)})()`)
+await js(`WED.order={};WED.removed=[];wedSave();1`)
+
 // "Words and Terms" at the end of the text: open, rows as the word window writes them, listed under its text in the contents;
 // ↩ marks the sentence, + adds the word to Word Cards with its meaning; the heading follows the display language; printing opens it
 await js(`sideView('toc');1`); await sleep(200)
@@ -116,6 +142,13 @@ await js(`document.querySelector('details.wlist').open=true;document.querySelect
 out.wphone = await js(`(()=>{const l=document.querySelector('.wlist li'),t=l.querySelector('.wlt').getBoundingClientRect(),b=l.querySelector('.wlb').getBoundingClientRect();return b.top>=t.bottom-1})()`)
 await cdp('Emulation.clearDeviceMetricsOverride')
 const checks = {
+  swap: JSON.stringify(out.swap) === JSON.stringify(['gemeinsam', [false, 'schwierige']]),
+  wshow: JSON.stringify(out.wshow) === JSON.stringify([true, 'dblclick', 'alt', 'alt', 'hover']),
+  wall: JSON.stringify(out.wall) === JSON.stringify([true, 'true', ['schwierige — schwierige', 'gemeinsam — gemeinsam'], ['won', 'won'], true, '(2)']),
+  wallKey: JSON.stringify(out.wallKey) === JSON.stringify([['a0-0:1|gemeinsam', 'a0-0:0|schwierige'], 'a0-0:0|schwierige', JSON.stringify({ order: { word: ['a0-0:1|gemeinsam', 'a0-0:0|schwierige'] }, removed: [] })]),
+  wallDel: JSON.stringify(out.wallDel) === JSON.stringify([1, ['a0-0:1|gemeinsam'], true]),
+  wallUndo: JSON.stringify(out.wallUndo) === JSON.stringify([['a0-0:1|gemeinsam', 'a0-0:0|schwierige'], 0]),
+  wallDrag: JSON.stringify(out.wallDrag) === JSON.stringify(['a0-0:0|schwierige', 'a0-0:1|gemeinsam']),
   hover: JSON.stringify(out.hover) === JSON.stringify([true, [false, 'schwierige', true], false, true, [false, true]]),
   alt: JSON.stringify(out.alt) === '[true,false]',
   wlist: JSON.stringify(out.wlist) === JSON.stringify([true, ['schwierige — schwierige', 'gemeinsam — gemeinsam'], ['Heute lernen wir eine schwierige Sprache.|schwierige', 'Wir spielen gemeinsam im Garten.|gemeinsam'], true, 'a0-0']),

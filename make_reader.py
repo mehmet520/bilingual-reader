@@ -1038,32 +1038,46 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
             import word_meanings as WM
             with open(os.path.join(tmp, lang + ".md"), encoding="utf-8") as f:
                 smd = f.read()
-            keep, gone = WM.still_valid(smd, wprev.get("items"))
+            keep, gone = WM.still_valid(smd, wprev.get("items"))     # marked words whose paragraph is unchanged
+            kmore = WM.still_valid(smd, wprev.get("more"))[0]        # the other ranked candidates
             # the meanings' language: Meanings In (--word-lang), else the page's own, else the first translation language;
             # a page whose lists are in another language than the one asked gets them all new
             want = tl_.get("word_lang")
             if want and wprev and wprev.get("lang") != want and tl_.get("word_meanings"):
-                wprev, keep = {}, {}
+                wprev, keep, kmore = {}, {}, {}
             wl = want or (wprev.get("lang") if wprev.get("lang") in targets else targets[0])
             ranges = tl_.get("word_ranges") or wprev.get("range")
-            if tl_.get("word_meanings"):
+            more = kmore
+            wed = tl_.get("word_edits") or {}
+            removed = set(wprev.get("removed") or [])                # lemmas the reader removed: never shown, never asked again
+            if tl_.get("word_meanings") or wed:
                 technical = None if not wprev or tl_.get("text_type") in ("technical", "general") else wprev.get("technical", False)
-                if wprev:
-                    keys = {k for k in gone if k in (wprev.get("items") or {})}
-                    grow = WM.texts_needing_more(smd, keep, ranges, wprev.get("range"),
-                                                 technical if technical is not None else tl_.get("text_type") == "technical")
-                    keys |= {k for k, _ in WM._blocks(smd) if WM.unit_of(k) in grow}
-                else:
+                if not tl_.get("word_meanings"):               # only the reader's changes to the lists: no engine
+                    keys = []
+                elif wprev and "more" in wprev:              # its ranked candidates: only edited paragraphs are asked again
+                    keys = {k for k in gone if k in (wprev.get("items") or {}) or k in (wprev.get("more") or {})}
+                else:                                        # a new page, or one made before the ranked candidates: all
                     keys = None
-                keep, wrep = WM.meanings(tmp, lang, wl, tl_.get("engines") or ENGINES or [], keys, emit, tl_.get("claude_host"),
-                                         tl_.get("word_level") or wprev.get("level"), tl_.get("text_type") or "auto", ranges, keep, technical)
+                have = {k: keep.get(k, []) + kmore.get(k, []) for k in set(keep) | set(kmore)}
+                if wed:                                       # the page's edited ranking: the reader's order before the engine's
+                    rm = set(wed.get("removed") or [])
+                    removed |= {(e.get("l") or e["w"]).lower() for k, v in have.items() for e in v if f"{k}|{e['w']}" in rm}
+                    for kind, ids in (wed.get("order") or {}).items():
+                        ix = {i: n for n, i in enumerate(ids)}
+                        for k, v in have.items():
+                            for e in v:
+                                if WM.kind_of(e) == kind and f"{k}|{e['w']}" in ix:
+                                    e["r"] = 100 + len(ids) - ix[f"{k}|{e['w']}"]
+                have = {k: [e for e in v if (e.get("l") or e["w"]).lower() not in removed] for k, v in have.items()}
+                keep, more, wrep = WM.meanings(tmp, lang, wl, tl_.get("engines") or ENGINES or [], keys, emit, tl_.get("claude_host"),
+                                               tl_.get("word_level") or wprev.get("level"), tl_.get("text_type") or "auto", ranges, have, technical, removed)
                 log("words", json.dumps(wrep))
                 emit({"event": "words_report"} | wrep)          # for a measurement (the window ignores it)
                 translation["words_technical"] = wrep.get("technical", False)
                 translation["words_level"] = wrep.get("level")
                 translation["words_range"] = wrep.get("ranges")
             if keep:
-                translation["words_info"] = {"lang": wl, "items": keep,
+                translation["words_info"] = {"lang": wl, "items": keep, "more": more} | ({"removed": sorted(removed)} if removed else {}) | {
                                              "technical": translation.get("words_technical", wprev.get("technical", False))}
                 for k, v in (("level", translation.get("words_level") or wprev.get("level")),      # the word level and the range
                              ("range", translation.get("words_range") or wprev.get("range")),      # the lists were chosen with;
@@ -1106,6 +1120,8 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
             meta["settings"]["history"] = hist
         if tl.get("check_info"):                       # the second engine's check: on the page only on request (Translation Issues)
             meta["settings"]["check"] = tl["check_info"]
+        if tl.get("structure"):                        # Show the original's structure: How This Page Works names it; a rebuild keeps it
+            meta["settings"]["structure"] = True
         if tl.get("level"):                            # the language level: How This Page Works names it; a rebuild keeps it
             meta["settings"]["level"] = {"level": tl["level"], "mode": tl.get("level_mode") or "translate"}
         with open(os.path.join(tmp, "meta.json"), "w", encoding="utf-8") as f:
@@ -1254,7 +1270,8 @@ def rebuild(page, target, translation, emit):
             # the page's Edit mode: changed sentences into the Markdown; only they are translated (page_edits.py)
             import page_edits
             edits = page_edits.load(tr["edits"])
-            rep = page_edits.apply(d, edits, meta["source_lang"], tr.get("langs", []),
+            tr["word_edits"] = page_edits.word_changes(tr["edits"])   # All Words / All Terms: removed entries and the order
+            rep = None if not edits else page_edits.apply(d, edits, meta["source_lang"], tr.get("langs", []),
                                    tr.get("engines") or ENGINES or [], emit, tr.get("claude_host"))
             log("edits", json.dumps(rep))
             tr["done_edits"] = rep
@@ -1282,6 +1299,10 @@ def rebuild(page, target, translation, emit):
             tr["level_done"] = True
         if tr.get("level") and tr.get("level_mode") != "simplify":
             os.environ["OKUMA_LEVEL"] = tr["level"]
+        if old.get("structure") and "structure" not in tr:   # a rebuild keeps the structure-revealing translation
+            tr["structure"] = True
+        if tr.get("structure"):
+            os.environ["OKUMA_STRUCTURE"] = "1"
         r = make_reading_file(os.path.join(d, meta["source_lang"] + ".md"), target or os.path.dirname(page),
                               footer=footer, translation=tr, emit=emit, strict=True, old_audio=page,
                               source_at=meta.get("source_at") or ("end" if footer else "none"))
@@ -1554,10 +1575,12 @@ def main(argv):
         elif a == "--text-type" and value in ("auto", "technical", "general"):   # Text Type: the engine decides, or the user
             cv["text_type"] = value; i += 2; continue
         elif a in ("--word-range", "--term-range") and value is not None:   # per text: "10-15" (Settings > Words, the window)
-            m_ = re.fullmatch(r"(\d{1,3})-(\d{1,3})", value)
+            m_ = re.fullmatch(r"(\d{1,4})-(\d{1,4})", value)
             if m_:
                 cv.setdefault("word_ranges", {})["words" if a == "--word-range" else "terms"] = [int(m_.group(1)), int(m_.group(2))]
             i += 2; continue
+        elif a in ("--structure", "--no-structure"):        # Show the original's structure in the translation and the meanings
+            cv["structure"] = a == "--structure"
         elif a == "--word-show" and value in ("hover", "alt", "dblclick"):   # Show Meaning: how the page opens a word's meaning
             cv["word_show"] = value; i += 2; continue
         elif a == "--word-level" and value is not None:     # the word meanings' CEFR level: words at it or above (default B1)
@@ -1606,6 +1629,8 @@ def main(argv):
         cv.setdefault("level_mode", "translate")
         if cv.get("level") and cv["level_mode"] == "translate":
             os.environ["OKUMA_LEVEL"] = cv["level"]
+    if cv.get("structure"):                                 # Show the original's structure (translate_engines.structure_note)
+        os.environ["OKUMA_STRUCTURE"] = "1"
     global ENGINES
     ENGINES = cv["engines"]
     # a chosen source language counts also without translation (the window always sends it)

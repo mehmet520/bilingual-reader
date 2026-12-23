@@ -5,7 +5,7 @@ Each text is downloaded once (web_source.py) into /tmp/br-word-measure/texts, cu
 then made into a reading file (German -> Turkish, Word meanings on) once per word level. Per text and level it prints: words,
 technical yes/no, meanings, meanings per 1000 words, the most in one sentence and the list; at the end a summary table. The same
 output goes to /tmp/br-word-measure/results.txt.
-Usage: ~/Agent-Works/00_Ortak/python3 scripts/measure_words.py [--levels B1,B2,C1] [--words 10-15] [--terms 0-5] [--only 3,7] [--engines mock]"""
+Usage: ~/Agent-Works/00_Ortak/python3 scripts/measure_words.py [--levels B1,B2,C1] [--words 20-30] [--terms 10-15] [--only 3,7] [--engines mock]"""
 import json, os, re, subprocess, sys, time
 
 K = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -70,8 +70,8 @@ def text_of(name, url):
 
 def main():
     levels = arg("--levels", "B1,B2,C1").split(",")
-    global RANGE_ARGS                                 # per text, as Settings > Words (default 10-15 words, 0-5 terms)
-    RANGE_ARGS = ["--word-range", arg("--words", "10-15"), "--term-range", arg("--terms", "0-5")]
+    global RANGE_ARGS                                 # per 1000 words, as Settings > Words (default 20-30 words, 10-15 terms)
+    RANGE_ARGS = ["--word-range", arg("--words", "20-30"), "--term-range", arg("--terms", "10-15")]
     only = set(arg("--only", "").split(",")) - {""}
     chain, cfg, g = engines()
     res = open(os.path.join(WORK, "results.txt"), "w", encoding="utf-8")
@@ -112,6 +112,8 @@ def main():
             for x in items:
                 say("      %s%s — %s%s%s" % (x["w"], " (%s)" % x["l"] if x.get("l") else "", x["m"],
                                             " · " + x["t"] if x.get("t") else "", "  [term]" if x.get("k") == "term" else ""))
+            say("      ranked candidates: %s · characters to / from the engine per 1000 words: %d / %d"
+                % (rep.get("candidates"), rep.get("chars_in", 0) * 1000 // words, rep.get("chars_out", 0) * 1000 // words))
             for name, st in (rep.get("engines") or {}).items():   # which engines followed the instructions
                 say("      engine %s: %d answers, %d rejected, terms %d, without equivalent %d, explanation cut %d"
                     % (name, st.get("answers", 0), st.get("rejected", 0), st.get("terms", 0), st.get("no_equivalent", 0), st.get("long", 0)))

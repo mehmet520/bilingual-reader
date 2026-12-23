@@ -551,5 +551,18 @@
 ["rest the pointer on a word in bolder type", "kalın yazılan bir kelimenin üzerine gelin", "auf ein fetter gedrucktes Wort zeigen"],
 ["⌥ + point at a word in bolder type", "⌥ + kalın yazılan bir kelimenin üzerine gelin", "⌥ + auf ein fetter gedrucktes Wort zeigen"],
 ["Resting the pointer on a word in bolder type shows its meaning.", "Kalın yazılan bir kelimenin üzerine gelince anlamı görünür.", "Wenn Sie auf ein fetter gedrucktes Wort zeigen, erscheint seine Bedeutung."],
-["Holding ⌥ while pointing at a word in bolder type shows its meaning.", "⌥ basılıyken kalın yazılan bir kelimenin üzerine gelince anlamı görünür.", "Wenn Sie ⌥ halten und auf ein fetter gedrucktes Wort zeigen, erscheint seine Bedeutung."]
+["Holding ⌥ while pointing at a word in bolder type shows its meaning.", "⌥ basılıyken kalın yazılan bir kelimenin üzerine gelince anlamı görünür.", "Wenn Sie ⌥ halten und auf ein fetter gedrucktes Wort zeigen, erscheint seine Bedeutung."],
+["All Words", "Tüm Kelimeler", "Alle Wörter"],
+["All Terms", "Tüm Terimler", "Alle Begriffe"],
+["Remove from the list", "Listeden çıkar", "Aus der Liste entfernen"],
+["Removed: {w}", "Çıkarıldı: {w}", "Entfernt: {w}"],
+["Moved to place {n}", "{n}. sıraya taşındı", "Auf Platz {n} verschoben"],
+["Undo", "Geri Al", "Widerrufen"],
+["Word lists changed", "Kelime listeleri değişti", "Wortlisten geändert"],
+["Show meaning", "Anlamı göster", "Bedeutung zeigen"],
+["Hover", "Üzerine gelince", "Beim Darüberfahren"],
+["Hover with ⌥", "⌥ ile üzerine gelince", "Beim Darüberfahren mit ⌥"],
+["Double-click", "Çift tıklayınca", "Per Doppelklick"],
+["How the meaning of a word in bolder type opens: when the pointer rests on it, when it rests on it with ⌥ (Alt) held, or with a double-click. On a touch screen: a double tap. Kept in this browser; the file brings the app's choice as the default.", "Kalın yazılan kelimenin anlamının nasıl açılacağı: imleç üzerinde durunca, ⌥ (Alt) basılıyken üzerinde durunca ya da çift tıklayınca. Dokunmatik ekranda: çift dokunma. Bu tarayıcıda saklanır; dosya uygulamanın seçimini varsayılan olarak getirir.", "Wie sich die Bedeutung eines fetter gedruckten Worts öffnet: wenn der Zeiger darauf ruht, wenn er mit gehaltener ⌥-Taste (Alt) darauf ruht, oder per Doppelklick. Auf einem Touchscreen: Doppeltippen. Wird in diesem Browser gespeichert; die Datei bringt die Wahl der App als Standard mit."],
+["Ranked: the marked ones first. Remove with ×, change the order by dragging ≡ or with ⌥↑ ⌥↓; Apply in Bilingual Reader makes the file again from this order.", "Önem sırasına göre: işaretliler başta. × ile çıkarın, ≡ ile sürükleyerek ya da ⌥↑ ⌥↓ ile sırayı değiştirin; Bilingual Reader'da Uygula dosyayı bu sırayla yeniden yapar.", "Nach Wichtigkeit: die markierten zuerst. Mit × entfernen, Reihenfolge per Ziehen an ≡ oder mit ⌥↑ ⌥↓ ändern; In Bilingual Reader anwenden erstellt die Datei mit dieser Reihenfolge neu."]
 ]

@@ -199,7 +199,8 @@ class Cache:
     @staticmethod
     def key(engine, model, src, tgt, text):
         lv = E.level()                                   # a translation at a level is another translation
-        return hashlib.sha256(f"{engine}|{model}|{E.PROMPT_VERSION}|{src}|{tgt}|{text}{'|' + lv if lv else ''}".encode()).hexdigest()
+        st = "|structure" if E.structure() else ""         # so is one that shows the original's structure
+        return hashlib.sha256(f"{engine}|{model}|{E.PROMPT_VERSION}|{src}|{tgt}|{text}{'|' + lv if lv else ''}{st}".encode()).hexdigest()
 
     def get(self, k):
         if not self.db:

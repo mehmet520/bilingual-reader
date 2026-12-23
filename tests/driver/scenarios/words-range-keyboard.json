@@ -1,0 +1,28 @@
+{
+ "name": "words-range-keyboard",
+ "steps": [
+  {"do": "quit", "app": "io.github.mehmet520.bilingual-reader", "optional": true},
+  {"do": "launch", "app": "io.github.mehmet520.bilingual-reader"},
+  {"do": "sleep", "seconds": 2},
+  {"do": "activate", "app": "io.github.mehmet520.bilingual-reader"},
+  {"do": "keys", "combo": "cmd+,"},
+  {"do": "sleep", "seconds": 1.5},
+  {"do": "click", "app": "io.github.mehmet520.bilingual-reader", "title": "Words"},
+  {"do": "sleep", "seconds": 1},
+  {"do": "click", "app": "io.github.mehmet520.bilingual-reader", "role": "AXTextField", "title": "Minimum"},
+  {"do": "keys", "combo": "cmd+a"}, {"do": "keys", "combo": "2"}, {"do": "keys", "combo": "5"},
+  {"do": "keys", "combo": "tab"},
+  {"do": "keys", "combo": "cmd+a"}, {"do": "keys", "combo": "4"}, {"do": "keys", "combo": "0"},
+  {"do": "keys", "combo": "tab"},
+  {"do": "sleep", "seconds": 0.5},
+  {"do": "expectValue", "app": "io.github.mehmet520.bilingual-reader", "role": "AXTextField", "value": "25"},
+  {"do": "expectValue", "app": "io.github.mehmet520.bilingual-reader", "role": "AXTextField", "value": "40"},
+  {"do": "screenshot", "name": "words-range-typed"},
+  {"do": "click", "app": "io.github.mehmet520.bilingual-reader", "role": "AXTextField", "title": "Minimum"},
+  {"do": "keys", "combo": "cmd+a"}, {"do": "keys", "combo": "2"}, {"do": "keys", "combo": "0"},
+  {"do": "keys", "combo": "tab"},
+  {"do": "keys", "combo": "cmd+a"}, {"do": "keys", "combo": "3"}, {"do": "keys", "combo": "0"},
+  {"do": "keys", "combo": "tab"},
+  {"do": "expectValue", "app": "io.github.mehmet520.bilingual-reader", "role": "AXTextField", "value": "30"}
+ ]
+}

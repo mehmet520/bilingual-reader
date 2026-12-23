@@ -257,6 +257,23 @@ def word_list(words, prefix, ident):
             f'</summary>{body}</details>')
 
 
+def all_lists(words):
+    """All Words / All Terms at the end of the file: two buttons, each opening its ranked candidate list (filled and edited by the
+    page). [] when the page has no word meanings; else (html, [(anchor, label)] for the contents)"""
+    if not (words or {}).get("items"):
+        return "", []
+    kinds = [("word", "All Words")] + ([("term", "All Terms")] if any(e.get("k") == "term" for g in ("items", "more")
+                                                                      for v in (words.get(g) or {}).values() for e in v) else [])
+    btns = "".join(f'<button type="button" class="wallbtn" data-kind="{k}" aria-expanded="false" aria-controls="wall-{k}-p"><span>{n}</span> '
+                   f'<span class="wln" id="wall-{k}-n"></span></button>' for k, n in kinds)
+    pans = "".join(f'<div class="wpan" id="wall-{k}-p" hidden><h3 id="wall-{k}">{n}</h3><p class="whelp">Ranked: the marked ones first. Remove '
+                   f'with ×, change the order by dragging ≡ or with ⌥↑ ⌥↓; Apply in Bilingual Reader makes the file again from this order.</p>'
+                   f'<button type="button" class="wundo" id="wall-{k}-u" hidden>Undo</button><button type="button" class="wallapp" '
+                   f'onclick="document.getElementById(\'edapp\').click()">Apply in Bilingual Reader</button>'
+                   f'<ol id="wall-{k}-l" data-kind="{k}" translate="no"></ol></div>' for k, n in kinds)
+    return f'<div class="wall"><div class="wallb">{btns}</div>{pans}</div>', [(f"wall-{k}", n) for k, n in kinds]
+
+
 def paragraphs(parts):
     return "\n".join(f'<p data-p="{i}">' + glosses(html.escape(p)) + "</p>" for i, p in enumerate(parts))
 
@@ -378,7 +395,7 @@ nav .mod.folded>ol{display:none}
 /* Module title a coloured band, lesson title coloured text and a left line */
 :is(h1,h2.modh){font-size:26px;margin:40px 0 8px;padding:10px 16px;border-radius:8px;background:var(--accent);color:var(--bg)}
 h2.lesson{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);margin:32px 0 0;padding:4px 10px;border-left:4px solid var(--hl);background:var(--side)}
-.wlist{margin:16px 0 4px;border-top:1px solid var(--line);padding-top:4px}.wlist>summary{cursor:pointer;font-weight:600;color:var(--accent);min-height:44px;display:flex;align-items:center;gap:6px}.wlist>summary{list-style:none}.wlist>summary::-webkit-details-marker{display:none}.wlist>summary::before{content:"›";display:inline-block;width:1em;font-size:1.25em;transition:transform .15s}.wlist[open]>summary::before{transform:rotate(90deg)}.wlist .wln{color:var(--muted);font-weight:400}.wlist .wlh{margin:10px 0 2px;color:var(--muted);font-weight:600;font-size:.92em}.wlist ul{list-style:none;margin:0;padding:0}.wlist li{display:flex;align-items:center;gap:8px;padding:2px 0;border-bottom:1px solid var(--line)}.wlist .wlt{flex:1;min-width:0}.wlist .wl2{font-size:.88em;color:var(--muted);margin-top:1px}.wlist .wl2:empty{display:none}.wlist .wl2 mark{background:none;color:var(--fg);font-weight:600}.wlist .wlb{display:flex;gap:6px}.wlist button{min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg);font-size:17px;cursor:pointer}.wlist button:is(:hover,:focus-visible){background:var(--code)}article.sbs>.wlist{grid-column:1/-1}nav li.wl>a{padding-left:26px;font-size:.92em;color:var(--muted)}
+.wlist{margin:16px 0 4px;border-top:1px solid var(--line);padding-top:4px}.wlist>summary{cursor:pointer;font-weight:600;color:var(--accent);min-height:44px;display:flex;align-items:center;gap:6px}.wlist>summary{list-style:none}.wlist>summary::-webkit-details-marker{display:none}.wlist>summary::before{content:"›";display:inline-block;width:1em;font-size:1.25em;transition:transform .15s}.wlist[open]>summary::before{transform:rotate(90deg)}.wlist .wln{color:var(--muted);font-weight:400}.wlist .wlh{margin:10px 0 2px;color:var(--muted);font-weight:600;font-size:.92em}.wlist ul{list-style:none;margin:0;padding:0}.wlist li{display:flex;align-items:center;gap:8px;padding:2px 0;border-bottom:1px solid var(--line)}.wall{margin:18px 0 6px;border-top:1px solid var(--line);padding-top:8px}.wall .wallb{display:flex;flex-wrap:wrap;gap:8px}.wall .wallbtn{min-height:44px;padding:6px 14px;border:1px solid var(--line);border-radius:22px;background:transparent;color:var(--fg);font:inherit;cursor:pointer}.wall .wallbtn[aria-expanded="true"]{background:var(--code)}.wall .wpan{margin-top:10px}.wall .wpan h3{font-size:1em;margin:6px 0}.wall .whelp{color:var(--muted);font-size:.88em;margin:2px 0 8px}article.sbs>.wall{grid-column:1/-1}.wall ol{columns:3 15em;column-gap:22px;margin:0;padding:0;list-style:none;counter-reset:wr}.wall ol li{break-inside:avoid;display:flex;align-items:center;gap:6px;padding:2px 0;cursor:grab;counter-increment:wr}.wall ol li::before{content:counter(wr) ".";min-width:2em;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}.wall ol li:focus-visible{outline:2px solid var(--accent);outline-offset:1px}.wall ol li.won .wlt b{color:var(--accent)}.wall ol li.wdrag{opacity:.5}.wall .wgrip{color:var(--muted);cursor:grab}.wall .wlt{flex:1;min-width:0}.wall .wdel{min-width:32px;min-height:32px;border:0;background:none;color:var(--muted);font-size:18px;cursor:pointer}.wall .wundo,.wall .wallapp{min-height:36px;padding:4px 12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg);font:inherit;cursor:pointer;margin:0 8px 8px 0}@media print{.wall .wallb,.wall .wdel,.wall .wgrip,.wall .wundo,.wall .wallapp{display:none}}.wlist .wlt{flex:1;min-width:0}.wlist .wl2{font-size:.88em;color:var(--muted);margin-top:1px}.wlist .wl2:empty{display:none}.wlist .wl2 mark{background:none;color:var(--fg);font-weight:600}.wlist .wlb{display:flex;gap:6px}.wlist button{min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg);font-size:17px;cursor:pointer}.wlist button:is(:hover,:focus-visible){background:var(--code)}article.sbs>.wlist{grid-column:1/-1}nav li.wl>a{padding-left:26px;font-size:.92em;color:var(--muted)}
 @media (max-width:560px){.wlist li{flex-wrap:wrap;padding:6px 0}.wlist .wlt{flex-basis:100%}.wlist .wlb{margin-left:auto}}
 @media print{.wlist .wlb{display:none}.wlist>summary{min-height:0;list-style:none}.wlist li{break-inside:avoid}}
 article{padding:6px 0 18px;border-bottom:1px dashed var(--line)}article>:is(h2,h3){font-size:21px;margin:22px 0 8px;padding-bottom:4px;color:var(--accent);border-bottom:2px solid var(--line)}
@@ -2089,8 +2106,12 @@ function drawEdit(k){const e=srcEl(k),d=EDITS[k];if(!e||!d)return;e.textContent=
  d.new.forEach((n,i)=>{const s=document.createElement('span');s.className='s';s.dataset.s=i;s.textContent=n.t+(i<d.new.length-1?' ':'');e.appendChild(s);});
  if(!d.new.length){const s=document.createElement('span');s.className='muted';s.textContent=T('(paragraph deleted)');e.appendChild(s);}e.classList.add('has-s','edited');}
 function editList(){return Object.entries(EDITS).map(([k,d])=>({k,old:d.old,new:d.new.map(n=>({t:n.t,from:n.from,changed:!!n.changed}))}));}
-function showEdits(){const n=Object.keys(EDITS).length;byId('edcount').textContent=T('Changed paragraphs: {n}',{n});
- byId('edsave').disabled=byId('edclear').disabled=!n;byId('edapp').disabled=!n||location.protocol!=='file:';}
+// the changes sent to the app: the sentence edits, with the All Words / All Terms changes an object {edits, words} (page_edits.load)
+function editPayload(){const l=editList(),w=typeof wedPayload==='function'?wedPayload():null;return w?{edits:l,words:w}:l;}
+function editAny(){return Object.keys(EDITS).length+(typeof wedCount==='function'?wedCount():0);}
+function showEdits(){const n=Object.keys(EDITS).length,a=editAny();byId('edcount').textContent=T('Changed paragraphs: {n}',{n})+(a>n?' · '+T('Word lists changed'):'');
+ byId('edsave').disabled=byId('edclear').disabled=!a;byId('edapp').disabled=!a||location.protocol!=='file:';
+ document.querySelectorAll('.wallapp').forEach(b=>{b.disabled=!a||location.protocol!=='file:';});}
 function saveEdits(){store.set(FK('edits'),JSON.stringify(EDITS));showEdits();}
 let edK=null,edI=0;
 // Several sentences at once (⌘ or Ctrl click, ⇧ click for a range; on a touch screen a tap): the bar shows how many, Edit Selected…
@@ -2138,9 +2159,9 @@ byId('edsplit').addEventListener('click',()=>{const x=byId('edtext'),v=x.value,i
  d.new.splice(edI,1,{t:p[0],from:c.from,changed:true},{t:p[1],from:c.from,changed:true});edClose();});
 byId('edcancel').addEventListener('click',()=>{if(byId('edbox').classList.contains('multi')){byId('edbox').close();return;}const d=EDITS[edK];if(d&&JSON.stringify(d.new)===JSON.stringify(d.old.map((t,i)=>({t,from:[i]}))))delete EDITS[edK];byId('edbox').close();});
 // Apply and Retranslate carry each other's part: flagged paragraphs and sentence edits go to the app in one job
-byId('edapp').addEventListener('click',()=>{const l=editList();if(!l.length)return;
+byId('edapp').addEventListener('click',()=>{if(!editAny())return;const l=editPayload();
  location.href='bilingual-reader://edit?file='+encodeURIComponent(decodeURIComponent(location.pathname))+'&edits='+encodeURIComponent(JSON.stringify(l))+(flags.size?'&paras='+encodeURIComponent([...flags].join(',')):'');});
-byId('edsave').addEventListener('click',()=>{const l=editList();if(!l.length)return;const c=ORIG.cloneNode(true);
+byId('edsave').addEventListener('click',()=>{if(!editAny())return;const l=editPayload();const c=ORIG.cloneNode(true);
  let bi=c.querySelector('script#buildinfo');if(!bi){bi=document.createElement('script');bi.type='application/json';bi.id='buildinfo';bi.textContent='{}';c.querySelector('body').appendChild(bi);}
  let d={};try{d=JSON.parse(bi.textContent)||{}}catch(e){}d.edits=l;bi.textContent=JSON.stringify(d).replace(/<\\//g,'<\\\\/');
  const f=new URLSearchParams(location.search).get('f')||decodeURIComponent(location.pathname.split('/').pop())||'reader.html',n=f.replace(/\\.html?$/i,'')+'-changes.html';
@@ -2178,7 +2199,7 @@ function pairOf(el){const s=el.closest('.s[data-s]'),p=el.closest('[data-p]'),a=
 const WORDS=(()=>{try{return JSON.parse(byId('buildinfo')?.textContent||'{}').words||null}catch(e){return null}})();
 // Show meaning (Settings > Words in the app, buildinfo words.show): hover (default), alt (hover with ⌥ / Alt held) or dblclick.
 // A touch screen always uses a double tap; a double-click opens the word window in every mode
-function wShow(){const v=WORDS&&WORDS.show;return v==='alt'||v==='dblclick'?v:'hover';}
+function wShow(){const ok=v=>v==='hover'||v==='alt'||v==='dblclick',u=store.get('wordShow'),v=WORDS&&WORDS.show;return ok(u)?u:ok(v)?v:'hover';}
 function meaningOf(w,host){if(!WORDS||!WORDS.items)return null;const v=host.closest('.v');if(!v||v.dataset.v!==LANGS[0])return null;
  const p=host.closest('[data-p]'),k=p&&flagKey(p),l=k&&WORDS.items[k];if(!l)return null;const x=w.toLowerCase();
  return l.find(e=>e.w.toLowerCase()===x)||l.find(e=>(e.l||'').toLowerCase().replace(/^(der|die|das) /,'')===x)||l.find(e=>e.w.toLowerCase().startsWith(x)||x.startsWith(e.w.toLowerCase()))||null;}
@@ -2236,6 +2257,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('nav a[href$="-wo
  const open=()=>{if(hw&&hw.isConnected&&quiet()&&(wShow()!=='alt'||alt)&&byId('wpop').hidden)openLookup(px,py,hw,true);};
  document.addEventListener('pointermove',e=>{if(e.pointerType==='touch'||!WORDS||!LOOKUP||wShow()==='dblclick')return;
   px=e.clientX;py=e.clientY;alt=e.altKey;const pop=byId('wpop'),inPop=!!e.target.closest('#wpop'),m=e.target.closest('main .v .wm');
+  if(WHOV&&!pop.hidden&&m&&m!==hw&&!inPop){clearTimeout(cT);closeWord();hw=m;if(quiet()&&(wShow()!=='alt'||alt))openLookup(px,py,m,true);return;}
   if(WHOV&&!pop.hidden){if(inPop||(m&&m===hw)){clearTimeout(cT);return;}clearTimeout(cT);cT=setTimeout(()=>{if(WHOV)closeWord();},300);}
   if(m!==hw){hw=m;clearTimeout(hT);}
   if(!m||e.buttons||!pop.hidden)return;
@@ -2243,6 +2265,52 @@ document.addEventListener('click',e=>{const a=e.target.closest('nav a[href$="-wo
  document.addEventListener('keydown',e=>{if(e.key==='Alt'&&wShow()==='alt'&&hw){alt=true;clearTimeout(hT);hT=setTimeout(open,60);}});
  document.addEventListener('keyup',e=>{if(e.key==='Alt')alt=false;});
  window.wordHoverNote=()=>wShow()==='alt'?T('Words in slightly bolder type have a meaning: hold {k} and point at one.',{k:MAC?'⌥':'Alt'}):T('Words in slightly bolder type have a meaning: rest the pointer on one.');}
+// Show meaning in ⚙ Settings > General (only on a page with word meanings); Reset All Settings goes back to the file's choice
+if(WORDS&&WORDS.items){const r=byId('wshowrow'),sel=byId('wshow');r.hidden=false;sel.value=wShow();
+ sel.addEventListener('change',()=>{store.set('wordShow',sel.value);});RESET.push(()=>{sel.value=wShow();});}
+// All Words / All Terms (word_list's buttons at the end of the file): every ranked candidate of a kind, the marked ones first in
+// rank order. The reader removes entries (× with Undo) and changes the order (drag by ≡; ⌥↑ / ⌥↓ on a focused row). The edited
+// ranking stays in this browser for this file (wordEdits) and goes to the app with Edit Text's Apply in Bilingual Reader or Save
+// Copy with Changes…: a rebuild marks the first ones within the range from it; removed ones are never shown.
+var WED=(()=>{try{return JSON.parse(store.get(FK('wordEdits'))||'null')||{order:{},removed:[]}}catch(e){return {order:{},removed:[]}}})();
+function wedCount(){return WED?(WED.removed||[]).length+Object.keys(WED.order||{}).length:0;}   // var: Edit Text asks before this line runs
+function wedPayload(){return wedCount()?{order:WED.order||{},removed:WED.removed||[]}:null;}
+function wedSave(){if(wedCount())store.set(FK('wordEdits'),JSON.stringify(WED));else store.del?store.del(FK('wordEdits')):store.set(FK('wordEdits'),'');if(typeof showEdits==='function')showEdits();}
+function wallAll(kind){const out=[],pos=new Map([...document.querySelectorAll('main [data-p]')].map((e,i)=>[e,i]));
+ [['items',1],['more',0]].forEach(([g,on])=>Object.entries((WORDS&&WORDS[g])||{}).forEach(([k,v])=>v.forEach(e=>{if((e.k==='term'?'term':'word')!==kind)return;
+  const p=srcEl(k);out.push({id:k+'|'+e.w,k,e,on,at:[p?pos.get(p)??1e9:1e9,p?cleanText(p).indexOf(e.w):0]});})));
+ const rm=new Set(WED.removed||[]),ord=(WED.order||{})[kind];let L=out.filter(x=>!rm.has(x.id));
+ if(ord){const ix=new Map(ord.map((id,i)=>[id,i]));L.sort((a,b)=>(ix.get(a.id)??1e9)-(ix.get(b.id)??1e9));}
+ else L.sort((a,b)=>(b.on-a.on)||((b.e.r||5)-(a.e.r||5))||(a.at[0]-b.at[0])||(a.at[1]-b.at[1]));return L;}
+let WUNDO=null;
+function wallDraw(kind){const ol=byId('wall-'+kind+'-l');if(!ol)return;const L=wallAll(kind),n=L.filter(x=>x.on).length;ol.textContent='';
+ byId('wall-'+kind+'-n').textContent='('+L.length+')';
+ L.forEach((x,i)=>{const li=document.createElement('li');li.dataset.id=x.id;li.tabIndex=0;li.draggable=true;li.className=i<n?'won':'';
+  const g=document.createElement('span');g.className='wgrip';g.setAttribute('aria-hidden','true');g.textContent='≡';
+  const t=document.createElement('span');t.className='wlt';t.setAttribute('translate','no');const b=document.createElement('b');b.textContent=x.e.l||x.e.w;
+  t.append(b,' — '+(x.e.t||x.e.m));const del=document.createElement('button');del.type='button';del.className='wdel';del.textContent='×';
+  del.title=T('Remove from the list');del.setAttribute('aria-label',T('Remove from the list'));li.append(g,t,del);ol.appendChild(li);});}
+function wallSet(kind,ids){WED.order=WED.order||{};WED.order[kind]=ids;wedSave();wallDraw(kind);}
+function wallIds(kind){return [...byId('wall-'+kind+'-l').children].map(l=>l.dataset.id);}
+document.addEventListener('click',e=>{const t=e.target.closest('.wallbtn');if(t){const on=t.getAttribute('aria-expanded')!=='true',d=byId(t.getAttribute('aria-controls'));
+  t.setAttribute('aria-expanded',on);d.hidden=!on;if(on)wallDraw(t.dataset.kind);return;}
+ const x=e.target.closest('.wall .wdel');if(x){const li=x.closest('li'),ol=li.parentElement,kind=ol.dataset.kind,ids=wallIds(kind),i=ids.indexOf(li.dataset.id);
+  WED.removed=(WED.removed||[]).concat(li.dataset.id);WUNDO={kind,id:li.dataset.id,i};WED.order=WED.order||{};WED.order[kind]=ids.filter(v=>v!==li.dataset.id);wedSave();wallDraw(kind);
+  const u=byId('wall-'+kind+'-u');u.hidden=false;(ol.children[Math.min(i,ol.children.length-1)]||u).focus();note(T('Removed: {w}',{w:li.dataset.id.split('|').slice(1).join('|')}));return;}
+ const u=e.target.closest('.wall .wundo');if(u&&WUNDO){const {kind,id,i}=WUNDO;WED.removed=(WED.removed||[]).filter(v=>v!==id);const ids=wallIds(kind);ids.splice(i,0,id);WUNDO=null;
+  u.hidden=true;wallSet(kind,ids);byId('wall-'+kind+'-l').children[i]?.focus();}});
+document.addEventListener('keydown',e=>{const li=e.target.closest?.('.wall ol li');if(!li)return;const kind=li.parentElement.dataset.kind;
+ if(e.altKey&&(e.key==='ArrowUp'||e.key==='ArrowDown')){e.preventDefault();e.stopPropagation();const ids=wallIds(kind),i=ids.indexOf(li.dataset.id),j=i+(e.key==='ArrowUp'?-1:1);
+  if(j<0||j>=ids.length)return;ids.splice(j,0,ids.splice(i,1)[0]);wallSet(kind,ids);byId('wall-'+kind+'-l').children[j].focus();note(T('Moved to place {n}',{n:j+1}));}
+ else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();e.stopPropagation();li.querySelector('.wdel').click();}},true);
+{let drag=null;document.addEventListener('dragstart',e=>{const li=e.target.closest?.('.wall ol li');if(!li)return;drag=li;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',li.dataset.id);li.classList.add('wdrag');});
+ document.addEventListener('dragover',e=>{const li=e.target.closest?.('.wall ol li');if(!drag||!li||li.parentElement!==drag.parentElement)return;e.preventDefault();
+  const r=li.getBoundingClientRect(),after=(e.clientY-r.top)>r.height/2;if(li!==drag)li.parentElement.insertBefore(drag,after?li.nextSibling:li);});
+ document.addEventListener('dragend',()=>{if(!drag)return;const kind=drag.parentElement.dataset.kind;drag.classList.remove('wdrag');const id=drag.dataset.id;drag=null;
+  const ids=wallIds(kind);wallSet(kind,ids);byId('wall-'+kind+'-l').querySelector('[data-id="'+CSS.escape(id)+'"]')?.focus();});}
+document.querySelectorAll('.wallbtn').forEach(b=>{const L=wallAll(b.dataset.kind);byId('wall-'+b.dataset.kind+'-n').textContent='('+L.length+')';});
+document.addEventListener('click',e=>{const a=e.target.closest('nav a[href^="#wall-"]');if(!a)return;const b=document.querySelector('.wallbtn[aria-controls="'+a.getAttribute('href').slice(1)+'-p"]');
+ if(b&&b.getAttribute('aria-expanded')!=='true')b.click();},true);
 // Words with a meaning: one tone further from the background than the text (darker on light, lighter on dark themes: the
 // contrast only grows) and slightly bolder, so the mark never rests on colour alone; Differentiate without color adds a dotted line
 function markWords(){if(!WORDS||!WORDS.items)return;for(const [k,l] of Object.entries(WORDS.items)){const p=srcEl(k);if(!p)continue;
@@ -2939,6 +3007,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
                 + '</div>\n')
     p_gen = ('<div class="tpan" id="tp-gen" role="tabpanel" aria-labelledby="tab-gen" hidden><p class="scope">Every reading file in this browser.</p>'
              '<div class="kbox" role="group" aria-labelledby="keysL"><label class="sel swrow" title="Letters and number keys as shortcuts (S, A, N, P, R, F, C, H, language keys). Off: only keys with Ctrl, ⌘ or arrows work; a screen reader or speech input then never triggers them."><span id="keysL">Single-key shortcuts</span> <input id="keys" type="checkbox" role="switch" aria-describedby="keyshint"></label><p class="hint" id="keyshint">Turn off so that speech input and screen readers do not trigger them by accident</p></div>'
+             '<label class="sel" id="wshowrow" hidden><span>Show meaning</span> <select id="wshow" title="How the meaning of a word in bolder type opens: when the pointer rests on it, when it rests on it with ⌥ (Alt) held, or with a double-click. On a touch screen: a double tap. Kept in this browser; the file brings the app\'s choice as the default."><option value="hover">Hover</option><option value="alt">Hover with ⌥</option><option value="dblclick">Double-click</option></select></label>'
              '<button id="resetall" type="button" title="Every setting of the reading files in this browser back to its default, also the palette chosen. Your palettes, read marks, flags and the reading position stay">Reset All Settings…</button></div>\n')
     tools = ('<div id="tools" role="dialog" aria-labelledby="toolsT"><div class="phd"><h2 id="toolsT">Settings</h2><button id="toolsx" class="xbtn" type="button" title="Closes the settings (Esc)">' + ic("close") + ' <span>Close</span></button>' + tabs + '</div>'
              + p_gen + p_look + p_audio + p_lang + '</div>' + more + '</header>\n')

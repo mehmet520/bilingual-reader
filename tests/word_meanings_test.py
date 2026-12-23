@@ -42,48 +42,61 @@ try:
     src = os.path.join(T, "a.txt")
     open(src, "w").write("Heute lernen wir eine schwierige Sprache. Ausdauer brauchen wirklich unbedingt Menschen.\n\n"
                          "Wir spielen gemeinsam im Garten hinter dem Krankenhaus.\n")
-    run(src, "--hedef", os.path.join(T, "w"), "--word-meanings", "--word-range", "5-8", *MOCK)
+    run(src, "--hedef", os.path.join(T, "w"), "--word-meanings", "--word-range", "250-300", *MOCK)
     p = html_in(os.path.join(T, "w"))
     w = words(p) or {}
     it = w.get("items", {})
-    ok(w.get("lang") == "tr" and set(it) == {"a0-0:0", "a0-0:1"} and w.get("range") == {"words": [5, 8], "terms": [0, 5]},
+    ok(w.get("lang") == "tr" and set(it) == {"a0-0:0", "a0-0:1"} and w.get("range") == {"words": [250, 300], "terms": [10, 15]},
        "a list per paragraph, meanings in the first target language, the range recorded: %r" % w)
     ok({"w": "schwierige", "m": "schwierige"} in strip_r(it["a0-0:0"]) and {"w": "Ausdauer", "l": "ausdauer", "m": "ausdauer"} in strip_r(it["a0-0:0"])
-       and all(x.get("r") == 3 for x in it["a0-0:0"]), "word, dictionary form, meaning without the engine's [tr] tag, its rank: %r" % it["a0-0:0"])
-    ok(not any(x["w"] in ("wirklich", "unbedingt") for x in flat(w)) and len(flat(w)) == 5, "at most 2 words per sentence: %r" % flat(w))
-    # the range: the most worth teaching (r 5: 12 letters or more in the mock engine) up to the maximum, in document order
+       and all(x.get("r") == 5 for x in it["a0-0:0"]), "word, dictionary form, meaning without the engine's [tr] tag, its rank: %r" % it["a0-0:0"])
+    ok(not any(x["w"] == "unbedingt" for x in flat(w)) and len(flat(w)) == 6 and w.get("more") == {}, "at most 3 candidates per sentence: %r" % flat(w))
+    # the range per 1000 words: the most worth teaching (r 9: 12 letters or more in the mock engine) marked up to the maximum, in
+    # document order; the other ranked candidates kept as "more" (OKUMA_CANDIDATES: as many as the tiny text has)
+    cbase = dict(base, OKUMA_CANDIDATES="1000")
     rsrc = os.path.join(T, "r.txt")
     open(rsrc, "w").write("Die Bundesregierung beschloss gestern weitreichende Massnahmen. Die Energieverschwendung steigt jedes Jahr "
                           "deutlich an. Viele Unternehmen investieren inzwischen erhebliche Summen. Klimaschutzprogramme kosten "
                           "Steuerzahler enorme Betraege.\n")
-    run(rsrc, "--hedef", os.path.join(T, "r1"), "--word-meanings", "--word-range", "2-3", *MOCK)
+    run(rsrc, "--hedef", os.path.join(T, "r1"), "--word-meanings", "--word-range", "100-125", *MOCK, env=cbase)
     p1 = html_in(os.path.join(T, "r1"))
-    ok([x["w"] for x in flat(words(p1))] == ["Bundesregierung", "Energieverschwendung", "Klimaschutzprogramme"],
-       "range 2-3: the three most worth teaching: %r" % flat(words(p1)))
-    # a larger range on a rebuild only adds; the lemmas it has are not asked again
-    r = run(p1, "--hedef", os.path.join(T, "r2"), "--word-meanings", "--word-range", "5-6", "--events", *MOCK)
+    w1 = words(p1)
+    ok([x["w"] for x in flat(w1)] == ["Bundesregierung", "weitreichende", "Energieverschwendung"] and sum(len(v) for v in w1["more"].values()) == 8,
+       "range 100-125 per 1000 words (24 words: 2-3): the three most worth teaching marked, eight more: %r" % w1)
+    # the reader's changes to All Words (page: removed entries and the order, sent with Edit Text's changes): the rebuild marks the
+    # first ones within the range from that order, without the engine; a removed lemma is never shown again
+    wf = os.path.join(T, "wed.json")
+    json.dump({"edits": [], "words": {"removed": ["a0-0:0|weitreichende"], "order": {"word": [
+        "a0-0:0|Steuerzahler", "a0-0:0|Bundesregierung", "a0-0:0|deutlich", "a0-0:0|Energieverschwendung"]}}}, open(wf, "w"))
+    r = run(p1, "--hedef", os.path.join(T, "rw"), "--edits", wf, "--events", *MOCK, env=cbase)
+    ww = words(html_in(os.path.join(T, "rw"))) or {}
+    ok([x["w"] for x in flat(ww)] == ["Bundesregierung", "deutlich", "Steuerzahler"] and ww.get("removed") == ["weitreichende"]
+       and not any(x["w"] == "weitreichende" for v in ww.get("more", {}).values() for x in v) and report(r).get("sentences") == 0,
+       "the reader's order and removal: %r" % ww)
+    # a larger range on a rebuild takes the next ranked candidates, without asking the engine
+    r = run(p1, "--hedef", os.path.join(T, "r2"), "--word-meanings", "--word-range", "200-250", "--events", *MOCK, env=cbase)
     p2 = html_in(os.path.join(T, "r2"))
     w2 = [x["w"] for x in flat(words(p2))]
-    ok(w2 == ["Bundesregierung", "weitreichende", "Energieverschwendung", "Klimaschutzprogramme", "Steuerzahler"] and report(r).get("sentences") == 4,
-       "range 5-6 on a rebuild: the three kept, two added: %r %r" % (w2, report(r)))
+    ok(w2 == ["Bundesregierung", "beschloss", "weitreichende", "Energieverschwendung", "Klimaschutzprogramme", "Steuerzahler"] and report(r).get("sentences") == 0,
+       "range 200-250 on a rebuild: the next three from the ranked list, no request: %r %r" % (w2, report(r)))
     # a smaller range removes the least worth teaching, without asking the engine
-    r = run(p2, "--hedef", os.path.join(T, "r3"), "--word-meanings", "--word-range", "1-1", "--events", *MOCK)
+    r = run(p2, "--hedef", os.path.join(T, "r3"), "--word-meanings", "--word-range", "40-40", "--events", *MOCK, env=cbase)
     ok([x["w"] for x in flat(words(html_in(os.path.join(T, "r3"))))] == ["Bundesregierung"] and report(r).get("sentences") == 0,
-       "range 1-1: the most worth teaching stays, no request: %r" % report(r))
+       "range 40-40 (one word): the most worth teaching stays, no request: %r" % report(r))
     # below the minimum: asked once more (the mock engine then takes shorter words)
     msrc = os.path.join(T, "m.txt")
     open(msrc, "w").write("Heute lernen wir Sprache. Morgen kommt der Lehrer.\n")
-    r = run(msrc, "--hedef", os.path.join(T, "m"), "--word-meanings", "--word-range", "3-4", "--events", *MOCK)
-    ok(len(flat(words(html_in(os.path.join(T, "m"))))) == 3 and report(r).get("sentences") == 4,
-       "minimum 3: a second request gave them: %r" % report(r))
+    r = run(msrc, "--hedef", os.path.join(T, "m"), "--word-meanings", "--word-range", "400-500", "--events", *MOCK)
+    ok(len(flat(words(html_in(os.path.join(T, "m"))))) == 4 and report(r).get("sentences") == 4,
+       "minimum 400 per 1000 words (3 of 8 words): a second request gave them: %r" % report(r))
     # a technical text: terms explained in the text's own language with an equivalent, one per sentence; and rare words
     tsrc = os.path.join(T, "q.txt")
     open(tsrc, "w").write("Quantenverschraenkung verbindet Teilchen miteinander. Die Wellenfunktion beschreibt Zustaende.\n")
-    run(tsrc, "--hedef", os.path.join(T, "q"), "--word-meanings", "--word-range", "0-2", *MOCK)
+    run(tsrc, "--hedef", os.path.join(T, "q"), "--word-meanings", "--word-range", "0-1000", "--term-range", "0-1000", *MOCK)
     tq = flat(words(html_in(os.path.join(T, "q"))))
     terms = [x for x in tq if x.get("k") == "term"]
     ok([x["w"] for x in terms] == ["Quantenverschraenkung", "Wellenfunktion"] and all(x["m"].startswith("(Erklärung) ") and x.get("t") and not x["t"].startswith("[") for x in terms)
-       and [x["w"] for x in tq if not x.get("k")] == ["verbindet", "beschreibt"], "technical: terms with an equivalent, and words: %r" % tq)
+       and [x["w"] for x in tq if not x.get("k")] == ["verbindet", "Teilchen", "miteinander", "beschreibt", "Zustaende"], "technical: terms with an equivalent, and words: %r" % tq)
     qh = open(html_in(os.path.join(T, "q")), encoding="utf-8").read()
     ok(qh.index('<p class="wlh">Terms</p>') < qh.index('<p class="wlh">Words</p>') and
        '<b>quantenverschraenkung</b> — <span lang="tr">quantenverschraenkung (tr)</span></div><div class="wl2 wle">(Erklärung) Quantenverschraenkung</div>' in qh,
@@ -94,9 +107,9 @@ try:
     sys.path.insert(0, K)
     import word_meanings as wm
     st = {"terms": 0, "no_equivalent": 0, "long": 0}
-    g = wm.check_terms({"1": [{"w": "A", "m": "eins zwei drei vier fünf sechs sieben acht neun zehn elf zwölf dreizehn", "k": "term", "t": "a"},
+    g = wm.check_terms({"1": [{"w": "A", "m": " ".join("w%d" % i for i in range(25)), "k": "term", "t": "a"},
                               {"w": "B", "m": "kurz", "k": "term"}, {"w": "C", "m": "kurz", "k": "term", "t": "c"}]}, "de", "tr", st)
-    ok([x["w"] for x in g["1"]] == ["A", "C"] and g["1"][0]["m"].endswith(" …") and len(g["1"][0]["m"].split()) == 11 and st == {"terms": 3, "no_equivalent": 1, "long": 1},
+    ok([x["w"] for x in g["1"]] == ["A", "C"] and g["1"][0]["m"].endswith(" …") and len(g["1"][0]["m"].split()) == 21 and st == {"terms": 3, "no_equivalent": 1, "long": 1},
        "a single term without an equivalent dropped, a long explanation cut: %r %r" % (g, st))
     r = run(src, "--hedef", os.path.join(T, "bad"), "--word-meanings", "--events", *MOCK, env=dict(base, OKUMA_MOCK_WORDS="badjson"))
     pb = html_in(os.path.join(T, "bad"))
@@ -107,21 +120,21 @@ try:
     json.dump([{"k": "a0-0:1", "old": ["Wir spielen gemeinsam im Garten hinter dem Krankenhaus."], "new": [{"t": "Wir arbeiten zusammen draussen beim Spielplatz.", "from": [0], "changed": True}]}], open(ef, "w"))
     run(p, "--hedef", os.path.join(T, "e"), "--edits", ef, "--word-meanings", *MOCK)
     it2 = (words(html_in(os.path.join(T, "e"))) or {}).get("items", {})
-    ok(it2.get("a0-0:0") == it["a0-0:0"] and [x["w"] for x in it2.get("a0-0:1", [])] == ["arbeiten", "zusammen"],
+    ok(it2.get("a0-0:0") == it["a0-0:0"] and [x["w"] for x in it2.get("a0-0:1", [])] == ["arbeiten"],
        "the edited paragraph gets new words, the other keeps its own: %r" % it2)
     # the word level: chosen independently of the translation level, a higher level gives rarer words; the page records it
     hsrc = os.path.join(T, "h.txt")
     open(hsrc, "w").write("Die Bundesregierung beschloss gestern weitreichende Massnahmen gegen Energieverschwendung.\n")
     got = {}
     for lv in ("A2", "C2"):
-        run(hsrc, "--hedef", os.path.join(T, lv), "--word-meanings", "--word-level", lv, "--word-range", "0-5", *MOCK)
+        run(hsrc, "--hedef", os.path.join(T, lv), "--word-meanings", "--word-level", lv, "--word-range", "0-1000", *MOCK)
         wl = words(html_in(os.path.join(T, lv))) or {}
         got[lv] = (wl.get("level"), [x["w"] for x in flat(wl)])
-    ok(got["A2"] == ("A2", ["Bundesregierung", "beschloss"]) and got["C2"] == ("C2", ["Bundesregierung", "weitreichende"]), "word level A2 and C2: %r" % got)
+    ok(got["A2"] == ("A2", ["Bundesregierung", "beschloss", "gestern"]) and got["C2"] == ("C2", ["Bundesregierung", "weitreichende", "Energieverschwendung"]), "word level A2 and C2: %r" % got)
     # Text type: the user's choice overrides the engine (a technical text read as general, a general one as technical)
-    run(tsrc, "--hedef", os.path.join(T, "qg"), "--word-meanings", "--text-type", "general", "--word-range", "0-5", *MOCK)
+    run(tsrc, "--hedef", os.path.join(T, "qg"), "--word-meanings", "--text-type", "general", "--word-range", "0-1000", *MOCK)
     wg = words(html_in(os.path.join(T, "qg"))) or {}
-    run(hsrc, "--hedef", os.path.join(T, "ht"), "--word-meanings", "--text-type", "technical", "--word-range", "0-5", *MOCK)
+    run(hsrc, "--hedef", os.path.join(T, "ht"), "--word-meanings", "--text-type", "technical", "--word-range", "0-1000", *MOCK)
     wt = words(html_in(os.path.join(T, "ht"))) or {}
     ok(wg.get("technical") is False and not any(x.get("k") for x in flat(wg)) and wt.get("technical") is True and any(x.get("k") == "term" for x in flat(wt)),
        "text type general / technical: %r %r" % (wg, wt))
@@ -135,14 +148,26 @@ try:
     psrc = os.path.join(T, "parts.md")
     open(psrc, "w").write("# Bericht\n\n## Erster Teil\n\nDie Bundesregierung beschloss weitreichende Massnahmen.\n\n"
                           "## Zweiter Teil\n\nKlimaschutzprogramme kosten Steuerzahler enorme Betraege.\n")
-    run(psrc, "--hedef", os.path.join(T, "parts"), "--word-meanings", "--word-range", "0-2", *MOCK)
+    run(psrc, "--hedef", os.path.join(T, "parts"), "--word-meanings", "--word-range", "0-180", *MOCK)
     wp = words(html_in(os.path.join(T, "parts"))) or {}
     ph = open(html_in(os.path.join(T, "parts")), encoding="utf-8").read()
-    ok(len(flat(wp)) == 2 and len({k.split(":")[0] for k in wp.get("items", {})}) == 2, "range per file over two parts: %r" % wp)
+    ok(len(flat(wp)) == 2, "the range counts over the whole file (180 per 1000 of 11 words: 2), not per part: %r" % wp)
     ok(ph.count('<details class="wlist"') == 1 and ph.count('<li class="wl"><a href="#s0-words">') == 1
        and ph.index('<details class="wlist"') > ph.index('id="a0-1"'), "one Words and Terms list, after the section's last text, in the contents")
+    # Show the original's structure: the translation is asked for it (the mock engine tags it ":S"), the page records it, a rebuild
+    # keeps it, and the word meanings are asked the same way
+    run(src, "--hedef", os.path.join(T, "st"), "--structure", "--word-meanings", *MOCK)
+    sh = open(html_in(os.path.join(T, "st")), encoding="utf-8").read()
+    bi = json.loads(re.search(r'id="buildinfo">(.*?)</script>', sh, re.S).group(1))
+    run(html_in(os.path.join(T, "st")), "--hedef", os.path.join(T, "st2"), *MOCK)
+    bi2 = json.loads(re.search(r'id="buildinfo">(.*?)</script>', open(html_in(os.path.join(T, "st2")), encoding="utf-8").read(), re.S).group(1))
+    os.environ["OKUMA_STRUCTURE"] = "1"
+    import translate_engines as TE
+    ok("[tr:S]" in sh and bi.get("structure") is True and bi2.get("structure") is True and "how the German word is built" in wm.prompt("de", "tr", [], "B1")
+       and "Ich erinnere mich" in TE.instructions("de", "tr"), "structure: translation, page, rebuild, meanings")
+    del os.environ["OKUMA_STRUCTURE"]
     pr = wm.prompt("de", "tr", [], "B2", aim=(7, 0))
-    ok("CEFR level B2 or higher" in pr and "A1–B1" in pr and "Goethe-Institut" in pr and "Smartphone" in pr and "about 7 in all" in pr and "\"r\"" in pr,
+    ok("CEFR level B2 or higher" in pr and "A1–B1" in pr and "Goethe-Institut" in pr and "Smartphone" in pr and "up to 7 in all" in pr and "\"r\"" in pr,
        "the prompt names the word level, its reference, the number wanted and the rank")
     tp = wm.technical_prompt("de", "x")
     ok("for children" in tp and "children's encyclopedia" in tp, "a children's or general-knowledge text is not technical")

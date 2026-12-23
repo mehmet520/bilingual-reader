@@ -11,6 +11,19 @@ import json, os, re
 import retranslate as R
 
 
+def word_changes(s):
+    """The page's All Words / All Terms changes in the same JSON ({"edits": [...], "words": {"order": {"word": [ids], "term":
+    [ids]}, "removed": [ids]}}, an id "<paragraph key>|<word>"): the dict, or None"""
+    t = open(s, encoding="utf-8").read() if os.path.isfile(s) else s
+    d = json.loads(t)
+    w = d.get("words") if isinstance(d, dict) else None
+    if not isinstance(w, dict):
+        return None
+    order = {k: [str(i) for i in v] for k, v in (w.get("order") or {}).items() if k in ("word", "term") and isinstance(v, list)}
+    removed = [str(i) for i in (w.get("removed") or []) if isinstance(i, str)]
+    return {"order": order, "removed": removed} if order or removed else None
+
+
 def load(s):
     """--edits: a JSON file or the JSON itself -> list of edits (malformed: ValueError)"""
     t = open(s, encoding="utf-8").read() if os.path.isfile(s) else s

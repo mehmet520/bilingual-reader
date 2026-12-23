@@ -157,14 +157,24 @@ struct FormView: View {
         }
         GridRow {
           Label2(text: L("Level"))
-          LevelRow(level: $m.level, mode: $m.levelMode, possible: m.levelPossible, s: m.store)
+          VStack(alignment: .leading, spacing: 6) {
+            LevelRow(level: $m.level, mode: $m.levelMode, possible: m.levelPossible, s: m.store)
+            StructureToggle(s: m.store).disabled(!m.levelPossible)
+          }
         }
         if m.wordsShown {                         // Settings > Words: this file's numbers (a page given again: the ones it was made with)
           GridRow {
             Label2(text: L("Word Meanings"))
-            HStack(spacing: 10) {
-              HStack(spacing: 4) { Text(L("Words")).foregroundStyle(Color.subtle); RangeField(range: $m.wordRange) }
-              HStack(spacing: 4) { Text(L("Technical terms")).foregroundStyle(Color.subtle); RangeField(range: $m.termRange) }
+            VStack(alignment: .leading, spacing: 4) {
+              HStack(spacing: 10) {                   // one setting with Settings > Words (as the engine chips)
+                HStack(spacing: 4) { Text(L("Words")).foregroundStyle(Color.subtle); RangeField(range: Binding(get: { m.store.wordRange }, set: { m.store.wordRange = $0; m.store.save() })) }
+                HStack(spacing: 4) { Text(L("Technical terms")).foregroundStyle(Color.subtle); RangeField(range: Binding(get: { m.store.termRange }, set: { m.store.termRange = $0; m.store.save() })) }
+                Text(L("per 1000 words")).foregroundStyle(Color.subtle)
+              }
+              if let p = m.page, let w = p.wordRange {   // a reading file given again: the numbers it was made with
+                Note(LF("This file: words %@, technical terms %@ per 1000 words. Other numbers take the next ones from its ranked lists.",
+                        "\(w[0])–\(w[1])", p.termRange.map { "\($0[0])–\($0[1])" } ?? "–"))
+              }
             }
             .help(L("How many words and technical terms per file get a meaning, the most important first. A reading file given again with larger numbers keeps its words and adds new ones."))
           }
@@ -572,6 +582,16 @@ struct LevelRow: View {
       }
       else if !level.isEmpty { Note(L("Uses AI: costs more requests to the engine.")) }
     }
+  }
+}
+
+/// Show the Original's Structure (one setting: Settings > Translation and the window): the translation shows how the source
+/// language builds what it says, the natural wording in parentheses; word meanings the same way (translate_engines.structure_note)
+struct StructureToggle: View {
+  @ObservedObject var s: Store
+  var body: some View {
+    Toggle(L("Show the original's structure"), isOn: Binding(get: { s.structure }, set: { s.structure = $0; s.save() }))
+      .help(L("For learning the original's language: the translation keeps how it is built (reflexive verbs, prepositions and cases, separable verbs, compound parts) instead of natural wording, which follows in parentheses. Example: Ich erinnere mich → I remind myself (I remember). Word meanings follow the same way. Needs an AI engine."))
   }
 }
 

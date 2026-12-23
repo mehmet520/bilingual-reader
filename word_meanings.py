@@ -1,30 +1,29 @@
 # word_meanings.py - the meaning of the words worth teaching in a text, written by an AI engine while the reading file is made
 # (Settings > Words, --word-meanings): for every source paragraph a list of {w: the word as it stands in the sentence, l: its
-# dictionary form, m: its meaning in that sentence, r: how much it is worth teaching (5 most … 1 least)}. The page embeds the lists
-# (buildinfo "words"), its word window and the "Words and Terms" section at the end of each text show them without the app and
-# without a network (the phone too). Only words that really occur in their sentence are kept; a malformed answer leaves that part
-# without meanings (a warning event).
-# How many: a range per file, separately for words and terms (--word-range 10-15, --term-range 0-5; the
-# user's choice, 22.12.2026). The engine gives candidates ranked by r; the most worth teaching are kept up to the maximum; below the
-# minimum it is asked once more. A safety limit of 30 per 1000 words never goes below the minimum. A rebuilt page keeps its lists:
-# a larger range only adds (the lemmas it has are not asked again), a smaller one removes the least worth teaching.
-# A technical text gets its specialised terms explained in its own language (at most 10 words) with a short equivalent in the
-# meanings' language ("k": "term", "t"); an answer whose terms lack the equivalent goes to the next engine. Word level
-# (--word-level; default B1): words at that CEFR level or above, independent of the translation's level. Text type (--text-type):
-# auto (the engine decides), technical or general (the user decides; for one reader an IT article is general). The meanings are
-# written in tgt: Meanings In, or the first translation language.
+# dictionary form, m: its meaning in that sentence, r: how much it is worth teaching (10 most … 1 least)}. The page embeds the lists
+# (buildinfo "words"): "items" are the words marked in the text and listed under "Words and Terms"; "more" are the other ranked
+# candidates, shown with them under All Words / All Terms. Only words that really occur in their sentence are kept; a malformed
+# answer leaves that part without meanings (a warning event).
+# How many: a range per 1000 words, separately for words and terms (--word-range 20-30, --term-range 10-15; the user's choice,
+# 23.12.2026: a fixed rate is easier to estimate). The engine ranks up to CANDIDATES per 1000 words of each kind; the most worth
+# teaching are marked up to the maximum; below the minimum it is asked once more. A rebuilt page keeps its ranked candidates: another
+# range takes the next ones from them (or drops the least worth teaching) without asking the engine; only edited paragraphs are asked.
+# A technical text gets its specialised terms explained in its own language (at most EXPLAIN_WORDS words) with a short equivalent in
+# the meanings' language ("k": "term", "t"); an answer whose terms lack the equivalent goes to the next engine. Word level
+# (--word-level; default B1): words at that CEFR level or above. Text type (--text-type): auto (the engine decides), technical or
+# general. Structure (--structure, translate_engines.structure()): the meanings show how the source language builds the word.
 #   meanings(folder, src, tgt, engines, keys=None, emit, claude_host, level, text_type, ranges, have, technical)
-#     -> ({key: [{"w", "l", "m", "k", "t", "r"}]}, report)
+#     -> ({key: [entry]} marked, {key: [entry]} more, report)
 import json, math, os, re
 
 import translate_engines as E
 from translation_check import _ask, _blocks, _sentences
 
 BATCH = 30
-MAX_WORDS = 2                                     # per sentence: a reader looks up a few words, not every unknown one
-PER_1000 = 30                                     # a safety limit per 1000 words; never below the user's minimum
-RANGES = {"words": (10, 15), "terms": (0, 5)}     # per file (Settings > Words); the user sets them
-EXPLAIN_WORDS = 10                                # a term's explanation: longer ones are cut ("…")
+PER_SENTENCE = {"word": 3, "term": 2}             # candidates per sentence
+CANDIDATES = 100                                  # ranked candidates per 1000 words and kind (the page's All Words / All Terms)
+RANGES = {"words": (20, 30), "terms": (10, 15)}   # per 1000 words (Settings > Words); the user sets them
+EXPLAIN_WORDS = 20                                # a term's explanation: longer ones are cut ("…")
 
 WORD_LEVELS = ("A2", "B1", "B2", "C1", "C2")    # the word level: words at this CEFR level or above (Settings > Words)
 REFERENCE = {"de": "the Goethe-Institut word lists and Profile deutsch", "en": "the English Vocabulary Profile",
@@ -46,7 +45,7 @@ def technical_prompt(src, sample):
 
 
 def prompt(src, tgt, items, level="B1", technical=False, aim=(3, 0), avoid=(), more=False):
-    """aim: (words, terms) wanted from this part; avoid: dictionary forms already listed; more: the second request (below the minimum)"""
+    """aim: (words, terms) wanted from this part at most; avoid: dictionary forms already listed; more: the second request"""
     level = level if level in WORD_LEVELS else "B1"
     below = "A1" if level == "A2" else "A1–" + WORD_LEVELS[WORD_LEVELS.index(level) - 1]
     sl, tl = E.LANG_NAME.get(src, src), E.LANG_NAME.get(tgt, tgt)
@@ -55,30 +54,35 @@ def prompt(src, tgt, items, level="B1", technical=False, aim=(3, 0), avoid=(), m
             f"{level} or higher.{ref} " + NEVER)
     if more:
         pick += " The text still needs more: this time also words slightly below that level may be given."
-    rank = (" Give each entry \"r\": how much it is worth teaching to this learner, 5 most … 1 least. Most sentences get no entry "
-            "at all: return an empty list for them.")
+    rank = (" Give each entry \"r\": how much it is worth teaching to this learner, 10 most … 1 least; the list is a ranked list of "
+            "candidates, the reader is shown the best of them. Sentences without such a word get an empty list.")
+    struct = (f" Write each meaning so that it shows how the {sl} word is built and how a {sl} speaker perceives it (a reflexive "
+              f"verb, a preposition or case it governs, a separable verb, the parts of a compound, a fixed phrase), not the natural "
+              f"{tl} that hides this; the natural {tl} follows in parentheses, e.g. sich erinnern → \"kendine hatırlatmak "
+              f"(hatırlamak)\", zuständig sein für → \"için yetkili olmak (-den sorumlu olmak)\". Never write \"=\" or \"…\"."
+              ) if E.structure() else ""
     word = f"\"k\": \"word\", \"m\": the meaning in this sentence in {tl}, short (1–4 words)"
     if technical:
         what = (f"This is a technical text. Give two kinds of entries. (1) Specialised terms of the field that such a learner "
-                f"would not know, at most one per sentence, about {aim[1]} in all: \"k\": \"term\", \"m\": a short explanation in "
-                f"{sl} (at most {EXPLAIN_WORDS} words), \"t\": its usual equivalent in {tl} (1–3 words; always give it). A word "
-                f"that is also used in everyday language (Lava, Kraft, Strom …) is not a term. (2) Rare non-technical words, at "
-                f"most one per sentence, about {aim[0]} in all: {word}. " + pick)
+                f"would not know, at most {PER_SENTENCE['term']} per sentence, up to {aim[1]} in all: \"k\": \"term\", \"m\": a "
+                f"short explanation in {sl} (at most {EXPLAIN_WORDS} words), \"t\": its usual equivalent in {tl} (1–4 words; always "
+                f"give it). A word that is also used in everyday language (Lava, Kraft, Strom …) is not a term. (2) Rare "
+                f"non-technical words, at most {PER_SENTENCE['word']} per sentence, up to {aim[0]} in all: {word}. " + pick)
     else:
-        what = f"Give at most {MAX_WORDS} words per sentence, about {aim[0]} in all: {word}. " + pick
+        what = f"Give at most {PER_SENTENCE['word']} words per sentence, up to {aim[0]} in all: {word}. " + pick
     if avoid:
-        what += " Already listed, do not give again: " + ", ".join(sorted(avoid)[:200]) + "."
-    return ("This is a vocabulary task, not a translation. Do not run commands or read files.\n" + what + rank +
+        what += " Already listed, do not give again: " + ", ".join(sorted(avoid)[:300]) + "."
+    return ("This is a vocabulary task, not a translation. Do not run commands or read files.\n" + what + struct + rank +
             " For each word give \"w\": the word exactly as it stands in the sentence, \"l\": its dictionary form (German "
             "nouns with der/die/das, verbs in the infinitive). Names and numbers are never listed. Reply only with JSON "
-            "{\"s\":[{\"id\":\"...\",\"w\":[{\"w\":\"...\",\"l\":\"...\",\"m\":\"...\",\"k\":\"word\",\"r\":3}]}]} with every id "
+            "{\"s\":[{\"id\":\"...\",\"w\":[{\"w\":\"...\",\"l\":\"...\",\"m\":\"...\",\"k\":\"word\",\"r\":7}]}]} with every id "
             "exactly once.\n" + json.dumps({"items": items}, ensure_ascii=False))
 
 
 def mock(text, tgt):
-    """Test engine: words of 8 or more letters at word level B1 (7 at A2 … 11 at C2; two per sentence), the lower-case form as the
-    dictionary form, r = 5 for 12 letters or more, else 3. Technical when the text has "Quanten"; then one term per sentence (its
-    explanation "(Erklärung) <word>", its equivalent "[<tgt>] <word> (<tgt>)") and its second long word as a word.
+    """Test engine: words of 8 or more letters at word level B1 (7 at A2 … 11 at C2; three per sentence), the lower-case form as the
+    dictionary form, r = 9 for 12 letters or more, else 5. Technical when the text has "Quanten"; then one term per sentence (its
+    explanation "(Erklärung) <word>", its equivalent "[<tgt>] <word> (<tgt>)") and its other long words as words.
     OKUMA_MOCK_WORDS=badjson: no JSON; noterm: terms without the equivalent"""
     if os.environ.get("OKUMA_MOCK_WORDS") == "badjson":
         return "no"
@@ -94,13 +98,13 @@ def mock(text, tgt):
     out = []
     for x in d["items"]:
         ws = [w for w in dict.fromkeys(re.findall(r"\w{%d,}" % n, x["t"])) if w.lower() not in avoid]
-        r = lambda w: 5 if len(w) >= 12 else 3
+        r = lambda w: 9 if len(w) >= 12 else 5
         if tech:
             es = [{"w": w, "l": w.lower(), "k": "term", "m": "(Erklärung) " + w, "r": r(w)} |
                   ({} if os.environ.get("OKUMA_MOCK_WORDS") == "noterm" else {"t": "[%s] %s (%s)" % (tgt, w.lower(), tgt)}) for w in ws[:1]]
-            es += [{"w": w, "l": w.lower(), "k": "word", "m": "[%s] %s" % (tgt, w.lower()), "r": r(w)} for w in ws[1:2]]
+            es += [{"w": w, "l": w.lower(), "k": "word", "m": "[%s] %s" % (tgt, w.lower()), "r": r(w)} for w in ws[1:4]]
         else:
-            es = [{"w": w, "l": w.lower(), "k": "word", "m": "[%s] %s" % (tgt, w.lower()), "r": r(w)} for w in ws[:MAX_WORDS]]
+            es = [{"w": w, "l": w.lower(), "k": "word", "m": "[%s] %s" % (tgt, w.lower()), "r": r(w)} for w in ws[:PER_SENTENCE["word"]]]
         out.append({"id": x["id"], "w": es})
     return json.dumps({"s": out})
 
@@ -155,12 +159,6 @@ def is_technical(names, src, text, claude_host=None):
     return False
 
 
-def unit_of(key):
-    """What a range counts over: the whole file. Per text ("## " part) was too many: a news page's subheadings are texts too
-    (tagesschau.de: 7 parts, so 70–105 words with 10–15 each)"""
-    return ""
-
-
 def norm_ranges(ranges):
     out = {}
     for kind, (lo, hi) in RANGES.items():
@@ -171,42 +169,51 @@ def norm_ranges(ranges):
 
 
 def limits(ranges, words):
-    """(min, max) per kind for a text of this many words: the safety limit of PER_1000 never goes below the minimum"""
-    cap = max(3, round(words * PER_1000 / 1000))
-    return {k: (lo, max(lo, min(hi, cap))) for k, (lo, hi) in ranges.items()}
+    """(min, max) per kind for a file of this many words: the range is per 1000 words; at least one when the maximum is not 0"""
+    out = {}
+    for k, (lo, hi) in ranges.items():
+        a, b = round(lo * words / 1000), round(hi * words / 1000)
+        out[k] = (a, max(a, b, 1 if hi and words else 0))
+    return out
 
 
-def select(blocks, have, found, ranges):
-    """The lists: per text and kind the entries most worth teaching (r, then document order) up to the maximum, in document order.
-    have: {key: [entry]} already on the page; found: [(key, sentence index, entry)] new candidates"""
+def kind_of(e):
+    return "term" if e.get("k") == "term" else "word"
+
+
+def select(blocks, pool_in, found, ranges):
+    """Per kind the candidates most worth teaching (r, then document order): marked up to the maximum, the next ones (up to
+    CANDIDATES per 1000 words) kept as "more". pool_in: {key: [entry]} the page's candidates (marked and more); found: [(key,
+    sentence index, entry)] new ones. -> (marked {key: [entry]}, more {key: [entry]}, counts, the most marked in one sentence)"""
     order, text = {k: i for i, (k, _) in enumerate(blocks)}, dict(blocks)
+    words = sum(len(re.findall(r"\w+", t)) for _, t in blocks)
     at = lambda k, e: (order.get(k, 1e9), text.get(k, "").find(e["w"]))       # document order: the paragraph, then the place in it
-    words = {}
-    for k, t in blocks:
-        words[unit_of(k)] = words.get(unit_of(k), 0) + len(re.findall(r"\w+", t))
-    pool = {}                                                    # (text, kind) -> [(r, order, key, sentence, entry)]
-    for k, v in (have or {}).items():
+    pool = {"word": [], "term": []}
+    for k, v in (pool_in or {}).items():
         for j, e in enumerate(v):
-            pool.setdefault((unit_of(k), "term" if e.get("k") == "term" else "word"), []).append((e.get("r", 3), at(k, e) + (j,), k, None, e))
+            pool[kind_of(e)].append((e.get("r", 5), at(k, e) + (j,), k, None, e))
     for j, (k, si, e) in enumerate(found):
-        pool.setdefault((unit_of(k), "term" if e.get("k") == "term" else "word"), []).append((e.get("r", 3), at(k, e) + (j,), k, si, e))
-    out, per_sentence, counts = {}, {}, {}
-    for (txt, kind), v in pool.items():
-        hi = limits(ranges, words.get(txt, 0))[kind + "s"][1]
-        best = sorted(v, key=lambda x: (-x[0], x[1]))[:hi]
-        counts[(txt, kind)] = len(best)
-        for _, o, k, si, e in sorted(best, key=lambda x: x[1]):
-            out.setdefault(k, []).append(e)
-            if si is not None:
-                per_sentence[(k, si)] = per_sentence.get((k, si), 0) + 1
-    out = {k: out[k] for k in sorted(out, key=lambda k: order.get(k, 1e9))}
-    return out, counts, max(per_sentence.values(), default=0), words
+        pool[kind_of(e)].append((e.get("r", 5), at(k, e) + (j,), k, si, e))
+    lim, per1000 = limits(ranges, words), int(os.environ.get("OKUMA_CANDIDATES") or CANDIDATES)   # OKUMA_CANDIDATES: tests
+    marked, more, per_sentence, counts, rows = {}, {}, {}, {}, []
+    for kind, v in pool.items():
+        hi = lim[kind + "s"][1]
+        ranked = sorted(v, key=lambda x: (-x[0], x[1]))[:max(hi, round(per1000 * words / 1000), 1)]
+        counts[kind] = (min(hi, len(ranked)), len(ranked))
+        top = set(id(x[4]) for x in ranked[:hi])
+        rows += [(x[1], x[2], x[3], x[4], id(x[4]) in top) for x in ranked]
+    for o, k, si, e, on in sorted(rows, key=lambda x: x[0]):       # words and terms together in document order
+        (marked if on else more).setdefault(k, []).append(e)
+        if on and si is not None:
+            per_sentence[(k, si)] = per_sentence.get((k, si), 0) + 1
+    srt = lambda d: {k: d[k] for k in sorted(d, key=lambda k: order.get(k, 1e9))}
+    return srt(marked), srt(more), counts, max(per_sentence.values(), default=0)
 
 
 def meanings(folder, src, tgt, engines, keys=None, emit=lambda e: None, claude_host=None, level=None, text_type="auto",
-             ranges=None, have=None, technical=None):
-    """keys: the paragraphs to ask about (None: all); have: the page's lists, kept (their lemmas are not asked again);
-    technical: the page's earlier decision (None: asked when the text type is auto)"""
+             ranges=None, have=None, technical=None, exclude=()):
+    """keys: the paragraphs to ask about (None: all; an empty list: none, only the range is applied); have: the page's candidates
+    (marked and more), kept, their lemmas not asked again; technical: the page's earlier decision (None: asked when auto)"""
     names = [e for e in engines if e != "apple"]
     ranges = norm_ranges(ranges)
     report = {"engine": None, "sentences": 0, "words": 0, "failed": [], "chars_in": 0, "chars_out": 0, "technical": False,
@@ -215,16 +222,18 @@ def meanings(folder, src, tgt, engines, keys=None, emit=lambda e: None, claude_h
         blocks = _blocks(f.read())
     have = {k: v for k, v in (have or {}).items() if k in dict(blocks)}
     level = level if level in WORD_LEVELS else "B1"
-    report["level"] = level
-    report["text_type"] = text_type if text_type in TEXT_TYPES else "auto"
+    report["level"], report["text_type"] = level, text_type if text_type in TEXT_TYPES else "auto"
     ask = [(k, t) for k, t in blocks if keys is None or k in keys]
     if text_type in ("technical", "general"):                   # the user's choice overrides the engine
         technical = text_type == "technical"
     elif technical is None:
         technical = is_technical(names, src, " ".join(t for _, t in blocks), claude_host) if ask and names else False
     report["technical"] = bool(technical)
-    lemmas = {(e.get("l") or e["w"]).strip().lower() for v in have.values() for e in v}
-    found, per_sent = [], {}                                     # per_sent: (key, sentence, kind) -> entries, over both requests
+    if not technical:                                            # a general text has no terms (Text type changed on a rebuild)
+        have = {k: [e for e in v if kind_of(e) == "word"] for k, v in have.items()}
+    lemmas = {(e.get("l") or e["w"]).strip().lower() for v in have.values() for e in v} | set(exclude)   # exclude: removed by the reader
+    found, per_sent = [], {}                                     # per_sent: (key, sentence, kind) -> candidates, both requests
+    words_all = sum(len(re.findall(r"\w+", t)) for _, t in blocks)
 
     def ask_engine(part_blocks, aim_of, more=False):
         """Asks about these blocks in batches; adds the candidates that stand in their sentence to found"""
@@ -235,15 +244,12 @@ def meanings(folder, src, tgt, engines, keys=None, emit=lambda e: None, claude_h
         got = {}
         for b0 in range(0, len(items), BATCH):
             part = items[b0:b0 + BATCH]
-            aim = aim_of([part_blocks[int(x["id"].split(".")[0])][0] for x in part], [x["t"] for x in part])
-            avoid = {l for l in lemmas} if lemmas else ()
-            p = prompt(src, tgt, part, level, technical, aim, avoid, more)
+            p = prompt(src, tgt, part, level, technical, aim_of([x["t"] for x in part]), lemmas, more)
             for name in names:
                 st = report["engines"].setdefault(name, {"answers": 0, "rejected": 0, "terms": 0, "no_equivalent": 0, "long": 0})
                 try:
                     reply = mock(p, tgt) if name == "mock" else _ask(name, p, claude_host)
-                    g = check_terms(parse(reply, {x["id"] for x in part}), src, tgt, st)
-                    got.update(g)
+                    got.update(check_terms(parse(reply, {x["id"] for x in part}), src, tgt, st))
                     st["answers"] += 1
                     report["chars_in"] += len(p); report["chars_out"] += len(reply)
                     report["engine"] = report["engine"] or name
@@ -259,7 +265,7 @@ def meanings(folder, src, tgt, engines, keys=None, emit=lambda e: None, claude_h
                 for w in got.get("%d.%d" % (bi, si), []):
                     ws, kind = w["w"].strip(), ("term" if w.get("k") == "term" and technical else "word")
                     lm = (w.get("l") or "").strip()
-                    if ws not in s_ or (lm or ws).lower() in lemmas or per_sent.get((k, si, kind), 0) >= (1 if technical else MAX_WORDS):
+                    if ws not in s_ or (lm or ws).lower() in lemmas or per_sent.get((k, si, kind), 0) >= PER_SENTENCE[kind]:
                         continue                                         # only words that stand in their sentence, each lemma once
                     e = {"w": ws, "m": MARK.sub("", w["m"]).strip()} | ({"l": lm} if lm and lm != ws else {})
                     if kind == "term":
@@ -268,43 +274,33 @@ def meanings(folder, src, tgt, engines, keys=None, emit=lambda e: None, claude_h
                         if t and t.lower() != ws.lower():
                             e["t"] = t                                   # a term's equivalent in the meanings' language
                     r = w.get("r")
-                    e["r"] = max(1, min(5, int(r))) if isinstance(r, (int, float)) or (isinstance(r, str) and r.isdigit()) else 3
+                    e["r"] = max(1, min(10, int(r))) if isinstance(r, (int, float)) or (isinstance(r, str) and r.isdigit()) else 5
                     if e["m"]:
                         per_sent[(k, si, kind)] = per_sent.get((k, si, kind), 0) + 1; lemmas.add((lm or ws).lower())
                         found.append((k, si, e))
 
-    words_of = {}
-    for k, t in blocks:
-        words_of[unit_of(k)] = words_of.get(unit_of(k), 0) + len(re.findall(r"\w+", t))
-
-    def aim_of(ks, sents, want=None):
-        """How many words and terms to ask from a part: its share of each text's maximum (or of what is missing), with room to choose"""
-        aw = at = 0.0
-        for k, s in zip(ks, sents):
-            n, txt = len(re.findall(r"\w+", s)), unit_of(k)
-            lim = limits(ranges, words_of.get(txt, 1))
-            w_, t_ = (want or {}).get(txt, (lim["words"][1], lim["terms"][1]))
-            aw += w_ * n / max(words_of.get(txt, 1), 1); at += t_ * n / max(words_of.get(txt, 1), 1)
-        return (math.ceil(aw * 1.5), math.ceil(at * 1.5) if technical else 0)
+    def aim_of(sents, need=None):
+        """Candidates to ask from a part: CANDIDATES per 1000 words of it (the second request: what is missing, with room)"""
+        n = sum(len(re.findall(r"\w+", s)) for s in sents)
+        if need:
+            share = n / max(words_all, 1)
+            return (math.ceil(need[0] * share * 1.5), math.ceil(need[1] * share * 1.5) if technical else 0)
+        c = max(1, math.ceil(CANDIDATES * n / 1000))
+        return (c, c if technical else 0)
 
     if ask and names:
         ask_engine(ask, aim_of)
-        out, counts, _, _ = select(blocks, have, found, ranges)
-        # below the minimum: once more, for the texts that need it, without the lemmas already found
-        short = {}
-        for txt, n in words_of.items():
-            lim = limits(ranges, n)
-            need_w = lim["words"][0] - counts.get((txt, "word"), 0)
-            need_t = (lim["terms"][0] - counts.get((txt, "term"), 0)) if technical else 0
-            if need_w > 0 or need_t > 0:
-                short[txt] = (max(need_w, 0), max(need_t, 0))
-        if short:
-            ask_engine([(k, t) for k, t in blocks if unit_of(k) in short], lambda ks, ss: aim_of(ks, ss, short), more=True)
-    out, counts, report["max_per_sentence"], _ = select(blocks, have, found, ranges)
-    report["words"] = sum(len(v) for v in out.values())
-    report["source_words"] = sum(words_of.values())
-    report["counts"] = {"%s %s" % k: v for k, v in counts.items()}
-    return out, report
+        if keys is None:                                         # below the minimum: once more, without the lemmas found
+            _, _, counts, _ = select(blocks, have, found, ranges)
+            lim = limits(ranges, words_all)
+            need = (max(0, lim["words"][0] - counts["word"][1]), max(0, lim["terms"][0] - counts["term"][1]) if technical else 0)
+            if need[0] or need[1]:
+                ask_engine(blocks, lambda ss: aim_of(ss, need), more=True)
+    marked, more, counts, report["max_per_sentence"] = select(blocks, have, found, ranges)
+    report["words"] = sum(len(v) for v in marked.values())
+    report["candidates"] = {k: v[1] for k, v in counts.items()}
+    report["source_words"] = words_all
+    return marked, more, report
 
 
 def still_valid(md, words):
@@ -312,27 +308,3 @@ def still_valid(md, words):
     have = dict(_blocks(md))
     keep = {k: v for k, v in (words or {}).items() if k in have and all(w["w"] in have[k] for w in v)}
     return keep, [k for k in have if k not in keep]
-
-
-def texts_needing_more(md, keep, ranges, old_ranges, technical):
-    """On a rebuild with another range: the texts whose lists must grow (below the new minimum, or a larger maximum than the page
-    was made with); none when the range is the page's own (its texts gave what they had)"""
-    ranges, old = norm_ranges(ranges), norm_ranges(old_ranges) if old_ranges else None
-    if old == ranges:
-        return set()
-    words, count = {}, {}
-    for k, t in _blocks(md):
-        words[unit_of(k)] = words.get(unit_of(k), 0) + len(re.findall(r"\w+", t))
-    for k, v in (keep or {}).items():
-        for e in v:
-            kind = "term" if e.get("k") == "term" else "word"
-            count[(unit_of(k), kind)] = count.get((unit_of(k), kind), 0) + 1
-    out = set()
-    for txt, n in words.items():
-        lim = limits(ranges, n)
-        for kind in ("word", "term") if technical else ("word",):
-            c, (lo, hi) = count.get((txt, kind), 0), lim[kind + "s"]
-            grew = old is None or hi > limits(old, n)[kind + "s"][1]
-            if c < lo or (grew and c < hi):
-                out.add(txt)
-    return out

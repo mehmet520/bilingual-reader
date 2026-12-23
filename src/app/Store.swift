@@ -92,7 +92,7 @@ struct Choices: Codable, Equatable {
 let levelCodes = ["A1", "A2", "B1", "B2", "C1", "C2", "conv"]
 /// A min–max pair as stored or read from a page ([10, 15]); nil when it is not one
 func validRange(_ v: Any?) -> [Int]? {
-  guard let a = v as? [Any], a.count == 2, let lo = (a[0] as? NSNumber)?.intValue, let hi = (a[1] as? NSNumber)?.intValue, lo >= 0, hi >= lo, hi <= 999 else { return nil }
+  guard let a = v as? [Any], a.count == 2, let lo = (a[0] as? NSNumber)?.intValue, let hi = (a[1] as? NSNumber)?.intValue, lo >= 0, hi >= lo, hi <= 1000 else { return nil }
   return [lo, hi]
 }
 let wordLevelCodes = ["A2", "B1", "B2", "C1", "C2"]   // Settings > Translation > Word level (word_meanings.WORD_LEVELS)
@@ -133,8 +133,9 @@ final class Store: ObservableObject {
   @Published var wordMeanings = false              // the AI engine writes the meanings of the important words (--word-meanings)
   @Published var wordLevel = "B1"                  // the word meanings' level: words at it or above (--word-level), not the translation's
   @Published var wordLang = ""                     // Meanings In: "" the first translation language, or a language code (--word-lang)
-  @Published var wordRange = [10, 15]              // Settings > Words: words per file, min and max (--word-range)
-  @Published var termRange = [0, 5]                // technical terms per file, min and max (--term-range)
+  @Published var wordRange = [20, 30]              // Settings > Words and the window: words per 1000 words, min and max (--word-range)
+  @Published var termRange = [10, 15]              // technical terms per 1000 words, min and max (--term-range)
+  @Published var structure = false                 // Show the Original's Structure: the translation and the meanings (--structure)
   @Published var wordShow = "hover"                // Show Meaning on the page: hover, alt (hover with ⌥), dblclick (--word-show)
   @Published var textType = "auto"                 // Text Type: auto (the AI engine decides), technical, general (--text-type)
   @Published var wordLists: [String: String] = [:] // language -> the word list (Markdown) cards from reading pages go into
@@ -239,7 +240,10 @@ final class Store: ObservableObject {
     wordLevel = wordLevelCodes.contains(g["wordLevel"] as? String ?? "") ? g["wordLevel"] as! String : "B1"
     wordLang = g["wordLang"] as? String ?? ""
     wordShow = ["hover", "alt", "dblclick"].contains(g["wordShow"] as? String ?? "") ? g["wordShow"] as! String : "hover"
-    wordRange = validRange(g["wordRange"]) ?? [10, 15]; termRange = validRange(g["termRange"]) ?? [0, 5]
+    // per 1000 words (rangeUnit); numbers saved per file before are not carried over
+    let per1000 = g["rangeUnit"] as? String == "per1000"
+    wordRange = (per1000 ? validRange(g["wordRange"]) : nil) ?? [20, 30]; termRange = (per1000 ? validRange(g["termRange"]) : nil) ?? [10, 15]
+    structure = g["structure"] as? Bool ?? false
     textType = ["auto", "technical", "general"].contains(g["textType"] as? String ?? "") ? g["textType"] as! String : "auto"
     checkWhileMaking = g["checkWhileMaking"] as? Bool ?? false
     checkEngine = g["checkEngine"] as? String ?? ""
@@ -284,7 +288,7 @@ final class Store: ObservableObject {
     g["showMarks"] = showMarks
     g["skippedComponents"] = skippedComponents; g["componentsShown"] = componentsShown; g.removeValue(forKey: "useAsDefault"); g["globalHotkey"] = globalHotkey
     g["checkBreaks"] = checkBreaks; g["checkBreaksOn"] = true; g["sourceInfo"] = sourceInfo
-    g["wordLists"] = wordLists; g["wordMeanings"] = wordMeanings; g["wordLevel"] = wordLevel; g["wordLang"] = wordLang; g["wordShow"] = wordShow; g["wordRange"] = wordRange; g["termRange"] = termRange; g["textType"] = textType; g["cleanWeb"] = cleanWeb; g["checkWhileMaking"] = checkWhileMaking; g["checkEngine"] = checkEngine; g["palettesSeen"] = palettesSeen
+    g["wordLists"] = wordLists; g["wordMeanings"] = wordMeanings; g["wordLevel"] = wordLevel; g["wordLang"] = wordLang; g["wordShow"] = wordShow; g["wordRange"] = wordRange; g["termRange"] = termRange; g["rangeUnit"] = "per1000"; g["structure"] = structure; g["textType"] = textType; g["cleanWeb"] = cleanWeb; g["checkWhileMaking"] = checkWhileMaking; g["checkEngine"] = checkEngine; g["palettesSeen"] = palettesSeen
     g["macVoices"] = macVoices; g["msVoices"] = msVoices; g.removeValue(forKey: "voices")
     g["workerPython"] = workerPython == AppPaths.python ? nil : workerPython
     g["workerScript"] = workerScript == AppPaths.script ? nil : workerScript

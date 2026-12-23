@@ -277,6 +277,7 @@ struct TranslationTab: View {
                Binding(get: { s.cleanWeb }, set: { s.cleanWeb = $0; s.save() }))
         toggle(L("Check translations with a second engine (uses AI)"), L("A second engine compares each sentence with its translation; the first engine retranslates what it reports."),
                Binding(get: { s.checkWhileMaking }, set: { s.checkWhileMaking = $0; s.save() }))
+        StructureToggle(s: s)
         if s.checkWhileMaking {
           Picker(L("Checking engine"), selection: Binding(get: { s.checkers.contains(s.checkEngine) ? s.checkEngine : "" }, set: { s.checkEngine = $0; s.save() })) {
             Text(L("Automatic (the next engine in the order)")).tag("")
@@ -456,11 +457,11 @@ struct WordsTab: View {
       if s.wordMeanings {
         Section {
           LabeledContent(L("Words")) { RangeField(range: Binding(get: { s.wordRange }, set: { s.wordRange = $0; s.save() })) }
-            .help(L("The fewest and the most words with a meaning in one file."))
+            .help(L("The fewest and the most words with a meaning per 1000 words of text."))
           LabeledContent(L("Technical terms")) { RangeField(range: Binding(get: { s.termRange }, set: { s.termRange = $0; s.save() })) }
-            .help(L("The fewest and the most technical terms in one file; only in a technical text."))
-        } header: { Text(L("How Many per File")) } footer: {
-          Text(L("The most important ones first, up to the maximum. Terms only in a technical text. The window can change the numbers for one file; a reading file given again with larger numbers keeps its words and adds new ones, with smaller numbers it keeps the most important."))
+            .help(L("The fewest and the most technical terms per 1000 words of text; only in a technical text."))
+        } header: { Text(L("How Many per 1000 Words")) } footer: {
+          Text(L("The most important ones first, up to the maximum; terms only in a technical text. The same numbers as in the window. The reading file keeps up to 100 ranked words and terms per 1000 words: a file given again with other numbers takes the next ones from them, without asking the engine again."))
             .font(.callout).foregroundStyle(Color.subtle)
         }
       }
@@ -476,7 +477,7 @@ struct WordsInfo: View {
     Button { shown.toggle() } label: { Image(systemName: "info.circle") }
       .buttonStyle(.borderless).foregroundStyle(Color.subtle).accessibilityLabel(L("About word meanings"))
       .popover(isPresented: $shown, arrowEdge: .bottom) {
-        Text(L("Word meanings: the AI engine picks the words worth learning and writes their meaning into the reading file; the list at the end of the text shows them all.\nShow meaning: rest the pointer on a word in bolder type, hold ⌥ while pointing at it, or double-click it; on a phone, double-tap.\nWord level: only words at this CEFR level or above, whatever the level of the text or of the translation.\nMeanings in: the language of the meanings. A technical term is explained in the language of the text; this setting chooses its equivalent's language.\nText type: Auto lets the AI engine decide whether a file is technical. Technical gets specialist terms explained; General treats every file as an everyday text.\nHow many: the minimum and maximum per file, the most important first. The window can change them for one file; given again with larger numbers, a reading file keeps its words and adds new ones."))
+        Text(L("Word meanings: the AI engine picks the words worth learning and writes their meaning into the reading file; the list at the end of the text shows them all.\nShow meaning: rest the pointer on a word in bolder type, hold ⌥ while pointing at it, or double-click it; on a phone, double-tap.\nWord level: only words at this CEFR level or above, whatever the level of the text or of the translation.\nMeanings in: the language of the meanings. A technical term is explained in the language of the text; this setting chooses its equivalent's language.\nText type: Auto lets the AI engine decide whether a file is technical. Technical gets specialist terms explained; General treats every file as an everyday text.\nHow many: the minimum and maximum per 1000 words, the most important first; the same numbers as in the window. The reading file keeps up to 100 ranked words and terms per 1000 words; given again with other numbers, it takes the next ones without asking the engine."))
           .font(.callout).fixedSize(horizontal: false, vertical: true).frame(width: 400, alignment: .leading).padding(12)
       }
   }
@@ -487,12 +488,32 @@ struct RangeField: View {
   @Binding var range: [Int]
   var body: some View {
     HStack(spacing: 4) {
-      TextField(L("Minimum"), value: Binding(get: { range[0] }, set: { v in let lo = max(0, min(999, v)); range = [lo, max(lo, range[1])] }), format: .number)
-        .labelsHidden().frame(width: 44).multilineTextAlignment(.trailing).accessibilityLabel(L("Minimum"))
+      IntField(label: L("Minimum"), value: Binding(get: { range[0] }, set: { range = [$0, range[1]] }))
       Text("–")
-      TextField(L("Maximum"), value: Binding(get: { range[1] }, set: { v in let hi = max(0, min(999, v)); range = [min(range[0], hi), hi] }), format: .number)
-        .labelsHidden().frame(width: 44).multilineTextAlignment(.trailing).accessibilityLabel(L("Maximum"))
+      IntField(label: L("Maximum"), value: Binding(get: { range[1] }, set: { range = [range[0], $0] }))
     }
+  }
+}
+
+/// A whole number 0 … 1000 typed in place: digits only, kept while typing (an empty field keeps the last number), shown again when
+/// the field loses focus. Each field changes only its own number: the worker swaps a minimum above the maximum. (A value-format
+/// TextField committed while typing and the old clamping set the minimum to the first digit typed in the maximum.)
+struct IntField: View {
+  let label: String
+  @Binding var value: Int
+  @State private var text = ""
+  @FocusState private var focused: Bool
+  var body: some View {
+    TextField(label, text: $text)
+      .labelsHidden().frame(width: 48).multilineTextAlignment(.trailing).accessibilityLabel(label).focused($focused)
+      .onAppear { text = String(value) }
+      .onChange(of: value) { if !focused { text = String(value) } }
+      .onChange(of: text) {
+        let d = String(text.filter(\.isASCII).filter(\.isNumber).prefix(4))
+        if d != text { text = d; return }
+        if let v = Int(d) { value = min(1000, v) }
+      }
+      .onChange(of: focused) { if !focused { text = String(value) } }
   }
 }
 

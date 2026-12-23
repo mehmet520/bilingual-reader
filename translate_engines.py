@@ -56,8 +56,31 @@ def level_note(lang):
             f"them, but keep the meaning, names, numbers and dates of each item.") if v else ""
 
 
+# Show the original's structure (--structure, OKUMA_STRUCTURE=1; the user's concept, 23.12.2026): the translation makes visible how
+# the source language builds what it says and how its speaker perceives it, instead of the natural wording that hides it; the
+# natural wording follows in parentheses. For a learner of the source language: the natural equivalent feeds typical mistakes
+# ("-den sorumlu" -> *zuständig von), the structural one helps to think in the source language.
+def structure():
+    return os.environ.get("OKUMA_STRUCTURE") == "1"
+
+
+def structure_note(src, tgt):
+    """The sentence that asks for the structure-revealing translation, "" without it"""
+    if not structure():
+        return ""
+    sl, tl = LANG_NAME.get(src, src), LANG_NAME.get(tgt, tgt)
+    return (f" Translate so that the {tl} shows how the {sl} is built and how a {sl} speaker perceives it: keep reflexive verbs, "
+            f"prepositions and the case they govern, separable verbs, the parts of compound words and fixed verb phrases visible, "
+            f"even when the {tl} sounds unusual; do not replace them with the natural {tl} wording. Where the natural wording is "
+            f"needed to understand, add it in parentheses right after; if that place already stands in parentheses, write → between "
+            f"the two. Never write \"=\" or \"…\" for this. Examples into Turkish: Ich erinnere mich → \"kendime hatırlatıyorum "
+            f"(hatırlıyorum)\"; Ich freue mich auf das Wochenende → \"kendimi hafta sonuna sevindiriyorum (hafta sonunu dört gözle "
+            f"bekliyorum)\"; Me gusta el café → \"kahve bana hoş geliyor (kahveyi severim)\"; Ik heb honger → \"açlığım var "
+            f"(acıktım)\". Keep names, numbers and dates of each item.")
+
+
 def instructions(src, tgt):
-    return instructions_plain(src, tgt) + level_note(tgt)
+    return instructions_plain(src, tgt) + level_note(tgt) + structure_note(src, tgt)
 
 
 def instructions_plain(src, tgt):
@@ -812,7 +835,7 @@ class Mock:
             raise EngineError("mock engine unavailable")
         if fault == "badjson":
             return parse_reply("this is not json")
-        out = {i["id"]: f"[{tgt}{':' + level() if level() else ''}] {i['t']}" for i in items}   # the level shows in the test output
+        out = {i["id"]: f"[{tgt}{':' + level() if level() else ''}{':S' if structure() else ''}] {i['t']}" for i in items}   # the level shows in the test output
         if fault == "drop" and items:
             out.pop(items[-1]["id"])
         elif fault == "merge" and len(items) >= 2:
