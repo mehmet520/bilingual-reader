@@ -185,6 +185,7 @@ struct EngineBadge: View {
   let name: String
   let state: (state: String, detail: String)?
   var local = true                                  // on this Mac (else an SSH host, which the app can't install on)
+  var onInstall: () -> Void = {}                    // Install… goes to Components: the engine's sheet closes
   var body: some View {
     HStack(spacing: 6) {
       switch state?.state ?? "" {
@@ -195,7 +196,7 @@ struct EngineBadge: View {
       case "missing":
         WarnLabel(L("Not installed"), symbol: "xmark.circle")
         if name == "claude" && local {                  // the app installs it: Components has the button
-          Button(L("Install…")) { UserDefaults.standard.set("components", forKey: "settingsTab") }.controlSize(.small)
+          Button(L("Install…")) { UserDefaults.standard.set("components", forKey: "settingsTab"); onInstall() }.controlSize(.small)
             .help(L("Opens Settings > Components, where it can be installed"))
         } else if let u = cliInstallPage[name] { Link(L("Install…"), destination: URL(string: u)!) }
       case "unreachable": WarnLabel(L("The computer can't be reached over SSH"), symbol: "network.slash")

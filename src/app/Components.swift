@@ -359,13 +359,13 @@ struct ArabicFontRow: View {
         }
         Spacer()
         if busy { ProgressView().controlSize(.small) }
-        Button(L("Get font…")) { getFont() }.disabled(busy).help(L("Downloads the font from its publisher after showing its license line"))
-        Button(L("Add font file…")) { addFile() }.disabled(busy).help(L("Uses a .ttf, .otf or .woff2 file you already have"))
+        Button(L("Get Font…")) { getFont() }.disabled(busy).help(L("Downloads the font from its publisher after showing its license line"))
+        Button(L("Add Font File…")) { addFile() }.disabled(busy).help(L("Uses a .ttf, .otf or .woff2 file you already have"))
       }
       Text(c.paths[info.id] == nil ? info.purpose : LF("Shaikh Hamdullah Mushaf found at %@", c.paths[info.id]!))
         .font(.callout).fixedSize(horizontal: false, vertical: true)
       if !message.isEmpty { Warn(message) }
-      if !page.isEmpty, let u = URL(string: page) { Link(L("Open the publisher's page…"), destination: u).font(.callout) }
+      if !page.isEmpty, let u = URL(string: page) { Link(L("Open the Publisher's Page…"), destination: u).font(.callout) }
     }
   }
 

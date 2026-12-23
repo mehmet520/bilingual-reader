@@ -2,7 +2,8 @@
 paragraph gets its words with dictionary form and meaning in the meanings' language, only words that stand in their sentence;
 a range per text (the most worth teaching first; below the minimum asked once more); a rebuild keeps them, a larger range adds,
 a smaller one removes the least worth teaching; an edited paragraph gets new ones; technical texts get terms with an equivalent
-(an answer without them goes to the next engine); text type and meanings language set by the user; a malformed answer warns.
+(an answer without them goes to the next engine); text type and meanings language set by the user; a malformed answer warns;
+a rebuild asks again when the word level, the text type or the candidates change; a page without meanings gets them.
 Usage: python3 word_meanings_test.py <repo>"""
 import json, os, re, shutil, subprocess, sys, tempfile
 K = sys.argv[1]
@@ -195,6 +196,65 @@ try:
        "the prompt names the word level, its reference, the number wanted and the rank")
     tp = wm.technical_prompt("de", "x")
     ok("for children" in tp and "children's encyclopedia" in tp, "a children's or general-knowledge text is not technical")
+    # the page's candidates and what they were chosen with: another word level asks every paragraph again with the new level
+    r = run(p1, "--hedef", os.path.join(T, "lvl"), "--word-meanings", "--word-level", "C2", "--word-range", "100-125", "--events", *MOCK, env=cbase)
+    wlv = words(html_in(os.path.join(T, "lvl"))) or {}
+    ok(wlv.get("level") == "C2" and report(r).get("sentences", 0) > 0 and all(len(x["w"]) >= 11 for x in flat(wlv)),
+       "another word level on a rebuild: asked again, words of the new level: %r %r" % (wlv.get("level"), [x["w"] for x in flat(wlv)]))
+    # more candidates than the page asked for: every paragraph asked again; the same number: no request
+    run(rsrc, "--hedef", os.path.join(T, "c1"), "--word-meanings", "--word-range", "100-125", *MOCK)
+    pc = html_in(os.path.join(T, "c1"))
+    r = run(pc, "--hedef", os.path.join(T, "c2"), "--word-meanings", "--word-range", "100-125", "--events", *MOCK)
+    r2 = run(pc, "--hedef", os.path.join(T, "c3"), "--word-meanings", "--word-range", "100-125", "--word-candidates", "300", "--events", *MOCK)
+    ok((words(pc) or {}).get("cands") == {"word": 125, "term": 15} and report(r).get("sentences") == 0 and report(r2).get("sentences", 0) > 0,
+       "candidates raised on a rebuild ask again, the same do not: %r %r" % (report(r).get("sentences"), report(r2).get("sentences")))
+    # Text type changed on a rebuild: General -> Technical gets terms; back to Auto the engine decides again
+    pg = html_in(os.path.join(T, "qg"))
+    r = run(pg, "--hedef", os.path.join(T, "qg2"), "--word-meanings", "--text-type", "technical", "--word-range", "0-1000", "--term-range", "0-1000", "--events", *MOCK)
+    wq2 = words(html_in(os.path.join(T, "qg2"))) or {}
+    r2 = run(pg, "--hedef", os.path.join(T, "qg3"), "--word-meanings", "--word-range", "0-1000", "--term-range", "0-1000", "--events", *MOCK)
+    wq3 = words(html_in(os.path.join(T, "qg3"))) or {}
+    ok(wg.get("type") == "general" and wq2.get("type") == "technical" and any(x.get("k") == "term" for x in flat(wq2))
+       and wq3.get("type") == "auto" and wq3.get("technical") is True and any(x.get("k") == "term" for x in flat(wq3)),
+       "text type General -> Technical / Auto on a rebuild: terms: %r %r" % (flat(wq2)[:2], wq3.get("technical")))
+    # Words and Technical terms 0–0: the page keeps its candidates (All Words), none marked
+    run(rsrc, "--hedef", os.path.join(T, "z"), "--word-meanings", "--word-range", "0-0", "--term-range", "0-0", *MOCK, env=cbase)
+    wz = words(html_in(os.path.join(T, "z"))) or {}
+    ok(not flat(wz) and sum(len(v) for v in (wz.get("more") or {}).values()) > 0, "ranges 0–0: candidates kept: %r" % wz)
+    # an older reading file without meanings gets them on a rebuild with Word meanings on
+    run(src, "--hedef", os.path.join(T, "old"), *MOCK)
+    po = html_in(os.path.join(T, "old"))
+    r = run(po, "--hedef", os.path.join(T, "old2"), "--word-meanings", "--events", *MOCK)
+    ok(words(po) is None and flat(words(html_in(os.path.join(T, "old2")))) and report(r).get("sentences", 0) > 0,
+       "a reading file made without meanings gets them on a rebuild")
+    # the engine's answer: entries with a wrong type dropped, whole words only, a "false" string is no answer, missing sentences go
+    # to the next engine, a long example or the text's own sentence is left out
+    got = wm.parse('{"s":[{"id":"1","w":[{"w":"a","m":"b","l":7},{"w":"c","m":"d","l":"c"}]}]}', {"1"})
+    ok([x["w"] for x in got["1"]] == ["c"], "an entry whose dictionary form is not text is dropped: %r" % got)
+    ok(not wm.stands_in("haus", "Wir gehen ins Krankenhaus.") and wm.stands_in("Haus", "Das Haus, das ich sah."), "whole words only")
+    real_ask = wm._ask
+    try:
+        wm._ask = lambda name, p, host=None: '{"technical": "false"}'
+        ok(wm.is_technical(["x"], "de", "Text", None) is None, "a string \"false\" is no answer")
+        fd = os.path.join(T, "unit"); os.makedirs(fd)
+        open(os.path.join(fd, "de.md"), "w").write("# Bericht\n\n## Teil\n\nDie Bundesregierung beschloss Massnahmen. Klimaschutzprogramme kosten Steuerzahler viel.\n")
+        asked = []
+        def fake(name, p, host=None):
+            items = json.loads(p.rstrip().splitlines()[-1])["items"]
+            asked.append((name, [x["id"] for x in items]))
+            ws = [{"id": x["id"], "w": [{"w": w, "l": w.lower(), "m": "m " + w, "k": "word", "r": 5,
+                                         "x": ("lang " * 15 if name == "a" else "Ein kurzer Satz mit %s." % w), "xt": "örnek"}
+                                        for w in re.findall(r"\w{12,}", x["t"])]} for x in items]
+            return json.dumps({"s": ws[:1] if name == "a" else ws})
+        wm._ask = fake
+        mk, mo, rep = wm.meanings(fd, "de", "tr", ["a", "b"], None, text_type="general", ranges={"words": (0, 1000)})
+        es = [e for v in mk.values() for e in v]
+        ok(asked == [("a", ["0.0", "0.1"]), ("b", ["0.1"])] and [e["w"] for e in es][:2] == ["Bundesregierung", "Klimaschutzprogramme"]
+           and "x" not in es[0] and es[1].get("x"), "missing sentences asked from the next engine; a 15-word example left out: %r %r" % (asked, es))
+    finally:
+        wm._ask = real_ask
+    tpr = wm.prompt("de", "tr", [], "B1", technical=True, aim=(3, 2))
+    ok("in its field's technical sense is a term (in physics Kraft, Strom" in tpr, "everyday words in a field's technical sense are terms")
 finally:
     shutil.rmtree(T, ignore_errors=True)
 print("%d checks" % n)

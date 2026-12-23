@@ -25,6 +25,7 @@ BATCH = 30
 PER_SENTENCE = {"word": 3, "term": 2}             # candidates per sentence
 RANGES = {"words": (20, 30), "terms": (10, 15)}   # per 1000 words (Settings > Words); the user sets them
 EXPLAIN_WORDS = 20                                # a term's explanation: longer ones are cut ("…")
+EXAMPLE_WORDS = 12                                # an example sentence longer than this (asked: 10) is left out
 
 WORD_LEVELS = ("A2", "B1", "B2", "C1", "C2")    # the word level: words at this CEFR level or above (Settings > Words)
 REFERENCE = {"de": "the Goethe-Institut word lists and Profile deutsch", "en": "the English Vocabulary Profile",
@@ -70,7 +71,8 @@ def prompt(src, tgt, items, level="B1", technical=False, aim=(3, 0), avoid=(), m
         what = (f"This is a technical text. Give two kinds of entries. (1) Specialised terms of the field that such a learner "
                 f"would not know, at most {PER_SENTENCE['term']} per sentence, up to {aim[1]} in all: \"k\": \"term\", \"m\": a "
                 f"short explanation in {sl} (at most {EXPLAIN_WORDS} words), \"t\": its usual equivalent in {tl} (1–4 words; always "
-                f"give it). A word that is also used in everyday language (Lava, Kraft, Strom …) is not a term. (2) Rare "
+                f"give it). An everyday word that the text uses in its field's technical sense is a term (in physics Kraft, Strom, "
+                f"Spannung, Leistung); used in its everyday sense it is not. (2) Rare "
                 f"non-technical words, at most {PER_SENTENCE['word']} per sentence, up to {aim[0]} in all: {word}. " + pick)
     else:
         what = f"Give at most {PER_SENTENCE['word']} words per sentence, up to {aim[0]} in all: {word}. " + pick
@@ -113,6 +115,15 @@ def mock(text, tgt):
     return json.dumps({"s": out})
 
 
+def stands_in(word, sentence):
+    """The word as a whole word of the sentence ("haus" is not in "Krankenhaus")"""
+    return re.search(r"(?<!\w)" + re.escape(word) + r"(?!\w)", sentence) is not None
+
+
+def norm(t):
+    return " ".join(re.findall(r"\w+", t.lower()))
+
+
 def parse(reply, ids):
     t = re.sub(r"^```(?:json)?\s*|\s*```$", "", (reply or "").strip())
     a, b = t.find("{"), t.rfind("}")
@@ -124,7 +135,8 @@ def parse(reply, ids):
     out = {}
     for x in d:
         if isinstance(x, dict) and str(x.get("id")) in ids and isinstance(x.get("w"), list):
-            out[str(x["id"])] = [w for w in x["w"] if isinstance(w, dict) and all(isinstance(w.get(k), str) and w[k].strip() for k in ("w", "m"))]
+            out[str(x["id"])] = [w for w in x["w"] if isinstance(w, dict) and all(isinstance(w.get(k), str) and w[k].strip() for k in ("w", "m"))
+                                 and all(isinstance(w[k], str) for k in ("l", "k", "t", "x", "xt") if w.get(k) is not None)]   # a malformed entry is dropped
     if not out:
         raise ValueError("no answer for the ids asked")
     return out
@@ -152,15 +164,17 @@ def check_terms(got, src, tgt, stats):
 
 
 def is_technical(names, src, text, claude_host=None):
-    """The first request: is the document technical? (False when no engine answers)"""
+    """The first request: is the document technical? (None when no engine gives a true or false)"""
     for name in names:
         try:
             reply = mock(technical_prompt(src, text[:3000]), "") if name == "mock" else _ask(name, technical_prompt(src, text[:3000]), claude_host)
             t = reply[reply.find("{"):reply.rfind("}") + 1]
-            return bool(json.loads(t).get("technical"))
-        except (E.EngineError, ValueError, OSError, KeyError, TypeError):
+            v = json.loads(t).get("technical")
+            if isinstance(v, bool):
+                return v
+        except (E.EngineError, ValueError, OSError, KeyError, TypeError, AttributeError):
             continue
-    return False
+    return None
 
 
 def norm_ranges(ranges):
@@ -241,6 +255,9 @@ def meanings(folder, src, tgt, engines, keys=None, emit=lambda e: None, claude_h
         technical = text_type == "technical"
     elif technical is None:
         technical = is_technical(names, src, " ".join(t for _, t in blocks), claude_host) if ask and names else False
+        if technical is None:                                    # no engine said: words only, and the window says so
+            emit({"event": "warning", "code": "words_type", "detail": "; ".join(report["failed"][-2:])[:300]})
+            report["technical_unknown"] = True
     report["technical"] = bool(technical)
     if not technical:                                            # a general text has no terms (Text type changed on a rebuild)
         have = {k: [e for e in v if kind_of(e) == "word"] for k, v in have.items()}
@@ -256,21 +273,27 @@ def meanings(folder, src, tgt, engines, keys=None, emit=lambda e: None, claude_h
         emit({"event": "progress", "stage": "words", "done": 0, "total": len(items)})
         got = {}
         for b0 in range(0, len(items), BATCH):
-            part = items[b0:b0 + BATCH]
-            p = prompt(src, tgt, part, level, technical, aim_of([x["t"] for x in part]), lemmas, more)
+            pending = items[b0:b0 + BATCH]                       # sentences an engine has not answered yet
             for name in names:
                 st = report["engines"].setdefault(name, {"answers": 0, "rejected": 0, "terms": 0, "no_equivalent": 0, "long": 0})
+                p = prompt(src, tgt, pending, level, technical, aim_of([x["t"] for x in pending]), lemmas, more)
                 try:
                     reply = mock(p, tgt) if name == "mock" else _ask(name, p, claude_host)
-                    got.update(check_terms(parse(reply, {x["id"] for x in part}), src, tgt, st))
+                    ans = check_terms(parse(reply, {x["id"] for x in pending}), src, tgt, st)
+                    got.update(ans)
                     st["answers"] += 1
                     report["chars_in"] += len(p); report["chars_out"] += len(reply)
                     report["engine"] = report["engine"] or name
-                    break
-                except (E.EngineError, ValueError, OSError, KeyError, TypeError) as e:
+                except (E.EngineError, ValueError, OSError, KeyError, TypeError, AttributeError) as e:
                     st["rejected"] += 1
                     report["failed"].append(("%s: %s" % (name, e))[:200])
-            else:
+                    continue
+                pending = [x for x in pending if x["id"] not in ans]   # an answer without some sentences: the next engine
+                if not pending:
+                    break
+                report["failed"].append(("%s: %d of the sentences not answered" % (name, len(pending)))[:200])
+            if pending:
+                report["missing"] = report.get("missing", 0) + len(pending)
                 emit({"event": "warning", "code": "words_failed", "detail": "; ".join(report["failed"][-2:])[:300]})
             emit({"event": "progress", "stage": "words", "done": min(b0 + BATCH, len(items)), "total": len(items)})
         for bi, (k, text) in enumerate(part_blocks):
@@ -278,7 +301,7 @@ def meanings(folder, src, tgt, engines, keys=None, emit=lambda e: None, claude_h
                 for w in got.get("%d.%d" % (bi, si), []):
                     ws, kind = w["w"].strip(), ("term" if w.get("k") == "term" and technical else "word")
                     lm = (w.get("l") or "").strip()
-                    if ws not in s_ or (lm or ws).lower() in lemmas or per_sent.get((k, si, kind), 0) >= PER_SENTENCE[kind]:
+                    if not stands_in(ws, s_) or (lm or ws).lower() in lemmas or per_sent.get((k, si, kind), 0) >= PER_SENTENCE[kind]:
                         continue                                         # only words that stand in their sentence, each lemma once
                     e = {"w": ws, "m": MARK.sub("", w["m"]).strip()} | ({"l": lm} if lm and lm != ws else {})
                     if kind == "term":
@@ -286,9 +309,11 @@ def meanings(folder, src, tgt, engines, keys=None, emit=lambda e: None, claude_h
                         t = MARK.sub("", w.get("t") or "").strip() if isinstance(w.get("t"), str) else ""
                         if t and t.lower() != ws.lower():
                             e["t"] = t                                   # a term's equivalent in the meanings' language
-                    for f_ in ("x", "xt"):                      # the example and its translation
-                        if isinstance(w.get(f_), str) and MARK.sub("", w[f_]).strip():
-                            e[f_] = MARK.sub("", w[f_]).strip()
+                    x_ = MARK.sub("", w.get("x") or "").strip()
+                    if x_ and len(x_.split()) <= EXAMPLE_WORDS and norm(x_) not in {norm(t_) for t_ in sents[bi]}:   # short, not a sentence of the text
+                        for f_ in ("x", "xt"):                  # the example and its translation
+                            if isinstance(w.get(f_), str) and MARK.sub("", w[f_]).strip():
+                                e[f_] = MARK.sub("", w[f_]).strip()
                     r = w.get("r")
                     e["r"] = max(1, min(10, int(r))) if isinstance(r, (int, float)) or (isinstance(r, str) and r.isdigit()) else 5
                     if e["m"]:

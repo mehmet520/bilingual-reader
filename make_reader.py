@@ -1051,10 +1051,26 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
             wed = tl_.get("word_edits") or {}
             removed = set(wprev.get("removed") or [])                # lemmas the reader removed: never shown, never asked again
             if tl_.get("word_meanings") or wed:
-                technical = None if not wprev or tl_.get("text_type") in ("technical", "general") else wprev.get("technical", False)
+                ttype = tl_.get("text_type") or "auto"
+                full = False                                 # every paragraph asked again (the page's candidates are kept)
+                if tl_.get("word_meanings") and wprev:
+                    # what the page's candidates were chosen with: another word level makes them all new; another text type
+                    # (except General, which only drops the terms) or more candidates than the page asked for asks every
+                    # paragraph again
+                    lvl = tl_.get("word_level")
+                    if lvl and wprev.get("level") and lvl != wprev.get("level"):
+                        keep, kmore, more, full = {}, {}, {}, True
+                    if ttype != wprev.get("type", "auto") and ttype != "general":
+                        full = True
+                    old_c = wprev.get("cands") or WM.cands_of(WM.norm_ranges(wprev.get("range")), None)
+                    new_c = WM.cands_of(WM.norm_ranges(ranges), tl_.get("word_cands"))
+                    if any(new_c[k] > old_c.get(k, new_c[k]) for k in new_c):
+                        full = True
+                same_type = ttype == "auto" and wprev.get("type", "auto") == "auto"
+                technical = wprev.get("technical", False) if wprev and same_type else None   # None: the engine decides again
                 if not tl_.get("word_meanings"):               # only the reader's changes to the lists: no engine
                     keys = []
-                elif wprev and "more" in wprev:              # its ranked candidates: only edited paragraphs are asked again
+                elif wprev and "more" in wprev and not full:  # its ranked candidates: only edited paragraphs are asked again
                     keys = {k for k in gone if k in (wprev.get("items") or {}) or k in (wprev.get("more") or {})}
                 else:                                        # a new page, or one made before the ranked candidates: all
                     keys = None
@@ -1076,13 +1092,16 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
                 translation["words_technical"] = wrep.get("technical", False)
                 translation["words_level"] = wrep.get("level")
                 translation["words_range"] = wrep.get("ranges")
-            if keep:
+                translation["words_cands"] = wrep.get("asked_candidates")
+            if keep or more:                                   # a page whose ranges are 0–0 still keeps its candidates
                 translation["words_info"] = {"lang": wl, "items": keep, "more": more} | ({"removed": sorted(removed)} if removed else {}) | {
                                              "technical": translation.get("words_technical", wprev.get("technical", False))}
                 for k, v in (("level", translation.get("words_level") or wprev.get("level")),      # the word level and the range
                              ("range", translation.get("words_range") or wprev.get("range")),      # the lists were chosen with;
                              ("show", tl_.get("word_show") or wprev.get("show")),                  # how the page shows a meaning
-                             ("pos", tl_.get("word_pos") or wprev.get("pos"))):                    # and where its box opens
+                             ("pos", tl_.get("word_pos") or wprev.get("pos")),                     # where its box opens,
+                             ("type", (tl_.get("text_type") or "auto") if tl_.get("word_meanings") else wprev.get("type")),   # the text type
+                             ("cands", translation.get("words_cands") or wprev.get("cands"))):     # and the candidates asked for
                     if v:
                         translation["words_info"][k] = v
         # build_reader.py writes only the HTML with --out-dir; the sources (meta.json, <lang>.md) are copied beside it here.

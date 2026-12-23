@@ -190,6 +190,11 @@ final class Worker: ObservableObject {
                                      : LF("%@: %@ failed (%@); %@ took over.", lang, e["engine"] as? String ?? "", e["detail"] as? String ?? "", next))
       case "engine_skipped":
         warnings.append(LF("%@: %@ was not waited for (its limit); %@ took over.", lang, e["engine"] as? String ?? "", e["next"] as? String ?? ""))
+      case "words_failed":                        // one message however many parts failed; the engine's text is in the log
+        let t = L("Some word meanings could not be added. Check the engine in Settings > Translation and make the file again.")
+        if !warnings.contains(t) { warnings.append(t) }
+      case "words_type":
+        warnings.append(L("The AI did not say whether the text is technical, so only words got meanings. Settings > Words > Text type can set it."))
       case "engine_slow":
         warnings.append(LF("%@: %@ was slow; %@ took over the rest.", lang, e["engine"] as? String ?? "", e["next"] as? String ?? ""))
       default:

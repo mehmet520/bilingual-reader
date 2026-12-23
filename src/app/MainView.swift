@@ -129,7 +129,7 @@ struct FormView: View {
           Label2(text: L("Source language"))
           HStack(spacing: 10) {
             Picker(L("Source language"), selection: $m.manualLang) {
-              Text(L("Detect automatically")).tag("auto")
+              Text(L("Detect Automatically")).tag("auto")
               Divider()
               ForEach(allLangs, id: \.self) { Text(langName($0)).tag($0) }
             }.labelsHidden().fixedSize().disabled(m.page != nil)   // a reading file: its own source language
@@ -166,26 +166,31 @@ struct FormView: View {
           GridRow {
             Label2(text: L("Word Meanings"))
             VStack(alignment: .leading, spacing: 4) {
+              if !m.wordsPossible {                   // the worker asks for word meanings only with both (Model.arguments)
+                Note(L("Choose a translation language and turn on an AI engine to add word meanings."))
+              }
+              Group {
               FlowLayout(spacing: 10) {               // one setting with Settings > Words (as the engine chips); wraps, no label is cut
-                HStack(spacing: 4) { Text(L("Words")).foregroundStyle(Color.subtle).fixedSize(); RangeField(range: Binding(get: { m.store.wordRange }, set: { m.store.wordRange = $0; m.store.save() })) }.fixedSize()
-                HStack(spacing: 4) { Text(L("Technical terms")).foregroundStyle(Color.subtle).fixedSize(); RangeField(range: Binding(get: { m.store.termRange }, set: { m.store.termRange = $0; m.store.save() })) }.fixedSize()
+                HStack(spacing: 4) { Text(L("Words")).foregroundStyle(Color.subtle).fixedSize(); RangeField(name: L("Words"), range: Binding(get: { m.store.wordRange }, set: { m.store.wordRange = $0; m.store.save() })) }.fixedSize()
+                HStack(spacing: 4) { Text(L("Technical terms")).foregroundStyle(Color.subtle).fixedSize(); RangeField(name: L("Technical terms"), range: Binding(get: { m.store.termRange }, set: { m.store.termRange = $0; m.store.save() })) }.fixedSize()
                 Text(L("per 1000 words")).foregroundStyle(Color.subtle).fixedSize()
               }
               FlowLayout(spacing: 6) { Text(L("Candidates per 1000 words") + ":").foregroundStyle(Color.subtle).fixedSize(); CandidateFields(s: m.store).fixedSize() }
-                .help(L("How many ranked words and technical terms the engine writes per 1000 words, at least the maximum above. More gives a longer All Words / All Terms list at the end of the reading file, so larger numbers later need no new request; it costs more engine time or tokens now."))
+                .help(L("Extra words prepared in advance for the All Words list; more takes longer."))
+              }.disabled(!m.wordsPossible)
               if let p = m.page, let w = p.wordRange {   // a reading file given again: the numbers it was made with
                 Note(LF("This file: words %@, technical terms %@ per 1000 words. Other numbers take the next ones from its ranked lists.",
                         "\(w[0])–\(w[1])", p.termRange.map { "\($0[0])–\($0[1])" } ?? "–"))
               }
             }
-            .help(L("How many words and technical terms per file get a meaning, the most important first. A reading file given again with larger numbers keeps its words and adds new ones."))
+            .help(L("Per 1000 words of text, the most useful first; the same numbers as in Settings > Words."))
           }
         }
         GridRow {
           Label2(text: L("Audio"))
           VStack(alignment: .leading, spacing: 6) {
             Picker(L("Audio"), selection: $m.audio) {
-              Text(L("None")).tag("none"); Text(L("Mac voice (offline)")).tag("mac"); Text(L("Microsoft voice (online)")).tag("microsoft")
+              Text(L("None")).tag("none"); Text(L("Mac Voice (Offline)")).tag("mac"); Text(L("Microsoft Voice (Online)")).tag("microsoft")
             }.pickerStyle(.segmented).labelsHidden().fixedSize().disabled(!comps.audioReady)
               .help(L("Mac voice: the text stays on this Mac. Microsoft voice: the text is sent to Microsoft to create the audio."))
             if let w = m.audioDropped { Banner(.warn, w).font(.callout) }   // a reading file's recordings would be lost
@@ -217,7 +222,7 @@ struct FormView: View {
         GridRow {
           Label2(text: L("Shortcuts"))                  // its own section: the button belongs to no setting above
           VStack(alignment: .leading, spacing: 4) {
-            Button(L("Use these settings for the shortcuts")) { m.useForShortcuts() }
+            Button(L("Use These Settings for the Shortcuts")) { m.useForShortcuts() }
               .help(L("Saves the choices above for ⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T and the Services menu, which work without this window"))
             if m.savedAsDefaults { Label(L("Saved as shortcut defaults"), systemImage: "checkmark").foregroundStyle(Color.okGreen).font(.callout) }
             Note(m.shortcutSummary)
@@ -689,7 +694,7 @@ extension EngineNote {
     default: out.append(LF("The text stays on this Mac. About %d s.", m.secondsEstimate))
     }
     let fb = Array(NSOrderedSet(array: m.store.fallback.filter { $0 != m.engine }.compactMap { m.store.destination($0) })) as? [String] ?? []
-    if !fb.isEmpty { out.append(LF("If it fails, the text may be sent to %@ (Settings > Translation > If the engine fails).", fb.joined(separator: ", "))) }
+    if !fb.isEmpty { out.append(LF("If it fails, the text may be sent to %@ (Settings > Translation > Engine Order).", fb.joined(separator: ", "))) }
     return out.joined(separator: " ")
   }
 }
@@ -723,7 +728,7 @@ struct OutputMenu: View {
   @ObservedObject var m: Model
   var body: some View {
     Menu(m.outputLabel) {
-      Button(m.hasSourceFolder ? L("Next to the source file") : LF("Next to the source file (no file: %@)", Store.brFolderName)) { m.output = "source" }
+      Button(m.hasSourceFolder ? L("Next to the Source File") : LF("Next to the Source File (No File: %@)", Store.brFolderName)) { m.output = "source" }
       Button(Store.brFolderName) { m.output = "brfiles"; _ = Store.makeBRFolder() }.help(Store.brFolder)   // made again if deleted
       Button(L("Downloads")) { m.output = "downloads" }
       if !m.store.recentFolders.isEmpty {   // the last chosen folders; Clear Menu empties only this part
@@ -874,8 +879,9 @@ struct InfoTopic { let title: String; let summary: String; let details: [String]
 struct InfoView: View {
   var expandAll = false                          // the screenshots (tests/render_main.swift) show every topic open
   @State private var open: Set<Int> = []
+  @Environment(\.dismiss) private var dismiss
   static var topics: [InfoTopic] { [
-    InfoTopic(title: L("Reading File"), summary: L("One HTML page: the text and its translations side by side, sentence by sentence."), details: [
+    InfoTopic(title: L("Reading file"), summary: L("One HTML page: the text and its translations side by side, sentence by sentence."), details: [
       L("Choose a source, the languages under [[Translate into]] and the engines, then click [[Make Reading File]]."),
       L("The page works offline in any browser. Nothing opens by itself: click [[Open]], [[Show in Finder]] or [[Share…]]."),
       L("No language under [[Translate into]]: a page with the source text only."),
@@ -894,37 +900,45 @@ struct InfoView: View {
       L("Click an engine to switch it on or off; one always stays on."),
       L("The number is the order. A sentence engine 1 can't translate, or the rest after a very slow part, goes to 2, then to 3."),
       L("To change the order, drag an engine onto another, or Control-click it and choose [[Translate First]], [[Move Left]] or [[Move Right]]."),
-      L("The line under the engines says where the text is sent."),
+      L("The ⓘ next to the engines says where the text is sent."),
       L("Set API keys and models in [[Settings]] > [[Translation]]. A change to the engines in the window also changes them in Settings."),
       L("[[Join split sentences]] (in [[Settings]] > [[Translation]]) asks the first engine where a paragraph of a PDF or a picture ends in the middle of a sentence.")]),
     InfoTopic(title: L("Audio"), summary: L("The page reads aloud; recorded audio is optional."), details: [
       L("Every reading page reads aloud with the browser's voices."),
-      L("[[Mac voice (offline)]] or [[Microsoft voice (online)]] records the audio into the file; it keeps playing with the screen locked. [[Record audio for:]] chooses the languages."),
-      L("[[Mac voice (offline)]] uses only high-quality voices installed on this Mac. [[Microsoft voice (online)]] sends the text to Microsoft; if that fails, Mac voices are used."),
+      L("[[Mac Voice (Offline)]] or [[Microsoft Voice (Online)]] records the audio into the file; it keeps playing with the screen locked. [[Record audio for:]] chooses the languages."),
+      L("[[Mac Voice (Offline)]] uses only high-quality voices installed on this Mac. [[Microsoft Voice (Online)]] sends the text to Microsoft; if that fails, Mac voices are used."),
       L("Recording needs Node.js and Chrome or Edge ([[Settings]] > [[Components]]).")]),
     InfoTopic(title: L("Shortcuts"), summary: L("Reading files from Finder or another app."), details: [
       L("⌃ ⌥ ⌘ R opens this window with the selection as the source: the files selected in Finder, or the text or link selected in another app. In Safari, Edge or Chrome with nothing selected: the page in the front tab, as you see it (also behind a login). Then click [[Make Reading File]]."),
       L("⌃ ⌥ ⇧ R makes a reading file at once from each file selected in Finder."),
       L("⌃ ⌥ ⇧ T makes a reading file at once from the text selected in an app (a selected YouTube or web link: from the video or the page). In Safari, Edge or Chrome with nothing selected: from the page in the front tab. Edge and Chrome ask once for View > Developer > Allow JavaScript from Apple Events; macOS asks once for the Automation permission."),
-      L("⌃ ⌥ ⇧ R and ⌃ ⌥ ⇧ T use the choices saved with [[Use these settings for the shortcuts]]; the line under the button lists them. Their jobs appear in a list at the top right of the screen."),
+      L("⌃ ⌥ ⇧ R and ⌃ ⌥ ⇧ T use the choices saved with [[Use These Settings for the Shortcuts]]; the line under the button lists them. Their jobs appear in a list at the top right of the screen."),
       L("The same commands are in the Services menu and in Finder's Quick Actions."),
       L("To check or change a key, or to use ⌃ ⌥ ⇧ T in every app: [[Settings]] > [[Shortcuts]].")]),
     InfoTopic(title: L("Output"), summary: L("In 00 BR Files (in Downloads), next to the source file or in a folder; nothing is overwritten."), details: [
-      L("[[Output]] offers [[Next to the source file]], [[00 BR Files]] (in Downloads), [[Downloads]] or a folder ([[Choose Folder…]]); [[Clear Menu]] removes the recent folders from it."),
+      L("[[Output]] offers [[Next to the Source File]], [[00 BR Files]] (in Downloads), [[Downloads]] or a folder ([[Choose Folder…]]); [[Clear Menu]] removes the recent folders from it."),
       L("Clipboard, typed text, web pages and YouTube go to 00 BR Files unless a folder is chosen; the name comes from the first line or the title."),
       L("If the source file's folder can't be written to, the file is saved in Downloads."),
       L("An existing file stays; the new one gets a number (name-2.html). A rebuilt reading file is saved next to the old one."),
-      L("[[Settings]] > [[General]] > [[Output]] > [[Folder (HTML, Markdown and settings)]] also saves each language's text as Markdown."),
+      L("[[Settings]] > [[General]] > [[Output]] > [[Folder (HTML, Markdown and Settings)]] also saves each language's text as Markdown."),
       L("[[Settings]] > [[General]] > [[Source details]]: the file name, or for YouTube and web pages the author or channel, date and address, at the beginning or the end of the page. [[None]] (the default): the page doesn't name its source, so it can be shared as it is. A rebuilt reading file keeps its own.")]),
-    InfoTopic(title: L("Reading Page"), summary: L("Language tabs, side by side or one under the other, read-aloud, search."), details: [
+    InfoTopic(title: L("Reading page"), summary: L("Language tabs, side by side or one under the other, read-aloud, search."), details: [
       L("Its own help is on the page: [[⋯ More]] > [[How This Page Works]]; [[⋯ More]] > [[Keyboard Shortcuts]] (or the ? key) lists its keys.")]),
-    InfoTopic(title: L("Wrong Translations"), summary: L("Flag them on the page, then retranslate them here or copy them for an AI."), details: [
+    InfoTopic(title: L("Wrong translations"), summary: L("Flag them on the page, then retranslate them here or copy them for an AI."), details: [
       L("On the page, select a paragraph (or read up to it) and press F, or choose [[⋯ More]] > [[Translation Issues]] > [[Flag Translation]]. A ⚑ appears at the start of the paragraph."),
       L("[[Retranslate in Bilingual Reader]] (in [[Translation Issues]]) opens this app with the flagged paragraphs; the browser asks once whether it may. Choose an engine and click [[Retranslate]]: only those paragraphs are translated again, a new file is saved next to the old one and the flags clear."),
       L("On a computer without the app: [[Save Copy with Flags…]] saves a copy with the flags inside. Open that copy in Bilingual Reader on a Mac that has it; the same window opens."),
       L("[[Copy Flagged]] copies every flagged paragraph in all languages; paste it into an AI chat to have it fixed.")])
   ] }
   var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      HStack {                                   // the ⓘ box's title and ✕ (ui-template.md 10.8)
+        Text(L("How This App Works")).font(.system(size: 13, weight: .semibold)).accessibilityAddTraits(.isHeader)
+        Spacer()
+        Button { dismiss() } label: { Image(systemName: "xmark") }.buttonStyle(.borderless).foregroundStyle(Color.subtle)
+          .accessibilityLabel(L("Close")).help(L("Close"))
+      }
+      .padding(.horizontal, 16).padding(.top, 14)
     ScrollView {
       VStack(alignment: .leading, spacing: 8) {
         ForEach(Array(InfoView.topics.enumerated()), id: \.offset) { i, t in
@@ -942,6 +956,7 @@ struct InfoView: View {
         }
       }
       .padding(16)
+    }
     }
     .frame(width: 460).frame(maxHeight: expandAll ? .infinity : 560)
   }
@@ -988,8 +1003,10 @@ enum UIName {
     while let a = rest.range(of: "[["), let b = rest.range(of: "]]", range: a.upperBound..<rest.endIndex) {
       out += AttributedString(String(rest[..<a.lowerBound]))
       // no-break spaces: a name is never split over two lines
-      var name = rest[a.upperBound..<b.lowerBound].replacingOccurrences(of: " ", with: "\u{00A0}")
-      let bold = name.hasPrefix("!"); if bold { name.removeFirst() }
+      var raw = String(rest[a.upperBound..<b.lowerBound])
+      let bold = raw.hasPrefix("!"); if bold { raw.removeFirst() }
+      // the name as the screen shows it: an English option name inside a translated text is translated here
+      let name = L(raw).replacingOccurrences(of: " ", with: "\u{00A0}")
       var box = AttributedString("\u{202F}" + name + "\u{202F}")   // narrow no-break spaces: the padding stays with the name
       box.backgroundColor = Color.uiName; box.foregroundColor = Color.primary
       if bold { box.font = .system(size: 13, weight: .bold) }

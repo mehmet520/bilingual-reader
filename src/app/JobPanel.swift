@@ -85,7 +85,7 @@ struct JobPanelView: View {
     VStack(alignment: .leading, spacing: 10) {
       HStack(spacing: 8) {
         Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 22, height: 22)
-        Text(L("Reading files")).font(.headline)
+        Text(L("Reading Files")).font(.headline)
       }
       // more than four rows scroll inside at most 60 % of the screen's height (the panel never grows off the screen)
       if q.jobs.count > 4 {
@@ -93,7 +93,7 @@ struct JobPanelView: View {
       } else { rows }
       HStack {
         Spacer()
-        Button(L("Stop all")) { q.stopAll() }
+        Button(L("Stop All")) { q.stopAll() }
           .disabled(!q.jobs.contains { $0.state == .starting || $0.state == .running || $0.state == .queued })
         Button(L("Close")) { close() }
       }.controlSize(.small)
@@ -150,10 +150,15 @@ struct JobRow: View {
           else { Text((w.resultHTML as NSString).lastPathComponent).font(.caption).foregroundStyle(Color.subtle).lineLimit(1).truncationMode(.middle) }
           let by = engineSummary(w.report)
           if !by.isEmpty { Text(by).font(.caption).foregroundStyle(Color.subtle) }
-          ForEach(w.warnings.prefix(3), id: \.self) { Banner(.warn, $0).font(.caption).lineLimit(2) }
+          ForEach(w.warnings.prefix(2), id: \.self) { Banner(.warn, $0).font(.caption).fixedSize(horizontal: false, vertical: true) }
+          if w.warnings.count > 2 {                   // the rest, whole, on request
+            DisclosureGroup(LF("%d more warnings", w.warnings.count - 2)) {
+              ForEach(w.warnings.dropFirst(2), id: \.self) { Banner(.warn, $0).font(.caption).fixedSize(horizontal: false, vertical: true) }
+            }.font(.caption)
+          }
         }.padding(.leading, 20)
       case .failed:
-        Banner(.error, w.error).font(.callout).lineLimit(4).padding(.leading, 20)
+        Banner(.error, w.error).font(.callout).fixedSize(horizontal: false, vertical: true).textSelection(.enabled).padding(.leading, 20)
       case .stopped:
         Text(j.launched ? L("Stopped; nothing is left behind.") : L("Stopped before it started.")).font(.caption).foregroundStyle(Color.subtle).padding(.leading, 20)
       default: EmptyView()

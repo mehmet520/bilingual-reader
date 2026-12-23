@@ -47,7 +47,7 @@ struct WordCardsSheet: View {
                 Button(L("Choose List…")) { choose(l, new: false) }.controlSize(.small)
                 Button(L("New List…")) { choose(l, new: true) }.controlSize(.small)
               }
-              if let r = result[l] { resultView(r) }
+              if let r = result[l] { resultView(r, l) }
             }
             .padding(8).frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 6).fill(Color.chipBorder.opacity(0.08)))
@@ -65,15 +65,16 @@ struct WordCardsSheet: View {
         if running { ProgressView().controlSize(.small) }
         Spacer()
         Button(result.isEmpty ? L("Cancel") : L("Done")) { done() }.keyboardShortcut(.cancelAction)
-        Button(L("Add")) { run() }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
-          .disabled(running || engine.isEmpty || langs.contains { s.wordLists[$0] == nil } || !result.isEmpty)
+        // after a run only the words that failed are left: Try Again asks for them alone
+        Button(result.isEmpty ? L("Add") : L("Try Again")) { run() }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+          .disabled(running || engine.isEmpty || langs.contains { s.wordLists[$0] == nil } || (!result.isEmpty && failedLangs.isEmpty))
       }
     }
     .padding(20).frame(width: 540).fixedSize(horizontal: false, vertical: true)
     .onAppear { engine = s.chain.first { $0 != "apple" } ?? s.checkers.first ?? "" }
   }
 
-  @ViewBuilder func resultView(_ r: [String: Any]) -> some View {
+  @ViewBuilder func resultView(_ r: [String: Any], _ l: String) -> some View {
     let added = r["added"] as? [String] ?? [], skipped = r["skipped"] as? [String] ?? [], problems = r["problems"] as? [String] ?? []
     if !added.isEmpty {
       HStack {
@@ -82,7 +83,20 @@ struct WordCardsSheet: View {
       }
     }
     if !skipped.isEmpty { Text(LF("Already in the list: %@", skipped.joined(separator: ", "))).font(.caption).foregroundStyle(Color.subtle) }
-    if added.isEmpty && !problems.isEmpty { Warn(LF("No cards written: %@", problems.prefix(3).joined(separator: "; "))) }
+    let missing = left(l)                          // words neither added nor in the list: their cause and Try Again
+    if !missing.isEmpty {
+      Warn(added.isEmpty ? LF("No cards written: %@", problems.prefix(3).joined(separator: "; "))
+                         : LF("Not written: %@ (%@)", missing.joined(separator: ", "), problems.prefix(2).joined(separator: "; ")))
+    }
+  }
+
+  /// Languages of the last run with words that were neither added nor already in the list
+  var failedLangs: [String] { langs.filter { !left($0).isEmpty } }
+  func left(_ l: String) -> [String] {
+    guard let r = result[l] else { return result.isEmpty ? request.words.filter { $0.lang == l }.map(\.w) : [] }
+    if (r["problems"] as? [String] ?? []).isEmpty { return [] }
+    let done = Set((r["added"] as? [String] ?? []) + (r["skipped"] as? [String] ?? []))
+    return request.words.filter { $0.lang == l && !done.contains($0.w) }.map(\.w)
   }
 
   /// The language's list: an existing Markdown list, or a new one ("<Language> kelime gecmisi.md" is the Kelime Kartı name)
@@ -108,11 +122,13 @@ struct WordCardsSheet: View {
     var env = ProcessInfo.processInfo.environment
     env["OKUMA_API_CONFIG"] = s.apiConfig(order); env["OKUMA_CLAUDE_HOST"] = s.claudeHost; env["OKUMA_CODEX_HOST"] = s.codexHost
     let script = (s.workerScript as NSString).deletingLastPathComponent + "/word_cards.py", py = s.workerPython
-    let jobs = langs.map { l -> (String, Data) in
+    let retry = !result.isEmpty, before = result
+    let jobs = (retry ? failedLangs : langs).map { l -> (String, Data) in
+      let only = Set(left(l))
       let native = page?.langs.first { $0 != l } ?? Model.uiLanguage
       let req: [String: Any] = ["file": s.wordLists[l] ?? "", "lang": l, "native": native, "engines": order,
                                 "title": request.page.deletingPathExtension().lastPathComponent,
-                                "words": request.words.filter { $0.lang == l }.map { ["w": $0.w, "s": $0.s, "t": $0.t] }]
+                                "words": request.words.filter { $0.lang == l && (!retry || only.contains($0.w)) }.map { ["w": $0.w, "s": $0.s, "t": $0.t] }]
       return (l, (try? JSONSerialization.data(withJSONObject: req)) ?? Data())
     }
     Task.detached {
@@ -124,12 +140,24 @@ struct WordCardsSheet: View {
         p.executableURL = URL(fileURLWithPath: py); p.arguments = ["-B", script, f.path]; p.environment = env
         if (try? p.run()) != nil {
           let data = o.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
-          out[l] = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? ["problems": ["no answer"]]
+          out[l] = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? ["problems": [L("no answer from the helper")]]
+        } else {
+          out[l] = ["problems": [L("the helper could not be started")]]
         }
         try? FileManager.default.removeItem(at: f)
       }
-      let done = out
-      await MainActor.run { result = done; running = false }
+      var done = before                          // a retry keeps the earlier results and adds the new ones
+      for (l, r) in out {
+        var m = r
+        if let old = before[l] {
+          m["added"] = (old["added"] as? [String] ?? []) + (r["added"] as? [String] ?? [])
+          m["skipped"] = (old["skipped"] as? [String] ?? []) + (r["skipped"] as? [String] ?? [])
+          if m["file"] == nil { m["file"] = old["file"] }
+        }
+        done[l] = m
+      }
+      let all = done
+      await MainActor.run { result = all; running = false }
     }
   }
 }

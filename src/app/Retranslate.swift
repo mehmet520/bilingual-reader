@@ -105,7 +105,7 @@ struct RetranslateSheet: View {
   static func defaultChecker(_ engines: [String], _ s: Store) -> String {
     let can = s.checkers
     if can.contains(s.checkEngine) && s.checkEngine != engines.first { return s.checkEngine }
-    return can.first { $0 != engines.first } ?? can.first ?? ""
+    return can.first { $0 != engines.first } ?? ""
   }
 
   /// The page sends flagged paragraphs and sentence edits together: one job does both (retranslate first, then the edits)
@@ -161,10 +161,11 @@ struct RetranslateSheet: View {
 
   var ready: Bool {
     guard !loading, let info, !engines.isEmpty else { return false }
+    let okChecker = !checker.isEmpty && checker != engines.first
     switch request.mode {
-    case .retranslate: return !info.paragraphs.isEmpty && (!check || !checker.isEmpty)
-    case .check: return !checker.isEmpty && info.langs.count > 1 && (wholeFile || !info.paragraphs.isEmpty)
-    case .edit: return (!PageEdit.parse(request.edits).isEmpty || PageEdit.wordChanges(request.edits) > 0) && (!check || !checker.isEmpty)
+    case .retranslate: return !info.paragraphs.isEmpty && (!check || okChecker)
+    case .check: return okChecker && info.langs.count > 1 && (wholeFile || !info.paragraphs.isEmpty)
+    case .edit: return (!PageEdit.parse(request.edits).isEmpty || PageEdit.wordChanges(request.edits) > 0) && (!check || okChecker)
     }
   }
 
@@ -200,8 +201,8 @@ struct RetranslateSheet: View {
     if info.langs.count < 2 { Warn(L("This reading file has no translation to check.")) }
     else if !request.keys.isEmpty {
       Picker(L("Check"), selection: $wholeFile) {
-        Text(LF("Flagged paragraphs (%d)", info.paragraphs.count)).tag(false)
-        Text(L("The whole file")).tag(true)
+        Text(LF("Flagged Paragraphs (%d)", info.paragraphs.count)).tag(false)
+        Text(L("The Whole File")).tag(true)
       }.pickerStyle(.radioGroup)
     } else {
       Text(L("Nothing is flagged on the page: the whole file is checked.")).font(.callout)
@@ -250,13 +251,20 @@ struct RetranslateSheet: View {
         }
       }
     }
+    // the checker is another engine than the one that translates first: one AI engine alone can't check itself
+    let others = s.checkers.filter { $0 != engines.first }
     if request.mode != .check {
-      Toggle(L("Then check with a second engine"), isOn: $check).disabled(s.checkers.isEmpty)
+      Toggle(L("Then check with a second engine"), isOn: $check).disabled(others.isEmpty)
     }
     if request.mode == .check || check {
-      Picker(L("Check with"), selection: $checker) {
-        ForEach(s.checkers, id: \.self) { Text(s.engineName($0)).tag($0) }
-      }.frame(maxWidth: 340)
+      if others.isEmpty {
+        Note(L("Checking needs a second AI engine (Claude, Codex or an API provider). Set one up in Settings > Translation."))
+      } else {
+        Picker(L("Check with"), selection: $checker) {
+          ForEach(others, id: \.self) { Text(s.engineName($0)).tag($0) }
+        }.frame(maxWidth: 340)
+          .onAppear { if !others.contains(checker) { checker = others[0] } }
+      }
     }
   }
 

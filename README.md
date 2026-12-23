@@ -36,7 +36,7 @@ A reading file with German on the left and the Turkish translation on the right:
   **⋯ More > Open in Bilingual Reader** opens it in the app directly.
 - **Retranslate flagged paragraphs:** flag a wrong translation on the page, then **Retranslate in Bilingual Reader**
   translates only those paragraphs again with the engines you choose (a copy saved with its flags works on another Mac).
-  **Check Translations** on the page flags a sentence with one click or tap (⚑ in the player flags the one being read).
+  **Check translations** on the page flags a sentence with one click or tap (⚑ in the player flags the one being read).
 - **Second-engine check:** a second engine compares each sentence with its translation; what it reports, the first engine
   translates again (Settings > Translation, or **Check in Bilingual Reader** on the page). The text is not marked;
   Translation Issues lists the corrections.
@@ -45,10 +45,11 @@ A reading file with German on the left and the Turkish translation on the right:
 - **Who translated it:** How This Page Works names the engine that translated the page and the one that checked it.
 - **Language level:** translate at CEFR A1–C2 or in everyday spoken language, or simplify the source to that level first
   and translate it faithfully (AI engines only; the window's Level row, Settings > Translation for the shortcuts).
-- **Word meanings:** with Settings > Translation > Word meanings, the AI engine also writes the meaning of the important words
-  of each sentence into the reading file; a double-click (double-tap on a phone) on a word shows it, offline too.
+- **Word meanings:** with Settings > Words > Word meanings, the AI engine picks the words worth learning, marks them in the
+  text and lists them at the end with their meaning and an example; hovering or a double-click (double-tap on a phone) shows
+  the meaning, offline too. A reading file made without them gets them when it is made again.
 - **Word cards:** double-click or double-tap a word to see its meaning, its sentence and the translated
-  sentence (⋯ More > Word Cards > Look Up Words switches this off); **Add to Word Cards in Bilingual Reader** writes complete cards (meaning, example, distractors, tests) into your
+  sentence (⋯ More > Word Cards > Look up words switches this off); **Add to Word Cards in Bilingual Reader** writes complete cards (meaning, example, distractors, tests) into your
   Markdown word list, the format the Kelime Kartı tool reads; without the app, **Copy for an AI**.
 - **Interface** in English, German and Turkish.
 

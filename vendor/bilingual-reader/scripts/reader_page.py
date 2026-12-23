@@ -86,6 +86,22 @@ def inline(s):
 _inline = inline
 
 
+def li_heading(s):
+    """A list line that starts with heading marks ("- ### Lettland Lettland ist ein Land …": a web page's glossary item whose
+    heading and text were joined) shows the heading as the item's bold lead-in, without the marks: the words that the text
+    repeats right after them (an article may stand between: "Iran Der Iran ist …"); no repetition: only the marks go"""
+    m = re.match(r"^((?:\[[a-z]{2,3}(?::[A-Za-z0-9]+)?\]\s*)?)#{1,6}\s+(.*)", s)
+    if not m:
+        return s
+    tag, rest = m.group(1), m.group(2)
+    w = rest.split()
+    for k in range(1, min(6, len(w) // 2) + 1):
+        head = w[:k]
+        if w[k:2 * k] == head or (len(w) > 2 * k and len(w[k]) <= 4 and w[k + 1:2 * k + 1] == head):
+            return tag + "**" + " ".join(head) + "** " + " ".join(w[k:])
+    return tag + rest
+
+
 def blocks_of(text):
     """Splits the reading text into blocks: heading, paragraph, list line, code. Translations use the same blocks."""
     # in dump.py output links are broken over lines: "[\nName\n](url)" -> "[Name](url)"
@@ -130,7 +146,7 @@ def blocks_of(text):
             flush()
             if not in_list or (out and out[-1].get("ol")):
                 list_no += 1; in_list = True
-            out.append({"t": "li", "list": list_no, "s": re.sub(r"^((?:\[[a-z]{2,3}(?::[A-Za-z0-9]+)?\]\s*)?)#{1,6}\s+", r"\1", s[2:])})
+            out.append({"t": "li", "list": list_no, "s": li_heading(s[2:])})
         elif s.startswith(">"):
             # Quote: consecutive "> " lines form one box; <blockquote> on the page, a plain paragraph when read aloud
             flush(); in_list = False
@@ -249,9 +265,9 @@ def word_list(words, prefix, ident):
             second += (f'<div class="wl3"><i>{esc(_WMARK.sub("", e["x"]).strip())}</i>'
                        + (f'<span class="wxt" lang="{lang}">{esc(_WMARK.sub("", e["xt"]).strip())}</span>' if e.get("xt") else "") + '</div>')
         return (f'<li data-k="{esc(k)}" data-w="{esc(e["w"])}"><div class="wlt" translate="no"><div class="wl1"><b>{esc(e.get("l") or e["w"])}</b> — '
-                f'<span lang="{lang}">{esc(mean)}</span></div>{second}</div><span class="wlb"><button type="button" class="wgo" aria-label="Go to the Sentence" '
-                f'title="Go to the Sentence">↩</button><button type="button" class="wplus" aria-label="Add to Word Cards" '
-                f'title="Add to Word Cards">+</button></span></li>')
+                f'<span lang="{lang}">{esc(mean)}</span></div>{second}</div><span class="wlb"><button type="button" class="wgo" aria-label="Go to the sentence" '
+                f'title="Go to the sentence">↩</button><button type="button" class="wplus" aria-label="Add to word cards" '
+                f'title="Add to word cards">+</button></span></li>')
     groups = [("Terms", [x for x in items if x[1].get("k") == "term"]), ("Words", [x for x in items if x[1].get("k") != "term"])]
     groups = [g for g in groups if g[1]]
     body = "".join((f'<p class="wlh">{h}</p>' if len(groups) > 1 else "") + '<ul>' + "".join(row(k, e) for k, e in g) + "</ul>"
@@ -269,7 +285,7 @@ def all_lists(words):
                                                                       for v in (words.get(g) or {}).values() for e in v) else [])
     btns = "".join(f'<button type="button" class="wallbtn" data-kind="{k}" aria-expanded="false" aria-controls="wall-{k}-p"><span>{n}</span> '
                    f'<span class="wln" id="wall-{k}-n"></span></button>' for k, n in kinds)
-    pans = "".join(f'<div class="wpan" id="wall-{k}-p" hidden><h3 id="wall-{k}">{n}</h3><p class="whelp">Ranked: the marked ones first. Remove '
+    pans = "".join(f'<div class="wpan" id="wall-{k}-p" hidden><h3 id="wall-{k}" data-ui>{n}</h3><p class="whelp">Ranked: the marked ones first. Remove '
                    f'with ×, change the order by dragging ≡ or with ⌥↑ ⌥↓; Apply in Bilingual Reader makes the file again from this order.</p>'
                    f'<button type="button" class="wundo" id="wall-{k}-u" hidden>Undo</button><button type="button" class="wallapp" '
                    f'onclick="document.getElementById(\'edapp\').click()">Apply in Bilingual Reader</button>'
@@ -307,7 +323,14 @@ body.one-lang :is(#twobox,#pOther,.tabs,.tabs2),body.one-lang label:has(#pBoth){
    bg page, side panel and button fill, code group box; line decorative divider (~2.5:1), outline control border (>= 4.5:1 on the group box),
    accent highlight (>= 5:1 on the background). Background and text of Apple Books Calm/Paper/Focus/Quiet are measured on a device. */
 /* corner radii shared by every control (ÖNERİ-265) */
-:root{--r-s:6px;--r-m:8px;--r-l:10px;--r-xl:12px}
+:root{--r-s:6px;--r-m:8px;--r-l:10px;--r-xl:12px;
+ /* type scale: the app's macOS text styles (caption 11, callout 12, body 13, title3 15, title2 17, title1 22, large title 26) and the
+    page's own steps (14 and 16 for touch-size control text, 16 keeps iPhone from zooming into a field; 18 sub-headings and panel
+    titles, 20 and 24 symbol glyphs, 21 a text's title) */
+ --fs-caption:11px;--fs-callout:12px;--fs-body:13px;--fs-ui-m:14px;--fs-title3:15px;--fs-ui-l:16px;--fs-title2:17px;--fs-heading:18px;
+ --fs-icon:20px;--fs-text-title:21px;--fs-title1:22px;--fs-glyph:24px;--fs-large-title:26px;
+ /* control heights: small 32, medium 36; hit areas 44 (Apple HIG minimum) and 48 (a touch row); the app's 24 is --ctl-h (layer sizes) */
+ --ctl-s:32px;--ctl-m:36px;--hit:44px;--hit-l:48px}
 :root{--c0:#c6e6e1;--c1:#f5cba3;--c2:#d9f2df;--c3:#ffcccc;--c4:#cceeff;--c5:#e5d8bd;--c6:#cdebc6;--c7:#fce1e8;--c8:#c6dbe6;--c9:#fde3cc;--c10:#ccddaa;--c11:#fbe4f8;--g-en:#5b3985;--g-de:#6d4000;--g-tr:#802e41;--hl:#f4ce14;--hlmark:#6f5d05;--err:#88281f;--spfa:30%;--bg:#fbfaf7;--fg:#1e1f1c;--muted:#454641;--side:#efece4;--code:#e2ded2;--line:#a89f89;--outline:#656258;--accent:#40524c;--link:#1545b1;color-scheme:light}
 :root[data-theme="light"]{--bg:#fcfcfa;--fg:#1c1f1e;--muted:#424946;--side:#e9efed;--code:#d8e3de;--line:#91a69e;--outline:#5b6662;--accent:#0b5953;--link:#1943bb;}
 :root[data-theme="sepia"]{--bg:#f8f1e3;--fg:#3f3224;--muted:#4b3f30;--side:#efe3cb;--code:#e5d5b5;--line:#b2965f;--outline:#6b5b42;--accent:#65421f;--link:#173fad;}
@@ -327,19 +350,19 @@ body{margin:0;background:var(--bg);color:var(--fg);font:var(--fs,17px)/calc(1.65
 header{position:sticky;top:0;z-index:5;display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--bg);border-bottom:1px solid var(--line)}
 /* One line, the common layout: side panel (contents) on the left, file name in the middle, ⚙ settings menu on the right */
 header strong{flex:1 1 0;min-width:0;text-align:center;line-height:1.2;overflow:hidden;overflow-wrap:anywhere}header.multi{padding-top:4px;padding-bottom:4px}
-#navbtn{display:flex;align-items:center;justify-content:center;min-width:48px;min-height:48px;padding:6px}#navbtn svg{display:block;width:26px;height:21px}
-#menubtn{font-size:26px;font-weight:700;line-height:1;min-width:48px;min-height:48px;padding:4px 10px}button#menubtn[aria-expanded="true"]{background:var(--line)}
+#navbtn{display:flex;align-items:center;justify-content:center;min-width:48px;min-height:var(--hit-l);padding:6px}#navbtn svg{display:block;width:26px;height:21px}
+#menubtn{font-size:var(--fs-large-title);font-weight:700;line-height:1;min-width:48px;min-height:var(--hit-l);padding:4px 10px}button#menubtn[aria-expanded="true"]{background:var(--line)}
 #tools{display:none;position:absolute;right:8px;top:calc(100% + 4px);flex-direction:column;align-items:stretch;gap:7px;width:min(360px,calc(100vw - 16px));max-height:calc(100vh - var(--hh,53px) - 16px);max-height:calc(100dvh - var(--hh,53px) - 16px);overflow:auto;padding:0 12px 12px;background:var(--bg);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:0 6px 20px rgba(0,0,0,.18);z-index:9}
 body.tools-open #tools{display:flex}
 /* With the player open the menu stays above the player and ends above it: the top bar's layer (5) is put above the player's (8) */
 body.tools-open header{z-index:10}body.player #tools{max-height:calc(100vh - var(--hh,53px) - var(--ph,64px) - 16px);max-height:calc(100dvh - var(--hh,53px) - var(--ph,64px) - 16px)}
 #tools .grp{display:flex;flex-direction:column;gap:7px;padding-top:8px;border-top:1px solid var(--line)}
-label.sel,.row2{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:15px;color:var(--muted)}label.sel select{flex:0 1 62%}
+label.sel,.row2{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:var(--fs-title3);color:var(--muted)}label.sel select{flex:0 1 62%}
 /* Value box: the unit (px, ×, s) inside the value's box; − / + buttons apart from the value and in the same column on every row */
 .row2 .ctl{display:grid;grid-template-columns:48px 104px 48px;gap:10px;align-items:center}
-.val{display:inline-flex;align-items:center;min-height:48px;padding:0 10px 0 4px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--bg)}.val:focus-within{outline:2px solid var(--accent);outline-offset:1px}
-.val input{flex:1 1 auto;width:3em;min-width:0;border:0!important;outline:0;background:transparent!important;color:var(--fg);font:inherit;font-size:16px;text-align:right;padding:0 4px!important;min-height:44px;box-shadow:none}
-.val .unit{color:var(--muted);font-size:15px;-webkit-user-select:none;user-select:none}:is(#player,#pset) .val{min-width:5.2em}:is(#player,#pset) .rate,:is(#player,#pset) .pg{gap:10px}
+.val{display:inline-flex;align-items:center;min-height:var(--hit-l);padding:0 10px 0 4px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--bg)}.val:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+.val input{flex:1 1 auto;width:3em;min-width:0;border:0!important;outline:0;background:transparent!important;color:var(--fg);font:inherit;font-size:var(--fs-ui-l);text-align:right;padding:0 4px!important;min-height:var(--hit);box-shadow:none}
+.val .unit{color:var(--muted);font-size:var(--fs-title3);-webkit-user-select:none;user-select:none}:is(#player,#pset) .val{min-width:5.2em}:is(#player,#pset) .rate,:is(#player,#pset) .pg{gap:10px}
 #two[aria-pressed="true"]{background:var(--accent);color:var(--bg);border-color:var(--accent)}#tools .twoon{display:none}body.two #tools .twoon{display:flex}
 #tools button,#tools summary{text-align:left}
 #tools #flagbox .boxb{display:flex;flex-direction:column;gap:7px;padding-top:7px}#flagbox summary::-webkit-details-marker{display:none}#flagbox summary::after{content:" ▸"}#flagbox[open] summary::after{content:" ▾"}
@@ -350,12 +373,12 @@ body.two #twobox,#tools details.box[open]{background:var(--code);border-color:va
 #tools input[type=search]{width:100%;box-sizing:border-box}
 /* Buttons are not selectable like text: clicking several times selected text and distracted */
 header button,header summary,header label,header .keys,header strong{-webkit-user-select:none;user-select:none}
-header input{padding:6px 10px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--bg);color:var(--fg);font:inherit;font-size:16px}
-header button,header select{padding:6px 10px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--side);color:var(--fg);font:inherit;font-size:14px;cursor:pointer}
+header input{padding:6px 10px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--bg);color:var(--fg);font:inherit;font-size:var(--fs-ui-l)}
+header button,header select{padding:6px 10px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--side);color:var(--fg);font:inherit;font-size:var(--fs-ui-m);cursor:pointer}
 .wrap{display:grid;grid-template-columns:320px minmax(0,1fr)}
-nav{position:sticky;top:var(--hh,53px);height:calc(100vh - var(--hh,53px));height:calc(100dvh - var(--hh,53px));overflow:auto;padding:0 12px 96px;background:var(--side);border-right:1px solid var(--line);font-size:17px;line-height:1.35}
+nav{position:sticky;top:var(--hh,53px);height:calc(100vh - var(--hh,53px));height:calc(100dvh - var(--hh,53px));overflow:auto;padding:0 12px 96px;background:var(--side);border-right:1px solid var(--line);font-size:var(--fs-title2);line-height:1.35}
 nav ol{list-style:none;margin:0;padding:0}nav li{margin:0}nav .mod>.mh{width:100%;border:0;font:inherit;line-height:inherit;text-align:left}nav .mod>:is(a,.mh){display:flex;margin:14px 0 4px;font-weight:700;color:var(--fg)}
-nav a{color:var(--fg);text-decoration:none;display:flex;align-items:center;min-height:48px;padding:10px 10px;border-radius:var(--r-s)}nav li li+li>a{border-top:1px solid var(--line)}nav a:is(:hover,:focus-visible){background:var(--code)}
+nav a{color:var(--fg);text-decoration:none;display:flex;align-items:center;min-height:var(--hit-l);padding:10px 10px;border-radius:var(--r-s)}nav li li+li>a{border-top:1px solid var(--line)}nav a:is(:hover,:focus-visible){background:var(--code)}
 nav li.t-ungradedAssignment a,nav li.t-staffGraded a,nav li.t-coach a{color:var(--muted)}
 main{padding:16px 32px 80px;max-width:860px}
 /* Side by side: two languages in two columns, the title and language buttons above both */
@@ -366,21 +389,21 @@ article.sbs>h3{grid-column:1/-1}article.sbs>.tabs{grid-column:1;grid-row:2}.tabs
 #prog{position:fixed;left:0;top:0;height:3px;width:0;background:var(--hlmark);z-index:7}
 /* The hidden top bar is also invisible: otherwise the browser scrolled the page to its list when it got focus */
 header{transition:transform .2s,visibility 0s}body.hdr-hidden header{transform:translateY(-100%);visibility:hidden;transition:transform .2s,visibility 0s .2s}
-button[aria-pressed="false"]#pin{opacity:.5}button#navbtn[aria-pressed="false"]{opacity:.6}button#menubtn[aria-expanded="true"]{background:var(--line)}
+button[aria-pressed="false"]#pin{opacity:.5}button#menubtn[aria-expanded="true"]{background:var(--line)}
 body.nonav .wrap{grid-template-columns:minmax(0,1fr)}body.nonav nav{display:none}
 /* Opened by hand at a width where the panel is closed by default, it opens over the text; side by side columns do not narrow */
 body.navover .wrap{grid-template-columns:minmax(0,1fr)}body.navover nav{position:fixed;top:var(--hh,53px);left:0;bottom:0;height:auto;width:min(340px,86vw);z-index:7;box-shadow:4px 0 18px rgba(0,0,0,.18)}
 @media (min-width:700px) and (max-width:1199px){body.sbs article.sbs>.v.side,body.sbs article.sbs>.tabs2{padding-left:9px}}
-#pdf{position:relative}#pdf summary,#flagbox summary{list-style:none;padding:6px 10px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--side);font-size:14px;cursor:pointer}
+#pdf{position:relative}#pdf summary,#flagbox summary{list-style:none;padding:6px 10px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--side);font-size:var(--fs-ui-m);cursor:pointer}
 #pdf .menu{position:absolute;left:0;top:110%;max-width:calc(100vw - 16px);display:flex;flex-direction:column;gap:2px;min-width:220px;padding:6px;background:var(--bg);border:1px solid var(--line);border-radius:var(--r-m);box-shadow:0 4px 14px rgba(0,0,0,.15);z-index:9}
-#pdf .menu a,#pdf .menu button{display:block;text-align:left;padding:5px 8px;border-radius:5px;font-size:14px;color:var(--fg);text-decoration:none;border:0;background:none;cursor:pointer}
-#pdf .menu a:hover,#pdf .menu button:hover{background:var(--code)}#pdf .menu #savepdf,#tools #pdf .menu #savepdf{margin-top:6px;padding:7px 10px;text-align:center;font-weight:600;background:var(--accent);color:var(--bg);border:1px solid var(--accent);border-radius:var(--r-s);box-shadow:0 2px 5px rgba(0,0,0,.3)}#pdf .menu #savepdf:hover{filter:brightness(1.1)}#pdf .menu #savenoaud{margin-top:6px;padding:6px 10px;text-align:center;border:1px solid var(--line);border-radius:var(--r-s)}#pdf .menu #savenoaud[hidden]{display:none}#pdf .menu #savepdf:active{box-shadow:0 1px 2px rgba(0,0,0,.3);transform:translateY(1px)}#pdf .menu label{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:4px 8px;font-size:14px}#pdf .menu select{font:inherit;font-size:14px}
+#pdf .menu a,#pdf .menu button{display:block;text-align:left;padding:5px 8px;border-radius:5px;font-size:var(--fs-ui-m);color:var(--fg);text-decoration:none;border:0;background:none;cursor:pointer}
+#pdf .menu a:hover,#pdf .menu button:hover{background:var(--code)}#pdf .menu #savepdf,#tools #pdf .menu #savepdf{margin-top:6px;padding:7px 10px;text-align:center;font-weight:600;background:var(--accent);color:var(--bg);border:1px solid var(--accent);border-radius:var(--r-s);box-shadow:0 2px 5px rgba(0,0,0,.3)}#pdf .menu #savepdf:hover{filter:brightness(1.1)}#pdf .menu #savenoaud{margin-top:6px;padding:6px 10px;text-align:center;border:1px solid var(--line);border-radius:var(--r-s)}#pdf .menu #savenoaud[hidden]{display:none}#pdf .menu #savepdf:active{box-shadow:0 1px 2px rgba(0,0,0,.3);transform:translateY(1px)}#pdf .menu label{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:4px 8px;font-size:var(--fs-ui-m)}#pdf .menu select{font:inherit;font-size:var(--fs-ui-m)}
 /* Contents: the text being read has a light yellow background and a yellow line; module titles a green band; texts read ✓ */
 nav a.cur{background:color-mix(in srgb,var(--hl) 28%,transparent);box-shadow:inset 3px 0 0 var(--hlmark);font-weight:600}
 nav a.read::after{content:" ✓";color:var(--accent);font-weight:700}
 nav .mod>:is(a,.mh){background:var(--accent);color:var(--bg)!important;border-radius:var(--r-m);padding:12px 56px 12px 14px;cursor:pointer}nav .mod>:is(a,.mh):hover{background:var(--accent);opacity:.9}
-.readrow{display:flex;align-items:center;gap:10px;margin:10px 0 0}.readst{display:none;color:var(--accent);font-size:13px;font-weight:600}.readrow.on .readst{display:inline}
-.readbtn{margin:0;min-height:44px;padding:6px 16px;border:1px solid var(--line);border-radius:22px;background:transparent;color:var(--muted);font-size:15px;cursor:pointer}
+.readrow{display:flex;align-items:center;gap:10px;margin:10px 0 0}.readst{display:none;color:var(--accent);font-size:var(--fs-body);font-weight:600}.readrow.on .readst{display:inline}
+.readbtn{margin:0;min-height:var(--hit);padding:6px 16px;border:1px solid var(--line);border-radius:22px;background:transparent;color:var(--muted);font-size:var(--fs-title3);cursor:pointer}
 article.sbs>.readrow{grid-column:1/-1}
 /* Under each other: the second language under each paragraph (each sentence in sentence mode), indented and slightly smaller */
 .ilc{display:block;margin:-.4em 0 1em;padding-left:12px;border-left:3px solid var(--line);font-size:.92em}
@@ -395,27 +418,35 @@ article.il-s .v.on .sm>.s{display:block}article.il-s .v.on .sm>.s.ilc{margin:.15
 /* Pastel background: the paragraph or sentence with the same number has the same colour in every language and layout */
 [data-c="0"]{--cbg:var(--c0)}[data-c="1"]{--cbg:var(--c1)}[data-c="2"]{--cbg:var(--c2)}[data-c="3"]{--cbg:var(--c3)}[data-c="4"]{--cbg:var(--c4)}[data-c="5"]{--cbg:var(--c5)}[data-c="6"]{--cbg:var(--c6)}[data-c="7"]{--cbg:var(--c7)}[data-c="8"]{--cbg:var(--c8)}[data-c="9"]{--cbg:var(--c9)}[data-c="10"]{--cbg:var(--c10)}[data-c="11"]{--cbg:var(--c11)}
 body.col-p :is(.v,.cell) [data-p][data-c],body.col-p :is(.v,.cell) .ilc:not(.s)[data-c],body.col-s :is(.v,.cell) .sm>.s[data-c],body.col-s :is(.v,.cell) .s.ilc[data-c],body.col-s :is(.v,.cell) [data-p][data-c]:not(.sm),body.col-s :is(.v,.cell) .ilc:not(.s):not(.sm)[data-c]{background:var(--cbg);box-shadow:0 0 0 3px var(--cbg);border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-nav .mod{position:relative}nav .fold{position:absolute;right:0;top:0;z-index:2;width:56px;height:48px;display:flex;align-items:center;justify-content:center;border:0;background:none;color:var(--bg);cursor:pointer;padding:0}nav .fold svg{width:22px;height:22px;transition:transform .2s}nav .mod.folded .fold svg{transform:rotate(180deg)}@media (prefers-reduced-motion:reduce){nav .fold svg{transition:none}}
+nav .mod{position:relative}nav .fold{position:absolute;right:0;top:0;z-index:2;width:56px;height:var(--hit-l);display:flex;align-items:center;justify-content:center;border:0;background:none;color:var(--bg);cursor:pointer;padding:0}nav .fold svg{width:22px;height:22px;transition:transform .2s}nav .mod.folded .fold svg{transform:rotate(180deg)}@media (prefers-reduced-motion:reduce){nav .fold svg{transition:none}}
 nav .mod.folded>ol{display:none}
 /* Module title a coloured band, lesson title coloured text and a left line */
-:is(h1,h2.modh){font-size:26px;margin:40px 0 8px;padding:10px 16px;border-radius:var(--r-m);background:var(--accent);color:var(--bg)}
-h2.lesson{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);margin:32px 0 0;padding:4px 10px;border-left:4px solid var(--hl);background:var(--side)}
-.wlist{margin:16px 0 4px;border-top:1px solid var(--line);padding-top:4px}.wlist>summary{cursor:pointer;font-weight:600;color:var(--accent);min-height:44px;display:flex;align-items:center;gap:6px}.wlist>summary{list-style:none}.wlist>summary::-webkit-details-marker{display:none}.wlist>summary::before{content:"›";display:inline-block;width:1em;font-size:1.25em;transition:transform .15s}.wlist[open]>summary::before{transform:rotate(90deg)}.wlist .wln{color:var(--muted);font-weight:400}.wlist .wlh{margin:10px 0 2px;color:var(--muted);font-weight:600;font-size:.92em}.wlist ul{list-style:none;margin:0;padding:0}.wlist li{display:flex;align-items:center;gap:8px;padding:2px 0;border-bottom:1px solid var(--line)}.wall{margin:18px 0 6px;border-top:1px solid var(--line);padding-top:8px}.wall .wallb{display:flex;flex-wrap:wrap;gap:8px}.wall .wallbtn{min-height:44px;padding:6px 14px;border:1px solid var(--line);border-radius:22px;background:transparent;color:var(--fg);font:inherit;cursor:pointer}.wall .wallbtn[aria-expanded="true"]{background:var(--code)}.wall .wpan{margin-top:10px}.wall .wpan h3{font-size:1em;margin:6px 0}.wall .whelp{color:var(--muted);font-size:.88em;margin:2px 0 8px}article.sbs>.wall{grid-column:1/-1}.wall ol{columns:3 15em;column-gap:22px;margin:0;padding:0;list-style:none;counter-reset:wr}.wall ol li{break-inside:avoid;display:flex;align-items:center;gap:6px;padding:2px 0;cursor:grab;counter-increment:wr}.wall ol li::before{content:counter(wr) ".";min-width:2em;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}.wall ol li:focus-visible{outline:2px solid var(--accent);outline-offset:1px}.wall ol li.won .wlt b{color:var(--accent)}.wall ol li.wdrag{opacity:.5}.wall .wgrip{color:var(--muted);cursor:grab}.wall .wlt{flex:1;min-width:0}.wall .wdel{min-width:32px;min-height:32px;border:0;background:none;color:var(--muted);font-size:18px;cursor:pointer}.wall .wundo,.wall .wallapp{min-height:36px;padding:4px 12px;border:1px solid var(--line);border-radius:var(--r-m);background:transparent;color:var(--fg);font:inherit;cursor:pointer;margin:0 8px 8px 0}@media print{.wall .wallb,.wall .wdel,.wall .wgrip,.wall .wundo,.wall .wallapp{display:none}}.wlist .wlt{flex:1;min-width:0}.wlist .wl2{font-size:.88em;color:var(--muted);margin-top:1px}.wlist .wl2:empty{display:none}.wlist .wl3{font-size:.88em;margin-top:2px}.wlist .wl2 mark{background:none;color:var(--fg);font-weight:600}.wlist .wlb{display:flex;gap:6px}.wlist button{min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:var(--r-m);background:transparent;color:var(--fg);font-size:17px;cursor:pointer}.wlist button:is(:hover,:focus-visible){background:var(--code)}article.sbs>.wlist{grid-column:1/-1}nav li.wl>a{padding-left:26px;font-size:.92em;color:var(--muted)}
+:is(h1,h2.modh){font-size:var(--fs-large-title);margin:40px 0 8px;padding:10px 16px;border-radius:var(--r-m);background:var(--accent);color:var(--bg)}
+h2.lesson{font-size:var(--fs-title3);text-transform:uppercase;letter-spacing:.06em;color:var(--accent);margin:32px 0 0;padding:4px 10px;border-left:4px solid var(--hl);background:var(--side)}
+.wlist{margin:16px 0 4px;border-top:1px solid var(--line);padding-top:4px}.wlist>summary{cursor:pointer;font-weight:600;color:var(--accent);min-height:var(--hit);display:flex;align-items:center;gap:6px}.wlist>summary{list-style:none}.wlist>summary::-webkit-details-marker{display:none}.wlist>summary::before{content:"›";display:inline-block;width:1em;font-size:1.25em;transition:transform .15s}.wlist[open]>summary::before{transform:rotate(90deg)}.wlist .wln{color:var(--muted);font-weight:400}.wlist .wlh{margin:10px 0 2px;color:var(--muted);font-weight:600;font-size:.92em}.wlist ul{list-style:none;margin:0;padding:0}.wlist li{display:flex;align-items:center;gap:8px;padding:2px 0;border-bottom:1px solid var(--line)}.wall{margin:18px 0 6px;border-top:1px solid var(--line);padding-top:8px}.wall .wallb{display:flex;flex-wrap:wrap;gap:8px}.wall .wallbtn{min-height:var(--hit);padding:6px 14px;border:1px solid var(--line);border-radius:22px;background:transparent;color:var(--fg);font:inherit;cursor:pointer}.wall .wallbtn[aria-expanded="true"]{background:var(--code)}.wall .wpan{margin-top:10px}.wall .wpan h3{font-size:1em;margin:6px 0}.wall .whelp{color:var(--muted);font-size:.88em;margin:2px 0 8px}article.sbs>.wall{grid-column:1/-1}.wall ol{margin:0;padding:0;list-style:none;counter-reset:wr;max-width:68ch}.wall ol li{break-inside:avoid;display:flex;align-items:flex-start;gap:6px;padding:6px 0;border-bottom:1px solid var(--line);cursor:grab;counter-increment:wr}.wall ol li::before{content:counter(wr) ".";min-width:2em;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}.wall ol li:focus-visible{outline:2px solid var(--accent);outline-offset:1px}.wall ol li.won .wlt b{color:var(--accent)}.wall ol li.wdrag{opacity:.5}.wall .wgrip{color:var(--muted);cursor:grab}.wall .wlt{flex:1;min-width:0}.wall .wdel{min-width:32px;min-height:var(--ctl-s);border:0;background:none;color:var(--muted);font-size:var(--fs-heading);cursor:pointer}.wall .wundo,.wall .wallapp{min-height:var(--ctl-m);padding:4px 12px;border:1px solid var(--line);border-radius:var(--r-m);background:transparent;color:var(--fg);font:inherit;cursor:pointer;margin:0 8px 8px 0}@media print{.wall .wallb,.wall .wdel,.wall .wgrip,.wall .wundo,.wall .wallapp{display:none}}.wlist .wlt{flex:1;min-width:0}.wlist .wl2{font-size:.88em;color:var(--muted);margin-top:1px}.wlist .wl2:empty{display:none}.wlist .wl3{font-size:.88em;margin-top:2px}.wlist .wl2 mark{background:none;color:var(--fg);font-weight:600}.wlist .wlb{display:flex;gap:6px}.wlist button{min-width:44px;min-height:var(--hit);border:1px solid var(--line);border-radius:var(--r-m);background:transparent;color:var(--fg);font-size:var(--fs-title2);cursor:pointer}.wlist button:is(:hover,:focus-visible){background:var(--code)}article.sbs>.wlist{grid-column:1/-1}nav li.wl>a{padding-left:26px;font-size:.92em;color:var(--muted)}
 @media (max-width:560px){.wlist li{flex-wrap:wrap;padding:6px 0}.wlist .wlt{flex-basis:100%}.wlist .wlb{margin-left:auto}}
 @media print{.wlist .wlb{display:none}.wlist>summary{min-height:0;list-style:none}.wlist li{break-inside:avoid}}
-article{padding:6px 0 18px;border-bottom:1px dashed var(--line)}article>:is(h2,h3){font-size:21px;margin:22px 0 8px;padding-bottom:4px;color:var(--accent);border-bottom:2px solid var(--line)}
+/* Word list layout (the user, 24.12.2026): All Words / All Terms are ordered lists, one column at every width, so the order reads and
+   drags top to bottom (number, ≡, the entry, × in one row; a thin line between rows). Words and Terms is looked through like a glossary:
+   two columns when the content is at least 960 px wide (a container query, so an open sidebar counts), else one. A row in both:
+   dictionary form — meaning; a term's explanation; the example; its translation (small, muted) */
+.wlist{container-type:inline-size}
+.wlist ul{display:grid;grid-template-columns:minmax(0,1fr);column-gap:28px}
+@container (min-width:960px){.wlist ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.wall ol li::before{line-height:inherit}.wall .wgrip,.wall .wdel{flex:none}.wall ol li .wlt{max-width:none}
+article{padding:6px 0 18px;border-bottom:1px dashed var(--line)}article>:is(h2,h3){font-size:var(--fs-text-title);margin:22px 0 8px;padding-bottom:4px;color:var(--accent);border-bottom:2px solid var(--line)}
 /* Headings inside a text: the same look in every text */
-:is(h3,h4,h5,h6).sub{margin:20px 0 6px;padding:1px 0 1px 10px;border-left:3px solid var(--hl);color:var(--accent)}:is(h4.sub:not([data-s]),.sub[data-s="4"]){font-size:18px}:is(h5.sub:not([data-s]),h4.sub[data-h="3"]:not([data-s]),.sub[data-s="5"],.sub[data-s="4"][data-h="3"]){font-size:16px}:is(h6.sub:not([data-s]),h5.sub[data-h="4"]:not([data-s]),.sub[data-s="6"],.sub[data-s="5"][data-h="4"]){font-size:15px}
-article.empty h3{font-size:16px;color:var(--muted);margin:10px 0 0}article.empty p{margin:2px 0;font-size:14px}
-.tag{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:1px 6px;border-radius:4px;background:var(--side);color:var(--fg);vertical-align:middle}
-.src{font-size:15px;text-decoration:none;color:var(--muted)}
+:is(h3,h4,h5,h6).sub{margin:20px 0 6px;padding:1px 0 1px 10px;border-left:3px solid var(--hl);color:var(--accent)}:is(h4.sub:not([data-s]),.sub[data-s="4"]){font-size:var(--fs-heading)}:is(h5.sub:not([data-s]),h4.sub[data-h="3"]:not([data-s]),.sub[data-s="5"],.sub[data-s="4"][data-h="3"]){font-size:var(--fs-ui-l)}:is(h6.sub:not([data-s]),h5.sub[data-h="4"]:not([data-s]),.sub[data-s="6"],.sub[data-s="5"][data-h="4"]){font-size:var(--fs-title3)}
+article.empty h3{font-size:var(--fs-ui-l);color:var(--muted);margin:10px 0 0}article.empty p{margin:2px 0;font-size:var(--fs-ui-m)}
+.tag{display:inline-block;font-size:var(--fs-caption);font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:1px 6px;border-radius:4px;background:var(--side);color:var(--fg);vertical-align:middle}
+.src{font-size:var(--fs-title3);text-decoration:none;color:var(--muted)}
 /* Links in another colour than headings (blue), underlined */
 a{color:var(--link)}
-pre{background:var(--code);padding:10px 12px;border-radius:var(--r-s);overflow:auto;font-size:14px}code{background:var(--code);padding:0 3px;border-radius:3px;font-size:.92em}pre code{padding:0}
+pre{background:var(--code);padding:10px 12px;border-radius:var(--r-s);overflow:auto;font-size:var(--fs-ui-m)}code{background:var(--code);padding:0 3px;border-radius:3px;font-size:.92em}pre code{padding:0}
 .muted{color:var(--muted)}
 /* A term in another language in parentheses: italic, small, each language in its own colour */
 .gl{font-style:italic;font-size:.9em;color:var(--muted);cursor:help}.gl [lang=en]{color:var(--g-en)}.gl [lang=de]{color:var(--g-de)}.gl [lang=tr]{color:var(--g-tr)}
-.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px}.tabs button{min-height:44px;padding:6px 16px;border:1px solid var(--line);border-radius:22px;background:transparent;color:var(--fg);font-size:15px;cursor:pointer}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px}.tabs button{min-height:var(--hit);padding:6px 16px;border:1px solid var(--line);border-radius:22px;background:transparent;color:var(--fg);font-size:var(--fs-title3);cursor:pointer}
 .tabs button:is([aria-pressed="true"],[aria-checked="true"]){background:var(--accent);color:var(--bg);border-color:var(--accent)}
 .v{display:none}.v.on{display:block}
 html{overflow-anchor:none}
@@ -423,7 +454,7 @@ html{overflow-anchor:none}
 main::after{content:'';display:block;height:100vh;height:100dvh}
 /* Line height factor (--ls): line height, paragraph and list gaps grow together */
 main p{margin-block:calc(1em*var(--ls,1))}main li{margin-block:calc(.2em*var(--ls,1))}
-.keys{font-size:13px;letter-spacing:.05em;cursor:help}
+.keys{font-size:var(--fs-body);letter-spacing:.05em;cursor:help}
 @keyframes flash{from{background:var(--hl);color:#000}to{background:transparent}}.flash{animation:flash 1.6s ease-out}
 mark{background:var(--hl);color:#000}
 .hidden{display:none!important}
@@ -431,7 +462,7 @@ mark{background:var(--hl);color:#000}
    "This text / All texts" choice in the print PDF box (@media print: body.pr-one .pr-off) */
 @media screen{body.single .sp-off{display:none!important}}
 .pager{display:none;align-items:center;justify-content:space-between;gap:8px;margin:10px 0;grid-column:1/-1}body.single .pager{display:flex}
-.pager button{min-height:48px;padding:8px 18px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--side);color:var(--fg);font:inherit;font-size:16px;cursor:pointer}.pager button:disabled{opacity:.4;cursor:default}.pager .pgn{color:var(--muted);font-size:13px}
+.pager button{min-height:var(--hit-l);padding:8px 18px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--side);color:var(--fg);font:inherit;font-size:var(--fs-ui-l);cursor:pointer}.pager button:disabled{opacity:.4;cursor:default}.pager .pgn{color:var(--muted);font-size:var(--fs-body)}
 /* With read-aloud on a sentence can be clicked; the block being read has a frame. The wrong-translation flag at the start of a paragraph (not in print) */
 body.tts main .v [data-p],body.tts main .ilc{cursor:pointer}.speaking{position:relative;z-index:1;outline:var(--spw,2px) var(--sps,solid) var(--spb,var(--hlmark,var(--hl)));outline-offset:0;color:var(--spt,inherit);-webkit-box-decoration-break:clone;box-decoration-break:clone;border-radius:3px;background:linear-gradient(var(--spf,color-mix(in srgb,var(--hl) var(--spfa,30%),transparent)),var(--spf,color-mix(in srgb,var(--hl) var(--spfa,30%),transparent))) var(--bg)}
 /* Read-aloud player: a fixed bar at the bottom, thumb-sized buttons (44 px); while open the text gets space below of its own height (--ph).
@@ -453,37 +484,37 @@ body.hla-sweep .hlf:not(.hlf2) .hfr{animation:hlIn .2s ease-out .35s both}body.h
 @media (prefers-reduced-motion:reduce){:is(.hlf,.hlu) .hsw{display:none!important}}@media (prefers-reduced-motion:reduce){.hlb,.hlf{animation:none}}.hlhost{position:relative;isolation:isolate}
 span.boxed:is(.speaking,.speaking2),body:is(.col-s,.col-p) span.boxed:is(.speaking,.speaking2)[data-c]:not(#_){background:transparent;box-shadow:none;outline:none}
 @media print{.hlb,.hlf{display:none}}
-#palbox .palin{display:flex;flex-direction:column;gap:6px;padding:8px 2px 2px}#palbox .sws{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}#palbox .sw{display:flex;flex-direction:column;align-items:center;gap:2px;cursor:grab;font-size:12px;color:var(--muted);border-radius:var(--r-s)}#palbox .sw.drop{outline:2px dashed var(--accent)}.lv{display:flex;flex-wrap:wrap;gap:6px}#palmode{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--outline);border-radius:var(--r-l);overflow:hidden}#palmode button{min-height:40px;border:0;border-radius:0;background:var(--side);color:var(--fg)}#palmode button+button{border-left:1px solid var(--outline)}#palmode button[aria-checked="true"]{background:var(--accent);color:var(--bg);font-weight:600}:is(#palbox,#pHi) input[type=color]{width:44px;height:32px;padding:0 2px;border:1px solid var(--outline);border-radius:var(--r-s);background:var(--side);cursor:pointer}@media (pointer:fine){#pHi :is(select,input[type=color],button),#pHi .lv .sb,#palbox .lv button,#palmode button{min-height:30px;height:30px;padding-block:2px;font-size:14px}#pHi input[type=color]{width:44px}nav .phd button,#tools .phd button{min-height:32px;padding:4px 10px;font-size:14px}}#pHi{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}#pHi .pgt{flex:1 1 100%;font-weight:600}#pHi .lv .sb{font-size:14px;padding:4px 10px}#pHi label{display:inline-flex;align-items:center;gap:6px}#pHi #hiOp{width:110px}
+#palbox .palin{display:flex;flex-direction:column;gap:6px;padding:8px 2px 2px}#palbox .sws{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}#palbox .sw{display:flex;flex-direction:column;align-items:center;gap:2px;cursor:grab;font-size:var(--fs-callout);color:var(--muted);border-radius:var(--r-s)}#palbox .sw.drop{outline:2px dashed var(--accent)}.lv{display:flex;flex-wrap:wrap;gap:6px}#palmode{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--outline);border-radius:var(--r-l);overflow:hidden}#palmode button{min-height:40px;border:0;border-radius:0;background:var(--side);color:var(--fg)}#palmode button+button{border-left:1px solid var(--outline)}#palmode button[aria-checked="true"]{background:var(--accent);color:var(--bg);font-weight:600}:is(#palbox,#pHi) input[type=color]{width:44px;height:var(--ctl-s);padding:0 2px;border:1px solid var(--outline);border-radius:var(--r-s);background:var(--side);cursor:pointer}@media (pointer:fine){#pHi :is(select,input[type=color],button),#pHi .lv .sb,#palbox .lv button,#palmode button{min-height:30px;height:30px;padding-block:2px;font-size:var(--fs-ui-m)}#pHi input[type=color]{width:44px}nav .phd button,#tools .phd button{min-height:var(--ctl-s);padding:4px 10px;font-size:var(--fs-ui-m)}}#pHi{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}#pHi .pgt{flex:1 1 100%;font-weight:600}#pHi .lv .sb{font-size:var(--fs-ui-m);padding:4px 10px}#pHi label{display:inline-flex;align-items:center;gap:6px}#pHi #hiOp{width:110px}
 /* With colours on (Colours: paragraph / sentence) the colour background covered the yellow background of the sentence being read (the highlight
    did not show on coloured sentences): the highlight goes above the colour background (:not(#_) only for specificity) */
 body:is(.col-s,.col-p) .speaking[data-c]:not(#_){background:linear-gradient(var(--spf,color-mix(in srgb,var(--hl) var(--spfa,30%),transparent)),var(--spf,color-mix(in srgb,var(--hl) var(--spfa,30%),transparent))) var(--bg)}
 body:is(.col-s,.col-p) .speaking2[data-c]:not(#_){background:linear-gradient(var(--spf2,color-mix(in srgb,var(--hl) calc(var(--spfa,30%)*.55),transparent)),var(--spf2,color-mix(in srgb,var(--hl) calc(var(--spfa,30%)*.55),transparent))) var(--bg)}
-#player{display:none;position:fixed;left:0;right:0;bottom:0;z-index:8;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--bg);color:var(--fg);border-top:1px solid var(--line);box-shadow:0 -4px 14px rgba(0,0,0,.12);font-size:15px}
+#player{display:none;position:fixed;left:0;right:0;bottom:0;z-index:8;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--bg);color:var(--fg);border-top:1px solid var(--line);box-shadow:0 -4px 14px rgba(0,0,0,.12);font-size:var(--fs-title3)}
 body.player #player{display:block}body.player{padding-bottom:var(--ph,64px)}body.player #note{bottom:calc(var(--ph,64px) + 12px)}
 :is(#player,#pset) .pr{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;max-width:960px;margin:0 auto}:is(#player,#pset) .pset{padding-top:6px;gap:8px 14px}
-:is(#player,#pset) button,:is(#player,#pset) select{min-height:48px;padding:4px 12px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--side);color:var(--fg);font:inherit;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
-:is(#player,#pset) .tb{min-width:56px;min-height:56px;font-size:26px;line-height:1;background:color-mix(in srgb,var(--accent) 22%,var(--bg));border-color:var(--accent)}:is(#player,#pset) #pPlay{min-width:64px;background:var(--accent);color:var(--bg);border-color:var(--accent)}:is(#player,#pset) button:disabled{opacity:.4;cursor:default}
+:is(#player,#pset) button,:is(#player,#pset) select{min-height:var(--hit-l);padding:4px 12px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--side);color:var(--fg);font:inherit;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+:is(#player,#pset) .tb{min-width:56px;min-height:56px;font-size:var(--fs-large-title);line-height:1;background:color-mix(in srgb,var(--accent) 22%,var(--bg));border-color:var(--accent)}:is(#player,#pset) #pPlay{min-width:64px;background:var(--accent);color:var(--bg);border-color:var(--accent)}:is(#player,#pset) button:disabled{opacity:.4;cursor:default}
 :is(#player,#pset) .rate,:is(#player,#pset) .pset label{display:flex;align-items:center;gap:5px;color:var(--muted)}
 /* Audio settings (⚙) in boxes by function: voice, reading mode, pause between sentences, repeat. Box in the group box tone (--code) */
 :is(#player,#pset) .pset{flex-direction:column;align-items:stretch;gap:8px}:is(#player,#pset) .pgrp{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 10px;background:var(--code);border:1px solid var(--line);border-radius:var(--r-l)}
-:is(#player,#pset) .pgv{flex-wrap:nowrap}:is(#player,#pset) .pgv>label{flex:1 1 auto;min-width:0}:is(#player,#pset) .pgv #pVoice{flex:1 1 auto;min-width:0;max-width:none}#pVoiceL{display:inline-block;max-width:5.5em;line-height:1.25}:is(#player,#pset) .pset{display:grid;grid-template-columns:minmax(0,1fr)}:is(#player,#pset) .pgrp{min-width:0}:is(#player,#pset) .pgrp .pg{flex:1 1 100%;flex-wrap:wrap;min-width:0}:is(#player,#pset) .pgv #pVoice{width:100%}#pRate{width:120px}:is(#player,#pset) #pVoice{max-width:min(280px,72vw);font-size:16px}
+:is(#player,#pset) .pgv{flex-wrap:nowrap}:is(#player,#pset) .pgv>label{flex:1 1 auto;min-width:0}:is(#player,#pset) .pgv #pVoice{flex:1 1 auto;min-width:0;max-width:none}#pVoiceL{display:inline-block;max-width:5.5em;line-height:1.25}:is(#player,#pset) .pset{display:grid;grid-template-columns:minmax(0,1fr)}:is(#player,#pset) .pgrp{min-width:0}:is(#player,#pset) .pgrp .pg{flex:1 1 100%;flex-wrap:wrap;min-width:0}:is(#player,#pset) .pgv #pVoice{width:100%}#pRate{width:120px}:is(#player,#pset) #pVoice{max-width:min(280px,72vw);font-size:var(--fs-ui-l)}
 /* The voice list opens inside the page, upwards when there is no room: on the Mac Edge's own menu put the selected row over the box and
    pushed the voices below off the screen. A browser without support (iOS) shows its own picker. */
 @supports (appearance:base-select){#pVoice,#pVoice::picker(select){appearance:base-select}#pVoice::picker(select){max-height:min(60vh,440px);max-height:min(60dvh,440px);overflow:auto;padding:4px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:var(--r-m);box-shadow:0 4px 14px rgba(0,0,0,.2);position-try-order:most-block-size;position-try-fallbacks:flip-block}#pVoice option{padding:6px 10px;border-radius:var(--r-s)}#pVoice option:hover{background:var(--code)}#pVoice option:checked{background:var(--hl);color:#000}}
-:is(#player,#pset) #pErr{color:var(--err);font-size:13px}
-#pRateN{width:4.6em;min-height:48px;font-size:16px;padding:4px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--bg);color:var(--fg);font:inherit;text-align:center}
+:is(#player,#pset) #pErr{color:var(--err);font-size:var(--fs-body)}
+#pRateN{width:4.6em;min-height:var(--hit-l);font-size:var(--fs-ui-l);padding:4px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--bg);color:var(--fg);font:inherit;text-align:center}
 :is(#player,#pset) [hidden]{display:none!important}:is(#player,#pset) #pFollow{background:var(--hl);color:#000;border-color:var(--hl)}
 /* Small buttons (− / +) and number boxes; the pause and repeat groups wrap inside themselves on a narrow screen */
-:is(#player,#pset) .sb{min-width:48px;padding:4px 8px;font-size:22px;line-height:1}/* Switch: settings apply at once, so a switch instead of a checkbox (Material, iOS). 52×32 px, the whole row
+:is(#player,#pset) .sb{min-width:48px;padding:4px 8px;font-size:var(--fs-title1);line-height:1}/* Switch: settings apply at once, so a switch instead of a checkbox (Material, iOS). 52×32 px, the whole row
    is a 48 px touch target. Off: framed, small pale knob; on: accent colour, large knob. Accent and background colours of each theme */
-:is(#player,#pset) input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;position:relative;width:52px;height:32px;margin:0;border:2px solid var(--muted);border-radius:16px;background:var(--side);cursor:pointer;transition:background .2s,border-color .2s}
+:is(#player,#pset) input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;position:relative;width:52px;height:var(--ctl-s);margin:0;border:2px solid var(--muted);border-radius:16px;background:var(--side);cursor:pointer;transition:background .2s,border-color .2s}
 :is(#player,#pset) input[type=checkbox]::before{content:"";position:absolute;top:50%;left:6px;width:16px;height:16px;border-radius:50%;background:var(--muted);transform:translateY(-50%);transition:left .2s,width .2s,height .2s,background .2s}
 :is(#player,#pset) input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}:is(#player,#pset) input[type=checkbox]:checked::before{left:24px;width:22px;height:22px;background:var(--bg)}
 :is(#player,#pset) input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}:is(#player,#pset) input[type=checkbox]:disabled{cursor:default}
-@media (prefers-reduced-motion:reduce){:is(#player,#pset) input[type=checkbox],:is(#player,#pset) input[type=checkbox]::before{transition:none}}:is(#player,#pset) .pset label{min-height:48px}:is(#player,#pset) .pg{display:flex;flex-wrap:wrap;align-items:center;gap:5px;color:var(--muted)}
-:is(#player,#pset) .num{width:4.2em;min-height:48px;font-size:16px;padding:4px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--bg);color:var(--fg);font:inherit;text-align:center}
-#pGapR{width:110px}:is(#player,#pset) label.off{opacity:.5}body.marks button:is(#pin,#navbtn)[aria-pressed="true"]{background:var(--accent);color:var(--bg);opacity:1}body.marks button:is(#pin,#navbtn)[aria-pressed="true"]::after{content:var(--t-on);font-size:12px;margin-left:4px}body.marks button:is(#pin,#navbtn)[aria-pressed="false"]::after{content:var(--t-off);font-size:12px;margin-left:4px}body.marks nav li.t-ungradedAssignment>a::after{content:var(--t-quiz)}body.marks nav li.t-staffGraded>a::after{content:var(--t-task)}body.marks nav li.t-coach>a::after{content:var(--t-coach)}body.marks nav li:is(.t-ungradedAssignment,.t-staffGraded,.t-coach)>a::after{margin-left:auto;padding:1px 6px;border-radius:4px;background:var(--side);color:var(--fg);font-size:11px;font-weight:700;text-transform:uppercase}.match:not(.mboxed){outline:1.5px solid var(--fg);outline-offset:1px;border-radius:3px}#pRep{background:var(--hl);color:#000;border-color:var(--hl)}
-@media (max-width:520px){#pRate{flex:1 1 60px;width:auto;max-width:160px}#pGapR{width:80px}:is(#player,#pset) .pr{gap:4px}:is(#player,#pset) .rate{flex-basis:100%;justify-content:center;font-size:13px}:is(#player,#pset) .rtg>*{order:4}:is(#player,#pset) .pr .tb{order:0}:is(#player,#pset) .rtg>.rate{order:5}:is(#player,#pset) #pPlay{min-width:56px}#player{padding-left:6px;padding-right:6px}:is(#player,#pset) .rate,:is(#player,#pset) .pg{gap:6px;flex-wrap:nowrap;max-width:100%}:is(#player,#pset) .pg{flex:1 1 100%;justify-content:center}#pRate,#pGapR{flex:1 1 40px;min-width:40px;width:auto;max-width:140px}:is(#player,#pset) .val{min-width:4.4em}:is(#player,#pset) .pgrp .pg{flex-wrap:wrap;justify-content:flex-start}:is(#player,#pset) .pgrp .pg>label{flex:1 1 100%}:is(#player,#pset) .pgrp .pg #pGapR{flex:1 1 60px;max-width:none}}
+@media (prefers-reduced-motion:reduce){:is(#player,#pset) input[type=checkbox],:is(#player,#pset) input[type=checkbox]::before{transition:none}}:is(#player,#pset) .pset label{min-height:var(--hit-l)}:is(#player,#pset) .pg{display:flex;flex-wrap:wrap;align-items:center;gap:5px;color:var(--muted)}
+:is(#player,#pset) .num{width:4.2em;min-height:var(--hit-l);font-size:var(--fs-ui-l);padding:4px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--bg);color:var(--fg);font:inherit;text-align:center}
+#pGapR{width:110px}:is(#player,#pset) label.off{opacity:.5}body.marks button#pin[aria-pressed="true"]{background:var(--accent);color:var(--bg);opacity:1}body.marks button#pin[aria-pressed="true"]::after{content:var(--t-on);font-size:var(--fs-callout);margin-left:4px}body.marks button#pin[aria-pressed="false"]::after{content:var(--t-off);font-size:var(--fs-callout);margin-left:4px}body.marks nav li.t-ungradedAssignment>a::after{content:var(--t-quiz)}body.marks nav li.t-staffGraded>a::after{content:var(--t-task)}body.marks nav li.t-coach>a::after{content:var(--t-coach)}body.marks nav li:is(.t-ungradedAssignment,.t-staffGraded,.t-coach)>a::after{margin-left:auto;padding:1px 6px;border-radius:4px;background:var(--side);color:var(--fg);font-size:var(--fs-caption);font-weight:700;text-transform:uppercase}.match:not(.mboxed){outline:1.5px solid var(--fg);outline-offset:1px;border-radius:3px}#pRep{background:var(--hl);color:#000;border-color:var(--hl)}
+@media (max-width:520px){#pRate{flex:1 1 60px;width:auto;max-width:160px}#pGapR{width:80px}:is(#player,#pset) .pr{gap:4px}:is(#player,#pset) .rate{flex-basis:100%;justify-content:center;font-size:var(--fs-body)}:is(#player,#pset) .rtg>*{order:4}:is(#player,#pset) .pr .tb{order:0}:is(#player,#pset) .rtg>.rate{order:5}:is(#player,#pset) #pPlay{min-width:56px}#player{padding-left:6px;padding-right:6px}:is(#player,#pset) .rate,:is(#player,#pset) .pg{gap:6px;flex-wrap:nowrap;max-width:100%}:is(#player,#pset) .pg{flex:1 1 100%;justify-content:center}#pRate,#pGapR{flex:1 1 40px;min-width:40px;width:auto;max-width:140px}:is(#player,#pset) .val{min-width:4.4em}:is(#player,#pset) .pgrp .pg{flex-wrap:wrap;justify-content:flex-start}:is(#player,#pset) .pgrp .pg>label{flex:1 1 100%}:is(#player,#pset) .pgrp .pg #pGapR{flex:1 1 60px;max-width:none}}
 /* Wide screen: the speed group apart from the play buttons; audio settings in a two-column box, slider at most 200 px */
 :is(#player,#pset) .tp,:is(#player,#pset) .rtg{display:contents}
 @media (min-width:521px){:is(#player,#pset) .rate{margin-left:18px;padding-left:18px;border-left:1px solid var(--line)}:is(#player,#pset) .pgrp .pg{flex:1 1 auto;flex-wrap:nowrap}:is(#player,#pset) .pgrp .pg>label{white-space:nowrap}#pGapR{width:auto;flex:1 1 120px;min-width:40px;max-width:200px}}
@@ -492,7 +523,7 @@ body.player #player{display:block}body.player{padding-bottom:var(--ph,64px)}body
  :is(#player,#pset) .rate{margin-left:0;padding-left:0;border-left:0}:is(#player,#pset) #pSet{position:relative;margin-left:14px}:is(#player,#pset) #pSet::before{content:"";position:absolute;left:-12px;top:6px;bottom:6px;border-left:1px solid var(--outline)}
  :is(#player,#pset) .pset{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}:is(#player,#pset) .pgrp .pg{flex-wrap:wrap}:is(#player,#pset) .pgrp .pg>label{flex:1 1 100%}#pGapR{max-width:none}}
 .flagged::before{content:"⚑\\FE0E  ";color:var(--err);font-style:normal}
-#note{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:calc(100vw - 32px);padding:8px 14px;border-radius:var(--r-m);background:var(--fg);color:var(--bg);font-size:14px;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}#note.on{opacity:1;pointer-events:auto}#note{display:flex;align-items:center;gap:10px}#note .ni{width:1em;height:1em;vertical-align:-.15em;margin:0 .1em}#note #notex{border:0;background:none;color:inherit;padding:4px;min-width:24px;min-height:24px;cursor:pointer;opacity:.8}
+#note{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:calc(100vw - 32px);padding:8px 14px;border-radius:var(--r-m);background:var(--fg);color:var(--bg);font-size:var(--fs-ui-m);z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}#note.on{opacity:1;pointer-events:auto}#note{display:flex;align-items:center;gap:10px}#note .ni{width:1em;height:1em;vertical-align:-.15em;margin:0 .1em}#note #notex{border:0;background:none;color:inherit;padding:4px;min-width:24px;min-height:var(--ctl-h);cursor:pointer;opacity:.8}
 /* On a narrow screen the contents are not above the page but a panel opening from the left (C or ☰); it closes when a text is chosen */
 @media (max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}nav{position:fixed;top:var(--hh,53px);left:0;bottom:0;height:auto;width:min(340px,86vw);z-index:7;box-shadow:4px 0 18px rgba(0,0,0,.18)}main{padding:8px 16px 60px}}
 /* Contents opening at the top do not stay under the player */
@@ -501,12 +532,12 @@ body.player #player{display:block}body.player{padding-bottom:var(--ph,64px)}body
 body.player nav{height:calc(100vh - var(--hh,53px) - var(--ph,64px));height:calc(100dvh - var(--hh,53px) - var(--ph,64px))}
 /* Panel header: name, Collapse/Expand all, Close; stays at the top when scrolling. Settings apply at once, so there is no Cancel */
 .phd{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 -12px;padding:8px 12px;background:inherit;border-bottom:1px solid var(--line)}
-nav .phd{background:var(--side)}#tools .phd{background:var(--bg)}.phd strong{flex:none;text-align:left;font-size:18px}.phd button{white-space:nowrap}nav .phd{gap:6px}nav .phd .phb{gap:4px}nav .phd strong{font-size:17px}nav .phd button{padding:6px 8px;font-size:15px}.phd .phb{display:flex;gap:6px}
-.phd button{min-height:48px;padding:8px 14px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--side);color:var(--fg);font:inherit;font-size:16px;cursor:pointer}
+nav .phd{background:var(--side)}#tools .phd{background:var(--bg)}.phd strong{flex:none;text-align:left;font-size:var(--fs-heading)}.phd button{white-space:nowrap}nav .phd{gap:6px}nav .phd .phb{gap:4px}nav .phd strong{font-size:var(--fs-title2)}nav .phd button{padding:6px 8px;font-size:var(--fs-title3)}.phd .phb{display:flex;gap:6px}
+.phd button{min-height:var(--hit-l);padding:8px 14px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--side);color:var(--fg);font:inherit;font-size:var(--fs-ui-l);cursor:pointer}
 #navpeek{min-width:24px;padding:0 4px;margin-left:-4px}nav .phd h2{margin-right:auto}#navkeep svg{fill:none}#navkeep[aria-pressed="true"]{border-color:var(--accent)}#navkeep[aria-pressed="true"] svg{fill:var(--accent);stroke:var(--accent)}#navkeep[hidden]{display:none}.phd .xbtn{font-weight:600;background:color-mix(in srgb,var(--accent) 22%,var(--bg));border-color:var(--accent)}:root[data-theme="calm"] :is(#player,#pset) .tb{background:color-mix(in srgb,var(--accent) 14%,var(--bg))}:root[data-theme="calm"] :is(#player,#pset) #pSet{background:color-mix(in srgb,var(--accent) 30%,var(--bg))}:root[data-theme="quiet"] body:is(.col-s,.col-p) [data-c]{color:#d9d4c7}
 /* Buttons and selects in the menu are finger-sized (at least 48 px, 16 px text: on iPhone a tap on a box with less than 16 px zooms the page) */
-#tools :is(button,select,summary,input:not([type=checkbox])){min-height:48px;font-size:16px}#tools :is(button,summary):not(.tl):not(.seg button){padding:10px 14px}#tools .row2 .ctl button{min-width:48px;padding:6px}#tools .row2 input{min-height:48px}
-#tools #pdf .menu :is(button,label,select){min-height:48px;font-size:16px}
+#tools :is(button,select,summary,input:not([type=checkbox])){min-height:var(--hit-l);font-size:var(--fs-ui-l)}#tools :is(button,summary):not(.tl):not(.seg button){padding:10px 14px}#tools .row2 .ctl button{min-width:48px;padding:6px}#tools .row2 input{min-height:var(--hit-l)}
+#tools #pdf .menu :is(button,label,select){min-height:var(--hit-l);font-size:var(--fs-ui-l)}
 @media (hover:none) and (pointer:coarse){#tools .keys{display:none}}
 /* Scrim: with a panel open the text behind darkens; a tap closes the panel */
 #scrim{display:none;position:fixed;inset:0;z-index:6;background:rgba(0,0,0,.4)}body.navover #scrim{display:block}
@@ -525,19 +556,19 @@ nav .phd{background:var(--side)}#tools .phd{background:var(--bg)}.phd strong{fle
  section.module+section.module :is(h1,h2.modh){break-before:page}p,li,pre,article>h2,h3,h4,h5,h6{break-inside:avoid}article>h2,h3,h4,h5,h6{break-after:avoid}
  article.empty{display:none}.flagged::before{content:none}body.pr-one .pr-off{display:none!important}}
 /* Control border outline, slider and switch in the accent colour, value box in the panel tone */
-input[type=range]{accent-color:var(--accent)}header :is(button,select,input),#tools :is(button,select,summary,input:not([type=checkbox])),#tools #pdf summary,#tools #flagbox summary,.tabs button,.pager button,.readbtn,.phd button,:is(#player,#pset) :is(button,select),:is(#player,#pset) .num,#pRateN,.val{border-color:var(--outline)}.val,header input{background:var(--side)}
+input[type=range]{accent-color:var(--accent)}header :is(button,select,input),#tools :is(button,select,summary,input:not([type=checkbox])),#tools #pdf summary,#tools #flagbox summary,.tabs button,.pager button,.readbtn,.phd button,:is(#player,#pset) :is(button,select),:is(#player,#pset) .num,#pRateN,.val,.wall :is(.wallbtn,.wundo,.wallapp),.wlist button,#pdf .menu #savenoaud{border-color:var(--outline)}.val,header input{background:var(--side)}
 /* Appearance (Light / Dark / System) and theme tiles: each tile shows "Aa" in its theme's colours; the selected one has an accent frame and ✓ */
 #themebox .seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--outline);border-radius:var(--r-l);overflow:hidden}
-#themebox .seg button{min-height:44px;border:0;border-radius:0;background:var(--side);color:var(--fg);font-size:15px;text-align:center}#themebox .seg button+button{border-left:1px solid var(--outline)}
+#themebox .seg button{min-height:var(--hit);border:0;border-radius:0;background:var(--side);color:var(--fg);font-size:var(--fs-title3);text-align:center}#themebox .seg button+button{border-left:1px solid var(--outline)}
 #themebox .seg button[aria-checked="true"]{background:var(--accent);color:var(--bg);font-weight:700}
 #themebox .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#themebox.g-dark .tl[data-g="light"],#themebox:not(.g-dark) .tl[data-g="dark"]{display:none}
 #themebox .tl{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:76px;padding:6px;border:1px solid var(--outline);border-radius:var(--r-xl);text-align:center;cursor:pointer}
-#themebox .tl .aa{font-size:24px;font-weight:700;line-height:1}#themebox .tl .tn{font-size:13px}
-#themebox .tl[aria-checked="true"]{outline:3px solid var(--accent);outline-offset:1px}#themebox .tl[aria-checked="true"]::after{content:"✓";position:absolute;top:4px;right:7px;font-size:13px;font-weight:700}
+#themebox .tl .aa{font-size:var(--fs-glyph);font-weight:700;line-height:1}#themebox .tl .tn{font-size:var(--fs-body)}
+#themebox .tl[aria-checked="true"]{outline:3px solid var(--accent);outline-offset:1px}#themebox .tl[aria-checked="true"]::after{content:"✓";position:absolute;top:4px;right:7px;font-size:var(--fs-body);font-weight:700}
 /* "Read to the end of the document" only in Single page; the Repeat unit is a two-part choice */
 #pDocRow{display:none!important}body.single #pDocRow{display:flex!important}
 :is(#player,#pset) .seg2{display:grid;grid-template-columns:1fr 1fr;flex:1 1 100%;border:1px solid var(--outline);border-radius:var(--r-l);overflow:hidden}:is(#player,#pset) .seg2[hidden]{display:none}
-:is(#player,#pset) .seg2 button{min-height:44px;border:0;border-radius:0;background:var(--side);color:var(--fg)}:is(#player,#pset) .seg2 button+button{border-left:1px solid var(--outline)}
+:is(#player,#pset) .seg2 button{min-height:var(--hit);border:0;border-radius:0;background:var(--side);color:var(--fg)}:is(#player,#pset) .seg2 button+button{border-left:1px solid var(--outline)}
 :is(#player,#pset) .seg2 button[aria-checked="true"]{background:var(--accent);color:var(--bg);font-weight:700}
 /* Proximity: a label 8 px from its own switch, 28 px from the other one; a long label wraps to two lines */
 :is(#player,#pset) .pset label{gap:6px}:is(#player,#pset) .pgrp{column-gap:28px}:is(#player,#pset) .pgrp>label{max-width:13em;line-height:1.25}:is(#player,#pset) .pgrp .pg>label{max-width:none}:is(#player,#pset) .pgv>label{max-width:none}
@@ -558,7 +589,7 @@ input[type=range]{accent-color:var(--accent)}header :is(button,select,input),#to
 @media (prefers-color-scheme:dark){:root:not([data-theme]) nav a.cur{background:var(--hl);color:#000}}
 :root:is([data-theme="dark"],[data-theme="calm"],[data-theme="paper"],[data-theme="focus"],[data-theme="quiet"],[data-theme="night"]) nav a.cur{background:var(--hl);color:#000}
 /* H-21 an off setting is not faded (faded means disabled) */
-button[aria-pressed="false"]#pin,button#navbtn[aria-pressed="false"],#pin,#navbtn,:is(#player,#pset) label.off{opacity:1}
+button[aria-pressed="false"]#pin,#pin,#navbtn,:is(#player,#pset) label.off{opacity:1}
 /* H-22 Close in Calm and Quiet */
 :root:is([data-theme="calm"],[data-theme="quiet"]) .phd .xbtn{background:var(--side);border-color:var(--accent)}
 /* H-24 headings grow with the text size */
@@ -582,16 +613,16 @@ header strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp
 .tag,h2.lesson{text-transform:none}
 /* H-02 the on/off settings as switches (52 × 32, as in the player) */
 button.sw{display:inline-flex;align-items:center;justify-content:space-between;gap:10px}
-button.sw::after{content:"";flex:none;width:52px;height:32px;border-radius:16px;border:2px solid var(--muted);box-sizing:border-box;background:radial-gradient(circle at 14px 50%,var(--muted) 9px,transparent 10px) var(--side)}
+button.sw::after{content:"";flex:none;width:52px;height:var(--ctl-s);border-radius:16px;border:2px solid var(--muted);box-sizing:border-box;background:radial-gradient(circle at 14px 50%,var(--muted) 9px,transparent 10px) var(--side)}
 button.sw[aria-checked="true"]::after{border-color:var(--accent);background:radial-gradient(circle at 36px 50%,var(--bg) 9px,transparent 10px) var(--accent)}
-#tools input[type=checkbox][role=switch]:not(#pset *){-webkit-appearance:none;appearance:none;flex:none;position:relative;width:52px;height:32px;margin:0;border:2px solid var(--muted);border-radius:16px;background:radial-gradient(circle at 14px 50%,var(--muted) 9px,transparent 10px) var(--side);cursor:pointer}
+#tools input[type=checkbox][role=switch]:not(#pset *){-webkit-appearance:none;appearance:none;flex:none;position:relative;width:52px;height:var(--ctl-s);margin:0;border:2px solid var(--muted);border-radius:16px;background:radial-gradient(circle at 14px 50%,var(--muted) 9px,transparent 10px) var(--side);cursor:pointer}
 #tools input[type=checkbox][role=switch]:not(#pset *):checked{border-color:var(--accent);background:radial-gradient(circle at 36px 50%,var(--bg) 9px,transparent 10px) var(--accent)}
 /* H-11 the read mark is real text; .sr: for screen readers only */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}nav a .rd{margin-left:auto;padding-left:8px}nav a.read::after{content:none!important}
 /* H-23 ✓ on the selected option (with Differentiate without color) */
 .ck{font-weight:700}
 /* H-15, H-16 end-of-text line; ⇄ shows its target language */
-:is(#player,#pset) .pend{font-size:14px;color:var(--muted);display:inline-flex;align-items:center;gap:6px}:is(#player,#pset) .pend button{min-height:36px;padding:2px 10px}
+:is(#player,#pset) .pend{font-size:var(--fs-ui-m);color:var(--muted);display:inline-flex;align-items:center;gap:6px}:is(#player,#pset) .pend button{min-height:var(--ctl-m);padding:2px 10px}
 /* H-17 521–759 px: the speed group starting a row has no left divider; ⚙ ends the speed row */
 @media (min-width:521px) and (max-width:759px){:is(#player,#pset) .rate{border-left:0!important;padding-left:0!important;margin-left:0!important}:is(#player,#pset) #pSet{order:0;margin-left:auto}}
 /* H-36 language names in their own script: Arabic a bit larger */
@@ -599,13 +630,13 @@ button.sw[aria-checked="true"]::after{border-color:var(--accent);background:radi
 /* H-37 the hidden bar is only moved, not made invisible: its buttons keep their tab stop */
 body.hdr-hidden header{visibility:visible!important}
 /* H-39 panel titles are headings, styled as before */
-.phd h2{margin:0;font-size:17px;flex:none;text-align:left}#tools .phd h2{font-size:18px}.psethd{display:flex;align-items:center;justify-content:space-between;flex:1 1 100%;margin:0 0 4px}
+.phd h2{margin:0;font-size:var(--fs-title2);flex:none;text-align:left}#tools .phd h2{font-size:var(--fs-heading)}.psethd{display:flex;align-items:center;justify-content:space-between;flex:1 1 100%;margin:0 0 4px}
 /* H-40 the read-aloud options fit on a phone: the player at most the screen below the bar, the options scroll inside */
 #player{max-height:calc(100vh - var(--hh,53px) - 8px);max-height:calc(100dvh - var(--hh,53px) - 8px);display:none;flex-direction:column}
 body.player #player{display:flex}:is(#player,#pset) .pset{overflow-y:auto;overscroll-behavior:contain;min-height:0;flex:1 1 auto}
 /* H-42 touch screens: 48 px targets and 16 px text (iPhone does not zoom) */
-@media (pointer:coarse){:is(.tabs,.tabs2) button,#themebox .seg button,.readbtn,.phd button,#pHi :is(select,input,button),#palbox button,#palmode button{min-height:48px;font-size:16px}
- input[type=range]{min-height:48px}#pRateN{min-height:48px}}
+@media (pointer:coarse){:is(.tabs,.tabs2) button,#themebox .seg button,.readbtn,.phd button,#pHi :is(select,input,button),#palbox button,#palmode button{min-height:var(--hit-l);font-size:var(--fs-ui-l)}
+ input[type=range]{min-height:var(--hit-l)}#pRateN{min-height:var(--hit-l)}}
 /* H-43 safe areas (notch, home indicator) */
 header{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right));padding-top:max(8px,env(safe-area-inset-top))}
 #note{bottom:calc(24px + env(safe-area-inset-bottom))}
@@ -613,62 +644,62 @@ header{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,e
 /* ---- Design decisions (docs/page-review, group b) ---- */
 /* ÖNERİ-264 icons: one SVG set in the text colour */
 .ic{width:1.05em;height:1.05em;vertical-align:-.17em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
-#menubtn{font-size:24px}#findbtn{min-width:48px;min-height:48px;font-size:22px;padding:4px 10px}#player .tb .ic{width:26px;height:26px}#pOther{display:inline-flex;align-items:center;gap:2px;font-size:16px;font-weight:700}#pOther .ic{width:24px;height:24px}
+#menubtn{font-size:var(--fs-glyph)}#findbtn{min-width:48px;min-height:var(--hit-l);font-size:var(--fs-title1);padding:4px 10px}#player .tb .ic{width:26px;height:26px}#pOther{display:inline-flex;align-items:center;gap:2px;font-size:var(--fs-ui-l);font-weight:700}#pOther .ic{width:24px;height:var(--ctl-h)}
 /* Read-aloud highlight: one shape over every line of the sentence; frame on its inner edge (the line spacing), never on other lines */
 svg.hlb,svg.hlf,svg.mtf{position:absolute;pointer-events:none}.hlb .hbg{fill:var(--bg)}.hlb .hfl{fill:var(--spf,color-mix(in srgb,var(--hl) var(--spfa,30%),transparent))}
 .hlb2 .hfl{fill:var(--spf2,color-mix(in srgb,var(--hl) calc(var(--spfa,30%)*.55),transparent))}.hlf .hfr{fill:none;stroke:var(--spb,var(--hlmark,var(--hl)))}.mtf .hfr{fill:none;stroke:var(--fg)}
 span.mboxed{outline:none}
 /* ÖNERİ-256 the position under the file name */
-.ttl{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:0}.ttl strong{flex:none;max-width:100%}#hpos{font-size:12px;line-height:1.2;font-variant-numeric:tabular-nums}#hpos:empty{display:none}
+.ttl{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:0}.ttl strong{flex:none;max-width:100%}#hpos{font-size:var(--fs-callout);line-height:1.2;font-variant-numeric:tabular-nums}#hpos:empty{display:none}
 /* ÖNERİ-251 find bar under the bar */
-header{flex-wrap:wrap}#findbar{flex:1 1 100%;display:flex;align-items:center;gap:6px;padding:4px 0 0}#findbar[hidden]{display:none}#findbar input{flex:1 1 auto;min-width:0;min-height:44px}
-#hits{min-width:4.5em;text-align:center;font-size:14px;font-variant-numeric:tabular-nums}#findbar button{min-width:44px;min-height:44px;font-size:20px;padding:4px 8px}
-mark.cur{background:#ff9632;color:#000;outline:2px solid var(--fg);outline-offset:1px}nav .hitn{margin-left:auto;padding:0 7px;border-radius:999px;background:var(--hl);color:#000;font-size:12px;font-weight:700}
+header{flex-wrap:wrap}#findbar{flex:1 1 100%;display:flex;align-items:center;gap:6px;padding:4px 0 0}#findbar[hidden]{display:none}#findbar input{flex:1 1 auto;min-width:0;min-height:var(--hit)}
+#hits{min-width:4.5em;text-align:center;font-size:var(--fs-ui-m);font-variant-numeric:tabular-nums}#findbar button{min-width:44px;min-height:var(--hit);font-size:var(--fs-icon);padding:4px 8px}
+mark.cur{background:#ff9632;color:#000;outline:2px solid var(--fg);outline-offset:1px}nav .hitn{margin-left:auto;padding:0 7px;border-radius:999px;background:var(--hl);color:#000;font-size:var(--fs-callout);font-weight:700}
 /* ÖNERİ-244 commands at the top of the panel; ÖNERİ-243 four tabs */
 #tools .cmds{display:flex;flex-wrap:wrap;gap:6px;padding-top:8px}#tools .cmds>*{flex:1 1 auto}#tools .cmds details[open]{flex-basis:100%}
 .ttabs{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--outline);border-radius:var(--r-l);overflow:hidden;margin-top:4px}
-.ttabs [role=tab]{min-height:44px;border:0!important;border-radius:0!important;background:var(--side);color:var(--fg);font-size:14px;padding:6px 4px;text-align:center!important}
+.ttabs [role=tab]{min-height:var(--hit);border:0!important;border-radius:0!important;background:var(--side);color:var(--fg);font-size:var(--fs-ui-m);padding:6px 4px;text-align:center!important}
 .ttabs [role=tab]+[role=tab]{border-left:1px solid var(--outline)!important}.ttabs [role=tab][aria-selected="true"]{background:var(--accent);color:var(--bg);font-weight:700}
 #tools .tpan{display:flex;flex-direction:column;gap:8px;padding-top:4px}#tools .tpan[hidden]{display:none}
-.scope{margin:0;font-size:13px;color:var(--muted)}
-#tools .rdef,#resetfile{margin-top:6px}#keylist h3{font-size:15px;margin:10px 0 4px}#keylist ul,#howlist ul{margin:0;padding-left:18px;font-size:14px;line-height:1.45}#keylist li,#howlist li{margin:3px 0}
+.scope{margin:0;font-size:var(--fs-body);color:var(--muted)}
+#tools .rdef,#resetfile{margin-top:6px}#keylist h3{font-size:var(--fs-title3);margin:10px 0 4px}#keylist ul,#howlist ul{margin:0;padding-left:18px;font-size:var(--fs-ui-m);line-height:1.45}#keylist li,#howlist li{margin:3px 0}
 kbd{display:inline-block;min-width:1.4em;padding:0 5px;border:1px solid var(--outline);border-radius:5px;background:var(--side);font:inherit;font-size:.9em;font-weight:700;text-align:center}
 /* the read-aloud options inside the Audio tab */
 #pset{display:flex;flex-direction:column;gap:8px}#pset .pgrp{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 10px;background:var(--code);border:1px solid var(--line);border-radius:var(--r-l)}
-#pset label{display:flex;align-items:center;gap:6px;color:var(--fg);min-height:48px}#pset .pgrp>label{max-width:none}#pset .pg{flex:1 1 100%;flex-wrap:wrap}#pset .pg>label{flex:1 1 100%}#pset .pgt{flex:1 1 100%;font-weight:600}
+#pset label{display:flex;align-items:center;gap:6px;color:var(--fg);min-height:var(--hit-l)}#pset .pgrp>label{max-width:none}#pset .pg{flex:1 1 100%;flex-wrap:wrap}#pset .pg>label{flex:1 1 100%}#pset .pgt{flex:1 1 100%;font-weight:600}
 #pset #pVoice{width:100%;max-width:none;min-width:0}#pset .pgv{flex-wrap:nowrap}#pset .pgv>label{flex:1 1 auto;min-width:0}#pGapR{flex:1 1 60px;min-width:40px}
 #tts{display:flex;align-items:center;gap:8px}#tts>span{flex:1 1 auto}#pin{display:flex;align-items:center;gap:8px}#pin>span{flex:1 1 auto}
-.seg2.seg4{grid-template-columns:repeat(4,1fr)!important}.seg2.seg4 button{font-size:14px;padding:4px 2px}
+.seg2.seg4{grid-template-columns:repeat(4,1fr)!important}.seg2.seg4 button{font-size:var(--fs-ui-m);padding:4px 2px}
 /* ÖNERİ-245, 265 B: the highlight settings under the colours, in the same rows as the other settings */
 #pHi{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}#pHi .pgt{font-weight:600}#pHi label.sel{min-height:40px}
 #pHi .opr{display:flex;align-items:center;gap:6px}#pHi #hiOp{flex:1 1 auto;width:auto;min-width:0}#pHi input[type=color]{justify-self:start}
 /* ÖNERİ-273 each colour on or off */
-#palbox .sw.off :is(b,input){opacity:.4}#palbox .swon{min-height:26px;padding:0 4px;font-size:11px;border-radius:var(--r-s);min-width:0;width:100%}
+#palbox .sw.off :is(b,input){opacity:.4}#palbox .swon{min-height:26px;padding:0 4px;font-size:var(--fs-caption);border-radius:var(--r-s);min-width:0;width:100%}
 #palbox .swon[aria-checked="true"]{background:var(--accent);color:var(--bg);border-color:var(--accent)}#palbox .sw.off .swon{font-weight:700}
 /* ÖNERİ-262 serif body text; ÖNERİ-261 line length 68 characters in one column */
 main{--tf:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}body.serif main{--tf:ui-serif,"New York","Iowan Old Style",Charter,Georgia,serif}main .v:not([lang="ar"]){font-family:var(--tf)}
 [lang="ar"] .ilc:not([lang="ar"]),.v[lang="ar"] [data-p][lang]:not([lang="ar"]),[lang="ar"] span.ol{font-family:var(--tf)}
 article:not(.sbs)>.v.on{max-width:68ch}
-#fontseg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--outline);border-radius:var(--r-l);overflow:hidden;min-width:180px}#fontseg button{min-height:44px;border:0!important;border-radius:0!important;background:var(--side);color:var(--fg);text-align:center!important}
+#fontseg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--outline);border-radius:var(--r-l);overflow:hidden;min-width:180px}#fontseg button{min-height:var(--hit);border:0!important;border-radius:0!important;background:var(--side);color:var(--fg);text-align:center!important}
 #fontseg button+button{border-left:1px solid var(--outline)!important}#fontseg button[aria-checked="true"]{background:var(--accent);color:var(--bg);font-weight:700}
 /* ÖNERİ-263 the mushaf script only in verses; other Arabic in Naskh */
 :is([data-ayah][lang="ar"],[lang="ar"] [data-ayah],[data-ayah] [lang="ar"]){font-family:"Shaikh Hamdullah Mushaf","Amiri","Geeza Pro","Noto Naskh Arabic",serif}
 /* ÖNERİ-254 "All texts" next to the language buttons; ÖNERİ-255 the second language's name on its first line */
-.tall{align-self:center;font-size:13px;color:var(--muted)}.ilc[data-lab]::before{content:attr(data-lab);display:inline-block;margin-inline-end:6px;padding:0 5px;border:1px solid var(--outline);border-radius:4px;font-size:11px;font-weight:700;font-style:normal;color:var(--muted);vertical-align:.1em}
+.tall{align-self:center;font-size:var(--fs-body);color:var(--muted)}.ilc[data-lab]::before{content:attr(data-lab);display:inline-block;margin-inline-end:6px;padding:0 5px;border:1px solid var(--outline);border-radius:4px;font-size:var(--fs-caption);font-weight:700;font-style:normal;color:var(--muted);vertical-align:.1em}
 /* ÖNERİ-257 player progress line and counter; ÖNERİ-268 one row until reading starts */
 #pprog{position:absolute;left:0;right:0;top:0;height:6px;margin:0;cursor:pointer;background:color-mix(in srgb,var(--outline) 35%,transparent);touch-action:manipulation}#pprog[hidden]{display:none}
 #pprog::after{content:"";position:absolute;left:0;right:0;top:-10px;bottom:-6px}#pprogf{display:block;height:100%;width:0;background:var(--accent)}
-.pcount{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}.pcount:empty{display:none}
+.pcount{font-size:var(--fs-body);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}.pcount:empty{display:none}
 body.pmini #player :is(#pPrev,#pNext,#pStop,#pOther,#pEnd){display:none!important}#tools .phd{flex-wrap:wrap}#tools .phd .ttabs{flex:1 1 100%;margin-top:2px}
-@media (max-width:520px){body #player .rate{flex-basis:auto;order:5}#player :is(#pRate,#pRateM,#pRateP){display:none}body:not(.pmini) #player .rate>span:first-child{display:none}body #player .pr{flex-wrap:nowrap;justify-content:center}body #player #pSet{order:6}#pCount{order:0;flex:none;font-size:12px;line-height:1.2}}
+@media (max-width:520px){body #player .rate{flex-basis:auto;order:5}#player :is(#pRate,#pRateM,#pRateP){display:none}body:not(.pmini) #player .rate>span:first-child{display:none}body #player .pr{flex-wrap:nowrap;justify-content:center}body #player #pSet{order:6}#pCount{order:0;flex:none;font-size:var(--fs-callout);line-height:1.2}}
 /* Claude C2: on a phone the player is one row idle and playing (same height; the progress strip lies over its top edge); below 400 px tighter */
 @media (max-width:400px){body #player .pr{gap:2px}body #player .rate{gap:0}body #player .rate .val{flex:none;min-width:0;width:3.8em}}
 @media print{svg.hlb,svg.hlf,svg.mtf,.tall{display:none}.ilc[data-lab]::before{content:none}}
 /* Switch rows: the name on the left, on one line when it fits; the switch at the right edge (macOS and iOS settings rows) */
-#tools label.sel.swrow{display:flex;justify-content:space-between;gap:12px}#tools label.sel.swrow>span{flex:1 1 auto;min-width:0}.skip{position:fixed;left:8px;top:-60px;z-index:50;padding:4px 10px;background:var(--bg);color:var(--fg);border:2px solid var(--accent);border-radius:var(--r-m);font-size:13px}.skip:focus{top:8px}main:focus{outline:none}:is(#player,#pset) label.swrow{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%}:is(#player,#pset) label.swrow>span:first-child{flex:1 1 auto;min-width:0}:is(#player,#pset) .pg[hidden]{display:none!important}.swst{display:none;font-size:12px;color:var(--muted)}body.marks .swst{display:inline}#pSleep{align-items:stretch}#pSleep button{display:flex;align-items:center;justify-content:center;white-space:nowrap}
+#tools label.sel.swrow{display:flex;justify-content:space-between;gap:12px}#tools label.sel.swrow>span{flex:1 1 auto;min-width:0}.skip{position:fixed;left:8px;top:-60px;z-index:50;padding:4px 10px;background:var(--bg);color:var(--fg);border:2px solid var(--accent);border-radius:var(--r-m);font-size:var(--fs-body)}.skip:focus{top:8px}main:focus{outline:none}:is(#player,#pset) label.swrow{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%}:is(#player,#pset) label.swrow>span:first-child{flex:1 1 auto;min-width:0}:is(#player,#pset) .pg[hidden]{display:none!important}.swst{display:none;font-size:var(--fs-callout);color:var(--muted)}body.marks .swst{display:inline}#pSleep{align-items:stretch}#pSleep button{display:flex;align-items:center;justify-content:center;white-space:nowrap}
 #pHi{align-items:stretch}#tools #pHi label.sel{display:grid;grid-template-columns:minmax(0,1fr) auto;justify-items:start;text-align:left}#tools #pHi label.sel>:last-child{justify-self:end}#pHi .pgt{text-align:left}
 #tools button.sw{width:100%;border:0!important;background:transparent!important;box-shadow:none!important;color:var(--fg);font-weight:400}
-#tools .hint{margin:-4px 0 2px;font-size:13px;line-height:1.3;color:var(--muted)}
+#tools .hint{margin:-4px 0 2px;font-size:var(--fs-body);line-height:1.3;color:var(--muted)}
 }
 /* Every screen (ÖNERİ-289): the sizes of the Bilingual Reader app's own controls (macOS 26, measured in tests/render.sh
    output, 1 pt = 1 px): text 13, controls 24 high with 8 px corners, symbols 16, settings switch 36 × 20. On a touch screen the look
@@ -683,13 +714,13 @@ body.pmini #player :is(#pPrev,#pNext,#pStop,#pOther,#pEnd){display:none!importan
 #tools select,header select{padding:2px 6px;border-radius:var(--r-s)}
 .ttabs{border-radius:var(--r-m)}.ttabs [role=tab]{padding:2px 4px}#palmode{border-radius:var(--r-m)}#palmode button{min-height:var(--ctl-h)}
 label.sel,.row2,#tools label.sel,#pHi label.sel{font-size:var(--ui-fs);min-height:var(--tb-h)}#tools .scope,#keylist ul,#howlist ul{font-size:var(--ui-fs-s)}#keylist h3{font-size:var(--ui-fs)}
-#tools .phd h2,.phd h2{font-size:15px}
+#tools .phd h2,.phd h2{font-size:var(--fs-title3)}
 .val{min-height:var(--ctl-h);border-radius:var(--r-s)}.val input{min-height:22px;font-size:var(--ui-fs)}.val .unit{font-size:var(--ui-fs-s)}
 .row2 .ctl{grid-template-columns:28px 76px 28px;gap:6px}#tools .row2 .ctl button,#tools .row2 .ctl button{min-width:var(--tb-h);padding:2px}
 .ic{width:16px;height:16px}
 #navbtn,#menubtn,#morebtn,#findbtn,#findbar button{min-width:var(--tb-h);min-height:var(--tb-h);padding:4px}#menubtn{line-height:1}#navbtn svg{width:18px;height:14px}
-#tools #themebox .tl{min-height:44px;padding:3px 6px;gap:1px;border-radius:var(--r-m)}#themebox .tl .aa{font-size:15px}#themebox .tl .tn{font-size:var(--ui-fs-s);line-height:1.2}#themebox .tl[aria-checked="true"]{outline-width:2px}#themebox .tl[aria-checked="true"]::after{top:2px;right:5px;font-size:11px}
-nav{font-size:var(--ui-fs)}nav a{min-height:var(--tb-h);padding:4px 8px}nav .mod>:is(a,.mh){padding:6px 44px 6px 10px;min-height:32px;align-items:center}nav .fold{width:40px;height:32px}nav .fold svg{width:16px;height:16px}
+#tools #themebox .tl{min-height:var(--hit);padding:3px 6px;gap:1px;border-radius:var(--r-m)}#themebox .tl .aa{font-size:var(--fs-title3)}#themebox .tl .tn{font-size:var(--ui-fs-s);line-height:1.2}#themebox .tl[aria-checked="true"]{outline-width:2px}#themebox .tl[aria-checked="true"]::after{top:2px;right:5px;font-size:var(--fs-caption)}
+nav{font-size:var(--ui-fs)}nav a{min-height:var(--tb-h);padding:4px 8px}nav .mod>:is(a,.mh){padding:6px 44px 6px 10px;min-height:var(--ctl-s);align-items:center}nav .fold{width:40px;height:var(--ctl-s)}nav .fold svg{width:16px;height:16px}
 :is(#player,#pset) .tb{min-width:var(--tb-h);min-height:var(--tb-h);padding:4px 8px;line-height:1}#player .tb .ic{width:16px;height:16px}:is(#player,#pset) #pPlay{min-width:40px}
 #player{font-size:var(--ui-fs)}:is(#player,#pset) button:not(.tb){padding:2px 8px}:is(#player,#pset) .sb{min-width:var(--ctl-h);padding:0 6px;line-height:1}
 :is(#player,#pset) .val{min-width:4.2em}:is(.tabs,.tabs2) button{border-radius:var(--r-xl)}
@@ -701,7 +732,7 @@ button.sw::after{width:36px;height:20px;border-width:1.5px;border-radius:var(--r
 button.sw[aria-checked="true"]::after{background:radial-gradient(circle at 24.5px 50%,var(--bg) 6px,transparent 7px) var(--accent)}
 #pin.sw::after{width:36px;height:20px;border-radius:var(--r-l)}#pin.sw:not([aria-checked="true"])::after{background:radial-gradient(circle at 8.5px 50%,var(--muted) 6px,transparent 7px) var(--side)}
 #pin.sw[aria-checked="true"]::after{background:radial-gradient(circle at 24.5px 50%,var(--bg) 6px,transparent 7px) var(--accent)}
-header{padding-top:max(5px,env(safe-area-inset-top));padding-bottom:5px}header .ttl strong{font-size:var(--ui-fs)}#hpos{font-size:11px}#note{font-size:var(--ui-fs);padding:6px 12px}
+header{padding-top:max(5px,env(safe-area-inset-top));padding-bottom:5px}header .ttl strong{font-size:var(--ui-fs)}#hpos{font-size:var(--fs-caption)}#note{font-size:var(--ui-fs);padding:6px 12px}
 :is(h1,h2.modh){font-size:calc(var(--fs,17px)*1.31);margin:28px 0 8px;padding:6px 12px}article>:is(h2,h3){font-size:calc(var(--fs,17px)*1.15)}:is(h4.sub:not([data-s]),.sub[data-s="4"]){font-size:var(--fs,17px)}
 h2.lesson{font-size:var(--ui-fs);margin-top:24px}.tall,.pgn,.pcount{font-size:var(--ui-fs-s)}
 :is(#player,#pset) .val input{font-size:var(--ui-fs);min-height:22px}:is(#player,#pset) .val .unit{font-size:var(--ui-fs-s)}
@@ -713,7 +744,7 @@ h2.lesson{font-size:var(--ui-fs);margin-top:24px}.tall,.pgn,.pcount{font-size:va
 #moremenu[hidden],#pdf[hidden]{display:none}
 header #moremenu button{display:flex;align-items:center;gap:8px;width:100%;min-height:var(--ctl-h);padding:4px 10px;border:0;border-radius:var(--r-s);background:none;color:var(--fg);font:inherit;font-size:var(--ui-fs);text-align:left;cursor:pointer;white-space:nowrap}
 header #moremenu button:hover,header #moremenu button:focus-visible{background:var(--code)}header #moremenu button:focus-visible,#tools #palMenu button:focus-visible,.wall ol li:focus-visible{outline:2px solid var(--fg);outline-offset:-2px}header #moremenu button[hidden]{display:none}#moremenu .msep{height:1px;margin:4px 6px;background:var(--line)}
-#pdf{width:min(300px,calc(100vw - 16px));padding:0 12px 12px}#pdf>.phd{margin:0;padding:8px 0;background:transparent;position:static}#pdf .phd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0}#pdf .phd h2{font-size:15px;margin:0}
+#pdf{width:min(300px,calc(100vw - 16px));padding:0 12px 12px}#pdf>.phd{margin:0;padding:8px 0;background:transparent;position:static}#pdf .phd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0}#pdf .phd h2{font-size:var(--fs-title3);margin:0}
 #pdf .menu{position:static;box-shadow:none;border:0;padding:0;margin:0;min-width:0;background:transparent;font-size:var(--ui-fs)}
 /* Color palettes (ÖNERİ-290): radio rows in a box (name, a lock on the locked ones, the first colours), + − ⋯ under it */
 #palgrp{display:flex;flex-direction:column;gap:6px}#palgrp .pgt{font-weight:600}
@@ -729,7 +760,7 @@ header #moremenu button:hover,header #moremenu button:focus-visible{background:v
 #palMenu{position:absolute;left:0;top:calc(100% + 4px);z-index:9;display:flex;flex-direction:column;min-width:200px;padding:6px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:0 6px 20px rgba(0,0,0,.18)}
 #palMenu[hidden]{display:none}#tools #palMenu button{display:flex;width:100%;min-height:var(--tb-h);padding:4px 10px;border:0;border-radius:var(--r-s);background:none;box-shadow:none;color:var(--fg);font:inherit;font-size:var(--ui-fs);text-align:left;white-space:nowrap}
 #tools #palMenu button:hover,#tools #palMenu button:focus-visible{background:var(--code)}#tools #palMenu button:disabled{color:var(--muted);cursor:default}
-}@layer touch{@media (pointer:coarse){#palList .prow{min-height:44px}#tools .palbar{gap:16px}#palList .pren{font-size:16px}#tools #palMenu button{min-height:44px;font-size:15px}}}@layer sizes{
+}@layer touch{@media (pointer:coarse){#palList .prow{min-height:var(--hit)}#tools .palbar{gap:16px}#palList .pren{font-size:var(--fs-ui-l)}#tools #palMenu button{min-height:var(--hit);font-size:var(--fs-title3)}}}@layer sizes{
 /* side panel views (ÖNERİ-288): Translation Issues, Keyboard Shortcuts, How This Page Works in the contents' place */
 nav .sv{padding:8px 2px 24px;font-size:var(--ui-fs);line-height:1.4}nav .sv[hidden],nav ol[hidden]{display:none}nav .sv .lv{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 #edbox{max-width:min(560px,92vw);width:560px;border:1px solid var(--outline);border-radius:var(--r-xl);background:var(--side);color:var(--fg);padding:14px 16px}
@@ -739,11 +770,11 @@ nav .sv{padding:8px 2px 24px;font-size:var(--ui-fs);line-height:1.4}nav .sv[hidd
 nav .sv h3.svh{font-size:var(--ui-fs);margin:18px 0 4px}nav .sv details{margin:10px 0}nav .sv details li{margin:6px 0}
 body.review main .v [data-p]{cursor:pointer}body.editing main .v .s,body.editing main .v [data-p]{cursor:text}
 .edited::before{content:"✎\\FE0E  ";color:var(--muted);font-style:normal}
-#wpop #wpopX{margin:2px 0 6px}#wpop #wpopX i{display:block}#wpop .wxt,.wlist .wxt,.wall .wxt{display:block;color:var(--muted);font-size:.9em}.wall .wlx{display:block;color:var(--muted);font-size:.88em;font-style:italic}#wpop{position:fixed;z-index:70;max-width:min(420px,92vw);padding:10px 12px;border:1px solid var(--outline);border-radius:var(--r-l);background:var(--side);color:var(--fg);font-size:var(--ui-fs);box-shadow:0 4px 16px rgba(0,0,0,.25)}#wpop[hidden]{display:none}#wpop::before{content:"";position:absolute;left:var(--ax,50%);width:10px;height:10px;background:var(--side);border:1px solid var(--outline);transform:translateX(-50%) rotate(45deg)}#wpop[data-side="below"]::before{top:-6px;border-right:0;border-bottom:0}#wpop[data-side="above"]::before{bottom:-6px;border-left:0;border-top:0}#wpop:not([data-side])::before{display:none}@media (pointer:coarse){#wpop::before{display:none}}
+#wpop #wpopX{margin:2px 0 6px}#wpop #wpopX i{display:block}#wpop .wxt,.wlist .wxt,.wall .wxt{display:block;color:var(--muted);font-size:.9em}.wall .wlx{display:block;color:var(--muted);font-size:.88em;font-style:italic}.wall .wle{display:block;color:var(--muted);font-size:.88em}.wall .wck{color:var(--accent);font-weight:700}#wpop{position:fixed;z-index:70;max-width:min(420px,92vw);max-height:calc(100dvh - 16px);overflow:auto;padding:10px 12px;border:1px solid var(--outline);border-radius:var(--r-l);background:var(--side);color:var(--fg);font-size:var(--ui-fs);box-shadow:0 4px 16px rgba(0,0,0,.25)}#wpop[hidden]{display:none}#wpop::before{content:"";position:absolute;left:var(--ax,50%);width:10px;height:10px;background:var(--side);border:1px solid var(--outline);transform:translateX(-50%) rotate(45deg)}#wpop[data-side="below"]::before{top:-6px;border-right:0;border-bottom:0}#wpop[data-side="above"]::before{bottom:-6px;border-left:0;border-top:0}#wpop:not([data-side])::before{display:none}@media (pointer:coarse){#wpop::before{display:none}}
 #wpop p{margin:6px 0;line-height:1.4}#wpop .wph b{font-size:calc(var(--ui-fs) + 3px)}#wpop .lv{display:flex;gap:6px;flex-wrap:wrap}
 #wpop button{min-height:var(--ctl-h);padding:3px 10px;border:1px solid var(--outline);border-radius:var(--r-m);background:var(--bg);color:var(--fg);font:inherit;cursor:pointer}#wpop button:disabled{color:var(--muted)}
-@media (pointer:coarse){#wpop{left:8px!important;right:8px;bottom:84px;top:auto!important;max-width:none}}
-#wpop .wph{margin:0 22px 4px 0;font-size:calc(var(--ui-fs) + 2px)}#wpop #wpopT{font-size:var(--ui-fs-s);color:var(--muted);margin:4px 0 8px}#wpop .wx{position:absolute;top:4px;right:4px;min-height:28px;min-width:28px;padding:0;border:0;background:none;font-size:18px;color:var(--muted)}main .wm{font-weight:600;color:light-dark(color-mix(in srgb,var(--fg) 75%,#000),color-mix(in srgb,var(--fg) 75%,#fff))}body.marks main .wm{text-decoration:underline dotted 1px;text-underline-offset:3px}main{touch-action:manipulation}#cardlist .xs{border:0;background:none;color:var(--muted);cursor:pointer;font:inherit}
+@media (pointer:coarse){#wpop{left:8px!important;right:8px;bottom:84px;top:auto!important;max-width:none;max-height:calc(100dvh - 100px)}}
+#wpop .wph{margin:0 22px 4px 0;font-size:calc(var(--ui-fs) + 2px)}#wpop #wpopT{font-size:var(--ui-fs-s);color:var(--muted);margin:4px 0 8px}#wpop .wx{position:absolute;top:4px;right:4px;min-height:28px;min-width:28px;padding:0;border:0;background:none;font-size:var(--fs-heading);color:var(--muted)}main .wm{font-weight:600;color:light-dark(color-mix(in srgb,var(--fg) 75%,#000),color-mix(in srgb,var(--fg) 75%,#fff))}body.marks main .wm{text-decoration:underline dotted 1px;text-underline-offset:3px}main .wm:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}main{touch-action:manipulation}#cardlist .xs{border:0;background:none;color:var(--muted);cursor:pointer;font:inherit}
 #wtip{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:55;display:flex;gap:10px;align-items:center;padding:6px 8px 6px 12px;border:1px solid var(--outline);border-radius:var(--r-l);background:var(--side);color:var(--fg);font-size:var(--ui-fs);box-shadow:0 2px 10px rgba(0,0,0,.2)}#wtip[hidden]{display:none}
 #wtip button{min-height:var(--ctl-h);padding:3px 12px;border:1px solid var(--outline);border-radius:var(--r-m);background:var(--bg);color:var(--fg);font:inherit;cursor:pointer}
 #player #pFlag{margin-left:10px}   /* its own hit area: not within reach of ▶ (21 px around the centre, touch) */
@@ -764,13 +795,13 @@ nav .phd h2{flex:1 1 auto;min-width:0;overflow:hidden;display:-webkit-box;-webki
 /* Touch screens (ÖNERİ-289): the same look, a hit area of at least 44 × 44 px around every control (an invisible ::before); text in a
    field stays 16 px (iPhone Safari zooms into a smaller field); a setting row is 44 px high, a tap on its name works its switch or list */
 @media (pointer:coarse){
-#tools :is(select,input:not([type=checkbox]):not([type=range]):not([type=color])),header :is(select,input:not([type=checkbox]):not([type=range]):not([type=color])),#pdf select,:is(#player,#pset) select{font-size:16px}
-#tools label.sel,#tools .row2,#pset label,#pHi label.sel,#pdf .menu label{min-height:44px}input[type=range]{height:44px}
+#tools :is(select,input:not([type=checkbox]):not([type=range]):not([type=color])),header :is(select,input:not([type=checkbox]):not([type=range]):not([type=color])),#pdf select,:is(#player,#pset) select{font-size:var(--fs-ui-l)}
+#tools label.sel,#tools .row2,#pset label,#pHi label.sel,#pdf .menu label{min-height:var(--hit)}input[type=range]{height:var(--hit)}
 :is(button,summary,[role=tab],[role=radio]):not(.fold){position:relative;z-index:1}
 header>:is(button,.ttl)+:is(button,.ttl){margin-left:16px}:is(#player,#pset) .tp{gap:16px}:is(.tabs,.tabs2){gap:16px}#tools label.sel.swrow{margin-right:-10px;padding-right:10px}.ttabs,#palmode,#fontseg,#themebox .seg{overflow:visible}
 :is(button,summary,[role=tab],[role=radio]):not(#pSet)::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
 #pSet::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
-nav .fold{width:44px;height:44px}#tools .phd .ttabs{margin-top:20px}#tools .phd{padding-top:12px}
+nav .fold{width:44px;height:var(--hit)}#tools .phd .ttabs{margin-top:20px}#tools .phd{padding-top:12px}
 }
 }
 """
@@ -807,23 +838,23 @@ const pblur=el=>{if(lastPtr&&Date.now()-lastPtr<10000)el.blur();};
 // Notices (ui-template.md 10.10): a short one stays 4 s + 0.4 s a word, at most 10 s (Longer: twice as long, at most 20 s; Until
 // Closed: until ✕); a longer text or stay=true stays until ✕. The time stops while the pointer, the focus or a touch is on it and while
 // the tab is hidden; afterwards at least 3 s are left. Setting: ⚙ Settings > General > Notices (this browser).
-const NT={t:0,left:0,at:0,paused:false};
-function noteMs(t,stay){const m=store.get('notices')||'standard',w=(String(t).trim().match(/\S+/g)||[]).length,ms=4000+400*w;
+const NT={t:0,left:0,at:0,paused:false,why:new Set()};   // why: the reasons it waits (hover, focus, touch, hidden): it goes on when none is left
+function noteMs(t,stay){const m=store.get('notices')||'standard',w=(String(t).trim().match(/\\S+/g)||[]).length,ms=4000+400*w;
  if(stay||m==='closed'||ms>10000)return Infinity;return m==='longer'?Math.min(20000,ms*2):ms;}
 function noteRun(ms){clearTimeout(NT.t);NT.left=ms;NT.at=Date.now();if(ms!==Infinity&&!NT.paused&&!document.hidden)NT.t=setTimeout(noteHide,ms);}
 function noteHide(){clearTimeout(NT.t);document.getElementById('note').classList.remove('on');}
-function notePause(on){const n=document.getElementById('note');if(!n.classList.contains('on'))return;
+function notePause(r,v){const n=document.getElementById('note');v?NT.why.add(r):NT.why.delete(r);if(!n.classList.contains('on'))return;const on=NT.why.size>0;
  if(on&&!NT.paused){NT.paused=true;clearTimeout(NT.t);if(NT.left!==Infinity)NT.left=Math.max(0,NT.left-(Date.now()-NT.at));}
  else if(!on&&NT.paused){NT.paused=false;noteRun(NT.left===Infinity?Infinity:Math.max(3000,NT.left));}}
 // ▶ ↺ ✓ in a notice are drawn with the page's icons (ÖNERİ-264); a screen reader reads the word instead
 const NICON={'▶':['play','Play'],'↺':['repeat','Repeat'],'✓':['check','Done']};
 function iconText(el,t){el.textContent='';String(t).split(/([▶↺✓])/).forEach(x=>{const i=NICON[x];if(!i){if(x)el.append(x);return;}
  el.insertAdjacentHTML('beforeend','<svg class="ic ni" aria-hidden="true"><use href="#i-'+i[0]+'"/></svg><span class="sr">'+T(i[1])+'</span>');});}
-function note(t,stay){const n=document.getElementById('note');iconText(n.querySelector('#notet'),t);n.classList.add('on');NT.paused=n.matches(':hover')||n.contains(document.activeElement);noteRun(noteMs(t,stay));}
-{const n=document.getElementById('note');n.addEventListener('mouseenter',()=>notePause(true));n.addEventListener('mouseleave',()=>notePause(false));
- n.addEventListener('focusin',()=>notePause(true));n.addEventListener('focusout',()=>notePause(false));n.addEventListener('touchstart',()=>notePause(true),{passive:true});
- n.addEventListener('touchend',()=>notePause(false));document.getElementById('notex').addEventListener('click',noteHide);
- document.addEventListener('visibilitychange',()=>notePause(document.hidden));}
+function note(t,stay){const n=document.getElementById('note');iconText(n.querySelector('#notet'),t);n.classList.add('on');NT.why=new Set([...(n.matches(':hover')?['hover']:[]),...(n.contains(document.activeElement)?['focus']:[]),...(document.hidden?['hidden']:[])]);NT.paused=NT.why.size>0;noteRun(noteMs(t,stay));}
+{const n=document.getElementById('note');n.addEventListener('mouseenter',()=>notePause('hover',true));n.addEventListener('mouseleave',()=>notePause('hover',false));
+ n.addEventListener('focusin',()=>notePause('focus',true));n.addEventListener('focusout',e=>{if(!n.contains(e.relatedTarget))notePause('focus',false);});n.addEventListener('touchstart',()=>notePause('touch',true),{passive:true});
+ n.addEventListener('touchend',()=>notePause('touch',false));document.getElementById('notex').addEventListener('click',noteHide);
+ document.addEventListener('visibilitychange',()=>notePause('hidden',document.hidden));}
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 // Display language: menus, buttons, tooltips and messages in en / tr / de. The dictionary is embedded at build time from ui_text.json (#ui18n),
 // keyed by the English text. Fixed texts are translated once at start (not the text content .v, headings and contents names),
@@ -853,7 +884,7 @@ function trText(x,a,b,tpl,node,att){const k=x.trim();if(!k)return null;const to=
  return null;}
 // Every interface text of the page from language a to b (not the texts themselves, their headings and the contents names)
 function retranslate(a,b,tpl){if(a===b)return;
- const w=document.createTreeWalker(document.body,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT,{acceptNode:n=>n.nodeType===1&&(n.classList.contains('v')||n.getAttribute('translate')==='no'||n.tagName==='SCRIPT'||n.tagName==='STYLE'||n.tagName==='H3'||(n.tagName==='STRONG'&&n.parentElement.tagName==='HEADER'))?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+ const w=document.createTreeWalker(document.body,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT,{acceptNode:n=>n.nodeType===1&&(n.classList.contains('v')||n.getAttribute('translate')==='no'||n.tagName==='SCRIPT'||n.tagName==='STYLE'||(n.tagName==='H3'&&!n.hasAttribute('data-ui'))||(n.tagName==='STRONG'&&n.parentElement.tagName==='HEADER'))?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
  let n;while(n=w.nextNode()){if(n.nodeType===3){if(n.parentElement.tagName==='A'&&n.parentElement.closest('nav'))continue;const v=trText(n.nodeValue,a,b,tpl,n,'#');if(v!=null)n.nodeValue=v;}
   else for(const t of ['title','aria-label','placeholder','aria-valuetext']){const x=n.getAttribute(t);if(x){const v=trText(x,a,b,tpl,n,t);if(v!=null)n.setAttribute(t,v);}}}
  document.querySelectorAll('h3 .tag,h3 a.src').forEach(e=>{if(e.title){const v=trText(e.title,a,b,tpl);if(v!=null)e.title=v;}const v=e.classList.contains('tag')&&trText(e.textContent,a,b,tpl);if(v)e.textContent=v;});}
@@ -1378,7 +1409,12 @@ if(PRISTINE){const b=document.getElementById('savenoaud');b.hidden=false;b.addEv
 const moreBtn=document.getElementById('morebtn'),moreM=document.getElementById('moremenu');
 function moreOpen(o,focus){if(o){setTools(false);pdfDlg(false);}moreM.hidden=!o;moreBtn.setAttribute('aria-expanded',String(o));
  if(o)moreM.querySelector('[role=menuitem]:not([hidden])').focus();}
-function pdfDlg(o){const d=document.getElementById('pdf');if(!d)return;if(o){moreOpen(false);setTools(false);}d.hidden=!o;if(o)document.getElementById('pdforient').focus();}
+// Save as PDF… is a modal dialog (ui-template.md 10.9): everything outside it is inert while it is open, so Tab stays in it
+let PDFIN=[];
+function pdfDlg(o){const d=document.getElementById('pdf');if(!d)return;if(o){moreOpen(false);setTools(false);}d.hidden=!o;
+ PDFIN.forEach(x=>x.inert=false);PDFIN=[];
+ if(o){for(let n=d;n&&n.parentElement&&n!==document.body;n=n.parentElement)for(const c of n.parentElement.children)if(c!==n&&!c.inert&&!/^(SCRIPT|STYLE|svg)$/i.test(c.tagName)){c.inert=true;PDFIN.push(c);}
+  document.getElementById('pdforient').focus();}}
 moreBtn.addEventListener('click',e=>moreOpen(moreM.hidden,e.detail===0));
 moreM.addEventListener('keydown',e=>{const it=[...moreM.querySelectorAll('[role=menuitem]:not([hidden])')],i=it.indexOf(document.activeElement);
  const d={ArrowDown:1,ArrowUp:-1,Home:-99,End:99}[e.key];if(d){e.preventDefault();e.stopPropagation();it[d===-99?0:d===99?it.length-1:(i+d+it.length)%it.length].focus();}
@@ -1405,18 +1441,18 @@ RELANG.push(()=>sideView(SV));
 // Folding modules in the contents
 const folded=new Set(JSON.parse(store.get(FK('folded'))||'[]'));
 // The section title and the arrow on the right (⌃ open, ⌄ closed) open/close the section; a line inside the section goes to the text.
-// Collapse all / Expand all act on all sections together: with all open it closes them, with at least one closed it opens them.
+// Collapse All / Expand All act on all sections together: with at least one open it closes them all (ui-template.md 2), with all closed it opens them.
 const CHEV='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 15 12 9 18 15"/></svg>';
 const MODS=[],foldAll=document.getElementById('foldall');
 const foldSave=()=>store.set(FK('folded'),JSON.stringify([...folded]));
-function foldUi(){if(!MODS.length)return;foldAll.hidden=false;foldAll.textContent=T(MODS.some(x=>x.m.classList.contains('folded'))?'Expand All':'Collapse All');}
+function foldUi(){if(!MODS.length)return;foldAll.hidden=false;foldAll.textContent=T(MODS.some(x=>!x.m.classList.contains('folded'))?'Collapse All':'Expand All');}
 // J-04: the module line is a <button> (Enter and Space); data-href names its section (older files: a link with href)
 document.querySelectorAll('nav .mod').forEach(m=>{const a=m.querySelector(':scope>:is(.mh,a)'),id=a.dataset.href||a.getAttribute('href');const b=document.createElement('button');
  b.type='button';b.className='fold';b.setAttribute('aria-label',T('Collapse or expand module'));b.innerHTML=CHEV;m.prepend(b);
  const set=f=>{m.classList.toggle('folded',f);b.setAttribute('aria-expanded',!f);a.setAttribute('aria-expanded',!f);};set(folded.has(id));
  const flip=()=>{const f=!m.classList.contains('folded');set(f);f?folded.add(id):folded.delete(id);foldSave();foldUi();};
  b.addEventListener('click',e=>{e.stopPropagation();flip();});a.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();flip();});if(a.tagName==='A')a.addEventListener('keydown',e=>{if(e.key===' '){e.preventDefault();flip();}});MODS.push({m,id,set});});
-foldAll.addEventListener('click',()=>{const f=!MODS.some(x=>x.m.classList.contains('folded'));MODS.forEach(x=>{x.set(f);f?folded.add(x.id):folded.delete(x.id);});foldSave();foldUi();});
+foldAll.addEventListener('click',()=>{const f=MODS.some(x=>!x.m.classList.contains('folded'));MODS.forEach(x=>{x.set(f);f?folded.add(x.id):folded.delete(x.id);});foldSave();foldUi();});
 foldUi();
 // Appearance and theme: rmode light | dark | system (default system); the light and dark themes are stored separately
 // (rlight default classic, rdark default night). With System the theme changes when the device's mode changes. Old saved values are converted once.
@@ -2097,9 +2133,9 @@ function flipFlag(k){if(!k)return;const on=!flags.has(k);setFlag(k,on);saveFlags
 function paraKeys(arts){const out=[];arts.forEach(a=>a&&a.querySelectorAll(':scope>.v[data-v="'+LANGS[0]+'"] [data-p]').forEach(e=>{const k=flagKey(e);if(k)out.push(k);}));return out;}
 function flagMany(ks){let n=0;ks.forEach(k=>{if(!flags.has(k)){setFlag(k,true);n++;}});saveFlags();showFlags();note(T('Flagged: {n} paragraphs',{n}));}
 function setReview(on){REVIEW=on;if(on&&EDITING)setEditing(false);if(on){needS();flags.forEach(k=>flagEls(k).forEach(e=>e.classList.add('flagged')));}
- document.body.classList.toggle('review',on);swSet('review',on);note(T(on?'Check Translations is on: a click or tap flags a sentence.':'Check Translations is off.'));}
+ document.body.classList.toggle('review',on);swSet('review',on);note(T(on?'Check translations is on: a click or tap flags a sentence.':'Check translations is off.'));}
 function setEditing(on){EDITING=on;if(on&&REVIEW)setReview(false);if(on)needS();document.body.classList.toggle('editing',on);swSet('edit',on);
- note(T(on?'Edit Text is on: click a sentence of the original text.':'Edit Text is off.'));}
+ note(T(on?'Edit text is on: click a sentence of the original text.':'Edit text is off.'));}
 byId('review').addEventListener('click',()=>setReview(!REVIEW));
 byId('edit').addEventListener('click',()=>setEditing(!EDITING));
 byId('flagtext').addEventListener('click',()=>{const a=(SP.on&&SP.cur)||topAnchor()?.el?.closest('article');if(a)flagMany(paraKeys([a]));});
@@ -2222,17 +2258,21 @@ function showCards(){byId('cardn').textContent=CARDS.length;const L=byId('cardli
  if(!CARDS.length){const li=document.createElement('li');li.className='muted';li.textContent=T('No words yet. Double-click or double-tap a word.');L.appendChild(li);}
  byId('cardcopy').disabled=byId('cardclear').disabled=!CARDS.length;byId('cardapp').disabled=!CARDS.length||location.protocol!=='file:';}
 function setLookup(on){LOOKUP=on;store.set('lookup',on?'1':'0');if(on){if(REVIEW)setReview(false);if(EDITING)setEditing(false);}document.body.classList.toggle('lookup',on);swSet('lookup',on);
- if(!on)byId('wpop').hidden=true;note(T(on?'Look Up Words is on: double-click or double-tap a word.':'Look Up Words is off.'));}
+ if(!on)byId('wpop').hidden=true;note(T(on?'Look up words is on: double-click or double-tap a word.':'Look up words is off.'));}
 byId('lookup').addEventListener('click',()=>setLookup(!LOOKUP));swSet('lookup',LOOKUP);document.body.classList.toggle('lookup',LOOKUP);
 // the word under the pointer: the browser's caret at that point, widened to the word (Intl.Segmenter, the text's language)
 function wordAt(x,y){let n,o;if(document.caretPositionFromPoint){const c=document.caretPositionFromPoint(x,y);n=c&&c.offsetNode;o=c&&c.offset;}
  else if(document.caretRangeFromPoint){const r=document.caretRangeFromPoint(x,y);n=r&&r.startContainer;o=r&&r.startOffset;}
  if(!n||n.nodeType!==3)return null;const lang=n.parentElement.closest('[lang]')?.lang||LANGS[0],t=n.textContent;
- if(window.Intl&&Intl.Segmenter)for(const g of new Intl.Segmenter(lang,{granularity:'word'}).segment(t)){if(g.isWordLike&&o>=g.index&&o<=g.index+g.segment.length)return {w:g.segment,node:n,lang};}
- const m=/[\\p{L}\\p{M}'’-]+/u.exec(t.slice(Math.max(0,t.lastIndexOf(' ',o-1)+1)));return m?{w:m[0],node:n,lang}:null;}
+ if(window.Intl&&Intl.Segmenter)for(const g of new Intl.Segmenter(lang,{granularity:'word'}).segment(t)){if(g.isWordLike&&o>=g.index&&o<=g.index+g.segment.length)return {w:g.segment,node:n,lang,i:g.index};}
+ const b=Math.max(0,t.lastIndexOf(' ',o-1)+1),m=/[\\p{L}\\p{M}'’-]+/u.exec(t.slice(b));return m?{w:m[0],node:n,lang,i:b+m.index}:null;}
 function pairOf(el){const s=el.closest('.s[data-s]'),p=el.closest('[data-p]'),a=el.closest('article'),v=el.closest('.v');if(!p||!a||!v)return '';
  const other=[...a.querySelectorAll(':scope>.v')].find(x=>x!==v&&x.dataset.v!==v.dataset.v);if(!other)return '';const op=other.querySelector('[data-p="'+p.dataset.p+'"]');if(!op)return '';
- const os=s&&op.querySelector(':scope>.s[data-s="'+s.dataset.s+'"]');return cleanText(os||op).trim();}
+ if(!s)return cleanText(op).trim();const os=op.querySelector(':scope>.s[data-s="'+s.dataset.s+'"]');if(os)return cleanText(os).trim();
+ // the other paragraph is not split: its sentence at the same place when both have as many sentences, never the whole paragraph
+ const mine=[...p.querySelectorAll(':scope>.s[data-s]')],P=sents(cleanText(op),langOf(op));return P.length===mine.length?P[mine.indexOf(s)]||'':'';}
+// A word as a whole word in a text ("Haus" not in "Krankenhaus")
+const hasWord=(x,w)=>{const L=/[\\p{L}\\p{M}]/u;let i=x.indexOf(w);while(i>=0){if(!L.test(x[i-1]||'')&&!L.test(x[i+w.length]||''))return true;i=x.indexOf(w,i+1);}return false;};
 // Double-click (desktop) or double-tap (touch) on a word opens the word window; a single click still reads aloud. With Look
 // Up Words off a double-click only selects the word, as the browser does. The meaning comes from the page itself (buildinfo
 // "words", written by the AI engine while the file was made: word_meanings.py), so it works offline and on the phone.
@@ -2243,8 +2283,11 @@ function wShow(){const ok=v=>v==='hover'||v==='alt'||v==='dblclick',u=store.get(
 function meaningOf(w,host){if(!WORDS||!WORDS.items)return null;const v=host.closest('.v');if(!v||v.dataset.v!==LANGS[0])return null;
  const p=host.closest('[data-p]'),k=p&&flagKey(p),l=k&&WORDS.items[k];if(!l)return null;const x=w.toLowerCase();
  return l.find(e=>e.w.toLowerCase()===x)||l.find(e=>(e.l||'').toLowerCase().replace(/^(der|die|das) /,'')===x)||l.find(e=>e.w.toLowerCase().startsWith(x)||x.startsWith(e.w.toLowerCase()))||null;}
+// The one sentence a word stands in and its translation, for the word box, the Words and Terms rows and Word Cards alike: the
+// page's sentence span, or in a paragraph not split yet the same cuts (sents: Intl.Segmenter with the abbreviation rule)
 function sentOf(unit,w){if(unit.matches?.('.s[data-s]'))return [cleanText(unit).trim(),pairOf(unit)];
- const sp=x=>(x||'').split(/(?<=[.!?…])\s+(?=\S)/).map(y=>y.trim()).filter(Boolean),S=sp(cleanText(unit)),P=sp(pairOf(unit)),i=Math.max(0,S.findIndex(x=>x.includes(w)));
+ const sp=[...unit.querySelectorAll(':scope>.s[data-s]')].find(x=>hasWord(cleanText(x),w));if(sp)return [cleanText(sp).trim(),pairOf(sp)];
+ const S=sents(cleanText(unit),langOf(unit)),pt=pairOf(unit),P=pt?sents(pt,LANGS.find(l=>l!==langOf(unit))||langOf(unit)):[],i=Math.max(0,S.findIndex(x=>hasWord(x,w)));
  return [S[i]||cleanText(unit).trim(),P.length===S.length?P[i]:''];}
 function openLookup(x,y,target,hov){if(!LOOKUP||REVIEW||EDITING)return false;if(target.closest('a,button,input,select,textarea,header,nav,.tabs,.readrow,#player,#wpop'))return false;
  const host=target.closest('main .v [data-p],main .ilc');if(!host)return false;needS();const w=wordAt(x,y);if(!w)return false;
@@ -2254,7 +2297,7 @@ function openLookup(x,y,target,hov){if(!LOOKUP||REVIEW||EDITING)return false;if(
  // translation; an engine's tags ([tr], [tr:B1]) never show
  const clean=t=>(t||'').replace(/\\[[a-z]{2,3}(?::[A-Za-z0-9]+)?\\]\\s*/g,'').trim(),m=clean(mean?(mean.t?mean.t+' · '+mean.m:mean.m):gl?gl.textContent.replace(/^[(]|[)]$/g,''):'');
  const [ss,st]=sentOf(unit,w.w);WPICK={w:w.w,lang:(w.lang||'').slice(0,2),s:ss,t:clean(st)};if(mean){WPICK.l=mean.l||mean.w;}if(m)WPICK.m=m;WUNIT=unit;
- byId('wpopW').textContent=WPICK.w;byId('wpopM').textContent=m?' — '+m:'';byId('wpopT').textContent=WPICK.t;byId('wpopT').hidden=!WPICK.t;
+ byId('wpopW').textContent=mean&&mean.l||WPICK.w;byId('wpopM').textContent=m?' — '+m:'';byId('wpopT').textContent=WPICK.t;byId('wpopT').hidden=!WPICK.t;
  const ex=byId('wpopX');ex.textContent='';if(mean&&mean.x){const a=document.createElement('i');a.textContent=clean(mean.x);a.lang=LANGS[0];ex.append(a);
   if(mean.xt){const b=document.createElement('span');b.className='wxt';b.textContent=clean(mean.xt);ex.append(b);}}ex.hidden=!(mean&&mean.x);
  if(mean&&mean.x)WPICK.x=clean(mean.x);
@@ -2265,7 +2308,7 @@ function openLookup(x,y,target,hov){if(!LOOKUP||REVIEW||EDITING)return false;if(
 // of the window, Below the Word and Above the Word use the word's line. No room on the chosen side: the other side.
 function wPos(){const ok=v=>v==='auto'||v==='below'||v==='above',u=store.get('wordPos'),v=WORDS&&WORDS.pos;return ok(u)?u:ok(v)?v:'auto';}
 function placePop(pop,x,y,unit,wd){const pw=pop.offsetWidth,ph=pop.offsetHeight,G=8,mode=wPos();let L=null;
- try{const t=wd.node.textContent,i=t.indexOf(wd.w);if(i>=0){const r=document.createRange();r.setStart(wd.node,i);r.setEnd(wd.node,i+wd.w.length);
+ try{const t=wd.node.textContent,i=wd.i!=null&&t.substr(wd.i,wd.w.length)===wd.w?wd.i:t.indexOf(wd.w);if(i>=0){const r=document.createRange();r.setStart(wd.node,i);r.setEnd(wd.node,i+wd.w.length);
   const rs=[...r.getClientRects()];L=rs.find(b=>y>=b.top-2&&y<=b.bottom+2)||rs[0]||null;}}catch(e){}
  if(!L){const lh=parseFloat(getComputedStyle(unit).lineHeight)||24;L={top:y-lh/2,bottom:y+lh/2};}
  const U=unit.getBoundingClientRect(),whole=mode==='auto'&&U.height<=innerHeight/3,below=(whole?U.bottom:L.bottom)+G,above=(whole?U.top:L.top)-G-ph;
@@ -2293,14 +2336,14 @@ showCards();
 // "Words and Terms" at the end of a text (word_list): ↩ goes to the word's sentence and marks it, + adds the word to Word Cards
 // as the word window does (its sentence and the sentence's translation); for printing every list is open
 document.addEventListener('click',e=>{const b=e.target.closest('.wlist button');if(!b)return;const li=b.closest('li'),p=srcEl(li.dataset.k),w=li.dataset.w;if(!p)return;
- const unit=[...p.querySelectorAll('.s[data-s]')].find(x=>x.textContent.includes(w))||p;
+ const unit=[...p.querySelectorAll('.s[data-s]')].find(x=>hasWord(cleanText(x),w))||p;
  if(b.classList.contains('wgo')){const a=unit.closest('article');if(SP.on&&SP.cur!==a)showText(a,true);unit.scrollIntoView({block:'center'});unit.classList.remove('flash');void unit.offsetWidth;unit.classList.add('flash');return;}
  const mean=meaningOf(w,p),lang=LANGS[0].slice(0,2);if(CARDS.some(c=>c.w.toLowerCase()===w.toLowerCase()&&c.lang===lang)){note(T('Already in the word list: {w}',{w}));return;}
- const c={w,lang,s:cleanText(unit).trim(),t:(pairOf(unit)||'').trim()};if(mean){c.l=mean.l||mean.w;c.m=mean.t?mean.t+' · '+mean.m:mean.m;}
+ const [cs,ct]=sentOf(unit,w),c={w,lang,s:cs,t:(ct||'').trim()};if(mean){c.l=mean.l||mean.w;c.m=mean.t?mean.t+' · '+mean.m:mean.m;}
  CARDS.push(c);saveCards();note(T('Added to the word list: {w}',{w}));});
 // each word's row: its sentence under the meaning, the word marked (a term shows its explanation there instead)
 document.querySelectorAll('.wlist li').forEach(li=>{const c=li.querySelector('.wl2:not(.wle)'),p=srcEl(li.dataset.k),w=li.dataset.w;if(!c||!p)return;
- const s=cleanText(p).split(/(?<=[.!?…])\s+/).find(x=>x.includes(w));if(!s)return;const i=s.indexOf(w),m=document.createElement('mark');m.textContent=w;
+ const s=sentOf(p,w)[0];if(!s||!hasWord(s,w))return;const i=s.indexOf(w),m=document.createElement('mark');m.textContent=w;
  c.lang=LANGS[0];c.append(s.slice(0,i).trim()?s.slice(0,i):'',m,s.slice(i+w.length));});
 document.querySelectorAll('.wlist .wle,.wlist .wl3 i').forEach(x=>x.lang=LANGS[0]);
 addEventListener('beforeprint',()=>document.querySelectorAll('details.wlist').forEach(d=>{d.dataset.was=d.open?'1':'';d.open=true;}));
@@ -2343,22 +2386,25 @@ function wallAll(kind){const out=[],pos=new Map([...document.querySelectorAll('m
  const rm=new Set(WED.removed||[]),ord=(WED.order||{})[kind];let L=out.filter(x=>!rm.has(x.id));
  if(ord){const ix=new Map(ord.map((id,i)=>[id,i]));L.sort((a,b)=>(ix.get(a.id)??1e9)-(ix.get(b.id)??1e9));}
  else L.sort((a,b)=>(b.on-a.on)||((b.e.r||5)-(a.e.r||5))||(a.at[0]-b.at[0])||(a.at[1]-b.at[1]));return L;}
-let WUNDO=null;
+const WUNDO={};   // one Undo per list (All Words, All Terms)
 function wallDraw(kind){const ol=byId('wall-'+kind+'-l');if(!ol)return;const L=wallAll(kind),n=L.filter(x=>x.on).length;ol.textContent='';
  byId('wall-'+kind+'-n').textContent='('+L.length+')';
  L.forEach((x,i)=>{const li=document.createElement('li');li.dataset.id=x.id;li.tabIndex=0;li.draggable=true;li.className=i<n?'won':'';
   const g=document.createElement('span');g.className='wgrip';g.setAttribute('aria-hidden','true');g.textContent='≡';
   const t=document.createElement('span');t.className='wlt';t.setAttribute('translate','no');const b=document.createElement('b');b.textContent=x.e.l||x.e.w;
-  t.append(b,' — '+(x.e.t||x.e.m));if(x.e.x){const xx=document.createElement('span');xx.className='wlx';xx.textContent=x.e.x;t.append(xx);}const del=document.createElement('button');del.type='button';del.className='wdel';del.textContent='×';
+  // the row as in Words and Terms: dictionary form — meaning (a term: its equivalent, its explanation under it), the example, its translation
+  const add=(c,v,l)=>{const e=document.createElement('span');e.className=c;e.textContent=v;if(l)e.lang=l;t.append(e);};const term=x.e.k==='term'&&x.e.t;
+  t.append(b,' — '+(term?x.e.t:x.e.m));if(x.on){const k=document.createElement('span');k.className='wck';k.innerHTML='<span aria-hidden="true"> ✓</span><span class="sr">'+T('marked in the text')+'</span>';t.append(k);}
+  if(term)add('wle',x.e.m,LANGS[0]);if(x.e.x)add('wlx',x.e.x,LANGS[0]);if(x.e.x&&x.e.xt)add('wxt',x.e.xt,WORDS.lang||'');const del=document.createElement('button');del.type='button';del.className='wdel';del.textContent='×';
   del.title=T('Remove from the list');del.setAttribute('aria-label',T('Remove from the list'));li.append(g,t,del);ol.appendChild(li);});}
 function wallSet(kind,ids){WED.order=WED.order||{};WED.order[kind]=ids;wedSave();wallDraw(kind);}
 function wallIds(kind){return [...byId('wall-'+kind+'-l').children].map(l=>l.dataset.id);}
 document.addEventListener('click',e=>{const t=e.target.closest('.wallbtn');if(t){const on=t.getAttribute('aria-expanded')!=='true',d=byId(t.getAttribute('aria-controls'));
   t.setAttribute('aria-expanded',on);d.hidden=!on;if(on)wallDraw(t.dataset.kind);return;}
  const x=e.target.closest('.wall .wdel');if(x){const li=x.closest('li'),ol=li.parentElement,kind=ol.dataset.kind,ids=wallIds(kind),i=ids.indexOf(li.dataset.id);
-  WED.removed=(WED.removed||[]).concat(li.dataset.id);WUNDO={kind,id:li.dataset.id,i};WED.order=WED.order||{};WED.order[kind]=ids.filter(v=>v!==li.dataset.id);wedSave();wallDraw(kind);
+  WED.removed=(WED.removed||[]).concat(li.dataset.id);WUNDO[kind]={id:li.dataset.id,i};WED.order=WED.order||{};WED.order[kind]=ids.filter(v=>v!==li.dataset.id);wedSave();wallDraw(kind);
   const u=byId('wall-'+kind+'-u');u.hidden=false;(ol.children[Math.min(i,ol.children.length-1)]||u).focus();note(T('Removed: {w}',{w:li.dataset.id.split('|').slice(1).join('|')}));return;}
- const u=e.target.closest('.wall .wundo');if(u&&WUNDO){const {kind,id,i}=WUNDO;WED.removed=(WED.removed||[]).filter(v=>v!==id);const ids=wallIds(kind);ids.splice(i,0,id);WUNDO=null;
+ const u=e.target.closest('.wall .wundo'),uk=u&&u.id.slice(5,-2);if(u&&WUNDO[uk]){const kind=uk,{id,i}=WUNDO[kind];WED.removed=(WED.removed||[]).filter(v=>v!==id);const ids=wallIds(kind);ids.splice(i,0,id);delete WUNDO[kind];
   u.hidden=true;wallSet(kind,ids);byId('wall-'+kind+'-l').children[i]?.focus();}});
 document.addEventListener('keydown',e=>{const li=e.target.closest?.('.wall ol li');if(!li)return;const kind=li.parentElement.dataset.kind;
  if(e.altKey&&(e.key==='ArrowUp'||e.key==='ArrowDown')){e.preventDefault();e.stopPropagation();const ids=wallIds(kind),i=ids.indexOf(li.dataset.id),j=i+(e.key==='ArrowUp'?-1:1);
@@ -2378,8 +2424,13 @@ function markWords(){if(!WORDS||!WORDS.items)return;for(const [k,l] of Object.en
  for(const e of l){const tw=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let n;
   while(n=tw.nextNode()){if(n.parentElement.closest('.wm,.gl'))continue;const i=n.textContent.indexOf(e.w),L=/[\\p{L}\\p{M}]/u;
    if(i<0||L.test(n.textContent[i-1]||'')||L.test(n.textContent[i+e.w.length]||''))continue;
-   const r=document.createRange();r.setStart(n,i);r.setEnd(n,i+e.w.length);const sp=document.createElement('span');sp.className='wm';r.surroundContents(sp);break;}}}}
+   const r=document.createRange();r.setStart(n,i);r.setEnd(n,i+e.w.length);const sp=document.createElement('span');sp.className='wm';sp.tabIndex=0;sp.setAttribute('role','button');sp.setAttribute('aria-haspopup','dialog');r.surroundContents(sp);break;}}}}
 markWords();
+// Keyboard (WCAG 2.1.1): a marked word is a tab stop; Enter or Space opens its word box (Space does not play there), and the
+// focus goes back to the word when the box closes
+addEventListener('keydown',e=>{const m=e.target.closest?.('main .v .wm');if(!m||(e.key!=='Enter'&&e.key!==' ')||e.altKey||e.metaKey||e.ctrlKey)return;
+ const r=m.getClientRects()[0];if(!r)return;e.preventDefault();e.stopPropagation();
+ if(openLookup(r.left+Math.min(r.width/2,r.width-1),r.top+r.height/2,m,false))WUNIT=m;},true);
 // The first page with word meanings in this browser: a note at the bottom says how to open them, once (closed: remembered)
 if(WORDS&&WORDS.items&&store.get('wordsTip')!=='1'){const b=byId('wtip');b.querySelector('span').textContent=COARSE?T('Words in slightly bolder type have a meaning: double-tap one.'):wShow()==='dblclick'?T('Words in slightly bolder type have a meaning: double-click one.'):wordHoverNote();
  b.hidden=false;byId('wtipx').addEventListener('click',()=>{b.hidden=true;store.set('wordsTip','1');});}
@@ -2589,7 +2640,8 @@ function swSet(id,on){const b=document.getElementById(id);if(b){b.setAttribute('
 function laySync(){const s=document.getElementById('lay');if(!s)return;const o=s.querySelector('option[value="sbs"]');if(o){o.disabled=!wide();o.textContent=T(wide()?'Side by Side':'Side by side — wide screens');}s.value=effLay();}
 addEventListener('resize',()=>requestAnimationFrame(laySync));
 // H-10: Collapse All from one collapsible module; the chevron is not a second tab stop
-{const fu=foldUi;foldUi=function(){fu();if(MODS.length<1)foldAll.hidden=true;};   // from one collapsible section (the user, 24.12.2026)foldUi();document.querySelectorAll('nav .mod>button.fold').forEach(b=>b.tabIndex=-1);
+{const fu=foldUi;foldUi=function(){fu();if(MODS.length<1)foldAll.hidden=true;};   // from one collapsible section (the user, 24.12.2026)
+ foldUi();document.querySelectorAll('nav .mod>button.fold').forEach(b=>b.tabIndex=-1);
  document.querySelectorAll('nav .mod>a').forEach(a=>a.setAttribute('role','button'));}
 // H-11: the text being read is aria-current; a read text carries a real ✓ with a text for screen readers
 function navMarks(){document.querySelectorAll('nav a').forEach(a=>{a.classList.contains('cur')?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current');
@@ -2610,8 +2662,11 @@ document.addEventListener('keydown',e=>{const r=e.target.closest?.('[role=radio]
 // on a desktop the menu closes when the focus leaves it
 {const st=setTools,narrow=()=>matchMedia('(max-width:600px),(max-height:500px)').matches,wrap=document.querySelector('.wrap');
  window.inertSync=()=>{const tl=byId('tools'),modal=document.body.classList.contains('tools-open')&&narrow(),ov=document.body.classList.contains('navover');
-  if(wrap)wrap.inert=modal;document.querySelectorAll('header>*').forEach(c=>{if(!c.contains(tl))c.inert=modal;});
-  const pl=byId('player');if(pl)pl.inert=modal||ov;const m=document.querySelector('main');if(m)m.inert=ov&&!modal;};
+  // the contents over the whole page (narrow window, Peek): the top bar is inert too, so Tab stays in the panel (Close, Esc)
+  const full=ov&&!modal&&innerWidth<=860;
+  if(wrap)wrap.inert=modal;document.querySelectorAll('header>*').forEach(c=>{if(!c.contains(tl))c.inert=modal||full;});
+  const pl=byId('player');if(pl)pl.inert=modal||ov;const m=document.querySelector('main');if(m)m.inert=ov&&!modal;
+  [byId('skip'),...(wrap?wrap.querySelectorAll(':scope>:not(nav):not(main)'):[])].forEach(x=>{if(x)x.inert=full;});};
  setTools=function(o){const was=document.body.classList.contains('tools-open');st(o);const tl=byId('tools');tl.setAttribute('aria-modal',String(o&&narrow()));
   inertSync();if(o&&!was){setTab(TAB);(tl.querySelector('.ttabs [aria-selected=true]')||tl).focus();}if(!o&&was&&tl.contains(document.activeElement))(TOPEN||menuBtn).focus();};
  // ÖNERİ-306: on a phone the bottom Settings panel keeps one height on every tab (the tallest tab, at most 78 % of the screen,
@@ -2707,7 +2762,7 @@ function buildKeys(){const two=LANGS.length>1,many=TEXTS.length>1,kb=s=>'<kbd>'+
   T('The palette chosen, flags, read marks, the reading position and the languages belong to this file; the palettes themselves, theme, text size and read-aloud settings to every reading file in this browser.'),
   T("Settings and reading data are kept only in this browser; with an online voice the text read goes to that voice's service."),
   ...(mainLine()?[mainLine().replace(/&/g,'&amp;').replace(/</g,'&lt;')]:[]),...(levelLine()?[levelLine()]:[]),
-  ...(WORDS&&WORDS.items?[...(wShow()==='dblclick'?[]:[T(wShow()==='alt'?'Holding ⌥ while pointing at a word in bolder type shows its meaning.':'Resting the pointer on a word in bolder type shows its meaning.')]),T('A double-click (a double tap on a phone) on a word shows its meaning, its sentence and Add to Word Cards; ⋯ More > Word Cards > Look Up Words switches this off.')]:[])];
+  ...(WORDS&&WORDS.items?[...(wShow()==='dblclick'?[]:[T(wShow()==='alt'?'Holding ⌥ while pointing at a word in bolder type shows its meaning.':'Resting the pointer on a word in bolder type shows its meaning.')]),T('A double-click (a double tap on a phone) on a word shows its meaning, its sentence and Add to Word Cards; ⋯ More > Word Cards > Look up words switches this off.')]:[])];
  byId('howlist').innerHTML='<ul>'+H.map(x=>'<li>'+x+'</li>').join('')+'</ul>';}
 buildKeys();RELANG.push(buildKeys);
 // texts the page makes itself, again in the new display language
@@ -3013,7 +3068,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
             + palettes_json()
             + ar_font + '<script id="ui18n" type="application/json">' + ui_json(langs) + '</script></head>\n')
     bar = ('<body>' + SPRITE + '<div id="prog" role="progressbar" aria-label="Position in the file" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div><header>'
-           '<button id="navbtn" type="button" aria-label="Contents" aria-controls="navpanel" aria-expanded="false" title="Keeps the contents beside the text, or hides them (⌃ ⌘ S)"><svg width="20" height="16" viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1" y="1" width="18" height="14" rx="2"/><line x1="7" y1="1" x2="7" y2="15"/></svg></button><button id="navpeek" type="button" aria-label="Peek at Contents" aria-controls="navpanel" title="Shows the contents over the text (C); they close when you choose a text, click the text or move the pointer away"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button>\n'
+           '<button id="navbtn" type="button" aria-label="Contents" aria-controls="navpanel" aria-expanded="false" title="Keeps the contents beside the text, or hides them (⌃ ⌘ S)"><svg width="20" height="16" viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1" y="1" width="18" height="14" rx="2"/><line x1="7" y1="1" x2="7" y2="15"/></svg></button><button id="navpeek" type="button" aria-label="Peek at contents" aria-controls="navpanel" title="Shows the contents over the text (C); they close when you choose a text, click the text or move the pointer away"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button>\n'
            '<div class="ttl"><strong>' + html.escape(heading) + '</strong><span id="hpos" class="muted" aria-live="off"></span></div>\n'
            '<button id="findbtn" type="button" aria-label="Find" aria-controls="findbar" aria-expanded="false" title="Finds a word in every language of the file (/)">' + ic("search") + '</button>'
            '<button id="menubtn" type="button" aria-label="Settings" aria-expanded="false" aria-controls="tools" title="Opens general, appearance, audio and language settings">' + ic("gear") + '</button>'
@@ -3032,7 +3087,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
             '<button id="mKeys" type="button" role="menuitem" title="Every key of this page and what it does (?)">Keyboard Shortcuts</button>'
             '<button id="mHow" type="button" role="menuitem">How This Page Works</button><div class="msep" role="separator"></div>'
             '<button id="resetfile" type="button" role="menuitem" title="Removes the read marks, settings, palette choice, reading position and flags this browser keeps for this file. The file itself is unchanged">Clear This File\'s Browser Data…</button></div>\n'
-            '<div id="pdf" role="dialog" aria-labelledby="pdfT" hidden><div class="phd"><h2 id="pdfT">Save as PDF</h2><button id="pdfx" class="xbtn" type="button" title="Closes (Esc)">' + ic("close") + ' <span>Close</span></button></div><div class="menu"><label>Orientation <select id="pdforient"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>\n'
+            '<div id="pdf" role="dialog" aria-modal="true" aria-labelledby="pdfT" hidden><div class="phd"><h2 id="pdfT">Save as PDF</h2><button id="pdfx" class="xbtn" type="button" title="Closes (Esc)">' + ic("close") + ' <span>Close</span></button></div><div class="menu"><label>Orientation <select id="pdforient"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>\n'
             '<label>Paper size <select id="pdfsize"><option value="A4">A4</option><option value="A5">A5</option></select></label>\n'
             '<label id="pdfwhatrow" title="This text: only the text you are reading (View Single Page: the text shown; Continuous Scroll: the text at the reading line), with its module and lesson headings. All texts: the whole file. Until you choose, it follows the View setting; your choice then stays for this file, also after printing and when View changes. Also used by the browser\'s own Print.">Range <select id="pdfwhat"><option value="this">This Text</option><option value="all">All Texts</option></select></label><button id="savepdf" type="button" title="Saves what you see: one language, or two. Choose “Save as PDF” in the dialog.">Save</button><button id="savenoaud" type="button" hidden title="Downloads a copy of this file without the recorded audio (much smaller). The copy reads aloud with the voices of the device. On iPad: choose “Save to Files”.">Save Copy Without Audio</button></div></div>\n')
     tabs = ('<div class="ttabs" role="tablist" aria-label="Settings">'
@@ -3050,11 +3105,11 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
               '<label class="sel" id="viewrow">View <select id="view" title="Continuous Scroll: all texts on one page. Single Page: one text at a time; the ← → buttons and keys, swiping, the contents and N / P change the text."><option value="seamless">Continuous Scroll</option><option value="single">Single Page</option></select></label>'
               '<button id="pin" class="sw" type="button" role="switch" aria-checked="false" title="Stops the toolbar from hiding while you scroll down (H)">' + ic("pin") + ' <span>Always show toolbar</span></button>'
               '<div class="row2">Font <span class="seg3" id="fontseg" role="radiogroup" aria-label="Font"><button type="button" role="radio" data-f="sans">System</button><button type="button" role="radio" data-f="serif" style="font-family:ui-serif,\'Iowan Old Style\',Charter,Georgia,serif">Serif</button></span></div>\n'
-              '<div class="row2">Text size <span class="ctl"><button id="fsm" type="button" aria-label="Smaller text">A−</button><span class="val"><input id="fsin" type="number" inputmode="numeric" min="6" step="1" aria-label="Text size in pixels" title="Text size in px; type a value"><span class="unit">px</span></span><button id="fsp" type="button" aria-label="Larger text">A+</button></span><button id="fsr" class="rst" type="button" aria-label="Reset Text Size" title="Back to the standard text size (17 px)" hidden>' + ic("repeat") + '</button></div>' + ar_row + '\n'
+              '<div class="row2">Text size <span class="ctl"><button id="fsm" type="button" aria-label="Smaller text">A−</button><span class="val"><input id="fsin" type="number" inputmode="numeric" min="6" step="1" aria-label="Text size in pixels" title="Text size in px; type a value"><span class="unit">px</span></span><button id="fsp" type="button" aria-label="Larger text">A+</button></span><button id="fsr" class="rst" type="button" aria-label="Reset text size" title="Back to the standard text size (17 px)" hidden>' + ic("repeat") + '</button></div>' + ar_row + '\n'
               '<div class="row2">Line spacing <span class="ctl"><button id="lsm" type="button" aria-label="Less line spacing">−</button><span class="val"><input id="lsin" type="number" inputmode="decimal" min="0.5" step="0.1" aria-label="Line spacing factor" title="Line, paragraph and list spacing together; 1 = normal"><span class="unit">×</span></span><button id="lsp" type="button" aria-label="More line spacing">+</button></span></div>\n'
               '<label class="sel swrow" title="Besides color: ✓ on chosen items, on/off on switches, item types in the contents, the matching sentence framed on click"><span>Differentiate without color</span> <input id="marks" type="checkbox" role="switch"></label>'
               '<label class="sel">Coloring <select id="col" title="Colors the same paragraph or sentence alike in every language (pastel background)"><option value="">Off</option><option value="p">Paragraphs</option><option value="s">Sentences</option></select></label>'
-              '<div class="grp" id="palgrp"><span class="pgt" id="palL">Color Palettes</span><div id="palList" role="radiogroup" aria-labelledby="palL" title="A change is saved in the selected palette at once, for every file that uses it"></div><div class="palbar"><button id="palAdd" type="button" aria-label="Add Palette" title="Adds a copy of the selected palette: change only what you want">' + ic("plus") + '</button><button id="palDel" type="button" aria-label="Remove Palette" title="Removes the selected palette after asking">' + ic("minus") + '</button><button id="palMore" type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false" aria-controls="palMenu" title="Duplicates or renames the selected palette">' + ic("ellipsis") + '</button><div id="palMenu" role="menu" aria-label="More" hidden><button id="palDup" type="button" role="menuitem">Duplicate Palette</button><button id="palRen" type="button" role="menuitem">Rename…</button></div></div></div>'
+              '<div class="grp" id="palgrp"><span class="pgt" id="palL">Color Palettes</span><div id="palList" role="radiogroup" aria-labelledby="palL" title="A change is saved in the selected palette at once, for every file that uses it"></div><div class="palbar"><button id="palAdd" type="button" aria-label="Add palette" title="Adds a copy of the selected palette: change only what you want">' + ic("plus") + '</button><button id="palDel" type="button" aria-label="Remove palette" title="Removes the selected palette after asking">' + ic("minus") + '</button><button id="palMore" type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false" aria-controls="palMenu" title="Duplicates or renames the selected palette">' + ic("ellipsis") + '</button><div id="palMenu" role="menu" aria-label="More" hidden><button id="palDup" type="button" role="menuitem">Duplicate Palette</button><button id="palRen" type="button" role="menuitem">Rename…</button></div></div></div>'
               '<details id="palbox" class="box"><summary title="Changes the sentence and paragraph colors and the read-aloud highlight of the selected palette; a change is saved in it at once">Edit Colors</summary><div class="palin"><div class="seg2" id="palmode" role="radiogroup" aria-label="Palette"><button type="button" role="radio" data-k="light">Light Appearance</button><button type="button" role="radio" data-k="dark">Dark Appearance</button></div><div class="sws" id="sws" title="Drag a number to change the order (Alt+← → on a color). A switched-off color keeps its place and is skipped."></div>'
                             '<div id="pHi"><span class="pgt">Read-aloud highlight</span><label class="sel">Background color <input id="hiFill" type="color"></label><label class="sel">Opacity <span class="opr"><input id="hiOp" type="range" min="10" max="100" step="5" aria-label="Background opacity in percent"><output id="hiOpV" for="hiOp"></output></span></label><label class="sel">Border color <input id="hiFrame" type="color"></label><label class="sel">Border width <select id="hiW"><option value="1">1 px</option><option value="2">2 px</option><option value="3">3 px</option><option value="4">4 px</option></select></label><label class="sel">Border style <select id="hiS"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option><option value="none">None</option></select></label><label class="sel" title="Automatic: dark text on a light highlight, light text on a dark one (contrast at least 7:1)">Text color <select id="hiT"><option value="auto">Automatic</option><option value="custom">Custom</option></select></label><input id="hiTc" type="color" aria-label="Custom text color" hidden><label class="sel" title="How the highlight appears on the next sentence; only the sentence read moves, never when the device asks for reduced motion">Animation <select id="hiAn"><option value="fade">Fade In</option><option value="pulse">Pulse Once</option><option value="sweep">Underline Sweep</option><option value="wipe">Wipe</option><option value="glow">Glow</option><option value="none">None</option></select></label>'
               '</div></div></details>'
@@ -3082,15 +3137,15 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
               '<button id="pOther" class="tb" type="button" aria-label="Read the other column" title="Goes on reading in the other column (the other language) from the same sentence; while stopped, moves the reading place (X)">' + ic("swap") + '<span class="pol"></span></button>'
               '<button id="pNext" class="tb" type="button" aria-label="Next sentence" title="Goes forward one sentence (→); ↓ goes forward one paragraph">' + ic("next") + '</button>'
               '<button id="pStop" class="tb" type="button" aria-label="Stop" title="Stops reading; the next ▶ starts at the reading line (Esc)">' + ic("stop") + '</button>'
-              '<button id="pFlag" class="tb" type="button" aria-label="Flag Translation" title="Flags the sentence being read as badly translated; again to remove">⚑\uFE0E</button>'
+              '<button id="pFlag" class="tb" type="button" aria-label="Flag translation" title="Flags the sentence being read as badly translated; again to remove">⚑\uFE0E</button>'
               '<button id="pRep" type="button" hidden title="Repeat is on: repeats done / repeats set. Click for the repeat settings">' + ic("repeat") + '<span class="prn"></span></button>'
               '<button id="pFollow" type="button" hidden title="Scrolls the page along with the sentence being read again">Follow</button><button id="pSel" type="button" hidden title="Reads the selected text aloud (R)">Speak Selection</button><button id="pErr" type="button" hidden title="Last read-aloud error (click to clear)"></button>'
               '<span id="pCount" class="pcount" aria-live="off"></span></span>'
               '<span class="rtg"><span class="rate"><span>Speed</span><button id="pRateM" class="sb" type="button" aria-label="Slower" title="Lowers the speed by 0.1 (key <)">−</button><input id="pRate" type="range" min="0.1" max="4" step="0.05" aria-label="Speed" title="Speech speed for this language, 0.1–4 (type a larger value in the box; keys < / >)"><button id="pRateP" class="sb" type="button" aria-label="Faster" title="Raises the speed by 0.1 (key >)">+</button><span class="val"><input id="pRateN" type="number" inputmode="decimal" min="0.01" step="any" aria-label="Speed value" title="Speech speed for this language; any value above 0 (browsers read at most about ×10)"><span class="unit">×</span></span></span>'
-              '<button id="pSet" class="tb" type="button" aria-expanded="false" aria-controls="tools" aria-label="Audio Settings" title="Opens voice, continuous reading, pause, repeat and sleep timer settings">' + ic("gear") + '</button></span></div></div>')
-    body = ('<a id="skip" class="skip" href="#main">Skip to Text</a><div id="scrim" aria-hidden="true"></div><div class="wrap"><nav id="navpanel" aria-labelledby="navT"><div class="phd"><h2 id="navT">Contents</h2><button id="foldall" type="button" hidden title="Collapses or expands every section">Collapse All</button><span class="phb"><button id="navback" type="button" hidden title="Back to the contents">‹ <span>Contents</span></button><button id="navkeep" type="button" aria-pressed="false" aria-label="Keep Sidebar Open" title="Keep Sidebar Open: the contents stay beside the text (⌃ ⌘ S)">' + ic("pin") + '</button><button id="navx" class="xbtn" type="button" title="Closes the contents panel (key C)">' + ic("close") + ' <span>Close</span></button></span></div><ol id="toc">' + toc + '</ol>'
+              '<button id="pSet" class="tb" type="button" aria-expanded="false" aria-controls="tools" aria-label="Audio settings" title="Opens voice, continuous reading, pause, repeat and sleep timer settings">' + ic("gear") + '</button></span></div></div>')
+    body = ('<a id="skip" class="skip" href="#main">Skip to Text</a><div id="scrim" aria-hidden="true"></div><div class="wrap"><nav id="navpanel" aria-labelledby="navT"><div class="phd"><h2 id="navT">Contents</h2><button id="foldall" type="button" hidden title="Collapses or expands every section">Collapse All</button><span class="phb"><button id="navback" type="button" hidden title="Back to the contents">‹ <span>Contents</span></button><button id="navkeep" type="button" aria-pressed="false" aria-label="Keep sidebar open" title="Keep Sidebar Open: the contents stay beside the text (⌃ ⌘ S)">' + ic("pin") + '</button><button id="navx" class="xbtn" type="button" title="Closes the contents panel (key C)">' + ic("close") + ' <span>Close</span></button></span></div><ol id="toc">' + toc + '</ol>'
             '<section id="sv-flags" class="sv" hidden><p class="muted">Paragraphs flagged as badly translated in this file. Copy them and paste them to the AI to fix; a flag clears itself when the text changes.</p>'
-            '<div class="lv"><button id="review" class="sw" type="button" role="switch" aria-checked="false" title="On: a click or tap on a sentence flags it instead of reading it aloud; ⚑ in the player flags the sentence being read">Check Translations</button>'
+            '<div class="lv"><button id="review" class="sw" type="button" role="switch" aria-checked="false" title="On: a click or tap on a sentence flags it instead of reading it aloud; ⚑ in the player flags the sentence being read">Check translations</button>'
             '<button id="flagtext" type="button" title="Flags every paragraph of the text on screen">Flag This Text</button><button id="flagall" type="button" title="Flags every paragraph of the document">Flag All</button></div>'
             '<div class="lv"><button id="flag" type="button" title="Marks the selected paragraph, or the one at the reading line, as badly translated; again to remove (F)">Flag Translation</button>'
             '<button id="flagcopy" type="button" title="Copies every flagged paragraph in all languages; paste it to the AI to fix">Copy Flagged (0)</button><button id="flagclear" type="button">Remove All Flags</button></div>'
@@ -3098,12 +3153,12 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
             '<button id="flagsave" type="button" title="Saves a copy of this file with its flags inside; open it in Bilingual Reader on any Mac to translate them again">Save Copy with Flags…</button>'
             '<button id="checkapp" type="button" title="Opens Bilingual Reader on this Mac: a second engine checks the flagged paragraphs (nothing flagged: the whole file) and what it reports is translated again">Check in Bilingual Reader</button></div><ol id="flaglist"></ol>'
             '<details id="ckinfo" hidden><summary>Second-Engine Check</summary><p id="cksum" class="muted"></p><ol id="cklist"></ol></details>'
-            '<h3 class="svh">Edit Text</h3><p class="muted">Correct the original text: with Edit Text on, a click on a sentence opens it; ⌘ click or ⇧ click (a tap on a touch screen) selects several to delete or merge at once. Bilingual Reader translates and voices only the changed sentences again.</p>'
-            '<div class="lv"><button id="edit" class="sw" type="button" role="switch" aria-checked="false" title="On: a click on a sentence of the original language opens it for editing">Edit Text</button></div><p id="edcount" class="muted"></p>'
+            '<h3 class="svh" data-ui>Edit Text</h3><p class="muted">Correct the original text: with Edit text on, a click on a sentence opens it; ⌘ click or ⇧ click (a tap on a touch screen) selects several to delete or merge at once. Bilingual Reader translates and voices only the changed sentences again.</p>'
+            '<div class="lv"><button id="edit" class="sw" type="button" role="switch" aria-checked="false" title="On: a click on a sentence of the original language opens it for editing">Edit text</button></div><p id="edcount" class="muted"></p>'
             '<div class="lv"><button id="edapp" type="button" title="Opens Bilingual Reader on this Mac with the changes; it makes a new reading file">Apply in Bilingual Reader</button>'
             '<button id="edsave" type="button" title="Saves a copy of this file with the changes inside; open it in Bilingual Reader on any Mac to apply them">Save Copy with Changes…</button><button id="edclear" type="button">Discard Changes</button></div></section>'
-            '<section id="sv-cards" class="sv" hidden><p class="muted">With Look Up Words on, a double-click or double-tap on a word shows its meaning, its sentence and the translation of that sentence. Add it to your word cards: Bilingual Reader writes complete cards into your word list (the list Kelime Kartı opens); without the app, copy the list for an AI.</p>'
-            '<div class="lv"><button id="lookup" class="sw" type="button" role="switch" aria-checked="false" title="On: a double-click or double-tap on a word shows its meaning in context; a single click still reads aloud">Look Up Words</button></div>'
+            '<section id="sv-cards" class="sv" hidden><p class="muted">With Look up words on, a double-click or double-tap on a word shows its meaning, its sentence and the translation of that sentence. Add it to your word cards: Bilingual Reader writes complete cards into your word list (the list Kelime Kartı opens); without the app, copy the list for an AI.</p>'
+            '<div class="lv"><button id="lookup" class="sw" type="button" role="switch" aria-checked="false" title="On: a double-click or double-tap on a word shows its meaning in context; a single click still reads aloud">Look up words</button></div>'
             '<ol id="cardlist"></ol><div class="lv"><button id="cardapp" type="button" title="Opens Bilingual Reader on this Mac: an AI engine writes a card for each word into your word list">Add to Word Cards in Bilingual Reader</button>'
             '<button id="cardcopy" type="button" title="Copies the words with their sentences, to paste into an AI chat that writes the cards">Copy for an AI</button><button id="cardclear" type="button">Clear List</button></div></section>'
             '<section id="sv-keys" class="sv" hidden><div id="keylist"></div></section><section id="sv-how" class="sv" hidden><div id="howlist"></div></section></nav><main id="main" tabindex="-1">' + main + '\n'

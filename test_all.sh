@@ -205,7 +205,7 @@ export OKUMA_TOOLS="$T/no-tools"                # an empty tools folder: hidden 
 r=$(OKUMA_HIDE_TOOLS=pandoc B "$T/o/belge.docx" --events); r2='{"event": "missing", "component": "poppler"}'
 need_pdf "missing Poppler" && r2=$(OKUMA_HIDE_TOOLS=poppler B "$T/o/metin.pdf" --events)
 grep -q '{"event": "missing", "component": "pandoc"}' <<<"$r" && grep -q '{"event": "missing", "component": "poppler"}' <<<"$r2" \
-  && grep -q 'pandoc is missing (needed for .docx files). Open Bilingual Reader > Components.' <<<"$r" \
+  && grep -q 'pandoc is missing (needed for .docx files). Install it in Settings > Components.' <<<"$r" \
   && pass "missing pandoc and Poppler: a \"missing\" event for the window, the error names Components" || fail "missing event: $r | $r2"
 r=$(OKUMA_HIDE_TOOLS=node,browser B "$T/o/mektup.txt" --hedef "$T/m1" --langs de --engine mock --fallback none --audio mac --events)
 grep -q '"component": "node"' <<<"$r" && grep -q '"component": "browser"' <<<"$r" && [ ! -e "$T/m1/mektup/mektup.html" ] \
@@ -471,12 +471,12 @@ if [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ]; then
   sj=$(node "$K/tests/sentence_groups_test.mjs" "$(find "$sgd" -maxdepth 1 -name '*.html' | head -1)" 2>&1 | tail -1)
   grep -q '"ok":true' <<<"$sj" && pass "colours by sentence: every text of the page has its sentence groups, light and dark ($sj)" || fail "colours by sentence: $sj"
   # Word Cards (Look Up Words, the small window, the list, word_cards.py) and the level line in How This Page Works
-  cp=$(OKUMA_PYTHON="$PY" node "$K/tests/contents_panel_test.mjs" "$K" 2>&1 | tail -1)
+  cp=$(OKUMA_LAYOUT=file OKUMA_PYTHON="$PY" node "$K/tests/contents_panel_test.mjs" "$K" 2>&1 | tail -1)
   grep -q '"ok":true' <<<"$cp" && pass "page contents panel: Keep open and Peek, 📌 Keep Sidebar Open, ⌃ ⌘ S, C, a narrow window only Peek" || fail "contents panel: $cp"
-  wl=$(OKUMA_PYTHON="$PY" node "$K/tests/word_lookup_test.mjs" "$K" 2>&1 | tail -1)
+  wl=$(OKUMA_LAYOUT=file OKUMA_PYTHON="$PY" node "$K/tests/word_lookup_test.mjs" "$K" 2>&1 | tail -1)
   grep -q '"ok":true' <<<"$wl" && pass "page Look Up Words: the word, its sentence and the translated sentence; the list; cards written by the app's worker; the level only in How This Page Works" || fail "word lookup: $wl"
   # Check Translations, the second engine's check (no mark on the text) and Edit Text, through make_reader --edits
-  ce=$(OKUMA_PYTHON="$PY" node "$K/tests/page_check_edit_test.mjs" "$K" 2>&1 | tail -1)
+  ce=$(OKUMA_LAYOUT=file OKUMA_PYTHON="$PY" node "$K/tests/page_check_edit_test.mjs" "$K" 2>&1 | tail -1)
   grep -q '"ok":true' <<<"$ce" && pass "page review mode, check info and Edit Text applied by the app's worker" || fail "page check/edit: $ce"
   # Reading-page review, group a (docs/page-review): search both languages, Esc order, single-key shortcuts, history,
   # switches, interface language; on a phone the read-aloud options fit on the screen
@@ -687,7 +687,7 @@ if need_browser "own-language sentences (read in parts in the page)"; then r=$("
 # German abbreviations followed by a capital ("z. B. unter", "Fr. Cordes") are not sentence ends, in the page (segCuts, node:
 # the same ICU sentence rules as Chrome) and in the translation (translate_doc.repair); both read the list from languages.json
 r=$("$PY" "$K/tests/breaks_test.py" "$K" 2>&1) && pass "PDF paragraphs from the layout keep sentences whole; the paragraph break check joins only suspicious breaks, never changes the text; glossary \"!\" forms; buildinfo terms ($r)" || fail "paragraph breaks: $r"
-r=$("$PY" -W ignore "$K/tests/web_test.py" "$K" 2>&1); case "$r" in skipped*) info "web pages: $r";; *checks) pass "web pages as a source (local pages): main text with title, headings and lists; menu, advert, footer, comments removed; blocks of a list or topic page in order; MSN from its JSON; author, date and address none, at the top or the end; a login page and a 403 say to open the page in the browser; a missing trafilatura asks to install it ($r)";; *) fail "web pages: $r";; esac
+r=$(OKUMA_LAYOUT=file "$PY" -W ignore "$K/tests/web_test.py" "$K" 2>&1); case "$r" in skipped*) info "web pages: $r";; *checks) pass "web pages as a source (local pages): main text with title, headings and lists; menu, advert, footer, comments removed; blocks of a list or topic page in order; MSN from its JSON; author, date and address none, at the top or the end; a login page and a 403 say to open the page in the browser; a missing trafilatura asks to install it ($r)";; *) fail "web pages: $r";; esac
 r=$("$PY" "$K/tests/retranslate_test.py" "$K" 2>&1) && pass "flagged paragraphs translated again: only the flagged one changes, a copy's flags do not reach the rebuilt page ($r)" || fail "retranslate: $r"
 r=$("$PY" "$K/tests/level_test.py" "$K" 2>&1) && pass "language levels with the mock engine: translation at a level, simplified source as one sentence unit, malformed answers keep the source, rebuild keeps the level ($r)" || fail "levels: $r"
 r=$("$PY" "$K/tests/word_meanings_test.py" "$K" 2>&1) && pass "word meanings with the mock engine: per paragraph, only words that stand in it, kept on rebuild, new for an edited paragraph ($r)" || fail "word meanings: $r"

@@ -143,6 +143,11 @@ await js(`openTools('gen');1`); await sleep(300); await shot('settings-general')
 // "Words and Terms" at the end of the text: open, rows as the word window writes them, listed under its text in the contents;
 // ↩ marks the sentence, + adds the word to Word Cards with its meaning; the heading follows the display language; printing opens it
 await js(`sideView('toc');1`); await sleep(200)
+// Word list layout: All Words one column (every row starts at the same left edge); Words and Terms two columns from a content
+// width of 960 px (container query), one below it
+out.wcols = await js(`(()=>{const d=document.querySelector('details.wlist'),u=d.querySelector('ul'),n=()=>getComputedStyle(u).gridTemplateColumns.split(' ').length;
+  const wl=byId('wall-word-l'),one=wl.children.length>0&&new Set([...wl.children].map(li=>Math.round(li.getBoundingClientRect().left))).size===1&&getComputedStyle(wl).columnCount==='auto';
+  d.style.width='1000px';const wide=n();d.style.width='700px';const narrow=n();d.style.width='';return [one,wide,narrow]})()`)
 out.wlist = await js(`(()=>{const d=document.querySelector('details.wlist');return [d.open,[...d.querySelectorAll('li .wl1')].map(x=>x.textContent),[...d.querySelectorAll('li .wl2')].map(x=>x.textContent+'|'+(x.querySelector('mark')?.textContent||'')),!!document.querySelector('nav li.wl a[href="#'+d.id+'"]'),d.closest('article')?.id]})()`)
 out.wlex = await js(`document.querySelector('.wlist .wl3')?.textContent`)
 out.wgo = await js(`(()=>{document.querySelectorAll('.wlist .wgo')[1].click();const p=srcEl('a0-0:1');return !!(p.classList.contains('flash')||p.querySelector('.flash'))})()`)
@@ -160,20 +165,22 @@ const checks = {
   pos: Array.isArray(out.pos) && out.pos[0] >= 7 && out.pos[0] <= 9 && out.pos[1].startsWith('Beispiel mit schwierige hier.') && out.pos[2] >= 6 && out.pos[2] <= 10 && out.pos[3] === 'above' && out.pos[4] === true && out.pos[5] === 'above' && out.pos[6] === 'block',
   swap: JSON.stringify(out.swap) === JSON.stringify(['gemeinsam', [false, 'schwierige']]),
   wshow: JSON.stringify(out.wshow) === JSON.stringify([true, 'dblclick', 'alt', 'alt', 'hover']),
-  wall: JSON.stringify(out.wall) === JSON.stringify([true, 'true', ['schwierige — schwierigeBeispiel mit schwierige hier.', 'gemeinsam — gemeinsamBeispiel mit gemeinsam hier.'], ['won', 'won'], true, '(2)']),
+  wall: JSON.stringify(out.wall) === JSON.stringify([true, 'true', ['schwierige — schwierige ✓marked in the textBeispiel mit schwierige hier.örnek: schwierige', 'gemeinsam — gemeinsam ✓marked in the textBeispiel mit gemeinsam hier.örnek: gemeinsam'], ['won', 'won'], true, '(2)']),
   wallKey: JSON.stringify(out.wallKey) === JSON.stringify([['a0-0:1|gemeinsam', 'a0-0:0|schwierige'], 'a0-0:0|schwierige', JSON.stringify({ order: { word: ['a0-0:1|gemeinsam', 'a0-0:0|schwierige'] }, removed: [] })]),
   wallDel: JSON.stringify(out.wallDel) === JSON.stringify([1, ['a0-0:1|gemeinsam'], true]),
   wallUndo: JSON.stringify(out.wallUndo) === JSON.stringify([['a0-0:1|gemeinsam', 'a0-0:0|schwierige'], 0]),
   wallDrag: JSON.stringify(out.wallDrag) === JSON.stringify(['a0-0:0|schwierige', 'a0-0:1|gemeinsam']),
   hover: JSON.stringify(out.hover) === JSON.stringify([true, [false, 'schwierige', true], false, true, [false, true]]),
   alt: JSON.stringify(out.alt) === '[true,false]',
+  wcols: JSON.stringify(out.wcols) === JSON.stringify([true, 2, 1]),
   wlist: JSON.stringify(out.wlist) === JSON.stringify([true, ['schwierige — schwierige', 'gemeinsam — gemeinsam'], ['Heute lernen wir eine schwierige Sprache.|schwierige', 'Wir spielen gemeinsam im Garten.|gemeinsam'], true, 'a0-0']),
   wlex: out.wlex === 'Beispiel mit schwierige hier.örnek: schwierige',
   wgo: out.wgo === true, wplus: JSON.stringify(out.wplus) === JSON.stringify(['schwierige', 'Heute lernen wir eine schwierige Sprache.']),
   wlang: JSON.stringify(out.wlang) === JSON.stringify(['Wörter und Begriffe (2)', 'schwierige — schwierige', 'Wörter und Begriffe']),
   wprint: JSON.stringify(out.wprint) === '[true,false]', wphone: out.wphone === true,
   level: out.level === true, trB1: out.trB1 === true,
-  pop: JSON.stringify(out.pop) === JSON.stringify([false, 'Geduld', '', 'Heute lernen wir eine schwierige Sprache. Das braucht vor allem Geduld.', true]) && out.meaning === 'schwierige',
+  // the box shows one sentence's translation only: the mock's "[tr] …" paragraph is one sentence for the segmenter, so none here
+  pop: JSON.stringify(out.pop) === JSON.stringify([false, 'Geduld', '', '', true]) && out.meaning === 'schwierige',
   term: out.term === ' — bahçe · Ort mit Pflanzen',
   close: JSON.stringify(out.close) === '[true,true,true,true]',
   mark: Array.isArray(out.mark) && out.mark[0] >= 1 && +out.mark[1] >= 600 && out.mark[2] >= 7 && out.mark[2] >= out.mark[3],

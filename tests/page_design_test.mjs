@@ -47,7 +47,7 @@ const noteText = () => js(`byId('note').textContent`)
 out.tabs = await js(`(()=>{const t=[...document.querySelectorAll('.ttabs [role=tab]')].map(b=>b.dataset.tab).join();
   return t==='gen,look,audio,lang'&&menuBtn.getAttribute('aria-label')==='Settings'&&menuBtn.innerHTML.includes('i-gear')&&!byId('tools').querySelector('#pdf,#mFlags,#resetfile,.rdef,#keylist')
    &&!!byId('moremenu').querySelector('#mPdf')&&!!byId('moremenu').querySelector('#resetfile')&&!!document.querySelector('#tools .phd .ttabs')&&!!byId('palbox').querySelector('#pHi')&&!!byId('tp-audio').querySelector('#pVoice')
-   &&byId('pSet').getAttribute('aria-label')==='Audio Settings'&&byId('pSet').innerHTML.includes('i-gear')})()`)
+   &&byId('pSet').getAttribute('aria-label')==='Audio settings'&&byId('pSet').innerHTML.includes('i-gear')})()`)
 await js(`setTts(true);byId('pSet').click();1`); await sleep(200)
 out.gearAudio = await js(`document.body.classList.contains('tools-open')&&!byId('tp-audio').hidden&&byId('tp-lang').hidden`)
 if (SHOTS) await shot(`b-menu-audio-${W}-${TH}`)

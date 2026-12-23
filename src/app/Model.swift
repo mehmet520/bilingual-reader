@@ -58,7 +58,7 @@ final class Model: ObservableObject {
   @Published var audio = "none" { didSet { choicesChanged() } }
   @Published var terms = false { didSet { choicesChanged() } }
   @Published var output = "source" { didSet { choicesChanged() } }
-  /// "Use these settings for the shortcuts" was pressed and nothing changed since: the window says it was saved
+  /// "Use These Settings for the Shortcuts" was pressed and nothing changed since: the window says it was saved
   @Published var savedAsDefaults = false
   @Published var appleReady: [String: Bool] = [:]   // target -> pack installed (for the current source)
   @Published var apiReady = false             // the API engine's provider has its key, URL and model
@@ -84,8 +84,10 @@ final class Model: ObservableObject {
 
   @Published var level = "" { didSet { choicesChanged() } }            // "" none, A1 … C2, conv (--level)
   @Published var levelMode = "translate" { didSet { choicesChanged() } } // translate | simplify (--level-mode)
-  /// The window's Words row: word meanings on, for a new translation or a page that has them
-  var wordsShown: Bool { store.wordMeanings && (page == nil || page?.hasWords == true) }
+  /// The window's Words row: word meanings on (a reading file without them gets them when it is made again)
+  var wordsShown: Bool { store.wordMeanings }
+  /// Word meanings need a translation language and an AI engine (Apple writes none)
+  var wordsPossible: Bool { !targets.isEmpty && levelPossible }
   /// A level needs an AI engine switched on (Apple translates without one)
   var levelPossible: Bool { store.chain.contains { $0 != "apple" } }
 
@@ -108,7 +110,7 @@ final class Model: ObservableObject {
     Choices(targets: targets, engine: engine, audio: audio, terms: terms, output: output, punctuate: punctuate,
             pictureText: pictureText, audioOff: audioOff.sorted(), level: level.isEmpty ? nil : level, levelMode: levelMode)
   }
-  /// The button "Use these settings for the shortcuts": the current choices become the shortcuts' defaults
+  /// The button "Use These Settings for the Shortcuts": the current choices become the shortcuts' defaults
   func useForShortcuts() {
     store.defaults = choices; store.save(); savedAsDefaults = true
   }
@@ -355,7 +357,7 @@ final class Model: ObservableObject {
   /// The effective output folder name for the menu label.
   var outputLabel: String {
     switch output {
-    case "source": return hasSourceFolder ? L("Next to the source file") : Store.brFolderName
+    case "source": return hasSourceFolder ? L("Next to the Source File") : Store.brFolderName
     case "brfiles": return Store.brFolderName
     case "downloads": return L("Downloads")
     default: return (output as NSString).lastPathComponent
@@ -403,8 +405,9 @@ final class Model: ObservableObject {
     if let k = checkKeys, !k.isEmpty { a += ["--check-keys", k] }
     if let e = editsFile { a += ["--edits", e] }
     // the language level (only with an AI engine in the order; the worker leaves Apple out then)
-    // word meanings for the page's word window: a new translation, or a page that has them (its changed paragraphs get new ones)
-    if store.wordMeanings && !targets.isEmpty && order.contains(where: { $0 != "apple" }) && (page == nil || page?.hasWords == true) {
+    // word meanings for the page's word window: a new translation, a page that has them (its changed paragraphs get new ones) or
+    // one made without them (all its paragraphs are asked: one more engine request)
+    if store.wordMeanings && !targets.isEmpty && order.contains(where: { $0 != "apple" }) {
       a += ["--word-meanings", "--word-level", store.wordLevel, "--text-type", store.textType, "--word-show", store.wordShow, "--word-pos", store.wordPos,
             "--word-range", "\(store.wordRange[0])-\(store.wordRange[1])", "--term-range", "\(store.termRange[0])-\(store.termRange[1])",
             "--word-candidates", "\(store.wordCands)", "--term-candidates", "\(store.termCands)"]
@@ -421,7 +424,7 @@ final class Model: ObservableObject {
     if chain.contains("codex") && !store.codexHost.isEmpty { a += ["--codex-host", store.codexHost] }
     if audio != "none" && audioLangs.count < jobLangs.count && !audioLangs.isEmpty { a += ["--audio-langs", audioLangs.joined(separator: ",")] }
     // the language shown in the window, also when detected: the worker reads pictures too and could decide otherwise
-    // several files with "Detect automatically": the worker finds each file's language itself
+    // several files with "Detect Automatically": the worker finds each file's language itself
     if !source.isEmpty && !(kind == .file && files.count > 1 && manualLang == "auto") { a += ["--source-lang", source] }
     // the worker's messages in the window's interface language (the same setting as in SettingsView)
     a += ["--ui-lang", Model.uiLanguage]
@@ -535,7 +538,6 @@ struct PageInfo: Equatable {
   var edits = ""                           // sentence changes written into a copy (Save Copy with Changes…), JSON
   var level = ""                           // the page's language level (buildinfo "level"); a rebuild keeps it
   var levelMode = "translate"
-  var hasWords = false                     // the page carries word meanings (buildinfo "words")
   var wordRange: [Int]?                    // the ranges its words were chosen with (buildinfo "words" "range")
   var termRange: [Int]?
 
@@ -560,7 +562,6 @@ struct PageInfo: Equatable {
       p.terms = (b["terms"] as? Bool).map { $0 && s.contains("<span class=\"gl\"") }; p.engines = b["engines"] as? [String] ?? []; p.voices = b["voices"] as? [String: String] ?? [:]
       p.flags = b["flags"] as? [String] ?? []
       if let l = b["level"] as? [String: String] { p.level = l["level"] ?? ""; p.levelMode = l["mode"] ?? "translate" }
-      p.hasWords = b["words"] != nil
       if let r = (b["words"] as? [String: Any])?["range"] as? [String: Any] { p.wordRange = validRange(r["words"]); p.termRange = validRange(r["terms"]) }
       if let e = b["edits"], (e as? [Any])?.isEmpty == false || (e as? [String: Any])?.isEmpty == false,   // the list, or with the word list changes
          let d = try? JSONSerialization.data(withJSONObject: e) { p.edits = String(decoding: d, as: UTF8.self) }

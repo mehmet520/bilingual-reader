@@ -12,6 +12,7 @@ struct TextEditorSheet: View {
   @State private var texts: [String: String] = [:]
   @State private var saved: [String: String] = [:]
   @State private var translationsToo = false
+  @State private var saveError = false
   var langs: [String] { m.readingFile?.langs ?? [] }
   var source: String { m.readingFile?.source ?? "" }
   func url(_ l: String) -> URL? { m.editFolder?.appendingPathComponent(l + ".md") }
@@ -34,11 +35,12 @@ struct TextEditorSheet: View {
         Spacer()
         Text(L("Paragraphs are separated by an empty line; # starts a section, ## a text.")).font(.caption).foregroundStyle(Color.subtle)
       }
+      if saveError { Warn(L("Could not save your changes. Check write access and try again.")) }
       HStack {
         Button(L("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
         Spacer()
-        Button(L("Save")) { save() }.disabled(texts == saved)
-        Button(L("Save and Rebuild")) { save(); dismiss(); rebuild() }.keyboardShortcut(.defaultAction)
+        Button(L("Save")) { _ = save() }.disabled(texts == saved)
+        Button(L("Save and Rebuild")) { if save() { dismiss(); rebuild() } }.keyboardShortcut(.defaultAction)
           .help(L("Makes the reading file from this text with the window's choices"))
       }
     }
@@ -52,8 +54,13 @@ struct TextEditorSheet: View {
     for l in langs { if let u = url(l), let s = try? String(contentsOf: u, encoding: .utf8) { texts[l] = s } }
     saved = texts
   }
-  func save() {
-    for (l, s) in texts where s != saved[l] { if let u = url(l) { try? s.write(to: u, atomically: true, encoding: .utf8) } }
-    saved = texts
+  /// Writes the changed languages; false (and the sheet stays open with a warning) when one could not be written
+  func save() -> Bool {
+    var ok = true
+    for (l, s) in texts where s != saved[l] {
+      if let u = url(l), (try? s.write(to: u, atomically: true, encoding: .utf8)) != nil { saved[l] = s } else { ok = false }
+    }
+    saveError = !ok
+    return ok
   }
 }

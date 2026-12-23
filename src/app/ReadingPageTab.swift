@@ -83,20 +83,20 @@ struct ReadingPageTab: View {
       Section {
         DisclosureRow(title: LF("Read-Aloud Highlight: %@", s.selectedPalette.title), open: $highlightOpen)
         if highlightOpen {
-        ColorPicker(L("Background Color"), selection: Binding(get: { Color(hex: s.pageColors.fill) }, set: { s.pageColors.fill = $0.hex(alpha: true); s.save() }), supportsOpacity: true)
-        ColorPicker(L("Border Color"), selection: Binding(get: { Color(hex: s.pageColors.frame) }, set: { s.pageColors.frame = $0.hex(alpha: false); s.save() }), supportsOpacity: false)
-        Picker(L("Border Width"), selection: Binding(get: { s.pageColors.width }, set: { s.pageColors.width = $0; s.save() })) {
+        ColorPicker(L("Background color"), selection: Binding(get: { Color(hex: s.pageColors.fill) }, set: { s.pageColors.fill = $0.hex(alpha: true); s.save() }), supportsOpacity: true)
+        ColorPicker(L("Border color"), selection: Binding(get: { Color(hex: s.pageColors.frame) }, set: { s.pageColors.frame = $0.hex(alpha: false); s.save() }), supportsOpacity: false)
+        Picker(L("Border width"), selection: Binding(get: { s.pageColors.width }, set: { s.pageColors.width = $0; s.save() })) {
           ForEach(1...4, id: \.self) { Text(LF("%d px", $0)).tag($0) }
         }
-        Picker(L("Border Style"), selection: Binding(get: { s.pageColors.style }, set: { s.pageColors.style = $0; s.save() })) {
+        Picker(L("Border style"), selection: Binding(get: { s.pageColors.style }, set: { s.pageColors.style = $0; s.save() })) {
           Text(L("Solid")).tag("solid"); Text(L("Dashed")).tag("dashed"); Text(L("Dotted")).tag("dotted"); Text(L("None")).tag("none")
         }
-        Picker(L("Text Color"), selection: Binding(get: { s.pageColors.text == nil ? "auto" : "custom" },
+        Picker(L("Text color"), selection: Binding(get: { s.pageColors.text == nil ? "auto" : "custom" },
                                                        set: { s.pageColors.text = $0 == "auto" ? nil : (s.pageColors.text ?? "#000000"); s.save() })) {
           Text(L("Automatic")).tag("auto"); Text(L("Custom")).tag("custom")
         }
         if let tc = s.pageColors.text {
-          ColorPicker(L("Custom Text Color"), selection: Binding(get: { Color(hex: tc) }, set: { s.pageColors.text = $0.hex(alpha: false); s.save() }), supportsOpacity: false)
+          ColorPicker(L("Custom text color"), selection: Binding(get: { Color(hex: tc) }, set: { s.pageColors.text = $0.hex(alpha: false); s.save() }), supportsOpacity: false)
         }
         Picker(L("Animation"), selection: Binding(get: { s.pageColors.animMode },
                                                   set: { s.pageColors.animation = $0 == "fade" ? nil : $0; s.pageColors.anim = nil; s.save() })) {
@@ -167,9 +167,9 @@ struct PaletteSection: View {
       ForEach(s.allPalettes) { p in row(p) }
       HStack(spacing: 6) {
         Button { add(s.paletteID) } label: { Image(systemName: "plus").frame(width: 16, height: 16) }
-          .help(L("Adds a copy of the selected palette: change only what you want")).accessibilityLabel(L("Add Palette"))
+          .help(L("Adds a copy of the selected palette: change only what you want")).accessibilityLabel(L("Add palette"))
         Button { removing = s.selectedPalette } label: { Image(systemName: "minus").frame(width: 16, height: 16) }
-          .disabled(s.selectedPalette.locked).help(L("Removes the selected palette after asking")).accessibilityLabel(L("Remove Palette"))
+          .disabled(s.selectedPalette.locked).help(L("Removes the selected palette after asking")).accessibilityLabel(L("Remove palette"))
         Menu {
           Button(L("Duplicate Palette")) { add(s.paletteID) }
           Button(L("Rename…")) { startRename(s.paletteID) }.disabled(s.selectedPalette.locked)

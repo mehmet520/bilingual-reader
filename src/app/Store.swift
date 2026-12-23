@@ -92,8 +92,9 @@ struct Choices: Codable, Equatable {
 let levelCodes = ["A1", "A2", "B1", "B2", "C1", "C2", "conv"]
 /// A min–max pair as stored or read from a page ([10, 15]); nil when it is not one
 func validRange(_ v: Any?) -> [Int]? {
-  guard let a = v as? [Any], a.count == 2, let lo = (a[0] as? NSNumber)?.intValue, let hi = (a[1] as? NSNumber)?.intValue, lo >= 0, hi >= lo, hi <= 1000 else { return nil }
-  return [lo, hi]
+  guard let a = v as? [Any], a.count == 2, let x = (a[0] as? NSNumber)?.intValue, let y = (a[1] as? NSNumber)?.intValue,
+        min(x, y) >= 0, max(x, y) <= 1000 else { return nil }
+  return [min(x, y), max(x, y)]                  // a reversed pair (saved before the field swapped it) is the same range
 }
 let wordLevelCodes = ["A2", "B1", "B2", "C1", "C2"]   // Settings > Translation > Word level (word_meanings.WORD_LEVELS)
 func levelName(_ c: String) -> String { c == "conv" ? L("Conversational") : c }

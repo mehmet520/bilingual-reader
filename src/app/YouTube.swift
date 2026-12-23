@@ -82,7 +82,7 @@ struct YouTubeBox: View {
         }
         if !i.channel.isEmpty { Text(i.channel).font(.caption).foregroundStyle(Color.subtle) }
         if !i.supported {
-          Warn(LF("The video is in %@; reading files work with German, Turkish, English, Spanish, Dutch and Arabic.", i.lang))
+          Warn(L("This video's caption language is not supported. Settings > Languages lists the supported languages."))
         } else {
           switch i.captions {
           case "none":
