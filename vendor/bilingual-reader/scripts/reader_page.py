@@ -245,6 +245,9 @@ def word_list(words, prefix, ident):
         term = e.get("k") == "term" and e.get("t")
         mean = _WMARK.sub("", e["t"] if term else e["m"]).strip()
         second = f'<div class="wl2 wle">{esc(_WMARK.sub("", e["m"]).strip())}</div>' if term else '<div class="wl2"></div>'
+        if e.get("x"):                                   # the engine's own short example (not the text's sentence) and its translation
+            second += (f'<div class="wl3"><i>{esc(_WMARK.sub("", e["x"]).strip())}</i>'
+                       + (f'<span class="wxt" lang="{lang}">{esc(_WMARK.sub("", e["xt"]).strip())}</span>' if e.get("xt") else "") + '</div>')
         return (f'<li data-k="{esc(k)}" data-w="{esc(e["w"])}"><div class="wlt" translate="no"><div class="wl1"><b>{esc(e.get("l") or e["w"])}</b> — '
                 f'<span lang="{lang}">{esc(mean)}</span></div>{second}</div><span class="wlb"><button type="button" class="wgo" aria-label="Go to the Sentence" '
                 f'title="Go to the Sentence">↩</button><button type="button" class="wplus" aria-label="Add to Word Cards" '
@@ -395,7 +398,7 @@ nav .mod.folded>ol{display:none}
 /* Module title a coloured band, lesson title coloured text and a left line */
 :is(h1,h2.modh){font-size:26px;margin:40px 0 8px;padding:10px 16px;border-radius:8px;background:var(--accent);color:var(--bg)}
 h2.lesson{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);margin:32px 0 0;padding:4px 10px;border-left:4px solid var(--hl);background:var(--side)}
-.wlist{margin:16px 0 4px;border-top:1px solid var(--line);padding-top:4px}.wlist>summary{cursor:pointer;font-weight:600;color:var(--accent);min-height:44px;display:flex;align-items:center;gap:6px}.wlist>summary{list-style:none}.wlist>summary::-webkit-details-marker{display:none}.wlist>summary::before{content:"›";display:inline-block;width:1em;font-size:1.25em;transition:transform .15s}.wlist[open]>summary::before{transform:rotate(90deg)}.wlist .wln{color:var(--muted);font-weight:400}.wlist .wlh{margin:10px 0 2px;color:var(--muted);font-weight:600;font-size:.92em}.wlist ul{list-style:none;margin:0;padding:0}.wlist li{display:flex;align-items:center;gap:8px;padding:2px 0;border-bottom:1px solid var(--line)}.wall{margin:18px 0 6px;border-top:1px solid var(--line);padding-top:8px}.wall .wallb{display:flex;flex-wrap:wrap;gap:8px}.wall .wallbtn{min-height:44px;padding:6px 14px;border:1px solid var(--line);border-radius:22px;background:transparent;color:var(--fg);font:inherit;cursor:pointer}.wall .wallbtn[aria-expanded="true"]{background:var(--code)}.wall .wpan{margin-top:10px}.wall .wpan h3{font-size:1em;margin:6px 0}.wall .whelp{color:var(--muted);font-size:.88em;margin:2px 0 8px}article.sbs>.wall{grid-column:1/-1}.wall ol{columns:3 15em;column-gap:22px;margin:0;padding:0;list-style:none;counter-reset:wr}.wall ol li{break-inside:avoid;display:flex;align-items:center;gap:6px;padding:2px 0;cursor:grab;counter-increment:wr}.wall ol li::before{content:counter(wr) ".";min-width:2em;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}.wall ol li:focus-visible{outline:2px solid var(--accent);outline-offset:1px}.wall ol li.won .wlt b{color:var(--accent)}.wall ol li.wdrag{opacity:.5}.wall .wgrip{color:var(--muted);cursor:grab}.wall .wlt{flex:1;min-width:0}.wall .wdel{min-width:32px;min-height:32px;border:0;background:none;color:var(--muted);font-size:18px;cursor:pointer}.wall .wundo,.wall .wallapp{min-height:36px;padding:4px 12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg);font:inherit;cursor:pointer;margin:0 8px 8px 0}@media print{.wall .wallb,.wall .wdel,.wall .wgrip,.wall .wundo,.wall .wallapp{display:none}}.wlist .wlt{flex:1;min-width:0}.wlist .wl2{font-size:.88em;color:var(--muted);margin-top:1px}.wlist .wl2:empty{display:none}.wlist .wl2 mark{background:none;color:var(--fg);font-weight:600}.wlist .wlb{display:flex;gap:6px}.wlist button{min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg);font-size:17px;cursor:pointer}.wlist button:is(:hover,:focus-visible){background:var(--code)}article.sbs>.wlist{grid-column:1/-1}nav li.wl>a{padding-left:26px;font-size:.92em;color:var(--muted)}
+.wlist{margin:16px 0 4px;border-top:1px solid var(--line);padding-top:4px}.wlist>summary{cursor:pointer;font-weight:600;color:var(--accent);min-height:44px;display:flex;align-items:center;gap:6px}.wlist>summary{list-style:none}.wlist>summary::-webkit-details-marker{display:none}.wlist>summary::before{content:"›";display:inline-block;width:1em;font-size:1.25em;transition:transform .15s}.wlist[open]>summary::before{transform:rotate(90deg)}.wlist .wln{color:var(--muted);font-weight:400}.wlist .wlh{margin:10px 0 2px;color:var(--muted);font-weight:600;font-size:.92em}.wlist ul{list-style:none;margin:0;padding:0}.wlist li{display:flex;align-items:center;gap:8px;padding:2px 0;border-bottom:1px solid var(--line)}.wall{margin:18px 0 6px;border-top:1px solid var(--line);padding-top:8px}.wall .wallb{display:flex;flex-wrap:wrap;gap:8px}.wall .wallbtn{min-height:44px;padding:6px 14px;border:1px solid var(--line);border-radius:22px;background:transparent;color:var(--fg);font:inherit;cursor:pointer}.wall .wallbtn[aria-expanded="true"]{background:var(--code)}.wall .wpan{margin-top:10px}.wall .wpan h3{font-size:1em;margin:6px 0}.wall .whelp{color:var(--muted);font-size:.88em;margin:2px 0 8px}article.sbs>.wall{grid-column:1/-1}.wall ol{columns:3 15em;column-gap:22px;margin:0;padding:0;list-style:none;counter-reset:wr}.wall ol li{break-inside:avoid;display:flex;align-items:center;gap:6px;padding:2px 0;cursor:grab;counter-increment:wr}.wall ol li::before{content:counter(wr) ".";min-width:2em;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}.wall ol li:focus-visible{outline:2px solid var(--accent);outline-offset:1px}.wall ol li.won .wlt b{color:var(--accent)}.wall ol li.wdrag{opacity:.5}.wall .wgrip{color:var(--muted);cursor:grab}.wall .wlt{flex:1;min-width:0}.wall .wdel{min-width:32px;min-height:32px;border:0;background:none;color:var(--muted);font-size:18px;cursor:pointer}.wall .wundo,.wall .wallapp{min-height:36px;padding:4px 12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg);font:inherit;cursor:pointer;margin:0 8px 8px 0}@media print{.wall .wallb,.wall .wdel,.wall .wgrip,.wall .wundo,.wall .wallapp{display:none}}.wlist .wlt{flex:1;min-width:0}.wlist .wl2{font-size:.88em;color:var(--muted);margin-top:1px}.wlist .wl2:empty{display:none}.wlist .wl3{font-size:.88em;margin-top:2px}.wlist .wl2 mark{background:none;color:var(--fg);font-weight:600}.wlist .wlb{display:flex;gap:6px}.wlist button{min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg);font-size:17px;cursor:pointer}.wlist button:is(:hover,:focus-visible){background:var(--code)}article.sbs>.wlist{grid-column:1/-1}nav li.wl>a{padding-left:26px;font-size:.92em;color:var(--muted)}
 @media (max-width:560px){.wlist li{flex-wrap:wrap;padding:6px 0}.wlist .wlt{flex-basis:100%}.wlist .wlb{margin-left:auto}}
 @media print{.wlist .wlb{display:none}.wlist>summary{min-height:0;list-style:none}.wlist li{break-inside:avoid}}
 article{padding:6px 0 18px;border-bottom:1px dashed var(--line)}article>:is(h2,h3){font-size:21px;margin:22px 0 8px;padding-bottom:4px;color:var(--accent);border-bottom:2px solid var(--line)}
@@ -487,7 +490,7 @@ body.player #player{display:block}body.player{padding-bottom:var(--ph,64px)}body
  :is(#player,#pset) .rate{margin-left:0;padding-left:0;border-left:0}:is(#player,#pset) #pSet{position:relative;margin-left:14px}:is(#player,#pset) #pSet::before{content:"";position:absolute;left:-12px;top:6px;bottom:6px;border-left:1px solid var(--outline)}
  :is(#player,#pset) .pset{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}:is(#player,#pset) .pgrp .pg{flex-wrap:wrap}:is(#player,#pset) .pgrp .pg>label{flex:1 1 100%}#pGapR{max-width:none}}
 .flagged::before{content:"⚑\\FE0E  ";color:var(--err);font-style:normal}
-#note{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:calc(100vw - 32px);padding:8px 14px;border-radius:8px;background:var(--fg);color:var(--bg);font-size:14px;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}#note.on{opacity:1}
+#note{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:calc(100vw - 32px);padding:8px 14px;border-radius:8px;background:var(--fg);color:var(--bg);font-size:14px;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}#note.on{opacity:1;pointer-events:auto}#note{display:flex;align-items:center;gap:10px}#note #notex{border:0;background:none;color:inherit;padding:4px;min-width:24px;min-height:24px;cursor:pointer;opacity:.8}
 /* On a narrow screen the contents are not above the page but a panel opening from the left (C or ☰); it closes when a text is chosen */
 @media (max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}nav{position:fixed;top:var(--hh,53px);left:0;bottom:0;height:auto;width:min(340px,86vw);z-index:7;box-shadow:4px 0 18px rgba(0,0,0,.18)}main{padding:8px 16px 60px}}
 /* Contents opening at the top do not stay under the player */
@@ -498,7 +501,7 @@ body.player nav{height:calc(100vh - var(--hh,53px) - var(--ph,64px));height:calc
 .phd{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 -12px;padding:8px 12px;background:inherit;border-bottom:1px solid var(--line)}
 nav .phd{background:var(--side)}#tools .phd{background:var(--bg)}.phd strong{flex:none;text-align:left;font-size:18px}.phd button{white-space:nowrap}nav .phd{gap:6px}nav .phd .phb{gap:4px}nav .phd strong{font-size:17px}nav .phd button{padding:6px 8px;font-size:15px}.phd .phb{display:flex;gap:6px}
 .phd button{min-height:48px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--side);color:var(--fg);font:inherit;font-size:16px;cursor:pointer}
-.phd .xbtn{font-weight:600;background:color-mix(in srgb,var(--accent) 22%,var(--bg));border-color:var(--accent)}:root[data-theme="calm"] :is(#player,#pset) .tb{background:color-mix(in srgb,var(--accent) 14%,var(--bg))}:root[data-theme="calm"] :is(#player,#pset) #pSet{background:color-mix(in srgb,var(--accent) 30%,var(--bg))}:root[data-theme="quiet"] body:is(.col-s,.col-p) [data-c]{color:#d9d4c7}
+#navpeek{min-width:24px;padding:0 4px;margin-left:-4px}nav .phd h2{margin-right:auto}#navkeep svg{fill:none}#navkeep[aria-pressed="true"]{border-color:var(--accent)}#navkeep[aria-pressed="true"] svg{fill:var(--accent);stroke:var(--accent)}#navkeep[hidden]{display:none}.phd .xbtn{font-weight:600;background:color-mix(in srgb,var(--accent) 22%,var(--bg));border-color:var(--accent)}:root[data-theme="calm"] :is(#player,#pset) .tb{background:color-mix(in srgb,var(--accent) 14%,var(--bg))}:root[data-theme="calm"] :is(#player,#pset) #pSet{background:color-mix(in srgb,var(--accent) 30%,var(--bg))}:root[data-theme="quiet"] body:is(.col-s,.col-p) [data-c]{color:#d9d4c7}
 /* Buttons and selects in the menu are finger-sized (at least 48 px, 16 px text: on iPhone a tap on a box with less than 16 px zooms the page) */
 #tools :is(button,select,summary,input:not([type=checkbox])){min-height:48px;font-size:16px}#tools :is(button,summary):not(.tl):not(.seg button){padding:10px 14px}#tools .row2 .ctl button{min-width:48px;padding:6px}#tools .row2 input{min-height:48px}
 #tools #pdf .menu :is(button,label,select){min-height:48px;font-size:16px}
@@ -707,7 +710,7 @@ h2.lesson{font-size:var(--ui-fs);margin-top:24px}.tall,.pgn,.pcount{font-size:va
 #moremenu,#pdf{position:absolute;right:8px;top:calc(100% + 4px);z-index:9;display:flex;flex-direction:column;min-width:240px;max-width:calc(100vw - 16px);padding:6px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.18);text-align:left}
 #moremenu[hidden],#pdf[hidden]{display:none}
 header #moremenu button{display:flex;align-items:center;gap:8px;width:100%;min-height:var(--ctl-h);padding:4px 10px;border:0;border-radius:6px;background:none;color:var(--fg);font:inherit;font-size:var(--ui-fs);text-align:left;cursor:pointer;white-space:nowrap}
-header #moremenu button:hover,header #moremenu button:focus-visible{background:var(--code)}header #moremenu button[hidden]{display:none}#moremenu .msep{height:1px;margin:4px 6px;background:var(--line)}
+header #moremenu button:hover,header #moremenu button:focus-visible{background:var(--code)}header #moremenu button:focus-visible,#tools #palMenu button:focus-visible,.wall ol li:focus-visible{outline:2px solid var(--fg);outline-offset:-2px}header #moremenu button[hidden]{display:none}#moremenu .msep{height:1px;margin:4px 6px;background:var(--line)}
 #pdf{width:min(300px,calc(100vw - 16px));padding:0 12px 12px}#pdf>.phd{margin:0;padding:8px 0;background:transparent;position:static}#pdf .phd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0}#pdf .phd h2{font-size:15px;margin:0}
 #pdf .menu{position:static;box-shadow:none;border:0;padding:0;margin:0;min-width:0;background:transparent;font-size:var(--ui-fs)}
 /* Color palettes (ÖNERİ-290): radio rows in a box (name, a lock on the locked ones, the first colours), + − ⋯ under it */
@@ -734,7 +737,7 @@ nav .sv{padding:8px 2px 24px;font-size:var(--ui-fs);line-height:1.4}nav .sv[hidd
 nav .sv h3.svh{font-size:var(--ui-fs);margin:18px 0 4px}nav .sv details{margin:10px 0}nav .sv details li{margin:6px 0}
 body.review main .v [data-p]{cursor:pointer}body.editing main .v .s,body.editing main .v [data-p]{cursor:text}
 .edited::before{content:"✎\\FE0E  ";color:var(--muted);font-style:normal}
-#wpop{position:fixed;z-index:70;max-width:min(420px,92vw);padding:10px 12px;border:1px solid var(--outline);border-radius:10px;background:var(--side);color:var(--fg);font-size:var(--ui-fs);box-shadow:0 4px 16px rgba(0,0,0,.25)}#wpop[hidden]{display:none}
+#wpop #wpopX{margin:2px 0 6px}#wpop #wpopX i{display:block}#wpop .wxt,.wlist .wxt,.wall .wxt{display:block;color:var(--muted);font-size:.9em}.wall .wlx{display:block;color:var(--muted);font-size:.88em;font-style:italic}#wpop{position:fixed;z-index:70;max-width:min(420px,92vw);padding:10px 12px;border:1px solid var(--outline);border-radius:10px;background:var(--side);color:var(--fg);font-size:var(--ui-fs);box-shadow:0 4px 16px rgba(0,0,0,.25)}#wpop[hidden]{display:none}#wpop::before{content:"";position:absolute;left:var(--ax,50%);width:10px;height:10px;background:var(--side);border:1px solid var(--outline);transform:translateX(-50%) rotate(45deg)}#wpop[data-side="below"]::before{top:-6px;border-right:0;border-bottom:0}#wpop[data-side="above"]::before{bottom:-6px;border-left:0;border-top:0}#wpop:not([data-side])::before{display:none}@media (pointer:coarse){#wpop::before{display:none}}
 #wpop p{margin:6px 0;line-height:1.4}#wpop .wph b{font-size:calc(var(--ui-fs) + 3px)}#wpop .lv{display:flex;gap:6px;flex-wrap:wrap}
 #wpop button{min-height:var(--ctl-h);padding:3px 10px;border:1px solid var(--outline);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit;cursor:pointer}#wpop button:disabled{color:var(--muted)}
 @media (pointer:coarse){#wpop{left:8px!important;right:8px;bottom:84px;top:auto!important;max-width:none}}
@@ -799,7 +802,22 @@ function defSide(){const c=root.dataset.lang,w=c==='tr'?'de':'tr';return w!==c&&
 const FK=k=>'f:'+location.pathname+(new URLSearchParams(location.search).get('f')||'')+':'+k;
 let lastPtr=0;addEventListener('pointerdown',()=>{lastPtr=Date.now();},true);addEventListener('keydown',()=>{lastPtr=0;},true);
 const pblur=el=>{if(lastPtr&&Date.now()-lastPtr<10000)el.blur();};
-function note(t){const n=document.getElementById('note');n.textContent=t;n.classList.add('on');clearTimeout(note.t);note.t=setTimeout(()=>n.classList.remove('on'),3000);}
+// Notices (ui-template.md 10.10): a short one stays 4 s + 0.4 s a word, at most 10 s (Longer: twice as long, at most 20 s; Until
+// Closed: until ✕); a longer text or stay=true stays until ✕. The time stops while the pointer, the focus or a touch is on it and while
+// the tab is hidden; afterwards at least 3 s are left. Setting: ⚙ Settings > General > Notices (this browser).
+const NT={t:0,left:0,at:0,paused:false};
+function noteMs(t,stay){const m=store.get('notices')||'standard',w=(String(t).trim().match(/\S+/g)||[]).length,ms=4000+400*w;
+ if(stay||m==='closed'||ms>10000)return Infinity;return m==='longer'?Math.min(20000,ms*2):ms;}
+function noteRun(ms){clearTimeout(NT.t);NT.left=ms;NT.at=Date.now();if(ms!==Infinity&&!NT.paused&&!document.hidden)NT.t=setTimeout(noteHide,ms);}
+function noteHide(){clearTimeout(NT.t);document.getElementById('note').classList.remove('on');}
+function notePause(on){const n=document.getElementById('note');if(!n.classList.contains('on'))return;
+ if(on&&!NT.paused){NT.paused=true;clearTimeout(NT.t);if(NT.left!==Infinity)NT.left=Math.max(0,NT.left-(Date.now()-NT.at));}
+ else if(!on&&NT.paused){NT.paused=false;noteRun(NT.left===Infinity?Infinity:Math.max(3000,NT.left));}}
+function note(t,stay){const n=document.getElementById('note');n.querySelector('#notet').textContent=t;n.classList.add('on');NT.paused=n.matches(':hover')||n.contains(document.activeElement);noteRun(noteMs(t,stay));}
+{const n=document.getElementById('note');n.addEventListener('mouseenter',()=>notePause(true));n.addEventListener('mouseleave',()=>notePause(false));
+ n.addEventListener('focusin',()=>notePause(true));n.addEventListener('focusout',()=>notePause(false));n.addEventListener('touchstart',()=>notePause(true),{passive:true});
+ n.addEventListener('touchend',()=>notePause(false));document.getElementById('notex').addEventListener('click',noteHide);
+ document.addEventListener('visibilitychange',()=>notePause(document.hidden));}
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 // Display language: menus, buttons, tooltips and messages in en / tr / de. The dictionary is embedded at build time from ui_text.json (#ui18n),
 // keyed by the English text. Fixed texts are translated once at start (not the text content .v, headings and contents names),
@@ -1074,8 +1092,9 @@ function setLang(v,init){const old=root.dataset.lang,sd=root.dataset.side||'',sw
 const KEYS={t:'tr',d:'de',e:'en',i:LANGS.includes('es')?'es':'en',l:'nl',b:'ar'};LANGS.forEach((l,i)=>KEYS[i+1]=l);
 document.addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||e.target.closest?.('input,select,textarea'))return;
  const k=e.key.toLowerCase(),dig=/^Digit[1-9]$/.test(e.code||'')?e.code.slice(5):null;
- // a character key: off with the setting "Single-key shortcuts", and ignored while a button, link or option has the focus
- if(k.length===1&&k!==' '&&(store.get('keys')==='0'||e.target.closest?.('button,summary,a,[role=radio],[role=switch],[role=tab]')))return;
+ // a character key: off with the setting "Single-key shortcuts"; it pauses only inside a text field (above) or an open menu or
+ // dialog (type-to-select there); on a button or link (e.g. Skip to Text after Tab) it works (ui-template.md 10.13)
+ if(k.length===1&&k!==' '&&(store.get('keys')==='0'||e.target.closest?.('[role=menu],[role=menuitem],[role=listbox],[role=dialog],dialog,details[open]')))return;
  if(k==='/'){e.preventDefault();findOpen();return;}if(k==='?'){e.preventDefault();showKeys();return;}
  if(ttsKey(e,k))return;
  // S always toggles side by side (even with an under-each-other layout chosen in the menu); on a narrow screen there is no side by side, so under each paragraph
@@ -1088,7 +1107,7 @@ document.addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||e.tar
   setLay(store.get('layLast')||'p');if(!v)setSide(store.get('sideLast')||defSide());sayLay();return;}
  if(k==='+'||k==='='){fontStep(1);return;}if(k==='-'){fontStep(-1);return;}
  if(k==='r'){if(selInfo())readSel();else fromHere();return;}if(k==='f'){toggleFlag();return;}if(k==='x'){ttsOther();return;}
- if(k==='c'){toggleNav();note(T(document.body.classList.contains('nonav')?'Contents: hidden':'Contents: shown'));return;}if(k==='h'){hdrHide(!document.body.classList.contains('hdr-hidden'),true);note(T(document.body.classList.contains('hdr-hidden')?'Toolbar: hidden':'Toolbar: shown'));return;}
+ if(k==='c'){if(!document.body.classList.contains('nonav')&&!navPeek){const h=document.querySelector('nav .phd h2');h.tabIndex=-1;h.focus();return;}peekNav();note(T(document.body.classList.contains('nonav')?'Contents: hidden':'Contents: shown'));return;}if(k==='h'){hdrHide(!document.body.classList.contains('hdr-hidden'),true);note(T(document.body.classList.contains('hdr-hidden')?'Toolbar: hidden':'Toolbar: shown'));return;}
  const v=KEYS[dig||k];if(!v||!LANGS.includes(v))return;e.preventDefault();langKey(v,e.shiftKey);});
 // The same rule for every key: without ⇧ the main language, with ⇧ the second language. The language already in its place:
 // while reading, back to the paragraph being read (refocus); the note says what is shown.
@@ -1233,13 +1252,16 @@ document.querySelectorAll('article:not(.empty)').forEach(a=>{const row=document.
  row.innerHTML='<span class="readst">'+T('✓ Already read')+'</span>';const b=document.createElement('button');b.type='button';b.className='readbtn';
  row.appendChild(b);a.appendChild(row);b.addEventListener('click',()=>markRead(a.id,!read.has(a.id)));markRead(a.id,read.has(a.id));});
 // Contents column: button and C key; with side by side on it closes by itself when the screen gets narrower than 1200 px
-let navAuto=null,navManual=null;
+let navAuto=null,navPeek=false,KEEPNAV=store.get('navKeep')!=='0';
+// Two states (ui-template.md 2): Keep open (Contents button or ⌃ ⌘ S; beside the text, remembered) and Peek (⌄ or C; over the text,
+// closes when a text is chosen, the text is clicked, the pointer leaves the panel or Esc). In a narrow window only Peek.
 // The reason for closing is kept separately: otherwise a panel opened by hand below 1200 stayed open below 860 and covered the text.
 // Each threshold crossing clears the manual choice; at a width where it is closed by default a panel opened by hand opens over the text.
 function navAutoState(){return innerWidth<=860?'narrow':(document.body.classList.contains('sbs')&&innerWidth<1200)?'sbs':'open';}
-function applyNav(){const a=navAutoState();if(a!==navAuto){navAuto=a;navManual=null;}
- const closed=(navManual||(navAuto==='open'?'open':'closed'))==='closed';const was=document.body.classList.contains('nonav');
- document.body.classList.toggle('nonav',closed);document.body.classList.toggle('navover',!closed&&navAuto!=='open');
+function applyNav(){const a=navAutoState();if(a!==navAuto){navAuto=a;navPeek=false;}
+ const kept=KEEPNAV&&a==='open'&&!navPeek,closed=!kept&&!navPeek;const was=document.body.classList.contains('nonav');
+ document.body.classList.toggle('nonav',closed);document.body.classList.toggle('navover',navPeek);
+ const pk=document.getElementById('navkeep');if(pk){pk.hidden=a!=='open';pk.setAttribute('aria-pressed',String(kept));}
  if(was&&!closed)requestAnimationFrame(()=>revealCur(true));
  document.getElementById('navbtn').setAttribute('aria-expanded',String(!closed));if(window.inertSync)inertSync();
  // J-21: a contents panel opened over the text takes the focus; closed, the focus goes back to Contents
@@ -1252,10 +1274,22 @@ function revealCur(force){const nav=document.querySelector('nav');if(!curLink||g
  if(force||r.top<nr.top+40||r.bottom>nr.bottom-40)nav.scrollTop+=r.top-nr.top-nr.height/3;}
 // An element without text is not in the contents: on such an element the line of the previous text is highlighted
 function prevLink(a){let n=a;while((n=n.previousElementSibling))if(n.tagName==='ARTICLE'&&navOf(n.id))return navOf(n.id);return null;}
-function toggleNav(){navManual=document.body.classList.contains('nonav')?'open':'closed';if(navManual==='open'){setTools(false);}keep(topAnchor(),()=>{applyNav();document.querySelectorAll('article.sbs').forEach(align);});}
+function navApply(){keep(topAnchor(),()=>{applyNav();document.querySelectorAll('article.sbs').forEach(align);});}
+// the Contents button: keeps the panel open beside the text or closes it (in a narrow window: Peek)
+function toggleNav(){const open=!document.body.classList.contains('nonav');if(navAutoState()!=='open'){navPeek=!open;}
+ else if(navPeek){navPeek=false;}else{KEEPNAV=!open;store.set('navKeep',KEEPNAV?'1':'0');}if(navPeek||(KEEPNAV&&navAutoState()==='open'))setTools(false);navApply();}
+function peekNav(on){if(!navPeek&&!document.body.classList.contains('nonav')){const h=document.querySelector('nav .phd h2');h.tabIndex=-1;h.focus();return;}   // kept open: to the panel
+ navPeek=on===undefined?!navPeek:on;if(navPeek)setTools(false);navApply();}
+function keepNav(){KEEPNAV=true;store.set('navKeep','1');navPeek=false;setTools(false);navApply();}
 // One window at a time: contents (when opened at the top), ⚙ settings and the player's ⚙ panel; opening one closes the others
-function navOverClose(){if(document.body.classList.contains('navover')){navManual='closed';applyNav();}}
-document.getElementById('navx').addEventListener('click',()=>{if(!document.body.classList.contains('nonav'))toggleNav();if(typeof sideView==='function'&&SV!=='toc')setTimeout(()=>sideView('toc'),0);});
+function navOverClose(){if(navPeek){navPeek=false;applyNav();}}
+document.getElementById('navpeek').addEventListener('click',()=>peekNav());
+document.getElementById('navkeep').addEventListener('click',()=>{if(KEEPNAV&&!navPeek&&navAutoState()==='open'){KEEPNAV=false;store.set('navKeep','0');navPeek=true;navApply();}else keepNav();});
+// Peek closes when the pointer leaves the panel (not when it was opened from the keyboard and the pointer never came in)
+{let t=0;const nav=document.querySelector('nav');nav.addEventListener('mouseleave',()=>{if(navPeek)t=setTimeout(()=>{if(navPeek&&!nav.matches(':hover'))navOverClose();},400);});
+ nav.addEventListener('mouseenter',()=>clearTimeout(t));}
+document.addEventListener('keydown',e=>{if(e.ctrlKey&&e.metaKey&&!e.altKey&&(e.key||'').toLowerCase()==='s'){e.preventDefault();toggleNav();}});
+document.getElementById('navx').addEventListener('click',()=>{if(navPeek)navOverClose();else if(!document.body.classList.contains('nonav')){KEEPNAV=false;store.set('navKeep','0');navApply();}if(typeof sideView==='function'&&SV!=='toc')setTimeout(()=>sideView('toc'),0);});
 document.getElementById('scrim').addEventListener('click',()=>{navOverClose();setTools(false);});
 document.getElementById('navbtn').addEventListener('click',toggleNav);
 // ☰ menu: stays open after a choice inside it (so the result is seen); closes with a click outside or Esc
@@ -1279,7 +1313,7 @@ document.addEventListener('click',e=>{if(document.body.classList.contains('tools
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!byId('findbar').hidden&&(e.target.closest?.('#findbar')||document.activeElement===document.body)){e.preventDefault();findClose();return;}
  if(!byId('moremenu').hidden){e.preventDefault();moreOpen(false);byId('morebtn').focus();return;}if(!byId('pdf').hidden){e.preventDefault();pdfDlg(false);byId('morebtn').focus();return;}
  if(document.body.classList.contains('tools-open')){e.preventDefault();const t=TOPEN||menuBtn;setTools(false);t.focus();return;}if(document.body.classList.contains('navover')){navOverClose();return;}userStop();});
-document.querySelector('nav').addEventListener('click',e=>{if(e.target.closest('a')&&document.body.classList.contains('navover')){navManual='closed';applyNav();}});
+document.querySelector('nav').addEventListener('click',e=>{if(e.target.closest('a')&&navPeek)setTimeout(navOverClose,150);});   // a short moment: the choice is seen
 // The top bar hides while reading: hidden when scrolling down, visible when scrolling up or when the mouse reaches the top edge; 📌 pins it, H key
 let pinned=store.get('pin')==='1';
 // Jumping from the contents or with N/P does not hide the bar: the text comes right under the bar, no space stays above it
@@ -2212,9 +2246,24 @@ function openLookup(x,y,target,hov){if(!LOOKUP||REVIEW||EDITING)return false;if(
  const clean=t=>(t||'').replace(/\\[[a-z]{2,3}(?::[A-Za-z0-9]+)?\\]\\s*/g,'').trim(),m=clean(mean?(mean.t?mean.t+' · '+mean.m:mean.m):gl?gl.textContent.replace(/^[(]|[)]$/g,''):'');
  WPICK={w:w.w,lang:(w.lang||'').slice(0,2),s:cleanText(unit).trim(),t:clean(pairOf(unit))};if(mean){WPICK.l=mean.l||mean.w;}if(m)WPICK.m=m;WUNIT=unit;
  byId('wpopW').textContent=WPICK.w;byId('wpopM').textContent=m?' — '+m:'';byId('wpopT').textContent=WPICK.t;byId('wpopT').hidden=!WPICK.t;
- const pop=byId('wpop');pop.hidden=false;if(!COARSE){const pw=pop.offsetWidth,ph=pop.offsetHeight;
-  pop.style.left=Math.max(8,Math.min(innerWidth-pw-8,x-pw/2))+'px';pop.style.top=(y+ph+24<innerHeight?y+18:Math.max(8,y-ph-18))+'px';}
+ const ex=byId('wpopX');ex.textContent='';if(mean&&mean.x){const a=document.createElement('i');a.textContent=clean(mean.x);a.lang=LANGS[0];ex.append(a);
+  if(mean.xt){const b=document.createElement('span');b.className='wxt';b.textContent=clean(mean.xt);ex.append(b);}}ex.hidden=!(mean&&mean.x);
+ if(mean&&mean.x)WPICK.x=clean(mean.x);
+ const pop=byId('wpop');pop.hidden=false;if(!COARSE)placePop(pop,x,y,unit,w);
  byId('wadd').disabled=CARDS.some(c=>c.w.toLowerCase()===WPICK.w.toLowerCase()&&c.lang===WPICK.lang);WHOV=!!hov;if(!hov)pop.focus({preventScroll:true});return true;}
+// Box position (⚙ Settings > General; the app's choice is the default, buildinfo words.pos): Auto puts the box right under the
+// sentence being read (above it when there is no room), 8 px away, so the sentence stays readable; a sentence taller than a third
+// of the window, Below the Word and Above the Word use the word's line. No room on the chosen side: the other side.
+function wPos(){const ok=v=>v==='auto'||v==='below'||v==='above',u=store.get('wordPos'),v=WORDS&&WORDS.pos;return ok(u)?u:ok(v)?v:'auto';}
+function placePop(pop,x,y,unit,wd){const pw=pop.offsetWidth,ph=pop.offsetHeight,G=8,mode=wPos();let L=null;
+ try{const t=wd.node.textContent,i=t.indexOf(wd.w);if(i>=0){const r=document.createRange();r.setStart(wd.node,i);r.setEnd(wd.node,i+wd.w.length);
+  const rs=[...r.getClientRects()];L=rs.find(b=>y>=b.top-2&&y<=b.bottom+2)||rs[0]||null;}}catch(e){}
+ if(!L){const lh=parseFloat(getComputedStyle(unit).lineHeight)||24;L={top:y-lh/2,bottom:y+lh/2};}
+ const U=unit.getBoundingClientRect(),whole=mode==='auto'&&U.height<=innerHeight/3,below=(whole?U.bottom:L.bottom)+G,above=(whole?U.top:L.top)-G-ph;
+ let top=mode==='above'?(above>=8?above:below):(below+ph<=innerHeight-8?below:above);top=Math.max(8,Math.min(innerHeight-ph-8,top));
+ const left=Math.max(8,Math.min(innerWidth-pw-8,x-pw/2));pop.style.left=left+'px';pop.style.top=top+'px';
+ // the notch points at the word: on the top edge when the box is below the word, on the bottom edge when above
+ const wx=L.left!==undefined?(L.left+L.right)/2:x;pop.dataset.side=top>=L.bottom?'below':'above';pop.style.setProperty('--ax',Math.max(14,Math.min(pw-14,wx-left))+'px');}
 // closes with Esc, a click or tap outside it, or × (Space stays play / pause); the focus goes back to the word's sentence
 let WUNIT=null,WHOV=false;function closeWord(){const pop=byId('wpop');if(pop.hidden)return;pop.hidden=true;if(WHOV){WHOV=false;return;}if(WUNIT&&WUNIT.isConnected){if(!WUNIT.hasAttribute('tabindex'))WUNIT.tabIndex=-1;WUNIT.focus({preventScroll:true});}}
 document.addEventListener('pointerdown',e=>{if(!byId('wpop').hidden&&!e.target.closest('#wpop'))closeWord();},true);
@@ -2244,7 +2293,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.wlist button');
 document.querySelectorAll('.wlist li').forEach(li=>{const c=li.querySelector('.wl2:not(.wle)'),p=srcEl(li.dataset.k),w=li.dataset.w;if(!c||!p)return;
  const s=cleanText(p).split(/(?<=[.!?…])\s+/).find(x=>x.includes(w));if(!s)return;const i=s.indexOf(w),m=document.createElement('mark');m.textContent=w;
  c.lang=LANGS[0];c.append(s.slice(0,i).trim()?s.slice(0,i):'',m,s.slice(i+w.length));});
-document.querySelectorAll('.wlist .wle').forEach(x=>x.lang=LANGS[0]);
+document.querySelectorAll('.wlist .wle,.wlist .wl3 i').forEach(x=>x.lang=LANGS[0]);
 addEventListener('beforeprint',()=>document.querySelectorAll('details.wlist').forEach(d=>{d.dataset.was=d.open?'1':'';d.open=true;}));
 addEventListener('afterprint',()=>document.querySelectorAll('details.wlist').forEach(d=>{if(d.dataset.was==='')d.open=false;}));
 document.addEventListener('click',e=>{const a=e.target.closest('nav a[href$="-words"]');if(a){const d=document.getElementById(a.getAttribute('href').slice(1));if(d)d.open=true;}},true);
@@ -2265,7 +2314,10 @@ document.addEventListener('click',e=>{const a=e.target.closest('nav a[href$="-wo
  document.addEventListener('keydown',e=>{if(e.key==='Alt'&&wShow()==='alt'&&hw){alt=true;clearTimeout(hT);hT=setTimeout(open,60);}});
  document.addEventListener('keyup',e=>{if(e.key==='Alt')alt=false;});
  window.wordHoverNote=()=>wShow()==='alt'?T('Words in slightly bolder type have a meaning: hold {k} and point at one.',{k:MAC?'⌥':'Alt'}):T('Words in slightly bolder type have a meaning: rest the pointer on one.');}
+{const n=byId('notices');n.value=['standard','longer','closed'].includes(store.get('notices'))?store.get('notices'):'standard';
+ n.addEventListener('change',()=>store.set('notices',n.value));RESET.push(()=>{n.value=['standard','longer','closed'].includes(store.get('notices'))?store.get('notices'):'standard';});}
 // Show meaning in ⚙ Settings > General (only on a page with word meanings); Reset All Settings goes back to the file's choice
+if(WORDS&&WORDS.items){const r2=byId('wposrow'),s2=byId('wpos');r2.hidden=false;s2.value=wPos();s2.addEventListener('change',()=>store.set('wordPos',s2.value));RESET.push(()=>{s2.value=wPos();});}
 if(WORDS&&WORDS.items){const r=byId('wshowrow'),sel=byId('wshow');r.hidden=false;sel.value=wShow();
  sel.addEventListener('change',()=>{store.set('wordShow',sel.value);});RESET.push(()=>{sel.value=wShow();});}
 // All Words / All Terms (word_list's buttons at the end of the file): every ranked candidate of a kind, the marked ones first in
@@ -2288,7 +2340,7 @@ function wallDraw(kind){const ol=byId('wall-'+kind+'-l');if(!ol)return;const L=w
  L.forEach((x,i)=>{const li=document.createElement('li');li.dataset.id=x.id;li.tabIndex=0;li.draggable=true;li.className=i<n?'won':'';
   const g=document.createElement('span');g.className='wgrip';g.setAttribute('aria-hidden','true');g.textContent='≡';
   const t=document.createElement('span');t.className='wlt';t.setAttribute('translate','no');const b=document.createElement('b');b.textContent=x.e.l||x.e.w;
-  t.append(b,' — '+(x.e.t||x.e.m));const del=document.createElement('button');del.type='button';del.className='wdel';del.textContent='×';
+  t.append(b,' — '+(x.e.t||x.e.m));if(x.e.x){const xx=document.createElement('span');xx.className='wlx';xx.textContent=x.e.x;t.append(xx);}const del=document.createElement('button');del.type='button';del.className='wdel';del.textContent='×';
   del.title=T('Remove from the list');del.setAttribute('aria-label',T('Remove from the list'));li.append(g,t,del);ol.appendChild(li);});}
 function wallSet(kind,ids){WED.order=WED.order||{};WED.order[kind]=ids;wedSave();wallDraw(kind);}
 function wallIds(kind){return [...byId('wall-'+kind+'-l').children].map(l=>l.dataset.id);}
@@ -2951,7 +3003,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
             + palettes_json()
             + ar_font + '<script id="ui18n" type="application/json">' + ui_json(langs) + '</script></head>\n')
     bar = ('<body>' + SPRITE + '<div id="prog" role="progressbar" aria-label="Position in the file" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div><header>'
-           '<button id="navbtn" type="button" aria-label="Contents" aria-controls="navpanel" aria-expanded="false" title="Shows or hides the list of texts (C)"><svg width="20" height="16" viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1" y="1" width="18" height="14" rx="2"/><line x1="7" y1="1" x2="7" y2="15"/></svg></button>\n'
+           '<button id="navbtn" type="button" aria-label="Contents" aria-controls="navpanel" aria-expanded="false" title="Keeps the contents beside the text, or hides them (⌃ ⌘ S)"><svg width="20" height="16" viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1" y="1" width="18" height="14" rx="2"/><line x1="7" y1="1" x2="7" y2="15"/></svg></button><button id="navpeek" type="button" aria-label="Peek at Contents" aria-controls="navpanel" title="Shows the contents over the text (C); they close when you choose a text, click the text or move the pointer away"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button>\n'
            '<div class="ttl"><strong>' + html.escape(heading) + '</strong><span id="hpos" class="muted" aria-live="off"></span></div>\n'
            '<button id="findbtn" type="button" aria-label="Find" aria-controls="findbar" aria-expanded="false" title="Finds a word in every language of the file (/)">' + ic("search") + '</button>'
            '<button id="menubtn" type="button" aria-label="Settings" aria-expanded="false" aria-controls="tools" title="Opens general, appearance, audio and language settings">' + ic("gear") + '</button>'
@@ -3008,6 +3060,8 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
     p_gen = ('<div class="tpan" id="tp-gen" role="tabpanel" aria-labelledby="tab-gen" hidden><p class="scope">Every reading file in this browser.</p>'
              '<div class="kbox" role="group" aria-labelledby="keysL"><label class="sel swrow" title="Letters and number keys as shortcuts (S, A, N, P, R, F, C, H, language keys). Off: only keys with Ctrl, ⌘ or arrows work; a screen reader or speech input then never triggers them."><span id="keysL">Single-key shortcuts</span> <input id="keys" type="checkbox" role="switch" aria-describedby="keyshint"></label><p class="hint" id="keyshint">Turn off so that speech input and screen readers do not trigger them by accident</p></div>'
              '<label class="sel" id="wshowrow" hidden><span>Show meaning</span> <select id="wshow" title="How the meaning of a word in bolder type opens: when the pointer rests on it, when it rests on it with ⌥ (Alt) held, or with a double-click. On a touch screen: a double tap. Kept in this browser; the file brings the app\'s choice as the default."><option value="hover">Hover</option><option value="alt">Hover with ⌥</option><option value="dblclick">Double-click</option></select></label>'
+             '<label class="sel"><span>Notices</span> <select id="notices" title="How long the short notices at the bottom stay: Standard (4 seconds and a little more for each word, at most 10), Longer (twice as long) or Until Closed (until you click ✕)"><option value="standard">Standard</option><option value="longer">Longer</option><option value="closed">Until Closed</option></select></label>'
+             '<label class="sel" id="wposrow" hidden><span>Box position</span> <select id="wpos" title="Where the box with a word\'s meaning opens. Auto: under the sentence (above it when there is no room), so the sentence stays readable. Kept in this browser; the file brings the app\'s choice as the default."><option value="auto">Auto</option><option value="below">Below the Word</option><option value="above">Above the Word</option></select></label>'
              '<button id="resetall" type="button" title="Every setting of the reading files in this browser back to its default, also the palette chosen. Your palettes, read marks, flags and the reading position stay">Reset All Settings…</button></div>\n')
     tools = ('<div id="tools" role="dialog" aria-labelledby="toolsT"><div class="phd"><h2 id="toolsT">Settings</h2><button id="toolsx" class="xbtn" type="button" title="Closes the settings (Esc)">' + ic("close") + ' <span>Close</span></button>' + tabs + '</div>'
              + p_gen + p_look + p_audio + p_lang + '</div>' + more + '</header>\n')
@@ -3024,7 +3078,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
               '<span id="pCount" class="pcount" aria-live="off"></span></span>'
               '<span class="rtg"><span class="rate"><span>Speed</span><button id="pRateM" class="sb" type="button" aria-label="Slower" title="Lowers the speed by 0.1 (key <)">−</button><input id="pRate" type="range" min="0.1" max="4" step="0.05" aria-label="Speed" title="Speech speed for this language, 0.1–4 (type a larger value in the box; keys < / >)"><button id="pRateP" class="sb" type="button" aria-label="Faster" title="Raises the speed by 0.1 (key >)">+</button><span class="val"><input id="pRateN" type="number" inputmode="decimal" min="0.01" step="any" aria-label="Speed value" title="Speech speed for this language; any value above 0 (browsers read at most about ×10)"><span class="unit">×</span></span></span>'
               '<button id="pSet" class="tb" type="button" aria-expanded="false" aria-controls="tools" aria-label="Audio Settings" title="Opens voice, continuous reading, pause, repeat and sleep timer settings">' + ic("gear") + '</button></span></div></div>')
-    body = ('<a id="skip" class="skip" href="#main">Skip to Text</a><div id="scrim" aria-hidden="true"></div><div class="wrap"><nav id="navpanel" aria-labelledby="navT"><div class="phd"><h2 id="navT">Contents</h2><span class="phb"><button id="navback" type="button" hidden title="Back to the contents">‹ <span>Contents</span></button><button id="foldall" type="button" hidden title="Collapses or expands every section">Collapse All</button><button id="navx" class="xbtn" type="button" title="Closes the contents panel (key C)">' + ic("close") + ' <span>Close</span></button></span></div><ol id="toc">' + toc + '</ol>'
+    body = ('<a id="skip" class="skip" href="#main">Skip to Text</a><div id="scrim" aria-hidden="true"></div><div class="wrap"><nav id="navpanel" aria-labelledby="navT"><div class="phd"><h2 id="navT">Contents</h2><button id="foldall" type="button" hidden title="Collapses or expands every section">Collapse All</button><span class="phb"><button id="navback" type="button" hidden title="Back to the contents">‹ <span>Contents</span></button><button id="navkeep" type="button" aria-pressed="false" aria-label="Keep Sidebar Open" title="Keep Sidebar Open: the contents stay beside the text (⌃ ⌘ S)">' + ic("pin") + '</button><button id="navx" class="xbtn" type="button" title="Closes the contents panel (key C)">' + ic("close") + ' <span>Close</span></button></span></div><ol id="toc">' + toc + '</ol>'
             '<section id="sv-flags" class="sv" hidden><p class="muted">Paragraphs flagged as badly translated in this file. Copy them and paste them to the AI to fix; a flag clears itself when the text changes.</p>'
             '<div class="lv"><button id="review" class="sw" type="button" role="switch" aria-checked="false" title="On: a click or tap on a sentence flags it instead of reading it aloud; ⚑ in the player flags the sentence being read">Check Translations</button>'
             '<button id="flagtext" type="button" title="Flags every paragraph of the text on screen">Flag This Text</button><button id="flagall" type="button" title="Flags every paragraph of the document">Flag All</button></div>'
@@ -3043,7 +3097,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
             '<ol id="cardlist"></ol><div class="lv"><button id="cardapp" type="button" title="Opens Bilingual Reader on this Mac: an AI engine writes a card for each word into your word list">Add to Word Cards in Bilingual Reader</button>'
             '<button id="cardcopy" type="button" title="Copies the words with their sentences, to paste into an AI chat that writes the cards">Copy for an AI</button><button id="cardclear" type="button">Clear List</button></div></section>'
             '<section id="sv-keys" class="sv" hidden><div id="keylist"></div></section><section id="sv-how" class="sv" hidden><div id="howlist"></div></section></nav><main id="main" tabindex="-1">' + main + '\n'
-            + footer + '\n</main></div><div id="note" role="status" aria-live="polite"></div>'
+            + footer + '\n</main></div><div id="note" role="status" aria-live="polite"><span id="notet"></span><button id="notex" type="button" aria-label="Close" title="Close"><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M1 1l8 8M9 1l-8 8"/></svg></button></div>'
             '<dialog id="edbox" aria-labelledby="edT"><h2 id="edT">Edit Sentence</h2><textarea id="edtext" rows="4" aria-labelledby="edT"></textarea>'
             '<ol id="edlist"></ol><p class="muted edone">Split at Cursor makes two sentences where the cursor is (a period is added when the first part has no end mark).</p>'
             '<div class="lv edmany"><button id="eddelall" type="button">Delete Selected</button><button id="edmergeall" type="button" title="Joins the selected sentences of one paragraph that follow each other">Merge Selected</button><button id="edcancel2" type="button">Cancel</button></div>'
@@ -3052,6 +3106,6 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
             '<button id="edcancel" type="button">Cancel</button></div></dialog>'
             '<div id="wtip" role="status" hidden><span></span> <button id="wtipx" type="button">OK</button></div>'
             '<div id="wpop" role="dialog" aria-labelledby="wpopW" tabindex="-1" hidden><button id="wclose" class="wx" type="button" aria-label="Close">×</button>'
-            '<p class="wph"><b id="wpopW"></b><span id="wpopM"></span></p><p id="wpopT"></p><div class="lv"><button id="wadd" type="button">Add to Word Cards</button></div></div>'
+            '<p class="wph"><b id="wpopW"></b><span id="wpopM"></span></p><p id="wpopX" hidden></p><p id="wpopT"></p><div class="lv"><button id="wadd" type="button">Add to Word Cards</button></div></div>'
             '<div id="edsel" hidden role="status"><span id="edseln"></span><button id="edselgo" type="button">Edit Selected…</button><button id="edselx" type="button">Clear Selection</button></div>')
     return head + bar + tools + body + player + audio + art + '<script>' + JS + '</script></body></html>'

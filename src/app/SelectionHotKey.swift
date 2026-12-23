@@ -1,4 +1,4 @@
-// SelectionHotKey.swift - ⌃⌥⇧T in every app (Settings > General and the first-launch sheet; off by default).
+// SelectionHotKey.swift - ⌃⌥⇧T in every app (Settings > Shortcuts and the first-launch sheet; off by default).
 // The Services shortcut reaches only apps that support macOS Services; Chrome lists the service in its Services menu,
 // but the key never reaches the app there (measured with the GUI test driver), and Warp or VS Code offer no Services at
 // all. While this option is on:
@@ -275,7 +275,7 @@ final class SelectionHotKey: ObservableObject {
 }
 
 
-/// The option in Settings > General and in the first-launch sheet
+/// The option in Settings > Shortcuts and in the first-launch sheet
 struct GlobalHotkeyRow: View {
   @ObservedObject var s = Store.shared
   @ObservedObject var h = SelectionHotKey.shared

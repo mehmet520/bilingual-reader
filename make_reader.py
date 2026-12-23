@@ -1081,7 +1081,8 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
                                              "technical": translation.get("words_technical", wprev.get("technical", False))}
                 for k, v in (("level", translation.get("words_level") or wprev.get("level")),      # the word level and the range
                              ("range", translation.get("words_range") or wprev.get("range")),      # the lists were chosen with;
-                             ("show", tl_.get("word_show") or wprev.get("show"))):                 # how the page shows a meaning
+                             ("show", tl_.get("word_show") or wprev.get("show")),                  # how the page shows a meaning
+                             ("pos", tl_.get("word_pos") or wprev.get("pos"))):                    # and where its box opens
                     if v:
                         translation["words_info"][k] = v
         # build_reader.py writes only the HTML with --out-dir; the sources (meta.json, <lang>.md) are copied beside it here.
@@ -1583,6 +1584,8 @@ def main(argv):
             i += 2; continue
         elif a in ("--structure", "--no-structure"):        # Show the original's structure in the translation and the meanings
             cv["structure"] = a == "--structure"
+        elif a == "--word-pos" and value in ("auto", "below", "above"):   # Box position: where the word's box opens on the page
+            cv["word_pos"] = value; i += 2; continue
         elif a == "--word-show" and value in ("hover", "alt", "dblclick"):   # Show Meaning: how the page opens a word's meaning
             cv["word_show"] = value; i += 2; continue
         elif a == "--word-level" and value is not None:     # the word meanings' CEFR level: words at it or above (default B1)

@@ -471,6 +471,8 @@ if [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ]; then
   sj=$(node "$K/tests/sentence_groups_test.mjs" "$(find "$sgd" -maxdepth 1 -name '*.html' | head -1)" 2>&1 | tail -1)
   grep -q '"ok":true' <<<"$sj" && pass "colours by sentence: every text of the page has its sentence groups, light and dark ($sj)" || fail "colours by sentence: $sj"
   # Word Cards (Look Up Words, the small window, the list, word_cards.py) and the level line in How This Page Works
+  cp=$(OKUMA_PYTHON="$PY" node "$K/tests/contents_panel_test.mjs" "$K" 2>&1 | tail -1)
+  grep -q '"ok":true' <<<"$cp" && pass "page contents panel: Keep open and Peek, 📌 Keep Sidebar Open, ⌃ ⌘ S, C, a narrow window only Peek" || fail "contents panel: $cp"
   wl=$(OKUMA_PYTHON="$PY" node "$K/tests/word_lookup_test.mjs" "$K" 2>&1 | tail -1)
   grep -q '"ok":true' <<<"$wl" && pass "page Look Up Words: the word, its sentence and the translated sentence; the list; cards written by the app's worker; the level only in How This Page Works" || fail "word lookup: $wl"
   # Check Translations, the second engine's check (no mark on the text) and Edit Text, through make_reader --edits

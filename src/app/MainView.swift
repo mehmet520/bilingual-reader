@@ -600,8 +600,10 @@ struct StructureToggle: View {
 /// ⓘ next to the engine chips: what the numbers mean and how to change the order
 struct EngineHelp: View {
   var body: some View {
-    Text(L("1 translates; the next ones take over what it can't. Click to switch on or off, drag to change the order."))
-      .font(.callout).fixedSize(horizontal: false, vertical: true).frame(width: 300, alignment: .leading).padding(12)
+    InfoBox(title: L("Engine Order"), topics: [
+      InfoTopicLine(name: L("Numbers"), text: L("1 translates; a sentence it can't translate goes to 2, then 3.")),
+      InfoTopicLine(name: L("On and off"), text: L("Click an engine to switch it on or off; one always stays on.")),
+      InfoTopicLine(name: L("Order"), text: L("Drag an engine by ≡, or Control-click it: [[Translate First]], [[Move Left]], [[Move Right]]."))])
   }
 }
 
@@ -914,16 +916,52 @@ struct InfoView: View {
   }
 }
 
-/// [[Name]] in a help text: the name of a button, option or menu in a small tinted box (light fill, the text colour)
+/// The ⓘ information box (ui-template.md 10.8): a title with ✕, then one topic per setting in the settings' order, the name in
+/// the UI-name box in bold, one or two short lines after it ([[Name]] boxes the option names), 12 pt apart, thin lines between topics
+/// from four topics on, 13 pt text, 400 pt wide, at most 60 % of the screen high (the rest scrolls). Closes with ✕, Esc or a click
+/// outside (a popover); the focus goes back to the ⓘ button.
+struct InfoTopicLine { let name: String; let text: String }
+struct InfoBox: View {
+  let title: String
+  let topics: [InfoTopicLine]
+  @Environment(\.dismiss) private var dismiss
+  var body: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      HStack {
+        Text(title).font(.system(size: 13, weight: .semibold)).accessibilityAddTraits(.isHeader)
+        Spacer()
+        Button { dismiss() } label: { Image(systemName: "xmark") }.buttonStyle(.borderless).foregroundStyle(Color.subtle)
+          .accessibilityLabel(L("Close")).help(L("Close"))
+      }
+      ScrollView {
+        VStack(alignment: .leading, spacing: 12) {
+          ForEach(Array(topics.enumerated()), id: \.offset) { i, t in
+            if i > 0 && topics.count >= 4 { Divider() }
+            UIName.text("[[!" + t.name + "]] — " + t.text).font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
+          }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      .frame(maxHeight: (NSScreen.main?.visibleFrame.height ?? 800) * 0.6)
+      .fixedSize(horizontal: false, vertical: true)
+    }
+    .padding(14).frame(width: 400)
+  }
+}
+
+/// [[Name]] in a help text: the name of a button, option or menu in a small tinted box (light fill, the text colour); [[!Name]]
+/// in bold (an ⓘ box's topic)
 enum UIName {
   static func text(_ s: String) -> Text {
     var out = AttributedString(), rest = Substring(s)
     while let a = rest.range(of: "[["), let b = rest.range(of: "]]", range: a.upperBound..<rest.endIndex) {
       out += AttributedString(String(rest[..<a.lowerBound]))
       // no-break spaces: a name is never split over two lines
-      let name = rest[a.upperBound..<b.lowerBound].replacingOccurrences(of: " ", with: "\u{00A0}")
+      var name = rest[a.upperBound..<b.lowerBound].replacingOccurrences(of: " ", with: "\u{00A0}")
+      let bold = name.hasPrefix("!"); if bold { name.removeFirst() }
       var box = AttributedString("\u{202F}" + name + "\u{202F}")   // narrow no-break spaces: the padding stays with the name
       box.backgroundColor = Color.uiName; box.foregroundColor = Color.primary
+      if bold { box.font = .system(size: 13, weight: .bold) }
       out += box; rest = rest[b.upperBound...]
     }
     out += AttributedString(String(rest))

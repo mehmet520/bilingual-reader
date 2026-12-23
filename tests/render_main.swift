@@ -60,6 +60,10 @@ for dark in [false, true] { shot(SettingsView(), "4-settings", dark: dark, size:
 UserDefaults.standard.set("translation", forKey: "settingsTab")
 Store.shared.apiPreset = "groq"; es.api = ("ok", "OK")
 for dark in [false, true] { shot(SettingsView(), "5-settings-translation", dark: dark, size: NSSize(width: 680, height: 1200)) }
+// the ⓘ information boxes (ui-template.md 10.8), each as its popover shows it
+for dark in [false, true] { shot(EngineHelp(), "41-info-engine-order", dark: dark, size: NSSize(width: 400, height: 220)) }
+for dark in [false, true] { shot(APIProviderInfo.content, "42-info-api-providers", dark: dark, size: NSSize(width: 400, height: 180)) }
+for dark in [false, true] { shot(WordsInfo.content, "43-info-word-meanings", dark: dark, size: NSSize(width: 400, height: 640)) }
 UserDefaults.standard.set("words", forKey: "settingsTab")
 Store.shared.wordMeanings = true
 for dark in [false, true] { shot(SettingsView(), "5e-settings-words", dark: dark, size: NSSize(width: 680, height: 600)) }

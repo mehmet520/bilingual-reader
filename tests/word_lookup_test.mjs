@@ -107,6 +107,15 @@ const wm2 = await js(`(()=>{const b=document.querySelector('main .v[data-v="de"]
 await move(wm2[0], wm2[1]); await sleep(700); out.swap = [await js(`byId('wpopW').textContent`)]   // the window opens under it
 await move(wmPos[0], wmPos[1]); await sleep(80); out.swap.push(await js(`[byId('wpop').hidden,byId('wpopW').textContent]`))
 await move(5, 700); await sleep(450)
+// single-key shortcuts (ui-template.md 10.13): they work with the focus on a link or button, pause inside a dialog
+out.keysBtn = await js(`(()=>{sideView('toc');const k=b=>b.dispatchEvent(new KeyboardEvent('keydown',{key:'?',bubbles:true}));const s=byId('skip');s.focus();k(s);const a=SV;sideView('toc');
+  const x=byId('toolsx');x.focus();k(x);const b=SV;sideView('toc');if(!document.body.classList.contains('nonav'))toggleNav();document.activeElement?.blur();return [a,b]})()`); await sleep(400)
+// Box position (ui-template.md 10.8): Auto opens the box under the whole sentence, 8 px away; Above the Word over the word's
+// line; the reader's choice in ⚙ Settings > General; the box shows the engine's example sentence and its translation
+out.pos = await js(`(()=>{closeWord();const w=document.querySelector('main .v[data-v="de"] p[data-p="0"] .wm'),u=w.closest('.s[data-s]')||w.closest('[data-p]'),b=w.getBoundingClientRect();
+  openLookup(b.left+b.width/2,b.top+b.height/2,w,true);const P=byId('wpop').getBoundingClientRect(),U=u.getBoundingClientRect(),r=[Math.round(P.top-U.bottom),byId('wpopX').textContent];closeWord();
+  const sel=byId('wpos');sel.value='above';sel.dispatchEvent(new Event('change'));openLookup(b.left+b.width/2,b.top+b.height/2,w,true);const Q=byId('wpop').getBoundingClientRect();
+  r.push(Math.round(b.top-Q.bottom),store.get('wordPos'),!byId('wposrow').hidden,byId('wpop').dataset.side,getComputedStyle(byId('wpop'),'::before').display);closeWord();store.set('wordPos','');return r})()`)
 // Show meaning in ⚙ Settings > General: the reader's choice, kept in this browser, before the file's
 out.wshow = await js(`(()=>{const r=[!byId('wshowrow').hidden,byId('wshow').value];const s=byId('wshow');s.value='alt';s.dispatchEvent(new Event('change'));r.push(store.get('wordShow'),wShow());store.set('wordShow','');r.push(wShow());return r})()`)
 await js(`closeWord();WORDS.show='dblclick';1`); await move(5, 700)
@@ -127,11 +136,13 @@ out.wallDrag = await js(`(()=>{const l=byId('wall-word-l'),a=l.children[0],b=l.c
   b.dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:dt}));a.dispatchEvent(new DragEvent('dragover',{bubbles:true,cancelable:true,dataTransfer:dt,clientX:r.left+5,clientY:r.top+2}));
   b.dispatchEvent(new DragEvent('dragend',{bubbles:true,dataTransfer:dt}));return [...l.children].map(x=>x.dataset.id)})()`)
 await js(`WED.order={};WED.removed=[];wedSave();1`)
+await js(`openTools('gen');1`); await sleep(300); await shot('settings-general'); await js(`setTools(false);1`)
 
 // "Words and Terms" at the end of the text: open, rows as the word window writes them, listed under its text in the contents;
 // ↩ marks the sentence, + adds the word to Word Cards with its meaning; the heading follows the display language; printing opens it
 await js(`sideView('toc');1`); await sleep(200)
 out.wlist = await js(`(()=>{const d=document.querySelector('details.wlist');return [d.open,[...d.querySelectorAll('li .wl1')].map(x=>x.textContent),[...d.querySelectorAll('li .wl2')].map(x=>x.textContent+'|'+(x.querySelector('mark')?.textContent||'')),!!document.querySelector('nav li.wl a[href="#'+d.id+'"]'),d.closest('article')?.id]})()`)
+out.wlex = await js(`document.querySelector('.wlist .wl3')?.textContent`)
 out.wgo = await js(`(()=>{document.querySelectorAll('.wlist .wgo')[1].click();const p=srcEl('a0-0:1');return !!(p.classList.contains('flash')||p.querySelector('.flash'))})()`)
 await js(`if(!document.body.classList.contains('nonav'))toggleNav();document.querySelector('details.wlist').scrollIntoView({block:'center'});1`); await sleep(400); await shot('words-and-terms')
 out.wplus = await js(`(()=>{document.querySelectorAll('.wlist .wplus')[0].click();const c=CARDS.find(x=>x.w==='schwierige');return c?[c.m,c.s]:null})()`)
@@ -142,9 +153,11 @@ await js(`document.querySelector('details.wlist').open=true;document.querySelect
 out.wphone = await js(`(()=>{const l=document.querySelector('.wlist li'),t=l.querySelector('.wlt').getBoundingClientRect(),b=l.querySelector('.wlb').getBoundingClientRect();return b.top>=t.bottom-1})()`)
 await cdp('Emulation.clearDeviceMetricsOverride')
 const checks = {
+  keysBtn: JSON.stringify(out.keysBtn) === '["keys","toc"]',
+  pos: Array.isArray(out.pos) && out.pos[0] >= 7 && out.pos[0] <= 9 && out.pos[1].startsWith('Beispiel mit schwierige hier.') && out.pos[2] >= 6 && out.pos[2] <= 10 && out.pos[3] === 'above' && out.pos[4] === true && out.pos[5] === 'above' && out.pos[6] === 'block',
   swap: JSON.stringify(out.swap) === JSON.stringify(['gemeinsam', [false, 'schwierige']]),
   wshow: JSON.stringify(out.wshow) === JSON.stringify([true, 'dblclick', 'alt', 'alt', 'hover']),
-  wall: JSON.stringify(out.wall) === JSON.stringify([true, 'true', ['schwierige — schwierige', 'gemeinsam — gemeinsam'], ['won', 'won'], true, '(2)']),
+  wall: JSON.stringify(out.wall) === JSON.stringify([true, 'true', ['schwierige — schwierigeBeispiel mit schwierige hier.', 'gemeinsam — gemeinsamBeispiel mit gemeinsam hier.'], ['won', 'won'], true, '(2)']),
   wallKey: JSON.stringify(out.wallKey) === JSON.stringify([['a0-0:1|gemeinsam', 'a0-0:0|schwierige'], 'a0-0:0|schwierige', JSON.stringify({ order: { word: ['a0-0:1|gemeinsam', 'a0-0:0|schwierige'] }, removed: [] })]),
   wallDel: JSON.stringify(out.wallDel) === JSON.stringify([1, ['a0-0:1|gemeinsam'], true]),
   wallUndo: JSON.stringify(out.wallUndo) === JSON.stringify([['a0-0:1|gemeinsam', 'a0-0:0|schwierige'], 0]),
@@ -152,6 +165,7 @@ const checks = {
   hover: JSON.stringify(out.hover) === JSON.stringify([true, [false, 'schwierige', true], false, true, [false, true]]),
   alt: JSON.stringify(out.alt) === '[true,false]',
   wlist: JSON.stringify(out.wlist) === JSON.stringify([true, ['schwierige — schwierige', 'gemeinsam — gemeinsam'], ['Heute lernen wir eine schwierige Sprache.|schwierige', 'Wir spielen gemeinsam im Garten.|gemeinsam'], true, 'a0-0']),
+  wlex: out.wlex === 'Beispiel mit schwierige hier.örnek: schwierige',
   wgo: out.wgo === true, wplus: JSON.stringify(out.wplus) === JSON.stringify(['schwierige', 'Heute lernen wir eine schwierige Sprache.']),
   wlang: JSON.stringify(out.wlang) === JSON.stringify(['Wörter und Begriffe (2)', 'schwierige — schwierige', 'Wörter und Begriffe']),
   wprint: JSON.stringify(out.wprint) === '[true,false]', wphone: out.wphone === true,

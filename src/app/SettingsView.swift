@@ -222,13 +222,17 @@ struct APIProviderList: View {
 
 /// ⓘ next to API Providers: several can be set up at once
 struct APIProviderInfo: View {
+  static var content: InfoBox {
+    InfoBox(title: L("API Providers"), topics: [
+      InfoTopicLine(name: L("Several providers"), text: L("Set up as many as you like; each one with a key is its own engine, with a chip in the engine order and in the window.")),
+      InfoTopicLine(name: L("Active"), text: L("Set up and ready to translate."))])
+  }
   @State private var shown = false
   var body: some View {
     Button { shown.toggle() } label: { Image(systemName: "info.circle") }
       .buttonStyle(.borderless).foregroundStyle(Color.subtle).accessibilityLabel(L("About API providers"))
       .popover(isPresented: $shown, arrowEdge: .bottom) {
-        Text(L("You can set up several providers. Each one with a key is its own engine: it gets a chip in the engine order and in the window. Active: set up and ready."))
-          .font(.callout).fixedSize(horizontal: false, vertical: true).frame(width: 300, alignment: .leading).padding(12)
+        APIProviderInfo.content
       }
   }
 }
@@ -439,6 +443,10 @@ struct WordsTab: View {
             Text(L("Hover")).tag("hover"); Text(L("Hover with ⌥")).tag("alt"); Text(L("Double-click")).tag("dblclick")
           }
           .help(L("How the reading page shows a word's meaning. On a phone or tablet: a double tap."))
+          Picker(L("Box position"), selection: Binding(get: { s.wordPos }, set: { s.wordPos = $0; s.save() })) {
+            Text(L("Auto")).tag("auto"); Text(L("Below the Word")).tag("below"); Text(L("Above the Word")).tag("above")
+          }
+          .help(L("Where the box with a word's meaning opens on the reading page. The page's ⚙ Settings can change it for this browser."))
           Picker(L("Word level"), selection: Binding(get: { s.wordLevel }, set: { s.wordLevel = $0; s.save() })) {
             ForEach(wordLevelCodes, id: \.self) { Text(LF("%@ and above", $0)).tag($0) }
           }
@@ -474,13 +482,23 @@ struct WordsTab: View {
 
 /// ⓘ next to Word Meanings: what the settings and the numbers do, in one box
 struct WordsInfo: View {
+  static var content: InfoBox {
+    InfoBox(title: L("Word Meanings"), topics: [
+      InfoTopicLine(name: L("Word meanings (uses AI)"), text: L("The AI engine picks the words worth learning and writes their meaning and an example into the reading file; a list at the end shows them all.")),
+      InfoTopicLine(name: L("Show meaning"), text: L("[[Hover]], [[Hover with ⌥]] or [[Double-click]]; on a phone a double tap.")),
+      InfoTopicLine(name: L("Box position"), text: L("[[Auto]]: under the sentence, or above it, so the sentence stays readable. [[Below the Word]], [[Above the Word]]: next to the word's line.")),
+      InfoTopicLine(name: L("Word level"), text: L("Only words at this CEFR level or above, whatever the level of the text.")),
+      InfoTopicLine(name: L("Meanings in"), text: L("The language of the meanings and examples. A technical term is explained in the text's language; this chooses its equivalent's language.")),
+      InfoTopicLine(name: L("Text type"), text: L("[[Auto (AI)]]: the engine decides. [[Technical]]: specialist terms are explained. [[General]]: an everyday text.")),
+      InfoTopicLine(name: L("Words, technical terms"), text: L("The fewest and the most per 1000 words, the most important first; the same numbers as in the window.")),
+      InfoTopicLine(name: L("Candidates per 1000 words"), text: L("At least the maximum. More makes the All Words / All Terms list longer, so larger numbers later need no new request."))])
+  }
   @State private var shown = false
   var body: some View {
     Button { shown.toggle() } label: { Image(systemName: "info.circle") }
       .buttonStyle(.borderless).foregroundStyle(Color.subtle).accessibilityLabel(L("About word meanings"))
       .popover(isPresented: $shown, arrowEdge: .bottom) {
-        Text(L("Word meanings: the AI engine picks the words worth learning and writes their meaning into the reading file; the list at the end of the text shows them all.\nShow meaning: rest the pointer on a word in bolder type, hold ⌥ while pointing at it, or double-click it; on a phone, double-tap.\nWord level: only words at this CEFR level or above, whatever the level of the text or of the translation.\nMeanings in: the language of the meanings. A technical term is explained in the language of the text; this setting chooses its equivalent's language.\nText type: Auto lets the AI engine decide whether a file is technical. Technical gets specialist terms explained; General treats every file as an everyday text.\nHow many: the minimum and maximum per 1000 words, the most important first; the same numbers as in the window. Candidates: how many ranked words and terms the engine writes, at least the maximum; more gives a longer All Words / All Terms list, so a file given again with larger numbers takes the next ones without asking the engine."))
-          .font(.callout).fixedSize(horizontal: false, vertical: true).frame(width: 400, alignment: .leading).padding(12)
+        WordsInfo.content
       }
   }
 }

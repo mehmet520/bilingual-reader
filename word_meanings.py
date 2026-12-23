@@ -1,6 +1,7 @@
 # word_meanings.py - the meaning of the words worth teaching in a text, written by an AI engine while the reading file is made
 # (Settings > Words, --word-meanings): for every source paragraph a list of {w: the word as it stands in the sentence, l: its
-# dictionary form, m: its meaning in that sentence, r: how much it is worth teaching (10 most … 1 least)}. The page embeds the lists
+# dictionary form, m: its meaning in that sentence, r: how much it is worth teaching (10 most … 1 least), x: a short simple example
+# sentence of the engine's own with the same meaning, xt: its translation into the meanings' language}. The page embeds the lists
 # (buildinfo "words"): "items" are the words marked in the text and listed under "Words and Terms"; "more" are the other ranked
 # candidates, shown with them under All Words / All Terms. Only words that really occur in their sentence are kept; a malformed
 # answer leaves that part without meanings (a warning event).
@@ -62,6 +63,9 @@ def prompt(src, tgt, items, level="B1", technical=False, aim=(3, 0), avoid=(), m
               f"(hatırlamak)\", zuständig sein für → \"için yetkili olmak (-den sorumlu olmak)\". Never write \"=\" or \"…\"."
               ) if E.structure() else ""
     word = f"\"k\": \"word\", \"m\": the meaning in this sentence in {tl}, short (1–4 words)"
+    example = (f" For every entry also \"x\": a short, simple {sl} example sentence of your own (at most 10 words) that uses the word "
+               f"with the same meaning as in the text but is not taken from the text, and \"xt\": its translation into {tl}"
+               + (" written the same structure-showing way" if E.structure() else "") + ".")
     if technical:
         what = (f"This is a technical text. Give two kinds of entries. (1) Specialised terms of the field that such a learner "
                 f"would not know, at most {PER_SENTENCE['term']} per sentence, up to {aim[1]} in all: \"k\": \"term\", \"m\": a "
@@ -72,10 +76,10 @@ def prompt(src, tgt, items, level="B1", technical=False, aim=(3, 0), avoid=(), m
         what = f"Give at most {PER_SENTENCE['word']} words per sentence, up to {aim[0]} in all: {word}. " + pick
     if avoid:
         what += " Already listed, do not give again: " + ", ".join(sorted(avoid)[:300]) + "."
-    return ("This is a vocabulary task, not a translation. Do not run commands or read files.\n" + what + struct + rank +
+    return ("This is a vocabulary task, not a translation. Do not run commands or read files.\n" + what + struct + example + rank +
             " For each word give \"w\": the word exactly as it stands in the sentence, \"l\": its dictionary form (German "
             "nouns with der/die/das, verbs in the infinitive). Names and numbers are never listed. Reply only with JSON "
-            "{\"s\":[{\"id\":\"...\",\"w\":[{\"w\":\"...\",\"l\":\"...\",\"m\":\"...\",\"k\":\"word\",\"r\":7}]}]} with every id "
+            "{\"s\":[{\"id\":\"...\",\"w\":[{\"w\":\"...\",\"l\":\"...\",\"m\":\"...\",\"k\":\"word\",\"r\":7,\"x\":\"...\",\"xt\":\"...\"}]}]} with every id "
             "exactly once.\n" + json.dumps({"items": items}, ensure_ascii=False))
 
 
@@ -95,16 +99,16 @@ def mock(text, tgt):
     if "slightly below that level" in text:
         n -= 2
     avoid = set(re.findall(r"Already listed, do not give again: (.*?)\.(?: |$)", text)[0].split(", ")) if "Already listed" in text else set()
-    out = []
+    out, ex = [], lambda w: {"x": "Beispiel mit %s hier." % w, "xt": "[%s] örnek: %s" % (tgt, w.lower())}
     for x in d["items"]:
         ws = [w for w in dict.fromkeys(re.findall(r"\w{%d,}" % n, x["t"])) if w.lower() not in avoid]
         r = lambda w: 9 if len(w) >= 12 else 5
         if tech:
-            es = [{"w": w, "l": w.lower(), "k": "term", "m": "(Erklärung) " + w, "r": r(w)} |
+            es = [{"w": w, "l": w.lower(), "k": "term", "m": "(Erklärung) " + w, "r": r(w)} | ex(w) |
                   ({} if os.environ.get("OKUMA_MOCK_WORDS") == "noterm" else {"t": "[%s] %s (%s)" % (tgt, w.lower(), tgt)}) for w in ws[:1]]
-            es += [{"w": w, "l": w.lower(), "k": "word", "m": "[%s] %s" % (tgt, w.lower()), "r": r(w)} for w in ws[1:4]]
+            es += [{"w": w, "l": w.lower(), "k": "word", "m": "[%s] %s" % (tgt, w.lower()), "r": r(w)} | ex(w) for w in ws[1:4]]
         else:
-            es = [{"w": w, "l": w.lower(), "k": "word", "m": "[%s] %s" % (tgt, w.lower()), "r": r(w)} for w in ws[:PER_SENTENCE["word"]]]
+            es = [{"w": w, "l": w.lower(), "k": "word", "m": "[%s] %s" % (tgt, w.lower()), "r": r(w)} | ex(w) for w in ws[:PER_SENTENCE["word"]]]
         out.append({"id": x["id"], "w": es})
     return json.dumps({"s": out})
 
@@ -282,6 +286,9 @@ def meanings(folder, src, tgt, engines, keys=None, emit=lambda e: None, claude_h
                         t = MARK.sub("", w.get("t") or "").strip() if isinstance(w.get("t"), str) else ""
                         if t and t.lower() != ws.lower():
                             e["t"] = t                                   # a term's equivalent in the meanings' language
+                    for f_ in ("x", "xt"):                      # the example and its translation
+                        if isinstance(w.get(f_), str) and MARK.sub("", w[f_]).strip():
+                            e[f_] = MARK.sub("", w[f_]).strip()
                     r = w.get("r")
                     e["r"] = max(1, min(10, int(r))) if isinstance(r, (int, float)) or (isinstance(r, str) and r.isdigit()) else 5
                     if e["m"]:

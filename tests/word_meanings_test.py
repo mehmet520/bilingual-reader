@@ -48,7 +48,9 @@ try:
     it = w.get("items", {})
     ok(w.get("lang") == "tr" and set(it) == {"a0-0:0", "a0-0:1"} and w.get("range") == {"words": [250, 300], "terms": [10, 15]},
        "a list per paragraph, meanings in the first target language, the range recorded: %r" % w)
-    ok({"w": "schwierige", "m": "schwierige"} in strip_r(it["a0-0:0"]) and {"w": "Ausdauer", "l": "ausdauer", "m": "ausdauer"} in strip_r(it["a0-0:0"])
+    ok(all(x.get("x", "").startswith("Beispiel mit ") and x.get("xt", "").startswith("örnek: ") for x in flat(w)),
+       "an example sentence of the engine's own and its translation, without the engine's tags: %r" % flat(w)[:1])
+    ok({"w": "schwierige", "m": "schwierige"} in [{k: v for k, v in e.items() if k in ("w", "l", "m")} for e in it["a0-0:0"]] and {"w": "Ausdauer", "l": "ausdauer", "m": "ausdauer"} in [{k: v for k, v in e.items() if k in ("w", "l", "m")} for e in it["a0-0:0"]]
        and all(x.get("r") == 5 for x in it["a0-0:0"]), "word, dictionary form, meaning without the engine's [tr] tag, its rank: %r" % it["a0-0:0"])
     ok(not any(x["w"] == "unbedingt" for x in flat(w)) and len(flat(w)) == 6 and w.get("more") == {}, "at most 3 candidates per sentence: %r" % flat(w))
     # the range per 1000 words: the most worth teaching (r 9: 12 letters or more in the mock engine) marked up to the maximum, in

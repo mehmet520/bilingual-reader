@@ -142,6 +142,7 @@ final class Store: ObservableObject {
   var termCands: Int { max(termRange[1], termCandidates) }
   @Published var structure = false                 // Show the Original's Structure: the translation and the meanings (--structure)
   @Published var wordShow = "hover"                // Show Meaning on the page: hover, alt (hover with ⌥), dblclick (--word-show)
+  @Published var wordPos = "auto"                  // Box position on the page: auto, below, above (--word-pos)
   @Published var textType = "auto"                 // Text Type: auto (the AI engine decides), technical, general (--text-type)
   @Published var wordLists: [String: String] = [:] // language -> the word list (Markdown) cards from reading pages go into
   @Published var cleanWeb = false                 // an engine names the parts of a web page that are not the article (--clean-web)
@@ -244,6 +245,7 @@ final class Store: ObservableObject {
     wordMeanings = g["wordMeanings"] as? Bool ?? false
     wordLevel = wordLevelCodes.contains(g["wordLevel"] as? String ?? "") ? g["wordLevel"] as! String : "B1"
     wordLang = g["wordLang"] as? String ?? ""
+    wordPos = ["auto", "below", "above"].contains(g["wordPos"] as? String ?? "") ? g["wordPos"] as! String : "auto"
     wordShow = ["hover", "alt", "dblclick"].contains(g["wordShow"] as? String ?? "") ? g["wordShow"] as! String : "hover"
     // per 1000 words (rangeUnit); numbers saved per file before are not carried over
     let per1000 = g["rangeUnit"] as? String == "per1000"
@@ -294,7 +296,7 @@ final class Store: ObservableObject {
     g["showMarks"] = showMarks
     g["skippedComponents"] = skippedComponents; g["componentsShown"] = componentsShown; g.removeValue(forKey: "useAsDefault"); g["globalHotkey"] = globalHotkey
     g["checkBreaks"] = checkBreaks; g["checkBreaksOn"] = true; g["sourceInfo"] = sourceInfo
-    g["wordLists"] = wordLists; g["wordMeanings"] = wordMeanings; g["wordLevel"] = wordLevel; g["wordLang"] = wordLang; g["wordShow"] = wordShow; g["wordRange"] = wordRange; g["termRange"] = termRange; g["rangeUnit"] = "per1000"; g["wordCandidates"] = wordCandidates; g["termCandidates"] = termCandidates; g["structure"] = structure; g["textType"] = textType; g["cleanWeb"] = cleanWeb; g["checkWhileMaking"] = checkWhileMaking; g["checkEngine"] = checkEngine; g["palettesSeen"] = palettesSeen
+    g["wordLists"] = wordLists; g["wordMeanings"] = wordMeanings; g["wordLevel"] = wordLevel; g["wordLang"] = wordLang; g["wordShow"] = wordShow; g["wordPos"] = wordPos; g["wordRange"] = wordRange; g["termRange"] = termRange; g["rangeUnit"] = "per1000"; g["wordCandidates"] = wordCandidates; g["termCandidates"] = termCandidates; g["structure"] = structure; g["textType"] = textType; g["cleanWeb"] = cleanWeb; g["checkWhileMaking"] = checkWhileMaking; g["checkEngine"] = checkEngine; g["palettesSeen"] = palettesSeen
     g["macVoices"] = macVoices; g["msVoices"] = msVoices; g.removeValue(forKey: "voices")
     g["workerPython"] = workerPython == AppPaths.python ? nil : workerPython
     g["workerScript"] = workerScript == AppPaths.script ? nil : workerScript
