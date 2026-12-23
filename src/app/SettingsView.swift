@@ -63,7 +63,7 @@ struct GeneralTab: View {
           Text(L("At the End")).tag("end")
         }.help(L("Where the reading file names its source: a file's name; YouTube: channel, date and address; a web page: author, date and address. Text and the clipboard have none. None: the page doesn't name its source."))
       }
-      // the common template: Reset All Settings… once, at the end of General (arayuz-tasarimi references/ortak-sablon.md)
+      // the common template: Reset All Settings… once, at the end of General (arayuz-tasarimi references/ui-template.md)
       Section {
         HStack {
           Spacer()
@@ -460,8 +460,10 @@ struct WordsTab: View {
             .help(L("The fewest and the most words with a meaning per 1000 words of text."))
           LabeledContent(L("Technical terms")) { RangeField(range: Binding(get: { s.termRange }, set: { s.termRange = $0; s.save() })) }
             .help(L("The fewest and the most technical terms per 1000 words of text; only in a technical text."))
+          LabeledContent(L("Candidates per 1000 words")) { CandidateFields(s: s) }
+            .help(L("How many ranked words and technical terms the engine writes per 1000 words, at least the maximum above. More gives a longer All Words / All Terms list at the end of the reading file, so larger numbers later need no new request; it costs more engine time or tokens now."))
         } header: { Text(L("How Many per 1000 Words")) } footer: {
-          Text(L("The most important ones first, up to the maximum; terms only in a technical text. The same numbers as in the window. The reading file keeps up to 100 ranked words and terms per 1000 words: a file given again with other numbers takes the next ones from them, without asking the engine again."))
+          Text(L("The most important ones first, up to the maximum; terms only in a technical text. The same numbers as in the window. A file given again with other numbers takes the next ones from its candidates, without asking the engine."))
             .font(.callout).foregroundStyle(Color.subtle)
         }
       }
@@ -477,13 +479,27 @@ struct WordsInfo: View {
     Button { shown.toggle() } label: { Image(systemName: "info.circle") }
       .buttonStyle(.borderless).foregroundStyle(Color.subtle).accessibilityLabel(L("About word meanings"))
       .popover(isPresented: $shown, arrowEdge: .bottom) {
-        Text(L("Word meanings: the AI engine picks the words worth learning and writes their meaning into the reading file; the list at the end of the text shows them all.\nShow meaning: rest the pointer on a word in bolder type, hold ⌥ while pointing at it, or double-click it; on a phone, double-tap.\nWord level: only words at this CEFR level or above, whatever the level of the text or of the translation.\nMeanings in: the language of the meanings. A technical term is explained in the language of the text; this setting chooses its equivalent's language.\nText type: Auto lets the AI engine decide whether a file is technical. Technical gets specialist terms explained; General treats every file as an everyday text.\nHow many: the minimum and maximum per 1000 words, the most important first; the same numbers as in the window. The reading file keeps up to 100 ranked words and terms per 1000 words; given again with other numbers, it takes the next ones without asking the engine."))
+        Text(L("Word meanings: the AI engine picks the words worth learning and writes their meaning into the reading file; the list at the end of the text shows them all.\nShow meaning: rest the pointer on a word in bolder type, hold ⌥ while pointing at it, or double-click it; on a phone, double-tap.\nWord level: only words at this CEFR level or above, whatever the level of the text or of the translation.\nMeanings in: the language of the meanings. A technical term is explained in the language of the text; this setting chooses its equivalent's language.\nText type: Auto lets the AI engine decide whether a file is technical. Technical gets specialist terms explained; General treats every file as an everyday text.\nHow many: the minimum and maximum per 1000 words, the most important first; the same numbers as in the window. Candidates: how many ranked words and terms the engine writes, at least the maximum; more gives a longer All Words / All Terms list, so a file given again with larger numbers takes the next ones without asking the engine."))
           .font(.callout).fixedSize(horizontal: false, vertical: true).frame(width: 400, alignment: .leading).padding(12)
       }
   }
 }
 
-/// Two numbers, minimum – maximum (0 … 999); the maximum never goes below the minimum
+/// Candidates per 1000 words for words and terms (Settings > Words and the window): shows the number used, the range's maximum when
+/// less was typed
+struct CandidateFields: View {
+  @ObservedObject var s: Store
+  var body: some View {
+    HStack(spacing: 6) {
+      Text(L("Words")).foregroundStyle(Color.subtle).fixedSize()
+      IntField(label: L("Word candidates per 1000 words"), value: Binding(get: { s.wordCands }, set: { s.wordCandidates = $0; s.save() }))
+      Text(L("Technical terms")).foregroundStyle(Color.subtle).fixedSize()
+      IntField(label: L("Term candidates per 1000 words"), value: Binding(get: { s.termCands }, set: { s.termCandidates = $0; s.save() }))
+    }
+  }
+}
+
+/// Two numbers, minimum – maximum (0 … 1000), each field changes only its own number
 struct RangeField: View {
   @Binding var range: [Int]
   var body: some View {
@@ -492,11 +508,14 @@ struct RangeField: View {
       Text("–")
       IntField(label: L("Maximum"), value: Binding(get: { range[1] }, set: { range = [range[0], $0] }))
     }
+    .fixedSize()
   }
 }
 
-/// A whole number 0 … 1000 typed in place: digits only, kept while typing (an empty field keeps the last number), shown again when
-/// the field loses focus. Each field changes only its own number: the worker swaps a minimum above the maximum. (A value-format
+/// The app's one number input (the window and every Settings tab): a bordered text field (.roundedBorder, also inside a grouped
+/// Form, where a plain TextField has no border), 48 pt wide, digits right-aligned in tabular figures, no stepper. A whole number
+/// 0 … 1000 typed in place: digits only, kept while typing (an empty field keeps the last number), shown again when the field loses
+/// focus (the number used, e.g. a raised minimum). Each field changes only its own number: the worker swaps a minimum above the maximum. (A value-format
 /// TextField committed while typing and the old clamping set the minimum to the first digit typed in the maximum.)
 struct IntField: View {
   let label: String
@@ -505,6 +524,7 @@ struct IntField: View {
   @FocusState private var focused: Bool
   var body: some View {
     TextField(label, text: $text)
+      .textFieldStyle(.roundedBorder).monospacedDigit()
       .labelsHidden().frame(width: 48).multilineTextAlignment(.trailing).accessibilityLabel(label).focused($focused)
       .onAppear { text = String(value) }
       .onChange(of: value) { if !focused { text = String(value) } }

@@ -1070,7 +1070,7 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
                                     e["r"] = 100 + len(ids) - ix[f"{k}|{e['w']}"]
                 have = {k: [e for e in v if (e.get("l") or e["w"]).lower() not in removed] for k, v in have.items()}
                 keep, more, wrep = WM.meanings(tmp, lang, wl, tl_.get("engines") or ENGINES or [], keys, emit, tl_.get("claude_host"),
-                                               tl_.get("word_level") or wprev.get("level"), tl_.get("text_type") or "auto", ranges, have, technical, removed)
+                                               tl_.get("word_level") or wprev.get("level"), tl_.get("text_type") or "auto", ranges, have, technical, removed, tl_.get("word_cands"))
                 log("words", json.dumps(wrep))
                 emit({"event": "words_report"} | wrep)          # for a measurement (the window ignores it)
                 translation["words_technical"] = wrep.get("technical", False)
@@ -1574,6 +1574,8 @@ def main(argv):
             cv["word_lang"] = value if re.fullmatch(r"[a-z]{2,3}", value) else None; i += 2; continue
         elif a == "--text-type" and value in ("auto", "technical", "general"):   # Text Type: the engine decides, or the user
             cv["text_type"] = value; i += 2; continue
+        elif a in ("--word-candidates", "--term-candidates") and value is not None and value.isdigit():   # ranked candidates per 1000 words
+            cv.setdefault("word_cands", {})["words" if a == "--word-candidates" else "terms"] = int(value); i += 2; continue
         elif a in ("--word-range", "--term-range") and value is not None:   # per text: "10-15" (Settings > Words, the window)
             m_ = re.fullmatch(r"(\d{1,4})-(\d{1,4})", value)
             if m_:

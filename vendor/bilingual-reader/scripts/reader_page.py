@@ -1261,7 +1261,7 @@ document.getElementById('navbtn').addEventListener('click',toggleNav);
 // ☰ menu: stays open after a choice inside it (so the result is seen); closes with a click outside or Esc
 const menuBtn=document.getElementById('menubtn');
 function setTools(o){if(o){navOverClose();if(typeof moreOpen==='function'&&!byId('moremenu').hidden)moreOpen(false);if(typeof pdfDlg==='function')pdfDlg(false);}document.body.classList.toggle('tools-open',o);menuBtn.setAttribute('aria-expanded',o);byId('pSet').setAttribute('aria-expanded',o&&TAB==='audio');}
-// ⚙ Settings in four tabs: General, Appearance, Audio, Languages (the common order: arayuz-tasarimi references/ortak-sablon.md). The last tab is kept in this browser.
+// ⚙ Settings in four tabs: General, Appearance, Audio, Languages (the common order: arayuz-tasarimi references/ui-template.md). The last tab is kept in this browser.
 // The player's ⚙ opens the Audio tab (the read-aloud options live there: on a phone the bottom panel scrolls, the player stays small).
 let TAB=['lang','look','audio','gen'].includes(store.get('toolsTab'))?store.get('toolsTab'):'gen';
 function setTab(t,focus){TAB=t;store.set('toolsTab',t);document.querySelectorAll('.ttabs [role=tab]').forEach(b=>{const on=b.dataset.tab===t;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;if(on&&focus)b.focus();});

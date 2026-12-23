@@ -135,6 +135,11 @@ final class Store: ObservableObject {
   @Published var wordLang = ""                     // Meanings In: "" the first translation language, or a language code (--word-lang)
   @Published var wordRange = [20, 30]              // Settings > Words and the window: words per 1000 words, min and max (--word-range)
   @Published var termRange = [10, 15]              // technical terms per 1000 words, min and max (--term-range)
+  @Published var wordCandidates = 0                // ranked word candidates per 1000 words; never below the range's maximum (--word-candidates)
+  @Published var termCandidates = 0                // the same for technical terms (--term-candidates)
+  /// The candidates the engine writes: the reader's number, never below the range's maximum
+  var wordCands: Int { max(wordRange[1], wordCandidates) }
+  var termCands: Int { max(termRange[1], termCandidates) }
   @Published var structure = false                 // Show the Original's Structure: the translation and the meanings (--structure)
   @Published var wordShow = "hover"                // Show Meaning on the page: hover, alt (hover with ⌥), dblclick (--word-show)
   @Published var textType = "auto"                 // Text Type: auto (the AI engine decides), technical, general (--text-type)
@@ -244,6 +249,7 @@ final class Store: ObservableObject {
     let per1000 = g["rangeUnit"] as? String == "per1000"
     wordRange = (per1000 ? validRange(g["wordRange"]) : nil) ?? [20, 30]; termRange = (per1000 ? validRange(g["termRange"]) : nil) ?? [10, 15]
     structure = g["structure"] as? Bool ?? false
+    wordCandidates = g["wordCandidates"] as? Int ?? 0; termCandidates = g["termCandidates"] as? Int ?? 0
     textType = ["auto", "technical", "general"].contains(g["textType"] as? String ?? "") ? g["textType"] as! String : "auto"
     checkWhileMaking = g["checkWhileMaking"] as? Bool ?? false
     checkEngine = g["checkEngine"] as? String ?? ""
@@ -288,7 +294,7 @@ final class Store: ObservableObject {
     g["showMarks"] = showMarks
     g["skippedComponents"] = skippedComponents; g["componentsShown"] = componentsShown; g.removeValue(forKey: "useAsDefault"); g["globalHotkey"] = globalHotkey
     g["checkBreaks"] = checkBreaks; g["checkBreaksOn"] = true; g["sourceInfo"] = sourceInfo
-    g["wordLists"] = wordLists; g["wordMeanings"] = wordMeanings; g["wordLevel"] = wordLevel; g["wordLang"] = wordLang; g["wordShow"] = wordShow; g["wordRange"] = wordRange; g["termRange"] = termRange; g["rangeUnit"] = "per1000"; g["structure"] = structure; g["textType"] = textType; g["cleanWeb"] = cleanWeb; g["checkWhileMaking"] = checkWhileMaking; g["checkEngine"] = checkEngine; g["palettesSeen"] = palettesSeen
+    g["wordLists"] = wordLists; g["wordMeanings"] = wordMeanings; g["wordLevel"] = wordLevel; g["wordLang"] = wordLang; g["wordShow"] = wordShow; g["wordRange"] = wordRange; g["termRange"] = termRange; g["rangeUnit"] = "per1000"; g["wordCandidates"] = wordCandidates; g["termCandidates"] = termCandidates; g["structure"] = structure; g["textType"] = textType; g["cleanWeb"] = cleanWeb; g["checkWhileMaking"] = checkWhileMaking; g["checkEngine"] = checkEngine; g["palettesSeen"] = palettesSeen
     g["macVoices"] = macVoices; g["msVoices"] = msVoices; g.removeValue(forKey: "voices")
     g["workerPython"] = workerPython == AppPaths.python ? nil : workerPython
     g["workerScript"] = workerScript == AppPaths.script ? nil : workerScript

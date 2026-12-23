@@ -406,7 +406,8 @@ final class Model: ObservableObject {
     // word meanings for the page's word window: a new translation, or a page that has them (its changed paragraphs get new ones)
     if store.wordMeanings && !targets.isEmpty && order.contains(where: { $0 != "apple" }) && (page == nil || page?.hasWords == true) {
       a += ["--word-meanings", "--word-level", store.wordLevel, "--text-type", store.textType, "--word-show", store.wordShow,
-            "--word-range", "\(store.wordRange[0])-\(store.wordRange[1])", "--term-range", "\(store.termRange[0])-\(store.termRange[1])"]
+            "--word-range", "\(store.wordRange[0])-\(store.wordRange[1])", "--term-range", "\(store.termRange[0])-\(store.termRange[1])",
+            "--word-candidates", "\(store.wordCands)", "--term-candidates", "\(store.termCands)"]
       if !store.wordLang.isEmpty { a += ["--word-lang", store.wordLang] }   // Meanings In; otherwise the first translation language
     }
     if order.contains(where: { $0 != "apple" }) && !targets.isEmpty {   // Show the Original's Structure (one setting: Settings and the window)

@@ -1,4 +1,4 @@
-agent-skills b078316 with changes
+agent-skills 296118c with changes
 bilingual-reader/scripts
 icerik-cikarma/scripts/ocr.swift
 arac-gelistirme/scripts/bundle_python.sh

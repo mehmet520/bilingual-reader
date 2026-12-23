@@ -166,6 +166,14 @@ try:
     ok("[tr:S]" in sh and bi.get("structure") is True and bi2.get("structure") is True and "how the German word is built" in wm.prompt("de", "tr", [], "B1")
        and "Ich erinnere mich" in TE.instructions("de", "tr"), "structure: translation, page, rebuild, meanings")
     del os.environ["OKUMA_STRUCTURE"]
+    # candidates per 1000 words: the range's maximum by default (no extra cost), the reader's larger number (no upper limit), a larger range
+    # maximum above that; the worker passes them on
+    d0 = wm.norm_ranges(None)
+    ok(wm.cands_of(d0, None) == {"word": 30, "term": 15} and wm.cands_of(d0, {"words": 10, "terms": 60}) == {"word": 30, "term": 60}
+       and wm.cands_of(d0, {"words": 500}) == {"word": 500, "term": 15} and wm.cands_of(wm.norm_ranges({"words": (100, 200)}), {"words": 50})["word"] == 200,
+       "candidates: never below the range maximum, no upper limit")
+    r = run(src, "--hedef", os.path.join(T, "cand"), "--word-meanings", "--word-candidates", "60", "--events", *MOCK)
+    ok(report(r).get("asked_candidates") == {"word": 60, "term": 15}, "--word-candidates reaches the engine request: %r" % report(r).get("asked_candidates"))
     pr = wm.prompt("de", "tr", [], "B2", aim=(7, 0))
     ok("CEFR level B2 or higher" in pr and "A1–B1" in pr and "Goethe-Institut" in pr and "Smartphone" in pr and "up to 7 in all" in pr and "\"r\"" in pr,
        "the prompt names the word level, its reference, the number wanted and the rank")

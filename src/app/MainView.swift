@@ -171,6 +171,8 @@ struct FormView: View {
                 HStack(spacing: 4) { Text(L("Technical terms")).foregroundStyle(Color.subtle); RangeField(range: Binding(get: { m.store.termRange }, set: { m.store.termRange = $0; m.store.save() })) }
                 Text(L("per 1000 words")).foregroundStyle(Color.subtle)
               }
+              HStack(spacing: 6) { Text(L("Candidates per 1000 words") + ":").foregroundStyle(Color.subtle); CandidateFields(s: m.store) }
+                .help(L("How many ranked words and technical terms the engine writes per 1000 words, at least the maximum above. More gives a longer All Words / All Terms list at the end of the reading file, so larger numbers later need no new request; it costs more engine time or tokens now."))
               if let p = m.page, let w = p.wordRange {   // a reading file given again: the numbers it was made with
                 Note(LF("This file: words %@, technical terms %@ per 1000 words. Other numbers take the next ones from its ranked lists.",
                         "\(w[0])–\(w[1])", p.termRange.map { "\($0[0])–\($0[1])" } ?? "–"))

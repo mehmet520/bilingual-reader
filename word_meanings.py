@@ -5,7 +5,8 @@
 # candidates, shown with them under All Words / All Terms. Only words that really occur in their sentence are kept; a malformed
 # answer leaves that part without meanings (a warning event).
 # How many: a range per 1000 words, separately for words and terms (--word-range 20-30, --term-range 10-15; the user's choice,
-# 23.12.2026: a fixed rate is easier to estimate). The engine ranks up to CANDIDATES per 1000 words of each kind; the most worth
+# 23.12.2026: a fixed rate is easier to estimate). The engine ranks candidates per 1000 words of each kind (--word-candidates,
+# --term-candidates: at least the range's maximum, so no extra cost unless the reader asks for a longer list); the most worth
 # teaching are marked up to the maximum; below the minimum it is asked once more. A rebuilt page keeps its ranked candidates: another
 # range takes the next ones from them (or drops the least worth teaching) without asking the engine; only edited paragraphs are asked.
 # A technical text gets its specialised terms explained in its own language (at most EXPLAIN_WORDS words) with a short equivalent in
@@ -21,7 +22,6 @@ from translation_check import _ask, _blocks, _sentences
 
 BATCH = 30
 PER_SENTENCE = {"word": 3, "term": 2}             # candidates per sentence
-CANDIDATES = 100                                  # ranked candidates per 1000 words and kind (the page's All Words / All Terms)
 RANGES = {"words": (20, 30), "terms": (10, 15)}   # per 1000 words (Settings > Words); the user sets them
 EXPLAIN_WORDS = 20                                # a term's explanation: longer ones are cut ("…")
 
@@ -181,9 +181,17 @@ def kind_of(e):
     return "term" if e.get("k") == "term" else "word"
 
 
-def select(blocks, pool_in, found, ranges):
+def cands_of(ranges, candidates):
+    """Candidates per 1000 words and kind: the reader's number, never below the range's maximum (no upper limit: the reader
+    decides, 23.12.2026); OKUMA_CANDIDATES overrides it (tests with tiny texts)"""
+    if os.environ.get("OKUMA_CANDIDATES"):
+        return {k: int(os.environ["OKUMA_CANDIDATES"]) for k in ("word", "term")}
+    return {k: max(ranges[k + "s"][1], int((candidates or {}).get(k + "s") or 0)) for k in ("word", "term")}
+
+
+def select(blocks, pool_in, found, ranges, cands=None):
     """Per kind the candidates most worth teaching (r, then document order): marked up to the maximum, the next ones (up to
-    CANDIDATES per 1000 words) kept as "more". pool_in: {key: [entry]} the page's candidates (marked and more); found: [(key,
+    the candidates per 1000 words) kept as "more". pool_in: {key: [entry]} the page's candidates (marked and more); found: [(key,
     sentence index, entry)] new ones. -> (marked {key: [entry]}, more {key: [entry]}, counts, the most marked in one sentence)"""
     order, text = {k: i for i, (k, _) in enumerate(blocks)}, dict(blocks)
     words = sum(len(re.findall(r"\w+", t)) for _, t in blocks)
@@ -194,11 +202,11 @@ def select(blocks, pool_in, found, ranges):
             pool[kind_of(e)].append((e.get("r", 5), at(k, e) + (j,), k, None, e))
     for j, (k, si, e) in enumerate(found):
         pool[kind_of(e)].append((e.get("r", 5), at(k, e) + (j,), k, si, e))
-    lim, per1000 = limits(ranges, words), int(os.environ.get("OKUMA_CANDIDATES") or CANDIDATES)   # OKUMA_CANDIDATES: tests
+    lim, cands = limits(ranges, words), cands or cands_of(ranges, None)
     marked, more, per_sentence, counts, rows = {}, {}, {}, {}, []
     for kind, v in pool.items():
         hi = lim[kind + "s"][1]
-        ranked = sorted(v, key=lambda x: (-x[0], x[1]))[:max(hi, round(per1000 * words / 1000), 1)]
+        ranked = sorted(v, key=lambda x: (-x[0], x[1]))[:max(hi, round(cands[kind] * words / 1000), 1)]
         counts[kind] = (min(hi, len(ranked)), len(ranked))
         top = set(id(x[4]) for x in ranked[:hi])
         rows += [(x[1], x[2], x[3], x[4], id(x[4]) in top) for x in ranked]
@@ -211,11 +219,12 @@ def select(blocks, pool_in, found, ranges):
 
 
 def meanings(folder, src, tgt, engines, keys=None, emit=lambda e: None, claude_host=None, level=None, text_type="auto",
-             ranges=None, have=None, technical=None, exclude=()):
+             ranges=None, have=None, technical=None, exclude=(), candidates=None):
     """keys: the paragraphs to ask about (None: all; an empty list: none, only the range is applied); have: the page's candidates
     (marked and more), kept, their lemmas not asked again; technical: the page's earlier decision (None: asked when auto)"""
     names = [e for e in engines if e != "apple"]
     ranges = norm_ranges(ranges)
+    cands = cands_of(ranges, candidates)
     report = {"engine": None, "sentences": 0, "words": 0, "failed": [], "chars_in": 0, "chars_out": 0, "technical": False,
               "engines": {}, "ranges": {k: list(v) for k, v in ranges.items()}}
     with open(os.path.join(folder, src + ".md"), encoding="utf-8") as f:
@@ -280,23 +289,23 @@ def meanings(folder, src, tgt, engines, keys=None, emit=lambda e: None, claude_h
                         found.append((k, si, e))
 
     def aim_of(sents, need=None):
-        """Candidates to ask from a part: CANDIDATES per 1000 words of it (the second request: what is missing, with room)"""
+        """Candidates to ask from a part: cands per 1000 words of it (the second request: what is missing, with room)"""
         n = sum(len(re.findall(r"\w+", s)) for s in sents)
         if need:
             share = n / max(words_all, 1)
             return (math.ceil(need[0] * share * 1.5), math.ceil(need[1] * share * 1.5) if technical else 0)
-        c = max(1, math.ceil(CANDIDATES * n / 1000))
-        return (c, c if technical else 0)
+        return (max(1, math.ceil(cands["word"] * n / 1000)), max(1, math.ceil(cands["term"] * n / 1000)) if technical else 0)
 
     if ask and names:
         ask_engine(ask, aim_of)
         if keys is None:                                         # below the minimum: once more, without the lemmas found
-            _, _, counts, _ = select(blocks, have, found, ranges)
+            _, _, counts, _ = select(blocks, have, found, ranges, cands)
             lim = limits(ranges, words_all)
             need = (max(0, lim["words"][0] - counts["word"][1]), max(0, lim["terms"][0] - counts["term"][1]) if technical else 0)
             if need[0] or need[1]:
                 ask_engine(blocks, lambda ss: aim_of(ss, need), more=True)
-    marked, more, counts, report["max_per_sentence"] = select(blocks, have, found, ranges)
+    marked, more, counts, report["max_per_sentence"] = select(blocks, have, found, ranges, cands)
+    report["asked_candidates"] = cands
     report["words"] = sum(len(v) for v in marked.values())
     report["candidates"] = {k: v[1] for k, v in counts.items()}
     report["source_words"] = words_all
