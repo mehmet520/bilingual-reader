@@ -141,10 +141,16 @@ def main():
                             f'{render_blocks(lb, texts, langs=own.get(f"{si}-{ai}") if l == sl else None, lang=l, top=not sec[0])}</div>')
             anchor = f"a{si}-{ai}"
             # "Words and Terms": an appendix after the section's last text, listed after its texts in the contents
-            wlist = word_list((meta.get("settings") or {}).get("words"), f"a{si}-", f"s{si}-words") if ai == len(sec[1]) - 1 else ""
+            # and "Abbreviations" after it, the same list component (abbreviation — expansion; translation)
+            wd = dict((meta.get("settings") or {}).get("words") or {}, src=sl)
+            wlist = word_list(wd, f"a{si}-", f"s{si}-words") if ai == len(sec[1]) - 1 else ""
+            alist = word_list(wd, f"a{si}-", f"s{si}-abbr", kinds=("abbr",)) if ai == len(sec[1]) - 1 else ""
             toc.append(f'<li><a href="#{anchor}">{html.escape(title)}</a></li>')
             if wlist:
                 toc.append(f'<li class="wl"><a href="#s{si}-words"><span>Words and Terms</span></a></li>')
+            if alist:
+                toc.append(f'<li class="wl"><a href="#s{si}-abbr"><span>Abbreviations</span></a></li>')
+            wlist += alist
             # All Words / All Terms: after the file's last text, listed in the contents
             alls, alltoc = all_lists((meta.get("settings") or {}).get("words")) if si == len(base) - 1 and ai == len(sec[1]) - 1 else ("", [])
             wlist += alls

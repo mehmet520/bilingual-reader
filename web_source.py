@@ -108,8 +108,16 @@ def tidy(md):
             if line.startswith("\t"):
                 line = line.lstrip("\t")
             line = re.sub(r"^(\s*[-*+]\s+)#{1,6}\s+", r"\1", line)   # "- ### Term …" (a glossary's heading in a list item): no raw marks
+        if not code:
+            # Wikipedia's [1], <sup>[2]</sup>: not part of the sentence (inline `code` keeps its brackets)
+            line = "`".join(FOOTNOTE.sub("", p) if n % 2 == 0 else p for n, p in enumerate(line.split("`")))
         out.append(line); i += 1
     return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
+
+
+# A footnote marker after a word or sentence (Wikipedia: "<sup>[1]</sup>", "[12]", "[A 3]", "[Anm. 2]"); it would be read
+# aloud, translated and shown as raw HTML (measured: de.wikipedia.org Quantenverschränkung, 24.12.2026)
+FOOTNOTE = re.compile(r"\s*<sup>\s*\\?\[[^\]<]{1,12}\\?\]\s*</sup>|(?<=[\w.,;:!?)\"»“])\\?\[(?:\d{1,3}|[a-zA-Z]|[A-Z][a-z]{0,5}\.? ?\d{1,3})\\?\]")
 
 
 def count(md):

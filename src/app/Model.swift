@@ -408,6 +408,7 @@ final class Model: ObservableObject {
     // word meanings for the page's word window: a new translation, a page that has them (its changed paragraphs get new ones) or
     // one made without them (all its paragraphs are asked: one more engine request)
     if store.wordMeanings && !targets.isEmpty && order.contains(where: { $0 != "apple" }) {
+      a.append(store.abbreviations ? "--abbreviations" : "--no-abbreviations")   // in the same request (word_meanings.py)
       a += ["--word-meanings", "--word-level", store.wordLevel, "--text-type", store.textType, "--word-show", store.wordShow, "--word-pos", store.wordPos,
             "--word-range", "\(store.wordRange[0])-\(store.wordRange[1])", "--term-range", "\(store.termRange[0])-\(store.termRange[1])",
             "--word-candidates", "\(store.wordCands)", "--term-candidates", "\(store.termCands)"]

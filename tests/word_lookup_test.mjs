@@ -143,13 +143,25 @@ await js(`openTools('gen');1`); await sleep(300); await shot('settings-general')
 // "Words and Terms" at the end of the text: open, rows as the word window writes them, listed under its text in the contents;
 // ↩ marks the sentence, + adds the word to Word Cards with its meaning; the heading follows the display language; printing opens it
 await js(`sideView('toc');1`); await sleep(200)
-// Word list layout: All Words one column (every row starts at the same left edge); Words and Terms two columns from a content
-// width of 960 px (container query), one below it
+// One list component: Words and Terms and All Words both one column at every width, with the same row parts (wl1, wex)
 out.wcols = await js(`(()=>{const d=document.querySelector('details.wlist'),u=d.querySelector('ul'),n=()=>getComputedStyle(u).gridTemplateColumns.split(' ').length;
   const wl=byId('wall-word-l'),one=wl.children.length>0&&new Set([...wl.children].map(li=>Math.round(li.getBoundingClientRect().left))).size===1&&getComputedStyle(wl).columnCount==='auto';
-  d.style.width='1000px';const wide=n();d.style.width='700px';const narrow=n();d.style.width='';return [one,wide,narrow]})()`)
-out.wlist = await js(`(()=>{const d=document.querySelector('details.wlist');return [d.open,[...d.querySelectorAll('li .wl1')].map(x=>x.textContent),[...d.querySelectorAll('li .wl2')].map(x=>x.textContent+'|'+(x.querySelector('mark')?.textContent||'')),!!document.querySelector('nav li.wl a[href="#'+d.id+'"]'),d.closest('article')?.id]})()`)
-out.wlex = await js(`document.querySelector('.wlist .wl3')?.textContent`)
+  d.style.width='1000px';const wide=n();d.style.width='700px';const narrow=n();d.style.width='';const parts=l=>[...l.querySelector('.wlt').children].map(c=>c.className).join();
+  return [one,wide,narrow,parts(d.querySelector('li'))===parts(wl.children[0])]})()`)
+// the word box: word — meaning, then the translation of the text's sentence, then the example and its translation in an inner box,
+// each line in its language's colour
+out.popOrder = await js(`[[...byId('wpop').children].map(c=>c.id||c.className).join(),getComputedStyle(byId('wpopX')).borderTopStyle]`)
+// inline HTML in a text stays text, only attribute-less <sub>/<sup> pairs are shown as such
+out.inlineHtml = spawnSync(PY, ['-c', 'import sys; sys.path.insert(0, sys.argv[1]); import reader_page as r; print(r.inline("HfO<sub>2</sub> <b>x</b> <sub class=a>3</sub>"))',
+  process.env.OKUMA_READER || join(K, 'vendor/bilingual-reader/scripts')], { encoding: 'utf8' }).stdout.trim()
+// abbreviations (k "abbr"): their own "Abbreviations" list with the same row, never counted in Words and Terms
+out.abbr = spawnSync(PY, ['-c', `import sys, json; sys.path.insert(0, sys.argv[1]); import reader_page as r
+w = {"lang": "tr", "items": {"a0-0:0": [{"w": "IEDM", "k": "abbr", "m": "Langform", "t": "uzun biçim"}, {"w": "Geduld", "m": "sabır"}]}}
+a, b = r.word_list(w, "a0-", "s0-abbr", kinds=("abbr",)), r.word_list(w, "a0-", "s0-words")
+print(json.dumps(["Abbreviations <span class=\\"wln\\">(1)" in a, "IEDM</b> — <span lang=\\"\\">Langform</span>; <span lang=\\"tr\\">uzun biçim" in a, "IEDM" not in b, "(1)</span>" in b]))`,
+  process.env.OKUMA_READER || join(K, 'vendor/bilingual-reader/scripts')], { encoding: 'utf8' }).stdout.trim()
+out.wlist = await js(`(()=>{const d=document.querySelector('details.wlist');return [d.open,[...d.querySelectorAll('li .wl1')].map(x=>x.textContent),[...d.querySelectorAll('li .wex i')].map(x=>x.textContent+'|'+x.lang),!!document.querySelector('nav li.wl a[href="#'+d.id+'"]'),d.closest('article')?.id]})()`)
+out.wlex = await js(`document.querySelector('.wlist .wex')?.textContent`)
 out.wgo = await js(`(()=>{document.querySelectorAll('.wlist .wgo')[1].click();const p=srcEl('a0-0:1');return !!(p.classList.contains('flash')||p.querySelector('.flash'))})()`)
 await js(`if(!document.body.classList.contains('nonav'))toggleNav();document.querySelector('details.wlist').scrollIntoView({block:'center'});1`); await sleep(400); await shot('words-and-terms')
 out.wplus = await js(`(()=>{document.querySelectorAll('.wlist .wplus')[0].click();const c=CARDS.find(x=>x.w==='schwierige');return c?[c.m,c.s]:null})()`)
@@ -172,8 +184,11 @@ const checks = {
   wallDrag: JSON.stringify(out.wallDrag) === JSON.stringify(['a0-0:0|schwierige', 'a0-0:1|gemeinsam']),
   hover: JSON.stringify(out.hover) === JSON.stringify([true, [false, 'schwierige', true], false, true, [false, true]]),
   alt: JSON.stringify(out.alt) === '[true,false]',
-  wcols: JSON.stringify(out.wcols) === JSON.stringify([true, 2, 1]),
-  wlist: JSON.stringify(out.wlist) === JSON.stringify([true, ['schwierige — schwierige', 'gemeinsam — gemeinsam'], ['Heute lernen wir eine schwierige Sprache.|schwierige', 'Wir spielen gemeinsam im Garten.|gemeinsam'], true, 'a0-0']),
+  wcols: JSON.stringify(out.wcols) === JSON.stringify([true, 1, 1, true]),
+  popOrder: JSON.stringify(out.popOrder) === JSON.stringify(['wclose,wph,wpopS,wpopT,wpopX,lv', 'solid']),
+  inlineHtml: out.inlineHtml === 'HfO<sub>2</sub> &lt;b&gt;x&lt;/b&gt; &lt;sub class=a&gt;3&lt;/sub&gt;',
+  abbr: out.abbr === '[true, true, true, true]',
+  wlist: JSON.stringify(out.wlist) === JSON.stringify([true, ['schwierige — schwierige', 'gemeinsam — gemeinsam'], ['Beispiel mit schwierige hier.|de', 'Beispiel mit gemeinsam hier.|de'], true, 'a0-0']),
   wlex: out.wlex === 'Beispiel mit schwierige hier.örnek: schwierige',
   wgo: out.wgo === true, wplus: JSON.stringify(out.wplus) === JSON.stringify(['schwierige', 'Heute lernen wir eine schwierige Sprache.']),
   wlang: JSON.stringify(out.wlang) === JSON.stringify(['Wörter und Begriffe (2)', 'schwierige — schwierige', 'Wörter und Begriffe']),

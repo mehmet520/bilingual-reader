@@ -818,3 +818,6 @@
 "[[Technical]]: specialist terms also get a short explanation and their equivalent. [[General]]: words only. [[Auto (AI)]]: one extra AI request per file." = "[[Fachtext]]: Auch Fachbegriffe bekommen eine kurze Erklärung und ihre Entsprechung. [[Allgemein]]: nur Wörter. [[Automatisch (KI)]]: eine zusätzliche KI-Anfrage je Datei.";
 "no answer from the helper" = "keine Antwort vom Hilfsprogramm";
 "the helper could not be started" = "das Hilfsprogramm konnte nicht gestartet werden";
+"Abbreviations" = "Abkürzungen";
+"Abbreviations a reader may not know get their full form and its translation." = "Abkürzungen, die Leser vielleicht nicht kennen, bekommen ihre Langform und deren Übersetzung.";
+"Only ones a reader may not know, not EU or USA; pointing at one shows its full form and translation, and a list at the end shows them all. No extra AI request." = "Nur solche, die Leser vielleicht nicht kennen, nicht EU oder USA; beim Zeigen erscheinen Langform und Übersetzung, eine Liste am Ende zeigt alle. Keine zusätzliche KI-Anfrage.";

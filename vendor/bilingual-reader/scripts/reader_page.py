@@ -76,6 +76,8 @@ def inline(s):
     s = glosses(html.escape(s, quote=False))
     s = re.sub(r"`([^`]+)`", r"<code>\1</code>", s)
     s = re.sub(r"\*\*\s*(.+?)\s*\*\*", r"<strong>\1</strong>", s)
+    # inline HTML stays text; only attribute-less <sub>…</sub> and <sup>…</sup> pairs are shown as such (HfO₂ from HfO<sub>2</sub>)
+    s = re.sub(r"&lt;(su[bp])&gt;(.{1,40}?)&lt;/\1&gt;", r"<\1>\2</\1>", s)
     s = re.sub(r"\[görsel: (\S+)\]", lambda m: _link("[image]", m.group(1), image=True), s)
     s = re.sub(r"\[([^\]]+)\]\((\S+?)\)", lambda m: _link(m.group(1), m.group(2)), s)
     # Line break (blocks_of: a line ending with "\"); a space stays so the browser's sentence splitter sees separate lines
@@ -243,36 +245,48 @@ def render_blocks(blocks, texts, skip=None, langs=None, lang=None, top=False):
 _WMARK = re.compile(r"\[[a-z]{2,3}(?::[A-Za-z0-9]+)?\]\s*")
 
 
-def word_list(words, prefix, ident):
+def list_row(e, src, tgt, controls=""):
+    """One row of every word list (ui-template.md 10.5): the dictionary form — the meaning (a term: its equivalent, its
+    explanation in the text's language under it; an abbreviation: — its expansion; its translation), then the engine's example
+    and its translation in an inner box, each line in its language's colour (as in the word box); controls on the right.
+    The page's All Words / All Terms rows (wallRow) are the same."""
+    esc, cl = html.escape, (lambda v: esc(_WMARK.sub("", v or "").strip()))
+    col = lambda l: f' lang="{esc(l)}" style="color:var(--g-{esc(l[:2])},var(--fg))"' if l else ""
+    k = e.get("k")
+    if k == "abbr":
+        head = f'<b>{cl(e["w"])}</b> — <span lang="{esc(src)}">{cl(e["m"])}</span>' + (f'; <span lang="{esc(tgt)}">{cl(e["t"])}</span>' if e.get("t") else "")
+    else:
+        term = k == "term" and e.get("t")
+        head = f'<b>{cl(e.get("l") or e["w"])}</b> — <span lang="{esc(tgt)}">{cl(e["t"] if term else e["m"])}</span>'
+    out = f'<div class="wl1">{head}</div>'
+    if k == "term" and e.get("t"):
+        out += f'<div class="wle" lang="{esc(src)}">{cl(e["m"])}</div>'
+    if e.get("x"):
+        out += f'<div class="wex"><i{col(src)}>{cl(e["x"])}</i>' + (f'<span class="wxt"{col(tgt)}>{cl(e["xt"])}</span>' if e.get("xt") else "") + "</div>"
+    return f'<div class="wlt" translate="no">{out}</div>{controls}'
+
+
+def word_list(words, prefix, ident, kinds=("term", "word")):
     """The "Words and Terms" section at the end of a section's last text (an appendix; the contents list it after its texts): the
     words and terms of buildinfo "words" whose paragraph key starts with prefix ("a0-": section 0), terms first, then words, each in
-    text order. One list per section, not per text: a web article's subheadings are texts too. A row as in a textbook's word
-    list and Kindle's Vocabulary Builder: the dictionary form (nouns with their article) — the meaning, and under it, smaller, the
-    sentence it stands in with the word marked (filled by the page); a term: — its equivalent, and under it its explanation in the
-    text's language. ↩ goes to the word's sentence, + adds it to Word Cards. "" when the section has none."""
+    text order; kinds=("abbr",) makes the section's "Abbreviations" list the same way. One list per section, not per text: a web
+    article's subheadings are texts too. Rows: list_row; ↩ goes to the word's sentence, + adds it to Word Cards. "" when none."""
+    kd = lambda e: e.get("k") if e.get("k") in ("term", "abbr") else "word"
     items = [(k, e) for k, v in ((words or {}).get("items") or {}).items() if k.startswith(prefix) for e in v
-             if isinstance(e, dict) and e.get("w") and e.get("m")]
+             if isinstance(e, dict) and e.get("w") and e.get("m") and kd(e) in kinds]
     if not items:
         return ""
     esc = html.escape
-    lang = esc((words or {}).get("lang") or "")
-
-    def row(k, e):
-        term = e.get("k") == "term" and e.get("t")
-        mean = _WMARK.sub("", e["t"] if term else e["m"]).strip()
-        second = f'<div class="wl2 wle">{esc(_WMARK.sub("", e["m"]).strip())}</div>' if term else '<div class="wl2"></div>'
-        if e.get("x"):                                   # the engine's own short example (not the text's sentence) and its translation
-            second += (f'<div class="wl3"><i>{esc(_WMARK.sub("", e["x"]).strip())}</i>'
-                       + (f'<span class="wxt" lang="{lang}">{esc(_WMARK.sub("", e["xt"]).strip())}</span>' if e.get("xt") else "") + '</div>')
-        return (f'<li data-k="{esc(k)}" data-w="{esc(e["w"])}"><div class="wlt" translate="no"><div class="wl1"><b>{esc(e.get("l") or e["w"])}</b> — '
-                f'<span lang="{lang}">{esc(mean)}</span></div>{second}</div><span class="wlb"><button type="button" class="wgo" aria-label="Go to the sentence" '
-                f'title="Go to the sentence">↩</button><button type="button" class="wplus" aria-label="Add to word cards" '
-                f'title="Add to word cards">+</button></span></li>')
-    groups = [("Terms", [x for x in items if x[1].get("k") == "term"]), ("Words", [x for x in items if x[1].get("k") != "term"])]
+    tgt = (words or {}).get("lang") or ""
+    src = (words or {}).get("src") or ""
+    btn = ('<span class="wlb"><button type="button" class="wgo" aria-label="Go to the sentence" title="Go to the sentence">↩</button>'
+           '<button type="button" class="wplus" aria-label="Add to word cards" title="Add to word cards">+</button></span>')
+    groups = [(h, [x for x in items if kd(x[1]) == k_]) for k_, h in (("term", "Terms"), ("word", "Words"), ("abbr", "Abbreviations")) if k_ in kinds]
     groups = [g for g in groups if g[1]]
-    body = "".join((f'<p class="wlh">{h}</p>' if len(groups) > 1 else "") + '<ul>' + "".join(row(k, e) for k, e in g) + "</ul>"
-                   for h, g in groups)
-    return (f'<details class="wlist" id="{esc(ident)}" open><summary>Words and Terms <span class="wln">({len(items)})</span>'
+    body = "".join((f'<p class="wlh">{h}</p>' if len(groups) > 1 else "") + '<ul>' + "".join(
+        f'<li data-k="{esc(k)}" data-w="{esc(e["w"])}">' + list_row(e, src, tgt, btn) + "</li>" for k, e in g) + "</ul>" for h, g in groups)
+    title = "Abbreviations" if kinds == ("abbr",) else "Words and Terms"
+    return (f'<details class="wlist" id="{esc(ident)}" open><summary>{title} <span class="wln">({len(items)})</span>'
             f'</summary>{body}</details>')
 
 
@@ -423,16 +437,16 @@ nav .mod.folded>ol{display:none}
 /* Module title a coloured band, lesson title coloured text and a left line */
 :is(h1,h2.modh){font-size:var(--fs-large-title);margin:40px 0 8px;padding:10px 16px;border-radius:var(--r-m);background:var(--accent);color:var(--bg)}
 h2.lesson{font-size:var(--fs-title3);text-transform:uppercase;letter-spacing:.06em;color:var(--accent);margin:32px 0 0;padding:4px 10px;border-left:4px solid var(--hl);background:var(--side)}
-.wlist{margin:16px 0 4px;border-top:1px solid var(--line);padding-top:4px}.wlist>summary{cursor:pointer;font-weight:600;color:var(--accent);min-height:var(--hit);display:flex;align-items:center;gap:6px}.wlist>summary{list-style:none}.wlist>summary::-webkit-details-marker{display:none}.wlist>summary::before{content:"›";display:inline-block;width:1em;font-size:1.25em;transition:transform .15s}.wlist[open]>summary::before{transform:rotate(90deg)}.wlist .wln{color:var(--muted);font-weight:400}.wlist .wlh{margin:10px 0 2px;color:var(--muted);font-weight:600;font-size:.92em}.wlist ul{list-style:none;margin:0;padding:0}.wlist li{display:flex;align-items:center;gap:8px;padding:2px 0;border-bottom:1px solid var(--line)}.wall{margin:18px 0 6px;border-top:1px solid var(--line);padding-top:8px}.wall .wallb{display:flex;flex-wrap:wrap;gap:8px}.wall .wallbtn{min-height:var(--hit);padding:6px 14px;border:1px solid var(--line);border-radius:22px;background:transparent;color:var(--fg);font:inherit;cursor:pointer}.wall .wallbtn[aria-expanded="true"]{background:var(--code)}.wall .wpan{margin-top:10px}.wall .wpan h3{font-size:1em;margin:6px 0}.wall .whelp{color:var(--muted);font-size:.88em;margin:2px 0 8px}article.sbs>.wall{grid-column:1/-1}.wall ol{margin:0;padding:0;list-style:none;counter-reset:wr;max-width:68ch}.wall ol li{break-inside:avoid;display:flex;align-items:flex-start;gap:6px;padding:6px 0;border-bottom:1px solid var(--line);cursor:grab;counter-increment:wr}.wall ol li::before{content:counter(wr) ".";min-width:2em;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}.wall ol li:focus-visible{outline:2px solid var(--accent);outline-offset:1px}.wall ol li.won .wlt b{color:var(--accent)}.wall ol li.wdrag{opacity:.5}.wall .wgrip{color:var(--muted);cursor:grab}.wall .wlt{flex:1;min-width:0}.wall .wdel{min-width:32px;min-height:var(--ctl-s);border:0;background:none;color:var(--muted);font-size:var(--fs-heading);cursor:pointer}.wall .wundo,.wall .wallapp{min-height:var(--ctl-m);padding:4px 12px;border:1px solid var(--line);border-radius:var(--r-m);background:transparent;color:var(--fg);font:inherit;cursor:pointer;margin:0 8px 8px 0}@media print{.wall .wallb,.wall .wdel,.wall .wgrip,.wall .wundo,.wall .wallapp{display:none}}.wlist .wlt{flex:1;min-width:0}.wlist .wl2{font-size:.88em;color:var(--muted);margin-top:1px}.wlist .wl2:empty{display:none}.wlist .wl3{font-size:.88em;margin-top:2px}.wlist .wl2 mark{background:none;color:var(--fg);font-weight:600}.wlist .wlb{display:flex;gap:6px}.wlist button{min-width:44px;min-height:var(--hit);border:1px solid var(--line);border-radius:var(--r-m);background:transparent;color:var(--fg);font-size:var(--fs-title2);cursor:pointer}.wlist button:is(:hover,:focus-visible){background:var(--code)}article.sbs>.wlist{grid-column:1/-1}nav li.wl>a{padding-left:26px;font-size:.92em;color:var(--muted)}
+.wlist{margin:16px 0 4px;border-top:1px solid var(--line);padding-top:4px}.wlist>summary{cursor:pointer;font-weight:600;color:var(--accent);min-height:var(--hit);display:flex;align-items:center;gap:6px}.wlist>summary{list-style:none}.wlist>summary::-webkit-details-marker{display:none}.wlist>summary::before{content:"›";display:inline-block;width:1em;font-size:1.25em;transition:transform .15s}.wlist[open]>summary::before{transform:rotate(90deg)}.wlist .wln{color:var(--muted);font-weight:400}.wlist .wlh{margin:10px 0 2px;color:var(--muted);font-weight:600;font-size:.92em}.wlist ul{list-style:none;margin:0;padding:0}.wlist li{display:flex;align-items:center;gap:8px;padding:2px 0;border-bottom:1px solid var(--line)}.wall{margin:18px 0 6px;border-top:1px solid var(--line);padding-top:8px}.wall .wallb{display:flex;flex-wrap:wrap;gap:8px}.wall .wallbtn{min-height:var(--hit);padding:6px 14px;border:1px solid var(--line);border-radius:22px;background:transparent;color:var(--fg);font:inherit;cursor:pointer}.wall .wallbtn[aria-expanded="true"]{background:var(--code)}.wall .wpan{margin-top:10px}.wall .wpan h3{font-size:1em;margin:6px 0}.wall .whelp{color:var(--muted);font-size:.88em;margin:2px 0 8px}article.sbs>.wall{grid-column:1/-1}.wall ol{margin:0;padding:0;list-style:none;counter-reset:wr;max-width:68ch}.wall ol li{break-inside:avoid;display:flex;align-items:flex-start;gap:6px;padding:6px 0;border-bottom:1px solid var(--line);cursor:grab;counter-increment:wr}.wall ol li::before{content:counter(wr) ".";min-width:2em;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}.wall ol li:focus-visible{outline:2px solid var(--accent);outline-offset:1px}.wall ol li.won .wlt b{color:var(--accent)}.wall ol li.wdrag{opacity:.5}.wall .wgrip{color:var(--muted);cursor:grab}.wall .wlt{flex:1;min-width:0}/* × removes a row (undoable: neutral, no red, no trash; ui-template.md 10.2): a small bordered button, stronger on hover and focus */
+.wall .wdel{min-width:28px;min-height:28px;padding:0 6px;border:1px solid var(--outline);border-radius:var(--r-s);background:transparent;color:var(--muted);font-size:var(--fs-title3);line-height:1;cursor:pointer;align-self:flex-start}
+.wall .wdel:is(:hover,:focus-visible){color:var(--fg);background:var(--code);border-color:var(--fg)}.wall .wundo,.wall .wallapp{min-height:var(--ctl-m);padding:4px 12px;border:1px solid var(--line);border-radius:var(--r-m);background:transparent;color:var(--fg);font:inherit;cursor:pointer;margin:0 8px 8px 0}.wall .wallapp{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}.wall .wallapp:disabled{background:transparent;color:var(--muted);border-color:var(--outline);font-weight:400}@media print{.wall .wallb,.wall .wdel,.wall .wgrip,.wall .wundo,.wall .wallapp{display:none}}.wlist .wlt{flex:1;min-width:0}.wlist .wl2{font-size:.88em;color:var(--muted);margin-top:1px}.wlist .wl2:empty{display:none}.wlist .wl3{font-size:.88em;margin-top:2px}.wlist .wl2 mark{background:none;color:var(--fg);font-weight:600}.wlist .wlb{display:flex;gap:6px}.wlist button{min-width:44px;min-height:var(--hit);border:1px solid var(--line);border-radius:var(--r-m);background:transparent;color:var(--fg);font-size:var(--fs-title2);cursor:pointer}.wlist button:is(:hover,:focus-visible){background:var(--code)}article.sbs>.wlist{grid-column:1/-1}nav li.wl>a{padding-left:26px;font-size:.92em;color:var(--muted)}
 @media (max-width:560px){.wlist li{flex-wrap:wrap;padding:6px 0}.wlist .wlt{flex-basis:100%}.wlist .wlb{margin-left:auto}}
 @media print{.wlist .wlb{display:none}.wlist>summary{min-height:0;list-style:none}.wlist li{break-inside:avoid}}
-/* Word list layout (the user, 24.12.2026): All Words / All Terms are ordered lists, one column at every width, so the order reads and
-   drags top to bottom (number, ≡, the entry, × in one row; a thin line between rows). Words and Terms is looked through like a glossary:
-   two columns when the content is at least 960 px wide (a container query, so an open sidebar counts), else one. A row in both:
-   dictionary form — meaning; a term's explanation; the example; its translation (small, muted) */
-.wlist{container-type:inline-size}
-.wlist ul{display:grid;grid-template-columns:minmax(0,1fr);column-gap:28px}
-@container (min-width:960px){.wlist ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* One list component (the user, 24.12.2026; ui-template.md 10.5) for Words and Terms, Abbreviations, All Words and All Terms: one
+   column at every width, a thin line between rows, the same row (list_row / wallRow); All Words / All Terms add the number, ≡ and × */
+.wlist ul{max-width:68ch}
+.wex{margin:6px 0 2px;padding:6px 9px;background:var(--bg);border:1px solid var(--line);border-radius:var(--r-m);line-height:1.4}.wex i{display:block}
+.wlist .wle{display:block;color:var(--muted);font-size:.88em;margin-top:2px}
 .wall ol li::before{line-height:inherit}.wall .wgrip,.wall .wdel{flex:none}.wall ol li .wlt{max-width:none}
 article{padding:6px 0 18px;border-bottom:1px dashed var(--line)}article>:is(h2,h3){font-size:var(--fs-text-title);margin:22px 0 8px;padding-bottom:4px;color:var(--accent);border-bottom:2px solid var(--line)}
 /* Headings inside a text: the same look in every text */
@@ -770,11 +784,11 @@ nav .sv{padding:8px 2px 24px;font-size:var(--ui-fs);line-height:1.4}nav .sv[hidd
 nav .sv h3.svh{font-size:var(--ui-fs);margin:18px 0 4px}nav .sv details{margin:10px 0}nav .sv details li{margin:6px 0}
 body.review main .v [data-p]{cursor:pointer}body.editing main .v .s,body.editing main .v [data-p]{cursor:text}
 .edited::before{content:"✎\\FE0E  ";color:var(--muted);font-style:normal}
-#wpop #wpopX{margin:2px 0 6px}#wpop #wpopX i{display:block}#wpop .wxt,.wlist .wxt,.wall .wxt{display:block;color:var(--muted);font-size:.9em}.wall .wlx{display:block;color:var(--muted);font-size:.88em;font-style:italic}.wall .wle{display:block;color:var(--muted);font-size:.88em}.wall .wck{color:var(--accent);font-weight:700}#wpop{position:fixed;z-index:70;max-width:min(420px,92vw);max-height:calc(100dvh - 16px);overflow:auto;padding:10px 12px;border:1px solid var(--outline);border-radius:var(--r-l);background:var(--side);color:var(--fg);font-size:var(--ui-fs);box-shadow:0 4px 16px rgba(0,0,0,.25)}#wpop[hidden]{display:none}#wpop::before{content:"";position:absolute;left:var(--ax,50%);width:10px;height:10px;background:var(--side);border:1px solid var(--outline);transform:translateX(-50%) rotate(45deg)}#wpop[data-side="below"]::before{top:-6px;border-right:0;border-bottom:0}#wpop[data-side="above"]::before{bottom:-6px;border-left:0;border-top:0}#wpop:not([data-side])::before{display:none}@media (pointer:coarse){#wpop::before{display:none}}
+#wpop #wpopX{margin:6px 0 8px}:is(#wpop,.wlist,.wall) .wex .wxt{display:block;font-size:inherit;margin-top:2px}#wpop #wpopX i{display:block}#wpop .wxt,.wlist .wxt,.wall .wxt{display:block;color:var(--muted);font-size:.9em}.wall .wle{display:block;color:var(--muted);font-size:.88em;margin-top:2px}.wall .wck{color:var(--accent);font-weight:700}#wpop{position:fixed;z-index:70;max-width:min(420px,92vw);max-height:calc(100dvh - 16px);overflow:auto;padding:10px 12px;border:1px solid var(--outline);border-radius:var(--r-l);background:var(--side);color:var(--fg);font-size:var(--ui-fs);box-shadow:0 4px 16px rgba(0,0,0,.25)}#wpop[hidden]{display:none}#wpop::before{content:"";position:absolute;left:var(--ax,50%);width:10px;height:10px;background:var(--side);border:1px solid var(--outline);transform:translateX(-50%) rotate(45deg)}#wpop[data-side="below"]::before{top:-6px;border-right:0;border-bottom:0}#wpop[data-side="above"]::before{bottom:-6px;border-left:0;border-top:0}#wpop:not([data-side])::before{display:none}@media (pointer:coarse){#wpop::before{display:none}}
 #wpop p{margin:6px 0;line-height:1.4}#wpop .wph b{font-size:calc(var(--ui-fs) + 3px)}#wpop .lv{display:flex;gap:6px;flex-wrap:wrap}
 #wpop button{min-height:var(--ctl-h);padding:3px 10px;border:1px solid var(--outline);border-radius:var(--r-m);background:var(--bg);color:var(--fg);font:inherit;cursor:pointer}#wpop button:disabled{color:var(--muted)}
 @media (pointer:coarse){#wpop{left:8px!important;right:8px;bottom:84px;top:auto!important;max-width:none;max-height:calc(100dvh - 100px)}}
-#wpop .wph{margin:0 22px 4px 0;font-size:calc(var(--ui-fs) + 2px)}#wpop #wpopT{font-size:var(--ui-fs-s);color:var(--muted);margin:4px 0 8px}#wpop .wx{position:absolute;top:4px;right:4px;min-height:28px;min-width:28px;padding:0;border:0;background:none;font-size:var(--fs-heading);color:var(--muted)}main .wm{font-weight:600;color:light-dark(color-mix(in srgb,var(--fg) 75%,#000),color-mix(in srgb,var(--fg) 75%,#fff))}body.marks main .wm{text-decoration:underline dotted 1px;text-underline-offset:3px}main .wm:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}main{touch-action:manipulation}#cardlist .xs{border:0;background:none;color:var(--muted);cursor:pointer;font:inherit}
+#wpop .wph{margin:0 22px 4px 0;font-size:calc(var(--ui-fs) + 2px)}#wpop #wpopS{font-size:var(--ui-fs-s);margin:4px 0 0}#wpop #wpopS+#wpopT{margin-top:2px}#wpop #wpopT{font-size:var(--ui-fs-s);color:var(--muted);margin:4px 0 8px}#wpop .wx{position:absolute;top:4px;right:4px;min-height:28px;min-width:28px;padding:0;border:0;background:none;font-size:var(--fs-heading);color:var(--muted)}main .wm{font-weight:600;color:light-dark(color-mix(in srgb,var(--fg) 75%,#000),color-mix(in srgb,var(--fg) 75%,#fff))}body.marks main .wm{text-decoration:underline dotted 1px;text-underline-offset:3px}main .wm:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}main{touch-action:manipulation}#cardlist .xs{border:0;background:none;color:var(--muted);cursor:pointer;font:inherit}
 #wtip{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:55;display:flex;gap:10px;align-items:center;padding:6px 8px 6px 12px;border:1px solid var(--outline);border-radius:var(--r-l);background:var(--side);color:var(--fg);font-size:var(--ui-fs);box-shadow:0 2px 10px rgba(0,0,0,.2)}#wtip[hidden]{display:none}
 #wtip button{min-height:var(--ctl-h);padding:3px 12px;border:1px solid var(--outline);border-radius:var(--r-m);background:var(--bg);color:var(--fg);font:inherit;cursor:pointer}
 #player #pFlag{margin-left:10px}   /* its own hit area: not within reach of ▶ (21 px around the centre, touch) */
@@ -2295,11 +2309,13 @@ function openLookup(x,y,target,hov){if(!LOOKUP||REVIEW||EDITING)return false;if(
  clearTimeout(clickT);const mean=meaningOf(w.w,host);
  // the word, its meaning (a technical term: its equivalent · its explanation; or the page's term gloss), the sentence's
  // translation; an engine's tags ([tr], [tr:B1]) never show
- const clean=t=>(t||'').replace(/\\[[a-z]{2,3}(?::[A-Za-z0-9]+)?\\]\\s*/g,'').trim(),m=clean(mean?(mean.t?mean.t+' · '+mean.m:mean.m):gl?gl.textContent.replace(/^[(]|[)]$/g,''):'');
+ const clean=t=>(t||'').replace(/\\[[a-z]{2,3}(?::[A-Za-z0-9]+)?\\]\\s*/g,'').trim(),m=clean(mean?(mean.k==='abbr'?mean.m+(mean.t?'; '+mean.t:''):mean.t?mean.t+' · '+mean.m:mean.m):gl?gl.textContent.replace(/^[(]|[)]$/g,''):'');
  const [ss,st]=sentOf(unit,w.w);WPICK={w:w.w,lang:(w.lang||'').slice(0,2),s:ss,t:clean(st)};if(mean){WPICK.l=mean.l||mean.w;}if(m)WPICK.m=m;WUNIT=unit;
- byId('wpopW').textContent=mean&&mean.l||WPICK.w;byId('wpopM').textContent=m?' — '+m:'';byId('wpopT').textContent=WPICK.t;byId('wpopT').hidden=!WPICK.t;
- const ex=byId('wpopX');ex.textContent='';if(mean&&mean.x){const a=document.createElement('i');a.textContent=clean(mean.x);a.lang=LANGS[0];ex.append(a);
-  if(mean.xt){const b=document.createElement('span');b.className='wxt';b.textContent=clean(mean.xt);ex.append(b);}}ex.hidden=!(mean&&mean.x);
+ byId('wpopW').textContent=mean&&mean.l||WPICK.w;byId('wpopM').textContent=m?' — '+m:'';const sp=byId('wpopS');sp.textContent=WPICK.t?ss:'';sp.lang=LANGS[0];sp.hidden=!WPICK.t;byId('wpopT').textContent=WPICK.t;byId('wpopT').hidden=!WPICK.t;
+ // the order: word — meaning; the translation of the text's own sentence (the translation column's sentence as it stands, in a
+ // structure page with its "(natural …)" part); then in an inner box the example and its translation, each in its language's colour
+ const ex=byId('wpopX'),lc=l=>'var(--g-'+(l||'').slice(0,2)+',var(--fg))';ex.textContent='';if(mean&&mean.x){const a=document.createElement('i');a.textContent=clean(mean.x);a.lang=LANGS[0];a.style.color=lc(LANGS[0]);ex.append(a);
+  if(mean.xt){const b=document.createElement('span');b.className='wxt';b.textContent=clean(mean.xt);b.lang=(WORDS&&WORDS.lang)||'';b.style.color=lc(b.lang);ex.append(b);}}ex.hidden=!(mean&&mean.x);
  if(mean&&mean.x)WPICK.x=clean(mean.x);
  const pop=byId('wpop');pop.hidden=false;if(!COARSE)placePop(pop,x,y,unit,w);
  byId('wadd').disabled=CARDS.some(c=>c.w.toLowerCase()===WPICK.w.toLowerCase()&&c.lang===WPICK.lang);WHOV=!!hov;if(!hov)pop.focus({preventScroll:true});return true;}
@@ -2339,16 +2355,13 @@ document.addEventListener('click',e=>{const b=e.target.closest('.wlist button');
  const unit=[...p.querySelectorAll('.s[data-s]')].find(x=>hasWord(cleanText(x),w))||p;
  if(b.classList.contains('wgo')){const a=unit.closest('article');if(SP.on&&SP.cur!==a)showText(a,true);unit.scrollIntoView({block:'center'});unit.classList.remove('flash');void unit.offsetWidth;unit.classList.add('flash');return;}
  const mean=meaningOf(w,p),lang=LANGS[0].slice(0,2);if(CARDS.some(c=>c.w.toLowerCase()===w.toLowerCase()&&c.lang===lang)){note(T('Already in the word list: {w}',{w}));return;}
- const [cs,ct]=sentOf(unit,w),c={w,lang,s:cs,t:(ct||'').trim()};if(mean){c.l=mean.l||mean.w;c.m=mean.t?mean.t+' · '+mean.m:mean.m;}
+ const [cs,ct]=sentOf(unit,w),c={w,lang,s:cs,t:(ct||'').trim()};if(mean){c.l=mean.l||mean.w;c.m=mean.k==='abbr'?mean.m+(mean.t?'; '+mean.t:''):mean.t?mean.t+' · '+mean.m:mean.m;}
  CARDS.push(c);saveCards();note(T('Added to the word list: {w}',{w}));});
-// each word's row: its sentence under the meaning, the word marked (a term shows its explanation there instead)
-document.querySelectorAll('.wlist li').forEach(li=>{const c=li.querySelector('.wl2:not(.wle)'),p=srcEl(li.dataset.k),w=li.dataset.w;if(!c||!p)return;
- const s=sentOf(p,w)[0];if(!s||!hasWord(s,w))return;const i=s.indexOf(w),m=document.createElement('mark');m.textContent=w;
- c.lang=LANGS[0];c.append(s.slice(0,i).trim()?s.slice(0,i):'',m,s.slice(i+w.length));});
-document.querySelectorAll('.wlist .wle,.wlist .wl3 i').forEach(x=>x.lang=LANGS[0]);
+// the rows' source-language parts carry the text's language (list_row writes it when buildinfo words has "src")
+document.querySelectorAll('.wlist .wle,.wlist .wex i,.wlist .wl1 span[lang=""]').forEach(x=>{if(!x.lang){x.lang=LANGS[0];if(x.tagName==='I')x.style.color='var(--g-'+LANGS[0].slice(0,2)+',var(--fg))';}});
 addEventListener('beforeprint',()=>document.querySelectorAll('details.wlist').forEach(d=>{d.dataset.was=d.open?'1':'';d.open=true;}));
 addEventListener('afterprint',()=>document.querySelectorAll('details.wlist').forEach(d=>{if(d.dataset.was==='')d.open=false;}));
-document.addEventListener('click',e=>{const a=e.target.closest('nav a[href$="-words"]');if(a){const d=document.getElementById(a.getAttribute('href').slice(1));if(d)d.open=true;}},true);
+document.addEventListener('click',e=>{const a=e.target.closest('nav a:is([href$="-words"],[href$="-abbr"])');if(a){const d=document.getElementById(a.getAttribute('href').slice(1));if(d)d.open=true;}},true);
 // Hover (WCAG 1.4.13): a marked word opens the word window after the pointer rests on it (500 ms; with ⌥ held at once in alt
 // mode); not while text is being selected, a button is down or the page scrolls. It stays while the pointer is on the word or
 // in the window (the pointer can move into it) and closes 300 ms after it left both, or with Esc; it takes no focus.
@@ -2380,22 +2393,26 @@ var WED=(()=>{try{return JSON.parse(store.get(FK('wordEdits'))||'null')||{order:
 function wedCount(){return WED?(WED.removed||[]).length+Object.keys(WED.order||{}).length:0;}   // var: Edit Text asks before this line runs
 function wedPayload(){return wedCount()?{order:WED.order||{},removed:WED.removed||[]}:null;}
 function wedSave(){if(wedCount())store.set(FK('wordEdits'),JSON.stringify(WED));else store.del?store.del(FK('wordEdits')):store.set(FK('wordEdits'),'');if(typeof showEdits==='function')showEdits();}
+const wKind=e=>e.k==='term'?'term':e.k==='abbr'?'abbr':'word';   // abbreviations have their own list, never in All Words
 function wallAll(kind){const out=[],pos=new Map([...document.querySelectorAll('main [data-p]')].map((e,i)=>[e,i]));
- [['items',1],['more',0]].forEach(([g,on])=>Object.entries((WORDS&&WORDS[g])||{}).forEach(([k,v])=>v.forEach(e=>{if((e.k==='term'?'term':'word')!==kind)return;
+ [['items',1],['more',0]].forEach(([g,on])=>Object.entries((WORDS&&WORDS[g])||{}).forEach(([k,v])=>v.forEach(e=>{if(wKind(e)!==kind)return;
   const p=srcEl(k);out.push({id:k+'|'+e.w,k,e,on,at:[p?pos.get(p)??1e9:1e9,p?cleanText(p).indexOf(e.w):0]});})));
  const rm=new Set(WED.removed||[]),ord=(WED.order||{})[kind];let L=out.filter(x=>!rm.has(x.id));
  if(ord){const ix=new Map(ord.map((id,i)=>[id,i]));L.sort((a,b)=>(ix.get(a.id)??1e9)-(ix.get(b.id)??1e9));}
  else L.sort((a,b)=>(b.on-a.on)||((b.e.r||5)-(a.e.r||5))||(a.at[0]-b.at[0])||(a.at[1]-b.at[1]));return L;}
 const WUNDO={};   // one Undo per list (All Words, All Terms)
+// The row of list_row (Python) built here: dictionary form — meaning [✓ marked in the text]; a term's explanation; the example box
+function wallRow(e,on){const t=document.createElement('div');t.className='wlt';t.setAttribute('translate','no');const src=LANGS[0],tgt=(WORDS&&WORDS.lang)||'';
+ const el=(tag,c,v,l,col)=>{const x=document.createElement(tag);if(c)x.className=c;x.textContent=v;if(l)x.lang=l;if(col)x.style.color='var(--g-'+l.slice(0,2)+',var(--fg))';return x;};
+ const h=el('div','wl1',''),term=e.k==='term'&&e.t;h.append(el('b','',e.l||e.w),' — ',el('span','',term?e.t:e.m,tgt));
+ if(on){const k=document.createElement('span');k.className='wck';k.innerHTML='<span aria-hidden="true"> ✓</span><span class="sr">'+T('marked in the text')+'</span>';h.append(k);}
+ t.append(h);if(term)t.append(el('div','wle',e.m,src));
+ if(e.x){const x=el('div','wex','');x.append(el('i','',e.x,src,1));if(e.xt)x.append(el('span','wxt',e.xt,tgt,1));t.append(x);}return t;}
 function wallDraw(kind){const ol=byId('wall-'+kind+'-l');if(!ol)return;const L=wallAll(kind),n=L.filter(x=>x.on).length;ol.textContent='';
  byId('wall-'+kind+'-n').textContent='('+L.length+')';
  L.forEach((x,i)=>{const li=document.createElement('li');li.dataset.id=x.id;li.tabIndex=0;li.draggable=true;li.className=i<n?'won':'';
   const g=document.createElement('span');g.className='wgrip';g.setAttribute('aria-hidden','true');g.textContent='≡';
-  const t=document.createElement('span');t.className='wlt';t.setAttribute('translate','no');const b=document.createElement('b');b.textContent=x.e.l||x.e.w;
-  // the row as in Words and Terms: dictionary form — meaning (a term: its equivalent, its explanation under it), the example, its translation
-  const add=(c,v,l)=>{const e=document.createElement('span');e.className=c;e.textContent=v;if(l)e.lang=l;t.append(e);};const term=x.e.k==='term'&&x.e.t;
-  t.append(b,' — '+(term?x.e.t:x.e.m));if(x.on){const k=document.createElement('span');k.className='wck';k.innerHTML='<span aria-hidden="true"> ✓</span><span class="sr">'+T('marked in the text')+'</span>';t.append(k);}
-  if(term)add('wle',x.e.m,LANGS[0]);if(x.e.x)add('wlx',x.e.x,LANGS[0]);if(x.e.x&&x.e.xt)add('wxt',x.e.xt,WORDS.lang||'');const del=document.createElement('button');del.type='button';del.className='wdel';del.textContent='×';
+  const t=wallRow(x.e,x.on);const del=document.createElement('button');del.type='button';del.className='wdel';del.textContent='×';
   del.title=T('Remove from the list');del.setAttribute('aria-label',T('Remove from the list'));li.append(g,t,del);ol.appendChild(li);});}
 function wallSet(kind,ids){WED.order=WED.order||{};WED.order[kind]=ids;wedSave();wallDraw(kind);}
 function wallIds(kind){return [...byId('wall-'+kind+'-l').children].map(l=>l.dataset.id);}
@@ -3171,6 +3188,6 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
             '<button id="edcancel" type="button">Cancel</button></div></dialog>'
             '<div id="wtip" role="status" hidden><span></span> <button id="wtipx" type="button">OK</button></div>'
             '<div id="wpop" role="dialog" aria-labelledby="wpopW" tabindex="-1" hidden><button id="wclose" class="wx" type="button" aria-label="Close">×</button>'
-            '<p class="wph"><b id="wpopW"></b><span id="wpopM"></span></p><p id="wpopX" hidden></p><p id="wpopT"></p><div class="lv"><button id="wadd" type="button">Add to Word Cards</button></div></div>'
+            '<p class="wph"><b id="wpopW"></b><span id="wpopM"></span></p><p id="wpopS"></p><p id="wpopT"></p><p id="wpopX" class="wex" hidden></p><div class="lv"><button id="wadd" type="button">Add to Word Cards</button></div></div>'
             '<div id="edsel" hidden role="status"><span id="edseln"></span><button id="edselgo" type="button">Edit Selected…</button><button id="edselx" type="button">Clear Selection</button></div>')
     return head + bar + tools + body + player + audio + art + '<script>' + JS + '</script></body></html>'

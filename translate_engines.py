@@ -64,6 +64,46 @@ def structure():
     return os.environ.get("OKUMA_STRUCTURE") == "1"
 
 
+STRUCTURE_VERSION = 2          # in the cache key of a structure translation: a changed instruction is not served from the cache
+_PAREN = re.compile(r"\s*\(([^()]{1,80})\)")
+
+
+def _words(t):
+    return re.findall(r"\w+", t.casefold())
+
+
+def _same(a, b):
+    """Two words that differ at most in their ending (çıkıyor / çıkmaktadır, çalışıyorlar / çalışıyor): a common start of at
+    least 3 letters and 40 % of the shorter word"""
+    n = 0
+    for x, y in zip(a, b):
+        if x != y:
+            break
+        n += 1
+    return a == b or (n >= 3 and n >= 0.4 * min(len(a), len(b)))
+
+
+def prune_twins(text, source=""):
+    """A structure translation's "(natural wording)" that repeats the words just before it, or differs only in their endings,
+    says nothing: it is removed ("uygun olması (uygun olması)", "çıkıyor (çıkmaktadır)"). Kept: other words ("ölçüm
+    değerlerini (verilerini)"), a gloss after a word left in the source language ("Polarisation (polarizasyon)"), anything
+    with →, and parentheses the source itself has. Measured on a structure-mode technical text (24.12.2026): most of its
+    parentheses were such twins."""
+    src, srcl = set(_words(source)), source.casefold()
+
+    def rep(m):
+        inner = m.group(1)
+        iw = _words(inner)
+        if not iw or "→" in inner or "(" + inner.casefold() + ")" in srcl:
+            return m.group(0)
+        before = _words(text[:m.start()])[-len(iw):]
+        gloss = any(w in src for w in before) and not all(w in src or len(w) < 3 for w in iw)   # a source word, then its translation
+        if len(before) == len(iw) and all(_same(a, b) for a, b in zip(before, iw)) and not gloss:
+            return ""
+        return m.group(0)
+    return _PAREN.sub(rep, text)
+
+
 def structure_note(src, tgt):
     """The sentence that asks for the structure-revealing translation, "" without it"""
     if not structure():
@@ -72,8 +112,10 @@ def structure_note(src, tgt):
     return (f" Translate so that the {tl} shows how the {sl} is built and how a {sl} speaker perceives it: keep reflexive verbs, "
             f"prepositions and the case they govern, separable verbs, the parts of compound words and fixed verb phrases visible, "
             f"even when the {tl} sounds unusual; do not replace them with the natural {tl} wording. Where the natural wording is "
-            f"needed to understand, add it in parentheses right after; if that place already stands in parentheses, write → between "
-            f"the two. Never write \"=\" or \"…\" for this. Examples into Turkish: Ich erinnere mich → \"kendime hatırlatıyorum "
+            f"needed to understand, add it in parentheses right after, only where it uses other words than yours: never repeat your "
+            f"own words or the same word with another ending in the parentheses; if that place already stands in parentheses, write "
+            f"→ between the two. Translate every word into {tl}, also the parts of a compound; only names stay as they are. Never "
+            f"write \"=\" or \"…\" for this. Examples into Turkish: Ich erinnere mich → \"kendime hatırlatıyorum "
             f"(hatırlıyorum)\"; Ich freue mich auf das Wochenende → \"kendimi hafta sonuna sevindiriyorum (hafta sonunu dört gözle "
             f"bekliyorum)\"; Me gusta el café → \"kahve bana hoş geliyor (kahveyi severim)\"; Ik heb honger → \"açlığım var "
             f"(acıktım)\". Keep names, numbers and dates of each item.")

@@ -22,7 +22,7 @@ import translate_engines as E
 from translation_check import _ask, _blocks, _sentences
 
 BATCH = 30
-PER_SENTENCE = {"word": 3, "term": 2}             # candidates per sentence
+PER_SENTENCE = {"word": 3, "term": 2, "abbr": 2}   # candidates per sentence
 RANGES = {"words": (20, 30), "terms": (10, 15)}   # per 1000 words (Settings > Words); the user sets them
 EXPLAIN_WORDS = 20                                # a term's explanation: longer ones are cut ("…")
 EXAMPLE_WORDS = 12                                # an example sentence longer than this (asked: 10) is left out
@@ -46,8 +46,9 @@ def technical_prompt(src, sample):
             "{\"technical\": false}.\n" + json.dumps({"text": sample}, ensure_ascii=False))
 
 
-def prompt(src, tgt, items, level="B1", technical=False, aim=(3, 0), avoid=(), more=False):
-    """aim: (words, terms) wanted from this part at most; avoid: dictionary forms already listed; more: the second request"""
+def prompt(src, tgt, items, level="B1", technical=False, aim=(3, 0), avoid=(), more=False, abbr=False):
+    """aim: (words, terms) wanted from this part at most; avoid: dictionary forms already listed; more: the second request;
+    abbr: abbreviations too, in the same request"""
     level = level if level in WORD_LEVELS else "B1"
     below = "A1" if level == "A2" else "A1–" + WORD_LEVELS[WORD_LEVELS.index(level) - 1]
     sl, tl = E.LANG_NAME.get(src, src), E.LANG_NAME.get(tgt, tgt)
@@ -68,14 +69,19 @@ def prompt(src, tgt, items, level="B1", technical=False, aim=(3, 0), avoid=(), m
                f"with the same meaning as in the text but is not taken from the text, and \"xt\": its translation into {tl}"
                + (" written the same structure-showing way" if E.structure() else "") + ".")
     if technical:
-        what = (f"This is a technical text. Give two kinds of entries. (1) Specialised terms of the field that such a learner "
-                f"would not know, at most {PER_SENTENCE['term']} per sentence, up to {aim[1]} in all: \"k\": \"term\", \"m\": a "
+        what = (f"This is a technical text. Give two kinds of entries. (1) Specialised terms of the field that a university "
+                f"graduate from another field would need explained; never basic or general words every educated reader knows "
+                f"(Funktion, System, Prozess, Daten, Energie, Methode, Analyse, Technologie, Speicher), at most {PER_SENTENCE['term']} per sentence, up to {aim[1]} in all: \"k\": \"term\", \"m\": a "
                 f"short explanation in {sl} (at most {EXPLAIN_WORDS} words), \"t\": its usual equivalent in {tl} (1–4 words; always "
                 f"give it). An everyday word that the text uses in its field's technical sense is a term (in physics Kraft, Strom, "
                 f"Spannung, Leistung); used in its everyday sense it is not. (2) Rare "
                 f"non-technical words, at most {PER_SENTENCE['word']} per sentence, up to {aim[0]} in all: {word}. " + pick)
     else:
         what = f"Give at most {PER_SENTENCE['word']} words per sentence, up to {aim[0]} in all: {word}. " + pick
+    if abbr:                                     # Settings > Words > Abbreviations: in the same request, no extra call
+        what += (f" Also abbreviations a reader of this text might not know, at most {PER_SENTENCE['abbr']} per sentence: \"k\": "
+                 f"\"abbr\", \"m\": its full form in {sl}, \"t\": that full form in {tl}; never common ones every reader knows "
+                 f"(EU, USA, UNO, z. B., usw., e.g., km, kg, Nr.); no \"r\", \"x\" or \"xt\" for them.")
     if avoid:
         what += " Already listed, do not give again: " + ", ".join(sorted(avoid)[:300]) + "."
     return ("This is a vocabulary task, not a translation. Do not run commands or read files.\n" + what + struct + example + rank +
@@ -111,6 +117,9 @@ def mock(text, tgt):
             es += [{"w": w, "l": w.lower(), "k": "word", "m": "[%s] %s" % (tgt, w.lower()), "r": r(w)} | ex(w) for w in ws[1:4]]
         else:
             es = [{"w": w, "l": w.lower(), "k": "word", "m": "[%s] %s" % (tgt, w.lower()), "r": r(w)} | ex(w) for w in ws[:PER_SENTENCE["word"]]]
+        if "Also abbreviations" in text:          # 2–6 capital letters: an abbreviation (EU is common, never given)
+            es += [{"w": a, "k": "abbr", "m": "(Langform) " + a, "t": "[%s] %s (%s)" % (tgt, a, tgt)}
+                   for a in dict.fromkeys(re.findall(r"\b[A-Z]{2,6}\b", x["t"])) if a not in ("EU", "USA") and a.lower() not in avoid][:2]
         out.append({"id": x["id"], "w": es})
     return json.dumps({"s": out})
 
@@ -196,7 +205,7 @@ def limits(ranges, words):
 
 
 def kind_of(e):
-    return "term" if e.get("k") == "term" else "word"
+    return e.get("k") if e.get("k") in ("term", "abbr") else "word"
 
 
 def cands_of(ranges, candidates):
@@ -214,7 +223,7 @@ def select(blocks, pool_in, found, ranges, cands=None):
     order, text = {k: i for i, (k, _) in enumerate(blocks)}, dict(blocks)
     words = sum(len(re.findall(r"\w+", t)) for _, t in blocks)
     at = lambda k, e: (order.get(k, 1e9), text.get(k, "").find(e["w"]))       # document order: the paragraph, then the place in it
-    pool = {"word": [], "term": []}
+    pool = {"word": [], "term": [], "abbr": []}
     for k, v in (pool_in or {}).items():
         for j, e in enumerate(v):
             pool[kind_of(e)].append((e.get("r", 5), at(k, e) + (j,), k, None, e))
@@ -223,6 +232,8 @@ def select(blocks, pool_in, found, ranges, cands=None):
     lim, cands = limits(ranges, words), cands or cands_of(ranges, None)
     marked, more, per_sentence, counts, rows = {}, {}, {}, {}, []
     for kind, v in pool.items():
+        if kind == "abbr":                                      # abbreviations: all of them, outside the numbers
+            rows += [(x[1], x[2], x[3], x[4], True) for x in v]; counts[kind] = (len(v), len(v)); continue
         hi = lim[kind + "s"][1]
         ranked = sorted(v, key=lambda x: (-x[0], x[1]))[:max(hi, round(cands[kind] * words / 1000), 1)]
         counts[kind] = (min(hi, len(ranked)), len(ranked))
@@ -230,14 +241,14 @@ def select(blocks, pool_in, found, ranges, cands=None):
         rows += [(x[1], x[2], x[3], x[4], id(x[4]) in top) for x in ranked]
     for o, k, si, e, on in sorted(rows, key=lambda x: x[0]):       # words and terms together in document order
         (marked if on else more).setdefault(k, []).append(e)
-        if on and si is not None:
+        if on and si is not None and kind_of(e) != "abbr":
             per_sentence[(k, si)] = per_sentence.get((k, si), 0) + 1
     srt = lambda d: {k: d[k] for k in sorted(d, key=lambda k: order.get(k, 1e9))}
     return srt(marked), srt(more), counts, max(per_sentence.values(), default=0)
 
 
 def meanings(folder, src, tgt, engines, keys=None, emit=lambda e: None, claude_host=None, level=None, text_type="auto",
-             ranges=None, have=None, technical=None, exclude=(), candidates=None):
+             ranges=None, have=None, technical=None, exclude=(), candidates=None, abbr=False):
     """keys: the paragraphs to ask about (None: all; an empty list: none, only the range is applied); have: the page's candidates
     (marked and more), kept, their lemmas not asked again; technical: the page's earlier decision (None: asked when auto)"""
     names = [e for e in engines if e != "apple"]
@@ -260,7 +271,9 @@ def meanings(folder, src, tgt, engines, keys=None, emit=lambda e: None, claude_h
             report["technical_unknown"] = True
     report["technical"] = bool(technical)
     if not technical:                                            # a general text has no terms (Text type changed on a rebuild)
-        have = {k: [e for e in v if kind_of(e) == "word"] for k, v in have.items()}
+        have = {k: [e for e in v if kind_of(e) != "term"] for k, v in have.items()}
+    if not abbr:                                                 # Abbreviations switched off: none kept
+        have = {k: [e for e in v if kind_of(e) != "abbr"] for k, v in have.items()}
     lemmas = {(e.get("l") or e["w"]).strip().lower() for v in have.values() for e in v} | set(exclude)   # exclude: removed by the reader
     found, per_sent = [], {}                                     # per_sent: (key, sentence, kind) -> candidates, both requests
     words_all = sum(len(re.findall(r"\w+", t)) for _, t in blocks)
@@ -276,7 +289,7 @@ def meanings(folder, src, tgt, engines, keys=None, emit=lambda e: None, claude_h
             pending = items[b0:b0 + BATCH]                       # sentences an engine has not answered yet
             for name in names:
                 st = report["engines"].setdefault(name, {"answers": 0, "rejected": 0, "terms": 0, "no_equivalent": 0, "long": 0})
-                p = prompt(src, tgt, pending, level, technical, aim_of([x["t"] for x in pending]), lemmas, more)
+                p = prompt(src, tgt, pending, level, technical, aim_of([x["t"] for x in pending]), lemmas, more, abbr and not more)
                 try:
                     reply = mock(p, tgt) if name == "mock" else _ask(name, p, claude_host)
                     ans = check_terms(parse(reply, {x["id"] for x in pending}), src, tgt, st)
@@ -299,11 +312,20 @@ def meanings(folder, src, tgt, engines, keys=None, emit=lambda e: None, claude_h
         for bi, (k, text) in enumerate(part_blocks):
             for si, s_ in enumerate(sents[bi]):
                 for w in got.get("%d.%d" % (bi, si), []):
-                    ws, kind = w["w"].strip(), ("term" if w.get("k") == "term" and technical else "word")
+                    ws, kind = w["w"].strip(), ("term" if w.get("k") == "term" and technical else "abbr" if w.get("k") == "abbr" else "word")
                     lm = (w.get("l") or "").strip()
+                    if kind == "abbr":                           # an abbreviation: its full form and that in the meanings' language
+                        t = MARK.sub("", w.get("t") or "").strip()
+                        if abbr and stands_in(ws, s_) and ws.lower() not in lemmas and per_sent.get((k, si, kind), 0) < PER_SENTENCE[kind] and w["m"].strip():
+                            e = {"w": ws, "k": "abbr", "m": MARK.sub("", w["m"]).strip()} | ({"t": t} if t else {})
+                            per_sent[(k, si, kind)] = per_sent.get((k, si, kind), 0) + 1; lemmas.add(ws.lower())
+                            found.append((k, si, e))
+                        continue
                     if not stands_in(ws, s_) or (lm or ws).lower() in lemmas or per_sent.get((k, si, kind), 0) >= PER_SENTENCE[kind]:
                         continue                                         # only words that stand in their sentence, each lemma once
                     e = {"w": ws, "m": MARK.sub("", w["m"]).strip()} | ({"l": lm} if lm and lm != ws else {})
+                    if E.structure():                        # "(natural)" that repeats the words before it says nothing
+                        e["m"] = E.prune_twins(e["m"])
                     if kind == "term":
                         e["k"] = "term"
                         t = MARK.sub("", w.get("t") or "").strip() if isinstance(w.get("t"), str) else ""
@@ -314,6 +336,8 @@ def meanings(folder, src, tgt, engines, keys=None, emit=lambda e: None, claude_h
                         for f_ in ("x", "xt"):                  # the example and its translation
                             if isinstance(w.get(f_), str) and MARK.sub("", w[f_]).strip():
                                 e[f_] = MARK.sub("", w[f_]).strip()
+                        if E.structure() and e.get("xt"):
+                            e["xt"] = E.prune_twins(e["xt"])
                     r = w.get("r")
                     e["r"] = max(1, min(10, int(r))) if isinstance(r, (int, float)) or (isinstance(r, str) and r.isdigit()) else 5
                     if e["m"]:
@@ -339,7 +363,8 @@ def meanings(folder, src, tgt, engines, keys=None, emit=lambda e: None, claude_h
     marked, more, counts, report["max_per_sentence"] = select(blocks, have, found, ranges, cands)
     report["asked_candidates"] = cands
     report["words"] = sum(len(v) for v in marked.values())
-    report["candidates"] = {k: v[1] for k, v in counts.items()}
+    report["candidates"] = {k: v[1] for k, v in counts.items() if k != "abbr"}
+    report["abbreviations"] = counts.get("abbr", (0, 0))[0]
     report["source_words"] = words_all
     return marked, more, report
 

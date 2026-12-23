@@ -588,5 +588,6 @@
 ["Until Closed", "Kapatana Kadar", "Bis zum Schließen"],
 ["How long the short notices at the bottom stay: Standard (4 seconds and a little more for each word, at most 10), Longer (twice as long) or Until Closed (until you click ✕)", "Alttaki kısa bildirimlerin ne kadar kalacağı: Standart (4 saniye ve her kelime için biraz daha, en çok 10), Daha uzun (iki katı) ya da Kapatana kadar (✕'e tıklayana kadar)", "Wie lange die kurzen Hinweise unten bleiben: Standard (4 Sekunden und etwas mehr je Wort, höchstens 10), Länger (doppelt so lange) oder Bis zum Schließen (bis Sie auf ✕ klicken)"],
 ["Done", "Bitti", "Fertig"],
-["marked in the text", "metinde işaretli", "im Text markiert"]
+["marked in the text", "metinde işaretli", "im Text markiert"],
+["Abbreviations", "Kısaltmalar", "Abkürzungen"]
 ]

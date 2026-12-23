@@ -818,3 +818,6 @@
 "[[Technical]]: specialist terms also get a short explanation and their equivalent. [[General]]: words only. [[Auto (AI)]]: one extra AI request per file." = "[[Teknik]]: uzmanlık terimlerine de kısa açıklama ve karşılık yazılır. [[Genel]]: yalnız kelimeler. [[Otomatik (YZ)]]: her dosya için yapay zekâya bir istek daha.";
 "no answer from the helper" = "yardımcı program cevap vermedi";
 "the helper could not be started" = "yardımcı program başlatılamadı";
+"Abbreviations" = "Kısaltmalar";
+"Abbreviations a reader may not know get their full form and its translation." = "Okurun bilmeyebileceği kısaltmalara açılımı ve çevirisi yazılır.";
+"Only ones a reader may not know, not EU or USA; pointing at one shows its full form and translation, and a list at the end shows them all. No extra AI request." = "Yalnız okurun bilmeyebileceği kısaltmalar, AB ya da ABD değil; üzerine gelince açılımı ve çevirisi görünür, sondaki liste hepsini gösterir. Yapay zekâya ek istek gitmez.";

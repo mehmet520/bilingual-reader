@@ -910,7 +910,7 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
     # An earlier reading file's languages (<lang>.md next to its meta.json, e.g. one rebuilt from its .html): the chosen ones
     # are taken as they are (not translated again), the others are left out: the settings decide, as for a new file
     existing = {}
-    if parent is not None:
+    if parent is not None and not (translation or {}).get("fresh_langs"):   # another structure or level: all translated anew
         for l in targets:
             p = os.path.join(os.path.dirname(source), l + ".md")
             if os.path.isfile(p):
@@ -988,6 +988,12 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
             new = [l for l in targets if l not in existing]
             mds, report = translate(new) if new else ({}, None)
             mds.update(existing)
+            import translate_engines as E
+            if E.structure():                         # "(natural)" that repeats the words before it is noise
+                sb = md.split("\n\n")                 # blocks (boundaries.blocks): the translation's match the source's
+                for l, m in mds.items():
+                    tb = m.split("\n\n")
+                    mds[l] = "\n\n".join(E.prune_twins(t, sb[i] if len(tb) == len(sb) else md) for i, t in enumerate(tb))
             for l, m in mds.items():
                 with open(os.path.join(tmp, l + ".md"), "w", encoding="utf-8") as f:
                     f.write(m)
@@ -1062,6 +1068,8 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
                         keep, kmore, more, full = {}, {}, {}, True
                     if ttype != wprev.get("type", "auto") and ttype != "general":
                         full = True
+                    if tl_.get("abbr") and not wprev.get("abbr"):   # abbreviations switched on: every paragraph asked
+                        full = True
                     old_c = wprev.get("cands") or WM.cands_of(WM.norm_ranges(wprev.get("range")), None)
                     new_c = WM.cands_of(WM.norm_ranges(ranges), tl_.get("word_cands"))
                     if any(new_c[k] > old_c.get(k, new_c[k]) for k in new_c):
@@ -1086,7 +1094,8 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
                                     e["r"] = 100 + len(ids) - ix[f"{k}|{e['w']}"]
                 have = {k: [e for e in v if (e.get("l") or e["w"]).lower() not in removed] for k, v in have.items()}
                 keep, more, wrep = WM.meanings(tmp, lang, wl, tl_.get("engines") or ENGINES or [], keys, emit, tl_.get("claude_host"),
-                                               tl_.get("word_level") or wprev.get("level"), tl_.get("text_type") or "auto", ranges, have, technical, removed, tl_.get("word_cands"))
+                                               tl_.get("word_level") or wprev.get("level"), tl_.get("text_type") or "auto", ranges, have, technical, removed, tl_.get("word_cands"),
+                                               tl_["abbr"] if "abbr" in tl_ else bool(wprev.get("abbr")))
                 log("words", json.dumps(wrep))
                 emit({"event": "words_report"} | wrep)          # for a measurement (the window ignores it)
                 translation["words_technical"] = wrep.get("technical", False)
@@ -1101,7 +1110,8 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
                              ("show", tl_.get("word_show") or wprev.get("show")),                  # how the page shows a meaning
                              ("pos", tl_.get("word_pos") or wprev.get("pos")),                     # where its box opens,
                              ("type", (tl_.get("text_type") or "auto") if tl_.get("word_meanings") else wprev.get("type")),   # the text type
-                             ("cands", translation.get("words_cands") or wprev.get("cands"))):     # and the candidates asked for
+                             ("cands", translation.get("words_cands") or wprev.get("cands")),      # the candidates asked for
+                             ("abbr", tl_["abbr"] if "abbr" in tl_ else wprev.get("abbr"))):        # and abbreviations on
                     if v:
                         translation["words_info"][k] = v
         # build_reader.py writes only the HTML with --out-dir; the sources (meta.json, <lang>.md) are copied beside it here.
@@ -1321,6 +1331,10 @@ def rebuild(page, target, translation, emit):
             os.environ["OKUMA_LEVEL"] = tr["level"]
         if old.get("structure") and "structure" not in tr:   # a rebuild keeps the structure-revealing translation
             tr["structure"] = True
+        # the kept languages were translated another way (structure on or off, another level): they are translated again
+        if bool(tr.get("structure")) != bool(old.get("structure")) or (
+                tr.get("level") and (tr.get("level"), tr.get("level_mode") or "translate") != (ol.get("level"), ol.get("mode") or "translate")):
+            tr["fresh_langs"] = True
         if tr.get("structure"):
             os.environ["OKUMA_STRUCTURE"] = "1"
         r = make_reading_file(os.path.join(d, meta["source_lang"] + ".md"), target or os.path.dirname(page),
@@ -1589,6 +1603,8 @@ def main(argv):
             cv["level_mode"] = value; i += 2; continue
         elif a == "--word-meanings":                        # the meanings of the important words, for the page's word window
             cv["word_meanings"] = True
+        elif a in ("--abbreviations", "--no-abbreviations"):   # abbreviations with their full form (Settings > Words)
+            cv["abbr"] = a == "--abbreviations"
         elif a == "--word-lang" and value is not None:      # the meanings' language (Meanings In); "" the first translation language
             cv["word_lang"] = value if re.fullmatch(r"[a-z]{2,3}", value) else None; i += 2; continue
         elif a == "--text-type" and value in ("auto", "technical", "general"):   # Text Type: the engine decides, or the user

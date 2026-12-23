@@ -316,6 +316,8 @@ try:
     # a gallery's captions (Klexikon): an empty list marker with the text on tab-indented lines becomes one list line
     md = W.tidy("Text davor.\n\n- \n\t\t\t\n\t\t\tDie Lava strömt vom Vulkan herab.\n- \n\t\t\tZweite Zeile.\n\n```\n\tcode\n```")
     ok(md.startswith("Text davor.\n\n- Die Lava strömt vom Vulkan herab.\n- Zweite Zeile.") and "\tcode" in md, "tidy: list text joined, code kept: %r" % md)
+    fn = W.tidy("Sie sind nachgewiesen.<sup>[1]</sup> Der Satz[12] geht weiter. Eine Liste [1, 2] bleibt, `a[1]` auch.")
+    ok(fn == "Sie sind nachgewiesen. Der Satz geht weiter. Eine Liste [1, 2] bleibt, `a[1]` auch.", "tidy: footnote markers removed: %r" % fn)
 finally:
     shutil.rmtree(T, ignore_errors=True)
 print("%d checks" % n)

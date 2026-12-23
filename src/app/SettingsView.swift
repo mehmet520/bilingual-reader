@@ -460,6 +460,8 @@ struct WordsTab: View {
             Text(L("Auto (AI)")).tag("auto"); Text(L("Technical")).tag("technical"); Text(L("General")).tag("general")
           }
           .help(L("Technical: specialist terms are explained too. General: words only."))
+          Toggle(L("Abbreviations"), isOn: Binding(get: { s.abbreviations }, set: { s.abbreviations = $0; s.save() }))
+            .help(L("Abbreviations a reader may not know get their full form and its translation."))
         }
       } header: { HStack(spacing: 6) { Text(L("Word Meanings")); WordsInfo() } }
       if s.wordMeanings {
@@ -487,6 +489,7 @@ struct WordsInfo: View {
       InfoTopicLine(name: L("Word level"), text: L("Sets only which words get a meaning, not the translation's level. If too few are found, slightly easier words may be added.")),
       InfoTopicLine(name: L("Meanings in"), text: L("Also the language of the example's translation and of a term's equivalent. The example sentence and a term's explanation stay in the text's language.")),
       InfoTopicLine(name: L("Text type"), text: L("[[Technical]]: specialist terms also get a short explanation and their equivalent. [[General]]: words only. [[Auto (AI)]]: one extra AI request per file.")),
+      InfoTopicLine(name: L("Abbreviations"), text: L("Only ones a reader may not know, not EU or USA; pointing at one shows its full form and translation, and a list at the end shows them all. No extra AI request.")),
       InfoTopicLine(name: L("Words"), text: L("The most useful are marked first, up to the maximum. The main window shows the same numbers.")),
       InfoTopicLine(name: L("Technical terms"), text: L("Only in a [[Technical]] text.")),
       InfoTopicLine(name: L("Candidates per 1000 words"), text: L("Extra words the AI prepares in advance; they appear under [[All Words]] / [[All Terms]] at the end of the reading file. Raising the numbers later takes them from there without asking the AI again. More takes longer and can cost more."))])

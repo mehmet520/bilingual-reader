@@ -132,6 +132,7 @@ final class Store: ObservableObject {
   @Published var checkBreaks = true               // Join split sentences: the engines check paragraph breaks inside a sentence (boundaries.py)
   @Published var sourceInfo = "none"              // Settings > General > Source details: none | top | end (--source-info)
   @Published var wordMeanings = false              // the AI engine writes the meanings of the important words (--word-meanings)
+  @Published var abbreviations = true              // with them, abbreviations a reader may not know (--abbreviations)
   @Published var wordLevel = "B1"                  // the word meanings' level: words at it or above (--word-level), not the translation's
   @Published var wordLang = ""                     // Meanings In: "" the first translation language, or a language code (--word-lang)
   @Published var wordRange = [20, 30]              // Settings > Words and the window: words per 1000 words, min and max (--word-range)
@@ -244,6 +245,7 @@ final class Store: ObservableObject {
     cleanWeb = g["cleanWeb"] as? Bool ?? false
     wordLists = g["wordLists"] as? [String: String] ?? [:]
     wordMeanings = g["wordMeanings"] as? Bool ?? false
+    abbreviations = g["abbreviations"] as? Bool ?? true
     wordLevel = wordLevelCodes.contains(g["wordLevel"] as? String ?? "") ? g["wordLevel"] as! String : "B1"
     wordLang = g["wordLang"] as? String ?? ""
     wordPos = ["auto", "below", "above"].contains(g["wordPos"] as? String ?? "") ? g["wordPos"] as! String : "auto"
@@ -297,7 +299,7 @@ final class Store: ObservableObject {
     g["showMarks"] = showMarks
     g["skippedComponents"] = skippedComponents; g["componentsShown"] = componentsShown; g.removeValue(forKey: "useAsDefault"); g["globalHotkey"] = globalHotkey
     g["checkBreaks"] = checkBreaks; g["checkBreaksOn"] = true; g["sourceInfo"] = sourceInfo
-    g["wordLists"] = wordLists; g["wordMeanings"] = wordMeanings; g["wordLevel"] = wordLevel; g["wordLang"] = wordLang; g["wordShow"] = wordShow; g["wordPos"] = wordPos; g["wordRange"] = wordRange; g["termRange"] = termRange; g["rangeUnit"] = "per1000"; g["wordCandidates"] = wordCandidates; g["termCandidates"] = termCandidates; g["structure"] = structure; g["textType"] = textType; g["cleanWeb"] = cleanWeb; g["checkWhileMaking"] = checkWhileMaking; g["checkEngine"] = checkEngine; g["palettesSeen"] = palettesSeen
+    g["wordLists"] = wordLists; g["wordMeanings"] = wordMeanings; g["abbreviations"] = abbreviations; g["wordLevel"] = wordLevel; g["wordLang"] = wordLang; g["wordShow"] = wordShow; g["wordPos"] = wordPos; g["wordRange"] = wordRange; g["termRange"] = termRange; g["rangeUnit"] = "per1000"; g["wordCandidates"] = wordCandidates; g["termCandidates"] = termCandidates; g["structure"] = structure; g["textType"] = textType; g["cleanWeb"] = cleanWeb; g["checkWhileMaking"] = checkWhileMaking; g["checkEngine"] = checkEngine; g["palettesSeen"] = palettesSeen
     g["macVoices"] = macVoices; g["msVoices"] = msVoices; g.removeValue(forKey: "voices")
     g["workerPython"] = workerPython == AppPaths.python ? nil : workerPython
     g["workerScript"] = workerScript == AppPaths.script ? nil : workerScript

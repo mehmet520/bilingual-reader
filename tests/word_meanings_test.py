@@ -102,7 +102,7 @@ try:
        and [x["w"] for x in tq if not x.get("k")] == ["verbindet", "Teilchen", "miteinander", "beschreibt", "Zustaende"], "technical: terms with an equivalent, and words: %r" % tq)
     qh = open(html_in(os.path.join(T, "q")), encoding="utf-8").read()
     ok(qh.index('<p class="wlh">Terms</p>') < qh.index('<p class="wlh">Words</p>') and
-       '<b>quantenverschraenkung</b> — <span lang="tr">quantenverschraenkung (tr)</span></div><div class="wl2 wle">(Erklärung) Quantenverschraenkung</div>' in qh,
+       '<b>quantenverschraenkung</b> — <span lang="tr">quantenverschraenkung (tr)</span></div><div class="wle" lang="de">(Erklärung) Quantenverschraenkung</div>' in qh,
        "Words and Terms: terms first, a term's equivalent, its explanation under it")
     # terms without the equivalent: the answer does not follow the instructions, the next engine is asked (here none: a warning)
     r = run(tsrc, "--hedef", os.path.join(T, "qn"), "--word-meanings", "--events", *MOCK, env=dict(base, OKUMA_MOCK_WORDS="noterm"))
@@ -255,6 +255,36 @@ try:
         wm._ask = real_ask
     tpr = wm.prompt("de", "tr", [], "B1", technical=True, aim=(3, 2))
     ok("in its field's technical sense is a term (in physics Kraft, Strom" in tpr, "everyday words in a field's technical sense are terms")
+    # abbreviations (Settings > Words): in the same request, all kept outside the numbers, a rebuild keeps them, off removes them
+    asrc = os.path.join(T, "ab.txt")
+    open(asrc, "w").write("Auf der IEDM zeigte die Firma einen Speicherbaustein. Die EU fördert die Forschung am CERN.\n")
+    r = run(asrc, "--hedef", os.path.join(T, "ab"), "--word-meanings", "--abbreviations", "--word-range", "0-1000", "--events", *MOCK)
+    wa = words(html_in(os.path.join(T, "ab"))) or {}
+    ab = [x for x in flat(wa) if x.get("k") == "abbr"]
+    ok([x["w"] for x in ab] == ["IEDM", "CERN"] and all(x["m"].startswith("(Langform) ") and x.get("t") and not x["t"].startswith("[") for x in ab)
+       and wa.get("abbr") is True and report(r).get("abbreviations") == 2 and "Also abbreviations" in wm.prompt("de", "tr", [], abbr=True)
+       and "(EU, USA" in wm.prompt("de", "tr", [], abbr=True), "abbreviations: unknown ones with full form and translation, EU skipped: %r" % ab)
+    run(html_in(os.path.join(T, "ab")), "--hedef", os.path.join(T, "ab2"), *MOCK)
+    run(html_in(os.path.join(T, "ab")), "--hedef", os.path.join(T, "ab3"), "--word-meanings", "--no-abbreviations", *MOCK)
+    ok([x["w"] for x in flat(words(html_in(os.path.join(T, "ab2")))) if x.get("k") == "abbr"] == ["IEDM", "CERN"]
+       and not [x for x in flat(words(html_in(os.path.join(T, "ab3")))) if x.get("k") == "abbr"], "a rebuild keeps the abbreviations; switched off they go")
+    ok("university graduate from another field" in tpr and "(Funktion, System" in tpr, "basic terms every educated reader knows are not listed")
+    os.environ["OKUMA_STRUCTURE"] = "1"
+    ok(TE.prune_twins("daha hızlı çalışması (çalışması) bekleniyor ve uygun olması (uygun olması); ölçüm değerlerini (verilerini) sunmuşlar, "
+                      "çıkıyor (çıkmaktadır), Polarisation (polarizasyon) aracılığıyla", "Polarisation")
+       == "daha hızlı çalışması bekleniyor ve uygun olması; ölçüm değerlerini (verilerini) sunmuşlar, çıkıyor, Polarisation (polarizasyon) aracılığıyla",
+       "structure mode: a (natural) twin is removed, other words and a gloss of a source word stay")
+    tsd = os.path.join(T, "tw.txt")
+    open(tsd, "w").write("Ich erinnere mich gern.\n")
+    r = run(tsd, "--hedef", os.path.join(T, "tw"), "--structure", *MOCK)
+    del os.environ["OKUMA_STRUCTURE"]
+    p0 = html_in(os.path.join(T, "tw"))
+    r2 = run(p0, "--hedef", os.path.join(T, "tw2"), "--no-structure", "--events", *MOCK)
+    b2 = json.loads(re.search(r'id="buildinfo">(.*?)</script>', open(html_in(os.path.join(T, "tw2")), encoding="utf-8").read(), re.S).group(1))
+    ok('"stage": "translate"' in r2.stdout and not b2.get("structure") and "[tr:S]" not in open(html_in(os.path.join(T, "tw2")), encoding="utf-8").read(),
+       "a rebuild with structure switched off translates the kept languages again: %r" % r2.stdout[-300:])
+    r3 = run(html_in(os.path.join(T, "tw2")), "--hedef", os.path.join(T, "tw3"), "--structure", "--events", *MOCK)
+    ok("[tr:S]" in open(html_in(os.path.join(T, "tw3")), encoding="utf-8").read(), "a rebuild with structure switched on translates again in structure mode")
 finally:
     shutil.rmtree(T, ignore_errors=True)
 print("%d checks" % n)
