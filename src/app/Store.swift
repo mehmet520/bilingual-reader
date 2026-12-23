@@ -142,7 +142,7 @@ final class Store: ObservableObject {
   var termCands: Int { max(termRange[1], termCandidates) }
   @Published var structure = false                 // Show the Original's Structure: the translation and the meanings (--structure)
   @Published var wordShow = "hover"                // Show Meaning on the page: hover, alt (hover with ⌥), dblclick (--word-show)
-  @Published var wordPos = "auto"                  // Box position on the page: auto, below, above (--word-pos)
+  @Published var wordPos = "auto"                  // Word box position on the page: auto, below, above (--word-pos)
   @Published var textType = "auto"                 // Text Type: auto (the AI engine decides), technical, general (--text-type)
   @Published var wordLists: [String: String] = [:] // language -> the word list (Markdown) cards from reading pages go into
   @Published var cleanWeb = false                 // an engine names the parts of a web page that are not the article (--clean-web)

@@ -130,7 +130,7 @@ def blocks_of(text):
             flush()
             if not in_list or (out and out[-1].get("ol")):
                 list_no += 1; in_list = True
-            out.append({"t": "li", "list": list_no, "s": s[2:]})
+            out.append({"t": "li", "list": list_no, "s": re.sub(r"^((?:\[[a-z]{2,3}(?::[A-Za-z0-9]+)?\]\s*)?)#{1,6}\s+", r"\1", s[2:])})
         elif s.startswith(">"):
             # Quote: consecutive "> " lines form one box; <blockquote> on the page, a plain paragraph when read aloud
             flush(); in_list = False
@@ -306,6 +306,8 @@ body.one-lang :is(#twobox,#pOther,.tabs,.tabs2),body.one-lang label:has(#pBoth){
    (default light classic, dark night). The menu shows the current appearance's themes as "Aa" tiles. Layers:
    bg page, side panel and button fill, code group box; line decorative divider (~2.5:1), outline control border (>= 4.5:1 on the group box),
    accent highlight (>= 5:1 on the background). Background and text of Apple Books Calm/Paper/Focus/Quiet are measured on a device. */
+/* corner radii shared by every control (ÖNERİ-265) */
+:root{--r-s:6px;--r-m:8px;--r-l:10px;--r-xl:12px}
 :root{--c0:#c6e6e1;--c1:#f5cba3;--c2:#d9f2df;--c3:#ffcccc;--c4:#cceeff;--c5:#e5d8bd;--c6:#cdebc6;--c7:#fce1e8;--c8:#c6dbe6;--c9:#fde3cc;--c10:#ccddaa;--c11:#fbe4f8;--g-en:#5b3985;--g-de:#6d4000;--g-tr:#802e41;--hl:#f4ce14;--hlmark:#6f5d05;--err:#88281f;--spfa:30%;--bg:#fbfaf7;--fg:#1e1f1c;--muted:#454641;--side:#efece4;--code:#e2ded2;--line:#a89f89;--outline:#656258;--accent:#40524c;--link:#1545b1;color-scheme:light}
 :root[data-theme="light"]{--bg:#fcfcfa;--fg:#1c1f1e;--muted:#424946;--side:#e9efed;--code:#d8e3de;--line:#91a69e;--outline:#5b6662;--accent:#0b5953;--link:#1943bb;}
 :root[data-theme="sepia"]{--bg:#f8f1e3;--fg:#3f3224;--muted:#4b3f30;--side:#efe3cb;--code:#e5d5b5;--line:#b2965f;--outline:#6b5b42;--accent:#65421f;--link:#173fad;}
@@ -327,7 +329,7 @@ header{position:sticky;top:0;z-index:5;display:flex;gap:8px;align-items:center;p
 header strong{flex:1 1 0;min-width:0;text-align:center;line-height:1.2;overflow:hidden;overflow-wrap:anywhere}header.multi{padding-top:4px;padding-bottom:4px}
 #navbtn{display:flex;align-items:center;justify-content:center;min-width:48px;min-height:48px;padding:6px}#navbtn svg{display:block;width:26px;height:21px}
 #menubtn{font-size:26px;font-weight:700;line-height:1;min-width:48px;min-height:48px;padding:4px 10px}button#menubtn[aria-expanded="true"]{background:var(--line)}
-#tools{display:none;position:absolute;right:8px;top:calc(100% + 4px);flex-direction:column;align-items:stretch;gap:7px;width:min(360px,calc(100vw - 16px));max-height:calc(100vh - var(--hh,53px) - 16px);max-height:calc(100dvh - var(--hh,53px) - 16px);overflow:auto;padding:0 12px 12px;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.18);z-index:9}
+#tools{display:none;position:absolute;right:8px;top:calc(100% + 4px);flex-direction:column;align-items:stretch;gap:7px;width:min(360px,calc(100vw - 16px));max-height:calc(100vh - var(--hh,53px) - 16px);max-height:calc(100dvh - var(--hh,53px) - 16px);overflow:auto;padding:0 12px 12px;background:var(--bg);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:0 6px 20px rgba(0,0,0,.18);z-index:9}
 body.tools-open #tools{display:flex}
 /* With the player open the menu stays above the player and ends above it: the top bar's layer (5) is put above the player's (8) */
 body.tools-open header{z-index:10}body.player #tools{max-height:calc(100vh - var(--hh,53px) - var(--ph,64px) - 16px);max-height:calc(100dvh - var(--hh,53px) - var(--ph,64px) - 16px)}
@@ -335,7 +337,7 @@ body.tools-open header{z-index:10}body.player #tools{max-height:calc(100vh - var
 label.sel,.row2{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:15px;color:var(--muted)}label.sel select{flex:0 1 62%}
 /* Value box: the unit (px, ×, s) inside the value's box; − / + buttons apart from the value and in the same column on every row */
 .row2 .ctl{display:grid;grid-template-columns:48px 104px 48px;gap:10px;align-items:center}
-.val{display:inline-flex;align-items:center;min-height:48px;padding:0 10px 0 4px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}.val:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+.val{display:inline-flex;align-items:center;min-height:48px;padding:0 10px 0 4px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--bg)}.val:focus-within{outline:2px solid var(--accent);outline-offset:1px}
 .val input{flex:1 1 auto;width:3em;min-width:0;border:0!important;outline:0;background:transparent!important;color:var(--fg);font:inherit;font-size:16px;text-align:right;padding:0 4px!important;min-height:44px;box-shadow:none}
 .val .unit{color:var(--muted);font-size:15px;-webkit-user-select:none;user-select:none}:is(#player,#pset) .val{min-width:5.2em}:is(#player,#pset) .rate,:is(#player,#pset) .pg{gap:10px}
 #two[aria-pressed="true"]{background:var(--accent);color:var(--bg);border-color:var(--accent)}#tools .twoon{display:none}body.two #tools .twoon{display:flex}
@@ -343,17 +345,17 @@ label.sel,.row2{display:flex;align-items:center;justify-content:space-between;ga
 #tools #flagbox .boxb{display:flex;flex-direction:column;gap:7px;padding-top:7px}#flagbox summary::-webkit-details-marker{display:none}#flagbox summary::after{content:" ▸"}#flagbox[open] summary::after{content:" ▾"}
 #tools #pdf .menu{position:static;box-shadow:none;margin:0;padding:6px 0 0;min-width:0;background:transparent;border:0}
 /* Opening group (two languages, PDF): its button and options in one box with its own background */
-#tools .box{display:flex;flex-direction:column;gap:7px;border:1px solid transparent;border-radius:8px}#tools details.box{display:block}
+#tools .box{display:flex;flex-direction:column;gap:7px;border:1px solid transparent;border-radius:var(--r-m)}#tools details.box{display:block}
 body.two #twobox,#tools details.box[open]{background:var(--code);border-color:var(--line);padding:8px;box-shadow:0 1px 4px rgba(0,0,0,.12)}#tools .keys{white-space:normal;line-height:1.5}#tools .boxh{font-size:.85em;font-weight:600}
 #tools input[type=search]{width:100%;box-sizing:border-box}
 /* Buttons are not selectable like text: clicking several times selected text and distracted */
 header button,header summary,header label,header .keys,header strong{-webkit-user-select:none;user-select:none}
-header input{padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit;font-size:16px}
-header button,header select{padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--side);color:var(--fg);font:inherit;font-size:14px;cursor:pointer}
+header input{padding:6px 10px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--bg);color:var(--fg);font:inherit;font-size:16px}
+header button,header select{padding:6px 10px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--side);color:var(--fg);font:inherit;font-size:14px;cursor:pointer}
 .wrap{display:grid;grid-template-columns:320px minmax(0,1fr)}
 nav{position:sticky;top:var(--hh,53px);height:calc(100vh - var(--hh,53px));height:calc(100dvh - var(--hh,53px));overflow:auto;padding:0 12px 96px;background:var(--side);border-right:1px solid var(--line);font-size:17px;line-height:1.35}
 nav ol{list-style:none;margin:0;padding:0}nav li{margin:0}nav .mod>.mh{width:100%;border:0;font:inherit;line-height:inherit;text-align:left}nav .mod>:is(a,.mh){display:flex;margin:14px 0 4px;font-weight:700;color:var(--fg)}
-nav a{color:var(--fg);text-decoration:none;display:flex;align-items:center;min-height:48px;padding:10px 10px;border-radius:6px}nav li li+li>a{border-top:1px solid var(--line)}nav a:is(:hover,:focus-visible){background:var(--code)}
+nav a{color:var(--fg);text-decoration:none;display:flex;align-items:center;min-height:48px;padding:10px 10px;border-radius:var(--r-s)}nav li li+li>a{border-top:1px solid var(--line)}nav a:is(:hover,:focus-visible){background:var(--code)}
 nav li.t-ungradedAssignment a,nav li.t-staffGraded a,nav li.t-coach a{color:var(--muted)}
 main{padding:16px 32px 80px;max-width:860px}
 /* Side by side: two languages in two columns, the title and language buttons above both */
@@ -369,14 +371,14 @@ body.nonav .wrap{grid-template-columns:minmax(0,1fr)}body.nonav nav{display:none
 /* Opened by hand at a width where the panel is closed by default, it opens over the text; side by side columns do not narrow */
 body.navover .wrap{grid-template-columns:minmax(0,1fr)}body.navover nav{position:fixed;top:var(--hh,53px);left:0;bottom:0;height:auto;width:min(340px,86vw);z-index:7;box-shadow:4px 0 18px rgba(0,0,0,.18)}
 @media (min-width:700px) and (max-width:1199px){body.sbs article.sbs>.v.side,body.sbs article.sbs>.tabs2{padding-left:9px}}
-#pdf{position:relative}#pdf summary,#flagbox summary{list-style:none;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--side);font-size:14px;cursor:pointer}
-#pdf .menu{position:absolute;left:0;top:110%;max-width:calc(100vw - 16px);display:flex;flex-direction:column;gap:2px;min-width:220px;padding:6px;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.15);z-index:9}
+#pdf{position:relative}#pdf summary,#flagbox summary{list-style:none;padding:6px 10px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--side);font-size:14px;cursor:pointer}
+#pdf .menu{position:absolute;left:0;top:110%;max-width:calc(100vw - 16px);display:flex;flex-direction:column;gap:2px;min-width:220px;padding:6px;background:var(--bg);border:1px solid var(--line);border-radius:var(--r-m);box-shadow:0 4px 14px rgba(0,0,0,.15);z-index:9}
 #pdf .menu a,#pdf .menu button{display:block;text-align:left;padding:5px 8px;border-radius:5px;font-size:14px;color:var(--fg);text-decoration:none;border:0;background:none;cursor:pointer}
-#pdf .menu a:hover,#pdf .menu button:hover{background:var(--code)}#pdf .menu #savepdf,#tools #pdf .menu #savepdf{margin-top:6px;padding:7px 10px;text-align:center;font-weight:600;background:var(--accent);color:var(--bg);border:1px solid var(--accent);border-radius:6px;box-shadow:0 2px 5px rgba(0,0,0,.3)}#pdf .menu #savepdf:hover{filter:brightness(1.1)}#pdf .menu #savenoaud{margin-top:6px;padding:6px 10px;text-align:center;border:1px solid var(--line);border-radius:6px}#pdf .menu #savenoaud[hidden]{display:none}#pdf .menu #savepdf:active{box-shadow:0 1px 2px rgba(0,0,0,.3);transform:translateY(1px)}#pdf .menu label{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:4px 8px;font-size:14px}#pdf .menu select{font:inherit;font-size:14px}
+#pdf .menu a:hover,#pdf .menu button:hover{background:var(--code)}#pdf .menu #savepdf,#tools #pdf .menu #savepdf{margin-top:6px;padding:7px 10px;text-align:center;font-weight:600;background:var(--accent);color:var(--bg);border:1px solid var(--accent);border-radius:var(--r-s);box-shadow:0 2px 5px rgba(0,0,0,.3)}#pdf .menu #savepdf:hover{filter:brightness(1.1)}#pdf .menu #savenoaud{margin-top:6px;padding:6px 10px;text-align:center;border:1px solid var(--line);border-radius:var(--r-s)}#pdf .menu #savenoaud[hidden]{display:none}#pdf .menu #savepdf:active{box-shadow:0 1px 2px rgba(0,0,0,.3);transform:translateY(1px)}#pdf .menu label{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:4px 8px;font-size:14px}#pdf .menu select{font:inherit;font-size:14px}
 /* Contents: the text being read has a light yellow background and a yellow line; module titles a green band; texts read ✓ */
 nav a.cur{background:color-mix(in srgb,var(--hl) 28%,transparent);box-shadow:inset 3px 0 0 var(--hlmark);font-weight:600}
 nav a.read::after{content:" ✓";color:var(--accent);font-weight:700}
-nav .mod>:is(a,.mh){background:var(--accent);color:var(--bg)!important;border-radius:8px;padding:12px 56px 12px 14px;cursor:pointer}nav .mod>:is(a,.mh):hover{background:var(--accent);opacity:.9}
+nav .mod>:is(a,.mh){background:var(--accent);color:var(--bg)!important;border-radius:var(--r-m);padding:12px 56px 12px 14px;cursor:pointer}nav .mod>:is(a,.mh):hover{background:var(--accent);opacity:.9}
 .readrow{display:flex;align-items:center;gap:10px;margin:10px 0 0}.readst{display:none;color:var(--accent);font-size:13px;font-weight:600}.readrow.on .readst{display:inline}
 .readbtn{margin:0;min-height:44px;padding:6px 16px;border:1px solid var(--line);border-radius:22px;background:transparent;color:var(--muted);font-size:15px;cursor:pointer}
 article.sbs>.readrow{grid-column:1/-1}
@@ -396,9 +398,9 @@ body.col-p :is(.v,.cell) [data-p][data-c],body.col-p :is(.v,.cell) .ilc:not(.s)[
 nav .mod{position:relative}nav .fold{position:absolute;right:0;top:0;z-index:2;width:56px;height:48px;display:flex;align-items:center;justify-content:center;border:0;background:none;color:var(--bg);cursor:pointer;padding:0}nav .fold svg{width:22px;height:22px;transition:transform .2s}nav .mod.folded .fold svg{transform:rotate(180deg)}@media (prefers-reduced-motion:reduce){nav .fold svg{transition:none}}
 nav .mod.folded>ol{display:none}
 /* Module title a coloured band, lesson title coloured text and a left line */
-:is(h1,h2.modh){font-size:26px;margin:40px 0 8px;padding:10px 16px;border-radius:8px;background:var(--accent);color:var(--bg)}
+:is(h1,h2.modh){font-size:26px;margin:40px 0 8px;padding:10px 16px;border-radius:var(--r-m);background:var(--accent);color:var(--bg)}
 h2.lesson{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);margin:32px 0 0;padding:4px 10px;border-left:4px solid var(--hl);background:var(--side)}
-.wlist{margin:16px 0 4px;border-top:1px solid var(--line);padding-top:4px}.wlist>summary{cursor:pointer;font-weight:600;color:var(--accent);min-height:44px;display:flex;align-items:center;gap:6px}.wlist>summary{list-style:none}.wlist>summary::-webkit-details-marker{display:none}.wlist>summary::before{content:"›";display:inline-block;width:1em;font-size:1.25em;transition:transform .15s}.wlist[open]>summary::before{transform:rotate(90deg)}.wlist .wln{color:var(--muted);font-weight:400}.wlist .wlh{margin:10px 0 2px;color:var(--muted);font-weight:600;font-size:.92em}.wlist ul{list-style:none;margin:0;padding:0}.wlist li{display:flex;align-items:center;gap:8px;padding:2px 0;border-bottom:1px solid var(--line)}.wall{margin:18px 0 6px;border-top:1px solid var(--line);padding-top:8px}.wall .wallb{display:flex;flex-wrap:wrap;gap:8px}.wall .wallbtn{min-height:44px;padding:6px 14px;border:1px solid var(--line);border-radius:22px;background:transparent;color:var(--fg);font:inherit;cursor:pointer}.wall .wallbtn[aria-expanded="true"]{background:var(--code)}.wall .wpan{margin-top:10px}.wall .wpan h3{font-size:1em;margin:6px 0}.wall .whelp{color:var(--muted);font-size:.88em;margin:2px 0 8px}article.sbs>.wall{grid-column:1/-1}.wall ol{columns:3 15em;column-gap:22px;margin:0;padding:0;list-style:none;counter-reset:wr}.wall ol li{break-inside:avoid;display:flex;align-items:center;gap:6px;padding:2px 0;cursor:grab;counter-increment:wr}.wall ol li::before{content:counter(wr) ".";min-width:2em;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}.wall ol li:focus-visible{outline:2px solid var(--accent);outline-offset:1px}.wall ol li.won .wlt b{color:var(--accent)}.wall ol li.wdrag{opacity:.5}.wall .wgrip{color:var(--muted);cursor:grab}.wall .wlt{flex:1;min-width:0}.wall .wdel{min-width:32px;min-height:32px;border:0;background:none;color:var(--muted);font-size:18px;cursor:pointer}.wall .wundo,.wall .wallapp{min-height:36px;padding:4px 12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg);font:inherit;cursor:pointer;margin:0 8px 8px 0}@media print{.wall .wallb,.wall .wdel,.wall .wgrip,.wall .wundo,.wall .wallapp{display:none}}.wlist .wlt{flex:1;min-width:0}.wlist .wl2{font-size:.88em;color:var(--muted);margin-top:1px}.wlist .wl2:empty{display:none}.wlist .wl3{font-size:.88em;margin-top:2px}.wlist .wl2 mark{background:none;color:var(--fg);font-weight:600}.wlist .wlb{display:flex;gap:6px}.wlist button{min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg);font-size:17px;cursor:pointer}.wlist button:is(:hover,:focus-visible){background:var(--code)}article.sbs>.wlist{grid-column:1/-1}nav li.wl>a{padding-left:26px;font-size:.92em;color:var(--muted)}
+.wlist{margin:16px 0 4px;border-top:1px solid var(--line);padding-top:4px}.wlist>summary{cursor:pointer;font-weight:600;color:var(--accent);min-height:44px;display:flex;align-items:center;gap:6px}.wlist>summary{list-style:none}.wlist>summary::-webkit-details-marker{display:none}.wlist>summary::before{content:"›";display:inline-block;width:1em;font-size:1.25em;transition:transform .15s}.wlist[open]>summary::before{transform:rotate(90deg)}.wlist .wln{color:var(--muted);font-weight:400}.wlist .wlh{margin:10px 0 2px;color:var(--muted);font-weight:600;font-size:.92em}.wlist ul{list-style:none;margin:0;padding:0}.wlist li{display:flex;align-items:center;gap:8px;padding:2px 0;border-bottom:1px solid var(--line)}.wall{margin:18px 0 6px;border-top:1px solid var(--line);padding-top:8px}.wall .wallb{display:flex;flex-wrap:wrap;gap:8px}.wall .wallbtn{min-height:44px;padding:6px 14px;border:1px solid var(--line);border-radius:22px;background:transparent;color:var(--fg);font:inherit;cursor:pointer}.wall .wallbtn[aria-expanded="true"]{background:var(--code)}.wall .wpan{margin-top:10px}.wall .wpan h3{font-size:1em;margin:6px 0}.wall .whelp{color:var(--muted);font-size:.88em;margin:2px 0 8px}article.sbs>.wall{grid-column:1/-1}.wall ol{columns:3 15em;column-gap:22px;margin:0;padding:0;list-style:none;counter-reset:wr}.wall ol li{break-inside:avoid;display:flex;align-items:center;gap:6px;padding:2px 0;cursor:grab;counter-increment:wr}.wall ol li::before{content:counter(wr) ".";min-width:2em;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}.wall ol li:focus-visible{outline:2px solid var(--accent);outline-offset:1px}.wall ol li.won .wlt b{color:var(--accent)}.wall ol li.wdrag{opacity:.5}.wall .wgrip{color:var(--muted);cursor:grab}.wall .wlt{flex:1;min-width:0}.wall .wdel{min-width:32px;min-height:32px;border:0;background:none;color:var(--muted);font-size:18px;cursor:pointer}.wall .wundo,.wall .wallapp{min-height:36px;padding:4px 12px;border:1px solid var(--line);border-radius:var(--r-m);background:transparent;color:var(--fg);font:inherit;cursor:pointer;margin:0 8px 8px 0}@media print{.wall .wallb,.wall .wdel,.wall .wgrip,.wall .wundo,.wall .wallapp{display:none}}.wlist .wlt{flex:1;min-width:0}.wlist .wl2{font-size:.88em;color:var(--muted);margin-top:1px}.wlist .wl2:empty{display:none}.wlist .wl3{font-size:.88em;margin-top:2px}.wlist .wl2 mark{background:none;color:var(--fg);font-weight:600}.wlist .wlb{display:flex;gap:6px}.wlist button{min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:var(--r-m);background:transparent;color:var(--fg);font-size:17px;cursor:pointer}.wlist button:is(:hover,:focus-visible){background:var(--code)}article.sbs>.wlist{grid-column:1/-1}nav li.wl>a{padding-left:26px;font-size:.92em;color:var(--muted)}
 @media (max-width:560px){.wlist li{flex-wrap:wrap;padding:6px 0}.wlist .wlt{flex-basis:100%}.wlist .wlb{margin-left:auto}}
 @media print{.wlist .wlb{display:none}.wlist>summary{min-height:0;list-style:none}.wlist li{break-inside:avoid}}
 article{padding:6px 0 18px;border-bottom:1px dashed var(--line)}article>:is(h2,h3){font-size:21px;margin:22px 0 8px;padding-bottom:4px;color:var(--accent);border-bottom:2px solid var(--line)}
@@ -409,7 +411,7 @@ article.empty h3{font-size:16px;color:var(--muted);margin:10px 0 0}article.empty
 .src{font-size:15px;text-decoration:none;color:var(--muted)}
 /* Links in another colour than headings (blue), underlined */
 a{color:var(--link)}
-pre{background:var(--code);padding:10px 12px;border-radius:6px;overflow:auto;font-size:14px}code{background:var(--code);padding:0 3px;border-radius:3px;font-size:.92em}pre code{padding:0}
+pre{background:var(--code);padding:10px 12px;border-radius:var(--r-s);overflow:auto;font-size:14px}code{background:var(--code);padding:0 3px;border-radius:3px;font-size:.92em}pre code{padding:0}
 .muted{color:var(--muted)}
 /* A term in another language in parentheses: italic, small, each language in its own colour */
 .gl{font-style:italic;font-size:.9em;color:var(--muted);cursor:help}.gl [lang=en]{color:var(--g-en)}.gl [lang=de]{color:var(--g-de)}.gl [lang=tr]{color:var(--g-tr)}
@@ -429,7 +431,7 @@ mark{background:var(--hl);color:#000}
    "This text / All texts" choice in the print PDF box (@media print: body.pr-one .pr-off) */
 @media screen{body.single .sp-off{display:none!important}}
 .pager{display:none;align-items:center;justify-content:space-between;gap:8px;margin:10px 0;grid-column:1/-1}body.single .pager{display:flex}
-.pager button{min-height:48px;padding:8px 18px;border:1px solid var(--line);border-radius:8px;background:var(--side);color:var(--fg);font:inherit;font-size:16px;cursor:pointer}.pager button:disabled{opacity:.4;cursor:default}.pager .pgn{color:var(--muted);font-size:13px}
+.pager button{min-height:48px;padding:8px 18px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--side);color:var(--fg);font:inherit;font-size:16px;cursor:pointer}.pager button:disabled{opacity:.4;cursor:default}.pager .pgn{color:var(--muted);font-size:13px}
 /* With read-aloud on a sentence can be clicked; the block being read has a frame. The wrong-translation flag at the start of a paragraph (not in print) */
 body.tts main .v [data-p],body.tts main .ilc{cursor:pointer}.speaking{position:relative;z-index:1;outline:var(--spw,2px) var(--sps,solid) var(--spb,var(--hlmark,var(--hl)));outline-offset:0;color:var(--spt,inherit);-webkit-box-decoration-break:clone;box-decoration-break:clone;border-radius:3px;background:linear-gradient(var(--spf,color-mix(in srgb,var(--hl) var(--spfa,30%),transparent)),var(--spf,color-mix(in srgb,var(--hl) var(--spfa,30%),transparent))) var(--bg)}
 /* Read-aloud player: a fixed bar at the bottom, thumb-sized buttons (44 px); while open the text gets space below of its own height (--ph).
@@ -451,7 +453,7 @@ body.hla-sweep .hlf:not(.hlf2) .hfr{animation:hlIn .2s ease-out .35s both}body.h
 @media (prefers-reduced-motion:reduce){:is(.hlf,.hlu) .hsw{display:none!important}}@media (prefers-reduced-motion:reduce){.hlb,.hlf{animation:none}}.hlhost{position:relative;isolation:isolate}
 span.boxed:is(.speaking,.speaking2),body:is(.col-s,.col-p) span.boxed:is(.speaking,.speaking2)[data-c]:not(#_){background:transparent;box-shadow:none;outline:none}
 @media print{.hlb,.hlf{display:none}}
-#palbox .palin{display:flex;flex-direction:column;gap:6px;padding:8px 2px 2px}#palbox .sws{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}#palbox .sw{display:flex;flex-direction:column;align-items:center;gap:2px;cursor:grab;font-size:12px;color:var(--muted);border-radius:6px}#palbox .sw.drop{outline:2px dashed var(--accent)}.lv{display:flex;flex-wrap:wrap;gap:6px}#palmode{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--outline);border-radius:10px;overflow:hidden}#palmode button{min-height:40px;border:0;border-radius:0;background:var(--side);color:var(--fg)}#palmode button+button{border-left:1px solid var(--outline)}#palmode button[aria-checked="true"]{background:var(--accent);color:var(--bg);font-weight:600}:is(#palbox,#pHi) input[type=color]{width:44px;height:32px;padding:0 2px;border:1px solid var(--outline);border-radius:6px;background:var(--side);cursor:pointer}@media (pointer:fine){#pHi :is(select,input[type=color],button),#pHi .lv .sb,#palbox .lv button,#palmode button{min-height:30px;height:30px;padding-block:2px;font-size:14px}#pHi input[type=color]{width:44px}nav .phd button,#tools .phd button{min-height:32px;padding:4px 10px;font-size:14px}}#pHi{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}#pHi .pgt{flex:1 1 100%;font-weight:600}#pHi .lv .sb{font-size:14px;padding:4px 10px}#pHi label{display:inline-flex;align-items:center;gap:6px}#pHi #hiOp{width:110px}
+#palbox .palin{display:flex;flex-direction:column;gap:6px;padding:8px 2px 2px}#palbox .sws{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}#palbox .sw{display:flex;flex-direction:column;align-items:center;gap:2px;cursor:grab;font-size:12px;color:var(--muted);border-radius:var(--r-s)}#palbox .sw.drop{outline:2px dashed var(--accent)}.lv{display:flex;flex-wrap:wrap;gap:6px}#palmode{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--outline);border-radius:var(--r-l);overflow:hidden}#palmode button{min-height:40px;border:0;border-radius:0;background:var(--side);color:var(--fg)}#palmode button+button{border-left:1px solid var(--outline)}#palmode button[aria-checked="true"]{background:var(--accent);color:var(--bg);font-weight:600}:is(#palbox,#pHi) input[type=color]{width:44px;height:32px;padding:0 2px;border:1px solid var(--outline);border-radius:var(--r-s);background:var(--side);cursor:pointer}@media (pointer:fine){#pHi :is(select,input[type=color],button),#pHi .lv .sb,#palbox .lv button,#palmode button{min-height:30px;height:30px;padding-block:2px;font-size:14px}#pHi input[type=color]{width:44px}nav .phd button,#tools .phd button{min-height:32px;padding:4px 10px;font-size:14px}}#pHi{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}#pHi .pgt{flex:1 1 100%;font-weight:600}#pHi .lv .sb{font-size:14px;padding:4px 10px}#pHi label{display:inline-flex;align-items:center;gap:6px}#pHi #hiOp{width:110px}
 /* With colours on (Colours: paragraph / sentence) the colour background covered the yellow background of the sentence being read (the highlight
    did not show on coloured sentences): the highlight goes above the colour background (:not(#_) only for specificity) */
 body:is(.col-s,.col-p) .speaking[data-c]:not(#_){background:linear-gradient(var(--spf,color-mix(in srgb,var(--hl) var(--spfa,30%),transparent)),var(--spf,color-mix(in srgb,var(--hl) var(--spfa,30%),transparent))) var(--bg)}
@@ -459,17 +461,17 @@ body:is(.col-s,.col-p) .speaking2[data-c]:not(#_){background:linear-gradient(var
 #player{display:none;position:fixed;left:0;right:0;bottom:0;z-index:8;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--bg);color:var(--fg);border-top:1px solid var(--line);box-shadow:0 -4px 14px rgba(0,0,0,.12);font-size:15px}
 body.player #player{display:block}body.player{padding-bottom:var(--ph,64px)}body.player #note{bottom:calc(var(--ph,64px) + 12px)}
 :is(#player,#pset) .pr{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;max-width:960px;margin:0 auto}:is(#player,#pset) .pset{padding-top:6px;gap:8px 14px}
-:is(#player,#pset) button,:is(#player,#pset) select{min-height:48px;padding:4px 12px;border:1px solid var(--line);border-radius:8px;background:var(--side);color:var(--fg);font:inherit;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+:is(#player,#pset) button,:is(#player,#pset) select{min-height:48px;padding:4px 12px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--side);color:var(--fg);font:inherit;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 :is(#player,#pset) .tb{min-width:56px;min-height:56px;font-size:26px;line-height:1;background:color-mix(in srgb,var(--accent) 22%,var(--bg));border-color:var(--accent)}:is(#player,#pset) #pPlay{min-width:64px;background:var(--accent);color:var(--bg);border-color:var(--accent)}:is(#player,#pset) button:disabled{opacity:.4;cursor:default}
 :is(#player,#pset) .rate,:is(#player,#pset) .pset label{display:flex;align-items:center;gap:5px;color:var(--muted)}
 /* Audio settings (⚙) in boxes by function: voice, reading mode, pause between sentences, repeat. Box in the group box tone (--code) */
-:is(#player,#pset) .pset{flex-direction:column;align-items:stretch;gap:8px}:is(#player,#pset) .pgrp{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 10px;background:var(--code);border:1px solid var(--line);border-radius:10px}
+:is(#player,#pset) .pset{flex-direction:column;align-items:stretch;gap:8px}:is(#player,#pset) .pgrp{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 10px;background:var(--code);border:1px solid var(--line);border-radius:var(--r-l)}
 :is(#player,#pset) .pgv{flex-wrap:nowrap}:is(#player,#pset) .pgv>label{flex:1 1 auto;min-width:0}:is(#player,#pset) .pgv #pVoice{flex:1 1 auto;min-width:0;max-width:none}#pVoiceL{display:inline-block;max-width:5.5em;line-height:1.25}:is(#player,#pset) .pset{display:grid;grid-template-columns:minmax(0,1fr)}:is(#player,#pset) .pgrp{min-width:0}:is(#player,#pset) .pgrp .pg{flex:1 1 100%;flex-wrap:wrap;min-width:0}:is(#player,#pset) .pgv #pVoice{width:100%}#pRate{width:120px}:is(#player,#pset) #pVoice{max-width:min(280px,72vw);font-size:16px}
 /* The voice list opens inside the page, upwards when there is no room: on the Mac Edge's own menu put the selected row over the box and
    pushed the voices below off the screen. A browser without support (iOS) shows its own picker. */
-@supports (appearance:base-select){#pVoice,#pVoice::picker(select){appearance:base-select}#pVoice::picker(select){max-height:min(60vh,440px);max-height:min(60dvh,440px);overflow:auto;padding:4px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.2);position-try-order:most-block-size;position-try-fallbacks:flip-block}#pVoice option{padding:6px 10px;border-radius:6px}#pVoice option:hover{background:var(--code)}#pVoice option:checked{background:var(--hl);color:#000}}
+@supports (appearance:base-select){#pVoice,#pVoice::picker(select){appearance:base-select}#pVoice::picker(select){max-height:min(60vh,440px);max-height:min(60dvh,440px);overflow:auto;padding:4px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:var(--r-m);box-shadow:0 4px 14px rgba(0,0,0,.2);position-try-order:most-block-size;position-try-fallbacks:flip-block}#pVoice option{padding:6px 10px;border-radius:var(--r-s)}#pVoice option:hover{background:var(--code)}#pVoice option:checked{background:var(--hl);color:#000}}
 :is(#player,#pset) #pErr{color:var(--err);font-size:13px}
-#pRateN{width:4.6em;min-height:48px;font-size:16px;padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit;text-align:center}
+#pRateN{width:4.6em;min-height:48px;font-size:16px;padding:4px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--bg);color:var(--fg);font:inherit;text-align:center}
 :is(#player,#pset) [hidden]{display:none!important}:is(#player,#pset) #pFollow{background:var(--hl);color:#000;border-color:var(--hl)}
 /* Small buttons (− / +) and number boxes; the pause and repeat groups wrap inside themselves on a narrow screen */
 :is(#player,#pset) .sb{min-width:48px;padding:4px 8px;font-size:22px;line-height:1}/* Switch: settings apply at once, so a switch instead of a checkbox (Material, iOS). 52×32 px, the whole row
@@ -479,7 +481,7 @@ body.player #player{display:block}body.player{padding-bottom:var(--ph,64px)}body
 :is(#player,#pset) input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}:is(#player,#pset) input[type=checkbox]:checked::before{left:24px;width:22px;height:22px;background:var(--bg)}
 :is(#player,#pset) input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}:is(#player,#pset) input[type=checkbox]:disabled{cursor:default}
 @media (prefers-reduced-motion:reduce){:is(#player,#pset) input[type=checkbox],:is(#player,#pset) input[type=checkbox]::before{transition:none}}:is(#player,#pset) .pset label{min-height:48px}:is(#player,#pset) .pg{display:flex;flex-wrap:wrap;align-items:center;gap:5px;color:var(--muted)}
-:is(#player,#pset) .num{width:4.2em;min-height:48px;font-size:16px;padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit;text-align:center}
+:is(#player,#pset) .num{width:4.2em;min-height:48px;font-size:16px;padding:4px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--bg);color:var(--fg);font:inherit;text-align:center}
 #pGapR{width:110px}:is(#player,#pset) label.off{opacity:.5}body.marks button:is(#pin,#navbtn)[aria-pressed="true"]{background:var(--accent);color:var(--bg);opacity:1}body.marks button:is(#pin,#navbtn)[aria-pressed="true"]::after{content:var(--t-on);font-size:12px;margin-left:4px}body.marks button:is(#pin,#navbtn)[aria-pressed="false"]::after{content:var(--t-off);font-size:12px;margin-left:4px}body.marks nav li.t-ungradedAssignment>a::after{content:var(--t-quiz)}body.marks nav li.t-staffGraded>a::after{content:var(--t-task)}body.marks nav li.t-coach>a::after{content:var(--t-coach)}body.marks nav li:is(.t-ungradedAssignment,.t-staffGraded,.t-coach)>a::after{margin-left:auto;padding:1px 6px;border-radius:4px;background:var(--side);color:var(--fg);font-size:11px;font-weight:700;text-transform:uppercase}.match:not(.mboxed){outline:1.5px solid var(--fg);outline-offset:1px;border-radius:3px}#pRep{background:var(--hl);color:#000;border-color:var(--hl)}
 @media (max-width:520px){#pRate{flex:1 1 60px;width:auto;max-width:160px}#pGapR{width:80px}:is(#player,#pset) .pr{gap:4px}:is(#player,#pset) .rate{flex-basis:100%;justify-content:center;font-size:13px}:is(#player,#pset) .rtg>*{order:4}:is(#player,#pset) .pr .tb{order:0}:is(#player,#pset) .rtg>.rate{order:5}:is(#player,#pset) #pPlay{min-width:56px}#player{padding-left:6px;padding-right:6px}:is(#player,#pset) .rate,:is(#player,#pset) .pg{gap:6px;flex-wrap:nowrap;max-width:100%}:is(#player,#pset) .pg{flex:1 1 100%;justify-content:center}#pRate,#pGapR{flex:1 1 40px;min-width:40px;width:auto;max-width:140px}:is(#player,#pset) .val{min-width:4.4em}:is(#player,#pset) .pgrp .pg{flex-wrap:wrap;justify-content:flex-start}:is(#player,#pset) .pgrp .pg>label{flex:1 1 100%}:is(#player,#pset) .pgrp .pg #pGapR{flex:1 1 60px;max-width:none}}
 /* Wide screen: the speed group apart from the play buttons; audio settings in a two-column box, slider at most 200 px */
@@ -490,7 +492,7 @@ body.player #player{display:block}body.player{padding-bottom:var(--ph,64px)}body
  :is(#player,#pset) .rate{margin-left:0;padding-left:0;border-left:0}:is(#player,#pset) #pSet{position:relative;margin-left:14px}:is(#player,#pset) #pSet::before{content:"";position:absolute;left:-12px;top:6px;bottom:6px;border-left:1px solid var(--outline)}
  :is(#player,#pset) .pset{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}:is(#player,#pset) .pgrp .pg{flex-wrap:wrap}:is(#player,#pset) .pgrp .pg>label{flex:1 1 100%}#pGapR{max-width:none}}
 .flagged::before{content:"⚑\\FE0E  ";color:var(--err);font-style:normal}
-#note{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:calc(100vw - 32px);padding:8px 14px;border-radius:8px;background:var(--fg);color:var(--bg);font-size:14px;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}#note.on{opacity:1;pointer-events:auto}#note{display:flex;align-items:center;gap:10px}#note #notex{border:0;background:none;color:inherit;padding:4px;min-width:24px;min-height:24px;cursor:pointer;opacity:.8}
+#note{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:calc(100vw - 32px);padding:8px 14px;border-radius:var(--r-m);background:var(--fg);color:var(--bg);font-size:14px;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}#note.on{opacity:1;pointer-events:auto}#note{display:flex;align-items:center;gap:10px}#note .ni{width:1em;height:1em;vertical-align:-.15em;margin:0 .1em}#note #notex{border:0;background:none;color:inherit;padding:4px;min-width:24px;min-height:24px;cursor:pointer;opacity:.8}
 /* On a narrow screen the contents are not above the page but a panel opening from the left (C or ☰); it closes when a text is chosen */
 @media (max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}nav{position:fixed;top:var(--hh,53px);left:0;bottom:0;height:auto;width:min(340px,86vw);z-index:7;box-shadow:4px 0 18px rgba(0,0,0,.18)}main{padding:8px 16px 60px}}
 /* Contents opening at the top do not stay under the player */
@@ -500,7 +502,7 @@ body.player nav{height:calc(100vh - var(--hh,53px) - var(--ph,64px));height:calc
 /* Panel header: name, Collapse/Expand all, Close; stays at the top when scrolling. Settings apply at once, so there is no Cancel */
 .phd{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 -12px;padding:8px 12px;background:inherit;border-bottom:1px solid var(--line)}
 nav .phd{background:var(--side)}#tools .phd{background:var(--bg)}.phd strong{flex:none;text-align:left;font-size:18px}.phd button{white-space:nowrap}nav .phd{gap:6px}nav .phd .phb{gap:4px}nav .phd strong{font-size:17px}nav .phd button{padding:6px 8px;font-size:15px}.phd .phb{display:flex;gap:6px}
-.phd button{min-height:48px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--side);color:var(--fg);font:inherit;font-size:16px;cursor:pointer}
+.phd button{min-height:48px;padding:8px 14px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--side);color:var(--fg);font:inherit;font-size:16px;cursor:pointer}
 #navpeek{min-width:24px;padding:0 4px;margin-left:-4px}nav .phd h2{margin-right:auto}#navkeep svg{fill:none}#navkeep[aria-pressed="true"]{border-color:var(--accent)}#navkeep[aria-pressed="true"] svg{fill:var(--accent);stroke:var(--accent)}#navkeep[hidden]{display:none}.phd .xbtn{font-weight:600;background:color-mix(in srgb,var(--accent) 22%,var(--bg));border-color:var(--accent)}:root[data-theme="calm"] :is(#player,#pset) .tb{background:color-mix(in srgb,var(--accent) 14%,var(--bg))}:root[data-theme="calm"] :is(#player,#pset) #pSet{background:color-mix(in srgb,var(--accent) 30%,var(--bg))}:root[data-theme="quiet"] body:is(.col-s,.col-p) [data-c]{color:#d9d4c7}
 /* Buttons and selects in the menu are finger-sized (at least 48 px, 16 px text: on iPhone a tap on a box with less than 16 px zooms the page) */
 #tools :is(button,select,summary,input:not([type=checkbox])){min-height:48px;font-size:16px}#tools :is(button,summary):not(.tl):not(.seg button){padding:10px 14px}#tools .row2 .ctl button{min-width:48px;padding:6px}#tools .row2 input{min-height:48px}
@@ -525,16 +527,16 @@ nav .phd{background:var(--side)}#tools .phd{background:var(--bg)}.phd strong{fle
 /* Control border outline, slider and switch in the accent colour, value box in the panel tone */
 input[type=range]{accent-color:var(--accent)}header :is(button,select,input),#tools :is(button,select,summary,input:not([type=checkbox])),#tools #pdf summary,#tools #flagbox summary,.tabs button,.pager button,.readbtn,.phd button,:is(#player,#pset) :is(button,select),:is(#player,#pset) .num,#pRateN,.val{border-color:var(--outline)}.val,header input{background:var(--side)}
 /* Appearance (Light / Dark / System) and theme tiles: each tile shows "Aa" in its theme's colours; the selected one has an accent frame and ✓ */
-#themebox .seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--outline);border-radius:10px;overflow:hidden}
+#themebox .seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--outline);border-radius:var(--r-l);overflow:hidden}
 #themebox .seg button{min-height:44px;border:0;border-radius:0;background:var(--side);color:var(--fg);font-size:15px;text-align:center}#themebox .seg button+button{border-left:1px solid var(--outline)}
 #themebox .seg button[aria-checked="true"]{background:var(--accent);color:var(--bg);font-weight:700}
 #themebox .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#themebox.g-dark .tl[data-g="light"],#themebox:not(.g-dark) .tl[data-g="dark"]{display:none}
-#themebox .tl{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:76px;padding:6px;border:1px solid var(--outline);border-radius:12px;text-align:center;cursor:pointer}
+#themebox .tl{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:76px;padding:6px;border:1px solid var(--outline);border-radius:var(--r-xl);text-align:center;cursor:pointer}
 #themebox .tl .aa{font-size:24px;font-weight:700;line-height:1}#themebox .tl .tn{font-size:13px}
 #themebox .tl[aria-checked="true"]{outline:3px solid var(--accent);outline-offset:1px}#themebox .tl[aria-checked="true"]::after{content:"✓";position:absolute;top:4px;right:7px;font-size:13px;font-weight:700}
 /* "Read to the end of the document" only in Single page; the Repeat unit is a two-part choice */
 #pDocRow{display:none!important}body.single #pDocRow{display:flex!important}
-:is(#player,#pset) .seg2{display:grid;grid-template-columns:1fr 1fr;flex:1 1 100%;border:1px solid var(--outline);border-radius:10px;overflow:hidden}:is(#player,#pset) .seg2[hidden]{display:none}
+:is(#player,#pset) .seg2{display:grid;grid-template-columns:1fr 1fr;flex:1 1 100%;border:1px solid var(--outline);border-radius:var(--r-l);overflow:hidden}:is(#player,#pset) .seg2[hidden]{display:none}
 :is(#player,#pset) .seg2 button{min-height:44px;border:0;border-radius:0;background:var(--side);color:var(--fg)}:is(#player,#pset) .seg2 button+button{border-left:1px solid var(--outline)}
 :is(#player,#pset) .seg2 button[aria-checked="true"]{background:var(--accent);color:var(--bg);font-weight:700}
 /* Proximity: a label 8 px from its own switch, 28 px from the other one; a long label wraps to two lines */
@@ -624,7 +626,7 @@ header{flex-wrap:wrap}#findbar{flex:1 1 100%;display:flex;align-items:center;gap
 mark.cur{background:#ff9632;color:#000;outline:2px solid var(--fg);outline-offset:1px}nav .hitn{margin-left:auto;padding:0 7px;border-radius:999px;background:var(--hl);color:#000;font-size:12px;font-weight:700}
 /* ÖNERİ-244 commands at the top of the panel; ÖNERİ-243 four tabs */
 #tools .cmds{display:flex;flex-wrap:wrap;gap:6px;padding-top:8px}#tools .cmds>*{flex:1 1 auto}#tools .cmds details[open]{flex-basis:100%}
-.ttabs{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--outline);border-radius:10px;overflow:hidden;margin-top:4px}
+.ttabs{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--outline);border-radius:var(--r-l);overflow:hidden;margin-top:4px}
 .ttabs [role=tab]{min-height:44px;border:0!important;border-radius:0!important;background:var(--side);color:var(--fg);font-size:14px;padding:6px 4px;text-align:center!important}
 .ttabs [role=tab]+[role=tab]{border-left:1px solid var(--outline)!important}.ttabs [role=tab][aria-selected="true"]{background:var(--accent);color:var(--bg);font-weight:700}
 #tools .tpan{display:flex;flex-direction:column;gap:8px;padding-top:4px}#tools .tpan[hidden]{display:none}
@@ -632,7 +634,7 @@ mark.cur{background:#ff9632;color:#000;outline:2px solid var(--fg);outline-offse
 #tools .rdef,#resetfile{margin-top:6px}#keylist h3{font-size:15px;margin:10px 0 4px}#keylist ul,#howlist ul{margin:0;padding-left:18px;font-size:14px;line-height:1.45}#keylist li,#howlist li{margin:3px 0}
 kbd{display:inline-block;min-width:1.4em;padding:0 5px;border:1px solid var(--outline);border-radius:5px;background:var(--side);font:inherit;font-size:.9em;font-weight:700;text-align:center}
 /* the read-aloud options inside the Audio tab */
-#pset{display:flex;flex-direction:column;gap:8px}#pset .pgrp{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 10px;background:var(--code);border:1px solid var(--line);border-radius:10px}
+#pset{display:flex;flex-direction:column;gap:8px}#pset .pgrp{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 10px;background:var(--code);border:1px solid var(--line);border-radius:var(--r-l)}
 #pset label{display:flex;align-items:center;gap:6px;color:var(--fg);min-height:48px}#pset .pgrp>label{max-width:none}#pset .pg{flex:1 1 100%;flex-wrap:wrap}#pset .pg>label{flex:1 1 100%}#pset .pgt{flex:1 1 100%;font-weight:600}
 #pset #pVoice{width:100%;max-width:none;min-width:0}#pset .pgv{flex-wrap:nowrap}#pset .pgv>label{flex:1 1 auto;min-width:0}#pGapR{flex:1 1 60px;min-width:40px}
 #tts{display:flex;align-items:center;gap:8px}#tts>span{flex:1 1 auto}#pin{display:flex;align-items:center;gap:8px}#pin>span{flex:1 1 auto}
@@ -641,13 +643,13 @@ kbd{display:inline-block;min-width:1.4em;padding:0 5px;border:1px solid var(--ou
 #pHi{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}#pHi .pgt{font-weight:600}#pHi label.sel{min-height:40px}
 #pHi .opr{display:flex;align-items:center;gap:6px}#pHi #hiOp{flex:1 1 auto;width:auto;min-width:0}#pHi input[type=color]{justify-self:start}
 /* ÖNERİ-273 each colour on or off */
-#palbox .sw.off :is(b,input){opacity:.4}#palbox .swon{min-height:26px;padding:0 4px;font-size:11px;border-radius:6px;min-width:0;width:100%}
+#palbox .sw.off :is(b,input){opacity:.4}#palbox .swon{min-height:26px;padding:0 4px;font-size:11px;border-radius:var(--r-s);min-width:0;width:100%}
 #palbox .swon[aria-checked="true"]{background:var(--accent);color:var(--bg);border-color:var(--accent)}#palbox .sw.off .swon{font-weight:700}
 /* ÖNERİ-262 serif body text; ÖNERİ-261 line length 68 characters in one column */
 main{--tf:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}body.serif main{--tf:ui-serif,"New York","Iowan Old Style",Charter,Georgia,serif}main .v:not([lang="ar"]){font-family:var(--tf)}
 [lang="ar"] .ilc:not([lang="ar"]),.v[lang="ar"] [data-p][lang]:not([lang="ar"]),[lang="ar"] span.ol{font-family:var(--tf)}
 article:not(.sbs)>.v.on{max-width:68ch}
-#fontseg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--outline);border-radius:10px;overflow:hidden;min-width:180px}#fontseg button{min-height:44px;border:0!important;border-radius:0!important;background:var(--side);color:var(--fg);text-align:center!important}
+#fontseg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--outline);border-radius:var(--r-l);overflow:hidden;min-width:180px}#fontseg button{min-height:44px;border:0!important;border-radius:0!important;background:var(--side);color:var(--fg);text-align:center!important}
 #fontseg button+button{border-left:1px solid var(--outline)!important}#fontseg button[aria-checked="true"]{background:var(--accent);color:var(--bg);font-weight:700}
 /* ÖNERİ-263 the mushaf script only in verses; other Arabic in Naskh */
 :is([data-ayah][lang="ar"],[lang="ar"] [data-ayah],[data-ayah] [lang="ar"]){font-family:"Shaikh Hamdullah Mushaf","Amiri","Geeza Pro","Noto Naskh Arabic",serif}
@@ -663,7 +665,7 @@ body.pmini #player :is(#pPrev,#pNext,#pStop,#pOther,#pEnd){display:none!importan
 @media (max-width:400px){body #player .pr{gap:2px}body #player .rate{gap:0}body #player .rate .val{flex:none;min-width:0;width:3.8em}}
 @media print{svg.hlb,svg.hlf,svg.mtf,.tall{display:none}.ilc[data-lab]::before{content:none}}
 /* Switch rows: the name on the left, on one line when it fits; the switch at the right edge (macOS and iOS settings rows) */
-#tools label.sel.swrow{display:flex;justify-content:space-between;gap:12px}#tools label.sel.swrow>span{flex:1 1 auto;min-width:0}.skip{position:fixed;left:8px;top:-60px;z-index:50;padding:4px 10px;background:var(--bg);color:var(--fg);border:2px solid var(--accent);border-radius:8px;font-size:13px}.skip:focus{top:8px}main:focus{outline:none}:is(#player,#pset) label.swrow{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%}:is(#player,#pset) label.swrow>span:first-child{flex:1 1 auto;min-width:0}:is(#player,#pset) .pg[hidden]{display:none!important}.swst{display:none;font-size:12px;color:var(--muted)}body.marks .swst{display:inline}#pSleep{align-items:stretch}#pSleep button{display:flex;align-items:center;justify-content:center;white-space:nowrap}
+#tools label.sel.swrow{display:flex;justify-content:space-between;gap:12px}#tools label.sel.swrow>span{flex:1 1 auto;min-width:0}.skip{position:fixed;left:8px;top:-60px;z-index:50;padding:4px 10px;background:var(--bg);color:var(--fg);border:2px solid var(--accent);border-radius:var(--r-m);font-size:13px}.skip:focus{top:8px}main:focus{outline:none}:is(#player,#pset) label.swrow{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%}:is(#player,#pset) label.swrow>span:first-child{flex:1 1 auto;min-width:0}:is(#player,#pset) .pg[hidden]{display:none!important}.swst{display:none;font-size:12px;color:var(--muted)}body.marks .swst{display:inline}#pSleep{align-items:stretch}#pSleep button{display:flex;align-items:center;justify-content:center;white-space:nowrap}
 #pHi{align-items:stretch}#tools #pHi label.sel{display:grid;grid-template-columns:minmax(0,1fr) auto;justify-items:start;text-align:left}#tools #pHi label.sel>:last-child{justify-self:end}#pHi .pgt{text-align:left}
 #tools button.sw{width:100%;border:0!important;background:transparent!important;box-shadow:none!important;color:var(--fg);font-weight:400}
 #tools .hint{margin:-4px 0 2px;font-size:13px;line-height:1.3;color:var(--muted)}
@@ -677,27 +679,27 @@ body.pmini #player :is(#pPrev,#pNext,#pStop,#pOther,#pEnd){display:none!importan
 #tools :is(button,select,summary,input:not([type=checkbox]):not([type=range]):not([type=color])),#tools #pdf .menu :is(button,label,select),#tools .row2 input,
 .phd button,header :is(button,select,input),:is(.tabs,.tabs2) button,.readbtn,.pager button,:is(#player,#pset) :is(button,select),#pHi :is(select,input,button),
 #palbox button,#palmode button,#themebox .seg button,.ttabs [role=tab]{min-height:var(--ctl-h);font-size:var(--ui-fs);line-height:1.25}
-#tools :is(button,summary):not(.tl):not(.seg button):not([role=tab]):not([role=radio]):not(.swon),#tools #pdf summary,#tools #flagbox summary,.phd button,:is(.tabs,.tabs2) button,.readbtn,.pager button,:is(#player,#pset) select{padding:3px 10px;border-radius:8px}
-#tools select,header select{padding:2px 6px;border-radius:6px}
-.ttabs{border-radius:8px}.ttabs [role=tab]{padding:2px 4px}#palmode{border-radius:8px}#palmode button{min-height:var(--ctl-h)}
+#tools :is(button,summary):not(.tl):not(.seg button):not([role=tab]):not([role=radio]):not(.swon),#tools #pdf summary,#tools #flagbox summary,.phd button,:is(.tabs,.tabs2) button,.readbtn,.pager button,:is(#player,#pset) select{padding:3px 10px;border-radius:var(--r-m)}
+#tools select,header select{padding:2px 6px;border-radius:var(--r-s)}
+.ttabs{border-radius:var(--r-m)}.ttabs [role=tab]{padding:2px 4px}#palmode{border-radius:var(--r-m)}#palmode button{min-height:var(--ctl-h)}
 label.sel,.row2,#tools label.sel,#pHi label.sel{font-size:var(--ui-fs);min-height:var(--tb-h)}#tools .scope,#keylist ul,#howlist ul{font-size:var(--ui-fs-s)}#keylist h3{font-size:var(--ui-fs)}
 #tools .phd h2,.phd h2{font-size:15px}
-.val{min-height:var(--ctl-h);border-radius:6px}.val input{min-height:22px;font-size:var(--ui-fs)}.val .unit{font-size:var(--ui-fs-s)}
+.val{min-height:var(--ctl-h);border-radius:var(--r-s)}.val input{min-height:22px;font-size:var(--ui-fs)}.val .unit{font-size:var(--ui-fs-s)}
 .row2 .ctl{grid-template-columns:28px 76px 28px;gap:6px}#tools .row2 .ctl button,#tools .row2 .ctl button{min-width:var(--tb-h);padding:2px}
 .ic{width:16px;height:16px}
 #navbtn,#menubtn,#morebtn,#findbtn,#findbar button{min-width:var(--tb-h);min-height:var(--tb-h);padding:4px}#menubtn{line-height:1}#navbtn svg{width:18px;height:14px}
-#tools #themebox .tl{min-height:44px;padding:3px 6px;gap:1px;border-radius:8px}#themebox .tl .aa{font-size:15px}#themebox .tl .tn{font-size:var(--ui-fs-s);line-height:1.2}#themebox .tl[aria-checked="true"]{outline-width:2px}#themebox .tl[aria-checked="true"]::after{top:2px;right:5px;font-size:11px}
+#tools #themebox .tl{min-height:44px;padding:3px 6px;gap:1px;border-radius:var(--r-m)}#themebox .tl .aa{font-size:15px}#themebox .tl .tn{font-size:var(--ui-fs-s);line-height:1.2}#themebox .tl[aria-checked="true"]{outline-width:2px}#themebox .tl[aria-checked="true"]::after{top:2px;right:5px;font-size:11px}
 nav{font-size:var(--ui-fs)}nav a{min-height:var(--tb-h);padding:4px 8px}nav .mod>:is(a,.mh){padding:6px 44px 6px 10px;min-height:32px;align-items:center}nav .fold{width:40px;height:32px}nav .fold svg{width:16px;height:16px}
 :is(#player,#pset) .tb{min-width:var(--tb-h);min-height:var(--tb-h);padding:4px 8px;line-height:1}#player .tb .ic{width:16px;height:16px}:is(#player,#pset) #pPlay{min-width:40px}
 #player{font-size:var(--ui-fs)}:is(#player,#pset) button:not(.tb){padding:2px 8px}:is(#player,#pset) .sb{min-width:var(--ctl-h);padding:0 6px;line-height:1}
-:is(#player,#pset) .val{min-width:4.2em}:is(.tabs,.tabs2) button{border-radius:12px}
-#tools input[type=checkbox][role=switch]:not(#pset *){min-height:0;width:36px;height:20px;border-width:1.5px;border-radius:10px;background:radial-gradient(circle at 8.5px 50%,var(--muted) 6px,transparent 7px) var(--side)}
+:is(#player,#pset) .val{min-width:4.2em}:is(.tabs,.tabs2) button{border-radius:var(--r-xl)}
+#tools input[type=checkbox][role=switch]:not(#pset *){min-height:0;width:36px;height:20px;border-width:1.5px;border-radius:var(--r-l);background:radial-gradient(circle at 8.5px 50%,var(--muted) 6px,transparent 7px) var(--side)}
 #tools input[type=checkbox][role=switch]:not(#pset *):checked{background:radial-gradient(circle at 24.5px 50%,var(--bg) 6px,transparent 7px) var(--accent)}
-:is(#player,#pset) input[type=checkbox]{width:36px;height:20px;border-width:1.5px;border-radius:10px}
+:is(#player,#pset) input[type=checkbox]{width:36px;height:20px;border-width:1.5px;border-radius:var(--r-l)}
 :is(#player,#pset) input[type=checkbox]::before{left:3px;width:11px;height:11px}:is(#player,#pset) input[type=checkbox]:checked::before{left:18px;width:13px;height:13px}
-button.sw::after{width:36px;height:20px;border-width:1.5px;border-radius:10px;background:radial-gradient(circle at 8.5px 50%,var(--muted) 6px,transparent 7px) var(--side)}
+button.sw::after{width:36px;height:20px;border-width:1.5px;border-radius:var(--r-l);background:radial-gradient(circle at 8.5px 50%,var(--muted) 6px,transparent 7px) var(--side)}
 button.sw[aria-checked="true"]::after{background:radial-gradient(circle at 24.5px 50%,var(--bg) 6px,transparent 7px) var(--accent)}
-#pin.sw::after{width:36px;height:20px;border-radius:10px}#pin.sw:not([aria-checked="true"])::after{background:radial-gradient(circle at 8.5px 50%,var(--muted) 6px,transparent 7px) var(--side)}
+#pin.sw::after{width:36px;height:20px;border-radius:var(--r-l)}#pin.sw:not([aria-checked="true"])::after{background:radial-gradient(circle at 8.5px 50%,var(--muted) 6px,transparent 7px) var(--side)}
 #pin.sw[aria-checked="true"]::after{background:radial-gradient(circle at 24.5px 50%,var(--bg) 6px,transparent 7px) var(--accent)}
 header{padding-top:max(5px,env(safe-area-inset-top));padding-bottom:5px}header .ttl strong{font-size:var(--ui-fs)}#hpos{font-size:11px}#note{font-size:var(--ui-fs);padding:6px 12px}
 :is(h1,h2.modh){font-size:calc(var(--fs,17px)*1.31);margin:28px 0 8px;padding:6px 12px}article>:is(h2,h3){font-size:calc(var(--fs,17px)*1.15)}:is(h4.sub:not([data-s]),.sub[data-s="4"]){font-size:var(--fs,17px)}
@@ -707,15 +709,15 @@ h2.lesson{font-size:var(--ui-fs);margin-top:24px}.tall,.pgn,.pcount{font-size:va
 #tools button.sw,#tools :is(#tts,#pin,#two).sw{padding:2px 0}#palbox .swon{padding:0 4px}
 #pRate,#pRateN{min-height:var(--ctl-h)}
 /* ⋯ More menu and the Save as PDF dialog (ÖNERİ-283): small panels under the toolbar's right end */
-#moremenu,#pdf{position:absolute;right:8px;top:calc(100% + 4px);z-index:9;display:flex;flex-direction:column;min-width:240px;max-width:calc(100vw - 16px);padding:6px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.18);text-align:left}
+#moremenu,#pdf{position:absolute;right:8px;top:calc(100% + 4px);z-index:9;display:flex;flex-direction:column;min-width:240px;max-width:calc(100vw - 16px);padding:6px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:0 6px 20px rgba(0,0,0,.18);text-align:left}
 #moremenu[hidden],#pdf[hidden]{display:none}
-header #moremenu button{display:flex;align-items:center;gap:8px;width:100%;min-height:var(--ctl-h);padding:4px 10px;border:0;border-radius:6px;background:none;color:var(--fg);font:inherit;font-size:var(--ui-fs);text-align:left;cursor:pointer;white-space:nowrap}
+header #moremenu button{display:flex;align-items:center;gap:8px;width:100%;min-height:var(--ctl-h);padding:4px 10px;border:0;border-radius:var(--r-s);background:none;color:var(--fg);font:inherit;font-size:var(--ui-fs);text-align:left;cursor:pointer;white-space:nowrap}
 header #moremenu button:hover,header #moremenu button:focus-visible{background:var(--code)}header #moremenu button:focus-visible,#tools #palMenu button:focus-visible,.wall ol li:focus-visible{outline:2px solid var(--fg);outline-offset:-2px}header #moremenu button[hidden]{display:none}#moremenu .msep{height:1px;margin:4px 6px;background:var(--line)}
 #pdf{width:min(300px,calc(100vw - 16px));padding:0 12px 12px}#pdf>.phd{margin:0;padding:8px 0;background:transparent;position:static}#pdf .phd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0}#pdf .phd h2{font-size:15px;margin:0}
 #pdf .menu{position:static;box-shadow:none;border:0;padding:0;margin:0;min-width:0;background:transparent;font-size:var(--ui-fs)}
 /* Color palettes (ÖNERİ-290): radio rows in a box (name, a lock on the locked ones, the first colours), + − ⋯ under it */
 #palgrp{display:flex;flex-direction:column;gap:6px}#palgrp .pgt{font-weight:600}
-#palList{display:flex;flex-direction:column;border:1px solid var(--outline);border-radius:8px;overflow:hidden;background:var(--bg)}
+#palList{display:flex;flex-direction:column;border:1px solid var(--outline);border-radius:var(--r-m);overflow:hidden;background:var(--bg)}
 #palList .prow{display:flex;align-items:center;gap:8px;min-height:var(--tb-h);padding:2px 10px;cursor:pointer;border-top:1px solid var(--line);color:var(--fg)}#palList .prow:first-child{border-top:0}
 #palList .prow[aria-checked="true"]{background:var(--side);font-weight:600}#palList .prow:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 #palList .prd{flex:none;width:14px;height:14px;border:1.5px solid var(--outline);border-radius:50%;box-sizing:border-box}#palList .prow[aria-checked="true"] .prd{border-color:var(--accent);background:radial-gradient(circle,var(--accent) 3px,transparent 3.5px)}
@@ -724,37 +726,37 @@ header #moremenu button:hover,header #moremenu button:focus-visible{background:v
 #palList .psw{flex:none;display:flex;gap:2px}#palList .psw i{width:9px;height:14px;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line)}
 #palList .pren{flex:1 1 auto;min-width:0;font:inherit;font-size:var(--ui-fs);padding:1px 4px;border:1px solid var(--accent);border-radius:4px;background:var(--bg);color:var(--fg)}
 #tools .palbar{display:flex;gap:4px;align-items:center;position:relative}#tools .palbar>button{min-width:var(--tb-h);padding:2px 6px}#tools .palbar>button:disabled{opacity:.45;cursor:default}
-#palMenu{position:absolute;left:0;top:calc(100% + 4px);z-index:9;display:flex;flex-direction:column;min-width:200px;padding:6px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
-#palMenu[hidden]{display:none}#tools #palMenu button{display:flex;width:100%;min-height:var(--tb-h);padding:4px 10px;border:0;border-radius:6px;background:none;box-shadow:none;color:var(--fg);font:inherit;font-size:var(--ui-fs);text-align:left;white-space:nowrap}
+#palMenu{position:absolute;left:0;top:calc(100% + 4px);z-index:9;display:flex;flex-direction:column;min-width:200px;padding:6px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:0 6px 20px rgba(0,0,0,.18)}
+#palMenu[hidden]{display:none}#tools #palMenu button{display:flex;width:100%;min-height:var(--tb-h);padding:4px 10px;border:0;border-radius:var(--r-s);background:none;box-shadow:none;color:var(--fg);font:inherit;font-size:var(--ui-fs);text-align:left;white-space:nowrap}
 #tools #palMenu button:hover,#tools #palMenu button:focus-visible{background:var(--code)}#tools #palMenu button:disabled{color:var(--muted);cursor:default}
 }@layer touch{@media (pointer:coarse){#palList .prow{min-height:44px}#tools .palbar{gap:16px}#palList .pren{font-size:16px}#tools #palMenu button{min-height:44px;font-size:15px}}}@layer sizes{
 /* side panel views (ÖNERİ-288): Translation Issues, Keyboard Shortcuts, How This Page Works in the contents' place */
 nav .sv{padding:8px 2px 24px;font-size:var(--ui-fs);line-height:1.4}nav .sv[hidden],nav ol[hidden]{display:none}nav .sv .lv{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
-#edbox{max-width:min(560px,92vw);width:560px;border:1px solid var(--outline);border-radius:12px;background:var(--side);color:var(--fg);padding:14px 16px}
-#edbox h2{font-size:var(--ui-fs);margin:0 0 8px}#edbox textarea{width:100%;box-sizing:border-box;font:inherit;font-size:var(--ui-fs);padding:6px 8px;border:1px solid var(--outline);border-radius:8px;background:var(--bg);color:var(--fg)}
+#edbox{max-width:min(560px,92vw);width:560px;border:1px solid var(--outline);border-radius:var(--r-xl);background:var(--side);color:var(--fg);padding:14px 16px}
+#edbox h2{font-size:var(--ui-fs);margin:0 0 8px}#edbox textarea{width:100%;box-sizing:border-box;font:inherit;font-size:var(--ui-fs);padding:6px 8px;border:1px solid var(--outline);border-radius:var(--r-m);background:var(--bg);color:var(--fg)}
 #edbox p{font-size:var(--ui-fs-s);margin:6px 0}#edbox .lv{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-#edbox button{min-height:var(--ctl-h);padding:3px 10px;border:1px solid var(--outline);border-radius:8px;background:var(--side);color:var(--fg);font:inherit;font-size:var(--ui-fs);cursor:pointer}#edbox button:disabled{color:var(--muted);cursor:default}
+#edbox button{min-height:var(--ctl-h);padding:3px 10px;border:1px solid var(--outline);border-radius:var(--r-m);background:var(--side);color:var(--fg);font:inherit;font-size:var(--ui-fs);cursor:pointer}#edbox button:disabled{color:var(--muted);cursor:default}
 nav .sv h3.svh{font-size:var(--ui-fs);margin:18px 0 4px}nav .sv details{margin:10px 0}nav .sv details li{margin:6px 0}
 body.review main .v [data-p]{cursor:pointer}body.editing main .v .s,body.editing main .v [data-p]{cursor:text}
 .edited::before{content:"✎\\FE0E  ";color:var(--muted);font-style:normal}
-#wpop #wpopX{margin:2px 0 6px}#wpop #wpopX i{display:block}#wpop .wxt,.wlist .wxt,.wall .wxt{display:block;color:var(--muted);font-size:.9em}.wall .wlx{display:block;color:var(--muted);font-size:.88em;font-style:italic}#wpop{position:fixed;z-index:70;max-width:min(420px,92vw);padding:10px 12px;border:1px solid var(--outline);border-radius:10px;background:var(--side);color:var(--fg);font-size:var(--ui-fs);box-shadow:0 4px 16px rgba(0,0,0,.25)}#wpop[hidden]{display:none}#wpop::before{content:"";position:absolute;left:var(--ax,50%);width:10px;height:10px;background:var(--side);border:1px solid var(--outline);transform:translateX(-50%) rotate(45deg)}#wpop[data-side="below"]::before{top:-6px;border-right:0;border-bottom:0}#wpop[data-side="above"]::before{bottom:-6px;border-left:0;border-top:0}#wpop:not([data-side])::before{display:none}@media (pointer:coarse){#wpop::before{display:none}}
+#wpop #wpopX{margin:2px 0 6px}#wpop #wpopX i{display:block}#wpop .wxt,.wlist .wxt,.wall .wxt{display:block;color:var(--muted);font-size:.9em}.wall .wlx{display:block;color:var(--muted);font-size:.88em;font-style:italic}#wpop{position:fixed;z-index:70;max-width:min(420px,92vw);padding:10px 12px;border:1px solid var(--outline);border-radius:var(--r-l);background:var(--side);color:var(--fg);font-size:var(--ui-fs);box-shadow:0 4px 16px rgba(0,0,0,.25)}#wpop[hidden]{display:none}#wpop::before{content:"";position:absolute;left:var(--ax,50%);width:10px;height:10px;background:var(--side);border:1px solid var(--outline);transform:translateX(-50%) rotate(45deg)}#wpop[data-side="below"]::before{top:-6px;border-right:0;border-bottom:0}#wpop[data-side="above"]::before{bottom:-6px;border-left:0;border-top:0}#wpop:not([data-side])::before{display:none}@media (pointer:coarse){#wpop::before{display:none}}
 #wpop p{margin:6px 0;line-height:1.4}#wpop .wph b{font-size:calc(var(--ui-fs) + 3px)}#wpop .lv{display:flex;gap:6px;flex-wrap:wrap}
-#wpop button{min-height:var(--ctl-h);padding:3px 10px;border:1px solid var(--outline);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit;cursor:pointer}#wpop button:disabled{color:var(--muted)}
+#wpop button{min-height:var(--ctl-h);padding:3px 10px;border:1px solid var(--outline);border-radius:var(--r-m);background:var(--bg);color:var(--fg);font:inherit;cursor:pointer}#wpop button:disabled{color:var(--muted)}
 @media (pointer:coarse){#wpop{left:8px!important;right:8px;bottom:84px;top:auto!important;max-width:none}}
 #wpop .wph{margin:0 22px 4px 0;font-size:calc(var(--ui-fs) + 2px)}#wpop #wpopT{font-size:var(--ui-fs-s);color:var(--muted);margin:4px 0 8px}#wpop .wx{position:absolute;top:4px;right:4px;min-height:28px;min-width:28px;padding:0;border:0;background:none;font-size:18px;color:var(--muted)}main .wm{font-weight:600;color:light-dark(color-mix(in srgb,var(--fg) 75%,#000),color-mix(in srgb,var(--fg) 75%,#fff))}body.marks main .wm{text-decoration:underline dotted 1px;text-underline-offset:3px}main{touch-action:manipulation}#cardlist .xs{border:0;background:none;color:var(--muted);cursor:pointer;font:inherit}
-#wtip{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:55;display:flex;gap:10px;align-items:center;padding:6px 8px 6px 12px;border:1px solid var(--outline);border-radius:10px;background:var(--side);color:var(--fg);font-size:var(--ui-fs);box-shadow:0 2px 10px rgba(0,0,0,.2)}#wtip[hidden]{display:none}
-#wtip button{min-height:var(--ctl-h);padding:3px 12px;border:1px solid var(--outline);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit;cursor:pointer}
+#wtip{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:55;display:flex;gap:10px;align-items:center;padding:6px 8px 6px 12px;border:1px solid var(--outline);border-radius:var(--r-l);background:var(--side);color:var(--fg);font-size:var(--ui-fs);box-shadow:0 2px 10px rgba(0,0,0,.2)}#wtip[hidden]{display:none}
+#wtip button{min-height:var(--ctl-h);padding:3px 12px;border:1px solid var(--outline);border-radius:var(--r-m);background:var(--bg);color:var(--fg);font:inherit;cursor:pointer}
 #player #pFlag{margin-left:10px}   /* its own hit area: not within reach of ▶ (21 px around the centre, touch) */
 main .esel{outline:2px solid var(--accent);outline-offset:1px;border-radius:3px}main .esel::before{content:"☑\\FE0E ";font-style:normal}
 #edbox #edlist{display:none;max-height:40vh;overflow:auto;margin:4px 0 0;padding-left:20px;font-size:var(--ui-fs-s)}#edbox.multi #edlist{display:block}
 #edbox.multi textarea,#edbox.multi .edone,#edbox .edmany{display:none}#edbox.multi .edmany{display:flex}
-#edsel{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:60;display:flex;gap:8px;align-items:center;padding:6px 10px;border:1px solid var(--outline);border-radius:10px;background:var(--side);color:var(--fg);font-size:var(--ui-fs);box-shadow:0 2px 10px rgba(0,0,0,.2)}#edsel[hidden]{display:none}
-#edsel button{min-height:var(--ctl-h);padding:3px 10px;border:1px solid var(--outline);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit;cursor:pointer}
-#tools .kbox{border:1px solid var(--line);border-radius:8px;padding:6px 8px}#tools .kbox .hint{margin:4px 0 0}
+#edsel{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:60;display:flex;gap:8px;align-items:center;padding:6px 10px;border:1px solid var(--outline);border-radius:var(--r-l);background:var(--side);color:var(--fg);font-size:var(--ui-fs);box-shadow:0 2px 10px rgba(0,0,0,.2)}#edsel[hidden]{display:none}
+#edsel button{min-height:var(--ctl-h);padding:3px 10px;border:1px solid var(--outline);border-radius:var(--r-m);background:var(--bg);color:var(--fg);font:inherit;cursor:pointer}
+#tools .kbox{border:1px solid var(--line);border-radius:var(--r-m);padding:6px 8px}#tools .kbox .hint{margin:4px 0 0}
 @media print{.edited::before{content:none}}
-nav .sv button{min-height:var(--ctl-h);padding:3px 10px;border:1px solid var(--outline);border-radius:8px;background:var(--side);color:var(--fg);font:inherit;font-size:var(--ui-fs);cursor:pointer}nav .sv button:disabled{color:var(--muted);cursor:default}
+nav .sv button{min-height:var(--ctl-h);padding:3px 10px;border:1px solid var(--outline);border-radius:var(--r-m);background:var(--side);color:var(--fg);font:inherit;font-size:var(--ui-fs);cursor:pointer}nav .sv button:disabled{color:var(--muted);cursor:default}
 nav .phd h2{flex:1 1 auto;min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal}nav .phd .phb{flex:none}
-#flaglist{list-style:none;margin:8px 0 0;padding:0}#flaglist li{margin:0;padding:0}#flaglist li.muted{padding:8px 0}#flaglist a{display:block;min-height:0;padding:6px 8px;border-radius:6px;color:var(--fg);text-decoration:none;border-top:1px solid var(--line)}
+#flaglist{list-style:none;margin:8px 0 0;padding:0}#flaglist li{margin:0;padding:0}#flaglist li.muted{padding:8px 0}#flaglist a{display:block;min-height:0;padding:6px 8px;border-radius:var(--r-s);color:var(--fg);text-decoration:none;border-top:1px solid var(--line)}
 /* Reset Text Size next to the value (Apple Books) */
 .row2 .ctl{margin-left:auto}.row2 .rst{flex:none;margin-left:6px;min-width:24px;padding:2px 4px}.row2 .rst[hidden]{display:none}
 }
@@ -813,7 +815,11 @@ function noteHide(){clearTimeout(NT.t);document.getElementById('note').classList
 function notePause(on){const n=document.getElementById('note');if(!n.classList.contains('on'))return;
  if(on&&!NT.paused){NT.paused=true;clearTimeout(NT.t);if(NT.left!==Infinity)NT.left=Math.max(0,NT.left-(Date.now()-NT.at));}
  else if(!on&&NT.paused){NT.paused=false;noteRun(NT.left===Infinity?Infinity:Math.max(3000,NT.left));}}
-function note(t,stay){const n=document.getElementById('note');n.querySelector('#notet').textContent=t;n.classList.add('on');NT.paused=n.matches(':hover')||n.contains(document.activeElement);noteRun(noteMs(t,stay));}
+// ▶ ↺ ✓ in a notice are drawn with the page's icons (ÖNERİ-264); a screen reader reads the word instead
+const NICON={'▶':['play','Play'],'↺':['repeat','Repeat'],'✓':['check','Done']};
+function iconText(el,t){el.textContent='';String(t).split(/([▶↺✓])/).forEach(x=>{const i=NICON[x];if(!i){if(x)el.append(x);return;}
+ el.insertAdjacentHTML('beforeend','<svg class="ic ni" aria-hidden="true"><use href="#i-'+i[0]+'"/></svg><span class="sr">'+T(i[1])+'</span>');});}
+function note(t,stay){const n=document.getElementById('note');iconText(n.querySelector('#notet'),t);n.classList.add('on');NT.paused=n.matches(':hover')||n.contains(document.activeElement);noteRun(noteMs(t,stay));}
 {const n=document.getElementById('note');n.addEventListener('mouseenter',()=>notePause(true));n.addEventListener('mouseleave',()=>notePause(false));
  n.addEventListener('focusin',()=>notePause(true));n.addEventListener('focusout',()=>notePause(false));n.addEventListener('touchstart',()=>notePause(true),{passive:true});
  n.addEventListener('touchend',()=>notePause(false));document.getElementById('notex').addEventListener('click',noteHide);
@@ -1259,9 +1265,9 @@ let navAuto=null,navPeek=false,KEEPNAV=store.get('navKeep')!=='0';
 // Each threshold crossing clears the manual choice; at a width where it is closed by default a panel opened by hand opens over the text.
 function navAutoState(){return innerWidth<=860?'narrow':(document.body.classList.contains('sbs')&&innerWidth<1200)?'sbs':'open';}
 function applyNav(){const a=navAutoState();if(a!==navAuto){navAuto=a;navPeek=false;}
- const kept=KEEPNAV&&a==='open'&&!navPeek,closed=!kept&&!navPeek;const was=document.body.classList.contains('nonav');
+ const pref=store.get('navKeep'),kept=!navPeek&&a!=='narrow'&&(pref==='1'||(pref!=='0'&&a==='open')),closed=!kept&&!navPeek;const was=document.body.classList.contains('nonav');
  document.body.classList.toggle('nonav',closed);document.body.classList.toggle('navover',navPeek);
- const pk=document.getElementById('navkeep');if(pk){pk.hidden=a!=='open';pk.setAttribute('aria-pressed',String(kept));}
+ const pk=document.getElementById('navkeep');if(pk){pk.hidden=a==='narrow';pk.setAttribute('aria-pressed',String(kept));}
  if(was&&!closed)requestAnimationFrame(()=>revealCur(true));
  document.getElementById('navbtn').setAttribute('aria-expanded',String(!closed));if(window.inertSync)inertSync();
  // J-21: a contents panel opened over the text takes the focus; closed, the focus goes back to Contents
@@ -1276,15 +1282,15 @@ function revealCur(force){const nav=document.querySelector('nav');if(!curLink||g
 function prevLink(a){let n=a;while((n=n.previousElementSibling))if(n.tagName==='ARTICLE'&&navOf(n.id))return navOf(n.id);return null;}
 function navApply(){keep(topAnchor(),()=>{applyNav();document.querySelectorAll('article.sbs').forEach(align);});}
 // the Contents button: keeps the panel open beside the text or closes it (in a narrow window: Peek)
-function toggleNav(){const open=!document.body.classList.contains('nonav');if(navAutoState()!=='open'){navPeek=!open;}
- else if(navPeek){navPeek=false;}else{KEEPNAV=!open;store.set('navKeep',KEEPNAV?'1':'0');}if(navPeek||(KEEPNAV&&navAutoState()==='open'))setTools(false);navApply();}
+function toggleNav(){const open=!document.body.classList.contains('nonav');if(navAutoState()==='narrow'){navPeek=!open;}
+ else if(navPeek){navPeek=false;}else{KEEPNAV=!open;store.set('navKeep',KEEPNAV?'1':'0');}if(navPeek||KEEPNAV)setTools(false);navApply();}
 function peekNav(on){if(!navPeek&&!document.body.classList.contains('nonav')){const h=document.querySelector('nav .phd h2');h.tabIndex=-1;h.focus();return;}   // kept open: to the panel
  navPeek=on===undefined?!navPeek:on;if(navPeek)setTools(false);navApply();}
 function keepNav(){KEEPNAV=true;store.set('navKeep','1');navPeek=false;setTools(false);navApply();}
 // One window at a time: contents (when opened at the top), ⚙ settings and the player's ⚙ panel; opening one closes the others
 function navOverClose(){if(navPeek){navPeek=false;applyNav();}}
 document.getElementById('navpeek').addEventListener('click',()=>peekNav());
-document.getElementById('navkeep').addEventListener('click',()=>{if(KEEPNAV&&!navPeek&&navAutoState()==='open'){KEEPNAV=false;store.set('navKeep','0');navPeek=true;navApply();}else keepNav();});
+document.getElementById('navkeep').addEventListener('click',()=>{if(!navPeek&&!document.body.classList.contains('nonav')){KEEPNAV=false;store.set('navKeep','0');navPeek=true;navApply();}else keepNav();});
 // Peek closes when the pointer leaves the panel (not when it was opened from the keyboard and the pointer never came in)
 {let t=0;const nav=document.querySelector('nav');nav.addEventListener('mouseleave',()=>{if(navPeek)t=setTimeout(()=>{if(navPeek&&!nav.matches(':hover'))navOverClose();},400);});
  nav.addEventListener('mouseenter',()=>clearTimeout(t));}
@@ -2237,6 +2243,9 @@ function wShow(){const ok=v=>v==='hover'||v==='alt'||v==='dblclick',u=store.get(
 function meaningOf(w,host){if(!WORDS||!WORDS.items)return null;const v=host.closest('.v');if(!v||v.dataset.v!==LANGS[0])return null;
  const p=host.closest('[data-p]'),k=p&&flagKey(p),l=k&&WORDS.items[k];if(!l)return null;const x=w.toLowerCase();
  return l.find(e=>e.w.toLowerCase()===x)||l.find(e=>(e.l||'').toLowerCase().replace(/^(der|die|das) /,'')===x)||l.find(e=>e.w.toLowerCase().startsWith(x)||x.startsWith(e.w.toLowerCase()))||null;}
+function sentOf(unit,w){if(unit.matches?.('.s[data-s]'))return [cleanText(unit).trim(),pairOf(unit)];
+ const sp=x=>(x||'').split(/(?<=[.!?…])\s+(?=\S)/).map(y=>y.trim()).filter(Boolean),S=sp(cleanText(unit)),P=sp(pairOf(unit)),i=Math.max(0,S.findIndex(x=>x.includes(w)));
+ return [S[i]||cleanText(unit).trim(),P.length===S.length?P[i]:''];}
 function openLookup(x,y,target,hov){if(!LOOKUP||REVIEW||EDITING)return false;if(target.closest('a,button,input,select,textarea,header,nav,.tabs,.readrow,#player,#wpop'))return false;
  const host=target.closest('main .v [data-p],main .ilc');if(!host)return false;needS();const w=wordAt(x,y);if(!w)return false;
  const unit=w.node.parentElement.closest('.s[data-s]')||host,gl=w.node.parentElement.closest('.gt')?.querySelector('.gl')||(w.node.nextSibling?.classList?.contains('gl')?w.node.nextSibling:null);
@@ -2244,14 +2253,14 @@ function openLookup(x,y,target,hov){if(!LOOKUP||REVIEW||EDITING)return false;if(
  // the word, its meaning (a technical term: its equivalent · its explanation; or the page's term gloss), the sentence's
  // translation; an engine's tags ([tr], [tr:B1]) never show
  const clean=t=>(t||'').replace(/\\[[a-z]{2,3}(?::[A-Za-z0-9]+)?\\]\\s*/g,'').trim(),m=clean(mean?(mean.t?mean.t+' · '+mean.m:mean.m):gl?gl.textContent.replace(/^[(]|[)]$/g,''):'');
- WPICK={w:w.w,lang:(w.lang||'').slice(0,2),s:cleanText(unit).trim(),t:clean(pairOf(unit))};if(mean){WPICK.l=mean.l||mean.w;}if(m)WPICK.m=m;WUNIT=unit;
+ const [ss,st]=sentOf(unit,w.w);WPICK={w:w.w,lang:(w.lang||'').slice(0,2),s:ss,t:clean(st)};if(mean){WPICK.l=mean.l||mean.w;}if(m)WPICK.m=m;WUNIT=unit;
  byId('wpopW').textContent=WPICK.w;byId('wpopM').textContent=m?' — '+m:'';byId('wpopT').textContent=WPICK.t;byId('wpopT').hidden=!WPICK.t;
  const ex=byId('wpopX');ex.textContent='';if(mean&&mean.x){const a=document.createElement('i');a.textContent=clean(mean.x);a.lang=LANGS[0];ex.append(a);
   if(mean.xt){const b=document.createElement('span');b.className='wxt';b.textContent=clean(mean.xt);ex.append(b);}}ex.hidden=!(mean&&mean.x);
  if(mean&&mean.x)WPICK.x=clean(mean.x);
  const pop=byId('wpop');pop.hidden=false;if(!COARSE)placePop(pop,x,y,unit,w);
  byId('wadd').disabled=CARDS.some(c=>c.w.toLowerCase()===WPICK.w.toLowerCase()&&c.lang===WPICK.lang);WHOV=!!hov;if(!hov)pop.focus({preventScroll:true});return true;}
-// Box position (⚙ Settings > General; the app's choice is the default, buildinfo words.pos): Auto puts the box right under the
+// Word box position (⚙ Settings > General; the app's choice is the default, buildinfo words.pos): Auto puts the box right under the
 // sentence being read (above it when there is no room), 8 px away, so the sentence stays readable; a sentence taller than a third
 // of the window, Below the Word and Above the Word use the word's line. No room on the chosen side: the other side.
 function wPos(){const ok=v=>v==='auto'||v==='below'||v==='above',u=store.get('wordPos'),v=WORDS&&WORDS.pos;return ok(u)?u:ok(v)?v:'auto';}
@@ -2579,12 +2588,12 @@ function swSet(id,on){const b=document.getElementById(id);if(b){b.setAttribute('
 // H-09: on a narrow screen the layout list shows the layout in use; Side by side is for wide screens only
 function laySync(){const s=document.getElementById('lay');if(!s)return;const o=s.querySelector('option[value="sbs"]');if(o){o.disabled=!wide();o.textContent=T(wide()?'Side by Side':'Side by side — wide screens');}s.value=effLay();}
 addEventListener('resize',()=>requestAnimationFrame(laySync));
-// H-10: Collapse All only with two modules or more; the chevron is not a second tab stop
-{const fu=foldUi;foldUi=function(){fu();if(MODS.length<2)foldAll.hidden=true;};foldUi();document.querySelectorAll('nav .mod>button.fold').forEach(b=>b.tabIndex=-1);
+// H-10: Collapse All from one collapsible module; the chevron is not a second tab stop
+{const fu=foldUi;foldUi=function(){fu();if(MODS.length<1)foldAll.hidden=true;};   // from one collapsible section (the user, 24.12.2026)foldUi();document.querySelectorAll('nav .mod>button.fold').forEach(b=>b.tabIndex=-1);
  document.querySelectorAll('nav .mod>a').forEach(a=>a.setAttribute('role','button'));}
 // H-11: the text being read is aria-current; a read text carries a real ✓ with a text for screen readers
 function navMarks(){document.querySelectorAll('nav a').forEach(a=>{a.classList.contains('cur')?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current');
- const r=a.classList.contains('read'),s=a.querySelector(':scope>.rd');if(r&&!s){const k=document.createElement('span');k.className='rd';k.innerHTML='<span aria-hidden="true">✓</span><span class="sr">'+T('Read')+'</span>';a.append(k);}else if(!r&&s)s.remove();});}
+ const r=a.classList.contains('read'),s=a.querySelector(':scope>.rd');if(r&&!s){const k=document.createElement('span');k.className='rd';k.innerHTML='<svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span class="sr">'+T('Read')+'</span>';a.append(k);}else if(!r&&s)s.remove();});}
 new MutationObserver(navMarks).observe(document.querySelector('nav')||document.body,{subtree:true,attributes:true,attributeFilter:['class']});navMarks();
 // H-23: with "Differentiate without color" a selected segment, tab or tile carries ✓ besides its colour (a palette row has its filled radio dot)
 // H-38: a radio group has one tab stop (the selected option); arrow keys choose
@@ -2834,6 +2843,7 @@ ICONS = {
  "pin": '<path d="M9 3.5h6l-1 5.5 3.5 4h-11L10 9zM12 13v7.5"/>',
  "globe": '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/>',
  "repeat": '<path d="M20 12a8 8 0 1 1-2.35-5.65M20 4v5h-5"/>',
+ "check": '<path d="M5 12.5l4.5 4.5L19 7"/>',
  "flag": '<path d="M5.5 21V4h12l-2.5 4.5 2.5 4.5h-12"/>',
  "close": '<path d="M6 6l12 12M18 6L6 18"/>',
  "search": '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/>',
@@ -3059,9 +3069,9 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
                 + '</div>\n')
     p_gen = ('<div class="tpan" id="tp-gen" role="tabpanel" aria-labelledby="tab-gen" hidden><p class="scope">Every reading file in this browser.</p>'
              '<div class="kbox" role="group" aria-labelledby="keysL"><label class="sel swrow" title="Letters and number keys as shortcuts (S, A, N, P, R, F, C, H, language keys). Off: only keys with Ctrl, ⌘ or arrows work; a screen reader or speech input then never triggers them."><span id="keysL">Single-key shortcuts</span> <input id="keys" type="checkbox" role="switch" aria-describedby="keyshint"></label><p class="hint" id="keyshint">Turn off so that speech input and screen readers do not trigger them by accident</p></div>'
-             '<label class="sel" id="wshowrow" hidden><span>Show meaning</span> <select id="wshow" title="How the meaning of a word in bolder type opens: when the pointer rests on it, when it rests on it with ⌥ (Alt) held, or with a double-click. On a touch screen: a double tap. Kept in this browser; the file brings the app\'s choice as the default."><option value="hover">Hover</option><option value="alt">Hover with ⌥</option><option value="dblclick">Double-click</option></select></label>'
+             '<label class="sel" id="wshowrow" hidden><span>Show meaning</span> <select id="wshow" title="How the meaning of a word in bolder type opens: when the pointer rests on it, when it rests on it with ⌥ (Alt) held, or with a double-click. On a touch screen: a double tap. Kept in this browser; the file brings the app\'s choice as the default."><option value="hover">Hover</option><option value="alt">Hover with ⌥</option><option value="dblclick">Double-Click</option></select></label>'
              '<label class="sel"><span>Notices</span> <select id="notices" title="How long the short notices at the bottom stay: Standard (4 seconds and a little more for each word, at most 10), Longer (twice as long) or Until Closed (until you click ✕)"><option value="standard">Standard</option><option value="longer">Longer</option><option value="closed">Until Closed</option></select></label>'
-             '<label class="sel" id="wposrow" hidden><span>Box position</span> <select id="wpos" title="Where the box with a word\'s meaning opens. Auto: under the sentence (above it when there is no room), so the sentence stays readable. Kept in this browser; the file brings the app\'s choice as the default."><option value="auto">Auto</option><option value="below">Below the Word</option><option value="above">Above the Word</option></select></label>'
+             '<label class="sel" id="wposrow" hidden><span>Word box position</span> <select id="wpos" title="Where the box with a word\'s meaning opens. Auto: under the sentence (above it when there is no room), so the sentence stays readable. Kept in this browser; the file brings the app\'s choice as the default."><option value="auto">Auto</option><option value="below">Below the Word</option><option value="above">Above the Word</option></select></label>'
              '<button id="resetall" type="button" title="Every setting of the reading files in this browser back to its default, also the palette chosen. Your palettes, read marks, flags and the reading position stay">Reset All Settings…</button></div>\n')
     tools = ('<div id="tools" role="dialog" aria-labelledby="toolsT"><div class="phd"><h2 id="toolsT">Settings</h2><button id="toolsx" class="xbtn" type="button" title="Closes the settings (Esc)">' + ic("close") + ' <span>Close</span></button>' + tabs + '</div>'
              + p_gen + p_look + p_audio + p_lang + '</div>' + more + '</header>\n')

@@ -187,10 +187,6 @@
   "de": "Die Webseite konnte nicht gelesen werden: %s",
   "tr": "Web sayfası okunamadı: %s"
  },
- "the web page gave only %d words (a login, a paywall or a page built by JavaScript). Open the page in Safari, Edge or Chrome and press the shortcut again with nothing selected.": {
-  "de": "Die Webseite lieferte nur %d Wörter (Anmeldung, Bezahlschranke oder eine mit JavaScript gebaute Seite). Öffnen Sie die Seite in Safari, Edge oder Chrome und drücken Sie den Kurzbefehl dort erneut, ohne etwas auszuwählen.",
-  "tr": "Web sayfası yalnız %d kelime verdi (giriş, ödeme duvarı ya da JavaScript ile kurulan bir sayfa). Sayfayı Safari, Edge ya da Chrome'da açın ve hiçbir şey seçmeden kısayola orada yeniden basın."
- },
  "%s is missing (%s). Install it in Settings > Components.": {
   "de": "%s fehlt (%s). Installieren Sie es unter Einstellungen > Komponenten.",
   "tr": "%s eksik (%s). Ayarlar > Bileşenler'den kurun."
@@ -203,8 +199,12 @@
   "de": "Die Seite im Browser hat nur %d Wörter Haupttext. Wählen Sie den gewünschten Text im Browser aus und drücken Sie den Kurzbefehl erneut.",
   "tr": "Tarayıcıdaki sayfanın ana metni yalnız %d kelime. İstediğiniz metni tarayıcıda seçip kısayola yeniden basın."
  },
- "the website lets only browsers in (HTTP %d). Open the page in Safari, Edge or Chrome and press the shortcut again with nothing selected.": {
-  "de": "Die Website lässt nur Browser zu (HTTP %d). Öffnen Sie die Seite in Safari, Edge oder Chrome und drücken Sie den Kurzbefehl erneut, ohne etwas auszuwählen.",
-  "tr": "Web sitesi yalnız tarayıcılara izin veriyor (HTTP %d). Sayfayı Safari, Edge ya da Chrome'da açın ve hiçbir şey seçmeden kısayola yeniden basın."
+ "the web page gave only %d words: the site shows apps and readers without a subscription only a teaser, or builds its text with JavaScript. Open the page in Safari, Edge or Chrome, where your tab has your login and the whole text, and press the shortcut again with nothing selected.": {
+  "tr": "web sayfası yalnız %d kelime verdi: site uygulamalara ve abonesiz okurlara yalnız bir giriş gösteriyor ya da metnini JavaScript ile kuruyor. Sayfayı Safari, Edge ya da Chrome'da açın (sekmede oturumunuz ve metnin tamamı var) ve hiçbir şey seçmeden kısayola yeniden basın.",
+  "de": "die Webseite lieferte nur %d Wörter: Die Site zeigt Apps und Lesern ohne Abo nur einen Anriss oder baut ihren Text mit JavaScript auf. Öffnen Sie die Seite in Safari, Edge oder Chrome, wo Ihr Tab Ihre Anmeldung und den ganzen Text hat, und drücken Sie den Kurzbefehl erneut, ohne etwas auszuwählen."
+ },
+ "the website refuses apps and lets only browsers in (HTTP %d). Open the page in Safari, Edge or Chrome, where your tab is let in and has your login, and press the shortcut again with nothing selected.": {
+  "tr": "site uygulamaları reddediyor, yalnız tarayıcıları içeri alıyor (HTTP %d). Sayfayı Safari, Edge ya da Chrome'da açın (sekmeniz içeri alınır ve oturumunuz oradadır) ve hiçbir şey seçmeden kısayola yeniden basın.",
+  "de": "die Website weist Apps ab und lässt nur Browser herein (HTTP %d). Öffnen Sie die Seite in Safari, Edge oder Chrome, wo Ihr Tab hereingelassen wird und Ihre Anmeldung hat, und drücken Sie den Kurzbefehl erneut, ohne etwas auszuwählen."
  }
 }

@@ -8,6 +8,7 @@ banner and a cookie dialog removed before extraction, crumbs after; the optional
 engine; a malformed or greedy reply changes nothing). --tabs: the link's page from any open tab (fake osascript).
 Usage: python3 web_test.py <repo>   (trafilatura importable: the app's tools folder or PYTHONPATH)"""
 import http.server, json, os, re, shutil, subprocess, sys, tempfile, threading
+os.environ["OKUMA_UI_LANG"] = "en"                  # the messages checked below are the English ones, whatever the Mac language
 K = sys.argv[1]
 sys.path.insert(0, K)
 n = 0
@@ -101,7 +102,7 @@ finally:
 _mt = tempfile.mkdtemp(prefix="web-test-missing-")
 try:
     r = subprocess.run([sys.executable, os.path.join(K, "make_reader.py"), "https://example.org/artikel", "--hedef", _mt, "--langs", "",
-                        "--engine", "mock", "--fallback", "none", "--events"], env=dict(os.environ, OKUMA_HIDE_TOOLS="trafilatura", OKUMA_TOOLS=_mt),
+                        "--engine", "mock", "--fallback", "none", "--events"], env=dict(os.environ, OKUMA_HIDE_TOOLS="trafilatura", OKUMA_TOOLS=_mt, OKUMA_UI_LANG="en"),
                        capture_output=True, text=True, timeout=120)
     ok('"missing", "component": "trafilatura"' in r.stdout and "Settings > Components" in r.stdout and "needed for web pages" in r.stdout,
        "trafilatura missing: missing event and a message that says where to install it: %r" % r.stdout[-400:])
@@ -226,7 +227,7 @@ try:
         ok(e.args[0] == 403, "")
     r = subprocess.run([sys.executable, os.path.join(K, "make_reader.py"), "http://127.0.0.1:%d/x" % rs.server_address[1], "--hedef", os.path.join(T, "r"),
                         "--langs", "", "--engine", "mock", "--fallback", "none", "--events"], env=dict(os.environ, OKUMA_SESSIZ="1"), capture_output=True, text=True, timeout=120)
-    ok("lets only browsers in (HTTP 403)" in r.stdout, "403: open it in the browser: %r" % r.stdout[-300:])
+    ok("refuses apps and lets only browsers in (HTTP 403)" in r.stdout and "has your login" in r.stdout, "403: open it in the browser: %r" % r.stdout[-300:])
     rs.shutdown()
     # MSN: the article from the JSON its page loads (a fake answer: no network in tests)
     real_get = W._get

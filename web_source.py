@@ -107,6 +107,7 @@ def tidy(md):
                 i += 1; continue                            # a marker with nothing after it: dropped
             if line.startswith("\t"):
                 line = line.lstrip("\t")
+            line = re.sub(r"^(\s*[-*+]\s+)#{1,6}\s+", r"\1", line)   # "- ### Term …" (a glossary's heading in a list item): no raw marks
         out.append(line); i += 1
     return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
 

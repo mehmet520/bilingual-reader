@@ -727,8 +727,8 @@
 "Set up as many as you like; each one with a key is its own engine, with a chip in the engine order and in the window." = "Richten Sie beliebig viele ein; jeder mit Schlüssel ist eine eigene Engine, mit einem Chip in der Engine-Reihenfolge und im Fenster.";
 "Set up and ready to translate." = "Eingerichtet und bereit zum Übersetzen.";
 "The AI engine picks the words worth learning and writes their meaning and an example into the reading file; a list at the end shows them all." = "Die KI-Engine wählt lernenswerte Wörter und schreibt ihre Bedeutung und ein Beispiel in die Lesedatei; eine Liste am Ende zeigt alle.";
-"[[Hover]], [[Hover with ⌥]] or [[Double-click]]; on a phone a double tap." = "[[Hover]], [[Hover with ⌥]] oder [[Double-click]]; auf dem Telefon Doppeltippen.";
-"Box position" = "Position des Fensters";
+"[[Hover]], [[Hover with ⌥]] or [[Double-Click]]; on a phone a double tap." = "[[Hover]], [[Hover with ⌥]] oder [[Double-Click]]; auf dem Telefon Doppeltippen.";
+"Word box position" = "Position des Wortfensters";
 "[[Auto]]: under the sentence, or above it, so the sentence stays readable. [[Below the Word]], [[Above the Word]]: next to the word's line." = "[[Auto]]: unter oder über dem Satz, damit er lesbar bleibt. [[Below the Word]], [[Above the Word]]: an der Zeile des Worts.";
 "Only words at this CEFR level or above, whatever the level of the text." = "Nur Wörter ab diesem GER-Niveau, unabhängig vom Niveau des Textes.";
 "The language of the meanings and examples. A technical term is explained in the text's language; this chooses its equivalent's language." = "Die Sprache der Bedeutungen und Beispiele. Ein Fachbegriff wird in der Sprache des Textes erklärt; dies wählt die Sprache seiner Entsprechung.";
@@ -758,7 +758,7 @@
 "Show meaning" = "Bedeutung zeigen";
 "Hover" = "Beim Darüberfahren";
 "Hover with ⌥" = "Beim Darüberfahren mit ⌥";
-"Double-click" = "Per Doppelklick";
+"Double-Click" = "Per Doppelklick";
 "How the reading page shows a word's meaning. On a phone or tablet: a double tap." = "Wie die Leseseite die Bedeutung eines Worts zeigt. Auf Telefon und Tablet: Doppeltippen.";
 "Word meanings: the AI engine picks the words worth learning and writes their meaning into the reading file; the list at the end of the text shows them all.\nShow meaning: rest the pointer on a word in bolder type, hold ⌥ while pointing at it, or double-click it; on a phone, double-tap.\nWord level: only words at this CEFR level or above, whatever the level of the text or of the translation.\nMeanings in: the language of the meanings. A technical term is explained in the language of the text; this setting chooses its equivalent's language.\nText type: Auto lets the AI engine decide whether a file is technical. Technical gets specialist terms explained; General treats every file as an everyday text.\nHow many: the minimum and maximum per 1000 words, the most important first; the same numbers as in the window. Candidates: how many ranked words and terms the engine writes, at least the maximum; more gives a longer All Words / All Terms list, so a file given again with larger numbers takes the next ones without asking the engine." = "Wortbedeutungen: Die KI-Engine wählt lernenswerte Wörter und schreibt ihre Bedeutung in die Lesedatei; die Liste am Ende des Textes zeigt alle.\nBedeutung zeigen: auf ein fetter gedrucktes Wort zeigen, dabei ⌥ halten oder doppelklicken; auf dem Telefon doppeltippen.\nWortniveau: nur Wörter ab diesem GER-Niveau, unabhängig vom Niveau des Textes und der Übersetzung.\nBedeutungen auf: die Sprache der Bedeutungen. Ein Fachbegriff wird in der Sprache des Textes erklärt; diese Einstellung wählt die Sprache seiner Entsprechung.\nTextart: Bei Automatisch entscheidet die KI-Engine, ob eine Datei ein Fachtext ist. Fachtext: Fachbegriffe werden erklärt; Allgemein: jede Datei gilt als Alltagstext.\nWie viele: Minimum und Maximum pro 1000 Wörter, die wichtigsten zuerst; dieselben Zahlen wie im Fenster. Kandidaten: wie viele gereihte Wörter und Begriffe die Engine schreibt, mindestens das Maximum; mehr verlängert die Liste Alle Wörter / Alle Begriffe, eine mit größeren Zahlen erneut übergebene Datei nimmt dann die nächsten, ohne die Engine zu fragen.";
 "Words" = "Wörter";
@@ -773,9 +773,10 @@
 "Auto (AI)" = "Automatisch (KI)";
 "Technical" = "Fachtext";
 "Technical: specialist terms are explained in the text's language, with their equivalent. Auto: the AI engine decides for each file." = "Fachtext: Fachbegriffe werden in der Sprache des Textes erklärt, mit ihrer Entsprechung. Automatisch: die KI-Engine entscheidet für jede Datei.";
-"%@ and above" = "%@ und höher";
+"%@ and Above" = "%@ und höher";
 "Words at this CEFR level or above get a meaning, whatever the level of the text and of the translation." = "Wörter ab diesem GER-Niveau bekommen eine Bedeutung, unabhängig vom Niveau des Textes und der Übersetzung.";
 "The AI engine also writes the meaning of the words worth learning into the reading file: in the text and in a list at the end, also offline and on a phone." = "Die KI-Engine schreibt auch die Bedeutung lernenswerter Wörter in die Lesedatei: im Text und in einer Liste am Ende, auch offline und auf dem Telefon.";
 "Turn On %@" = "%@ einschalten";
 "Open Settings > Translation" = "Einstellungen > Übersetzung öffnen";
 "API Providers" = "API-Anbieter";
+"Where the text goes" = "Wohin der Text geht";

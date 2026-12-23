@@ -1471,10 +1471,9 @@ def from_web(url, target, translation=None, emit=lambda e: None, html_file=None)
     except W.TooShort as e:
         if html_file:
             raise RuntimeError(_("the page in the browser has only %d words of main text. Select the text you want in the browser and press the shortcut again.") % e.args[0])
-        raise RuntimeError(_("the web page gave only %d words (a login, a paywall or a page built by JavaScript). "
-                             "Open the page in Safari, Edge or Chrome and press the shortcut again with nothing selected.") % e.args[0])
+        raise RuntimeError(_("the web page gave only %d words: the site shows apps and readers without a subscription only a teaser, or builds its text with JavaScript. Open the page in Safari, Edge or Chrome, where your tab has your login and the whole text, and press the shortcut again with nothing selected.") % e.args[0])
     except W.Refused as e:
-        raise RuntimeError(_("the website lets only browsers in (HTTP %d). Open the page in Safari, Edge or Chrome and press the shortcut again with nothing selected.") % e.args[0])
+        raise RuntimeError(_("the website refuses apps and lets only browsers in (HTTP %d). Open the page in Safari, Edge or Chrome, where your tab is let in and has your login, and press the shortcut again with nothing selected.") % e.args[0])
     except (OSError, ValueError) as e:
         raise RuntimeError(_("the web page could not be read: %s") % str(e)[-200:])
     web_clean(W, v, url, translation, emit)
@@ -1584,7 +1583,7 @@ def main(argv):
             i += 2; continue
         elif a in ("--structure", "--no-structure"):        # Show the original's structure in the translation and the meanings
             cv["structure"] = a == "--structure"
-        elif a == "--word-pos" and value in ("auto", "below", "above"):   # Box position: where the word's box opens on the page
+        elif a == "--word-pos" and value in ("auto", "below", "above"):   # Word box position: where the word's box opens on the page
             cv["word_pos"] = value; i += 2; continue
         elif a == "--word-show" and value in ("hover", "alt", "dblclick"):   # Show Meaning: how the page opens a word's meaning
             cv["word_show"] = value; i += 2; continue

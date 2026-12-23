@@ -46,10 +46,12 @@ out.esc = await js(`(()=>{byId('navpeek').click();const a=${st};document.dispatc
 out.notice = await js(`(()=>{const n=byId('note'),r=[];note('one two three');r.push(NT.left);store.set('notices','longer');note('one two three');r.push(NT.left);
   store.set('notices','closed');note('x');r.push(String(NT.left));store.set('notices','standard');note('a');n.dispatchEvent(new MouseEvent('mouseenter'));r.push(NT.paused);
   NT.left=500;n.dispatchEvent(new MouseEvent('mouseleave'));r.push(NT.left);byId('notex').click();r.push(n.classList.contains('on'),!!byId('notices'));return r})()`)
+out.icons = await js(`(()=>{note('Press ▶ again.');const t=byId('notet');return [t.querySelector('use')?.getAttribute('href'),t.querySelector('.sr')?.textContent,t.textContent.includes('▶')]})()`)
 await cdp('Emulation.setDeviceMetricsOverride', { width: 800, height: 860, deviceScaleFactor: 1, mobile: false }); await sleep(500)
 out.narrow = await js(`(()=>{const a=${st};byId('navbtn').click();return [a,${st}]})()`)
 await shot('contents-narrow-peek')
 const checks = {
+  icons: JSON.stringify(out.icons) === JSON.stringify(['#i-play', 'Play', false]),
   notice: JSON.stringify(out.notice) === JSON.stringify([5200, 10400, 'Infinity', true, 3000, false, true]),
   start: JSON.stringify(out.start) === JSON.stringify(['kept', 'true', false, null]),
   header: JSON.stringify(out.header?.slice(0, 5)) === JSON.stringify(['navT', 'foldall', ['navkeep', 'navx'], true, 'Collapse All']),

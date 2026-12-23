@@ -176,6 +176,20 @@ try:
        "candidates: never below the range maximum, no upper limit")
     r = run(src, "--hedef", os.path.join(T, "cand"), "--word-meanings", "--word-candidates", "60", "--events", *MOCK)
     ok(report(r).get("asked_candidates") == {"word": 60, "term": 15}, "--word-candidates reaches the engine request: %r" % report(r).get("asked_candidates"))
+    # a web page's glossary in a list ("- ### Lettland Lettland ist …", nachrichtenleicht.de): no raw heading marks on the page
+    gsrc = os.path.join(T, "g.md")
+    open(gsrc, "w").write("#### Wörter-Buch\n\n- ### Lettland Lettland ist ein Land in Nord-Europa. Es liegt an der Ostsee.\n- ### Iran Der Iran ist ein Land in Asien.\n")
+    run(gsrc, "--hedef", os.path.join(T, "g"), *MOCK)
+    gh = open(html_in(os.path.join(T, "g")), encoding="utf-8").read()
+    ok("###" not in re.sub(r"<script.*?</script>", "", gh, flags=re.S) and "<li" in gh, "no raw ### in list items")
+    # Terms (term equivalents, glossary.tsv): shown only when asked; a page made with them and rebuilt without shows none
+    vsrc = os.path.join(T, "v.txt")
+    open(vsrc, "w").write("Der Text ist verständlich und die Anwendung ist einfach.\n")
+    run(vsrc, "--hedef", os.path.join(T, "v1"), "--langs", "en,tr", "--engine", "mock", "--fallback", "none", "--terms")
+    v1 = html_in(os.path.join(T, "v1"))
+    run(v1, "--hedef", os.path.join(T, "v2"), "--langs", "en,tr", "--engine", "mock", "--fallback", "none")
+    ok('class="gl"' in open(v1, encoding="utf-8").read() and 'class="gl"' not in open(html_in(os.path.join(T, "v2")), encoding="utf-8").read(),
+       "term equivalents only with Terms on, gone on a rebuild with Terms off")
     pr = wm.prompt("de", "tr", [], "B2", aim=(7, 0))
     ok("CEFR level B2 or higher" in pr and "A1–B1" in pr and "Goethe-Institut" in pr and "Smartphone" in pr and "up to 7 in all" in pr and "\"r\"" in pr,
        "the prompt names the word level, its reference, the number wanted and the rank")

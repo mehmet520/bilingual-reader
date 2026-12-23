@@ -51,8 +51,7 @@ struct GeneralTab: View {
           Text(L("Reading file only (.html)")).tag("file")
           Text(L("Folder (HTML, Markdown and settings)")).tag("folder")
         }
-        Text(L("The .html holds everything: the languages, the audio, the fonts. A reading file given to the app again can be rebuilt from it (add a language or audio, fix the text)."))
-          .font(.callout).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
+        Note(L("The .html holds everything: the languages, the audio, the fonts. A reading file given to the app again can be rebuilt from it (add a language or audio, fix the text).")).fixedSize(horizontal: false, vertical: true)
         Picker(L("Edit text in"), selection: Binding(get: { s.editIn }, set: { s.editIn = $0; s.save() })) {
           Text("Bilingual Reader").tag("app")
           Text(L("the app for Markdown files")).tag("external")
@@ -271,8 +270,7 @@ struct TranslationTab: View {
       Section {
         EngineChips(m: chips, s: s)
       } header: { Text(L("Engine Order")) } footer: {
-        Text(L("1 translates; a sentence it can't translate goes to 2, then 3. Click a chip to switch it on or off; drag it by ≡ to change the order. The window shows the same chips."))
-          .font(.callout).foregroundStyle(Color.subtle)
+        Note(L("1 translates; a sentence it can't translate goes to 2, then 3. Click a chip to switch it on or off; drag it by ≡ to change the order. The window shows the same chips."))
       }
       Section {
         toggle(L("Join split sentences (uses AI)"), L("Joins sentences cut at line ends, using the AI engine."),
@@ -295,7 +293,7 @@ struct TranslationTab: View {
                  mode: Binding(get: { s.defaults.levelMode ?? "translate" }, set: { s.defaults.levelMode = $0; s.save() }),
                  possible: s.chain.contains { $0 != "apple" }, s: s)
       } header: { Text(L("Language Level")) } footer: {
-        Text(L("The level the shortcuts use. In the window, the Level row next to the languages.")).font(.callout).foregroundStyle(Color.subtle)
+        Note(L("The level the shortcuts use. In the window, the Level row next to the languages."))
       }
       // Engines: one line each (System Settings > Internet Accounts); a click opens the engine's settings in a sheet
       Section {
@@ -440,15 +438,15 @@ struct WordsTab: View {
         .help(L("Words worth learning get their meaning in the reading file, and a list at the end of the text."))
         if s.wordMeanings {
           Picker(L("Show meaning"), selection: Binding(get: { s.wordShow }, set: { s.wordShow = $0; s.save() })) {
-            Text(L("Hover")).tag("hover"); Text(L("Hover with ⌥")).tag("alt"); Text(L("Double-click")).tag("dblclick")
+            Text(L("Hover")).tag("hover"); Text(L("Hover with ⌥")).tag("alt"); Text(L("Double-Click")).tag("dblclick")
           }
           .help(L("How the reading page shows a word's meaning. On a phone or tablet: a double tap."))
-          Picker(L("Box position"), selection: Binding(get: { s.wordPos }, set: { s.wordPos = $0; s.save() })) {
+          Picker(L("Word box position"), selection: Binding(get: { s.wordPos }, set: { s.wordPos = $0; s.save() })) {
             Text(L("Auto")).tag("auto"); Text(L("Below the Word")).tag("below"); Text(L("Above the Word")).tag("above")
           }
           .help(L("Where the box with a word's meaning opens on the reading page. The page's ⚙ Settings can change it for this browser."))
           Picker(L("Word level"), selection: Binding(get: { s.wordLevel }, set: { s.wordLevel = $0; s.save() })) {
-            ForEach(wordLevelCodes, id: \.self) { Text(LF("%@ and above", $0)).tag($0) }
+            ForEach(wordLevelCodes, id: \.self) { Text(LF("%@ and Above", $0)).tag($0) }
           }
           .help(L("Words at this CEFR level or above get a meaning, whatever the level of the text and of the translation."))
           Picker(L("Meanings in"), selection: Binding(get: { s.wordLang }, set: { s.wordLang = $0; s.save() })) {
@@ -471,8 +469,7 @@ struct WordsTab: View {
           LabeledContent(L("Candidates per 1000 words")) { CandidateFields(s: s) }
             .help(L("How many ranked words and technical terms the engine writes per 1000 words, at least the maximum above. More gives a longer All Words / All Terms list at the end of the reading file, so larger numbers later need no new request; it costs more engine time or tokens now."))
         } header: { Text(L("How Many per 1000 Words")) } footer: {
-          Text(L("The most important ones first, up to the maximum; terms only in a technical text. The same numbers as in the window. A file given again with other numbers takes the next ones from its candidates, without asking the engine."))
-            .font(.callout).foregroundStyle(Color.subtle)
+          Note(L("The most important ones first, up to the maximum; terms only in a technical text. The same numbers as in the window. A file given again with other numbers takes the next ones from its candidates, without asking the engine."))
         }
       }
     }
@@ -485,8 +482,8 @@ struct WordsInfo: View {
   static var content: InfoBox {
     InfoBox(title: L("Word Meanings"), topics: [
       InfoTopicLine(name: L("Word meanings (uses AI)"), text: L("The AI engine picks the words worth learning and writes their meaning and an example into the reading file; a list at the end shows them all.")),
-      InfoTopicLine(name: L("Show meaning"), text: L("[[Hover]], [[Hover with ⌥]] or [[Double-click]]; on a phone a double tap.")),
-      InfoTopicLine(name: L("Box position"), text: L("[[Auto]]: under the sentence, or above it, so the sentence stays readable. [[Below the Word]], [[Above the Word]]: next to the word's line.")),
+      InfoTopicLine(name: L("Show meaning"), text: L("[[Hover]], [[Hover with ⌥]] or [[Double-Click]]; on a phone a double tap.")),
+      InfoTopicLine(name: L("Word box position"), text: L("[[Auto]]: under the sentence, or above it, so the sentence stays readable. [[Below the Word]], [[Above the Word]]: next to the word's line.")),
       InfoTopicLine(name: L("Word level"), text: L("Only words at this CEFR level or above, whatever the level of the text.")),
       InfoTopicLine(name: L("Meanings in"), text: L("The language of the meanings and examples. A technical term is explained in the text's language; this chooses its equivalent's language.")),
       InfoTopicLine(name: L("Text type"), text: L("[[Auto (AI)]]: the engine decides. [[Technical]]: specialist terms are explained. [[General]]: an everyday text.")),
@@ -678,7 +675,7 @@ struct AdvancedTab: View {
           TextField("Python", text: $s.workerPython).onSubmit { s.save() }
           TextField(L("Script"), text: $s.workerScript).onSubmit { s.save() }
         } header: { Text(L("Developer")) } footer: {
-          Text(L("Which Python and which copy of the scripts the app runs.")).font(.callout).foregroundStyle(Color.subtle)
+          Note(L("Which Python and which copy of the scripts the app runs."))
         }
       }
     }
@@ -809,8 +806,7 @@ struct LanguagesTab: View {
           Spacer()
         }.buttonStyle(.borderless)
       } header: { Text(L("Languages")) } footer: {
-        Text(L("The languages the window offers for the reading file, in this order. Every language can be translated and read aloud (Microsoft voices); Mac voices and Apple's language packs exist for some."))
-          .font(.callout).foregroundStyle(Color.subtle)
+        Note(L("The languages the window offers for the reading file, in this order. Every language can be translated and read aloud (Microsoft voices); Mac voices and Apple's language packs exist for some."))
       }
     }
     .formStyle(.grouped)

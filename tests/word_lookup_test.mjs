@@ -110,7 +110,9 @@ await move(5, 700); await sleep(450)
 // single-key shortcuts (ui-template.md 10.13): they work with the focus on a link or button, pause inside a dialog
 out.keysBtn = await js(`(()=>{sideView('toc');const k=b=>b.dispatchEvent(new KeyboardEvent('keydown',{key:'?',bubbles:true}));const s=byId('skip');s.focus();k(s);const a=SV;sideView('toc');
   const x=byId('toolsx');x.focus();k(x);const b=SV;sideView('toc');if(!document.body.classList.contains('nonav'))toggleNav();document.activeElement?.blur();return [a,b]})()`); await sleep(400)
-// Box position (ui-template.md 10.8): Auto opens the box under the whole sentence, 8 px away; Above the Word over the word's
+// the box's sentence: a paragraph without sentence spans is split; only the sentence with the word, no translation when the counts differ
+out.sentOf = await js(`(()=>{const d=document.createElement('p');d.textContent='Erster Satz hier. Zweiter Satz mit schwierige Sache! Dritter Satz.';return sentOf(d,'schwierige')})()`)
+// Word box position (ui-template.md 10.8): Auto opens the box under the whole sentence, 8 px away; Above the Word over the word's
 // line; the reader's choice in ⚙ Settings > General; the box shows the engine's example sentence and its translation
 out.pos = await js(`(()=>{closeWord();const w=document.querySelector('main .v[data-v="de"] p[data-p="0"] .wm'),u=w.closest('.s[data-s]')||w.closest('[data-p]'),b=w.getBoundingClientRect();
   openLookup(b.left+b.width/2,b.top+b.height/2,w,true);const P=byId('wpop').getBoundingClientRect(),U=u.getBoundingClientRect(),r=[Math.round(P.top-U.bottom),byId('wpopX').textContent];closeWord();
@@ -153,6 +155,7 @@ await js(`document.querySelector('details.wlist').open=true;document.querySelect
 out.wphone = await js(`(()=>{const l=document.querySelector('.wlist li'),t=l.querySelector('.wlt').getBoundingClientRect(),b=l.querySelector('.wlb').getBoundingClientRect();return b.top>=t.bottom-1})()`)
 await cdp('Emulation.clearDeviceMetricsOverride')
 const checks = {
+  sentOf: JSON.stringify(out.sentOf) === JSON.stringify(['Zweiter Satz mit schwierige Sache!', '']),
   keysBtn: JSON.stringify(out.keysBtn) === '["keys","toc"]',
   pos: Array.isArray(out.pos) && out.pos[0] >= 7 && out.pos[0] <= 9 && out.pos[1].startsWith('Beispiel mit schwierige hier.') && out.pos[2] >= 6 && out.pos[2] <= 10 && out.pos[3] === 'above' && out.pos[4] === true && out.pos[5] === 'above' && out.pos[6] === 'block',
   swap: JSON.stringify(out.swap) === JSON.stringify(['gemeinsam', [false, 'schwierige']]),
