@@ -580,7 +580,8 @@ T11="$(mktemp -d)"; SDK11="$(ls -d /Library/Developer/CommandLineTools/SDKs/MacO
 bash "$K/build_app.sh" "$T11" >/dev/null 2>&1 && [ -x "$T11/Bilingual-Reader.app/Contents/MacOS/Bilingual-Reader" ] && pass "app built (Command Line Tools, SDK $(basename "$SDK11"))" || fail "app not built"
 A11="$T11/Bilingual-Reader.app"; R11="$A11/Contents/Resources"; E11="$(mktemp -d)"
 [ -s "$R11/THIRD_PARTY_LICENSES" ] && ! ls "$R11/scripts/bilingual-reader/scripts/fonts" | grep -qi hamdullah && [ -e "$R11/scripts/bilingual-reader/scripts/from_html.py" ] \
-  && pass "the app carries THIRD_PARTY_LICENSES and from_html.py (rebuilding a reading file), not the Shaikh Hamdullah Mushaf font" || fail "bundle contents"
+  && [ -s "$R11/scripts/arayuz-tasarimi/assets/theme-editor/themes.css" ] && [ -s "$R11/scripts/arayuz-tasarimi/assets/theme-editor/theme-editor.js" ] \
+  && pass "the app carries THIRD_PARTY_LICENSES, from_html.py (rebuilding a reading file) and the theme module, not the Shaikh Hamdullah Mushaf font" || fail "bundle contents"
 /usr/bin/codesign --verify --deep --strict "$A11" 2>/dev/null && [ -x "$R11/python/bin/python3" ] && [ -x "$R11/scripts/bin/ocr" ] && [ -x "$R11/scripts/bin/apple-text" ] \
   && [ -s "$R11/scripts/bilingual-reader/scripts/build_reader.py" ] && [ -s "$R11/scripts/components.py" ] && [ -s "$R11/AppIcon.icns" ] && [ "$(/usr/bin/plutil -extract CFBundleIconFile raw "$A11/Contents/Info.plist")" = AppIcon ] \
   && [ "$(/usr/bin/plutil -extract NSServices raw "$A11/Contents/Info.plist")" = 3 ] && [ -s "$R11/de.lproj/ServicesMenu.strings" ] && [ ! -e "$R11/scripts/bilingual-reader/scripts/terms" ] \

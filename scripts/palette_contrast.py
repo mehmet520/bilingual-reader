@@ -3,7 +3,7 @@
 For each palette and theme: text on each of the 12 sentence colours that are on (>= 7), text on the read-aloud highlight
 (Auto or the chosen colour; >= 7), the highlight's frame against the sentence colours and the page background (>= 4.5).
 Usage: palette_contrast.py <reader_page.py> <palettes.json | Swift file with shippedJSON> [--json]"""
-import json, re, sys
+import json, os, re, sys
 
 def rgb(h): h = h.lstrip('#'); return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
 def lum(c):
@@ -15,6 +15,16 @@ def ratio(a, b): x, y = sorted([lum(a), lum(b)], reverse=True); return (x + 0.05
 LIGHT = ["original", "ivory", "paper", "sepia", "parchment", "green", "fresh", "blue"]
 DARK = ["night", "quiet", "gray", "slate", "calm", "focus", "ocean", "forest"]
 DARK_RX = r':root:is\(\[data-theme="night"\][^{]*\{([^}]*)\}'
+# page and text colours of each theme: the shared theme module's themes.css (arayuz-tasarimi skill), found beside the
+# reader_page.py folder as in ~/.agent-skills and vendor/ (load_theme_set)
+TE = {}
+
+
+def load_theme_set(reader_py):
+    """Reads themes.css of the theme module beside reader_page.py's folder into TE: {theme: {token: value}}."""
+    f = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(reader_py)))), "arayuz-tasarimi", "assets", "theme-editor", "themes.css")
+    for t, b in re.findall(r'\[data-theme-name="([\w-]+)"\]\s*\{([^}]*)\}', open(f, encoding="utf-8").read()):
+        TE[t] = dict((n, v.strip()) for n, v in re.findall(r"--([\w-]+)\s*:\s*([^;]+);", b))
 
 
 def themes(css):
@@ -27,8 +37,11 @@ def themes(css):
         dark = t in DARK
         if dark:
             v.update(re.findall(r"--([\w-]+):([^;}]+)", re.search(DARK_RX, css).group(1)))
-        if t != "ivory":
-            v.update(re.findall(r"--([\w-]+):([^;}]+)", re.search(r':root\[data-theme="%s"\]\{([^}]*)\}' % t, css).group(1)))
+        blk = re.search(r':root\[data-theme="%s"\]\{([^}]*)\}' % t, css)    # the page's own per-theme values (--spfa)
+        if blk:
+            v.update(re.findall(r"--([\w-]+):([^;}]+)", blk.group(1)))
+        if t in TE:
+            v.update(bg=TE[t]["paper"], fg=TE[t]["ink"])
         hl = v["hl"]; mark = hl if v["hlmark"].startswith("var(") else v["hlmark"]
         fg = "#d9d4c7" if t == "quiet" else v["fg"]          # quiet: coloured blocks get light text (reader_page.py CSS)
         out[t] = {"bg": v["bg"], "fg": fg, "pagefg": v["fg"], "dark": dark, "hl": hl, "mark": mark, "spfa": float(v.get("spfa", "30%").rstrip("%"))}
@@ -69,6 +82,7 @@ def load(path):
 if __name__ == "__main__":
     css = open(sys.argv[1]).read()
     css = css[css.index('CSS = """'):]
+    load_theme_set(sys.argv[1])
     th = themes(css)
     pals = load(sys.argv[2])
     out = {}

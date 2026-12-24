@@ -1,5 +1,6 @@
-agent-skills 12a8eea committed
+agent-skills 4a11692 committed
 bilingual-reader/scripts
+arayuz-tasarimi/assets/theme-editor
 icerik-cikarma/scripts/ocr.swift
 arac-gelistirme/scripts/bundle_python.sh
 arac-gelistirme/scripts/make_dmg.sh

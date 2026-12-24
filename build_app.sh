@@ -9,7 +9,7 @@
 #   Contents/Resources/python   Python from python-build-standalone (no IDLE, Tk, ensurepip; pip stays for edge-tts, yt-dlp)
 #   Contents/Resources/scripts  make_reader.py and its modules, bin/apple-text, bin/ocr (icerik-cikarma skill),
 #                               bilingual-reader/scripts (the skill's page scripts and the Amiri font)
-# The two skills come from vendor/ (part of the repository, so it builds anywhere). --sync-vendor first refreshes vendor/
+# The skills (bilingual-reader, icerik-cikarma and the arayuz-tasarimi theme module) come from vendor/ (part of the repository, so it builds anywhere). --sync-vendor first refreshes vendor/
 # from ~/.agent-skills (the development Mac: install.sh and scripts/make_release.sh pass it when that folder exists).
 # Usage: bash build_app.sh [--sync-vendor] [output dir]
 # pandoc, Poppler, yt-dlp, edge-tts, Node.js and the browser stay outside: components.py finds them or installs them into
@@ -57,8 +57,11 @@ if [ $SYNC = 1 ]; then
   /usr/bin/rsync -a --delete --exclude terms --exclude __pycache__ --exclude 'test_*' \
     --exclude 'shaikh-hamdullah-mushaf*' --exclude 'Shaikh-Hamdullah-Mushaf*' "$SK/bilingual-reader/scripts/" "$V/bilingual-reader/scripts/"
   cp "$SK/icerik-cikarma/scripts/ocr.swift" "$V/icerik-cikarma/ocr.swift"
+  # the shared theme module (arayuz-tasarimi skill): reader_page.py finds it beside its own folder, as in ~/.agent-skills
+  mkdir -p "$V/arayuz-tasarimi/assets/theme-editor"
+  /usr/bin/rsync -a --delete --exclude backups --exclude .gitignore "$SK/arayuz-tasarimi/assets/theme-editor/" "$V/arayuz-tasarimi/assets/theme-editor/"
   # which commit of the skills vendor/ comes from; "with changes" when those folders had uncommitted edits (a release stops)
-  P=(bilingual-reader/scripts icerik-cikarma/scripts/ocr.swift arac-gelistirme/scripts/bundle_python.sh arac-gelistirme/scripts/make_dmg.sh arac-gelistirme/scripts/dmg-background.tiff)
+  P=(bilingual-reader/scripts arayuz-tasarimi/assets/theme-editor icerik-cikarma/scripts/ocr.swift arac-gelistirme/scripts/bundle_python.sh arac-gelistirme/scripts/make_dmg.sh arac-gelistirme/scripts/dmg-background.tiff)
   st="$(git -C "$SK" status --porcelain -- "${P[@]}" 2>/dev/null)"
   printf '%s\n' "agent-skills $(git -C "$SK" rev-parse --short HEAD 2>/dev/null || echo unknown) $([ -z "$st" ] && echo committed || echo "with changes")" \
     "${P[@]}" > "$V/SOURCES.txt"
@@ -70,6 +73,7 @@ cp "$K"/{make_reader,app_paths,components,translate_doc,translate_engines,punctu
 cp "$K/bin/apple-text" "$K/bin/ocr" "$S/bin/"
 cp "$K/LICENSE" "$K/THIRD_PARTY_LICENSES" "$R/"
 /usr/bin/rsync -a --exclude __pycache__ "$V/bilingual-reader/scripts/" "$S/bilingual-reader/scripts/"
+/usr/bin/rsync -a "$V/arayuz-tasarimi/assets/theme-editor/" "$S/arayuz-tasarimi/assets/theme-editor/"
 # .pyc made now: the app never writes __pycache__ into itself (that would break its signature)
 "$R/python/bin/python3" -m compileall -q "$S" >/dev/null
 cat > "$T/Contents/Info.plist" <<PL

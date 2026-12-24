@@ -313,7 +313,7 @@ def paragraphs(parts):
 
 
 CSS = """
-@layer base,sizes,touch;
+@layer base,sizes,touch,te;
 @layer base{
 /* Quote box: the border on the side where the text starts (right in Arabic) */
 .v blockquote{margin:.9em 0;padding:.45em .9em;background:var(--side);border-inline-start:3px solid var(--accent);border-radius:4px}
@@ -332,10 +332,11 @@ article.sbs>.v:not([lang="ar"]) [data-p]{padding-top:var(--bt,0px)}
 .cn::before{content:attr(data-n);-webkit-text-fill-color:currentColor;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:calc(var(--d)*1em);width:calc(var(--c)/var(--d)*1em);height:calc(var(--c)/var(--d)*1em);box-sizing:border-box;border:calc(.07em/var(--d)) solid currentColor;border-radius:50%;display:flex;align-items:center;justify-content:center;line-height:1;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;direction:ltr}
 /* One-language file: no second language, layout, language buttons, ⇄ or Both languages */
 body.one-lang :is(#twobox,#pOther,.tabs,.tabs2),body.one-lang label:has(#pBoth){display:none}
-/* Themes: Appearance Light / Dark / System; each appearance remembers its own theme
-   (default light Ivory, dark Night; the shared set of web-uygulama-standartlari.md §7). The menu shows the current appearance's themes as "Aa" tiles. Layers:
-   bg page, side panel and button fill, code group box; line decorative divider (~2.5:1), outline control border (>= 4.5:1 on the group box),
-   accent highlight (>= 5:1 on the background). Background and text of Apple Books Calm/Paper/Focus/Quiet are measured on a device. */
+/* Themes: Appearance Light / Dark / System; each appearance remembers its own theme (default light Ivory, dark Night). The colours are
+   the shared theme set of the arayuz-tasarimi skill (assets/theme-editor/themes.css, inlined by theme_head() as <style id="te-themes">
+   with this page's selector :root[data-theme="…"]); this page maps two names once: --bg is the page (--paper), --fg the text (--ink);
+   --side panel and button fill, --code group box, --line divider (3:1), --outline control border (4.5:1), --accent, --link, --muted
+   come from the set under their own names. The reader edits a theme with ✎ (Edit Theme, the module's editor, reader profile). */
 /* corner radii shared by every control (ÖNERİ-265) */
 :root{--r-s:6px;--r-m:8px;--r-l:10px;--r-xl:12px;
  /* type scale: the app's macOS text styles (caption 11, callout 12, body 13, title3 15, title2 17, title1 22, large title 26) and the
@@ -345,24 +346,13 @@ body.one-lang :is(#twobox,#pOther,.tabs,.tabs2),body.one-lang label:has(#pBoth){
  --fs-icon:20px;--fs-text-title:21px;--fs-title1:22px;--fs-glyph:24px;--fs-large-title:26px;
  /* control heights: small 32, medium 36; hit areas 44 (Apple HIG minimum) and 48 (a touch row); the app's 24 is --ctl-h (layer sizes) */
  --ctl-s:32px;--ctl-m:36px;--hit:44px;--hit-l:48px}
-:root{--c0:#c6e6e1;--c1:#f5cba3;--c2:#d9f2df;--c3:#ffcccc;--c4:#cceeff;--c5:#e5d8bd;--c6:#cdebc6;--c7:#fce1e8;--c8:#c6dbe6;--c9:#fde3cc;--c10:#ccddaa;--c11:#fbe4f8;--g-en:#5b3985;--g-de:#12471b;--g-tr:#802e41;--hl:#f4ce14;--hlmark:#6f5d05;--err:#88281f;--spfa:30%;--bg:#fbfaf7;--fg:#1e1f1c;--muted:#454641;--side:#efece4;--code:#e2ded2;--line:#a89f89;--outline:#656258;--accent:#40524c;--link:#1545b1;color-scheme:light}
-:root[data-theme="original"]{--bg:#ffffff;--fg:#1d1d1f;--muted:#474749;--side:#f0f0f0;--code:#e3e3e4;--line:#a3a3a4;--outline:#646466;--accent:#123e77;--link:#1943bb;}
-:root[data-theme="paper"]{--bg:#f3f0e8;--fg:#23211c;--muted:#413e39;--side:#e5e2db;--code:#d8d5ce;--line:#9b9992;--outline:#5e5b56;--accent:#623d20;--link:#173fad;}
-:root[data-theme="parchment"]{--bg:#ecdfc4;--fg:#32281b;--muted:#3e3426;--side:#dfd2b8;--code:#d2c6ad;--line:#988c78;--outline:#5b5141;--accent:#54341c;--link:#163da8;}
-:root[data-theme="fresh"]{--bg:#e8efed;--fg:#1c1f1e;--muted:#3a3e3d;--side:#dbe1e0;--code:#ced4d3;--line:#939897;--outline:#565a59;--accent:#0b5953;--link:#1943bb;}
-:root[data-theme="blue"]{--bg:#e4eef6;--fg:#142c40;--muted:#293f52;--side:#d5e0e9;--code:#c8d4de;--line:#8898a6;--outline:#485c6d;--accent:#124769;--link:#1440a8;}
-:root[data-theme="sepia"]{--bg:#f8f1e3;--fg:#3f3224;--muted:#4b3f30;--side:#efe3cb;--code:#e5d5b5;--line:#b2965f;--outline:#6b5b42;--accent:#65421f;--link:#173fad;}
-:root[data-theme="green"]{--bg:#d4ecd5;--fg:#1d2b1f;--muted:#2f3e34;--side:#c1e1c3;--code:#afd6b2;--line:#709c75;--outline:#425c46;--accent:#652f58;--link:#15399e;}
-@media (prefers-color-scheme:dark){:root:not([data-theme]){--c0:#39413f;--c1:#483e34;--c2:#3b413c;--c3:#493d3c;--c4:#394145;--c5:#423f38;--c6:#3a4238;--c7:#443e3f;--c8:#3b4043;--c9:#443f38;--c10:#3d4134;--c11:#433e42;--g-en:#dac6f5;--g-de:#99e6a6;--g-tr:#f1c3cb;--hlmark:var(--hl);--err:#f1c4bf;--bg:#000000;--fg:#d9d4c7;--muted:#adaaa2;--side:#131313;--code:#202020;--line:#4e4e4e;--outline:#878787;--accent:#92a1af;--link:#9ec5ff;color-scheme:dark}}
+:root{--c0:#c6e6e1;--c1:#f5cba3;--c2:#d9f2df;--c3:#ffcccc;--c4:#cceeff;--c5:#e5d8bd;--c6:#cdebc6;--c7:#fce1e8;--c8:#c6dbe6;--c9:#fde3cc;--c10:#ccddaa;--c11:#fbe4f8;--g-en:#5b3985;--g-de:#12471b;--g-tr:#802e41;--hl:#f4ce14;--hlmark:#6f5d05;--err:#88281f;--spfa:30%;--bg:var(--paper);--fg:var(--ink)}
+@media (prefers-color-scheme:dark){:root:not([data-theme]){--c0:#39413f;--c1:#483e34;--c2:#3b413c;--c3:#493d3c;--c4:#394145;--c5:#423f38;--c6:#3a4238;--c7:#443e3f;--c8:#3b4043;--c9:#443f38;--c10:#3d4134;--c11:#433e42;--g-en:#dac6f5;--g-de:#99e6a6;--g-tr:#f1c3cb;--hlmark:var(--hl);--err:#f1c4bf;color-scheme:dark}}
 :root:is([data-theme="night"],[data-theme="quiet"],[data-theme="gray"],[data-theme="slate"],[data-theme="calm"],[data-theme="focus"],[data-theme="ocean"],[data-theme="forest"]){--c0:#39413f;--c1:#483e34;--c2:#3b413c;--c3:#493d3c;--c4:#394145;--c5:#423f38;--c6:#3a4238;--c7:#443e3f;--c8:#3b4043;--c9:#443f38;--c10:#3d4134;--c11:#433e42;--g-en:#dac6f5;--g-de:#99e6a6;--g-tr:#f1c3cb;--hlmark:var(--hl);--err:#f1c4bf;color-scheme:dark}
-:root[data-theme="slate"]{--spfa:29%;--bg:#14181a;--fg:#e7ebe9;--muted:#b1bbb7;--side:#1e2427;--code:#262e31;--line:#4b5b62;--outline:#8497a0;--accent:#39c1af;--link:#8ab4ff;}
-:root[data-theme="calm"]{--gearfg:#ffffff;--spfa:13%;--bg:#423b31;--fg:#f9ecdc;--muted:#ece8e5;--side:#4a4337;--code:#544b3e;--line:#857763;--outline:#c4bcb0;--accent:#f3d5ca;--link:#c5ddff;}
-:root[data-theme="gray"]{--spfa:20%;--bg:#2c2c2e;--fg:#ebebf0;--muted:#d3d3d7;--side:#353537;--code:#3d3d3f;--line:#68686b;--outline:#a9a9ac;--accent:#96b5dc;--link:#9ec5ff;}
-:root[data-theme="ocean"]{--bg:#0d202d;--fg:#edf6ff;--muted:#b8c4ce;--side:#182b38;--code:#223440;--line:#4f5f6b;--outline:#8f9da7;--accent:#7fd3f5;--link:#9ec5ff;}
-:root[data-theme="forest"]{--bg:#13241c;--fg:#f0f8ef;--muted:#bdc7be;--side:#1d2e25;--code:#26372f;--line:#536259;--outline:#94a097;--accent:#8fd9a2;--link:#9ec5ff;}
-:root[data-theme="focus"]{--bg:#18160d;--fg:#fff9ec;--muted:#bcb7ac;--side:#252214;--code:#2f2c1a;--line:#5f5734;--outline:#a19357;--accent:#cca84d;--link:#9ec5ff;}
-:root[data-theme="quiet"]{--gearfg:#ffffff;--bg:#000000;--fg:#aeaeb4;--muted:#aeaeb4;--side:#131313;--code:#202020;--line:#4e4e4e;--outline:#888888;--accent:#f5b74e;--link:#94adcd;}
-:root[data-theme="night"]{--bg:#000000;--fg:#d9d4c7;--muted:#adaaa2;--side:#131313;--code:#202020;--line:#4e4e4e;--outline:#878787;--accent:#92a1af;--link:#9ec5ff;}
+:root[data-theme="slate"]{--spfa:29%;}
+:root[data-theme="calm"]{--gearfg:#ffffff;--spfa:13%;}
+:root[data-theme="gray"]{--spfa:20%;}
+:root[data-theme="quiet"]{--gearfg:#ffffff;}
 *{box-sizing:border-box}
 /* scroll-margin instead of scroll-padding: scroll-padding on html scrolled the page when the list in the top bar got focus */
 section,article{scroll-margin-top:calc(var(--hh,56px) - 12px)}body.single article,.pager,.pager button{scroll-margin-top:calc(var(--hh,56px) + 8px)}
@@ -583,7 +573,9 @@ input[type=range]{accent-color:var(--accent)}header :is(button,select,input),#to
 #themebox .seg button[aria-checked="true"]{background:var(--accent);color:var(--bg);font-weight:700}
 #themebox .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#themebox.g-dark .tl[data-g="light"],#themebox:not(.g-dark) .tl[data-g="dark"]{display:none}
 #themebox .tl{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:76px;padding:6px;border:1px solid var(--outline);border-radius:var(--r-xl);text-align:center;cursor:pointer}
-#themebox .tl .aa{font-size:var(--fs-glyph);font-weight:700;line-height:1}#themebox .tl .tn{font-size:var(--fs-body)}
+#themebox .tl .tn{font-size:var(--fs-body)}#themebox .tl.edited .tn::after{content:" •"}
+#themebox .segrow{display:flex;gap:8px;align-items:stretch}#themebox .segrow .seg{flex:1}#themebox .tedit{flex:none;min-width:var(--hit);padding:0;display:grid;place-items:center}#themebox .tedit svg{width:20px;height:20px}
+#teditor{margin-top:8px;border-radius:var(--r-l);padding:10px 12px;display:block}#teditor[hidden]{display:none}
 #themebox .tl[aria-checked="true"]{outline:3px solid var(--accent);outline-offset:1px}#themebox .tl[aria-checked="true"]::after{content:"✓";position:absolute;top:4px;right:7px;font-size:var(--fs-body);font-weight:700}
 /* "Read to the end of the document" only in Single page; the Repeat unit is a two-part choice */
 #pDocRow{display:none!important}body.single #pDocRow{display:flex!important}
@@ -757,7 +749,7 @@ label.sel,.row2,#tools label.sel,#pHi label.sel{font-size:var(--ui-fs);min-heigh
 .row2 .ctl{grid-template-columns:28px 76px 28px;gap:6px}#tools .row2 .ctl button,#tools .row2 .ctl button{min-width:var(--tb-h);padding:2px}
 .ic{width:16px;height:16px}
 #navbtn,#menubtn,#morebtn,#findbtn,#findbar button{min-width:var(--tb-h);min-height:var(--tb-h);padding:4px}#menubtn{line-height:1}#navbtn svg{width:18px;height:14px}
-#tools #themebox .tl{min-height:var(--hit);padding:3px 6px;gap:1px;border-radius:var(--r-m)}#themebox .tl .aa{font-size:var(--fs-title3)}#themebox .tl .tn{font-size:var(--ui-fs-s);line-height:1.2}#themebox .tl[aria-checked="true"]{outline-width:2px}#themebox .tl[aria-checked="true"]::after{top:2px;right:5px;font-size:var(--fs-caption)}
+#tools #themebox .tl{min-height:var(--hit);padding:3px 6px;gap:1px;border-radius:var(--r-m)}#themebox .tl .tn{font-size:var(--ui-fs-s);line-height:1.2}#themebox .tl[aria-checked="true"]{outline-width:2px}#themebox .tl[aria-checked="true"]::after{top:2px;right:5px;font-size:var(--fs-caption)}
 nav{font-size:var(--ui-fs)}nav a{min-height:var(--tb-h);padding:4px 8px}nav .mod>:is(a,.mh){padding:6px 44px 6px 10px;min-height:var(--ctl-s);align-items:center}nav .fold{width:40px;height:var(--ctl-s)}nav .fold svg{width:16px;height:16px}
 :is(#player,#pset) .tb{min-width:var(--tb-h);min-height:var(--tb-h);padding:4px 8px;line-height:1}#player .tb .ic{width:16px;height:16px}:is(#player,#pset) #pPlay{min-width:40px}
 #player{font-size:var(--ui-fs)}:is(#player,#pset) button:not(.tb){padding:2px 8px}:is(#player,#pset) .sb{min-width:var(--ctl-h);padding:0 6px;line-height:1}
@@ -1506,14 +1498,31 @@ foldUi();
   store.set('rmode',mode);}
  if(!LT.includes(lt))lt='ivory';if(!DT.includes(dt))dt='night';
  const box=document.getElementById('themebox');
+ // Edit Theme (✎, the shared theme module, reader profile): an edit is stored per theme in this browser ('reading-page.themes') and
+ // laid over the theme as inline variables; the language colours and --err are this page's own and are re-derived with it; the
+ // sentence colours of the palette are constraints (text and language colours keep 7.2:1 on them)
+ const TE=window.ThemeEditor,TKEY='reading-page.themes',PRE=TE?TE.parseThemes(document.getElementById('te-themes').textContent):{},OWN=['g-en','g-de','g-tr','g-es','g-nl','g-ar','err'],TV=new Set(OWN),hx=/^#[0-9a-f]{6}$/i;
+ Object.values(PRE).forEach(t=>Object.keys(t).forEach(k=>TV.add(k)));
+ let ted=null;const tedEl=document.getElementById('teditor'),tedBtn=document.getElementById('tedit');
+ function teSet(t){TV.forEach(k=>root.style.removeProperty('--'+k));if(t)Object.keys(t).forEach(k=>{if(hx.test(t[k]))root.style.setProperty('--'+k,t[k]);});}
+ function teOwn(){teSet(null);const cs=getComputedStyle(root),o={},x={},v=k=>cs.getPropertyValue('--'+k).trim().toLowerCase();
+  OWN.forEach(k=>{if(hx.test(v(k)))o[k]=v(k);});for(let i=0;i<12;i++)if(hx.test(v('c'+i)))x['c'+i]=v('c'+i);return [o,x];}
+ function teTiles(){box.querySelectorAll('.tl').forEach(b=>{const id=b.dataset.t,e=TE.stored(TKEY,id),t=Object.assign({},PRE[id],e||{}),sw=b.querySelector('.te-sw');
+  if(sw&&PRE[id]){sw.style.background=t.paper;const c=sw.querySelector('.te-sw-c');c.style.background=t.side;c.style.color=t.ink;sw.querySelector('.te-sw-b').style.background=t.code;}
+  b.classList.toggle('edited',!!e);});}
+ function teMount(){if(!TE||tedEl.hidden)return;if(ted)ted.destroy();const id=root.dataset.theme,[o,x]=teOwn();
+  ted=TE.mount({el:tedEl,preset:Object.assign({},PRE[id],o),themeId:id,lang:UIL,storageKey:TKEY,profile:'reader',extra:x,fileTokens:Object.keys(PRE[id]),
+   onChange:t=>{teSet(t);teTiles();}});}
+ function teApply(){if(!TE)return;teSet(TE.stored(TKEY,root.dataset.theme));teTiles();teMount();}
+ tedBtn.addEventListener('click',()=>{const o=tedEl.hidden;tedEl.hidden=!o;tedBtn.setAttribute('aria-expanded',String(o));if(o)teMount();else if(ted){ted.destroy();ted=null;}});
  function apply(){const dark=mode==='dark'||(mode==='system'&&mq.matches);root.dataset.theme=dark?dt:lt;box.classList.toggle('g-dark',dark);
   box.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-checked',b.dataset.mode===mode));
-  box.querySelectorAll('.tl').forEach(b=>b.setAttribute('aria-checked',b.dataset.t===(dark?dt:lt)));}
+  box.querySelectorAll('.tl').forEach(b=>b.setAttribute('aria-checked',b.dataset.t===(dark?dt:lt)));teApply();}
  box.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.mode;store.set('rmode',mode);apply();}));
  box.querySelectorAll('.tl').forEach(b=>b.addEventListener('click',()=>{const t=b.dataset.t;if(LT.includes(t)){lt=t;store.set('rlight',t);}else{dt=t;store.set('rdark',t);}apply();}));
  mq.addEventListener('change',()=>{if(mode==='system')apply();});apply();
  RESET.push(()=>{mode=store.get('rmode')||'system';lt=LT.includes(store.get('rlight'))?store.get('rlight'):'ivory';dt=DT.includes(store.get('rdark'))?store.get('rdark'):'night';apply();});
- const tnames=()=>box.querySelectorAll('.tn').forEach(x=>{x.textContent=x.dataset[UIL]||x.dataset.en;});tnames();RELANG.push(tnames);}
+ const tnames=()=>box.querySelectorAll('.tn').forEach(x=>{x.textContent=x.dataset[UIL]||x.dataset.en;});tnames();RELANG.push(tnames);RELANG.push(teMount);}
 if(store.get('fs'))root.style.setProperty('--fs',store.get('fs')+'px');showFs();
 {const f=parseFloat(store.get('ls'));if(f>0)root.style.setProperty('--ls',f);document.getElementById('lsin').value=(f>0?f:1).toFixed(1);}
 // Read aloud: each sentence is a separate utterance
@@ -2985,6 +2994,7 @@ ICONS = {
  "next": '<path fill="currentColor" stroke="none" d="M16.5 5H19v14h-2.5zM4 5v14l11.5-7z"/>',
  "stop": '<rect fill="currentColor" stroke="none" x="5.5" y="5.5" width="13" height="13" rx="1.5"/>',
  "swap": '<path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/>',
+ "pencil": '<path d="M4 20h4L19.5 8.5l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
  "gear": '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
  "ellipsis": '<circle fill="currentColor" stroke="none" cx="5" cy="12" r="2"/><circle fill="currentColor" stroke="none" cx="12" cy="12" r="2"/><circle fill="currentColor" stroke="none" cx="19" cy="12" r="2"/>',
  "more": '<circle fill="currentColor" stroke="none" cx="12" cy="5" r="2.2"/><circle fill="currentColor" stroke="none" cx="12" cy="12" r="2.2"/><circle fill="currentColor" stroke="none" cx="12" cy="19" r="2.2"/>',
@@ -3010,15 +3020,46 @@ SPRITE = ('<svg width="0" height="0" style="position:absolute" aria-hidden="true
 def ic(name):
     return f'<svg class="ic" aria-hidden="true"><use href="#i-{name}"/></svg>'
 
-# the shared theme set of every tool (arayuz-tasarimi skill, web-uygulama-standartlari.md §7): 8 light and 8 dark themes
-THEME_TILES = (("original", "light", "#ffffff", "#1d1d1f", "Original"), ("ivory", "light", "#fbfaf7", "#1e1f1c", "Ivory"),
-               ("paper", "light", "#f3f0e8", "#23211c", "Paper"), ("sepia", "light", "#f8f1e3", "#3f3224", "Sepia"),
-               ("parchment", "light", "#ecdfc4", "#32281b", "Parchment"), ("green", "light", "#d4ecd5", "#1d2b1f", "Green"),
-               ("fresh", "light", "#e8efed", "#1c1f1e", "Fresh"), ("blue", "light", "#e4eef6", "#142c40", "Blue"),
-               ("night", "dark", "#000000", "#d9d4c7", "Night"), ("quiet", "dark", "#000000", "#aeaeb4", "Quiet"),
-               ("gray", "dark", "#2c2c2e", "#ebebf0", "Gray"), ("slate", "dark", "#14181a", "#e7ebe9", "Slate"),
-               ("calm", "dark", "#423b31", "#f9ecdc", "Calm"), ("focus", "dark", "#18160d", "#fff9ec", "Focus"),
-               ("ocean", "dark", "#0d202d", "#edf6ff", "Ocean"), ("forest", "dark", "#13241c", "#f0f8ef", "Forest"))
+# the shared theme set of every tool (arayuz-tasarimi skill, web-uygulama-standartlari.md §7): 8 light and 8 dark themes; their colours
+# are in the module's themes.css (theme_head)
+THEME_TILES = (("original", "light", "Original"), ("ivory", "light", "Ivory"), ("paper", "light", "Paper"), ("sepia", "light", "Sepia"),
+               ("parchment", "light", "Parchment"), ("green", "light", "Green"), ("fresh", "light", "Fresh"), ("blue", "light", "Blue"),
+               ("night", "dark", "Night"), ("quiet", "dark", "Quiet"), ("gray", "dark", "Gray"), ("slate", "dark", "Slate"),
+               ("calm", "dark", "Calm"), ("focus", "dark", "Focus"), ("ocean", "dark", "Ocean"), ("forest", "dark", "Forest"))
+# The theme module (arayuz-tasarimi skill, assets/theme-editor): beside this folder as in ~/.agent-skills, in vendor/ and in the app
+THEME_DIR = HERE.parent.parent / "arayuz-tasarimi" / "assets" / "theme-editor"
+
+
+def theme_files():
+    """themes.css, theme-editor.js and theme-editor.css of the shared theme module."""
+    try:
+        return {n: (THEME_DIR / n).read_text(encoding="utf-8") for n in ("themes.css", "theme-editor.js", "theme-editor.css")}
+    except OSError as e:
+        raise SystemExit(f"The theme module is missing: {THEME_DIR} ({e.strerror}). It comes from the arayuz-tasarimi skill.")
+
+
+def theme_tokens():
+    """{theme: {token: value}} of themes.css."""
+    return {k: dict(re.findall(r"--([\w-]+)\s*:\s*([^;]+);", b)) for k, b in re.findall(r'\[data-theme-name="([\w-]+)"\]\s*\{([^}]*)\}', theme_files()["themes.css"])}
+
+
+def theme_head():
+    """The module inlined: its CSS, themes.css with this page's selector (:root[data-theme="id"]; Ivory and, on a dark device, Night
+    when no theme is chosen yet) and the editor script."""
+    f = theme_files()
+    blocks = re.findall(r'\[data-theme-name="([\w-]+)"\]\s*\{([^}]*)\}', f["themes.css"])
+    body = {k: re.sub(r"/\*.*?\*/", "", b, flags=re.S).strip() for k, b in blocks}
+    css = ("".join(':root[data-theme="%s"]{%s}' % (k, body[k]) for k, _ in blocks)
+           + ":root:not([data-theme]){%s}@media (prefers-color-scheme:dark){:root:not([data-theme]){%s}}" % (body["ivory"], body["night"]))
+    js = re.sub(r"</(script)", r"<\\/\1", f["theme-editor.js"], flags=re.I)
+    js = "\n".join(l for l in js.split("\n") if not l.lstrip().startswith("//"))     # no code comments in a page (as JS below)
+    # the module's CSS in the last layer (te, after base, sizes and touch): the page's control rules do not reach into the editor;
+    # the tile picture's size for this page's tiles is set in the same layer
+    tile = ("#themebox .tl .te-sw{width:100%;height:22px}#themebox .tl .te-sw-c{inset:3px 5px;font-size:var(--fs-callout);padding:0 4px}"
+            "#themebox .tl .te-sw-b{flex-basis:8px;height:10px}#themebox .tl .te-sw .aa{font-size:var(--fs-title3);font-weight:700;line-height:1}")
+    return "<style>@layer te{" + f["theme-editor.css"] + tile + '}</style><style id="te-themes">' + css + "</style><script>" + js + "</script>"
+
+
 # Turkish and German theme names (web-uygulama-standartlari.md §7; Apple Books' own strings where Apple uses the name)
 THEME_NAMES = {"original": ("Özgün", "Original"), "ivory": ("Fildişi", "Elfenbein"), "paper": ("Kâğıt", "Papier"), "sepia": ("Sepya", "Sepia"),
                "parchment": ("Parşömen", "Pergament"), "green": ("Yeşil", "Grün"), "fresh": ("Ferah", "Frisch"), "blue": ("Mavi", "Blau"),
@@ -3166,11 +3207,15 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
         art = '<script id="artwork" type="text/plain">data:image/png;base64,' + base64.b64encode(ARTWORK.read_bytes()).decode() + "</script>"
     # theme names have their own table (THEME_NAMES), not the interface dictionary: the theme Original is "Özgün" in Turkish while
     # the colour palette Original keeps its own name; the page writes the name of the display language (translate="no")
-    tiles = "".join(f'<button type="button" class="tl" role="radio" aria-checked="false" data-t="{t}" data-g="{g}" style="background:{bg};color:{fg}"><span class="aa">Aa</span>'
+    # the tile picture is the theme module's swatch: page colour as the field, the panel inset with "Aa" in the text colour, a group-box stripe
+    tt = theme_tokens()
+    sw = lambda t: (f'<span class="te-sw" style="background:{t["paper"]}"><span class="te-sw-c" style="background:{t["side"]};color:{t["ink"]}"><span class="aa">Aa</span>'
+                    f'<span class="te-sw-b" style="background:{t["code"]}"></span></span></span>')
+    tiles = "".join(f'<button type="button" class="tl" role="radio" aria-checked="false" data-t="{t}" data-g="{g}">{sw(tt[t])}'
                     f'<span class="tn" translate="no" data-en="{n}" data-tr="{THEME_NAMES[t][0]}" data-de="{THEME_NAMES[t][1]}">{n}</span></button>'
-                    for t, g, bg, fg, n in THEME_TILES)
+                    for t, g, n in THEME_TILES)
     head = ('<!doctype html>\n<html lang="' + lang + '" data-langs="' + " ".join(langs) + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
-            '<title>' + html.escape(title) + '</title><style>' + CSS + '</style>' + colors_css()
+            '<title>' + html.escape(title) + '</title><style>' + CSS + '</style>' + theme_head() + colors_css()
             + '<script id="colorDefaults" type="application/json">' + json.dumps(color_defaults()) + '</script><script id="colorFactory" type="application/json">' + json.dumps(color_defaults({})) + '</script>'
             + palettes_json()
             + ar_font + '<script id="ui18n" type="application/json">' + ui_json(langs) + '</script></head>\n')
@@ -3209,7 +3254,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
               '<p class="hint gnote">The language, two-language and second-language choices are saved for this reading file; another file opens with its own language choices.</p>'
                 + '</div>\n').replace("{letters}", letters)
     p_look = ('<div class="tpan" id="tp-look" role="tabpanel" aria-labelledby="tab-look" hidden>'
-              '<div class="grp" id="themebox"><div class="seg" role="radiogroup" aria-label="Appearance"><button type="button" role="radio" data-mode="light">Light</button><button type="button" role="radio" data-mode="dark">Dark</button><button type="button" role="radio" data-mode="system" title="Follows the device: light by day, dark at night">System</button></div><div class="tiles" role="radiogroup" aria-label="Theme">' + tiles + '</div></div>\n'
+              '<div class="grp" id="themebox"><div class="segrow"><div class="seg" role="radiogroup" aria-label="Appearance"><button type="button" role="radio" data-mode="light">Light</button><button type="button" role="radio" data-mode="dark">Dark</button><button type="button" role="radio" data-mode="system" title="Follows the device: light by day, dark at night">System</button></div><button id="tedit" type="button" class="tedit" aria-expanded="false" aria-controls="teditor" aria-label="Edit Theme" title="Changes the page, panel and text colours of the selected theme">' + ic("pencil") + '</button></div><div class="tiles" role="radiogroup" aria-label="Theme">' + tiles + '</div></div><div id="teditor" class="grp" role="group" aria-label="Edit Theme" hidden></div>\n'
               '<label class="sel" id="viewrow">View <select id="view" title="Continuous Scroll: all texts on one page. Single Page: one text at a time; the ← → buttons and keys, swiping, the contents and N / P change the text."><option value="seamless">Continuous Scroll</option><option value="single">Single Page</option></select></label><p class="hint gnote" id="viewnote">The Continuous Scroll or Single Page choice is saved for this reading file.</p>'
               '<button id="pin" class="sw" type="button" role="switch" aria-checked="false" title="Stops the toolbar from hiding while you scroll down (H)">' + ic("pin") + ' <span>Always show toolbar</span></button>'
               '<div class="row2">Font <span class="seg3" id="fontseg" role="radiogroup" aria-label="Font"><button type="button" role="radio" data-f="sans">System</button><button type="button" role="radio" data-f="serif" style="font-family:ui-serif,\'Iowan Old Style\',Charter,Georgia,serif">Serif</button></span></div>\n'

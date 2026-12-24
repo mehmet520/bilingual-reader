@@ -93,6 +93,7 @@ def page(cols, bgs, res):
 
 if __name__ == "__main__":
     css = open(sys.argv[1]).read(); css = css[css.index('CSS = """'):]
+    PC.load_theme_set(sys.argv[1])
     cols, bgs, res = measure(css, PC.load(sys.argv[2]))
     if "--html" in sys.argv:
         open(sys.argv[sys.argv.index("--html") + 1], "w").write(page(cols, bgs, res))

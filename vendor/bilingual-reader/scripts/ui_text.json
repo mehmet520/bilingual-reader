@@ -250,6 +250,8 @@
 ["A short fade-in when the highlight moves to the next sentence (off: it changes at once; also off when the device asks for reduced motion)", "Vurgu sonraki cümleye geçerken kısa bir belirme (kapalıyken hemen değişir; cihaz hareketi azaltmayı istiyorsa da kapalı)", "Kurzes Einblenden, wenn die Hervorhebung zum nächsten Satz wechselt (aus: sofort; auch aus, wenn das Gerät reduzierte Bewegung verlangt)"],
 ["Restore Default", "Varsayılana Dön", "Standard wiederherstellen"],
 ["Differentiate without color", "Renk olmadan farklılaştır", "Ohne Farben differenzieren"],
+["Edit Theme", "Temayı Düzenle", "Thema bearbeiten"],
+["Changes the page, panel and text colours of the selected theme", "Seçili temanın sayfa, panel ve yazı renklerini değiştirir", "Ändert die Seiten-, Panel- und Schriftfarben des gewählten Themas"],
 ["Edit Colors", "Renkleri Düzenle", "Farben bearbeiten"],
 ["Coloring", "Renklendirme", "Einfärbung"],
 ["Light Appearance", "Açık Görünüm", "Helles Erscheinungsbild"],
