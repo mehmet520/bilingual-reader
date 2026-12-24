@@ -53,7 +53,13 @@ out.gearAudio = await js(`document.body.classList.contains('tools-open')&&!byId(
 if (SHOTS) await shot(`b-menu-audio-${W}-${TH}`)
 await key('Escape'); out.escCloses = await js(`!document.body.classList.contains('tools-open')`)
 // 249 Browser Language first; 248 each tab says its scope
-out.uiLang = await js(`byId('uilang').options[0].value===''&&!document.querySelector('#tools .scope')&&document.querySelectorAll('#tools .only').length>=2&&!!byId('setinfo')`)
+out.uiLang = await js(`byId('uilang').options[0].value===''&&!document.querySelector('#tools .scope')&&document.querySelectorAll('#tools .gnote').length>=2&&!document.querySelector('#tools .only')&&!!byId('setinfo')`)
+// the Settings ⓘ box opens under the tab strip: the tabs stay visible and usable (a tab closes the box); the focus goes to its title,
+// Esc closes it and the focus goes back to ⓘ
+out.infoBox = await js(`(async()=>{openTools('lang');await new Promise(r=>setTimeout(r,250));byId('setinfo').click();const b=byId('setibox').getBoundingClientRect(),t=document.querySelector('#tools .ttabs').getBoundingClientRect(),tab=byId('tab-look'),r=tab.getBoundingClientRect();
+  const a=[b.top>=t.bottom-0.5,document.activeElement===byId('setiboxT'),document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('[role=tab]')===tab];
+  tab.click();a.push(byId('setibox').hidden,tab.getAttribute('aria-selected')==='true');byId('setinfo').click();document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+  a.push(byId('setibox').hidden,document.activeElement===byId('setinfo'));setTools(false);return a.every(Boolean)||JSON.stringify(a)})()`)
 // 251 search: find bar, "1 / n", Enter next, a badge in the contents, Esc removes the marks
 await js(`findOpen();byId('q').value='wir';search('wir');1`)
 out.find = await js(`(()=>{const h=byId('hits').textContent,n=HITS.length,a=document.querySelectorAll('mark.cur').length;goHit(HI+1);return n>=2&&/^\\d+ \\/ \\d+$/.test(h)&&a===1&&byId('hits').textContent.startsWith((HI+1)+' /')&&!!document.querySelector('nav .hitn')&&document.querySelectorAll('article.hidden').length===0})()`)

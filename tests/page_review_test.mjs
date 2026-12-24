@@ -50,7 +50,7 @@ await js(`document.querySelector('#themebox [data-mode="${TH}"]').click(); 1`)
 const key = (k, extra = '') => js(`(()=>{const e=new KeyboardEvent('keydown',{key:'${k}',bubbles:true,cancelable:true});${extra}(document.activeElement||document.body).dispatchEvent(e);return 1})()`)
 if (W >= 700) {
   // H-02 switches; H-32 interface language on the interface parts
-  out.switches = await js(`(()=>{if(byId('two').getAttribute('aria-checked')!=='true')byId('two').click();return byId('two').getAttribute('role')==='switch'&&byId('two').getAttribute('aria-checked')==='true'&&byId('two').querySelector('span').firstChild.textContent.trim()===T('Two languages')&&byId('two').querySelector('.only')?.textContent===T('Only this file')})()`)
+  out.switches = await js(`(()=>{if(byId('two').getAttribute('aria-checked')!=='true')byId('two').click();return byId('two').getAttribute('role')==='switch'&&byId('two').getAttribute('aria-checked')==='true'&&byId('two').textContent.trim()===T('Two languages')})()`)
   out.uiLang = await js(`document.querySelector('header').lang===UIL&&byId('player').lang===UIL`)
   // H-04 search finds the second language too (a Turkish word); the count names the languages
   out.searchSecond = await js(`(()=>{search('sabır');const m=[...document.querySelectorAll('mark')];return m.length>0&&m.some(x=>x.closest('.v.side'))})()`)
