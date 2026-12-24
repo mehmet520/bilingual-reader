@@ -45,7 +45,7 @@ struct GeneralTab: View {
   var body: some View {
     Form {
       Toggle(L("Differentiate without color"), isOn: Binding(get: { s.showMarks }, set: { s.showMarks = $0; s.save() }))
-        .help(L("Besides colour, a mark says the same: a ✓ on chosen chips. Only this app; a reading page has its own setting (⚙ > Appearance)."))
+        .help(L("Shows a ✓ on selected chips in addition to the colour, in this app only; a reading page has its own setting under ⚙ > Appearance."))
       Section(L("Output")) {
         Picker(L("A reading file is saved as"), selection: Binding(get: { s.outputLayout }, set: { s.outputLayout = $0; s.save() })) {
           Text(L("Reading File Only (.html)")).tag("file")
@@ -67,7 +67,7 @@ struct GeneralTab: View {
         HStack {
           Spacer()
           Button(L("Reset All Settings…")) { confirmReset = true }
-            .help(L("Every setting back to its default. Your palettes, API keys and installed components stay."))
+            .help(L("Sets every setting of this app back to its default; your palettes, API keys and installed components stay."))
         }
       }
     }
@@ -223,7 +223,7 @@ struct APIProviderInfo: View {
   static var content: InfoBox {
     InfoBox(title: L("API Providers"), topics: [
       InfoTopicLine(name: L("Several providers"), text: L("Each provider you set up is its own engine, with a chip in the engine order and in the window. Local providers need no key.")),
-      InfoTopicLine(name: L("Active"), text: L("Its settings are filled in; [[Test]] checks the connection."))])
+      InfoTopicLine(name: L("Active"), text: L("The provider's settings are filled in; [[Test]] checks whether it answers."))])
   }
   @State private var shown = false
   var body: some View {
@@ -269,7 +269,7 @@ struct TranslationTab: View {
       Section {
         EngineChips(m: chips, s: s)
       } header: { Text(L("Engine Order")) } footer: {
-        Note(L("1 translates; a sentence it can't translate goes to 2, then 3. Click a chip to switch it on or off; drag it by ≡ to change the order. The window shows the same chips."))
+        Note(L("Engine 1 translates; a sentence it can't translate goes to engine 2, then 3. Click a chip to switch it on or off; drag it by ≡ to change the order. The main window shows the same chips."))
       }
       Section {
         toggle(L("Join split sentences (uses AI)"), L("Joins sentences cut at line ends, using the AI engine."),
@@ -292,7 +292,7 @@ struct TranslationTab: View {
                  mode: Binding(get: { s.defaults.levelMode ?? "translate" }, set: { s.defaults.levelMode = $0; s.save() }),
                  possible: s.chain.contains { $0 != "apple" }, s: s)
       } header: { Text(L("Language Level")) } footer: {
-        Note(L("The level the shortcuts use. In the window, the Level row next to the languages."))
+        Note(L("This is the language level the shortcuts use; in the main window, the Level row sets it for the next reading file."))
       }
       // Engines: one line each (System Settings > Internet Accounts); a click opens the engine's settings in a sheet
       Section {
@@ -446,7 +446,7 @@ struct WordsTab: View {
           Picker(L("Word box position"), selection: Binding(get: { s.wordPos }, set: { s.wordPos = $0; s.save() })) {
             Text(L("Auto")).tag("auto"); Text(L("Below the Word")).tag("below"); Text(L("Above the Word")).tag("above")
           }
-          .help(L("The reading page's ⚙ Settings can change it for that browser."))
+          .help(L("On the reading page, ⚙ Settings can change this for every reading file in that browser."))
           Picker(L("Word level"), selection: Binding(get: { s.wordLevel }, set: { s.wordLevel = $0; s.save() })) {
             ForEach(wordLevelCodes, id: \.self) { Text(LF("%@ and Above", $0)).tag($0) }
           }
@@ -455,11 +455,11 @@ struct WordsTab: View {
             Text(L("First Translation Language")).tag("")
             ForEach(s.languages, id: \.self) { Text(langName($0)).tag($0) }
           }
-          .help(L("Also the language of the example's translation and of a term's equivalent."))
+          .help(L("Also the language of the example's translation and of a term's equivalent. A reading file made again keeps its earlier meanings language; for another language, choose it here."))
           Picker(L("Text type"), selection: Binding(get: { s.textType }, set: { s.textType = $0; s.save() })) {
             Text(L("Auto (AI)")).tag("auto"); Text(L("Technical")).tag("technical"); Text(L("General")).tag("general")
           }
-          .help(L("Technical: specialist terms are explained too. General: words only."))
+          .help(L("Technical: specialist terms also get an explanation. General: only words get a meaning."))
           Toggle(L("Abbreviations"), isOn: Binding(get: { s.abbreviations }, set: { s.abbreviations = $0; s.save() }))
             .help(L("Abbreviations a reader may not know get their full form and its translation."))
         }
@@ -469,9 +469,10 @@ struct WordsTab: View {
           LabeledContent(L("Words")) { RangeField(name: L("Words"), range: Binding(get: { s.wordRange }, set: { s.wordRange = $0; s.save() })) }
             .help(L("Fewest and most words with a meaning per 1000 words of text."))
           LabeledContent(L("Technical terms")) { RangeField(name: L("Technical terms"), range: Binding(get: { s.termRange }, set: { s.termRange = $0; s.save() })) }
-            .help(L("The same for specialist terms; only in a technical text."))
+            .disabled(s.textType == "general")         // General asks for no terms; the numbers stay for later
+            .help(L("Fewest and most technical terms with a meaning per 1000 words of text; used only in a technical text."))
           LabeledContent(L("Candidates per 1000 words")) { CandidateFields(s: s) }
-            .help(L("Extra words prepared in advance for the All Words list; more takes longer."))
+            .help(L("All words prepared per 1000 words of text, the marked ones included; they make the All Words / All Terms lists. More takes longer."))
         } header: { Text(L("How Many per 1000 Words")) }
       }
     }
@@ -483,16 +484,16 @@ struct WordsTab: View {
 struct WordsInfo: View {
   static var content: InfoBox {
     InfoBox(title: L("Word Meanings"), topics: [
-      InfoTopicLine(name: L("Word meanings (uses AI)"), text: L("Works offline and on a phone. Making the file takes longer and sends more requests to the AI, which can cost more.")),
+      InfoTopicLine(name: L("Word meanings (uses AI)"), text: L("The meanings are saved in the reading file, so they work offline and on a phone. Making the file takes longer and sends more requests to the AI, which can cost more.")),
       InfoTopicLine(name: L("Show meaning"), text: L("[[Hover with ⌥]]: only while Option is held. A double-click always opens the box; on a phone, double-tap.")),
       InfoTopicLine(name: L("Word box position"), text: L("[[Auto]]: under or above the whole sentence, so the sentence stays readable. The reading page's ⚙ Settings can change it in that browser.")),
       InfoTopicLine(name: L("Word level"), text: L("Sets only which words get a meaning, not the translation's level. If too few are found, slightly easier words may be added.")),
-      InfoTopicLine(name: L("Meanings in"), text: L("Also the language of the example's translation and of a term's equivalent. The example sentence and a term's explanation stay in the text's language.")),
+      InfoTopicLine(name: L("Meanings in"), text: L("Also the language of the example's translation and of a term's equivalent. The example sentence and a term's explanation stay in the text's language. A reading file made again keeps its earlier meanings language; for another language, choose it under [[Meanings in]].")),
       InfoTopicLine(name: L("Text type"), text: L("[[Technical]]: specialist terms also get a short explanation and their equivalent. [[General]]: words only. [[Auto (AI)]]: one extra AI request per file.")),
       InfoTopicLine(name: L("Abbreviations"), text: L("Only ones a reader may not know, not EU or USA; pointing at one shows its full form and translation, and a list at the end shows them all. No extra AI request.")),
-      InfoTopicLine(name: L("Words"), text: L("The most useful are marked first, up to the maximum. The main window shows the same numbers.")),
-      InfoTopicLine(name: L("Technical terms"), text: L("Only in a [[Technical]] text.")),
-      InfoTopicLine(name: L("Candidates per 1000 words"), text: L("Extra words the AI prepares in advance; they appear under [[All Words]] / [[All Terms]] at the end of the reading file. Raising the numbers later takes them from there without asking the AI again. More takes longer and can cost more."))])
+      InfoTopicLine(name: L("Words"), text: L("The most useful words are marked first, up to the maximum; the main window shows and changes the same numbers.")),
+      InfoTopicLine(name: L("Technical terms"), text: L("Technical terms get a meaning only in a [[Technical]] text.")),
+      InfoTopicLine(name: L("Candidates per 1000 words"), text: L("All words the AI prepares per 1000 words of text, the marked ones included; they make the [[All Words]] / [[All Terms]] lists at the end of the reading file. Raising Words or Technical terms later up to this number takes them from there without asking the AI; raising this number asks again. More takes longer and can cost more."))])
   }
   @State private var shown = false
   var body: some View {
@@ -514,6 +515,7 @@ struct CandidateFields: View {
       IntField(label: L("Word candidates per 1000 words"), value: Binding(get: { s.wordCands }, set: { s.wordCandidates = $0; s.save() }))
       Text(L("Technical terms")).foregroundStyle(Color.subtle).fixedSize()
       IntField(label: L("Term candidates per 1000 words"), value: Binding(get: { s.termCands }, set: { s.termCandidates = $0; s.save() }))
+        .disabled(s.textType == "general")
     }
   }
 }
@@ -547,7 +549,7 @@ struct IntField: View {
   @State private var text = ""
   @FocusState private var focused: Bool
   var body: some View {
-    TextField(label, text: $text)
+    TextField("", text: $text)                   // the name only once for VoiceOver: accessibilityLabel
       .textFieldStyle(.roundedBorder).monospacedDigit()
       .labelsHidden().frame(width: 48).multilineTextAlignment(.trailing).accessibilityLabel(label).focused($focused)
       .onAppear { text = String(value) }
@@ -666,12 +668,12 @@ struct AdvancedTab: View {
         LabeledContent(L("Size"), value: cacheSize)
         Button(L("Move Cache to Trash")) {
           try? FileManager.default.trashItem(at: cache, resultingItemURL: nil); measure()
-        }.help(L("Translated sentences are asked again next time"))
+        }.help(L("Deletes the saved translations; the next reading file asks the engine again for every sentence."))
       }
       Section(L("Log")) {
         Button(L("Open Log")) {
           NSWorkspace.shared.open(URL(fileURLWithPath: AppPaths.log(script: s.workerScript)))
-        }.help(L("Every job's steps and times"))
+        }.help(L("Opens the log of every job, with its steps and how long each one took."))
       }
       if let d = dev {                                 // developer mode (devScripts): which copy runs
         Section {
@@ -679,7 +681,7 @@ struct AdvancedTab: View {
           TextField("Python", text: $s.workerPython).onSubmit { s.save() }
           TextField(L("Script"), text: $s.workerScript).onSubmit { s.save() }
         } header: { Text(L("Developer")) } footer: {
-          Note(L("Which Python and which copy of the scripts the app runs."))
+          Note(L("Sets which Python and which copy of the scripts the app runs; for development only."))
         }
       }
     }
@@ -811,9 +813,9 @@ struct LanguagesTab: View {
               Button("\(langName(l.code)) – \(l.native)") { s.languages.append(l.code); s.save(); selected = l.code }
             }
           } label: { Image(systemName: "plus") }.accessibilityLabel(L("Add language"))
-            .menuIndicator(.hidden).fixedSize().help(L("Adds a language"))
+            .menuIndicator(.hidden).fixedSize().help(L("Adds a language to the list the main window offers."))
           Button { remove() } label: { Image(systemName: "minus") }.accessibilityLabel(L("Remove language"))
-            .disabled(selected == nil || s.languages.count < 2).help(L("Removes the selected language"))
+            .disabled(selected == nil || s.languages.count < 2).help(L("Removes the selected language from the list the main window offers."))
           Spacer()
         }.buttonStyle(.borderless)
       } header: { Text(L("Languages")) } footer: {

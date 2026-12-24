@@ -144,8 +144,10 @@ def parse(reply, ids):
     out = {}
     for x in d:
         if isinstance(x, dict) and str(x.get("id")) in ids and isinstance(x.get("w"), list):
-            out[str(x["id"])] = [w for w in x["w"] if isinstance(w, dict) and all(isinstance(w.get(k), str) and w[k].strip() for k in ("w", "m"))
-                                 and all(isinstance(w[k], str) for k in ("l", "k", "t", "x", "xt") if w.get(k) is not None)]   # a malformed entry is dropped
+            good = [w for w in x["w"] if isinstance(w, dict) and all(isinstance(w.get(k), str) and w[k].strip() for k in ("w", "m"))
+                    and all(isinstance(w[k], str) for k in ("l", "k", "t", "x", "xt") if w.get(k) is not None)]   # a malformed entry is dropped
+            if good or not x["w"]:                       # entries that were all malformed: not answered (the next engine)
+                out[str(x["id"])] = good
     if not out:
         raise ValueError("no answer for the ids asked")
     return out
@@ -277,6 +279,7 @@ def meanings(folder, src, tgt, engines, keys=None, emit=lambda e: None, claude_h
     lemmas = {(e.get("l") or e["w"]).strip().lower() for v in have.values() for e in v} | set(exclude)   # exclude: removed by the reader
     found, per_sent = [], {}                                     # per_sent: (key, sentence, kind) -> candidates, both requests
     words_all = sum(len(re.findall(r"\w+", t)) for _, t in blocks)
+    all_sents = {norm(s) for ss in _sentences([t for _, t in blocks], src) for s in ss}   # an example is none of them
 
     def ask_engine(part_blocks, aim_of, more=False):
         """Asks about these blocks in batches; adds the candidates that stand in their sentence to found"""
@@ -332,14 +335,14 @@ def meanings(folder, src, tgt, engines, keys=None, emit=lambda e: None, claude_h
                         if t and t.lower() != ws.lower():
                             e["t"] = t                                   # a term's equivalent in the meanings' language
                     x_ = MARK.sub("", w.get("x") or "").strip()
-                    if x_ and len(x_.split()) <= EXAMPLE_WORDS and norm(x_) not in {norm(t_) for t_ in sents[bi]}:   # short, not a sentence of the text
+                    if x_ and len(x_.split()) <= EXAMPLE_WORDS and norm(x_) not in all_sents:   # short, not a sentence of the text
                         for f_ in ("x", "xt"):                  # the example and its translation
                             if isinstance(w.get(f_), str) and MARK.sub("", w[f_]).strip():
                                 e[f_] = MARK.sub("", w[f_]).strip()
                         if E.structure() and e.get("xt"):
                             e["xt"] = E.prune_twins(e["xt"])
                     r = w.get("r")
-                    e["r"] = max(1, min(10, int(r))) if isinstance(r, (int, float)) or (isinstance(r, str) and r.isdigit()) else 5
+                    e["r"] = max(1, min(10, int(r))) if (isinstance(r, (int, float)) and math.isfinite(r)) or (isinstance(r, str) and r.isdigit()) else 5
                     if e["m"]:
                         per_sent[(k, si, kind)] = per_sent.get((k, si, kind), 0) + 1; lemmas.add((lm or ws).lower())
                         found.append((k, si, e))
@@ -350,8 +353,11 @@ def meanings(folder, src, tgt, engines, keys=None, emit=lambda e: None, claude_h
         if need:
             share = n / max(words_all, 1)
             return (math.ceil(need[0] * share * 1.5), math.ceil(need[1] * share * 1.5) if technical else 0)
-        return (max(1, math.ceil(cands["word"] * n / 1000)), max(1, math.ceil(cands["term"] * n / 1000)) if technical else 0)
+        nz = lambda c: max(1, math.ceil(c * n / 1000)) if c else 0      # a kind whose numbers are all 0 is not asked
+        return (nz(cands["word"]), nz(cands["term"]) if technical else 0)
 
+    if not (cands["word"] or (technical and cands["term"]) or abbr):   # nothing to ask: every number is 0
+        ask = []
     if ask and names:
         ask_engine(ask, aim_of)
         if keys is None:                                         # below the minimum: once more, without the lemmas found
@@ -369,8 +375,21 @@ def meanings(folder, src, tgt, engines, keys=None, emit=lambda e: None, claude_h
     return marked, more, report
 
 
-def still_valid(md, words):
-    """A rebuilt page's lists: the paragraphs whose words still all stand in them, and the keys that need new ones"""
+def hashes(md):
+    """{key: a short hash of the paragraph's text}: the page records them, a rebuild sees which paragraphs changed"""
+    import hashlib
+    return {k: hashlib.sha1(t.encode("utf-8")).hexdigest()[:10] for k, t in _blocks(md)}
+
+
+def still_valid(md, words, old_hashes=None):
+    """A rebuilt page's lists: the entries of the unchanged paragraphs, and the keys of the changed and new paragraphs (to be
+    asked). With the page's paragraph hashes a paragraph is unchanged when its text is the same; a page made before them: when
+    its words still all stand in it as whole words (then every paragraph without entries counts as new, once)"""
     have = dict(_blocks(md))
-    keep = {k: v for k, v in (words or {}).items() if k in have and all(w["w"] in have[k] for w in v)}
-    return keep, [k for k in have if k not in keep]
+    if old_hashes:
+        now = hashes(md)
+        same = {k for k in have if old_hashes.get(k) == now[k]}
+    else:
+        same = {k for k, v in (words or {}).items() if k in have and v and all(stands_in(w["w"], have[k]) for w in v)}
+    keep = {k: v for k, v in (words or {}).items() if k in same}
+    return keep, [k for k in have if k not in same]

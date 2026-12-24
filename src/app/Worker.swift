@@ -193,6 +193,16 @@ final class Worker: ObservableObject {
       case "words_failed":                        // one message however many parts failed; the engine's text is in the log
         let t = L("Some word meanings could not be added. Check the engine in Settings > Translation and make the file again.")
         if !warnings.contains(t) { warnings.append(t) }
+      case "check_failed":                        // the second engine's check could not run; the translation stands
+        warnings.append(L("The second engine could not check the translation; the translation is kept as it is. Check the engine in Settings > Translation and check again from the reading page."))
+      case "breaks_check_failed":
+        warnings.append(L("The engines could not check the paragraph breaks; the paragraphs are kept as they are in the source."))
+      case "breaks_not_applied":
+        warnings.append(L("Joined paragraphs were not applied: the reading file's kept translations have other paragraphs than the source."))
+      case "web_clean_failed":
+        warnings.append(L("The engine could not remove the parts that are not the article; the whole extracted text is used."))
+      case "level_needs_ai":
+        warnings.append(L("The language level needs an AI engine; the text was translated without the level."))
       case "words_type":
         warnings.append(L("The AI did not say whether the text is technical, so only words got meanings. Settings > Words > Text type can set it."))
       case "engine_slow":

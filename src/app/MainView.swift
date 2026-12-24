@@ -167,23 +167,24 @@ struct FormView: View {
             Label2(text: L("Word Meanings"))
             VStack(alignment: .leading, spacing: 4) {
               if !m.wordsPossible {                   // the worker asks for word meanings only with both (Model.arguments)
-                Note(L("Choose a translation language and turn on an AI engine to add word meanings."))
+                Note(m.targets.isEmpty ? L("Word meanings need a translation language: choose one under Translate into.")
+                                       : L("Word meanings need an AI engine (Claude, Codex or an API provider): switch one on under Translation."))
               }
               Group {
               FlowLayout(spacing: 10) {               // one setting with Settings > Words (as the engine chips); wraps, no label is cut
                 HStack(spacing: 4) { Text(L("Words")).foregroundStyle(Color.subtle).fixedSize(); RangeField(name: L("Words"), range: Binding(get: { m.store.wordRange }, set: { m.store.wordRange = $0; m.store.save() })) }.fixedSize()
-                HStack(spacing: 4) { Text(L("Technical terms")).foregroundStyle(Color.subtle).fixedSize(); RangeField(name: L("Technical terms"), range: Binding(get: { m.store.termRange }, set: { m.store.termRange = $0; m.store.save() })) }.fixedSize()
+                HStack(spacing: 4) { Text(L("Technical terms")).foregroundStyle(Color.subtle).fixedSize(); RangeField(name: L("Technical terms"), range: Binding(get: { m.store.termRange }, set: { m.store.termRange = $0; m.store.save() })) }.fixedSize().disabled(m.store.textType == "general")
                 Text(L("per 1000 words")).foregroundStyle(Color.subtle).fixedSize()
               }
               FlowLayout(spacing: 6) { Text(L("Candidates per 1000 words") + ":").foregroundStyle(Color.subtle).fixedSize(); CandidateFields(s: m.store).fixedSize() }
-                .help(L("Extra words prepared in advance for the All Words list; more takes longer."))
+                .help(L("All words prepared per 1000 words of text, the marked ones included; they make the All Words / All Terms lists. More takes longer."))
               }.disabled(!m.wordsPossible)
               if let p = m.page, let w = p.wordRange {   // a reading file given again: the numbers it was made with
                 Note(LF("This file: words %@, technical terms %@ per 1000 words. Other numbers take the next ones from its ranked lists.",
                         "\(w[0])–\(w[1])", p.termRange.map { "\($0[0])–\($0[1])" } ?? "–"))
               }
             }
-            .help(L("Per 1000 words of text, the most useful first; the same numbers as in Settings > Words."))
+            .help(L("How many words and technical terms get a meaning per 1000 words of text, the most useful first; these are the same numbers as in Settings > Words."))
           }
         }
         GridRow {
@@ -415,7 +416,7 @@ struct SourceBox: View {
             .help(L("Also reads text inside pictures on PDF pages that have text, e.g. lines printed as images. Turn off for magazines with many photos: faster, and no text from signs or logos. Scanned pages are always read."))
         }
         HStack {
-          Button(L("Choose File…")) { choose() }.help(L("Opens a file dialog"))
+          Button(L("Choose File…")) { choose() }.help(L("Opens a dialog to choose a source file."))
           if m.files.count > 1 {
             Button(L("Clear All")) { m.files = [] }.help(L("Removes all files from this list; the files themselves stay"))
           }
@@ -587,7 +588,7 @@ struct LevelRow: View {
         }
         .onAppear { st.check("claude", host: s.claudeHost); st.check("codex", host: s.codexHost) }   // which CLI engines are ready
       }
-      else if !level.isEmpty { Note(L("Uses AI: costs more requests to the engine.")) }
+      else if !level.isEmpty { Note(L("A language level uses the AI engine and sends it more requests.")) }
     }
   }
 }
@@ -607,7 +608,7 @@ struct EngineHelp: View {
   var m: Model? = nil
   var body: some View {
     InfoBox(title: L("Engine Order"), topics: (m.map { [InfoTopicLine(name: L("Where the text goes"), text: EngineNote.routing($0))] } ?? []) + [
-      InfoTopicLine(name: L("Numbers"), text: L("1 translates; a sentence it can't translate goes to 2, then 3.")),
+      InfoTopicLine(name: L("Numbers"), text: L("Engine 1 translates; a sentence it can't translate goes to engine 2, then 3.")),
       InfoTopicLine(name: L("On and off"), text: L("Click an engine to switch it on or off; one always stays on.")),
       InfoTopicLine(name: L("Order"), text: L("Drag an engine by ≡, or Control-click it: [[Translate First]], [[Move Left]], [[Move Right]]."))])
   }
@@ -880,6 +881,7 @@ struct InfoView: View {
   var expandAll = false                          // the screenshots (tests/render_main.swift) show every topic open
   @State private var open: Set<Int> = []
   @Environment(\.dismiss) private var dismiss
+  @AccessibilityFocusState private var titleFocus: Bool   // VoiceOver starts at the title (ui-template.md 10.8)
   static var topics: [InfoTopic] { [
     InfoTopic(title: L("Reading file"), summary: L("One HTML page: the text and its translations side by side, sentence by sentence."), details: [
       L("Choose a source, the languages under [[Translate into]] and the engines, then click [[Make Reading File]]."),
@@ -903,12 +905,12 @@ struct InfoView: View {
       L("The ⓘ next to the engines says where the text is sent."),
       L("Set API keys and models in [[Settings]] > [[Translation]]. A change to the engines in the window also changes them in Settings."),
       L("[[Join split sentences]] (in [[Settings]] > [[Translation]]) asks the first engine where a paragraph of a PDF or a picture ends in the middle of a sentence.")]),
-    InfoTopic(title: L("Audio"), summary: L("The page reads aloud; recorded audio is optional."), details: [
+    InfoTopic(title: L("Audio"), summary: L("Every reading page reads aloud; recorded audio in the file is optional."), details: [
       L("Every reading page reads aloud with the browser's voices."),
       L("[[Mac Voice (Offline)]] or [[Microsoft Voice (Online)]] records the audio into the file; it keeps playing with the screen locked. [[Record audio for:]] chooses the languages."),
       L("[[Mac Voice (Offline)]] uses only high-quality voices installed on this Mac. [[Microsoft Voice (Online)]] sends the text to Microsoft; if that fails, Mac voices are used."),
       L("Recording needs Node.js and Chrome or Edge ([[Settings]] > [[Components]]).")]),
-    InfoTopic(title: L("Shortcuts"), summary: L("Reading files from Finder or another app."), details: [
+    InfoTopic(title: L("Shortcuts"), summary: L("Make reading files from Finder or another app without opening this window."), details: [
       L("⌃ ⌥ ⌘ R opens this window with the selection as the source: the files selected in Finder, or the text or link selected in another app. In Safari, Edge or Chrome with nothing selected: the page in the front tab, as you see it (also behind a login). Then click [[Make Reading File]]."),
       L("⌃ ⌥ ⇧ R makes a reading file at once from each file selected in Finder."),
       L("⌃ ⌥ ⇧ T makes a reading file at once from the text selected in an app (a selected YouTube or web link: from the video or the page). In Safari, Edge or Chrome with nothing selected: from the page in the front tab. Edge and Chrome ask once for View > Developer > Allow JavaScript from Apple Events; macOS asks once for the Automation permission."),
@@ -934,6 +936,7 @@ struct InfoView: View {
     VStack(alignment: .leading, spacing: 0) {
       HStack {                                   // the ⓘ box's title and ✕ (ui-template.md 10.8)
         Text(L("How This App Works")).font(.system(size: 13, weight: .semibold)).accessibilityAddTraits(.isHeader)
+          .accessibilityFocused($titleFocus).onAppear { titleFocus = true }
         Spacer()
         Button { dismiss() } label: { Image(systemName: "xmark") }.buttonStyle(.borderless).foregroundStyle(Color.subtle)
           .accessibilityLabel(L("Close")).help(L("Close"))
@@ -958,12 +961,12 @@ struct InfoView: View {
       .padding(16)
     }
     }
-    .frame(width: 460).frame(maxHeight: expandAll ? .infinity : 560)
+    .frame(width: 400).frame(maxHeight: expandAll ? .infinity : 560)
   }
 }
 
 /// The ⓘ information box (ui-template.md 10.8): a title with ✕, then one topic per setting in the settings' order, the name in
-/// the UI-name box in bold, one or two short lines after it ([[Name]] boxes the option names), thin lines between topics
+/// bold and blue without a box, one or two short lines after it ([[Name]] marks the option names the same way), thin lines between topics
 /// from four topics on with 8 pt above and below (17 pt from topic to topic, also without lines), 13 pt text on 16 pt lines, 400 pt wide, at most 60 % of the screen high (the rest scrolls). Closes with ✕, Esc or a click
 /// outside (a popover); the focus goes back to the ⓘ button.
 struct InfoTopicLine { let name: String; let text: String }
@@ -971,10 +974,12 @@ struct InfoBox: View {
   let title: String
   let topics: [InfoTopicLine]
   @Environment(\.dismiss) private var dismiss
+  @AccessibilityFocusState private var titleFocus: Bool
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       HStack {
         Text(title).font(.system(size: 13, weight: .semibold)).accessibilityAddTraits(.isHeader)
+          .accessibilityFocused($titleFocus).onAppear { titleFocus = true }
         Spacer()
         Button { dismiss() } label: { Image(systemName: "xmark") }.buttonStyle(.borderless).foregroundStyle(Color.subtle)
           .accessibilityLabel(L("Close")).help(L("Close"))
@@ -995,8 +1000,8 @@ struct InfoBox: View {
   }
 }
 
-/// [[Name]] in a help text: the name of a button, option or menu in a small tinted box (light fill, the text colour); [[!Name]]
-/// in bold (an ⓘ box's topic)
+/// [[Name]] in an ⓘ box's text: the name of a setting, option, button or menu without a box, in bold and blue (ui-template.md
+/// 10.8: #083d99 light, #b4d0ff dark, at least 7:1); [[!Name]] the same (a topic's name)
 enum UIName {
   static func text(_ s: String) -> Text {
     var out = AttributedString(), rest = Substring(s)
@@ -1004,12 +1009,11 @@ enum UIName {
       out += AttributedString(String(rest[..<a.lowerBound]))
       // no-break spaces: a name is never split over two lines
       var raw = String(rest[a.upperBound..<b.lowerBound])
-      let bold = raw.hasPrefix("!"); if bold { raw.removeFirst() }
+      if raw.hasPrefix("!") { raw.removeFirst() }
       // the name as the screen shows it: an English option name inside a translated text is translated here
       let name = L(raw).replacingOccurrences(of: " ", with: "\u{00A0}")
-      var box = AttributedString("\u{202F}" + name + "\u{202F}")   // narrow no-break spaces: the padding stays with the name
-      box.backgroundColor = Color.uiName; box.foregroundColor = Color.primary
-      if bold { box.font = .system(size: 13, weight: .bold) }
+      var box = AttributedString(name)
+      box.foregroundColor = Color.infoName; box.font = .system(size: 13, weight: .bold)
       out += box; rest = rest[b.upperBound...]
     }
     out += AttributedString(String(rest))
@@ -1018,9 +1022,10 @@ enum UIName {
 }
 
 extension Color {
-  /// The box of a UI name in help text: the accent tint, light in both appearances
-  static let uiName = Color(nsColor: NSColor(name: nil) { a in
-    a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor.systemBlue.withAlphaComponent(0.32) : NSColor.systemBlue.withAlphaComponent(0.13) })
+  /// A name in an ⓘ box: blue, at least 7:1 on the box (9.8:1 on white, 10.6:1 on #1e1e1e)
+  static let infoName = Color(nsColor: NSColor(name: nil) { a in
+    a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(red: 0xb4/255, green: 0xd0/255, blue: 0xff/255, alpha: 1)
+                                                       : NSColor(red: 0x08/255, green: 0x3d/255, blue: 0x99/255, alpha: 1) })
 }
 
 extension View {

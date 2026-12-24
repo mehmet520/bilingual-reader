@@ -954,7 +954,7 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
         # the clipboard: nothing. source_at: a rebuilt page keeps its own placement.
         where = source_at or (translation or {}).get("source_info") or "end"
         note = "" if where == "none" or (footer or "").startswith(("Source: selected text", "Source: clipboard")) \
-            else (footer if footer is not None else "Source file: %s" % os.path.basename(source))
+            else (footer if footer is not None else _("Source file: %s") % os.path.basename(source))
         meta = {"title": title, "name": name, "source_lang": lang, "origin": "file", "footer": note}
         if where == "top" and note:
             meta["source_at"] = "top"
@@ -1044,8 +1044,8 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
             import word_meanings as WM
             with open(os.path.join(tmp, lang + ".md"), encoding="utf-8") as f:
                 smd = f.read()
-            keep, gone = WM.still_valid(smd, wprev.get("items"))     # marked words whose paragraph is unchanged
-            kmore = WM.still_valid(smd, wprev.get("more"))[0]        # the other ranked candidates
+            keep, gone = WM.still_valid(smd, wprev.get("items"), wprev.get("h"))   # marked words whose paragraph is unchanged
+            kmore = WM.still_valid(smd, wprev.get("more"), wprev.get("h"))[0]      # the other ranked candidates
             # the meanings' language: Meanings In (--word-lang), else the page's own, else the first translation language;
             # a page whose lists are in another language than the one asked gets them all new
             want = tl_.get("word_lang")
@@ -1079,7 +1079,7 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
                 if not tl_.get("word_meanings"):               # only the reader's changes to the lists: no engine
                     keys = []
                 elif wprev and "more" in wprev and not full:  # its ranked candidates: only edited paragraphs are asked again
-                    keys = {k for k in gone if k in (wprev.get("items") or {}) or k in (wprev.get("more") or {})}
+                    keys = set(gone)                            # changed and new paragraphs (the page's hashes)
                 else:                                        # a new page, or one made before the ranked candidates: all
                     keys = None
                 have = {k: keep.get(k, []) + kmore.get(k, []) for k in set(keep) | set(kmore)}
@@ -1103,7 +1103,7 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
                 translation["words_range"] = wrep.get("ranges")
                 translation["words_cands"] = wrep.get("asked_candidates")
             if keep or more:                                   # a page whose ranges are 0–0 still keeps its candidates
-                translation["words_info"] = {"lang": wl, "items": keep, "more": more} | ({"removed": sorted(removed)} if removed else {}) | {
+                translation["words_info"] = {"lang": wl, "items": keep, "more": more, "h": WM.hashes(smd)} | ({"removed": sorted(removed)} if removed else {}) | {
                                              "technical": translation.get("words_technical", wprev.get("technical", False))}
                 for k, v in (("level", translation.get("words_level") or wprev.get("level")),      # the word level and the range
                              ("range", translation.get("words_range") or wprev.get("range")),      # the lists were chosen with;
@@ -1503,10 +1503,12 @@ def from_web(url, target, translation=None, emit=lambda e: None, html_file=None)
                 v = W.fetch(url)
     except W.TooShort as e:
         if html_file:
-            raise RuntimeError(_("the page in the browser has only %d words of main text. Select the text you want in the browser and press the shortcut again.") % e.args[0])
-        raise RuntimeError(_("the web page gave only %d words: the site shows apps and readers without a subscription only a teaser, or builds its text with JavaScript. Open the page in Safari, Edge or Chrome, where your tab has your login and the whole text, and press the shortcut again with nothing selected.") % e.args[0])
+            raise RuntimeError(_("the page in the browser has only %d words of main text. Select the text you want in the browser and press ⌃ ⌥ ⇧ T.") % e.args[0])
+        raise RuntimeError(_("the web page gave only %d words: the site shows apps and readers without a subscription only a teaser, or builds its text with JavaScript. Open the page in Safari, Edge or Chrome, where your tab has your login and the whole text, and press ⌃ ⌥ ⇧ T there with nothing selected.") % e.args[0])
     except W.Refused as e:
-        raise RuntimeError(_("the website refuses apps and lets only browsers in (HTTP %d). Open the page in Safari, Edge or Chrome, where your tab is let in and has your login, and press the shortcut again with nothing selected.") % e.args[0])
+        if e.args[0] == 429:                               # a rate limit: the site answers again later
+            raise RuntimeError(_("the site is not answering for now because it got too many requests in a short time (HTTP 429). Try again in a few minutes, or open the page in the browser and press ⌃ ⌥ ⇧ T."))
+        raise RuntimeError(_("the website refuses apps and lets only browsers in (HTTP %d). Open the page in Safari, Edge or Chrome, where your tab is let in and has your login, and press ⌃ ⌥ ⇧ T there with nothing selected.") % e.args[0])
     except (OSError, ValueError) as e:
         raise RuntimeError(_("the web page could not be read: %s") % str(e)[-200:])
     web_clean(W, v, url, translation, emit)

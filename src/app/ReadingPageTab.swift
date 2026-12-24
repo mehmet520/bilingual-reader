@@ -120,7 +120,7 @@ struct FollowPreview: View {
   let c: PageColors
   @Environment(\.colorScheme) private var scheme
   var body: some View {
-    // the page's background and text colour (Classic, Night) under the highlight; the frame outside, as in the page
+    // the page's background and text colour (Ivory, Night) under the highlight; the frame outside, as in the page
     let bg = scheme == .dark ? "#000000" : "#fbfaf7", fg = scheme == .dark ? "#d9d4c7" : "#1e1f1c"
     HStack(spacing: 6) {
       Text(L("This sentence is being read."))
@@ -198,7 +198,7 @@ struct PaletteSection: View {
       } else {
         Text(p.title).fontWeight(on ? .semibold : .regular).lineLimit(1)
       }
-      if p.locked { Image(systemName: "lock.fill").foregroundStyle(Color.subtle).help(L("Locked: a change goes into a copy")).accessibilityLabel(L("Locked")) }
+      if p.locked { Image(systemName: "lock.fill").foregroundStyle(Color.subtle).help(L("This palette is locked: a change to it is saved as a copy.")).accessibilityLabel(L("Locked")) }
       Spacer()
       HStack(spacing: 2) {
         ForEach(Array((scheme == .dark ? p.colors.dark : p.colors.light).enumerated().filter { !p.colors.isOff($0.offset) }.prefix(6)), id: \.offset) { _, c in
@@ -209,6 +209,9 @@ struct PaletteSection: View {
     }
     .contentShape(Rectangle())
     .onTapGesture { if renaming != p.id { s.selectPalette(p.id) } }
+    .focusable(renaming != p.id)                   // Tab reaches each palette; Space or Return selects it
+    .onKeyPress(keys: [.space, .return]) { _ in if renaming != p.id { s.selectPalette(p.id) }; return .handled }
+    .accessibilityAddTraits(.isButton)
     .contextMenu {
       Button(L("Duplicate Palette")) { add(p.id) }
       Button(L("Rename…")) { s.selectPalette(p.id); startRename(p.id) }.disabled(p.locked)

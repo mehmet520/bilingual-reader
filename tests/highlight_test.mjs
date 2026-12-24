@@ -126,7 +126,7 @@ out.editor = { ok: a1[0] === '#123456' && a1[1] === '#ff0000ff' && a1[2] === '#2
 out.marks = { ok: m1[0] === true && m1[1] > 0 && m2[0] === false && m2[1] === 0, m1, m2 }
 // text on the 12 sentence colours in every theme (the sentence's own text colour against --c0..--c11)
 out.palette = await js(`(()=>{palSelect('original');const r={},keep=root.dataset.theme,e=document.querySelector('.v.on p[data-p] span.s[data-c]');
-  for(const th of ['classic','light','sepia','green','night','dark','calm','paper','focus','quiet']){if(th==='classic')delete root.dataset.theme;else root.dataset.theme=th;
+  for(const th of ['ivory','original','paper','sepia','parchment','green','fresh','blue','night','quiet','gray','slate','calm','focus','ocean','forest']){if(th==='ivory')delete root.dataset.theme;else root.dataset.theme=th;
    const fg=cssRgb(getComputedStyle(e).color),all=[...Array(12).keys()].map(i=>Math.round(ctr(fg,cssRgb(cv('--c'+i)))*100)/100);r[th]=Math.min(...all);if(th==='night')r.nightAll=all.concat([hex2(fg)]);}
   if(keep)root.dataset.theme=keep;else delete root.dataset.theme;return r;})()`)
 console.log(JSON.stringify(out))

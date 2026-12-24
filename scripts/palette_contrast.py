@@ -11,17 +11,23 @@ def lum(c):
     r, g, b = c; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
 def ratio(a, b): x, y = sorted([lum(a), lum(b)], reverse=True); return (x + 0.05) / (y + 0.05)
 
+# the shared theme set (web-uygulama-standartlari.md §7); Ivory is the page's :root, the dark themes share one block of dark values
+LIGHT = ["original", "ivory", "paper", "sepia", "parchment", "green", "fresh", "blue"]
+DARK = ["night", "quiet", "gray", "slate", "calm", "focus", "ocean", "forest"]
+DARK_RX = r':root:is\(\[data-theme="night"\][^{]*\{([^}]*)\}'
+
+
 def themes(css):
     """theme -> {bg, fg (text on colour), dark, hl, hlmark, spfa}"""
     # every plain :root block (the colours, and the type scale and sizes in their own block)
     root = dict(re.findall(r"--([\w-]+):([^;}]+)", ";".join(re.findall(r"^:root\{([^}]*)\}", css, re.M))))
     out = {}
-    for t in ["classic", "light", "sepia", "green", "dark", "calm", "paper", "focus", "quiet", "night"]:
+    for t in LIGHT + DARK:
         v = dict(root)
-        dark = t in ("dark", "calm", "paper", "focus", "quiet", "night")
+        dark = t in DARK
         if dark:
-            v.update(re.findall(r"--([\w-]+):([^;}]+)", re.search(r':root:is\(\[data-theme="dark"\][^{]*\{([^}]*)\}', css).group(1)))
-        if t != "classic":
+            v.update(re.findall(r"--([\w-]+):([^;}]+)", re.search(DARK_RX, css).group(1)))
+        if t != "ivory":
             v.update(re.findall(r"--([\w-]+):([^;}]+)", re.search(r':root\[data-theme="%s"\]\{([^}]*)\}' % t, css).group(1)))
         hl = v["hl"]; mark = hl if v["hlmark"].startswith("var(") else v["hlmark"]
         fg = "#d9d4c7" if t == "quiet" else v["fg"]          # quiet: coloured blocks get light text (reader_page.py CSS)

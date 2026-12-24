@@ -27,6 +27,7 @@ struct WordCardsSheet: View {
   @State private var engine = ""
   @State private var running = false
   @State private var result: [String: [String: Any]] = [:]     // language -> word_cards.py's answer
+  @State private var listError = ""                              // a new list file that could not be created
 
   var langs: [String] { Array(Set(request.words.map(\.lang))).sorted() }
 
@@ -54,6 +55,7 @@ struct WordCardsSheet: View {
           }
         }
       }.frame(maxHeight: 320)
+      if !listError.isEmpty { Warn(listError) }
       if s.checkers.isEmpty {
         Warn(L("Word cards need an AI engine (Claude, Codex or an API provider). Set one up in Settings > Translation."))
       } else {
@@ -106,7 +108,12 @@ struct WordCardsSheet: View {
     if new {
       let p = NSSavePanel(); p.allowedContentTypes = types
       p.nameFieldStringValue = (LanguageTable.info(lang)?.native ?? lang) + " word list.md"
-      if p.runModal() == .OK { url = p.url; if let u = url, !FileManager.default.fileExists(atPath: u.path) { try? "".write(to: u, atomically: true, encoding: .utf8) } }
+      if p.runModal() == .OK {
+        url = p.url; listError = ""
+        if let u = url, !FileManager.default.fileExists(atPath: u.path), (try? "".write(to: u, atomically: true, encoding: .utf8)) == nil {
+          url = nil; listError = L("The word list could not be created there. Choose a folder you can write to.")   // the path is not kept
+        }
+      }
     } else {
       let p = NSOpenPanel(); p.allowedContentTypes = types; p.allowsMultipleSelection = false
       if p.runModal() == .OK { url = p.url }

@@ -53,7 +53,7 @@ out.gearAudio = await js(`document.body.classList.contains('tools-open')&&!byId(
 if (SHOTS) await shot(`b-menu-audio-${W}-${TH}`)
 await key('Escape'); out.escCloses = await js(`!document.body.classList.contains('tools-open')`)
 // 249 Browser Language first; 248 each tab says its scope
-out.uiLang = await js(`byId('uilang').options[0].value===''&&document.querySelectorAll('#tools .tpan>.scope').length===4`)
+out.uiLang = await js(`byId('uilang').options[0].value===''&&!document.querySelector('#tools .scope')&&document.querySelectorAll('#tools .only').length>=2&&!!byId('setinfo')`)
 // 251 search: find bar, "1 / n", Enter next, a badge in the contents, Esc removes the marks
 await js(`findOpen();byId('q').value='wir';search('wir');1`)
 out.find = await js(`(()=>{const h=byId('hits').textContent,n=HITS.length,a=document.querySelectorAll('mark.cur').length;goHit(HI+1);return n>=2&&/^\\d+ \\/ \\d+$/.test(h)&&a===1&&byId('hits').textContent.startsWith((HI+1)+' /')&&!!document.querySelector('nav .hitn')&&document.querySelectorAll('article.hidden').length===0})()`)

@@ -44,7 +44,7 @@ def colours(css):
     out = {"light": {}, "dark": {}}
     for block in re.findall(r"^:root\{([^}]*)\}", css, re.M):
         out["light"].update({k: v for k, v in re.findall(r"--g-([a-z]{2}):(#[0-9a-f]{6})", block)})
-    for block in re.findall(r':root:is\(\[data-theme="dark"\][^{]*\{([^}]*)\}', css):
+    for block in re.findall(PC.DARK_RX, css):
         out["dark"].update({k: v for k, v in re.findall(r"--g-([a-z]{2}):(#[0-9a-f]{6})", block)})
     return out
 
@@ -55,7 +55,7 @@ def backgrounds(css, pals):
     for t, v in th.items():
         out["dark" if v["dark"] else "light"][t + " background"] = v["bg"]
     rv = lambda rx: dict(re.findall(r"--([\w-]+):([^;}]+)", ";".join(re.findall(rx, css, re.M))))
-    lt, dk = rv(r"^:root\{([^}]*)\}"), rv(r':root:is\(\[data-theme="dark"\][^{]*\{([^}]*)\}')
+    lt, dk = rv(r"^:root\{([^}]*)\}"), rv(PC.DARK_RX)
     orig = {"name": "Original", "light": [lt["c%d" % i] for i in range(12)], "dark": [dk["c%d" % i] for i in range(12)]}
     for p in [orig] + list(pals):
         for m in ("light", "dark"):
@@ -84,11 +84,11 @@ def page(cols, bgs, res):
             rows.append('<tr><td>%s <code>%s</code></td>%s</tr>' % (html.escape(name), bg, "".join(
                 '<td style="background:%s;color:%s" lang="%s">%s<br><small>%.1f:1</small></td>'
                 % (bg, cols[m][l], l, SAMPLE[l], PC.ratio(PC.rgb(cols[m][l]), PC.rgb(bg))) for l in LANGS)))
-        rows.append("</table><p>Closest pair (ΔE): " + " · ".join("%s %s %.1f" % (k, p, d) for k, (d, p) in res[m]["distance"].items()) + "</p>")
+        rows.append("</table>")
     return ("<!doctype html><meta charset=utf-8><title>Language colours</title><style>body{font:14px -apple-system,sans-serif;margin:24px}"
             "table{border-collapse:collapse}td,th{padding:6px 10px;border:1px solid #8884;font-size:13px}th{background:#eee}</style>"
-            "<h1>Reading page language colours</h1><p>Text target 7:1 (at least 4.5:1) on every theme background and palette colour. "
-            "ΔE: distance between the two closest colours for normal vision and three colour-blind simulations.</p>" + "".join(rows))
+            "<h1>Reading page language colours</h1><p>Each language's colour reaches 7:1 on every theme background and on every palette's "
+            "sentence colours (the lowest value is under the language's name).</p>" + "".join(rows))
 
 
 if __name__ == "__main__":

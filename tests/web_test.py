@@ -217,7 +217,7 @@ try:
     # a site that lets only browsers in (403, 429): its own message
     class Refuse(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
-            self.send_response(403); self.end_headers()
+            self.send_response(429 if self.path == "/busy" else 403); self.end_headers()
         log_message = lambda *a: None
     rs = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Refuse)
     threading.Thread(target=rs.serve_forever, daemon=True).start()
@@ -227,7 +227,10 @@ try:
         ok(e.args[0] == 403, "")
     r = subprocess.run([sys.executable, os.path.join(K, "make_reader.py"), "http://127.0.0.1:%d/x" % rs.server_address[1], "--hedef", os.path.join(T, "r"),
                         "--langs", "", "--engine", "mock", "--fallback", "none", "--events"], env=dict(os.environ, OKUMA_SESSIZ="1"), capture_output=True, text=True, timeout=120)
-    ok("refuses apps and lets only browsers in (HTTP 403)" in r.stdout and "has your login" in r.stdout, "403: open it in the browser: %r" % r.stdout[-300:])
+    ok("refuses apps and lets only browsers in (HTTP 403)" in r.stdout and "has your login" in r.stdout and "⌃ ⌥ ⇧ T" in r.stdout, "403: open it in the browser: %r" % r.stdout[-300:])
+    r = subprocess.run([sys.executable, os.path.join(K, "make_reader.py"), "http://127.0.0.1:%d/busy" % rs.server_address[1], "--hedef", os.path.join(T, "r2"),
+                        "--langs", "", "--engine", "mock", "--fallback", "none", "--events"], env=dict(os.environ, OKUMA_SESSIZ="1"), capture_output=True, text=True, timeout=120)
+    ok("too many requests in a short time (HTTP 429)" in r.stdout, "429: its own message: %r" % r.stdout[-300:])
     rs.shutdown()
     # MSN: the article from the JSON its page loads (a fake answer: no network in tests)
     real_get = W._get

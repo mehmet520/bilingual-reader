@@ -138,7 +138,9 @@ struct RetranslateSheet: View {
         engineRows
         Text(note).font(.caption).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
       } else {
-        Warn(L("The flagged paragraphs were not found in this file."))
+        Warn(request.mode == .edit ? L("The changed sentences were not found in this file; it may have been rebuilt. Make the changes again on the page.")
+             : request.mode == .check ? L("The paragraphs to check were not found in this file. Flag them again on the page (⋯ More > Translation Issues) or check the whole file.")
+             : L("The flagged paragraphs were not found in this file. Flag them again on the page (⋯ More > Translation Issues)."))
       }
       HStack {
         Spacer()

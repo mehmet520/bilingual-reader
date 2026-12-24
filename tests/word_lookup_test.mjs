@@ -77,6 +77,7 @@ for (let k = 0; k < 2; k++) {
 await sleep(300)
 out.tap = await js(`[byId('wpop').hidden,byId('wpopW').textContent]`)
 out.added = await js(`(()=>{byId('wadd').click();return [CARDS.length,CARDS[0]?.w,CARDS[0]?.lang,byId('cardn').textContent]})()`)
+out.addedNote = await js(`byId('notet').textContent.startsWith('Added to Word Cards: Geduld')`)
 await js(`toggleNav();sideView('cards');1`); await sleep(300); await shot('word-cards-list')
 out.link = await js(`(()=>{let u='';const d=Object.getOwnPropertyDescriptor(Location.prototype,'href');return CARDS.length})()`)
 out.copy = await js(`(()=>{let t='';navigator.clipboard.writeText=x=>{t=x;return Promise.resolve()};byId('cardcopy').click();return t})()`)
@@ -112,6 +113,18 @@ out.keysBtn = await js(`(()=>{sideView('toc');const k=b=>b.dispatchEvent(new Key
   const x=byId('toolsx');x.focus();k(x);const b=SV;sideView('toc');if(!document.body.classList.contains('nonav'))toggleNav();document.activeElement?.blur();return [a,b]})()`); await sleep(400)
 // the box's sentence: a paragraph without sentence spans is split; only the sentence with the word, no translation when the counts differ
 out.sentOf = await js(`(()=>{const d=document.createElement('p');d.textContent='Erster Satz hier. Zweiter Satz mit schwierige Sache! Dritter Satz.';return sentOf(d,'schwierige')})()`)
+// a word in no sentence of its paragraph gives no sentence (not the paragraph)
+out.sentNone = await js(`(()=>{const d=document.createElement('p');d.textContent='Erster Satz hier. Zweiter Satz.';return sentOf(d,'Garten')})()`)
+// the sentence's translation comes from the column shown opposite the word: a third column "en" on screen gives the English sentence
+out.pairVis = await js(`(()=>{const a=document.querySelector('main article'),tr=a.querySelector(':scope>.v[data-v="tr"]'),en=tr.cloneNode(true);en.dataset.v='en';en.setAttribute('lang','en');en.classList.remove('side');
+  en.querySelectorAll('[data-p]').forEach(p=>{p.textContent='EN eins. EN zwei.';p.removeAttribute('lang');});a.appendChild(en);const s0=root.dataset.side;
+  const el=a.querySelector(':scope>.v[data-v="de"] p[data-p="0"]'),r=[];root.dataset.side='';let x=pairOf(el);r.push([x.l,x.t.length>0]);
+  root.dataset.side='en';const s=document.createElement('span');x=sentOf(el,'Geduld');r.push([x[2],x[1]]);root.dataset.side='tr';x=pairOf(el);r.push([x.l,x.t.length>0]);
+  en.remove();root.dataset.side=s0;return r})()`)
+// a marked word: the first whole-word match in a text part, also after a part-word match ("Krankenhaus … Haus"); Enter opens it with its entry
+out.wmMulti = await js(`(()=>{const p=document.createElement('p');p.textContent='Hausboot Haus';const k='zz-0:0';document.querySelector('main').append(p);
+  const save=srcEl;window.srcEl=x=>x===k?p:save(x);WORDS.items[k]=[{w:'Haus',m:'x'}];markWords();const m=p.querySelector('.wm'),r=[m&&m.textContent,p.querySelectorAll('.wm').length,m&&wmWord(m).w];
+  delete WORDS.items[k];window.srcEl=save;p.remove();return r})()`)
 // Word box position (ui-template.md 10.8): Auto opens the box under the whole sentence, 8 px away; Above the Word over the word's
 // line; the reader's choice in ⚙ Settings > General; the box shows the engine's example sentence and its translation
 out.pos = await js(`(()=>{closeWord();const w=document.querySelector('main .v[data-v="de"] p[data-p="0"] .wm'),u=w.closest('.s[data-s]')||w.closest('[data-p]'),b=w.getBoundingClientRect();
@@ -137,6 +150,18 @@ out.wallUndo = await js(`(()=>{byId('wall-word-u').click();return [[...byId('wal
 out.wallDrag = await js(`(()=>{const l=byId('wall-word-l'),a=l.children[0],b=l.children[1],dt=new DataTransfer(),r=a.getBoundingClientRect();
   b.dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:dt}));a.dispatchEvent(new DragEvent('dragover',{bubbles:true,cancelable:true,dataTransfer:dt,clientX:r.left+5,clientY:r.top+2}));
   b.dispatchEvent(new DragEvent('dragend',{bubbles:true,dataTransfer:dt}));return [...l.children].map(x=>x.dataset.id)})()`)
+// Undo is a stack per list: its label names the change it undoes; ⌘Z / Ctrl+Z in the list undoes too; the colour follows the mark (x.on)
+out.undo = await js(`(()=>{const L=()=>byId('wall-word-l'),u=byId('wall-word-u'),ids=()=>[...L().children].map(x=>x.dataset.id).join(),start=ids(),r=[];const del=id=>L().querySelector('[data-id="'+id+'"] .wdel').click();
+  del('a0-0:0|schwierige');r.push(u.textContent);del('a0-0:1|gemeinsam');r.push(u.textContent,L().children.length);u.focus();
+  u.dispatchEvent(new KeyboardEvent('keydown',{key:'z',metaKey:true,ctrlKey:true,bubbles:true,cancelable:true}));r.push(u.textContent);u.click();r.push(ids()===start,L().querySelectorAll('.won').length);
+  const f=L().children[0];f.focus();f.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',altKey:true,bubbles:true}));r.push(u.textContent.startsWith('Undo Move of “'));u.click();r.push(ids()===start);return r})()`)
+// Clear This File's Browser Data… (the RESET list): the list, its count and Undo follow at once
+out.reset = await js(`(()=>{const L=byId('wall-word-l');L.querySelector('.wdel').click();const n=L.children.length;store.set(FK('wordEdits'),'');RESET.forEach(f=>{try{f()}catch(e){}});
+  return [n,byId('wall-word-n').textContent,L.children.length,byId('wall-word-u').hidden]})()`)
+// a new display language draws the open list again (the screen reader's "marked in the text")
+out.relang = await js(`(()=>{setUIL('de');const t=byId('wall-word-l').querySelector('.wck .sr')?.textContent;setUIL('en');return t})()`)
+// a closed notice is inert (not in the tab order)
+out.noteInert = await js(`(()=>{noteHide();return byId('note').inert===true})()`)
 await js(`WED.order={};WED.removed=[];wedSave();1`)
 await js(`openTools('gen');1`); await sleep(300); await shot('settings-general'); await js(`setTools(false);1`)
 
@@ -150,7 +175,7 @@ out.wcols = await js(`(()=>{const d=document.querySelector('details.wlist'),u=d.
   return [one,wide,narrow,parts(d.querySelector('li'))===parts(wl.children[0])]})()`)
 // the word box: word — meaning, then the translation of the text's sentence, then the example and its translation in an inner box,
 // each line in its language's colour
-out.popOrder = await js(`[[...byId('wpop').children].map(c=>c.id||c.className).join(),getComputedStyle(byId('wpopX')).borderTopStyle]`)
+out.popOrder = await js(`[[byId('wpop').firstElementChild.id,...[...byId('wpop').querySelector('.wpin').children].map(c=>c.id||c.className)].join(),getComputedStyle(byId('wpopX')).borderTopStyle,getComputedStyle(byId('wpop')).overflow]`)
 // inline HTML in a text stays text, only attribute-less <sub>/<sup> pairs are shown as such
 out.inlineHtml = spawnSync(PY, ['-c', 'import sys; sys.path.insert(0, sys.argv[1]); import reader_page as r; print(r.inline("HfO<sub>2</sub> <b>x</b> <sub class=a>3</sub>"))',
   process.env.OKUMA_READER || join(K, 'vendor/bilingual-reader/scripts')], { encoding: 'utf8' }).stdout.trim()
@@ -167,12 +192,22 @@ await js(`if(!document.body.classList.contains('nonav'))toggleNav();document.que
 out.wplus = await js(`(()=>{document.querySelectorAll('.wlist .wplus')[0].click();const c=CARDS.find(x=>x.w==='schwierige');return c?[c.m,c.s]:null})()`)
 out.wlang = await js(`(()=>{setUIL('de');const r=[document.querySelector('.wlist summary').textContent,document.querySelector('.wlist .wl1').textContent,document.querySelector('nav li.wl a').textContent];setUIL('en');return r})()`)
 out.wprint = await js(`(()=>{const d=document.querySelector('details.wlist');d.open=false;dispatchEvent(new Event('beforeprint'));const a=d.open;dispatchEvent(new Event('afterprint'));return [a,d.open]})()`)
+// a window up to 600 px wide (mouse, no touch): the word box is a bottom sheet, 8 px from the sides, without the notch
+await cdp('Emulation.setDeviceMetricsOverride', { width: 600, height: 800, deviceScaleFactor: 1, mobile: false }); await sleep(400)
+out.sheet = await js(`(()=>{closeWord();scrollTo(0,0);const w=document.querySelector('main .v[data-v="de"] .wm');if(!w)return null;w.scrollIntoView({block:'center'});const b=w.getBoundingClientRect();openLookup(b.left+2,b.top+b.height/2,w);
+  const P=byId('wpop').getBoundingClientRect(),r=[Math.abs(innerHeight-84-P.bottom)<2,Math.round(P.left),!!byId('wpop').dataset.side];closeWord();return r})()`)
 await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 800, deviceScaleFactor: 1, mobile: true }); await sleep(500)
 await js(`document.querySelector('details.wlist').open=true;document.querySelector('details.wlist').scrollIntoView({block:'center'});1`); await sleep(300); await shot('words-and-terms-phone')
 out.wphone = await js(`(()=>{const l=document.querySelector('.wlist li'),t=l.querySelector('.wlt').getBoundingClientRect(),b=l.querySelector('.wlb').getBoundingClientRect();return b.top>=t.bottom-1})()`)
 await cdp('Emulation.clearDeviceMetricsOverride')
 const checks = {
-  sentOf: JSON.stringify(out.sentOf) === JSON.stringify(['Zweiter Satz mit schwierige Sache!', '']),
+  sentOf: JSON.stringify(out.sentOf) === JSON.stringify(['Zweiter Satz mit schwierige Sache!', '', '']) && JSON.stringify(out.sentNone) === '["","",""]',
+  pairVis: JSON.stringify(out.pairVis) === JSON.stringify([['tr', true], ['en', 'EN zwei.'], ['tr', true]]),
+  wmMulti: JSON.stringify(out.wmMulti) === JSON.stringify(['Haus', 1, 'Haus']),
+  undo: JSON.stringify(out.undo) === JSON.stringify(['Undo Removal of “schwierige”', 'Undo Removal of “gemeinsam”', 0, 'Undo Removal of “schwierige”', true, 2, true, true]),
+  reset: JSON.stringify(out.reset) === JSON.stringify([1, '(2)', 2, true]),
+  relang: out.relang === 'im Text markiert', addedNote: out.addedNote === true, noteInert: out.noteInert === true,
+  sheet: JSON.stringify(out.sheet) === JSON.stringify([true, 8, false]),
   keysBtn: JSON.stringify(out.keysBtn) === '["keys","toc"]',
   pos: Array.isArray(out.pos) && out.pos[0] >= 7 && out.pos[0] <= 9 && out.pos[1].startsWith('Beispiel mit schwierige hier.') && out.pos[2] >= 6 && out.pos[2] <= 10 && out.pos[3] === 'above' && out.pos[4] === true && out.pos[5] === 'above' && out.pos[6] === 'block',
   swap: JSON.stringify(out.swap) === JSON.stringify(['gemeinsam', [false, 'schwierige']]),
@@ -185,7 +220,7 @@ const checks = {
   hover: JSON.stringify(out.hover) === JSON.stringify([true, [false, 'schwierige', true], false, true, [false, true]]),
   alt: JSON.stringify(out.alt) === '[true,false]',
   wcols: JSON.stringify(out.wcols) === JSON.stringify([true, 1, 1, true]),
-  popOrder: JSON.stringify(out.popOrder) === JSON.stringify(['wclose,wph,wpopS,wpopT,wpopX,lv', 'solid']),
+  popOrder: JSON.stringify(out.popOrder) === JSON.stringify(['wclose,wph,wpopS,wpopT,wpopX,lv', 'solid', 'visible']),
   inlineHtml: out.inlineHtml === 'HfO<sub>2</sub> &lt;b&gt;x&lt;/b&gt; &lt;sub class=a&gt;3&lt;/sub&gt;',
   abbr: out.abbr === '[true, true, true, true]',
   wlist: JSON.stringify(out.wlist) === JSON.stringify([true, ['schwierige — schwierige', 'gemeinsam — gemeinsam'], ['Beispiel mit schwierige hier.|de', 'Beispiel mit gemeinsam hier.|de'], true, 'a0-0']),

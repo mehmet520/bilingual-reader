@@ -268,6 +268,18 @@ try:
     run(html_in(os.path.join(T, "ab")), "--hedef", os.path.join(T, "ab3"), "--word-meanings", "--no-abbreviations", *MOCK)
     ok([x["w"] for x in flat(words(html_in(os.path.join(T, "ab2")))) if x.get("k") == "abbr"] == ["IEDM", "CERN"]
        and not [x for x in flat(words(html_in(os.path.join(T, "ab3")))) if x.get("k") == "abbr"], "a rebuild keeps the abbreviations; switched off they go")
+    # a changed paragraph whose old words still stand in it, and a paragraph added with Edit Text, are asked again (paragraph hashes)
+    ef2 = os.path.join(T, "e2.json")
+    json.dump([{"k": "a0-0:1", "old": ["Wir spielen gemeinsam im Garten hinter dem Krankenhaus."],
+                "new": [{"t": "Wir spielen gemeinsam im Garten hinter dem Krankenhaus und lesen Zeitungsberichte.", "from": [0], "changed": True}]}], open(ef2, "w"))
+    r = run(p, "--hedef", os.path.join(T, "e2"), "--edits", ef2, "--word-meanings", "--events", *MOCK)
+    w2_ = words(html_in(os.path.join(T, "e2"))) or {}
+    ok(w2_.get("h") and report(r).get("sentences", 0) >= 1 and any(x["w"] == "Zeitungsberichte" for x in w2_.get("items", {}).get("a0-0:1", [])),
+       "a changed paragraph that still holds its old words is asked again: %r" % w2_.get("items", {}).get("a0-0:1"))
+    # all numbers 0 and no abbreviations: the engine is not asked; malformed or infinite answers; an example from another paragraph
+    r = run(src, "--hedef", os.path.join(T, "zero"), "--word-meanings", "--word-range", "0-0", "--term-range", "0-0", "--events", *MOCK)
+    ok(report(r).get("sentences") == 0, "numbers all 0: no request: %r" % report(r).get("sentences"))
+    ok(wm.parse('{"s":[{"id":"1","w":[{"w":"a","m":7}]},{"id":"2","w":[]}]}', {"1", "2"}) == {"2": []}, "an id whose entries were all malformed is not answered")
     ok("university graduate from another field" in tpr and "(Funktion, System" in tpr, "basic terms every educated reader knows are not listed")
     os.environ["OKUMA_STRUCTURE"] = "1"
     ok(TE.prune_twins("daha hızlı çalışması (çalışması) bekleniyor ve uygun olması (uygun olması); ölçüm değerlerini (verilerini) sunmuşlar, "

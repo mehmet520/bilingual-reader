@@ -521,7 +521,7 @@ for m in ('light','dark'):
     out.append(len(r)==12 and len({v.get('rgb') for v in r})<=2 and all(v.get('contrast',0)>=7 for v in r))
     out.append(all(f['ok'] for f in x['frames']) and not x['textMoved'] and len(o)==12 and all(v.get('contrast',0)>=7 for v in o))
 print('ok' if all(out) and d['editor']['ok'] and d['marks']['ok'] and d['anim']['ok'] and min(v for k,v in d['palette'].items() if k!='nightAll')>=7 else 'bad')" "$hj" 2>&1)
-  [ "$hv" = ok ] && pass "read-aloud highlight: one opaque colour on all 12 sentence colours, light and dark, text >= 7:1 (also on a light fill in dark and a dark fill in light); the frame (1, 2, 4 px; dashed, dotted, solid, none) lies in the sentence's own line box, the text does not move; the page's own colour settings work and are kept (both palettes, Save as Default, Restore Original); text >= 7:1 on the 12 colours in all 10 themes; marks switch and the matching sentence frame" \
+  [ "$hv" = ok ] && pass "read-aloud highlight: one opaque colour on all 12 sentence colours, light and dark, text >= 7:1 (also on a light fill in dark and a dark fill in light); the frame (1, 2, 4 px; dashed, dotted, solid, none) lies in the sentence's own line box, the text does not move; the page's own colour settings work and are kept (both palettes, Save as Default, Restore Original); text >= 7:1 on the 12 colours in all 16 themes; marks switch and the matching sentence frame" \
     || fail "read-aloud highlight: $(echo "$hj" | head -c 600)"
 else info "read-aloud highlight check skipped: no Microsoft Edge"; fi
 printf 'Bugün hava çok güzel ve biz dışarıda kalıyoruz.\n\nاللهم إني أسألك العفو والعافية في الدنيا والآخرة\n' > "$T10/ses2.txt"

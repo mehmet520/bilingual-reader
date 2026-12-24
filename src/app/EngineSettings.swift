@@ -252,16 +252,21 @@ struct APITestRows: View {
 
 /// The result of the API Test button in words
 func apiTestText(_ r: (state: String, detail: String), _ s: Store) -> String {
+  // what happened and what to do; the provider's own words on a second line
+  let more = r.detail.isEmpty ? "" : "\n" + r.detail
   switch r.state {
   case "ok": return s.apiModel == "auto" ? L("✓ Answered, fastest first:") : LF("✓ Works: %@ answered", s.preset.name)
-  case "wrong_key": return L("⚠ The key was refused. Save the right key.")
-  case "no_key": return L("⚠ No key saved.")
-  case "no_model", "limit", "timeout", "http": return "⚠ " + r.detail   // the provider's own words
-  case "no_url": return L("⚠ No base URL.")
-  case "not_running": return LF("⚠ No server at %@. Is it running?", s.apiURL)
-  case "network": return L("⚠ Not reachable (network).")
+  case "wrong_key": return L("⚠ The provider refused the key. Paste the right key and click Save.")
+  case "no_key": return L("⚠ No key is saved for this provider. Paste its key and click Save.")
+  case "no_model": return L("⚠ The provider does not offer this model. Choose another model in the list.") + more
+  case "limit": return L("⚠ The provider's rate limit is reached. Wait a minute and test again, or use another engine.") + more
+  case "timeout": return L("⚠ The provider did not answer within 30 seconds. Test again later or choose a faster model.") + more
+  case "http": return L("⚠ The provider answered with an error. Check the base URL and the model.") + more
+  case "no_url": return L("⚠ No base URL is set. Enter the provider's address under Server Address.")
+  case "not_running": return LF("⚠ No server answers at %@. Start the program and load a model, then test again.", s.apiURL)
+  case "network": return L("⚠ The provider cannot be reached. Check the internet connection and test again.")
   case "checking", "": return ""
-  default: return "⚠ " + r.detail
+  default: return L("⚠ The test failed.") + more
   }
 }
 
