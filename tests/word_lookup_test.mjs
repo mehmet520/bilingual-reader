@@ -181,9 +181,9 @@ out.inlineHtml = spawnSync(PY, ['-c', 'import sys; sys.path.insert(0, sys.argv[1
   process.env.OKUMA_READER || join(K, 'vendor/bilingual-reader/scripts')], { encoding: 'utf8' }).stdout.trim()
 // abbreviations (k "abbr"): their own "Abbreviations" list with the same row, never counted in Words and Terms
 out.abbr = spawnSync(PY, ['-c', `import sys, json; sys.path.insert(0, sys.argv[1]); import reader_page as r
-w = {"lang": "tr", "items": {"a0-0:0": [{"w": "IEDM", "k": "abbr", "m": "Langform", "t": "uzun biçim"}, {"w": "Geduld", "m": "sabır"}]}}
+w = {"lang": "tr", "items": {"a0-0:0": [{"w": "IEDM", "k": "abbr", "al": "en", "e": "International Electron Devices Meeting", "m": "Langform", "t": "uzun biçim"}, {"w": "Geduld", "m": "sabır"}]}}
 a, b = r.word_list(w, "a0-", "s0-abbr", kinds=("abbr",)), r.word_list(w, "a0-", "s0-words")
-print(json.dumps(["Abbreviations <span class=\\"wln\\">(1)" in a, "IEDM</b> — <span lang=\\"\\">Langform</span>; <span lang=\\"tr\\">uzun biçim" in a, "IEDM" not in b, "(1)</span>" in b]))`,
+print(json.dumps(["Abbreviations <span class=\\"wln\\">(1)" in a, "IEDM</b> — <span lang=\\"en\\">International Electron Devices Meeting</span> <span class=\\"wal\\">(en)</span>; <span lang=\\"\\">Langform</span>; <span lang=\\"tr\\">uzun biçim" in a, "IEDM" not in b, "(1)</span>" in b]))`,
   process.env.OKUMA_READER || join(K, 'vendor/bilingual-reader/scripts')], { encoding: 'utf8' }).stdout.trim()
 out.wlist = await js(`(()=>{const d=document.querySelector('details.wlist');return [d.open,[...d.querySelectorAll('li .wl1')].map(x=>x.textContent),[...d.querySelectorAll('li .wex i')].map(x=>x.textContent+'|'+x.lang),!!document.querySelector('nav li.wl a[href="#'+d.id+'"]'),d.closest('article')?.id]})()`)
 out.wlex = await js(`document.querySelector('.wlist .wex')?.textContent`)
@@ -200,7 +200,22 @@ await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 800, devic
 await js(`document.querySelector('details.wlist').open=true;document.querySelector('details.wlist').scrollIntoView({block:'center'});1`); await sleep(300); await shot('words-and-terms-phone')
 out.wphone = await js(`(()=>{const l=document.querySelector('.wlist li'),t=l.querySelector('.wlt').getBoundingClientRect(),b=l.querySelector('.wlb').getBoundingClientRect();return b.top>=t.bottom-1})()`)
 await cdp('Emulation.clearDeviceMetricsOverride')
+// inside the sentence being read every marking (word with a meaning, gloss and its language colours, link) has the highlight's text
+// colour, >= 7:1 on the fill, in a light theme, a dark one and Quiet (which colours a coloured sentence's text), with the theme's
+// highlight, a dark fill and a light fill
+out.hlMarked = await js(`(()=>{const e=[...document.querySelectorAll('main .v.on .s')].find(s=>s.querySelector('.wm'));if(!e)return 'no marked sentence';
+  const g=document.createElement('span');g.className='gl';g.innerHTML=' (<span lang="tr">bellek</span> <a href="#x">x</a>)';e.appendChild(g);const P=s=>{const v=s.match(/[\\d.]+/g).map(Number);return s.startsWith('color(')?v.slice(0,3).map(x=>x*255):v.slice(0,3)};
+  const set=o=>{let t=PALS.find(p=>p.id==='t');if(!t){t={id:'t',name:'Test'};PALS.push(t);}Object.assign(t,pvals(CF),o);palWrite();palSelect('t');};const bad=[];
+  for(const th of ['ivory','night','quiet'])for(const o of [{fill:'auto'},{fill:'#1b2433'},{fill:'#fff3b0'}]){root.dataset.theme=th;set(o);spText();ttsHi({el:e});
+   const sp=P(getComputedStyle(e).color),f=fillHex(eff()),bg=cssRgb(cv('--bg')),fr=hexRgb(f),al=f.length>7?parseInt(f.slice(7,9),16)/255:1,m=bg.map((v,i)=>Math.round(fr[i]*al+v*(1-al)));
+   e.querySelectorAll('*').forEach(x=>{if(![...x.childNodes].some(n=>n.nodeType===3&&n.textContent.trim()))return;const c=P(getComputedStyle(x).color);if(c.join()!==sp.join()||ctr(c,m)<7)bad.push(th+' '+o.fill+' '+x.className+' '+ctr(c,m).toFixed(2));});}
+  ttsHi(null);g.remove();palSelect('original');delete root.dataset.theme;return bad.length?bad.slice(0,5):true})()`)
+// an abbreviation in the word box: its own expansion and language code first when it comes from another language, then the text's
+// language, then the translation; an expansion equal to an earlier one is left out
+out.abbrBox = await js(`[abbrText({w:'DRAM',k:'abbr',al:'en',e:'Dynamic Random-Access Memory',m:'Dynamischer Speicher',t:'dinamik bellek'}),abbrText({w:'Kfz',k:'abbr',al:'de',e:'kraftfahrzeug',m:'Kraftfahrzeug',t:'motorlu taşıt'}),abbrText({w:'Kfz',k:'abbr',m:'Kraftfahrzeug',t:'Kraftfahrzeug'})]`)
 const checks = {
+  abbrBox: JSON.stringify(out.abbrBox) === JSON.stringify(['Dynamic Random-Access Memory (en); Dynamischer Speicher; dinamik bellek', 'Kraftfahrzeug; motorlu taşıt', 'Kraftfahrzeug']),
+  hlMarked: out.hlMarked === true,
   sentOf: JSON.stringify(out.sentOf) === JSON.stringify(['Zweiter Satz mit schwierige Sache!', '', '']) && JSON.stringify(out.sentNone) === '["","",""]',
   pairVis: JSON.stringify(out.pairVis) === JSON.stringify([['tr', true], ['en', 'EN zwei.'], ['tr', true]]),
   wmMulti: JSON.stringify(out.wmMulti) === JSON.stringify(['Haus', 1, 'Haus']),

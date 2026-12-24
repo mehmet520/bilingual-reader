@@ -254,7 +254,14 @@ def list_row(e, src, tgt, controls=""):
     col = lambda l: f' lang="{esc(l)}" style="color:var(--g-{esc(l[:2])},var(--fg))"' if l else ""
     k = e.get("k")
     if k == "abbr":
-        head = f'<b>{cl(e["w"])}</b> — <span lang="{esc(src)}">{cl(e["m"])}</span>' + (f'; <span lang="{esc(tgt)}">{cl(e["t"])}</span>' if e.get("t") else "")
+        # an abbreviation from another language: first its own expansion with a small language code, then the text's language, then
+        # the translation; the same expansion is never written twice (ui-template.md 10.8)
+        m, ex, al = cl(e.get("m")), cl(e.get("e")), e.get("al") or ""
+        parts = [f'<span lang="{esc(al)}">{ex}</span> <span class="wal">({esc(al)})</span>'] if al and ex and ex.lower() != m.lower() else []
+        parts.append(f'<span lang="{esc(src)}">{m}</span>')
+        if e.get("t") and cl(e["t"]).lower() not in (m.lower(), ex.lower()):
+            parts.append(f'<span lang="{esc(tgt)}">{cl(e["t"])}</span>')
+        head = f'<b>{cl(e["w"])}</b> — ' + "; ".join(parts)
     else:
         term = k == "term" and e.get("t")
         head = f'<b>{cl(e.get("l") or e["w"])}</b> — <span lang="{esc(tgt)}">{cl(e["t"] if term else e["m"])}</span>'
@@ -607,6 +614,12 @@ input[type=range]{accent-color:var(--accent)}header :is(button,select,input),#to
    of the fill is smaller where white would not reach 7:1 */
 :root{--gearfg:#000000}@media (prefers-color-scheme:dark){:root:not([data-theme]){--gearfg:#ffffff}}:root:is([data-theme="night"],[data-theme="quiet"],[data-theme="gray"],[data-theme="slate"],[data-theme="calm"],[data-theme="focus"],[data-theme="ocean"],[data-theme="forest"]){--gearfg:#ffffff}
 :root:is([data-theme="gray"],[data-theme="ocean"],[data-theme="forest"]){--gearmix:30%}:root:is([data-theme="slate"],[data-theme="focus"]){--gearmix:40%}:root[data-theme="calm"]{--gearmix:15%}
+/* inside the sentence or paragraph being read every marking takes the highlight's text colour (--spt, >= 7:1 on the fill): words
+   with a meaning, terms, abbreviations, glosses and their language colours, links, sentence colours; weight, dotted line and italics
+   stay as the cue; a search match (mark) keeps its own colours. The sentence itself too; Quiet's highlight text is its coloured-sentence text (--fgc), 7:1 also on the sentence colours.
+   !important: the markings' own colours sit in several cascade layers */
+:root[data-theme="quiet"]{--fgc:#d9d4c7}main .speaking{color:var(--spt,inherit)!important}main .speaking2{color:var(--spt2,inherit)!important}
+main :is(.speaking,.speaking2) :is(.wm,.gl,.gl [lang],span[lang],a,abbr,sub,sup,i,b,em,strong,[data-c]){color:inherit!important}
 @media (prefers-color-scheme:dark){:root:not([data-theme]){--ibname:#b4d0ff}}:root:is([data-theme="night"],[data-theme="quiet"],[data-theme="gray"],[data-theme="slate"],[data-theme="calm"],[data-theme="focus"],[data-theme="ocean"],[data-theme="forest"]){--ibname:#b4d0ff}
 /* H-21 an off setting is not faded (faded means disabled) */
 button[aria-pressed="false"]#pin,#pin,#navbtn,:is(#player,#pset) label.off{opacity:1}
@@ -800,7 +813,7 @@ nav .sv{padding:8px 2px 24px;font-size:var(--ui-fs);line-height:1.4}nav .sv[hidd
 nav .sv h3.svh{font-size:var(--ui-fs);margin:18px 0 4px}nav .sv details{margin:10px 0}nav .sv details li{margin:6px 0}
 body.review main .v [data-p]{cursor:pointer}body.editing main .v .s,body.editing main .v [data-p]{cursor:text}
 .edited::before{content:"✎\\FE0E  ";color:var(--muted);font-style:normal}
-#wpop #wpopX{margin:6px 0 8px}:is(#wpop,.wlist,.wall) .wex .wxt{display:block;font-size:inherit;margin-top:2px}#wpop #wpopX i{display:block}#wpop .wxt,.wlist .wxt,.wall .wxt{display:block;color:var(--muted);font-size:.9em}.wall .wle{display:block;color:var(--muted);font-size:.88em;margin-top:2px}.wall .wck{color:var(--accent);font-weight:700}#wpop{position:fixed;z-index:70;max-width:min(420px,92vw);overflow:visible;padding:10px 12px;border:1px solid var(--outline);border-radius:var(--r-l);background:var(--side);color:var(--fg);font-size:var(--ui-fs);box-shadow:0 4px 16px rgba(0,0,0,.25)}#wpop[hidden]{display:none}#wpop::before{content:"";position:absolute;left:var(--ax,50%);width:10px;height:10px;background:var(--side);border:1px solid var(--outline);transform:translateX(-50%) rotate(45deg)}#wpop[data-side="below"]::before{top:-6px;border-right:0;border-bottom:0}#wpop[data-side="above"]::before{bottom:-6px;border-left:0;border-top:0}#wpop:not([data-side])::before{display:none}@media (pointer:coarse),(max-width:600px){#wpop::before{display:none}}#wpop .wpin{max-height:calc(100dvh - 38px);overflow:auto;overscroll-behavior:contain}
+#wpop #wpopX{margin:6px 0 8px}:is(#wpop,.wlt) .wal{font-size:.8em;color:var(--muted)}:is(#wpop,.wlist,.wall) .wex .wxt{display:block;font-size:inherit;margin-top:2px}#wpop #wpopX i{display:block}#wpop .wxt,.wlist .wxt,.wall .wxt{display:block;color:var(--muted);font-size:.9em}.wall .wle{display:block;color:var(--muted);font-size:.88em;margin-top:2px}.wall .wck{color:var(--accent);font-weight:700}#wpop{position:fixed;z-index:70;max-width:min(420px,92vw);overflow:visible;padding:10px 12px;border:1px solid var(--outline);border-radius:var(--r-l);background:var(--side);color:var(--fg);font-size:var(--ui-fs);box-shadow:0 4px 16px rgba(0,0,0,.25)}#wpop[hidden]{display:none}#wpop::before{content:"";position:absolute;left:var(--ax,50%);width:10px;height:10px;background:var(--side);border:1px solid var(--outline);transform:translateX(-50%) rotate(45deg)}#wpop[data-side="below"]::before{top:-6px;border-right:0;border-bottom:0}#wpop[data-side="above"]::before{bottom:-6px;border-left:0;border-top:0}#wpop:not([data-side])::before{display:none}@media (pointer:coarse),(max-width:600px){#wpop::before{display:none}}#wpop .wpin{max-height:calc(100dvh - 38px);overflow:auto;overscroll-behavior:contain}
 #wpop p{margin:6px 0;line-height:1.4}#wpop .wph b{font-size:calc(var(--ui-fs) + 3px)}#wpop .lv{display:flex;gap:6px;flex-wrap:wrap}
 #wpop button{min-height:var(--ctl-h);padding:3px 10px;border:1px solid var(--outline);border-radius:var(--r-m);background:var(--bg);color:var(--fg);font:inherit;cursor:pointer}#wpop button:disabled{color:var(--muted)}
 @media (pointer:coarse),(max-width:600px){#wpop{left:8px!important;right:8px;bottom:84px;top:auto!important;max-width:none}#wpop .wpin{max-height:calc(100dvh - 122px)}}
@@ -2350,6 +2363,12 @@ function sentOf(unit,w){const one=x=>{const p=pairOf(x);return [cleanText(x).tri
  const sp=[...unit.querySelectorAll(':scope>.s[data-s]')].find(x=>hasWord(cleanText(x),w));if(sp)return one(sp);
  const S=sents(cleanText(unit),langOf(unit)),i=S.findIndex(x=>hasWord(x,w));if(i<0)return ['','',''];
  const pr=pairOf(unit),P=pr.t?sents(pr.t,pr.l||langOf(unit)):[];return [S[i],P.length===S.length?P[i]:'',pr.l];}
+// An abbreviation's parts in display order (ui-template.md 10.8): its own expansion when it comes from another language (with that
+// language's code), the text's language, the translation; an expansion equal to one before it is left out. -> [[text, lang, code?]]
+function abbrParts(e){const c=t=>(t||'').replace(/\\[[a-z]{2,3}(?::[A-Za-z0-9]+)?\\]\\s*/g,'').trim(),m=c(e.m),x=c(e.e),t=c(e.t),out=[];
+ if(e.al&&x&&x.toLowerCase()!==m.toLowerCase())out.push([x,e.al,1]);if(m)out.push([m,LANGS[0]]);
+ if(t&&![m,x].some(v=>v&&v.toLowerCase()===t.toLowerCase()))out.push([t,(WORDS&&WORDS.lang)||'']);return out;}
+const abbrText=e=>abbrParts(e).map(p=>p[0]+(p[2]?' ('+p[1]+')':'')).join('; ');
 // A marked word (.wm) opens with its own entry: the whole term, also when it has several words or breaks over two lines
 function wmWord(m){const n=m&&m.firstChild;return n&&n.nodeType===3?{w:m.dataset.w||n.textContent,node:n,lang:m.closest('[lang]')?.lang||LANGS[0],i:0}:null;}
 // The word box is a bottom sheet on a touch screen and in a window up to 600 px wide (the template's phone width, as Settings)
@@ -2360,12 +2379,12 @@ function openLookup(x,y,target,hov,wd){if(!LOOKUP||REVIEW||EDITING)return false;
  clearTimeout(clickT);const mean=meaningOf(w.w,host);
  // the word, its meaning (a technical term: its equivalent · its explanation; or the page's term gloss), the sentence's
  // translation; an engine's tags ([tr], [tr:B1]) never show
- const clean=t=>(t||'').replace(/\\[[a-z]{2,3}(?::[A-Za-z0-9]+)?\\]\\s*/g,'').trim(),m=clean(mean?(mean.k==='abbr'?mean.m+(mean.t?'; '+mean.t:''):mean.t?mean.t+' · '+mean.m:mean.m):gl?gl.textContent.replace(/^[(]|[)]$/g,''):'');
+ const clean=t=>(t||'').replace(/\\[[a-z]{2,3}(?::[A-Za-z0-9]+)?\\]\\s*/g,'').trim(),m=clean(mean?(mean.k==='abbr'?abbrText(mean):mean.t?mean.t+' · '+mean.m:mean.m):gl?gl.textContent.replace(/^[(]|[)]$/g,''):'');
  const [ss,st,sl]=sentOf(unit,w.w);WPICK={w:w.w,lang:(w.lang||'').slice(0,2),s:ss,t:clean(st)};if(WPICK.t&&sl)WPICK.tl=sl.slice(0,2);if(mean){WPICK.l=mean.l||mean.w;}if(m)WPICK.m=m;WUNIT=unit;
  // every part carries its language, so a screen reader reads it with that language's voice
  const W=byId('wpopW'),MM=byId('wpopM'),tg=(WORDS&&WORDS.lang)||'',seg=(t,l)=>{const e=document.createElement('span');e.textContent=clean(t);if(l)e.lang=l;return e;};
  W.textContent=mean&&mean.l||WPICK.w;W.lang=w.lang||LANGS[0];MM.textContent='';
- if(m){MM.append(' — ');if(mean&&mean.k==='abbr'){MM.append(seg(mean.m,LANGS[0]));if(mean.t)MM.append('; ',seg(mean.t,tg));}else if(mean&&mean.t)MM.append(seg(mean.t,tg),' · ',seg(mean.m,LANGS[0]));else MM.append(seg(m,mean?tg:langOf(gl)));}
+ if(m){MM.append(' — ');if(mean&&mean.k==='abbr'){abbrParts(mean).forEach((p,i)=>{if(i)MM.append('; ');MM.append(seg(p[0],p[1]));if(p[2]){const c=document.createElement('span');c.className='wal';c.textContent=' ('+p[1]+')';MM.append(c);}});}else if(mean&&mean.t)MM.append(seg(mean.t,tg),' · ',seg(mean.m,LANGS[0]));else MM.append(seg(m,mean?tg:langOf(gl)));}
  const sp=byId('wpopS');sp.textContent=WPICK.t?ss:'';sp.lang=langOf(unit);sp.hidden=!WPICK.t;byId('wpopT').textContent=WPICK.t;byId('wpopT').lang=sl||'';byId('wpopT').hidden=!WPICK.t;
  // the order: word — meaning; the translation of the text's own sentence (the translation column's sentence as it stands, in a
  // structure page with its "(natural …)" part); then in an inner box the example and its translation, each in its language's colour
@@ -2410,7 +2429,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.wlist button');
  const unit=[...p.querySelectorAll('.s[data-s]')].find(x=>hasWord(cleanText(x),w))||p;
  if(b.classList.contains('wgo')){const a=unit.closest('article');if(SP.on&&SP.cur!==a)showText(a,true);unit.scrollIntoView({block:'center'});unit.classList.remove('flash');void unit.offsetWidth;unit.classList.add('flash');return;}
  const mean=meaningOf(w,p),lang=LANGS[0].slice(0,2);if(CARDS.some(c=>c.w.toLowerCase()===w.toLowerCase()&&c.lang===lang)){note(T('Already in Word Cards: {w}',{w}));return;}
- const [cs,ct,cl]=sentOf(unit,w),c={w,lang,s:cs,t:(ct||'').trim()};if(c.t&&cl)c.tl=cl.slice(0,2);if(mean){c.l=mean.l||mean.w;c.m=mean.k==='abbr'?mean.m+(mean.t?'; '+mean.t:''):mean.t?mean.t+' · '+mean.m:mean.m;}
+ const [cs,ct,cl]=sentOf(unit,w),c={w,lang,s:cs,t:(ct||'').trim()};if(c.t&&cl)c.tl=cl.slice(0,2);if(mean){c.l=mean.l||mean.w;c.m=mean.k==='abbr'?abbrText(mean):mean.t?mean.t+' · '+mean.m:mean.m;}
  CARDS.push(c);saveCards();note(T('Added to Word Cards: {w}',{w}));});
 // the rows' source-language parts carry the text's language (list_row writes it when buildinfo words has "src")
 document.querySelectorAll('.wlist .wle,.wlist .wex i,.wlist .wl1 span[lang=""]').forEach(x=>{if(!x.lang){x.lang=LANGS[0];if(x.tagName==='I')x.style.color='var(--g-'+LANGS[0].slice(0,2)+',var(--fg))';}});
@@ -2605,8 +2624,8 @@ function cssRgb(s){s=s.trim();if(s[0]==='#')return hexRgb(s.length===4?'#'+[...s
 const cv=k=>getComputedStyle(root).getPropertyValue(k);
 // the fill as #rrggbbaa: a chosen one, or the theme's (--hl at --spfa)
 function fillHex(c){if(c.fill!=='auto')return c.fill;return hex2(cssRgb(cv('--hl')))+Math.round((parseFloat(cv('--spfa'))||30)*2.55).toString(16).padStart(2,'0');}
-function autoText(fill,k){const bg=cssRgb(cv('--bg')),fg=cssRgb(cv('--fg')),f=hexRgb(fill),a=(fill.length>7?parseInt(fill.slice(7,9),16)/255:1)*k;
- const m=bg.map((v,i)=>Math.round(f[i]*a+v*(1-a)));if(ctr(fg,m)>=7)return 'var(--fg)';return ctr([0,0,0],m)>=ctr([255,255,255],m)?'#000000':'#ffffff';}
+function autoText(fill,k){const fc=cv('--fgc').trim(),bg=cssRgb(cv('--bg')),fg=cssRgb(fc||cv('--fg')),f=hexRgb(fill),a=(fill.length>7?parseInt(fill.slice(7,9),16)/255:1)*k;
+ const m=bg.map((v,i)=>Math.round(f[i]*a+v*(1-a)));if(ctr(fg,m)>=7)return 'var(--fgc,var(--fg))';return ctr([0,0,0],m)>=ctr([255,255,255],m)?'#000000':'#ffffff';}
 // highlight animation: true (and older files) fade in, false none, else the name (pulse, sweep, wipe, glow)
 function animMode(v){return v===false?'none':['pulse','sweep','wipe','glow','none','fade'].includes(v)?v:'fade';}
 function spText(){if(!CD)return;const c=eff(),r=root.style;const am=animMode(c.anim);['fade','pulse','sweep','wipe','glow','none'].forEach(k=>document.body.classList.toggle('hla-'+k,k===am));
@@ -3057,7 +3076,15 @@ def theme_head():
     # the tile picture's size for this page's tiles is set in the same layer
     tile = ("#themebox .tl .te-sw{width:100%;height:22px}#themebox .tl .te-sw-c{inset:3px 5px;font-size:var(--fs-callout);padding:0 4px}"
             "#themebox .tl .te-sw-b{flex-basis:8px;height:10px}#themebox .tl .te-sw .aa{font-size:var(--fs-title3);font-weight:700;line-height:1}")
-    return "<style>@layer te{" + f["theme-editor.css"] + tile + '}</style><style id="te-themes">' + css + "</style><script>" + js + "</script>"
+    # before the first paint: the chosen theme (the body script's rules, Ivory and Night by default) and its stored edit, so an
+    # edited theme never shows its preset colours first
+    first = ("<script>(function(){try{var r=document.documentElement,g=function(k){return localStorage.getItem(k)},"
+             "L=['original','ivory','paper','sepia','parchment','green','fresh','blue'],D=['night','quiet','gray','slate','calm','focus','ocean','forest'],"
+             "m=g('rmode')||'system',lt={classic:'ivory',light:'fresh'}[g('rlight')]||g('rlight'),dt={dark:'slate',paper:'gray'}[g('rdark')]||g('rdark');"
+             "if(L.indexOf(lt)<0)lt='ivory';if(D.indexOf(dt)<0)dt='night';"
+             "var d=m==='dark'||(m!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);r.dataset.theme=d?dt:lt;"
+             "ThemeEditor.applyStored(r,'reading-page.themes',r.dataset.theme);}catch(e){}})();</script>")
+    return "<style>@layer te{" + f["theme-editor.css"] + tile + '}</style><style id="te-themes">' + css + "</style><script>" + js + "</script>" + first
 
 
 # Turkish and German theme names (web-uygulama-standartlari.md §7; Apple Books' own strings where Apple uses the name)

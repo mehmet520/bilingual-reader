@@ -264,6 +264,15 @@ try:
     ok([x["w"] for x in ab] == ["IEDM", "CERN"] and all(x["m"].startswith("(Langform) ") and x.get("t") and not x["t"].startswith("[") for x in ab)
        and wa.get("abbr") is True and report(r).get("abbreviations") == 2 and "Also abbreviations" in wm.prompt("de", "tr", [], abbr=True)
        and "(EU, USA" in wm.prompt("de", "tr", [], abbr=True), "abbreviations: unknown ones with full form and translation, EU skipped: %r" % ab)
+    ok(all(x.get("al") == "en" and x.get("e") == " ".join(c + "xx" for c in x["w"]) for x in ab),
+       "an abbreviation from another language keeps its own full form and language: %r" % ab)
+    ok(wm.abbr_ok("DRAM", "Dynamic Random-Access Memory") and wm.abbr_ok("Kfz", "Kraftfahrzeug") and wm.abbr_ok("z. B.", "zum Beispiel")
+       and not wm.abbr_ok("DRAM", "Wrong Thing"), "the full form's initials give the abbreviation")
+    r = run(asrc, "--hedef", os.path.join(T, "abx"), "--word-meanings", "--abbreviations", "--word-range", "0-1000", "--events", *MOCK,
+            env=dict(base, OKUMA_MOCK_WORDS="badabbr"))
+    abx = [x for x in flat(words(html_in(os.path.join(T, "abx")))) if x.get("k") == "abbr"]
+    ok(report(r).get("engines", {}).get("mock", {}).get("abbr_mismatch", 0) >= 1 and [x["w"] for x in abx] == ["IEDM", "CERN"]
+       and all(x["e"] != "Wrong Thing" for x in abx), "a full form that does not give the abbreviation: asked again: %r" % abx)
     run(html_in(os.path.join(T, "ab")), "--hedef", os.path.join(T, "ab2"), *MOCK)
     run(html_in(os.path.join(T, "ab")), "--hedef", os.path.join(T, "ab3"), "--word-meanings", "--no-abbreviations", *MOCK)
     ok([x["w"] for x in flat(words(html_in(os.path.join(T, "ab2")))) if x.get("k") == "abbr"] == ["IEDM", "CERN"]

@@ -1,4 +1,4 @@
-agent-skills 4a11692 committed
+agent-skills 7be199c committed
 bilingual-reader/scripts
 arayuz-tasarimi/assets/theme-editor
 icerik-cikarma/scripts/ocr.swift

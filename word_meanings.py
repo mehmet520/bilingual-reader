@@ -80,8 +80,10 @@ def prompt(src, tgt, items, level="B1", technical=False, aim=(3, 0), avoid=(), m
         what = f"Give at most {PER_SENTENCE['word']} words per sentence, up to {aim[0]} in all: {word}. " + pick
     if abbr:                                     # Settings > Words > Abbreviations: in the same request, no extra call
         what += (f" Also abbreviations a reader of this text might not know, at most {PER_SENTENCE['abbr']} per sentence: \"k\": "
-                 f"\"abbr\", \"m\": its full form in {sl}, \"t\": that full form in {tl}; never common ones every reader knows "
-                 f"(EU, USA, UNO, z. B., usw., e.g., km, kg, Nr.); no \"r\", \"x\" or \"xt\" for them.")
+                 f"\"abbr\", \"al\": the code of the language the abbreviation comes from (en for DRAM in a {sl} text), \"e\": its full "
+                 f"form in that language, whose word initials give the abbreviation (DRAM: Dynamic Random-Access Memory), \"m\": the "
+                 f"full form in {sl} (the same as \"e\" when the abbreviation is {sl}), \"t\": the full form in {tl}; never common ones "
+                 f"every reader knows (EU, USA, UNO, z. B., usw., e.g., km, kg, Nr.); no \"r\", \"x\" or \"xt\" for them.")
     if avoid:
         what += " Already listed, do not give again: " + ", ".join(sorted(avoid)[:300]) + "."
     return ("This is a vocabulary task, not a translation. Do not run commands or read files.\n" + what + struct + example + rank +
@@ -117,9 +119,13 @@ def mock(text, tgt):
             es += [{"w": w, "l": w.lower(), "k": "word", "m": "[%s] %s" % (tgt, w.lower()), "r": r(w)} | ex(w) for w in ws[1:4]]
         else:
             es = [{"w": w, "l": w.lower(), "k": "word", "m": "[%s] %s" % (tgt, w.lower()), "r": r(w)} | ex(w) for w in ws[:PER_SENTENCE["word"]]]
-        if "Also abbreviations" in text:          # 2–6 capital letters: an abbreviation (EU is common, never given)
-            es += [{"w": a, "k": "abbr", "m": "(Langform) " + a, "t": "[%s] %s (%s)" % (tgt, a, tgt)}
+        if "Also abbreviations" in text:          # 2–6 capital letters: an English abbreviation (EU is common, never given)
+            bad = os.environ.get("OKUMA_MOCK_WORDS") == "badabbr" and "_retry" not in os.environ.get("OKUMA_MOCK_STATE", "")
+            full = lambda a: "Wrong Thing" if bad else " ".join(c + "xx" for c in a)    # its initials give the abbreviation
+            es += [{"w": a, "k": "abbr", "al": "en", "e": full(a), "m": "(Langform) " + full(a), "t": "[%s] %s (%s)" % (tgt, full(a), tgt)}
                    for a in dict.fromkeys(re.findall(r"\b[A-Z]{2,6}\b", x["t"])) if a not in ("EU", "USA") and a.lower() not in avoid][:2]
+            if bad:
+                os.environ["OKUMA_MOCK_STATE"] = "_retry"          # the engine asked again answers right
         out.append({"id": x["id"], "w": es})
     return json.dumps({"s": out})
 
@@ -154,6 +160,46 @@ def parse(reply, ids):
 
 
 MARK = re.compile(r"\[[a-z]{2,3}(?::[A-Za-z0-9]+)?\]\s*")   # "[tr]", "[tr:B1]": an engine's or the test engine's tags, never shown
+
+
+FUNCTION_WORDS = {"of", "and", "for", "the", "a", "an", "in", "on", "to", "und", "für", "der", "die", "das", "des", "von", "mit", "zur",
+                  "zum", "de", "la", "le", "el", "y", "et", "en", "van", "het", "voor", "ve", "ile", "için"}
+
+
+def abbr_ok(a, full):
+    """Do the expansion's word initials give the abbreviation? The first letter starts the first content word; the other letters
+    follow in order (compounds and hyphenated parts: Kfz ↔ Kraftfahrzeug, DRAM ↔ Dynamic Random-Access Memory); a dotted form
+    (z. B., Nr.) only by its first letter"""
+    letters = [c.lower() for c in a if c.isalpha()]
+    words = [w for w in re.findall(r"\w+", (full or "").lower()) if not w.isdigit()]
+    if not letters or not words:
+        return False
+    if "." in a:                                   # z. B., Nr.: the first letter only
+        return words[0][0] == letters[0]
+    content = [w for w in words if w not in FUNCTION_WORDS] or words
+    if content[0][0] != letters[0]:
+        return False
+    rest, pos = "".join(content), 1
+    for c in letters[1:]:
+        pos = rest.find(c, pos)
+        if pos < 0:
+            return False
+        pos += 1
+    return True
+
+
+def check_abbr(got, stats):
+    """Abbreviations whose full form does not give them are dropped; -> the ids that had one (asked again)"""
+    bad = set()
+    for k, v in got.items():
+        keep = []
+        for w in v:
+            if w.get("k") == "abbr" and not abbr_ok(w["w"], w.get("e") or w.get("m")):
+                bad.add(k); stats["abbr_mismatch"] = stats.get("abbr_mismatch", 0) + 1
+            else:
+                keep.append(w)
+        got[k] = keep
+    return bad
 
 
 def check_terms(got, src, tgt, stats):
@@ -292,19 +338,25 @@ def meanings(folder, src, tgt, engines, keys=None, emit=lambda e: None, claude_h
             pending = items[b0:b0 + BATCH]                       # sentences an engine has not answered yet
             for name in names:
                 st = report["engines"].setdefault(name, {"answers": 0, "rejected": 0, "terms": 0, "no_equivalent": 0, "long": 0})
-                p = prompt(src, tgt, pending, level, technical, aim_of([x["t"] for x in pending]), lemmas, more, abbr and not more)
-                try:
-                    reply = mock(p, tgt) if name == "mock" else _ask(name, p, claude_host)
-                    ans = check_terms(parse(reply, {x["id"] for x in pending}), src, tgt, st)
-                    got.update(ans)
-                    st["answers"] += 1
-                    report["chars_in"] += len(p); report["chars_out"] += len(reply)
-                    report["engine"] = report["engine"] or name
-                except (E.EngineError, ValueError, OSError, KeyError, TypeError, AttributeError) as e:
-                    st["rejected"] += 1
-                    report["failed"].append(("%s: %s" % (name, e))[:200])
-                    continue
-                pending = [x for x in pending if x["id"] not in ans]   # an answer without some sentences: the next engine
+                for attempt in (1, 2):                   # an abbreviation whose full form does not give it: asked once more
+                    p = prompt(src, tgt, pending, level, technical, aim_of([x["t"] for x in pending]), lemmas, more, abbr and not more)
+                    try:
+                        reply = mock(p, tgt) if name == "mock" else _ask(name, p, claude_host)
+                        ans = check_terms(parse(reply, {x["id"] for x in pending}), src, tgt, st)
+                        redo = check_abbr(ans, st)
+                        got.update(ans)
+                        st["answers"] += 1
+                        report["chars_in"] += len(p); report["chars_out"] += len(reply)
+                        report["engine"] = report["engine"] or name
+                    except (E.EngineError, ValueError, OSError, KeyError, TypeError, AttributeError) as e:
+                        st["rejected"] += 1
+                        report["failed"].append(("%s: %s" % (name, e))[:200])
+                        ans, redo = {}, set()
+                        break
+                    pending = [x for x in pending if x["id"] not in ans or x["id"] in redo]
+                    if not redo:
+                        break
+                    report["failed"].append(("%s: %d abbreviations whose full form does not give them" % (name, len(redo)))[:200])
                 if not pending:
                     break
                 report["failed"].append(("%s: %d of the sentences not answered" % (name, len(pending)))[:200])
@@ -321,6 +373,9 @@ def meanings(folder, src, tgt, engines, keys=None, emit=lambda e: None, claude_h
                         t = MARK.sub("", w.get("t") or "").strip()
                         if abbr and stands_in(ws, s_) and ws.lower() not in lemmas and per_sent.get((k, si, kind), 0) < PER_SENTENCE[kind] and w["m"].strip():
                             e = {"w": ws, "k": "abbr", "m": MARK.sub("", w["m"]).strip()} | ({"t": t} if t else {})
+                            al, ex = (w.get("al") or "").strip().lower(), MARK.sub("", w.get("e") or "").strip()
+                            if al and ex and al != src and ex.lower() != e["m"].lower():   # from another language: its own full form first
+                                e |= {"al": al, "e": ex}
                             per_sent[(k, si, kind)] = per_sent.get((k, si, kind), 0) + 1; lemmas.add(ws.lower())
                             found.append((k, si, e))
                         continue

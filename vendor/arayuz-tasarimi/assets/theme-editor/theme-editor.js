@@ -231,7 +231,9 @@
         // the preset tone stays while it still meets its targets on the same side (light or dark) as before: the least change;
         // else the tone nearest to its old lightness distance from its main background
         var keep = sg === 1 && n !== 'nav-fill' && cons.every(function (c) { return ratio(P[n], c[0]) >= c[1]; });
-        o[n] = keep ? P[n] : n === 'nav-fill' && o.accent ? fit(o.accent, cons, lch(o.accent)[0]).hex : fit(P[n], cons, Math.max(0, Math.min(1, Ldes))).hex;
+        // the wanted lightness stays inside .08-.92: next to white or black a token would lose its hue (a link turned white on a
+        // lightened dark page); the search then takes the nearest lightness that meets the targets, hue and chroma kept
+        o[n] = keep ? P[n] : n === 'nav-fill' && o.accent ? fit(o.accent, cons, lch(o.accent)[0]).hex : fit(P[n], cons, Math.max(.08, Math.min(.92, Ldes))).hex;
       });
       if (o['nav-ink'] && o['nav-fill'] && o.surface && ratio(o['nav-ink'], o['nav-fill']) < T.text) o['nav-fill'] = fit(o['nav-fill'], [[o['nav-ink'], T.text], [o.surface, T.line]]).hex;
       tok = o;
@@ -372,6 +374,8 @@
   function readStore(key) { try { var o = JSON.parse(localStorage.getItem(key) || 'null'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
   function writeStore(key, o) { try { if (Object.keys(o).length) localStorage.setItem(key, JSON.stringify(o)); else localStorage.removeItem(key); } catch (e) {} }
   function stored(key, id) { var e = readStore(key || 'theme-editor.edits')[id]; return e && e.t ? e.t : null; }
+  // before the first paint (an inline script in <head>, after this one): the stored edit of theme `id` as inline variables on el
+  function applyStored(el, key, id) { var t = stored(key, id); if (t) Object.keys(t).forEach(function (k) { if (/^#[0-9a-f]{6}$/i.test(t[k])) el.style.setProperty('--' + k, t[k]); }); return t; }
 
   // cfg: {el, preset, themeId, lang, storageKey, onChange(tokens|null), themesFile, script}
   function mount(cfg) {
@@ -494,5 +498,5 @@
   }
 
   root.ThemeEditor = { DEFAULTS: DEFAULTS, SPEC: SPEC, PAIRS: PAIRS, pairsOf: pairsOf, create: create, mount: mount, swatch: swatch, parseThemes: parseThemes, measure: measure,
-    stored: stored, contrast: ratio, oklch: lch, fit: fit };
+    stored: stored, applyStored: applyStored, contrast: ratio, oklch: lch, fit: fit };
 })(typeof window !== 'undefined' ? window : this);
