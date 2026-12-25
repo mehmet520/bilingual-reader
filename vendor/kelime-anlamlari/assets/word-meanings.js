@@ -66,12 +66,12 @@ var WordMeanings = (function () {
     // Hook 3: the segments: elOf(key) -> element, keyOf(el) -> key; a segment's language is its lang attribute (or cfg.langOf)
     var hostElOf = cfg.elOf || function (k) { return document.querySelector('[data-wm-key="' + CSS.escape(k) + '"]'); };
     // A segment's element and text are looked up once (a long page has hundreds; every list, count and mark needs them)
-    var segEl = new Map(), segText = new Map();
+    var segEl = new Map(), segText = new Map(), segWords = new Map();
     var elOf = function (k) {
       var e = segEl.get(k);
       if (e && e.isConnected) return e;
       e = hostElOf(k); if (e) segEl.set(k, e); else segEl.delete(k);
-      segText.delete(k);
+      segText.delete(k); segWords.delete(k);
       return e;
     };
     var textOf = function (k) {
@@ -82,6 +82,22 @@ var WordMeanings = (function () {
     var keyOf = cfg.keyOf || function (el) { var s = el && el.closest('[data-wm-key]'); return s ? s.dataset.wmKey : null; };
     var langAt = cfg.langOf || function (el) { var l = el && el.closest('[lang]'); return l ? l.lang : (D.src || ''); };
     var skip = SKIP + (cfg.skip ? ',' + cfg.skip : '');
+    // A segment's words (the base of the numbers per 1000 words): the words a reader reads in it, not the places never marked
+    // (formulas with their MathML and TeX, code, figure labels: skip) and not a segment inside it (a task box, a part in another
+    // language: counted under its own key); a left-out place stands for a space. segs: the elements of every segment
+    var cskip = skip.split(',').filter(function (s) { return s !== '.wm' && s !== '.gl'; }).join(',');
+    var wordsOf = function (k, segs) {
+      var p = elOf(k); if (!p) return 0;
+      var n = segWords.get(k); if (n != null) return n;
+      var buf = [], tw = document.createTreeWalker(p, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {acceptNode: function (x) {
+        if (x.nodeType === 3) return NodeFilter.FILTER_ACCEPT;
+        if (segs.has(x) || x.matches(cskip)) { buf.push(' '); return NodeFilter.FILTER_REJECT; }
+        return NodeFilter.FILTER_SKIP;
+      }}), t;
+      while ((t = tw.nextNode())) buf.push(t.nodeValue);
+      n = (buf.join('').match(/[\p{L}\p{N}]+/gu) || []).length;
+      segWords.set(k, n); return n;
+    };
     var scope = cfg.scope || 'main';
     var note = cfg.note || function () {};
     var wm = {data: D, T: T, store: store, langs: function () { return langsOf(D); }};
@@ -447,7 +463,7 @@ var WordMeanings = (function () {
       if (memo.sig !== sig) memo = {sig: sig, base: {}, pool: {}, shown: {}, sorted: {}};
       return memo;
     };
-    wm.invalidate = function () { ver++; fresh = false; segText.clear(); };
+    wm.invalidate = function () { ver++; fresh = false; segText.clear(); segWords.clear(); };
     var order = function (k) {           // a segment's place in the document
       var c = cache();
       if (!c.order || !c.order.has(k)) {
@@ -485,8 +501,17 @@ var WordMeanings = (function () {
     var shownNow = function (kind) {
       var rm = new Set(wm.ed.removed || []), b = base(kind).filter(function (x) { return !rm.has(x.id); });
       if (kind === 'abbr' || (wm.per1000(kind) == null && !(wm.ed.order || {})[kind] && !(wm.ed.removed || []).length)) return b;
-      var n = wm.per1000(kind) == null ? base(kind).length : Math.round(wm.per1000(kind) * wm.wordCount() / 1000);
+      var v = wm.per1000(kind), n = v == null ? base(kind).length : countAt(kind, v);
       return pool(kind).slice(0, Math.max(0, n));
+    };
+    // The file's own number per 1000 words of a kind: what the Words tab shows before the reader changes it
+    var perOf = function (kind) { return Math.round(base(kind).length * 1000 / wm.wordCount()); };
+    // How many entries a number per 1000 words marks: the file's own number exactly the file's marked entries (entering it again
+    // brings them back: rounding twice would give one more or less), any other round(number × words / 1000), never across the
+    // file's own count
+    var countAt = function (kind, v) {
+      var b = base(kind).length, v0 = perOf(kind), n = Math.round(v * wm.wordCount() / 1000);
+      return v === v0 ? b : v < v0 ? Math.min(n, b) : Math.max(n, b);
     };
     var shownIds = function () {
       var c = cache(); if (c.ids) return c.ids;
@@ -499,8 +524,8 @@ var WordMeanings = (function () {
       var c = cache(); if (c.wc) return c.wc;
       var keys = {};
       ['h', 'items', 'more'].forEach(function (g) { Object.keys(D[g] || {}).forEach(function (k) { keys[k] = 1; }); });
-      var n = 0;
-      Object.keys(keys).filter(shownKey).forEach(function (k) { n += (textOf(k).match(/[\p{L}\p{N}]+/gu) || []).length; });
+      var all = Object.keys(keys), segs = new Set(all.map(elOf).filter(Boolean)), n = 0;
+      all.filter(shownKey).forEach(function (k) { n += wordsOf(k, segs); });
       return (c.wc = n || 1);
     };
     // The reader's number per 1000 words of a kind (Words tab), or null (the file's own)
@@ -779,7 +804,7 @@ var WordMeanings = (function () {
       // how many per 1000 words: live, up to the candidates the file holds (no rebuild, no AI request)
       var nums = ['word', 'term'].filter(function (k) { return wm.kinds().indexOf(k) >= 0 && pool(k).length; });
       nums.forEach(function (k) {
-        var W = wm.wordCount(), v = wm.per1000(k) == null ? Math.round(base(k).length * 1000 / W) : wm.per1000(k), mx = Math.ceil(pool(k).length * 1000 / W);
+        var W = wm.wordCount(), v = wm.per1000(k) == null ? perOf(k) : wm.per1000(k), mx = Math.ceil(pool(k).length * 1000 / W);
         g += '<label class="sel" id="wper-' + k + 'row" title="' + esc(T('Marks more or fewer of the prepared words at once, without making the file again; it cannot go above what the file holds.')) + '"><span>' + esc(T(PER_NAMES[k])) +
           '</span> <input id="wper-' + k + '" type="number" min="0" max="' + mx + '" step="1" value="' + v + '"></label>';
       });
