@@ -1,10 +1,10 @@
 /* word-meanings.css - the page part of the word meanings module (kelime-anlamlari skill): the marks, the word box (#wpop), the
-   lists (chips .wallbtn, marked rows .wrows, candidates .wall ol) and the Words settings tab. Colours come from the host's tokens
+   lists (chips .wallbtn, marked rows .wrows, candidates .wpan ol.wcand) and the Words settings tab. Colours come from the host's tokens
    through --wm-*: the theme set of the arayuz-tasarimi skill (study pages: --paper, --surface, --ink …) or Bilingual Reader's
    (--bg, --side, --fg …); a host with other names sets --wm-* once. Layout per ui-template.md 10.5 (lists) and 10.8 (box). */
 :root{--wm-fg:var(--fg,var(--ink,#1d1d1f));--wm-bg:var(--bg,var(--paper,#fff));--wm-box:var(--side,var(--surface,#fff));
- --wm-line:var(--line,var(--rule,#d2d2d7));--wm-outline:var(--outline,var(--line,#8e8e93));--wm-muted:var(--muted,#5f5f66);
- --wm-hover:var(--code,var(--tint,#ececf0));--wm-accent:var(--accent,#0a58ca);--wm-hit:var(--hit,44px);--wm-r-s:var(--r-s,6px);
+ --wm-line:var(--line,var(--rule,#d2d2d7));--wm-outline:var(--outline,var(--line,#8e8e93));--wm-muted:var(--muted,#4f4f55);
+ --wm-hover:var(--code,var(--tint,#ececf0));--wm-group:var(--code,var(--surface,#f5f5f7));--wm-accent:var(--accent,#0a58ca);--wm-hit:var(--hit,44px);--wm-r-s:var(--r-s,6px);
  --wm-r-m:var(--r-m,8px);--wm-r-l:var(--r-l,12px);--wm-fs:var(--ui-fs,15px);--wm-fs-s:var(--ui-fs-s,13px);--wm-ctl:var(--ctl-h,32px)}
 /* marked words: one tone further from the background than the text and slightly bolder, so the mark never rests on colour alone;
    Differentiate without color (body.marks) adds a dotted line */
@@ -27,30 +27,38 @@ body.marks .wm{text-decoration:underline dotted 1px;text-underline-offset:3px}.w
 :is(#wpop,.wlt) .wal{font-size:.8em;color:var(--wm-muted)}
 .wex{margin:6px 0 2px;padding:6px 9px;background:var(--wm-bg);border:1px solid var(--wm-line);border-radius:var(--wm-r-m);line-height:1.4}.wex i{display:block}
 .wex .wxt{display:block;font-size:inherit;margin-top:2px}#wpop .wxt{display:block;color:var(--wm-muted)}
-.wall .wle,.wall .wlo{display:block;color:var(--wm-muted);font-size:.88em;margin-top:2px}.wall .wlo{color:inherit}.wall .wck{color:var(--wm-accent);font-weight:700}
+.wpan .wle,.wpan .wlo{display:block;color:var(--wm-muted);font-size:.88em;margin-top:2px}.wpan .wlo{color:inherit}.wpan .wck{color:var(--wm-accent);font-weight:700}
 /* the lists at the end of the document: chips, each opening its panel */
 .wall{margin:18px 0 6px;border-top:1px solid var(--wm-line);padding-top:8px}.wall[hidden]{display:none}.wall .wallb{display:flex;flex-wrap:wrap;gap:8px}
 .wall .wallbtn{min-height:var(--wm-hit);padding:6px 14px;border:1px solid var(--wm-outline);border-radius:22px;background:transparent;color:var(--wm-fg);font:inherit;cursor:pointer}
 .wall .wallbtn[aria-expanded="true"]{background:var(--wm-hover)}.wall .wallbtn .wln{color:var(--wm-muted)}
-.wall .wpan{margin-top:10px}.wall .wpan[hidden]{display:none}.wall .wpan h3{font-size:1em;margin:6px 0}.wall .whelp{color:var(--wm-muted);font-size:.88em;margin:2px 0 8px}
+.wall .wpan{margin-top:10px}.wpan[hidden]{display:none}.wpan h3{font-size:1em;margin:6px 0}.wpan .whelp{color:var(--wm-muted);font-size:.88em;margin:2px 0 8px}
 /* marked rows: one column at every width, a thin line between rows, the host's controls on the right */
-.wall ul.wrows{list-style:none;margin:0;padding:0;max-width:68ch}.wall ul.wrows li{display:flex;align-items:center;gap:8px;padding:2px 0;border-bottom:1px solid var(--wm-line);break-inside:avoid}
-.wall .wlt{flex:1;min-width:0}.wall .wlb{display:flex;gap:6px}
-.wall .wlb button{min-width:44px;min-height:var(--wm-hit);border:1px solid var(--wm-outline);border-radius:var(--wm-r-m);background:transparent;color:var(--wm-fg);font-size:1.2em;cursor:pointer}
-.wall .wlb button:is(:hover,:focus-visible){background:var(--wm-hover)}
-@media (max-width:560px){.wall ul.wrows li{flex-wrap:wrap;padding:6px 0}.wall ul.wrows .wlt{flex-basis:100%}.wall .wlb{margin-left:auto}}
+.wpan ul.wrows{list-style:none;margin:0;padding:0;max-width:68ch}.wpan ul.wrows li{display:flex;align-items:center;gap:8px;padding:2px 0;border-bottom:1px solid var(--wm-line);break-inside:avoid}
+.wpan .wlt{flex:1;min-width:0}.wpan .wlb{display:flex;gap:6px}
+.wpan .wlb button{min-width:44px;min-height:var(--wm-hit);border:1px solid var(--wm-outline);border-radius:var(--wm-r-m);background:transparent;color:var(--wm-fg);font-size:1.2em;cursor:pointer}
+.wpan .wlb button:is(:hover,:focus-visible){background:var(--wm-hover)}
+@media (max-width:560px){.wpan ul.wrows li{flex-wrap:wrap;padding:6px 0}.wpan ul.wrows .wlt{flex-basis:100%}.wpan .wlb{margin-left:auto}}
 /* All Words / All Terms: numbered, ≡ to drag, × to remove (undoable: neutral, no red; ui-template.md 10.2), Undo */
-.wall ol{margin:0;padding:0;list-style:none;counter-reset:wr;max-width:68ch}
-.wall ol li{break-inside:avoid;display:flex;align-items:flex-start;gap:6px;padding:6px 0;border-bottom:1px solid var(--wm-line);cursor:grab;counter-increment:wr}
-.wall ol li::before{content:counter(wr) ".";min-width:2em;text-align:right;color:var(--wm-muted);font-variant-numeric:tabular-nums;line-height:inherit}
-.wall ol li:focus-visible{outline:2px solid var(--wm-fg);outline-offset:-2px}.wall ol li.won .wlt b{color:var(--wm-accent)}.wall ol li.wdrag{opacity:.5}
-.wall .wgrip{color:var(--wm-muted);cursor:grab}.wall .wgrip,.wall .wdel{flex:none}.wall ol li .wlt{max-width:none}
-.wall .wdel{min-width:28px;min-height:28px;padding:0 6px;border:1px solid var(--wm-outline);border-radius:var(--wm-r-s);background:transparent;color:var(--wm-muted);font-size:1.25em;line-height:1;cursor:pointer;align-self:flex-start}
-.wall .wdel:is(:hover,:focus-visible){color:var(--wm-fg);background:var(--wm-hover);border-color:var(--wm-fg)}
-.wall .wundo{min-height:var(--wm-ctl);padding:4px 12px;border:1px solid var(--wm-outline);border-radius:var(--wm-r-m);background:transparent;color:var(--wm-fg);font:inherit;cursor:pointer;margin:0 8px 8px 0}
-@media print{.wall .wallb,.wall .wdel,.wall .wgrip,.wall .wundo,.wall .wlb{display:none}.wall{border-top:0}}
+.wpan ol.wcand{margin:0;padding:0;list-style:none;counter-reset:wr;max-width:68ch}
+.wpan ol.wcand li{break-inside:avoid;display:flex;align-items:flex-start;gap:6px;padding:6px 0;border-bottom:1px solid var(--wm-line);cursor:grab;counter-increment:wr}
+.wpan ol.wcand li::before{content:counter(wr) ".";min-width:2em;text-align:right;color:var(--wm-muted);font-variant-numeric:tabular-nums;line-height:inherit}
+.wpan ol.wcand li:focus-visible{outline:2px solid var(--wm-fg);outline-offset:-2px}.wpan ol.wcand li.won .wlt b{color:var(--wm-accent)}.wpan ol.wcand li.wdrag{opacity:.5}
+.wpan .wgrip{color:var(--wm-muted);cursor:grab}.wpan .wgrip,.wpan .wdel{flex:none}.wpan ol.wcand li .wlt{max-width:none}
+.wpan .wdel{min-width:28px;min-height:28px;padding:0 6px;border:1px solid var(--wm-outline);border-radius:var(--wm-r-s);background:transparent;color:var(--wm-muted);font-size:1.25em;line-height:1;cursor:pointer;align-self:flex-start}
+.wpan .wdel:is(:hover,:focus-visible){color:var(--wm-fg);background:var(--wm-hover);border-color:var(--wm-fg)}
+.wpan .wundo{min-height:var(--wm-ctl);padding:4px 12px;border:1px solid var(--wm-outline);border-radius:var(--wm-r-m);background:transparent;color:var(--wm-fg);font:inherit;cursor:pointer;margin:0 8px 8px 0}
+@media print{.wall .wallb,.wpan .wdel,.wpan .wgrip,.wpan .wundo,.wpan .wlb{display:none}.wall{border-top:0}}
 /* the Words settings tab and the print options: the host's rows (label.sel, .swrow) look the same; these are only the fallback */
+/* groups as in macOS System Settings (ui-template.md §3): a bold header in the text colour above a rounded box (group-box tone, thin
+   border, 10 px corner), the rows inside with thin dividers */
+.wm-settings .wm-gh{margin:14px 2px 6px;font-weight:600;color:var(--wm-fg)}.wm-settings .wm-gh:first-child{margin-top:4px}
+.wm-settings .wm-group{background:var(--wm-group);border:1px solid var(--wm-line);border-radius:10px;padding:0 10px}
+.wm-settings .wm-group>*+*{border-top:1px solid var(--wm-line)}.wm-settings .wm-group>*{padding-top:4px;padding-bottom:4px}
 :where(.wm-settings) label.sel{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:var(--wm-hit)}
-:where(.wm-settings) .pgt{margin:12px 0 2px;font-weight:600}
+/* a switch for a host without its own: on in the accent colour with the knob right, off neutral with the knob left (≥ 3:1) */
+:where(.wm-settings) input[type=checkbox][role=switch]{-webkit-appearance:none;appearance:none;flex:none;width:36px;height:20px;margin:0;border:1.5px solid var(--wm-muted);border-radius:10px;background:radial-gradient(circle at 8.5px 50%,var(--wm-muted) 6px,transparent 7px) var(--wm-bg);cursor:pointer}
+:where(.wm-settings) input[type=checkbox][role=switch]:checked{border-color:var(--wm-accent);background:radial-gradient(circle at 24.5px 50%,var(--wm-bg) 6px,transparent 7px) var(--wm-accent)}
+:where(.wm-settings) input[type=checkbox][role=switch]:focus-visible{outline:2px solid var(--wm-accent);outline-offset:2px}
 .wm-print{border:0;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 14px}.wm-print legend{padding:0;margin-bottom:2px}.wm-print label{display:inline-flex;align-items:center;gap:6px;min-height:32px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

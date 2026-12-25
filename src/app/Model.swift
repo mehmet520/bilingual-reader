@@ -415,7 +415,7 @@ final class Model: ObservableObject {
       a += ["--word-meanings", "--word-level", store.wordLevel, "--text-type", store.textType, "--word-show", store.wordShow, "--word-pos", store.wordPos,
             "--word-range", "\(store.wordRange[0])-\(store.wordRange[1])", "--term-range", "\(store.termRange[0])-\(store.termRange[1])",
             "--word-candidates", "\(store.wordCands)", "--term-candidates", "\(store.termCands)"]
-      if !store.wordLang.isEmpty { a += ["--word-lang", store.wordLang] }   // Explanation language; otherwise the first translation language
+      if !store.wordLang.isEmpty { a += ["--word-lang", store.wordLang] }   // Explanation languages ("tr" or "tr,en"); otherwise the first translation language
     }
     if order.contains(where: { $0 != "apple" }) && !targets.isEmpty {   // Show the Original's Structure (one setting: Settings and the window)
       a.append(store.structure ? "--structure" : "--no-structure")

@@ -1061,24 +1061,13 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
             wed = tl_.get("word_edits") or {}
             removed = set(wprev.get("removed") or [])                # lemmas the reader removed: never shown, never asked again
             ttype = tl_.get("text_type") or "auto"
-            renew = full = False                                 # renew: the page's candidates dropped; full: every paragraph asked
-            if tl_.get("word_meanings") and wprev:
-                # what the page's candidates were chosen with: another word level makes them all new; another text type (except
-                # General, which only drops the terms), a kind switched on or more candidates than the page asked for asks
-                # every paragraph again
-                lvl = tl_.get("word_level")
-                if lvl and wprev.get("level") and lvl != wprev.get("level"):
-                    renew = full = True
-                if ttype != wprev.get("type", "auto") and ttype != "general":
-                    full = True
-                if set(kinds) - set(WM.kinds_on(wprev)):
-                    full = True
-                old_c = wprev.get("cands") or WM.cands_of(WM.norm_ranges(wprev.get("range")), None)
-                new_c = WM.cands_of(WM.norm_ranges(ranges), tl_.get("word_cands"))
-                if any(new_c[k] > old_c.get(k, new_c[k]) for k in new_c):
-                    full = True
-            same_type = ttype == "auto" and wprev.get("type", "auto") == "auto" and "term" in WM.kinds_on(wprev)
-            technical = wprev.get("technical", False) if wprev and same_type else None   # None: the engine decides again
+            # what the page's candidates were chosen with decides what a rebuild keeps (the module's rebuild_plan, the same decision
+            # as fill's): another word level makes them all new; another text type (except General, which only drops the terms), a
+            # kind switched on or more candidates than the page asked for asks every paragraph again
+            plan = WM.rebuild_plan(wprev, None, tl_.get("word_level"), ttype, kinds,
+                                   WM.cands_of(WM.norm_ranges(ranges), tl_.get("word_cands"))) if tl_.get("word_meanings") else {}
+            renew, full = plan.get("renew", False), plan.get("full", False)
+            technical = WM.rebuild_plan(wprev, None, None, ttype)["technical"]   # None: the engine decides again
             keep_all, more_all, segs, report_w = {}, {}, [], {}
             for tlang in text_langs:
                 with open(os.path.join(tmp, tlang + ".md"), encoding="utf-8") as f:
@@ -1107,7 +1096,7 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
                                     if WM.kind_of(e) == kind and f"{k}|{e['w']}" in ix:
                                         e["r"] = 100 + len(ids) - ix[f"{k}|{e['w']}"]
                     have = {k: [e for e in v if (e.get("l") or e["w"]).lower() not in removed] for k, v in have.items()}
-                    have, dropped = WM.drop_invalid(have, [s_ for s_ in segs if s_["lang"] == tlang], wls, tlang)   # an older rule
+                    have, dropped = WM.drop_invalid(have, [s_ for s_ in segs if s_["lang"] == tlang], wls, tlang, WM.sentences)   # an older rule
                     keep, more, wrep = WM.meanings(tmp, tlang, wls, tl_.get("engines") or ENGINES or [], keys, emit, tl_.get("claude_host"),
                                                    tl_.get("word_level") or wprev.get("level"), ttype, ranges, have, technical, removed,
                                                    tl_.get("word_cands"), kinds, src=lang)
@@ -1140,7 +1129,7 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
                     if v:
                         info[k] = v
                 # the same checks as a page written by hand (the module's validate): a violation here is a fault of this build
-                probs = WM.validate(info, segs)
+                probs = WM.validate(info, segs, WM.sentences)
                 if probs:
                     raise RuntimeError(_("the word meanings break the module's rules: %s") % WM.format_problems(probs, 5))
                 translation["words_info"] = info

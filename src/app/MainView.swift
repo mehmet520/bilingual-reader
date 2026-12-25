@@ -177,7 +177,7 @@ struct FormView: View {
                 Text(L("per 1000 words")).foregroundStyle(Color.subtle).fixedSize()
               }
               FlowLayout(spacing: 6) { Text(L("Candidates per 1000 words") + ":").foregroundStyle(Color.subtle).fixedSize(); CandidateFields(s: m.store).fixedSize() }
-                .help(L("All words prepared per 1000 words of text, the marked ones included; they make the All Words / All Terms lists. More takes longer."))
+                .help(L("Prepares more words than are marked, so that the reading page can mark more at once and All Words / All Terms can offer them; more takes longer and can cost more."))
               }.disabled(!m.wordsPossible)
               if let p = m.page, let w = p.wordRange {   // a reading file given again: the numbers it was made with
                 Note(LF("This file: words %@, technical terms %@ per 1000 words. Other numbers take the next ones from its ranked lists.",

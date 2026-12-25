@@ -266,10 +266,10 @@ try:
        and "(EU, USA" in wm.prompt("de", "tr", [], abbr=True), "abbreviations: unknown ones with full form and translation, EU skipped: %r" % ab)
     ok(all(x.get("al") == "en" and x.get("e") == " ".join(c + "xx" for c in x["w"]) for x in ab),
        "an abbreviation from another language keeps its own full form and language: %r" % ab)
-    ok(wm.abbr_ok("DRAM", "Dynamic Random-Access Memory") and wm.abbr_ok("Kfz", "Kraftfahrzeug") and wm.abbr_ok("z. B.", "zum Beispiel")
+    ok(wm.abbr_ok("DRAM", "Dynamic Random-Access Memory") and wm.abbr_ok("Kfz", "Kraftfahrzeug", compound=True) and wm.abbr_ok("z. B.", "zum Beispiel")
        and wm.abbr_ok("FeNAND", "Ferroelectric NAND") and wm.abbr_ok("ZDF", "Zweites Deutsches Fernsehen")
        and not wm.abbr_ok("DRAM", "Dynamischer Speicher mit wahlfreiem Zugriff") and not wm.abbr_ok("DRAM", "Wrong Thing"),
-       "strict: each letter starts a word or hyphenated part of the full form (a one-word compound: its parts)")
+       "strict: each letter starts a word or hyphenated part of the full form (a one-word compound in German: its parts)")
     ok(wm.abbr_ok("BRD", "Bundesrepublik Deutschland", compound=True) and wm.abbr_ok("LKW", "Lastkraftwagen", compound=True)
        and not wm.abbr_ok("BRD", "Bundesrepublik Deutschland") and not wm.abbr_ok("DRAM", "Dynamischer Speicher mit wahlfreiem Zugriff"),
        "an abbreviation in the text's own language may take letters from compound parts (BRD); one from another language may not")
@@ -324,12 +324,24 @@ try:
     wt2 = words(html_in(os.path.join(T, "tl"))) or {}
     ok(wt2.get("text_langs") == ["de", "en"] and wt2.get("langs") == ["tr"] and any(k.endswith("@en") for k in wt2.get("items", {}))
        and any("@" not in k for k in wt2.get("items", {})), "a second text language marked: %r" % list(wt2.get("items", {})))
+    # Explanation language with two languages (tr,en): the second one's fields in "o"; one language stays as it was (no "o");
+    # a rebuild that adds a language asks every paragraph again (rebuild_plan)
+    run(src, "--hedef", os.path.join(T, "l1"), "--word-meanings", "--word-lang", "tr", "--word-range", "0-1000", *MOCK)
+    w1_ = words(html_in(os.path.join(T, "l1"))) or {}
+    r = run(html_in(os.path.join(T, "l1")), "--hedef", os.path.join(T, "l2"), "--word-meanings", "--word-lang", "tr,en", "--word-range", "0-1000", "--events", *MOCK)
+    w2l = words(html_in(os.path.join(T, "l2"))) or {}
+    ok(w1_.get("langs") == ["tr"] and not any("o" in x for x in flat(w1_)) and w2l.get("langs") == ["tr", "en"]
+       and flat(w2l) and all((x.get("o") or {}).get("en") for x in flat(w2l)) and report(r).get("sentences", 0) > 0,
+       "two explanation languages; adding one asks again: %r" % flat(w2l)[:1])
     # the module's checks: a page written by hand goes through the same validate(); a violation is named
     import word_meanings as WMOD
     segs = [{"key": "s1", "text": "Die BRD liegt in Europa.", "lang": "de"}]
     good = {"langs": ["tr"], "items": {"s1": [{"w": "BRD", "k": "abbr", "m": "Bundesrepublik Deutschland", "t": "Almanya Federal Cumhuriyeti"}]}}
     bad = {"langs": ["tr"], "items": {"s1": [{"w": "DRAM", "k": "abbr", "al": "en", "e": "Dynamischer Speicher", "m": "x"}]}}
     ok(WMOD.validate(good, segs) == [] and len(WMOD.validate(bad, segs)) == 2, "validate: %r" % WMOD.validate(bad, segs))
+    # Bilingual Reader checks with its own sentence splitter, as fill does with the module's: an example that is a sentence of the text fails
+    cp = {"langs": ["tr"], "items": {"s1": [{"w": "BRD", "m": "Almanya", "x": "Die BRD liegt in Europa."}]}}
+    ok(any("sentence of the text" in p_["problem"] for p_ in wm.validate(cp, segs, wm.sentences)), "an example that is the text's sentence")
 finally:
     shutil.rmtree(T, ignore_errors=True)
 print("%d checks" % n)

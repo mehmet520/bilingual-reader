@@ -4,7 +4,7 @@
 #   data: {"v": 2, "src", "langs", "lang", "kinds", "text_langs", "items", "more", "removed", "h", …}
 import hashlib, re
 
-from .rules import (EXAMPLE_WORDS, EXPLAIN_WORDS, KINDS, MARK, POSITIONS, TRIGGERS, abbr_entry_ok, kind_of, lemma, norm,
+from .rules import (cands_of, norm_ranges, EXAMPLE_WORDS, EXPLAIN_WORDS, KINDS, MARK, POSITIONS, TRIGGERS, abbr_entry_ok, kind_of, lemma, norm,
                     stands_in)
 
 VERSION = 2
@@ -14,17 +14,17 @@ LANG_FIELDS = {"word": ("m", "xt"), "term": ("t", "xt"), "abbr": ("t",)}
 
 def langs_of(data):
     """The explanation languages: "langs", else the one "lang" of a page made before the list"""
-    d = data or {}
-    v = d.get("langs") or ([d["lang"]] if d.get("lang") else [])
+    d = data if isinstance(data, dict) else {}
+    v = d.get("langs") if isinstance(d.get("langs"), list) else ([d["lang"]] if isinstance(d.get("lang"), str) and d.get("lang") else [])
     return [x for x in v if isinstance(x, str) and x]
 
 
 def kinds_on(data):
-    """The kinds switched on: "kinds", else every kind (abbreviations only when "abbr" is not false, as pages made before)"""
+    """The kinds switched on: "kinds", else words and terms, and abbreviations when "abbr" is true (pages made before the list)"""
     d = data or {}
     if isinstance(d.get("kinds"), list):
         return [k for k in KINDS if k in d["kinds"]]
-    return [k for k in KINDS if k != "abbr" or d.get("abbr") is not False]
+    return [k for k in KINDS if k != "abbr" or d.get("abbr") is True]
 
 
 def normalize(data):
@@ -86,8 +86,8 @@ def entry_problems(e, text, text_lang, langs, sentences=()):
     if kind == "term":
         if tgt and tgt != text_lang and not _str(e.get("t")):
             out.append('a term needs "t", its equivalent in %s' % tgt)
-        if len(e["m"].split()) > EXPLAIN_WORDS + 2:
-            out.append("a term's explanation has more than %d words" % (EXPLAIN_WORDS + 2))
+        if len(e["m"].split()) > EXPLAIN_WORDS:
+            out.append("a term's explanation has more than %d words" % EXPLAIN_WORDS)
     if kind == "abbr":
         if not abbr_entry_ok(e, text_lang):
             out.append('the full form does not give the abbreviation "%s" (%s)' % (e["w"], e.get("e") or e["m"]))
@@ -115,8 +115,29 @@ def entry_problems(e, text, text_lang, langs, sentences=()):
                     out.append('"o" has %s, not one of the further explanation languages %s' % (l, langs[1:]))
                 elif not isinstance(v, dict) or not all(isinstance(v.get(f), str) for f in v):
                     out.append('"o"."%s" is an object of strings' % l)
-                elif kind == "word" and not _str(v.get("m")):
-                    out.append('"o"."%s" needs "m"' % l)
+                else:                              # the same rules as the first explanation language
+                    if any(MARK.search(v.get(f) or "") for f in v):
+                        out.append('an engine tag ([tr], [tr:B1]) in "o"."%s"' % l)
+                    if any(f in v and not _str(v[f]) for f in v):
+                        out.append('an empty field in "o"."%s"' % l)
+                    if kind == "word" and not _str(v.get("m")):
+                        out.append('"o"."%s" needs "m"' % l)
+                    if kind == "term" and l != text_lang and not _str(v.get("t")):
+                        out.append('a term needs "o"."%s"."t", its equivalent in %s' % (l, l))
+                    if v.get("xt") and not e.get("x"):
+                        out.append('"o"."%s"."xt" without "x"' % l)
+    return out
+
+
+def text_sentences(segments, sentences, src=""):
+    """The normalised sentences of all segments (one call of the splitter per language) -> set"""
+    out = set()
+    if sentences:
+        by = {}
+        for s in segments:
+            by.setdefault(s.get("lang") or src, []).append(s["text"])
+        for lang, texts in by.items():
+            out |= {norm(x) for ss in sentences(texts, lang) for x in ss}
     return out
 
 
@@ -128,22 +149,23 @@ def validate(data, segments, sentences=None):
     add = lambda key, w, p: probs.append({"key": key, "w": w, "problem": p})
     if not isinstance(data, dict):
         return [{"key": "", "w": "", "problem": "the data is not an object"}]
+    if data.get("langs") is not None and not (isinstance(data["langs"], list) and all(isinstance(x, str) and x for x in data["langs"])):
+        add("", "", '"langs" is a list of language codes')
     langs = langs_of(data)
     if not langs:
         add("", "", '"langs" (the explanation languages) is missing')
     for f, ok in (("show", TRIGGERS), ("pos", POSITIONS)):
         if data.get(f) is not None and data[f] not in ok:
             add("", "", '"%s" is one of %s' % (f, ", ".join(ok)))
-    if data.get("kinds") is not None and not (isinstance(data["kinds"], list) and set(data["kinds"]) <= set(KINDS)):
+    if data.get("kinds") is not None and not (isinstance(data["kinds"], list) and all(isinstance(k, str) for k in data["kinds"])
+                                               and set(data["kinds"]) <= set(KINDS)):
         add("", "", '"kinds" is a list of %s' % ", ".join(KINDS))
     seg = {s["key"]: s for s in segments}
-    sents = set()
-    if sentences:
-        for s in segments:
-            sents |= {norm(x) for x in sentences([s["text"]], s.get("lang") or data.get("src") or "")[0]}
+    sents = text_sentences(segments, sentences, data.get("src") or "")
     seen = {}
     for g in ("items", "more"):
-        v = data.get(g) or {}
+        v = data.get(g)
+        v = {} if v is None else v
         if not isinstance(v, dict):
             add("", "", '"%s" is an object {segment key: [entry]}' % g); continue
         for key, entries in v.items():
@@ -168,17 +190,44 @@ def validate(data, segments, sentences=None):
     return probs
 
 
-def drop_invalid(groups, segments, langs, src=""):
+def drop_invalid(groups, segments, langs, src="", sentences=None):
     """Entries a rule rejects are dropped (a page made under an older rule, rebuilt). -> (the groups, how many were dropped)"""
     seg, n = {s["key"]: s for s in segments}, 0
+    sents = text_sentences(segments, sentences, src)
     out = {}
     for k, v in (groups or {}).items():
         s = seg.get(k)
-        keep = [e for e in v if s and not entry_problems(e, s["text"], s.get("lang") or src, langs)]
+        keep = [e for e in v if s and not entry_problems(e, s["text"], s.get("lang") or src, langs, sents)]
         n += len(v) - len(keep)
         if keep:
             out[k] = keep
     return out, n
+
+
+def rebuild_plan(prev, langs=None, level=None, text_type="auto", kinds=None, cands=None):
+    """What a rebuild keeps of a page's data (prev) with the new settings; the same decision for every producer (Bilingual Reader,
+    fill). -> {"renew": drop every kept entry, "full": ask every segment again, "technical": the earlier decision to keep (None: the
+    engine decides again)}. Other explanation languages or another word level: renew; another text type (except general, which only
+    drops the terms), a kind switched on or more candidates per 1000 words than the page asked for: full."""
+    prev = prev if isinstance(prev, dict) else {}
+    out = {"renew": False, "full": False, "technical": None}
+    if not prev:
+        return out
+    if langs and langs_of(prev) and list(langs) != langs_of(prev):
+        out.update(renew=True, full=True)
+    if level and prev.get("level") and level != prev.get("level"):
+        out.update(renew=True, full=True)
+    tt = text_type or "auto"
+    if tt != prev.get("type", "auto") and tt != "general":
+        out["full"] = True
+    if kinds is not None and set(kinds) - set(kinds_on(prev)):
+        out["full"] = True
+    old_c = prev.get("cands") or cands_of(norm_ranges(prev.get("range")), None)
+    if cands and any(cands[k] > old_c.get(k, cands[k]) for k in cands):
+        out["full"] = True
+    if tt == "auto" and prev.get("type", "auto") == "auto" and "term" in kinds_on(prev):
+        out["technical"] = prev.get("technical", False)
+    return out
 
 
 def format_problems(probs, limit=40):

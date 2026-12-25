@@ -196,7 +196,7 @@ def check_abbr(got, stats, src=""):
 
 def check_terms(got, src, tgt, stats):
     """An answer whose terms mostly lack the equivalent in the explanation language does not follow the instructions: ValueError
-    (the next engine is asked); single terms without it are dropped; explanations longer than EXPLAIN_WORDS + 2 words are cut"""
+    (the next engine is asked); single terms without it are dropped; explanations longer than EXPLAIN_WORDS words are cut"""
     terms = [w for v in got.values() for w in v if w.get("k") == "term"]
     if src != tgt:
         bad = [w for w in terms if not (isinstance(w.get("t"), str) and MARK.sub("", w["t"]).strip())]
@@ -207,7 +207,7 @@ def check_terms(got, src, tgt, stats):
             got[k] = [w for w in got[k] if w.get("k") != "term" or not any(w is b for b in bad)]
     for v in got.values():
         for w in v:
-            if w.get("k") == "term" and len(w["m"].split()) > EXPLAIN_WORDS + 2:
+            if w.get("k") == "term" and len(w["m"].split()) > EXPLAIN_WORDS:
                 w["m"] = " ".join(w["m"].split()[:EXPLAIN_WORDS]).rstrip(",;:") + " …"; stats["long"] += 1
     return got
 
@@ -228,16 +228,20 @@ def is_technical(names, src, text, ask, errors=(), lang_name=None):
 
 
 def split_sentences(texts, lang):
-    """A simple sentence splitter for hosts without their own: a sentence ends at . ! ? … followed by a space and a capital
-    letter, a digit or a quotation mark; common abbreviations (z. B., d. h., e.g., Nr., S.) end none. -> [[sentence]] per text"""
-    abbr = re.compile(r"(?:(?<![^\s(])[A-Za-zÄÖÜäöü]\.\s?){1,3}$|(?<!\w)(?:Nr|S|bzw|usw|vgl|ca|Dr|Prof|Fr|Hr|etc|e\.g|i\.e|Abb|Gl|Kap|Tab)\.$")
+    """A simple sentence splitter for hosts without their own, for any script: a sentence ends at . ! ? … ؟ 。 ！ ？ followed by
+    a space, unless the next word starts with a lower-case letter or the end is a common abbreviation (z. B., d. h., e.g., Nr.,
+    a single letter with a dot). -> [[sentence]] per text"""
+    abbr = re.compile(r"(?:(?<![^\s(])[^\W\d_]\.\s?){1,3}$|(?<!\w)(?:Nr|S|bzw|usw|vgl|ca|Dr|Prof|Fr|Hr|etc|e\.g|i\.e|Abb|Gl|Kap|Tab)\.$")
     out = []
     for t in texts:
         parts, cur = [], ""
-        for piece in re.split(r"(?<=[.!?…])\s+(?=[A-ZÄÖÜÇĞİŞ0-9\"„“«(])", (t or "").strip()):
-            cur = cur + " " + piece if cur else piece
-            if not abbr.search(cur):
-                parts.append(cur); cur = ""
+        for piece in re.split(r"(?<=[.!?…؟。！？])\s+", (t or "").strip()):
+            if cur and (abbr.search(cur) or piece[:1].islower()):
+                cur = cur + " " + piece                # an abbreviation, or the sentence goes on in lower case
+                continue
+            if cur:
+                parts.append(cur)
+            cur = piece
         if cur:
             parts.append(cur)
         out.append([p for p in parts if p.strip()])

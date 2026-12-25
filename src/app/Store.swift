@@ -137,7 +137,7 @@ final class Store: ObservableObject {
   @Published var termsOn = true                    // Mark in the text: technical terms, in a technical text (--word-kinds term)
   @Published var wordTextLangs: [String] = []      // Mark words in: the text languages marked, "src" the source; [] the source only (--word-text-langs)
   @Published var wordLevel = "B1"                  // the word meanings' level: words at it or above (--word-level), not the translation's
-  @Published var wordLang = ""                     // Explanation language: "" the first translation language, or a language code (--word-lang)
+  @Published var wordLang = ""                     // Explanation language: "" the first translation language, else codes in order, "tr" or "tr,en" (--word-lang)
   @Published var wordRange = [20, 30]              // Settings > Words and the window: words per 1000 words, min and max (--word-range)
   @Published var termRange = [10, 15]              // technical terms per 1000 words, min and max (--term-range)
   @Published var wordCandidates = 0                // ranked word candidates per 1000 words; never below the range's maximum (--word-candidates)

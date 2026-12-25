@@ -212,7 +212,11 @@ out.hlMarked = await js(`(()=>{const e=[...document.querySelectorAll('main .v.on
 // an abbreviation in the word box: its own expansion and language code first when it comes from another language, then the text's
 // language, then the translation; an expansion equal to an earlier one is left out
 out.abbrBox = await js(`[abbrText({w:'DRAM',k:'abbr',al:'en',e:'Dynamic Random-Access Memory',m:'Dynamischer Speicher',t:'dinamik bellek'}),abbrText({w:'Kfz',k:'abbr',al:'de',e:'kraftfahrzeug',m:'Kraftfahrzeug',t:'motorlu taşıt'}),abbrText({w:'Kfz',k:'abbr',m:'Kraftfahrzeug',t:'Kraftfahrzeug'})]`)
+// several explanation languages (Settings > Words > Explanation language): the box and the rows show the display language's first
+out.langOrder = await js(`(()=>{const was=WORDS.langs;WORDS.langs=['tr','en'];const r=[];setUIL('en');r.push(WM.order().join());setUIL('tr');r.push(WM.order().join());setUIL('en');
+  WORDS.langs=['tr'];r.push(WM.order().join());WORDS.langs=was;return r})()`)
 const checks = {
+  langOrder: JSON.stringify(out.langOrder) === JSON.stringify(['en,tr', 'tr,en', 'tr']),
   abbrBox: JSON.stringify(out.abbrBox) === JSON.stringify(['Dynamic Random-Access Memory (en); Dynamischer Speicher; dinamik bellek', 'Kraftfahrzeug; motorlu taşıt', 'Kraftfahrzeug']),
   hlMarked: out.hlMarked === true,
   sentOf: JSON.stringify(out.sentOf) === JSON.stringify(['Zweiter Satz mit schwierige Sache!', '', '']) && JSON.stringify(out.sentNone) === '["","",""]',

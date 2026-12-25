@@ -10,6 +10,7 @@ var WordMeanings = (function () {
   var KINDS = ['abbr', 'term', 'word'];
   var LIST_NAMES = {abbr: 'Abbreviations', term: 'Terms', word: 'Words'};
   var ALL_NAMES = {word: 'All Words', term: 'All Terms'};
+  var PER_NAMES = {word: 'Words per 1000 words', term: 'Technical terms per 1000 words'};
   var SWITCH_NAMES = {word: 'Words', term: 'Technical terms', abbr: 'Abbreviations'};   // the same names as Bilingual Reader's Settings > Words
   var SKIP = '.katex,.katex-display,.katex-mathml,math,mjx-container,code,pre,kbd,samp,svg,figcaption,.fig-label,' +
     'script,style,textarea,input,select,button,.wm,.gl,[data-wm-skip]';
@@ -47,8 +48,10 @@ var WordMeanings = (function () {
     cfg = cfg || {};
     var D = cfg.data || {};
     var I18N = table(cfg.text || WordMeanings.TEXT);
+    // The interface language, read at every use: cfg.uiLang(), else cfg.lang, else <html lang>
+    var uiLang = function () { return ((cfg.uiLang ? cfg.uiLang() : cfg.lang) || document.documentElement.lang || 'en').slice(0, 2); };
     var T = cfg.t || function (s, o) {
-      var l = (cfg.lang || document.documentElement.lang || 'en').slice(0, 2), r = l !== 'en' && I18N[s] && I18N[s][l] || s;
+      var l = uiLang(), r = l !== 'en' && I18N[s] && I18N[s][l] || s;
       if (o) r = r.replace(/\{(\w+)\}/g, function (m, k) { return k in o ? o[k] : m; });
       return r;
     };
@@ -81,11 +84,15 @@ var WordMeanings = (function () {
       return Object.keys(s);
     };
     wm.shownLangs = function () { var off = list('wordLangsOff') || []; return wm.textLangs().filter(function (l) { return off.indexOf(l) < 0; }); };
+    // The triggers the host allows (hook 4): hover, alt (hover with ⌥), dblclick (only when double-click opens the box)
+    var allowed = function () {
+      return [trig.hover && 'hover', trig.alt && 'alt', (trig.dblclick === 'open' || trig.dblclick === true) && 'dblclick'].filter(Boolean);
+    };
+    wm.triggers = allowed;
     // Show meaning: hover (default), alt (hover with ⌥ / Alt held) or dblclick; the reader's choice before the page's (data "show")
     wm.show = function () {
-      var ok = function (v) { return (v === 'hover' || v === 'alt' || v === 'dblclick') && (v !== 'alt' || trig.alt) && (v !== 'hover' || trig.hover); };
-      var u = store.get('wordShow'), v = D && D.show;
-      return ok(u) ? u : ok(v) ? v : trig.hover ? 'hover' : 'dblclick';
+      var ok = function (v) { return allowed().indexOf(v) >= 0; }, u = store.get('wordShow'), v = D && D.show, a = allowed();
+      return ok(u) ? u : ok(v) ? v : a[0] || 'hover';
     };
     wm.pos = function () {
       var ok = function (v) { return v === 'auto' || v === 'below' || v === 'above'; }, u = store.get('wordPos'), v = D && D.pos;
@@ -100,10 +107,9 @@ var WordMeanings = (function () {
     // The entry of a word in the segment el stands in: by the word, by its dictionary form, or by the start of either
     wm.entry = function (w, el) {
       if (!D || !D.items) return null;
-      var k = keyOf(el), l = k && D.items[k];
-      if (!l || !langShown(segLang(k))) return null;
-      var on = wm.kinds(), x = w.toLowerCase();
-      l = l.filter(function (e) { return on.indexOf(kindOf(e)) >= 0; });
+      var k = keyOf(el);
+      if (!k || !langShown(segLang(k))) return null;
+      var ids = shownIds(), x = w.toLowerCase(), l = ((D.items || {})[k] || []).concat((D.more || {})[k] || []).filter(function (e) { return e && e.w && ids.has(k + '|' + e.w); });
       return l.find(function (e) { return e.w.toLowerCase() === x; }) ||
         l.find(function (e) { return (e.l || '').toLowerCase().replace(/^(der|die|das) /, '') === x; }) ||
         l.find(function (e) { return e.w.toLowerCase().indexOf(x) === 0 || x.indexOf(e.w.toLowerCase()) === 0; }) || null;
@@ -121,7 +127,6 @@ var WordMeanings = (function () {
     // The explanation languages in display order: the data's order, or with langsOrder 'ui-first' the interface language first
     // when it is one of them (a German interface: German, then English; an English one: English, then German); read at every
     // render, so a change of the interface language reorders the next box and the lists drawn again (wm.relabel)
-    var uiLang = function () { return ((cfg.uiLang ? cfg.uiLang() : cfg.lang) || document.documentElement.lang || 'en').slice(0, 2); };
     wm.order = function () {
       var ls = langsOf(D).slice();
       if (cfg.langsOrder === 'ui-first') { var u = uiLang(), i = ls.findIndex(function (l) { return l.slice(0, 2) === u; }); if (i > 0) ls.unshift(ls.splice(i, 1)[0]); }
@@ -160,15 +165,17 @@ var WordMeanings = (function () {
     // the SKIP places. The mark is one tone further from the background than the text and slightly bolder (CSS)
     wm.mark = function () {
       if (!D || !D.items) return 0;
-      var on = wm.kinds(), n = 0;
-      Object.keys(D.items).forEach(function (k) {
+      var n = 0, by = {};
+      wm.kinds().forEach(function (kd) { shown(kd).forEach(function (x) { (by[x.k] = by[x.k] || []).push(x.e); }); });
+      Object.keys(by).forEach(function (k) {
         var p = elOf(k);
         if (!p || !langShown(langAt(p))) return;
-        D.items[k].forEach(function (e) {
-          if (!e || !e.w || on.indexOf(kindOf(e)) < 0) return;
+        var sl = langAt(p);
+        by[k].forEach(function (e) {
           var tw = document.createTreeWalker(p, NodeFilter.SHOW_TEXT), t;
           while ((t = tw.nextNode())) {
             if (t.parentElement.closest(skip)) continue;
+            if (p.contains(t.parentElement.closest('[lang]')) && langAt(t.parentElement) !== sl) continue;   // a part in another language
             var x = t.textContent, i = x.indexOf(e.w);
             while (i >= 0 && (LETTER.test(x[i - 1] || '') || LETTER.test(x[i + e.w.length] || ''))) i = x.indexOf(e.w, i + 1);
             if (i < 0) continue;
@@ -405,13 +412,63 @@ var WordMeanings = (function () {
     var cmpEl = function (A, B) { return A && B && A !== B ? (A.compareDocumentPosition(B) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1) : 0; };
     var shownKey = function (k) { return langShown(segLang(k)); };
     // The marked entries of a kind in document order: [{k, e}] (a kind switched off or a hidden text language: none)
+    // The marked entries of a kind: the data's "items", or, once the reader changed the number per 1000 words or edited the ranked
+    // list (order, ×), the first ones of the ranked candidates ("items" and "more"): the page follows at once, no rebuild, no AI.
+    // Abbreviations: all of them (no number). -> [{k, e}] in document order
     wm.marked = function (kind) {
       if (wm.kinds().indexOf(kind) < 0) return [];
+      return shown(kind).slice().sort(function (a, b) { return cmpEl(elOf(a.k), elOf(b.k)) || a.at - b.at; });
+    };
+    var base = function (kind) {        // the data's marked entries of a kind
       var out = [];
-      Object.keys(D.items || {}).filter(shownKey).sort(function (a, b) { return cmpEl(elOf(a), elOf(b)); }).forEach(function (k) {
-        D.items[k].forEach(function (e) { if (e && e.w && e.m && kindOf(e) === kind) out.push({k: k, e: e}); });
+      Object.keys(D.items || {}).filter(shownKey).forEach(function (k) {
+        var p = elOf(k);
+        D.items[k].forEach(function (e) { if (e && e.w && e.m && kindOf(e) === kind) out.push({id: k + '|' + e.w, k: k, e: e, at: p ? (p.textContent || '').indexOf(e.w) : 0}); });
       });
       return out;
+    };
+    var shown = function (kind) {
+      var rm = new Set(wm.ed.removed || []), b = base(kind).filter(function (x) { return !rm.has(x.id); });
+      if (kind === 'abbr' || (wm.per1000(kind) == null && !(wm.ed.order || {})[kind] && !(wm.ed.removed || []).length)) return b;
+      var n = wm.per1000(kind) == null ? base(kind).length : Math.round(wm.per1000(kind) * wm.wordCount() / 1000);
+      return pool(kind).slice(0, Math.max(0, n));
+    };
+    var shownIds = function () {
+      var s = new Set();
+      wm.kinds().forEach(function (k) { shown(k).forEach(function (x) { s.add(x.id); }); });
+      return s;
+    };
+    // The words of the shown segments (the base of the numbers per 1000 words): the segments of "h", "items" and "more"
+    wm.wordCount = function () {
+      var keys = {};
+      ['h', 'items', 'more'].forEach(function (g) { Object.keys(D[g] || {}).forEach(function (k) { keys[k] = 1; }); });
+      var n = 0;
+      Object.keys(keys).filter(shownKey).forEach(function (k) { var p = elOf(k); if (p) n += ((p.textContent || '').match(/[\p{L}\p{N}]+/gu) || []).length; });
+      return n || 1;
+    };
+    // The reader's number per 1000 words of a kind (Words tab), or null (the file's own)
+    wm.per1000 = function (kind) { var v = store.get('wordsPer1000:' + kind); return v == null || v === '' || isNaN(+v) ? null : Math.max(0, +v); };
+    // Every candidate of a kind, ranked: the reader's order, else the marked ones first, then by "r" and document order
+    var pool = function (kind) {
+      var out = [], rm = new Set(wm.ed.removed || []), ord = (wm.ed.order || {})[kind];
+      [['items', 1], ['more', 0]].forEach(function (g) {
+        Object.keys((D && D[g[0]]) || {}).filter(shownKey).forEach(function (k) {
+          var p = elOf(k);
+          D[g[0]][k].forEach(function (e) {
+            if (!e || !e.w || kindOf(e) !== kind) return;
+            out.push({id: k + '|' + e.w, k: k, e: e, on: g[1], p: p || null, at: p ? (p.textContent || '').indexOf(e.w) : 0});
+          });
+        });
+      });
+      var L = out.filter(function (x) { return !rm.has(x.id); });
+      if (ord) { var ix = new Map(ord.map(function (id, i) { return [id, i]; })); L.sort(function (a, b) { return (ix.has(a.id) ? ix.get(a.id) : 1e9) - (ix.has(b.id) ? ix.get(b.id) : 1e9); }); }
+      else L.sort(function (a, b) { return (b.on - a.on) || ((b.e.r || 5) - (a.e.r || 5)) || (!a.p - !b.p) || cmpEl(a.p, b.p) || (a.at - b.at); });
+      return L;
+    };
+    // All Words / All Terms: the ranked candidates, the marked ones with ✓ ("on")
+    wm.all = function (kind) {
+      var on = new Set(shown(kind).map(function (x) { return x.id; }));
+      return pool(kind).map(function (x) { return Object.assign({}, x, {on: on.has(x.id) ? 1 : 0}); });
     };
     // A marked list into ul: one li per entry (data-k: its segment, data-w: the word), the host's controls on the right
     // (cfg.rowControls(kind, {k, e}) -> HTML; Bilingual Reader: ↩ go to the sentence, + add to word cards)
@@ -435,28 +492,19 @@ var WordMeanings = (function () {
     wm.ed = edits.get() || {order: {}, removed: []};
     wm.editCount = function () { return (wm.ed.removed || []).length + Object.keys(wm.ed.order || {}).length; };
     wm.editPayload = function () { return wm.editCount() ? {order: wm.ed.order || {}, removed: wm.ed.removed || []} : null; };
-    var saveEd = function () { edits.set(wm.editCount() ? wm.ed : null); if (cfg.onEdit) cfg.onEdit(); };
+    var saveEd = function () { edits.set(wm.editCount() ? wm.ed : null); wm.remark(); if (cfg.onEdit) cfg.onEdit(); };
+    // The marks and the marked lists again (after an edit of the ranked list or a new number), the open candidate lists stay
+    wm.remark = function () {
+      if (wm.isOpen()) wm.close();
+      wm.unmark(); wm.mark();
+      document.querySelectorAll('.wrows[data-list]').forEach(function (u) { wm.renderList(u, u.dataset.list); });
+      wm.counts();
+    };
     var UNDO = {word: [], term: []}, MACZ = MAC ? '⌘Z' : 'Ctrl+Z';
     wm.reloadEdits = function () {
       var was = JSON.stringify(wm.ed); wm.ed = edits.get() || {order: {}, removed: []};
       if (JSON.stringify(wm.ed) !== was) Object.keys(UNDO).forEach(function (k) { UNDO[k] = []; undoUi(k); });
       wm.counts();
-    };
-    wm.all = function (kind) {
-      var out = [], rm = new Set(wm.ed.removed || []), ord = (wm.ed.order || {})[kind];
-      [['items', 1], ['more', 0]].forEach(function (g) {
-        Object.keys((D && D[g[0]]) || {}).filter(shownKey).forEach(function (k) {
-          var p = elOf(k);
-          D[g[0]][k].forEach(function (e) {
-            if (kindOf(e) !== kind) return;
-            out.push({id: k + '|' + e.w, k: k, e: e, on: g[1], p: p || null, at: p ? (p.textContent || '').indexOf(e.w) : 0});
-          });
-        });
-      });
-      var L = out.filter(function (x) { return !rm.has(x.id); });
-      if (ord) { var ix = new Map(ord.map(function (id, i) { return [id, i]; })); L.sort(function (a, b) { return (ix.has(a.id) ? ix.get(a.id) : 1e9) - (ix.has(b.id) ? ix.get(b.id) : 1e9); }); }
-      else L.sort(function (a, b) { return (b.on - a.on) || ((b.e.r || 5) - (a.e.r || 5)) || (!a.p - !b.p) || cmpEl(a.p, b.p) || (a.at - b.at); });
-      return L;
     };
     // Undo per list: a stack of the list's changes (a removal, a move), undone one by one with the Undo button, which names the
     // change it undoes, or ⌘Z / Ctrl+Z while the focus is in the list
@@ -485,7 +533,7 @@ var WordMeanings = (function () {
         var li = document.createElement('li'); li.dataset.id = x.id; li.tabIndex = 0; li.draggable = true; li.className = x.on ? 'won' : '';
         var g = document.createElement('span'); g.className = 'wgrip'; g.setAttribute('aria-hidden', 'true'); g.textContent = '≡';
         var del = document.createElement('button'); del.type = 'button'; del.className = 'wdel'; del.textContent = '×';
-        del.title = T('Removes this entry from the list; Undo puts it back (Delete).'); del.setAttribute('aria-label', T('Remove “{w}” from the list', {w: x.e.l || x.e.w}));
+        del.title = T('Removes this entry from the list and its mark from the text at once; Undo puts it back (Delete).'); del.setAttribute('aria-label', T('Remove “{w}” from the list', {w: x.e.l || x.e.w}));
         li.append(g, wm.row(x.e, x.on, x.p ? langAt(x.p) : ''), del); ol.appendChild(li);
       });
     };
@@ -493,14 +541,14 @@ var WordMeanings = (function () {
     var idsOf = function (kind) { return [].map.call(byId('wall-' + kind + '-l').children, function (l) { return l.dataset.id; }); };
     function listenLists() {
       document.addEventListener('click', function (e) {
-        var c = e.target.closest('.wall .wallbtn');
+        var c = e.target.closest('.wallbtn');
         if (c) {
           var on = c.getAttribute('aria-expanded') !== 'true', d = byId(c.getAttribute('aria-controls'));
           c.setAttribute('aria-expanded', on); d.hidden = !on;
           if (on && c.dataset.kind) wm.draw(c.dataset.kind);
           return;
         }
-        var x = e.target.closest('.wall .wdel');
+        var x = e.target.closest('.wpan .wdel');
         if (x) {
           var li = x.closest('li'), ol = li.parentElement, kind = ol.dataset.kind, ids = idsOf(kind), i = ids.indexOf(li.dataset.id), w = nameOf(li.dataset.id);
           push(kind, {t: 'rm', id: li.dataset.id, w: w, order: ordOf(kind)});
@@ -510,16 +558,16 @@ var WordMeanings = (function () {
           note(T('Removed from the list: {w}', {w: w}));
           return;
         }
-        var u = e.target.closest('.wall .wundo');
+        var u = e.target.closest('.wpan .wundo');
         if (u) wm.undo(u.id.slice(5, -2));
       });
       document.addEventListener('keydown', function (e) {
-        var p = e.target.closest && e.target.closest('.wall .wpan[data-kind]');
+        var p = e.target.closest && e.target.closest('.wpan[data-kind]');
         if (!p || (e.key || '').toLowerCase() !== 'z' || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
         e.preventDefault(); e.stopPropagation(); wm.undo(p.dataset.kind);
       }, true);
       document.addEventListener('keydown', function (e) {
-        var li = e.target.closest && e.target.closest('.wall ol li'); if (!li) return;
+        var li = e.target.closest && e.target.closest('.wpan ol.wcand li'); if (!li) return;
         var kind = li.parentElement.dataset.kind;
         if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
           e.preventDefault(); e.stopPropagation();
@@ -532,12 +580,12 @@ var WordMeanings = (function () {
       }, true);
       var drag = null, dIds = null, dOrd = null;
       document.addEventListener('dragstart', function (e) {
-        var li = e.target.closest && e.target.closest('.wall ol li'); if (!li) return;
+        var li = e.target.closest && e.target.closest('.wpan ol.wcand li'); if (!li) return;
         drag = li; dIds = idsOf(li.parentElement.dataset.kind).join('\n'); dOrd = ordOf(li.parentElement.dataset.kind);
         e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', li.dataset.id); li.classList.add('wdrag');
       });
       document.addEventListener('dragover', function (e) {
-        var li = e.target.closest && e.target.closest('.wall ol li'); if (!drag || !li || li.parentElement !== drag.parentElement) return;
+        var li = e.target.closest && e.target.closest('.wpan ol.wcand li'); if (!drag || !li || li.parentElement !== drag.parentElement) return;
         e.preventDefault();
         var r = li.getBoundingClientRect(), after = (e.clientY - r.top) > r.height / 2;
         if (li !== drag) li.parentElement.insertBefore(drag, after ? li.nextSibling : li);
@@ -557,7 +605,7 @@ var WordMeanings = (function () {
     }
     // The counts in the chips; the open candidate lists drawn again
     wm.counts = function () {
-      document.querySelectorAll('.wall .wallbtn').forEach(function (b) {
+      document.querySelectorAll('.wallbtn').forEach(function (b) {
         var k = b.dataset.kind, l = b.dataset.list, n = byId(b.getAttribute('aria-controls').replace(/-p$/, '-n'));
         if (n) n.textContent = '(' + (k ? wm.all(k).length : wm.marked(l).length) + ')';
         if (k && b.getAttribute('aria-expanded') === 'true') wm.draw(k);
@@ -567,21 +615,27 @@ var WordMeanings = (function () {
     // Terms, Words), then All Words and All Terms
     wm.lists = function () {
       var out = [], on = wm.kinds();
-      ['abbr', 'term', 'word'].forEach(function (k) { var n = wm.marked(k).length; if (n) out.push({id: 'wl-' + k, kind: k, name: LIST_NAMES[k], n: n}); });
-      ['word', 'term'].forEach(function (k) { var n = on.indexOf(k) >= 0 ? wm.all(k).length : 0; if (n) out.push({id: 'wall-' + k, kind: k, name: ALL_NAMES[k], n: n, all: true}); });
+      var want = cfg.lists || ['abbr', 'term', 'word', 'all-word', 'all-term'], nm = cfg.names || {};
+      want.forEach(function (id) {
+        var all = id.indexOf('all-') === 0, k = all ? id.slice(4) : id;
+        if (KINDS.indexOf(k) < 0 || (all && k === 'abbr')) return;
+        var n = all ? (on.indexOf(k) >= 0 ? wm.all(k).length : 0) : wm.marked(k).length;
+        if (n) out.push({id: (all ? 'wall-' : 'wl-') + k, kind: k, name: nm[id] || (all ? ALL_NAMES : LIST_NAMES)[k], n: n, all: all || undefined});
+      });
       return out;
     };
     // A list's panel content (for a host that places the lists itself, e.g. as tabs): the marked rows or the candidate list
     wm.panel = function (p, x) {
+      p.classList.add('wpan');                      // the list styles and handlers belong to the panel: no wrapper needed
       var h = document.createElement('h3'); h.id = x.id; h.textContent = T(x.name); h.dataset.ui = x.name; p.append(h);
       if (x.all) {
         p.dataset.kind = x.kind;
         var help = document.createElement('p'); help.className = 'whelp'; help.textContent = cfg.candidateHelp ? cfg.candidateHelp(x.kind) :
-          T('The list is ranked, the ones marked in the text first. × removes an entry, dragging ≡ or ⌥↑ ⌥↓ changes the order and Undo takes back each change in turn.');
+          T('The list is ranked, the ones marked in the text first. × removes an entry, dragging ≡ or ⌥↑ ⌥↓ changes the order; the text follows at once, and Undo takes back each change in turn.');
         var u = document.createElement('button'); u.type = 'button'; u.className = 'wundo'; u.id = 'wall-' + x.kind + '-u'; u.hidden = true; u.textContent = T('Undo');
         p.append(help, u);
         if (cfg.candidateActions) { var a = document.createElement('span'); a.innerHTML = cfg.candidateActions(x.kind); while (a.firstChild) p.append(a.firstChild); }
-        var ol = document.createElement('ol'); ol.id = 'wall-' + x.kind + '-l'; ol.dataset.kind = x.kind; ol.setAttribute('translate', 'no'); p.append(ol);
+        var ol = document.createElement('ol'); ol.className = 'wcand'; ol.id = 'wall-' + x.kind + '-l'; ol.dataset.kind = x.kind; ol.setAttribute('translate', 'no'); p.append(ol);
         undoUi(x.kind);
       } else {
         p.dataset.list = x.kind;
@@ -620,7 +674,7 @@ var WordMeanings = (function () {
     var printed = null;
     wm.beforePrint = function () {
       var kinds = wm.printKinds(); printed = [];
-      document.querySelectorAll('.wall .wpan').forEach(function (p) {
+      document.querySelectorAll('.wpan').forEach(function (p) {
         var on = p.dataset.list ? kinds.indexOf(p.dataset.list) >= 0 : !p.hidden;
         printed.push([p, p.hidden]); p.hidden = !on;
       });
@@ -631,7 +685,10 @@ var WordMeanings = (function () {
     // Rows in the template's form (ui-template.md 10.4: label | control; switches for on/off), only the choices this page has:
     // Show meaning, Word box position, the kinds marked, the text languages marked. Kept in this browser (cfg.store); the page's
     // data brings the defaults. onChange: the marks and the lists follow at once
-    var LANG_NAMES = cfg.langNames || {};
+    var langName = function (l) {
+      if (cfg.langNames && cfg.langNames[l]) return cfg.langNames[l];
+      try { return new Intl.DisplayNames([uiLang()], {type: 'language'}).of(l) || l; } catch (e) { return l.toUpperCase(); }
+    };
     var selRow = function (id, label, title, opts, val) {
       return '<label class="sel" id="' + id + 'row" title="' + esc(T(title)) + '"><span>' + esc(T(label)) + '</span> <select id="' + id + '">' +
         opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === val ? ' selected' : '') + '>' + esc(T(o[1])) + '</option>'; }).join('') + '</select></label>';
@@ -642,24 +699,40 @@ var WordMeanings = (function () {
     var setEl = null;
     wm.settings = function (el) {
       setEl = el || setEl; if (!setEl) return;
-      var shows = [['hover', 'Hover'], ['alt', 'Hover with ⌥'], ['dblclick', 'Double-Click']].filter(function (o) { return o[0] !== 'alt' || trig.alt; }).filter(function (o) { return o[0] !== 'hover' || trig.hover; });
-      var h = '<div class="wm-settings">' +
-        selRow('wshow', 'Show meaning', 'Chooses how the meaning of a word in bolder type opens: when the pointer rests on it, when it rests on it with ⌥ (Alt) held, or with a double-click; on a touch screen a double tap. Kept in this browser; the file brings its own choice as the default.', shows, wm.show()) +
-        selRow('wpos', 'Word box position', 'Chooses where the box with a word\'s meaning opens. Auto: under the sentence (above it when there is no room), so the sentence stays readable. Kept in this browser; the file brings its own choice as the default.', [['auto', 'Auto'], ['below', 'Below the Word'], ['above', 'Above the Word']], wm.pos());
+      var shows = [['hover', 'Hover'], ['alt', 'Hover with ⌥'], ['dblclick', 'Double-Click']].filter(function (o) { return allowed().indexOf(o[0]) >= 0; });
+      // groups as in macOS System Settings: a bold header above a rounded box, the rows inside with thin dividers (ui-template.md §3)
+      var grp = function (head, rows) { return rows ? (head ? '<p class="wm-gh">' + esc(T(head)) + '</p>' : '') + '<div class="wm-group">' + rows + '</div>' : ''; };
+      var h = '<div class="wm-settings">' + grp('Word box', selRow('wshow', 'Show meaning', 'Decides how a word\'s meaning opens, so that it appears only when you want it; on a touch screen a double tap always opens it.', shows, wm.show()) +
+        selRow('wpos', 'Word box position', 'Decides where the box opens when a word\'s meaning is shown, so that it does not cover the sentence you are reading.', [['auto', 'Auto'], ['below', 'Below the Word'], ['above', 'Above the Word']], wm.pos()));
       var ks = ['word', 'term', 'abbr'].filter(function (k) { return kindsOf(D).indexOf(k) >= 0; }).filter(function (k) { return Object.keys(D.items || {}).concat(Object.keys(D.more || {})).some(function (key) { return ((D.items || {})[key] || []).concat((D.more || {})[key] || []).some(function (e) { return kindOf(e) === k; }); }); });
+      var g = '';
       if (ks.length) {
-        h += '<p class="pgt">' + esc(T('Mark in the text')) + '</p>';
-        ks.forEach(function (k) { h += swRow('wkind-' + k, T(SWITCH_NAMES[k]), wm.kinds().indexOf(k) >= 0, 'Marks these in the text and lists them at the end; off: neither (the file keeps them).'); });
+        ks.forEach(function (k) { g += swRow('wkind-' + k, T(SWITCH_NAMES[k]), wm.kinds().indexOf(k) >= 0, 'Marks these in the text and lists them at the end; switched off they leave the page but stay in the file.'); });
       }
+      // how many per 1000 words: live, up to the candidates the file holds (no rebuild, no AI request)
+      var nums = ['word', 'term'].filter(function (k) { return wm.kinds().indexOf(k) >= 0 && pool(k).length; });
+      nums.forEach(function (k) {
+        var W = wm.wordCount(), v = wm.per1000(k) == null ? Math.round(base(k).length * 1000 / W) : wm.per1000(k), mx = Math.ceil(pool(k).length * 1000 / W);
+        g += '<label class="sel" id="wper-' + k + 'row" title="' + esc(T('Marks more or fewer of the prepared words at once, without making the file again; it cannot go above what the file holds.')) + '"><span>' + esc(T(PER_NAMES[k])) +
+          '</span> <input id="wper-' + k + '" type="number" min="0" max="' + mx + '" step="1" value="' + v + '"></label>';
+      });
+      h += grp('Mark in the text', g);
       var tls = wm.textLangs();
       if (tls.length > 1) {
-        h += '<p class="pgt">' + esc(T('Mark words in')) + '</p>';
-        tls.forEach(function (l) { h += swRow('wlang-' + l, LANG_NAMES[l] || l.toUpperCase(), wm.shownLangs().indexOf(l) >= 0, 'Marks and lists the words of this text language.'); });
+        g = '';
+        tls.forEach(function (l) { g += swRow('wlang-' + l, langName(l), wm.shownLangs().indexOf(l) >= 0, 'Marks and lists the words of this text language; the other languages are not affected.'); });
+        h += grp('Mark words in', g);
       }
       h += '</div>';
       setEl.innerHTML = h;
       byId('wshow').addEventListener('change', function () { store.set('wordShow', this.value); if (cfg.onChange) cfg.onChange('show'); });
       byId('wpos').addEventListener('change', function () { store.set('wordPos', this.value); if (cfg.onChange) cfg.onChange('pos'); });
+      nums.forEach(function (k) {
+        byId('wper-' + k).addEventListener('change', function () {
+          var v = Math.max(0, Math.min(+this.max, Math.round(+this.value || 0))); this.value = v;
+          store.set('wordsPer1000:' + k, String(v)); wm.remark(); wm.printOptions(); if (cfg.onChange) cfg.onChange('count');
+        });
+      });
       ks.forEach(function (k) {
         byId('wkind-' + k).addEventListener('change', function () {
           var off = (list('wordKindsOff') || []).filter(function (x) { return x !== k; }); if (!this.checked) off.push(k);
@@ -679,7 +752,8 @@ var WordMeanings = (function () {
     wm.info = function () {
       var t = [['Show meaning', T('[[Hover]]: rest the pointer on a word in bolder type; [[Hover with ⌥]]: only while Option is held; [[Double-Click]]: only on a double-click. On a phone: double-tap.')],
         ['Word box position', T('[[Auto]]: under or above the whole sentence, so the sentence stays readable.')],
-        ['Mark in the text', T('Switched off, a kind is neither marked nor listed; the file keeps it.')]];
+        ['Mark in the text', T('Switched off, a kind is neither marked nor listed; the file keeps it.')],
+        ['Words per 1000 words', T('Takes more or fewer words from the ones the file prepared, at once; more than those needs the file made again.')]];
       if (wm.textLangs().length > 1) t.push(['Mark words in', T('The text languages whose words are marked and listed.')]);
       t.push(['Explanation language', T('The language of the meanings, of a term\'s equivalent and of the example\'s translation; chosen when the file is made.')]);
       // the scope sentence only on request (infoScope): a host whose ⓘ box starts with its own scope sentence leaves it off
@@ -715,6 +789,9 @@ var WordMeanings = (function () {
 
     listen();
     listenLists();
+    if (!cfg.t && !cfg.uiLang && !cfg.lang && window.MutationObserver) {
+      new MutationObserver(function () { wm.relabel(); }).observe(document.documentElement, {attributes: true, attributeFilter: ['lang']});
+    }
     return wm;
   }
 

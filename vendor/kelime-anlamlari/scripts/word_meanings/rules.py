@@ -13,13 +13,30 @@ TEXT_TYPES = ("auto", "technical", "general")
 TRIGGERS = ("hover", "alt", "dblclick")           # how a page opens a meaning: hover, hover with ⌥ held, double-click
 POSITIONS = ("auto", "below", "above")            # where the word box opens
 
-# The abbreviation check per language of the abbreviation ("al", else the text's language): "compound" lets one word of the
-# full form give further letters, in order, from the starts of its compound parts (German BRD ↔ Bundesrepublik Deutschland,
-# Dutch the same way); every other language takes strict initials. A language not in the table: "initials".
+# The abbreviation check per language of the abbreviation ("al", else the text's language). "compound": one word of the full form
+# may give further letters, in order, from the starts of its compound parts (German BRD ↔ Bundesrepublik Deutschland, LKW ↔
+# Lastkraftwagen; Dutch the same way); every other language takes strict initials, and one word gives one letter or is shortened
+# (Prof ↔ Professor). A language not in the table: "initials". A tool adds a language with one line here.
 ABBR_RULE = {"de": "compound", "nl": "compound"}
 
-FUNCTION_WORDS = {"of", "and", "for", "the", "a", "an", "in", "on", "to", "und", "für", "der", "die", "das", "des", "von", "mit", "zur",
-                  "zum", "de", "la", "le", "el", "y", "et", "en", "van", "het", "voor", "ve", "ile", "için"}
+# Function words per language: a full form's function word may be skipped (DRAM ↔ … of …) or give its letter (GmbH ↔ Gesellschaft
+# mit beschränkter Haftung, mph ↔ miles per hour). A language not in the table uses all of them together.
+FUNCTION_WORDS = {
+    "de": {"und", "für", "der", "die", "das", "des", "dem", "den", "von", "mit", "zur", "zum", "im", "am", "auf", "an", "in", "pro", "bei", "aus", "nach"},
+    "en": {"of", "and", "for", "the", "a", "an", "in", "on", "to", "per", "at", "by", "with"},
+    "fr": {"de", "la", "le", "les", "du", "des", "et", "pour", "en", "à", "par"},
+    "es": {"de", "la", "el", "los", "las", "del", "y", "para", "en", "por", "con"},
+    "nl": {"van", "het", "de", "een", "en", "voor", "in", "op", "met", "per"},
+    "tr": {"ve", "ile", "için", "bir"},
+    "it": {"di", "del", "della", "e", "per", "in", "la", "il"},
+}
+ALL_FUNCTION_WORDS = set().union(*FUNCTION_WORDS.values())
+
+# Abbreviations whose letters no full form gives (a unit's symbol): accepted with these full forms only, per language
+ABBR_KNOWN = {
+    "de": {"km/h": ("Kilometer pro Stunde",)},
+    "en": {"km/h": ("kilometres per hour", "kilometers per hour")},
+}
 
 MARK = re.compile(r"\[[a-z]{2,3}(?::[A-Za-z0-9]+)?\]\s*")   # "[tr]", "[tr:B1]": an engine's or the test engine's tags, never shown
 
@@ -49,62 +66,90 @@ def abbr_rule(lang):
     return ABBR_RULE.get((lang or "").lower()[:2], "initials")
 
 
-def abbr_ok(a, full, compound=False):
-    """Strict: each part of the abbreviation is the start of the next word or hyphenated part of the full form, in order, and
-    every such word is used; a part is an upper-case letter with the lower-case letters after it (FeNAND: Fe·N·A·N·D) and a word
-    written in capitals may stand for several letters (Ferroelectric NAND). Function words (of, für, mit …) are skipped. A full
-    form of one word is a compound whose parts give the letters in order (Kfz ↔ Kraftfahrzeug). A dotted form (z. B., Nr.):
-    the first letter only. DRAM ↔ Dynamic Random-Access Memory passes, ↔ Dynamischer Speicher mit wahlfreiem Zugriff does not.
-    compound (ABBR_RULE "compound": German, Dutch): a word may also give further letters, in order, from the starts of its
-    compound parts (BRD ↔ Bundesrepublik Deutschland); each word still starts with the next letter"""
+def abbr_ok(a, full, compound=False, lang=None):
+    """Each part of the abbreviation is the start of the next word or hyphenated part of the full form, in order, and every word
+    is used; a function word of the language (FUNCTION_WORDS) may be skipped or give its letter. A part is an upper-case letter with
+    the lower-case letters after it (FeNAND: Fe·N·A·N·D) or, when that does not fit, each letter (GmbH: G·m·b·H); a word written in
+    capitals may stand for several letters (Ferroelectric NAND). A full form of one word: the abbreviation shortens it (Prof ↔
+    Professor) or, with compound, takes its letters in order from its parts (Kfz ↔ Kraftfahrzeug). A dotted form: one dotted part
+    (Nr., Abb.) starts the first word; several (z. B., d. h.) start the next words in order. compound (ABBR_RULE "compound": German,
+    Dutch): a word may also give further letters, in order, from the starts of its compound parts (BRD ↔ Bundesrepublik Deutschland).
+    ABBR_KNOWN: unit symbols with their full forms. DRAM ↔ Dynamic Random-Access Memory passes, ↔ Dynamischer Speicher mit
+    wahlfreiem Zugriff does not; CAT ↔ concatenate does not"""
+    lg = (lang or "").lower()[:2]
+    known = ABBR_KNOWN.get(lg, {}).get(a.strip())
+    if known and norm(full or "") in {norm(x) for x in known}:
+        return True
     letters = "".join(c for c in a if c.isalpha())
     words = re.findall(r"[^\W\d_]+", full or "")
     if not letters or not words:
         return False
-    if "." in a:                                   # z. B., Nr.: the first letter only
-        return words[0][0].lower() == letters[0].lower()
-    toks = [w for w in words if w.lower() not in FUNCTION_WORDS] or words
+    fw = FUNCTION_WORDS.get(lg, ALL_FUNCTION_WORDS)
     low = letters.lower()
-    if len(toks) == 1:                             # one word: a compound (Kfz, Lkw); its letters in order
-        t, pos = toks[0].lower(), 1
-        if t[0] != low[0]:
-            return False
-        for c in low[1:]:
-            pos = t.find(c, pos)
-            if pos < 0:
-                return False
-            pos += 1
-        return True
-    groups = re.findall(r"[A-Z][a-z]*|[a-z]", letters) if not letters.islower() else list(letters)
-    bounds = [0]
-    for g in groups:
-        bounds.append(bounds[-1] + len(g))
+    if "." in a:
+        parts = ["".join(c for c in p if c.isalpha()) for p in re.split(r"[.\s]+", a)]
+        parts = [p for p in parts if p]
+        if len(parts) == 1:                        # Nr., Abb., usw.: a shortened word, its first letter
+            return words[0][0].lower() == parts[0][0].lower()
+        groupings = [parts]                        # z. B., d. h.: each dotted part starts the next word
+    else:
+        content = [w for w in words if w.lower() not in fw] or words
+        if len(content) == 1 and (len(words) == 1 or not any(w.isupper() and len(w) > 1 for w in words)):
+            t = content[0].lower()
+            if t.startswith(low) or len(low) == 1 and t[0] == low:
+                if len(words) == 1:
+                    return True                    # one word shortened (Prof ↔ Professor) or its initial
+            if len(words) == 1:
+                if not compound or t[0] != low[0]:
+                    return False
+                pos = 1                            # a compound (Kfz, Lkw): its letters in order from its parts
+                for c in low[1:]:
+                    pos = t.find(c, pos)
+                    if pos < 0:
+                        return False
+                    pos += 1
+                return True
+        groupings = ([re.findall(r"[A-Z][a-z]*|[a-z]", letters)] if not letters.islower() and not letters.isupper() else []) + [list(letters)]
+    toks = words
+    skip = [w.lower() in fw for w in toks]
 
-    def go(p, j):
-        if p == len(low) or j == len(toks):
-            return p == len(low) and j == len(toks)
-        t = toks[j]
-        if len(t) > 1 and t.isupper() and low.startswith(t.lower(), p) and p + len(t) in bounds and go(p + len(t), j + 1):
-            return True                            # a word in capitals stands for its letters
-        q = bounds[bounds.index(p) + 1] if p in bounds else p + 1
-        if t.lower().startswith(low[p:q]) and go(q, j + 1):
-            return True
-        if compound and t[0].lower() == low[p]:      # further letters from inside the word (its compound parts), in order
-            pos, r = 1, p + 1
-            while r < len(low):
-                pos = t.lower().find(low[r], pos)
-                if pos < 0:
-                    break
-                pos += 1; r += 1
-                if go(r, j + 1):
-                    return True
-        return False
-    return go(0, 0)
+    def fits(groups):
+        bounds = [0]
+        for g in groups:
+            bounds.append(bounds[-1] + len(g))
+        lg_ = "".join(groups).lower()
+
+        def go(p, j):
+            if p == len(lg_):
+                return all(skip[j:])
+            if j == len(toks):
+                return False
+            t = toks[j]
+            if skip[j] and go(p, j + 1):           # a function word may be left out
+                return True
+            if len(t) > 1 and t.isupper() and lg_.startswith(t.lower(), p) and p + len(t) in bounds and go(p + len(t), j + 1):
+                return True                        # a word in capitals stands for its letters
+            q = bounds[bounds.index(p) + 1] if p in bounds else p + 1
+            if t.lower().startswith(lg_[p:q]) and go(q, j + 1):
+                return True
+            if compound and t[0].lower() == lg_[p]:  # further letters from inside the word (its compound parts), in order
+                pos, r = 1, p + 1
+                while r < len(lg_):
+                    pos = t.lower().find(lg_[r], pos)
+                    if pos < 0:
+                        break
+                    pos += 1; r += 1
+                    if go(r, j + 1):
+                        return True
+            return False
+        return go(0, 0)
+    return any(fits(g) for g in groupings if g)
 
 
 def abbr_entry_ok(e, text_lang):
     """An abbreviation entry against its full form: the language it comes from ("al", else the text's language) picks the rule"""
-    return abbr_ok(e["w"], e.get("e") or e.get("m"), compound=abbr_rule(e.get("al") or text_lang) == "compound")
+    lang = e.get("al") or text_lang
+    return abbr_ok(e["w"], e.get("e") or e.get("m"), compound=abbr_rule(lang) == "compound", lang=lang)
 
 
 def norm_ranges(ranges):

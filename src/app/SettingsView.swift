@@ -434,7 +434,7 @@ struct WordsTab: View {
               .font(.caption).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
           }
         }
-        .help(L("Saves the meaning of words worth learning in the reading file."))
+        .help(L("Lets the AI write the meaning of words worth learning into the reading file, so they work offline and on a phone; making the file takes longer."))
         if s.wordMeanings && !s.chain.contains(where: { $0 != "apple" }) {   // Apple writes no word meanings
           Warn(L("Word meanings need an AI engine (Claude, Codex or an API provider) switched on in Settings > Translation."))
         }
@@ -442,26 +442,23 @@ struct WordsTab: View {
           Picker(L("Show meaning"), selection: Binding(get: { s.wordShow }, set: { s.wordShow = $0; s.save() })) {
             Text(L("Hover")).tag("hover"); Text(L("Hover with ⌥")).tag("alt"); Text(L("Double-Click")).tag("dblclick")
           }
-          .help(L("How the reading page opens a word's meaning. On a phone: double-tap."))
+          .help(L("Decides how a word's meaning opens on the reading page, so that it appears only when you want it; on a phone a double tap always opens it."))
           Picker(L("Word box position"), selection: Binding(get: { s.wordPos }, set: { s.wordPos = $0; s.save() })) {
             Text(L("Auto")).tag("auto"); Text(L("Below the Word")).tag("below"); Text(L("Above the Word")).tag("above")
           }
-          .help(L("On the reading page, ⚙ Settings can change this for every reading file in that browser."))
+          .help(L("Decides where the box opens when a word's meaning is shown, so that it does not cover the sentence you are reading; the reading page's ⚙ Settings can change it in that browser."))
           Picker(L("Word level"), selection: Binding(get: { s.wordLevel }, set: { s.wordLevel = $0; s.save() })) {
             ForEach(wordLevelCodes, id: \.self) { Text(LF("%@ and Above", $0)).tag($0) }
           }
           .help(L("Sets only which words get a meaning; the translation's level does not change."))
-          Picker(L("Explanation language"), selection: Binding(get: { s.wordLang }, set: { s.wordLang = $0; s.save() })) {
-            Text(L("First Translation Language")).tag("")
-            ForEach(s.languages, id: \.self) { Text(langName($0)).tag($0) }
-          }
-          .help(L("The language of the meanings, of the example's translation and of a term's equivalent. A reading file made again keeps its earlier explanation language; for another language, choose it here."))
+          LabeledContent(L("Explanation language")) { ExplanationLangsMenu(s: s) }
+            .help(L("Decides in which languages the meanings, the example's translation and a term's equivalent are written; each language more makes the AI's answer longer, so the file takes more time and can cost more."))
           LabeledContent(L("Mark words in")) { TextLangsMenu(s: s) }
-            .help(L("The text languages whose words, terms and abbreviations get a meaning. Each language more is one more round of AI requests."))
+            .help(L("Gives the words of more text languages a meaning, not only the source's; each language more is one more round of AI requests."))
           Picker(L("Text type"), selection: Binding(get: { s.textType }, set: { s.textType = $0; s.save() })) {
             Text(L("Auto (AI)")).tag("auto"); Text(L("Technical")).tag("technical"); Text(L("General")).tag("general")
           }
-          .help(L("Technical: specialist terms also get an explanation. General: only words get a meaning."))
+          .help(L("Decides whether specialist terms get their own explanation besides the words; Auto lets the AI judge the text, with one extra request."))
         }
       } header: { HStack(spacing: 6) { Text(L("Word Meanings")); WordsInfo() } }
       if s.wordMeanings {
@@ -473,7 +470,7 @@ struct WordsTab: View {
               RangeField(name: L("Words"), range: Binding(get: { s.wordRange }, set: { s.wordRange = $0; s.save() })).disabled(!s.wordsOn)
             }
           }
-            .help(L("Fewest and most words with a meaning per 1000 words of text. Switched off: no words are marked or listed."))
+            .help(L("Decides how many words per 1000 words of text get a meaning, between the two numbers; the box in front switches words off."))
           LabeledContent(L("Technical terms")) {
             HStack(spacing: 8) {
               Toggle(L("Technical terms"), isOn: Binding(get: { s.termsOn }, set: { s.termsOn = $0; s.save() })).labelsHidden().toggleStyle(.checkbox)
@@ -481,13 +478,13 @@ struct WordsTab: View {
             }
           }
             .disabled(s.textType == "general")         // General asks for no terms; the numbers stay for later
-            .help(L("Fewest and most technical terms with a meaning per 1000 words of text; used only in a technical text. Switched off: no terms are marked or listed."))
+            .help(L("Decides how many technical terms per 1000 words get a meaning in a technical text, between the two numbers; the box in front switches terms off."))
           LabeledContent(L("Abbreviations")) {
             Toggle(L("Abbreviations"), isOn: Binding(get: { s.abbreviations }, set: { s.abbreviations = $0; s.save() })).labelsHidden().toggleStyle(.checkbox)
           }
-            .help(L("Abbreviations a reader may not know get their full form and its translation."))
+            .help(L("Gives abbreviations a reader may not know their full form and its translation; well-known ones like EU are left out."))
           LabeledContent(L("Candidates per 1000 words")) { CandidateFields(s: s) }
-            .help(L("All words prepared per 1000 words of text, the marked ones included; they make the All Words / All Terms lists. More takes longer."))
+            .help(L("Prepares more words than are marked, so that the reading page can mark more at once and All Words / All Terms can offer them; more takes longer and can cost more."))
         } header: { Text(L("Mark in the Text, per 1000 Words")) }
       }
     }
@@ -503,7 +500,7 @@ struct WordsInfo: View {
       InfoTopicLine(name: L("Show meaning"), text: L("[[Hover with ⌥]]: only while Option is held. A double-click always opens the box; on a phone, double-tap.")),
       InfoTopicLine(name: L("Word box position"), text: L("[[Auto]]: under or above the whole sentence, so the sentence stays readable. The reading page's ⚙ Settings can change it in that browser.")),
       InfoTopicLine(name: L("Word level"), text: L("Sets only which words get a meaning, not the translation's level. If too few are found, slightly easier words may be added.")),
-      InfoTopicLine(name: L("Explanation language"), text: L("The language of the meanings, of the example's translation and of a term's equivalent. The example sentence and a term's explanation stay in the text's language. A reading file made again keeps its earlier explanation language; for another language, choose it under [[Explanation language]].")),
+      InfoTopicLine(name: L("Explanation language"), text: L("The languages of the meanings, of the example's translation and of a term's equivalent; the example sentence and a term's explanation stay in the text's language. With two or more, the reading page shows the one of its display language first. Each language more makes the AI's answer longer: more time and cost. A reading file made again keeps its earlier languages; for others, choose them under [[Explanation language]].")),
       InfoTopicLine(name: L("Mark words in"), text: L("[[Source Language]] by default. Each further text language gets its own words, terms and abbreviations, with one more round of AI requests.")),
       InfoTopicLine(name: L("Text type"), text: L("[[Technical]]: specialist terms also get a short explanation and their equivalent. [[General]]: words only. [[Auto (AI)]]: one extra AI request per file.")),
       InfoTopicLine(name: L("Abbreviations"), text: L("Only ones a reader may not know, not EU or USA; pointing at one shows its full form and translation, and a list at the end shows them all. No extra AI request.")),
@@ -518,6 +515,25 @@ struct WordsInfo: View {
       .popover(isPresented: $shown, arrowEdge: .bottom) {
         WordsInfo.content
       }
+  }
+}
+
+/// Explanation language (Settings > Words): one language by default (the first translation language, or the one chosen); more can
+/// be switched on, in the order chosen ("tr,en" in wordLang, --word-lang); the reading page shows its display language's first
+struct ExplanationLangsMenu: View {
+  @ObservedObject var s: Store
+  private var chosen: [String] { s.wordLang.split(separator: ",").map(String.init).filter { !$0.isEmpty } }
+  var body: some View {
+    Menu(chosen.isEmpty ? L("First Translation Language") : chosen.map(langName).joined(separator: ", ")) {
+      Toggle(L("First Translation Language"), isOn: Binding(get: { chosen.isEmpty }, set: { on in if on { s.wordLang = ""; s.save() } }))
+      Divider()
+      ForEach(s.languages, id: \.self) { c in
+        Toggle(langName(c), isOn: Binding(get: { chosen.contains(c) }, set: { on in
+          var v = chosen.filter { $0 != c }; if on { v.append(c) }
+          s.wordLang = v.joined(separator: ","); s.save() }))
+      }
+    }
+    .fixedSize()
   }
 }
 

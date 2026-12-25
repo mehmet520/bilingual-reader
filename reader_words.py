@@ -12,7 +12,8 @@ import app_paths
 sys.path.insert(0, os.path.normpath(os.path.join(app_paths.READER, "..", "..", "kelime-anlamlari", "scripts")))
 import word_meanings as W                                          # noqa: E402
 from word_meanings import (KINDS, WORD_LEVELS, abbr_ok, cands_of, check_abbr, check_terms, drop_invalid,  # noqa: E402,F401
-                           format_problems, kind_of, kinds_on, langs_of, mock, norm_ranges, normalize, parse, stands_in, validate)
+                           format_problems, kind_of, kinds_on, langs_of, mock, norm_ranges, normalize, parse, rebuild_plan, stands_in,
+                           validate)
 
 import translate_engines as E                                      # noqa: E402
 from translation_check import _ask, _blocks, _sentences            # noqa: E402
@@ -26,6 +27,11 @@ def key_of(key, text_lang, src):
 def blocks(md, text_lang=None, src=None):
     """[(segment key, text)] of a language's Markdown"""
     return [(key_of(k, text_lang, src), t) for k, t in _blocks(md)]
+
+
+def sentences(texts, lang):
+    """Bilingual Reader's sentence splitter for the module's checks (an example is none of the text's sentences)"""
+    return _sentences(texts, lang)
 
 
 def segments(md, text_lang, src):

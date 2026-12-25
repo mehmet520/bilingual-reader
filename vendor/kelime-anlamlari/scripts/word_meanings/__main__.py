@@ -4,16 +4,19 @@
       checks the data against every rule; exit 0 = right, 1 = violations (one line each), 2 = unreadable input
   python3 -m word_meanings fill --segments SEGMENTS.json --langs de,en --engine "claude -p" [--out DATA.json] [--have DATA.json]
       [--kinds abbr,term,word] [--level B1] [--text-type auto|technical|general] [--word-range 20-30] [--term-range 10-15]
+      [--word-candidates 60] [--term-candidates 30]
       [--text-langs de] [--show hover|alt|dblclick] [--pos auto|below|above]
       writes the data with an AI engine: --engine is a command that reads the prompt on stdin and writes the reply ("mock": the
-      test engine). Segments whose text did not change keep their entries from --have; the result is checked like an agent's
+      test engine). Segments whose text did not change keep their entries from --have, unless the explanation languages, the
+      level, the text type, the kinds or the candidates changed (rebuild_plan); the result is checked like an agent's
 
 SEGMENTS.json: [{"key": "s1-p2", "text": "…", "lang": "de"}] in document order (the page's text segments).
 Run with the scripts folder on the path: cd ~/.agent-skills/kelime-anlamlari/scripts && python3 -m word_meanings …
 """
 import argparse, json, re, sys
 
-from . import (KINDS, POSITIONS, TEXT_TYPES, TRIGGERS, WORD_LEVELS, command_engine, drop_invalid, format_problems, hashes,
+from . import (KINDS, POSITIONS, TEXT_TYPES, TRIGGERS, WORD_LEVELS, cands_of, command_engine, drop_invalid, format_problems, hashes,
+               norm_ranges, rebuild_plan,
                meanings, normalize, split_sentences, still_valid, validate)
 
 
@@ -38,9 +41,14 @@ def fill(a):
     ask = None if a.engine == "mock" else command_engine(a.engine)
     names = ["mock"] if a.engine == "mock" else ["engine"]
     ranges = {"words": a.word_range, "terms": a.term_range}
+    candidates = {"words": a.word_candidates, "terms": a.term_candidates}
+    cands = cands_of(norm_ranges(ranges), candidates)
+    # what the page's entries were made with decides what is kept (the same decision as Bilingual Reader's: rebuild_plan)
+    plan = rebuild_plan(prev, langs, a.level, a.text_type, kinds, cands)
+    prev_tls = prev.get("text_langs") or None
     data = {"v": 2, "src": segs[0].get("lang", "") if segs else "", "langs": langs, "lang": langs[0], "kinds": kinds,
             "items": {}, "more": {}, "h": {}, "level": a.level, "type": a.text_type,
-            "range": ranges, "show": a.show, "pos": a.pos}
+            "range": ranges, "cands": cands, "show": a.show, "pos": a.pos}
     if text_langs:
         data["text_langs"] = text_langs
     reports = {}
@@ -52,11 +60,13 @@ def fill(a):
         have_i, gone = still_valid(blocks, prev.get("items"), prev.get("h"))
         have_m = still_valid(blocks, prev.get("more"), prev.get("h"))[0]
         have = {k: have_i.get(k, []) + have_m.get(k, []) for k in set(have_i) | set(have_m)}
-        have, n = drop_invalid(have, group, langs, lang)
-        marked, more, rep = meanings(blocks, lang, langs, ask, names, keys=set(gone) if prev else None, level=a.level,
-                                     text_type=a.text_type, ranges=ranges, have=have, kinds=kinds,
-                                     exclude=set(prev.get("removed") or []),
-                                     technical=prev.get("technical") if prev and a.text_type == "auto" and prev.get("type", "auto") == "auto" else None,
+        if plan["renew"]:
+            have = {}
+        have, n = drop_invalid(have, group, langs, lang, split_sentences)
+        asked_before = prev and not plan["full"] and (prev_tls is None or lang in prev_tls)
+        marked, more, rep = meanings(blocks, lang, langs, ask, names, keys=set(gone) if asked_before else None, level=a.level,
+                                     text_type=a.text_type, ranges=ranges, have=have, kinds=kinds, candidates=candidates,
+                                     exclude=set(prev.get("removed") or []), technical=plan["technical"],
                                      emit=lambda e: print(json.dumps(e), file=sys.stderr) if e.get("event") == "warning" else None)
         rep["dropped_kept"] = n
         reports[lang] = rep
@@ -90,6 +100,8 @@ def main(argv=None):
     f.add_argument("--kinds", default="abbr,term,word"); f.add_argument("--level", default="B1", choices=WORD_LEVELS)
     f.add_argument("--text-type", default="auto", choices=TEXT_TYPES); f.add_argument("--text-langs", help="text languages to mark")
     f.add_argument("--word-range", type=rng, default=[20, 30]); f.add_argument("--term-range", type=rng, default=[10, 15])
+    f.add_argument("--word-candidates", type=int, default=0, help="ranked words prepared per 1000 words (at least the range maximum)")
+    f.add_argument("--term-candidates", type=int, default=0)
     f.add_argument("--show", default="hover", choices=TRIGGERS); f.add_argument("--pos", default="auto", choices=POSITIONS)
     a = ap.parse_args(argv)
     try:
