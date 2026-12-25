@@ -144,9 +144,9 @@ await js(`byId('wall-word-l').scrollIntoView({block:'center'});1`); await sleep(
 const xPos = await js(`(()=>{const b=byId('wall-word-l').children[0].querySelector('.wdel').getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]})()`)
 for (const t of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type: t, x: xPos[0], y: xPos[1], button: 'left', clickCount: 1 })
 await sleep(200)
-out.wallDel = await js(`[byId('wall-word-l').children.length,WED.removed.slice(),!byId('wall-word-u').hidden]`)
+out.wallDel = await js(`[byId('wall-word-l').children.length,WM.ed.removed.slice(),!byId('wall-word-u').hidden]`)
 await shot('all-words-list')
-out.wallUndo = await js(`(()=>{byId('wall-word-u').click();return [[...byId('wall-word-l').children].map(x=>x.dataset.id),WED.removed.length]})()`)
+out.wallUndo = await js(`(()=>{byId('wall-word-u').click();return [[...byId('wall-word-l').children].map(x=>x.dataset.id),WM.ed.removed.length]})()`)
 out.wallDrag = await js(`(()=>{const l=byId('wall-word-l'),a=l.children[0],b=l.children[1],dt=new DataTransfer(),r=a.getBoundingClientRect();
   b.dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:dt}));a.dispatchEvent(new DragEvent('dragover',{bubbles:true,cancelable:true,dataTransfer:dt,clientX:r.left+5,clientY:r.top+2}));
   b.dispatchEvent(new DragEvent('dragend',{bubbles:true,dataTransfer:dt}));return [...l.children].map(x=>x.dataset.id)})()`)
@@ -162,14 +162,15 @@ out.reset = await js(`(()=>{const L=byId('wall-word-l');L.querySelector('.wdel')
 out.relang = await js(`(()=>{setUIL('de');const t=byId('wall-word-l').querySelector('.wck .sr')?.textContent;setUIL('en');return t})()`)
 // a closed notice is inert (not in the tab order)
 out.noteInert = await js(`(()=>{noteHide();return byId('note').inert===true})()`)
-await js(`WED.order={};WED.removed=[];wedSave();1`)
+await js(`store.set(FK('wordEdits'),'');WM.reloadEdits();1`)
 await js(`openTools('gen');1`); await sleep(300); await shot('settings-general'); await js(`setTools(false);1`)
 
-// "Words and Terms" at the end of the text: open, rows as the word window writes them, listed under its text in the contents;
-// ↩ marks the sentence, + adds the word to Word Cards with its meaning; the heading follows the display language; printing opens it
+// The lists at the end of the file (the module's chips): Words opens with rows as the word window writes them, listed in the
+// contents; ↩ marks the sentence, + adds the word to Word Cards with its meaning; the chip follows the display language; printing
+// takes the lists chosen in the PDF dialog's Include in print
 await js(`sideView('toc');1`); await sleep(200)
-// One list component: Words and Terms and All Words both one column at every width, with the same row parts (wl1, wex)
-out.wcols = await js(`(()=>{const d=document.querySelector('details.wlist'),u=d.querySelector('ul'),n=()=>getComputedStyle(u).gridTemplateColumns.split(' ').length;
+// One list component: Words and All Words both one column at every width, with the same row parts (wl1, wex)
+out.wcols = await js(`(()=>{const c=document.querySelector('.wallbtn[data-list="word"]');if(c.getAttribute('aria-expanded')!=='true')c.click();const d=byId('wl-word-p'),u=d.querySelector('ul'),n=()=>getComputedStyle(u).gridTemplateColumns.split(' ').length;
   const wl=byId('wall-word-l'),one=wl.children.length>0&&new Set([...wl.children].map(li=>Math.round(li.getBoundingClientRect().left))).size===1&&getComputedStyle(wl).columnCount==='auto';
   d.style.width='1000px';const wide=n();d.style.width='700px';const narrow=n();d.style.width='';const parts=l=>[...l.querySelector('.wlt').children].map(c=>c.className).join();
   return [one,wide,narrow,parts(d.querySelector('li'))===parts(wl.children[0])]})()`)
@@ -179,26 +180,24 @@ out.popOrder = await js(`[[byId('wpop').firstElementChild.id,...[...byId('wpop')
 // inline HTML in a text stays text, only attribute-less <sub>/<sup> pairs are shown as such
 out.inlineHtml = spawnSync(PY, ['-c', 'import sys; sys.path.insert(0, sys.argv[1]); import reader_page as r; print(r.inline("HfO<sub>2</sub> <b>x</b> <sub class=a>3</sub>"))',
   process.env.OKUMA_READER || join(K, 'vendor/bilingual-reader/scripts')], { encoding: 'utf8' }).stdout.trim()
-// abbreviations (k "abbr"): their own "Abbreviations" list with the same row, never counted in Words and Terms
-out.abbr = spawnSync(PY, ['-c', `import sys, json; sys.path.insert(0, sys.argv[1]); import reader_page as r
-w = {"lang": "tr", "items": {"a0-0:0": [{"w": "IEDM", "k": "abbr", "al": "en", "e": "International Electron Devices Meeting", "m": "Langform", "t": "uzun biçim"}, {"w": "Geduld", "m": "sabır"}]}}
-a, b = r.word_list(w, "a0-", "s0-abbr", kinds=("abbr",)), r.word_list(w, "a0-", "s0-words")
-print(json.dumps(["Abbreviations <span class=\\"wln\\">(1)" in a, "IEDM</b> — <span lang=\\"en\\">International Electron Devices Meeting</span> <span class=\\"wal\\">(en)</span>; <span lang=\\"\\">Langform</span>; <span lang=\\"tr\\">uzun biçim" in a, "IEDM" not in b, "(1)</span>" in b]))`,
-  process.env.OKUMA_READER || join(K, 'vendor/bilingual-reader/scripts')], { encoding: 'utf8' }).stdout.trim()
-out.wlist = await js(`(()=>{const d=document.querySelector('details.wlist');return [d.open,[...d.querySelectorAll('li .wl1')].map(x=>x.textContent),[...d.querySelectorAll('li .wex i')].map(x=>x.textContent+'|'+x.lang),!!document.querySelector('nav li.wl a[href="#'+d.id+'"]'),d.closest('article')?.id]})()`)
-out.wlex = await js(`document.querySelector('.wlist .wex')?.textContent`)
-out.wgo = await js(`(()=>{document.querySelectorAll('.wlist .wgo')[1].click();const p=srcEl('a0-0:1');return !!(p.classList.contains('flash')||p.querySelector('.flash'))})()`)
-await js(`if(!document.body.classList.contains('nonav'))toggleNav();document.querySelector('details.wlist').scrollIntoView({block:'center'});1`); await sleep(400); await shot('words-and-terms')
-out.wplus = await js(`(()=>{document.querySelectorAll('.wlist .wplus')[0].click();const c=CARDS.find(x=>x.w==='schwierige');return c?[c.m,c.s]:null})()`)
-out.wlang = await js(`(()=>{setUIL('de');const r=[document.querySelector('.wlist summary').textContent,document.querySelector('.wlist .wl1').textContent,document.querySelector('nav li.wl a').textContent];setUIL('en');return r})()`)
-out.wprint = await js(`(()=>{const d=document.querySelector('details.wlist');d.open=false;dispatchEvent(new Event('beforeprint'));const a=d.open;dispatchEvent(new Event('afterprint'));return [a,d.open]})()`)
+// abbreviations (k "abbr"): the same row as the word box writes them; their own list, never counted in Words
+out.abbr = await js(`(()=>{const k='a0-0:0',L=WORDS.items[k],e={w:'IEDM',k:'abbr',al:'en',e:'International Electron Devices Meeting',m:'Langform',t:'uzun biçim'};
+  const h=WM.row(e,false,'de').querySelector('.wl1').innerHTML,kk=WORDS.kinds;WORDS.kinds=['abbr','term','word'];L.push(e);const r=[WM.marked('abbr').length,WM.marked('word').every(x=>x.e.k!=='abbr'),h];L.pop();WORDS.kinds=kk;return r})()`)
+out.wlist = await js(`(()=>{const d=byId('wl-word-p');return [!d.hidden,[...d.querySelectorAll('li .wl1')].map(x=>x.textContent),[...d.querySelectorAll('li .wex i')].map(x=>x.textContent+'|'+x.lang),!!document.querySelector('nav li.wl a[href="#wl-word"]'),d.closest('article')?.id]})()`)
+out.wlex = await js(`document.querySelector('.wrows .wex')?.textContent`)
+out.wgo = await js(`(()=>{document.querySelectorAll('#wl-word-p .wgo')[1].click();const p=srcEl('a0-0:1');return !!(p.classList.contains('flash')||p.querySelector('.flash'))})()`)
+await js(`if(!document.body.classList.contains('nonav'))toggleNav();byId('wm-lists').scrollIntoView({block:'center'});1`); await sleep(400); await shot('words-and-terms')
+out.wplus = await js(`(()=>{document.querySelectorAll('#wl-word-p .wplus')[0].click();const c=CARDS.find(x=>x.w==='schwierige');return c?[c.m,c.s]:null})()`)
+out.wlang = await js(`(()=>{setUIL('de');const r=[document.querySelector('.wallbtn[data-list="word"]').textContent,document.querySelector('#wl-word-p .wl1').textContent,document.querySelector('nav li.wl a').textContent];setUIL('en');return r})()`)
+out.wprint = await js(`(()=>{const d=byId('wl-word-p');d.hidden=true;dispatchEvent(new Event('beforeprint'));const a=!d.hidden;dispatchEvent(new Event('afterprint'));const r=[a,!d.hidden];
+  const c=byId('wprint-word');c.click();dispatchEvent(new Event('beforeprint'));r.push(!d.hidden);dispatchEvent(new Event('afterprint'));c.click();return r})()`)
 // a window up to 600 px wide (mouse, no touch): the word box is a bottom sheet, 8 px from the sides, without the notch
 await cdp('Emulation.setDeviceMetricsOverride', { width: 600, height: 800, deviceScaleFactor: 1, mobile: false }); await sleep(400)
 out.sheet = await js(`(()=>{closeWord();scrollTo(0,0);const w=document.querySelector('main .v[data-v="de"] .wm');if(!w)return null;w.scrollIntoView({block:'center'});const b=w.getBoundingClientRect();openLookup(b.left+2,b.top+b.height/2,w);
   const P=byId('wpop').getBoundingClientRect(),r=[Math.abs(innerHeight-84-P.bottom)<2,Math.round(P.left),!!byId('wpop').dataset.side];closeWord();return r})()`)
 await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 800, deviceScaleFactor: 1, mobile: true }); await sleep(500)
-await js(`document.querySelector('details.wlist').open=true;document.querySelector('details.wlist').scrollIntoView({block:'center'});1`); await sleep(300); await shot('words-and-terms-phone')
-out.wphone = await js(`(()=>{const l=document.querySelector('.wlist li'),t=l.querySelector('.wlt').getBoundingClientRect(),b=l.querySelector('.wlb').getBoundingClientRect();return b.top>=t.bottom-1})()`)
+await js(`byId('wl-word-p').hidden=false;byId('wm-lists').scrollIntoView({block:'center'});1`); await sleep(300); await shot('words-and-terms-phone')
+out.wphone = await js(`(()=>{const l=document.querySelector('.wrows li'),t=l.querySelector('.wlt').getBoundingClientRect(),b=l.querySelector('.wlb').getBoundingClientRect();return b.top>=t.bottom-1})()`)
 await cdp('Emulation.clearDeviceMetricsOverride')
 // inside the sentence being read every marking (word with a meaning, gloss and its language colours, link) has the highlight's text
 // colour, >= 7:1 on the fill, in a light theme, a dark one and Quiet (which colours a coloured sentence's text), with the theme's
@@ -235,14 +234,14 @@ const checks = {
   hover: JSON.stringify(out.hover) === JSON.stringify([true, [false, 'schwierige', true], false, true, [false, true]]),
   alt: JSON.stringify(out.alt) === '[true,false]',
   wcols: JSON.stringify(out.wcols) === JSON.stringify([true, 1, 1, true]),
-  popOrder: JSON.stringify(out.popOrder) === JSON.stringify(['wclose,wph,wpopS,wpopT,wpopX,lv', 'solid', 'visible']),
+  popOrder: JSON.stringify(out.popOrder) === JSON.stringify(['wclose,wph,wpopO,wpopS,wpopT,wpopX,lv', 'solid', 'visible']),
   inlineHtml: out.inlineHtml === 'HfO<sub>2</sub> &lt;b&gt;x&lt;/b&gt; &lt;sub class=a&gt;3&lt;/sub&gt;',
-  abbr: out.abbr === '[true, true, true, true]',
+  abbr: JSON.stringify(out.abbr) === JSON.stringify([1, true, '<b>IEDM</b> — <span lang="en">International Electron Devices Meeting</span> <span class="wal">(en)</span>; <span lang="de">Langform</span>; <span lang="tr">uzun biçim</span>']),
   wlist: JSON.stringify(out.wlist) === JSON.stringify([true, ['schwierige — schwierige', 'gemeinsam — gemeinsam'], ['Beispiel mit schwierige hier.|de', 'Beispiel mit gemeinsam hier.|de'], true, 'a0-0']),
   wlex: out.wlex === 'Beispiel mit schwierige hier.örnek: schwierige',
   wgo: out.wgo === true, wplus: JSON.stringify(out.wplus) === JSON.stringify(['schwierige', 'Heute lernen wir eine schwierige Sprache.']),
-  wlang: JSON.stringify(out.wlang) === JSON.stringify(['Wörter und Begriffe (2)', 'schwierige — schwierige', 'Wörter und Begriffe']),
-  wprint: JSON.stringify(out.wprint) === '[true,false]', wphone: out.wphone === true,
+  wlang: JSON.stringify(out.wlang) === JSON.stringify(['Wörter (2)', 'schwierige — schwierige', 'Wörter']),
+  wprint: JSON.stringify(out.wprint) === '[true,false,false]', wphone: out.wphone === true,
   level: out.level === true, trB1: out.trB1 === true,
   // the box shows one sentence's translation only: the mock's "[tr] …" paragraph is one sentence for the segmenter, so none here
   pop: JSON.stringify(out.pop) === JSON.stringify([false, 'Geduld', '', '', true]) && out.meaning === 'schwierige',

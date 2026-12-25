@@ -21,7 +21,7 @@ import argparse, datetime, html, json, os, pathlib, re, shutil, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from reader_page import LANG_NAME, LANG_TABLE, all_lists, blocks_of, page, render_blocks, word_list  # noqa: E402
+from reader_page import LANG_NAME, LANG_TABLE, blocks_of, page, render_blocks, word_lists  # noqa: E402
 from prepare_source import slug  # noqa: E402
 from reader_messages import msg  # noqa: E402
 
@@ -140,21 +140,15 @@ def main():
                 divs.append(f'<div class="v" data-v="{l}" lang="{l}">'
                             f'{render_blocks(lb, texts, langs=own.get(f"{si}-{ai}") if l == sl else None, lang=l, top=not sec[0])}</div>')
             anchor = f"a{si}-{ai}"
-            # "Words and Terms": an appendix after the section's last text, listed after its texts in the contents
-            # and "Abbreviations" after it, the same list component (abbreviation — expansion; translation)
-            wd = dict((meta.get("settings") or {}).get("words") or {}, src=sl)
-            wlist = word_list(wd, f"a{si}-", f"s{si}-words") if ai == len(sec[1]) - 1 else ""
-            alist = word_list(wd, f"a{si}-", f"s{si}-abbr", kinds=("abbr",)) if ai == len(sec[1]) - 1 else ""
             toc.append(f'<li><a href="#{anchor}">{html.escape(title)}</a></li>')
-            if wlist:
-                toc.append(f'<li class="wl"><a href="#s{si}-words"><span>Words and Terms</span></a></li>')
-            if alist:
-                toc.append(f'<li class="wl"><a href="#s{si}-abbr"><span>Abbreviations</span></a></li>')
-            wlist += alist
-            # All Words / All Terms: after the file's last text, listed in the contents
-            alls, alltoc = all_lists((meta.get("settings") or {}).get("words")) if si == len(base) - 1 and ai == len(sec[1]) - 1 else ("", [])
-            wlist += alls
-            toc += [f'<li class="wl"><a href="#{a}"><span>{n}</span></a></li>' for a, n in alltoc]
+            # the word meanings' lists after the file's last text (the module draws them: a chip per list, Abbreviations, Terms,
+            # Words, All Words, All Terms), each with its Contents heading
+            wlist = ""
+            if si == len(base) - 1 and ai == len(sec[1]) - 1:
+                wd = dict((meta.get("settings") or {}).get("words") or {})
+                wd.setdefault("src", sl)
+                wlist, wtoc = word_lists(wd)
+                toc += [f'<li class="wl" id="toc-{a}"><a href="#{a}"><span>{n}</span></a></li>' for a, n in wtoc]
             hl = 3 if sec[0] else 2          # J-24: without a module heading the text title is h2
             body.append(f'<article class="item" id="{anchor}"><h{hl}>{html.escape(title)}</h{hl}>'
                         f'<div class="tabs" role="radiogroup" aria-label="Language">{"".join(tabs)}</div>{"".join(divs)}{wlist}</article>')

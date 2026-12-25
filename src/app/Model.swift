@@ -408,11 +408,14 @@ final class Model: ObservableObject {
     // word meanings for the page's word window: a new translation, a page that has them (its changed paragraphs get new ones) or
     // one made without them (all its paragraphs are asked: one more engine request)
     if store.wordMeanings && !targets.isEmpty && order.contains(where: { $0 != "apple" }) {
-      a.append(store.abbreviations ? "--abbreviations" : "--no-abbreviations")   // in the same request (word_meanings.py)
+      // Mark in the text: the kinds asked and marked (abbreviations in the same request as the words: reader_words.py)
+      let kinds = [store.abbreviations ? "abbr" : "", store.termsOn ? "term" : "", store.wordsOn ? "word" : ""].filter { !$0.isEmpty }
+      a += ["--word-kinds", kinds.joined(separator: ",")]
+      if !store.wordTextLangs.isEmpty { a += ["--word-text-langs", store.wordTextLangs.joined(separator: ",")] }   // Mark words in
       a += ["--word-meanings", "--word-level", store.wordLevel, "--text-type", store.textType, "--word-show", store.wordShow, "--word-pos", store.wordPos,
             "--word-range", "\(store.wordRange[0])-\(store.wordRange[1])", "--term-range", "\(store.termRange[0])-\(store.termRange[1])",
             "--word-candidates", "\(store.wordCands)", "--term-candidates", "\(store.termCands)"]
-      if !store.wordLang.isEmpty { a += ["--word-lang", store.wordLang] }   // Meanings In; otherwise the first translation language
+      if !store.wordLang.isEmpty { a += ["--word-lang", store.wordLang] }   // Explanation language; otherwise the first translation language
     }
     if order.contains(where: { $0 != "apple" }) && !targets.isEmpty {   // Show the Original's Structure (one setting: Settings and the window)
       a.append(store.structure ? "--structure" : "--no-structure")

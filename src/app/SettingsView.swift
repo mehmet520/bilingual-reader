@@ -451,29 +451,44 @@ struct WordsTab: View {
             ForEach(wordLevelCodes, id: \.self) { Text(LF("%@ and Above", $0)).tag($0) }
           }
           .help(L("Sets only which words get a meaning; the translation's level does not change."))
-          Picker(L("Meanings in"), selection: Binding(get: { s.wordLang }, set: { s.wordLang = $0; s.save() })) {
+          Picker(L("Explanation language"), selection: Binding(get: { s.wordLang }, set: { s.wordLang = $0; s.save() })) {
             Text(L("First Translation Language")).tag("")
             ForEach(s.languages, id: \.self) { Text(langName($0)).tag($0) }
           }
-          .help(L("Also the language of the example's translation and of a term's equivalent. A reading file made again keeps its earlier meanings language; for another language, choose it here."))
+          .help(L("The language of the meanings, of the example's translation and of a term's equivalent. A reading file made again keeps its earlier explanation language; for another language, choose it here."))
+          LabeledContent(L("Mark words in")) { TextLangsMenu(s: s) }
+            .help(L("The text languages whose words, terms and abbreviations get a meaning. Each language more is one more round of AI requests."))
           Picker(L("Text type"), selection: Binding(get: { s.textType }, set: { s.textType = $0; s.save() })) {
             Text(L("Auto (AI)")).tag("auto"); Text(L("Technical")).tag("technical"); Text(L("General")).tag("general")
           }
           .help(L("Technical: specialist terms also get an explanation. General: only words get a meaning."))
-          Toggle(L("Abbreviations"), isOn: Binding(get: { s.abbreviations }, set: { s.abbreviations = $0; s.save() }))
-            .help(L("Abbreviations a reader may not know get their full form and its translation."))
         }
       } header: { HStack(spacing: 6) { Text(L("Word Meanings")); WordsInfo() } }
       if s.wordMeanings {
         Section {
-          LabeledContent(L("Words")) { RangeField(name: L("Words"), range: Binding(get: { s.wordRange }, set: { s.wordRange = $0; s.save() })) }
-            .help(L("Fewest and most words with a meaning per 1000 words of text."))
-          LabeledContent(L("Technical terms")) { RangeField(name: L("Technical terms"), range: Binding(get: { s.termRange }, set: { s.termRange = $0; s.save() })) }
+          // each kind switched on or off (Mark in the text; the reading page's Words tab has the same switches), with its numbers
+          LabeledContent(L("Words")) {
+            HStack(spacing: 8) {
+              Toggle(L("Words"), isOn: Binding(get: { s.wordsOn }, set: { s.wordsOn = $0; s.save() })).labelsHidden().toggleStyle(.checkbox)
+              RangeField(name: L("Words"), range: Binding(get: { s.wordRange }, set: { s.wordRange = $0; s.save() })).disabled(!s.wordsOn)
+            }
+          }
+            .help(L("Fewest and most words with a meaning per 1000 words of text. Switched off: no words are marked or listed."))
+          LabeledContent(L("Technical terms")) {
+            HStack(spacing: 8) {
+              Toggle(L("Technical terms"), isOn: Binding(get: { s.termsOn }, set: { s.termsOn = $0; s.save() })).labelsHidden().toggleStyle(.checkbox)
+              RangeField(name: L("Technical terms"), range: Binding(get: { s.termRange }, set: { s.termRange = $0; s.save() })).disabled(!s.termsOn)
+            }
+          }
             .disabled(s.textType == "general")         // General asks for no terms; the numbers stay for later
-            .help(L("Fewest and most technical terms with a meaning per 1000 words of text; used only in a technical text."))
+            .help(L("Fewest and most technical terms with a meaning per 1000 words of text; used only in a technical text. Switched off: no terms are marked or listed."))
+          LabeledContent(L("Abbreviations")) {
+            Toggle(L("Abbreviations"), isOn: Binding(get: { s.abbreviations }, set: { s.abbreviations = $0; s.save() })).labelsHidden().toggleStyle(.checkbox)
+          }
+            .help(L("Abbreviations a reader may not know get their full form and its translation."))
           LabeledContent(L("Candidates per 1000 words")) { CandidateFields(s: s) }
             .help(L("All words prepared per 1000 words of text, the marked ones included; they make the All Words / All Terms lists. More takes longer."))
-        } header: { Text(L("How Many per 1000 Words")) }
+        } header: { Text(L("Mark in the Text, per 1000 Words")) }
       }
     }
     .formStyle(.grouped)
@@ -488,10 +503,11 @@ struct WordsInfo: View {
       InfoTopicLine(name: L("Show meaning"), text: L("[[Hover with ⌥]]: only while Option is held. A double-click always opens the box; on a phone, double-tap.")),
       InfoTopicLine(name: L("Word box position"), text: L("[[Auto]]: under or above the whole sentence, so the sentence stays readable. The reading page's ⚙ Settings can change it in that browser.")),
       InfoTopicLine(name: L("Word level"), text: L("Sets only which words get a meaning, not the translation's level. If too few are found, slightly easier words may be added.")),
-      InfoTopicLine(name: L("Meanings in"), text: L("Also the language of the example's translation and of a term's equivalent. The example sentence and a term's explanation stay in the text's language. A reading file made again keeps its earlier meanings language; for another language, choose it under [[Meanings in]].")),
+      InfoTopicLine(name: L("Explanation language"), text: L("The language of the meanings, of the example's translation and of a term's equivalent. The example sentence and a term's explanation stay in the text's language. A reading file made again keeps its earlier explanation language; for another language, choose it under [[Explanation language]].")),
+      InfoTopicLine(name: L("Mark words in"), text: L("[[Source Language]] by default. Each further text language gets its own words, terms and abbreviations, with one more round of AI requests.")),
       InfoTopicLine(name: L("Text type"), text: L("[[Technical]]: specialist terms also get a short explanation and their equivalent. [[General]]: words only. [[Auto (AI)]]: one extra AI request per file.")),
       InfoTopicLine(name: L("Abbreviations"), text: L("Only ones a reader may not know, not EU or USA; pointing at one shows its full form and translation, and a list at the end shows them all. No extra AI request.")),
-      InfoTopicLine(name: L("Words"), text: L("The most useful words are marked first, up to the maximum; the main window shows and changes the same numbers.")),
+      InfoTopicLine(name: L("Words"), text: L("The most useful words are marked first, up to the maximum; the main window shows and changes the same numbers. The box in front switches words, terms or abbreviations off: they are neither marked nor listed.")),
       InfoTopicLine(name: L("Technical terms"), text: L("Technical terms get a meaning only in a [[Technical]] text.")),
       InfoTopicLine(name: L("Candidates per 1000 words"), text: L("All words the AI prepares per 1000 words of text, the marked ones included; they make the [[All Words]] / [[All Terms]] lists at the end of the reading file. Raising Words or Technical terms later up to this number takes them from there without asking the AI; raising this number asks again. More takes longer and can cost more."))])
   }
@@ -502,6 +518,24 @@ struct WordsInfo: View {
       .popover(isPresented: $shown, arrowEdge: .bottom) {
         WordsInfo.content
       }
+  }
+}
+
+/// Mark words in (Settings > Words): the source language and the translation languages, each switched on or off; at least one stays
+struct TextLangsMenu: View {
+  @ObservedObject var s: Store
+  private var chosen: [String] { s.wordTextLangs.isEmpty ? ["src"] : s.wordTextLangs }
+  private func name(_ c: String) -> String { c == "src" ? L("Source Language") : langName(c) }
+  var body: some View {
+    Menu(chosen.map(name).joined(separator: ", ")) {
+      ForEach(["src"] + s.languages, id: \.self) { c in
+        Toggle(name(c), isOn: Binding(get: { chosen.contains(c) }, set: { on in
+          var v = chosen.filter { $0 != c }; if on { v.append(c) }
+          if v.isEmpty { return }                         // at least one language stays marked
+          s.wordTextLangs = v == ["src"] ? [] : v; s.save() }))
+      }
+    }
+    .fixedSize()
   }
 }
 

@@ -103,7 +103,7 @@ struct ReadingPageTab: View {
           Text(L("Fade In")).tag("fade"); Text(L("Pulse Once")).tag("pulse"); Text(L("Underline Sweep")).tag("sweep")
           Text(L("Wipe")).tag("wipe"); Text(L("Glow")).tag("glow"); Text(L("None")).tag("none")
         }
-        .help(L("How the highlight appears on the next sentence; only the sentence read moves, never when the device asks for reduced motion"))
+        .help(L("Chooses how the highlight appears on the next sentence; only the sentence read moves, never when the device asks for reduced motion"))
         LabeledContent(L("Preview")) { FollowPreview(c: s.pageColors) }
         }
       }

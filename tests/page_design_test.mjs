@@ -43,8 +43,9 @@ await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-mo
 await js(`document.querySelector('#themebox [data-mode="${TH}"]').click(); 1`)
 const key = (k, o = {}) => js(`(()=>{const e=new KeyboardEvent('keydown',Object.assign({key:${JSON.stringify(k)},bubbles:true,cancelable:true},${JSON.stringify(o)}));(document.activeElement||document.body).dispatchEvent(e);return 1})()`)
 const noteText = () => js(`byId('note').textContent`)
-// 243, 245, ÖNERİ-281…288: ⚙ Settings with four tabs, the commands in ⋯ More (not in the tabs), the highlight under the colours; ⚙ opens the Audio tab
-out.tabs = await js(`(()=>{const t=[...document.querySelectorAll('.ttabs [role=tab]')].map(b=>b.dataset.tab).join();
+// 243, 245, ÖNERİ-281…288: ⚙ Settings with four tabs (a fifth, Words, only on a page with word meanings), the commands in ⋯ More (not in
+// the tabs), the highlight under the colours; ⚙ opens the Audio tab
+out.tabs = await js(`(()=>{const t=[...document.querySelectorAll('.ttabs [role=tab]:not([hidden])')].map(b=>b.dataset.tab).join();
   return t==='gen,look,audio,lang'&&menuBtn.getAttribute('aria-label')==='Settings'&&menuBtn.innerHTML.includes('i-gear')&&!byId('tools').querySelector('#pdf,#mFlags,#resetfile,.rdef,#keylist')
    &&!!byId('moremenu').querySelector('#mPdf')&&!!byId('moremenu').querySelector('#resetfile')&&!!document.querySelector('#tools .phd .ttabs')&&!!byId('palbox').querySelector('#pHi')&&!!byId('tp-audio').querySelector('#pVoice')
    &&byId('pSet').getAttribute('aria-label')==='Audio settings'&&byId('pSet').innerHTML.includes('i-gear')})()`)

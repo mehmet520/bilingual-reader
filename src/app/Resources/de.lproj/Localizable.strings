@@ -522,7 +522,7 @@
 "Underline Sweep" = "Unterstreichung wischen";
 "Wipe" = "Wischen";
 "Glow" = "Leuchten";
-"How the highlight appears on the next sentence; only the sentence read moves, never when the device asks for reduced motion" = "Wie die Hervorhebung beim nächsten Satz erscheint; nur der gelesene Satz bewegt sich, nie wenn das Gerät reduzierte Bewegung wünscht";
+"Chooses how the highlight appears on the next sentence; only the sentence read moves, never when the device asks for reduced motion" = "Wählt, wie die Hervorhebung beim nächsten Satz erscheint; nur der gelesene Satz bewegt sich, nie wenn das Gerät reduzierte Bewegung wünscht";
 "Set as Default" = "Als Standard festlegen";
 "Reset to Default" = "Auf Standard zurücksetzen";
 "Back to the default: the colors you set as default, else the standard colors" = "Zurück zum Standard: die als Standard festgelegten Farben, sonst die Standardfarben";
@@ -748,7 +748,7 @@
 "This file: words %@, technical terms %@ per 1000 words. Other numbers take the next ones from its ranked lists." = "Diese Datei: Wörter %@, Fachbegriffe %@ pro 1000 Wörter. Andere Zahlen nehmen die nächsten aus ihren gereihten Listen.";
 "Show the original's structure" = "Aufbau des Originals zeigen";
 "For learning the original's language: the translation keeps how it is built (reflexive verbs, prepositions and cases, separable verbs, compound parts) instead of natural wording, which follows in parentheses. Example: Ich erinnere mich → I remind myself (I remember). Word meanings follow the same way. Needs an AI engine." = "Zum Lernen der Originalsprache: Die Übersetzung behält ihren Aufbau (reflexive Verben, Präpositionen und Fälle, trennbare Verben, Teile von Komposita) statt natürlicher Formulierung, die in Klammern folgt. Beispiel: Ich erinnere mich → kendime hatırlatıyorum (hatırlıyorum). Wortbedeutungen folgen derselben Art. Braucht eine KI-Engine.";
-"How Many per 1000 Words" = "Wie viele pro 1000 Wörter";
+"Mark in the Text, per 1000 Words" = "Im Text markieren, pro 1000 Wörter";
 "The most important ones first, up to the maximum; terms only in a technical text. The same numbers as in the window. A file given again with other numbers takes the next ones from its candidates, without asking the engine." = "Die wichtigsten zuerst, bis zum Maximum; Begriffe nur in einem Fachtext. Dieselben Zahlen wie im Fenster. Eine mit anderen Zahlen erneut übergebene Datei nimmt die nächsten aus ihren Kandidaten, ohne die Engine zu fragen.";
 "The fewest and the most words with a meaning per 1000 words of text." = "Die wenigsten und die meisten Wörter mit Bedeutung pro 1000 Wörter Text.";
 "The fewest and the most technical terms per 1000 words of text; only in a technical text." = "Die wenigsten und die meisten Fachbegriffe pro 1000 Wörter Text; nur in einem Fachtext.";
@@ -767,7 +767,6 @@
 "Minimum" = "Minimum";
 "Maximum" = "Maximum";
 "How many words and technical terms per file get a meaning, the most important first. A reading file given again with larger numbers keeps its words and adds new ones." = "Wie viele Wörter und Fachbegriffe pro Datei eine Bedeutung bekommen, die wichtigsten zuerst. Eine erneut übergebene Lesedatei behält mit größeren Zahlen ihre Wörter und bekommt neue dazu.";
-"Meanings in" = "Bedeutungen auf";
 "First Translation Language" = "Erste Übersetzungssprache";
 "Text type" = "Textart";
 "Auto (AI)" = "Automatisch (KI)";
@@ -785,8 +784,6 @@
 "%@, maximum" = "%@, Maximum";
 "%@, minimum" = "%@, Minimum";
 "%d more warnings" = "%d weitere Warnungen";
-"Also the language of the example's translation and of a term's equivalent. A reading file made again keeps its earlier meanings language; for another language, choose it here." = "Auch die Sprache der Beispielübersetzung und der Entsprechung eines Fachbegriffs. Eine neu erstellte Lesedatei behält ihre bisherige Bedeutungssprache; für eine andere Sprache wählen Sie sie unter Bedeutungen auf.";
-"Also the language of the example's translation and of a term's equivalent. The example sentence and a term's explanation stay in the text's language. A reading file made again keeps its earlier meanings language; for another language, choose it under [[Meanings in]]." = "Auch die Beispielübersetzung und die Entsprechung eines Fachbegriffs stehen in dieser Sprache. Beispielsatz und Erklärung eines Fachbegriffs bleiben in der Sprache des Textes. Eine neu erstellte Lesedatei behält ihre bisherige Bedeutungssprache; für eine andere Sprache wählen Sie sie unter [[Bedeutungen auf]].";
 "Checking needs a second AI engine (Claude, Codex or an API provider). Set one up in Settings > Translation." = "Für die Prüfung braucht es eine zweite KI-Engine (Claude, Codex oder einen API-Anbieter). Richten Sie sie unter Einstellungen > Übersetzung ein.";
 "Choose a translation language and turn on an AI engine to add word meanings." = "Für Wortbedeutungen wählen Sie eine Übersetzungssprache und schalten eine KI-Engine ein.";
 "Could not save your changes. Check write access and try again." = "Ihre Änderungen konnten nicht gesichert werden. Prüfen Sie die Schreibrechte und versuchen Sie es erneut.";
@@ -794,7 +791,6 @@
 "Every provider you set up is its own engine: in the window and in the engine order." = "Jeder eingerichtete Anbieter ist eine eigene Engine: im Fenster und in der Reihenfolge der Engines.";
 "Extra words prepared in advance for the All Words list; more takes longer." = "Vorab vorbereitete Zusatzwörter für die Liste Alle Wörter; mehr dauert länger.";
 "Extra words the AI prepares in advance; they appear under [[All Words]] / [[All Terms]] at the end of the reading file. Raising the numbers later takes them from there without asking the AI again. More takes longer and can cost more." = "Zusatzwörter, die die KI vorab vorbereitet; sie stehen am Ende der Lesedatei unter [[Alle Wörter]] / [[Alle Begriffe]]. Erhöhen Sie die Zahlen später, kommen sie von dort, ohne die KI erneut zu fragen. Mehr dauert länger und kann mehr kosten.";
-"Fewest and most words with a meaning per 1000 words of text." = "Wenigste und meiste Wörter mit Bedeutung je 1000 Wörter Text.";
 "How the reading page opens a word's meaning. On a phone: double-tap." = "Wie die Leseseite die Bedeutung eines Wortes öffnet. Am Telefon: doppeltippen.";
 "The provider's settings are filled in; [[Test]] checks whether it answers." = "Die Einstellungen des Anbieters sind ausgefüllt; [[Testen]] prüft, ob er antwortet.";
 "Not written: %@ (%@)" = "Nicht geschrieben: %@ (%@)";
@@ -807,9 +803,7 @@
 "Technical: specialist terms also get an explanation. General: only words get a meaning." = "Fachtext: Auch Fachbegriffe bekommen eine Erklärung. Allgemein: Nur Wörter bekommen eine Bedeutung.";
 "The AI did not say whether the text is technical, so only words got meanings. Settings > Words > Text type can set it." = "Die KI hat nicht gesagt, ob der Text ein Fachtext ist; nur Wörter bekamen Bedeutungen. Einstellungen > Wörter > Textart kann das festlegen.";
 "The AI picks words worth learning; the reading file marks them in the text and lists them at the end, with their meaning and an example." = "Die KI wählt lernenswerte Wörter; die Lesedatei markiert sie im Text und listet sie am Ende mit Bedeutung und Beispiel.";
-"The most useful words are marked first, up to the maximum; the main window shows and changes the same numbers." = "Die nützlichsten Wörter werden zuerst markiert, bis zum Höchstwert; das Hauptfenster zeigt und ändert dieselben Zahlen.";
 "On the reading page, ⚙ Settings can change this for every reading file in that browser." = "Auf der Leseseite können die ⚙ Einstellungen das für alle Lesedateien in diesem Browser ändern.";
-"Fewest and most technical terms with a meaning per 1000 words of text; used only in a technical text." = "Wenigste und meiste Fachbegriffe mit Bedeutung je 1000 Wörter Text; nur bei Fachtexten verwendet.";
 "This video's caption language is not supported. Settings > Languages lists the supported languages." = "Die Untertitelsprache dieses Videos wird nicht unterstützt. Die unterstützten Sprachen stehen unter Einstellungen > Sprachen.";
 "Word meanings need an AI engine (Claude, Codex or an API provider) switched on in Settings > Translation." = "Wortbedeutungen brauchen eine eingeschaltete KI-Engine (Claude, Codex oder einen API-Anbieter) unter Einstellungen > Übersetzung.";
 "The meanings are saved in the reading file, so they work offline and on a phone. Making the file takes longer and sends more requests to the AI, which can cost more." = "Die Bedeutungen werden in der Lesedatei gesichert und funktionieren daher offline und am Telefon. Die Datei braucht länger, und es gehen mehr Anfragen an die KI, was mehr kosten kann.";
@@ -844,3 +838,15 @@
 "⚠ The provider refused the key. Paste the right key and click Save." = "⚠ Der Anbieter hat den Schlüssel abgelehnt. Fügen Sie den richtigen Schlüssel ein und klicken Sie auf Sichern.";
 "⚠ The provider's rate limit is reached. Wait a minute and test again, or use another engine." = "⚠ Das Anfragelimit des Anbieters ist erreicht. Warten Sie eine Minute und testen Sie erneut, oder verwenden Sie eine andere Engine.";
 "⚠ The test failed." = "⚠ Der Test ist fehlgeschlagen.";
+
+/* Settings > Words: Explanation language, Mark words in, the kinds switched on or off */
+"Explanation language" = "Erklärungssprache";
+"Mark words in" = "Wörter markieren in";
+"Source Language" = "Ausgangssprache";
+"The language of the meanings, of the example's translation and of a term's equivalent. A reading file made again keeps its earlier explanation language; for another language, choose it here." = "Die Sprache der Bedeutungen, der Übersetzung des Beispiels und der Entsprechung eines Begriffs. Eine neu erstellte Lesedatei behält ihre bisherige Erklärungssprache; für eine andere Sprache wählen Sie sie hier.";
+"The text languages whose words, terms and abbreviations get a meaning. Each language more is one more round of AI requests." = "Die Textsprachen, deren Wörter, Begriffe und Abkürzungen eine Bedeutung erhalten. Jede weitere Sprache ist eine weitere Runde KI-Anfragen.";
+"The language of the meanings, of the example's translation and of a term's equivalent. The example sentence and a term's explanation stay in the text's language. A reading file made again keeps its earlier explanation language; for another language, choose it under [[Explanation language]]." = "Die Sprache der Bedeutungen, der Übersetzung des Beispiels und der Entsprechung eines Begriffs. Der Beispielsatz und die Erklärung eines Begriffs bleiben in der Sprache des Textes. Eine neu erstellte Lesedatei behält ihre bisherige Erklärungssprache; für eine andere Sprache wählen Sie sie unter [[Erklärungssprache]].";
+"[[Source Language]] by default. Each further text language gets its own words, terms and abbreviations, with one more round of AI requests." = "Standardmäßig die [[Ausgangssprache]]. Jede weitere Textsprache erhält eigene Wörter, Begriffe und Abkürzungen, mit einer weiteren Runde KI-Anfragen.";
+"Fewest and most words with a meaning per 1000 words of text. Switched off: no words are marked or listed." = "Wenigste und meiste Wörter mit Bedeutung pro 1000 Wörter Text. Ausgeschaltet: Es werden keine Wörter markiert oder aufgelistet.";
+"Fewest and most technical terms with a meaning per 1000 words of text; used only in a technical text. Switched off: no terms are marked or listed." = "Wenigste und meiste Fachbegriffe mit Bedeutung pro 1000 Wörter Text; nur in einem Fachtext. Ausgeschaltet: Es werden keine Begriffe markiert oder aufgelistet.";
+"The most useful words are marked first, up to the maximum; the main window shows and changes the same numbers. The box in front switches words, terms or abbreviations off: they are neither marked nor listed." = "Die nützlichsten Wörter werden zuerst markiert, bis zum Höchstwert; das Hauptfenster zeigt und ändert dieselben Zahlen. Das Kästchen davor schaltet Wörter, Begriffe oder Abkürzungen aus: Sie werden weder markiert noch aufgelistet.";

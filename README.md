@@ -45,9 +45,12 @@ A reading file with German on the left and the Turkish translation on the right:
 - **Who translated it:** How This Page Works names the engine that translated the page and the one that checked it.
 - **Language level:** translate at CEFR A1–C2 or in everyday spoken language, or simplify the source to that level first
   and translate it faithfully (AI engines only; the window's Level row, Settings > Translation for the shortcuts).
-- **Word meanings:** with Settings > Words > Word meanings, the AI engine picks the words worth learning, marks them in the
-  text and lists them at the end with their meaning and an example; hovering or a double-click (double-tap on a phone) shows
-  the meaning, offline too. A reading file made without them gets them when it is made again.
+- **Word meanings:** with Settings > Words > Word meanings, the AI engine picks the words, technical terms and abbreviations
+  worth learning, marks them in the text and lists them at the end (Abbreviations, Terms, Words, each opened by its chip) with
+  their meaning in the explanation language and an example; hovering or a double-click (double-tap on a phone) shows the
+  meaning, offline too. Each kind can be switched off; other text languages can be marked too. The reading page's ⚙ Settings >
+  Words and Save as PDF's Include in print hold the reader's choices. A reading file made without them gets them when it is made
+  again. The feature is a shared module (`vendor/kelime-anlamlari`).
 - **Word cards:** double-click or double-tap a word to see its meaning, its sentence and the translated
   sentence (⋯ More > Word Cards > Look up words switches this off); **Add to Word Cards in Bilingual Reader** writes complete cards (meaning, example, distractors, tests) into your
   Markdown word list, the format the Kelime Kartı tool reads; without the app, **Copy for an AI**.

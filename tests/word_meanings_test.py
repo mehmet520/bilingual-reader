@@ -1,4 +1,5 @@
-"""word_meanings_test.py - word meanings with the mock engine (word_meanings.py, make_reader --word-meanings): every source
+"""word_meanings_test.py - word meanings with the mock engine (reader_words.py with the shared module word_meanings, make_reader
+--word-meanings): every source
 paragraph gets its words with dictionary form and meaning in the meanings' language, only words that stand in their sentence;
 a range per text (the most worth teaching first; below the minimum asked once more); a rebuild keeps them, a larger range adds,
 a smaller one removes the least worth teaching; an edited paragraph gets new ones; technical texts get terms with an equivalent
@@ -101,14 +102,13 @@ try:
     ok([x["w"] for x in terms] == ["Quantenverschraenkung", "Wellenfunktion"] and all(x["m"].startswith("(Erklärung) ") and x.get("t") and not x["t"].startswith("[") for x in terms)
        and [x["w"] for x in tq if not x.get("k")] == ["verbindet", "Teilchen", "miteinander", "beschreibt", "Zustaende"], "technical: terms with an equivalent, and words: %r" % tq)
     qh = open(html_in(os.path.join(T, "q")), encoding="utf-8").read()
-    ok(qh.index('<p class="wlh">Terms</p>') < qh.index('<p class="wlh">Words</p>') and
-       '<b>quantenverschraenkung</b> — <span lang="tr">quantenverschraenkung (tr)</span></div><div class="wle" lang="de">(Erklärung) Quantenverschraenkung</div>' in qh,
-       "Words and Terms: terms first, a term's equivalent, its explanation under it")
+    ok(qh.index('id="toc-wl-term"') < qh.index('id="toc-wl-word"') and qh.count('id="wm-lists"') == 1,
+       "the lists Terms and Words at the end, Terms first in the contents")
     # terms without the equivalent: the answer does not follow the instructions, the next engine is asked (here none: a warning)
     r = run(tsrc, "--hedef", os.path.join(T, "qn"), "--word-meanings", "--events", *MOCK, env=dict(base, OKUMA_MOCK_WORDS="noterm"))
     ok(report(r).get("engines", {}).get("mock", {}).get("rejected", 0) >= 1 and "words_failed" in r.stdout, "terms without an equivalent: rejected: %r" % report(r))
     sys.path.insert(0, K)
-    import word_meanings as wm
+    import reader_words as wm
     st = {"terms": 0, "no_equivalent": 0, "long": 0}
     g = wm.check_terms({"1": [{"w": "A", "m": " ".join("w%d" % i for i in range(25)), "k": "term", "t": "a"},
                               {"w": "B", "m": "kurz", "k": "term"}, {"w": "C", "m": "kurz", "k": "term", "t": "c"}]}, "de", "tr", st)
@@ -155,8 +155,8 @@ try:
     wp = words(html_in(os.path.join(T, "parts"))) or {}
     ph = open(html_in(os.path.join(T, "parts")), encoding="utf-8").read()
     ok(len(flat(wp)) == 2, "the range counts over the whole file (180 per 1000 of 11 words: 2), not per part: %r" % wp)
-    ok(ph.count('<details class="wlist"') == 1 and ph.count('<li class="wl"><a href="#s0-words">') == 1
-       and ph.index('<details class="wlist"') > ph.index('id="a0-1"'), "one Words and Terms list, after the section's last text, in the contents")
+    ok(ph.count('id="wm-lists"') == 1 and ph.count('id="toc-wl-word"') == 1
+       and ph.index('id="wm-lists"') > ph.index('id="a0-1"'), "one place for the lists, after the file's last text, in the contents")
     # Show the original's structure: the translation is asked for it (the mock engine tags it ":S"), the page records it, a rebuild
     # keeps it, and the word meanings are asked the same way
     run(src, "--hedef", os.path.join(T, "st"), "--structure", "--word-meanings", *MOCK)
@@ -262,7 +262,7 @@ try:
     wa = words(html_in(os.path.join(T, "ab"))) or {}
     ab = [x for x in flat(wa) if x.get("k") == "abbr"]
     ok([x["w"] for x in ab] == ["IEDM", "CERN"] and all(x["m"].startswith("(Langform) ") and x.get("t") and not x["t"].startswith("[") for x in ab)
-       and wa.get("abbr") is True and report(r).get("abbreviations") == 2 and "Also abbreviations" in wm.prompt("de", "tr", [], abbr=True)
+       and "abbr" in (wa.get("kinds") or []) and report(r).get("abbreviations") == 2 and "Also abbreviations" in wm.prompt("de", "tr", [], abbr=True)
        and "(EU, USA" in wm.prompt("de", "tr", [], abbr=True), "abbreviations: unknown ones with full form and translation, EU skipped: %r" % ab)
     ok(all(x.get("al") == "en" and x.get("e") == " ".join(c + "xx" for c in x["w"]) for x in ab),
        "an abbreviation from another language keeps its own full form and language: %r" % ab)
@@ -313,6 +313,23 @@ try:
        "a rebuild with structure switched off translates the kept languages again: %r" % r2.stdout[-300:])
     r3 = run(html_in(os.path.join(T, "tw2")), "--hedef", os.path.join(T, "tw3"), "--structure", "--events", *MOCK)
     ok("[tr:S]" in open(html_in(os.path.join(T, "tw3")), encoding="utf-8").read(), "a rebuild with structure switched on translates again in structure mode")
+    # the kinds switched off (--word-kinds): words off leaves only the terms of a technical text; none switched on: no lists
+    run(tsrc, "--hedef", os.path.join(T, "kt"), "--word-meanings", "--word-kinds", "term", "--word-range", "0-1000", "--term-range", "0-1000", *MOCK)
+    wk = words(html_in(os.path.join(T, "kt"))) or {}
+    ok(wk.get("kinds") == ["term"] and flat(wk) and all(x.get("k") == "term" for x in flat(wk)), "only terms: %r" % flat(wk))
+    r = run(tsrc, "--hedef", os.path.join(T, "k0"), "--word-meanings", "--word-kinds", "", "--events", *MOCK)
+    ok(words(html_in(os.path.join(T, "k0"))) is None and report(r).get("sentences") == 0, "no kind: nothing asked, no lists")
+    # Mark words in (--word-text-langs): the translation's words too, under "<paragraph key>@<lang>"; Explanation language a list
+    r = run(src, "--hedef", os.path.join(T, "tl"), "--word-meanings", "--word-text-langs", "de,en", "--word-lang", "tr", "--word-range", "0-1000", "--events", *MOCK)
+    wt2 = words(html_in(os.path.join(T, "tl"))) or {}
+    ok(wt2.get("text_langs") == ["de", "en"] and wt2.get("langs") == ["tr"] and any(k.endswith("@en") for k in wt2.get("items", {}))
+       and any("@" not in k for k in wt2.get("items", {})), "a second text language marked: %r" % list(wt2.get("items", {})))
+    # the module's checks: a page written by hand goes through the same validate(); a violation is named
+    import word_meanings as WMOD
+    segs = [{"key": "s1", "text": "Die BRD liegt in Europa.", "lang": "de"}]
+    good = {"langs": ["tr"], "items": {"s1": [{"w": "BRD", "k": "abbr", "m": "Bundesrepublik Deutschland", "t": "Almanya Federal Cumhuriyeti"}]}}
+    bad = {"langs": ["tr"], "items": {"s1": [{"w": "DRAM", "k": "abbr", "al": "en", "e": "Dynamischer Speicher", "m": "x"}]}}
+    ok(WMOD.validate(good, segs) == [] and len(WMOD.validate(bad, segs)) == 2, "validate: %r" % WMOD.validate(bad, segs))
 finally:
     shutil.rmtree(T, ignore_errors=True)
 print("%d checks" % n)

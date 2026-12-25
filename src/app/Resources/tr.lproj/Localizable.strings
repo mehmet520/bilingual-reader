@@ -522,7 +522,7 @@
 "Underline Sweep" = "Alt Çizgi Süpürmesi";
 "Wipe" = "Soldan Sağa Açılış";
 "Glow" = "Parıltı";
-"How the highlight appears on the next sentence; only the sentence read moves, never when the device asks for reduced motion" = "Vurgunun sonraki cümlede nasıl belireceği; yalnız okunan cümle hareket eder, cihaz hareketi azaltmayı isterse hiç";
+"Chooses how the highlight appears on the next sentence; only the sentence read moves, never when the device asks for reduced motion" = "Vurgunun sonraki cümlede nasıl belireceğini seçer; yalnız okunan cümle hareket eder, cihaz hareketi azaltmayı isterse hiç";
 "Set as Default" = "Varsayılan Olarak Ayarla";
 "Reset to Default" = "Varsayılana Sıfırla";
 "Back to the default: the colors you set as default, else the standard colors" = "Varsayılana döner: varsayılan olarak ayarladığınız renkler, yoksa standart renkler";
@@ -748,7 +748,7 @@
 "This file: words %@, technical terms %@ per 1000 words. Other numbers take the next ones from its ranked lists." = "Bu dosya: kelime %@, teknik terim %@ (1000 kelimede). Başka sayılar sıralı listelerinden sıradakileri alır.";
 "Show the original's structure" = "Kaynak dilin yapısını göster";
 "For learning the original's language: the translation keeps how it is built (reflexive verbs, prepositions and cases, separable verbs, compound parts) instead of natural wording, which follows in parentheses. Example: Ich erinnere mich → I remind myself (I remember). Word meanings follow the same way. Needs an AI engine." = "Kaynak dili öğrenmek için: çeviri doğal ifade yerine dilin kuruluşunu korur (dönüşlü fiil, edat ve hâl, ayrılan fiil, bileşik kelimenin parçaları); doğal karşılık parantez içinde gelir. Örnek: Ich erinnere mich → kendime hatırlatıyorum (hatırlıyorum). Kelime anlamları da aynı biçimde yazılır. Yapay zekâ motoru gerekir.";
-"How Many per 1000 Words" = "1000 Kelimede Kaç Tane";
+"Mark in the Text, per 1000 Words" = "Metinde İşaretle, 1000 Kelimede";
 "The most important ones first, up to the maximum; terms only in a technical text. The same numbers as in the window. A file given again with other numbers takes the next ones from its candidates, without asking the engine." = "Önce en önemlileri, en çok sayıya kadar; terimler yalnız teknik metinde. Penceredekiyle aynı sayılar. Başka sayılarla yeniden verilen dosya sıradakileri adaylarından alır, motora sormaz.";
 "The fewest and the most words with a meaning per 1000 words of text." = "Metnin 1000 kelimesinde anlamı yazılacak en az ve en çok kelime.";
 "The fewest and the most technical terms per 1000 words of text; only in a technical text." = "Metnin 1000 kelimesinde en az ve en çok teknik terim; yalnız teknik metinde.";
@@ -767,7 +767,6 @@
 "Minimum" = "En az";
 "Maximum" = "En çok";
 "How many words and technical terms per file get a meaning, the most important first. A reading file given again with larger numbers keeps its words and adds new ones." = "Dosya başına kaç kelimeye ve teknik terime anlam yazılacağı; önce en önemlileri. Daha büyük sayılarla yeniden verilen okuma dosyası kelimelerini korur ve yenilerini ekler.";
-"Meanings in" = "Anlamların dili";
 "First Translation Language" = "İlk Çeviri Dili";
 "Text type" = "Metin türü";
 "Auto (AI)" = "Otomatik (YZ)";
@@ -785,8 +784,6 @@
 "%@, maximum" = "%@, en çok";
 "%@, minimum" = "%@, en az";
 "%d more warnings" = "%d uyarı daha";
-"Also the language of the example's translation and of a term's equivalent. A reading file made again keeps its earlier meanings language; for another language, choose it here." = "Örnek çevirisinin ve terim karşılığının dili de budur. Yeniden kurarken anlamlar önceki dilinde kalır; başka bir dil için Anlamların dili'nden o dili seçin.";
-"Also the language of the example's translation and of a term's equivalent. The example sentence and a term's explanation stay in the text's language. A reading file made again keeps its earlier meanings language; for another language, choose it under [[Meanings in]]." = "Örnek çevirisi ve terim karşılığı da bu dilde yazılır. Örnek cümle ve terimin açıklaması metnin dilinde kalır. Yeniden kurarken anlamlar önceki dilinde kalır; başka bir dil için [[Anlamların dili]]'nden o dili seçin.";
 "Checking needs a second AI engine (Claude, Codex or an API provider). Set one up in Settings > Translation." = "Denetim için ikinci bir yapay zekâ motoru gerekir (Claude, Codex ya da bir API sağlayıcısı). Ayarlar > Çeviri'de kurun.";
 "Choose a translation language and turn on an AI engine to add word meanings." = "Kelime anlamları için bir çeviri dili seçin ve bir yapay zekâ motorunu açın.";
 "Could not save your changes. Check write access and try again." = "Değişiklikler kaydedilemedi. Yazma iznini denetleyip yeniden deneyin.";
@@ -794,7 +791,6 @@
 "Every provider you set up is its own engine: in the window and in the engine order." = "Kurduğunuz her sağlayıcı ayrı bir motordur: pencerede ve motor sırasında.";
 "Extra words prepared in advance for the All Words list; more takes longer." = "Tüm Kelimeler listesi için önceden hazırlanan yedek kelimeler; fazlası daha uzun sürer.";
 "Extra words the AI prepares in advance; they appear under [[All Words]] / [[All Terms]] at the end of the reading file. Raising the numbers later takes them from there without asking the AI again. More takes longer and can cost more." = "Yapay zekânın önceden hazırladığı yedek kelimeler; okuma dosyasının sonunda [[Tüm Kelimeler]] / [[Tüm Terimler]] altında görünür. Sayıları sonra artırırsanız buradan alınır, yapay zekâya yeniden sorulmaz. Fazlası daha uzun sürer, ücreti artırabilir.";
-"Fewest and most words with a meaning per 1000 words of text." = "Metnin 1000 kelimesinde en az ve en çok kaç kelimeye anlam yazılır.";
 "How the reading page opens a word's meaning. On a phone: double-tap." = "Okuma sayfasında kelimenin anlamı nasıl açılsın. Telefonda: çift dokunma.";
 "The provider's settings are filled in; [[Test]] checks whether it answers." = "Sağlayıcının ayarları dolu; cevap verip vermediğini [[Dene]] denetler.";
 "Not written: %@ (%@)" = "Yazılamadı: %@ (%@)";
@@ -807,9 +803,7 @@
 "Technical: specialist terms also get an explanation. General: only words get a meaning." = "Teknik: uzmanlık terimlerine de açıklama yazılır. Genel: yalnız kelimelere anlam yazılır.";
 "The AI did not say whether the text is technical, so only words got meanings. Settings > Words > Text type can set it." = "Yapay zekâ metnin teknik olup olmadığını söylemedi; yalnız kelimelere anlam yazıldı. Ayarlar > Kelimeler > Metin türü bunu belirleyebilir.";
 "The AI picks words worth learning; the reading file marks them in the text and lists them at the end, with their meaning and an example." = "Yapay zekâ öğrenmeye değer kelimeleri seçer; okuma dosyası onları metinde işaretler ve sonda anlamı ve bir örnekle listeler.";
-"The most useful words are marked first, up to the maximum; the main window shows and changes the same numbers." = "Önce en yararlı kelimeler işaretlenir, en çok sayıya kadar; ana pencere aynı sayıları gösterir ve değiştirir.";
 "On the reading page, ⚙ Settings can change this for every reading file in that browser." = "Okuma sayfasında ⚙ Ayarlar bunu o tarayıcıdaki bütün okuma dosyaları için değiştirebilir.";
-"Fewest and most technical terms with a meaning per 1000 words of text; used only in a technical text." = "Metnin 1000 kelimesinde en az ve en çok kaç teknik terime anlam yazılır; yalnız teknik metinde kullanılır.";
 "This video's caption language is not supported. Settings > Languages lists the supported languages." = "Bu videonun altyazı dili desteklenmiyor. Desteklenen diller Ayarlar > Diller'de.";
 "Word meanings need an AI engine (Claude, Codex or an API provider) switched on in Settings > Translation." = "Kelime anlamları için Ayarlar > Çeviri'de bir yapay zekâ motoru (Claude, Codex ya da bir API sağlayıcısı) açık olmalı.";
 "The meanings are saved in the reading file, so they work offline and on a phone. Making the file takes longer and sends more requests to the AI, which can cost more." = "Anlamlar okuma dosyasına kaydedilir; internetsiz ve telefonda da çalışır. Dosya daha uzun sürede yapılır; yapay zekâya daha çok istek gider, ücreti artabilir.";
@@ -844,3 +838,15 @@
 "⚠ The provider refused the key. Paste the right key and click Save." = "⚠ Sağlayıcı anahtarı reddetti. Doğru anahtarı yapıştırıp Kaydet'e tıklayın.";
 "⚠ The provider's rate limit is reached. Wait a minute and test again, or use another engine." = "⚠ Sağlayıcının istek sınırına ulaşıldı. Bir dakika bekleyip yeniden deneyin ya da başka bir motor kullanın.";
 "⚠ The test failed." = "⚠ Deneme başarısız oldu.";
+
+/* Settings > Words: Explanation language, Mark words in, the kinds switched on or off */
+"Explanation language" = "Açıklama dili";
+"Mark words in" = "Kelimeleri işaretle";
+"Source Language" = "Kaynak Dil";
+"The language of the meanings, of the example's translation and of a term's equivalent. A reading file made again keeps its earlier explanation language; for another language, choose it here." = "Anlamların, örnek çevirisinin ve terim karşılığının dili. Yeniden yapılan okuma dosyası önceki açıklama dilini korur; başka bir dil için burada seçin.";
+"The text languages whose words, terms and abbreviations get a meaning. Each language more is one more round of AI requests." = "Kelimeleri, terimleri ve kısaltmaları açıklanan metin dilleri. Her ek dil, yapay zekâya bir tur istek daha demektir.";
+"The language of the meanings, of the example's translation and of a term's equivalent. The example sentence and a term's explanation stay in the text's language. A reading file made again keeps its earlier explanation language; for another language, choose it under [[Explanation language]]." = "Anlamların, örnek çevirisinin ve terim karşılığının dili. Örnek cümle ve terimin açıklaması metnin dilinde kalır. Yeniden yapılan okuma dosyası önceki açıklama dilini korur; başka bir dil için [[Açıklama dili]]'nde seçin.";
+"[[Source Language]] by default. Each further text language gets its own words, terms and abbreviations, with one more round of AI requests." = "Varsayılan [[Kaynak Dil]]. Her ek metin dili kendi kelimelerini, terimlerini ve kısaltmalarını alır; yapay zekâya bir tur istek daha gider.";
+"Fewest and most words with a meaning per 1000 words of text. Switched off: no words are marked or listed." = "1000 kelimelik metinde anlamı verilen en az ve en çok kelime. Kapalıyken kelime işaretlenmez ve listelenmez.";
+"Fewest and most technical terms with a meaning per 1000 words of text; used only in a technical text. Switched off: no terms are marked or listed." = "1000 kelimelik metinde anlamı verilen en az ve en çok teknik terim; yalnız teknik metinde kullanılır. Kapalıyken terim işaretlenmez ve listelenmez.";
+"The most useful words are marked first, up to the maximum; the main window shows and changes the same numbers. The box in front switches words, terms or abbreviations off: they are neither marked nor listed." = "En faydalı kelimeler önce, en çok sayıya kadar işaretlenir; ana pencere aynı sayıları gösterir ve değiştirir. Öndeki kutu kelimeleri, terimleri ya da kısaltmaları kapatır: ne işaretlenir ne listelenir.";

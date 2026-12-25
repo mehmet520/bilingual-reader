@@ -1,0 +1,56 @@
+# page.py - what a page builder (Python) needs to embed the module's page part: the inlined CSS and JS with the interface
+# strings, the list names, and which lists a page's data gives (for Contents headings written at build time).
+import json, pathlib, re
+
+from .data import kinds_on
+from .rules import kind_of
+
+ASSETS = pathlib.Path(__file__).resolve().parents[2] / "assets"
+LISTS = (("abbr", "Abbreviations"), ("term", "Terms"), ("word", "Words"))
+ALL_LISTS = (("word", "All Words"), ("term", "All Terms"))
+
+
+def files():
+    """{"css", "js", "text"}: word-meanings.css, word-meanings.js, word-meanings-text.json"""
+    return {k: (ASSETS / n).read_text(encoding="utf-8") for k, n in
+            (("css", "word-meanings.css"), ("js", "word-meanings.js"), ("text", "word-meanings-text.json"))}
+
+
+def text_rows():
+    """The interface strings [[en, tr, de]] (a host with its own dictionary adds them to it)"""
+    return json.loads(files()["text"])
+
+
+def head():
+    """<style> and <script> to put in the page's <head>: the module's CSS and the global WordMeanings with its strings. Code
+    comments are left out; "</script" in the code is escaped."""
+    f = files()
+    js = "\n".join(l for l in f["js"].split("\n") if not l.lstrip().startswith("//"))
+    js += "\nWordMeanings.TEXT=" + json.dumps(text_rows(), ensure_ascii=False, separators=(",", ":")) + ";"
+    js = re.sub(r"</(script)", r"<\\/\1", js, flags=re.I)
+    css = re.sub(r"/\*.*?\*/", "", f["css"], flags=re.S)
+    return "<style>" + css + "</style><script>" + js + "</script>"
+
+
+def lists_of(data, text_langs_of=None):
+    """The lists the page shows by default (before the reader switches a kind off): [(id, name)] — Abbreviations, Terms, Words
+    with marked entries of a kind switched on, then All Words and All Terms with candidates. The page's JS (wm.lists()) gives
+    the same; a builder writes Contents headings from this. text_langs_of(key) -> the segment's language (optional: entries of
+    a text language not in "text_langs" are left out)"""
+    d = data or {}
+    on = kinds_on(d)
+    tl = d.get("text_langs") if isinstance(d.get("text_langs"), list) and d.get("text_langs") else None
+    keep = lambda k: not (tl and text_langs_of) or text_langs_of(k) in tl
+    marked = {k: 0 for k in on}
+    cands = {k: 0 for k in on}
+    for g in ("items", "more"):
+        for key, v in (d.get(g) or {}).items():
+            if not keep(key):
+                continue
+            for e in v or []:
+                if isinstance(e, dict) and e.get("w") and kind_of(e) in on:
+                    cands[kind_of(e)] += 1
+                    if g == "items" and e.get("m"):
+                        marked[kind_of(e)] += 1
+    return ([("wl-" + k, n) for k, n in LISTS if marked.get(k)] +
+            [("wall-" + k, n) for k, n in ALL_LISTS if cands.get(k)])

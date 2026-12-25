@@ -1035,85 +1035,115 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
                     rc, mismatch = check()
                     if rc != 0:
                         raise RuntimeError(_("the translation's structure does not match the source: %s") % "; ".join(mismatch[:3]))
-        # Word meanings (--word-meanings): the words worth teaching in each text with their meaning (word_meanings.py). A rebuilt
-        # page keeps its lists: paragraphs whose words no longer stand in them are asked again; another range adds to a text
-        # (a larger one) or removes its least worth teaching (a smaller one).
+        # Word meanings (--word-meanings): the words, technical terms and abbreviations worth teaching in each text with their
+        # meaning (reader_words.py, the shared module word_meanings). A rebuilt page keeps its lists: paragraphs whose text changed
+        # are asked again; another range adds to a text (a larger one) or removes its least worth teaching (a smaller one). Every
+        # text language chosen under Mark words in (--word-text-langs; default the source) gets its own lists.
         tl_ = translation or {}
-        wprev = tl_.get("words_prev") or {}
-        if targets and (tl_.get("word_meanings") or wprev):
-            import word_meanings as WM
-            with open(os.path.join(tmp, lang + ".md"), encoding="utf-8") as f:
-                smd = f.read()
-            keep, gone = WM.still_valid(smd, wprev.get("items"), wprev.get("h"))   # marked words whose paragraph is unchanged
-            kmore = WM.still_valid(smd, wprev.get("more"), wprev.get("h"))[0]      # the other ranked candidates
-            # the meanings' language: Meanings In (--word-lang), else the page's own, else the first translation language;
-            # a page whose lists are in another language than the one asked gets them all new
+        if targets and (tl_.get("word_meanings") or tl_.get("words_prev")):
+            import reader_words as WM
+            wprev = WM.normalize(dict(tl_.get("words_prev") or {}))
+            all_langs = [lang] + targets
+            prev_tls = wprev.get("text_langs") or ([lang] if wprev else [])
+            text_langs = [l for l in dict.fromkeys(lang if l == "src" else l for l in (tl_.get("word_text_langs") or prev_tls or [lang]))
+                          if l in all_langs] or [lang]
+            # the explanation language: Explanation language (--word-lang), else the page's own, else the first translation
+            # language; a page whose lists are in another language than the one asked gets them all new
             want = tl_.get("word_lang")
-            if want and wprev and wprev.get("lang") != want and tl_.get("word_meanings"):
-                wprev, keep, kmore = {}, {}, {}
-            wl = want or (wprev.get("lang") if wprev.get("lang") in targets else targets[0])
+            if want and wprev and WM.langs_of(wprev) != want and tl_.get("word_meanings"):
+                wprev = {}
+            wls = want or (WM.langs_of(wprev) if WM.langs_of(wprev) and WM.langs_of(wprev)[0] in targets else [targets[0]])
+            # the kinds asked and shown (--word-kinds; --abbreviations / --no-abbreviations switch one); else the page's own
+            kinds = list(tl_["word_kinds"]) if "word_kinds" in tl_ else (WM.kinds_on(wprev) if wprev else ["term", "word"])
+            if "abbr" in tl_:
+                kinds = [k for k in WM.KINDS if (k in kinds and k != "abbr") or (k == "abbr" and tl_["abbr"])]
             ranges = tl_.get("word_ranges") or wprev.get("range")
-            more = kmore
             wed = tl_.get("word_edits") or {}
             removed = set(wprev.get("removed") or [])                # lemmas the reader removed: never shown, never asked again
-            if tl_.get("word_meanings") or wed:
-                ttype = tl_.get("text_type") or "auto"
-                full = False                                 # every paragraph asked again (the page's candidates are kept)
-                if tl_.get("word_meanings") and wprev:
-                    # what the page's candidates were chosen with: another word level makes them all new; another text type
-                    # (except General, which only drops the terms) or more candidates than the page asked for asks every
-                    # paragraph again
-                    lvl = tl_.get("word_level")
-                    if lvl and wprev.get("level") and lvl != wprev.get("level"):
-                        keep, kmore, more, full = {}, {}, {}, True
-                    if ttype != wprev.get("type", "auto") and ttype != "general":
-                        full = True
-                    if tl_.get("abbr") and not wprev.get("abbr"):   # abbreviations switched on: every paragraph asked
-                        full = True
-                    old_c = wprev.get("cands") or WM.cands_of(WM.norm_ranges(wprev.get("range")), None)
-                    new_c = WM.cands_of(WM.norm_ranges(ranges), tl_.get("word_cands"))
-                    if any(new_c[k] > old_c.get(k, new_c[k]) for k in new_c):
-                        full = True
-                same_type = ttype == "auto" and wprev.get("type", "auto") == "auto"
-                technical = wprev.get("technical", False) if wprev and same_type else None   # None: the engine decides again
-                if not tl_.get("word_meanings"):               # only the reader's changes to the lists: no engine
-                    keys = []
-                elif wprev and "more" in wprev and not full:  # its ranked candidates: only edited paragraphs are asked again
-                    keys = set(gone)                            # changed and new paragraphs (the page's hashes)
-                else:                                        # a new page, or one made before the ranked candidates: all
-                    keys = None
-                have = {k: keep.get(k, []) + kmore.get(k, []) for k in set(keep) | set(kmore)}
-                if wed:                                       # the page's edited ranking: the reader's order before the engine's
-                    rm = set(wed.get("removed") or [])
-                    removed |= {(e.get("l") or e["w"]).lower() for k, v in have.items() for e in v if f"{k}|{e['w']}" in rm}
-                    for kind, ids in (wed.get("order") or {}).items():
-                        ix = {i: n for n, i in enumerate(ids)}
-                        for k, v in have.items():
-                            for e in v:
-                                if WM.kind_of(e) == kind and f"{k}|{e['w']}" in ix:
-                                    e["r"] = 100 + len(ids) - ix[f"{k}|{e['w']}"]
-                have = {k: [e for e in v if (e.get("l") or e["w"]).lower() not in removed] for k, v in have.items()}
-                keep, more, wrep = WM.meanings(tmp, lang, wl, tl_.get("engines") or ENGINES or [], keys, emit, tl_.get("claude_host"),
-                                               tl_.get("word_level") or wprev.get("level"), tl_.get("text_type") or "auto", ranges, have, technical, removed, tl_.get("word_cands"),
-                                               tl_["abbr"] if "abbr" in tl_ else bool(wprev.get("abbr")))
-                log("words", json.dumps(wrep))
-                emit({"event": "words_report"} | wrep)          # for a measurement (the window ignores it)
-                translation["words_technical"] = wrep.get("technical", False)
-                translation["words_level"] = wrep.get("level")
-                translation["words_range"] = wrep.get("ranges")
-                translation["words_cands"] = wrep.get("asked_candidates")
-            if keep or more:                                   # a page whose ranges are 0–0 still keeps its candidates
-                translation["words_info"] = {"lang": wl, "items": keep, "more": more, "h": WM.hashes(smd)} | ({"removed": sorted(removed)} if removed else {}) | {
-                                             "technical": translation.get("words_technical", wprev.get("technical", False))}
+            ttype = tl_.get("text_type") or "auto"
+            renew = full = False                                 # renew: the page's candidates dropped; full: every paragraph asked
+            if tl_.get("word_meanings") and wprev:
+                # what the page's candidates were chosen with: another word level makes them all new; another text type (except
+                # General, which only drops the terms), a kind switched on or more candidates than the page asked for asks
+                # every paragraph again
+                lvl = tl_.get("word_level")
+                if lvl and wprev.get("level") and lvl != wprev.get("level"):
+                    renew = full = True
+                if ttype != wprev.get("type", "auto") and ttype != "general":
+                    full = True
+                if set(kinds) - set(WM.kinds_on(wprev)):
+                    full = True
+                old_c = wprev.get("cands") or WM.cands_of(WM.norm_ranges(wprev.get("range")), None)
+                new_c = WM.cands_of(WM.norm_ranges(ranges), tl_.get("word_cands"))
+                if any(new_c[k] > old_c.get(k, new_c[k]) for k in new_c):
+                    full = True
+            same_type = ttype == "auto" and wprev.get("type", "auto") == "auto" and "term" in WM.kinds_on(wprev)
+            technical = wprev.get("technical", False) if wprev and same_type else None   # None: the engine decides again
+            keep_all, more_all, segs, report_w = {}, {}, [], {}
+            for tlang in text_langs:
+                with open(os.path.join(tmp, tlang + ".md"), encoding="utf-8") as f:
+                    tmd = f.read()
+                segs += WM.segments(tmd, tlang, lang)
+                keep, gone = WM.still_valid(tmd, wprev.get("items"), wprev.get("h"), tlang, lang)   # marked, paragraph unchanged
+                kmore = WM.still_valid(tmd, wprev.get("more"), wprev.get("h"), tlang, lang)[0]      # the other ranked candidates
+                if renew:
+                    keep, kmore = {}, {}
+                more = kmore
+                if tl_.get("word_meanings") or wed:
+                    if not tl_.get("word_meanings"):           # only the reader's changes to the lists: no engine
+                        keys = []
+                    elif wprev and "more" in wprev and tlang in prev_tls and not full:   # only edited paragraphs asked again
+                        keys = set(gone)                        # changed and new paragraphs (the page's hashes)
+                    else:                                    # a new page or text language, or a page made before the candidates
+                        keys = None
+                    have = {k: keep.get(k, []) + kmore.get(k, []) for k in set(keep) | set(kmore)}
+                    if wed:                                   # the page's edited ranking: the reader's order before the engine's
+                        rm = set(wed.get("removed") or [])
+                        removed |= {(e.get("l") or e["w"]).lower() for k, v in have.items() for e in v if f"{k}|{e['w']}" in rm}
+                        for kind, ids in (wed.get("order") or {}).items():
+                            ix = {i: n for n, i in enumerate(ids)}
+                            for k, v in have.items():
+                                for e in v:
+                                    if WM.kind_of(e) == kind and f"{k}|{e['w']}" in ix:
+                                        e["r"] = 100 + len(ids) - ix[f"{k}|{e['w']}"]
+                    have = {k: [e for e in v if (e.get("l") or e["w"]).lower() not in removed] for k, v in have.items()}
+                    have, dropped = WM.drop_invalid(have, [s_ for s_ in segs if s_["lang"] == tlang], wls, tlang)   # an older rule
+                    keep, more, wrep = WM.meanings(tmp, tlang, wls, tl_.get("engines") or ENGINES or [], keys, emit, tl_.get("claude_host"),
+                                                   tl_.get("word_level") or wprev.get("level"), ttype, ranges, have, technical, removed,
+                                                   tl_.get("word_cands"), kinds, src=lang)
+                    wrep["text_lang"], wrep["dropped_kept"] = tlang, dropped
+                    log("words", json.dumps(wrep))
+                    emit({"event": "words_report"} | wrep)      # for a measurement (the window ignores it)
+                    if tlang == lang or not report_w:
+                        report_w = wrep
+                    if technical is None:                     # one text, one decision: the other languages take the source's
+                        technical = wrep.get("technical", False)
+                keep_all.update(keep); more_all.update(more)
+            if report_w:
+                translation["words_technical"] = report_w.get("technical", False)
+                translation["words_level"] = report_w.get("level")
+                translation["words_range"] = report_w.get("ranges")
+                translation["words_cands"] = report_w.get("asked_candidates")
+            if keep_all or more_all:                           # a page whose ranges are 0–0 still keeps its candidates
+                info = {"v": 2, "src": lang, "langs": wls, "lang": wls[0], "kinds": kinds, "text_langs": text_langs,
+                        "items": keep_all, "more": more_all, "h": {}} | ({"removed": sorted(removed)} if removed else {}) | {
+                        "technical": translation.get("words_technical", wprev.get("technical", False))}
+                for tlang in text_langs:
+                    with open(os.path.join(tmp, tlang + ".md"), encoding="utf-8") as f:
+                        info["h"].update(WM.hashes(f.read(), tlang, lang))
                 for k, v in (("level", translation.get("words_level") or wprev.get("level")),      # the word level and the range
                              ("range", translation.get("words_range") or wprev.get("range")),      # the lists were chosen with;
                              ("show", tl_.get("word_show") or wprev.get("show")),                  # how the page shows a meaning
                              ("pos", tl_.get("word_pos") or wprev.get("pos")),                     # where its box opens,
-                             ("type", (tl_.get("text_type") or "auto") if tl_.get("word_meanings") else wprev.get("type")),   # the text type
-                             ("cands", translation.get("words_cands") or wprev.get("cands")),      # the candidates asked for
-                             ("abbr", tl_["abbr"] if "abbr" in tl_ else wprev.get("abbr"))):        # and abbreviations on
+                             ("type", ttype if tl_.get("word_meanings") else wprev.get("type")),   # the text type
+                             ("cands", translation.get("words_cands") or wprev.get("cands"))):     # the candidates asked for
                     if v:
-                        translation["words_info"][k] = v
+                        info[k] = v
+                # the same checks as a page written by hand (the module's validate): a violation here is a fault of this build
+                probs = WM.validate(info, segs)
+                if probs:
+                    raise RuntimeError(_("the word meanings break the module's rules: %s") % WM.format_problems(probs, 5))
+                translation["words_info"] = info
         # build_reader.py writes only the HTML with --out-dir; the sources (meta.json, <lang>.md) are copied beside it here.
         # Term equivalents only on request and when German is present (--terms).
         cmd = [PY, os.path.join(READER, "build_reader.py"), tmp, "--out-dir", od, "--name", name]
@@ -1607,8 +1637,13 @@ def main(argv):
             cv["word_meanings"] = True
         elif a in ("--abbreviations", "--no-abbreviations"):   # abbreviations with their full form (Settings > Words)
             cv["abbr"] = a == "--abbreviations"
-        elif a == "--word-lang" and value is not None:      # the meanings' language (Meanings In); "" the first translation language
-            cv["word_lang"] = value if re.fullmatch(r"[a-z]{2,3}", value) else None; i += 2; continue
+        elif a == "--word-kinds" and value is not None:     # the kinds marked: abbr, term, word (Settings > Words); "" none
+            cv["word_kinds"] = [k for k in ("abbr", "term", "word") if k in value.split(",")]; i += 2; continue
+        elif a == "--word-text-langs" and value is not None:   # Mark words in: the text languages marked ("src" the source); "" the source
+            cv["word_text_langs"] = [l for l in value.split(",") if re.fullmatch(r"[a-z]{2,3}", l)]; i += 2; continue
+        elif a == "--word-lang" and value is not None:      # Explanation language(s): "tr" or "de,en"; "" the first translation language
+            v_ = [l for l in value.split(",") if re.fullmatch(r"[a-z]{2,3}", l)]
+            cv["word_lang"] = v_ or None; i += 2; continue
         elif a == "--text-type" and value in ("auto", "technical", "general"):   # Text Type: the engine decides, or the user
             cv["text_type"] = value; i += 2; continue
         elif a in ("--word-candidates", "--term-candidates") and value is not None and value.isdigit():   # ranked candidates per 1000 words

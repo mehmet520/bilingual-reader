@@ -214,5 +214,9 @@
  "the site is not answering for now because it got too many requests in a short time (HTTP 429). Try again in a few minutes, or open the page in the browser and press ⌃ ⌥ ⇧ T.": {
   "de": "die Website antwortet vorerst nicht, weil sie in kurzer Zeit zu viele Anfragen bekommen hat (HTTP 429). Versuchen Sie es in einigen Minuten erneut, oder öffnen Sie die Seite im Browser und drücken Sie ⌃ ⌥ ⇧ T.",
   "tr": "Site kısa sürede çok fazla istek aldığı için şimdilik yanıt vermiyor (HTTP 429). Birkaç dakika sonra yeniden deneyin ya da sayfayı tarayıcıda açıp ⌃ ⌥ ⇧ T'ye basın."
+ },
+ "the word meanings break the module's rules: %s": {
+  "de": "die Wortbedeutungen verletzen die Regeln des Moduls: %s",
+  "tr": "kelime anlamları modülün kurallarına uymuyor: %s"
  }
 }
