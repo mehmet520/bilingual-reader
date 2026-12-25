@@ -166,35 +166,67 @@ FUNCTION_WORDS = {"of", "and", "for", "the", "a", "an", "in", "on", "to", "und",
                   "zum", "de", "la", "le", "el", "y", "et", "en", "van", "het", "voor", "ve", "ile", "için"}
 
 
-def abbr_ok(a, full):
-    """Do the expansion's word initials give the abbreviation? The first letter starts the first content word; the other letters
-    follow in order (compounds and hyphenated parts: Kfz ↔ Kraftfahrzeug, DRAM ↔ Dynamic Random-Access Memory); a dotted form
-    (z. B., Nr.) only by its first letter"""
-    letters = [c.lower() for c in a if c.isalpha()]
-    words = [w for w in re.findall(r"\w+", (full or "").lower()) if not w.isdigit()]
+def abbr_ok(a, full, compound=False):
+    """Strict: each part of the abbreviation is the start of the next word or hyphenated part of the full form, in order, and
+    every such word is used; a part is an upper-case letter with the lower-case letters after it (FeNAND: Fe·N·A·N·D) and a word
+    written in capitals may stand for several letters (Ferroelectric NAND). Function words (of, für, mit …) are skipped. A full
+    form of one word is a compound whose parts give the letters in order (Kfz ↔ Kraftfahrzeug). A dotted form (z. B., Nr.):
+    the first letter only. DRAM ↔ Dynamic Random-Access Memory passes, ↔ Dynamischer Speicher mit wahlfreiem Zugriff does not.
+    compound (an abbreviation in the text's own language): a word may also give further letters, in order, from the starts of its
+    compound parts (BRD ↔ Bundesrepublik Deutschland); each word still starts with the next letter"""
+    letters = "".join(c for c in a if c.isalpha())
+    words = re.findall(r"[^\W\d_]+", full or "")
     if not letters or not words:
         return False
     if "." in a:                                   # z. B., Nr.: the first letter only
-        return words[0][0] == letters[0]
-    content = [w for w in words if w not in FUNCTION_WORDS] or words
-    if content[0][0] != letters[0]:
-        return False
-    rest, pos = "".join(content), 1
-    for c in letters[1:]:
-        pos = rest.find(c, pos)
-        if pos < 0:
+        return words[0][0].lower() == letters[0].lower()
+    toks = [w for w in words if w.lower() not in FUNCTION_WORDS] or words
+    low = letters.lower()
+    if len(toks) == 1:                             # one word: a compound (Kfz, Lkw); its letters in order
+        t, pos = toks[0].lower(), 1
+        if t[0] != low[0]:
             return False
-        pos += 1
-    return True
+        for c in low[1:]:
+            pos = t.find(c, pos)
+            if pos < 0:
+                return False
+            pos += 1
+        return True
+    groups = re.findall(r"[A-Z][a-z]*|[a-z]", letters) if not letters.islower() else list(letters)
+    bounds = [0]
+    for g in groups:
+        bounds.append(bounds[-1] + len(g))
+
+    def go(p, j):
+        if p == len(low) or j == len(toks):
+            return p == len(low) and j == len(toks)
+        t = toks[j]
+        if len(t) > 1 and t.isupper() and low.startswith(t.lower(), p) and p + len(t) in bounds and go(p + len(t), j + 1):
+            return True                            # a word in capitals stands for its letters
+        q = bounds[bounds.index(p) + 1] if p in bounds else p + 1
+        if t.lower().startswith(low[p:q]) and go(q, j + 1):
+            return True
+        if compound and t[0].lower() == low[p]:      # further letters from inside the word (its compound parts), in order
+            pos, r = 1, p + 1
+            while r < len(low):
+                pos = t.lower().find(low[r], pos)
+                if pos < 0:
+                    break
+                pos += 1; r += 1
+                if go(r, j + 1):
+                    return True
+        return False
+    return go(0, 0)
 
 
-def check_abbr(got, stats):
+def check_abbr(got, stats, src=""):
     """Abbreviations whose full form does not give them are dropped; -> the ids that had one (asked again)"""
     bad = set()
     for k, v in got.items():
         keep = []
         for w in v:
-            if w.get("k") == "abbr" and not abbr_ok(w["w"], w.get("e") or w.get("m")):
+            own = (w.get("al") or src or "").lower() == (src or "").lower()   # in the text's own language: compound parts too
+            if w.get("k") == "abbr" and not abbr_ok(w["w"], w.get("e") or w.get("m"), compound=own):
                 bad.add(k); stats["abbr_mismatch"] = stats.get("abbr_mismatch", 0) + 1
             else:
                 keep.append(w)
@@ -343,7 +375,7 @@ def meanings(folder, src, tgt, engines, keys=None, emit=lambda e: None, claude_h
                     try:
                         reply = mock(p, tgt) if name == "mock" else _ask(name, p, claude_host)
                         ans = check_terms(parse(reply, {x["id"] for x in pending}), src, tgt, st)
-                        redo = check_abbr(ans, st)
+                        redo = check_abbr(ans, st, src)
                         got.update(ans)
                         st["answers"] += 1
                         report["chars_in"] += len(p); report["chars_out"] += len(reply)

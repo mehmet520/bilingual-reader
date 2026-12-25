@@ -267,7 +267,14 @@ try:
     ok(all(x.get("al") == "en" and x.get("e") == " ".join(c + "xx" for c in x["w"]) for x in ab),
        "an abbreviation from another language keeps its own full form and language: %r" % ab)
     ok(wm.abbr_ok("DRAM", "Dynamic Random-Access Memory") and wm.abbr_ok("Kfz", "Kraftfahrzeug") and wm.abbr_ok("z. B.", "zum Beispiel")
-       and not wm.abbr_ok("DRAM", "Wrong Thing"), "the full form's initials give the abbreviation")
+       and wm.abbr_ok("FeNAND", "Ferroelectric NAND") and wm.abbr_ok("ZDF", "Zweites Deutsches Fernsehen")
+       and not wm.abbr_ok("DRAM", "Dynamischer Speicher mit wahlfreiem Zugriff") and not wm.abbr_ok("DRAM", "Wrong Thing"),
+       "strict: each letter starts a word or hyphenated part of the full form (a one-word compound: its parts)")
+    ok(wm.abbr_ok("BRD", "Bundesrepublik Deutschland", compound=True) and wm.abbr_ok("LKW", "Lastkraftwagen", compound=True)
+       and not wm.abbr_ok("BRD", "Bundesrepublik Deutschland") and not wm.abbr_ok("DRAM", "Dynamischer Speicher mit wahlfreiem Zugriff"),
+       "an abbreviation in the text's own language may take letters from compound parts (BRD); one from another language may not")
+    gb = {"1": [{"w": "BRD", "k": "abbr", "al": "de", "m": "Bundesrepublik Deutschland"}, {"w": "DRAM", "k": "abbr", "al": "en", "e": "Dynamischer Speicher mit wahlfreiem Zugriff", "m": "x"}]}
+    ok(wm.check_abbr(gb, {}, "de") == {"1"} and [x["w"] for x in gb["1"]] == ["BRD"], "check_abbr: BRD kept in a German text, DRAM with a German full form dropped: %r" % gb)
     r = run(asrc, "--hedef", os.path.join(T, "abx"), "--word-meanings", "--abbreviations", "--word-range", "0-1000", "--events", *MOCK,
             env=dict(base, OKUMA_MOCK_WORDS="badabbr"))
     abx = [x for x in flat(words(html_in(os.path.join(T, "abx")))) if x.get("k") == "abbr"]
