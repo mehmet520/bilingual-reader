@@ -1,4 +1,4 @@
-agent-skills 0b762ef committed
+agent-skills 68f87a9 committed
 bilingual-reader/scripts
 arayuz-tasarimi/assets/theme-editor
 kelime-anlamlari/scripts/word_meanings
