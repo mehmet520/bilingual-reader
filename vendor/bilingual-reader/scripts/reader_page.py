@@ -403,8 +403,9 @@ article.empty h3{font-size:var(--fs-ui-l);color:var(--muted);margin:10px 0 0}art
 a{color:var(--link)}
 pre{background:var(--code);padding:10px 12px;border-radius:var(--r-s);overflow:auto;font-size:var(--fs-ui-m)}code{background:var(--code);padding:0 3px;border-radius:3px;font-size:.92em}pre code{padding:0}
 .muted{color:var(--muted)}
-/* A term in another language in parentheses: italic, small, each language in its own colour */
-.gl{font-style:italic;font-size:.9em;color:var(--muted);cursor:help}.gl [lang=en]{color:var(--g-en)}.gl [lang=de]{color:var(--g-de)}.gl [lang=tr]{color:var(--g-tr)}
+/* A term's equivalent in another language in parentheses: italic and small in the text colour, as the study page's German-term
+   pair; language colours only in the word lists and the word box (ui-template.md §5) */
+.gl{font-style:italic;font-size:.9em;cursor:help}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px}.tabs button{min-height:var(--hit);padding:6px 16px;border:1px solid var(--line);border-radius:22px;background:transparent;color:var(--fg);font-size:var(--fs-title3);cursor:pointer}
 .tabs button:is([aria-pressed="true"],[aria-checked="true"]){background:var(--accent);color:var(--bg);border-color:var(--accent)}
 .v{display:none}.v.on{display:block}
@@ -2323,6 +2324,9 @@ function wmWord(m){return WM.wordOf(m);}
 const popSheet=()=>COARSE||matchMedia('(max-width:600px)').matches;
 // Look Up Words: any word opens the box (its meaning when the file has one, else the page's term gloss), with its sentence and
 // the sentence's translation and Add to Word Cards; the module fills and places the box
+// A term gloss's meanings, each with its own language ((<span lang="en">accessibility</span> – <span lang="tr">erişilebilirlik</span>)):
+// the box shows each in its colour, the display language first
+function glossParts(gl){const L=[...gl.querySelectorAll('[lang]')].map(s=>[s.textContent.trim(),s.lang]).filter(p=>p[0]);return L.length?L:[[gl.textContent.replace(/^[(]|[)]$/g,''),langOf(gl)]];}
 function openLookup(x,y,target,hov,wd){if(!LOOKUP||REVIEW||EDITING)return false;if(target.closest('a,button,input,select,textarea,header,nav,.tabs,.readrow,#player,#wpop'))return false;
  const host=target.closest('main .v [data-p],main .ilc');if(!host)return false;needS();const w=wd||wmWord(target.closest('.wm'))||wordAt(x,y);if(!w)return false;
  const unit=w.node.parentElement.closest('.s[data-s]')||host,gl=w.node.parentElement.closest('.gt')?.querySelector('.gl')||(w.node.nextSibling?.classList?.contains('gl')?w.node.nextSibling:null);
@@ -2330,7 +2334,7 @@ function openLookup(x,y,target,hov,wd){if(!LOOKUP||REVIEW||EDITING)return false;
  const m=clean(mean?WM.meaningText(mean,lang):gl?gl.textContent.replace(/^[(]|[)]$/g,''):'');
  const [ss,st,sl]=sentOf(unit,w.w);WPICK={w:w.w,lang:(w.lang||'').slice(0,2),s:ss,t:clean(st)};if(WPICK.t&&sl)WPICK.tl=sl.slice(0,2);if(mean){WPICK.l=mean.l||mean.w;}if(m)WPICK.m=m;
  if(mean&&mean.x)WPICK.x=clean(mean.x);
- const pop=WM.fill({word:w.w,wordLang:lang,entry:mean,plain:gl?gl.textContent.replace(/^[(]|[)]$/g,''):'',plainLang:gl?langOf(gl):'',sentence:ss,translation:WPICK.t,translationLang:sl||''});
+ const pop=WM.fill({word:w.w,wordLang:lang,entry:mean,plain:gl?glossParts(gl):'',sentence:ss,translation:WPICK.t,translationLang:sl||''});
  pop.hidden=false;WM.place(pop,x,y,unit,w);WM.unit=unit;WM.hovered=!!hov;
  byId('wadd').disabled=CARDS.some(c=>c.w.toLowerCase()===WPICK.w.toLowerCase()&&c.lang===WPICK.lang);if(!hov)pop.focus({preventScroll:true});return true;}
 function closeWord(){WM.close();}
@@ -2688,7 +2692,7 @@ function buildKeys(){const two=LANGS.length>1,many=TEXTS.length>1,kb=s=>'<kbd>'+
   [T('Under Each Paragraph'),kb('A'),T('turns the second language under each paragraph on or off')]]]);
  G.push([T('Reading'),[...(many?[[T('Next / Previous Text'),kb('N')+' '+kb('P'),T('goes to the next or previous text')],[T('Single Page'),kb('←')+' '+kb('→'),T('previous or next text while not reading aloud')]]:[]),
   [T('Search'),kb('/'),T('opens the search bar; Enter and ⇧ Enter go to the next and previous match')],[T('Text size'),kb('+')+' '+kb('−'),T('larger or smaller text')],[T('Speed'),kb('<')+' '+kb('>'),T('slower or faster reading aloud')],
-  ...(WORDS&&WORDS.items?[[T('Word window'),wShow()==='hover'?T('rest the pointer on a word in bolder type'):wShow()==='alt'?T('⌥ + point at a word in bolder type'):T('double-click'),T('the meaning of a word and Add to Word Cards')]]:[]),
+  ...(WORDS&&WORDS.items?[[T('Word window'),wShow()==='hover'?T('rest the pointer on a bold word with a dotted underline'):wShow()==='alt'?T('⌥ + point at a bold word with a dotted underline'):T('double-click'),T('the meaning of a word and Add to Word Cards')]]:[]),
   [T('Contents'),kb('C'),T('shows or hides the list of texts')],[T('Always show toolbar'),kb('H'),T('shows or hides the toolbar')],[T('Flag Translation'),kb('F'),T('marks the paragraph at the reading line as badly translated')],
   [T('Keyboard Shortcuts'),kb('?'),T('opens this list')]]]);
  G.push([T('Read aloud'),[[T('Read aloud'),kb('R'),T('reads from the reading line to the end; with text selected, the selection')],[T('Read from here'),ALTK+T('click'),T('reads from the clicked sentence to the end')],
@@ -2702,7 +2706,7 @@ function buildKeys(){const two=LANGS.length>1,many=TEXTS.length>1,kb=s=>'<kbd>'+
   T('The palette chosen, flags, read marks, the reading position and the languages shown apply only to this reading file; the palettes themselves, the theme, the text size and the read-aloud settings apply to every reading file opened in this browser.'),
   T("Settings and reading data are kept only in this browser; with an online voice the text read goes to that voice's service."),
   ...(mainLine()?[mainLine().replace(/&/g,'&amp;').replace(/</g,'&lt;')]:[]),...(levelLine()?[levelLine()]:[]),
-  ...(WORDS&&WORDS.items?[...(wShow()==='dblclick'?[]:[T(wShow()==='alt'?'Holding ⌥ while pointing at a word in bolder type shows its meaning.':'Resting the pointer on a word in bolder type shows its meaning.')]),T('A double-click (a double tap on a phone) on a word shows its meaning, its sentence and Add to Word Cards; ⋯ More > Word Cards > Look up words switches this off.')]:[])];
+  ...(WORDS&&WORDS.items?[...(wShow()==='dblclick'?[]:[T(wShow()==='alt'?'Holding ⌥ while pointing at a bold word with a dotted underline shows its meaning.':'Resting the pointer on a bold word with a dotted underline shows its meaning.')]),T('A double-click (a double tap on a phone) on a word shows its meaning, its sentence and Add to Word Cards; ⋯ More > Word Cards > Look up words switches this off.')]:[])];
  byId('howlist').innerHTML='<ul>'+H.map(x=>'<li>'+x+'</li>').join('')+'</ul>';}
 buildKeys();RELANG.push(buildKeys);
 // ⓘ in the Settings title bar (ui-template.md 10.8): where the settings of the open tab apply; a click or Enter opens it and the
@@ -3184,6 +3188,6 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
             '<button id="edcancel" type="button">Cancel</button></div></dialog>'
             '<div id="wtip" role="status" hidden><span></span> <button id="wtipx" type="button">OK</button></div>'
             '<div id="wpop" role="dialog" aria-labelledby="wpopW" tabindex="-1" hidden><button id="wclose" class="wx" type="button" aria-label="Close">×</button><div class="wpin">'
-            '<p class="wph"><b id="wpopW"></b><span id="wpopM"></span></p><p id="wpopO" hidden></p><p id="wpopS"></p><p id="wpopT"></p><p id="wpopX" class="wex" hidden></p><div class="lv"><button id="wadd" type="button">Add to Word Cards</button></div></div></div>'
+            '<p class="wph"><b id="wpopW" class="whw"></b></p><p id="wpopM" class="wmn"></p><p id="wpopO" class="wle" hidden></p><p id="wpopS"></p><p id="wpopT"></p><div id="wpopX" class="wex" hidden></div><div class="lv"><button id="wadd" type="button">Add to Word Cards</button></div></div></div>'
             '<div id="edsel" hidden role="status"><span id="edseln"></span><button id="edselgo" type="button">Edit Selected…</button><button id="edselx" type="button">Clear Selection</button></div>')
     return head + bar + tools + body + player + audio + art + '<script>' + JS + '</script></body></html>'

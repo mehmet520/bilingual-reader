@@ -228,7 +228,7 @@ try:
     ok(words(po) is None and flat(words(html_in(os.path.join(T, "old2")))) and report(r).get("sentences", 0) > 0,
        "a reading file made without meanings gets them on a rebuild")
     # the engine's answer: entries with a wrong type dropped, whole words only, a "false" string is no answer, missing sentences go
-    # to the next engine, a long example or the text's own sentence is left out
+    # to the next engine, an entry with a long example is incomplete and asked again
     got = wm.parse('{"s":[{"id":"1","w":[{"w":"a","m":"b","l":7},{"w":"c","m":"d","l":"c"}]}]}', {"1"})
     ok([x["w"] for x in got["1"]] == ["c"], "an entry whose dictionary form is not text is dropped: %r" % got)
     ok(not wm.stands_in("haus", "Wir gehen ins Krankenhaus.") and wm.stands_in("Haus", "Das Haus, das ich sah."), "whole words only")
@@ -249,12 +249,15 @@ try:
         wm._ask = fake
         mk, mo, rep = wm.meanings(fd, "de", "tr", ["a", "b"], None, text_type="general", ranges={"words": (0, 1000)})
         es = [e for v in mk.values() for e in v]
-        ok(asked == [("a", ["0.0", "0.1"]), ("b", ["0.1"])] and [e["w"] for e in es][:2] == ["Bundesregierung", "Klimaschutzprogramme"]
-           and "x" not in es[0] and es[1].get("x"), "missing sentences asked from the next engine; a 15-word example left out: %r %r" % (asked, es))
+        ok(asked == [("a", ["0.0", "0.1"]), ("a", ["0.0", "0.1"]), ("b", ["0.0", "0.1"])]
+           and [e["w"] for e in es][:2] == ["Bundesregierung", "Klimaschutzprogramme"] and all(e.get("x") for e in es),
+           "missing sentences asked from the next engine; an entry with a 15-word example is incomplete: asked once more, then from "
+           "the next engine: %r %r" % (asked, es))
     finally:
         wm._ask = real_ask
     tpr = wm.prompt("de", "tr", [], "B1", technical=True, aim=(3, 2))
-    ok("in its field's technical sense is a term (in physics Kraft, Strom" in tpr, "everyday words in a field's technical sense are terms")
+    ok("in its field's technical sense is a term, never a word (in physics Kraft, Feld" in tpr and "The same word is never given as both" in tpr,
+       "everyday words in a field's technical sense are terms, never words")
     # abbreviations (Settings > Words): in the same request, all kept outside the numbers, a rebuild keeps them, off removes them
     asrc = os.path.join(T, "ab.txt")
     open(asrc, "w").write("Auf der IEDM zeigte die Firma einen Speicherbaustein. Die EU fördert die Forschung am CERN.\n")
@@ -319,7 +322,7 @@ try:
     ok(wk.get("kinds") == ["term"] and flat(wk) and all(x.get("k") == "term" for x in flat(wk)), "only terms: %r" % flat(wk))
     r = run(tsrc, "--hedef", os.path.join(T, "k0"), "--word-meanings", "--word-kinds", "", "--events", *MOCK)
     ok(words(html_in(os.path.join(T, "k0"))) is None and report(r).get("sentences") == 0, "no kind: nothing asked, no lists")
-    # Mark words in (--word-text-langs): the translation's words too, under "<paragraph key>@<lang>"; Explanation language a list
+    # Show meanings for texts in (--word-text-langs): the translation's words too, under "<paragraph key>@<lang>"; Explanation language a list
     r = run(src, "--hedef", os.path.join(T, "tl"), "--word-meanings", "--word-text-langs", "de,en", "--word-lang", "tr", "--word-range", "0-1000", "--events", *MOCK)
     wt2 = words(html_in(os.path.join(T, "tl"))) or {}
     ok(wt2.get("text_langs") == ["de", "en"] and wt2.get("langs") == ["tr"] and any(k.endswith("@en") for k in wt2.get("items", {}))

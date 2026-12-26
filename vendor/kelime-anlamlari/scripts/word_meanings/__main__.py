@@ -3,12 +3,13 @@
   python3 -m word_meanings check DATA.json --segments SEGMENTS.json
       checks the data against every rule; exit 0 = right, 1 = violations (one line each), 2 = unreadable input
   python3 -m word_meanings fill --segments SEGMENTS.json --langs de,en --engine "claude -p" [--out DATA.json] [--have DATA.json]
-      [--kinds abbr,term,word] [--level B1] [--text-type auto|technical|general] [--word-range 20-30] [--term-range 10-15]
+      [--kinds abbr,term,word] [--level B1 | --level de=C1,en=C2] [--text-type auto|technical|general] [--word-range 20-30] [--term-range 10-15]
       [--word-candidates 60] [--term-candidates 30]
       [--text-langs de] [--show hover|alt|dblclick] [--pos auto|below|above]
       writes the data with an AI engine: --engine is a command that reads the prompt on stdin and writes the reply ("mock": the
-      test engine). Segments whose text did not change keep their entries from --have, unless the explanation languages, the
-      level, the text type, the kinds or the candidates changed (rebuild_plan); the result is checked like an agent's
+      test engine). --level: one word level, or one per text language (each segment judged by its language's level).
+      Segments whose text did not change keep their entries from --have, unless the explanation languages, the level of their
+      language, the text type, the kinds or the candidates changed (rebuild_plan); the result is checked like an agent's
 
 SEGMENTS.json: [{"key": "s1-p2", "text": "…", "lang": "de"}] in document order (the page's text segments).
 Run with the scripts folder on the path: cd ~/.agent-skills/kelime-anlamlari/scripts && python3 -m word_meanings …
@@ -16,7 +17,7 @@ Run with the scripts folder on the path: cd ~/.agent-skills/kelime-anlamlari/scr
 import argparse, json, re, sys
 
 from . import (KINDS, POSITIONS, TEXT_TYPES, TRIGGERS, WORD_LEVELS, cands_of, command_engine, drop_invalid, format_problems, hashes,
-               norm_ranges, rebuild_plan,
+               level_ok, norm_ranges, rebuild_plan, renews,
                meanings, normalize, split_sentences, still_valid, validate)
 
 
@@ -32,6 +33,17 @@ def rng(v):
     return [int(m.group(1)), int(m.group(2))]
 
 
+def lvl(v):
+    """--level: B2, or de=C1,en=C2 (one per text language; * for the others)"""
+    v = (v or "").strip()
+    out = dict(p.split("=", 1) for p in v.split(",")) if "=" in v else v
+    if isinstance(out, dict):
+        out = {k.strip().lower(): x.strip().upper() for k, x in out.items()}
+    if not level_ok(out):
+        raise argparse.ArgumentTypeError("a word level is one of %s, or one per language: de=C1,en=C2" % ", ".join(WORD_LEVELS))
+    return out
+
+
 def fill(a):
     segs = load(a.segments)
     prev = normalize(load(a.have)) if a.have else {}
@@ -40,7 +52,9 @@ def fill(a):
     text_langs = [l for l in (a.text_langs or "").split(",") if l]
     ask = None if a.engine == "mock" else command_engine(a.engine)
     names = ["mock"] if a.engine == "mock" else ["engine"]
-    ranges = {"words": a.word_range, "terms": a.term_range}
+    # no range given: the level first (never below it, fewer entries rather than easier ones); the defaults only bound the marks
+    strict = a.word_range is None and a.term_range is None
+    ranges = {"words": a.word_range or [20, 30], "terms": a.term_range or [10, 15]}
     candidates = {"words": a.word_candidates, "terms": a.term_candidates}
     cands = cands_of(norm_ranges(ranges), candidates)
     # what the page's entries were made with decides what is kept (the same decision as Bilingual Reader's: rebuild_plan)
@@ -48,7 +62,9 @@ def fill(a):
     prev_tls = prev.get("text_langs") or None
     data = {"v": 2, "src": segs[0].get("lang", "") if segs else "", "langs": langs, "lang": langs[0], "kinds": kinds,
             "items": {}, "more": {}, "h": {}, "level": a.level, "type": a.text_type,
-            "range": ranges, "cands": cands, "show": a.show, "pos": a.pos}
+            "cands": cands, "show": a.show, "pos": a.pos}
+    if not strict:
+        data["range"] = ranges
     if text_langs:
         data["text_langs"] = text_langs
     reports = {}
@@ -60,11 +76,13 @@ def fill(a):
         have_i, gone = still_valid(blocks, prev.get("items"), prev.get("h"))
         have_m = still_valid(blocks, prev.get("more"), prev.get("h"))[0]
         have = {k: have_i.get(k, []) + have_m.get(k, []) for k in set(have_i) | set(have_m)}
-        if plan["renew"]:
+        renew = renews(plan, lang)                   # another level for this language only: only its segments again
+        if renew:
             have = {}
-        have, n = drop_invalid(have, group, langs, lang, split_sentences)
-        asked_before = prev and not plan["full"] and (prev_tls is None or lang in prev_tls)
-        marked, more, rep = meanings(blocks, lang, langs, ask, names, keys=set(gone) if asked_before else None, level=a.level,
+        invalid = set()                              # segments whose kept entries a rule now rejects: asked again
+        have, n = drop_invalid(have, group, langs, lang, split_sentences, gone=invalid)
+        asked_before = prev and not plan["full"] and not renew and (prev_tls is None or lang in prev_tls)
+        marked, more, rep = meanings(blocks, lang, langs, ask, names, keys=set(gone) | invalid if asked_before else None, level=a.level, strict_level=strict,
                                      text_type=a.text_type, ranges=ranges, have=have, kinds=kinds, candidates=candidates,
                                      exclude=set(prev.get("removed") or []), technical=plan["technical"],
                                      emit=lambda e: print(json.dumps(e), file=sys.stderr) if e.get("event") == "warning" else None)
@@ -97,9 +115,11 @@ def main(argv=None):
     f.add_argument("--segments", required=True); f.add_argument("--langs", required=True, help="explanation languages, e.g. de,en")
     f.add_argument("--engine", required=True, help='a command reading the prompt on stdin ("claude -p"), or mock')
     f.add_argument("--out"); f.add_argument("--have", help="the page's current data (kept where the text did not change)")
-    f.add_argument("--kinds", default="abbr,term,word"); f.add_argument("--level", default="B1", choices=WORD_LEVELS)
+    f.add_argument("--kinds", default="abbr,term,word"); f.add_argument("--level", default="B1", type=lvl)
     f.add_argument("--text-type", default="auto", choices=TEXT_TYPES); f.add_argument("--text-langs", help="text languages to mark")
-    f.add_argument("--word-range", type=rng, default=[20, 30]); f.add_argument("--term-range", type=rng, default=[10, 15])
+    f.add_argument("--word-range", type=rng, help="words per 1000 words, MIN-MAX (default 20-30); with a range a text short of words gets "
+                   "slightly easier ones too, without one only words at the level")
+    f.add_argument("--term-range", type=rng, help="technical terms per 1000 words, MIN-MAX (default 10-15)")
     f.add_argument("--word-candidates", type=int, default=0, help="ranked words prepared per 1000 words (at least the range maximum)")
     f.add_argument("--term-candidates", type=int, default=0)
     f.add_argument("--show", default="hover", choices=TRIGGERS); f.add_argument("--pos", default="auto", choices=POSITIONS)

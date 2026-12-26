@@ -34,7 +34,7 @@ out.trB1 = await js(`document.querySelector('main .v[data-v="tr"] p[data-p="0"]'
 out.defaultOn = await js(`LOOKUP===true&&byId('lookup').getAttribute('aria-checked')==='true'`)   // on by default
 // the one-time note at the bottom: shown on the first page with meanings, closed once and remembered
 await shot('word-meanings-note')
-out.tip = await js(`(()=>{const b=byId('wtip'),r=[!b.hidden,b.textContent.includes('slightly bolder type')];byId('wtipx').click();return r.concat([b.hidden,store.get('wordsTip')])})()`)
+out.tip = await js(`(()=>{const b=byId('wtip'),r=[!b.hidden,b.textContent.includes('bold with a dotted underline')];byId('wtipx').click();return r.concat([b.hidden,store.get('wordsTip')])})()`)
 out.help = await js(`byId('howlist').textContent.includes('A double-click')&&byId('keylist').textContent.includes('Word window')`)
 await js(`setTts(true);1`)
 await js(`if(!document.body.classList.contains('nonav'))toggleNav();1`); await sleep(400)   // the panel would cover the text
@@ -54,7 +54,7 @@ out.meaning = await js(`(()=>{const p=document.querySelector('main .v[data-v="de
 // a technical term: its equivalent in the target language, then its explanation
 out.term = await js(`(()=>{byId('wpop').hidden=true;const p=document.querySelector('main .v[data-v="de"] p[data-p="1"]'),k=flagKey(p);(WORDS.items[k]=WORDS.items[k]||[]).unshift({w:'Garten',m:'Ort mit Pflanzen',t:'bahçe',k:'term'});
   const w=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const i=n.textContent.indexOf('Garten');if(i>=0){const r=document.createRange();r.setStart(n,i+2);r.setEnd(n,i+3);const b=r.getBoundingClientRect();openLookup(b.left+b.width/2,b.top+b.height/2,n.parentElement);break;}}
-  return byId('wpopM').textContent})()`)
+  return byId('wpopM').textContent+'|'+byId('wpopO').textContent})()`)
 await sleep(300); await shot('word-window-term'); await js(`closeWord();1`)
 // the window for a marked word (with its meaning), for the screenshot
 await js(`(()=>{byId('wpop').hidden=true;const w=document.querySelector('main .v[data-v="de"] .wm');const b=w.getBoundingClientRect();openLookup(b.left+b.width/2,b.top+b.height/2,w);return 1})()`)
@@ -63,7 +63,7 @@ await shot('word-lookup-window')
 // closing: Esc (focus back to the sentence), a click outside; × is there for touch
 out.close = await js(`(async()=>{const r=[];document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));r.push(byId('wpop').hidden,!!document.activeElement?.closest('main [data-p]'));
   byId('wpop').hidden=false;document.querySelector('header').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));r.push(byId('wpop').hidden,!!byId('wclose'));return r})()`)
-// the marked words: bolder and further from the background than the text; contrast stays >= 7:1
+// the marked words: bold, one tone further from the background than the text, a dotted underline; contrast stays >= 7:1
 out.mark = await js(`(()=>{const w=document.querySelector('main .wm');if(!w)return null;const c=s=>{const v=s.match(/[\\d.]+/g).slice(0,3).map(Number);return s.startsWith('color(')?v.map(x=>x*255):v},L=([r,g,b])=>{const f=v=>{v/=255;return v<=0.03928?v/12.92:((v+0.055)/1.055)**2.4};return 0.2126*f(r)+0.7152*f(g)+0.0722*f(b)};
   const cs=getComputedStyle(w),bgEl=w.closest('[data-p]');let bg=getComputedStyle(bgEl).backgroundColor;if(/rgba\\(0, 0, 0, 0\\)|transparent/.test(bg))bg=getComputedStyle(document.body).backgroundColor;
   const a=L(c(cs.color)),b=L(c(bg)),ct=(Math.max(a,b)+0.05)/(Math.min(a,b)+0.05),pc=getComputedStyle(bgEl).color;const a2=L(c(pc)),ct2=(Math.max(a2,b)+0.05)/(Math.min(a2,b)+0.05);
@@ -137,7 +137,7 @@ await js(`closeWord();WORDS.show='dblclick';1`); await move(5, 700)
 // All Words: the button opens the ranked list (marked first); ⌥↓ moves a row, × removes (a real click), Undo puts it back,
 // dragging by ≡ changes the order; the changes are part of what Apply in Bilingual Reader sends
 out.wall = await js(`(()=>{const b=document.querySelector('.wallbtn[data-kind="word"]');b.click();const l=[...byId('wall-word-l').children];
-  return [!byId('wall-word-p').hidden,b.getAttribute('aria-expanded'),l.map(x=>x.querySelector('.wlt').textContent),l.map(x=>x.className),!!document.querySelector('nav li.wl a[href="#wall-word"]'),byId('wall-word-n').textContent]})()`)
+  return [!byId('wall-word-p').hidden,b.getAttribute('aria-expanded'),l.map(x=>x.querySelector('.wck').textContent+'|'+x.querySelector('.whw').textContent+'|'+x.querySelector('.wmn').textContent),l.map(x=>x.className),!!document.querySelector('nav li.wl a[href="#wall-word"]'),byId('wall-word-n').textContent]})()`)
 out.wallKey = await js(`(()=>{const li=byId('wall-word-l').children[0];li.focus();li.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',altKey:true,bubbles:true}));
   return [[...byId('wall-word-l').children].map(x=>x.dataset.id),document.activeElement.dataset.id,JSON.stringify(editPayload().words)]})()`)
 await js(`byId('wall-word-l').scrollIntoView({block:'center'});1`); await sleep(300)
@@ -182,13 +182,13 @@ out.inlineHtml = spawnSync(PY, ['-c', 'import sys; sys.path.insert(0, sys.argv[1
   process.env.OKUMA_READER || join(K, 'vendor/bilingual-reader/scripts')], { encoding: 'utf8' }).stdout.trim()
 // abbreviations (k "abbr"): the same row as the word box writes them; their own list, never counted in Words
 out.abbr = await js(`(()=>{const k='a0-0:0',L=WORDS.items[k],e={w:'IEDM',k:'abbr',al:'en',e:'International Electron Devices Meeting',m:'Langform',t:'uzun biçim'};
-  const h=WM.row(e,false,'de').querySelector('.wl1').innerHTML,kk=WORDS.kinds;WORDS.kinds=['abbr','term','word'];L.push(e);const r=[WM.marked('abbr').length,WM.marked('word').every(x=>x.e.k!=='abbr'),h];L.pop();WORDS.kinds=kk;return r})()`)
-out.wlist = await js(`(()=>{const d=byId('wl-word-p');return [!d.hidden,[...d.querySelectorAll('li .wl1')].map(x=>x.textContent),[...d.querySelectorAll('li .wex i')].map(x=>x.textContent+'|'+x.lang),!!document.querySelector('nav li.wl a[href="#wl-word"]'),d.closest('article')?.id]})()`)
+  const rw=WM.row(e,false,'de'),h=[rw.querySelector('.whw').textContent+'|'+rw.querySelector('.whw').lang,[...rw.querySelectorAll('.wmn span')].map(x=>x.lang+':'+x.textContent),/\\((en|de|tr)\\)/.test(rw.textContent)],kk=WORDS.kinds;WORDS.kinds=['abbr','term','word'];L.push(e);const r=[WM.marked('abbr').length,WM.marked('word').every(x=>x.e.k!=='abbr'),h];L.pop();WORDS.kinds=kk;return r})()`)
+out.wlist = await js(`(()=>{const d=byId('wl-word-p');return [!d.hidden,[...d.querySelectorAll('li .wlt')].map(x=>x.querySelector('.whw').textContent+' | '+x.querySelector('.wmn').textContent),[...d.querySelectorAll('li .wex span:first-child')].map(x=>x.textContent+'|'+x.lang),!!document.querySelector('nav li.wl a[href="#wl-word"]'),d.closest('article')?.id]})()`)
 out.wlex = await js(`document.querySelector('.wrows .wex')?.textContent`)
 out.wgo = await js(`(()=>{document.querySelectorAll('#wl-word-p .wgo')[1].click();const p=srcEl('a0-0:1');return !!(p.classList.contains('flash')||p.querySelector('.flash'))})()`)
 await js(`if(!document.body.classList.contains('nonav'))toggleNav();byId('wm-lists').scrollIntoView({block:'center'});1`); await sleep(400); await shot('words-and-terms')
 out.wplus = await js(`(()=>{document.querySelectorAll('#wl-word-p .wplus')[0].click();const c=CARDS.find(x=>x.w==='schwierige');return c?[c.m,c.s]:null})()`)
-out.wlang = await js(`(()=>{setUIL('de');const r=[document.querySelector('.wallbtn[data-list="word"]').textContent,document.querySelector('#wl-word-p .wl1').textContent,document.querySelector('nav li.wl a').textContent];setUIL('en');return r})()`)
+out.wlang = await js(`(()=>{setUIL('de');const r=[document.querySelector('.wallbtn[data-list="word"]').textContent,document.querySelector('#wl-word-p .whw').textContent,document.querySelector('nav li.wl a').textContent];setUIL('en');return r})()`)
 out.wprint = await js(`(()=>{const d=byId('wl-word-p');d.hidden=true;dispatchEvent(new Event('beforeprint'));const a=!d.hidden;dispatchEvent(new Event('afterprint'));const r=[a,!d.hidden];
   const c=byId('wprint-word');c.click();dispatchEvent(new Event('beforeprint'));r.push(!d.hidden);dispatchEvent(new Event('afterprint'));c.click();return r})()`)
 // a window up to 600 px wide (mouse, no touch): the word box is a bottom sheet, 8 px from the sides, without the notch
@@ -217,7 +217,7 @@ out.langOrder = await js(`(()=>{const was=WORDS.langs;WORDS.langs=['tr','en'];co
   WORDS.langs=['tr'];r.push(WM.order().join());WORDS.langs=was;return r})()`)
 const checks = {
   langOrder: JSON.stringify(out.langOrder) === JSON.stringify(['en,tr', 'tr,en', 'tr']),
-  abbrBox: JSON.stringify(out.abbrBox) === JSON.stringify(['Dynamic Random-Access Memory (en); Dynamischer Speicher; dinamik bellek', 'Kraftfahrzeug; motorlu taşıt', 'Kraftfahrzeug']),
+  abbrBox: JSON.stringify(out.abbrBox) === JSON.stringify(['Dynamic Random-Access Memory · Dynamischer Speicher · dinamik bellek', 'Kraftfahrzeug · motorlu taşıt', 'Kraftfahrzeug']),
   hlMarked: out.hlMarked === true,
   sentOf: JSON.stringify(out.sentOf) === JSON.stringify(['Zweiter Satz mit schwierige Sache!', '', '']) && JSON.stringify(out.sentNone) === '["","",""]',
   pairVis: JSON.stringify(out.pairVis) === JSON.stringify([['tr', true], ['en', 'EN zwei.'], ['tr', true]]),
@@ -230,7 +230,7 @@ const checks = {
   pos: Array.isArray(out.pos) && out.pos[0] >= 7 && out.pos[0] <= 9 && out.pos[1].startsWith('Beispiel mit schwierige hier.') && out.pos[2] >= 6 && out.pos[2] <= 10 && out.pos[3] === 'above' && out.pos[4] === true && out.pos[5] === 'above' && out.pos[6] === 'block',
   swap: JSON.stringify(out.swap) === JSON.stringify(['gemeinsam', [false, 'schwierige']]),
   wshow: JSON.stringify(out.wshow) === JSON.stringify([true, 'dblclick', 'alt', 'alt', 'hover']),
-  wall: JSON.stringify(out.wall) === JSON.stringify([true, 'true', ['schwierige — schwierige ✓marked in the textBeispiel mit schwierige hier.örnek: schwierige', 'gemeinsam — gemeinsam ✓marked in the textBeispiel mit gemeinsam hier.örnek: gemeinsam'], ['won', 'won'], true, '(2)']),
+  wall: JSON.stringify(out.wall) === JSON.stringify([true, 'true', ['✓marked in the text|schwierige|schwierige', '✓marked in the text|gemeinsam|gemeinsam'], ['won', 'won'], true, '(2)']),
   wallKey: JSON.stringify(out.wallKey) === JSON.stringify([['a0-0:1|gemeinsam', 'a0-0:0|schwierige'], 'a0-0:0|schwierige', JSON.stringify({ order: { word: ['a0-0:1|gemeinsam', 'a0-0:0|schwierige'] }, removed: [] })]),
   wallDel: JSON.stringify(out.wallDel) === JSON.stringify([1, ['a0-0:1|gemeinsam'], true]),
   wallUndo: JSON.stringify(out.wallUndo) === JSON.stringify([['a0-0:1|gemeinsam', 'a0-0:0|schwierige'], 0]),
@@ -238,18 +238,18 @@ const checks = {
   hover: JSON.stringify(out.hover) === JSON.stringify([true, [false, 'schwierige', true], false, true, [false, true]]),
   alt: JSON.stringify(out.alt) === '[true,false]',
   wcols: JSON.stringify(out.wcols) === JSON.stringify([true, 1, 1, true]),
-  popOrder: JSON.stringify(out.popOrder) === JSON.stringify(['wclose,wph,wpopO,wpopS,wpopT,wpopX,lv', 'solid', 'visible']),
+  popOrder: JSON.stringify(out.popOrder) === JSON.stringify(['wclose,wph,wpopM,wpopO,wpopS,wpopT,wpopX,lv', 'solid', 'visible']),
   inlineHtml: out.inlineHtml === 'HfO<sub>2</sub> &lt;b&gt;x&lt;/b&gt; &lt;sub class=a&gt;3&lt;/sub&gt;',
-  abbr: JSON.stringify(out.abbr) === JSON.stringify([1, true, '<b>IEDM</b> — <span lang="en">International Electron Devices Meeting</span> <span class="wal">(en)</span>; <span lang="de">Langform</span>; <span lang="tr">uzun biçim</span>']),
-  wlist: JSON.stringify(out.wlist) === JSON.stringify([true, ['schwierige — schwierige', 'gemeinsam — gemeinsam'], ['Beispiel mit schwierige hier.|de', 'Beispiel mit gemeinsam hier.|de'], true, 'a0-0']),
+  abbr: JSON.stringify(out.abbr) === JSON.stringify([1, true, ['IEDM|en', ['en:International Electron Devices Meeting', 'de:Langform', 'tr:uzun biçim'], false]]),
+  wlist: JSON.stringify(out.wlist) === JSON.stringify([true, ['schwierige | schwierige', 'gemeinsam | gemeinsam'], ['Beispiel mit schwierige hier.|de', 'Beispiel mit gemeinsam hier.|de'], true, 'a0-0']),
   wlex: out.wlex === 'Beispiel mit schwierige hier.örnek: schwierige',
   wgo: out.wgo === true, wplus: JSON.stringify(out.wplus) === JSON.stringify(['schwierige', 'Heute lernen wir eine schwierige Sprache.']),
-  wlang: JSON.stringify(out.wlang) === JSON.stringify(['Wörter (2)', 'schwierige — schwierige', 'Wörter']),
+  wlang: JSON.stringify(out.wlang) === JSON.stringify(['Wörter (2)', 'schwierige', 'Wörter']),
   wprint: JSON.stringify(out.wprint) === '[true,false,false]', wphone: out.wphone === true,
   level: out.level === true, trB1: out.trB1 === true,
   // the box shows one sentence's translation only: the mock's "[tr] …" paragraph is one sentence for the segmenter, so none here
   pop: JSON.stringify(out.pop) === JSON.stringify([false, 'Geduld', '', '', true]) && out.meaning === 'schwierige',
-  term: out.term === ' — bahçe · Ort mit Pflanzen',
+  term: out.term === 'bahçe|Ort mit Pflanzen',
   close: JSON.stringify(out.close) === '[true,true,true,true]',
   mark: Array.isArray(out.mark) && out.mark[0] >= 1 && +out.mark[1] >= 600 && out.mark[2] >= 7 && out.mark[2] >= out.mark[3],
   tip: JSON.stringify(out.tip) === '[true,true,true,"1"]', help: out.help === true, singleReads: out.singleReads === true, dblNoRead: out.dblNoRead === true,

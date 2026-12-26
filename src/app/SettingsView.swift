@@ -453,7 +453,7 @@ struct WordsTab: View {
           .help(L("Sets only which words get a meaning; the translation's level does not change."))
           LabeledContent(L("Explanation language")) { ExplanationLangsMenu(s: s) }
             .help(L("Decides in which languages the meanings, the example's translation and a term's equivalent are written; each language more makes the AI's answer longer, so the file takes more time and can cost more."))
-          LabeledContent(L("Mark words in")) { TextLangsMenu(s: s) }
+          LabeledContent(L("Show meanings for texts in")) { TextLangsMenu(s: s) }
             .help(L("Gives the words of more text languages a meaning, not only the source's; each language more is one more round of AI requests."))
           Picker(L("Text type"), selection: Binding(get: { s.textType }, set: { s.textType = $0; s.save() })) {
             Text(L("Auto (AI)")).tag("auto"); Text(L("Technical")).tag("technical"); Text(L("General")).tag("general")
@@ -463,7 +463,7 @@ struct WordsTab: View {
       } header: { HStack(spacing: 6) { Text(L("Word Meanings")); WordsInfo() } }
       if s.wordMeanings {
         Section {
-          // each kind switched on or off (Mark in the text; the reading page's Words tab has the same switches), with its numbers
+          // each kind switched on or off (Show meanings of selected words in the text; the reading page's Words tab has the same switches), with its numbers
           LabeledContent(L("Words")) {
             HStack(spacing: 8) {
               Toggle(L("Words"), isOn: Binding(get: { s.wordsOn }, set: { s.wordsOn = $0; s.save() })).labelsHidden().toggleStyle(.checkbox)
@@ -485,7 +485,7 @@ struct WordsTab: View {
             .help(L("Gives abbreviations a reader may not know their full form and its translation; well-known ones like EU are left out."))
           LabeledContent(L("Candidates per 1000 words")) { CandidateFields(s: s) }
             .help(L("Prepares more words than are marked, so that the reading page can mark more at once and All Words / All Terms can offer them; more takes longer and can cost more."))
-        } header: { Text(L("Mark in the Text, per 1000 Words")) }
+        } header: { Text(L("Show Meanings of Selected Words in the Text, per 1000 Words")) }
       }
     }
     .formStyle(.grouped)
@@ -501,7 +501,7 @@ struct WordsInfo: View {
       InfoTopicLine(name: L("Word box position"), text: L("[[Auto]]: under or above the whole sentence, so the sentence stays readable. The reading page's ⚙ Settings can change it in that browser.")),
       InfoTopicLine(name: L("Word level"), text: L("Sets only which words get a meaning, not the translation's level. If too few are found, slightly easier words may be added.")),
       InfoTopicLine(name: L("Explanation language"), text: L("The languages of the meanings, of the example's translation and of a term's equivalent; the example sentence and a term's explanation stay in the text's language. With two or more, the reading page shows the one of its display language first. Each language more makes the AI's answer longer: more time and cost. A reading file made again keeps its earlier languages; for others, choose them under [[Explanation language]].")),
-      InfoTopicLine(name: L("Mark words in"), text: L("[[Source Language]] by default. Each further text language gets its own words, terms and abbreviations, with one more round of AI requests.")),
+      InfoTopicLine(name: L("Show meanings for texts in"), text: L("[[Source Language]] by default. Each further text language gets its own words, terms and abbreviations, with one more round of AI requests.")),
       InfoTopicLine(name: L("Text type"), text: L("[[Technical]]: specialist terms also get a short explanation and their equivalent. [[General]]: words only. [[Auto (AI)]]: one extra AI request per file.")),
       InfoTopicLine(name: L("Abbreviations"), text: L("Only ones a reader may not know, not EU or USA; pointing at one shows its full form and translation, and a list at the end shows them all. No extra AI request.")),
       InfoTopicLine(name: L("Words"), text: L("The most useful words are marked first, up to the maximum; the main window shows and changes the same numbers. The box in front switches words, terms or abbreviations off: they are neither marked nor listed.")),
@@ -537,7 +537,7 @@ struct ExplanationLangsMenu: View {
   }
 }
 
-/// Mark words in (Settings > Words): the source language and the translation languages, each switched on or off; at least one stays
+/// Show meanings for texts in (Settings > Words): the source language and the translation languages, each switched on or off; at least one stays
 struct TextLangsMenu: View {
   @ObservedObject var s: Store
   private var chosen: [String] { s.wordTextLangs.isEmpty ? ["src"] : s.wordTextLangs }

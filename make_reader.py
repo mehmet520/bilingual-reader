@@ -1096,7 +1096,10 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
                                     if WM.kind_of(e) == kind and f"{k}|{e['w']}" in ix:
                                         e["r"] = 100 + len(ids) - ix[f"{k}|{e['w']}"]
                     have = {k: [e for e in v if (e.get("l") or e["w"]).lower() not in removed] for k, v in have.items()}
-                    have, dropped = WM.drop_invalid(have, [s_ for s_ in segs if s_["lang"] == tlang], wls, tlang, WM.sentences)   # an older rule
+                    invalid = set()                           # paragraphs whose kept entries a rule now rejects (an older rule)
+                    have, dropped = WM.drop_invalid(have, [s_ for s_ in segs if s_["lang"] == tlang], wls, tlang, WM.sentences, gone=invalid)
+                    if isinstance(keys, set) and tl_.get("word_meanings"):
+                        keys |= invalid                       # asked again, so that they get complete entries
                     keep, more, wrep = WM.meanings(tmp, tlang, wls, tl_.get("engines") or ENGINES or [], keys, emit, tl_.get("claude_host"),
                                                    tl_.get("word_level") or wprev.get("level"), ttype, ranges, have, technical, removed,
                                                    tl_.get("word_cands"), kinds, src=lang)

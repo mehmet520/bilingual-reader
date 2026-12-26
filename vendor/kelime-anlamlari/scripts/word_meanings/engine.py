@@ -10,7 +10,7 @@ import json, math, os, re, subprocess
 
 from .data import LANG_FIELDS, entry_problems
 from .rules import (EXAMPLE_WORDS, EXPLAIN_WORDS, KINDS, MARK, PER_SENTENCE, TEXT_TYPES, WORD_LEVELS, abbr_entry_ok, cands_of,
-                    kind_of, limits, norm, norm_ranges, select, stands_in)
+                    kind_of, level_of, limits, meaning_words, MEANING_WORDS, norm, norm_ranges, select, stands_in)
 
 BATCH = 30
 REFERENCE = {"de": "the Goethe-Institut word lists and Profile deutsch", "en": "the English Vocabulary Profile",
@@ -64,11 +64,13 @@ def prompt(src, tgt, items, level="B1", technical=False, aim=(3, 0), avoid=(), m
             f"general words every educated reader knows (Funktion, System, Prozess, Daten, Energie, Methode, Analyse, Technologie, "
             f"Speicher), at most {PER_SENTENCE['term']} per sentence, up to {aim[1]} in all: \"k\": \"term\", \"m\": a "
             f"short explanation in {sl} (at most {EXPLAIN_WORDS} words), \"t\": its usual equivalent in {tl} (1–4 words; always "
-            f"give it). An everyday word that the text uses in its field's technical sense is a term (in physics Kraft, Strom, "
-            f"Spannung, Leistung); used in its everyday sense it is not.")
+            f"give it). An everyday word that the text uses in its field's technical sense is a term, never a word (in physics "
+            f"Kraft, Feld, Ladung, Strom, Spannung, Leistung, Arbeit; in computing Speicher as a device part); used in its everyday "
+            f"sense it is a word. The same word is never given as both.")
     if technical and words:
         what = (f"This is a technical text. Give two kinds of entries. (1) " + term + f" (2) Rare "
-                f"non-technical words, at most {PER_SENTENCE['word']} per sentence, up to {aim[0]} in all: {word}. " + pick)
+                f"non-technical words (never a word used here in the field's technical sense: that is a term), at most "
+                f"{PER_SENTENCE['word']} per sentence, up to {aim[0]} in all: {word}. " + pick)
     elif technical:
         what = "This is a technical text. Give only " + term[0].lower() + term[1:]
     elif words:
@@ -194,6 +196,37 @@ def check_abbr(got, stats, src=""):
     return bad
 
 
+def check_complete(got, src, tgt, also, stats, terms_on=False):
+    """Words and terms an answer gives incomplete are dropped and their sentences asked again (-> the ids): every one needs an
+    example "x" (at most EXAMPLE_WORDS words) and, in each explanation language other than the text's, its translation "xt" and a word's meaning (1–4 words) or
+    a term's equivalent ("o" for the further languages). In a technical text a word given both as a word and as a term is kept
+    as the term (the field's technical sense)"""
+    bad = set()
+    have = lambda d, f: isinstance(d.get(f), str) and MARK.sub("", d[f]).strip() != ""
+    for k, v in got.items():
+        terms = {(w.get("l") or w["w"]).strip().lower() for w in v if w.get("k") == "term"} if terms_on else set()
+        keep = []
+        for w in v:
+            kind = w.get("k") if w.get("k") in ("term", "abbr") else "word"
+            if kind == "abbr":
+                keep.append(w); continue
+            if kind == "word" and (w.get("l") or w["w"]).strip().lower() in terms:
+                stats["word_as_term"] = stats.get("word_as_term", 0) + 1; continue
+            o = w.get("o") if isinstance(w.get("o"), dict) else {}
+            miss = not have(w, "x") or len(w["x"].split()) > EXAMPLE_WORDS or (tgt != src and not have(w, "xt"))
+            miss = miss or (kind == "word" and meaning_words(MARK.sub("", w["m"])) > MEANING_WORDS)
+            for l in (x for x in also if x != src):  # the text's own language needs no fields
+                f = o.get(l) if isinstance(o.get(l), dict) else {}
+                need = ("m", "xt") if kind == "word" else ("t", "xt")
+                miss = miss or not all(have(f, n) for n in need) or (kind == "word" and have(f, "m") and meaning_words(f["m"]) > MEANING_WORDS)
+            if miss:
+                bad.add(k); stats["incomplete"] = stats.get("incomplete", 0) + 1
+            else:
+                keep.append(w)
+        got[k] = keep
+    return bad
+
+
 def check_terms(got, src, tgt, stats):
     """An answer whose terms mostly lack the equivalent in the explanation language does not follow the instructions: ValueError
     (the next engine is asked); single terms without it are dropped; explanations longer than EXPLAIN_WORDS words are cut"""
@@ -250,7 +283,7 @@ def split_sentences(texts, lang):
 
 def meanings(blocks, src, langs, ask=None, names=("mock",), *, sentences=None, emit=lambda e: None, keys=None, level=None,
              text_type="auto", ranges=None, have=None, technical=None, exclude=(), candidates=None, kinds=("term", "word"),
-             structure=False, prune=None, lang_name=None, errors=()):
+             structure=False, prune=None, lang_name=None, errors=(), strict_level=False):
     """The word meanings of one text language's segments.
     blocks: [(key, text)] of language src, in document order; langs: the explanation languages (a list; the first one's fields
     are flat in the entry, the others in "o"); ask(name, prompt) -> reply, for every engine name in names ("mock": the test
@@ -276,7 +309,7 @@ def meanings(blocks, src, langs, ask=None, names=("mock",), *, sentences=None, e
     report = {"engine": None, "sentences": 0, "words": 0, "failed": [], "chars_in": 0, "chars_out": 0, "technical": False,
               "engines": {}, "ranges": {k: list(v) for k, v in ranges.items()}, "kinds": kinds, "dropped": 0}
     have = {k: v for k, v in (have or {}).items() if k in dict(blocks)}
-    level = level if level in WORD_LEVELS else "B1"
+    level = level_of(level, src) or "B1"                       # one level, or one per text language: this language's
     report["level"], report["text_type"] = level, text_type if text_type in TEXT_TYPES else "auto"
     ask_blocks = [(k, t) for k, t in blocks if keys is None or k in keys]
     if text_type in ("technical", "general"):                   # the user's choice overrides the engine
@@ -319,13 +352,14 @@ def meanings(blocks, src, langs, ask=None, names=("mock",), *, sentences=None, e
             pending = items[b0:b0 + BATCH]                       # sentences an engine has not answered yet
             for name in names:
                 st = report["engines"].setdefault(name, {"answers": 0, "rejected": 0, "terms": 0, "no_equivalent": 0, "long": 0})
-                for attempt in (1, 2):                   # an abbreviation whose full form does not give it: asked once more
+                for attempt in (1, 2):                   # an abbreviation whose full form does not give it, an incomplete
+                                                         # word or term: its sentence asked once more
                     p = prompt(src, tgt, pending, level, terms_on, aim_of([x["t"] for x in pending]), lemmas, more, abbr and not more,
                                words=want_words, also=also, structure=structure, lang_name=lang_name)
                     try:
                         reply = call(name, p)
                         ans = check_terms(parse(reply, {x["id"] for x in pending}), src, tgt, st)
-                        redo = check_abbr(ans, st, src)
+                        redo = check_abbr(ans, st, src) | check_complete(ans, src, tgt, also, st, terms_on)
                         got.update(ans)
                         st["answers"] += 1
                         report["chars_in"] += len(p); report["chars_out"] += len(reply)
@@ -338,7 +372,8 @@ def meanings(blocks, src, langs, ask=None, names=("mock",), *, sentences=None, e
                     pending = [x for x in pending if x["id"] not in ans or x["id"] in redo]
                     if not redo:
                         break
-                    report["failed"].append(("%s: %d abbreviations whose full form does not give them" % (name, len(redo)))[:200])
+                    report["failed"].append(("%s: %d sentences asked again (an abbreviation whose full form does not give it, or a word or "
+                                             "term without its example or explanation fields)" % (name, len(redo)))[:200])
                 if not pending:
                     break
                 report["failed"].append(("%s: %d of the sentences not answered" % (name, len(pending)))[:200])
@@ -405,7 +440,9 @@ def meanings(blocks, src, langs, ask=None, names=("mock",), *, sentences=None, e
         ask_blocks = []
     if ask_blocks and names:
         ask_engine(ask_blocks, aim_of)
-        if keys is None and (want_words or terms_on):              # below the minimum: once more, without the lemmas found
+        # below the minimum: once more, without the lemmas found and slightly below the level; strict_level (a page without a range
+        # per 1000 words, e.g. a study page): the level first, fewer entries rather than easier ones
+        if keys is None and (want_words or terms_on) and not strict_level:
             _, _, counts, _ = select(blocks, have, found, ranges, cands)
             lim = limits(ranges, words_all)
             need = (max(0, lim["words"][0] - counts["word"][1]) if want_words else 0,

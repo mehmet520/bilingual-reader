@@ -5,46 +5,63 @@
 :root{--wm-fg:var(--fg,var(--ink,#1d1d1f));--wm-bg:var(--bg,var(--paper,#fff));--wm-box:var(--side,var(--surface,#fff));
  --wm-line:var(--line,var(--rule,#d2d2d7));--wm-outline:var(--outline,var(--line,#8e8e93));--wm-muted:var(--muted,#4f4f55);
  --wm-hover:var(--code,var(--tint,#ececf0));--wm-group:var(--code,var(--surface,#f5f5f7));--wm-accent:var(--accent,#0a58ca);--wm-hit:var(--hit,44px);--wm-r-s:var(--r-s,6px);
- --wm-r-m:var(--r-m,8px);--wm-r-l:var(--r-l,12px);--wm-fs:var(--ui-fs,15px);--wm-fs-s:var(--ui-fs-s,13px);--wm-ctl:var(--ctl-h,32px)}
-/* marked words: one tone further from the background than the text and slightly bolder, so the mark never rests on colour alone;
-   Differentiate without color (body.marks) adds a dotted line */
-.wm{font-weight:600;color:light-dark(color-mix(in srgb,var(--wm-fg) 75%,#000),color-mix(in srgb,var(--wm-fg) 75%,#fff))}
-body.marks .wm{text-decoration:underline dotted 1px;text-underline-offset:3px}.wm:focus-visible{outline:2px solid var(--wm-accent);outline-offset:2px;border-radius:2px}
+ --wm-r-m:var(--r-m,8px);--wm-r-l:var(--r-l,12px);--wm-fs:var(--ui-fs,15px);--wm-fs-s:var(--ui-fs-s,13px);--wm-ctl:var(--ctl-h,32px);
+ --wm-card:var(--side,var(--tint,color-mix(in srgb,var(--wm-fg) 6%,var(--wm-bg))));
+ /* language colours (lists and word box only, never in the text): the host's --g-<lang>, else these; >= 7:1 on the 16 themes of
+    the shared theme set, on the card and on the example box (the light or dark value follows the theme's color-scheme) */
+ --wm-g-en:var(--g-en,light-dark(#4c3070,#dfcdf6));--wm-g-de:var(--g-de,light-dark(#12471b,#99e6a6));--wm-g-tr:var(--g-tr,light-dark(#6c2737,#f3cbd2));
+ --wm-g-es:var(--g-es,light-dark(#0a4457,#9cdef4));--wm-g-nl:var(--g-nl,light-dark(#5c3600,#edd1a1));--wm-g-ar:var(--g-ar,light-dark(#404007,#dcdc18));
+ /* as used on the cards and in the box: in a dark theme 20 % lighter, so they keep 7:1 on the card and box tone (--side) too */
+ --wm-l-en:light-dark(var(--wm-g-en),color-mix(in srgb,var(--wm-g-en) 80%,#fff));--wm-l-de:light-dark(var(--wm-g-de),color-mix(in srgb,var(--wm-g-de) 80%,#fff));
+ --wm-l-tr:light-dark(var(--wm-g-tr),color-mix(in srgb,var(--wm-g-tr) 80%,#fff));--wm-l-es:light-dark(var(--wm-g-es),color-mix(in srgb,var(--wm-g-es) 80%,#fff));
+ --wm-l-nl:light-dark(var(--wm-g-nl),color-mix(in srgb,var(--wm-g-nl) 80%,#fff));--wm-l-ar:light-dark(var(--wm-g-ar),color-mix(in srgb,var(--wm-g-ar) 80%,#fff))}
+/* marked words, the same in every tool: bold, one tone further from the background than the text and a dotted line in the text
+   colour, so the mark never rests on colour alone; no language colour in the text (the sentence colours and a page's own colours
+   stay) */
+.wm{font-weight:700;color:light-dark(color-mix(in srgb,currentColor 75%,#000),color-mix(in srgb,currentColor 75%,#fff));text-decoration:underline dotted 1.5px currentColor;text-underline-offset:3px}
+.wm:focus-visible{outline:2px solid var(--wm-accent);outline-offset:2px;border-radius:2px}
 /* the word box */
 #wpop{position:fixed;z-index:70;max-width:min(420px,92vw);overflow:visible;padding:10px 12px;border:1px solid var(--wm-outline);border-radius:var(--wm-r-l);background:var(--wm-box);color:var(--wm-fg);font-size:var(--wm-fs);box-shadow:0 4px 16px rgba(0,0,0,.25)}
 #wpop[hidden]{display:none}#wpop::before{content:"";position:absolute;left:var(--ax,50%);width:10px;height:10px;background:var(--wm-box);border:1px solid var(--wm-outline);transform:translateX(-50%) rotate(45deg)}
 #wpop[data-side="below"]::before{top:-6px;border-right:0;border-bottom:0}#wpop[data-side="above"]::before{bottom:-6px;border-left:0;border-top:0}#wpop:not([data-side])::before{display:none}
 @media (pointer:coarse),(max-width:600px){#wpop::before{display:none}}
 #wpop .wpin{max-height:calc(100dvh - 38px);overflow:auto;overscroll-behavior:contain}
-#wpop p{margin:6px 0;line-height:1.4}#wpop .wph{margin:0 22px 4px 0;font-size:calc(var(--wm-fs) + 2px)}#wpop .wph b{font-size:calc(var(--wm-fs) + 3px)}
-#wpop #wpopO{margin:2px 0 4px}#wpop .wlo{display:block}#wpop #wpopS{font-size:var(--wm-fs-s);margin:4px 0 0}#wpop #wpopS+#wpopT{margin-top:2px}
-#wpop #wpopT{font-size:var(--wm-fs-s);color:var(--wm-muted);margin:4px 0 8px}#wpop #wpopX{margin:6px 0 8px}#wpop #wpopX i{display:block}
+#wpop p{margin:4px 0;line-height:1.45}#wpop .wph{margin:0 26px 2px 0;font-size:calc(var(--wm-fs) + 2px)}
+#wpop #wpopS{font-size:var(--wm-fs-s);margin:6px 0 0}#wpop #wpopS+#wpopT{margin-top:2px}#wpop #wpopT{font-size:var(--wm-fs-s);margin:2px 0 0}
+#wpop #wpopX{margin:6px 0 8px}#wpop .lv{margin-top:8px}
 #wpop .lv{display:flex;gap:6px;flex-wrap:wrap}
 #wpop button{min-height:var(--wm-ctl);padding:3px 10px;border:1px solid var(--wm-outline);border-radius:var(--wm-r-m);background:var(--wm-bg);color:var(--wm-fg);font:inherit;cursor:pointer}#wpop button:disabled{color:var(--wm-muted)}
 #wpop .wx{position:absolute;top:4px;right:4px;min-height:28px;min-width:28px;padding:0;border:0;background:none;font-size:calc(var(--wm-fs) + 5px);color:var(--wm-muted)}
 @media (pointer:coarse),(max-width:600px){#wpop{left:8px!important;right:8px;bottom:84px;top:auto!important;max-width:none}#wpop .wpin{max-height:calc(100dvh - 122px)}}
-/* one row of every list: dictionary form — meaning; a term's explanation; a further explanation language; the example box */
-:is(#wpop,.wlt) .wal{font-size:.8em;color:var(--wm-muted)}
-.wex{margin:6px 0 2px;padding:6px 9px;background:var(--wm-bg);border:1px solid var(--wm-line);border-radius:var(--wm-r-m);line-height:1.4}.wex i{display:block}
-.wex .wxt{display:block;font-size:inherit;margin-top:2px}#wpop .wxt{display:block;color:var(--wm-muted)}
-.wpan .wle,.wpan .wlo{display:block;color:var(--wm-muted);font-size:.88em;margin-top:2px}.wpan .wlo{color:inherit}.wpan .wck{color:var(--wm-accent);font-weight:700}
+/* the card (ui-template.md 10.5; the word box 10.8 the same): the word bold in its language's colour; its meanings joined by " · ";
+   a term's short explanation in the text's language; the example box (thin border, page background): the sentence, then its
+   translations. Every language in its colour (set by the module), the interface language upright, the others italic (.wit) */
+.whw{font-weight:700;font-style:normal}.wit{font-style:italic}:is(.wlt,#wpop) .wle{margin-top:2px}
+.wex{margin:6px 0 0;padding:6px 9px;background:var(--wm-bg);border:1px solid var(--wm-line);border-radius:var(--wm-r-m);line-height:1.45}
+.wex>span{display:block}.wex>span+span{margin-top:2px}
 /* the lists at the end of the document: chips, each opening its panel */
 .wall{margin:18px 0 6px;border-top:1px solid var(--wm-line);padding-top:8px}.wall[hidden]{display:none}.wall .wallb{display:flex;flex-wrap:wrap;gap:8px}
 .wall .wallbtn{min-height:var(--wm-hit);padding:6px 14px;border:1px solid var(--wm-outline);border-radius:22px;background:transparent;color:var(--wm-fg);font:inherit;cursor:pointer}
 .wall .wallbtn[aria-expanded="true"]{background:var(--wm-hover)}.wall .wallbtn .wln{color:var(--wm-muted)}
 .wall .wpan{margin-top:10px}.wpan[hidden]{display:none}.wpan h3{font-size:1em;margin:6px 0}.wpan .whelp{color:var(--wm-muted);font-size:.88em;margin:2px 0 8px}
-/* marked rows: one column at every width, a thin line between rows, the host's controls on the right */
-.wpan ul.wrows{list-style:none;margin:0;padding:0;max-width:68ch}.wpan ul.wrows li{display:flex;align-items:center;gap:8px;padding:2px 0;border-bottom:1px solid var(--wm-line);break-inside:avoid}
-.wpan .wlt{flex:1;min-width:0}.wpan .wlb{display:flex;gap:6px}
+/* every entry its own card (lightly tinted, rounded, a clear gap between cards); a computer or tablet: the word left, the
+   explanations right; a phone (<= 600 px): one column. Marked lists: the host's controls right of the card */
+.wpan .wlt{flex:1;min-width:0;padding:10px 12px;background:var(--wm-card);border-radius:10px;line-height:1.45}
+@media (min-width:601px){.wpan .wlt{display:grid;grid-template-columns:minmax(6em,10em) 1fr;column-gap:14px;align-items:start}}
+@media (max-width:600px){.wpan .wbd{margin-top:2px}}
+.wpan ul.wrows{list-style:none;margin:0;padding:0;max-width:72ch}.wpan ul.wrows li{display:flex;align-items:flex-start;gap:8px;margin:0 0 10px;break-inside:avoid}
+.wpan .wlb{display:flex;gap:6px}
 .wpan .wlb button{min-width:44px;min-height:var(--wm-hit);border:1px solid var(--wm-outline);border-radius:var(--wm-r-m);background:transparent;color:var(--wm-fg);font-size:1.2em;cursor:pointer}
 .wpan .wlb button:is(:hover,:focus-visible){background:var(--wm-hover)}
-@media (max-width:560px){.wpan ul.wrows li{flex-wrap:wrap;padding:6px 0}.wpan ul.wrows .wlt{flex-basis:100%}.wpan .wlb{margin-left:auto}}
-/* All Words / All Terms: numbered, ≡ to drag, × to remove (undoable: neutral, no red; ui-template.md 10.2), Undo */
-.wpan ol.wcand{margin:0;padding:0;list-style:none;counter-reset:wr;max-width:68ch}
-.wpan ol.wcand li{break-inside:avoid;display:flex;align-items:flex-start;gap:6px;padding:6px 0;border-bottom:1px solid var(--wm-line);cursor:grab;counter-increment:wr}
-.wpan ol.wcand li::before{content:counter(wr) ".";min-width:2em;text-align:right;color:var(--wm-muted);font-variant-numeric:tabular-nums;line-height:inherit}
-.wpan ol.wcand li:focus-visible{outline:2px solid var(--wm-fg);outline-offset:-2px}.wpan ol.wcand li.won .wlt b{color:var(--wm-accent)}.wpan ol.wcand li.wdrag{opacity:.5}
-.wpan .wgrip{color:var(--wm-muted);cursor:grab}.wpan .wgrip,.wpan .wdel{flex:none}.wpan ol.wcand li .wlt{max-width:none}
+@media (max-width:600px){.wpan ul.wrows li{flex-wrap:wrap}.wpan ul.wrows .wlt{flex-basis:100%}.wpan .wlb{margin-left:auto}}
+/* All Words / All Terms (ordered): left the number, ≡ to drag and ✓ (marked in the text), then the card, × right (undoable:
+   neutral, no red; ui-template.md 10.2); Undo */
+.wpan ol.wcand{margin:0;padding:0;list-style:none;counter-reset:wr;max-width:76ch}
+.wpan ol.wcand li{break-inside:avoid;display:flex;align-items:flex-start;gap:6px;margin:0 0 10px;cursor:grab;counter-increment:wr}
+.wpan ol.wcand li::before{content:counter(wr) ".";min-width:2em;padding-top:10px;text-align:right;color:var(--wm-muted);font-variant-numeric:tabular-nums;line-height:1.45}
+.wpan ol.wcand li:focus-visible{outline:2px solid var(--wm-fg);outline-offset:2px;border-radius:10px}.wpan ol.wcand li.wdrag{opacity:.5}
+.wpan .wgrip,.wpan .wck{flex:none;padding-top:10px;line-height:1.45}.wpan .wgrip{color:var(--wm-muted);cursor:grab}.wpan .wck{min-width:1em;color:var(--wm-accent);font-weight:700}
+.wpan .wdel{flex:none;margin-top:8px}
 .wpan .wdel{min-width:28px;min-height:28px;padding:0 6px;border:1px solid var(--wm-outline);border-radius:var(--wm-r-s);background:transparent;color:var(--wm-muted);font-size:1.25em;line-height:1;cursor:pointer;align-self:flex-start}
 .wpan .wdel:is(:hover,:focus-visible){color:var(--wm-fg);background:var(--wm-hover);border-color:var(--wm-fg)}
 .wpan .wundo{min-height:var(--wm-ctl);padding:4px 12px;border:1px solid var(--wm-outline);border-radius:var(--wm-r-m);background:transparent;color:var(--wm-fg);font:inherit;cursor:pointer;margin:0 8px 8px 0}

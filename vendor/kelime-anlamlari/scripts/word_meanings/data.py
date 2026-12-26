@@ -4,8 +4,8 @@
 #   data: {"v": 2, "src", "langs", "lang", "kinds", "text_langs", "items", "more", "removed", "h", …}
 import hashlib, re
 
-from .rules import (cands_of, norm_ranges, EXAMPLE_WORDS, EXPLAIN_WORDS, KINDS, MARK, POSITIONS, TRIGGERS, abbr_entry_ok, kind_of, lemma, norm,
-                    stands_in)
+from .rules import (cands_of, norm_ranges, EXAMPLE_WORDS, EXPLAIN_WORDS, KINDS, MARK, MEANING_WORDS, POSITIONS, TRIGGERS, WORD_LEVELS,
+                    abbr_entry_ok, kind_of, lemma, level_of, level_ok, meaning_words, norm, stands_in)
 
 VERSION = 2
 # the fields of an entry that are in an explanation language, per kind; further explanation languages repeat them in "o"
@@ -63,7 +63,10 @@ def _str(v):
 
 def entry_problems(e, text, text_lang, langs, sentences=()):
     """What is wrong with one entry of a segment ([] when nothing): text is the segment's text, text_lang its language,
-    langs the explanation languages, sentences the text's sentences (normalised: an example must be none of them)"""
+    langs the explanation languages, sentences the text's sentences (normalised: an example must be none of them).
+    A word or a term is complete: "r", an example "x" and, in every explanation language other than the text's, the example's
+    translation "xt" and its meaning (a word "m", 1–4 words) or equivalent (a term "t"); the first explanation language's fields
+    flat in the entry, the others' in "o", which is required for them"""
     if not isinstance(e, dict):
         return ["not an object"]
     out = []
@@ -96,8 +99,26 @@ def entry_problems(e, text, text_lang, langs, sentences=()):
     else:
         r = e.get("r")
         # 1–10 from the producer; 100 and more: the reader's own order (a rebuild after All Words / All Terms was edited)
-        if r is not None and not (isinstance(r, int) and not isinstance(r, bool) and (1 <= r <= 10 or r >= 100)):
-            out.append('"r" is a whole number 1–10')
+        if not (isinstance(r, int) and not isinstance(r, bool) and (1 <= r <= 10 or r >= 100)):
+            out.append('"r" is a whole number 1–10' + ("" if r is not None else ' (missing)'))
+        if not _str(e.get("x")):
+            out.append('a %s needs "x", an example sentence of its own in the text\'s language' % kind)
+        elif tgt and tgt != text_lang and not _str(e.get("xt")):
+            out.append('a %s needs "xt", the example\'s translation in %s' % (kind, tgt))
+        if kind == "word" and meaning_words(e["m"]) > MEANING_WORDS:
+            out.append("a word's meaning has more than %d words" % MEANING_WORDS)
+        o_ = e.get("o") if isinstance(e.get("o"), dict) else {}
+        for l in langs[1:]:                    # every further explanation language, also when "o" is missing; the entry's own
+            if l == text_lang:                 # text language needs none (the word, its explanation and example are in it)
+                continue
+            v = o_.get(l) if isinstance(o_.get(l), dict) else None
+            if v is None:
+                out.append('"o"."%s" is missing: the %s fields in %s' % (l, "word's" if kind == "word" else "term's", l))
+                continue
+            if e.get("x") and not _str(v.get("xt")):
+                out.append('"o"."%s" needs "xt", the example\'s translation in %s' % (l, l))
+            if kind == "word" and _str(v.get("m")) and meaning_words(v["m"]) > MEANING_WORDS:
+                out.append("\"o\".\"%s\": a word's meaning has more than %d words" % (l, MEANING_WORDS))
     if e.get("x"):
         if len(e["x"].split()) > EXAMPLE_WORDS:
             out.append("the example has more than %d words" % EXAMPLE_WORDS)
@@ -120,7 +141,7 @@ def entry_problems(e, text, text_lang, langs, sentences=()):
                         out.append('an engine tag ([tr], [tr:B1]) in "o"."%s"' % l)
                     if any(f in v and not _str(v[f]) for f in v):
                         out.append('an empty field in "o"."%s"' % l)
-                    if kind == "word" and not _str(v.get("m")):
+                    if kind == "word" and l != text_lang and not _str(v.get("m")):
                         out.append('"o"."%s" needs "m"' % l)
                     if kind == "term" and l != text_lang and not _str(v.get("t")):
                         out.append('a term needs "o"."%s"."t", its equivalent in %s' % (l, l))
@@ -157,6 +178,8 @@ def validate(data, segments, sentences=None):
     for f, ok in (("show", TRIGGERS), ("pos", POSITIONS)):
         if data.get(f) is not None and data[f] not in ok:
             add("", "", '"%s" is one of %s' % (f, ", ".join(ok)))
+    if data.get("level") is not None and not level_ok(data["level"]):
+        add("", "", '"level" is one of %s, or one per text language {"de": "C1", "en": "C2"}' % ", ".join(WORD_LEVELS))
     if data.get("kinds") is not None and not (isinstance(data["kinds"], list) and all(isinstance(k, str) for k in data["kinds"])
                                                and set(data["kinds"]) <= set(KINDS)):
         add("", "", '"kinds" is a list of %s' % ", ".join(KINDS))
@@ -190,8 +213,9 @@ def validate(data, segments, sentences=None):
     return probs
 
 
-def drop_invalid(groups, segments, langs, src="", sentences=None):
-    """Entries a rule rejects are dropped (a page made under an older rule, rebuilt). -> (the groups, how many were dropped)"""
+def drop_invalid(groups, segments, langs, src="", sentences=None, gone=None):
+    """Entries a rule rejects are dropped (a page made under an older rule, rebuilt). -> (the groups, how many were dropped);
+    gone (a set): the keys of the segments that lost an entry are added, so that a producer asks them again"""
     seg, n = {s["key"]: s for s in segments}, 0
     sents = text_sentences(segments, sentences, src)
     out = {}
@@ -199,6 +223,8 @@ def drop_invalid(groups, segments, langs, src="", sentences=None):
         s = seg.get(k)
         keep = [e for e in v if s and not entry_problems(e, s["text"], s.get("lang") or src, langs, sents)]
         n += len(v) - len(keep)
+        if gone is not None and len(keep) < len(v):
+            gone.add(k)
         if keep:
             out[k] = keep
     return out, n
@@ -207,16 +233,25 @@ def drop_invalid(groups, segments, langs, src="", sentences=None):
 def rebuild_plan(prev, langs=None, level=None, text_type="auto", kinds=None, cands=None):
     """What a rebuild keeps of a page's data (prev) with the new settings; the same decision for every producer (Bilingual Reader,
     fill). -> {"renew": drop every kept entry, "full": ask every segment again, "technical": the earlier decision to keep (None: the
-    engine decides again)}. Other explanation languages or another word level: renew; another text type (except general, which only
+    engine decides again), "renew_langs": the text languages whose word level changed, "renew_other": the level changed for the
+    languages neither level names}. Other explanation languages or another word level: renew (a level per text language, {"de":
+    "C1", "en": "C2"}: only the languages whose level changed, renews(plan, lang)); another text type (except general, which only
     drops the terms), a kind switched on or more candidates per 1000 words than the page asked for: full."""
     prev = prev if isinstance(prev, dict) else {}
-    out = {"renew": False, "full": False, "technical": None}
+    out = {"renew": False, "full": False, "technical": None, "renew_langs": [], "renew_other": False}
     if not prev:
         return out
     if langs and langs_of(prev) and list(langs) != langs_of(prev):
         out.update(renew=True, full=True)
-    if level and prev.get("level") and level != prev.get("level"):
-        out.update(renew=True, full=True)
+    old = prev.get("level")
+    if level and old and level != old:
+        named = set().union(*[{k.lower() for k in x if k != "*"} for x in (old, level) if isinstance(x, dict)])
+        if not named:
+            out.update(renew=True, full=True)
+        else:
+            out["renew_langs"] = sorted(l for l in named if level_of(old, l) != level_of(level, l))
+            out["renew_other"] = level_of(old, "*") != level_of(level, "*")
+            out["named"] = sorted(named)
     tt = text_type or "auto"
     if tt != prev.get("type", "auto") and tt != "general":
         out["full"] = True
@@ -228,6 +263,14 @@ def rebuild_plan(prev, langs=None, level=None, text_type="auto", kinds=None, can
     if tt == "auto" and prev.get("type", "auto") == "auto" and "term" in kinds_on(prev):
         out["technical"] = prev.get("technical", False)
     return out
+
+
+def renews(plan, lang):
+    """Whether a rebuild drops the kept entries of a text language and asks its segments again (rebuild_plan)"""
+    l = (lang or "").lower()
+    named = plan.get("named") or []
+    return bool(plan.get("renew") or l in plan.get("renew_langs", []) or l[:2] in plan.get("renew_langs", [])
+                or (plan.get("renew_other") and l not in named and l[:2] not in named))
 
 
 def format_problems(probs, limit=40):

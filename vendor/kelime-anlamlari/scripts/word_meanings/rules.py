@@ -8,7 +8,29 @@ PER_SENTENCE = {"word": 3, "term": 2, "abbr": 2}   # candidates per sentence
 RANGES = {"words": (20, 30), "terms": (10, 15)}   # per 1000 words (the user sets them)
 EXPLAIN_WORDS = 20                                # a term's explanation: longer ones are cut ("…")
 EXAMPLE_WORDS = 12                                # an example sentence longer than this (asked: 10) is left out
+MEANING_WORDS = 4                                 # a word's meaning: 1–4 words (a part in parentheses not counted)
+
+
+def meaning_words(m):
+    """The words of a word's meaning, a part in parentheses not counted (the natural form after a structure-showing one)"""
+    return len(re.sub(r"\([^)]*\)", " ", m or "").split())
 WORD_LEVELS = ("A2", "B1", "B2", "C1", "C2")    # the word level: words at this CEFR level or above
+
+
+def level_of(level, lang):
+    """The word level of a text language: level is one level for every language ("B2") or one per language ({"de": "C1",
+    "en": "C2"}; "*" for the languages not named). -> the level, or None (not given: the caller's default)"""
+    if isinstance(level, dict):
+        l = (lang or "").lower()
+        level = level.get(l) or level.get(l[:2]) or level.get("*")
+    return level if level in WORD_LEVELS else None
+
+
+def level_ok(level):
+    """A word level as data or a command line gives it: a level, or {language: level} with at least one language"""
+    if isinstance(level, dict):
+        return bool(level) and all(isinstance(k, str) and k and v in WORD_LEVELS for k, v in level.items())
+    return level in WORD_LEVELS
 TEXT_TYPES = ("auto", "technical", "general")
 TRIGGERS = ("hover", "alt", "dblclick")           # how a page opens a meaning: hover, hover with ⌥ held, double-click
 POSITIONS = ("auto", "below", "above")            # where the word box opens
@@ -37,6 +59,34 @@ ABBR_KNOWN = {
     "de": {"km/h": ("Kilometer pro Stunde",)},
     "en": {"km/h": ("kilometres per hour", "kilometers per hour")},
 }
+
+# Unit symbols: an SI prefix and a unit (nC ↔ nanocoulomb, kV ↔ Kilovolt, µm ↔ micrometre, GHz ↔ gigahertz, mA ↔ Milliampere); their
+# letters come from no initials, so the full form is compared with the names, in any of these spellings (en, de, tr, es, fr, nl)
+SI_PREFIX = {"Q": ("quetta",), "R": ("ronna",), "Y": ("yotta",), "Z": ("zetta",), "E": ("exa",), "P": ("peta",), "T": ("tera",),
+             "G": ("giga",), "M": ("mega",), "k": ("kilo",), "h": ("hecto", "hekto"), "da": ("deca", "deka"), "d": ("deci", "dezi", "desi"),
+             "c": ("centi", "zenti", "santi"), "m": ("milli", "mili"), "µ": ("micro", "mikro"), "μ": ("micro", "mikro"), "u": ("micro", "mikro"),
+             "n": ("nano",), "p": ("pico", "piko"), "f": ("femto",), "a": ("atto",), "z": ("zepto",), "y": ("yocto",), "r": ("ronto",), "q": ("quecto",)}
+SI_UNIT = {"m": ("metre", "meter", "metro", "mètre"), "g": ("gram", "gramm", "gramo", "gramme"), "s": ("second", "sekunde", "saniye", "segundo", "seconde"),
+           "A": ("ampere", "amper", "amperio", "ampère"), "K": ("kelvin",), "mol": ("mol", "mole"), "cd": ("candela", "kandela"), "Hz": ("hertz",),
+           "N": ("newton",), "Pa": ("pascal", "paskal"), "J": ("joule", "jul", "julio"), "W": ("watt", "vat", "vatio"), "Wh": ("wattstunde", "watthour", "vatsaat"),
+           "C": ("coulomb", "kulon", "culombio"), "V": ("volt", "voltio"), "F": ("farad", "faradio"), "Ω": ("ohm", "ohmio"), "S": ("siemens",),
+           "Wb": ("weber",), "T": ("tesla",), "H": ("henry", "henri", "henrio"), "L": ("litre", "liter", "litro"), "l": ("litre", "liter", "litro"),
+           "eV": ("electronvolt", "elektronenvolt", "elektronvolt", "electronvoltio"), "Bq": ("becquerel", "bekerel"), "Gy": ("gray",), "Sv": ("sievert",),
+           "lm": ("lumen", "lümen"), "lx": ("lux", "lüks"), "bar": ("bar",)}
+
+
+def unit_ok(a, full):
+    """An abbreviation that is a unit symbol with or without an SI prefix (nC, kV, µm, mA, GHz) and a full form that names it
+    (nanocoulomb, Kilovolt, micrometres, milli-ampere): spaces, hyphens, case and a plural s do not matter"""
+    a, f = (a or "").strip(), re.sub(r"[\s\-‐]+", "", (full or "").lower())
+    names = set()
+    for u, un in SI_UNIT.items():
+        if a == u:
+            names |= set(un)
+        elif a.endswith(u) and a[:-len(u)] in SI_PREFIX:
+            names |= {p + n for p in SI_PREFIX[a[:-len(u)]] for n in un}
+    return bool(names) and (f in names or f.rstrip("s") in names or f.endswith("es") and f[:-2] in names)
+
 
 MARK = re.compile(r"\[[a-z]{2,3}(?::[A-Za-z0-9]+)?\]\s*")   # "[tr]", "[tr:B1]": an engine's or the test engine's tags, never shown
 
@@ -78,7 +128,7 @@ def abbr_ok(a, full, compound=False, lang=None):
     wahlfreiem Zugriff does not; CAT ↔ concatenate does not"""
     lg = (lang or "").lower()[:2]
     known = ABBR_KNOWN.get(lg, {}).get(a.strip())
-    if known and norm(full or "") in {norm(x) for x in known}:
+    if known and norm(full or "") in {norm(x) for x in known} or unit_ok(a, full):
         return True
     letters = "".join(c for c in a if c.isalpha())
     words = re.findall(r"[^\W\d_]+", full or "")

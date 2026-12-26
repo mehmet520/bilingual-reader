@@ -177,19 +177,19 @@ var WordMeanings = (function () {
       for (var i = 0; i < ls.length; i++) { var v = F(e, ls[i])[f]; if (v) return [clean(v), ls[i]]; }
       return ['', ls[0] || ''];
     };
-    // An abbreviation's parts in display order (ui-template.md 10.8): its own expansion when it comes from another language (with
-    // that language's code), the text's language, the explanation languages (a further one with its code); an expansion equal to
-    // one before it is left out. -> [[text, lang, show the code]]
+    // An abbreviation's parts in display order (ui-template.md 10.5): its own expansion when it comes from another language, the
+    // text's language, the explanation languages; an expansion equal to one before it is left out. No language codes: the page
+    // shows each part in its language's colour. -> [[text, lang]]
     wm.abbrParts = function (e, textLang) {
       var m = clean(e.m), x = clean(e.e), out = [], seen = [], ls = wm.order();
-      var add = function (t, l, c) { if (t && seen.indexOf(t.toLowerCase()) < 0) { out.push([t, l, c]); seen.push(t.toLowerCase()); } };
-      if (e.al && x && x.toLowerCase() !== m.toLowerCase()) add(x, e.al, 1);
+      var add = function (t, l) { if (t && seen.indexOf(t.toLowerCase()) < 0) { out.push([t, l]); seen.push(t.toLowerCase()); } };
+      if (e.al && x && x.toLowerCase() !== m.toLowerCase()) add(x, e.al);
       add(m, textLang || D.src || '');
-      ls.forEach(function (l, i) { add(clean(F(e, l).t), l, i ? 1 : 0); });
+      ls.forEach(function (l) { add(clean(F(e, l).t), l); });
       return out;
     };
     wm.abbrText = function (e, textLang) {
-      return wm.abbrParts(e, textLang).map(function (p) { return p[0] + (p[2] ? ' (' + p[1] + ')' : ''); }).join('; ');
+      return wm.abbrParts(e, textLang).map(function (p) { return p[0]; }).join(' · ');
     };
     // The meaning line as text: a term "equivalent · explanation", an abbreviation its parts, a word its meaning
     wm.meaningText = function (e, textLang) {
@@ -200,7 +200,7 @@ var WordMeanings = (function () {
 
     // ---- marking ----------------------------------------------------------------------------------------------------------
     // Every entry of a shown kind, in a shown text language, is wrapped in its segment as .wm: the first whole-word match outside
-    // the SKIP places. The mark is one tone further from the background than the text and slightly bolder (CSS)
+    // the SKIP places. The mark is bold, one tone further from the background than the text, with a dotted line (CSS)
     wm.mark = function () {
       fresh = false;
       if (!D || !D.items) return 0;
@@ -248,52 +248,65 @@ var WordMeanings = (function () {
       return b;
     };
     var sheet = function () { return COARSE || matchMedia('(max-width:600px)').matches; };   // a bottom sheet on a phone
-    var lc = function (l) { return 'var(--g-' + (l || '').slice(0, 2) + ',var(--wm-fg))'; };
-    var seg = function (t, l) { var e = document.createElement('span'); e.textContent = clean(t); if (l) e.lang = l; return e; };
-    // The box's content: word (dictionary form) — meaning; a further explanation language on its own line; the word's sentence
-    // and its translation (small, no label); in an inner box the example and its translations, each in its language's colour.
-    // info: {word, wordLang, entry (or null), plain (a meaning without entry, e.g. a gloss), plainLang, sentence, translation,
-    // translationLang}
+    // ---- the card: one entry as the lists and the word box show it (ui-template.md 10.5, 10.8) ---------------------------------
+    // Wherever a translation shows, every language is in its own colour (--wm-l-<lang>: the host's --g-<lang>, else the module's,
+    // word-meanings.css); the interface language upright, the other languages italic; no language codes. The text itself keeps
+    // its colours: the marks there are bold, one tone darker and underlined (CSS .wm)
+    var lc = function (l) { return 'var(--wm-l-' + (l || '').slice(0, 2) + ',var(--wm-fg))'; };
+    var span = function (t, l, c) {
+      var x = document.createElement('span'); if (c) x.className = c; x.textContent = clean(t);
+      if (l) { x.lang = l; x.style.color = lc(l); if (l.slice(0, 2) !== uiLang()) x.classList.add('wit'); }
+      return x;
+    };
+    // An entry's parts: head [text, lang] (the dictionary form; an abbreviation in the language it comes from); mean [[text, lang]]
+    // a word's meanings or a term's equivalents in the explanation languages, an abbreviation's expansions; expl [text, lang] a
+    // term's short explanation in the text's language; ex [[text, lang]] the example sentence, then its translations
+    wm.parts = function (e, src) {
+      var k = kindOf(e), tl = wm.order(), P = {head: [clean(k === 'abbr' ? e.w : e.l || e.w), k === 'abbr' && e.al && clean(e.e) ? e.al : src], mean: [], expl: null, ex: []};
+      if (k === 'abbr') P.mean = wm.abbrParts(e, src);
+      else {
+        tl.forEach(function (l) { var v = clean(F(e, l)[k === 'term' ? 't' : 'm']); if (v) P.mean.push([v, l]); });
+        if (k === 'term' && clean(e.m)) P.expl = [clean(e.m), src];
+        if (k === 'word' && !P.mean.length && clean(e.m)) P.mean.push([clean(e.m), tl[0] || '']);
+        if (clean(e.x)) { P.ex.push([clean(e.x), src]); tl.forEach(function (l) { var v = clean(F(e, l).xt); if (v) P.ex.push([v, l]); }); }
+      }
+      return P;
+    };
+    // The body of a card into b: the meanings joined by " · ", a term's explanation, the example box
+    var cardBody = function (P, b) {
+      if (P.mean.length) { var m = document.createElement('div'); m.className = 'wmn'; P.mean.forEach(function (p, i) { if (i) m.append(' · '); m.append(span(p[0], p[1])); }); b.append(m); }
+      if (P.expl) { var x = document.createElement('div'); x.className = 'wle'; x.append(span(P.expl[0], P.expl[1])); b.append(x); }
+      if (P.ex.length) { var bx = document.createElement('div'); bx.className = 'wex'; P.ex.forEach(function (p) { bx.append(span(p[0], p[1], 'wxl')); }); b.append(bx); }
+      return b;
+    };
+    // the word itself: bold in its language's colour, italic when that is not the interface language (as every other part)
+    var headEl = function (h, P) {
+      var l = P.head[1] || ''; h.textContent = P.head[0]; h.lang = l; h.style.color = l ? lc(l) : '';
+      h.classList.add('whw'); h.classList.toggle('wit', !!l && l.slice(0, 2) !== uiLang()); return h;
+    };
+    // meanings given without an entry (a host's gloss): [[text, lang]] or one text with plainLang; the interface language first
+    var plainParts = function (info) {
+      var L = Array.isArray(info.plain) ? info.plain.map(function (p) { return [clean(p[0]), p[1] || '']; }).filter(function (p) { return p[0]; })
+        : clean(info.plain) ? [[clean(info.plain), info.plainLang || '']] : [];
+      var u = uiLang();
+      return L.filter(function (p) { return p[1].slice(0, 2) === u; }).concat(L.filter(function (p) { return p[1].slice(0, 2) !== u; }));
+    };
+    // The box's content, the list card's format (ui-template.md 10.8): the word in bold; its meanings; a term's explanation; the
+    // word's sentence and its translation (a host that gives them); the example box. info: {word, wordLang, entry (or null),
+    // plain (meanings without entry, e.g. a gloss: [[text, lang]], or one text with plainLang), sentence, translation, translationLang}
     wm.fill = function (info) {
       wm.box();
-      var e = info.entry, tl = wm.order(), src = info.wordLang || D.src || '', ld = e ? lead(e) : ['', ''];
-      var W = byId('wpopW'), M = byId('wpopM'), O = byId('wpopO');
-      W.textContent = e && e.l || info.word; W.lang = src; M.textContent = '';
-      var m = e ? wm.meaningText(e, src) : clean(info.plain);
-      if (m) {
-        M.append(' — ');
-        if (e && e.k === 'abbr') wm.abbrParts(e, src).forEach(function (p, i) {
-          if (i) M.append('; ');
-          M.append(seg(p[0], p[1]));
-          if (p[2]) { var c = document.createElement('span'); c.className = 'wal'; c.textContent = ' (' + p[1] + ')'; M.append(c); }
-        });
-        else if (e && e.k === 'term') { if (ld[0]) M.append(seg(ld[0], ld[1]), ' · '); M.append(seg(e.m, src)); }
-        else M.append(seg(m, e ? ld[1] : info.plainLang));
-      }
-      if (O) {
-        O.textContent = '';
-        if (e && e.k !== 'abbr') tl.forEach(function (l) {
-          var f = F(e, l), v = e.k === 'term' ? f.t : f.m;
-          if (!v || l === ld[1]) return;
-          var p = document.createElement('span'); p.className = 'wlo'; p.append(seg(v, l), ' ');
-          var c = document.createElement('span'); c.className = 'wal'; c.textContent = '(' + l + ')'; p.append(c); O.append(p);
-        });
-        O.hidden = !O.childNodes.length;
-      }
+      var e = info.entry, src = info.wordLang || D.src || '';
+      var P = e ? wm.parts(e, src) : {head: [info.word, src], mean: plainParts(info), expl: null, ex: []};
+      var W = byId('wpopW'), M = byId('wpopM'), O = byId('wpopO'), X = byId('wpopX');
+      headEl(W, P); if (!P.head[0]) W.textContent = info.word;
+      M.textContent = ''; P.mean.forEach(function (p, i) { if (i) M.append(' · '); M.append(span(p[0], p[1])); }); M.hidden = !P.mean.length;
+      if (O) { O.textContent = ''; if (P.expl) O.append(span(P.expl[0], P.expl[1])); O.hidden = !P.expl; }
       var S = byId('wpopS'), Tr = byId('wpopT'), hasT = !!info.translation;
-      S.textContent = hasT ? info.sentence : ''; S.lang = src; S.hidden = !hasT;
-      Tr.textContent = info.translation || ''; Tr.lang = info.translationLang || ''; Tr.hidden = !hasT;
-      var X = byId('wpopX');
-      X.textContent = '';
-      if (e && e.x) {
-        var a = document.createElement('i'); a.textContent = clean(e.x); a.lang = src; a.style.color = lc(src); X.append(a);
-        tl.forEach(function (l) {
-          var v = F(e, l).xt;
-          if (!v) return;
-          var b = document.createElement('span'); b.className = 'wxt'; b.textContent = clean(v); b.lang = l; b.style.color = lc(l); X.append(b);
-        });
-      }
-      X.hidden = !(e && e.x);
+      S.textContent = ''; Tr.textContent = '';
+      if (hasT) { S.append(span(info.sentence, src)); Tr.append(span(info.translation, info.translationLang || '')); }
+      S.hidden = Tr.hidden = !hasT;
+      X.textContent = ''; P.ex.forEach(function (p) { X.append(span(p[0], p[1], 'wxl')); }); X.hidden = !P.ex.length;
       wm.current = {word: info.word, entry: e, info: info};
       return byId('wpop');
     };
@@ -404,48 +417,27 @@ var WordMeanings = (function () {
     }
     // The first-use note: how a meaning opens on this device with the reader's choice
     wm.hint = function () {
-      return COARSE ? T('Words in slightly bolder type have a meaning: double-tap one.')
-        : wm.show() === 'dblclick' ? T('Words in slightly bolder type have a meaning: double-click one.')
-        : wm.show() === 'alt' ? T('Words in slightly bolder type have a meaning: hold {k} and point at one.', {k: MAC ? '⌥' : 'Alt'})
-        : T('Words in slightly bolder type have a meaning: rest the pointer on one.');
+      return COARSE ? T('Words in bold with a dotted underline have a meaning: double-tap one.')
+        : wm.show() === 'dblclick' ? T('Words in bold with a dotted underline have a meaning: double-click one.')
+        : wm.show() === 'alt' ? T('Words in bold with a dotted underline have a meaning: hold {k} and point at one.', {k: MAC ? '⌥' : 'Alt'})
+        : T('Words in bold with a dotted underline have a meaning: rest the pointer on one.');
     };
 
     // ---- the lists ------------------------------------------------------------------------------------------------------------
-    // One row of every list (ui-template.md 10.5): dictionary form — meaning (a term: its equivalent, its explanation in the
-    // text's language under it; an abbreviation: — its expansions); a further explanation language on its own line; then the
-    // example and its translations in an inner box, each line in its language's colour. on: ✓ "marked in the text"
+    // One card of every list (ui-template.md 10.5), the word box's format: the dictionary form in bold (left on a computer or tablet,
+    // above on a phone); its meanings or equivalents, a term's explanation, the example box. on: the ✓ "marked in the text" of an
+    // ordered list, in front of the card (wm.check)
     wm.row = function (e, on, textLang) {
-      var src = textLang || D.src || '', tl = wm.order(), ld = lead(e);
-      var el = function (tag, c, v, l, col) {
-        var x = document.createElement(tag); if (c) x.className = c; x.textContent = clean(v); if (l) x.lang = l;
-        if (col) x.style.color = lc(l); return x;
-      };
+      var P = wm.parts(e, textLang || D.src || '');
       var t = document.createElement('div'); t.className = 'wlt'; t.setAttribute('translate', 'no');
-      var h = el('div', 'wl1', ''), k = kindOf(e);
-      if (k === 'abbr') {
-        h.append(el('b', '', e.w), ' — ');
-        wm.abbrParts(e, src).forEach(function (p, i) {
-          if (i) h.append('; ');
-          h.append(el('span', '', p[0], p[1]));
-          if (p[2]) h.append(' ', el('span', 'wal', '(' + p[1] + ')'));
-        });
-      } else {
-        h.append(el('b', '', e.l || e.w), ' — ', el('span', '', ld[0] || e.m, ld[0] ? ld[1] : src));
-      }
-      if (on) { var c = document.createElement('span'); c.className = 'wck'; c.innerHTML = '<span aria-hidden="true"> ✓</span><span class="sr"></span>'; c.lastChild.textContent = T('marked in the text'); h.append(c); }
-      t.append(h);
-      if (k !== 'abbr') tl.forEach(function (l) {
-        var f = F(e, l), v = k === 'term' ? f.t : f.m;
-        if (v && l !== ld[1]) { var o = el('div', 'wlo', v, l); o.append(' ', el('span', 'wal', '(' + l + ')')); t.append(o); }
-      });
-      if (k === 'term' && ld[0]) t.append(el('div', 'wle', e.m, src));
-      if (e.x) {
-        var x = el('div', 'wex', '');
-        x.append(el('i', '', e.x, src, 1));
-        tl.forEach(function (l) { var v = F(e, l).xt; if (v) x.append(el('span', 'wxt', v, l, 1)); });
-        t.append(x);
-      }
+      t.append(headEl(document.createElement('b'), P), cardBody(P, document.createElement('div')));
+      t.lastChild.className = 'wbd';
       return t;
+    };
+    wm.check = function (on) {
+      var c = document.createElement('span'); c.className = 'wck';
+      if (on) { c.innerHTML = '<span aria-hidden="true">✓</span><span class="sr"></span>'; c.lastChild.textContent = T('marked in the text'); }
+      return c;
     };
     // Document order of the segments
     var cmpEl = function (A, B) { return A && B && A !== B ? (A.compareDocumentPosition(B) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1) : 0; };
@@ -483,7 +475,12 @@ var WordMeanings = (function () {
     wm.marked = function (kind) {
       if (wm.kinds().indexOf(kind) < 0) return [];
       var c = cache();
-      return c.sorted[kind] || (c.sorted[kind] = shown(kind).slice().sort(function (a, b) { return order(a.k) - order(b.k) || a.at - b.at; }));
+      if (c.sorted[kind]) return c.sorted[kind];
+      var L = shown(kind).slice().sort(function (a, b) { return order(a.k) - order(b.k) || a.at - b.at; });
+      if (kind === 'abbr') {            // an abbreviation with entries in two text languages (Abb., KIT): listed once, the first one
+        var seen = {}; L = L.filter(function (x) { var w = x.e.w.toLowerCase(); return seen[w] ? false : (seen[w] = 1); });
+      }
+      return (c.sorted[kind] = L);
     };
     var base = function (kind) {        // the data's marked entries of a kind
       var c = cache(); if (c.base[kind]) return c.base[kind];
@@ -623,7 +620,7 @@ var WordMeanings = (function () {
         var g = document.createElement('span'); g.className = 'wgrip'; g.setAttribute('aria-hidden', 'true'); g.textContent = '≡';
         var del = document.createElement('button'); del.type = 'button'; del.className = 'wdel'; del.textContent = '×';
         del.title = T('Removes this entry from the list and its mark from the text at once; Undo puts it back (Delete).'); del.setAttribute('aria-label', T('Remove “{w}” from the list', {w: x.e.l || x.e.w}));
-        li.append(g, wm.row(x.e, x.on, x.p ? langAt(x.p) : ''), del); ol.appendChild(li);
+        li.append(g, wm.check(x.on), wm.row(x.e, x.on, x.p ? langAt(x.p) : ''), del); ol.appendChild(li);
       });
     };
     var setOrder = function (kind, ids) { wm.ed.order = wm.ed.order || {}; wm.ed.order[kind] = ids; saveEd(); wm.draw(kind); };
@@ -808,12 +805,12 @@ var WordMeanings = (function () {
         g += '<label class="sel" id="wper-' + k + 'row" title="' + esc(T('Marks more or fewer of the prepared words at once, without making the file again; it cannot go above what the file holds.')) + '"><span>' + esc(T(PER_NAMES[k])) +
           '</span> <input id="wper-' + k + '" type="number" min="0" max="' + mx + '" step="1" value="' + v + '"></label>';
       });
-      h += grp('Mark in the text', g);
+      h += grp('Show meanings of selected words in the text', g);
       var tls = wm.textLangs();
       if (tls.length > 1) {
         g = '';
         tls.forEach(function (l) { g += swRow('wlang-' + l, langName(l), wm.shownLangs().indexOf(l) >= 0, 'Marks and lists the words of this text language; the other languages are not affected.'); });
-        h += grp('Mark words in', g);
+        h += grp('Show meanings for texts in', g);
       }
       h += '</div>';
       setEl.innerHTML = h;
@@ -842,11 +839,11 @@ var WordMeanings = (function () {
     // The ⓘ topics of the Words tab (ui-template.md 10.8): [name, text] in the order of the rows; the host's ⓘ box shows them
     // (Bilingual Reader: the ⓘ in the Settings title bar), or wm.infoHTML() for a host that has none
     wm.info = function () {
-      var t = [['Show meaning', T('[[Hover]]: rest the pointer on a word in bolder type; [[Hover with ⌥]]: only while Option is held; [[Double-Click]]: only on a double-click. On a phone: double-tap.')],
+      var t = [['Show meaning', T('[[Hover]]: rest the pointer on a marked word (bold, one tone darker, dotted underline); [[Hover with ⌥]]: only while Option is held; [[Double-Click]]: only on a double-click. On a phone: double-tap.')],
         ['Word box position', T('[[Auto]]: under or above the whole sentence, so the sentence stays readable.')],
-        ['Mark in the text', T('Switched off, a kind is neither marked nor listed; the file keeps it.')],
+        ['Show meanings of selected words in the text', T('Switched off, a kind is neither marked nor listed; the file keeps it.')],
         ['Words per 1000 words', T('Takes more or fewer words from the ones the file prepared, at once; more than those needs the file made again.')]];
-      if (wm.textLangs().length > 1) t.push(['Mark words in', T('The text languages whose words are marked and listed.')]);
+      if (wm.textLangs().length > 1) t.push(['Show meanings for texts in', T('The text languages whose words are marked and listed.')]);
       t.push(['Explanation language', T('The language of the meanings, of a term\'s equivalent and of the example\'s translation; chosen when the file is made.')]);
       // the scope sentence only on request (infoScope): a host whose ⓘ box starts with its own scope sentence leaves it off
       return {title: 'Words', topics: t, note: cfg.infoScope ? T('Settings on this tab apply to every page opened in this browser.') : ''};
@@ -892,8 +889,8 @@ var WordMeanings = (function () {
   function boxHTML(actions, T) {
     T = T || function (s) { return s; };
     return '<div id="wpop" role="dialog" aria-labelledby="wpopW" tabindex="-1" hidden><button id="wclose" class="wx" type="button" aria-label="' +
-      esc(T('Close')) + '">×</button><div class="wpin"><p class="wph"><b id="wpopW"></b><span id="wpopM"></span></p><p id="wpopO" hidden></p>' +
-      '<p id="wpopS"></p><p id="wpopT"></p><p id="wpopX" class="wex" hidden></p>' +
+      esc(T('Close')) + '">×</button><div class="wpin"><p class="wph"><b id="wpopW" class="whw"></b></p><p id="wpopM" class="wmn"></p><p id="wpopO" class="wle" hidden></p>' +
+      '<p id="wpopS"></p><p id="wpopT"></p><div id="wpopX" class="wex" hidden></div>' +
       ((actions || []).length ? '<div class="lv">' + actions.map(function (a) { return '<button id="' + esc(a.id) + '" type="button">' + esc(T(a.label)) + '</button>'; }).join('') + '</div>' : '') +
       '</div></div>';
   }

@@ -748,7 +748,7 @@
 "This file: words %@, technical terms %@ per 1000 words. Other numbers take the next ones from its ranked lists." = "Diese Datei: Wörter %@, Fachbegriffe %@ pro 1000 Wörter. Andere Zahlen nehmen die nächsten aus ihren gereihten Listen.";
 "Show the original's structure" = "Aufbau des Originals zeigen";
 "For learning the original's language: the translation keeps how it is built (reflexive verbs, prepositions and cases, separable verbs, compound parts) instead of natural wording, which follows in parentheses. Example: Ich erinnere mich → I remind myself (I remember). Word meanings follow the same way. Needs an AI engine." = "Zum Lernen der Originalsprache: Die Übersetzung behält ihren Aufbau (reflexive Verben, Präpositionen und Fälle, trennbare Verben, Teile von Komposita) statt natürlicher Formulierung, die in Klammern folgt. Beispiel: Ich erinnere mich → kendime hatırlatıyorum (hatırlıyorum). Wortbedeutungen folgen derselben Art. Braucht eine KI-Engine.";
-"Mark in the Text, per 1000 Words" = "Im Text markieren, pro 1000 Wörter";
+"Show Meanings of Selected Words in the Text, per 1000 Words" = "Bedeutungen ausgewählter Wörter im Text anzeigen, pro 1000 Wörter";
 "The most important ones first, up to the maximum; terms only in a technical text. The same numbers as in the window. A file given again with other numbers takes the next ones from its candidates, without asking the engine." = "Die wichtigsten zuerst, bis zum Maximum; Begriffe nur in einem Fachtext. Dieselben Zahlen wie im Fenster. Eine mit anderen Zahlen erneut übergebene Datei nimmt die nächsten aus ihren Kandidaten, ohne die Engine zu fragen.";
 "The fewest and the most words with a meaning per 1000 words of text." = "Die wenigsten und die meisten Wörter mit Bedeutung pro 1000 Wörter Text.";
 "The fewest and the most technical terms per 1000 words of text; only in a technical text." = "Die wenigsten und die meisten Fachbegriffe pro 1000 Wörter Text; nur in einem Fachtext.";
@@ -839,9 +839,9 @@
 "⚠ The provider's rate limit is reached. Wait a minute and test again, or use another engine." = "⚠ Das Anfragelimit des Anbieters ist erreicht. Warten Sie eine Minute und testen Sie erneut, oder verwenden Sie eine andere Engine.";
 "⚠ The test failed." = "⚠ Der Test ist fehlgeschlagen.";
 
-/* Settings > Words: Explanation language, Mark words in, the kinds switched on or off */
+/* Settings > Words: Explanation language, Show meanings for texts in, the kinds switched on or off */
 "Explanation language" = "Erklärungssprache";
-"Mark words in" = "Wörter markieren in";
+"Show meanings for texts in" = "Bedeutungen für Texte auf";
 "Source Language" = "Ausgangssprache";
 "Decides in which languages the meanings, the example's translation and a term's equivalent are written; each language more makes the AI's answer longer, so the file takes more time and can cost more." = "Bestimmt, in welchen Sprachen die Bedeutungen, die Übersetzung des Beispiels und die Entsprechung eines Begriffs stehen; jede weitere Sprache verlängert die Antwort der KI, die Datei braucht mehr Zeit und kann mehr kosten.";
 "Gives the words of more text languages a meaning, not only the source's; each language more is one more round of AI requests." = "Gibt auch den Wörtern weiterer Textsprachen eine Bedeutung, nicht nur denen der Ausgangssprache; jede weitere Sprache ist eine weitere Runde KI-Anfragen.";
