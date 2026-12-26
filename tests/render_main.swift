@@ -32,6 +32,14 @@ let found = ["pandoc": "/opt/homebrew/bin/pandoc", "poppler": "/opt/homebrew/bin
 // Engine status: fixed (no CLI or network call); Claude active, Codex needs a login
 let es = EngineStatus.shared; es.frozen = true; es.cli = ["claude": ("active", "claude.ai"), "codex": ("login", "")]
 comps.paths = found; comps.homebrew = "/opt/homebrew/bin/brew"; Store.shared.componentsShown = true
+// Level Lists: CEFR-J built in, the Oxford and Goethe lists not fetched yet (the publishers' pages for Open Page…)
+var levelSources: [[String: Any]] = [
+  ["id": "cefrj", "lang": "en", "name": "CEFR-J Wordlist", "version": "1.6", "levels": ["A1", "A2", "B1", "B2"], "ships": true, "installed": true, "size": 123619],
+  ["id": "oxford", "lang": "en", "name": "The Oxford 3000 and 5000", "levels": ["A1", "A2", "B1", "B2", "C1"], "ships": false, "installed": false,
+   "page": "https://www.oxfordlearnersdictionaries.com/wordlists/oxford3000-5000"],
+  ["id": "goethe", "lang": "de", "name": "Goethe-Zertifikat Wortlisten", "levels": ["A1", "A2", "B1"], "ships": false, "installed": false,
+   "page": "https://www.goethe.de/de/spr/kup/prf/prf.html"]]
+comps.levels = ["dir": "/Users/sample/Library/Application Support/word-meanings/levels", "poppler": true, "sources": levelSources]
 let m = Model()
 m.kind = .text
 m.typed = "Eine neue Sprache lernen\nWer eine neue Sprache lernt, braucht vor allem Geduld. Es hilft, jeden Tag ein wenig zu lesen; Dr. Weber empfiehlt kurze Texte über bekannte Themen."
@@ -176,6 +184,11 @@ ShortcutsBox.frozen = [ShortcutState(id: "makeReadingFile", title: "A reading fi
                        ShortcutState(id: "makeReadingFileFromSelection", title: "A reading file from the selected text", key: "^~$t", on: false, viaHotkey: false, others: []),
                        ShortcutState(id: "openBilingualReader", title: "Opens this window", key: "@~^r", on: true, viaHotkey: false, others: ["Make Note from Selection"])]
 for dark in [false, true] { shot(SettingsView.content("components"), "22-components-update", dark: dark, size: NSSize(width: 680, height: SettingsWindowSizer.contentHeight("components", width: 680))) }
+// Level Lists fetched (Download): found with their size and folder, Remove
+levelSources[1]["installed"] = true; levelSources[1]["size"] = 75340; levelSources[2]["installed"] = true; levelSources[2]["size"] = 98213
+comps.levels["sources"] = levelSources
+for dark in [false, true] { shot(SettingsView.content("components"), "33-components-level-lists", dark: dark, size: NSSize(width: 680, height: SettingsWindowSizer.contentHeight("components", width: 680))) }
+levelSources[1]["installed"] = false; levelSources[2]["installed"] = false; comps.levels["sources"] = levelSources
 comps.appCopies = []; comps.latest = [:]; ShortcutsBox.frozen = nil
 // Translation settings, Gemini: the Model picker filled from the provider's list; Test named a model the server lacks
 let rst = EngineStatus.shared, rs = Store.shared, oldPreset = rs.apiPreset

@@ -47,10 +47,14 @@ A reading file with German on the left and the Turkish translation on the right:
   and translate it faithfully (AI engines only; the window's Level row, Settings > Translation for the shortcuts).
 - **Word meanings:** with Settings > Words > Word meanings, the AI engine picks the words, technical terms and abbreviations
   worth learning, marks them in the text and lists them at the end (Abbreviations, Terms, Words, each opened by its chip) with
-  their meaning in the explanation language and an example; hovering or a double-click (double-tap on a phone) shows the
+  their meaning in the explanation language and an example (a term: its equivalent and its explanation in the text's language and
+  in the explanation languages); hovering or a double-click (double-tap on a phone) shows the
   meaning, offline too. Each kind can be switched off; other text languages can be marked too. The reading page's ⚙ Settings >
   Words and Save as PDF's Include in print hold the reader's choices. A reading file made without them gets them when it is made
-  again. The feature is a shared module (`vendor/kelime-anlamlari`).
+  again. Words a reader at the chosen word level already knows are left out after the engine: those that a level list puts below
+  that level (English: CEFR-J, built in, and the Oxford 3000/5000; German: the Goethe-Zertifikat lists A1–B1; the Oxford and Goethe
+  lists are fetched in Settings > Components > Level Lists for your own use and never shipped). The feature is a shared module
+  (`vendor/kelime-anlamlari`).
 - **Word cards:** double-click or double-tap a word to see its meaning, its sentence and the translated
   sentence (⋯ More > Word Cards > Look up words switches this off); **Add to Word Cards in Bilingual Reader** writes complete cards (meaning, example, distractors, tests) into your
   Markdown word list, the format the Kelime Kartı tool reads; without the app, **Copy for an AI**.
@@ -74,7 +78,8 @@ On first launch a short sheet shows how to start and names any program a reading
 update is installed only when it is signed with the release key.
 
 **Optional programs** (Settings > Components): pandoc (`.docx`), Poppler (PDF), yt-dlp (YouTube), edge-tts (Microsoft
-voices), Node.js and Chrome or Edge (recorded audio), Claude Code and the Codex CLI (AI engines) and an Arabic mushaf font.
+voices), Node.js and Chrome or Edge (recorded audio), Claude Code and the Codex CLI (AI engines), an Arabic mushaf font and the
+level lists of the word meanings.
 Copies from Homebrew or the system are used first. When one is missing, the app says what it is for and offers
 **Download**, **Install** or a link to its install page; nothing is installed without your click.
 

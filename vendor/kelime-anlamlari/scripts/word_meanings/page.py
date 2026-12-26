@@ -7,7 +7,7 @@ from .rules import kind_of
 
 ASSETS = pathlib.Path(__file__).resolve().parents[2] / "assets"
 LISTS = (("abbr", "Abbreviations"), ("term", "Terms"), ("word", "Words"))
-ALL_LISTS = (("word", "All Words"), ("term", "All Terms"))
+ALL_LISTS = (("word", "Off-list words"), ("term", "Off-list terms"))   # the candidates not shown
 
 
 def files():
@@ -34,7 +34,7 @@ def head():
 
 def lists_of(data, text_langs_of=None):
     """The lists the page shows by default (before the reader switches a kind off): [(id, name)] — Abbreviations, Terms, Words
-    with marked entries of a kind switched on, then All Words and All Terms with candidates. The page's JS (wm.lists()) gives
+    with marked entries of a kind switched on, then Off-list words and Off-list terms with candidates not shown. The page's JS (wm.lists()) gives
     the same; a builder writes Contents headings from this. text_langs_of(key) -> the segment's language (optional: entries of
     a text language not in "text_langs" are left out)"""
     d = data or {}
@@ -49,7 +49,8 @@ def lists_of(data, text_langs_of=None):
                 continue
             for e in v or []:
                 if isinstance(e, dict) and e.get("w") and kind_of(e) in on:
-                    cands[kind_of(e)] += 1
+                    if g == "more":
+                        cands[kind_of(e)] += 1
                     if g == "items" and e.get("m"):
                         marked[kind_of(e)] += 1
     return ([("wl-" + k, n) for k, n in LISTS if marked.get(k)] +

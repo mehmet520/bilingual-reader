@@ -43,7 +43,9 @@
 .wall{margin:18px 0 6px;border-top:1px solid var(--wm-line);padding-top:8px}.wall[hidden]{display:none}.wall .wallb{display:flex;flex-wrap:wrap;gap:8px}
 .wall .wallbtn{min-height:var(--wm-hit);padding:6px 14px;border:1px solid var(--wm-outline);border-radius:22px;background:transparent;color:var(--wm-fg);font:inherit;cursor:pointer}
 .wall .wallbtn[aria-expanded="true"]{background:var(--wm-hover)}.wall .wallbtn .wln{color:var(--wm-muted)}
-.wall .wpan{margin-top:10px}.wpan[hidden]{display:none}.wpan h3{font-size:1em;margin:6px 0}.wpan .whelp{color:var(--wm-muted);font-size:.88em;margin:2px 0 8px}
+/* list sections: a real heading, larger than the entries and apart from them; a thin line between sections */
+.wall .wpan{margin-top:16px;padding-top:12px;border-top:1px solid var(--wm-line)}.wpan[hidden]{display:none}
+.wpan h3{font-size:calc(var(--wm-fs) + 5px);font-weight:700;line-height:1.25;margin:2px 0 8px}.wall .wacts{margin-top:4px}.wpan .whelp{color:var(--wm-muted);font-size:.88em;margin:2px 0 8px}
 /* every entry its own card (lightly tinted, rounded, a clear gap between cards); a computer or tablet: the word left, the
    explanations right; a phone (<= 600 px): one column. Marked lists: the host's controls right of the card */
 .wpan .wlt{flex:1;min-width:0;padding:10px 12px;background:var(--wm-card);border-radius:10px;line-height:1.45}
@@ -54,8 +56,8 @@
 .wpan .wlb button{min-width:44px;min-height:var(--wm-hit);border:1px solid var(--wm-outline);border-radius:var(--wm-r-m);background:transparent;color:var(--wm-fg);font-size:1.2em;cursor:pointer}
 .wpan .wlb button:is(:hover,:focus-visible){background:var(--wm-hover)}
 @media (max-width:600px){.wpan ul.wrows li{flex-wrap:wrap}.wpan ul.wrows .wlt{flex-basis:100%}.wpan .wlb{margin-left:auto}}
-/* All Words / All Terms (ordered): left the number, ≡ to drag and ✓ (marked in the text), then the card, × right (undoable:
-   neutral, no red; ui-template.md 10.2); Undo */
+/* the off-lists (ordered): left the number and ≡ to drag, then the card, ↑ and × right (undoable: neutral, no red; ui-template.md
+   10.2); the lists Words / Terms: the card, the host's buttons, ↓ and × right; Undo */
 .wpan ol.wcand{margin:0;padding:0;list-style:none;counter-reset:wr;max-width:76ch}
 .wpan ol.wcand li{break-inside:avoid;display:flex;align-items:flex-start;gap:6px;margin:0 0 10px;cursor:grab;counter-increment:wr}
 .wpan ol.wcand li::before{content:counter(wr) ".";min-width:2em;padding-top:10px;text-align:right;color:var(--wm-muted);font-variant-numeric:tabular-nums;line-height:1.45}

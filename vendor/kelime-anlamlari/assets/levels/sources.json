@@ -1,0 +1,26 @@
+{
+ "cefrj": {
+  "lang": "en", "name": "CEFR-J Wordlist", "version": "1.6", "levels": ["A1", "A2", "B1", "B2"], "ships": true,
+  "page": "https://www.cefr-j.org/download.html",
+  "licence": "CEFR-J Wordlist Version 1.6, compiled by Yukio Tono, Tokyo University of Foreign Studies (Tono Laboratory); research and commercial use with acknowledgement of the source",
+  "files": [{"part": "all"}],
+  "check": {"forms": [6500, 9000], "words": {"survive": "A2", "bracket": "B2", "steady": "B1"}}
+ },
+ "oxford": {
+  "lang": "en", "name": "The Oxford 3000 and 5000", "levels": ["A1", "A2", "B1", "B2", "C1"], "ships": false,
+  "page": "https://www.oxfordlearnersdictionaries.com/wordlists/oxford3000-5000",
+  "licence": "© Oxford University Press; fetched from the publisher for your own use, not passed on",
+  "files": [{"part": "3000", "url": "https://www.oxfordlearnersdictionaries.com/external/pdf/wordlists/oxford-3000-5000/The_Oxford_3000_by_CEFR_level.pdf"},
+            {"part": "5000", "url": "https://www.oxfordlearnersdictionaries.com/external/pdf/wordlists/oxford-3000-5000/The_Oxford_5000_by_CEFR_level.pdf"}],
+  "check": {"forms": [4000, 6500], "words": {"survive": "B1", "cancel": "B2", "vanish": "C1", "house": "A1"}}
+ },
+ "goethe": {
+  "lang": "de", "name": "Goethe-Zertifikat Wortlisten", "levels": ["A1", "A2", "B1"], "ships": false,
+  "page": "https://www.goethe.de/de/spr/kup/prf/prf.html",
+  "licence": "© Goethe-Institut und ÖSD; fetched from the publisher for your own use, not passed on",
+  "files": [{"part": "A1", "url": "https://www.goethe.de/pro/relaunch/prf/de/A1_SD1_Wortliste_02.pdf"},
+            {"part": "A2", "url": "https://www.goethe.de/pro/relaunch/prf/de/Goethe-Zertifikat_A2_Wortliste.pdf"},
+            {"part": "B1", "url": "https://www.goethe.de/pro/relaunch/prf/de/Goethe-Zertifikat_B1_Wortliste.pdf"}],
+  "check": {"forms": [3000, 12000], "words": {"bitte": "A1", "verschwinden": "B1", "betrieb": "B1"}}
+ }
+}

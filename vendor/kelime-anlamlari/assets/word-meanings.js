@@ -1,7 +1,7 @@
 // word-meanings.js - the page part of the word meanings module (kelime-anlamlari skill). It brings everything of its own: the
 // marks in the text (words, technical terms, abbreviations), the word box (popover) opened by hover, hover with ⌥, double-click,
-// double tap or Enter, the lists Abbreviations, Terms, Words (the marked entries) and All Words, All Terms (every ranked
-// candidate: ≡ or ⌥↑ ⌥↓ reorders, × removes, Undo takes back each change), the Words settings tab with its ⓘ topics, and the
+// double tap or Enter, the lists Abbreviations, Terms, Words (the marked entries: ↓ moves one to its off-list, × removes)
+// and Off-list words, Off-list terms (the candidates not shown: ↑ moves one into the list, ≡ or ⌥↑ ⌥↓ reorders, × removes; Undo), the Words settings tab with its ⓘ topics, and the
 // print options. The host only fills five hooks (README.md "Hooks"): a mount point for the settings tab, Contents headings,
 // the segments and their languages, the default triggers, a slot in its print dialog. One global: WordMeanings.
 // Never marked: formulas (KaTeX, MathML), code, figure labels (SKIP); the host adds its own places with cfg.skip.
@@ -9,7 +9,7 @@ var WordMeanings = (function () {
   'use strict';
   var KINDS = ['abbr', 'term', 'word'];
   var LIST_NAMES = {abbr: 'Abbreviations', term: 'Terms', word: 'Words'};
-  var ALL_NAMES = {word: 'All Words', term: 'All Terms'};
+  var ALL_NAMES = {word: 'Off-list words', term: 'Off-list terms'};   // the candidates not shown (transfer lists)
   var PER_NAMES = {word: 'Words per 1000 words', term: 'Technical terms per 1000 words'};
   var SWITCH_NAMES = {word: 'Words', term: 'Technical terms', abbr: 'Abbreviations'};   // the same names as Bilingual Reader's Settings > Words
   var SKIP = '.katex,.katex-display,.katex-mathml,math,mjx-container,code,pre,kbd,samp,svg,figcaption,.fig-label,' +
@@ -373,12 +373,13 @@ var WordMeanings = (function () {
     function listen() {
       // light dismiss (ui-template.md 10.8): a click or tap outside a box opened on purpose (click, double-click, key) only closes it;
       // the page does not act on that click (it would start reading aloud). A box that opened on hover just closes
-      var eat = false;
+      // only the pointer's own click right after it is eaten (a click from a key, e.detail 0, never is)
+      var eat = 0;
       document.addEventListener('pointerdown', function (e) {
-        eat = false;
-        if (wm.isOpen() && !e.target.closest('#wpop')) { eat = !wm.hovered; wm.close(); }
+        eat = 0;
+        if (wm.isOpen() && !e.target.closest('#wpop')) { eat = wm.hovered ? 0 : Date.now(); wm.close(); }
       }, true);
-      document.addEventListener('click', function (e) { if (eat) { eat = false; e.stopPropagation(); e.preventDefault(); } }, true);
+      document.addEventListener('click', function (e) { var t = eat; eat = 0; if (t && e.detail > 0 && Date.now() - t < 2000) { e.stopPropagation(); e.preventDefault(); } }, true);
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && wm.isOpen()) { wm.close(); e.stopPropagation(); } }, true);
       if (trig.dblclick === 'open' || trig.dblclick === true) document.addEventListener('dblclick', function (e) {
         if (wm.open(e.clientX, e.clientY, e.target)) { var s = getSelection(); if (s) s.removeAllRanges(); }
@@ -436,19 +437,13 @@ var WordMeanings = (function () {
 
     // ---- the lists ------------------------------------------------------------------------------------------------------------
     // One card of every list (ui-template.md 10.5), the word box's format: the dictionary form in bold (left on a computer or tablet,
-    // above on a phone); its meanings or equivalents, a term's explanation, the example box. on: the ✓ "marked in the text" of an
-    // ordered list, in front of the card (wm.check)
+    // above on a phone); its meanings or equivalents, a term's explanation, the example box
     wm.row = function (e, on, textLang) {
       var P = wm.parts(e, textLang || D.src || '');
       var t = document.createElement('div'); t.className = 'wlt'; t.setAttribute('translate', 'no');
       t.append(headEl(document.createElement('b'), P), cardBody(P, document.createElement('div')));
       t.lastChild.className = 'wbd';
       return t;
-    };
-    wm.check = function (on) {
-      var c = document.createElement('span'); c.className = 'wck';
-      if (on) { c.innerHTML = '<span aria-hidden="true">✓</span><span class="sr"></span>'; c.lastChild.textContent = T('marked in the text'); }
-      return c;
     };
     // Document order of the segments
     var cmpEl = function (A, B) { return A && B && A !== B ? (A.compareDocumentPosition(B) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1) : 0; };
@@ -507,9 +502,10 @@ var WordMeanings = (function () {
       return (c.shown[kind] = shownNow(kind));
     };
     var shownNow = function (kind) {
-      var rm = new Set(wm.ed.removed || []), b = base(kind).filter(function (x) { return !rm.has(x.id); });
-      if (kind === 'abbr' || (wm.per1000(kind) == null && !(wm.ed.order || {})[kind] && !(wm.ed.removed || []).length)) return b;
-      var v = wm.per1000(kind), n = v == null ? base(kind).length : countAt(kind, v);
+      var rm = new Set(wm.ed.removed || []), b = base(kind).filter(function (x) { return !rm.has(x.id); }), cnt = (wm.ed.count || {})[kind];
+      if (kind === 'abbr' || (cnt == null && wm.per1000(kind) == null && !(wm.ed.order || {})[kind] && !(wm.ed.removed || []).length)) return b;
+      // the reader's moves set how many are shown (count); else the number per 1000 words, else the file's own
+      var v = wm.per1000(kind), n = typeof cnt === 'number' ? cnt : v == null ? base(kind).length : countAt(kind, v);
       return pool(kind).slice(0, Math.max(0, n));
     };
     // The file's own number per 1000 words of a kind: what the Words tab shows before the reader changes it
@@ -556,11 +552,11 @@ var WordMeanings = (function () {
       else L.sort(function (a, b) { return (b.on - a.on) || ((b.e.r || 5) - (a.e.r || 5)) || (a.o - b.o) || (a.at - b.at); });
       return (c.pool[kind] = L);
     };
-    // All Words / All Terms: the ranked candidates, the marked ones with ✓ ("on")
+    // Off-list words / Off-list terms: the ranked candidates that are not shown (the shown ones are in Words / Terms)
     wm.all = function (kind) {
       var c = cache(); c.all = c.all || {}; if (c.all[kind]) return c.all[kind];
       var on = new Set(shown(kind).map(function (x) { return x.id; }));
-      return (c.all[kind] = pool(kind).map(function (x) { return Object.assign({}, x, {on: on.has(x.id) ? 1 : 0}); }));
+      return (c.all[kind] = pool(kind).filter(function (x) { return !on.has(x.id); }).map(function (x) { return Object.assign({}, x, {on: 0}); }));
     };
     // A marked list into ul: one li per entry (data-k: its segment, data-w: the word), the host's controls on the right
     // (cfg.rowControls(kind, {k, e}) -> HTML; Bilingual Reader: ↩ go to the sentence, + add to word cards)
@@ -570,25 +566,35 @@ var WordMeanings = (function () {
       ul.textContent = '';
       var f = document.createDocumentFragment();
       wm.marked(kind).forEach(function (x) {
-        var li = document.createElement('li'); li.dataset.k = x.k; li.dataset.w = x.e.w;
+        var li = document.createElement('li'); li.dataset.k = x.k; li.dataset.w = x.e.w; li.dataset.id = x.id;
         li.append(wm.row(x.e, false, segLang(x.k)));
-        if (cfg.rowControls) { var s = document.createElement('span'); s.className = 'wlb'; s.innerHTML = cfg.rowControls(kind, x); li.append(s); }
+        var s = document.createElement('span'); s.className = 'wlb';
+        if (cfg.rowControls) s.innerHTML = cfg.rowControls(kind, x);
+        if (kind !== 'abbr') s.append(moveBtn(x, true));
+        s.append(delBtn(x)); li.append(s);
         f.append(li);
       });
       ul.append(f);
       return ul.children.length;
     };
 
-    // All Words / All Terms: every ranked candidate of a kind, the marked ones first in rank order. The edits ({order: {kind:
-    // [id]}, removed: [id]}, an id "<segment key>|<word>") stay where cfg.edits keeps them (default: the store's "wordEdits")
+    // The list edits ({order: {kind: [id]}, removed: [id], count: {kind: n}}, an id "<segment key>|<word>") stay where cfg.edits
+    // keeps them (default: the store's "wordEdits")
     var edits = cfg.edits || {
       get: function () { try { return JSON.parse(store.get('wordEdits') || 'null'); } catch (e) { return null; } },
       set: function (v) { store.set('wordEdits', v ? JSON.stringify(v) : ''); }
     };
-    wm.ed = edits.get() || {order: {}, removed: []};
-    wm.editCount = function () { return (wm.ed.removed || []).length + Object.keys(wm.ed.order || {}).length; };
-    wm.editPayload = function () { return wm.editCount() ? {order: wm.ed.order || {}, removed: wm.ed.removed || []} : null; };
-    var saveEd = function () { edits.set(wm.editCount() ? wm.ed : null); ver++; fresh = false; wm.remark(); if (cfg.onEdit) cfg.onEdit(); };
+    // {order: {kind: [id]}, removed: [id], count: {kind: n}}: count, how many of the ranked candidates are shown after a move
+    wm.ed = edits.get() || {order: {}, removed: [], count: {}};
+    wm.editCount = function () { return (wm.ed.removed || []).length + Object.keys(wm.ed.order || {}).length + Object.keys(wm.ed.count || {}).length; };
+    wm.editPayload = function () { return wm.editCount() ? {order: wm.ed.order || {}, removed: wm.ed.removed || [], count: wm.ed.count || {}} : null; };
+    var listSig = function () { return wm.lists().map(function (x) { return x.id; }).join(); };
+    var saveEd = function () {
+      var was = listSig();
+      edits.set(wm.editCount() ? wm.ed : null); ver++; fresh = false; wm.remark();
+      if (listSig() !== was) { if (listsEl) wm.buildLists(); if (cfg.onChange) cfg.onChange('lists'); }   // a list came or went
+      wm.printOptions(); if (setEl) wm.settings(); if (cfg.onEdit) cfg.onEdit();
+    };
     // The marks and the marked lists again (after an edit of the ranked list or a new number), the open candidate lists stay
     wm.remark = function () {
       fresh = false;
@@ -597,48 +603,84 @@ var WordMeanings = (function () {
       document.querySelectorAll('.wrows[data-list]:not([data-lazy])').forEach(function (u) { wm.renderList(u, u.dataset.list); });
       wm.counts();
     };
-    var UNDO = {word: [], term: []}, MACZ = MAC ? '⌘Z' : 'Ctrl+Z';
+    var UNDO = {word: [], term: [], abbr: []}, MACZ = MAC ? '⌘Z' : 'Ctrl+Z';
     wm.reloadEdits = function () {
-      var was = JSON.stringify(wm.ed); wm.ed = edits.get() || {order: {}, removed: []}; ver++; fresh = false;
+      var was = JSON.stringify(wm.ed); wm.ed = edits.get() || {order: {}, removed: [], count: {}}; ver++; fresh = false;
       if (JSON.stringify(wm.ed) !== was) Object.keys(UNDO).forEach(function (k) { UNDO[k] = []; undoUi(k); });
       wm.counts();
     };
-    // Undo per list: a stack of the list's changes (a removal, a move), undone one by one with the Undo button, which names the
-    // change it undoes, or ⌘Z / Ctrl+Z while the focus is in the list
-    var ordOf = function (kind) { var o = (wm.ed.order || {})[kind]; return o ? o.slice() : null; };
+    // Undo per kind (a list and its off-list together): a stack of the changes (a removal, a move between the lists, a new place),
+    // undone one by one with the Undo button, which names the change it undoes, or ⌘Z / Ctrl+Z while the focus is in the list
+    var snap = function () { return JSON.parse(JSON.stringify({order: wm.ed.order || {}, removed: wm.ed.removed || [], count: wm.ed.count || {}})); };
     var nameOf = function (id) { return id.split('|').slice(1).join('|'); };
+    var UNDO_T = {rm: 'Undo Removal of “{w}”', mv: 'Undo Move of “{w}”'};
     function undoUi(kind) {
-      var b = byId('wall-' + kind + '-u'); if (!b) return;
-      var s = UNDO[kind] || [], u = s[s.length - 1]; b.hidden = !u; if (!u) return;
-      b.textContent = T(u.t === 'rm' ? 'Undo Removal of “{w}”' : 'Undo Move of “{w}”', {w: u.w});
-      b.title = T('Undoes the last change to this list; press again to undo the change before it ({k} in the list).', {k: MACZ});
+      ['wl-', 'wall-'].forEach(function (pre) {
+        var b = byId(pre + kind + '-u'); if (!b) return;
+        var s = UNDO[kind] || [], u = s[s.length - 1]; b.hidden = !u; if (!u) return;
+        b.textContent = T(UNDO_T[u.t] || UNDO_T.mv, {w: u.w});
+        b.title = T('Undoes the last change to this list; press again to undo the change before it ({k} in the list).', {k: MACZ});
+      });
     }
-    var push = function (kind, u) { var s = UNDO[kind] = UNDO[kind] || []; s.push(u); if (s.length > 100) s.shift(); undoUi(kind); };
+    var push = function (kind, t, id) { var s = UNDO[kind] = UNDO[kind] || []; s.push({t: t, id: id, w: nameOf(id), ed: snap()}); if (s.length > 100) s.shift(); };
     wm.undo = function (kind) {
       var s = UNDO[kind] || [], u = s.pop(); if (!u) return;
-      if (u.t === 'rm') wm.ed.removed = (wm.ed.removed || []).filter(function (v) { return v !== u.id; });
-      wm.ed.order = wm.ed.order || {}; if (u.order) wm.ed.order[kind] = u.order; else delete wm.ed.order[kind];
+      wm.ed.order = u.ed.order; wm.ed.removed = u.ed.removed; wm.ed.count = u.ed.count;
       saveEd(); wm.draw(kind); undoUi(kind);
-      var l = byId('wall-' + kind + '-l'), li = l && l.querySelector('[data-id="' + CSS.escape(u.id) + '"]'), f = li || (s.length ? byId('wall-' + kind + '-u') : null);
-      if (f) f.focus();
+      var off = wm.all(kind).some(function (x) { return x.id === u.id; }), l = off ? byId('wall-' + kind + '-l') : document.querySelector('.wrows[data-list="' + kind + '"]');
+      var li = l && l.querySelector('[data-id="' + CSS.escape(u.id) + '"]'); if (li) (off ? li : li.querySelector('button') || li).focus();
+    };
+    // the ranked ids of a kind (removed ones left out) and how many of them are shown
+    var ranked = function (kind) { return pool(kind).map(function (x) { return x.id; }); };
+    var commit = function (kind, ids, n) {
+      wm.ed.order = wm.ed.order || {}; wm.ed.count = wm.ed.count || {};
+      if (kind !== 'abbr') { wm.ed.order[kind] = ids; wm.ed.count[kind] = Math.max(0, n); }
+      saveEd(); wm.draw(kind); undoUi(kind);
+    };
+    // ↓ in Words / Terms: the entry leaves the list (and its mark the text) and heads the off-list; ↑ in the off-list: it joins the
+    // list (its mark appears); the number per 1000 words follows. × removes an entry from either list (Undo puts it back)
+    wm.move = function (kind, id, down) {
+      var L = ranked(kind), n = shown(kind).length, i = L.indexOf(id); if (i < 0 || (down ? i >= n : i < n)) return;
+      push(kind, 'mv', id); L.splice(i, 1); L.splice(down ? n - 1 : n, 0, id); commit(kind, L, n + (down ? -1 : 1));
+      note(T(down ? 'Moved to the off-list: {w}' : 'Moved to the list: {w}', {w: nameOf(id)}));
+    };
+    wm.remove = function (kind, id) {
+      var L = ranked(kind), n = shown(kind).length, i = L.indexOf(id), off = i >= n;
+      push(kind, 'rm', id); wm.ed.removed = (wm.ed.removed || []).concat(id);
+      if (kind === 'abbr' || i < 0) { saveEd(); undoUi(kind); } else commit(kind, L.filter(function (v) { return v !== id; }), off ? n : n - 1);
+      note(T('Removed from the list: {w}', {w: nameOf(id)}));
+    };
+    var moveBtn = function (x, down) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'wmv'; b.dataset.dir = down ? 'down' : 'up'; b.textContent = down ? '↓' : '↑';
+      b.setAttribute('aria-label', T(down ? 'Move “{w}” to the off-list' : 'Move “{w}” to the list', {w: x.e.l || x.e.w}));
+      b.title = T(down ? 'Takes this entry out of the list and its mark out of the text at once; Undo puts it back.' : 'Puts this entry into the list and marks it in the text at once; Undo takes it back.');
+      return b;
+    };
+    var delBtn = function (x) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'wdel'; b.textContent = '×';
+      b.title = T('Removes this entry from the list and its mark from the text at once; Undo puts it back (Delete).'); b.setAttribute('aria-label', T('Remove “{w}” from the list', {w: x.e.l || x.e.w}));
+      return b;
     };
     wm.draw = function (kind) {
       var ol = byId('wall-' + kind + '-l'); if (!ol) return;
       var L = wm.all(kind); ol.textContent = '';
       var n = byId('wall-' + kind + '-n'); if (n) n.textContent = '(' + L.length + ')';
       L.forEach(function (x) {
-        var li = document.createElement('li'); li.dataset.id = x.id; li.tabIndex = 0; li.draggable = true; li.className = x.on ? 'won' : '';
+        var li = document.createElement('li'); li.dataset.id = x.id; li.tabIndex = 0; li.draggable = true;
         var g = document.createElement('span'); g.className = 'wgrip'; g.setAttribute('aria-hidden', 'true'); g.textContent = '≡';
-        var del = document.createElement('button'); del.type = 'button'; del.className = 'wdel'; del.textContent = '×';
-        del.title = T('Removes this entry from the list and its mark from the text at once; Undo puts it back (Delete).'); del.setAttribute('aria-label', T('Remove “{w}” from the list', {w: x.e.l || x.e.w}));
-        li.append(g, wm.check(x.on), wm.row(x.e, x.on, x.p ? langAt(x.p) : ''), del); ol.appendChild(li);
+        var s = document.createElement('span'); s.className = 'wlb'; s.append(moveBtn(x, false), delBtn(x));
+        li.append(g, wm.row(x.e, false, x.p ? langAt(x.p) : ''), s); ol.appendChild(li);
       });
     };
-    var setOrder = function (kind, ids) { wm.ed.order = wm.ed.order || {}; wm.ed.order[kind] = ids; saveEd(); wm.draw(kind); };
+    // a new place inside the off-list (≡ dragged, ⌥↑ ⌥↓): the shown ones keep theirs
+    var setOrder = function (kind, offIds) { var L = ranked(kind), n = shown(kind).length; commit(kind, L.slice(0, n).concat(offIds), n); };
     var idsOf = function (kind) { return [].map.call(byId('wall-' + kind + '-l').children, function (l) { return l.dataset.id; }); };
+    // the panels and chips this instance made: its handlers act on them only (a page may hold more than one instance)
+    var mine = new WeakSet(), own = function (el) { var p = el && el.closest('.wpan'); return !!p && mine.has(p); };
     function listenLists() {
       document.addEventListener('click', function (e) {
         var c = e.target.closest('.wallbtn');
+        if (c && !(listsEl && listsEl.contains(c))) c = null;
         if (c) {
           var on = c.getAttribute('aria-expanded') !== 'true', d = byId(c.getAttribute('aria-controls'));
           c.setAttribute('aria-expanded', on); d.hidden = !on;
@@ -646,40 +688,40 @@ var WordMeanings = (function () {
           if (on) wm.open_(d);
           return;
         }
-        var x = e.target.closest('.wpan .wdel');
-        if (x) {
-          var li = x.closest('li'), ol = li.parentElement, kind = ol.dataset.kind, ids = idsOf(kind), i = ids.indexOf(li.dataset.id), w = nameOf(li.dataset.id);
-          push(kind, {t: 'rm', id: li.dataset.id, w: w, order: ordOf(kind)});
-          wm.ed.removed = (wm.ed.removed || []).concat(li.dataset.id); wm.ed.order = wm.ed.order || {};
-          wm.ed.order[kind] = ids.filter(function (v) { return v !== li.dataset.id; }); saveEd(); wm.draw(kind);
-          (ol.children[Math.min(i, ol.children.length - 1)] || byId('wall-' + kind + '-u')).focus();
-          note(T('Removed from the list: {w}', {w: w}));
+        var x = e.target.closest('.wpan .wdel, .wpan .wmv');
+        if (x && own(x)) {
+          var li = x.closest('li'), list = li.parentElement, kind = list.dataset.kind || list.dataset.list, at = [].indexOf.call(list.children, li);
+          var cls = x.className;
+          if (x.classList.contains('wmv')) wm.move(kind, li.dataset.id, x.dataset.dir === 'down'); else wm.remove(kind, li.dataset.id);
+          var nx = list.children[Math.min(at, list.children.length - 1)];   // the row now at that place (the same button), else Undo
+          var f = nx ? (nx.querySelector('.' + cls.split(' ')[0]) || nx) : byId((list.dataset.kind ? 'wall-' : 'wl-') + kind + '-u');
+          if (f) f.focus();
           return;
         }
         var u = e.target.closest('.wpan .wundo');
-        if (u) wm.undo(u.id.slice(5, -2));
+        if (u && own(u)) wm.undo(u.id.replace(/^wa?l+-/, '').replace(/-u$/, ''));
       });
       document.addEventListener('keydown', function (e) {
-        var p = e.target.closest && e.target.closest('.wpan[data-kind]');
-        if (!p || (e.key || '').toLowerCase() !== 'z' || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
-        e.preventDefault(); e.stopPropagation(); wm.undo(p.dataset.kind);
+        var p = e.target.closest && e.target.closest('.wpan[data-kind], .wpan[data-list]');
+        if (!p || !mine.has(p) || (e.key || '').toLowerCase() !== 'z' || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
+        e.preventDefault(); e.stopPropagation(); wm.undo(p.dataset.kind || p.dataset.list);
       }, true);
       document.addEventListener('keydown', function (e) {
-        var li = e.target.closest && e.target.closest('.wpan ol.wcand li'); if (!li) return;
+        var li = e.target.closest && e.target.closest('.wpan ol.wcand li'); if (!li || !own(li)) return;
         var kind = li.parentElement.dataset.kind;
         if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
           e.preventDefault(); e.stopPropagation();
           var ids = idsOf(kind), i = ids.indexOf(li.dataset.id), j = i + (e.key === 'ArrowUp' ? -1 : 1);
           if (j < 0 || j >= ids.length) return;
-          push(kind, {t: 'mv', id: li.dataset.id, w: nameOf(li.dataset.id), order: ordOf(kind)});
+          push(kind, 'mv', li.dataset.id);
           ids.splice(j, 0, ids.splice(i, 1)[0]); setOrder(kind, ids); byId('wall-' + kind + '-l').children[j].focus();
           note(T('Moved “{w}” to place {n}', {w: nameOf(li.dataset.id), n: j + 1}));
         } else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); li.querySelector('.wdel').click(); }
       }, true);
       var drag = null, dIds = null, dOrd = null;
       document.addEventListener('dragstart', function (e) {
-        var li = e.target.closest && e.target.closest('.wpan ol.wcand li'); if (!li) return;
-        drag = li; dIds = idsOf(li.parentElement.dataset.kind).join('\n'); dOrd = ordOf(li.parentElement.dataset.kind);
+        var li = e.target.closest && e.target.closest('.wpan ol.wcand li'); if (!li || !own(li)) return;
+        drag = li; dIds = idsOf(li.parentElement.dataset.kind).join('\n'); dOrd = snap();
         e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', li.dataset.id); li.classList.add('wdrag');
       });
       document.addEventListener('dragover', function (e) {
@@ -691,7 +733,7 @@ var WordMeanings = (function () {
       document.addEventListener('dragend', function () {
         if (!drag) return;
         var kind = drag.parentElement.dataset.kind; drag.classList.remove('wdrag'); var id = drag.dataset.id; drag = null;
-        var ids = idsOf(kind); if (ids.join('\n') !== dIds) push(kind, {t: 'mv', id: id, w: nameOf(id), order: dOrd});
+        var ids = idsOf(kind); if (ids.join('\n') !== dIds) { var s_ = UNDO[kind] = UNDO[kind] || []; s_.push({t: 'mv', id: id, w: nameOf(id), ed: dOrd}); }
         setOrder(kind, ids); var f = byId('wall-' + kind + '-l').querySelector('[data-id="' + CSS.escape(id) + '"]'); if (f) f.focus();
       });
       // a Contents link to a list opens its chip's panel
@@ -710,7 +752,7 @@ var WordMeanings = (function () {
       });
     };
     // Which lists the page shows: [{id, kind, name, n, all}] — the marked lists of the shown kinds that have entries (Abbreviations,
-    // Terms, Words), then All Words and All Terms
+    // Terms, Words), then Off-list words and Off-list terms (the candidates not shown)
     wm.lists = function () {
       var out = [], on = wm.kinds();
       var want = cfg.lists || ['abbr', 'term', 'word', 'all-word', 'all-term'], nm = cfg.names || {};
@@ -724,21 +766,26 @@ var WordMeanings = (function () {
     };
     // A list's panel content (for a host that places the lists itself, e.g. as tabs): the marked rows or the candidate list
     wm.panel = function (p, x) {
-      p.classList.add('wpan');                      // the list styles and handlers belong to the panel: no wrapper needed
+      p.classList.add('wpan'); mine.add(p);         // the list styles and handlers belong to the panel: no wrapper needed
       var h = document.createElement('h3'); h.id = x.id; h.textContent = T(x.name); h.dataset.ui = x.name; p.append(h);
       if (x.all) {
         p.dataset.kind = x.kind;
         var help = document.createElement('p'); help.className = 'whelp'; help.textContent = cfg.candidateHelp ? cfg.candidateHelp(x.kind) :
-          T('The list is ranked, the ones marked in the text first. × removes an entry, dragging ≡ or ⌥↑ ⌥↓ changes the order; the text follows at once, and Undo takes back each change in turn.');
+          T('Prepared but not marked in the text, the most useful first. ↑ puts one into the list above and marks it at once; × removes it; dragging ≡ or ⌥↑ ⌥↓ changes the order; Undo takes back each change in turn.');
         var u = document.createElement('button'); u.type = 'button'; u.className = 'wundo'; u.id = 'wall-' + x.kind + '-u'; u.hidden = true; u.textContent = T('Undo');
         p.append(help, u);
-        if (cfg.candidateActions) { var a = document.createElement('span'); a.innerHTML = cfg.candidateActions(x.kind); while (a.firstChild) p.append(a.firstChild); }
         var ol = document.createElement('ol'); ol.className = 'wcand'; ol.id = 'wall-' + x.kind + '-l'; ol.dataset.kind = x.kind; ol.setAttribute('translate', 'no'); p.append(ol);
         undoUi(x.kind);
       } else {
         p.dataset.list = x.kind;
+        var hp = document.createElement('p'); hp.className = 'whelp';
+        hp.textContent = T(x.kind === 'abbr' ? '× removes an abbreviation from the list and its mark from the text at once; Undo puts it back.'
+          : '↓ takes an entry out of the list and its mark out of the text at once (it goes to the off-list); × removes it; Undo takes back each change in turn.');
+        var uu = document.createElement('button'); uu.type = 'button'; uu.className = 'wundo'; uu.id = 'wl-' + x.kind + '-u'; uu.hidden = true; uu.textContent = T('Undo');
+        p.append(hp, uu);
         var ul = document.createElement('ul'); ul.className = 'wrows'; ul.dataset.list = x.kind; ul.setAttribute('translate', 'no'); p.append(ul);
         if (p.hidden) ul.dataset.lazy = '1'; else wm.renderList(ul, x.kind);   // a closed list is drawn when it opens
+        undoUi(x.kind);
       }
       return p;
     };
@@ -751,6 +798,8 @@ var WordMeanings = (function () {
       listsEl.querySelectorAll('.wallbtn[aria-expanded="true"]').forEach(function (b) { open[b.getAttribute('aria-controls')] = 1; });
       listsEl.classList.add('wall'); listsEl.textContent = '';
       var L = wm.lists(), chips = document.createElement('div'); chips.className = 'wallb'; listsEl.append(chips);
+      // one host action for every list edit together (Bilingual Reader: Apply in Bilingual Reader): cfg.listActions() -> HTML
+      if (cfg.listActions && L.length) { var acts = document.createElement('div'); acts.className = 'wacts'; acts.innerHTML = cfg.listActions(); listsEl.append(acts); }
       L.forEach(function (x) {
         var b = document.createElement('button'); b.type = 'button'; b.className = 'wallbtn'; b.title = T('Shows or hides this list.');
         if (x.all) b.dataset.kind = x.kind; else b.dataset.list = x.kind;
@@ -768,7 +817,7 @@ var WordMeanings = (function () {
       return L;
     };
     // Print and PDF (hook 5: the host calls these around printing): the marked lists chosen in the print options open, the
-    // others hide; an open All Words / All Terms list prints as it is
+    // others hide; an open off-list prints as it is
     var printed = null;
     wm.beforePrint = function () {
       var kinds = wm.printKinds(); printed = [];
@@ -812,7 +861,8 @@ var WordMeanings = (function () {
       // how many per 1000 words: live, up to the candidates the file holds (no rebuild, no AI request)
       var nums = ['word', 'term'].filter(function (k) { return wm.kinds().indexOf(k) >= 0 && pool(k).length; });
       nums.forEach(function (k) {
-        var W = wm.wordCount(), v = wm.per1000(k) == null ? perOf(k) : wm.per1000(k), mx = Math.ceil(pool(k).length * 1000 / W);
+        var W = wm.wordCount(), cnt = (wm.ed.count || {})[k], mx = Math.ceil(pool(k).length * 1000 / W);
+        var v = typeof cnt === 'number' ? Math.round(cnt * 1000 / W) : wm.per1000(k) == null ? perOf(k) : wm.per1000(k);   // after moves: the lists' own number
         g += '<label class="sel" id="wper-' + k + 'row" title="' + esc(T('Marks more or fewer of the prepared words at once, without making the file again; it cannot go above what the file holds.')) + '"><span>' + esc(T(PER_NAMES[k])) +
           '</span> <input id="wper-' + k + '" type="number" min="0" max="' + mx + '" step="1" value="' + v + '"></label>';
       });
@@ -830,7 +880,9 @@ var WordMeanings = (function () {
       nums.forEach(function (k) {
         byId('wper-' + k).addEventListener('change', function () {
           var v = Math.max(0, Math.min(+this.max, Math.round(+this.value || 0))); this.value = v;
-          store.set('wordsPer1000:' + k, String(v)); wm.remark(); wm.printOptions(); if (cfg.onChange) cfg.onChange('count');
+          store.set('wordsPer1000:' + k, String(v));
+          if (wm.ed.count && k in wm.ed.count) { delete wm.ed.count[k]; edits.set(wm.editCount() ? wm.ed : null); ver++; }   // the number rules again
+          wm.remark(); wm.printOptions(); if (cfg.onChange) cfg.onChange('count');
         });
       });
       ks.forEach(function (k) {

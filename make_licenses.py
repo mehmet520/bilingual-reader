@@ -7,6 +7,7 @@ Python release in build_app.sh (PY_REL) changes:  python3 make_licenses.py
     against the release's SHA256SUMS and kept in the build cache.
   - pip and the libraries it vendors (pip stays in the app: Components installs yt-dlp and edge-tts with it).
   - Amiri (SIL OFL 1.1), from vendor/bilingual-reader/scripts/fonts.
+  - simplemma (MIT) and the CEFR-J Wordlist (its acknowledgement), from vendor/kelime-anlamlari (the word meanings module).
   - A list of the components users download themselves; they are not distributed with the app."""
 import hashlib, io, json, os, re, subprocess, sys, tarfile, urllib.request
 
@@ -26,6 +27,10 @@ USER_DOWNLOADED = [
     ("trafilatura", "Apache-2.0", "https://github.com/adbar/trafilatura/blob/master/LICENSE"),
     ("Shaikh Hamdullah Mushaf (font)", "Copyright (c) 2011 Muhammet Abay, all rights reserved; published for free download by "
      "Diyanet İşleri Başkanlığı", "https://kuran.diyanet.gov.tr/yayinlarimiz"),
+    ("The Oxford 3000 and 5000 by CEFR level (Level Lists)", "© Oxford University Press; fetched for the user's own use",
+     "https://www.oxfordlearnersdictionaries.com/wordlists/oxford3000-5000"),
+    ("Goethe-Zertifikat Wortlisten A1, A2, B1 (Level Lists)", "© Goethe-Institut und ÖSD; fetched for the user's own use",
+     "https://www.goethe.de/de/spr/kup/prf/prf.html"),
 ]
 
 
@@ -67,12 +72,18 @@ def main():
         part("pip" if rel in ("LICENSE.txt", "AUTHORS.txt") and rel == "LICENSE.txt" else f"pip: {rel}", tar.extractfile(n).read().decode("utf-8", "replace"))
     amiri = os.path.join(K, "vendor", "bilingual-reader", "scripts", "fonts", "Amiri-OFL.txt")
     part("Amiri (Arabic font) - SIL Open Font License 1.1", open(amiri, encoding="utf-8").read())
+    wm = os.path.join(K, "vendor", "kelime-anlamlari")
+    part("simplemma 2.0.0 (dictionary forms, in the word meanings module) - MIT License",
+         open(os.path.join(wm, "scripts", "word_meanings", "_vendor", "simplemma", "LICENSE"), encoding="utf-8").read())
+    with open(os.path.join(wm, "assets", "levels", "en", "cefrj.tsv"), encoding="utf-8") as f:
+        cefrj = json.loads(f.readline()[1:])
+    part("CEFR-J Wordlist 1.6 (level list, in the word meanings module)", cefrj["licence"] + ".\nhttps://www.cefr-j.org/download.html")
     out.extend(["=" * 100, "Components users download themselves (not distributed with the app)", "=" * 100, ""])
     for name, lic, url in USER_DOWNLOADED:
         out.append(f"- {name}: {lic}. {url}")
     out.append("")
     open(os.path.join(K, "THIRD_PARTY_LICENSES"), "w", encoding="utf-8").write("\n".join(out))
-    print(f"THIRD_PARTY_LICENSES: {len(used) + len(pip) + 2} texts")
+    print(f"THIRD_PARTY_LICENSES: {len(used) + len(pip) + 4} texts")
 
 
 if __name__ == "__main__":

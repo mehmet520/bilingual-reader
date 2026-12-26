@@ -67,7 +67,7 @@ try:
     w1 = words(p1)
     ok([x["w"] for x in flat(w1)] == ["Bundesregierung", "weitreichende", "Energieverschwendung"] and sum(len(v) for v in w1["more"].values()) == 8,
        "range 100-125 per 1000 words (24 words: 2-3): the three most worth teaching marked, eight more: %r" % w1)
-    # the reader's changes to All Words (page: removed entries and the order, sent with Edit Text's changes): the rebuild marks the
+    # the reader's changes to the word lists (page: removed entries and the order, sent with Edit Text's changes): the rebuild marks the
     # first ones within the range from that order, without the engine; a removed lemma is never shown again
     wf = os.path.join(T, "wed.json")
     json.dump({"edits": [], "words": {"removed": ["a0-0:0|weitreichende"], "order": {"word": [
@@ -77,6 +77,15 @@ try:
     ok([x["w"] for x in flat(ww)] == ["Bundesregierung", "deutlich", "Steuerzahler"] and ww.get("removed") == ["weitreichende"]
        and not any(x["w"] == "weitreichende" for v in ww.get("more", {}).values() for x in v) and report(r).get("sentences") == 0,
        "the reader's order and removal: %r" % ww)
+    # entries moved between Words and Off-list words (count): exactly the first "count" of the edited order are marked, also beyond
+    # the range, the others stay candidates
+    json.dump({"edits": [], "words": {"removed": [], "count": {"word": 4}, "order": {"word": [
+        "a0-0:0|Steuerzahler", "a0-0:0|Bundesregierung", "a0-0:0|deutlich", "a0-0:0|Energieverschwendung", "a0-0:0|weitreichende"]}}}, open(wf, "w"))
+    r = run(p1, "--hedef", os.path.join(T, "rc"), "--edits", wf, "--events", *MOCK, env=cbase)
+    wc = words(html_in(os.path.join(T, "rc"))) or {}
+    ok(sorted(x["w"] for x in flat(wc)) == ["Bundesregierung", "Energieverschwendung", "Steuerzahler", "deutlich"]
+       and any(x["w"] == "weitreichende" for v in wc.get("more", {}).values() for x in v) and report(r).get("sentences") == 0,
+       "moves between a list and its off-list (count 4): those four marked: %r" % [x["w"] for x in flat(wc)])
     # a larger range on a rebuild takes the next ranked candidates, without asking the engine
     r = run(p1, "--hedef", os.path.join(T, "r2"), "--word-meanings", "--word-range", "200-250", "--events", *MOCK, env=cbase)
     p2 = html_in(os.path.join(T, "r2"))
@@ -104,6 +113,22 @@ try:
     qh = open(html_in(os.path.join(T, "q")), encoding="utf-8").read()
     ok(qh.index('id="toc-wl-term"') < qh.index('id="toc-wl-word"') and qh.count('id="wm-lists"') == 1,
        "the lists Terms and Words at the end, Terms first in the contents")
+    # a term's explanation in the explanation language too (ÖNERİ-482; here tr, the first translation language): "d"; the page records it
+    wq = words(html_in(os.path.join(T, "q"))) or {}
+    ok(wq.get("term_expl_langs") == ["tr"] and all(x.get("d") for x in terms), "technical: each term explained in Turkish too: %r" % terms[:1])
+    # a page made before (terms without "d"): made again with word meanings, its terms' paragraphs are asked again
+    qp = html_in(os.path.join(T, "q")); qs = open(qp, encoding="utf-8").read()
+    bi = json.loads(re.search(r'id="buildinfo">(.*?)</script>', qs, re.S).group(1))
+    bi["words"].pop("term_expl_langs", None)
+    for v in list(bi["words"]["items"].values()) + list((bi["words"].get("more") or {}).values()):
+        for e in v:
+            e.pop("d", None)
+    old_p = os.path.join(T, "qold.html")
+    open(old_p, "w", encoding="utf-8").write(qs.replace(re.search(r'id="buildinfo">(.*?)</script>', qs, re.S).group(1), json.dumps(bi, ensure_ascii=False)))
+    r = run(old_p, "--hedef", os.path.join(T, "qre"), "--word-meanings", "--word-range", "0-1000", "--term-range", "0-1000", "--events", *MOCK)
+    tre = [x for x in flat(words(html_in(os.path.join(T, "qre")))) if x.get("k") == "term"]
+    ok(report(r).get("sentences", 0) > 0 and tre and all(x.get("d") for x in tre),
+       "a page made before: its terms asked again and explained in Turkish: %r %r" % (report(r), tre[:1]))
     # terms without the equivalent: the answer does not follow the instructions, the next engine is asked (here none: a warning)
     r = run(tsrc, "--hedef", os.path.join(T, "qn"), "--word-meanings", "--events", *MOCK, env=dict(base, OKUMA_MOCK_WORDS="noterm"))
     ok(report(r).get("engines", {}).get("mock", {}).get("rejected", 0) >= 1 and "words_failed" in r.stdout, "terms without an equivalent: rejected: %r" % report(r))
@@ -134,6 +159,17 @@ try:
         wl = words(html_in(os.path.join(T, lv))) or {}
         got[lv] = (wl.get("level"), [x["w"] for x in flat(wl)])
     ok(got["A2"] == ("A2", ["Bundesregierung", "beschloss", "gestern"]) and got["C2"] == ("C2", ["Bundesregierung", "weitreichende", "Energieverschwendung"]), "word level A2 and C2: %r" % got)
+    # the level lists (the module's filter, after the engine): a word a list puts below the word level is dropped, the next candidate
+    # takes its place; a term stays even when a list has it
+    lvd = os.path.join(T, "levels")
+    os.makedirs(os.path.join(lvd, "de"))
+    open(os.path.join(lvd, "de", "test.tsv"), "w").write("gestern\tA1\t\nbeschließen\tB2\t\n")
+    r = run(hsrc, "--hedef", os.path.join(T, "lvA2"), "--word-meanings", "--word-level", "A2", "--word-range", "0-1000", "--events", *MOCK,
+            env=dict(base, WORD_LEVELS_DIR=lvd, OKUMA_CANDIDATES="1000"))
+    wf = words(html_in(os.path.join(T, "lvA2"))) or {}
+    fev = next((json.loads(l) for l in r.stdout.splitlines() if l.startswith("{") and '"words_filter"' in l), {})
+    ok([x["w"] for x in flat(wf)] == ["Bundesregierung", "beschloss"] and [d["w"] for d in fev.get("langs", {}).get("de", {}).get("dropped", [])] == ["gestern"],
+       "the level filter: gestern (A1) dropped at A2, beschloss (B2) stays; the event names it: %r %r" % (flat(wf), fev))
     # Text type: the user's choice overrides the engine (a technical text read as general, a general one as technical)
     run(tsrc, "--hedef", os.path.join(T, "qg"), "--word-meanings", "--text-type", "general", "--word-range", "0-1000", *MOCK)
     wg = words(html_in(os.path.join(T, "qg"))) or {}

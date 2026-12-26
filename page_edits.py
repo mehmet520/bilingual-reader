@@ -12,8 +12,9 @@ import retranslate as R
 
 
 def word_changes(s):
-    """The page's All Words / All Terms changes in the same JSON ({"edits": [...], "words": {"order": {"word": [ids], "term":
-    [ids]}, "removed": [ids]}}, an id "<paragraph key>|<word>"): the dict, or None"""
+    """The page's word list changes in the same JSON ({"edits": [...], "words": {"order": {"word": [ids], "term": [ids]}, "removed":
+    [ids], "count": {"word": n, "term": n}}}, an id "<paragraph key>|<word>"; count: how many of the ordered ones the lists show after
+    moves between a list and its off-list): the dict, or None"""
     t = open(s, encoding="utf-8").read() if os.path.isfile(s) else s
     d = json.loads(t)
     w = d.get("words") if isinstance(d, dict) else None
@@ -21,7 +22,8 @@ def word_changes(s):
         return None
     order = {k: [str(i) for i in v] for k, v in (w.get("order") or {}).items() if k in ("word", "term") and isinstance(v, list)}
     removed = [str(i) for i in (w.get("removed") or []) if isinstance(i, str)]
-    return {"order": order, "removed": removed} if order or removed else None
+    count = {k: v for k, v in (w.get("count") or {}).items() if k in ("word", "term") and isinstance(v, int) and not isinstance(v, bool) and v >= 0}
+    return {"order": order, "removed": removed, "count": count} if order or removed or count else None
 
 
 def load(s):

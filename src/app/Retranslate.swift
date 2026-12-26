@@ -4,7 +4,7 @@ import SwiftUI
 /// - retranslate?file=…&paras=…  flagged paragraphs translated again (retranslate.py)
 /// - check?file=…&keys=…         a second engine checks the flagged paragraphs, or the whole file without keys (translation_check.py)
 /// - edit?file=…&edits=<JSON>    the page's Edit Text changes applied; only changed sentences are translated (page_edits.py); the JSON is
-///                                the list, or {"edits": list, "words": …} with the All Words / All Terms changes (removed, order)
+///                                the list, or {"edits": list, "words": …} with the word lists' changes (removed, order, count)
 /// The rest of the file and its recorded audio stay; a new reading file is saved next to the page.
 struct RetranslateRequest: Identifiable, Equatable {
   enum Mode: String { case retranslate, check, edit }
@@ -40,10 +40,10 @@ struct PageEdit: Decodable, Identifiable {
     let d = Data(s.utf8)
     return (try? JSONDecoder().decode([PageEdit].self, from: d)) ?? (try? JSONDecoder().decode(Wrap.self, from: d))?.edits ?? []
   }
-  /// The page's All Words / All Terms changes in the same JSON: removed entries plus lists whose order changed (0: none)
+  /// The page's word list changes in the same JSON: removed entries, lists whose order changed, lists with moved entries (0: none)
   static func wordChanges(_ s: String) -> Int {
     guard let o = try? JSONSerialization.jsonObject(with: Data(s.utf8)) as? [String: Any], let w = o["words"] as? [String: Any] else { return 0 }
-    return (w["removed"] as? [Any] ?? []).count + (w["order"] as? [String: Any] ?? [:]).count
+    return (w["removed"] as? [Any] ?? []).count + (w["order"] as? [String: Any] ?? [:]).count + (w["count"] as? [String: Any] ?? [:]).count
   }
 }
 
@@ -214,7 +214,7 @@ struct RetranslateSheet: View {
   var changes: some View {
     let list = VStack(alignment: .leading, spacing: 8) {
       if PageEdit.wordChanges(request.edits) > 0 {
-        Text(L("Word lists changed: All Words / All Terms with entries removed or moved. The file marks the first ones within the range from that order.")).font(.callout)
+        Text(L("Word lists changed: entries removed, moved between a list and its off-list, or reordered. The file marks exactly the entries the lists show.")).font(.callout)
           .fixedSize(horizontal: false, vertical: true)
       }
       ForEach(PageEdit.parse(request.edits)) { e in

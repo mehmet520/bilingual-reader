@@ -10,6 +10,11 @@
   components.py add-font FILE [--confirm]   -> copies a font into the app's fonts folder ({"event": "confirm"} asks first)
   components.py install NAME      -> NDJSON lines: {"event": "progress", "detail": ...}, then {"event": "done", "path": ...}
                                      or {"event": "opened", "url": ...} (Homebrew's installer) or {"event": "error", ...}
+  components.py levels download | add FILE ... | remove
+                                  -> the level lists of the word meanings module (Level Lists): fetched from their publishers
+                                     (Oxford, Goethe-Institut) and converted with Poppler, or converted from files the user
+                                     downloaded, or moved to the Trash; NDJSON lines as with install, "error" with the
+                                     publisher's "page". status has them under "levels" (the module's levels.status())
 
 pandoc and Node.js go into the app's tools folder (no admin password), checked against the checksum their release gives
 (GitHub's asset digest for pandoc, SHASUMS256.txt for Node.js). yt-dlp and edge-tts: pip --target into tools/python.
@@ -303,7 +308,36 @@ def add_font(path, confirmed):
     return 0
 
 
+def levels():
+    """The word meanings module's level lists (reader_words finds the module beside the bilingual-reader skill)"""
+    import reader_words
+    return reader_words.levels
+
+
+def poppler_tools():
+    return {"pdftotext": P.program("pdftotext"), "pdftohtml": P.program("pdftohtml")}
+
+
+def levels_cmd(args):
+    """download / add FILE ... / remove: the lists are converted with Poppler's pdftotext and pdftohtml (Components installs it)"""
+    L, emit = levels(), lambda e: say(e.pop("event"), **e)
+    if args[:1] == ["remove"]:
+        say("removed", paths=L.remove())
+        return 0
+    if not (P.path_of("poppler") and P.program("pdftohtml")):
+        say("error", detail="Poppler is missing: install it above, then try again", missing="poppler")
+        return 1
+    if args[:1] == ["download"]:
+        return 1 if L.download(None, emit, poppler_tools()) else 0
+    if args[:1] == ["add"] and args[1:]:
+        return 1 if L.add_files(args[1:], emit, poppler_tools()) else 0
+    print(__doc__)
+    return 2
+
+
 def main(argv):
+    if argv[:1] == ["levels"]:
+        return levels_cmd(argv[1:])
     if argv[:1] == ["fetch-font"]:
         return fetch_font()
     if len(argv) >= 2 and argv[0] == "add-font":
@@ -314,6 +348,10 @@ def main(argv):
         out["homebrew"] = P.program("brew")
         out["versions"] = {c: v for c, v in versions.items() if v}
         out["app_copies"] = [c for c in P.COMPONENTS if P.is_app_copy(out[c])]
+        try:
+            out["levels"] = levels().status(poppler_tools())
+        except Exception as e:                      # the module missing (a broken copy): the row says so
+            out["levels"] = {"error": str(e)[:200]}
         print(json.dumps(out))
         return 0
     if argv[:1] == ["check-updates"]:

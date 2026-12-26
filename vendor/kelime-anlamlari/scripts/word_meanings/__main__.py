@@ -10,12 +10,21 @@
       test engine). --level: one word level, or one per text language (each segment judged by its language's level).
       Segments whose text did not change keep their entries from --have, unless the explanation languages, the level of their
       language, the text type, the kinds or the candidates changed (rebuild_plan); the result is checked like an agent's
+  python3 -m word_meanings filter DATA.json [--level de=C1,en=C2] [--segments SEGMENTS.json] [--out OUT.json] [--json]
+      after the producer: drops the words (never terms or abbreviations) that a level list puts below the word level of their
+      text language (--level, else the data's "level") and puts the next candidates in their place; rewrites DATA.json (or
+      writes --out) and prints what it dropped and added. --segments gives each segment's language (needed for a page with
+      several text languages). Exit 0, 2 when the input is unreadable or no word level is known
+  python3 -m word_meanings levels status | download [ID ...] | add FILE ... | remove [ID ...]
+      the level lists: status (JSON), fetching from the publishers and converting (one JSON event per line), converting
+      files downloaded by hand (recognized by their content), removing the fetched lists (README.md "Level lists")
 
 SEGMENTS.json: [{"key": "s1-p2", "text": "…", "lang": "de"}] in document order (the page's text segments).
 Run with the scripts folder on the path: cd ~/.agent-skills/kelime-anlamlari/scripts && python3 -m word_meanings …
 """
 import argparse, json, re, sys
 
+from . import levels as L
 from . import (KINDS, POSITIONS, TEXT_TYPES, TRIGGERS, WORD_LEVELS, cands_of, command_engine, drop_invalid, format_problems, hashes,
                level_ok, norm_ranges, rebuild_plan, renews,
                meanings, normalize, split_sentences, still_valid, validate)
@@ -108,8 +117,38 @@ def fill(a):
     return 0
 
 
+def filter_cmd(a):
+    data = load(a.data)
+    segs = load(a.segments) if a.segments else None
+    level = a.level or data.get("level")
+    if not level:
+        print("word_meanings: no word level: give --level (B2, or de=C1,en=C2) or write \"level\" into the data", file=sys.stderr)
+        return 2
+    if segs is None and len(data.get("text_langs") or []) > 1:
+        print("word_meanings: the page has several text languages (%s): give --segments" % ", ".join(data["text_langs"]), file=sys.stderr)
+        return 2
+    data, rep = L.filter_levels(data, level, segs)
+    with open(a.out or a.data, "w", encoding="utf-8") as f:
+        f.write(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
+    print(json.dumps(rep, ensure_ascii=False) if a.json else (L.format_report(rep) or "no words to filter"))
+    return 0
+
+
+def levels_cmd(a):
+    emit = lambda e: print(json.dumps(e, ensure_ascii=False), flush=True)
+    if a.action == "status":
+        print(json.dumps(L.status(), ensure_ascii=False))
+        return 0
+    if a.action == "download":
+        return 1 if L.download(a.args or None, emit) else 0
+    if a.action == "add":
+        return 1 if L.add_files(a.args, emit) else 0
+    emit({"event": "removed", "paths": L.remove(a.args or None)})
+    return 0
+
+
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="word_meanings", description="Word meanings, terms and abbreviations: check or fill a page's data.")
+    ap = argparse.ArgumentParser(prog="word_meanings", description="Word meanings, terms and abbreviations: check, fill or filter a page's data.")
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("check", help="check the data against every rule")
     c.add_argument("data"); c.add_argument("--segments", required=True)
@@ -126,8 +165,18 @@ def main(argv=None):
     f.add_argument("--term-candidates", type=int, default=0)
     f.add_argument("--term-expl", action="store_true", help="a term's explanation also in every explanation language (\"d\"; written as term_expl_langs)")
     f.add_argument("--show", default="hover", choices=TRIGGERS); f.add_argument("--pos", default="auto", choices=POSITIONS)
+    r = sub.add_parser("filter", help="drop the words a level list puts below the word level; the next candidates take their place")
+    r.add_argument("data"); r.add_argument("--level", type=lvl, help="B2, or one per text language: de=C1,en=C2 (default: the data's)")
+    r.add_argument("--segments", help="the page's segments (their languages)"); r.add_argument("--out", help="write here instead of DATA")
+    r.add_argument("--json", action="store_true", help="print the report as JSON")
+    v = sub.add_parser("levels", help="the level lists: status, download, add, remove")
+    v.add_argument("action", choices=("status", "download", "add", "remove")); v.add_argument("args", nargs="*")
     a = ap.parse_args(argv)
     try:
+        if a.cmd == "filter":
+            return filter_cmd(a)
+        if a.cmd == "levels":
+            return levels_cmd(a)
         if a.cmd == "check":
             d = load(a.data)
             probs = validate(d.get("words", d) if isinstance(d, dict) and "items" not in d else d, load(a.segments), split_sentences)

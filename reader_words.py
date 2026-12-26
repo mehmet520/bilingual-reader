@@ -12,8 +12,8 @@ import app_paths
 sys.path.insert(0, os.path.normpath(os.path.join(app_paths.READER, "..", "..", "kelime-anlamlari", "scripts")))
 import word_meanings as W                                          # noqa: E402
 from word_meanings import (KINDS, WORD_LEVELS, abbr_ok, cands_of, check_abbr, check_terms, drop_invalid,  # noqa: E402,F401
-                           format_problems, kind_of, kinds_on, langs_of, mock, norm_ranges, normalize, parse, rebuild_plan, stands_in,
-                           validate)
+                           filter_levels, format_problems, kind_of, kinds_on, langs_of, levels, mock, norm_ranges, normalize, parse,
+                           rebuild_plan, stands_in, validate)
 
 import translate_engines as E                                      # noqa: E402
 from translation_check import _ask, _blocks, _sentences            # noqa: E402
@@ -60,11 +60,12 @@ def is_technical(names, src, text, claude_host=None):
 
 
 def meanings(folder, text_lang, langs, engines, keys=None, emit=lambda e: None, claude_host=None, level=None, text_type="auto",
-             ranges=None, have=None, technical=None, exclude=(), candidates=None, kinds=("term", "word"), src=None):
-    """The word meanings of <folder>/<text_lang>.md, explained in langs (a list or one code)"""
+             ranges=None, have=None, technical=None, exclude=(), candidates=None, kinds=("term", "word"), src=None, term_expl=False):
+    """The word meanings of <folder>/<text_lang>.md, explained in langs (a list or one code); term_expl: a term's explanation in
+    every explanation language too ("d", not in the text's own language)"""
     with open(os.path.join(folder, text_lang + ".md"), encoding="utf-8") as f:
         bl = blocks(f.read(), text_lang, src or text_lang)
     return W.meanings(bl, text_lang, langs, lambda name, p: _ask(name, p, claude_host), [e for e in engines if e != "apple"],
                       sentences=_sentences, emit=emit, keys=keys, level=level, text_type=text_type, ranges=ranges, have=have,
                       technical=technical, exclude=exclude, candidates=candidates, kinds=kinds, structure=E.structure(),
-                      prune=E.prune_twins, lang_name=E.LANG_NAME, errors=(E.EngineError,))
+                      prune=E.prune_twins, lang_name=E.LANG_NAME, errors=(E.EngineError,), term_expl=term_expl)

@@ -1068,6 +1068,9 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
                                    WM.cands_of(WM.norm_ranges(ranges), tl_.get("word_cands"))) if tl_.get("word_meanings") else {}
             renew, full = plan.get("renew", False), plan.get("full", False)
             technical = WM.rebuild_plan(wprev, None, None, ttype)["technical"]   # None: the engine decides again
+            # a term's explanation in every explanation language too ("d"; ÖNERI-482) when the engine is asked; a rebuild with only
+            # the reader's list edits keeps the page's own choice (its terms are not asked again)
+            texpl = list(wls) if tl_.get("word_meanings") else list(wprev.get("term_expl_langs") or [])
             keep_all, more_all, segs, report_w = {}, {}, [], {}
             for tlang in text_langs:
                 with open(os.path.join(tmp, tlang + ".md"), encoding="utf-8") as f:
@@ -1097,12 +1100,14 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
                                         e["r"] = 100 + len(ids) - ix[f"{k}|{e['w']}"]
                     have = {k: [e for e in v if (e.get("l") or e["w"]).lower() not in removed] for k, v in have.items()}
                     invalid = set()                           # paragraphs whose kept entries a rule now rejects (an older rule)
-                    have, dropped = WM.drop_invalid(have, [s_ for s_ in segs if s_["lang"] == tlang], wls, tlang, WM.sentences, gone=invalid)
+                    # a term without "d" in a page made before is a rule failure now: its paragraph is asked again
+                    have, dropped = WM.drop_invalid(have, [s_ for s_ in segs if s_["lang"] == tlang], wls, tlang, WM.sentences, gone=invalid,
+                                                    expl_langs=texpl)
                     if isinstance(keys, set) and tl_.get("word_meanings"):
                         keys |= invalid                       # asked again, so that they get complete entries
                     keep, more, wrep = WM.meanings(tmp, tlang, wls, tl_.get("engines") or ENGINES or [], keys, emit, tl_.get("claude_host"),
                                                    tl_.get("word_level") or wprev.get("level"), ttype, ranges, have, technical, removed,
-                                                   tl_.get("word_cands"), kinds, src=lang)
+                                                   tl_.get("word_cands"), kinds, src=lang, term_expl=bool(texpl))
                     wrep["text_lang"], wrep["dropped_kept"] = tlang, dropped
                     log("words", json.dumps(wrep))
                     emit({"event": "words_report"} | wrep)      # for a measurement (the window ignores it)
@@ -1116,9 +1121,23 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
                 translation["words_level"] = report_w.get("level")
                 translation["words_range"] = report_w.get("ranges")
                 translation["words_cands"] = report_w.get("asked_candidates")
+            # the reader moved entries between a list and its off-list: exactly the first "count" of the edited order are marked
+            for kind, n in ((wed or {}).get("count") or {}).items():
+                ix = {i: p for p, i in enumerate(((wed or {}).get("order") or {}).get(kind) or [])}
+                rows = sorted(((k, e) for g in (keep_all, more_all) for k, v in g.items() for e in v if WM.kind_of(e) == kind),
+                              key=lambda x: (ix.get(f"{x[0]}|{x[1]['w']}", 1e9), -(x[1].get("r") or 0)))
+                on = {id(e) for _, e in rows[:max(0, n)]}
+                nk, nm = {}, {}
+                for g in (keep_all, more_all):
+                    for k, v in g.items():
+                        for e in v:
+                            dst = (keep_all is g) if WM.kind_of(e) != kind else id(e) in on
+                            (nk if dst else nm).setdefault(k, []).append(e)
+                keep_all, more_all = nk, nm
             if keep_all or more_all:                           # a page whose ranges are 0–0 still keeps its candidates
                 info = {"v": 2, "src": lang, "langs": wls, "lang": wls[0], "kinds": kinds, "text_langs": text_langs,
-                        "items": keep_all, "more": more_all, "h": {}} | ({"removed": sorted(removed)} if removed else {}) | {
+                        "items": keep_all, "more": more_all, "h": {}} | ({"removed": sorted(removed)} if removed else {}) | (
+                        {"term_expl_langs": texpl} if texpl else {}) | {
                         "technical": translation.get("words_technical", wprev.get("technical", False))}
                 for tlang in text_langs:
                     with open(os.path.join(tmp, tlang + ".md"), encoding="utf-8") as f:
@@ -1131,6 +1150,14 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
                              ("cands", translation.get("words_cands") or wprev.get("cands"))):     # the candidates asked for
                     if v:
                         info[k] = v
+                # the level lists (the module's filter, after the engine): a word that a list puts below the word level of its
+                # text language is dropped and the next candidate takes its place; terms and abbreviations stay. The lists: the
+                # module's own (CEFR-J) and the ones fetched in Settings > Components > Level Lists
+                if info.get("level"):
+                    info, frep = WM.filter_levels(info, info["level"], segs)
+                    if frep["langs"] or frep["no_list"]:
+                        log("words_filter", json.dumps(frep, ensure_ascii=False))
+                        emit({"event": "words_filter"} | frep)      # for a measurement (the window ignores it)
                 # the same checks as a page written by hand (the module's validate): a violation here is a fault of this build
                 probs = WM.validate(info, segs, WM.sentences)
                 if probs:
@@ -1322,7 +1349,7 @@ def rebuild(page, target, translation, emit):
             # the page's Edit mode: changed sentences into the Markdown; only they are translated (page_edits.py)
             import page_edits
             edits = page_edits.load(tr["edits"])
-            tr["word_edits"] = page_edits.word_changes(tr["edits"])   # All Words / All Terms: removed entries and the order
+            tr["word_edits"] = page_edits.word_changes(tr["edits"])   # the word lists: removed entries and the order
             rep = None if not edits else page_edits.apply(d, edits, meta["source_lang"], tr.get("langs", []),
                                    tr.get("engines") or ENGINES or [], emit, tr.get("claude_host"))
             log("edits", json.dumps(rep))

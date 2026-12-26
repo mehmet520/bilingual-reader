@@ -134,32 +134,37 @@ out.pos = await js(`(()=>{closeWord();const w=document.querySelector('main .v[da
 // Show meaning in ⚙ Settings > General: the reader's choice, kept in this browser, before the file's
 out.wshow = await js(`(()=>{const r=[!byId('wshowrow').hidden,byId('wshow').value];const s=byId('wshow');s.value='alt';s.dispatchEvent(new Event('change'));r.push(store.get('wordShow'),wShow());store.set('wordShow','');r.push(wShow());return r})()`)
 await js(`closeWord();WORDS.show='dblclick';1`); await move(5, 700)
-// All Words: the button opens the ranked list (marked first); ⌥↓ moves a row, × removes (a real click), Undo puts it back,
-// dragging by ≡ changes the order; the changes are part of what Apply in Bilingual Reader sends
-out.wall = await js(`(()=>{const b=document.querySelector('.wallbtn[data-kind="word"]');b.click();const l=[...byId('wall-word-l').children];
-  return [!byId('wall-word-p').hidden,b.getAttribute('aria-expanded'),l.map(x=>x.querySelector('.wck').textContent+'|'+x.querySelector('.whw').textContent+'|'+x.querySelector('.wmn').textContent),l.map(x=>x.className),!!document.querySelector('nav li.wl a[href="#wall-word"]'),byId('wall-word-n').textContent]})()`)
+// Words ↔ Off-list words (transfer lists): ↓ in Words takes an entry out at once (its mark goes) and the off-list appears with it;
+// in the off-list ⌥↓ and dragging ≡ reorder, × (a real click) removes, Undo and ⌘Z take each change back, ↑ puts an entry back into
+// Words; the edits (order, removed, count) are what the lists' one Apply in Bilingual Reader sends
+out.wall = await js(`(()=>{const c=document.querySelector('.wallbtn[data-list="word"]');if(c.getAttribute('aria-expanded')!=='true')c.click();
+  const mv=()=>document.querySelector('#wl-word-p .wmv');mv().click();mv().click();
+  const b=document.querySelector('.wallbtn[data-kind="word"]');if(b.getAttribute('aria-expanded')!=='true')b.click();
+  return [[...byId('wall-word-l').children].map(x=>x.dataset.id),document.querySelectorAll('main .wm[data-k="word"]').length,!!document.querySelector('.wallbtn[data-list="word"]'),
+    JSON.stringify(editPayload().words.count),document.querySelectorAll('.wall .wallapp').length]})()`)
 out.wallKey = await js(`(()=>{const li=byId('wall-word-l').children[0];li.focus();li.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',altKey:true,bubbles:true}));
-  return [[...byId('wall-word-l').children].map(x=>x.dataset.id),document.activeElement.dataset.id,JSON.stringify(editPayload().words)]})()`)
+  return [[...byId('wall-word-l').children].map(x=>x.dataset.id),document.activeElement.dataset.id]})()`)
 await js(`byId('wall-word-l').scrollIntoView({block:'center'});1`); await sleep(300)
 const xPos = await js(`(()=>{const b=byId('wall-word-l').children[0].querySelector('.wdel').getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]})()`)
 for (const t of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type: t, x: xPos[0], y: xPos[1], button: 'left', clickCount: 1 })
 await sleep(200)
 out.wallDel = await js(`[byId('wall-word-l').children.length,WM.ed.removed.slice(),!byId('wall-word-u').hidden]`)
-await shot('all-words-list')
+await shot('off-list-words')
 out.wallUndo = await js(`(()=>{byId('wall-word-u').click();return [[...byId('wall-word-l').children].map(x=>x.dataset.id),WM.ed.removed.length]})()`)
 out.wallDrag = await js(`(()=>{const l=byId('wall-word-l'),a=l.children[0],b=l.children[1],dt=new DataTransfer(),r=a.getBoundingClientRect();
   b.dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:dt}));a.dispatchEvent(new DragEvent('dragover',{bubbles:true,cancelable:true,dataTransfer:dt,clientX:r.left+5,clientY:r.top+2}));
   b.dispatchEvent(new DragEvent('dragend',{bubbles:true,dataTransfer:dt}));return [...l.children].map(x=>x.dataset.id)})()`)
-// Undo is a stack per list: its label names the change it undoes; ⌘Z / Ctrl+Z in the list undoes too; the colour follows the mark (x.on)
-out.undo = await js(`(()=>{const L=()=>byId('wall-word-l'),u=byId('wall-word-u'),ids=()=>[...L().children].map(x=>x.dataset.id).join(),start=ids(),r=[];const del=id=>L().querySelector('[data-id="'+id+'"] .wdel').click();
-  del('a0-0:0|schwierige');r.push(u.textContent);del('a0-0:1|gemeinsam');r.push(u.textContent,L().children.length);u.focus();
-  u.dispatchEvent(new KeyboardEvent('keydown',{key:'z',metaKey:true,ctrlKey:true,bubbles:true,cancelable:true}));r.push(u.textContent);u.click();r.push(ids()===start,L().querySelectorAll('.won').length);
-  const f=L().children[0];f.focus();f.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',altKey:true,bubbles:true}));r.push(u.textContent.startsWith('Undo Move of “'));u.click();r.push(ids()===start);return r})()`)
-// Clear This File's Browser Data… (the RESET list): the list, its count and Undo follow at once
-out.reset = await js(`(()=>{const L=byId('wall-word-l');L.querySelector('.wdel').click();const n=L.children.length;store.set(FK('wordEdits'),'');RESET.forEach(f=>{try{f()}catch(e){}});
-  return [n,byId('wall-word-n').textContent,L.children.length,byId('wall-word-u').hidden]})()`)
-// a new display language draws the open list again (the screen reader's "marked in the text")
-out.relang = await js(`(()=>{setUIL('de');const t=byId('wall-word-l').querySelector('.wck .sr')?.textContent;setUIL('en');return t})()`)
+// Undo is a stack per kind: its label names the change it undoes; ⌘Z / Ctrl+Z in the list undoes too; ↑ marks the word again
+out.undo = await js(`(()=>{const L=()=>byId('wall-word-l'),u=()=>byId('wall-word-u'),ids=()=>[...L().children].map(x=>x.dataset.id).join(),start=ids(),r=[];
+  L().querySelector('[data-id="a0-0:1|gemeinsam"] .wdel').click();r.push(u().textContent);
+  L().dispatchEvent(new KeyboardEvent('keydown',{key:'z',metaKey:true,ctrlKey:true,bubbles:true,cancelable:true}));r.push(ids()===start);
+  L().querySelector('[data-id="a0-0:0|schwierige"] .wmv').click();r.push(document.querySelectorAll('main .wm[data-k="word"]').length,u().textContent.startsWith('Undo Move of “'));
+  u().click();r.push(document.querySelectorAll('main .wm[data-k="word"]').length);return r})()`)
+// Clear This File's Browser Data… (the RESET list): the lists and the marks follow at once
+out.reset = await js(`(()=>{store.set(FK('wordEdits'),'');RESET.forEach(f=>{try{f()}catch(e){}});
+  return [!!document.querySelector('.wallbtn[data-list="word"]'),!document.querySelector('.wallbtn[data-kind="word"]'),document.querySelectorAll('main .wm[data-k="word"]').length]})()`)
+// a new display language draws the open lists again (the move button's name)
+out.relang = await js(`(()=>{const c=document.querySelector('.wallbtn[data-list="word"]');if(c.getAttribute('aria-expanded')!=='true')c.click();setUIL('de');const t=document.querySelector('#wl-word-p .wmv')?.getAttribute('aria-label');setUIL('en');return t})()`)
 // a closed notice is inert (not in the tab order)
 out.noteInert = await js(`(()=>{noteHide();return byId('note').inert===true})()`)
 await js(`store.set(FK('wordEdits'),'');WM.reloadEdits();1`)
@@ -169,11 +174,11 @@ await js(`openTools('gen');1`); await sleep(300); await shot('settings-general')
 // contents; ↩ marks the sentence, + adds the word to Word Cards with its meaning; the chip follows the display language; printing
 // takes the lists chosen in the PDF dialog's Include in print
 await js(`sideView('toc');1`); await sleep(200)
-// One list component: Words and All Words both one column at every width, with the same row parts (wl1, wex)
+// One list component: Words one column at every width, every row the same card parts (word, body)
 out.wcols = await js(`(()=>{const c=document.querySelector('.wallbtn[data-list="word"]');if(c.getAttribute('aria-expanded')!=='true')c.click();const d=byId('wl-word-p'),u=d.querySelector('ul'),n=()=>getComputedStyle(u).gridTemplateColumns.split(' ').length;
-  const wl=byId('wall-word-l'),one=wl.children.length>0&&new Set([...wl.children].map(li=>Math.round(li.getBoundingClientRect().left))).size===1&&getComputedStyle(wl).columnCount==='auto';
-  d.style.width='1000px';const wide=n();d.style.width='700px';const narrow=n();d.style.width='';const parts=l=>[...l.querySelector('.wlt').children].map(c=>c.className).join();
-  return [one,wide,narrow,parts(d.querySelector('li'))===parts(wl.children[0])]})()`)
+  const wl=u,one=wl.children.length>0&&new Set([...wl.children].map(li=>Math.round(li.getBoundingClientRect().left))).size===1&&getComputedStyle(wl).columnCount==='auto';
+  d.style.width='1000px';const wide=n();d.style.width='700px';const narrow=n();d.style.width='';const parts=l=>[...l.querySelector('.wlt').children].map(c=>c.classList[0]).join();
+  return [one,wide,narrow,parts(d.querySelector('li'))==='whw,wbd']})()`)
 // the word box: word — meaning, then the translation of the text's sentence, then the example and its translation in an inner box,
 // each line in its language's colour
 out.popOrder = await js(`[[byId('wpop').firstElementChild.id,...[...byId('wpop').querySelector('.wpin').children].map(c=>c.id||c.className)].join(),getComputedStyle(byId('wpopX')).borderTopStyle,getComputedStyle(byId('wpop')).overflow]`)
@@ -235,19 +240,19 @@ const checks = {
   sentOf: JSON.stringify(out.sentOf) === JSON.stringify(['Zweiter Satz mit schwierige Sache!', '', '']) && JSON.stringify(out.sentNone) === '["","",""]',
   pairVis: JSON.stringify(out.pairVis) === JSON.stringify([['tr', true], ['en', 'EN zwei.'], ['tr', true]]),
   wmMulti: JSON.stringify(out.wmMulti) === JSON.stringify(['Haus', 1, 'Haus']),
-  undo: JSON.stringify(out.undo) === JSON.stringify(['Undo Removal of “schwierige”', 'Undo Removal of “gemeinsam”', 0, 'Undo Removal of “schwierige”', true, 2, true, true]),
-  reset: JSON.stringify(out.reset) === JSON.stringify([1, '(2)', 2, true]),
-  relang: out.relang === 'im Text markiert', addedNote: out.addedNote === true, noteInert: out.noteInert === true,
+  undo: JSON.stringify(out.undo) === JSON.stringify(['Undo Removal of “gemeinsam”', true, 1, true, 0]),
+  reset: JSON.stringify(out.reset) === JSON.stringify([true, true, 2]),
+  relang: out.relang === '„schwierige“ aus der Liste nehmen', addedNote: out.addedNote === true, noteInert: out.noteInert === true,
   sheet: JSON.stringify(out.sheet) === JSON.stringify([true, 8, false]),
   keysBtn: JSON.stringify(out.keysBtn) === '["keys","toc"]',
   pos: Array.isArray(out.pos) && out.pos[0] >= 7 && out.pos[0] <= 9 && out.pos[1].startsWith('Beispiel mit schwierige hier.') && out.pos[2] >= 6 && out.pos[2] <= 10 && out.pos[3] === 'above' && out.pos[4] === true && out.pos[5] === 'above' && out.pos[6] === 'block',
   swap: JSON.stringify(out.swap) === JSON.stringify(['gemeinsam', [false, 'schwierige']]),
   wshow: JSON.stringify(out.wshow) === JSON.stringify([true, 'dblclick', 'alt', 'alt', 'hover']),
-  wall: JSON.stringify(out.wall) === JSON.stringify([true, 'true', ['✓marked in the text|schwierige|schwierige', '✓marked in the text|gemeinsam|gemeinsam'], ['won', 'won'], true, '(2)']),
-  wallKey: JSON.stringify(out.wallKey) === JSON.stringify([['a0-0:1|gemeinsam', 'a0-0:0|schwierige'], 'a0-0:0|schwierige', JSON.stringify({ order: { word: ['a0-0:1|gemeinsam', 'a0-0:0|schwierige'] }, removed: [] })]),
-  wallDel: JSON.stringify(out.wallDel) === JSON.stringify([1, ['a0-0:1|gemeinsam'], true]),
-  wallUndo: JSON.stringify(out.wallUndo) === JSON.stringify([['a0-0:1|gemeinsam', 'a0-0:0|schwierige'], 0]),
-  wallDrag: JSON.stringify(out.wallDrag) === JSON.stringify(['a0-0:0|schwierige', 'a0-0:1|gemeinsam']),
+  wall: JSON.stringify(out.wall) === JSON.stringify([['a0-0:1|gemeinsam', 'a0-0:0|schwierige'], 0, false, '{"word":0}', 1]),
+  wallKey: JSON.stringify(out.wallKey) === JSON.stringify([['a0-0:0|schwierige', 'a0-0:1|gemeinsam'], 'a0-0:1|gemeinsam']),
+  wallDel: JSON.stringify(out.wallDel) === JSON.stringify([1, ['a0-0:0|schwierige'], true]),
+  wallUndo: JSON.stringify(out.wallUndo) === JSON.stringify([['a0-0:0|schwierige', 'a0-0:1|gemeinsam'], 0]),
+  wallDrag: JSON.stringify(out.wallDrag) === JSON.stringify(['a0-0:1|gemeinsam', 'a0-0:0|schwierige']),
   hover: JSON.stringify(out.hover) === JSON.stringify([true, [false, 'schwierige', true], false, true, [false, true]]),
   alt: JSON.stringify(out.alt) === '[true,false]',
   wcols: JSON.stringify(out.wcols) === JSON.stringify([true, 1, 1, true]),

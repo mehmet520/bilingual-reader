@@ -26,6 +26,7 @@ pass() { PASSED=$((PASSED+1)); echo "  ✓ $1"; }; fail() { FAILED=$((FAILED+1))
 SKIPPED=0; skip() { SKIPPED=$((SKIPPED+1)); echo "  · skipped ($1): $2"; }
 export OKUMA_SESSIZ=1 OKUMA_HEDEF="$T/out" OKUMA_UI_LANG=en   # English messages, whatever the Mac or app language
 export OKUMA_LAYOUT=folder                             # most checks read the Markdown next to the page; "file" is tested on its own
+export WORD_LEVELS_DIR="$T/word-levels"                # the level lists: only the module's own (CEFR-J), never the ones fetched on this Mac
 B() { "$PY" "$K/make_reader.py" "$@"; }
 J() { "$PY" -c 'import json,sys; d=json.loads(sys.argv[1]); print(d.get(sys.argv[2], ""))' "$1" "$2"; }
 
@@ -218,6 +219,18 @@ r=$(OKUMA_HIDE_TOOLS=yt-dlp "$PY" "$K/youtube_source.py" info "https://youtu.be/
 r=$(OKUMA_HIDE_TOOLS=pandoc,poppler,node,yt-dlp,edge-tts,browser "$PY" "$K/components.py" status); r_all=$("$PY" "$K/components.py" status)
 "$PY" -c 'import json,sys; a=json.loads(sys.argv[1]); b=json.loads(sys.argv[2]); c=("pandoc","poppler","yt-dlp","edge-tts","node","browser"); sys.exit(0 if all(a[x] is None for x in c) and all(b[x] for x in c) else 1)' "$r" "$r_all" \
   && pass "components.py status: all six found on this Mac, all null when hidden" || fail "status: $r | $r_all"
+# Level Lists (Components): the word meanings module's level lists; CEFR-J comes with the module, Oxford and Goethe are fetched
+"$PY" -c 'import json,sys; d=json.loads(sys.argv[1])["levels"]; s={x["id"]: x for x in d["sources"]}; sys.exit(0 if d["dir"] == sys.argv[2] and d["poppler"] and s["cefrj"]["installed"] and s["cefrj"]["ships"] and not s["oxford"]["installed"] and not s["goethe"]["installed"] and s["goethe"]["page"].startswith("https://") else 1)' "$r_all" "$WORD_LEVELS_DIR" \
+  && pass "components.py status: the level lists (CEFR-J built in, Oxford and Goethe not fetched, the folder, Poppler)" || fail "level lists status: $r_all"
+r=$(OKUMA_HIDE_TOOLS=poppler "$PY" "$K/components.py" levels download | tail -1)
+grep -q '"missing": "poppler"' <<<"$r" && pass "Level Lists without Poppler: an error that names it, nothing fetched" || fail "levels without Poppler: $r"
+if online "Level Lists: fetched from the publishers"; then
+  r=$("$PY" "$K/components.py" levels download); st=$("$PY" "$K/components.py" status)
+  "$PY" -c 'import json,sys; e=[json.loads(l) for l in sys.argv[1].splitlines()]; s={x["id"]: x for x in json.loads(sys.argv[2])["levels"]["sources"]}; sys.exit(0 if sorted(x["id"] for x in e if x["event"] == "done") == ["goethe", "oxford"] and s["oxford"]["installed"] and s["goethe"]["forms"] > 3000 and s["oxford"]["size"] > 0 else 1)' "$r" "$st" \
+    && pass "Level Lists > Download: Oxford 3000/5000 and Goethe A1–B1 fetched, converted and checked into the Mac's folder" || fail "levels download: $r"
+  r=$("$PY" "$K/components.py" levels remove); [ ! -e "$WORD_LEVELS_DIR/en/oxford.tsv" ] && grep -q '"removed"' <<<"$r" \
+    && pass "Level Lists > Remove: the fetched lists go to the Trash" || fail "levels remove: $r"
+fi
 r=$(OKUMA_COMPONENTS_DRY=1 "$PY" "$K/components.py" install poppler); r2=$(OKUMA_HIDE_TOOLS=homebrew OKUMA_COMPONENTS_DRY=1 "$PY" "$K/components.py" install poppler)
 [[ "$r" == '{"event": "dry", "command": ["/opt/homebrew/bin/brew", "install", "poppler"]}' && "$r2" =~ \"/usr/bin/open\",\ \"https://github.com/Homebrew/brew/releases/download/[^\"]+\.pkg\" ]] \
   && pass "Poppler: brew install poppler; without Homebrew its .pkg from GitHub is opened (both only built, not run)" \
@@ -582,6 +595,10 @@ A11="$T11/Bilingual-Reader.app"; R11="$A11/Contents/Resources"; E11="$(mktemp -d
 [ -s "$R11/THIRD_PARTY_LICENSES" ] && ! ls "$R11/scripts/bilingual-reader/scripts/fonts" | grep -qi hamdullah && [ -e "$R11/scripts/bilingual-reader/scripts/from_html.py" ] \
   && [ -s "$R11/scripts/arayuz-tasarimi/assets/theme-editor/themes.css" ] && [ -s "$R11/scripts/arayuz-tasarimi/assets/theme-editor/theme-editor.js" ] \
   && pass "the app carries THIRD_PARTY_LICENSES, from_html.py (rebuilding a reading file) and the theme module, not the Shaikh Hamdullah Mushaf font" || fail "bundle contents"
+WM11="$R11/scripts/kelime-anlamlari"
+[ -s "$WM11/scripts/word_meanings/_vendor/simplemma/strategies/dictionaries/data/de.plzma" ] && [ -s "$WM11/assets/levels/en/cefrj.tsv" ] \
+  && [ "$(find "$WM11/assets/levels" -name '*.tsv' | wc -l | tr -d ' ')" = 1 ] && grep -q "simplemma" "$R11/THIRD_PARTY_LICENSES" && grep -q "CEFR-J" "$R11/THIRD_PARTY_LICENSES" \
+  && pass "the app carries simplemma and the CEFR-J list with their licences, no Oxford or Goethe list" || fail "level lists in the bundle"
 /usr/bin/codesign --verify --deep --strict "$A11" 2>/dev/null && [ -x "$R11/python/bin/python3" ] && [ -x "$R11/scripts/bin/ocr" ] && [ -x "$R11/scripts/bin/apple-text" ] \
   && [ -s "$R11/scripts/bilingual-reader/scripts/build_reader.py" ] && [ -s "$R11/scripts/components.py" ] && [ -s "$R11/AppIcon.icns" ] && [ "$(/usr/bin/plutil -extract CFBundleIconFile raw "$A11/Contents/Info.plist")" = AppIcon ] \
   && [ "$(/usr/bin/plutil -extract NSServices raw "$A11/Contents/Info.plist")" = 3 ] && [ -s "$R11/de.lproj/ServicesMenu.strings" ] && [ ! -e "$R11/scripts/bilingual-reader/scripts/terms" ] \

@@ -38,7 +38,7 @@ COMPONENTS = ("pandoc", "poppler", "yt-dlp", "edge-tts", "trafilatura", "node", 
 # The user's Arabic font (Shaikh Hamdullah Mushaf): downloaded or added in Components; the app carries only Amiri
 FONTS = os.environ.get("OKUMA_FONTS") or os.path.join(HOME, "Library", "Application Support", APP_ID, "fonts")
 FONT_EXTS = (".ttf", ".otf", ".woff2")
-PROGRAMS = {"pandoc": "pandoc", "pdftotext": "poppler", "pdfinfo": "poppler", "pdftoppm": "poppler", "pdfimages": "poppler",
+PROGRAMS = {"pandoc": "pandoc", "pdftotext": "poppler", "pdftohtml": "poppler", "pdfinfo": "poppler", "pdftoppm": "poppler", "pdfimages": "poppler",
             "node": "node", "brew": "homebrew"}
 SYSTEM_DIRS = ["/opt/homebrew/bin", "/usr/local/bin"]
 TOOL_DIRS = [os.path.join(TOOLS, "pandoc", "bin"), os.path.join(TOOLS, "node", "bin")]   # the app's own copies: last
