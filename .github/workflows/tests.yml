@@ -5,12 +5,19 @@ jobs:
     runs-on: xcode-27
     steps:
       - uses: actions/checkout@v5
+      # Only the downloads the build and the tests pin (Python from python-build-standalone, Sparkle, dmgbuild); never
+      # Homebrew's own cache: its saved formula data was older than the runner image, so brew put in a node bottle built
+      # for an older simdjson than the one installed and node could not start (dyld: libsimdjson.37.dylib)
       - uses: actions/cache@v5
         with:
-          path: ~/Library/Caches
-          key: caches-v1
+          path: |
+            ~/Library/Caches/io.github.mehmet520.bilingual-reader
+            ~/Library/Caches/make_dmg
+          key: downloads-v2-${{ hashFiles('build_app.sh', 'scripts/sparkle.sh', 'vendor/arac-gelistirme/make_dmg.sh') }}
       - name: Install tools
-        run: brew install pandoc poppler yt-dlp node python@3.14 typst ghostscript
+        run: |
+          brew install pandoc poppler yt-dlp node python@3.14 typst ghostscript
+          node --version && pdftotext -v && pandoc --version | head -1   # a tool that can't start stops the job here
       - name: Install edge-tts
         run: '"$(brew --prefix python@3.14)/bin/python3.14" -m pip install --break-system-packages edge-tts'
       - name: Run tests
