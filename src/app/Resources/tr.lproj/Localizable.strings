@@ -705,16 +705,10 @@
 "Language Level" = "Dil Seviyesi";
 "This is the language level the shortcuts use; in the main window, the Level row sets it for the next reading file." = "Kısayolların kullandığı dil seviyesi budur; ana pencerede Seviye satırı bunu sonraki okuma dosyası için belirler.";
 "Add to Word Cards" = "Kelime Kartlarına Ekle";
-"No word list chosen" = "Kelime listesi seçilmedi";
-"Choose List…" = "Liste Seç…";
-"New List…" = "Yeni Liste…";
 "Word cards need an AI engine (Claude, Codex or an API provider). Set one up in Settings > Translation." = "Kelime kartları için bir yapay zekâ motoru (Claude, Codex ya da bir API sağlayıcısı) gerekir. Ayarlar > Çeviri'de kurun.";
 "Written by" = "Yazacak motor";
-"For each word the engine writes its meaning, the sentence from the page with its translation, distractors and 2–5 tests, in the format Kelime Kartı reads. A word already in the list is skipped." = "Motor her kelime için anlamını, sayfadaki cümleyi çevirisiyle, çeldiricileri ve 2–5 testi Kelime Kartı'nın okuduğu biçimde yazar. Listede olan kelime atlanır.";
 "Add" = "Ekle";
 "Added: %@" = "Eklendi: %@";
-"Open List" = "Listeyi Aç";
-"Already in the list: %@" = "Listede zaten var: %@";
 "No cards written: %@" = "Kart yazılmadı: %@";
 "Word meanings (uses AI)" = "Kelime anlamları (yapay zekâ kullanır)";
 "Word level" = "Kelime seviyesi";
@@ -825,7 +819,6 @@
 "The language level needs an AI engine; the text was translated without the level." = "Dil seviyesi için yapay zekâ motoru gerekir; metin seviyesiz çevrildi.";
 "The paragraphs to check were not found in this file. Flag them again on the page (⋯ More > Translation Issues) or check the whole file." = "Denetlenecek paragraflar bu dosyada bulunamadı. Sayfada yeniden işaretleyin (⋯ Diğer > Çeviri Sorunları) ya da bütün dosyayı denetleyin.";
 "The second engine could not check the translation; the translation is kept as it is. Check the engine in Settings > Translation and check again from the reading page." = "İkinci motor çeviriyi denetleyemedi; çeviri olduğu gibi kaldı. Ayarlar > Çeviri'de motoru denetleyip okuma sayfasından yeniden denetletin.";
-"The word list could not be created there. Choose a folder you can write to." = "Kelime listesi orada oluşturulamadı. Yazabildiğiniz bir klasör seçin.";
 "Word meanings need a translation language: choose one under Translate into." = "Kelime anlamları için bir çeviri dili gerekir: Çevrilecek Diller'den birini seçin.";
 "Word meanings need an AI engine (Claude, Codex or an API provider): switch one on under Translation." = "Kelime anlamları için bir yapay zekâ motoru gerekir (Claude, Codex ya da bir API sağlayıcısı): Çeviri satırında birini açın.";
 "⚠ No base URL is set. Enter the provider's address under Server Address." = "⚠ Temel adres girilmemiş. Sağlayıcının adresini Sunucu Adresi'ne yazın.";
@@ -865,3 +858,10 @@
 "Uses the PDF files you downloaded from the publishers' pages; each file is recognized by its content" = "Yayıncıların sayfalarından indirdiğiniz PDF dosyalarını kullanır; her dosya içeriğinden tanınır";
 "Not saved: %@" = "Kaydedilmedi: %@";
 "Choose the word list PDF files you downloaded from the publishers' pages" = "Yayıncıların sayfalarından indirdiğiniz kelime listesi PDF dosyalarını seçin";
+
+/* Add to Word Cards: the page's card file (the word cards module) */
+"The cards go into the page's card file beside the reading file, in the folder %@." = "Kartlar okuma dosyasının yanındaki, sayfanın kart dosyasına yazılır (%@ klasörü).";
+"For each word or term the engine writes its meaning, the sentence from the page with its translation, distractors and 2–5 tests, in the format Kelime Kartı reads. A card already in the file is skipped." = "Motor her kelime ve terim için anlamını, sayfadaki cümleyi çevirisiyle, çeldiricileri ve 2–5 testi Kelime Kartı'nın okuduğu biçimde yazar. Dosyada zaten olan kart atlanır.";
+"Open Card File" = "Kart Dosyasını Aç";
+"Opens the page's card file in the app that opens Markdown files" = "Sayfanın kart dosyasını Markdown dosyalarını açan uygulamada açar";
+"Already in the card file: %@" = "Kart dosyasında zaten var: %@";

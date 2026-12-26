@@ -8,6 +8,8 @@
 # kept; a malformed answer leaves that part without meanings (a warning event).
 import json, math, os, re, subprocess
 
+from word_entry import LANG_NAME
+
 from .data import LANG_FIELDS, entry_problems
 from .rules import (EXAMPLE_WORDS, EXPLAIN_WORDS, KINDS, MARK, PER_SENTENCE, TEXT_TYPES, WORD_LEVELS, abbr_entry_ok, cands_of,
                     kind_of, level_of, limits, meaning_words, MEANING_WORDS, norm, norm_ranges, select, stands_in)
@@ -19,9 +21,6 @@ REFERENCE = {"de": "the Goethe-Institut word lists and Profile deutsch", "en": "
 NEVER = ("Never list: everyday words; words a learner below that level already knows; internationally known words that look "
          "almost the same in many languages (Internet, E-Mail, App, Smartphone, Computer, Passwort, Video, Hotel, Taxi …); names "
          "and numbers.")
-LANG_NAME = {"de": "German", "en": "English", "tr": "Turkish", "es": "Spanish", "nl": "Dutch", "ar": "Arabic", "fr": "French",
-             "it": "Italian", "pt": "Portuguese", "pl": "Polish", "ru": "Russian", "uk": "Ukrainian", "fa": "Persian", "ur": "Urdu",
-             "ps": "Pashto", "ja": "Japanese", "zh": "Chinese", "ko": "Korean", "el": "Greek", "sv": "Swedish"}
 ERRORS = (ValueError, OSError, KeyError, TypeError, AttributeError, subprocess.SubprocessError)
 
 

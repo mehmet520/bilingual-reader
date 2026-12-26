@@ -1,4 +1,4 @@
-// word-meanings.js - the page part of the word meanings module (kelime-anlamlari skill). It brings everything of its own: the
+// word-meanings.js - the page part of the word meanings module (kelime-anlamlari-modulu skill). It brings everything of its own: the
 // marks in the text (words, technical terms, abbreviations), the word box (popover) opened by hover, hover with ⌥, double-click,
 // double tap or Enter, the lists Abbreviations, Terms, Words (the marked entries: ↓ moves one to its off-list, × removes)
 // and Off-list words, Off-list terms (the candidates not shown: ↑ moves one into the list, ≡ or ⌥↑ ⌥↓ reorders, × removes; Undo), the Words settings tab with its ⓘ topics, and the
@@ -243,9 +243,28 @@ var WordMeanings = (function () {
       if (!b) {
         var d = document.createElement('div'); d.innerHTML = WordMeanings.boxHTML(cfg.actions || [], T); b = d.firstChild; document.body.appendChild(b);
         (cfg.actions || []).forEach(function (a) { if (a.onClick) byId(a.id).addEventListener('click', function () { a.onClick(wm.current); }); });
+        (cfg.actions || []).forEach(function (a) { if (a.title) byId(a.id).title = T(a.title); });
         byId('wclose').addEventListener('click', function () { wm.close(); });
       }
       return b;
+    };
+    // wm.addAction({id, label, title?, onClick(current)}): another module adds its button to the box (the actions hook; the word
+    // cards module adds Add to Word Cards this way, so the button is there only when that module is on the page). A box the host
+    // wrote at build time gets the button in its foot; a box made later gets it with the others
+    wm.addAction = function (a) {
+      if (!a || !a.id || (cfg.actions || []).some(function (x) { return x.id === a.id; })) return wm;
+      (cfg.actions = cfg.actions || []).push(a);
+      var b = byId('wpop');
+      if (!b) return wm;
+      if (!byId(a.id)) {
+        var lv = b.querySelector('.lv');
+        if (!lv) { lv = document.createElement('div'); lv.className = 'lv'; (b.querySelector('.wpin') || b).appendChild(lv); }
+        var bt = document.createElement('button'); bt.id = a.id; bt.type = 'button'; bt.textContent = T(a.label);
+        if (a.title) bt.title = T(a.title);
+        lv.appendChild(bt);
+      }
+      if (a.onClick) byId(a.id).addEventListener('click', function () { a.onClick(wm.current); });
+      return wm;
     };
     var sheet = function () { return COARSE || matchMedia('(max-width:600px)').matches; };   // a bottom sheet on a phone
     // ---- the card: one entry as the lists and the word box show it (ui-template.md 10.5, 10.8) ---------------------------------

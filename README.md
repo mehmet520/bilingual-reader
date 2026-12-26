@@ -54,10 +54,12 @@ A reading file with German on the left and the Turkish translation on the right:
   again. Words a reader at the chosen word level already knows are left out after the engine: those that a level list puts below
   that level (English: CEFR-J, built in, and the Oxford 3000/5000; German: the Goethe-Zertifikat lists A1–B1; the Oxford and Goethe
   lists are fetched in Settings > Components > Level Lists for your own use and never shipped). The feature is a shared module
-  (`vendor/kelime-anlamlari`).
+  (`vendor/kelime-anlamlari-modulu` with its core `vendor/kelime-verisi`); themes and language colours come from
+  `vendor/tema-modulu`.
 - **Word cards:** double-click or double-tap a word to see its meaning, its sentence and the translated
-  sentence (⋯ More > Word Cards > Look up words switches this off); **Add to Word Cards in Bilingual Reader** writes complete cards (meaning, example, distractors, tests) into your
-  Markdown word list, the format the Kelime Kartı tool reads; without the app, **Copy for an AI**.
+  sentence (⋯ More > Word Cards > Look up words switches this off); **Add to Word Cards in Bilingual Reader** writes complete cards (meaning, example, distractors, tests) into the page's
+  card file beside the reading file (`<title>_kelime-kartlari.md`, the format the Kelime Kartı tool reads; the shared module
+  `vendor/kelime-karti-modulu`); without the app, **Copy for an AI**.
 - **Interface** in English, German and Turkish.
 
 ## Install

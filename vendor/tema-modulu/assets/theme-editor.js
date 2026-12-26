@@ -1,4 +1,4 @@
-/* Theme editor module (arayuz-tasarimi skill, assets/theme-editor). Dependency-free, no network; inlined into single-file pages.
+/* Theme editor module (tema-modulu skill). Dependency-free, no network; inlined into single-file pages.
    Four layers - page, card, box, text - each with a colour and a lock. The colour the reader just changed and every locked colour stay
    fixed; the unlocked ones are derived so that the theme stays harmonious and every pair keeps its contrast target (WCAG 2): text 7.2:1,
    lines and borders 3:1, focus ring 4.5:1. Derivation: OKLCH, hue and chroma of each token kept, only its lightness searched for the
@@ -396,8 +396,8 @@
   // cfg: {el, preset, themeId, lang, storageKey, onChange(tokens|null), themesFile, script}
   function mount(cfg) {
     var el = cfg.el, L = TXT[cfg.lang] || TXT.en, key = cfg.storageKey || 'theme-editor.edits', id = cfg.themeId || DEFAULTS[cfg.dark ? 'dark' : 'light'];
-    var file = cfg.themesFile || '~/.agent-skills/arayuz-tasarimi/assets/theme-editor/themes.css';
-    var script = cfg.script || '~/.agent-skills/arayuz-tasarimi/scripts/apply_theme.py';
+    var file = cfg.themesFile || '~/.agent-skills/tema-modulu/assets/themes.css';
+    var script = cfg.script || '~/.agent-skills/tema-modulu/scripts/apply_theme.py';
     var E = create(cfg.preset, readStore(key)[id], { profile: cfg.profile, extra: cfg.extra }), uid = 'te' + Math.random().toString(36).slice(2, 7);
     var RD = E.profile === 'reader', LY = LAYERS.filter(function (k) { return k !== 'box' || E.spec.box.length; });
     var L0 = L; L = Object.assign({}, L0, { layers: Object.assign({}, L0.layers) });

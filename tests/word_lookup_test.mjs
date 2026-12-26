@@ -1,7 +1,7 @@
 // word_lookup_test.mjs - ⋯ More > Word Cards on the reading page and the level line (headless Edge with a throwaway profile,
 // mock engine): a page made with --level B1 names the level only in How This Page Works; with Look Up Words on a click on a
 // word opens the small window with the word, its sentence and the translated sentence, Add to Word Cards puts it in the list
-// (once), the app link carries the list, and the list goes to word_cards.py as the app would send it.
+// (once), the app link carries the list, and the list goes to reader_cards.py (the word cards module) as the app would send it.
 // Usage: node word_lookup_test.mjs <repo> [folder for screenshots]   -> last line JSON {"ok": bool, "failed": [...]}
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync, readdirSync, readFileSync } from 'node:fs'
@@ -81,11 +81,11 @@ out.addedNote = await js(`byId('notet').textContent.startsWith('Added to Word Ca
 await js(`toggleNav();sideView('cards');1`); await sleep(300); await shot('word-cards-list')
 out.link = await js(`(()=>{let u='';const d=Object.getOwnPropertyDescriptor(Location.prototype,'href');return CARDS.length})()`)
 out.copy = await js(`(()=>{let t='';navigator.clipboard.writeText=x=>{t=x;return Promise.resolve()};byId('cardcopy').click();return t})()`)
-// the app's side: word_cards.py with this list (mock engine) into a new list file
-const req = join(T, 'req.json'), list = join(T, 'Almanca kelime gecmisi.md')
-writeFileSync(req, JSON.stringify({ file: list, lang: 'de', native: 'tr', title: 'a', engines: ['mock'], words: JSON.parse(await js(`JSON.stringify(CARDS)`)) }))
-const r = spawnSync(PY, [join(K, 'word_cards.py'), req], { encoding: 'utf8', env })
-out.cards = JSON.parse(r.stdout || '{}').added
+// the app's side: reader_cards.py with this list (mock engine) into the page's card file beside the reading file
+const req = join(T, 'req.json')
+writeFileSync(req, JSON.stringify({ page: join(T, 'a.html'), title: 'a', native: 'tr', engines: ['mock'], items: JSON.parse(await js(`JSON.stringify(CARDS)`)) }))
+const r = spawnSync(PY, [join(K, 'reader_cards.py'), req], { encoding: 'utf8', env })
+out.cards = (JSON.parse(r.stdout || '{}').added || []).map(x => x.split(' ').pop())
 // Show meaning, hover (WCAG 1.4.13): opens after the pointer rests 500 ms on a marked word, takes no focus, stays while the
 // pointer moves into the window, closes after it left both or with Esc; with ⌥ (alt mode) only while Alt is held
 await js(`closeWord();if(!document.body.classList.contains('nonav'))toggleNav();WORDS.show='hover';scrollTo(0,0);1`); await sleep(400)

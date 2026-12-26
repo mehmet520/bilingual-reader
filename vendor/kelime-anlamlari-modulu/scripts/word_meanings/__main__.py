@@ -20,7 +20,7 @@
       files downloaded by hand (recognized by their content), removing the fetched lists (README.md "Level lists")
 
 SEGMENTS.json: [{"key": "s1-p2", "text": "…", "lang": "de"}] in document order (the page's text segments).
-Run with the scripts folder on the path: cd ~/.agent-skills/kelime-anlamlari/scripts && python3 -m word_meanings …
+Run with the scripts folder on the path: cd ~/.agent-skills/kelime-anlamlari-modulu/scripts && python3 -m word_meanings …
 """
 import argparse, json, re, sys
 

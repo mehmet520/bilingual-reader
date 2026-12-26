@@ -284,7 +284,6 @@ for dark in [false, true] { shot(RetranslateSheet(request: re, s: Store.shared, 
 // the page's Word Cards > Add to Word Cards in Bilingual Reader
 let wc = WordCardsRequest(page: rr.page, words: [.init(w: "Geduld", lang: "de", s: "Das braucht vor allem Geduld.", t: "Bu her şeyden önce sabır ister."),
                                                  .init(w: "Termin", lang: "de", s: "Ich habe morgen einen Termin.", t: "Yarın bir randevum var.")])
-Store.shared.wordLists["de"] = "/Users/me/Documents/Almanca kelime gecmisi.md"
 for dark in [false, true] { shot(WordCardsSheet(request: wc, s: Store.shared, done: {}), "19d-word-cards-sheet", dark: dark, size: NSSize(width: 540, height: 420)) }
 // a level with only Apple switched on: the note and its way out (a button per ready AI engine, else Settings > Translation)
 for dark in [false, true] { shot(LevelRow(level: .constant("B1"), mode: .constant("translate"), possible: false, s: Store.shared).padding(16), "19e-level-needs-ai", dark: dark, size: NSSize(width: 560, height: 110)) }

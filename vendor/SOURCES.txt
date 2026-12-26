@@ -1,8 +1,15 @@
-agent-skills a7dc8fe committed
+agent-skills 07ec2b7 committed
 bilingual-reader/scripts
-arayuz-tasarimi/assets/theme-editor
-kelime-anlamlari/scripts/word_meanings
-kelime-anlamlari/assets
+tema-modulu/assets
+tema-modulu/VERSION
+kelime-anlamlari-modulu/scripts/word_meanings
+kelime-anlamlari-modulu/assets
+kelime-anlamlari-modulu/VERSION
+kelime-verisi/scripts/word_entry
+kelime-verisi/VERSION
+kelime-karti-modulu/scripts/word_cards
+kelime-karti-modulu/assets
+kelime-karti-modulu/VERSION
 icerik-cikarma/scripts/ocr.swift
 arac-gelistirme/scripts/bundle_python.sh
 arac-gelistirme/scripts/make_dmg.sh

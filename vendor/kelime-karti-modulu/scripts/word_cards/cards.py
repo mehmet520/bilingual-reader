@@ -1,0 +1,223 @@
+# cards.py - writing word cards: the request to an AI engine (prompt), the test engine (mock), reading the answer (entries), the
+# field checks (problems), the read-back with the Kelime Kartı reader (reader_check), the card file of a page (file_name) and
+# appending a dated section without the cards already in the file (append). Two producers, the same checks: an engine through
+# write(), an agent through add_blocks() (python3 -m word_cards add).
+import datetime, json, os, re, shutil, subprocess, tempfile, unicodedata
+
+from word_entry import LANG_NAME, kind_of
+
+FIELDS = ["Anlam", "Cümle içinde kullanımı", "Çeldirici Anlam", "Çeldirici Kelime"]
+# the test kinds of the list format (dil-koclugu references/kelime-listesi-bicimi.md, "Türler"); the last three are for terms
+TEST_KINDS = ["Eş anlamlı", "Zıt anlamlı", "Cümlede yerine", "Cümlede kullanılamaz", "Boşluk", "Karışan kelimeler", "Edat / kalıp",
+              "Artikel", "Çoğul", "Çekim", "Hata bul", "Üslup", "Tanım", "Karşılık", "Kavram"]
+TERM_KINDS = ["Tanım", "Karşılık", "Kavram"]
+SKILLS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
+FORMAT = os.path.join(SKILLS, "dil-koclugu", "references", "kelime-listesi-bicimi.md")
+READER = os.environ.get("WORD_CARDS_READER") or os.path.expanduser("~/Agent-Works/26_Kelime-Karti/web/parse.js")
+RULES = """Each card, exactly in this Markdown form (labels in Turkish, as written here):
+### <the word or term in its dictionary form; nouns with their article, e.g. "der Termin">
+- **Anlam:** <meaning in {native}; for a term its short explanation in {native}>
+- **Cümle içinde kullanımı:** *<the sentence from the page>*
+  *<that sentence in {native}>*
+- **Kısa açıklama:** <one short note: register, plural, typical use; for a term what it is in its field>
+- **Eş anlamlı:** <synonyms; separated by ;> (write the line when a synonym helps the learner, else leave it out)
+- **Zıt anlamlı:** <antonyms; separated by ;> (the same)
+- **Çeldirici Anlam:** <three wrong but confusable meanings in {native}; separated by ;>
+- **Çeldirici Kelime:** <three confusable words in {lang}; separated by ;>
+- **Test:** <kind> | <question> | <right answer(s); separated by ;> | <wrong answers; separated by ; — empty for a written answer> | <explanation of the right and the wrong answers>
+2 to 5 Test lines per card, of at least two different kinds, at least one with wrong answers (choices), at most one "Boşluk".
+Kinds (write them exactly): {kinds}. Choose the kinds that fit the item; for a technical term "Tanım" (which explanation fits
+the term), "Karşılık" (its equivalent in another language, e.g. German ↔ English) and "Kavram" (the concept used rightly in a
+sentence of its field) fit well. A gap question is a full sentence that does not show the word.
+Distractors are of the same word class and really confusable, never also correct."""
+
+
+def prompt(lang, native, items):
+    """The request for one text language: items [{"w", "k"?, "l"?, "s", "t", "m"?}] ("s" the page's sentence, "t" its translation,
+    "m" a meaning the page already has)"""
+    nn, ln = LANG_NAME.get(native, native), LANG_NAME.get(lang, lang)
+    fmt = ""
+    if os.path.isfile(FORMAT):                    # the full format, when the dil-koclugu skill is beside this one
+        fmt = "\nThe full format description:\n" + open(FORMAT, encoding="utf-8").read()[:12000]
+    return ("This is a vocabulary task. Do not run commands or read files.\n"
+            f"Write one word card for each {ln} item below (a word, or a technical term when \"k\" is \"term\"), for a learner whose "
+            f"language is {nn}. \"s\" is the sentence of the page the item was picked from, \"t\" its translation, \"m\" the meaning the "
+            "page gives when it has one; use them for the meaning in this context and as the example sentence.\n"
+            + RULES.format(native=nn, lang=ln, kinds=", ".join(TEST_KINDS)) + fmt +
+            "\nReply only with the cards, one after another, nothing else.\n" + json.dumps({"items": items}, ensure_ascii=False))
+
+
+def mock(items, bad=False):
+    """Test engine: a complete card per item (bad=True or WORD_CARDS_MOCK=badjson: prose only); a term gets a "Tanım" test"""
+    if bad or os.environ.get("WORD_CARDS_MOCK") == "badjson":
+        return "Sorry, I can't."
+    out = []
+    for w in items:
+        first = ("- **Test:** Tanım | „%s“ neyi anlatır? | doğru açıklama | yanlış bir; yanlış iki | Terim alanında bunu anlatır\n" % w["w"]
+                 if kind_of(w) == "term" else
+                 "- **Test:** Eş anlamlı | „%s“ kelimesine en yakın olan hangisi? | gleich | anders; fremd; neu | gleich aynı anlamdadır\n" % w["w"])
+        out.append("### %s\n- **Anlam:** anlam (%s)\n- **Cümle içinde kullanımı:** *%s*\n  *%s*\n- **Kısa açıklama:** kısa not\n"
+                   "- **Çeldirici Anlam:** yanlış bir; yanlış iki; yanlış üç\n- **Çeldirici Kelime:** Wort1; Wort2; Wort3\n%s"
+                   "- **Test:** Boşluk | *Ich sehe heute einen ___ im Park.* | %s | | Cümlede bu kelime gerekir\n"
+                   % (w.get("l") or w["w"], w["w"], w.get("s") or w["w"], w.get("t") or "", first, w["w"]))
+    return "\n".join(out)
+
+
+def entries(text):
+    """'### word' blocks of an answer or a file -> [(word, block)]"""
+    text = re.sub(r"^```\w*\s*|\s*```$", "", (text or "").strip())
+    parts = re.split(r"(?m)^### ", text)
+    return [(p.split("\n", 1)[0].strip(), ("### " + p).rstrip()) for p in parts[1:] if p.strip()]
+
+
+def problems(block):
+    """What a card lacks (the format's rules, in short): the four required fields, 2–5 tests of at least two kinds, one with
+    choices, five parts per test line"""
+    out = [f for f in FIELDS if not re.search(r"(?m)^- \*\*%s:\*\*\s*\S" % re.escape(f), block)]
+    tests = re.findall(r"(?m)^- \*\*Test:\*\*\s*(.+)$", block)
+    cols = [t.split("|") for t in tests]
+    if len(tests) < 2:
+        out.append("fewer than 2 tests")
+    elif len(tests) > 5:
+        out.append("more than 5 tests")
+    elif len({c[0].strip() for c in cols}) < 2:
+        out.append("one kind of test only")
+    if tests and not any(len(c) >= 4 and c[3].strip() for c in cols):
+        out.append("no test with choices")
+    if any(len(c) != 5 for c in cols):
+        out.append("a test line without 5 parts")
+    return out
+
+
+def _key(h):
+    return unicodedata.normalize("NFC", h).strip().lower()
+
+
+def known(path):
+    """The headings (cards) already in a card file, lower case"""
+    if not os.path.isfile(path):
+        return set()
+    return {_key(m) for m in re.findall(r"(?m)^### (.+)$", open(path, encoding="utf-8").read())}
+
+
+def _have(have, word):
+    k = _key(word)
+    return k in have or any(h.split()[-1] == k.split()[-1] for h in have if h and k)
+
+
+def file_name(title):
+    """The card file of a page: "<the page's title, readably shortened>_kelime-kartlari.md" (at most 60 letters, cut at a word;
+    letters a file name can't hold removed)"""
+    t = unicodedata.normalize("NFC", title or "").strip()
+    t = re.sub(r"[/\\:*?\"<>|\x00-\x1f]+", " ", t)
+    t = re.sub(r"\s+", " ", t).strip(" .-_")
+    if len(t) > 60:
+        t = t[:61].rsplit(" ", 1)[0] if " " in t[:61] else t[:60]
+        t = t.rstrip(" .,;:-_–—")
+    return (t or "Word cards") + "_kelime-kartlari.md"
+
+
+def section(title, blocks, day=None):
+    """A dated section: "## <date> — <page title>" and the cards"""
+    return "\n\n## %s — %s\n\n%s\n" % (day or datetime.date.today().isoformat(), title or "Word cards", "\n\n".join(blocks))
+
+
+def reader_check(text):
+    """The Kelime Kartı reader on a text (when it and Node.js are on this Mac): its problem lines, [] when it reads cleanly,
+    None when it can't be run"""
+    node = next((p for p in ("/opt/homebrew/bin/node", "/usr/local/bin/node", shutil.which("node") or "") if p and os.path.exists(p)), None)
+    if not node or not os.path.isfile(READER):
+        return None
+    d = tempfile.mkdtemp(prefix="word-cards-")
+    try:
+        f = os.path.join(d, "check.md")
+        open(f, "w", encoding="utf-8").write(text)
+        r = subprocess.run([node, READER, f], capture_output=True, text=True, timeout=60)
+        return [l.strip() for l in r.stdout.splitlines()[1:] if l.strip()] if r.returncode else []
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def append(path, title, blocks):
+    """Appends the cards as one dated section (the folder is made when missing) -> path"""
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    with open(path, "a", encoding="utf-8") as f:
+        if f.tell() == 0:
+            f.write("# %s" % (title or "Word cards"))
+        f.write(section(title, blocks))
+    return path
+
+
+def add_blocks(text, path, title):
+    """Cards written by an agent (the producer): each is checked; the cards already in the file are skipped; the section is read
+    back with the Kelime Kartı reader; nothing is written when a card fails.
+    -> {"added", "skipped", "file", "problems"}"""
+    have, got = known(path), entries(text)
+    res = {"added": [], "skipped": [], "file": path, "problems": []}
+    if not got:
+        res["problems"].append("no cards (### headings) in the text")
+        return res
+    keep = []
+    for w, b in got:
+        if _have(have, w) or _key(w) in {_key(x) for x, _ in keep}:
+            res["skipped"].append(w)
+        else:
+            keep.append((w, b))
+    res["problems"] = ["%s: %s" % (w, ", ".join(p)) for w, b in keep for p in [problems(b)] if p]
+    if res["problems"] or not keep:
+        return res
+    rc = reader_check(section(title, [b for _, b in keep]).strip() + "\n")
+    if rc:
+        res["problems"] = ["reader: " + x for x in rc[:10]]
+        return res
+    append(path, title, [b for _, b in keep])
+    res["added"] = [w for w, _ in keep]
+    return res
+
+
+def write(req, ask=None, emit=lambda e: None):
+    """Cards written by an AI engine. req: {"file": card file, "title", "native", "engines": [names], "items": [{"w", "lang", "k"?,
+    "l"?, "s", "t", "m"?}]}; ask(name, prompt) -> reply ("mock": the test engine). One request per text language, the next engine
+    when an answer misses a card or breaks a rule; every card of the run in one dated section.
+    -> {"added", "skipped", "file", "problems", "engine"}"""
+    path = os.path.expanduser(req["file"])
+    have = known(path)
+    res = {"added": [], "skipped": [], "file": path, "problems": [], "engine": None}
+    by = {}
+    for w in req.get("items") or req.get("words") or []:
+        k = (w.get("w") or "").strip()
+        if not k:
+            continue
+        lang = (w.get("lang") or req.get("lang") or "").lower()[:2]
+        if _have(have, k) or (w.get("l") and _have(have, w["l"])):
+            res["skipped"].append(k)
+        elif k.lower() not in {x["w"].lower() for x in by.get(lang, [])}:
+            by.setdefault(lang, []).append({x: w[x] for x in ("w", "k", "l", "s", "t", "m") if w.get(x)})
+    blocks, failed = [], []
+    for lang, items in by.items():
+        native = req.get("native") or "tr"
+        native = native.get(lang, "tr") if isinstance(native, dict) else native
+        tried = []                                     # this language's problems: kept only when no engine wrote its cards
+        for name in [e for e in req.get("engines") or [] if e != "apple"]:
+            try:
+                text = mock(items) if name == "mock" else ask(name, prompt(lang, native, items))
+            except Exception as e:                     # an engine that fails: the next one
+                tried.append(("%s: %s" % (name, e))[:200]); continue
+            got = entries(text)
+            bad = ["%s: %s" % (w, ", ".join(p)) for w, b in got for p in [problems(b)] if p]
+            if not got or bad:
+                tried += bad or ["%s: no cards" % name]; continue
+            rc = reader_check(section(req.get("title"), [b for _, b in got]).strip() + "\n")
+            if rc:
+                tried += ["reader: " + x for x in rc[:10]]; continue
+            blocks += got; res["engine"] = name; tried = None
+            emit({"event": "cards", "lang": lang, "engine": name, "n": len(got)})
+            break
+        if tried is not None:
+            failed += tried or ["%s: no engine to write the cards" % lang]
+            emit({"event": "warning", "code": "cards_failed", "lang": lang})
+    if blocks:
+        append(path, req.get("title"), [b for _, b in blocks])
+        res["added"] = [w for w, _ in blocks]
+    res["problems"] = failed
+    return res

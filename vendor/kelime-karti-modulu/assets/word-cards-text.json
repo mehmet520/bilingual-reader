@@ -1,0 +1,6 @@
+[
+ ["Add to Word Cards", "Kelime Kartlarına Ekle", "Zu Wortkarten hinzufügen"],
+ ["Adds this word with its sentence to Word Cards", "Bu kelimeyi cümlesiyle Kelime Kartları'na ekler", "Fügt dieses Wort mit seinem Satz zu den Wortkarten hinzu"],
+ ["Added to Word Cards: {w}", "Kelime Kartlarına eklendi: {w}", "Zu den Wortkarten hinzugefügt: {w}"],
+ ["Already in Word Cards: {w}", "Kelime Kartlarında zaten var: {w}", "Schon in den Wortkarten: {w}"]
+]

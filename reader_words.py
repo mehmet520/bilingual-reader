@@ -1,5 +1,5 @@
 # reader_words.py - word meanings, technical terms and abbreviations of a reading file (Settings > Words, --word-meanings): the
-# shared module word_meanings (the kelime-anlamlari skill; beside the bilingual-reader skill in ~/.agent-skills, vendor/ and
+# shared module word_meanings (the kelime-anlamlari-modulu skill, with its core kelime-verisi; beside the bilingual-reader skill in ~/.agent-skills, vendor/ and
 # the app) run with Bilingual Reader's engines, sentence splitter and Markdown blocks. The module holds the rules, the request,
 # the checks and the data format; this file only connects them.
 # A text language other than the source (Settings > Words > Mark words in) has its own segment keys: "<paragraph key>@<lang>".
@@ -9,7 +9,7 @@ import os, sys
 
 import app_paths
 
-sys.path.insert(0, os.path.normpath(os.path.join(app_paths.READER, "..", "..", "kelime-anlamlari", "scripts")))
+sys.path.insert(0, os.path.normpath(os.path.join(app_paths.READER, "..", "..", "kelime-anlamlari-modulu", "scripts")))
 import word_meanings as W                                          # noqa: E402
 from word_meanings import (KINDS, WORD_LEVELS, abbr_ok, cands_of, check_abbr, check_terms, drop_invalid,  # noqa: E402,F401
                            filter_levels, format_problems, kind_of, kinds_on, langs_of, levels, mock, norm_ranges, normalize, parse,

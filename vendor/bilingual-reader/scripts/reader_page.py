@@ -242,11 +242,19 @@ def render_blocks(blocks, texts, skip=None, langs=None, lang=None, top=False):
     return "\n".join(out)
 
 
-# The word meanings module (kelime-anlamlari skill, beside this skill in ~/.agent-skills, vendor/ and the app): its page part
-# (marks, word box, lists, Words settings tab, print options) is inlined by page(); lists_of() gives the Contents headings
+# The word meanings module (kelime-anlamlari-modulu skill, beside this skill in ~/.agent-skills, vendor/ and the app; it finds its
+# core kelime-verisi beside itself): its page part (marks, word box, lists, Words settings tab, print options) is inlined by page();
+# lists_of() gives the Contents headings
 import sys as _sys  # noqa: E402
-_sys.path.insert(0, str(HERE.parent.parent / "kelime-anlamlari" / "scripts"))
+_sys.path.insert(0, str(HERE.parent.parent / "kelime-anlamlari-modulu" / "scripts"))
 from word_meanings import page as WMP  # noqa: E402
+# The word cards module (kelime-karti-modulu skill, beside this skill): its page part keeps the picked words and adds Add to Word
+# Cards to the word box; without it the page has no word cards (only Look Up Words)
+_CARDS = HERE.parent.parent / "kelime-karti-modulu" / "scripts"
+WCP = None
+if (_CARDS / "word_cards").is_dir():
+    _sys.path.insert(0, str(_CARDS))
+    from word_cards import page as WCP  # noqa: E402
 
 
 def word_lists(words):
@@ -284,7 +292,7 @@ article.sbs>.v:not([lang="ar"]) [data-p]{padding-top:var(--bt,0px)}
 /* One-language file: no second language, layout, language buttons, ⇄ or Both languages */
 body.one-lang :is(#twobox,#pOther,.tabs,.tabs2),body.one-lang label:has(#pBoth){display:none}
 /* Themes: Appearance Light / Dark / System; each appearance remembers its own theme (default light Ivory, dark Night). The colours are
-   the shared theme set of the arayuz-tasarimi skill (assets/theme-editor/themes.css, inlined by theme_head() as <style id="te-themes">
+   the shared theme set of the tema-modulu skill (assets/themes.css, inlined by theme_head() as <style id="te-themes">
    with this page's selector :root[data-theme="…"]); this page maps two names once: --bg is the page (--paper), --fg the text (--ink);
    --side panel and button fill, --code group box, --line divider (3:1), --outline control border (4.5:1), --accent, --link, --muted
    come from the set under their own names. The reader edits a theme with ✎ (Edit Theme, the module's editor, reader profile). */
@@ -297,9 +305,9 @@ body.one-lang :is(#twobox,#pOther,.tabs,.tabs2),body.one-lang label:has(#pBoth){
  --fs-icon:20px;--fs-text-title:21px;--fs-title1:22px;--fs-glyph:24px;--fs-large-title:26px;
  /* control heights: small 32, medium 36; hit areas 44 (Apple HIG minimum) and 48 (a touch row); the app's 24 is --ctl-h (layer sizes) */
  --ctl-s:32px;--ctl-m:36px;--hit:44px;--hit-l:48px}
-:root{--c0:#c6e6e1;--c1:#f5cba3;--c2:#d9f2df;--c3:#ffcccc;--c4:#cceeff;--c5:#e5d8bd;--c6:#cdebc6;--c7:#fce1e8;--c8:#c6dbe6;--c9:#fde3cc;--c10:#ccddaa;--c11:#fbe4f8;--g-en:#5b3985;--g-de:#12471b;--g-tr:#802e41;--hl:#f4ce14;--hlmark:#6f5d05;--err:#88281f;--spfa:30%;--bg:var(--paper);--fg:var(--ink)}
-@media (prefers-color-scheme:dark){:root:not([data-theme]){--c0:#39413f;--c1:#483e34;--c2:#3b413c;--c3:#493d3c;--c4:#394145;--c5:#423f38;--c6:#3a4238;--c7:#443e3f;--c8:#3b4043;--c9:#443f38;--c10:#3d4134;--c11:#433e42;--g-en:#dac6f5;--g-de:#99e6a6;--g-tr:#f1c3cb;--hlmark:var(--hl);--err:#f1c4bf;color-scheme:dark}}
-:root:is([data-theme="night"],[data-theme="quiet"],[data-theme="gray"],[data-theme="slate"],[data-theme="calm"],[data-theme="focus"],[data-theme="ocean"],[data-theme="forest"]){--c0:#39413f;--c1:#483e34;--c2:#3b413c;--c3:#493d3c;--c4:#394145;--c5:#423f38;--c6:#3a4238;--c7:#443e3f;--c8:#3b4043;--c9:#443f38;--c10:#3d4134;--c11:#433e42;--g-en:#dac6f5;--g-de:#99e6a6;--g-tr:#f1c3cb;--hlmark:var(--hl);--err:#f1c4bf;color-scheme:dark}
+:root{--c0:#c6e6e1;--c1:#f5cba3;--c2:#d9f2df;--c3:#ffcccc;--c4:#cceeff;--c5:#e5d8bd;--c6:#cdebc6;--c7:#fce1e8;--c8:#c6dbe6;--c9:#fde3cc;--c10:#ccddaa;--c11:#fbe4f8;--hl:#f4ce14;--hlmark:#6f5d05;--err:#88281f;--spfa:30%;--bg:var(--paper);--fg:var(--ink)}
+@media (prefers-color-scheme:dark){:root:not([data-theme]){--c0:#39413f;--c1:#483e34;--c2:#3b413c;--c3:#493d3c;--c4:#394145;--c5:#423f38;--c6:#3a4238;--c7:#443e3f;--c8:#3b4043;--c9:#443f38;--c10:#3d4134;--c11:#433e42;--hlmark:var(--hl);--err:#f1c4bf;color-scheme:dark}}
+:root:is([data-theme="night"],[data-theme="quiet"],[data-theme="gray"],[data-theme="slate"],[data-theme="calm"],[data-theme="focus"],[data-theme="ocean"],[data-theme="forest"]){--c0:#39413f;--c1:#483e34;--c2:#3b413c;--c3:#493d3c;--c4:#394145;--c5:#423f38;--c6:#3a4238;--c7:#443e3f;--c8:#3b4043;--c9:#443f38;--c10:#3d4134;--c11:#433e42;--hlmark:var(--hl);--err:#f1c4bf;color-scheme:dark}
 :root[data-theme="slate"]{--spfa:29%;}
 :root[data-theme="calm"]{--gearfg:#ffffff;--spfa:13%;}
 :root[data-theme="gray"]{--spfa:20%;}
@@ -390,7 +398,7 @@ nav .mod.folded>ol{display:none}
 /* Module title a coloured band, lesson title coloured text and a left line */
 :is(h1,h2.modh){font-size:var(--fs-large-title);margin:40px 0 8px;padding:10px 16px;border-radius:var(--r-m);background:var(--accent);color:var(--bg)}
 h2.lesson{font-size:var(--fs-title3);text-transform:uppercase;letter-spacing:.06em;color:var(--accent);margin:32px 0 0;padding:4px 10px;border-left:4px solid var(--hl);background:var(--side)}
-/* the word meanings lists come from the module (kelime-anlamlari, word-meanings.css); here only what belongs to this page: the
+/* the word meanings lists come from the module (kelime-anlamlari-modulu, word-meanings.css); here only what belongs to this page: the
    one Apply in Bilingual Reader button of the word lists, the lists beside two columns and their Contents headings */
 .wall .wallapp{min-height:var(--ctl-m);padding:4px 12px;border:1px solid var(--accent);border-radius:var(--r-m);background:var(--accent);color:var(--bg);font:inherit;font-weight:600;cursor:pointer;margin:10px 8px 0 0}.wall .wallapp:disabled{background:transparent;color:var(--muted);border-color:var(--outline);font-weight:400}@media print{.wall .wallapp{display:none}}article.sbs>.wall{grid-column:1/-1}nav li.wl>a{padding-left:26px;font-size:.92em;color:var(--muted)}
 article{padding:6px 0 18px;border-bottom:1px dashed var(--line)}article>:is(h2,h3){font-size:var(--fs-text-title);margin:22px 0 8px;padding-bottom:4px;color:var(--accent);border-bottom:2px solid var(--line)}
@@ -544,12 +552,9 @@ input[type=range]{accent-color:var(--accent)}header :is(button,select,input),#to
 
 /* ---- Review fixes (docs/page-review, group a) ---- */
 /* H-19 term colours 7:1 also on the pastel sentence colours */
-/* Language colours: one per language (en purple, de green, tr wine, es cyan blue, nl brown, ar olive); >= 7:1 on every theme's
-   background and every palette's sentence colours; another language takes a colour its file does not use (LANGS below).
-   Measured with scripts/language_colors.py on the shared theme set */
-:root{--g-en:#4c3070;--g-de:#12471b;--g-tr:#6c2737;--g-es:#0a4457;--g-nl:#5c3600;--g-ar:#404007}
-@media (prefers-color-scheme:dark){:root:not([data-theme]){--g-en:#dfcdf6;--g-de:#99e6a6;--g-tr:#f3cbd2;--g-es:#9cdef4;--g-nl:#edd1a1;--g-ar:#dcdc18}}
-:root:is([data-theme="night"],[data-theme="quiet"],[data-theme="gray"],[data-theme="slate"],[data-theme="calm"],[data-theme="focus"],[data-theme="ocean"],[data-theme="forest"]){--g-en:#dfcdf6;--g-de:#99e6a6;--g-tr:#f3cbd2;--g-es:#9cdef4;--g-nl:#edd1a1;--g-ar:#dcdc18}
+/* Language colours: one per language (en purple, de green, tr wine, es cyan blue, nl brown, ar olive) from the theme module
+   (language-colors.css, inlined by theme_head() as <style id="te-langs">); another language takes a colour its file does not use (LANGS
+   below). Measured with scripts/language_colors.py on the shared theme set */
 /* H-20 the text being read in the contents of a dark theme: the mark colour with black text */
 @media (prefers-color-scheme:dark){:root:not([data-theme]) nav a.cur{background:var(--hl);color:#000}}
 :root:is([data-theme="night"],[data-theme="quiet"],[data-theme="gray"],[data-theme="slate"],[data-theme="calm"],[data-theme="focus"],[data-theme="ocean"],[data-theme="forest"]) nav a.cur{background:var(--hl);color:#000}
@@ -2254,13 +2259,16 @@ Object.keys(EDITS).forEach(drawEdit);showEdits();
 // Word cards: with Look Up Words on (⋯ More > Word Cards), a click or tap on a word opens a small window: the word, its
 // sentence, that sentence in the other language on screen (the meaning in context) and a term gloss when the page has one.
 // Add to Word Cards collects it per file in this browser; Add to Word Cards in Bilingual Reader sends the list to the app
-// (bilingual-reader://cards), whose AI engine writes complete cards into the user's word list (word_cards.py, the Kelime Kartı
-// format); Copy for an AI is the way without the app (phone, another computer). On a touch screen the window sits at the bottom.
-let LOOKUP=store.get('lookup')!=='0';const CARDS=(()=>{try{return JSON.parse(store.get(FK('cards'))||'[]')||[]}catch(e){return []}})();let WPICK=null;
-function saveCards(){store.set(FK('cards'),JSON.stringify(CARDS));showCards();}
-function showCards(){byId('cardn').textContent=CARDS.length;const L=byId('cardlist');L.textContent='';
+// (bilingual-reader://cards), whose AI engine writes complete cards into the page's card file beside the reading file (reader_cards.py
+// with the word cards module, the Kelime Kartı format); Copy for an AI is the way without the app (phone, another computer). On a touch screen the window sits at the bottom.
+// The picked words are the word cards module's (WordCards, kelime-karti-modulu skill), kept per file in this browser; without the module
+// the page has Look Up Words only
+let LOOKUP=store.get('lookup')!=='0';const WC=window.WordCards?WordCards.create({store,key:FK('cards'),t:T,onChange:()=>showCards()}):null;
+const CARDS=WC?WC.items:[];let WPICK=null;
+function saveCards(){if(WC)WC.save();}
+function showCards(){byId('cardn').textContent=CARDS.length;const L=byId('cardlist');if(!L)return;L.textContent='';
  CARDS.forEach((c,i)=>{const li=document.createElement('li'),x=document.createElement('button');li.textContent=c.w+' ('+c.lang.toUpperCase()+') · '+(c.s.length>70?c.s.slice(0,70)+'…':c.s)+' ';
-  x.type='button';x.className='xs';x.textContent='×';x.setAttribute('aria-label',T('Remove {w}',{w:c.w}));x.addEventListener('click',()=>{CARDS.splice(i,1);saveCards();});li.appendChild(x);L.appendChild(li);});
+  x.type='button';x.className='xs';x.textContent='×';x.setAttribute('aria-label',T('Remove {w}',{w:c.w}));x.addEventListener('click',()=>{WC.remove(i);});li.appendChild(x);L.appendChild(li);});
  if(!CARDS.length){const li=document.createElement('li');li.className='muted';li.textContent=T('No words yet. Double-click or double-tap a word.');L.appendChild(li);}
  byId('cardcopy').disabled=byId('cardclear').disabled=!CARDS.length;byId('cardapp').disabled=!CARDS.length||location.protocol!=='file:';}
 function setLookup(on){LOOKUP=on;store.set('lookup',on?'1':'0');if(on){if(REVIEW)setReview(false);if(EDITING)setEditing(false);}document.body.classList.toggle('lookup',on);swSet('lookup',on);
@@ -2287,7 +2295,7 @@ function pairOf(el){const s=el.closest('.s[data-s]'),ic=el.closest('.ilc'),a=el.
 // A word as a whole word in a text ("Haus" not in "Krankenhaus")
 const hasWord=WordMeanings.hasWord;
 // Word meanings, technical terms and abbreviations (buildinfo "words", written by the AI engine while the file was made:
-// reader_words.py with the shared module word_meanings). The module's page part (WordMeanings, kelime-anlamlari skill) marks
+// reader_words.py with the shared module word_meanings). The module's page part (WordMeanings, kelime-anlamlari-modulu skill) marks
 // them, opens the word box, draws the lists at the end of the file, the Words settings tab and the print options; this page
 // fills its hooks: the segments (a paragraph key; "@<lang>" for a text language other than the source), the store and the
 // strings, Look Up Words for any word (openLookup), the sentence and its translation (sentOf), the Contents headings, the
@@ -2303,7 +2311,7 @@ data:WORDS||{},elOf:k=>wmEl(k),keyOf:wmKey,t:T,store,scope:'main .v',note,
  edits:{get:()=>{try{return JSON.parse(store.get(FK('wordEdits'))||'null')}catch(e){return null}},
   set:v=>{if(v)store.set(FK('wordEdits'),JSON.stringify(v));else if(store.del)store.del(FK('wordEdits'));else store.set(FK('wordEdits'),'');}},
  onEdit:()=>{if(typeof showEdits==='function')showEdits();},
- rowControls:()=>'<button type="button" class="wgo" aria-label="'+T('Go to the sentence')+'" title="'+T('Scrolls to the sentence this word comes from')+'">↩</button><button type="button" class="wplus" aria-label="'+T('Add to word cards')+'" title="'+T('Adds this word with its meaning and example to Word Cards')+'">+</button>',
+ rowControls:()=>'<button type="button" class="wgo" aria-label="'+T('Go to the sentence')+'" title="'+T('Scrolls to the sentence this word comes from')+'">↩</button>'+(WC?'<button type="button" class="wplus" aria-label="'+T('Add to word cards')+'" title="'+T('Adds this word with its meaning and example to Word Cards')+'">+</button>':''),
  // one Apply in Bilingual Reader for every list edit together (removals, moves between a list and its off-list, new places)
  listActions:()=>'<button type="button" class="wallapp" onclick="document.getElementById(\\'edapp\\').click()" title="'+T('Opens Bilingual Reader on this Mac with every change to the word lists; it makes a new reading file')+'">'+T('Apply in Bilingual Reader')+'</button>',
  contents:L=>{document.querySelectorAll('nav li.wl[id^="toc-w"]').forEach(li=>{li.hidden=!L.some(x=>'toc-'+x.id===li.id);});if(typeof showEdits==='function')showEdits();}});
@@ -2336,7 +2344,7 @@ function openLookup(x,y,target,hov,wd){if(!LOOKUP||REVIEW||EDITING)return false;
  if(mean&&mean.x)WPICK.x=clean(mean.x);
  const pop=WM.fill({word:w.w,wordLang:lang,entry:mean,plain:gl?glossParts(gl):'',sentence:ss,translation:WPICK.t,translationLang:sl||''});
  pop.hidden=false;WM.place(pop,x,y,unit,w);WM.unit=unit;WM.hovered=!!hov;
- byId('wadd').disabled=CARDS.some(c=>c.w.toLowerCase()===WPICK.w.toLowerCase()&&c.lang===WPICK.lang);if(!hov)pop.focus({preventScroll:true});return true;}
+ if(byId('wadd'))byId('wadd').disabled=!!WC&&WC.has(WPICK.w,WPICK.lang);if(!hov)pop.focus({preventScroll:true});return true;}
 function closeWord(){WM.close();}
 // Light dismiss (ui-template.md §10.8): while a menu, panel or popover is open (⚙ Settings and its ⓘ box and palette menu, ⋯ More,
 // Save as PDF, Contents opened over the text), a click or tap outside it only closes it: the page does not act on that click (no
@@ -2349,23 +2357,23 @@ function closeWord(){WM.close();}
  addEventListener('pointerdown',e=>{eat=0;const o=open();if(!o.length)return;const p=e.composedPath().filter(n=>n.nodeType===1);
   const out=o.filter(x=>!p.some(n=>n.matches(x[1])));if(!out.length)return;eat=Date.now();out.forEach(x=>x[2]());},true);
  addEventListener('click',e=>{const t=eat;eat=0;if(t&&e.detail>0&&Date.now()-t<2000){e.stopPropagation();e.preventDefault();}},true);})();
-byId('wadd').addEventListener('click',()=>{if(!WPICK)return;CARDS.push(WPICK);saveCards();closeWord();note(T('Added to Word Cards: {w}',{w:WPICK.w}));});
+// Add to Word Cards in the word box: the module adds it through the word meanings module's actions hook (WM.addAction)
+if(WC)WC.attach(WM,{pick:()=>WPICK,after:(it,ok)=>{closeWord();note(T(ok?'Added to Word Cards: {w}':'Already in Word Cards: {w}',{w:it.w}));}});
 byId('wclose').addEventListener('click',closeWord);
-byId('cardapp').addEventListener('click',()=>{if(!CARDS.length)return;
+if(WC){byId('cardapp').addEventListener('click',()=>{if(!CARDS.length)return;
  location.href='bilingual-reader://cards?file='+encodeURIComponent(decodeURIComponent(location.pathname))+'&words='+encodeURIComponent(JSON.stringify(CARDS));});
-byId('cardcopy').addEventListener('click',()=>{const t=['Word cards — '+document.title+' (write a card for each word in the word-list format of the dil-koclugu skill, kelime-listesi-bicimi.md)','']
-  .concat(CARDS.map(c=>'- '+c.w+' ('+c.lang+') — '+c.s+(c.t?' — '+c.t:''))).join('\\n');const done=()=>note(T('Copied: {n} words',{n:CARDS.length}));
+byId('cardcopy').addEventListener('click',()=>{const t=WC.copyText(document.title),done=()=>note(T('Copied: {n} words',{n:CARDS.length}));
  navigator.clipboard?.writeText(t).then(done,()=>{})??0;});
-byId('cardclear').addEventListener('click',()=>{if(!confirm(T('Remove all {n} words from the list?',{n:CARDS.length})))return;CARDS.length=0;saveCards();});
-showCards();
+byId('cardclear').addEventListener('click',()=>{if(!confirm(T('Remove all {n} words from the list?',{n:CARDS.length})))return;WC.clear();});
+showCards();}
 // The marked lists' rows (Abbreviations, Terms, Words): ↩ goes to the word's sentence and marks it, + adds the word to Word Cards
 // as the word window does (its sentence and the sentence's translation)
 document.addEventListener('click',e=>{const b=e.target.closest('.wrows button');if(!b)return;const li=b.closest('li'),p=wmEl(li.dataset.k),w=li.dataset.w;if(!p)return;
  const unit=[...p.querySelectorAll('.s[data-s]')].find(x=>hasWord(cleanText(x),w))||p;
  if(b.classList.contains('wgo')){const a=unit.closest('article');if(SP.on&&SP.cur!==a)showText(a,true);unit.scrollIntoView({block:'center'});unit.classList.remove('flash');void unit.offsetWidth;unit.classList.add('flash');return;}
- const mean=meaningOf(w,p),lang=langOf(p).slice(0,2);if(CARDS.some(c=>c.w.toLowerCase()===w.toLowerCase()&&c.lang===lang)){note(T('Already in Word Cards: {w}',{w}));return;}
+ if(!WC)return;const mean=meaningOf(w,p),lang=langOf(p).slice(0,2);if(WC.has(w,lang)){note(T('Already in Word Cards: {w}',{w}));return;}
  const [cs,ct,cl]=sentOf(unit,w),c={w,lang,s:cs,t:(ct||'').trim()};if(c.t&&cl)c.tl=cl.slice(0,2);if(mean){c.l=mean.l||mean.w;c.m=WM.meaningText(mean,langOf(p));}
- CARDS.push(c);saveCards();note(T('Added to Word Cards: {w}',{w}));});
+ if(mean&&mean.k==='term')c.k='term';WC.add(c);note(T('Added to Word Cards: {w}',{w}));});
 // Print and Save as PDF: the lists chosen in the PDF dialog's Include in print go in (the module's print options)
 addEventListener('beforeprint',()=>WM.beforePrint());addEventListener('afterprint',()=>WM.afterPrint());
 window.wordHoverNote=()=>WM.hint();
@@ -2894,16 +2902,16 @@ THEME_TILES = (("original", "light", "Original"), ("ivory", "light", "Ivory"), (
                ("parchment", "light", "Parchment"), ("green", "light", "Green"), ("fresh", "light", "Fresh"), ("blue", "light", "Blue"),
                ("night", "dark", "Night"), ("quiet", "dark", "Quiet"), ("gray", "dark", "Gray"), ("slate", "dark", "Slate"),
                ("calm", "dark", "Calm"), ("focus", "dark", "Focus"), ("ocean", "dark", "Ocean"), ("forest", "dark", "Forest"))
-# The theme module (arayuz-tasarimi skill, assets/theme-editor): beside this folder as in ~/.agent-skills, in vendor/ and in the app
-THEME_DIR = HERE.parent.parent / "arayuz-tasarimi" / "assets" / "theme-editor"
+# The theme module (tema-modulu skill, its assets/): beside this folder as in ~/.agent-skills, in vendor/ and in the app
+THEME_DIR = HERE.parent.parent / "tema-modulu" / "assets"
 
 
 def theme_files():
-    """themes.css, theme-editor.js and theme-editor.css of the shared theme module."""
+    """themes.css, theme-editor.js, theme-editor.css and language-colors.css of the shared theme module."""
     try:
-        return {n: (THEME_DIR / n).read_text(encoding="utf-8") for n in ("themes.css", "theme-editor.js", "theme-editor.css")}
+        return {n: (THEME_DIR / n).read_text(encoding="utf-8") for n in ("themes.css", "theme-editor.js", "theme-editor.css", "language-colors.css")}
     except OSError as e:
-        raise SystemExit(f"The theme module is missing: {THEME_DIR} ({e.strerror}). It comes from the arayuz-tasarimi skill.")
+        raise SystemExit(f"The theme module is missing: {THEME_DIR} ({e.strerror}). It comes from the tema-modulu skill.")
 
 
 def theme_tokens():
@@ -2933,7 +2941,15 @@ def theme_head():
              "if(L.indexOf(lt)<0)lt='ivory';if(D.indexOf(dt)<0)dt='night';"
              "var d=m==='dark'||(m!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);r.dataset.theme=d?dt:lt;"
              "ThemeEditor.applyStored(r,'reading-page.themes',r.dataset.theme);}catch(e){}})();</script>")
-    return "<style>@layer te{" + f["theme-editor.css"] + tile + '}</style><style id="te-themes">' + css + "</style><script>" + js + "</script>" + first
+    # the language colours (--g-en … --g-ar) as plain values per appearance: the editor reads them from the computed style as #rrggbb
+    pairs = re.findall(r"--(g-[a-z]{2,3}):light-dark\((#[0-9a-fA-F]{6}),(#[0-9a-fA-F]{6})\)", f["language-colors.css"])
+    if not pairs:
+        raise SystemExit("The theme module's language-colors.css has no language colours: %s" % (THEME_DIR / "language-colors.css"))
+    lt, dk = (";".join("--%s:%s" % (k, v[i]) for k, *v in pairs) for i in (0, 1))
+    darks = ",".join('[data-theme="%s"]' % k for k, _ in blocks if "color-scheme:dark" in body[k].replace(" ", ""))
+    langs = ":root{%s}@media (prefers-color-scheme:dark){:root:not([data-theme]){%s}}:root:is(%s){%s}" % (lt, dk, darks, dk)
+    return ("<style>@layer te{" + f["theme-editor.css"] + tile + '}</style><style id="te-themes">' + css + '</style><style id="te-langs">'
+            + langs + "</style><script>" + js + "</script>" + first)
 
 
 # Turkish and German theme names (web-uygulama-standartlari.md §7; Apple Books' own strings where Apple uses the name)
@@ -2958,7 +2974,7 @@ def ui_json(langs):
         names = ", ".join((f"{KEY_OF[l]} {_OR[ul]} {i + 1}" if l in KEY_OF else str(i + 1)) + f" = {LANG_NAMES.get(l, {}).get(ul, LANG_NAME[l])}" for i, l in enumerate(langs))
         return s.replace("{letters}", letters).replace("{names}", names).replace("{nl}", str(len(langs)))
     m = {}
-    for en, tr, de in WMP.text_rows() + UI_TEXT:
+    for en, tr, de in WMP.text_rows() + (WCP.text_rows() if WCP else []) + UI_TEXT:
         m[fill(en, "en")] = {"tr": fill(tr, "tr"), "de": fill(de, "de")}
         if en.startswith("Keys: "):
             cut = lambda s: re.sub(r"^(\S+: ).*?· S · A · ", r"\1", s)
@@ -3091,7 +3107,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
                     f'<span class="tn" translate="no" data-en="{n}" data-tr="{THEME_NAMES[t][0]}" data-de="{THEME_NAMES[t][1]}">{n}</span></button>'
                     for t, g, n in THEME_TILES)
     head = ('<!doctype html>\n<html lang="' + lang + '" data-langs="' + " ".join(langs) + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
-            '<title>' + html.escape(title) + '</title><style>' + CSS + '</style>' + WMP.head() + theme_head() + colors_css()
+            '<title>' + html.escape(title) + '</title><style>' + CSS + '</style>' + WMP.head() + (WCP.head() if WCP else '') + theme_head() + colors_css()
             + '<script id="colorDefaults" type="application/json">' + json.dumps(color_defaults()) + '</script><script id="colorFactory" type="application/json">' + json.dumps(color_defaults({})) + '</script>'
             + palettes_json()
             + ar_font + '<script id="ui18n" type="application/json">' + ui_json(langs) + '</script></head>\n')
@@ -3186,10 +3202,11 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
             '<div class="lv"><button id="edit" class="sw" type="button" role="switch" aria-checked="false" title="Opens a clicked sentence of the original language for editing">Edit text</button></div><p id="edcount" class="muted"></p>'
             '<div class="lv"><button id="edapp" type="button" title="Opens Bilingual Reader on this Mac with the changes; it makes a new reading file">Apply in Bilingual Reader</button>'
             '<button id="edsave" type="button" title="Saves a copy of this file with the changes inside; open it in Bilingual Reader on any Mac to apply them">Save Copy with Changes…</button><button id="edclear" type="button">Discard Changes</button></div></section>'
-            '<section id="sv-cards" class="sv" hidden><p class="muted">With Look up words on, a double-click or double-tap on a word shows its meaning, its sentence and the translation of that sentence. Add it to your word cards: Bilingual Reader writes complete cards into your word list (the list Kelime Kartı opens); without the app, copy the list for an AI.</p>'
+            '<section id="sv-cards" class="sv" hidden><p class="muted">With Look up words on, a double-click or double-tap on a word shows its meaning, its sentence and the translation of that sentence. Add it to your word cards: Bilingual Reader writes complete cards into this page\'s card file beside the reading file (Kelime Kartı opens it); without the app, copy the list for an AI.</p>'
             '<div class="lv"><button id="lookup" class="sw" type="button" role="switch" aria-checked="false" title="Shows a word\'s meaning in context on a double-click or double-tap; a single click still reads aloud">Look up words</button></div>'
-            '<ol id="cardlist"></ol><div class="lv"><button id="cardapp" type="button" title="Opens Bilingual Reader on this Mac: an AI engine writes a card for each word into your word list">Add to Word Cards in Bilingual Reader</button>'
-            '<button id="cardcopy" type="button" title="Copies the words with their sentences, to paste into an AI chat that writes the cards">Copy for an AI</button><button id="cardclear" type="button">Clear List</button></div></section>'
+            + ('<ol id="cardlist"></ol><div class="lv"><button id="cardapp" type="button" title="Opens Bilingual Reader on this Mac: an AI engine writes a card for each word into this page\'s card file beside the reading file">Add to Word Cards in Bilingual Reader</button>'
+               '<button id="cardcopy" type="button" title="Copies the words with their sentences, to paste into an AI chat that writes the cards">Copy for an AI</button><button id="cardclear" type="button">Clear List</button></div>' if WCP else '')
+            + '</section>'
             '<section id="sv-keys" class="sv" hidden><div id="keylist"></div></section><section id="sv-how" class="sv" hidden><div id="howlist"></div></section></nav><main id="main" tabindex="-1">' + main + '\n'
             + footer + '\n</main></div><div id="note" role="status" aria-live="polite"><span id="notet"></span><button id="notex" type="button" aria-label="Close" title="Closes the notice"><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M1 1l8 8M9 1l-8 8"/></svg></button></div>'
             '<dialog id="edbox" aria-labelledby="edT"><h2 id="edT">Edit Sentence</h2><textarea id="edtext" rows="4" aria-labelledby="edT"></textarea>'
@@ -3200,6 +3217,6 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
             '<button id="edcancel" type="button">Cancel</button></div></dialog>'
             '<div id="wtip" role="status" hidden><span></span> <button id="wtipx" type="button">OK</button></div>'
             '<div id="wpop" role="dialog" aria-labelledby="wpopW" tabindex="-1" hidden><button id="wclose" class="wx" type="button" aria-label="Close">×</button><div class="wpin">'
-            '<p class="wph"><b id="wpopW" class="whw"></b></p><p id="wpopM" class="wmn"></p><p id="wpopO" class="wle" hidden></p><p id="wpopS"></p><p id="wpopT"></p><div id="wpopX" class="wex" hidden></div><div class="lv"><button id="wadd" type="button">Add to Word Cards</button></div></div></div>'
+            '<p class="wph"><b id="wpopW" class="whw"></b></p><p id="wpopM" class="wmn"></p><p id="wpopO" class="wle" hidden></p><p id="wpopS"></p><p id="wpopT"></p><div id="wpopX" class="wex" hidden></div></div></div>'
             '<div id="edsel" hidden role="status"><span id="edseln"></span><button id="edselgo" type="button">Edit Selected…</button><button id="edselx" type="button">Clear Selection</button></div>')
     return head + bar + tools + body + player + audio + art + '<script>' + JS + '</script></body></html>'

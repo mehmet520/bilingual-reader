@@ -1,45 +1,15 @@
-# rules.py - the selection and checking rules every producer of word meanings follows (an AI engine through engine.py or an
-# agent writing the JSON by hand): numbers per 1000 words, the abbreviation check, the ranking and selection of candidates.
-# The content rules in words: references/kelime-anlamlari.md of this skill.
-import os, re
+# abbr.py - the abbreviation rule of an entry (k "abbr"): its letters come from its full form, by the rule of the language it
+# comes from (ABBR_RULE), with function words (FUNCTION_WORDS), unit symbols (ABBR_KNOWN) and SI prefixes (SI_PREFIX, SI_UNIT).
+import re
 
-KINDS = ("abbr", "term", "word")                  # abbreviations, technical terms, words: each can be switched off
-PER_SENTENCE = {"word": 3, "term": 2, "abbr": 2}   # candidates per sentence
-RANGES = {"words": (20, 30), "terms": (10, 15)}   # per 1000 words (the user sets them)
-EXPLAIN_WORDS = 20                                # a term's explanation: longer ones are cut ("…")
-EXAMPLE_WORDS = 12                                # an example sentence longer than this (asked: 10) is left out
-MEANING_WORDS = 4                                 # a word's meaning: 1–4 words (a part in parentheses not counted)
-
-
-def meaning_words(m):
-    """The words of a word's meaning, a part in parentheses not counted (the natural form after a structure-showing one)"""
-    return len(re.sub(r"\([^)]*\)", " ", m or "").split())
-WORD_LEVELS = ("A2", "B1", "B2", "C1", "C2")    # the word level: words at this CEFR level or above
-
-
-def level_of(level, lang):
-    """The word level of a text language: level is one level for every language ("B2") or one per language ({"de": "C1",
-    "en": "C2"}; "*" for the languages not named). -> the level, or None (not given: the caller's default)"""
-    if isinstance(level, dict):
-        l = (lang or "").lower()
-        level = level.get(l) or level.get(l[:2]) or level.get("*")
-    return level if level in WORD_LEVELS else None
-
-
-def level_ok(level):
-    """A word level as data or a command line gives it: a level, or {language: level} with at least one language"""
-    if isinstance(level, dict):
-        return bool(level) and all(isinstance(k, str) and k and v in WORD_LEVELS for k, v in level.items())
-    return level in WORD_LEVELS
-TEXT_TYPES = ("auto", "technical", "general")
-TRIGGERS = ("hover", "alt", "dblclick")           # how a page opens a meaning: hover, hover with ⌥ held, double-click
-POSITIONS = ("auto", "below", "above")            # where the word box opens
+from .text import norm
 
 # The abbreviation check per language of the abbreviation ("al", else the text's language). "compound": one word of the full form
 # may give further letters, in order, from the starts of its compound parts (German BRD ↔ Bundesrepublik Deutschland, LKW ↔
 # Lastkraftwagen; Dutch the same way); every other language takes strict initials, and one word gives one letter or is shortened
 # (Prof ↔ Professor). A language not in the table: "initials". A tool adds a language with one line here.
 ABBR_RULE = {"de": "compound", "nl": "compound"}
+
 
 # Function words per language: a full form's function word may be skipped (DRAM ↔ … of …) or give its letter (GmbH ↔ Gesellschaft
 # mit beschränkter Haftung, mph ↔ miles per hour). A language not in the table uses all of them together.
@@ -52,7 +22,10 @@ FUNCTION_WORDS = {
     "tr": {"ve", "ile", "için", "bir"},
     "it": {"di", "del", "della", "e", "per", "in", "la", "il"},
 }
+
+
 ALL_FUNCTION_WORDS = set().union(*FUNCTION_WORDS.values())
+
 
 # Abbreviations whose letters no full form gives (a unit's symbol): accepted with these full forms only, per language
 ABBR_KNOWN = {
@@ -60,12 +33,15 @@ ABBR_KNOWN = {
     "en": {"km/h": ("kilometres per hour", "kilometers per hour")},
 }
 
+
 # Unit symbols: an SI prefix and a unit (nC ↔ nanocoulomb, kV ↔ Kilovolt, µm ↔ micrometre, GHz ↔ gigahertz, mA ↔ Milliampere); their
 # letters come from no initials, so the full form is compared with the names, in any of these spellings (en, de, tr, es, fr, nl)
 SI_PREFIX = {"Q": ("quetta",), "R": ("ronna",), "Y": ("yotta",), "Z": ("zetta",), "E": ("exa",), "P": ("peta",), "T": ("tera",),
              "G": ("giga",), "M": ("mega",), "k": ("kilo",), "h": ("hecto", "hekto"), "da": ("deca", "deka"), "d": ("deci", "dezi", "desi"),
              "c": ("centi", "zenti", "santi"), "m": ("milli", "mili"), "µ": ("micro", "mikro"), "μ": ("micro", "mikro"), "u": ("micro", "mikro"),
              "n": ("nano",), "p": ("pico", "piko"), "f": ("femto",), "a": ("atto",), "z": ("zepto",), "y": ("yocto",), "r": ("ronto",), "q": ("quecto",)}
+
+
 SI_UNIT = {"m": ("metre", "meter", "metro", "mètre"), "g": ("gram", "gramm", "gramo", "gramme"), "s": ("second", "sekunde", "saniye", "segundo", "seconde"),
            "A": ("ampere", "amper", "amperio", "ampère"), "K": ("kelvin",), "mol": ("mol", "mole"), "cd": ("candela", "kandela"), "Hz": ("hertz",),
            "N": ("newton",), "Pa": ("pascal", "paskal"), "J": ("joule", "jul", "julio"), "W": ("watt", "vat", "vatio"), "Wh": ("wattstunde", "watthour", "vatsaat"),
@@ -86,30 +62,6 @@ def unit_ok(a, full):
         elif a.endswith(u) and a[:-len(u)] in SI_PREFIX:
             names |= {p + n for p in SI_PREFIX[a[:-len(u)]] for n in un}
     return bool(names) and (f in names or f.rstrip("s") in names or f.endswith("es") and f[:-2] in names)
-
-
-MARK = re.compile(r"\[[a-z]{2,3}(?::[A-Za-z0-9]+)?\]\s*")   # "[tr]", "[tr:B1]": an engine's or the test engine's tags, never shown
-
-
-def clean(t):
-    return MARK.sub("", t or "").strip()
-
-
-def stands_in(word, sentence):
-    """The word as a whole word of the sentence ("haus" is not in "Krankenhaus")"""
-    return re.search(r"(?<!\w)" + re.escape(word) + r"(?!\w)", sentence) is not None
-
-
-def norm(t):
-    return " ".join(re.findall(r"\w+", t.lower()))
-
-
-def kind_of(e):
-    return e.get("k") if e.get("k") in ("term", "abbr") else "word"
-
-
-def lemma(e):
-    return (e.get("l") or e["w"]).strip().lower()
 
 
 def abbr_rule(lang):
@@ -200,61 +152,3 @@ def abbr_entry_ok(e, text_lang):
     """An abbreviation entry against its full form: the language it comes from ("al", else the text's language) picks the rule"""
     lang = e.get("al") or text_lang
     return abbr_ok(e["w"], e.get("e") or e.get("m"), compound=abbr_rule(lang) == "compound", lang=lang)
-
-
-def norm_ranges(ranges):
-    out = {}
-    for kind, (lo, hi) in RANGES.items():
-        v = (ranges or {}).get(kind) or (lo, hi)
-        a, b = max(0, int(v[0])), max(0, int(v[1]))
-        out[kind] = (min(a, b), max(a, b))
-    return out
-
-
-def limits(ranges, words):
-    """(min, max) per kind for a file of this many words: the range is per 1000 words; at least one when the maximum is not 0"""
-    out = {}
-    for k, (lo, hi) in ranges.items():
-        a, b = round(lo * words / 1000), round(hi * words / 1000)
-        out[k] = (a, max(a, b, 1 if hi and words else 0))
-    return out
-
-
-def cands_of(ranges, candidates):
-    """Candidates per 1000 words and kind: the reader's number, never below the range's maximum (no upper limit: the reader
-    decides); WORDS_CANDIDATES (or OKUMA_CANDIDATES, Bilingual Reader's tests) overrides it (tests with tiny texts)"""
-    env = os.environ.get("WORDS_CANDIDATES") or os.environ.get("OKUMA_CANDIDATES")
-    if env:
-        return {k: int(env) for k in ("word", "term")}
-    return {k: max(ranges[k + "s"][1], int((candidates or {}).get(k + "s") or 0)) for k in ("word", "term")}
-
-
-def select(blocks, pool_in, found, ranges, cands=None):
-    """Per kind the candidates most worth teaching (r, then document order): marked up to the maximum, the next ones (up to
-    the candidates per 1000 words) kept as "more". pool_in: {key: [entry]} the page's candidates (marked and more); found: [(key,
-    sentence index, entry)] new ones. -> (marked {key: [entry]}, more {key: [entry]}, counts, the most marked in one sentence)"""
-    order, text = {k: i for i, (k, _) in enumerate(blocks)}, dict(blocks)
-    words = sum(len(re.findall(r"\w+", t)) for _, t in blocks)
-    at = lambda k, e: (order.get(k, 1e9), text.get(k, "").find(e["w"]))       # document order: the paragraph, then the place in it
-    pool = {"word": [], "term": [], "abbr": []}
-    for k, v in (pool_in or {}).items():
-        for j, e in enumerate(v):
-            pool[kind_of(e)].append((e.get("r", 5), at(k, e) + (j,), k, None, e))
-    for j, (k, si, e) in enumerate(found):
-        pool[kind_of(e)].append((e.get("r", 5), at(k, e) + (j,), k, si, e))
-    lim, cands = limits(ranges, words), cands or cands_of(ranges, None)
-    marked, more, per_sentence, counts, rows = {}, {}, {}, {}, []
-    for kind, v in pool.items():
-        if kind == "abbr":                                      # abbreviations: all of them, outside the numbers
-            rows += [(x[1], x[2], x[3], x[4], True) for x in v]; counts[kind] = (len(v), len(v)); continue
-        hi = lim[kind + "s"][1]
-        ranked = sorted(v, key=lambda x: (-x[0], x[1]))[:max(hi, round(cands[kind] * words / 1000), 1)]
-        counts[kind] = (min(hi, len(ranked)), len(ranked))
-        top = set(id(x[4]) for x in ranked[:hi])
-        rows += [(x[1], x[2], x[3], x[4], id(x[4]) in top) for x in ranked]
-    for o, k, si, e, on in sorted(rows, key=lambda x: x[0]):       # all kinds together in document order
-        (marked if on else more).setdefault(k, []).append(e)
-        if on and si is not None and kind_of(e) != "abbr":
-            per_sentence[(k, si)] = per_sentence.get((k, si), 0) + 1
-    srt = lambda d: {k: d[k] for k in sorted(d, key=lambda k: order.get(k, 1e9))}
-    return srt(marked), srt(more), counts, max(per_sentence.values(), default=0)

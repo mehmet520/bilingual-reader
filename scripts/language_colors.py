@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""language_colors.py - the reading page's language colours (--g-en … --g-ar in reader_page.py): contrast on every theme's
+"""language_colors.py - the reading page's language colours (--g-en … --g-ar of the theme module, tema-modulu assets/language-colors.css): contrast on every theme's
 background and every palette's sentence colours (light and dark), and how far apart they stay for normal vision and three
 colour-blind simulations (Machado et al. 2009, severity 1.0; distance CIE76 in Lab). Optionally an HTML comparison page.
 Usage: language_colors.py <reader_page.py> <PageColors.swift> [--html out.html] [--json]"""
@@ -39,13 +39,14 @@ def dist(a, b, k):
     return sum((A[i] - B[i]) ** 2 for i in range(3)) ** .5
 
 
+LANG_CSS = None   # the theme module's language-colors.css (tema-modulu skill), beside reader_page.py's folder (main)
+
+
 def colours(css):
-    """{"light": {lang: hex}, "dark": {…}} from the CSS's last definitions"""
+    """{"light": {lang: hex}, "dark": {…}}: the theme module's language colours (light-dark(light, dark)); the page inlines them"""
     out = {"light": {}, "dark": {}}
-    for block in re.findall(r"^:root\{([^}]*)\}", css, re.M):
-        out["light"].update({k: v for k, v in re.findall(r"--g-([a-z]{2}):(#[0-9a-f]{6})", block)})
-    for block in re.findall(PC.DARK_RX, css):
-        out["dark"].update({k: v for k, v in re.findall(r"--g-([a-z]{2}):(#[0-9a-f]{6})", block)})
+    for k, a, b in re.findall(r"--g-([a-z]{2,3}):light-dark\((#[0-9a-fA-F]{6}),(#[0-9a-fA-F]{6})\)", open(LANG_CSS, encoding="utf-8").read()):
+        out["light"][k], out["dark"][k] = a.lower(), b.lower()
     return out
 
 
@@ -94,6 +95,7 @@ def page(cols, bgs, res):
 if __name__ == "__main__":
     css = open(sys.argv[1]).read(); css = css[css.index('CSS = """'):]
     PC.load_theme_set(sys.argv[1])
+    LANG_CSS = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(sys.argv[1])))), "tema-modulu", "assets", "language-colors.css")
     cols, bgs, res = measure(css, PC.load(sys.argv[2]))
     if "--html" in sys.argv:
         open(sys.argv[sys.argv.index("--html") + 1], "w").write(page(cols, bgs, res))

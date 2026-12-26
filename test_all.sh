@@ -488,7 +488,7 @@ if [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ]; then
   "$PY" "$OKUMA_READER/build_reader.py" "$sgd" --out-dir "$sgd" >/dev/null 2>&1
   sj=$(node "$K/tests/sentence_groups_test.mjs" "$(find "$sgd" -maxdepth 1 -name '*.html' | head -1)" 2>&1 | tail -1)
   grep -q '"ok":true' <<<"$sj" && pass "colours by sentence: every text of the page has its sentence groups, light and dark ($sj)" || fail "colours by sentence: $sj"
-  # Word Cards (Look Up Words, the small window, the list, word_cards.py) and the level line in How This Page Works
+  # Word Cards (Look Up Words, the small window, the list, reader_cards.py with the word cards module) and the level line in How This Page Works
   cp=$(OKUMA_LAYOUT=file OKUMA_PYTHON="$PY" node "$K/tests/contents_panel_test.mjs" "$K" 2>&1 | tail -1)
   grep -q '"ok":true' <<<"$cp" && pass "page contents panel: Keep open and Peek, 📌 Keep Sidebar Open, ⌃ ⌘ S, C, a narrow window only Peek" || fail "contents panel: $cp"
   wl=$(OKUMA_LAYOUT=file OKUMA_PYTHON="$PY" node "$K/tests/word_lookup_test.mjs" "$K" 2>&1 | tail -1)
@@ -593,10 +593,10 @@ T11="$(mktemp -d)"; SDK11="$(ls -d /Library/Developer/CommandLineTools/SDKs/MacO
 bash "$K/build_app.sh" "$T11" >/dev/null 2>&1 && [ -x "$T11/Bilingual-Reader.app/Contents/MacOS/Bilingual-Reader" ] && pass "app built (Command Line Tools, SDK $(basename "$SDK11"))" || fail "app not built"
 A11="$T11/Bilingual-Reader.app"; R11="$A11/Contents/Resources"; E11="$(mktemp -d)"
 [ -s "$R11/THIRD_PARTY_LICENSES" ] && ! ls "$R11/scripts/bilingual-reader/scripts/fonts" | grep -qi hamdullah && [ -e "$R11/scripts/bilingual-reader/scripts/from_html.py" ] \
-  && [ -s "$R11/scripts/arayuz-tasarimi/assets/theme-editor/themes.css" ] && [ -s "$R11/scripts/arayuz-tasarimi/assets/theme-editor/theme-editor.js" ] \
+  && [ -s "$R11/scripts/tema-modulu/assets/themes.css" ] && [ -s "$R11/scripts/tema-modulu/assets/theme-editor.js" ] && [ -s "$R11/scripts/tema-modulu/assets/language-colors.css" ] \
   && pass "the app carries THIRD_PARTY_LICENSES, from_html.py (rebuilding a reading file) and the theme module, not the Shaikh Hamdullah Mushaf font" || fail "bundle contents"
-WM11="$R11/scripts/kelime-anlamlari"
-[ -s "$WM11/scripts/word_meanings/_vendor/simplemma/strategies/dictionaries/data/de.plzma" ] && [ -s "$WM11/assets/levels/en/cefrj.tsv" ] \
+WM11="$R11/scripts/kelime-anlamlari-modulu"
+[ -s "$R11/scripts/kelime-verisi/scripts/word_entry/_vendor/simplemma/strategies/dictionaries/data/de.plzma" ] && [ -s "$R11/scripts/kelime-verisi/VERSION" ] && [ -s "$WM11/assets/levels/en/cefrj.tsv" ] \
   && [ "$(find "$WM11/assets/levels" -name '*.tsv' | wc -l | tr -d ' ')" = 1 ] && grep -q "simplemma" "$R11/THIRD_PARTY_LICENSES" && grep -q "CEFR-J" "$R11/THIRD_PARTY_LICENSES" \
   && pass "the app carries simplemma and the CEFR-J list with their licences, no Oxford or Goethe list" || fail "level lists in the bundle"
 /usr/bin/codesign --verify --deep --strict "$A11" 2>/dev/null && [ -x "$R11/python/bin/python3" ] && [ -x "$R11/scripts/bin/ocr" ] && [ -x "$R11/scripts/bin/apple-text" ] \
@@ -714,7 +714,7 @@ r=$(OKUMA_LAYOUT=file "$PY" -W ignore "$K/tests/web_test.py" "$K" 2>&1); case "$
 r=$("$PY" "$K/tests/retranslate_test.py" "$K" 2>&1) && pass "flagged paragraphs translated again: only the flagged one changes, a copy's flags do not reach the rebuilt page ($r)" || fail "retranslate: $r"
 r=$("$PY" "$K/tests/level_test.py" "$K" 2>&1) && pass "language levels with the mock engine: translation at a level, simplified source as one sentence unit, malformed answers keep the source, rebuild keeps the level ($r)" || fail "levels: $r"
 r=$("$PY" "$K/tests/word_meanings_test.py" "$K" 2>&1) && pass "word meanings with the mock engine: per paragraph, only words that stand in it, kept on rebuild, new for an edited paragraph ($r)" || fail "word meanings: $r"
-r=$("$PY" "$K/tests/word_cards_test.py" "$K" 2>&1) && pass "word cards from the page with the mock engine: entries in the Kelime Kartı format, appended under a dated heading, duplicates skipped, malformed answers change nothing ($r)" || fail "word cards: $r"
+r=$("$PY" "$K/tests/word_cards_test.py" "$K" 2>&1) && pass "word cards from the page with the mock engine into the card file beside the reading file: entries in the Kelime Kartı format, appended under a dated heading, duplicates skipped, malformed answers change nothing ($r)" || fail "word cards: $r"
 r=$("$PY" "$K/tests/check_edit_test.py" "$K" 2>&1) && pass "second-engine check and page edits with the mock engine: reported translations fixed, bad replies change nothing, only changed sentences translated ($r)" || fail "check/edit: $r"
 r=$("$PY" "$K/tests/sentence_split_test.py" "$K" 2>&1) && pass "abbreviations: the page and the translation split sentences alike ($r: z. B., Fr., d. h., usw., S. 12, no-break space, Arabic د. ص. ؟ ، ؛; so., us., م. stay ends)" || fail "abbreviations: $r"
 r=$("$PY" "$K/tests/page_review_py_test.py" "$OKUMA_READER" 2>&1) && pass "reading page review (Python): a fresh audio cache without its page is kept, German Tag (day) is not glossed" || fail "reading page review (Python): $r"

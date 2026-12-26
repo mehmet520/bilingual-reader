@@ -15,14 +15,14 @@ def ratio(a, b): x, y = sorted([lum(a), lum(b)], reverse=True); return (x + 0.05
 LIGHT = ["original", "ivory", "paper", "sepia", "parchment", "green", "fresh", "blue"]
 DARK = ["night", "quiet", "gray", "slate", "calm", "focus", "ocean", "forest"]
 DARK_RX = r':root:is\(\[data-theme="night"\][^{]*\{([^}]*)\}'
-# page and text colours of each theme: the shared theme module's themes.css (arayuz-tasarimi skill), found beside the
+# page and text colours of each theme: the shared theme module's themes.css (tema-modulu skill), found beside the
 # reader_page.py folder as in ~/.agent-skills and vendor/ (load_theme_set)
 TE = {}
 
 
 def load_theme_set(reader_py):
     """Reads themes.css of the theme module beside reader_page.py's folder into TE: {theme: {token: value}}."""
-    f = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(reader_py)))), "arayuz-tasarimi", "assets", "theme-editor", "themes.css")
+    f = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(reader_py)))), "tema-modulu", "assets", "themes.css")
     for t, b in re.findall(r'\[data-theme-name="([\w-]+)"\]\s*\{([^}]*)\}', open(f, encoding="utf-8").read()):
         TE[t] = dict((n, v.strip()) for n, v in re.findall(r"--([\w-]+)\s*:\s*([^;]+);", b))
 

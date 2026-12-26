@@ -7,7 +7,7 @@ Python release in build_app.sh (PY_REL) changes:  python3 make_licenses.py
     against the release's SHA256SUMS and kept in the build cache.
   - pip and the libraries it vendors (pip stays in the app: Components installs yt-dlp and edge-tts with it).
   - Amiri (SIL OFL 1.1), from vendor/bilingual-reader/scripts/fonts.
-  - simplemma (MIT) and the CEFR-J Wordlist (its acknowledgement), from vendor/kelime-anlamlari (the word meanings module).
+  - simplemma (MIT) and the CEFR-J Wordlist (its acknowledgement), from vendor/kelime-verisi and vendor/kelime-anlamlari-modulu (the word modules).
   - A list of the components users download themselves; they are not distributed with the app."""
 import hashlib, io, json, os, re, subprocess, sys, tarfile, urllib.request
 
@@ -72,9 +72,9 @@ def main():
         part("pip" if rel in ("LICENSE.txt", "AUTHORS.txt") and rel == "LICENSE.txt" else f"pip: {rel}", tar.extractfile(n).read().decode("utf-8", "replace"))
     amiri = os.path.join(K, "vendor", "bilingual-reader", "scripts", "fonts", "Amiri-OFL.txt")
     part("Amiri (Arabic font) - SIL Open Font License 1.1", open(amiri, encoding="utf-8").read())
-    wm = os.path.join(K, "vendor", "kelime-anlamlari")
-    part("simplemma 2.0.0 (dictionary forms, in the word meanings module) - MIT License",
-         open(os.path.join(wm, "scripts", "word_meanings", "_vendor", "simplemma", "LICENSE"), encoding="utf-8").read())
+    wm = os.path.join(K, "vendor", "kelime-anlamlari-modulu")
+    part("simplemma 2.0.0 (dictionary forms, in the word entry module kelime-verisi) - MIT License",
+         open(os.path.join(K, "vendor", "kelime-verisi", "scripts", "word_entry", "_vendor", "simplemma", "LICENSE"), encoding="utf-8").read())
     with open(os.path.join(wm, "assets", "levels", "en", "cefrj.tsv"), encoding="utf-8") as f:
         cefrj = json.loads(f.readline()[1:])
     part("CEFR-J Wordlist 1.6 (level list, in the word meanings module)", cefrj["licence"] + ".\nhttps://www.cefr-j.org/download.html")

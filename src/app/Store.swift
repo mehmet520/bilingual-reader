@@ -149,7 +149,6 @@ final class Store: ObservableObject {
   @Published var wordShow = "hover"                // Show Meaning on the page: hover, alt (hover with ⌥), dblclick (--word-show)
   @Published var wordPos = "auto"                  // Word box position on the page: auto, below, above (--word-pos)
   @Published var textType = "auto"                 // Text Type: auto (the AI engine decides), technical, general (--text-type)
-  @Published var wordLists: [String: String] = [:] // language -> the word list (Markdown) cards from reading pages go into
   @Published var cleanWeb = false                 // an engine names the parts of a web page that are not the article (--clean-web)
   @Published var checkWhileMaking = false         // a second engine checks every new translation (--check-with)
   @Published var checkEngine = ""                 // the checker; "" = the first engine with a free prompt after the translator
@@ -246,7 +245,6 @@ final class Store: ObservableObject {
     checkBreaks = g["checkBreaksOn"] == nil ? true : g["checkBreaks"] as? Bool ?? true
     sourceInfo = ["top", "end"].contains(g["sourceInfo"] as? String ?? "") ? g["sourceInfo"] as! String : "none"
     cleanWeb = g["cleanWeb"] as? Bool ?? false
-    wordLists = g["wordLists"] as? [String: String] ?? [:]
     wordMeanings = g["wordMeanings"] as? Bool ?? false
     abbreviations = g["abbreviations"] as? Bool ?? true
     wordsOn = g["wordsOn"] as? Bool ?? true; termsOn = g["termsOn"] as? Bool ?? true
@@ -274,7 +272,7 @@ final class Store: ObservableObject {
   /// palettes, the recent files and folders, the API providers' addresses and models (their keys are in the Keychain),
   /// installed components and the shortcut keys (they are registered with macOS).
   func resetAll() {
-    let keep: Set<String> = ["palettes", "palette", "palettesSeen", "recentFiles", "recentFolders", "apiModels", "apiURLs", "apiPreset", "wordLists",
+    let keep: Set<String> = ["palettes", "palette", "palettesSeen", "recentFiles", "recentFolders", "apiModels", "apiURLs", "apiPreset",
                              "componentsShown", "brFolderVersion", "checkBreaksOn", "chainHasFirst", "globalHotkey", "hotkeyKey",
                              "workerPython", "workerScript"]
     let g = (raw["general"] as? [String: Any] ?? [:]).filter { keep.contains($0.key) }
@@ -304,7 +302,7 @@ final class Store: ObservableObject {
     g["showMarks"] = showMarks
     g["skippedComponents"] = skippedComponents; g["componentsShown"] = componentsShown; g.removeValue(forKey: "useAsDefault"); g["globalHotkey"] = globalHotkey
     g["checkBreaks"] = checkBreaks; g["checkBreaksOn"] = true; g["sourceInfo"] = sourceInfo
-    g["wordLists"] = wordLists; g["wordMeanings"] = wordMeanings; g["abbreviations"] = abbreviations; g["wordsOn"] = wordsOn; g["termsOn"] = termsOn; g["wordTextLangs"] = wordTextLangs; g["wordLevel"] = wordLevel; g["wordLang"] = wordLang; g["wordShow"] = wordShow; g["wordPos"] = wordPos; g["wordRange"] = wordRange; g["termRange"] = termRange; g["rangeUnit"] = "per1000"; g["wordCandidates"] = wordCandidates; g["termCandidates"] = termCandidates; g["structure"] = structure; g["textType"] = textType; g["cleanWeb"] = cleanWeb; g["checkWhileMaking"] = checkWhileMaking; g["checkEngine"] = checkEngine; g["palettesSeen"] = palettesSeen
+    g["wordMeanings"] = wordMeanings; g["abbreviations"] = abbreviations; g["wordsOn"] = wordsOn; g["termsOn"] = termsOn; g["wordTextLangs"] = wordTextLangs; g["wordLevel"] = wordLevel; g["wordLang"] = wordLang; g["wordShow"] = wordShow; g["wordPos"] = wordPos; g["wordRange"] = wordRange; g["termRange"] = termRange; g["rangeUnit"] = "per1000"; g["wordCandidates"] = wordCandidates; g["termCandidates"] = termCandidates; g["structure"] = structure; g["textType"] = textType; g["cleanWeb"] = cleanWeb; g["checkWhileMaking"] = checkWhileMaking; g["checkEngine"] = checkEngine; g["palettesSeen"] = palettesSeen
     g["macVoices"] = macVoices; g["msVoices"] = msVoices; g.removeValue(forKey: "voices")
     g["workerPython"] = workerPython == AppPaths.python ? nil : workerPython
     g["workerScript"] = workerScript == AppPaths.script ? nil : workerScript

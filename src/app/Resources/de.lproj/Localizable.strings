@@ -705,16 +705,10 @@
 "Language Level" = "Sprachniveau";
 "This is the language level the shortcuts use; in the main window, the Level row sets it for the next reading file." = "Das ist das Sprachniveau, das die Kurzbefehle verwenden; im Hauptfenster legt die Zeile Niveau es für die nächste Lesedatei fest.";
 "Add to Word Cards" = "Zu Wortkarten hinzufügen";
-"No word list chosen" = "Keine Wortliste gewählt";
-"Choose List…" = "Liste wählen …";
-"New List…" = "Neue Liste …";
 "Word cards need an AI engine (Claude, Codex or an API provider). Set one up in Settings > Translation." = "Wortkarten brauchen eine KI-Engine (Claude, Codex oder einen API-Anbieter). Richten Sie eine unter Einstellungen > Übersetzung ein.";
 "Written by" = "Geschrieben von";
-"For each word the engine writes its meaning, the sentence from the page with its translation, distractors and 2–5 tests, in the format Kelime Kartı reads. A word already in the list is skipped." = "Die Engine schreibt für jedes Wort die Bedeutung, den Satz von der Seite mit seiner Übersetzung, Ablenker und 2–5 Tests im Format, das Kelime Kartı liest. Ein Wort, das schon in der Liste steht, wird übersprungen.";
 "Add" = "Hinzufügen";
 "Added: %@" = "Hinzugefügt: %@";
-"Open List" = "Liste öffnen";
-"Already in the list: %@" = "Schon in der Liste: %@";
 "No cards written: %@" = "Keine Karten geschrieben: %@";
 "Word meanings (uses AI)" = "Wortbedeutungen (nutzt KI)";
 "Word level" = "Wortniveau";
@@ -825,7 +819,6 @@
 "The language level needs an AI engine; the text was translated without the level." = "Das Sprachniveau braucht eine KI-Engine; der Text wurde ohne Niveau übersetzt.";
 "The paragraphs to check were not found in this file. Flag them again on the page (⋯ More > Translation Issues) or check the whole file." = "Die zu prüfenden Absätze wurden in dieser Datei nicht gefunden. Markieren Sie sie auf der Seite erneut (⋯ Mehr > Übersetzungsprobleme) oder prüfen Sie die ganze Datei.";
 "The second engine could not check the translation; the translation is kept as it is. Check the engine in Settings > Translation and check again from the reading page." = "Die zweite Engine konnte die Übersetzung nicht prüfen; die Übersetzung bleibt, wie sie ist. Prüfen Sie die Engine unter Einstellungen > Übersetzung und starten Sie die Prüfung erneut von der Leseseite.";
-"The word list could not be created there. Choose a folder you can write to." = "Die Wortliste konnte dort nicht angelegt werden. Wählen Sie einen Ordner, in den Sie schreiben dürfen.";
 "Word meanings need a translation language: choose one under Translate into." = "Wortbedeutungen brauchen eine Übersetzungssprache: Wählen Sie eine unter Übersetzen in.";
 "Word meanings need an AI engine (Claude, Codex or an API provider): switch one on under Translation." = "Wortbedeutungen brauchen eine KI-Engine (Claude, Codex oder einen API-Anbieter): Schalten Sie eine unter Übersetzung ein.";
 "⚠ No base URL is set. Enter the provider's address under Server Address." = "⚠ Keine Basis-URL eingetragen. Geben Sie die Adresse des Anbieters unter Serveradresse ein.";
@@ -865,3 +858,10 @@
 "Uses the PDF files you downloaded from the publishers' pages; each file is recognized by its content" = "Verwendet die PDF-Dateien, die Sie von den Seiten der Herausgeber geladen haben; jede Datei wird an ihrem Inhalt erkannt";
 "Not saved: %@" = "Nicht gespeichert: %@";
 "Choose the word list PDF files you downloaded from the publishers' pages" = "Wählen Sie die PDF-Dateien der Wortlisten, die Sie von den Seiten der Herausgeber geladen haben";
+
+/* Add to Word Cards: the page's card file (the word cards module) */
+"The cards go into the page's card file beside the reading file, in the folder %@." = "Die Karten kommen in die Kartendatei der Seite neben der Lesedatei, im Ordner %@.";
+"For each word or term the engine writes its meaning, the sentence from the page with its translation, distractors and 2–5 tests, in the format Kelime Kartı reads. A card already in the file is skipped." = "Für jedes Wort und jeden Begriff schreibt die Engine die Bedeutung, den Satz der Seite mit seiner Übersetzung, Ablenker und 2–5 Tests im Format, das Kelime Kartı liest. Eine Karte, die schon in der Datei ist, wird übersprungen.";
+"Open Card File" = "Kartendatei öffnen";
+"Opens the page's card file in the app that opens Markdown files" = "Öffnet die Kartendatei der Seite in der App, die Markdown-Dateien öffnet";
+"Already in the card file: %@" = "Schon in der Kartendatei: %@";

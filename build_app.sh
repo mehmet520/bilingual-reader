@@ -9,7 +9,7 @@
 #   Contents/Resources/python   Python from python-build-standalone (no IDLE, Tk, ensurepip; pip stays for edge-tts, yt-dlp)
 #   Contents/Resources/scripts  make_reader.py and its modules, bin/apple-text, bin/ocr (icerik-cikarma skill),
 #                               bilingual-reader/scripts (the skill's page scripts and the Amiri font)
-# The skills (bilingual-reader, icerik-cikarma, the arayuz-tasarimi theme module and the kelime-anlamlari word meanings module) come from vendor/ (part of the repository, so it builds anywhere). --sync-vendor first refreshes vendor/
+# The skills (bilingual-reader, icerik-cikarma, the tema-modulu theme module, the kelime-anlamlari-modulu word meanings module, the kelime-karti-modulu word cards module and their core kelime-verisi) come from vendor/ (part of the repository, so it builds anywhere). --sync-vendor first refreshes vendor/
 # from ~/.agent-skills (the development Mac: install.sh and scripts/make_release.sh pass it when that folder exists).
 # Usage: bash build_app.sh [--sync-vendor] [output dir]
 # pandoc, Poppler, yt-dlp, edge-tts, Node.js and the browser stay outside: components.py finds them or installs them into
@@ -57,28 +57,33 @@ if [ $SYNC = 1 ]; then
   /usr/bin/rsync -a --delete --exclude terms --exclude __pycache__ --exclude 'test_*' \
     --exclude 'shaikh-hamdullah-mushaf*' --exclude 'Shaikh-Hamdullah-Mushaf*' "$SK/bilingual-reader/scripts/" "$V/bilingual-reader/scripts/"
   cp "$SK/icerik-cikarma/scripts/ocr.swift" "$V/icerik-cikarma/ocr.swift"
-  # the shared theme module (arayuz-tasarimi skill): reader_page.py finds it beside its own folder, as in ~/.agent-skills
-  mkdir -p "$V/arayuz-tasarimi/assets/theme-editor"
-  /usr/bin/rsync -a --delete --exclude backups --exclude .gitignore "$SK/arayuz-tasarimi/assets/theme-editor/" "$V/arayuz-tasarimi/assets/theme-editor/"
-  # the shared word meanings module (kelime-anlamlari skill): reader_words.py and reader_page.py find it beside bilingual-reader
-  mkdir -p "$V/kelime-anlamlari/scripts" "$V/kelime-anlamlari/assets"
-  /usr/bin/rsync -a --delete --exclude __pycache__ "$SK/kelime-anlamlari/scripts/word_meanings/" "$V/kelime-anlamlari/scripts/word_meanings/"
-  /usr/bin/rsync -a --delete "$SK/kelime-anlamlari/assets/" "$V/kelime-anlamlari/assets/"
+  # the shared modules, each with its VERSION, beside bilingual-reader as in ~/.agent-skills (reader_page.py and reader_words.py find
+  # them there): tema-modulu (themes, theme editor, language colours), kelime-anlamlari-modulu (word meanings) and its core
+  # kelime-verisi (the word entry, simplemma)
+  for m in tema-modulu kelime-anlamlari-modulu kelime-karti-modulu kelime-verisi; do mkdir -p "$V/$m"; cp "$SK/$m/VERSION" "$V/$m/VERSION"; done
+  /usr/bin/rsync -a --delete --exclude backups --exclude .gitignore "$SK/tema-modulu/assets/" "$V/tema-modulu/assets/"
+  mkdir -p "$V/kelime-anlamlari-modulu/scripts" "$V/kelime-verisi/scripts"
+  /usr/bin/rsync -a --delete --exclude __pycache__ "$SK/kelime-anlamlari-modulu/scripts/word_meanings/" "$V/kelime-anlamlari-modulu/scripts/word_meanings/"
+  /usr/bin/rsync -a --delete "$SK/kelime-anlamlari-modulu/assets/" "$V/kelime-anlamlari-modulu/assets/"
+  /usr/bin/rsync -a --delete --exclude __pycache__ "$SK/kelime-verisi/scripts/word_entry/" "$V/kelime-verisi/scripts/word_entry/"
+  # the word cards module (kelime-karti-modulu): reader_cards.py and reader_page.py find it beside bilingual-reader
+  mkdir -p "$V/kelime-karti-modulu/scripts"
+  /usr/bin/rsync -a --delete --exclude __pycache__ "$SK/kelime-karti-modulu/scripts/word_cards/" "$V/kelime-karti-modulu/scripts/word_cards/"
+  /usr/bin/rsync -a --delete "$SK/kelime-karti-modulu/assets/" "$V/kelime-karti-modulu/assets/"
   # which commit of the skills vendor/ comes from; "with changes" when those folders had uncommitted edits (a release stops)
-  P=(bilingual-reader/scripts arayuz-tasarimi/assets/theme-editor kelime-anlamlari/scripts/word_meanings kelime-anlamlari/assets icerik-cikarma/scripts/ocr.swift arac-gelistirme/scripts/bundle_python.sh arac-gelistirme/scripts/make_dmg.sh arac-gelistirme/scripts/dmg-background.tiff)
+  P=(bilingual-reader/scripts tema-modulu/assets tema-modulu/VERSION kelime-anlamlari-modulu/scripts/word_meanings kelime-anlamlari-modulu/assets kelime-anlamlari-modulu/VERSION kelime-verisi/scripts/word_entry kelime-verisi/VERSION kelime-karti-modulu/scripts/word_cards kelime-karti-modulu/assets kelime-karti-modulu/VERSION icerik-cikarma/scripts/ocr.swift arac-gelistirme/scripts/bundle_python.sh arac-gelistirme/scripts/make_dmg.sh arac-gelistirme/scripts/dmg-background.tiff)
   st="$(git -C "$SK" status --porcelain -- "${P[@]}" 2>/dev/null)"
   printf '%s\n' "agent-skills $(git -C "$SK" rev-parse --short HEAD 2>/dev/null || echo unknown) $([ -z "$st" ] && echo committed || echo "with changes")" \
     "${P[@]}" > "$V/SOURCES.txt"
 fi
-cp "$K"/{make_reader,app_paths,components,translate_doc,translate_engines,punctuate,boundaries,retranslate,translation_check,page_edits,level_source,word_cards,reader_words,web_source,browser_page,youtube_source,voice_catalog}.py \
+cp "$K"/{make_reader,app_paths,components,translate_doc,translate_engines,punctuate,boundaries,retranslate,translation_check,page_edits,level_source,reader_cards,reader_words,web_source,browser_page,youtube_source,voice_catalog}.py \
   "$K/messages.json" "$K/api_presets.json" "$K/downloads.json" "$S/"
 [ "$K/bin/apple-text" -nt "$K/apple_text.swift" ] || /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK" -o "$K/bin/apple-text" "$K/apple_text.swift"
 [ "$K/bin/ocr" -nt "$V/icerik-cikarma/ocr.swift" ] || /usr/bin/swiftc -O -parse-as-library -target arm64-apple-macos26.0 -sdk "$SDK" -o "$K/bin/ocr" "$V/icerik-cikarma/ocr.swift"
 cp "$K/bin/apple-text" "$K/bin/ocr" "$S/bin/"
 cp "$K/LICENSE" "$K/THIRD_PARTY_LICENSES" "$R/"
 /usr/bin/rsync -a --exclude __pycache__ "$V/bilingual-reader/scripts/" "$S/bilingual-reader/scripts/"
-/usr/bin/rsync -a "$V/arayuz-tasarimi/assets/theme-editor/" "$S/arayuz-tasarimi/assets/theme-editor/"
-/usr/bin/rsync -a --exclude __pycache__ "$V/kelime-anlamlari/" "$S/kelime-anlamlari/"
+for m in tema-modulu kelime-anlamlari-modulu kelime-karti-modulu kelime-verisi; do /usr/bin/rsync -a --exclude __pycache__ "$V/$m/" "$S/$m/"; done
 # .pyc made now: the app never writes __pycache__ into itself (that would break its signature)
 "$R/python/bin/python3" -m compileall -q "$S" >/dev/null
 cat > "$T/Contents/Info.plist" <<PL

@@ -1,4 +1,4 @@
-/* word-meanings.css - the page part of the word meanings module (kelime-anlamlari skill): the marks, the word box (#wpop), the
+/* word-meanings.css - the page part of the word meanings module (kelime-anlamlari-modulu skill): the marks, the word box (#wpop), the
    lists (chips .wallbtn, marked rows .wrows, candidates .wpan ol.wcand) and the Words settings tab. Colours come from the host's tokens
    through --wm-*: the theme set of the arayuz-tasarimi skill (study pages: --paper, --surface, --ink …) or Bilingual Reader's
    (--bg, --side, --fg …); a host with other names sets --wm-* once. Layout per ui-template.md 10.5 (lists) and 10.8 (box). */

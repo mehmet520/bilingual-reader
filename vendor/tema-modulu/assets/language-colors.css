@@ -1,0 +1,8 @@
+/* Language colours (tema-modulu): one colour per language for the places where a translation or an explanation is shown in its
+   language (lists, word box, translation columns; never the marks in the text): en purple, de green, tr wine, es cyan blue,
+   nl brown, ar olive. The light value is for a light theme, the second for a dark one (light-dark(): the theme's color-scheme
+   decides, themes.css sets it per theme). Each reaches 7:1 on every theme's page and on Bilingual Reader's sentence colours
+   (measured with Bilingual Reader's scripts/language_colors.py). A module that uses them keeps its own fallback
+   (var(--g-en, …)), so it also works on a page without this file. */
+:root{--g-en:light-dark(#4c3070,#dfcdf6);--g-de:light-dark(#12471b,#99e6a6);--g-tr:light-dark(#6c2737,#f3cbd2);
+--g-es:light-dark(#0a4457,#9cdef4);--g-nl:light-dark(#5c3600,#edd1a1);--g-ar:light-dark(#404007,#dcdc18)}
