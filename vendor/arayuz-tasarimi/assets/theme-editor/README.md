@@ -2,7 +2,9 @@
 
 A shared theme set (8 light, 8 dark) and an editor that lets the reader change four colours — **page**, **card**, **box**, **text** —
 with a lock on each. The colour just changed and every locked colour stay; the unlocked ones are re-derived so the theme stays
-harmonious and every pair keeps its contrast (WCAG 2): text **7.2:1**, lines and borders **3:1**, focus ring **4.5:1**. If a colour
+harmonious and every pair keeps its contrast (WCAG 2): text **7.2:1**, lines and borders **3:1**, focus ring **4.5:1**; a meaning box
+(`--warn-bg`, `--check-bg`, `--why-bg`, `--exam-bg`, `--short-bg`) stays **1.08:1** away from the page and the card, darker on a light
+page, lighter on a dark one, hue kept (SPEC `separate`; `apply_theme.py --check` measures it, column `boxes`). If a colour
 cannot reach the target, the editor says so, stores nothing and offers the nearest valid tone. Presets never change in the browser;
 **Save Permanently** gives a Terminal command that writes the values into `themes.css` through `scripts/apply_theme.py`.
 

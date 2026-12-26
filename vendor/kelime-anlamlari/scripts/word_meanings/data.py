@@ -9,7 +9,7 @@ from .rules import (cands_of, norm_ranges, EXAMPLE_WORDS, EXPLAIN_WORDS, KINDS, 
 
 VERSION = 2
 # the fields of an entry that are in an explanation language, per kind; further explanation languages repeat them in "o"
-LANG_FIELDS = {"word": ("m", "xt"), "term": ("t", "xt"), "abbr": ("t",)}
+LANG_FIELDS = {"word": ("m", "xt"), "term": ("t", "xt", "d"), "abbr": ("t",)}   # d: a term's explanation in that language
 
 
 def langs_of(data):
@@ -61,12 +61,14 @@ def _str(v):
     return isinstance(v, str) and v.strip() != ""
 
 
-def entry_problems(e, text, text_lang, langs, sentences=()):
+def entry_problems(e, text, text_lang, langs, sentences=(), expl_langs=()):
     """What is wrong with one entry of a segment ([] when nothing): text is the segment's text, text_lang its language,
     langs the explanation languages, sentences the text's sentences (normalised: an example must be none of them).
-    A word or a term is complete: "r", an example "x" and, in every explanation language other than the text's, the example's
-    translation "xt" and its meaning (a word "m", 1–4 words) or equivalent (a term "t"); the first explanation language's fields
-    flat in the entry, the others' in "o", which is required for them"""
+    A word is complete: "r", an example "x" and, in every explanation language other than the text's, the example's translation
+    "xt" and its meaning "m" (1–4 words). A term: "r" and, in every explanation language other than the text's, its equivalent
+    "t"; an example is optional (with one, its translations too); expl_langs (the data's "term_expl_langs", the host asks): its
+    explanation "d" in these explanation languages too. The first explanation language's fields flat in the entry, the others'
+    in "o", which is required for them"""
     if not isinstance(e, dict):
         return ["not an object"]
     out = []
@@ -76,12 +78,12 @@ def entry_problems(e, text, text_lang, langs, sentences=()):
     if k not in (None, "word", "term", "abbr"):
         out.append('"k" is "word", "term" or "abbr"')
     kind = kind_of(e)
-    for f in ("l", "t", "x", "xt", "e", "al"):
+    for f in ("l", "t", "x", "xt", "e", "al", "d"):
         if e.get(f) is not None and not isinstance(e[f], str):
             out.append('"%s" is a string' % f)
     if out:
         return out
-    if any(MARK.search(e.get(f) or "") for f in ("w", "l", "m", "t", "x", "xt", "e")):
+    if any(MARK.search(e.get(f) or "") for f in ("w", "l", "m", "t", "x", "xt", "e", "d")):
         out.append("an engine tag ([tr], [tr:B1]) in a field")
     if not stands_in(e["w"], text):
         out.append('"%s" does not stand in its segment as a whole word' % e["w"])
@@ -90,6 +92,10 @@ def entry_problems(e, text, text_lang, langs, sentences=()):
         if tgt and tgt != text_lang and not _str(e.get("t")):
             out.append('a term needs "t", its equivalent in %s' % tgt)
         if len(e["m"].split()) > EXPLAIN_WORDS:
+            out.append("a term's explanation has more than %d words" % EXPLAIN_WORDS)
+        if tgt in expl_langs and tgt != text_lang and not _str(e.get("d")):
+            out.append('a term needs "d", its explanation in %s (the page asks for it: "term_expl_langs")' % tgt)
+        if _str(e.get("d")) and len(e["d"].split()) > EXPLAIN_WORDS:
             out.append("a term's explanation has more than %d words" % EXPLAIN_WORDS)
     if kind == "abbr":
         if not abbr_entry_ok(e, text_lang):
@@ -102,7 +108,8 @@ def entry_problems(e, text, text_lang, langs, sentences=()):
         if not (isinstance(r, int) and not isinstance(r, bool) and (1 <= r <= 10 or r >= 100)):
             out.append('"r" is a whole number 1–10' + ("" if r is not None else ' (missing)'))
         if not _str(e.get("x")):
-            out.append('a %s needs "x", an example sentence of its own in the text\'s language' % kind)
+            if kind == "word":                 # a term is explained, not taught: its example is optional
+                out.append('a word needs "x", an example sentence of its own in the text\'s language')
         elif tgt and tgt != text_lang and not _str(e.get("xt")):
             out.append('a %s needs "xt", the example\'s translation in %s' % (kind, tgt))
         if kind == "word" and meaning_words(e["m"]) > MEANING_WORDS:
@@ -119,6 +126,8 @@ def entry_problems(e, text, text_lang, langs, sentences=()):
                 out.append('"o"."%s" needs "xt", the example\'s translation in %s' % (l, l))
             if kind == "word" and _str(v.get("m")) and meaning_words(v["m"]) > MEANING_WORDS:
                 out.append("\"o\".\"%s\": a word's meaning has more than %d words" % (l, MEANING_WORDS))
+            if kind == "term" and l in expl_langs and not _str(v.get("d")):
+                out.append('a term needs "o"."%s"."d", its explanation in %s (the page asks for it: "term_expl_langs")' % (l, l))
     if e.get("x"):
         if len(e["x"].split()) > EXAMPLE_WORDS:
             out.append("the example has more than %d words" % EXAMPLE_WORDS)
@@ -178,6 +187,10 @@ def validate(data, segments, sentences=None):
     for f, ok in (("show", TRIGGERS), ("pos", POSITIONS)):
         if data.get(f) is not None and data[f] not in ok:
             add("", "", '"%s" is one of %s' % (f, ", ".join(ok)))
+    tel = data.get("term_expl_langs")
+    if tel is not None and not (isinstance(tel, list) and all(isinstance(x, str) and x in langs_of(data) for x in tel)):
+        add("", "", '"term_expl_langs" is a list of explanation languages (a term\'s explanation "d" is asked in them)')
+    expl_langs = tel if isinstance(tel, list) else ()
     if data.get("level") is not None and not level_ok(data["level"]):
         add("", "", '"level" is one of %s, or one per text language {"de": "C1", "en": "C2"}' % ", ".join(WORD_LEVELS))
     if data.get("kinds") is not None and not (isinstance(data["kinds"], list) and all(isinstance(k, str) for k in data["kinds"])
@@ -199,7 +212,7 @@ def validate(data, segments, sentences=None):
             s = seg[key]
             lang = s.get("lang") or data.get("src") or ""
             for e in entries:
-                for p in entry_problems(e, s["text"], lang, langs, sents):
+                for p in entry_problems(e, s["text"], lang, langs, sents, expl_langs):
                     add(key, e.get("w", "") if isinstance(e, dict) else "", p)
                 if isinstance(e, dict) and _str(e.get("w")):
                     lm = (lang, lemma(e))
@@ -213,7 +226,7 @@ def validate(data, segments, sentences=None):
     return probs
 
 
-def drop_invalid(groups, segments, langs, src="", sentences=None, gone=None):
+def drop_invalid(groups, segments, langs, src="", sentences=None, gone=None, expl_langs=()):
     """Entries a rule rejects are dropped (a page made under an older rule, rebuilt). -> (the groups, how many were dropped);
     gone (a set): the keys of the segments that lost an entry are added, so that a producer asks them again"""
     seg, n = {s["key"]: s for s in segments}, 0
@@ -221,7 +234,7 @@ def drop_invalid(groups, segments, langs, src="", sentences=None, gone=None):
     out = {}
     for k, v in (groups or {}).items():
         s = seg.get(k)
-        keep = [e for e in v if s and not entry_problems(e, s["text"], s.get("lang") or src, langs, sents)]
+        keep = [e for e in v if s and not entry_problems(e, s["text"], s.get("lang") or src, langs, sents, expl_langs)]
         n += len(v) - len(keep)
         if gone is not None and len(keep) < len(v):
             gone.add(k)

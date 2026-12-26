@@ -160,7 +160,7 @@ var WordMeanings = (function () {
       var ls = langsOf(D);
       if (l !== ls[0]) return other(e, l);
       var k = kindOf(e);
-      return k === 'word' ? {m: e.m, xt: e.xt} : k === 'term' ? {t: e.t, xt: e.xt} : {t: e.t};
+      return k === 'word' ? {m: e.m, xt: e.xt} : k === 'term' ? {t: e.t, xt: e.xt, d: e.d} : {t: e.t};
     };
     // The explanation languages in display order: the data's order, or with langsOrder 'ui-first' the interface language first
     // when it is one of them (a German interface: German, then English; an English one: English, then German); read at every
@@ -259,14 +259,18 @@ var WordMeanings = (function () {
       return x;
     };
     // An entry's parts: head [text, lang] (the dictionary form; an abbreviation in the language it comes from); mean [[text, lang]]
-    // a word's meanings or a term's equivalents in the explanation languages, an abbreviation's expansions; expl [text, lang] a
-    // term's short explanation in the text's language; ex [[text, lang]] the example sentence, then its translations
+    // a word's meanings or a term's equivalents in the explanation languages, an abbreviation's expansions; expl a
+    // term's explanations [[text, lang]]: the short one in the text's language, then "d" in the explanation languages; ex [[text, lang]]
+    // the example sentence, then its translations (a term may have none)
     wm.parts = function (e, src) {
-      var k = kindOf(e), tl = wm.order(), P = {head: [clean(k === 'abbr' ? e.w : e.l || e.w), k === 'abbr' && e.al && clean(e.e) ? e.al : src], mean: [], expl: null, ex: []};
+      var k = kindOf(e), tl = wm.order(), P = {head: [clean(k === 'abbr' ? e.w : e.l || e.w), k === 'abbr' && e.al && clean(e.e) ? e.al : src], mean: [], expl: [], ex: []};
       if (k === 'abbr') P.mean = wm.abbrParts(e, src);
       else {
         tl.forEach(function (l) { var v = clean(F(e, l)[k === 'term' ? 't' : 'm']); if (v) P.mean.push([v, l]); });
-        if (k === 'term' && clean(e.m)) P.expl = [clean(e.m), src];
+        if (k === 'term') {               // its explanation: in the text's language, then in the explanation languages ("d")
+          if (clean(e.m)) P.expl.push([clean(e.m), src]);
+          tl.forEach(function (l) { var v = clean(F(e, l).d); if (v && l.slice(0, 2) !== (src || '').slice(0, 2)) P.expl.push([v, l]); });
+        }
         if (k === 'word' && !P.mean.length && clean(e.m)) P.mean.push([clean(e.m), tl[0] || '']);
         if (clean(e.x)) { P.ex.push([clean(e.x), src]); tl.forEach(function (l) { var v = clean(F(e, l).xt); if (v) P.ex.push([v, l]); }); }
       }
@@ -275,7 +279,7 @@ var WordMeanings = (function () {
     // The body of a card into b: the meanings joined by " · ", a term's explanation, the example box
     var cardBody = function (P, b) {
       if (P.mean.length) { var m = document.createElement('div'); m.className = 'wmn'; P.mean.forEach(function (p, i) { if (i) m.append(' · '); m.append(span(p[0], p[1])); }); b.append(m); }
-      if (P.expl) { var x = document.createElement('div'); x.className = 'wle'; x.append(span(P.expl[0], P.expl[1])); b.append(x); }
+      if (P.expl.length) { var x = document.createElement('div'); x.className = 'wle'; P.expl.forEach(function (p) { x.append(span(p[0], p[1])); }); b.append(x); }
       if (P.ex.length) { var bx = document.createElement('div'); bx.className = 'wex'; P.ex.forEach(function (p) { bx.append(span(p[0], p[1], 'wxl')); }); b.append(bx); }
       return b;
     };
@@ -297,11 +301,11 @@ var WordMeanings = (function () {
     wm.fill = function (info) {
       wm.box();
       var e = info.entry, src = info.wordLang || D.src || '';
-      var P = e ? wm.parts(e, src) : {head: [info.word, src], mean: plainParts(info), expl: null, ex: []};
+      var P = e ? wm.parts(e, src) : {head: [info.word, src], mean: plainParts(info), expl: [], ex: []};
       var W = byId('wpopW'), M = byId('wpopM'), O = byId('wpopO'), X = byId('wpopX');
       headEl(W, P); if (!P.head[0]) W.textContent = info.word;
       M.textContent = ''; P.mean.forEach(function (p, i) { if (i) M.append(' · '); M.append(span(p[0], p[1])); }); M.hidden = !P.mean.length;
-      if (O) { O.textContent = ''; if (P.expl) O.append(span(P.expl[0], P.expl[1])); O.hidden = !P.expl; }
+      if (O) { O.textContent = ''; P.expl.forEach(function (p) { O.append(span(p[0], p[1])); }); O.hidden = !P.expl.length; }
       var S = byId('wpopS'), Tr = byId('wpopT'), hasT = !!info.translation;
       S.textContent = ''; Tr.textContent = '';
       if (hasT) { S.append(span(info.sentence, src)); Tr.append(span(info.translation, info.translationLang || '')); }
@@ -367,7 +371,14 @@ var WordMeanings = (function () {
 
     // ---- triggers -----------------------------------------------------------------------------------------------------------
     function listen() {
-      document.addEventListener('pointerdown', function (e) { if (wm.isOpen() && !e.target.closest('#wpop')) wm.close(); }, true);
+      // light dismiss (ui-template.md 10.8): a click or tap outside a box opened on purpose (click, double-click, key) only closes it;
+      // the page does not act on that click (it would start reading aloud). A box that opened on hover just closes
+      var eat = false;
+      document.addEventListener('pointerdown', function (e) {
+        eat = false;
+        if (wm.isOpen() && !e.target.closest('#wpop')) { eat = !wm.hovered; wm.close(); }
+      }, true);
+      document.addEventListener('click', function (e) { if (eat) { eat = false; e.stopPropagation(); e.preventDefault(); } }, true);
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && wm.isOpen()) { wm.close(); e.stopPropagation(); } }, true);
       if (trig.dblclick === 'open' || trig.dblclick === true) document.addEventListener('dblclick', function (e) {
         if (wm.open(e.clientX, e.clientY, e.target)) { var s = getSelection(); if (s) s.removeAllRanges(); }

@@ -13,7 +13,7 @@
   // stands for the tool's constraint-only colours (opts.extra, e.g. the reading page's sentence colours); they are measured, never changed.
   /*SPEC-BEGIN*/
   var SPEC = {
-    "target": {"text": 7.2, "line": 3, "focus": 4.5, "lang": 7},
+    "target": {"text": 7.2, "line": 3, "focus": 4.5, "lang": 7, "sep": 1.08},
     "profiles": {
     "study": {
       "cardMain": "surface",
@@ -52,7 +52,9 @@
         ["nav-ink", [["nav-fill", "text"]]]
       ],
       "copies": [["sol-rule", "ink"]],
-      "extra": [["sol-rule", "sol-bg", "line"]]
+      "extra": [["sol-rule", "sol-bg", "line"]],
+      "separate": [["warn-bg", "paper"], ["warn-bg", "surface"], ["check-bg", "paper"], ["check-bg", "surface"], ["why-bg", "paper"], ["why-bg", "surface"],
+                   ["exam-bg", "paper"], ["exam-bg", "surface"], ["short-bg", "paper"], ["short-bg", "surface"]]
     },
     "reader": {
       "cardMain": "side",
@@ -83,8 +85,9 @@
   };
   /*SPEC-END*/
   // lang: the reading page's language colours on its sentence colours, 7:1 as that tool measures them (language_colors.py);
-  // shown with the text pairs
-  var T = SPEC.target, GROUP = { text: 'text', lang: 'text', line: 'line', focus: 'focus' };
+  // shown with the text pairs. sep: a meaning box (warning, correct, why, exam, short) stands apart from the page and the card,
+  // 1.08:1 (profile "separate"); shown with the line pairs
+  var T = SPEC.target, GROUP = { text: 'text', lang: 'text', line: 'line', focus: 'focus', sep: 'line' };
   // default themes of the shared set: light Ivory, dark Night
   var DEFAULTS = { light: 'ivory', dark: 'night' };
 
@@ -141,6 +144,7 @@
     expand(SP.inkOn, extra).forEach(function (b) { add('ink', b, 'text'); });
     SP.derive.forEach(function (d) { d[1].forEach(function (c) { (c[0] === '@extra' ? extra || [] : [c[0]]).forEach(function (b) { add(d[0], b, c[1]); }); }); });
     SP.extra.forEach(function (e) { add(e[0], e[1], e[2]); });
+    (SP.separate || []).forEach(function (e) { add(e[0], e[1], 'sep'); });
     return p;
   }
   var PAIRS = pairsOf(SPEC.profiles.study);
@@ -206,7 +210,19 @@
       var t = { paper: s.page }; t[CM] = s.card;
       SP.card.forEach(function (n) { if (n === CM || !P[n]) return; t[n] = P[n] === P.paper ? s.page : follow(P[n], P[CM], s.card, false); });
       EXTRA.forEach(function (k) { t[k] = P[k]; });
-      return Object.assign(t, boxes(s.box));
+      return separate(Object.assign(t, boxes(s.box)));
+    }
+    // a meaning box nearer than 1.08:1 to the page or the card: its lightness moves away from them (darker on a light page, lighter
+    // on a dark one), hue and chroma kept
+    function separate(t) {
+      var by = {}; (SP.separate || []).forEach(function (e) { (by[e[0]] = by[e[0]] || []).push(e[1]); });
+      Object.keys(by).forEach(function (b) {
+        if (!t[b] || by[b].every(function (o) { return !t[o] || ratio(t[b], t[o]) >= T.sep; })) return;
+        var c = lch(t[b]), d = dark(t.paper) ? 1 : -1;
+        for (var i = 1; i <= 400; i++) { var x = hexL(c[0] + d * i / 1000, c[1], c[2]);
+          if (by[b].every(function (o) { return !t[o] || ratio(x, t[o]) >= T.sep; })) { t[b] = x; break; } }
+      });
+      return t;
     }
     var INK = expand(SP.inkOn, EXTRA).filter(function (b) { return P[b]; });
     function minInk(x, t) { return Math.min.apply(null, INK.map(function (b) { return ratio(x, t[b]); })); }

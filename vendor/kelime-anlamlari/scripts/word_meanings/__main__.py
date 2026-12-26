@@ -67,6 +67,8 @@ def fill(a):
         data["range"] = ranges
     if text_langs:
         data["text_langs"] = text_langs
+    if a.term_expl:
+        data["term_expl_langs"] = list(langs)
     reports = {}
     for lang in dict.fromkeys(s.get("lang") or data["src"] for s in segs):
         if text_langs and lang not in text_langs:
@@ -80,9 +82,9 @@ def fill(a):
         if renew:
             have = {}
         invalid = set()                              # segments whose kept entries a rule now rejects: asked again
-        have, n = drop_invalid(have, group, langs, lang, split_sentences, gone=invalid)
+        have, n = drop_invalid(have, group, langs, lang, split_sentences, gone=invalid, expl_langs=data.get("term_expl_langs") or ())
         asked_before = prev and not plan["full"] and not renew and (prev_tls is None or lang in prev_tls)
-        marked, more, rep = meanings(blocks, lang, langs, ask, names, keys=set(gone) | invalid if asked_before else None, level=a.level, strict_level=strict,
+        marked, more, rep = meanings(blocks, lang, langs, ask, names, keys=set(gone) | invalid if asked_before else None, level=a.level, strict_level=strict, term_expl=a.term_expl,
                                      text_type=a.text_type, ranges=ranges, have=have, kinds=kinds, candidates=candidates,
                                      exclude=set(prev.get("removed") or []), technical=plan["technical"],
                                      emit=lambda e: print(json.dumps(e), file=sys.stderr) if e.get("event") == "warning" else None)
@@ -122,6 +124,7 @@ def main(argv=None):
     f.add_argument("--term-range", type=rng, help="technical terms per 1000 words, MIN-MAX (default 10-15)")
     f.add_argument("--word-candidates", type=int, default=0, help="ranked words prepared per 1000 words (at least the range maximum)")
     f.add_argument("--term-candidates", type=int, default=0)
+    f.add_argument("--term-expl", action="store_true", help="a term's explanation also in every explanation language (\"d\"; written as term_expl_langs)")
     f.add_argument("--show", default="hover", choices=TRIGGERS); f.add_argument("--pos", default="auto", choices=POSITIONS)
     a = ap.parse_args(argv)
     try:

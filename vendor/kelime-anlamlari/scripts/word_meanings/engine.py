@@ -36,8 +36,8 @@ def technical_prompt(src, sample, lang_name=None):
 
 
 def prompt(src, tgt, items, level="B1", technical=False, aim=(3, 0), avoid=(), more=False, abbr=False, *, words=True,
-           also=(), structure=False, lang_name=None):
-    """aim: (words, terms) wanted from this part at most; avoid: dictionary forms already listed; more: the second request;
+           also=(), structure=False, lang_name=None, term_expl=False):
+    """term_expl: a term's explanation also in the explanation languages ("d"); aim: (words, terms) wanted from this part at most; avoid: dictionary forms already listed; more: the second request;
     abbr: abbreviations too, in the same request; words: words asked (False: only terms or abbreviations); technical: terms
     asked; also: further explanation languages (their fields in "o"); structure: meanings that show how the word is built"""
     ln = lang_name or LANG_NAME
@@ -57,9 +57,12 @@ def prompt(src, tgt, items, level="B1", technical=False, aim=(3, 0), avoid=(), m
               f"(hatırlamak)\", zuständig sein für → \"için yetkili olmak (-den sorumlu olmak)\". Never write \"=\" or \"…\"."
               ) if structure else ""
     word = f"\"k\": \"word\", \"m\": the meaning in this sentence in {tl}, short (1–4 words)"
-    example = (f" For every entry also \"x\": a short, simple {sl} example sentence of your own (at most 10 words) that uses the word "
+    example = (f" For every word also \"x\": a short, simple {sl} example sentence of your own (at most 10 words) that uses the word "
                f"with the same meaning as in the text but is not taken from the text, and \"xt\": its translation into {tl}"
-               + (" written the same structure-showing way" if structure else "") + ".")
+               + (" written the same structure-showing way" if structure else "") + "; a term needs no example (it is explained, "
+               "not taught).")
+    if term_expl and technical:
+        example += f" For every term also \"d\": its explanation \"m\" written in {tl} (at most {EXPLAIN_WORDS} words)."
     term = (f"Specialised terms of the field that a university graduate from another field would need explained; never basic or "
             f"general words every educated reader knows (Funktion, System, Prozess, Daten, Energie, Methode, Analyse, Technologie, "
             f"Speicher), at most {PER_SENTENCE['term']} per sentence, up to {aim[1]} in all: \"k\": \"term\", \"m\": a "
@@ -88,7 +91,8 @@ def prompt(src, tgt, items, level="B1", technical=False, aim=(3, 0), avoid=(), m
         names = ", ".join(ln.get(l, l) for l in also)
         what += (f" Further explanation languages: {', '.join(also)}. For every entry also give \"o\": an object with one key per "
                  f"further language ({names}), each holding the same language-dependent fields in that language: for a word \"m\" "
-                 f"and \"xt\", for a term \"t\" and \"xt\", for an abbreviation \"t\".")
+                 f"and \"xt\", for a term \"t\"" + (" and \"d\"" if term_expl and technical else "") + " (\"xt\" when it has an example), "
+                 f"for an abbreviation \"t\".")
     if avoid:
         what += " Already listed, do not give again: " + ", ".join(sorted(avoid)[:300]) + "."
     tail = (struct + example + rank) if (words or technical) else ""
@@ -132,6 +136,7 @@ def mock(text, tgt):
         r = lambda w: 9 if len(w) >= 12 else 5
         if tech:
             es = [{"w": w, "l": w.lower(), "k": "term", "m": "(Erklärung) " + w, "r": r(w)} | ex(w) |
+                  ({"d": "[%s] explanation of %s" % (tgt, w.lower())} if '"d"' in text else {}) |
                   ({} if mode == "noterm" else {"t": "[%s] %s (%s)" % (tgt, w.lower(), tgt)}) for w in ws[:1]]
             if words:
                 es += [{"w": w, "l": w.lower(), "k": "word", "m": "[%s] %s" % (tgt, w.lower()), "r": r(w)} | ex(w) for w in ws[1:4]]
@@ -196,10 +201,11 @@ def check_abbr(got, stats, src=""):
     return bad
 
 
-def check_complete(got, src, tgt, also, stats, terms_on=False):
-    """Words and terms an answer gives incomplete are dropped and their sentences asked again (-> the ids): every one needs an
-    example "x" (at most EXAMPLE_WORDS words) and, in each explanation language other than the text's, its translation "xt" and a word's meaning (1–4 words) or
-    a term's equivalent ("o" for the further languages). In a technical text a word given both as a word and as a term is kept
+def check_complete(got, src, tgt, also, stats, terms_on=False, term_expl=False):
+    """Words and terms an answer gives incomplete are dropped and their sentences asked again (-> the ids): a word needs an
+    example "x" (at most EXAMPLE_WORDS words) and, in each explanation language other than the text's, its translation "xt" and
+    its meaning (1–4 words); a term its equivalent there ("o" for the further languages), with term_expl its explanation "d",
+    and an example only when it gives one (then its translations). In a technical text a word given both as a word and as a term is kept
     as the term (the field's technical sense)"""
     bad = set()
     have = lambda d, f: isinstance(d.get(f), str) and MARK.sub("", d[f]).strip() != ""
@@ -213,11 +219,13 @@ def check_complete(got, src, tgt, also, stats, terms_on=False):
             if kind == "word" and (w.get("l") or w["w"]).strip().lower() in terms:
                 stats["word_as_term"] = stats.get("word_as_term", 0) + 1; continue
             o = w.get("o") if isinstance(w.get("o"), dict) else {}
-            miss = not have(w, "x") or len(w["x"].split()) > EXAMPLE_WORDS or (tgt != src and not have(w, "xt"))
+            ex_ = kind == "word" or have(w, "x")       # a term: an example is optional
+            miss = ex_ and (not have(w, "x") or len(w["x"].split()) > EXAMPLE_WORDS or (tgt != src and not have(w, "xt")))
+            miss = miss or (kind == "term" and term_expl and tgt != src and not have(w, "d"))
             miss = miss or (kind == "word" and meaning_words(MARK.sub("", w["m"])) > MEANING_WORDS)
             for l in (x for x in also if x != src):  # the text's own language needs no fields
                 f = o.get(l) if isinstance(o.get(l), dict) else {}
-                need = ("m", "xt") if kind == "word" else ("t", "xt")
+                need = ("m", "xt") if kind == "word" else ("t",) + (("xt",) if ex_ else ()) + (("d",) if term_expl else ())
                 miss = miss or not all(have(f, n) for n in need) or (kind == "word" and have(f, "m") and meaning_words(f["m"]) > MEANING_WORDS)
             if miss:
                 bad.add(k); stats["incomplete"] = stats.get("incomplete", 0) + 1
@@ -283,7 +291,7 @@ def split_sentences(texts, lang):
 
 def meanings(blocks, src, langs, ask=None, names=("mock",), *, sentences=None, emit=lambda e: None, keys=None, level=None,
              text_type="auto", ranges=None, have=None, technical=None, exclude=(), candidates=None, kinds=("term", "word"),
-             structure=False, prune=None, lang_name=None, errors=(), strict_level=False):
+             structure=False, prune=None, lang_name=None, errors=(), strict_level=False, term_expl=False):
     """The word meanings of one text language's segments.
     blocks: [(key, text)] of language src, in document order; langs: the explanation languages (a list; the first one's fields
     are flat in the entry, the others in "o"); ask(name, prompt) -> reply, for every engine name in names ("mock": the test
@@ -355,11 +363,11 @@ def meanings(blocks, src, langs, ask=None, names=("mock",), *, sentences=None, e
                 for attempt in (1, 2):                   # an abbreviation whose full form does not give it, an incomplete
                                                          # word or term: its sentence asked once more
                     p = prompt(src, tgt, pending, level, terms_on, aim_of([x["t"] for x in pending]), lemmas, more, abbr and not more,
-                               words=want_words, also=also, structure=structure, lang_name=lang_name)
+                               words=want_words, also=also, structure=structure, lang_name=lang_name, term_expl=term_expl)
                     try:
                         reply = call(name, p)
                         ans = check_terms(parse(reply, {x["id"] for x in pending}), src, tgt, st)
-                        redo = check_abbr(ans, st, src) | check_complete(ans, src, tgt, also, st, terms_on)
+                        redo = check_abbr(ans, st, src) | check_complete(ans, src, tgt, also, st, terms_on, term_expl)
                         got.update(ans)
                         st["answers"] += 1
                         report["chars_in"] += len(p); report["chars_out"] += len(reply)
@@ -411,6 +419,9 @@ def meanings(blocks, src, langs, ask=None, names=("mock",), *, sentences=None, e
                         t = MARK.sub("", w.get("t") or "").strip() if isinstance(w.get("t"), str) else ""
                         if t and t.lower() != ws.lower():
                             e["t"] = t                                   # a term's equivalent in the explanation language
+                        d_ = MARK.sub("", w.get("d") or "").strip() if isinstance(w.get("d"), str) else ""
+                        if d_ and term_expl:
+                            e["d"] = d_                                  # its explanation in the explanation language
                     x_ = MARK.sub("", w.get("x") or "").strip()
                     if x_ and len(x_.split()) <= EXAMPLE_WORDS and norm(x_) not in all_sents:   # short, not a sentence of the text
                         for f_ in ("x", "xt"):                  # the example and its translation

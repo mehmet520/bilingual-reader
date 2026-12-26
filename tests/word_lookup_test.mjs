@@ -215,6 +215,19 @@ out.abbrBox = await js(`[abbrText({w:'DRAM',k:'abbr',al:'en',e:'Dynamic Random-A
 // several explanation languages (Settings > Words > Explanation language): the box and the rows show the display language's first
 out.langOrder = await js(`(()=>{const was=WORDS.langs;WORDS.langs=['tr','en'];const r=[];setUIL('en');r.push(WM.order().join());setUIL('tr');r.push(WM.order().join());setUIL('en');
   WORDS.langs=['tr'];r.push(WM.order().join());WORDS.langs=was;return r})()`)
+// light dismiss (ui-template.md §10.8): with ⋯ More, ⚙ Settings or the word box open, the first click on the text only closes it (the
+// page gets no click: no reading starts); the next click is the page's again
+const clickAt = async (sel) => { const q = await js(`(()=>{const b=document.querySelector('${sel}').getBoundingClientRect();return [b.left+6,b.top+Math.min(10,b.height/2)]})()`)
+  for (const t of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type: t, x: q[0], y: q[1], button: 'left', clickCount: 1 }); await sleep(200) }
+await js(`(()=>{closeWord&&closeWord();window.__pc=0;document.addEventListener('click',e=>{if(e.target.closest('main'))window.__pc++;});scrollTo(0,0);return 1})()`)
+out.dismiss = []
+out.dismiss.push(await js(`(()=>{byId('morebtn').click();return !byId('moremenu').hidden})()`))
+await clickAt('main .v[data-v="de"] [data-p]'); out.dismiss.push(await js(`[!byId('moremenu').hidden,window.__pc]`))
+out.dismiss.push(await js(`(()=>{byId('menubtn').click();return document.body.classList.contains('tools-open')})()`))
+await clickAt('main .v[data-v="de"] [data-p]'); out.dismiss.push(await js(`[document.body.classList.contains('tools-open'),window.__pc]`))
+await js(`(()=>{const m=document.querySelector('main .wm');const r=m.getBoundingClientRect();WM.open(r.left+2,r.top+2,m,false);return 1})()`)
+await clickAt('h1, header .ttl, main article h2'); out.dismiss.push(await js(`[byId('wpop').hidden,window.__pc]`))
+await clickAt('main .v[data-v="de"] [data-p]'); out.dismiss.push(await js(`window.__pc`))
 const checks = {
   langOrder: JSON.stringify(out.langOrder) === JSON.stringify(['en,tr', 'tr,en', 'tr']),
   abbrBox: JSON.stringify(out.abbrBox) === JSON.stringify(['Dynamic Random-Access Memory · Dynamischer Speicher · dinamik bellek', 'Kraftfahrzeug · motorlu taşıt', 'Kraftfahrzeug']),
@@ -250,6 +263,7 @@ const checks = {
   // the box shows one sentence's translation only: the mock's "[tr] …" paragraph is one sentence for the segmenter, so none here
   pop: JSON.stringify(out.pop) === JSON.stringify([false, 'Geduld', '', '', true]) && out.meaning === 'schwierige',
   term: out.term === 'bahçe|Ort mit Pflanzen',
+  dismiss: JSON.stringify(out.dismiss) === '[true,[false,0],true,[false,0],[true,0],1]',
   close: JSON.stringify(out.close) === '[true,true,true,true]',
   mark: Array.isArray(out.mark) && out.mark[0] >= 1 && +out.mark[1] >= 600 && out.mark[2] >= 7 && out.mark[2] >= out.mark[3],
   tip: JSON.stringify(out.tip) === '[true,true,true,"1"]', help: out.help === true, singleReads: out.singleReads === true, dblNoRead: out.dblNoRead === true,

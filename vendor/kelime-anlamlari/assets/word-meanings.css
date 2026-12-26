@@ -36,7 +36,7 @@
 /* the card (ui-template.md 10.5; the word box 10.8 the same): the word bold in its language's colour; its meanings joined by " · ";
    a term's short explanation in the text's language; the example box (thin border, page background): the sentence, then its
    translations. Every language in its colour (set by the module), the interface language upright, the others italic (.wit) */
-.whw{font-weight:700;font-style:normal}.wit{font-style:italic}:is(.wlt,#wpop) .wle{margin-top:2px}
+.whw{font-weight:700;font-style:normal}.wit{font-style:italic}:is(.wlt,#wpop) .wle{margin-top:2px}:is(.wlt,#wpop) .wle>span{display:block}
 .wex{margin:6px 0 0;padding:6px 9px;background:var(--wm-bg);border:1px solid var(--wm-line);border-radius:var(--wm-r-m);line-height:1.45}
 .wex>span{display:block}.wex>span+span{margin-top:2px}
 /* the lists at the end of the document: chips, each opening its panel */

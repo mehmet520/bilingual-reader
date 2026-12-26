@@ -2338,6 +2338,17 @@ function openLookup(x,y,target,hov,wd){if(!LOOKUP||REVIEW||EDITING)return false;
  pop.hidden=false;WM.place(pop,x,y,unit,w);WM.unit=unit;WM.hovered=!!hov;
  byId('wadd').disabled=CARDS.some(c=>c.w.toLowerCase()===WPICK.w.toLowerCase()&&c.lang===WPICK.lang);if(!hov)pop.focus({preventScroll:true});return true;}
 function closeWord(){WM.close();}
+// Light dismiss (ui-template.md §10.8): while a menu, panel or popover is open (⚙ Settings and its ⓘ box and palette menu, ⋯ More,
+// Save as PDF, Contents opened over the text), a click or tap outside it only closes it: the page does not act on that click (no
+// reading starts, no button runs). The word box does the same in the module. [open, its own and its openers' places, close]
+(()=>{const open=()=>[[document.body.classList.contains('tools-open'),'#tools,#menubtn,#pSet,#pRep,#scrim',()=>setTools(false)],
+  [!byId('moremenu').hidden,'#moremenu,#morebtn',()=>moreOpen(false)],[!byId('pdf').hidden,'#pdf,#moremenu,#morebtn',()=>pdfDlg(false)],
+  [!!byId('palMenu')&&!byId('palMenu').hidden,'#palMenu,#palMore',()=>{byId('palMenu').hidden=true;byId('palMore').setAttribute('aria-expanded','false');}],
+  [!!byId('setibox')&&!byId('setibox').hidden,'#setibox,#setinfo',()=>setInfo(false)],[navPeek,'nav,#navbtn,#navpeek,#scrim',navOverClose]].filter(x=>x[0]);
+ let eat=false;
+ addEventListener('pointerdown',e=>{eat=false;const o=open();if(!o.length)return;const p=e.composedPath().filter(n=>n.nodeType===1);
+  const out=o.filter(x=>!p.some(n=>n.matches(x[1])));if(!out.length)return;eat=true;out.forEach(x=>x[2]());},true);
+ addEventListener('click',e=>{if(eat){eat=false;e.stopPropagation();e.preventDefault();}},true);})();
 byId('wadd').addEventListener('click',()=>{if(!WPICK)return;CARDS.push(WPICK);saveCards();closeWord();note(T('Added to Word Cards: {w}',{w:WPICK.w}));});
 byId('wclose').addEventListener('click',closeWord);
 byId('cardapp').addEventListener('click',()=>{if(!CARDS.length)return;
