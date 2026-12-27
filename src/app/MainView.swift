@@ -213,7 +213,7 @@ struct FormView: View {
         if m.termsAvailable {
           GridRow {
             Label2(text: L("Terms"))
-            Toggle(L("Add English–German term equivalents"), isOn: $m.terms).toggleStyle(.switch)
+            Toggle(L("Add English–German term equivalents"), isOn: $m.terms).toggleStyle(.checkbox)
           }
         }
         GridRow {
@@ -598,7 +598,7 @@ struct LevelRow: View {
 struct StructureToggle: View {
   @ObservedObject var s: Store
   var body: some View {
-    Toggle(L("Show the original's structure"), isOn: Binding(get: { s.structure }, set: { s.structure = $0; s.save() }))
+    Toggle(L("Show the original's structure"), isOn: Binding(get: { s.structure }, set: { s.structure = $0; s.save() })).toggleStyle(.checkbox)
       .help(L("For learning the original's language: the translation keeps how it is built (reflexive verbs, prepositions and cases, separable verbs, compound parts) instead of natural wording, which follows in parentheses. Example: Ich erinnere mich → I remind myself (I remember). Word meanings follow the same way. Needs an AI engine."))
   }
 }

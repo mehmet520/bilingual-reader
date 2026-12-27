@@ -56,7 +56,7 @@ struct ReadingPageTab: View {
             Toggle(LF("Colour %d", i + 1), isOn: Binding(get: { !s.pageColors.isOff(i) }, set: { on in
               var o = Set(s.pageColors.off ?? [])
               if on { o.remove(i) } else { if 12 - o.count <= 2 { lastTwo = true; return }; o.insert(i) }
-              s.pageColors.off = o.isEmpty ? nil : o.sorted(); s.save() })).labelsHidden().toggleStyle(.switch).controlSize(.small)
+              s.pageColors.off = o.isEmpty ? nil : o.sorted(); s.save() })).labelsHidden().toggleStyle(.checkbox)
             Text(L(s.pageColors.isOff(i) ? "Off" : "On")).font(.caption).foregroundStyle(Color.subtle).frame(width: 30, alignment: .leading)
           }
           .opacity(s.pageColors.isOff(i) ? 0.45 : 1)

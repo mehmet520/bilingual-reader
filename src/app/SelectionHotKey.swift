@@ -282,7 +282,7 @@ struct GlobalHotkeyRow: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
       Toggle(L("Make reading files from selected text in every app (⌃ ⌥ ⇧ T)"), isOn: Binding(get: { s.globalHotkey },
-                                                                                      set: { s.globalHotkey = $0; s.save(); h.apply($0) }))
+                                                                                      set: { s.globalHotkey = $0; s.save(); h.apply($0) })).toggleStyle(.checkbox)
       Text(L("Needs Device Control and Data Access to read the selection; while on, a small icon stays in the menu bar and the app starts at login."))
         .font(.callout).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
       Text(L("Without it, ⌃ ⌥ ⇧ T works only in apps that support macOS Services (Safari, TextEdit, Mail…)."))

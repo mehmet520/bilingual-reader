@@ -44,7 +44,7 @@ struct GeneralTab: View {
   @State private var confirmReset = false
   var body: some View {
     Form {
-      Toggle(L("Differentiate without color"), isOn: Binding(get: { s.showMarks }, set: { s.showMarks = $0; s.save() }))
+      Toggle(L("Differentiate without color"), isOn: Binding(get: { s.showMarks }, set: { s.showMarks = $0; s.save() })).toggleStyle(.checkbox)
         .help(L("Shows a ✓ on selected chips in addition to the colour, in this app only; a reading page has its own setting under ⚙ > Appearance."))
       Section(L("Output")) {
         Picker(L("A reading file is saved as"), selection: Binding(get: { s.outputLayout }, set: { s.outputLayout = $0; s.save() })) {
@@ -253,14 +253,15 @@ struct TranslationTab: View {
   @State private var downloadConfig: TranslationSession.Configuration?
   @State private var sheet: SheetID?               // Claude, Codex or Apple: its settings in a sheet
   @StateObject private var chips = Model()        // the window's engine chips, the same order (Store.engineOrder, fallback)
-  /// A switch with its one-line explanation under the title (a macOS settings row)
+  /// A checkbox with its one-line explanation under the title (a macOS settings row: Apple HIG uses checkboxes for settings,
+  /// a switch only for a section's master on/off)
   func toggle(_ title: String, _ note: String, _ on: Binding<Bool>) -> some View {
     Toggle(isOn: on) {
       VStack(alignment: .leading, spacing: 2) {
         Text(title)
         Text(note).font(.caption).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
       }
-    }
+    }.toggleStyle(.checkbox)
   }
 
   var body: some View {
@@ -433,7 +434,7 @@ struct WordsTab: View {
             Text(L("The AI picks words worth learning; the reading file marks them in the text and lists them at the end, with their meaning and an example."))
               .font(.caption).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
           }
-        }
+        }.toggleStyle(.switch)   // the section's master on/off (Apple HIG)
         .help(L("Lets the AI write the meaning of words worth learning into the reading file, so they work offline and on a phone; making the file takes longer."))
         if s.wordMeanings && !s.chain.contains(where: { $0 != "apple" }) {   // Apple writes no word meanings
           Warn(L("Word meanings need an AI engine (Claude, Codex or an API provider) switched on in Settings > Translation."))
@@ -525,12 +526,12 @@ struct ExplanationLangsMenu: View {
   private var chosen: [String] { s.wordLang.split(separator: ",").map(String.init).filter { !$0.isEmpty } }
   var body: some View {
     Menu(chosen.isEmpty ? L("First Translation Language") : chosen.map(langName).joined(separator: ", ")) {
-      Toggle(L("First Translation Language"), isOn: Binding(get: { chosen.isEmpty }, set: { on in if on { s.wordLang = ""; s.save() } }))
+      Toggle(L("First Translation Language"), isOn: Binding(get: { chosen.isEmpty }, set: { on in if on { s.wordLang = ""; s.save() } })).toggleStyle(.checkbox)
       Divider()
       ForEach(s.languages, id: \.self) { c in
         Toggle(langName(c), isOn: Binding(get: { chosen.contains(c) }, set: { on in
           var v = chosen.filter { $0 != c }; if on { v.append(c) }
-          s.wordLang = v.joined(separator: ","); s.save() }))
+          s.wordLang = v.joined(separator: ","); s.save() })).toggleStyle(.checkbox)
       }
     }
     .fixedSize()
@@ -548,7 +549,7 @@ struct TextLangsMenu: View {
         Toggle(name(c), isOn: Binding(get: { chosen.contains(c) }, set: { on in
           var v = chosen.filter { $0 != c }; if on { v.append(c) }
           if v.isEmpty { return }                         // at least one language stays marked
-          s.wordTextLangs = v == ["src"] ? [] : v; s.save() }))
+          s.wordTextLangs = v == ["src"] ? [] : v; s.save() })).toggleStyle(.checkbox)
       }
     }
     .fixedSize()
