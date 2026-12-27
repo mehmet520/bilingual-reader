@@ -53,7 +53,10 @@ const check = (label, ok, info) => { log.push(`${ok ? 'OK  ' : 'FAIL'} ${label}:
 
 await send('Runtime.enable'); await send('Page.enable'); await sleep(1200)
 if (WIDTH < 500) await send('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: 900, deviceScaleFactor: 1, mobile: false })
-await ev('localStorage.clear()'); await send('Page.reload'); await sleep(1500)
+// Sayfa hazir olana kadar bekle (yavas CI makinesinde sabit bekleme yetmedi: LANGS henuz tanimsizdi)
+async function ready() { for (let i = 0; i < 100; i++) { if (await ev(`document.readyState === 'complete' && typeof LANGS !== 'undefined' && !!document.querySelector('article')`)) return true; await sleep(200) } return false }
+await ev('localStorage.clear()'); await send('Page.reload'); await sleep(300)
+if (!await ready()) { console.log('Sayfa 20 sn icinde hazir olmadi'); process.exit(1) }
 
 // 1) Sayfa: tek dil, her metinde gorunen bir dil kutusu, yuklemede hata yok
 const ST = `({lang:root.dataset.lang,side:root.dataset.side||'',two:document.body.classList.contains('two'),langs:LANGS,src:document.documentElement.lang,
