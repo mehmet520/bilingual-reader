@@ -60,9 +60,15 @@ if (W >= 700) {
   await key('Escape')
   out.escSearch = await js(`!document.body.classList.contains('tools-open')&&byId('q').value==='Geduld'&&!byId('findbar').hidden&&document.activeElement===menuBtn`)
   await js(`(()=>{findClose();return 1})()`)
-  // H-06 single-key shortcuts: off with the setting; ignored while a button has the focus
-  out.keysOff = await js(`(()=>{const v=root.dataset.side;store.set('keys','0');document.body.focus();const e=new KeyboardEvent('keydown',{key:'s',bubbles:true});document.dispatchEvent(e);store.set('keys','1');
-    byId('two').focus();byId('two').dispatchEvent(new KeyboardEvent('keydown',{key:'s',bubbles:true}));return root.dataset.side===v})()`)
+  // H-06 single-key shortcuts: off with the setting; ignored while a button has the focus (V, the layout key)
+  out.keysOff = await js(`(()=>{const v=effLay();store.set('keys','0');document.body.focus();const e=new KeyboardEvent('keydown',{key:'v',bubbles:true});document.dispatchEvent(e);store.set('keys','1');
+    byId('two').focus();byId('two').dispatchEvent(new KeyboardEvent('keydown',{key:'v',bubbles:true}));return effLay()===v})()`)
+  // V cycles the second language's layout: side by side → under each paragraph → under each sentence → side by side;
+  // S and A (the former layout keys) no longer change it
+  out.vCycle = await js(`(async()=>{const k=c=>{document.activeElement?.blur?.();document.dispatchEvent(new KeyboardEvent('keydown',{key:c,bubbles:true,cancelable:true}))},w=()=>new Promise(r=>setTimeout(r,150));
+    if(effLay()!=='sbs'){setLay('sbs');await w()}const seq=[effLay()];for(let i=0;i<3;i++){k('v');await w();seq.push(effLay())}
+    const b=effLay();k('a');await w();const a=effLay();k('s');await w();const s=effLay();k('Escape');await w();
+    return (seq.join(',')==='sbs,p,s,sbs'&&a===b&&s===b)||[seq.join(','),a,s]})()`)
   // H-12 Esc closes the read-aloud options (⚙ opens the Audio tab; focus back to ⚙) and does not stop reading
   out.escPset = await js(`(()=>{setTts(true);document.body.classList.add('player');byId('pSet').click();return 1})()`)
   await sleep(200); await key('Escape')
