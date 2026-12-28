@@ -376,8 +376,13 @@ try:
     import word_meanings as WMOD
     segs = [{"key": "s1", "text": "Die BRD liegt in Europa.", "lang": "de"}]
     good = {"langs": ["tr"], "items": {"s1": [{"w": "BRD", "k": "abbr", "m": "Bundesrepublik Deutschland", "t": "Almanya Federal Cumhuriyeti"}]}}
-    bad = {"langs": ["tr"], "items": {"s1": [{"w": "DRAM", "k": "abbr", "al": "en", "e": "Dynamischer Speicher", "m": "x"}]}}
-    ok(WMOD.validate(good, segs) == [] and len(WMOD.validate(bad, segs)) == 2, "validate: %r" % WMOD.validate(bad, segs))
+    # each violation named on its own (a count alone broke when kelime-verisi 1.1.1 added the "t" rule for abbreviations)
+    bad = {"langs": ["tr"], "items": {"s1": [{"w": "DRAM", "k": "abbr", "al": "en", "e": "Dynamischer Speicher", "t": "Dinamik Bellek", "m": "x"}]}}
+    notr = {"langs": ["tr"], "items": {"s1": [dict(good["items"]["s1"][0], t="")]}}
+    pb, pt = [p_["problem"] for p_ in WMOD.validate(bad, segs)], [p_["problem"] for p_ in WMOD.validate(notr, segs)]
+    ok(WMOD.validate(good, segs) == [] and len(pb) == 2 and any("as a whole word" in x for x in pb)
+       and any("the full form does not give" in x for x in pb), "validate: not in the segment, a full form that does not give it: %r" % pb)
+    ok(pt == ['an abbreviation needs "t", its full form in tr'], "validate: an abbreviation without its full form in the explanation language: %r" % pt)
     # Bilingual Reader checks with its own sentence splitter, as fill does with the module's: an example that is a sentence of the text fails
     cp = {"langs": ["tr"], "items": {"s1": [{"w": "BRD", "m": "Almanya", "x": "Die BRD liegt in Europa."}]}}
     ok(any("sentence of the text" in p_["problem"] for p_ in wm.validate(cp, segs, wm.sentences)), "an example that is the text's sentence")

@@ -21,17 +21,19 @@ const EDGE = [process.env.READER_BROWSER,
   ...['microsoft-edge', 'google-chrome', 'chromium'].map((n) => spawnSync('which', [n], { encoding: 'utf8' }).stdout?.trim())]
   .find((p) => p && existsSync(p))
 if (!EDGE) { console.error(msg('Audio skipped: Edge, Chrome or Chromium not found (the path can be given with READER_BROWSER).')); process.exit(3) }
-const PORT = 9300 + Math.floor(Math.random() * 500)
 // Each run opens its own profile: with a fixed profile processes running at the same time closed each other's Edge
 // (5 of 8 parallel jobs ended silent). An old Edge cannot take over the page in a new profile; below only this file's tab is used anyway
 const prof = mkdtempSync(join(tmpdir(), 'reader-edge-audio-'))
+// The browser takes a free port (--remote-debugging-port=0) and writes it into the profile: a port drawn at random was
+// sometimes taken by a browser of another run at the same time (parallel tests, two jobs)
+const port = () => +readFileSync(join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]
 // Keychain: the browser runs with the user's real home (from the user database, not $HOME) and --use-mock-keychain.
 // With a temporary HOME (tests) Edge found no login keychain and asked authd for system.keychain.create.loginkc: macOS
 // showed "Keychain Not Found" with Reset To Defaults, which would wipe the user's keychain. --use-mock-keychain alone did
 // not stop it (measured); it keeps the "Safe Storage" item out of the Keychain. --password-store=basic is its Linux
 // counterpart (not in the macOS build). `open` passes our environment to the browser, so the real home goes there too.
 const BENV = { ...process.env, HOME: userInfo().homedir }
-const ARGS = ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${prof}`, '--window-size=1280,900',
+const ARGS = ['--headless=new', `--remote-debugging-port=0`, `--user-data-dir=${prof}`, '--window-size=1280,900',
   '--use-mock-keychain', '--password-store=basic',
   '--no-first-run', '--no-default-browser-check', '--disable-component-update', '--disable-background-networking', '--incognito', `file://${FILE}`]
 // A browser inside an .app starts through Launch Services (open -n), not as our child: the browser is then responsible for
@@ -62,7 +64,7 @@ for (let i = 0; i < 150 && !ws; i++) {
     direct()
   }
   try {
-    const list = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json(); answered = true
+    const list = await (await fetch(`http://127.0.0.1:${port()}/json`)).json(); answered = true
     const page = list.find((t) => t.type === 'page' && decodeURI(t.url).replace('file:///private/', 'file:///') === `file://${FILE}`.replace('file:///private/', 'file:///'))
     if (page) ws = new WebSocket(page.webSocketDebuggerUrl)
   } catch {}

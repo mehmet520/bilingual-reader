@@ -4,33 +4,60 @@
 # through OKUMA_HEDEF, OKUMA_SESSIZ=1 turns off notifications and Finder. Quick Action end to end: a temporary copy of the
 # installed workflow (test environment added to its command) is run with automator; Automator does not pass environment
 # variables to the shell action (measured 30.10.2026).
-# Page tests run in a hidden Edge (single_lang_test.mjs); an Edge left running is counted as a failure.
-# Usage: bash test_all.sh [--offline]     Exit 0 = all passed.
+# Page tests run in a hidden Edge, each with its own throwaway profile and a port the browser picks itself
+# (--remote-debugging-port=0, DevToolsActivePort); a browser of a group left running is counted as a failure.
+# Usage: bash test_all.sh [--offline | --ci] [-j N | --serial] [--only group,group]     Exit 0 = all passed.
 #   --offline: the tests that need the internet (Microsoft's voices, the first download of dmgbuild) are skipped and said so.
 #   --ci: the same as --offline on a clean machine (GitHub runner). Whatever this Mac lacks (a program, a helper that can't
 #   be built, Apple Vision giving no text) is printed as "skipped (reason)" and counted; nothing passes without running.
+#   -j N: groups run side by side, N at a time (default 4, at most the number of cores); --serial = -j 1. Each group
+#   writes into its own log; the logs are printed whole, in the order of GROUP_ORDER, then a summary with each group's time.
+#   --only: only these groups (names in GROUP_ORDER), e.g. --only pages1,py.
 #   Python: OKUMA_PYTHON (the GitHub runner sets it: .github/workflows/tests.yml), else the project's Python
 #   ~/Agent-Works/00_Ortak/python3; never the python3 on the PATH (Homebrew moves it to a new version the tools folder's
 #   compiled modules don't fit: lxml for 3.14 under 3.15, 20.12.2026).
+# A group shares nothing with another (docs/development.md "Tests"): its own folder ($T), TMPDIR, output folder, translation
+# cache, level-list folder and browser profiles; a check looks only at what its own group made, never at the machine's
+# shared state (process names, a fixed port, a log that others write too).
 set -uo pipefail
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-K="$(cd "$(dirname "$0")" && pwd)"; T="$(mktemp -d)"; PASSED=0; FAILED=0
+K="$(cd "$(dirname "$0")" && pwd)"; PASSED=0; FAILED=0; SKIPPED=0
 export OKUMA_NO_LOG=1                                  # the tests never write into the job log
-export OKUMA_READER="$(cd "$(dirname "$0")" && pwd)/vendor/bilingual-reader/scripts"   # the page builder: vendor/, not ~/.agent-skills
+export OKUMA_READER="$K/vendor/bilingual-reader/scripts"   # the page builder: vendor/, not ~/.agent-skills
 PY="${OKUMA_PYTHON:-$HOME/Agent-Works/00_Ortak/python3}"   # the project's Python (the runner's in CI)
 [ -x "$PY" ] || { echo "No Python: set OKUMA_PYTHON or create ~/Agent-Works/00_Ortak/python3"; exit 2; }
 export OKUMA_PYTHON="$PY"                             # the tests and helpers it starts use the same one
-OFFLINE=0; case "${1:-}" in --offline|--ci) OFFLINE=1;; esac
+GROUP_ORDER="formats misc pipeline pages1 pages2 app py"
+# longest first, so that the last group to start is a short one (times of 28.12.2026; see docs/development.md)
+LAUNCH_ORDER="app py pages2 formats pages1 pipeline misc"
+OFFLINE=0; NCPU=$(sysctl -n hw.ncpu 2>/dev/null || echo 4); JOBS=$(( NCPU < 4 ? NCPU : 4 )); ONLY=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --offline|--ci) OFFLINE=1;;
+    --serial) JOBS=1;;
+    -j) JOBS="${2:-}"; shift;;
+    -j*) JOBS="${1#-j}";;
+    --only) ONLY="${2:-}"; shift;;
+    *) echo "unknown option: $1 (usage: bash test_all.sh [--offline | --ci] [-j N | --serial] [--only group,group])"; exit 2;;
+  esac; shift
+done
+case "$JOBS" in ''|*[!0-9]*|0) echo "-j needs a number of 1 or more"; exit 2;; esac
+if [ -n "$ONLY" ]; then
+  for g in ${ONLY//,/ }; do case " $GROUP_ORDER " in *" $g "*) ;; *) echo "unknown group: $g (groups: $GROUP_ORDER)"; exit 2;; esac; done
+fi
+# a short path: TMPDIR of a group lies in it and the browser's socket path must stay under 104 characters
+TROOT="$(mktemp -d /tmp/br-tests.XXXXXX)"; T="$TROOT"
 online() { [ $OFFLINE = 0 ] && return 0; info "skipped (--offline): $1"; return 1; }
 pass() { PASSED=$((PASSED+1)); echo "  ✓ $1"; }; fail() { FAILED=$((FAILED+1)); echo "  ✗ $1"; }; info() { echo "  · $1"; }
-SKIPPED=0; skip() { SKIPPED=$((SKIPPED+1)); echo "  · skipped ($1): $2"; }
-export OKUMA_SESSIZ=1 OKUMA_HEDEF="$T/out" OKUMA_UI_LANG=en   # English messages, whatever the Mac or app language
+skip() { SKIPPED=$((SKIPPED+1)); echo "  · skipped ($1): $2"; }
+export OKUMA_SESSIZ=1 OKUMA_UI_LANG=en                 # English messages, whatever the Mac or app language
 export OKUMA_LAYOUT=folder                             # most checks read the Markdown next to the page; "file" is tested on its own
-export WORD_LEVELS_DIR="$T/word-levels"                # the level lists: only the module's own (CEFR-J), never the ones fetched on this Mac
 B() { "$PY" "$K/make_reader.py" "$@"; }
 J() { "$PY" -c 'import json,sys; d=json.loads(sys.argv[1]); print(d.get(sys.argv[2], ""))' "$1" "$2"; }
+# the browsers of this group (their profile lies in its TMPDIR); a shell that waits to sweep one is not counted
+own_browsers() { /bin/ps -axo comm=,args= | /usr/bin/grep -F -- "--user-data-dir=$TMPDIR" | /usr/bin/grep -v -E '^(/usr)?(/bin/)?(sh|bash|zsh|grep) ' | wc -l | tr -d ' '; }
 
-echo "0) helpers and samples"
+echo "0) helpers (built once, before the groups)"
 # bin/ is not in the repository: the two helpers are built here from their sources, as build_app.sh does (a clean checkout
 # had none, and every language-detection and OCR test failed for that reason)
 SDK0="$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.*.sdk 2>/dev/null | sort -V | tail -1)"; [ -n "$SDK0" ] || SDK0="$(xcrun --show-sdk-path)"
@@ -63,6 +90,8 @@ need_browser() {
   [ "$BROWSER_OK" = 1 ] && return 0; skip "the browser could not open a page here: ${BROWSER_MSG:0:90}" "$1"; return 1
 }
 need_ocr() { [ $OCR_OK = 1 ] && return 0; skip "no text recognition here" "$1"; return 1; }
+
+g_formats() {
 bash "$K/make_samples.sh" "$T/o" >/dev/null 2>&1
 # the two PDFs need typst and Ghostscript; without them their tests are skipped, the others run
 PDFS="metin.pdf taranmis.pdf"; [ -s "$T/o/metin.pdf" ] && [ -s "$T/o/taranmis.pdf" ] || { PDFS=""; info "typst or Ghostscript missing: no sample PDFs, their tests are skipped"; }
@@ -104,7 +133,6 @@ r=$(READER_UI_LANG=de "$PY" -c 'import sys; sys.path.insert(0, sys.argv[1]); imp
 [ "$r" = "dieses Video hat keine Untertitel auf tr" ] && pass "YouTube: the no-captions message in the interface language" || fail "captions message: $r"
 echo "1) every format: reading file, source text, language"
 expected_lang() { case "$1" in kaynak.md|belge.docx) echo de;; notlar.md) echo tr;; mektup.txt) echo en;; dias.txt) echo es;; *.pdf) echo nl;; esac; }   # bash 3.2: no associative arrays
-LOG0=$(cat "$K/gunluk.tsv" 2>/dev/null | wc -l)
 for f in $SRCS; do
   [ "$f" = taranmis.pdf ] && ! need_ocr "taranmis.pdf → taranmis.html" && continue
   out=$(B --json "$T/o/$f"); h=$(J "$out" html); d=$(J "$out" dil); k=$(J "$out" klasor)
@@ -169,7 +197,6 @@ out=$(B "$T/o/x.pdf"); [ $? = 1 ] && pass "broken PDF: error, exit 1 ($(echo "$o
 out=$(B "$T/o/notlar.md" "$T/o/z.xyz"); [ $? = 1 ] && [ -s "$O/notlar-3/notlar-3.html" ] && pass "several files: one fails, the other is still made" || fail "several files: $out"
 printf 'Merhaba d\xfcnya, bu bir Windows-1252 metnidir ve T\xfcrk\xe7e harfleri vard\xfdr.\n' > "$T/o/eski.txt"
 B "$T/o/eski.txt" >/dev/null && [ -s "$O/eski/eski.html" ] && pass "non-UTF-8 txt (cp1252) read" || fail "cp1252 txt"
-LOG1=$(cat "$K/gunluk.tsv" 2>/dev/null | wc -l); [ "$LOG0" = "$LOG1" ] && pass "test runs write no log line (OKUMA_SESSIZ)" || fail "a test run wrote a log line"
 
 SK="$K/vendor/bilingual-reader/scripts"        # the repository's own copy: the tests run without ~/.agent-skills
 "$PY" - "$SK" <<'PY' && pass "every message of the bilingual-reader skill has German and Turkish in its messages.json" || fail "skill messages.json incomplete"
@@ -255,7 +282,7 @@ PY
 unset OKUMA_TOOLS
 echo "5) narrow PATH (Finder environment)"
 if need_pdf "narrow PATH" && need_ocr "narrow PATH (the scanned PDF)"; then
-env -i HOME="$HOME" PATH=/usr/bin:/bin OKUMA_SESSIZ=1 OKUMA_LAYOUT=folder OKUMA_HEDEF="$T/dar" "$PY" "$K/make_reader.py" "$T/o/belge.docx" "$T/o/metin.pdf" "$T/o/taranmis.pdf" >/dev/null \
+env -i HOME="$HOME" PATH=/usr/bin:/bin TMPDIR="$TMPDIR" OKUMA_SESSIZ=1 OKUMA_NO_LOG=1 OKUMA_LAYOUT=folder OKUMA_HEDEF="$T/dar" "$PY" "$K/make_reader.py" "$T/o/belge.docx" "$T/o/metin.pdf" "$T/o/taranmis.pdf" >/dev/null \
   && [ -s "$T/dar/belge/belge.html" ] && [ -s "$T/dar/metin/metin.html" ] && [ -s "$T/dar/taranmis/taranmis.html" ] && pass "docx, pdf and OCR work with a narrow PATH" || fail "narrow PATH"
 fi
 
@@ -306,12 +333,14 @@ if [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ] && co
   if [ -f "$S36" ] && grep -q -- '--use-mock-keychain' "$S36"; then r=$(node "$S36" "$O/kaynak/kaynak.html" 1280 2>&1 | tail -1); info "smoke_test.mjs (expects two languages): ${r:0:90}"
   elif [ -f "$S36" ]; then info "smoke_test.mjs skipped: it starts Edge without --use-mock-keychain"; fi
   sleep 1
-  n=$(pgrep -f 'okuma-single-edge-test|reader-edge-test' | wc -l | tr -d ' '); [ "$n" = 0 ] && pass "no hidden Edge left" || fail "Edge still running: $n"
+  n=$(own_browsers); [ "$n" = 0 ] && pass "no hidden Edge left" || fail "Edge still running: $n"
 else
   skip "no Edge or node" "reading page tests"
 fi
 
-/usr/bin/trash "$T"
+}
+
+g_misc() {
 echo "9) a failed build leaves no empty folder"
 mkdir -p "$T/k9/fake" "$T/k9/out"; printf 'import sys\nif __name__ == "__main__":\n    sys.exit(1)\n' > "$T/k9/fake/build_reader.py"; printf '# Baslik\n\nBir iki uc dort bes alti.\n' > "$T/k9/deneme.md"
 "$PY" - "$K" "$T/k9" <<'PY' && pass "build_reader failed: the new empty folder was removed" || fail "empty folder left"
@@ -352,7 +381,7 @@ r=$("$PY" "$K/youtube_source.py" info "https://youtu.be/jNQXAC9IVRw" 2>/dev/null
 if [[ "$r" == *'"captions": "manual"'* && "$r" == *'"title": "Me at the zoo"'* ]]; then pass "YouTube info read (title, caption type)"; else info "YouTube info not read (internet?): ${r:0:120}"; fi
 echo "9d) image source (Apple Vision; images drawn by tests/make_ocr_image.swift)"
 if need_ocr "image sources: PNG, Arabic/HEIC, clipboard image, PDF picture text"; then
-T9="$(mktemp -d)"; export OKUMA_CACHE=off
+T9="$(mktemp -d)"; export OKUMA_CACHE=off   # this block only
 swift "$K/tests/make_ocr_image.swift" "$T9/es.png" "Cómo escribir una carta" "La carta de presentación debe ser breve y clara. Menciona el puesto en la primera frase y explica por qué te interesa la empresa." "Al final, revisa la ortografía. Un error pequeño puede causar una mala impresión en el lector." 2>/dev/null
 swift "$K/tests/make_ocr_image.swift" "$T9/ar.png" "دعاء" "اللهم إنا نستعينك ونستغفرك ونستهديك ونؤمن بك ونتوب إليك" "Allah'ım! Senden yardım dileriz, bağışlanma dileriz." 2>/dev/null
 sips -s format heic "$T9/es.png" --out "$T9/es-kopya.heic" >/dev/null 2>&1
@@ -374,7 +403,7 @@ swift "$K/tests/make_pdf_with_image.swift" "$T9/afis.pdf" "$T9/ar.png" "Allah'ı
 d=$(ls -d "$T9"/o3/*/ 2>/dev/null | head -1); m="$d/$(J "$(cat "$d/meta.json" 2>/dev/null)" source_lang).md"
 o=$(awk 'BEGIN{RS=""} /نستعينك/{a=NR} /Senden yardım/{b=NR} /Sana inanır/{c=NR} END{print (a&&b&&c&&a<b&&b<c)?"ok":a" "b" "c}' "$m" 2>/dev/null)
 [ "$o" = ok ] && pass "PDF: Arabic text in a picture read and placed between the text layer lines" || fail "PDF picture text: $o $(head -c 300 "$m" 2>/dev/null)"
-/usr/bin/trash "$T9"
+/usr/bin/trash "$T9"; export OKUMA_CACHE="$T/cache.sqlite"
 fi
 echo "10a) engines: OpenAI-compatible against a mock server, Claude and Codex with fake programs (no internet, no quota)"
 eo=$("$PY" "$K/tests/engines_test.py" 2>/dev/null); erc=$?
@@ -390,6 +419,27 @@ if command -v node >/dev/null && [ -x "/Applications/Microsoft Edge.app/Contents
     && pass "recorded audio: made, or a warning names the languages without it (${rep:+warning}${rep:-recorded})" || fail "audio report: $r"
   /usr/bin/trash "$T133"
 fi
+echo "10b) Arabic font: the user's font or Amiri (no download)"
+F10="$(mktemp -d)"; FC() { OKUMA_FONTS="$F10/fonts" "$PY" "$K/components.py" "$@" 2>&1 | tail -1; }
+r=$(FC add-font /System/Library/Fonts/Supplemental/Times\ New\ Roman.ttf)
+grep -q '"confirm"' <<<"$r" && pass "another family with Arabic letters is asked first (add-font)" || fail "add-font, other family: $r"
+r=$(FC add-font /System/Library/Fonts/Supplemental/Courier\ New.ttf --confirm)
+grep -q '"done"' <<<"$r" && [ "$(OKUMA_FONTS="$F10/fonts" "$PY" -c 'import app_paths; print(app_paths.arabic_font() or "")')" = "$F10/fonts/Courier New.ttf" ] \
+  && pass "a confirmed font is copied into the fonts folder and found" || fail "add-font --confirm: $r"
+r=$(FC add-font "$K/README.md"); grep -q '"error"' <<<"$r" && pass "a file that is not a font is refused" || fail "add-font, not a font: $r"
+# a verse ([1:2]) gets the mushaf font (the user's), the prose next to it Amiri (ÖNERİ-263)
+printf '# دعاء\n\n[1:2] الحمد لله رب العالمين.\n\nهذا الكتاب في المسجد.\n' > "$F10/ar.md"
+OKUMA_SESSIZ=1 OKUMA_FONTS="$F10/none" "$PY" "$K/make_reader.py" "$F10/ar.md" --hedef "$F10/o1" >/dev/null 2>&1
+OKUMA_SESSIZ=1 OKUMA_FONTS="$F10/fonts" "$PY" "$K/make_reader.py" "$F10/ar.md" --hedef "$F10/o2" >/dev/null 2>&1
+# without a user font: Amiri, or on this Mac the skill's own copy of the font (a woff2); never the user's .ttf
+grep -q '@font-face' "$F10/o1/ar/ar.html" && ! grep -q 'src:url(data:font/ttf' "$F10/o1/ar/ar.html" \
+  && grep -q 'font-family:"Shaikh Hamdullah Mushaf";font-weight:400;font-display:swap;src:url(data:font/ttf' "$F10/o2/ar/ar.html" \
+  && grep -q 'font-family:"Amiri"' "$F10/o2/ar/ar.html" \
+  && pass "the reading page embeds the user's font (a .ttf) for verses and Amiri for other Arabic" || fail "Arabic font in the page"
+/usr/bin/trash "$F10"
+}
+
+g_pipeline() {
 echo "10) translation pipeline (mock engine; no internet, no quota)"
 T10s="$(mktemp -d)"; printf 'Mitarbeiter gesucht\n' > "$T10s/w.txt"
 r=$(OKUMA_GROQ_KEYCHAIN=bilingual-reader-test-none OKUMA_API_KEY= "$PY" "$K/make_reader.py" --metin "$T10s/w.txt" --hedef "$T10s/o" --langs "" --engine openai --fallback none --audio none --events 2>/dev/null)
@@ -478,65 +528,6 @@ hpal=$(find "$T10/palf" -name '*.html' | head -1)
 grep -q '<script id="palettes" type="application/json">\[{"id": "pastel", "name": "Pastel"' "$hpal" && grep -q '"id": "warm", "name": "Warm"' "$hpal" && ! grep -q 'id="palettes"' "$h0" \
   && pass "--palettes: the app's palettes go into the reading file (a browser without palettes takes them once); a file without them has none" \
   || fail "--palettes: $(grep -o '<script id="palettes"[^<]*' "$hpal" | head -c 200)"
-# Colours by sentence on a page with three texts, side by side: a paragraph with line breaks in the third text wraps every
-# sentence while that text is laid out; the texts laid out before it must get their sentence groups too (Kita file: 4 of 5 had none)
-if [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ]; then
-  printf '# Lesetexte\n\n## Erster Text\n\nHeute lernen wir eine neue Sprache. Das braucht vor allem Geduld. Jeden Tag lesen wir ein wenig.\n\nWir spielen im Garten. Danach essen wir zusammen.\n\n## Zweiter Text\n\nDie Kinder malen Bilder. Sie zeigen sie den Eltern.\n\n## Dritter Text\n\nErste Zeile des Liedes\\\nzweite Zeile des Liedes\n\nAm Ende singen alle. Dann gehen wir nach Hause.\n' > "$T10/sg.md"
-  OKUMA_LAYOUT=folder C "$T10/sg.md" --hedef "$T10/sg" --langs tr --engine mock --fallback none >/dev/null
-  sgd=$(dirname "$(find "$T10/sg" -name '*.html' | head -1)")
-  printf '# Okuma metinleri\n\n## Birinci metin\n\nBugün yeni bir dil öğreniyoruz. Bunun için her şeyden önce sabır gerekir. Her gün biraz okuyoruz.\n\nBahçede oynuyoruz. Sonra birlikte yemek yiyoruz.\n\n## İkinci metin\n\nÇocuklar resim yapıyor. Resimleri ailelerine gösteriyorlar.\n\n## Üçüncü metin\n\nŞarkının ilk satırı\\\nşarkının ikinci satırı\n\nSonunda herkes şarkı söylüyor. Sonra eve gidiyoruz.\n' > "$sgd/tr.md"
-  "$PY" "$OKUMA_READER/build_reader.py" "$sgd" --out-dir "$sgd" >/dev/null 2>&1
-  sj=$(node "$K/tests/sentence_groups_test.mjs" "$(find "$sgd" -maxdepth 1 -name '*.html' | head -1)" 2>&1 | tail -1)
-  grep -q '"ok":true' <<<"$sj" && pass "colours by sentence: every text of the page has its sentence groups, light and dark ($sj)" || fail "colours by sentence: $sj"
-  # Word Cards (Look Up Words, the small window, the list, reader_cards.py with the word cards module) and the level line in How This Page Works
-  cp=$(OKUMA_LAYOUT=file OKUMA_PYTHON="$PY" node "$K/tests/contents_panel_test.mjs" "$K" 2>&1 | tail -1)
-  grep -q '"ok":true' <<<"$cp" && pass "page contents panel: Keep open and Peek, 📌 Keep Sidebar Open, ⌃ ⌘ S, C, a narrow window only Peek" || fail "contents panel: $cp"
-  wl=$(OKUMA_LAYOUT=file OKUMA_PYTHON="$PY" node "$K/tests/word_lookup_test.mjs" "$K" 2>&1 | tail -1)
-  grep -q '"ok":true' <<<"$wl" && pass "page Look Up Words: the word, its sentence and the translated sentence; the list; cards written by the app's worker; the level only in How This Page Works" || fail "word lookup: $wl"
-  # Check Translations, the second engine's check (no mark on the text) and Edit Text, through make_reader --edits
-  ce=$(OKUMA_LAYOUT=file OKUMA_PYTHON="$PY" node "$K/tests/page_check_edit_test.mjs" "$K" 2>&1 | tail -1)
-  grep -q '"ok":true' <<<"$ce" && pass "page review mode, check info and Edit Text applied by the app's worker" || fail "page check/edit: $ce"
-  # Reading-page review, group a (docs/page-review): search both languages, Esc order, single-key shortcuts, history,
-  # switches, interface language; on a phone the read-aloud options fit on the screen
-  for wh in 1280,900 390,844; do
-    pr=$(node "$K/tests/page_review_test.mjs" "$(find "$sgd" -maxdepth 1 -name '*.html' | head -1)" "" "$wh" 2>&1 | tail -1)
-    grep -q '"ok":true' <<<"$pr" && pass "reading page review fixes @$wh ($pr)" || fail "reading page review fixes @$wh: $pr"
-  done
-  # Design decisions of the review, group b (ÖNERİ-243…273): Settings tabs, find bar, keys, colours on/off and their precedence,
-  # player counter, sleep timer, swipe; the read-aloud frame is one shape and never on other text (1, 2, 4 px, both layouts)
-  for c in "1280,900 light" "1280,900 dark" "390,844 light"; do set -- $c
-    pd=$(THEME=$2 node "$K/tests/page_design_test.mjs" "$(find "$sgd" -maxdepth 1 -name '*.html' | head -1)" "" "$1" 2>&1 | tail -1)
-    grep -q '"ok":true' <<<"$pd" && pass "reading page design decisions @$1 $2" || fail "reading page design decisions @$1 $2: $pd"
-  done
-  # Round of 11.12.2026: standard names, switch rows, app-sized controls on a desktop and touch sizes on a touch screen,
-  # the highlight animation is a choice, a colour's On/Off keeps Settings open, display language in place (no reload)
-  for c in "1280,900 light 0" "1280,900 dark 0" "390,844 light 1"; do set -- $c
-    nl=$(THEME=$2 TOUCH=$3 node "$K/tests/names_layout_test.mjs" "$(find "$sgd" -maxdepth 1 -name '*.html' | head -1)" "" "$1" 2>&1 | tail -1)
-    grep -q '"ok":true' <<<"$nl" && pass "reading page names, sizes, display language in place @$1 $2 touch=$3" || fail "reading page names and layout @$1 $2 touch=$3: $nl"
-  done
-  # Colour palettes in the page (ÖNERİ-290): File Colors and Original locked, the browser's palettes, each file's choice, + − ⋯, rename
-  # in place, a change to a locked palette goes into a copy, older data become palettes, Reset All Settings keeps them
-  for c in "1280,900 light 0" "1280,900 dark 0" "390,844 light 1"; do set -- $c
-    pt=$(THEME=$2 TOUCH=$3 node "$K/tests/palette_test.mjs" "$(find "$sgd" -maxdepth 1 -name '*.html' | head -1)" "$hpal" "" "$1" 2>&1 | tail -1)
-    grep -q '"ok":true' <<<"$pt" && pass "reading page colour palettes @$1 $2 touch=$3" || fail "reading page colour palettes @$1 $2 touch=$3: $pt"
-  done
-else skip "no Microsoft Edge" "colours by sentence in every text"; fi
-# The read-aloud highlight on the 12 sentence colours, light and dark (headless Edge): the same opaque colour on every one,
-# the text readable on it (contrast >= 4.5); the page's own colour settings change, reorder, stay after a reload, Reset
-if [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ]; then
-  "$PY" -c "import sys; s=['Heute lernen wir eine neue Sprache.','Das braucht vor allem Geduld.','Jeden Tag lesen wir ein wenig.']; open(sys.argv[1],'w').write(chr(10).join([' '.join(s)]*14).replace(chr(10),chr(10)*2))" "$T10/hl.md"
-  C "$T10/hl.md" --hedef "$T10/hl" --langs tr --engine mock --fallback none >/dev/null
-  hj=$(node "$K/tests/highlight_test.mjs" "$(find "$T10/hl" -name '*.html' | head -1)" 2>&1 | tail -1)
-  hv=$("$PY" -c "import json,sys
-d=json.loads(sys.argv[1]); out=[]
-for m in ('light','dark'):
-    x=d[m]; r=x['colours']; o=x['opposite']
-    out.append(len(r)==12 and len({v.get('rgb') for v in r})<=2 and all(v.get('contrast',0)>=7 for v in r))
-    out.append(all(f['ok'] for f in x['frames']) and not x['textMoved'] and len(o)==12 and all(v.get('contrast',0)>=7 for v in o))
-print('ok' if all(out) and d['editor']['ok'] and d['marks']['ok'] and d['anim']['ok'] and min(v for k,v in d['palette'].items() if k!='nightAll')>=7 else 'bad')" "$hj" 2>&1)
-  [ "$hv" = ok ] && pass "read-aloud highlight: one opaque colour on all 12 sentence colours, light and dark, text >= 7:1 (also on a light fill in dark and a dark fill in light); the frame (1, 2, 4 px; dashed, dotted, solid, none) lies in the sentence's own line box, the text does not move; the page's own colour settings work and are kept (both palettes, Save as Default, Restore Original); text >= 7:1 on the 12 colours in all 16 themes; marks switch and the matching sentence frame" \
-    || fail "read-aloud highlight: $(echo "$hj" | head -c 600)"
-else info "read-aloud highlight check skipped: no Microsoft Edge"; fi
 printf 'Bugün hava çok güzel ve biz dışarıda kalıyoruz.\n\nاللهم إني أسألك العفو والعافية في الدنيا والآخرة\n' > "$T10/ses2.txt"
 if online "recorded audio with Microsoft's voices"; then
 C "$T10/ses2.txt" --hedef "$T10/s1b" --source-lang tr --langs de --engine mock --fallback none --audio microsoft --audio-langs tr >/dev/null
@@ -568,26 +559,96 @@ ok = (calls == [("ar", "de", ["u1s1"]), ("tr", "de", ["u2s1", "u2s2"]), ("ar", "
       and rep["langs"]["tr"]["engines"] == {"kept": 2, "r": 1} and "O tektir, ortağı yoktur." in out["tr"])
 sys.exit(0 if ok else print(calls, rep) or 1)
 PY
-unset OKUMA_CACHE; /usr/bin/trash "$T10"
-echo "10b) Arabic font: the user's font or Amiri (no download)"
-F10="$(mktemp -d)"; FC() { OKUMA_FONTS="$F10/fonts" "$PY" "$K/components.py" "$@" 2>&1 | tail -1; }
-r=$(FC add-font /System/Library/Fonts/Supplemental/Times\ New\ Roman.ttf)
-grep -q '"confirm"' <<<"$r" && pass "another family with Arabic letters is asked first (add-font)" || fail "add-font, other family: $r"
-r=$(FC add-font /System/Library/Fonts/Supplemental/Courier\ New.ttf --confirm)
-grep -q '"done"' <<<"$r" && [ "$(OKUMA_FONTS="$F10/fonts" "$PY" -c 'import app_paths; print(app_paths.arabic_font() or "")')" = "$F10/fonts/Courier New.ttf" ] \
-  && pass "a confirmed font is copied into the fonts folder and found" || fail "add-font --confirm: $r"
-r=$(FC add-font "$K/README.md"); grep -q '"error"' <<<"$r" && pass "a file that is not a font is refused" || fail "add-font, not a font: $r"
-# a verse ([1:2]) gets the mushaf font (the user's), the prose next to it Amiri (ÖNERİ-263)
-printf '# دعاء\n\n[1:2] الحمد لله رب العالمين.\n\nهذا الكتاب في المسجد.\n' > "$F10/ar.md"
-OKUMA_SESSIZ=1 OKUMA_FONTS="$F10/none" "$PY" "$K/make_reader.py" "$F10/ar.md" --hedef "$F10/o1" >/dev/null 2>&1
-OKUMA_SESSIZ=1 OKUMA_FONTS="$F10/fonts" "$PY" "$K/make_reader.py" "$F10/ar.md" --hedef "$F10/o2" >/dev/null 2>&1
-# without a user font: Amiri, or on this Mac the skill's own copy of the font (a woff2); never the user's .ttf
-grep -q '@font-face' "$F10/o1/ar/ar.html" && ! grep -q 'src:url(data:font/ttf' "$F10/o1/ar/ar.html" \
-  && grep -q 'font-family:"Shaikh Hamdullah Mushaf";font-weight:400;font-display:swap;src:url(data:font/ttf' "$F10/o2/ar/ar.html" \
-  && grep -q 'font-family:"Amiri"' "$F10/o2/ar/ar.html" \
-  && pass "the reading page embeds the user's font (a .ttf) for verses and Amiri for other Arabic" || fail "Arabic font in the page"
-/usr/bin/trash "$F10"
+/usr/bin/trash "$T10"
+}
 
+# The pages the page tests open (mock engine): three texts with a Turkish text of their own (colours by sentence), and one
+# with the app's palettes; each group builds what it opens
+pages_setup() {
+  T10="$(mktemp -d)"; export OKUMA_CACHE=off
+  C() { "$PY" "$K/make_reader.py" "$@" --events 2>/dev/null; }
+  printf '# Lesetexte\n\n## Erster Text\n\nHeute lernen wir eine neue Sprache. Das braucht vor allem Geduld. Jeden Tag lesen wir ein wenig.\n\nWir spielen im Garten. Danach essen wir zusammen.\n\n## Zweiter Text\n\nDie Kinder malen Bilder. Sie zeigen sie den Eltern.\n\n## Dritter Text\n\nErste Zeile des Liedes\\\nzweite Zeile des Liedes\n\nAm Ende singen alle. Dann gehen wir nach Hause.\n' > "$T10/sg.md"
+  OKUMA_LAYOUT=folder C "$T10/sg.md" --hedef "$T10/sg" --langs tr --engine mock --fallback none >/dev/null
+  sgd=$(dirname "$(find "$T10/sg" -name '*.html' | head -1)")
+  printf '# Okuma metinleri\n\n## Birinci metin\n\nBugün yeni bir dil öğreniyoruz. Bunun için her şeyden önce sabır gerekir. Her gün biraz okuyoruz.\n\nBahçede oynuyoruz. Sonra birlikte yemek yiyoruz.\n\n## İkinci metin\n\nÇocuklar resim yapıyor. Resimleri ailelerine gösteriyorlar.\n\n## Üçüncü metin\n\nŞarkının ilk satırı\\\nşarkının ikinci satırı\n\nSonunda herkes şarkı söylüyor. Sonra eve gidiyoruz.\n' > "$sgd/tr.md"
+  "$PY" "$OKUMA_READER/build_reader.py" "$sgd" --out-dir "$sgd" >/dev/null 2>&1
+  SG="$(find "$sgd" -maxdepth 1 -name '*.html' | head -1)"
+}
+
+g_pages1() {
+echo "10c) reading page in a hidden Edge, part 1: colours by sentence, contents panel, Look Up Words, check and edit, review fixes, read-aloud highlight"
+if [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ]; then
+  pages_setup
+# Colours by sentence on a page with three texts, side by side: a paragraph with line breaks in the third text wraps every
+# sentence while that text is laid out; the texts laid out before it must get their sentence groups too (Kita file: 4 of 5 had none)
+  sj=$(node "$K/tests/sentence_groups_test.mjs" "$SG" 2>&1 | tail -1)
+  grep -q '"ok":true' <<<"$sj" && pass "colours by sentence: every text of the page has its sentence groups, light and dark ($sj)" || fail "colours by sentence: $sj"
+  # Word Cards (Look Up Words, the small window, the list, reader_cards.py with the word cards module) and the level line in How This Page Works
+  cp=$(OKUMA_LAYOUT=file OKUMA_PYTHON="$PY" node "$K/tests/contents_panel_test.mjs" "$K" 2>&1 | tail -1)
+  grep -q '"ok":true' <<<"$cp" && pass "page contents panel: Keep open and Peek, 📌 Keep Sidebar Open, ⌃ ⌘ S, C, a narrow window only Peek" || fail "contents panel: $cp"
+  wl=$(OKUMA_LAYOUT=file OKUMA_PYTHON="$PY" node "$K/tests/word_lookup_test.mjs" "$K" 2>&1 | tail -1)
+  grep -q '"ok":true' <<<"$wl" && pass "page Look Up Words: the word, its sentence and the translated sentence; the list; cards written by the app's worker; the level only in How This Page Works" || fail "word lookup: $wl"
+  # Check Translations, the second engine's check (no mark on the text) and Edit Text, through make_reader --edits
+  ce=$(OKUMA_LAYOUT=file OKUMA_PYTHON="$PY" node "$K/tests/page_check_edit_test.mjs" "$K" 2>&1 | tail -1)
+  grep -q '"ok":true' <<<"$ce" && pass "page review mode, check info and Edit Text applied by the app's worker" || fail "page check/edit: $ce"
+  # Reading-page review, group a (docs/page-review): search both languages, Esc order, single-key shortcuts, history,
+  # switches, interface language; on a phone the read-aloud options fit on the screen
+  for wh in 1280,900 390,844; do
+    pr=$(node "$K/tests/page_review_test.mjs" "$SG" "" "$wh" 2>&1 | tail -1)
+    grep -q '"ok":true' <<<"$pr" && pass "reading page review fixes @$wh ($pr)" || fail "reading page review fixes @$wh: $pr"
+  done
+# The read-aloud highlight on the 12 sentence colours, light and dark (headless Edge): the same opaque colour on every one,
+# the text readable on it (contrast >= 4.5); the page's own colour settings change, reorder, stay after a reload, Reset
+  "$PY" -c "import sys; s=['Heute lernen wir eine neue Sprache.','Das braucht vor allem Geduld.','Jeden Tag lesen wir ein wenig.']; open(sys.argv[1],'w').write(chr(10).join([' '.join(s)]*14).replace(chr(10),chr(10)*2))" "$T10/hl.md"
+  C "$T10/hl.md" --hedef "$T10/hl" --langs tr --engine mock --fallback none >/dev/null
+  hj=$(node "$K/tests/highlight_test.mjs" "$(find "$T10/hl" -name '*.html' | head -1)" 2>&1 | tail -1)
+  hv=$("$PY" -c "import json,sys
+d=json.loads(sys.argv[1]); out=[]
+for m in ('light','dark'):
+    x=d[m]; r=x['colours']; o=x['opposite']
+    out.append(len(r)==12 and len({v.get('rgb') for v in r})<=2 and all(v.get('contrast',0)>=7 for v in r))
+    out.append(all(f['ok'] for f in x['frames']) and not x['textMoved'] and len(o)==12 and all(v.get('contrast',0)>=7 for v in o))
+print('ok' if all(out) and d['editor']['ok'] and d['marks']['ok'] and d['anim']['ok'] and min(v for k,v in d['palette'].items() if k!='nightAll')>=7 else 'bad')" "$hj" 2>&1)
+  [ "$hv" = ok ] && pass "read-aloud highlight: one opaque colour on all 12 sentence colours, light and dark, text >= 7:1 (also on a light fill in dark and a dark fill in light); the frame (1, 2, 4 px; dashed, dotted, solid, none) lies in the sentence's own line box, the text does not move; the page's own colour settings work and are kept (both palettes, Save as Default, Restore Original); text >= 7:1 on the 12 colours in all 16 themes; marks switch and the matching sentence frame" \
+    || fail "read-aloud highlight: $(echo "$hj" | head -c 600)"
+  /usr/bin/trash "$T10"
+else skip "no Microsoft Edge" "reading page tests in a hidden Edge (pages1)"; fi
+}
+
+g_pages2() {
+echo "10d) reading page in a hidden Edge, part 2: design decisions, names and layout, colour palettes"
+if [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ]; then
+  pages_setup
+  printf 'Bugün hava çok güzel. Yarın denize gideceğiz.\n' > "$T10/ses.txt"
+PALJ=$("$PY" -c 'import json,re,sys; s=open(sys.argv[1]).read(); a=json.loads(re.search(r"shippedJSON = \"\"\"\n(.*?)\n\s*\"\"\"", s, re.S).group(1)); n={"pastel":"Pastel","highContrast":"High Contrast","warm":"Warm","bright":"Bright"}
+for p in a: p["name"] = n[p["id"]]
+print(json.dumps(a))' "$K/src/app/PageColors.swift")
+PALC=$("$PY" -c 'import json,sys; p=json.loads(sys.argv[1])[0]; p.pop("id"); p.pop("name"); print(json.dumps(p))' "$PALJ")
+C "$T10/ses.txt" --hedef "$T10/palf" --langs de --engine mock --fallback none --colors "$PALC" --palettes "$PALJ" >/dev/null
+hpal=$(find "$T10/palf" -name '*.html' | head -1)
+  # Design decisions of the review, group b (ÖNERİ-243…273): Settings tabs, find bar, keys, colours on/off and their precedence,
+  # player counter, sleep timer, swipe; the read-aloud frame is one shape and never on other text (1, 2, 4 px, both layouts)
+  for c in "1280,900 light" "1280,900 dark" "390,844 light"; do set -- $c
+    pd=$(THEME=$2 node "$K/tests/page_design_test.mjs" "$SG" "" "$1" 2>&1 | tail -1)
+    grep -q '"ok":true' <<<"$pd" && pass "reading page design decisions @$1 $2" || fail "reading page design decisions @$1 $2: $pd"
+  done
+  # Round of 11.12.2026: standard names, switch rows, app-sized controls on a desktop and touch sizes on a touch screen,
+  # the highlight animation is a choice, a colour's On/Off keeps Settings open, display language in place (no reload)
+  for c in "1280,900 light 0" "1280,900 dark 0" "390,844 light 1"; do set -- $c
+    nl=$(THEME=$2 TOUCH=$3 node "$K/tests/names_layout_test.mjs" "$SG" "" "$1" 2>&1 | tail -1)
+    grep -q '"ok":true' <<<"$nl" && pass "reading page names, sizes, display language in place @$1 $2 touch=$3" || fail "reading page names and layout @$1 $2 touch=$3: $nl"
+  done
+  # Colour palettes in the page (ÖNERİ-290): File Colors and Original locked, the browser's palettes, each file's choice, + − ⋯, rename
+  # in place, a change to a locked palette goes into a copy, older data become palettes, Reset All Settings keeps them
+  for c in "1280,900 light 0" "1280,900 dark 0" "390,844 light 1"; do set -- $c
+    pt=$(THEME=$2 TOUCH=$3 node "$K/tests/palette_test.mjs" "$SG" "$hpal" "" "$1" 2>&1 | tail -1)
+    grep -q '"ok":true' <<<"$pt" && pass "reading page colour palettes @$1 $2 touch=$3" || fail "reading page colour palettes @$1 $2 touch=$3: $pt"
+  done
+  /usr/bin/trash "$T10"
+else skip "no Microsoft Edge" "reading page tests in a hidden Edge (pages2)"; fi
+}
+
+g_app() {
 echo "11) window app (build, worker link, Stop, texts in three languages)"
 T11="$(mktemp -d)"; SDK11="$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.*.sdk 2>/dev/null | sort -V | tail -1)"; [ -n "$SDK11" ] || SDK11="$(xcrun --show-sdk-path)"
 bash "$K/build_app.sh" "$T11" >/dev/null 2>&1 && [ -x "$T11/Bilingual-Reader.app/Contents/MacOS/Bilingual-Reader" ] && pass "app built (Command Line Tools, SDK $(basename "$SDK11"))" || fail "app not built"
@@ -615,7 +676,7 @@ APPF="a.md b.txt c.png"; WANT11=" md:de txt:tr png:es"
 need_ocr "the app alone: the image" || { APPF="a.md b.txt"; WANT11=" md:de txt:tr"; }
 for f in $APPF; do
   extra=(); [ "$f" = a.md ] && extra=(--audio mac)     # recorded audio: node and the hidden browser run too
-  r=$(env -i HOME="$E11/home" PATH=/usr/bin:/bin OKUMA_SESSIZ=1 OKUMA_UI_LANG=en PYTHONDONTWRITEBYTECODE=1 "$R11/python/bin/python3" "$R11/scripts/make_reader.py" "$E11/$f" --hedef "$E11/out" --json ${extra[@]+"${extra[@]}"} 2>&1)
+  r=$(env -i HOME="$E11/home" PATH=/usr/bin:/bin TMPDIR="$TMPDIR" OKUMA_SESSIZ=1 OKUMA_UI_LANG=en PYTHONDONTWRITEBYTECODE=1 "$R11/python/bin/python3" "$R11/scripts/make_reader.py" "$E11/$f" --hedef "$E11/out" --json ${extra[@]+"${extra[@]}"} 2>&1)
   h=$(J "$r" html); [ -s "$h" ] && grep -q 'data-p="0"' "$h" && ok11="$ok11 ${f##*.}:$(J "$r" dil)" || ok11="$ok11 ${f##*.}:FAIL"
 done
 [ "$ok11" = "$WANT11" ] && [ ! -e "$E11/home/Agent-Works" ] && ! find "$R11" -name __pycache__ -newer "$A11/Contents/Info.plist" | grep -q . \
@@ -624,10 +685,10 @@ snap > "$E11/after.txt"
 AUD11=1; need_browser "recorded audio in the app-alone job (the bundle check still runs)" || AUD11=0
 [ $AUD11 = 0 ] || need_voice de_DE "recorded audio in the app-alone job (the bundle check still runs)" || AUD11=0
 # a browser that open -a started late is removed by audio_texts.mjs's sweeper within 45 s: wait for it, then count
-for _ in $(seq 50); do [ "$(pgrep -f reader-edge-audio | wc -l | tr -d ' ')" = 0 ] && break; sleep 1; done
-cmp -s "$E11/before.txt" "$E11/after.txt" && [ "$(pgrep -f reader-edge-audio | wc -l | tr -d ' ')" = 0 ] && { [ $AUD11 = 0 ] || grep -q 'id="aud-de"' "$E11"/out/a.html; } \
+for _ in $(seq 50); do [ "$(pgrep -f -- "$TMPDIR/reader-edge-audio" | wc -l | tr -d ' ')" = 0 ] && break; sleep 1; done
+cmp -s "$E11/before.txt" "$E11/after.txt" && [ "$(pgrep -f -- "$TMPDIR/reader-edge-audio" | wc -l | tr -d ' ')" = 0 ] && { [ $AUD11 = 0 ] || grep -q 'id="aud-de"' "$E11"/out/a.html; } \
   && pass "a job with recorded audio leaves the app bundle unchanged (file list, sizes, times) and no hidden browser behind" \
-  || fail "bundle changed or browser left: bundle $(cmp -s "$E11/before.txt" "$E11/after.txt" && echo same || diff "$E11/before.txt" "$E11/after.txt" | head -3 | tr '\n' ' '); browsers left $(pgrep -f reader-edge-audio | wc -l | tr -d ' '); aud-de $(grep -c 'id="aud-de"' "$E11"/out/a.html 2>/dev/null)"
+  || fail "bundle changed or browser left: bundle $(cmp -s "$E11/before.txt" "$E11/after.txt" && echo same || diff "$E11/before.txt" "$E11/after.txt" | head -3 | tr '\n' ' '); browsers left $(pgrep -f -- "$TMPDIR/reader-edge-audio" | wc -l | tr -d ' '); aud-de $(grep -c 'id="aud-de"' "$E11"/out/a.html 2>/dev/null)"
 /usr/bin/trash "$E11"
 m=$(vtool -show-build "$T11/Bilingual-Reader.app/Contents/MacOS/Bilingual-Reader" 2>/dev/null | awk '/minos/{print $2}'); [ "$m" = "26.0" ] && pass "minimum macOS 26.0 (target written explicitly)" || fail "minos $m"
 for l in de tr; do plutil -lint "$K/src/app/Resources/$l.lproj/Localizable.strings" >/dev/null && pass "$l interface texts valid" || fail "$l .strings"; done
@@ -700,6 +761,15 @@ print("ok %d" % len(have) if not gone else "gone %s" % gone)
 PY
 ); [[ "$r" == ok* ]] && pass "every voice of languages.json is in Microsoft's list (${r#ok } voices there)" || fail "voices: $r"
 fi
+mkdir "$T11/q"; cp "$K/tests/jobqueue_test.swift" "$T11/q/main.swift"
+/usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/jq" "$K/src/app/JobQueue.swift" "$K/src/app/Worker.swift" "$K/src/app/Store.swift" "$K/src/app/PageColors.swift" "$T11/q/main.swift" 2>/dev/null
+r=$("$T11/jq" 2>&1) && pass "job list: every state change, Stop while queued, Stop all, Remove, a press while stopping is queued" || fail "job list: $r"
+r=$(OKUMA_MOCK_DELAY=1.5 OKUMA_SETTINGS="$T11/s.json" "$T11/jq" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/jqo" 2>&1) && pass "job list with the real worker: Stop shows stopping until the process ended, the next press waits and runs ($r)" || fail "job list, real worker: $r"
+/usr/bin/trash "$T11"
+}
+
+g_py() {
+echo "12) the Python tests of tests/ (mock engine, fake programs)"
 r=$("$PY" "$K/tests/rebuild_test.py" "$K" 2>&1) && pass "$r" || fail "reading file only / rebuild: $r"
 if need_browser "recorded audio of a rebuilt reading file"; then r=$("$PY" "$K/tests/old_audio_test.py" "$K" 2>&1) && pass "$r" || fail "old audio: $r"; fi
 r=$("$PY" "$K/tests/slow_engine_test.py" "$K" 2>&1) && pass "a translation part slower than 90 s hands the rest to the next engine of the fallback order ($r)" || fail "slow engine: $r"
@@ -719,10 +789,72 @@ r=$("$PY" "$K/tests/check_edit_test.py" "$K" 2>&1) && pass "second-engine check 
 r=$("$PY" "$K/tests/sentence_split_test.py" "$K" 2>&1) && pass "abbreviations: the page and the translation split sentences alike ($r: z. B., Fr., d. h., usw., S. 12, no-break space, Arabic د. ص. ؟ ، ؛; so., us., م. stay ends)" || fail "abbreviations: $r"
 r=$("$PY" "$K/tests/page_review_py_test.py" "$OKUMA_READER" 2>&1) && pass "reading page review (Python): a fresh audio cache without its page is kept, German Tag (day) is not glossed" || fail "reading page review (Python): $r"
 r=$("$PY" "$K/tests/stop_test.py" "$K/make_reader.py" 2>&1) && pass "Stop at each of the first steps (read, language, split): a stopped event, nothing left" || fail "Stop at each step: $r"
-mkdir "$T11/q"; cp "$K/tests/jobqueue_test.swift" "$T11/q/main.swift"
-/usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/jq" "$K/src/app/JobQueue.swift" "$K/src/app/Worker.swift" "$K/src/app/Store.swift" "$K/src/app/PageColors.swift" "$T11/q/main.swift" 2>/dev/null
-r=$("$T11/jq" 2>&1) && pass "job list: every state change, Stop while queued, Stop all, Remove, a press while stopping is queued" || fail "job list: $r"
-r=$(OKUMA_MOCK_DELAY=1.5 OKUMA_SETTINGS="$T11/s.json" "$T11/jq" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/jqo" 2>&1) && pass "job list with the real worker: Stop shows stopping until the process ended, the next press waits and runs ($r)" || fail "job list, real worker: $r"
 r=$("$PY" "$K/voice_catalog.py" list | "$PY" -c 'import json,sys; d=json.load(sys.stdin); L=[x["code"] for x in json.load(open(sys.argv[1]))]; ok=set(d)==set(L) and len(L)>=40 and all(v["auto_microsoft"] for v in d.values()) and all((v["auto_mac"] is None) == (not v["mac_good"]) for v in d.values()); print(sum(len(v["mac"]) for v in d.values()), sum(len(v["microsoft"]) for v in d.values()), len(L)) if ok else sys.exit(1)' "$OKUMA_READER/languages.json") && pass "voice list: $(cut -d" " -f3 <<<"$r") languages of languages.json, Mac $(cut -d" " -f1 <<<"$r"), Microsoft $(cut -d" " -f2 <<<"$r") voices; Auto set in every language" || fail "voice list"
-/usr/bin/trash "$T11"
+}
+
+# ---------------------------------------------------------------------------------------------------------------------------
+# Running the groups. A group runs in a subshell with its own folder ($T), TMPDIR, output folder, translation cache and
+# level-list folder; its output goes into $TROOT/<group>.log, its counts and time into $TROOT/<group>.counts.
+run_group() {
+  local name=$1
+  (
+    T="$TROOT/$name"; mkdir -p "$T/tmp"
+    export TMPDIR="$T/tmp" OKUMA_HEDEF="$T/out" WORD_LEVELS_DIR="$T/word-levels" OKUMA_CACHE="$T/cache.sqlite"
+    PASSED=0; FAILED=0; SKIPPED=0; t0=$(date +%s)
+    "g_$name"
+    # a browser this group started and did not close (a sweeper shell of audio_texts.mjs may still wait: it is not counted)
+    for _ in $(seq 20); do [ "$(own_browsers)" = 0 ] && break; sleep 0.5; done
+    n=$(own_browsers); [ "$n" = 0 ] || fail "group $name left $n browser processes running (stopped now)"
+    /usr/bin/pkill -KILL -f -- "$TMPDIR/" 2>/dev/null     # only processes whose command line holds this group's folder
+    echo "$PASSED $FAILED $SKIPPED $(( $(date +%s) - t0 ))" > "$TROOT/$name.counts"
+  ) > "$TROOT/$name.log" 2>&1
+}
+
+# one after another: in the order of the log, so each group is printed as soon as it ends
+[ "$JOBS" = 1 ] && LAUNCH_ORDER="$GROUP_ORDER"
+RUN=""; for g in $LAUNCH_ORDER; do [ -z "$ONLY" ] || case ",$ONLY," in *",$g,"*) ;; *) continue;; esac; RUN="$RUN $g"; done
+SHOW=""; for g in $GROUP_ORDER; do case " $RUN " in *" $g "*) SHOW="$SHOW $g";; esac; done
+NRUN=$(echo $RUN | wc -w | tr -d ' ')
+[ "$JOBS" -gt "$NRUN" ] && JOBS=$NRUN
+echo; echo "Groups:$SHOW ($([ "$JOBS" = 1 ] && echo "one after another" || echo "$JOBS side by side"))"
+W0=$(date +%s); PIDS=""
+started() { case " $PIDS " in *" $1="*) return 0;; esac; return 1; }
+pid_of() { local x; for x in $PIDS; do [ "${x%%=*}" = "$1" ] && echo "${x#*=}"; done; }
+# the logs, whole and in GROUP_ORDER: a group is printed once it and every group before it have ended
+SHOWN=""
+print_ready() {
+  local g p
+  for g in $SHOW; do
+    case " $SHOWN " in *" $g "*) continue;; esac
+    started "$g" || return 0
+    p=$(pid_of "$g"); jobs -rp | grep -qx "$p" && return 0
+    wait "$p" 2>/dev/null; cat "$TROOT/$g.log"; SHOWN="$SHOWN $g"
+  done
+}
+for g in $RUN; do
+  while [ "$(jobs -rp | wc -l | tr -d ' ')" -ge "$JOBS" ]; do print_ready; sleep 0.5; done
+  run_group "$g" & PIDS="$PIDS $g=$!"
+done
+while [ "$(echo $SHOWN | wc -w | tr -d ' ')" -lt "$NRUN" ]; do print_ready; sleep 0.5; done
+WALL=$(( $(date +%s) - W0 ))
+
+# a line of this run in the job log: every make_reader.py of the tests runs with OKUMA_NO_LOG=1 (also the ones with env -i);
+# only this run's own folder is looked for, so another program writing the log at the same time does not count
+n=$(/usr/bin/grep -cF "$TROOT/" "$K/gunluk.tsv" 2>/dev/null); n=${n:-0}
+[ "$n" = 0 ] && pass "test runs write no line into the job log (gunluk.tsv)" || fail "the tests wrote $n lines into the job log (gunluk.tsv)"
+
+echo; echo "Group       passed  failed  skipped   time"
+SUM=0
+for g in $SHOW; do
+  if [ -s "$TROOT/$g.counts" ]; then
+    read -r p f s t < "$TROOT/$g.counts"
+  else
+    p=0; f=1; s=0; t=0; echo "  ✗ group $g ended without its counts (it stopped early; its log is above)"
+  fi
+  PASSED=$((PASSED+p)); FAILED=$((FAILED+f)); SKIPPED=$((SKIPPED+s)); SUM=$((SUM+t))
+  printf '%-10s %7d %7d %8d %5d s\n' "$g" "$p" "$f" "$s" "$t"
+done
+printf 'Time: %d s (%d:%02d), the groups one after another %d s; %s\n' "$WALL" $((WALL/60)) $((WALL%60)) "$SUM" \
+  "$([ "$JOBS" = 1 ] && echo "--serial" || echo "-j $JOBS")"
+rm -rf "$TROOT" 2>/dev/null || { chmod -R u+w "$TROOT"; rm -rf "$TROOT"; }
 echo; echo "Passed: $PASSED   Failed: $FAILED   Skipped: $SKIPPED"; [ "$FAILED" = 0 ]

@@ -4,7 +4,7 @@
 // in a narrow window only Peek (no 📌). Usage: node contents_panel_test.mjs <repo> [folder for screenshots]
 //   -> last line JSON {"ok": bool, "failed": [...]}
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, readdirSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, readdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -15,12 +15,13 @@ const env = { ...process.env, OKUMA_CACHE: 'off', OKUMA_SESSIZ: '1', OKUMA_UI_LA
 writeFileSync(join(T, 's.md'), '# Erstes Kapitel\n\n## Erster Text\n\nHeute lernen wir eine neue Sprache.\n\n## Zweiter Text\n\nWir spielen im Garten.\n\n# Zweites Kapitel\n\n## Dritter Text\n\nDie Kinder malen Bilder.\n')
 spawnSync(PY, [join(K, 'make_reader.py'), join(T, 's.md'), '--hedef', join(T, 'o'), '--engine', 'mock', '--fallback', 'none'], { env, encoding: 'utf8', timeout: 300000 })
 const FILE = join(T, 'o', readdirSync(join(T, 'o')).find((f) => f.endsWith('.html')))
-const EDGE = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', PORT = 9500 + Math.floor(Math.random() * 90)
+const EDGE = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'
+const port = () => +readFileSync(join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]   // the browser takes a free port (--remote-debugging-port=0) and writes it into its profile: runs side by side never share one
 const prof = mkdtempSync(join(tmpdir(), 'cp-edge-'))
-const edge = spawn(EDGE, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${prof}`, '--use-mock-keychain', '--window-size=1280,860', '--no-first-run', '--force-device-scale-factor=1', `file://${FILE}`], { stdio: 'ignore', detached: true })
+const edge = spawn(EDGE, ['--headless=new', `--remote-debugging-port=0`, `--user-data-dir=${prof}`, '--use-mock-keychain', '--window-size=1280,860', '--no-first-run', '--force-device-scale-factor=1', `file://${FILE}`], { stdio: 'ignore', detached: true })
 process.on('exit', () => { try { process.kill(-edge.pid, 'SIGKILL') } catch {}; spawnSync('/bin/rm', ['-rf', prof, T]) })
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); let ws, id = 0; const pend = new Map()
-for (let i = 0; i < 60 && !ws; i++) { try { const p = (await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()).find((t) => t.type === 'page'); if (p) ws = new WebSocket(p.webSocketDebuggerUrl) } catch {}; await sleep(200) }
+for (let i = 0; i < 60 && !ws; i++) { try { const p = (await (await fetch(`http://127.0.0.1:${port()}/json`)).json()).find((t) => t.type === 'page'); if (p) ws = new WebSocket(p.webSocketDebuggerUrl) } catch {}; await sleep(200) }
 if (!ws) { console.log('{"ok": false, "failed": ["no Edge"]}'); process.exit(1) }
 if (ws.readyState !== 1) await new Promise((r) => (ws.onopen = r))
 ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id) } }

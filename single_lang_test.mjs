@@ -4,22 +4,20 @@
 // yazi boyu, arama, ⚑ isareti, yatay tasma yok, baski (PDF) metinli.
 // Kullanim: node single_lang_test.mjs <html dosyasi, tam yol> [genislik]   Cikis 0 = hepsi gecti.
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 const FILE = resolve(process.argv[2])
 const WIDTH = Number(process.argv[3] || 1280)
 const EDGE = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'
-const PORT = 9850 + Math.floor(Math.random() * 100)
-const prof = join(tmpdir(), 'okuma-single-edge-test')
-mkdirSync(prof, { recursive: true })
-spawnSync('pkill', ['-f', `--user-data-dir=${prof}`])
-const edge = spawn(EDGE, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${prof}`,
+const port = () => +readFileSync(join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]   // the browser takes a free port (--remote-debugging-port=0) and writes it into its profile: runs side by side never share one
+const prof = mkdtempSync(join(tmpdir(), 'okuma-single-edge-'))   // its own profile: no other run's browser is touched
+const edge = spawn(EDGE, ['--headless=new', `--remote-debugging-port=0`, `--user-data-dir=${prof}`,
   `--window-size=${Math.max(WIDTH, 500)},900`, '--no-first-run', '--incognito', '--use-mock-keychain', '--password-store=basic', `file://${FILE}`], { stdio: 'ignore', detached: true,
   env: { ...process.env, HOME: (await import('node:os')).userInfo().homedir } })   // real home: no keychain prompt
 // Edge yardimci surecleriyle birlikte kapanir (surec grubu); test takilirsa 90 sn sonra kendini kapatir
-const stopEdge = () => { try { process.kill(-edge.pid, 'SIGKILL') } catch {} }
+const stopEdge = () => { try { process.kill(-edge.pid, 'SIGKILL') } catch {} ; spawnSync('/bin/rm', ['-rf', prof]) }
 process.on('exit', stopEdge)
 setTimeout(() => { console.log('ZAMAN ASIMI'); process.exit(3) }, 90000).unref()
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -28,7 +26,7 @@ let ws, id = 0
 const pending = new Map(), errors = []
 for (let i = 0; i < 60 && !ws; i++) {
   try {
-    const p = (await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()).find((t) => t.type === 'page')
+    const p = (await (await fetch(`http://127.0.0.1:${port()}/json`)).json()).find((t) => t.type === 'page')
     if (p) ws = new WebSocket(p.webSocketDebuggerUrl)
   } catch {}
   if (!ws) await sleep(200)

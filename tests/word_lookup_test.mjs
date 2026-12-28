@@ -15,12 +15,13 @@ const env = { ...process.env, OKUMA_CACHE: 'off', OKUMA_SESSIZ: '1', OKUMA_UI_LA
 writeFileSync(join(T, 'a.txt'), 'Heute lernen wir eine schwierige Sprache. Das braucht vor allem Geduld.\n\nWir spielen gemeinsam im Garten.\n')
 spawnSync(PY, [join(K, 'make_reader.py'), join(T, 'a.txt'), '--hedef', join(T, 'o'), '--langs', 'tr', '--engine', 'mock', '--fallback', 'none', '--level', 'B1', '--word-meanings', '--word-range', '100-150', '--word-show', 'dblclick'], { env, encoding: 'utf8', timeout: 300000 })
 const FILE = join(T, 'o', readdirSync(join(T, 'o')).find((f) => f.endsWith('.html')))
-const EDGE = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', PORT = 9600 + Math.floor(Math.random() * 90)
+const EDGE = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'
+const port = () => +readFileSync(join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]   // the browser takes a free port (--remote-debugging-port=0) and writes it into its profile: runs side by side never share one
 const prof = mkdtempSync(join(tmpdir(), 'lk-edge-'))
-const edge = spawn(EDGE, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${prof}`, '--use-mock-keychain', '--window-size=1100,800', '--no-first-run', '--force-device-scale-factor=1', `file://${FILE}`], { stdio: 'ignore', detached: true })
+const edge = spawn(EDGE, ['--headless=new', `--remote-debugging-port=0`, `--user-data-dir=${prof}`, '--use-mock-keychain', '--window-size=1100,800', '--no-first-run', '--force-device-scale-factor=1', `file://${FILE}`], { stdio: 'ignore', detached: true })
 process.on('exit', () => { try { process.kill(-edge.pid, 'SIGKILL') } catch {}; spawnSync('/bin/rm', ['-rf', prof, T]) })
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); let ws, id = 0; const pend = new Map()
-for (let i = 0; i < 60 && !ws; i++) { try { const p = (await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()).find((t) => t.type === 'page'); if (p) ws = new WebSocket(p.webSocketDebuggerUrl) } catch {}; await sleep(200) }
+for (let i = 0; i < 60 && !ws; i++) { try { const p = (await (await fetch(`http://127.0.0.1:${port()}/json`)).json()).find((t) => t.type === 'page'); if (p) ws = new WebSocket(p.webSocketDebuggerUrl) } catch {}; await sleep(200) }
 if (!ws) { console.log('{"ok": false, "failed": ["no Edge"]}'); process.exit(1) }
 if (ws.readyState !== 1) await new Promise((r) => (ws.onopen = r))
 ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id) } }
@@ -128,9 +129,10 @@ out.wmMulti = await js(`(()=>{const p=document.createElement('p');p.textContent=
   delete WORDS.items[k];window.srcEl=save;p.remove();return r})()`)
 // Word box position (ui-template.md 10.8): Auto opens the box under the whole sentence, 8 px away; Above the Word over the word's
 // line; the reader's choice in ⚙ Settings > General; the box shows the engine's example sentence and its translation
-out.pos = await js(`(()=>{closeWord();const w=document.querySelector('main .v[data-v="de"] p[data-p="0"] .wm'),u=w.closest('.s[data-s]')||w.closest('[data-p]'),b=w.getBoundingClientRect();
-  openLookup(b.left+b.width/2,b.top+b.height/2,w,true);const P=WM.box().getBoundingClientRect(),U=u.getBoundingClientRect(),r=[Math.round(P.top-U.bottom),WM.part('x').textContent];closeWord();
-  const sel=byId('wpos');sel.value='above';sel.dispatchEvent(new Event('change'));openLookup(b.left+b.width/2,b.top+b.height/2,w,true);const Q=WM.box().getBoundingClientRect();
+// the word popover is placed asynchronously (Floating UI, before the next frame): WM.placed() waits for the last placing
+out.pos = await js(`(async()=>{closeWord();const w=document.querySelector('main .v[data-v="de"] p[data-p="0"] .wm'),u=w.closest('.s[data-s]')||w.closest('[data-p]'),b=w.getBoundingClientRect();
+  openLookup(b.left+b.width/2,b.top+b.height/2,w,true);await WM.placed?.();const P=WM.box().getBoundingClientRect(),U=u.getBoundingClientRect(),r=[Math.round(P.top-U.bottom),WM.part('x').textContent];closeWord();
+  const sel=byId('wpos');sel.value='above';sel.dispatchEvent(new Event('change'));openLookup(b.left+b.width/2,b.top+b.height/2,w,true);await WM.placed?.();const Q=WM.box().getBoundingClientRect();
   r.push(Math.round(b.top-Q.bottom),store.get('wordPos'),!byId('wposrow').hidden,WM.box().dataset.side,getComputedStyle(WM.box(),'::before').display);closeWord();store.set('wordPos','');return r})()`)
 // Show meaning in ⚙ Settings > General: the reader's choice, kept in this browser, before the file's
 out.wshow = await js(`(()=>{const r=[!byId('wshowrow').hidden,byId('wshow').value];const s=byId('wshow');s.value='alt';s.dispatchEvent(new Event('change'));r.push(store.get('wordShow'),wShow());store.set('wordShow','');r.push(wShow());return r})()`)

@@ -5,15 +5,15 @@
 // Usage: node names_layout_test.mjs <reading-file.html, two languages> [folder for screenshots] [width,height]   THEME=light|dark TOUCH=1
 // Prints one JSON line; "ok" is true when every check passed.
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 const FILE = resolve(process.argv[2]), SHOTS = process.argv[3], WH = process.argv[4] || '1280,900', TOUCH = process.env.TOUCH === '1'
 const EDGE = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'
-const PORT = 9300 + Math.floor(Math.random() * 150)
+const port = () => +readFileSync(join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]   // the browser takes a free port (--remote-debugging-port=0) and writes it into its profile: runs side by side never share one
 const prof = mkdtempSync(join(tmpdir(), 'nl-edge-'))
-const edge = spawn(EDGE, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${prof}`, '--use-mock-keychain', '--lang=en-US',
+const edge = spawn(EDGE, ['--headless=new', `--remote-debugging-port=0`, `--user-data-dir=${prof}`, '--use-mock-keychain', '--lang=en-US',
   `--window-size=${WH}`, '--no-first-run', '--force-device-scale-factor=2', 'about:blank'], { stdio: 'ignore', detached: true })
 const stop = () => { try { process.kill(-edge.pid, 'SIGKILL') } catch {} ; spawnSync('/bin/rm', ['-rf', prof]) }
 process.on('exit', stop)
@@ -21,7 +21,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 let ws, id = 0
 const pending = new Map()
 for (let i = 0; i < 60 && !ws; i++) {
-  try { const p = (await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()).find((t) => t.type === 'page'); if (p) { ws = new WebSocket(p.webSocketDebuggerUrl); break } } catch {}
+  try { const p = (await (await fetch(`http://127.0.0.1:${port()}/json`)).json()).find((t) => t.type === 'page'); if (p) { ws = new WebSocket(p.webSocketDebuggerUrl); break } } catch {}
   await sleep(200)
 }
 if (!ws) { console.log('{"error": "no Edge"}'); process.exit(1) }

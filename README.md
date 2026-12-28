@@ -160,9 +160,15 @@ keychain, so run these in Terminal.
 Tests (temporary folders only, no API key; needs pandoc, Poppler, yt-dlp, Node.js, edge-tts and Microsoft Edge):
 
 ```bash
-bash test_all.sh             # prints "Passed: N   Failed: 0"
+bash test_all.sh             # prints a time per group and "Passed: N   Failed: 0"
 bash test_all.sh --offline   # skips the tests that need the internet
+bash test_all.sh --serial    # one group after another (default: 4 side by side; -j N for another number)
+bash test_all.sh --only pages1,py   # only these groups
 ```
+
+The suite runs in seven independent groups (formats, misc, pipeline, pages1, pages2, app, py). Each group has its own
+temporary folder, browser profiles and browser ports, so the groups run side by side: on an Apple silicon Mac about
+2.5 minutes, one after another about 9 minutes.
 
 ## License
 
