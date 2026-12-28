@@ -762,7 +762,7 @@ nav .sv h3.svh{font-size:var(--ui-fs);margin:18px 0 4px}nav .sv details{margin:1
 body.review main .v [data-p]{cursor:pointer}body.editing main .v .s,body.editing main .v [data-p]{cursor:text}
 .edited::before{content:"✎\\FE0E  ";color:var(--muted);font-style:normal}
 /* the word popover (.wpop, the page core's popover) and the marks (.wm): the module's word-meanings.css */
-main{touch-action:manipulation}#cardlist .xs{display:inline-flex;align-items:center;gap:4px;vertical-align:middle;min-height:24px;padding:0 8px;border:1px solid var(--outline);border-radius:6px;background:none;color:var(--muted);cursor:pointer;font:inherit;font-size:.9em}
+main{touch-action:manipulation}#cardlist .xs{display:inline-flex;align-items:center;justify-content:center;gap:4px;vertical-align:middle;min-height:24px;min-width:24px;padding:0 5px;border:1px solid var(--outline);border-radius:6px;background:none;color:var(--muted);cursor:pointer;font:inherit;font-size:.9em}
 #wtip{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:55;display:flex;gap:10px;align-items:center;padding:6px 8px 6px 12px;border:1px solid var(--outline);border-radius:var(--r-l);background:var(--side);color:var(--fg);font-size:var(--ui-fs);box-shadow:0 2px 10px rgba(0,0,0,.2)}#wtip[hidden]{display:none}
 #wtip button{min-height:var(--ctl-h);padding:3px 12px;border:1px solid var(--outline);border-radius:var(--r-m);background:var(--bg);color:var(--fg);font:inherit;cursor:pointer}
 #player #pFlag{margin-left:10px}   /* its own hit area: not within reach of ▶ (21 px around the centre, touch) */
@@ -1113,7 +1113,8 @@ function setLang(v,init){const old=root.dataset.lang,sd=root.dataset.side||'',sw
  if(!init){store.set(FK('lang'),v);if(swap){store.set(FK('side'),old);store.set('sideLast',old);}}document.getElementById('lang').value=v;}
 // Shortcuts (ÖNERİ-254): a language's letter (T, D, E, I Spanish, L Dutch, B Arabic) or its number (1-5, menu order) makes it the main
 // language of all texts; ⇧ + the letter or number makes it the second language (on if it was off). Choosing the other column's
-// language swaps the two. Every change is said in a note. S side by side, A under each paragraph, N/P next/previous text,
+// language swaps the two. Every change is said in a note. V the layout of the second language (side by side → under each paragraph →
+// under each sentence; S and A were taken out: S is the shared modules' sticky-note key, the user's decision 28.12.2026), N/P next/previous text,
 // R read aloud from the reading line (with text selected: the selection), F wrong translation flag, / search, ? keys,
 // + / - text size, < > speech speed (ÖNERİ-304). With reading on (playing or paused): space play/pause, ← → sentence; ↑ ↓ paragraph while playing (ttsKey).
 const KEYS={t:'tr',d:'de',e:'en',i:LANGS.includes('es')?'es':'en',l:'nl',b:'ar'};LANGS.forEach((l,i)=>KEYS[i+1]=l);
@@ -1124,14 +1125,9 @@ document.addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||e.tar
  if(k.length===1&&k!==' '&&(store.get('keys')==='0'||e.target.closest?.('[role=menu],[role=menuitem],[role=listbox],[role=dialog],dialog,details[open]')))return;
  if(k==='/'){e.preventDefault();findOpen();return;}if(k==='?'){e.preventDefault();showKeys();return;}
  if(ttsKey(e,k))return;
- // S always toggles side by side (even with an under-each-other layout chosen in the menu); on a narrow screen there is no side by side, so under each paragraph
- if(k==='s'){const v=root.dataset.side||'';if(v&&(effLay()==='sbs'||!wide())){setSide('');sayLay();return;}
-  if(lay!=='sbs')setLay('sbs');if(!v)setSide(store.get('sideLast')||defSide());sayLay();return;}
+ if(k==='v'){if(LANGS.length>1){e.preventDefault();cycleLay();}return;}
  if(k==='n'||k==='p'){jump(k==='n'?1:-1);sayText();return;}
  if(SP.on&&(k==='arrowleft'||k==='arrowright')){e.preventDefault();goText(k==='arrowright'?1:-1);return;}
- // A toggles under each other: if under each other is on the second language closes (symmetric with S)
- if(k==='a'){const v=root.dataset.side||'';if(v&&effLay()!=='sbs'){setSide('');sayLay();return;}
-  setLay(store.get('layLast')||'p');if(!v)setSide(store.get('sideLast')||defSide());sayLay();return;}
  if(k==='+'||k==='='){fontStep(1);return;}if(k==='-'){fontStep(-1);return;}
  if(k==='r'){if(selInfo())readSel();else fromHere();return;}if(k==='f'){toggleFlag();return;}if(k==='x'){ttsOther();return;}
  if(k==='c'){if(!document.body.classList.contains('nonav')&&!navPeek){const h=document.querySelector('nav .phd h2');h.tabIndex=-1;h.focus();return;}peekNav();note(T(document.body.classList.contains('nonav')?'Contents: hidden':'Contents: shown'));return;}if(k==='h'){hdrHide(!document.body.classList.contains('hdr-hidden'),true);note(T(document.body.classList.contains('hdr-hidden')?'Toolbar: hidden':'Toolbar: shown'));return;}
@@ -1145,7 +1141,11 @@ function langKey(v,second){const L=root.dataset.lang,R=root.dataset.side||'';
 // N / P: the next or previous text relative to the text whose title is right under the top bar. Measured from the reading line,
 // after a short previous text (a quiz line) the line fell on the same text again and P stood still.
 // Single page: N the next text; P inside a text goes to its start, at its start to the previous text (its start)
-function sayLay(){const v=root.dataset.side;note(!v?T('Second language: off'):T('{l}: {how}',{l:langName(v),how:T(effLay()==='sbs'?'Side by side':effLay()==='s'?'Under each sentence':'Under each paragraph')}));}
+function sayLay(){const v=root.dataset.side;note(!v?T('Second language: off'):T('{l}: {how}',{l:langName(v),how:T(effLay()==='sbs'?'Side by Side':effLay()==='s'?'Under Each Sentence':'Under Each Paragraph')}));}
+// V: the second language's layout in turn, side by side → under each paragraph → under each sentence (a narrow screen has no side by
+// side); without a second language shown, V shows the last one in the layout chosen; the note names the new layout
+function cycleLay(){if(!(root.dataset.side||'')){setSide(store.get('sideLast')||defSide());sayLay();return;}
+ const order=wide()?['sbs','p','s']:['p','s'],i=order.indexOf(effLay());setLay(order[(i+1)%order.length]);sayLay();}
 function sayText(){const a=SP.on?SP.cur:null;if(a)note(T('Text {i} / {n}',{i:TEXTS.indexOf(a)+1,n:TEXTS.length})+': '+titleOf(a));}
 function jump(d){if(SP.on){if(d<0&&SP.cur.getBoundingClientRect().top<document.querySelector('header').offsetHeight-26){hold();scrollTo(0,0);return;}goText(d);return;}
  const arts=[...document.querySelectorAll('article')].filter(a=>!a.classList.contains('hidden'));
@@ -1885,7 +1885,7 @@ function ttsOther(){const s=TS.src,x=ttsCur();if(!s||!x||!x.el){note(T('Nothing 
   else{const ics=[...a.querySelectorAll('.ilc[data-ilp="'+P+'"]')],t=ics.find(e=>e.classList.contains('s')&&e.dataset.g===G)||ics.find(e=>!e.classList.contains('s'))||ics[0];
    if(t){const l=langOf(t),S=t.classList.contains('s')?[]:sp(t);let L,i=0;if(S.length){L=S.map(e=>({el:e,text:cleanText(e),lang:l}));const j=S.findIndex(e=>e.dataset.g===G);if(j>=0)i=j;}
     else L=sents(cleanText(t),l).map(text=>({el:t,text,lang:l}));ns={L,i};}}}
- if(!ns){note(T('Show a second language first (key S or A).'));return;}
+ if(!ns){note(T('Show a second language first (key V).'));return;}
  if(ns.L){ns.lim=!contOn();ns.st={i:ns.i};}else{ns.lim=contOn()?null:'s';ns.st={b:ns.b,k:ns.k};}ns.unit=s.unit;ns.rep=s.rep;
  TS.src=ns;if(TS.st==='play')ttsPlay();else{if(TS.u){TS.gen++;TS.u=null;audStop();}ttsHi(ttsCur());savePos(ttsCur());ui();}}
 function navSent(d,blk){const s=TS.src;if(!s)return;s.alt=0;s.P=null;s.lim=null;if(!(blk?stepBlk(d):ttsStep(d)))return;if(s.unit!=='all')s.rep=0;
@@ -2268,7 +2268,7 @@ const CARDS=WC?WC.items:[];let WPICK=null;
 function saveCards(){if(WC)WC.save();}
 function showCards(){byId('cardn').textContent=CARDS.length;const L=byId('cardlist');if(!L)return;L.textContent='';
  CARDS.forEach((c,i)=>{const li=document.createElement('li'),x=document.createElement('button');li.textContent=c.w+' ('+c.lang.toUpperCase()+') · '+(c.s.length>70?c.s.slice(0,70)+'…':c.s)+' ';
-  x.type='button';x.className='xs';x.innerHTML='<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6.3 4.5V2.8h3.4v1.7M4 4.5l.7 8.7h6.6l.7-8.7M6.7 6.8v4.4M9.3 6.8v4.4"/></svg>';x.append(T('Remove'));x.setAttribute('aria-label',T('Remove {w}',{w:c.w}));x.addEventListener('click',()=>{WC.remove(i);});li.appendChild(x);L.appendChild(li);});
+  x.type='button';x.className='xs';x.innerHTML='<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6.3 4.5V2.8h3.4v1.7M4 4.5l.7 8.7h6.6l.7-8.7M6.7 6.8v4.4M9.3 6.8v4.4"/></svg>';x.title=T('Remove');x.setAttribute('aria-label',T('Remove {w}',{w:c.w}));x.addEventListener('click',()=>{WC.remove(i);});li.appendChild(x);L.appendChild(li);});
  if(!CARDS.length){const li=document.createElement('li');li.className='muted';li.textContent=T('No words yet. Double-click or double-tap a word.');L.appendChild(li);}
  byId('cardcopy').disabled=byId('cardclear').disabled=!CARDS.length;byId('cardapp').disabled=!CARDS.length||location.protocol!=='file:';}
 function setLookup(on){LOOKUP=on;store.set('lookup',on?'1':'0');if(on){if(REVIEW)setReview(false);if(EDITING)setEditing(false);}document.body.classList.toggle('lookup',on);swSet('lookup',on);
@@ -2707,8 +2707,7 @@ byId('resetfile').addEventListener('click',()=>{if(!confirm(T('Remove everything
 function buildKeys(){const two=LANGS.length>1,many=TEXTS.length>1,kb=s=>'<kbd>'+s+'</kbd>',G=[];
  const L1=LANGS.map((l,i)=>kb(KEY_OF[l]||String(i+1))).join(' ');
  if(two)G.push([T('Languages'),[[T('Main language'),L1+' '+T('or')+' '+LANGS.map((l,i)=>kb(i+1)).join(' '),T('shows that language in the left column of all texts')],
-  [T('Second language'),'⇧ + '+L1,T('shows that language next to or under all texts')],[T('Side by Side'),kb('S'),T('turns the second language next to the text on or off')],
-  [T('Under Each Paragraph'),kb('A'),T('turns the second language under each paragraph on or off')]]]);
+  [T('Second language'),'⇧ + '+L1,T('shows that language next to or under all texts')],[T('Layout'),kb('V'),T('side by side, under each paragraph, under each sentence in turn')]]]);
  G.push([T('Reading'),[...(many?[[T('Next / Previous Text'),kb('N')+' '+kb('P'),T('goes to the next or previous text')],[T('Single Page'),kb('←')+' '+kb('→'),T('previous or next text while not reading aloud')]]:[]),
   [T('Search'),kb('/'),T('opens the search bar; Enter and ⇧ Enter go to the next and previous match')],[T('Text size'),kb('+')+' '+kb('−'),T('larger or smaller text')],[T('Speed'),kb('<')+' '+kb('>'),T('slower or faster reading aloud')],
   ...(WORDS&&WORDS.items?[[T('Word window'),wShow()==='hover'?T('rest the pointer on a bold word with a dotted underline'):wShow()==='alt'?T('⌥ + point at a bold word with a dotted underline'):T('double-click'),T('the meaning of a word and Add to Word Cards')]]:[]),
@@ -2976,7 +2975,7 @@ def ui_json(langs):
     for en, tr, de in WMP.text_rows() + (WCP.text_rows() if WCP else []) + UI_TEXT:
         m[fill(en, "en")] = {"tr": fill(tr, "tr"), "de": fill(de, "de")}
         if en.startswith("Keys: "):
-            cut = lambda s: re.sub(r"^(\S+: ).*?· S · A · ", r"\1", s)
+            cut = lambda s: re.sub(r"^(\S+: ).*?· V · ", r"\1", s)
             m[cut(fill(en, "en"))] = {"tr": cut(fill(tr, "tr")), "de": cut(fill(de, "de"))}
     return json.dumps(m, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
 
@@ -3147,7 +3146,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
                 + '</div>\n').replace("{letters}", letters)
     p_look = ('<div class="tpan" id="tp-look" role="tabpanel" aria-labelledby="tab-look" hidden>'
               '<div class="sbox"><div class="grp" id="themebox"><div class="segrow"><div class="seg" role="radiogroup" aria-label="Appearance"><button type="button" role="radio" data-mode="light">Light</button><button type="button" role="radio" data-mode="dark">Dark</button><button type="button" role="radio" data-mode="system" title="Follows the device: light by day, dark at night">System</button></div><button id="tedit" type="button" class="tedit" aria-expanded="false" aria-controls="teditor" aria-label="Edit Theme" title="Changes the page, panel and text colours of the selected theme">' + ic("pencil") + '</button></div><div class="tiles" role="radiogroup" aria-label="Theme">' + tiles + '</div></div><div id="teditor" class="grp" role="group" aria-label="Edit Theme" hidden></div></div>\n'
-              '<div class="sbox"><label class="sel" id="viewrow">View <select id="view" title="Decides whether you scroll through all texts at once or read one text at a time; one at a time, the ← → buttons and keys, swiping, the contents and N / P change the text."><option value="seamless">Continuous Scroll</option><option value="single">Single Page</option></select></label><label class="sel twoon">Layout <select id="lay" title="Chooses where the second language goes; below 700 px side by side becomes \'under each paragraph\' (key A)"><option value="sbs">Side by Side</option><option value="p">Under Each Paragraph</option><option value="s">Under Each Sentence</option></select></label><p class="hint gnote" id="viewnote">The Continuous Scroll or Single Page choice is saved for this reading file.</p>'
+              '<div class="sbox"><label class="sel" id="viewrow">View <select id="view" title="Decides whether you scroll through all texts at once or read one text at a time; one at a time, the ← → buttons and keys, swiping, the contents and N / P change the text."><option value="seamless">Continuous Scroll</option><option value="single">Single Page</option></select></label><label class="sel twoon">Layout <select id="lay" title="Chooses where the second language goes; below 700 px side by side becomes \'under each paragraph\' (key V)"><option value="sbs">Side by Side</option><option value="p">Under Each Paragraph</option><option value="s">Under Each Sentence</option></select></label><p class="hint gnote" id="viewnote">The Continuous Scroll or Single Page choice is saved for this reading file.</p>'
               '<button id="pin" class="sw" type="button" role="switch" aria-checked="false" title="Stops the toolbar from hiding while you scroll down (H)">' + ic("pin") + ' <span>Always show toolbar</span></button></div>'
               '<div class="sbox"><div class="row2">Font <span class="seg3" id="fontseg" role="radiogroup" aria-label="Font"><button type="button" role="radio" data-f="sans">System</button><button type="button" role="radio" data-f="serif" style="font-family:ui-serif,\'Iowan Old Style\',Charter,Georgia,serif">Serif</button></span></div>\n'
               '<div class="row2">Text size <span class="ctl"><button id="fsm" type="button" aria-label="Smaller text">A−</button><span class="val"><input id="fsin" type="number" inputmode="numeric" min="6" step="1" aria-label="Text size in pixels" title="Makes the text larger or smaller for comfortable reading; type any size in px"><span class="unit">px</span></span><button id="fsp" type="button" aria-label="Larger text">A+</button></span><button id="fsr" class="rst" type="button" aria-label="Reset text size" title="Returns to the standard text size (17 px)" hidden>' + ic("repeat") + '</button></div>' + ar_row + '\n'
@@ -3168,7 +3167,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
                '<div class="pgrp"><span class="pgt">Sleep Timer</span><div class="seg2 seg4" id="pSleep" role="radiogroup" aria-label="Sleep timer"><button type="button" role="radio" data-m="0" title="Keeps reading until you stop it">Off</button><button type="button" role="radio" data-m="15" title="Pauses reading after 15 minutes, at the end of a sentence; ▶ goes on from there">15 min</button><button type="button" role="radio" data-m="30" title="Pauses reading after 30 minutes, at the end of a sentence; ▶ goes on from there">30 min</button><button type="button" role="radio" data-m="end" title="Pauses reading at the end of the text being read; ▶ goes on with the next text">End of Text</button></div><span id="pSleepT" class="muted" role="status"></span></div></div>'
                 + '</div>\n')
     p_gen = ('<div class="tpan" id="tp-gen" role="tabpanel" aria-labelledby="tab-gen" hidden>'
-             '<div class="sbox kbox" role="group" aria-labelledby="keysL"><label class="sel swrow" title="Lets single letters and numbers work as shortcuts (S, A, N, P, R, F, C, H, language keys); switched off, only keys with Ctrl, ⌘ or arrows work, so a screen reader or speech input never triggers them by accident."><span id="keysL">Single-key shortcuts</span> <input id="keys" type="checkbox" role="switch" aria-describedby="keyshint"></label><p class="hint" id="keyshint">Turn off single-key shortcuts so that speech input and screen readers do not trigger them by accident</p></div>'
+             '<div class="sbox kbox" role="group" aria-labelledby="keysL"><label class="sel swrow" title="Lets single letters and numbers work as shortcuts (V, N, P, R, F, C, H, language keys); switched off, only keys with Ctrl, ⌘ or arrows work, so a screen reader or speech input never triggers them by accident."><span id="keysL">Single-key shortcuts</span> <input id="keys" type="checkbox" role="switch" aria-describedby="keyshint"></label><p class="hint" id="keyshint">Turn off single-key shortcuts so that speech input and screen readers do not trigger them by accident</p></div>'
              '<div class="sbox"><label class="sel"><span>Notices</span> <select id="notices" title="Decides how long the short notices at the bottom stay, so that you have time to read them; the standard time grows with the notice\'s length, at most 10 seconds."><option value="standard">Standard</option><option value="longer">Longer</option><option value="closed">Until Closed</option></select></label></div>'
              '<button id="resetall" type="button" title="Sets every setting of the reading files in this browser back to its default, also the palette chosen; your palettes, read marks, flags and the reading position stay">Reset All Settings…</button></div>\n')
     tools = ('<div id="tools" role="dialog" aria-labelledby="toolsT"><div class="phd"><h2 id="toolsT">Settings</h2><button id="setinfo" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="setibox" aria-label="About this tab" title="Shows where the settings on this tab apply">' + ic("info") + '</button><button id="toolsx" class="xbtn" type="button" title="Closes the settings (Esc)">' + ic("close") + ' <span>Close</span></button>' + tabs + '</div>'

@@ -364,15 +364,23 @@ var WordMeanings = (function () {
       var col = (unit.closest && unit.closest(scope)) || unit, cr = col.getBoundingClientRect(), cx = cr.right - (parseFloat(getComputedStyle(col).paddingRight) || 0);
       return {x: x, y: y, line: L, block: unit.getBoundingClientRect(), right: {left: cx, right: cx, top: L.top, bottom: L.bottom}};
     };
+    // the anchor as a function: the page core places the box again when the window is resized, then at the word's line as it is now
+    // (centred on the word; the pointer's x was where the word stood before)
+    var anchorOf = function (x, y, unit, wd) {
+      var first = true;
+      return function () { var a = anchor(x, y, unit, wd); if (first) first = false; else if (a.line && a.line.left !== undefined) a.x = (a.line.left + a.line.right) / 2; return a; };
+    };
+    // a promise of the box's last placing (the page core places it asynchronously; a host or a test that measures the box waits for it)
+    wm.placed = function () { return PP ? PP.placed() : Promise.resolve(); };
     // the box placed for a word (an open box: at once; hosts that open it themselves call wm.present)
-    wm.place = function (pop, x, y, unit, wd) { wm.box(); PP.place(anchor(x, y, unit, wd)); };
+    wm.place = function (pop, x, y, unit, wd) { wm.box(); PP.place(anchorOf(x, y, unit, wd)); };
     // the filled box opened at a word: x, y the pointer (or the word's middle), unit its sentence, wd the word {w, node, i}, hov: opened by
     // hovering; trigger: what gets the focus back on closing (default the unit; opened by a key, the marked word)
     wm.present = function (x, y, unit, wd, hov, trigger) {
       wm.box();
       var how = opening || (hov ? 'hover' : 'click');
       PP.el.setAttribute('lang', uiLang());   // the interface language (its texts), each language part keeps its own
-      PP.show(how === 'key' && openingAt ? openingAt : trigger || unit, anchor(x, y, unit, wd), how);
+      PP.show(how === 'key' && openingAt ? openingAt : trigger || unit, anchorOf(x, y, unit, wd), how);
       return true;
     };
     // The sentence a word stands in, for a host without its own (cfg.sentence(unit, word) -> [sentence, translation, its lang])
@@ -613,12 +621,13 @@ var WordMeanings = (function () {
     // The list edits ({order: {kind: [id]}, removed: [id], count: {kind: n}}, an id "<segment key>|<word>") stay where cfg.edits
     // keeps them (default: the store's "wordEdits@<this page's path>": they belong to this page; an earlier page-less "wordEdits"
     // that names this page's segments is taken over once)
-    var EDK = 'wordEdits@' + decodeURIComponent(location.pathname || '');
+    var EDK = 'wordEdits@' + decodeURIComponent(location.pathname || ''), noLegacy = false;
     var edits = cfg.edits || {
       get: function () {
         try {
           var v = store.get(EDK);
           if (v == null) {
+            if (noLegacy) return null;   // cleared (the page core's 'clear' event): the earlier page-less edits are not taken over again
             var old = JSON.parse(store.get('wordEdits') || 'null'), ids = old ? (old.removed || []).concat.apply(old.removed || [], Object.keys(old.order || {}).map(function (k) { return old.order[k]; })) : [];
             if (ids.some(function (id) { return elOf(String(id).split('|')[0]); })) { store.set(EDK, JSON.stringify(old)); return old; }
             return null;
@@ -653,6 +662,12 @@ var WordMeanings = (function () {
       if (JSON.stringify(wm.ed) !== was) Object.keys(UNDO).forEach(function (k) { UNDO[k] = []; undoUi(k); });
       wm.counts();
     };
+    // Clear This File's Browser Data… (the page core's 'clear' event): the list edits of this page go from memory too (the marks and
+    // the lists as the page made them; the Undo stacks empty), so no later edit writes them back
+    if (window.PageCore && PageCore.onClear && !cfg.edits) PageCore.onClear(function (info) {
+      if (info.keys && info.keys.indexOf('wm.' + EDK) < 0 && info.keys.indexOf(EDK) < 0) return;
+      noLegacy = true; wm.reloadEdits(); wm.remark(); if (listsEl) wm.buildLists();
+    });
     // Undo per kind (a list and its off-list together): a stack of the changes (a removal, a move between the lists, a new place),
     // undone one by one with the Undo button, which names the change it undoes, or ⌘Z / Ctrl+Z while the focus is in the list
     // a change's snapshot holds only its own kind's order and count: undoing it never touches another list (Codex 8)
@@ -708,9 +723,9 @@ var WordMeanings = (function () {
       return b;
     };
     var delBtn = function (x) {
-      // a boxed 🗑 with its name, never an unboxed × (ui-template §10.2: a button that deletes data)
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'wdel'; b.innerHTML = TRASH + '<span>' + esc(T('Remove')) + '</span>';
-      b.title = T('Removes this entry from the list and its mark from the text at once; Undo puts it back (Delete).'); b.setAttribute('aria-label', T('Remove “{w}” from the list', {w: x.e.l || x.e.w}));
+      // a boxed 🗑, never an unboxed ×; its name in the tooltip and the aria-label (ui-template §10.2: a button that deletes data)
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'wdel'; b.innerHTML = TRASH;
+      b.title = T('Remove') + ' (' + (MAC ? '⌫' : 'Del') + ')'; b.setAttribute('aria-label', T('Remove “{w}” from the list', {w: x.e.l || x.e.w}));
       return b;
     };
     // the order without dragging (a touch screen has no ⌥↑ ⌥↓ and HTML drag and drop does not work there; WCAG 2.5.7, Gemini 19):

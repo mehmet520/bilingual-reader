@@ -23,6 +23,8 @@ var WordCards = (function () {
     var same = function (a, w, lang) { return a.w.toLowerCase() === String(w).toLowerCase() && (a.lang || '') === (lang || ''); };
     wc.has = function (w, lang) { return items.some(function (a) { return same(a, w, lang); }); };
     wc.save = function () { store.set(key, JSON.stringify(items)); if (cfg.onChange) cfg.onChange(items); return wc; };
+    // Clear This File's Browser Data… (the page core's 'clear' event): the picked words of this page go from memory too
+    if (PC && PC.onClear) PC.onClear(function (info) { if (info.keys && info.keys.indexOf(key) < 0) return; items.length = 0; if (cfg.onChange) cfg.onChange(items); });
     // an item: {w: the word as it stands, lang, s: its sentence, t: the sentence's translation, tl: its language, l: dictionary
     // form, m: the meaning the page has, k: "term" for a term, x: the page's example}; false when it is already there
     wc.add = function (it) {
@@ -73,5 +75,5 @@ var WordCards = (function () {
     return wc;
   }
 
-  return {create: create, TEXT: TEXT, VERSION: '1.2.0', version: '1.2.0'};
+  return {create: create, TEXT: TEXT, VERSION: '1.3.0', version: '1.3.0'};
 })();

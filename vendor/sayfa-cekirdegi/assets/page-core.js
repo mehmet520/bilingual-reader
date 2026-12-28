@@ -4,11 +4,12 @@
 // popover (a box opened over the text by hover, ⌥, double-click, a key or a double tap; WCAG 1.4.13),
 // light dismiss of panels and menus (a press that starts AND ends outside), one panel at a time, and the single-key shortcut
 // registry (conflicts, paused in text fields, menus and dialogs, the Single-key shortcuts switch, the "?" list). One global:
-// PageCore; a second copy on the page (every module's head() brings it) leaves the first in place. No dependencies, no network.
+// PageCore; a second copy on the page (every module's head() brings it) leaves the first in place. The popover is placed by Floating UI
+// (MIT, assets/floating-ui.min.js, inlined by head() before this file: the global FloatingUIDOM); no network.
 // API: the skill's README.md; the rules: arayuz-tasarimi skill, references/ui-template.md (§10.8, §10.9, §10.10, §10.13).
 var PageCore = window.PageCore || (function () {
   'use strict';
-  var VERSION = '1.3.0';
+  var VERSION = '1.5.0';
   var TEXT = [];                           // the core's own strings [[en, tr, de]] (page-core-text.json, pushed by head())
   var MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   var ICONS = {close: '<path d="M4 4l8 8M12 4l-8 8"/>'};
@@ -17,7 +18,13 @@ var PageCore = window.PageCore || (function () {
       + ' stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[n] || '') + '</svg>';
   }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-  function fill(x, v) { return String(x).replace(/\{(\w+)\}/g, function (m, k) { return v && k in v ? v[k] : m; }); }
+  // {name} from vars; {key:id} is the key registered under that id as it is shown ("S", "⇧ S", ","): a text never holds a key's letter,
+  // so a host that changes or turns off a key changes every tooltip and help text with it; a key turned off takes its " (…)" with it
+  function fill(x, v) {
+    var s = String(x);
+    if (s.indexOf('{key:') >= 0) s = s.replace(/( ?\()?\{key:([\w.]+)\}(\))?/g, function (m, a, id, b) { var k = keyShownId(id); return k ? (a || '') + k + (b || '') : a && b ? '' : (a || '') + (b || ''); });
+    return s.replace(/\{(\w+)\}/g, function (m, k) { return v && k in v ? v[k] : m; });
+  }
   function norm(l) { l = String(l || 'en').slice(0, 2).toLowerCase(); return l === 'tr' || l === 'de' ? l : 'en'; }
   function words(t) { return (String(t).trim().match(/\S+/g) || []).length; }
   // a percent-encoded text that may be malformed (a folder "100% Physics", a link "#100%"): decoded when it can be, else as it is; in
@@ -297,12 +304,14 @@ var PageCore = window.PageCore || (function () {
     // the Notices setting applies to a given time too (Until Closed, Longer; Gemini 28)
     var ms = o.ms != null ? (o.stay || MODE === 'closed' ? Infinity : MODE === 'longer' ? Math.min(20000, o.ms * 2) : o.ms) : noticeMs(String(text) + (act ? ' ' + act.label : ''), MODE, o.stay), h = null, handle;
     function done(why) {
-      if (!n.isConnected) return;
+      // out of the lists first, also when the host took the notice out of the page itself: a notice left in them while gone from the
+      // page made "at most three" loop for ever (the page froze when a fourth notice with Undo came)
+      if (plain === handle) plain = null;
+      [acts, others].forEach(function (a) { var i = a.indexOf(handle); if (i >= 0) a.splice(i, 1); });
+      if (!n.isConnected) { if (h) h.stop(); return; }
       if (h) h.stop();
       var hadFocus = n.contains(document.activeElement);
       n.remove();
-      if (plain === handle) plain = null;
-      [acts, others].forEach(function (a) { var i = a.indexOf(handle); if (i >= 0) a.splice(i, 1); });
       if (hadFocus && o.returnFocus && o.returnFocus.focus) o.returnFocus.focus();
       if (o.onClose) try { o.onClose(why || 'closed'); } catch (e) { console.error(e); }
     }
@@ -334,26 +343,69 @@ var PageCore = window.PageCore || (function () {
   // shortcuts switch is on: the settings module owns the switch (setEnabled); a page without it has none, so its keys stay off
   // unless the host registered them with {standalone: true}. Paused while the focus is in a text field, a menu, panel or dialog is
   // open (pause() hooks) or the host is busy
-  var KEYS = [], INFO = [], ENABLED = null, pauses = [], keyHooks = [];
+  // Every key has a name (o.id: stickyNote, scratchpad, find, contents, settings, shortcutList, noteWindow.goTo …): the host changes or
+  // turns off any of them in one place at setup, keys.configure({stickyNote: 'x', scratchpad: false}); only the host does (the reader
+  // has no such setting). System keys never change: Esc, Tab, Enter, the arrows and anything with ⌘ / Ctrl / ⌥. A key taken twice is
+  // a conflict: the second is refused, kept in keys.conflicts(), said in the console, and on a page in development (keys.configure(map,
+  // {dev: true}) or PageCore.dev = true) in a notice once the page has started
+  var KEYS = [], INFO = [], ENABLED = null, pauses = [], keyHooks = [], KMAP = {}, REFUSED = [];
+  function sysKey(k) { return !k || /^(Escape|Esc|Tab|Enter|ArrowLeft|ArrowRight|ArrowUp|ArrowDown| )$/.test(k) || /[⌘⌃⌥]|Ctrl|Meta|Cmd|Alt/.test(k); }
+  function shownOf(k) {
+    if (k === 'Backspace') return '⌫'; if (k === 'Delete') return MAC ? '⌦' : 'Del'; if (k === ' ') return 'Space';
+    if (k.length === 1 && k.toLowerCase() !== k.toUpperCase()) return k === k.toUpperCase() ? combo('shift', k) : k.toUpperCase();
+    return k;
+  }
+  function byId(id) { for (var i = 0; i < KEYS.length; i++) if (KEYS[i].id === id) return KEYS[i]; return null; }
+  function keyShownId(id) { var x = byId(id); return x && !x.off ? (x.shown && x.key === x.key0 ? x.shown : shownOf(x.key)) : ''; }
+  function taken(k, x) { return KEYS.filter(function (y) { return y !== x && !y.off && y.key === k && !y.scope === !x.scope && (!x.scope || y.scope === x.scope); })[0] || null; }
+  function refuse(x, other) {
+    var r = {id: x.id || '', key: x.key, owner: x.owner || '', by: other.id || other.owner || ''};
+    REFUSED.push(r); x.off = true; x.refused = true;
+    console.warn('PageCore: the key "' + x.key + '" of ' + (x.id || x.owner || 'a registration') + ' is taken by ' + (other.id || other.owner || 'another one') + '; it does not run');
+  }
+  function hooks() { keyHooks.slice().forEach(function (f) { try { f(); } catch (e) { console.error(e); } }); }
   var keys = {
     add: function (k, fn, o) {
       o = o || {};
       // o.scope (an element or a function giving one): the key runs only while the focus is inside it (a window's own keys, ÖNERİ-524);
-      // a scoped key may share its letter with a page key, it wins inside its scope. o.shown: how "?" shows the key ("⌫")
-      if (KEYS.some(function (x) { return x.key === k && !x.scope === !o.scope && (!o.scope || x.scope === o.scope); })) { console.warn('PageCore: the key "' + k + '" is taken; ' + (o.owner || 'this registration') + ' was refused'); return false; }
-      KEYS.push({key: k, fn: fn, label: o.label, tip: o.tip, owner: o.owner, standalone: !!o.standalone, scope: o.scope || null, shown: o.shown});
-      keyHooks.slice().forEach(function (f) { try { f(); } catch (e) { console.error(e); } });
+      // a scoped key may share its letter with a page key, it wins inside its scope. o.shown: how "?" shows the default key ("⌫")
+      var x = {key: k, key0: k, fn: fn, id: o.id || '', label: o.label, tip: o.tip, owner: o.owner, standalone: !!o.standalone, scope: o.scope || null, shown: o.shown, off: false};
+      if (x.id && byId(x.id)) { console.warn('PageCore: the key name "' + x.id + '" is registered twice; the second was refused'); return false; }
+      if (x.id && x.id in KMAP && !sysKey(k)) { if (KMAP[x.id] === false) x.off = true; else x.key = KMAP[x.id]; }
+      var other = !x.off && taken(x.key, x);
+      KEYS.push(x);
+      if (other) { refuse(x, other); hooks(); return false; }
+      hooks();
       return true;
     },
-    remove: function (k) { KEYS = KEYS.filter(function (x) { return x.key !== k; }); INFO = INFO.filter(function (x) { return x.key !== k; }); return keys; },
+    // the host's keys, once at setup (before or after the modules registered theirs): {id: 'a single key' | false (off) | null (default)}
+    configure: function (map, opt) {
+      if (opt && opt.dev) PageCore.dev = true;
+      Object.keys(map || {}).forEach(function (id) {
+        var v = map[id], x = byId(id);
+        if (v != null && v !== false && (typeof v !== 'string' || sysKey(v) || (v.length !== 1 && !/^(Backspace|Delete|F\d{1,2})$/.test(v)))) { console.warn('PageCore: "' + v + '" cannot be the key of ' + id + ' (one character; Esc, Tab, Enter, the arrows and ⌘ / Ctrl / ⌥ stay the system\'s)'); return; }
+        if (x && sysKey(x.key0)) { console.warn('PageCore: ' + id + ' is a system key and stays ' + x.key0); return; }
+        if (v == null) delete KMAP[id]; else KMAP[id] = v;
+        if (!x) return;
+        x.key = v == null || v === false ? x.key0 : v; x.off = v === false; x.refused = false;
+        REFUSED = REFUSED.filter(function (r) { return r.id !== id; });
+        var other = !x.off && taken(x.key, x); if (other) refuse(x, other);
+      });
+      hooks(); return keys;
+    },
+    key: function (id) { var x = byId(id); return x && !x.off ? x.key : ''; },
+    shown: function (id) { return keyShownId(id); },
+    shownOf: shownOf,
+    conflicts: function () { return REFUSED.slice(); },
+    remove: function (k) { KEYS = KEYS.filter(function (x) { return x.key !== k && x.id !== k; }); INFO = INFO.filter(function (x) { return x.key !== k; }); return keys; },
     // a shortcut with ⌘, ⌃ or ⇧ that a module handles itself, only listed in "?" (ui-template §10.13: the list holds every key that
     // works on the page; Gemini 22): info(shown, label) with shown as combo() gives it ("⌃ ⌘ S", "⌘ P")
     info: function (shown, label, o) { o = o || {}; INFO = INFO.filter(function (x) { return x.key !== shown; }); INFO.push({key: shown, label: label, owner: o.owner, info: true}); keyHooks.slice().forEach(function (f) { try { f(); } catch (e) { console.error(e); } }); return keys; },
     infos: function () { return INFO.slice(); },
     // [[key, name]]: the keys that run on this page now ("?" lists them); name: the label (a function of the language or a text)
-    list: function () { return KEYS.filter(function (x) { return keys.works(x); }).map(function (x) { return [x.key, typeof x.label === 'function' ? x.label(lang()) : x.label || '']; }); },
-    all: function () { return KEYS.slice(); },
-    count: function () { return KEYS.length; },
+    list: function () { return KEYS.filter(function (x) { return !x.off && keys.works(x); }).map(function (x) { return [x.key, typeof x.label === 'function' ? x.label(lang()) : x.label || '']; }); },
+    all: function () { return KEYS.filter(function (x) { return !x.off; }); },
+    count: function () { return KEYS.filter(function (x) { return !x.off; }).length; },
     works: function (x) { return ENABLED === true || (ENABLED === null && x.standalone); },
     setEnabled: function (v) { ENABLED = v == null ? null : !!v; return keys; },
     enabled: function () { return ENABLED; },
@@ -366,47 +418,106 @@ var PageCore = window.PageCore || (function () {
     // a letter is matched by the letter and ⇧, not by its case: Caps Lock does not turn N into ⇧ N (Claude L22)
     var k = e.key; if (k.length === 1 && k.toLowerCase() !== k.toUpperCase()) k = e.shiftKey ? k.toUpperCase() : k.toLowerCase();
     var a = document.activeElement, inScope = function (x) { var sc = typeof x.scope === 'function' ? x.scope() : x.scope; return !!(sc && a && sc.contains(a)); };
-    var hit = KEYS.filter(function (x) { return x.key === k && x.scope && inScope(x); })[0] || KEYS.filter(function (x) { return x.key === k && !x.scope; })[0];
+    var hit = KEYS.filter(function (x) { return !x.off && x.key === k && x.scope && inScope(x); })[0] || KEYS.filter(function (x) { return !x.off && x.key === k && !x.scope; })[0];
     if (!hit || !keys.works(hit)) return;
     e.preventDefault(); try { hit.fn(e); } catch (er) { console.error(er); }
   });
 
+  // the conflicts once the page has started (the modules registered their keys at their create()): a notice on a page in development
+  function startCheck() { setTimeout(function () { if (REFUSED.length && PageCore.dev) notify('Key conflict: ' + REFUSED.map(function (r) { return r.id + ' (' + r.key + ') taken by ' + r.by; }).join(', '), {stay: true}); }, 0); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startCheck); else setTimeout(startCheck, 0);
+
+  // ================================================================ the 'clear' event: "Clear This File's Browser Data…" (ayarlar-modulu)
+  // removes what this browser keeps for the page; every module that keeps the reader's data in memory listens (onClear) and empties
+  // it there too, drawing its part again without saving: else what stayed in memory was written back at the next save (the user's
+  // report 28.12.2026). clear(info) fires it; info.keys: the storage keys removed
+  var clearHooks = [];
+  function onClear(f) { clearHooks.push(f); return function () { var i = clearHooks.indexOf(f); if (i >= 0) clearHooks.splice(i, 1); }; }
+  function clear(info) { clearHooks.slice().forEach(function (f) { try { f(info || {}); } catch (e) { console.error(e); } }); }
+
   // ================================================================ popover (ui-template.md §10.8, WCAG 1.4.13): the one component for
   // every box that opens over the text from a trigger (a word's meaning, a sticky note's preview). The HTML popover attribute (the top
-  // layer, above every panel) where the browser has it, else a fixed element; placed by this code (CSS anchor positioning is not in
-  // Safari). It stays when the pointer moves onto it, Esc closes it, it never goes away on a timer, the page scrolls under it, one
-  // popover is open at a time, and the trigger's title tooltip is held back while it is open (and when ⌥ is pressed over the trigger).
+  // layer, above every panel) where the browser has it, else a fixed element; placed by Floating UI (computePosition with offset, flip,
+  // shift, autoPlacement and size; CSS anchor positioning is not in Safari). It stays when the pointer moves onto it, Esc closes it, it
+  // never goes away on a timer, the page scrolls under it (the text it covered comes out; it is placed again when the window is resized),
+  // one popover is open at a time, and the trigger's title tooltip is held back while it is open (and when ⌥ is pressed over the trigger).
   // Opened by hover (after 500 ms), hover with ⌥ (at once), double-click, the keyboard (Enter / Space on the trigger, or ⌥ with the
   // focus on it) and a double tap; the host gives its default and the reader's choice (o.mode, o.place). A hover box closes 300 ms
   // after the pointer left both the trigger and the box; a box opened on purpose closes with Esc, ×, a click outside (that click does
   // nothing else) or, opened by the keyboard, when the focus goes elsewhere
   var POPS = [], PN = 0, POPSUP = typeof HTMLElement !== 'undefined' && typeof HTMLElement.prototype.showPopover === 'function';
   function popOpen() { for (var i = 0; i < POPS.length; i++) if (POPS[i].isOpen()) return POPS[i]; return null; }
-  // the place (ported from the word box of Bilingual Reader and the word meanings module, with its fixes): a = {x (the pointer or the
-  // trigger's middle), line (the trigger's line: top, bottom, left, right), block (the trigger's sentence), right (what the box goes
-  // right of)}. Auto: right under the sentence (above it without room), 8 px away, so the sentence stays readable; a sentence taller
-  // than a third of the window, Below and Above use the trigger's line; no room on the chosen side: the other side. Right: in the free
-  // space right of a.right (the text column, in a side-by-side layout the column of the trigger's language; a sticky note's icons and
-  // its +) at the height of the trigger's line, never over the line; without that space: Auto (the user's decision 28.12.2026).
-  // data-side and --ax give the notch
-  function placePop(el, a, mode) {
-    var pw = el.offsetWidth, ph = el.offsetHeight, G = 8, H = innerHeight, L = a.line || {top: a.y || 0, bottom: a.y || 0}, top, left, ref;
+  // the place. a = {x (the pointer or the trigger's middle), line (the trigger's line: top, bottom, left, right), block (the trigger's
+  // sentence), right (what the box goes right of), ctx (an element of the page, for Floating UI's resize listeners)}; mode:
+  // - 'auto' (Bilingual Reader's word box, with its fixes): right under the sentence, above it without room, 8 px away, so the sentence
+  //   stays readable; a sentence taller than a third of the window: the trigger's line. The reference is a virtual element: the
+  //   sentence's top and bottom at the pointer's x, so the box is centred on the word, never over the line being read (size keeps it in
+  //   the room left on that side: the host scrolls its inside, --pc-avail-h);
+  // - 'below', 'above': at the trigger's line, the other side without room;
+  // - 'right': in the free space right of a.right (the text column, in a side-by-side layout the column of the trigger's language; a
+  //   sticky note's icons and its +) at the height of the trigger's line, never over the line; a narrower space narrows the box down to
+  //   200 px; without that space: 'auto' (the user's decision 28.12.2026);
+  // - 'room' (a sticky note's preview, Auto): the side of the trigger with the most room (autoPlacement over right, left, below, above;
+  //   not a.avoid, the side where the text of its line is, so the box never covers that line),
+  //   the box's width chosen for a shape about 3 : 2 (between 200 and 360 px) and narrowed by size to the room there.
+  // The box is measured at the window's top left corner first: a fixed box near the right edge is narrowed by the browser, and
+  // measured there it was placed by its old width on the first showing after the reader changed the position (the user's report,
+  // 28.12.2026). data-side and --ax give the notch. Returns a promise (Floating UI is asynchronous; it resolves before the next frame)
+  var FUI = function () { return typeof window !== 'undefined' && window.FloatingUIDOM && window.FloatingUIDOM.computePosition ? window.FloatingUIDOM : null; };
+  var G = 8;
+  function vRect(l, t, r, b, ctx) { var R = {x: l, y: t, left: l, top: t, right: r, bottom: b, width: r - l, height: b - t}; return {getBoundingClientRect: function () { return R; }, contextElement: ctx || undefined}; }
+  // a width the placing gives the box (w px); null: the host's own width and max-width back (never overwritten for good)
+  function sized(el, w) {
+    if (w == null) { if (el._pcW) { el.style.width = el._pcW[0]; el.style.maxWidth = el._pcW[1]; el._pcW = null; } return; }
+    if (!el._pcW) el._pcW = [el.style.width, el.style.maxWidth];
+    el.style.maxWidth = 'none'; el.style.width = w + 'px';
+  }
+  function placePop(el, a, mode, live) {
+    var F = FUI(), H = innerHeight, W = document.documentElement.clientWidth || innerWidth, L = a.line || {top: a.y || 0, bottom: a.y || 0};
+    if (L.left === undefined) L = {top: L.top, bottom: L.bottom, left: a.x || 0, right: a.x || 0};
+    var x = a.x != null ? a.x : (L.left + L.right) / 2, ctx = a.ctx;
+    el.style.left = '0px'; el.style.top = '0px'; sized(el, null); el.style.removeProperty('--pc-avail-h'); el.style.removeProperty('--pc-avail-w');
+    var pw = el.offsetWidth, ph = el.offsetHeight, ref, place, mw = [];
     if (mode === 'right') {
-      var R = a.right || L, W = document.documentElement.clientWidth || innerWidth;
-      if (R.right + G + pw <= W - 8) {
-        left = R.right + G; top = Math.max(8, Math.min(H - ph - 8, L.top)); el.dataset.side = 'right';
-        el.style.left = left + 'px'; el.style.top = top + 'px'; el.style.removeProperty('--ax'); return;
-      }
-      mode = 'auto';
+      // the free space narrows the box down to 200 px (a narrow margin still takes it, a little taller); narrower: Auto
+      var R = a.right || L, room = W - G - (R.right + G);
+      if (pw > room && room >= 200) { sized(el, Math.floor(room)); pw = el.offsetWidth; }
+      if (R.right + G + pw <= W - G) { ref = vRect(R.left, L.top, R.right, L.bottom, ctx); place = 'right-start'; }
+      else { sized(el, null); mode = 'auto'; }
     }
-    var U = a.block || L, whole = mode === 'auto' && U.height <= H / 3, below = (whole ? U.bottom : L.bottom) + G, above = (whole ? U.top : L.top) - G - ph;
-    top = mode === 'above' ? (above >= 8 ? above : below) : (below + ph <= H - 8 ? below : above);
-    top = Math.max(8, Math.min(H - ph - 8, top));
-    left = Math.max(8, Math.min(innerWidth - pw - 8, (a.x != null ? a.x : (L.left + L.right) / 2) - pw / 2));
-    el.style.left = left + 'px'; el.style.top = top + 'px';
-    ref = L.left !== undefined ? (L.left + L.right) / 2 : a.x;
-    el.dataset.side = top >= L.bottom ? 'below' : 'above';
-    el.style.setProperty('--ax', Math.max(14, Math.min(pw - 14, ref - left)) + 'px');
+    if (mode === 'room') {
+      // a shape about 3 : 2: the content's area at 280 px decides the width (a short note stays small, a long one gets wider)
+      sized(el, 280); var area = 280 * el.offsetHeight;
+      sized(el, Math.round(Math.max(200, Math.min(360, Math.sqrt(area * 1.5)))));
+      ref = vRect(L.left, L.top, L.right, L.bottom, ctx); place = 'right-start';
+    }
+    if (!ref) {
+      var U = a.block || L, whole = mode === 'auto' && U.height <= H / 3, top = whole ? U.top : L.top, bot = whole ? U.bottom : L.bottom;
+      ref = vRect(x, top, x, bot, ctx); place = mode === 'above' ? 'top' : 'bottom';
+    }
+    var unit = function (q) { el.dataset.side = q[0] === 'r' ? 'right' : q[0] === 'l' ? 'left' : q[0] === 't' ? 'above' : 'below'; };
+    if (!F) {   // without Floating UI (page-core.js put on a page without head()): under the line, inside the window
+      var tp = L.bottom + G + ph <= H - G ? L.bottom + G : Math.max(G, L.top - G - ph);
+      el.style.left = Math.max(G, Math.min(W - pw - G, x - pw / 2)) + 'px'; el.style.top = tp + 'px'; unit(tp >= L.bottom ? 'b' : 't');
+      return Promise.resolve();
+    }
+    var sizeMw = F.size({padding: G, apply: function (s) {
+      el.style.setProperty('--pc-avail-h', Math.max(80, Math.floor(s.availableHeight)) + 'px');
+      el.style.setProperty('--pc-avail-w', Math.max(160, Math.floor(s.availableWidth)) + 'px');
+      if (mode === 'room' && el.offsetWidth > s.availableWidth) sized(el, Math.max(160, Math.floor(s.availableWidth)));
+    }});
+    // a.avoid ('left' or 'right'): the side where the text of the trigger's line is (a sticky note's icon right of the text: not left)
+    if (mode === 'room') mw = [F.offset(G), F.autoPlacement({padding: G, allowedPlacements: ['right-start', 'left-start', 'bottom-start', 'top-start'].filter(function (q) { return !a.avoid || q.indexOf(a.avoid) !== 0; })}), F.shift({padding: G}), sizeMw];
+    else if (place === 'right-start') mw = [F.offset(G), F.shift({padding: G}), sizeMw];
+    else mw = [F.offset(G), F.flip({padding: G, crossAxis: false, fallbackPlacements: [place === 'top' ? 'bottom' : 'top']}), F.shift({padding: G}), sizeMw];
+    return F.computePosition(ref, el, {strategy: 'fixed', placement: place, middleware: mw}).then(function (res) {
+      if (live && !live()) return res;
+      el.style.left = Math.round(res.x) + 'px'; el.style.top = Math.round(res.y) + 'px'; unit(res.placement);
+      var s = el.dataset.side;
+      if (s === 'below' || s === 'above') el.style.setProperty('--ax', Math.max(14, Math.min(el.offsetWidth - 14, x - res.x)) + 'px');
+      else el.style.removeProperty('--ax');
+      return res;
+    });
   }
   // popover(o) -> P. o: el (an element of the host, else a <div> is made), className, role ('dialog' default, 'tooltip': no focus,
   // aria-describedby on the trigger), label; place() -> 'auto' | 'below' | 'above' | 'right'; sheet() -> true: a phone's bottom sheet
@@ -418,7 +529,7 @@ var PageCore = window.PageCore || (function () {
   // the focus on keyTarget(target))
   function popover(o) {
     o = o || {};
-    var el = o.el || document.createElement('div'), st = {open: false, trig: null, how: '', anchor: null}, held = null, cT = 0;
+    var el = o.el || document.createElement('div'), st = {open: false, trig: null, how: '', anchor: null}, held = null, cT = 0, seq = 0, done = Promise.resolve(), stopAU = null;
     el.classList.add('pc-pop'); if (o.className) o.className.split(/\s+/).forEach(function (c) { if (c) el.classList.add(c); });
     el.setAttribute('role', o.role || 'dialog'); if (o.role !== 'tooltip' && !el.hasAttribute('tabindex')) el.tabIndex = -1;
     if (o.label) el.setAttribute('aria-label', o.label);
@@ -437,19 +548,28 @@ var PageCore = window.PageCore || (function () {
         st.trig = trigger || null; st.how = how || 'click'; st.anchor = a || st.anchor; hold(st.trig); clearTimeout(cT);
         if (!st.open) { st.open = true; if (POPSUP) { try { el.showPopover(); } catch (e) {} } else el.hidden = false; }
         P.place();
+        // a resized window places it again (Floating UI's autoUpdate; the page's scroll does not move it: the text under it comes out)
+        var F = FUI(); if (F && F.autoUpdate && !stopAU) { var first = true; stopAU = F.autoUpdate(vRect(0, 0, 0, 0, st.trig && st.trig.nodeType === 1 ? st.trig : document.body), el, function () { if (first) { first = false; return; } P.place(); }, {ancestorScroll: false, elementResize: false, layoutShift: false}); }
         if (o.role === 'tooltip' && st.trig) st.trig.setAttribute('aria-describedby', el.id);
         if (!hoverHow() && o.focus !== false && o.role !== 'tooltip') el.focus({preventScroll: true});
         return P;
       },
+      // placed again (the reader's position read at every showing); P.placed() -> a promise of the last placing (tests, hosts that
+      // measure the box)
       place: function (a) {
         if (a) st.anchor = a; if (!st.open || !st.anchor) return P;
-        if (o.sheet && o.sheet()) { delete el.dataset.side; return P; }
-        placePop(el, typeof st.anchor === 'function' ? st.anchor() : st.anchor, o.place ? o.place() : 'auto'); return P;
+        if (o.sheet && o.sheet()) { sized(el, null); delete el.dataset.side; done = Promise.resolve(); return P; }
+        var n = ++seq, an = typeof st.anchor === 'function' ? st.anchor() : st.anchor;
+        if (an && !an.ctx && st.trig && st.trig.nodeType === 1) an.ctx = st.trig;
+        // the last call wins: an earlier placing that ends later is not applied over it
+        done = placePop(el, an, o.place ? o.place() : 'auto', function () { return n === seq; }).catch(function (e) { console.error(e); });
+        return P;
       },
+      placed: function () { return done; },
       // why: 'esc', 'outside', 'focus' (the focus went elsewhere), 'leave' (the pointer left), 'other' (another popover), a host's word
       close: function (why) {
         if (!st.open) return P;
-        var t = st.trig, wasHover = hoverHow(); st.open = false; clearTimeout(cT);
+        var t = st.trig, wasHover = hoverHow(); st.open = false; clearTimeout(cT); seq++; if (stopAU) { stopAU(); stopAU = null; }
         if (POPSUP) { try { el.hidePopover(); } catch (e) {} } else el.hidden = true;
         unhold(); if (t && o.role === 'tooltip') t.removeAttribute('aria-describedby');
         st.trig = null; st.how = '';
@@ -535,6 +655,7 @@ var PageCore = window.PageCore || (function () {
     modalOpen: modalOpen, isModal: isModal, topModal: topModal, combo: combo,
     THEMES: THEMES, download: download, copy: copy, inertOthers: inertOthers, trapTab: trapTab, dragBox: dragBox,
     lang: lang, setLang: setLang, onLang: onLang, T: T, texts: texts,
+    onClear: onClear, clear: clear, dev: false,
     panels: panels, lightDismiss: lightDismiss, wireDialog: wireDialog, nameDialog: nameDialog, dialog: dialog, popover: popover,
     notify: notify, noticeMs: noticeMs, setNoticeMode: function (m) { MODE = m === 'longer' || m === 'closed' ? m : 'standard'; }, noticeMode: function () { return MODE; },
     undoKey: function (on) { undoKey = on !== false; },

@@ -1,5 +1,5 @@
-"""page_core.py - the page core (sayfa-cekirdegi) for a Python page builder: its CSS, PageCore and its strings inlined into a page's
-<head>. Every shared page module's head() puts head() of the core first, so a host calls only the modules it wants; the core block
+"""page_core.py - the page core (sayfa-cekirdegi) for a Python page builder: its CSS, Floating UI (MIT, the popover's placement),
+PageCore and its strings inlined into a page's <head>. Every shared page module's head() puts head() of the core first, so a host calls only the modules it wants; the core block
 carries one marker, and dedupe(html) keeps the first block of a page whose builder joined several heads (a second copy that stays is
 harmless: the script keeps the first PageCore).
 Usage: sys.path.insert(0, "<skills>/sayfa-cekirdegi/scripts"); import page_core; page_core.head()"""
@@ -21,7 +21,9 @@ def version():
 
 def head():
     """<style> and <script> of the core, between the markers <!--page-core v…--> and <!--/page-core-->"""
-    js = "\n".join(l for l in (ASSETS / "page-core.js").read_text(encoding="utf-8").split("\n") if not l.lstrip().startswith("//"))
+    # Floating UI (MIT, the popover's placement) first, with its licence line; then the core without its comment lines
+    js = (ASSETS / "floating-ui.min.js").read_text(encoding="utf-8").strip() + "\n"
+    js += "\n".join(l for l in (ASSETS / "page-core.js").read_text(encoding="utf-8").split("\n") if not l.lstrip().startswith("//"))
     js += "\nif(!PageCore.TEXT.length)PageCore.TEXT.push.apply(PageCore.TEXT," + json.dumps(text_rows(), ensure_ascii=False, separators=(",", ":")) + ");"
     js = re.sub(r"</(script)", r"<\\/\1", js, flags=re.I)
     css = re.sub(r"/\*.*?\*/", "", (ASSETS / "page-core.css").read_text(encoding="utf-8"), flags=re.S)
