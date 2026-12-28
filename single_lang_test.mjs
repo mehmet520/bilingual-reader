@@ -40,7 +40,7 @@ ws.onmessage = (m) => {
   if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') errors.push(JSON.stringify(d.params.args))
 }
 const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })) })
-const ev = async (e) => (await send('Runtime.evaluate', { expression: e, returnByValue: true })).result?.result?.value
+const ev = async (e) => (await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true })).result?.result?.value
 async function key(k) {
   const code = /\d/.test(k) ? 'Digit' + k : 'Key' + k.toUpperCase()
   await send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, text: k, code, windowsVirtualKeyCode: k.toUpperCase().charCodeAt(0) })
@@ -90,8 +90,10 @@ await ev(`window.__u=[];speechSynthesis.speak=u=>{__u.push(u);setTimeout(()=>u.o
 await ev(`setTts(true)`); await sleep(200)
 await ev(`(()=>{const c=document.getElementById('pContin');c.checked=true;c.dispatchEvent(new Event('change'))})()`)
 // Ilk iki cumle belge sirasiyla (ayni ya da sonraki paragrafta); tek cumlelik paragraf <span class=s>'e bolunmez, kendisi okunur
-const t1 = await ev(`(()=>{const S=[...document.querySelectorAll('main .v.on p[data-p], main .v.on li[data-p]')].flatMap(p=>{const s=sp(p);return s.length?s:[p]});if(S.length<2)return {none:true};
-  S[0].scrollIntoView({block:'center'});S[0].click();return {first:__u.length?__u.at(-1).text:'',want:cleanText(S[0]),second:cleanText(S[1]),lang:__u.length?__u.at(-1).lang:''}})()`)
+// with Look Up Words on (the default) a click reads only after the double-click time (250 ms mouse, 350 ms touch): a double
+// click opens the word popover instead, as in Apple Books; the check waits 400 ms after the click
+const t1 = await ev(`(async()=>{const S=[...document.querySelectorAll('main .v.on p[data-p], main .v.on li[data-p]')].flatMap(p=>{const s=sp(p);return s.length?s:[p]});if(S.length<2)return {none:true};
+  S[0].scrollIntoView({block:'center'});S[0].click();await new Promise(r=>setTimeout(r,400));return {first:__u.length?__u.at(-1).text:'',want:cleanText(S[0]),second:cleanText(S[1]),lang:__u.length?__u.at(-1).lang:''}})()`)
 await sleep(150); await ev('__end()'); await sleep(150)
 const t2 = await ev(`({n:__u.length,last:__u.length?__u.at(-1).text:'',st:TS.st})`)
 for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
