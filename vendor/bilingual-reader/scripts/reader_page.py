@@ -2078,7 +2078,8 @@ document.addEventListener('click',e=>{if(e.target.closest('nav a'))manualScroll(
  const go=()=>{if(!ttsOn){setTts(true);el=document.elementFromPoint(x,y)?.closest(sel)||el;}
   // Click on the sentence being read: pauses, another click resumes from where it stopped
   if(el===speakingEl&&!alt){toggleSpeak();return;}startAt(alt?toMain(el):el,alt,!alt);};
- clearTimeout(clickT);if(LOOKUP&&!alt&&(COARSE||wShow()==='dblclick'))clickT=setTimeout(go,COARSE?350:250);else go();});
+ // the wait is in every Show meaning mode: a double-click opens the word window in Hover and Hover with ⌥ too (the page core's double-click)
+ clearTimeout(clickT);if(LOOKUP&&!alt)clickT=setTimeout(go,COARSE?350:250);else go();});
 // Wrong translation flag (⚑): F or the button in the menu flags the paragraph of the selected text or on the reading line;
 // "Copy flagged" copies every flagged paragraph with all its languages, to paste into an AI and fix. The first line names the skill,
 // "(source)" names the original language: whichever agent the list is pasted into understands what to do.

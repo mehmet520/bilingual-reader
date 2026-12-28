@@ -9,7 +9,7 @@
 // API: the skill's README.md; the rules: arayuz-tasarimi skill, references/ui-template.md (§10.8, §10.9, §10.10, §10.13).
 var PageCore = window.PageCore || (function () {
   'use strict';
-  var VERSION = '1.5.0';
+  var VERSION = '1.6.0';
   var TEXT = [];                           // the core's own strings [[en, tr, de]] (page-core-text.json, pushed by head())
   var MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   var ICONS = {close: '<path d="M4 4l8 8M12 4l-8 8"/>'};
@@ -348,8 +348,22 @@ var PageCore = window.PageCore || (function () {
   // has no such setting). System keys never change: Esc, Tab, Enter, the arrows and anything with ⌘ / Ctrl / ⌥. A key taken twice is
   // a conflict: the second is refused, kept in keys.conflicts(), said in the console, and on a page in development (keys.configure(map,
   // {dev: true}) or PageCore.dev = true) in a notice once the page has started
-  var KEYS = [], INFO = [], ENABLED = null, pauses = [], keyHooks = [], KMAP = {}, REFUSED = [];
-  function sysKey(k) { return !k || /^(Escape|Esc|Tab|Enter|ArrowLeft|ArrowRight|ArrowUp|ArrowDown| )$/.test(k) || /[⌘⌃⌥]|Ctrl|Meta|Cmd|Alt/.test(k); }
+  // Two lists (the user's decision 28.12.2026; ui-template §10.13): SYSTEM keys no module or host takes as a page key: anything with
+  // ⌘ / Ctrl / ⌥, Esc, Tab (⇧ Tab), the arrows, Enter, Space (it scrolls the page; play / pause only inside a player, a scoped key), Home,
+  // End, Page Up, Page Down. FIXED keys keep one meaning everywhere: a page offering that function uses this key, and a page key of
+  // another meaning on it is said at startup (console, the dev notice): / find, ? shortcutList, J / K next / previous item of a list,
+  // N / P next / previous section or text, < / > slower / faster, "," settings. The meaning is the key's name (or its last part:
+  // study.next); keys scoped to a window (the note window's P) are that window's
+  var KEYS = [], INFO = [], ENABLED = null, pauses = [], keyHooks = [], KMAP = {}, REFUSED = [], MISUSED = [];
+  var FIXED = {'/': 'find', '?': 'shortcutList', j: 'nextItem', k: 'previousItem', n: 'next', p: 'previous', '<': 'slower', '>': 'faster', ',': 'settings'};
+  function sysKey(k) { return !k || /^(Escape|Esc|Tab|Enter|ArrowLeft|ArrowRight|ArrowUp|ArrowDown| |Spacebar|Home|End|PageUp|PageDown)$/.test(k) || /[⌘⌃⌥]|Ctrl|Meta|Cmd|Alt/.test(k); }
+  function misuse(x) {
+    var m = FIXED[x.key]; if (!m || x.scope || x.off) return;
+    var id = x.id || '', last = id.split('.').pop();
+    if (id === m || last === m) return;
+    MISUSED.push({id: id, key: x.key, meaning: m, owner: x.owner || ''});
+    console.warn('PageCore: the key "' + x.key + '" means ' + m + ' (ui-template §10.13); ' + (id || x.owner || 'a registration') + ' gives it another meaning');
+  }
   function shownOf(k) {
     if (k === 'Backspace') return '⌫'; if (k === 'Delete') return MAC ? '⌦' : 'Del'; if (k === ' ') return 'Space';
     if (k.length === 1 && k.toLowerCase() !== k.toUpperCase()) return k === k.toUpperCase() ? combo('shift', k) : k.toUpperCase();
@@ -371,11 +385,12 @@ var PageCore = window.PageCore || (function () {
       // a scoped key may share its letter with a page key, it wins inside its scope. o.shown: how "?" shows the default key ("⌫")
       var x = {key: k, key0: k, fn: fn, id: o.id || '', label: o.label, tip: o.tip, owner: o.owner, standalone: !!o.standalone, scope: o.scope || null, shown: o.shown, off: false};
       if (x.id && byId(x.id)) { console.warn('PageCore: the key name "' + x.id + '" is registered twice; the second was refused'); return false; }
+      if (!x.scope && sysKey(k)) { console.warn('PageCore: "' + k + '" is a system key (Esc, Tab, Enter, Space, the arrows, Home, End, Page Up, Page Down, ⌘ / Ctrl / ⌥ keys); ' + (x.id || x.owner || 'a registration') + ' was refused'); return false; }
       if (x.id && x.id in KMAP && !sysKey(k)) { if (KMAP[x.id] === false) x.off = true; else x.key = KMAP[x.id]; }
       var other = !x.off && taken(x.key, x);
       KEYS.push(x);
       if (other) { refuse(x, other); hooks(); return false; }
-      hooks();
+      misuse(x); hooks();
       return true;
     },
     // the host's keys, once at setup (before or after the modules registered theirs): {id: 'a single key' | false (off) | null (default)}
@@ -389,7 +404,8 @@ var PageCore = window.PageCore || (function () {
         if (!x) return;
         x.key = v == null || v === false ? x.key0 : v; x.off = v === false; x.refused = false;
         REFUSED = REFUSED.filter(function (r) { return r.id !== id; });
-        var other = !x.off && taken(x.key, x); if (other) refuse(x, other);
+        MISUSED = MISUSED.filter(function (r) { return r.id !== id; });
+        var other = !x.off && taken(x.key, x); if (other) refuse(x, other); else misuse(x);
       });
       hooks(); return keys;
     },
@@ -397,6 +413,9 @@ var PageCore = window.PageCore || (function () {
     shown: function (id) { return keyShownId(id); },
     shownOf: shownOf,
     conflicts: function () { return REFUSED.slice(); },
+    misused: function () { return MISUSED.slice(); },
+    fixed: function () { var o = {}; Object.keys(FIXED).forEach(function (k) { o[k] = FIXED[k]; }); return o; },
+    system: sysKey,
     remove: function (k) { KEYS = KEYS.filter(function (x) { return x.key !== k && x.id !== k; }); INFO = INFO.filter(function (x) { return x.key !== k; }); return keys; },
     // a shortcut with ⌘, ⌃ or ⇧ that a module handles itself, only listed in "?" (ui-template §10.13: the list holds every key that
     // works on the page; Gemini 22): info(shown, label) with shown as combo() gives it ("⌃ ⌘ S", "⌘ P")
@@ -424,7 +443,11 @@ var PageCore = window.PageCore || (function () {
   });
 
   // the conflicts once the page has started (the modules registered their keys at their create()): a notice on a page in development
-  function startCheck() { setTimeout(function () { if (REFUSED.length && PageCore.dev) notify('Key conflict: ' + REFUSED.map(function (r) { return r.id + ' (' + r.key + ') taken by ' + r.by; }).join(', '), {stay: true}); }, 0); }
+  function startCheck() { setTimeout(function () {
+    if (!PageCore.dev) return;
+    if (REFUSED.length) notify('Key conflict: ' + REFUSED.map(function (r) { return r.id + ' (' + r.key + ') taken by ' + r.by; }).join(', '), {stay: true});
+    if (MISUSED.length) notify('Key with a fixed meaning used otherwise: ' + MISUSED.map(function (r) { return r.key + ' (' + r.meaning + ') by ' + (r.id || r.owner); }).join(', '), {stay: true});
+  }, 0); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startCheck); else setTimeout(startCheck, 0);
 
   // ================================================================ the 'clear' event: "Clear This File's Browser Data…" (ayarlar-modulu)
@@ -465,6 +488,7 @@ var PageCore = window.PageCore || (function () {
   // 28.12.2026). data-side and --ax give the notch. Returns a promise (Floating UI is asynchronous; it resolves before the next frame)
   var FUI = function () { return typeof window !== 'undefined' && window.FloatingUIDOM && window.FloatingUIDOM.computePosition ? window.FloatingUIDOM : null; };
   var G = 8;
+  function lineOf(a) { if (!a) return null; var L = a.line || a.block; return L && L.top != null ? {top: L.top, bottom: L.bottom, left: L.left != null ? L.left : a.x || 0} : null; }
   function vRect(l, t, r, b, ctx) { var R = {x: l, y: t, left: l, top: t, right: r, bottom: b, width: r - l, height: b - t}; return {getBoundingClientRect: function () { return R; }, contextElement: ctx || undefined}; }
   // a width the placing gives the box (w px); null: the host's own width and max-width back (never overwritten for good)
   function sized(el, w) {
@@ -480,10 +504,11 @@ var PageCore = window.PageCore || (function () {
     var pw = el.offsetWidth, ph = el.offsetHeight, ref, place, mw = [];
     if (mode === 'right') {
       // the free space narrows the box down to 200 px (a narrow margin still takes it, a little taller); narrower: Auto
-      var R = a.right || L, room = W - G - (R.right + G);
+      // the free space ends at a.right.limit (the next column in a side-by-side layout: never over the other language), else the window
+      var R = a.right || L, room = Math.min(W, R.limit || W) - G - (R.right + G);
       if (pw > room && room >= 200) { sized(el, Math.floor(room)); pw = el.offsetWidth; }
-      if (R.right + G + pw <= W - G) { ref = vRect(R.left, L.top, R.right, L.bottom, ctx); place = 'right-start'; }
-      else { sized(el, null); mode = 'auto'; }
+      if (R.right + G + pw <= Math.min(W, R.limit || W) - G) { ref = vRect(R.left, L.top, R.right, L.bottom, ctx); place = 'right-start'; }
+      else { sized(el, null); mode = a.fallback || 'auto'; }
     }
     if (mode === 'room') {
       // a shape about 3 : 2: the content's area at 280 px decides the width (a short note stays small, a long one gets wider)
@@ -529,7 +554,7 @@ var PageCore = window.PageCore || (function () {
   // the focus on keyTarget(target))
   function popover(o) {
     o = o || {};
-    var el = o.el || document.createElement('div'), st = {open: false, trig: null, how: '', anchor: null}, held = null, cT = 0, seq = 0, done = Promise.resolve(), stopAU = null;
+    var el = o.el || document.createElement('div'), st = {open: false, trig: null, how: '', anchor: null, line: null}, held = null, cT = 0, seq = 0, done = Promise.resolve(), stopAU = null, hovering = null, down = null;
     el.classList.add('pc-pop'); if (o.className) o.className.split(/\s+/).forEach(function (c) { if (c) el.classList.add(c); });
     el.setAttribute('role', o.role || 'dialog'); if (o.role !== 'tooltip' && !el.hasAttribute('tabindex')) el.tabIndex = -1;
     if (o.label) el.setAttribute('aria-label', o.label);
@@ -561,6 +586,7 @@ var PageCore = window.PageCore || (function () {
         if (o.sheet && o.sheet()) { sized(el, null); delete el.dataset.side; done = Promise.resolve(); return P; }
         var n = ++seq, an = typeof st.anchor === 'function' ? st.anchor() : st.anchor;
         if (an && !an.ctx && st.trig && st.trig.nodeType === 1) an.ctx = st.trig;
+        st.line = lineOf(an); delete el.dataset.detached;
         // the last call wins: an earlier placing that ends later is not applied over it
         done = placePop(el, an, o.place ? o.place() : 'auto', function () { return n === seq; }).catch(function (e) { console.error(e); });
         return P;
@@ -569,17 +595,42 @@ var PageCore = window.PageCore || (function () {
       // why: 'esc', 'outside', 'focus' (the focus went elsewhere), 'leave' (the pointer left), 'other' (another popover), a host's word
       close: function (why) {
         if (!st.open) return P;
-        var t = st.trig, wasHover = hoverHow(); st.open = false; clearTimeout(cT); seq++; if (stopAU) { stopAU(); stopAU = null; }
+        var t = st.trig, wasHover = hoverHow(), had = el.contains(document.activeElement); st.open = false; clearTimeout(cT); seq++; if (stopAU) { stopAU(); stopAU = null; }
         if (POPSUP) { try { el.hidePopover(); } catch (e) {} } else el.hidden = true;
         unhold(); if (t && o.role === 'tooltip') t.removeAttribute('aria-describedby');
         st.trig = null; st.how = '';
-        // a box opened on purpose gives the focus back to its trigger; a hover box, a tooltip and a box the focus left do not take it
-        if (!wasHover && o.role !== 'tooltip' && why !== 'focus' && why !== 'other' && t && t.isConnected && t.focus) { if (!t.hasAttribute('tabindex') && !/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) t.tabIndex = -1; t.focus({preventScroll: true}); }
+        // the focus (the user's decision 28.12.2026, as the HTML popover and WAI-ARIA): Esc and × give it back to the opener; a click
+        // outside leaves it where the reader clicked: on what the press went to when that takes the focus, else (the focus was in the
+        // box) back to the opener; Tab past the box's end goes on from the opener; a hover box, a tooltip and a box the focus left take none
+        if (why === 'outside') {
+          var to = down && down.isConnected && down.closest ? down.closest('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"]), [contenteditable="true"]') : null;
+          if (to && !el.contains(to)) { try { to.focus({preventScroll: true}); } catch (e) {} }
+          else if (had && t && t.isConnected && t.focus) t.focus({preventScroll: true});
+        }
+        else if ((why === 'tab' || (why === 'scroll' && had) || (!wasHover && o.role !== 'tooltip' && why !== 'focus' && why !== 'other' && why !== 'scroll')) && t && t.isConnected && t.focus) { if (!t.hasAttribute('tabindex') && !/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) t.tabIndex = -1; t.focus({preventScroll: true}); }
         if (o.onClose) try { o.onClose(why || ''); } catch (e) { console.error(e); }
         return P;
       }
     };
     POPS.push(P);
+    document.addEventListener('pointerdown', function (e) { down = e.target; }, true);
+    // Tab past the box's last control (⇧ Tab before its first) closes it and goes on from the opener: the focus never falls behind an
+    // open box (WCAG 2.4.3, 2.4.11; the review's M4)
+    el.addEventListener('keydown', function (e) {
+      if (e.key !== 'Tab' || !st.open) return;
+      var f = [].filter.call(el.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])'), function (x) { return x.getClientRects().length; });
+      var a = document.activeElement, first = f[0] || el, last = f[f.length - 1] || el;
+      if ((!e.shiftKey && (a === last || a === el && !f.length)) || (e.shiftKey && (a === first || a === el))) { e.preventDefault(); P.close('tab'); }
+    });
+    // the page scrolls under the box (the text it covered comes out; the user's decision 28.12.2026): once the trigger has moved away the
+    // notch goes, once it is out of the window the box closes
+    var sT = 0;
+    addEventListener('scroll', function () { if (!st.open || sT) return; sT = requestAnimationFrame(function () { sT = 0; if (!st.open || !st.anchor || (o.sheet && o.sheet())) return;
+      var an = typeof st.anchor === 'function' ? st.anchor() : null, L = an ? lineOf(an) : st.trig && st.trig.nodeType === 1 && st.trig.isConnected ? st.trig.getBoundingClientRect() : null;
+      if (!L) return;
+      if (L.bottom < 0 || L.top > innerHeight) { P.close('scroll'); return; }
+      if (st.line && (Math.abs(L.top - st.line.top) > 2 || Math.abs(L.left - st.line.left) > 2)) el.dataset.detached = ''; else delete el.dataset.detached;
+    }); }, {passive: true});
     // light dismiss (§10.8): a press outside closes it; after a box opened on purpose that click does nothing else on the page
     lightDismiss(el, function () { P.close('outside'); }, {when: function () { return st.open; }, eat: function () { return !hoverHow(); }});
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && st.open) { e.stopPropagation(); P.close('esc'); } }, true);
@@ -592,10 +643,14 @@ var PageCore = window.PageCore || (function () {
     if (o.open && o.hoverTarget) {
       var hT = 0, hw = null, lastScroll = 0, px = 0, py = 0, alt = false;
       addEventListener('scroll', function () { lastScroll = Date.now(); clearTimeout(hT); }, {passive: true});
-      var quiet = function () { return Date.now() - lastScroll > 300 && !String(getSelection()).trim(); };
+      // a selection stops the hover only where the pointer is over the selected text (the reader may select to copy, the boxes go on
+      // opening elsewhere; the review's L6)
+      var overSel = function () { var s = getSelection(); if (!s || s.isCollapsed || !String(s).trim() || !s.rangeCount) return false;
+        var rs = s.getRangeAt(0).getClientRects(); for (var i = 0; i < rs.length; i++) if (px >= rs[i].left && px <= rs[i].right && py >= rs[i].top && py <= rs[i].bottom) return true; return false; };
+      var quiet = function () { return Date.now() - lastScroll > 300 && !overSel(); };
       var how = function () { return M() === 'alt' ? 'alt' : 'hover'; };
       // a press of ⌥ is on purpose: it opens also right after the page scrolled (a hover waits until the page is still)
-      var openNow = function (key) { if (hw && hw.isConnected && (key ? !String(getSelection()).trim() : quiet()) && (M() !== 'alt' || alt) && !st.open) o.open(how(), hw, px, py); };
+      var openNow = function (key) { if (hw && hw.isConnected && (key ? !overSel() : quiet()) && (M() !== 'alt' || alt) && !st.open) o.open(how(), hw, px, py); };
       document.addEventListener('pointermove', function (e) {
         if (e.pointerType === 'touch' || (M() !== 'hover' && M() !== 'alt') || (o.canHover && !o.canHover())) return;
         px = e.clientX; py = e.clientY; alt = e.altKey;
@@ -606,6 +661,7 @@ var PageCore = window.PageCore || (function () {
           clearTimeout(cT); cT = setTimeout(function () { if (hoverHow()) P.close('leave'); }, o.sheet && o.sheet() ? 1200 : 300);
         }
         if (m !== hw) { if (held === hw && !st.open) unhold(); hw = m; clearTimeout(hT); }
+        hovering = m;
         if (!m || e.buttons || st.open) return;
         clearTimeout(hT); hT = setTimeout(openNow, M() === 'alt' ? (alt ? 60 : 1e9) : 500);
       }, {passive: true});
@@ -639,8 +695,12 @@ var PageCore = window.PageCore || (function () {
         var c = mid(m); if (!c) return; e.preventDefault(); e.stopPropagation(); o.open('key', m, c[0], c[1]);
       }, true);
     }
+    // ⌥ with the focus on a trigger: only a keyboard focus (a focus the page set after Done or a click is not one) and only while the
+    // pointer is not over another trigger (that one is the hover path's; the review's H2: ⌥ over icon 1 showed the focused icon 2)
     if (o.open && o.keyTarget && o.keyboard === 'alt') document.addEventListener('keydown', function (e) {
       if (e.key !== 'Alt' || st.open) return; var m = o.keyTarget(document.activeElement); if (!m) return;
+      if (hovering && hovering !== m) return;
+      try { if (!m.matches(':focus-visible')) return; } catch (er) {}
       var c = mid(m); if (!c) return; hold(m); o.open('key', m, c[0], c[1]);
     });
     return P;

@@ -1,4 +1,4 @@
-agent-skills 3b3442f committed
+agent-skills 577f88d committed
 bilingual-reader/scripts
 tema-modulu/assets
 tema-modulu/VERSION

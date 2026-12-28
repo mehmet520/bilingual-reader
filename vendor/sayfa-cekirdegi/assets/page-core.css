@@ -55,4 +55,6 @@
    is the module's (the word box, the sticky-note preview); without the popover attribute a fixed element above the page */
 .pc-pop{position:fixed;inset:auto;margin:0;box-sizing:border-box;overflow:visible;z-index:960}
 .pc-pop[hidden],.pc-pop[popover]:not(:popover-open){display:none}
+/* the page scrolled and the trigger moved away from the box: its notch would point at other text */
+.pc-pop[data-detached]::before{display:none!important}
 @media print{.pc-pop{display:none!important}}

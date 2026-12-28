@@ -223,14 +223,25 @@ var WordMeanings = (function () {
             while (i >= 0 && (LETTER.test(x[i - 1] || '') || LETTER.test(x[i + e.w.length] || ''))) i = x.indexOf(e.w, i + 1);
             if (i < 0) continue;
             var r = document.createRange(); r.setStart(t, i); r.setEnd(t, i + e.w.length);
-            var sp = document.createElement('span'); sp.className = 'wm'; sp.dataset.w = e.w; sp.dataset.k = kindOf(e); sp.tabIndex = 0;
+            var sp = document.createElement('span'); sp.className = 'wm'; sp.dataset.w = e.w; sp.dataset.k = kindOf(e); sp.tabIndex = -1;
             sp.setAttribute('role', 'button'); sp.setAttribute('aria-haspopup', 'dialog'); r.surroundContents(sp); n++;
             break;
           }
         });
+        roving(p);
       });
       return n;
     };
+    // one Tab stop per segment (its first marked word; the review's L10, WAI-ARIA APG roving tabindex): a long reading file is not a
+    // Tab path through hundreds of words; ← → move between the marked words of the segment
+    function roving(p) { [].forEach.call(p.querySelectorAll('.wm'), function (m, i) { m.tabIndex = i ? -1 : 0; m._seg = p; }); }
+    document.addEventListener('keydown', function (e) {
+      if ((e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      var m = e.target && e.target.closest && e.target.closest(scope + ' .wm'); if (!m) return;
+      var seg = m._seg && m._seg.isConnected ? m._seg : m.parentElement; if (!seg) return;
+      var all = [].slice.call(seg.querySelectorAll('.wm')), nx = all[all.indexOf(m) + (e.key === 'ArrowRight' ? 1 : -1)]; if (!nx) return;
+      e.preventDefault(); e.stopPropagation(); m.tabIndex = -1; nx.tabIndex = 0; nx.focus();
+    }, true);
     wm.unmark = function () {
       document.querySelectorAll(scope + ' .wm').forEach(function (m) { var p = m.parentNode; while (m.firstChild) p.insertBefore(m.firstChild, m); p.removeChild(m); p.normalize(); });
     };
@@ -362,7 +373,12 @@ var WordMeanings = (function () {
       if (!L) { var lh = parseFloat(getComputedStyle(unit).lineHeight) || 24; L = {top: y - lh / 2, bottom: y + lh / 2}; }
       // Right: in the free space right of the text column (in a side-by-side layout the column of the word's language), at the word's line
       var col = (unit.closest && unit.closest(scope)) || unit, cr = col.getBoundingClientRect(), cx = cr.right - (parseFloat(getComputedStyle(col).paddingRight) || 0);
-      return {x: x, y: y, line: L, block: unit.getBoundingClientRect(), right: {left: cx, right: cx, top: L.top, bottom: L.bottom}};
+      // the free space ends where the next column begins (side by side: the other language's column at this height; the review's M2):
+      // the box never covers the translation; without room there, Auto
+      var lim = 0;
+      var kind = function (e) { return e.tagName + '.' + (e.classList[0] || ''); };   // a column of the same kind (side by side: the other language's .v)
+      if (col.parentElement) [].forEach.call(col.parentElement.children, function (sb) { var cs = getComputedStyle(sb); if (sb === col || kind(sb) !== kind(col) || /^(fixed|absolute|sticky)$/.test(cs.position) || cs.visibility === 'hidden') return; var b = sb.getBoundingClientRect(); if (b.width && b.height && b.left >= cr.right - 1 && b.top < L.bottom && b.bottom > L.top && (!lim || b.left < lim)) lim = b.left; });
+      return {x: x, y: y, line: L, block: unit.getBoundingClientRect(), right: {left: cx, right: cx, top: L.top, bottom: L.bottom, limit: lim || undefined}};
     };
     // the anchor as a function: the page core places the box again when the window is resized, then at the word's line as it is now
     // (centred on the word; the pointer's x was where the word stood before)
