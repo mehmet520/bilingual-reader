@@ -40,10 +40,24 @@ struct PageEdit: Decodable, Identifiable {
     let d = Data(s.utf8)
     return (try? JSONDecoder().decode([PageEdit].self, from: d)) ?? (try? JSONDecoder().decode(Wrap.self, from: d))?.edits ?? []
   }
-  /// The page's word list changes in the same JSON: removed entries, lists whose order changed, lists with moved entries (0: none)
+  /// The page's word list changes in the same JSON: removed entries, lists whose order changed, lists with moved entries, requests
+  /// taken off the Requested list, and the words the reader asked a meaning for (Add Meaning) (0: none)
   static func wordChanges(_ s: String) -> Int {
-    guard let o = try? JSONSerialization.jsonObject(with: Data(s.utf8)) as? [String: Any], let w = o["words"] as? [String: Any] else { return 0 }
+    guard let w = words(s) else { return 0 }
+    return listChanges(s) + (w["requested"] as? [Any] ?? []).count
+  }
+  /// The changes to the lists themselves (without the requested words)
+  static func listChanges(_ s: String) -> Int {
+    guard let w = words(s) else { return 0 }
     return (w["removed"] as? [Any] ?? []).count + (w["order"] as? [String: Any] ?? [:]).count + (w["count"] as? [String: Any] ?? [:]).count
+      + (w["dropped"] as? [Any] ?? []).count
+  }
+  /// The words the reader asked a meaning for on the page (Add Meaning)
+  static func requestedWords(_ s: String) -> [String] {
+    (words(s)?["requested"] as? [[String: Any]] ?? []).compactMap { $0["w"] as? String }
+  }
+  private static func words(_ s: String) -> [String: Any]? {
+    (try? JSONSerialization.jsonObject(with: Data(s.utf8)) as? [String: Any])?["words"] as? [String: Any]
   }
 }
 
@@ -213,8 +227,13 @@ struct RetranslateSheet: View {
 
   var changes: some View {
     let list = VStack(alignment: .leading, spacing: 8) {
-      if PageEdit.wordChanges(request.edits) > 0 {
+      if PageEdit.listChanges(request.edits) > 0 {
         Text(L("Word lists changed: entries removed, moved between a list and its off-list, or reordered. The file marks exactly the entries the lists show.")).font(.callout)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      let asked = PageEdit.requestedWords(request.edits)
+      if !asked.isEmpty {
+        Text(LF("Meanings requested: %@. An AI engine writes them; a word that cannot get one stays on the page's Requested list with the reason.", asked.joined(separator: ", "))).font(.callout)
           .fixedSize(horizontal: false, vertical: true)
       }
       ForEach(PageEdit.parse(request.edits)) { e in

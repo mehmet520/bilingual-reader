@@ -28,7 +28,7 @@ A reading file with German on the left and the Turkish translation on the right:
 - **50 languages** in Latin, Cyrillic, Greek and Arabic script; the source language is detected automatically.
 - **Several translation engines** in one ordered list: if the first one fails or is too slow, the next one takes over.
 - **One self-contained HTML file** that works offline in any browser: language tabs, side by side or one under the
-  other, contents, search, light and dark themes, colour palettes, Save as PDF.
+  other, contents, find, sticky notes and a Scratchpad, Ask AI, a timer, light and dark themes, colour palettes, Print… (Save as PDF from there).
 - **Read-aloud** with the browser's voices, or with recorded audio (Mac or Microsoft voices) that keeps playing with the
   screen locked.
 - **Shortcuts and Services:** make a reading file from Finder or from selected text without opening the window.
@@ -50,14 +50,14 @@ A reading file with German on the left and the Turkish translation on the right:
   their meaning in the explanation language and an example (a term: its equivalent and its explanation in the text's language and
   in the explanation languages); hovering or a double-click (double-tap on a phone) shows the
   meaning, offline too. Each kind can be switched off; other text languages can be marked too. The reading page's ⚙ Settings >
-  Words and Save as PDF's Include in print hold the reader's choices. A reading file made without them gets them when it is made
+  Words and Print…'s Include in print hold the reader's choices. A reading file made without them gets them when it is made
   again. Words a reader at the chosen word level already knows are left out after the engine: those that a level list puts below
   that level (English: CEFR-J, built in, and the Oxford 3000/5000; German: the Goethe-Zertifikat lists A1–B1; the Oxford and Goethe
   lists are fetched in Settings > Components > Level Lists for your own use and never shipped). The feature is a shared module
   (`vendor/kelime-anlamlari-modulu` with its core `vendor/kelime-verisi`); themes and language colours come from
   `vendor/tema-modulu`.
 - **Word cards:** double-click or double-tap a word to see its meaning, its sentence and the translated
-  sentence (⋯ More > Word Cards > Look up words switches this off); **Add to Word Cards in Bilingual Reader** writes complete cards (meaning, example, distractors, tests) into the page's
+  sentence (⋯ More > Word Cards > Look up words switches this off); a word without a meaning offers **Add Meaning**: it joins the Requested list, and Apply in Bilingual Reader writes its meaning when the file is made again; **Add to Word Cards in Bilingual Reader** writes complete cards (meaning, example, distractors, tests) into the page's
   card file beside the reading file (`<title>_kelime-kartlari.md`, the format the Kelime Kartı tool reads; the shared module
   `vendor/kelime-karti-modulu`); without the app, **Copy for an AI**.
 - **Interface** in English, German and Turkish.
@@ -138,6 +138,9 @@ General can save a folder with each language's text as Markdown instead.
 - With nothing selected in Safari, Edge or Chrome, the shortcuts read the page of the front tab on this Mac (macOS asks
   once for the Automation permission); a link given to the app is downloaded by the app, without the browser's login.
 - Translated sentences are cached on the Mac; Settings > Advanced empties the cache.
+- The reading page makes no network request. **Ask AI** on the page saves the place into the folder chosen in its Settings > AI and the
+  clipboard; **Ask <service>** opens that AI service in a new tab with the question (ChatGPT and Claude put it into their input field for you to send; Perplexity and Le Chat send it at once). An AI
+  answer file with formulas loads KaTeX from jsDelivr when it is opened.
 - The update check reads this repository's release feed; programs the app downloaded itself are compared with their
   latest official release once a week.
 

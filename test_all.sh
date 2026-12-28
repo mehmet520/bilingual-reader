@@ -159,7 +159,8 @@ w1=$(wc -w < "$O/metin/nl.md"); w2=$(wc -w < "$O/taranmis/nl.md")
 out=$(B --json "$T/o/taranmis.pdf"); [ "$(J "$out" ocr_sayfa)" = 2 ] && pass "scanned pdf: 2 pages by OCR" || fail "OCR page count: $out"
 fi; fi
 grep -q 'Source file: notlar.md' "$O/notlar/notlar.html" && pass "source file name in the footer" || fail "footer"
-! grep -q '{{' "$O/kaynak/kaynak.html" && ! grep -q 'class="gl"' "$O/kaynak/kaynak.html" && pass "no term equivalents added (text as is)" || fail "term equivalents added"
+# in the text only: the page's scripts hold {{…}} placeholders of their own (the AI bridge's answer file template)
+! sed -n '/<main /,/<\/main>/p' "$O/kaynak/kaynak.html" | grep -q '{{' && ! grep -q 'class="gl"' "$O/kaynak/kaynak.html" && pass "no term equivalents added (text as is)" || fail "term equivalents added"
 
 echo "3) no overwriting, source untouched"
 out=$(B --json "$T/o/notlar.md"); [ "$(basename "$(J "$out" klasor)")" = "notlar-2" ] && [ -s "$O/notlar/notlar.html" ] && pass "second run goes to notlar-2/" || fail "name clash: $out"
@@ -585,7 +586,10 @@ if [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ]; then
   grep -q '"ok":true' <<<"$sj" && pass "colours by sentence: every text of the page has its sentence groups, light and dark ($sj)" || fail "colours by sentence: $sj"
   # Word Cards (Look Up Words, the small window, the list, reader_cards.py with the word cards module) and the level line in How This Page Works
   cp=$(OKUMA_LAYOUT=file OKUMA_PYTHON="$PY" node "$K/tests/contents_panel_test.mjs" "$K" 2>&1 | tail -1)
-  grep -q '"ok":true' <<<"$cp" && pass "page contents panel: Keep open and Peek, 📌 Keep Sidebar Open, ⌃ ⌘ S, C, a narrow window only Peek" || fail "contents panel: $cp"
+  grep -q '"ok":true' <<<"$cp" && pass "page contents panel (the contents module): one ☰, Keep open and Peek, 📌 Keep Sidebar Open, ⌃ ⌘ S, C, a narrow window only Peek; notices; Keep Open carried over" || fail "contents panel: $cp"
+  # the shared page modules on the reading page: Find in a closed word list, Print… (⋯, ⌘ P, beforeprint), S / ⇧ S, the key registry, the timer's +, old settings carried over once
+  pm=$(OKUMA_LAYOUT=file OKUMA_PYTHON="$PY" node "$K/tests/page_modules_test.mjs" "$K" 2>&1 | tail -1)
+  grep -q '"ok":true' <<<"$pm" && pass "page modules: Find opens a closed word list, Print… from ⋯ and ⌘ P with the choice applied in print, S and ⇧ S, no key conflict, the timer's + stays in its panel, old settings carried over once" || fail "page modules: $pm"
   wl=$(OKUMA_LAYOUT=file OKUMA_PYTHON="$PY" node "$K/tests/word_lookup_test.mjs" "$K" 2>&1 | tail -1)
   grep -q '"ok":true' <<<"$wl" && pass "page Look Up Words: the word, its sentence and the translated sentence; the list; cards written by the app's worker; the level only in How This Page Works" || fail "word lookup: $wl"
   # Check Translations, the second engine's check (no mark on the text) and Edit Text, through make_reader --edits
@@ -783,7 +787,7 @@ r=$("$PY" "$K/tests/breaks_test.py" "$K" 2>&1) && pass "PDF paragraphs from the 
 r=$(OKUMA_LAYOUT=file "$PY" -W ignore "$K/tests/web_test.py" "$K" 2>&1); case "$r" in skipped*) info "web pages: $r";; *checks) pass "web pages as a source (local pages): main text with title, headings and lists; menu, advert, footer, comments removed; blocks of a list or topic page in order; MSN from its JSON; author, date and address none, at the top or the end; a login page and a 403 say to open the page in the browser; a missing trafilatura asks to install it ($r)";; *) fail "web pages: $r";; esac
 r=$("$PY" "$K/tests/retranslate_test.py" "$K" 2>&1) && pass "flagged paragraphs translated again: only the flagged one changes, a copy's flags do not reach the rebuilt page ($r)" || fail "retranslate: $r"
 r=$("$PY" "$K/tests/level_test.py" "$K" 2>&1) && pass "language levels with the mock engine: translation at a level, simplified source as one sentence unit, malformed answers keep the source, rebuild keeps the level ($r)" || fail "levels: $r"
-r=$("$PY" "$K/tests/word_meanings_test.py" "$K" 2>&1) && pass "word meanings with the mock engine: per paragraph, only words that stand in it, kept on rebuild, new for an edited paragraph ($r)" || fail "word meanings: $r"
+r=$("$PY" "$K/tests/word_meanings_test.py" "$K" 2>&1) && pass "word meanings with the mock engine: per paragraph, only words that stand in it, kept on rebuild, new for an edited paragraph, the reader's requested meanings filed by kind ($r)" || fail "word meanings: $r"
 r=$("$PY" "$K/tests/word_cards_test.py" "$K" 2>&1) && pass "word cards from the page with the mock engine into the card file beside the reading file: entries in the Kelime Kartı format, appended under a dated heading, duplicates skipped, malformed answers change nothing ($r)" || fail "word cards: $r"
 r=$("$PY" "$K/tests/check_edit_test.py" "$K" 2>&1) && pass "second-engine check and page edits with the mock engine: reported translations fixed, bad replies change nothing, only changed sentences translated ($r)" || fail "check/edit: $r"
 r=$("$PY" "$K/tests/sentence_split_test.py" "$K" 2>&1) && pass "abbreviations: the page and the translation split sentences alike ($r: z. B., Fr., d. h., usw., S. 12, no-break space, Arabic د. ص. ؟ ، ؛; so., us., م. stay ends)" || fail "abbreviations: $r"

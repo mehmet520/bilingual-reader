@@ -1134,9 +1134,22 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
                             dst = (keep_all is g) if WM.kind_of(e) != kind else id(e) in on
                             (nk if dst else nm).setdefault(k, []).append(e)
                 keep_all, more_all = nk, nm
-            if keep_all or more_all:                           # a page whose ranges are 0–0 still keeps its candidates
+            # the words the reader asked a meaning for on the page (Add Meaning, sent with the list edits): written by an AI engine
+            # and filed by their kind (the module's requested_meanings, the same checks); the file's open requests are asked again
+            # unless the reader took them off; one that cannot get a meaning stays on the page's Requested list with the reason
+            dropped = set((wed or {}).get("dropped") or [])
+            reqs = [r for r in (wprev.get("requested") or []) if isinstance(r, dict) and f"{r.get('k')}|{r.get('w')}" not in dropped]
+            reqs += (wed or {}).get("requested") or []
+            failed_req = []
+            if reqs:
+                keep_all, more_all, failed_req, rrep = WM.requested(reqs, segs, wls, tl_.get("engines") or ENGINES or [], keep_all,
+                                                                    more_all, removed, kinds, lang, emit, tl_.get("claude_host"), bool(texpl))
+                log("words_requested", json.dumps(rrep, ensure_ascii=False))
+                emit({"event": "words_requested"} | rrep)      # for a measurement (the window ignores it)
+            if keep_all or more_all or failed_req:             # a page whose ranges are 0–0 still keeps its candidates
                 info = {"v": 2, "src": lang, "langs": wls, "lang": wls[0], "kinds": kinds, "text_langs": text_langs,
                         "items": keep_all, "more": more_all, "h": {}} | ({"removed": sorted(removed)} if removed else {}) | (
+                        {"requested": failed_req} if failed_req else {}) | (
                         {"term_expl_langs": texpl} if texpl else {}) | {
                         "technical": translation.get("words_technical", wprev.get("technical", False))}
                 for tlang in text_langs:

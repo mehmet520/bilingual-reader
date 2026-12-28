@@ -739,6 +739,7 @@
 "Term candidates per 1000 words" = "Terim adayı (1000 kelimede)";
 "How many ranked words and technical terms the engine writes per 1000 words, at least the maximum above. More gives a longer All Words / All Terms list at the end of the reading file, so larger numbers later need no new request; it costs more engine time or tokens now." = "Motorun 1000 kelime başına yazdığı sıralı kelime ve teknik terim sayısı; en az yukarıdaki en çok sayı kadar. Fazlası okuma dosyasının sonundaki Tüm Kelimeler / Tüm Terimler listesini uzatır, sonra daha büyük sayılar yeni istek gerektirmez; şimdi daha çok motor süresi ya da token harcar.";
 "Word lists changed: entries removed, moved between a list and its off-list, or reordered. The file marks exactly the entries the lists show." = "Kelime listeleri değişti: çıkarılan, liste ile liste dışı arasında taşınan ya da yeri değişen girişler var. Dosya, listelerin gösterdiği girişleri işaretler.";
+"Meanings requested: %@. An AI engine writes them; a word that cannot get one stays on the page's Requested list with the reason." = "İstenen anlamlar: %@. Bir yapay zekâ motoru bunları yazar; anlam alamayan kelime nedeniyle birlikte sayfadaki İstenenler listesinde kalır.";
 "per 1000 words" = "1000 kelimede";
 "This file: words %@, technical terms %@ per 1000 words. Other numbers take the next ones from its ranked lists." = "Bu dosya: kelime %@, teknik terim %@ (1000 kelimede). Başka sayılar sıralı listelerinden sıradakileri alır.";
 "Show the original's structure" = "Kaynak dilin yapısını göster";

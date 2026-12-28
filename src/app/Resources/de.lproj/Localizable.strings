@@ -739,6 +739,7 @@
 "Term candidates per 1000 words" = "Begriffskandidaten je 1000 Wörter";
 "How many ranked words and technical terms the engine writes per 1000 words, at least the maximum above. More gives a longer All Words / All Terms list at the end of the reading file, so larger numbers later need no new request; it costs more engine time or tokens now." = "Wie viele gereihte Wörter und Fachbegriffe die Engine je 1000 Wörter schreibt, mindestens das Maximum oben. Mehr verlängert die Liste Alle Wörter / Alle Begriffe am Ende der Lesedatei, später brauchen größere Zahlen dann keine neue Anfrage; jetzt kostet es mehr Engine-Zeit oder Tokens.";
 "Word lists changed: entries removed, moved between a list and its off-list, or reordered. The file marks exactly the entries the lists show." = "Wortlisten geändert: Einträge entfernt, zwischen Liste und außerhalb der Liste verschoben oder umgeordnet. Die Datei markiert genau die Einträge, die die Listen zeigen.";
+"Meanings requested: %@. An AI engine writes them; a word that cannot get one stays on the page's Requested list with the reason." = "Angefragte Bedeutungen: %@. Eine KI-Engine schreibt sie; ein Wort, das keine bekommt, bleibt mit dem Grund in der Liste „Angefragt“ der Seite.";
 "per 1000 words" = "pro 1000 Wörter";
 "This file: words %@, technical terms %@ per 1000 words. Other numbers take the next ones from its ranked lists." = "Diese Datei: Wörter %@, Fachbegriffe %@ pro 1000 Wörter. Andere Zahlen nehmen die nächsten aus ihren gereihten Listen.";
 "Show the original's structure" = "Aufbau des Originals zeigen";

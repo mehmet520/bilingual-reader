@@ -86,6 +86,24 @@ try:
     ok(sorted(x["w"] for x in flat(wc)) == ["Bundesregierung", "Energieverschwendung", "Steuerzahler", "deutlich"]
        and any(x["w"] == "weitreichende" for v in wc.get("more", {}).values() for x in v) and report(r).get("sentences") == 0,
        "moves between a list and its off-list (count 4): those four marked: %r" % [x["w"] for x in flat(wc)])
+    # the words the reader asked a meaning for on the page (Add Meaning, sent with the list edits): the rebuild writes them with the
+    # engine and files them by their kind, marked and flagged "q" (the level filter keeps them); a candidate already there is marked
+    # without asking; one that cannot get a meaning stays in "requested" with the reason; taken off (dropped) it goes
+    cand = next(x["w"] for v in w1["more"].values() for x in v)
+    json.dump({"edits": [], "words": {"requested": [{"k": "a0-0:0", "w": "gestern", "lang": "de", "s": "Die Bundesregierung beschloss gestern weitreichende Massnahmen."},
+                                                    {"k": "a0-0:0", "w": "jedes", "lang": "de"}, {"k": "a0-0:0", "w": cand, "lang": "de"},
+                                                    {"k": "a0-0:0", "w": "Fehlwort", "lang": "de"}]}}, open(wf, "w"))
+    r = run(p1, "--hedef", os.path.join(T, "rq"), "--edits", wf, "--events", *MOCK, env=cbase)
+    pq = html_in(os.path.join(T, "rq"))
+    wq = words(pq) or {}
+    q = {x["w"]: x for x in flat(wq) if x.get("q")}
+    ok(set(q) == {"gestern", "jedes", cand} and q["gestern"].get("x", "").startswith("Beispiel mit ") and not any(x["w"] == cand for v in wq.get("more", {}).values() for x in v)
+       and wq.get("requested") == [{"k": "a0-0:0", "w": "Fehlwort", "lang": "de", "why": "gone"}] and '"words_requested"' in r.stdout,
+       "Add Meaning: two words written by the engine, a candidate moved into the list, a word not in the text kept with its reason: %r %r" % (sorted(q), wq.get("requested")))
+    json.dump({"edits": [], "words": {"dropped": ["a0-0:0|Fehlwort"]}}, open(wf, "w"))
+    run(pq, "--hedef", os.path.join(T, "rq2"), "--edits", wf, "--events", *MOCK, env=cbase)
+    wq2 = words(html_in(os.path.join(T, "rq2"))) or {}
+    ok("requested" not in wq2 and {x["w"] for x in flat(wq2) if x.get("q")} == set(q), "a request taken off goes; the requested words stay marked: %r" % wq2.get("requested"))
     # a larger range on a rebuild takes the next ranked candidates, without asking the engine
     r = run(p1, "--hedef", os.path.join(T, "r2"), "--word-meanings", "--word-range", "200-250", "--events", *MOCK, env=cbase)
     p2 = html_in(os.path.join(T, "r2"))

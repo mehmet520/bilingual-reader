@@ -48,7 +48,8 @@ async function click(sel) {
 }
 const key = async (k, code) => { for (const t of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type: t, key: k, code: code || k, windowsVirtualKeyCode: { Enter: 13, Escape: 27, ArrowDown: 40 }[k] || 0, text: t === 'keyDown' && k.length === 1 ? k : undefined }); await sleep(60) }
 const type = async (s) => { await cdp('Input.insertText', { text: s }); await sleep(60) }
-const openLook = async () => { if (!(await js(`document.body.classList.contains('tools-open')`))) await click('#menubtn'); await click('#tab-look'); await sleep(150) }
+// ⚙ Settings is the settings module's panel; the palettes are the page's own rows in its Appearance tab
+const openLook = async () => { if (!(await js(`SET.isOpen()`))) await click('#menubtn'); await click('.spm-tabs [role=tab][data-tab="appearance"]'); await sleep(150) }
 const v = (k) => js(`getComputedStyle(root).getPropertyValue('${k}').trim()`)
 const names = () => js(`palAll().map(p=>p.name).join('|')`)
 const out = {}
@@ -92,9 +93,9 @@ await click('#palMore'); out.menu = await js(`!byId('palMenu').hidden&&byId('pal
 if (SHOTS) await shot(`palettes-menu-${W}-${TH}${TOUCH ? '-touch' : ''}`)
 await click('#palRen')
 await js(`document.activeElement.select();1`); await type('Original'); await key('Enter')
-out.taken = await js(`document.activeElement?.classList.contains('pren')&&byId('note').textContent==='A color palette with that name already exists.'`)
+out.taken = await js(`document.activeElement?.classList.contains('pren')&&[...document.querySelectorAll('.pc-n .pc-nt')].some(x=>x.textContent==='A color palette with that name already exists.')`)   // the page core's notice
 await key('Escape')
-out.escKeeps = await js(`palById(palSel()).name==='Mine'&&!byId('palList').querySelector('.pren')&&document.body.classList.contains('tools-open')`)
+out.escKeeps = await js(`palById(palSel()).name==='Mine'&&!byId('palList').querySelector('.pren')&&SET.isOpen()`)
 // − asks, removes, selects the next palette; Original can't be removed or renamed
 const before = await js(`palAll().map(p=>p.id)`)
 await click('#palDel')
@@ -120,7 +121,7 @@ out.migrate = await js(`palAll().some(p=>p.name==='My Default Colors'&&p.light[0
 
 // 4 Reset All Settings: the palettes stay, the choices go (this file: Original again)
 const n4 = await js(`PALS.length`)
-await js(`byId('resetall').click();1`); await sleep(300)
+await js(`SET.open('general');document.querySelector('.spm-reset').click();1`); await sleep(300); await js(`document.querySelector('dialog[open] .pc-danger').click();1`); await sleep(300)   // Reset All Settings… (the settings module's dialog)
 out.reset = await js(`PALS.length===${n4}&&JSON.parse(localStorage.getItem('palettes')).length===${n4}&&localStorage.getItem('lastPalette')===null&&localStorage.getItem(FK('palette'))===null&&palSel()===(palById('pastel')?'pastel':'original')`)   // the default: Pastel when the app embedded it
 
 // 5 another tab of this browser changes the palettes: this one follows (storage event)

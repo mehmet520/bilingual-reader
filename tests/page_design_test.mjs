@@ -42,37 +42,42 @@ const out = {}, W = Number((process.argv[4] || '1280').split(',')[0]), TH = proc
 await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: process.env.MOTION || 'no-preference' }] })
 await js(`document.querySelector('#themebox [data-mode="${TH}"]').click(); 1`)
 const key = (k, o = {}) => js(`(()=>{const e=new KeyboardEvent('keydown',Object.assign({key:${JSON.stringify(k)},bubbles:true,cancelable:true},${JSON.stringify(o)}));(document.activeElement||document.body).dispatchEvent(e);return 1})()`)
-const noteText = () => js(`byId('note').textContent`)
+const noteText = () => js(`[...document.querySelectorAll('.pc-n .pc-nt')].map(x=>x.textContent).pop()||''`)   // the page core's newest notice
 // 243, 245, ÖNERİ-281…288: ⚙ Settings with four tabs (a fifth, Words, only on a page with word meanings), the commands in ⋯ More (not in
 // the tabs), the highlight under the colours; ⚙ opens the Audio tab
-out.tabs = await js(`(()=>{const t=[...document.querySelectorAll('.ttabs [role=tab]:not([hidden])')].map(b=>b.dataset.tab).join();
-  return t==='gen,look,audio,lang'&&menuBtn.getAttribute('aria-label')==='Settings'&&menuBtn.innerHTML.includes('i-gear')&&!byId('tools').querySelector('#pdf,#mFlags,#resetfile,.rdef,#keylist')
-   &&!!byId('moremenu').querySelector('#mPdf')&&!!byId('moremenu').querySelector('#resetfile')&&!!document.querySelector('#tools .phd .ttabs')&&!!byId('palbox').querySelector('#pHi')&&!!byId('tp-audio').querySelector('#pVoice')
-   &&byId('pSet').getAttribute('aria-label')==='Audio settings'&&byId('pSet').innerHTML.includes('i-gear')})()`)
+// (⚙ Settings is the settings module's panel: General, Appearance, Audio, AI, Languages, and Words on a page with word meanings; the
+// page's own controls are mounted in its rows)
+out.tabs = await js(`(()=>{SET.open('general');const P=document.querySelector('.spm-panel'),t=[...P.querySelectorAll('.spm-tabs [role=tab]')].map(b=>b.dataset.tab).join();
+  const r=t==='general,appearance,audio,ai,languages'&&byId('menubtn').getAttribute('aria-label')==='Settings'&&!!byId('menubtn').querySelector('svg')&&!P.querySelector('#brprint,#mFlags,#resetfile,#keylist')
+   &&!!byId('moremenu').querySelector('#mPrint')&&!!byId('moremenu').querySelector('#resetfile')&&!!byId('palbox').querySelector('#pHi')&&!!byId('bs-audio').querySelector('#pVoice')
+   &&byId('pSet').getAttribute('aria-label')==='Audio settings'&&byId('pSet').innerHTML.includes('i-gear');SET.close();return r||t})()`)
 await js(`setTts(true);byId('pSet').click();1`); await sleep(200)
-out.gearAudio = await js(`document.body.classList.contains('tools-open')&&!byId('tp-audio').hidden&&byId('tp-lang').hidden`)
+out.gearAudio = await js(`SET.isOpen()&&!byId('bs-audio').closest('[role=tabpanel]').hidden&&byId('bs-lang').closest('[role=tabpanel]').hidden`)
 if (SHOTS) await shot(`b-menu-audio-${W}-${TH}`)
-await key('Escape'); out.escCloses = await js(`!document.body.classList.contains('tools-open')`)
-// 249 Browser Language first; 248 each tab says its scope
-out.uiLang = await js(`byId('uilang').options[0].value===''&&!document.querySelector('#tools .scope')&&document.querySelectorAll('#tools .gnote').length>=2&&!document.querySelector('#tools .only')&&!!byId('setinfo')`)
-// the Settings ⓘ box opens under the tab strip: the tabs stay visible and usable (a tab closes the box); the focus goes to its title,
-// Esc closes it and the focus goes back to ⓘ
-out.infoBox = await js(`(async()=>{openTools('lang');await new Promise(r=>setTimeout(r,250));byId('setinfo').click();const b=byId('setibox').getBoundingClientRect(),t=document.querySelector('#tools .ttabs').getBoundingClientRect(),tab=byId('tab-look'),r=tab.getBoundingClientRect();
-  const a=[b.top>=t.bottom-0.5,document.activeElement===byId('setiboxT'),document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('[role=tab]')===tab];
-  tab.click();a.push(byId('setibox').hidden,tab.getAttribute('aria-selected')==='true');byId('setinfo').click();document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
-  a.push(byId('setibox').hidden,document.activeElement===byId('setinfo'));setTools(false);return a.every(Boolean)||JSON.stringify(a)})()`)
+await key('Escape'); out.escCloses = await js(`!SET.isOpen()`)
+// 249 Browser Language first; the groups whose choices are saved for this file say so (scope notes); ⓘ in the title bar
+out.uiLang = await js(`(()=>{SET.open('languages');const P=document.querySelector('.spm-panel'),s=P.querySelector('.spm-item[data-key="uiLang"] select');SET.open('appearance');
+  const r=!!s&&s.options[0].textContent.trim()==='Browser Language'&&P.querySelectorAll('.spm-tp:not([hidden]) .spm-note').length>=2&&!!P.querySelector('.spm-ib');SET.close();return r})()`)
+// the Settings ⓘ box (the Audio tab's topics) opens under the tab strip: the tabs stay visible and usable; the focus goes to its
+// title, Esc closes it and the focus goes back to ⓘ
+out.infoBox = await js(`(async()=>{const w=()=>new Promise(r=>setTimeout(r,250));SET.open('audio');await w();const P=document.querySelector('.spm-panel'),ib=P.querySelector('.spm-ib');ib.click();await w();
+  const x=P.querySelector('.spm-ibox'),b=x.getBoundingClientRect(),t=P.querySelector('.spm-tabsw').getBoundingClientRect(),tab=P.querySelector('[role=tab][data-tab="appearance"]'),r=tab.getBoundingClientRect();
+  const a=[!x.hidden,b.top>=t.bottom-0.5,x.contains(document.activeElement),document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('[role=tab]')===tab];
+  document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));await w();
+  const ib2=document.querySelector('.spm-panel .spm-ib');a.push(document.querySelector('.spm-panel .spm-ibox').hidden,document.activeElement===ib2,SET.isOpen());SET.close();return a.every(Boolean)||JSON.stringify(a)})()`)
 // 251 search: find bar, "1 / n", Enter next, a badge in the contents, Esc removes the marks
-await js(`findOpen();byId('q').value='wir';search('wir');1`)
-out.find = await js(`(()=>{const h=byId('hits').textContent,n=HITS.length,a=document.querySelectorAll('mark.cur').length;goHit(HI+1);return n>=2&&/^\\d+ \\/ \\d+$/.test(h)&&a===1&&byId('hits').textContent.startsWith((HI+1)+' /')&&!!document.querySelector('nav .hitn')&&document.querySelectorAll('article.hidden').length===0})()`)
+// (the find module, FIND: a row of the top bar, its matches highlights; the Contents count the matches of each text)
+await js(`FIND.search('wir');1`); await sleep(300)
+out.find = await js(`(()=>{const bar=document.querySelector('.fnd-bar'),h=bar.textContent,n=FIND.hits(),i=FIND.current();FIND.next();return n>=2&&/\\d+ \\/ \\d+/.test(h)&&FIND.current()===(i+1)%n&&bar.textContent.includes((FIND.current()+1)+' / '+n)&&FIND.count(TEXTS[0].id)>0&&!!bar.closest('header')&&document.querySelectorAll('article.hidden').length===0})()`)
 if (SHOTS) await shot(`b-find-${W}-${TH}`)
-await js(`byId('q').focus();1`); await key('Escape')
-out.findClose = await js(`byId('findbar').hidden&&!document.querySelector('main mark')`)
+await js(`document.querySelector('.fnd-bar input').focus();1`); await key('Escape')
+out.findClose = await js(`!FIND.isOpen()&&FIND.hits()===0`)
 // 252 ? opens the key list in General; only keys of this file
 await js(`document.activeElement&&document.activeElement.blur();1`); await key('?')
-out.keys = await js(`!byId('sv-keys').hidden&&byId('navT').textContent==='Keyboard Shortcuts'&&byId('keylist').querySelectorAll('li').length>10&&byId('howlist').querySelectorAll('li').length>=3`)
+out.keys = await js(`CP.view()==='keys'&&!byId('sv-keys').hidden&&document.querySelector('.cpm-panel h2').textContent==='Keyboard Shortcuts'&&byId('keylist').querySelectorAll('li').length>10&&byId('howlist').querySelectorAll('li').length>=3`)
 await js(`sideView('toc');1`)
 if (SHOTS) { await sleep(200); await shot(`b-keys-${W}-${TH}`) }
-await js(`setTools(false);1`)
+await js(`SET.close();CP.close();1`)
 // 253 Space with nothing read scrolls (does not start reading)
 await js(`userStop();scrollTo(0,0);document.activeElement&&document.activeElement.blur();1`); await key(' ')
 out.spaceIdle = await js(`TS.st==='idle'`)
@@ -110,7 +115,7 @@ out.swipe = await js(`(()=>{setView('single');showText(TEXTS[0],true,false);cons
 out.colOff = await js(`(()=>{window.__set=o=>{if(!Object.keys(o).length){palSelect('original');return;}let t=PALS.find(p=>p.id==='t');if(!t){t={id:'t',name:'Test'};PALS.push(t);}Object.assign(t,pvals(CF),o);palWrite();palSelect('t');};setCol('p');__set({off:[2,6]});const cs=[...document.querySelectorAll('.v.on p[data-p]')].map(p=>+p.dataset.c);const skip=!cs.includes(2)&&!cs.includes(6);
   __set({off:[0,1,2,3,4,5,6,7,8]});palShow();const sw=byId('sws').children[9].querySelector('.swon');sw.click();const nine=eff().off.length===10;byId('sws').children[10].querySelector('.swon').click();const stays=eff().off.length===10;
   palSelect('original');return skip&&nine&&stays&&(eff().off||[]).length===0})()`)
-if (SHOTS) { await js(`(()=>{__set({off:[2,6]});setTools(true);setTab('look');byId('palbox').open=true;palShow();byId('palbox').scrollIntoView({block:'start'});return 1})()`); await sleep(300); await shot(`b-colours-off-${W}-${TH}`); await js(`palSelect('original');setTools(false);1`) }
+if (SHOTS) { await js(`(()=>{__set({off:[2,6]});SET.open('appearance');byId('palbox').open=true;palShow();byId('palbox').scrollIntoView({block:'start'});return 1})()`); await sleep(300); await shot(`b-colours-off-${W}-${TH}`); await js(`palSelect('original');SET.close();1`) }
 // one frame around a sentence over several lines, not on the text of the lines above and below (1, 2, 4 px), in both layouts
 out.frame = {}
 for (const lay of ['sbs', 'p']) for (const w of [1, 2, 4]) {

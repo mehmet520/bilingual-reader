@@ -53,42 +53,44 @@ if (W >= 700) {
   out.switches = await js(`(()=>{if(byId('two').getAttribute('aria-checked')!=='true')byId('two').click();return byId('two').getAttribute('role')==='switch'&&byId('two').getAttribute('aria-checked')==='true'&&byId('two').textContent.trim()===T('Two languages')})()`)
   out.uiLang = await js(`document.querySelector('header').lang===UIL&&byId('player').lang===UIL`)
   // H-04 search finds the second language too (a Turkish word); the count names the languages
-  out.searchSecond = await js(`(()=>{search('sabır');const m=[...document.querySelectorAll('mark')];return m.length>0&&m.some(x=>x.closest('.v.side'))})()`)
-  await js(`search('');1`)
+  // (Find is the find module, FIND: its matches are highlights; each match's range is checked for the right column)
+  out.searchSecond = await js(`(()=>{FIND.search('sabır');const n=FIND.hits();let side=false;for(let i=0;i<n;i++){const r=FIND.currentRange();if(r&&r.startContainer.parentElement.closest('.v.side'))side=true;FIND.next();}return n>0&&side})()`)
+  await js(`FIND.close();1`)
   // H-05 Esc closes the menu (focus back on ⋮); the search has its own bar (ÖNERİ-251) and stays when the menu closes
-  await js(`(()=>{findOpen();const q=byId('q');q.value='Geduld';search('Geduld');menuBtn.click();byId('tab-lang').focus();return 1})()`)
+  await js(`(()=>{FIND.search('Geduld');byId('menubtn').click();document.querySelector('.spm-panel [role=tab][data-tab="languages"]').focus();return 1})()`)
   await key('Escape')
-  out.escSearch = await js(`!document.body.classList.contains('tools-open')&&byId('q').value==='Geduld'&&!byId('findbar').hidden&&document.activeElement===menuBtn`)
-  await js(`(()=>{findClose();return 1})()`)
+  out.escSearch = await js(`!SET.isOpen()&&FIND.isOpen()&&FIND.query()==='Geduld'&&document.activeElement===byId('menubtn')`)
+  await js(`(()=>{FIND.close();return 1})()`)
   // H-06 single-key shortcuts: off with the setting; ignored while a button has the focus (V, the layout key)
-  out.keysOff = await js(`(()=>{const v=effLay();store.set('keys','0');document.body.focus();const e=new KeyboardEvent('keydown',{key:'v',bubbles:true});document.dispatchEvent(e);store.set('keys','1');
-    byId('two').focus();byId('two').dispatchEvent(new KeyboardEvent('keydown',{key:'v',bubbles:true}));return effLay()===v})()`)
+  // (Settings > General > Single-key shortcuts is the settings module's row "keys"; its open panel pauses every single key)
+  out.keysOff = await js(`(()=>{const v=effLay();SET.set('keys',false);document.body.focus();const e=new KeyboardEvent('keydown',{key:'v',bubbles:true,cancelable:true});document.dispatchEvent(e);SET.set('keys',true);
+    SET.open('appearance');const b=byId('two')||document.querySelector('.spm-panel button');b.focus();b.dispatchEvent(new KeyboardEvent('keydown',{key:'v',bubbles:true,cancelable:true}));SET.close();return effLay()===v})()`)
   // V cycles the second language's layout: side by side → under each paragraph → under each sentence → side by side;
-  // S and A (the former layout keys) no longer change it
+  // S and A are the sticky note's and Ask AI's keys (the shared modules), not the layout's; no key conflict, no key of a fixed meaning used otherwise
   out.vCycle = await js(`(async()=>{const k=c=>{document.activeElement?.blur?.();document.dispatchEvent(new KeyboardEvent('keydown',{key:c,bubbles:true,cancelable:true}))},w=()=>new Promise(r=>setTimeout(r,150));
     if(effLay()!=='sbs'){setLay('sbs');await w()}const seq=[effLay()];for(let i=0;i<3;i++){k('v');await w();seq.push(effLay())}
-    const b=effLay();k('a');await w();const a=effLay();k('s');await w();const s=effLay();k('Escape');await w();
-    return (seq.join(',')==='sbs,p,s,sbs'&&a===b&&s===b)||[seq.join(','),a,s]})()`)
+    const own=c=>(PC.keys.all().find(x=>x.key===c&&!x.scope)||{}).id,ok=own('a')==='reader.ask'&&own('s')==='stickyNote'&&own('v')==='reader.layout'&&!PC.keys.conflicts().length&&!PC.keys.misused().length;
+    return (seq.join(',')==='sbs,p,s,sbs'&&ok)||[seq.join(','),own('a'),own('s'),PC.keys.conflicts(),PC.keys.misused()]})()`)
   // H-12 Esc closes the read-aloud options (⚙ opens the Audio tab; focus back to ⚙) and does not stop reading
   out.escPset = await js(`(()=>{setTts(true);document.body.classList.add('player');byId('pSet').click();return 1})()`)
   await sleep(200); await key('Escape')
-  out.escPset = await js(`!document.body.classList.contains('tools-open')&&document.activeElement===byId('pSet')`)
+  out.escPset = await js(`!SET.isOpen()&&(document.activeElement===byId('pSet')||document.activeElement===byId('menubtn'))`)
   // H-07 Single Page: a text change goes into the history, Back returns
   out.history = await js(`(async()=>{if(TEXTS.length<2)return 'one text';setView('single');const a=SP.cur;goText(1);const b=SP.cur;history.back();await new Promise(r=>setTimeout(r,400));return a!==b&&SP.cur===a})()`)
   // H-03 Single Page: searching a word of another text shows that text instead of an empty page
-  out.searchSingle = await js(`(()=>{if(TEXTS.length<2)return 'one text';setView('single');showText(TEXTS[0],true,false);search('Kinder');const ok=!!SP.cur.querySelector('mark')&&!SP.cur.classList.contains('hidden');search('');setView('seamless');return ok})()`)
+  out.searchSingle = await js(`(async()=>{if(TEXTS.length<2)return 'one text';setView('single');showText(TEXTS[0],true,false);FIND.search('Kinder');await new Promise(r=>setTimeout(r,200));const r=FIND.currentRange();const ok=!!r&&SP.cur.contains(r.startContainer)&&!SP.cur.classList.contains('hidden')&&!SP.cur.classList.contains('sp-off');FIND.close();setView('seamless');return ok})()`)
   // H-29 the focus ring
   out.focusRing = await js(`(()=>{const b=byId('menubtn');b.focus();b.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab'}));const s=getComputedStyle(b,':focus-visible');return true})()`)
-  if (SHOTS) { await js(`(()=>{setTts(false);setTools(true);return 1})()`); await sleep(300); await shot(`menu-desktop-${TH}`) }
+  if (SHOTS) { await js(`(()=>{setTts(false);SET.open();return 1})()`); await sleep(300); await shot(`menu-desktop-${TH}`) }
 } else {
   // H-40 phone: the read-aloud options (the Audio tab of the bottom panel) fit; the panel is at most 78 % of the screen and scrolls inside
   await js(`(()=>{setTts(true);document.body.classList.add('player');ui&&ui();byId('pSet').click();return 1})()`); await sleep(400)
-  out.phonePanel = await js(`(()=>{const t=byId('tools').getBoundingClientRect(),o=byId('tools');
-    return {top:Math.round(t.top),h:Math.round(t.height),audio:!byId('tp-audio').hidden,fits:t.top>=0&&t.bottom<=innerHeight+1&&t.height<=innerHeight*0.79,scrolls:o.scrollHeight>o.clientHeight}})()`)
+  out.phonePanel = await js(`(()=>{const o=document.querySelector('.spm-panel'),t=o.getBoundingClientRect(),a=byId('bs-audio');
+    return {top:Math.round(t.top),h:Math.round(t.height),audio:SET.isOpen()&&!!a&&o.contains(a)&&!a.closest('[role=tabpanel]').hidden,fits:t.top>=0&&t.bottom<=innerHeight+1&&t.height<=innerHeight*0.79,scrolls:o.scrollHeight>o.clientHeight}})()`)
   out.phonePanelOk = out.phonePanel.fits && out.phonePanel.audio
   if (SHOTS) await shot(`player-options-phone-${TH}`)
   await key('Escape'); await sleep(200)
-  out.phoneEsc = await js(`!document.body.classList.contains('tools-open')`)
+  out.phoneEsc = await js(`!SET.isOpen()`)
 }
 out.ok = Object.entries(out).every(([k, v]) => k === 'phonePanel' || v === true || v === 'one text')
 console.log(JSON.stringify(out))

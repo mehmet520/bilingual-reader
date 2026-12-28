@@ -45,6 +45,8 @@ async function shot(name) {
   writeFileSync(join(SHOTS, name + '.png'), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'))
 }
 const out = {}
+// the Contents panel closed: at 1100 px the text has the whole width, as in the measurements this test was made with
+await js('CP.close();1'); await sleep(300)
 const SETP = `window.__set=o=>{if(!Object.keys(o).length){palSelect('original');return;}let t=PALS.find(p=>p.id==='t');if(!t){t={id:'t',name:'Test'};PALS.push(t);}Object.assign(t,pvals(CF),o);palWrite();palSelect('t');};`
 const setCU = (o) => js(`(()=>{${SETP}__set(${JSON.stringify(o)});return 1})()`)
 // one sentence of colour c (several sentences in its paragraph: drawn as boxes) highlighted; its box, text and the pixels
@@ -118,7 +120,7 @@ out.anim = await js(`(()=>{const h=byId('hiAn'),set=v=>{h.value=v;h.dispatchEven
 out.anim = { ok: JSON.stringify(out.anim) === JSON.stringify([true, 'fade', true, false, 'wipe', 6]), v: out.anim }
 // marks: on by default; a click on a coloured sentence frames its counterpart; off: no frame
 const m1 = await js(`(()=>{ttsHi(null);if(byId('two').getAttribute('aria-checked')!=='true')byId('two').click();setCol('s');const e=document.querySelector('.v.on p[data-p] span.s');e.click();return [document.body.classList.contains('marks'),document.querySelectorAll('.match').length,mates(e).length,e.parentElement.className,e.dataset.g,document.querySelectorAll('.v.side').length,document.body.className]})()`)
-if (SHOTS) { await js(`(()=>{document.body.classList.remove('player');setTools(false);const m=document.querySelector('.match');if(m)m.scrollIntoView({block:'center'});return 1})()`); await sleep(300); await shot('page-matching-sentence') }
+if (SHOTS) { await js(`(()=>{document.body.classList.remove('player');SET.close();const m=document.querySelector('.match');if(m)m.scrollIntoView({block:'center'});return 1})()`); await sleep(300); await shot('page-matching-sentence') }
 const m2 = await js(`(()=>{byId('marks').click();const e=document.querySelector('.v.on p[data-p] span.s');e.click();return [document.body.classList.contains('marks'),document.querySelectorAll('.match').length]})()`)
 await js(`(()=>{byId('marks').click();localStorage.removeItem('myColors');return 1})()`)
 out.editor = { ok: a1[0] === '#123456' && a1[1] === '#ff0000ff' && a1[2] === '#222244' && a1[3] === true && a2[0] === '#123456' && a2[1] === '#ff0000ff'

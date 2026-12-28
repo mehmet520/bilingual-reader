@@ -66,11 +66,13 @@ check('no errors on load', errors.length === 0, errors.slice())
 
 // 2) Ikinci dil isteyen tuslar ve dugme zararsiz: yan yana / alt alta acilmaz, hata yok
 const before = errors.length
-for (const k of ['s', 'a', 'x', '2', '3', 't', 'd', 'e', 'i', 'l', '1']) { await key(k); await sleep(120) }
+// S and A are the sticky note's and Ask AI's keys (the shared modules): left out; V and X are the second language's
+for (const k of ['v', 'x', '2', '3', 't', 'd', 'e', 'i', 'l', '1']) { await key(k); await sleep(120) }
 await ev(`document.getElementById('two').click()`); await sleep(200)
 await ev(`setLay('s')`); await sleep(150); await ev(`setLay('p')`); await sleep(150); await ev(`setLay('sbs')`); await sleep(150)
 const s1 = await ev(ST)
-check('second-language keys (S A X 2 3 T D E I L) and "Show two languages" harmless', errors.length === before && s1.lang === s0.lang && !s1.sideV && !s1.ilc && !s1.two && s1.on === s0.on, s1)
+s1.dlg = await ev(`!!document.querySelector('dialog[open]')`)
+check('second-language keys (V X 2 3 T D E I L) and "Show two languages" harmless', errors.length === before && s1.lang === s0.lang && !s1.sideV && !s1.ilc && !s1.two && s1.on === s0.on && !s1.dlg, s1)
 const tb = await ev(`({shown:getComputedStyle(document.getElementById('twobox')).display!=='none',opts:[...document.getElementById('side').options].map(o=>o.value)})`)
 log.push(`INFO "Show two languages" box visible with one language: ${JSON.stringify(tb)}`)
 
@@ -111,11 +113,12 @@ const fs1 = await ev(FS)
 await ev(`document.getElementById('fsm').click()`)
 check('text size A+', fs1 > fs0, { fs0, fs1 })
 const word = await ev(`(document.querySelector('main .v.on p[data-p]')?.innerText.match(/\\p{L}{5,}/u)||[''])[0]`)
-await ev(`(()=>{const q=document.getElementById('q');q.value=${JSON.stringify('')}+document.querySelector('main .v.on p[data-p]').innerText.match(/\\p{L}{5,}/u)[0];q.dispatchEvent(new Event('input'))})()`)
+// Find is the find module (bul-modulu, FIND): the matches are highlights (CSS Custom Highlight API), "1 / n" in its bar
+await ev(`FIND.search(${JSON.stringify('')}+document.querySelector('main .v.on p[data-p]').innerText.match(/\\p{L}{5,}/u)[0])`)
 await sleep(400)
-const hits = await ev(`({hits:document.getElementById('hits').textContent,marks:document.querySelectorAll('mark').length})`)
-await ev(`(()=>{const q=document.getElementById('q');q.value='';q.dispatchEvent(new Event('input'))})()`)
-check('search', hits.marks > 0 || /\d/.test(hits.hits), { word, ...hits })
+const hits = await ev(`({hits:FIND.hits(),open:FIND.isOpen(),status:(document.querySelector('.fnd-bar [role=status]')||{}).textContent||''})`)
+await ev(`FIND.close()`)
+check('search', hits.hits > 0 && hits.open, { word, ...hits })
 // Paragraf secimle belirlenir (okuma cizgisi kisa sayfada ve dar ekranda bir basliga denk gelebiliyor)
 const SEL = `(()=>{const p=document.querySelector('main .v.on p[data-p]');p.scrollIntoView({block:'center'});const r=document.createRange();r.selectNodeContents(p);const g=getSelection();g.removeAllRanges();g.addRange(r)})()`
 await ev(SEL); await sleep(200); await key('f'); await sleep(150)

@@ -44,51 +44,57 @@ async function click(sel) {
   await sleep(150); return true
 }
 const out = {}
-const openTab = async (t) => { if (!(await js(`document.body.classList.contains('tools-open')`))) await click('#menubtn'); await click('#tab-' + t); await sleep(150) }
+// ⚙ Settings is the settings module's panel (tabs general, appearance, audio, ai, languages; the page's own controls in its rows)
+const TABS = { gen: 'general', look: 'appearance', audio: 'audio', lang: 'languages' }
+const openTab = async (t) => { if (!(await js(`SET.isOpen()`))) await click('#menubtn'); await click(`.spm-tabs [role=tab][data-tab="${TABS[t] || t}"]`); await sleep(150) }
 
 // 1 names: the General tab and the commands, in English
 await openTab('gen')
 out.names = await js(`(()=>{const t=s=>document.querySelector(s)?.textContent.trim();return t('#pin span')==='Always show toolbar'&&t('label:has(#marks)>span')==='Differentiate without color'
-  &&t('#uirow>span')==='Display language'&&byId('uilang').options[0].textContent==='Browser Language'&&t('#resetfile')==="Clear This File's Browser Data…"&&t('#pSleep [data-m=end]')==='End of Text'&&t('#mFlags span span')==='Translation Issues'&&t('#resetall')==='Reset All Settings…'&&t('#palL')==='Color Palettes'&&t('#palDup')==='Duplicate Palette'&&t('#palRen')==='Rename…'
-  &&t('#keyshint').length>20&&byId('keys').getAttribute('aria-describedby')==='keyshint'})()`)
+  &&t('.spm-item[data-key="uiLang"] .spm-l')==='Display language'&&document.querySelector('.spm-item[data-key="uiLang"] select').options[0].textContent==='Browser Language'&&t('#resetfile')==="Clear This File's Browser Data…"&&t('#pSleep [data-m=end]')==='End of Text'&&t('#mFlags span span')==='Translation Issues'&&t('.spm-reset')==='Reset All Settings…'&&t('#palL')==='Color Palettes'&&t('#palDup')==='Duplicate Palette'&&t('#palRen')==='Rename…'
+  &&t('#mPrint')==='Print…'&&t('#mScratch')==='Scratchpad'&&t('.spm-item[data-key="keys"] .spm-hint').length>20})()`)
 // 2 switch rows: name on one line on the left, switch at the right edge of the row
-out.swrow = await js(`[...document.querySelectorAll('#tp-gen label.sel.swrow')].every(l=>{const s=l.querySelector('span'),i=l.querySelector('input'),L=l.getBoundingClientRect(),S=s.getBoundingClientRect(),I=i.getBoundingClientRect();
+await openTab('look')
+out.swrow = await js(`[...document.querySelectorAll('.spm-panel .brset label.sel.swrow')].filter(l=>l.offsetParent).every(l=>{const s=l.querySelector('span'),i=l.querySelector('input'),L=l.getBoundingClientRect(),S=s.getBoundingClientRect(),I=i.getBoundingClientRect();
   const lh=parseFloat(getComputedStyle(s).lineHeight)||parseFloat(getComputedStyle(s).fontSize)*1.4;return S.height<=lh*1.5&&S.left<I.left&&Math.abs(I.right-(L.right-parseFloat(getComputedStyle(l).paddingRight)))<=2})`)
 await shot(`n-general-${W}-${TH}${TOUCH ? '-touch' : ''}`)
 // 3 sizes: compact like the app on a desktop, touch sizes on a touch screen
 const H = async (s) => js(`(()=>{const e=document.querySelector(${JSON.stringify(s)});if(!e)return 0;const r=e.getBoundingClientRect();return Math.round(r.height)})()`)
-out.sizes = { menubtn: await H('#menubtn'), tab: await H('#tab-gen'), select: await H('#view'), button: await H('#resetall'), switch: await H('#keys'), play: await H('#pPlay') }
-// View sits in Appearance (the common order: General · Appearance · Audio · Languages): measured there, then back to General
-out.sizes.select = await js(`(()=>{byId('tab-look').click();const h=Math.round(byId('view').getBoundingClientRect().height);byId('tab-gen').click();return h})()`)
-out.fontPx = await js(`parseFloat(getComputedStyle(byId('resetall')).fontSize)`)
+// (the page's own controls; the settings and contents modules' controls are sized by those modules and tested there)
+out.sizes = { menubtn: await H('#menubtn'), select: await H('#view'), button: await H('#palAdd'), play: await H('#pPlay') }
+out.fontPx = await js(`parseFloat(getComputedStyle(byId('view')).fontSize)`)
 out.page = await js(`(()=>{const fs=parseFloat(getComputedStyle(document.querySelector('main p')).fontSize),f=s=>{const e=document.querySelector(s);return e?Math.round(parseFloat(getComputedStyle(e).fontSize)/fs*100)/100:0},h=s=>{const e=document.querySelector(s);return e?Math.round(e.getBoundingClientRect().height):0};
-  return {h1:f('main :is(h1,h2.modh)'),h3:f('article h3'),h1h:h('main :is(h1,h2.modh)'),chip:h('article>.tabs button'),chipFont:parseFloat(getComputedStyle(document.querySelector('article>.tabs button')).fontSize),navItem:h('nav li li a'),title:parseFloat(getComputedStyle(document.querySelector('header strong')).fontSize)}})()`)
+  return {h1:f('main :is(h1,h2.modh)'),h3:f('article h3'),h1h:h('main :is(h1,h2.modh)'),chip:h('article>.tabs button'),chipFont:parseFloat(getComputedStyle(document.querySelector('article>.tabs button')).fontSize),title:parseFloat(getComputedStyle(document.querySelector('header strong')).fontSize)}})()`)
 // hit area: 21 px above, below, left and right of the centre still hit the control (a point off the screen, e.g. above the
 // toolbar at the top edge, counts as hit); the controls in Settings with the panel open, the others with it closed
 const hitOf = (list) => js(`(()=>{const r={};for(const s of ${JSON.stringify(list)}){const e=document.querySelector(s);if(!e||!e.getClientRects().length){r[s]='-';continue;}
   e.scrollIntoView({block:'center',inline:'nearest'});const b=e.getBoundingClientRect(),cx=b.left+b.width/2,cy=b.top+b.height/2,own=p=>{if(p[1]<0||p[1]>=innerHeight||p[0]<0||p[0]>=innerWidth)return true;const x=document.elementFromPoint(p[0],p[1]);return !!x&&(x===e||e.contains(x)||!!x.closest("label")?.contains(e));};
   r[s]=[Math.round(b.height),[[cx,cy-21],[cx,cy+21],[cx-21,cy],[cx+21,cy]].every(own)];}return r;})()`)
-out.hit = await hitOf(['#tab-gen','#resetall','#keys','#toolsx','#tab-look'])   // J-27: Close and the tabs keep their own area
-await js(`setTools(false);setTts(true);1`); await sleep(150)
+out.hit = await hitOf(['#view','#lay','#palAdd','#fsp'])   // J-27: the page's own controls in the Settings panel keep their own area
+await js(`SET.close();setTts(true);1`); await sleep(150)
 Object.assign(out.hit, await hitOf(['#menubtn','#morebtn','#navbtn','#findbtn','#pPlay','#pSet','article>.tabs button','.readbtn']))
-await click('#menubtn'); await click('#tab-gen')
-out.sizeOk = TOUCH ? out.sizes.tab <= 28 && out.sizes.button <= 28 && Object.values(out.hit).every(v => v === '-' || v[1])
-  : out.page.h1 <= 1.32 && out.page.h3 <= 1.16 && out.page.chip <= 28 && out.page.chipFont === 13 && out.page.navItem <= 32 && out.page.title === 13 && out.sizes.tab <= 28 && out.sizes.select <= 28 && out.sizes.button <= 28 && out.sizes.menubtn <= 32 && out.fontPx === 13 && out.sizes.switch <= 22
+await openTab('gen')
+// (on a touch screen the page's controls in the Settings panel are 44 px high, as the module's rows: only the hit areas are checked)
+out.sizeOk = TOUCH ? Object.values(out.hit).every(v => v === '-' || v[1])
+  : out.page.h1 <= 1.32 && out.page.h3 <= 1.16 && out.page.chip <= 28 && out.page.chipFont === 13 && out.page.title === 13 && out.sizes.select <= 28 && out.sizes.button <= 28 && out.sizes.menubtn <= 32 && out.fontPx === 13
 // 5 (on hold, the user decides where they go): the rarely used commands exist once
-out.cmds = await js(`[...byId('moremenu').querySelectorAll('[role=menuitem]')].map(b=>b.id).join()==='mApp,mPdf,mFlags,mCards,empty,mKeys,mHow,resetfile'&&!byId('mApp').hidden&&/needs the app on this Mac/.test(byId('mApp').title)&&!document.querySelector('.rdef')`)
+out.cmds = await js(`[...byId('moremenu').querySelectorAll('[role=menuitem]')].map(b=>b.id).join()==='mPrint,mApp,mNoAud,mFlags,mCards,mScratch,mAsk,mSend,mCopyAi,mAnswers,mTimer,empty,mKeys,mHow,resetfile'&&byId('mNoAud').hidden&&!byId('mApp').hidden&&/needs the app on this Mac/.test(byId('mApp').title)&&!document.querySelector('.rdef')`)
 // ÖNERİ-283, 288: ⋯ More opens the menu; Translation Issues opens in the side panel; Save as PDF… is its own dialog
-await js(`setTools(false);1`); await sleep(100)   // J-20: with Settings modal on a phone the bar behind it is inert
+await js(`SET.close();1`); await sleep(100)   // J-20: with Settings modal on a phone the bar behind it is inert
 await click('#morebtn'); out.more = await js(`!byId('moremenu').hidden&&byId('morebtn').getAttribute('aria-expanded')==='true'`)
 await shot(`n-more-${W}-${TH}${TOUCH ? '-touch' : ''}`)
-await click('#mFlags'); out.sideFlags = await js(`byId('moremenu').hidden&&!byId('sv-flags').hidden&&byId('toc').hidden&&byId('navT').textContent==='Translation Issues'&&!document.body.classList.contains('nonav')`)
+await click('#mFlags'); out.sideFlags = await js(`byId('moremenu').hidden&&CP.view()==='flags'&&!byId('sv-flags').hidden&&document.querySelector('.cpm-panel h2').textContent==='Translation Issues'&&CP.state()!==''`)
 await shot(`n-issues-${W}-${TH}${TOUCH ? '-touch' : ''}`)
-await click('#navback'); out.sideBack = await js(`!byId('toc').hidden&&byId('sv-flags').hidden`)
-await js('navOverClose();1'); await click('#morebtn'); await click('#mPdf'); out.pdfDlg = await js(`!byId('pdf').hidden&&!byId('pdf').closest('#tools')`)
-await shot(`n-pdf-${W}-${TH}${TOUCH ? '-touch' : ''}`); await click('#pdfx')
+await click('.cpm-panel .cpm-back'); out.sideBack = await js(`CP.view()==='toc'&&!document.querySelector('.cpm-panel #sv-flags')`)
+// Print… (the print module's window): the page's orientation, paper size and range are its block; not in Settings
+await js('CP.close();1'); await click('#morebtn'); await click('#mPrint'); out.pdfDlg = await js(`PRN.isOpen()&&!!document.querySelector('dialog[open] #brprint')&&!document.querySelector('.spm-panel #brprint')`)
+await shot(`n-pdf-${W}-${TH}${TOUCH ? '-touch' : ''}`); await js('PRN.close();1')
 // ÖNERİ-280: Reset All Settings… and Clear Website Data… in place (no reload): the values are the defaults again, the page stays
-await js(`window.__same=7;fontSet(24);setCol('s');byId('pBoth').checked=true;store.set('ttsBoth','1');markRead(TEXTS[0].id,true);window.confirm=()=>true;byId('resetall').click();1`); await sleep(300)
+// (Reset All Settings… and Clear This File's Browser Data… are the settings module's: its dialog, then Reset All Settings / Clear Data)
+await js(`window.__same=7;fontSet(24);setCol('s');byId('pBoth').checked=true;store.set('ttsBoth','1');markRead(TEXTS[0].id,true);SET.open('general');document.querySelector('.spm-reset').click();1`); await sleep(300)
+await js(`document.querySelector('dialog[open] .pc-danger').click();1`); await sleep(300)
 out.resetAll = await js(`window.__same===7&&byId('fsin').value==='17'&&col==='p'&&!byId('pBoth').checked&&localStorage.getItem('fs')===null&&read.has(TEXTS[0].id)`)
-await js(`byId('resetfile').click();1`); await sleep(300)
+await js(`SET.close();byId('resetfile').click();1`); await sleep(300); await js(`document.querySelector('dialog[open] .pc-danger').click();1`); await sleep(300)
 out.clearData = await js(`window.__same===7&&read.size===0&&!Object.keys(localStorage).some(k=>k.startsWith(FK('readMarks')))`)
 // ÖNERİ-290: palettes instead of Set as Default / Reset to Default / Restore Original; Original (locked) selected, − off
 out.levels = await js(`!byId('palfac')&&!byId('palsave')&&!byId('hiMine')&&palSel()==='original'&&byId('palList').querySelector('[aria-checked=true]').dataset.id==='original'&&byId('palDel').disabled`)
@@ -96,34 +102,36 @@ out.levels = await js(`!byId('palfac')&&!byId('palsave')&&!byId('hiMine')&&palSe
 out.anim = await js(`byId('hiAn').tagName==='SELECT'&&[...byId('hiAn').options].map(o=>o.value).join()==='fade,pulse,sweep,wipe,glow,none'&&byId('hiAn').value==='fade'&&document.body.classList.contains('hla-fade')`)
 // 7 Appearance: Edit Colors… opens and closes, a colour's On/Off is drawn again on click: Settings stays open
 await openTab('look'); await click('#palbox summary')
-out.palOpen = await js(`byId('palbox').open&&document.body.classList.contains('tools-open')`)
+out.palOpen = await js(`byId('palbox').open&&SET.isOpen()`)
 await shot(`n-appearance-${W}-${TH}${TOUCH ? '-touch' : ''}`)
-await click('#palbox .swon'); out.swonKeepsOpen = await js(`document.body.classList.contains('tools-open')`)
+await click('#palbox .swon'); out.swonKeepsOpen = await js(`SET.isOpen()`)
 await click('#palbox .swon'); await click('#palmode [data-k="dark"]'); await sleep(300); await click('#palbox summary')   // the panel settles first (redrawn swatches)
-out.palCloseKeepsOpen = await js(`!byId('palbox').open&&document.body.classList.contains('tools-open')`)
-await js(`document.body.classList.contains('tools-open')&&byId('toolsx').click();1`)
+out.palCloseKeepsOpen = await js(`!byId('palbox').open&&SET.isOpen()`)
+await js(`SET.close();1`)
 
 // 6 display language in place: no navigation, the texts equal a fresh page in that language; Browser Default goes back
-const texts = `(()=>{const r=[];const sel='header,#tools,nav .phd,#player,article>.tabs,article>.tabs2,.readbtn';document.querySelectorAll(sel).forEach(root=>{
-  const w=document.createTreeWalker(root,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){if(n.nodeType===3){const v=n.nodeValue.trim();if(v&&!n.parentElement.closest('#hits,#note,.pcount,#hpos,#pSleepT,#keylist,#howlist,script,style'))r.push(v);}
-  else for(const a of ['title','aria-label','placeholder'])if(n.getAttribute(a))r.push(a+'='+n.getAttribute(a));}});return r;})()`
+const texts = `(()=>{const r=[];const sel='header,.spm-panel .brset,#player,article>.tabs,article>.tabs2,.readbtn';document.querySelectorAll(sel).forEach(root=>{
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){if(n.nodeType===3){const v=n.nodeValue.trim();if(v&&!n.parentElement.closest('#brprint,.fnd-bar,.pc-ns,.ptm-chip,.pcount,#hpos,#pSleepT,#keylist,#howlist,script,style'))r.push(v);}
+  else if(!n.closest('#brprint'))for(const a of ['title','aria-label','placeholder'])if(n.getAttribute(a))r.push(a+'='+n.getAttribute(a));}});return r;})()`
 await js(`window.__same=1;1`)
-await js(`(()=>{const u=byId('uilang');u.value='de';u.dispatchEvent(new Event('change'));return 1})()`); await sleep(500)
+await js(`SET.set('uiLang','de');1`); await sleep(500)   // Settings > Languages > Display language (the settings module's row)
 out.noReload = await js(`window.__same===1&&location.protocol==='file:'`)
 const live = await js(texts)
-out.liveNote = await js(`byId('note').textContent`)
+// the print block (in the print window once it was opened, else in the top bar) is in the new language too
+out.printDe = await js(`byId('pdfsize').closest('label').textContent.includes('Papiergröße')`)
+out.liveTab = await js(`(()=>{SET.open('general');const t=document.querySelector('.spm-tabs [role=tab][data-tab="general"]').textContent;SET.close();return t})()`)
 await shot(`n-display-language-de-${W}-${TH}${TOUCH ? '-touch' : ''}`)
 await open()   // a fresh page; uiLang=de is stored
 const fresh = await js(texts)
 const diff = (a, b) => { const m = new Map(); a.forEach((x) => m.set(x, (m.get(x) || 0) + 1)); b.forEach((x) => m.set(x, (m.get(x) || 0) - 1)); return [...m].filter(([, n]) => n !== 0).map(([x, n]) => (n > 0 ? 'live+ ' : 'fresh+ ') + x.slice(0, 90)) }
 out.deDiff = diff(live, fresh)
 out.keysDe = await js(`byId('keylist').textContent.includes('Tastaturkurzbefehle')||byId('keylist').textContent.length>50`)
-await js(`window.__same=2;(()=>{const u=byId('uilang');u.value='';u.dispatchEvent(new Event('change'));return 1})()`); await sleep(500)
+await js(`window.__same=2;SET.set('uiLang','auto');1`); await sleep(500)
 const liveEn = await js(texts)
-out.backToBrowser = await js(`window.__same===2&&localStorage.getItem('uiLang')===null&&byId('tab-gen').textContent==='General'`)
+out.backToBrowser = await js(`(()=>{SET.open('general');const t=document.querySelector('.spm-tabs [role=tab][data-tab="general"]').textContent;SET.close();return window.__same===2&&localStorage.getItem('reading-page.uiLang')===null&&t==='General'&&UIL==='en'})()`)
 await open()
 out.enDiff = diff(liveEn, await js(texts))
-out.langOk = out.noReload && out.backToBrowser && out.deDiff.length === 0 && out.enDiff.length === 0 && out.liveNote === 'Anzeigesprache: Browserstandard'.replace('Browserstandard', 'Deutsch')
+out.langOk = out.noReload && out.backToBrowser && out.deDiff.length === 0 && out.enDiff.length === 0 && out.liveTab === 'Allgemein' && out.printDe === true
 out.ok = out.names === true && out.swrow === true && out.sizeOk && out.cmds === true && out.anim === true && out.more && out.sideFlags && out.sideBack && out.pdfDlg && out.resetAll && out.clearData && out.levels
   && out.palOpen === true && out.swonKeepsOpen === true && out.palCloseKeepsOpen === true && out.langOk
 console.log(JSON.stringify(out))

@@ -64,7 +64,8 @@ def page_of(d, tr, name):
     json.dump({"title": "Lesetexte", "source_lang": "de", "name": name}, open(d + "/meta.json", "w"))
     subprocess.run([sys.executable, R, d, "--out-dir", T + "/k", "--name", name], capture_output=True, text=True)
     return T + "/k/" + name + ".html"
-arts = lambda p: open(p).read().count("<article") if os.path.exists(p) else -1
+# the articles of the text (<main>): the page's scripts hold the word "<article" too (the shared page modules)
+arts = lambda p: re.search(r'<main id="main".*?</main>', open(p).read(), re.S).group(0).count("<article") if os.path.exists(p) else -1
 kp = page_of(T + "/ks", TR, "Kapitel-4_Lesetexte")
 r8 = subprocess.run([sys.executable, os.path.join(K, "make_reader.py"), kp, "--langs", "tr", "--engine", "mock", "--fallback", "none",
                      "--events"], capture_output=True, text=True, env=env, timeout=300)

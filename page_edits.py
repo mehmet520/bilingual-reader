@@ -13,8 +13,9 @@ import retranslate as R
 
 def word_changes(s):
     """The page's word list changes in the same JSON ({"edits": [...], "words": {"order": {"word": [ids], "term": [ids]}, "removed":
-    [ids], "count": {"word": n, "term": n}}}, an id "<paragraph key>|<word>"; count: how many of the ordered ones the lists show after
-    moves between a list and its off-list): the dict, or None"""
+    [ids], "count": {"word": n, "term": n}, "requested": [{"k", "w", "lang", "s"}], "dropped": [ids]}}, an id "<paragraph key>|<word>";
+    count: how many of the ordered ones the lists show after moves between a list and its off-list; requested: the words the reader
+    asked a meaning for (Add Meaning), dropped: the file's open requests the reader took off): the dict, or None"""
     t = open(s, encoding="utf-8").read() if os.path.isfile(s) else s
     d = json.loads(t)
     w = d.get("words") if isinstance(d, dict) else None
@@ -23,7 +24,12 @@ def word_changes(s):
     order = {k: [str(i) for i in v] for k, v in (w.get("order") or {}).items() if k in ("word", "term") and isinstance(v, list)}
     removed = [str(i) for i in (w.get("removed") or []) if isinstance(i, str)]
     count = {k: v for k, v in (w.get("count") or {}).items() if k in ("word", "term") and isinstance(v, int) and not isinstance(v, bool) and v >= 0}
-    return {"order": order, "removed": removed, "count": count} if order or removed or count else None
+    requested = [{f: str(r[f])[:500] for f in ("k", "w", "lang", "s") if isinstance(r.get(f), str)} for r in (w.get("requested") or [])
+                 if isinstance(r, dict) and isinstance(r.get("k"), str) and isinstance(r.get("w"), str) and r["w"].strip()]
+    dropped = [str(i) for i in (w.get("dropped") or []) if isinstance(i, str)]
+    out = {"order": order, "removed": removed, "count": count}
+    out |= ({"requested": requested} if requested else {}) | ({"dropped": dropped} if dropped else {})
+    return out if order or removed or count or requested or dropped else None
 
 
 def load(s):

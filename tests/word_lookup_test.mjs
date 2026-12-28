@@ -1,7 +1,7 @@
 // word_lookup_test.mjs - ⋯ More > Word Cards on the reading page and the level line (headless Edge with a throwaway profile,
 // mock engine): a page made with --level B1 names the level only in How This Page Works; with Look Up Words on a click on a
-// word opens the small window with the word, its sentence and the translated sentence, Add to Word Cards puts it in the list
-// (once), the app link carries the list, and the list goes to reader_cards.py (the word cards module) as the app would send it.
+// word opens the small window with the word, its sentence and the translated sentence; a word without a meaning offers Add Meaning
+// and no Add to Word Cards (a card needs a meaning), a word with one Add to Word Cards, which puts it in the list (once), the app link carries the list, and the list goes to reader_cards.py (the word cards module) as the app would send it.
 // Usage: node word_lookup_test.mjs <repo> [folder for screenshots]   -> last line JSON {"ok": bool, "failed": [...]}
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync, readdirSync, readFileSync } from 'node:fs'
@@ -38,7 +38,7 @@ await shot('word-meanings-note')
 out.tip = await js(`(()=>{const b=byId('wtip'),r=[!b.hidden,b.textContent.includes('bold with a dotted underline')];byId('wtipx').click();return r.concat([b.hidden,store.get('wordsTip')])})()`)
 out.help = await js(`byId('howlist').textContent.includes('A double-click')&&byId('keylist').textContent.includes('Word window')`)
 await js(`setTts(true);1`)
-await js(`if(!document.body.classList.contains('nonav'))toggleNav();1`); await sleep(400)   // the panel would cover the text
+await js(`CP.close();1`); await sleep(400)   // the panel would cover the text
 // a real pointer click on the word "Geduld": its position from a text range
 const pos = await js(`(()=>{const p=document.querySelector('main .v[data-v="de"] p[data-p="0"]');const w=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const i=n.textContent.indexOf('Geduld');if(i>=0){const r=document.createRange();r.setStart(n,i+2);r.setEnd(n,i+3);const b=r.getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2];}}return null})()`)
 // a single click does not open it (it reads aloud when Read aloud is on); a double-click does
@@ -78,9 +78,12 @@ for (let k = 0; k < 2; k++) {
 }
 await sleep(300)
 out.tap = await js(`[!WM.isOpen(),WM.part('w').textContent]`)
+// a word without a meaning (Geduld): no Add to Word Cards, Add Meaning instead (the word meanings module's requests); a marked word is added
+out.noMeaning = await js(`[byId('wadd')?.hidden===true,(()=>{const b=WM.box().querySelector('[data-act="wreqadd"]');return !!b&&!b.hidden})()]`)
+await js(`(()=>{WM.close();const w=[...document.querySelectorAll('main .v[data-v="de"] .wm')].find(x=>x.textContent==='schwierige');const b=w.getBoundingClientRect();openLookup(b.left+b.width/2,b.top+b.height/2,w);return 1})()`); await sleep(300)
 out.added = await js(`(()=>{byId('wadd').click();return [CARDS.length,CARDS[0]?.w,CARDS[0]?.lang,byId('cardn').textContent]})()`)
-out.addedNote = await js(`byId('notet').textContent.startsWith('Added to Word Cards: Geduld')`)
-await js(`toggleNav();sideView('cards');1`); await sleep(300); await shot('word-cards-list')
+out.addedNote = await js(`[...document.querySelectorAll('.pc-n .pc-nt')].some(x=>x.textContent.startsWith('Added to Word Cards: schwierige'))`)   // the page core's notice
+await js(`sideView('cards');1`); await sleep(300); await shot('word-cards-list')
 out.link = await js(`(()=>{let u='';const d=Object.getOwnPropertyDescriptor(Location.prototype,'href');return CARDS.length})()`)
 out.copy = await js(`(()=>{let t='';navigator.clipboard.writeText=x=>{t=x;return Promise.resolve()};byId('cardcopy').click();return t})()`)
 // the app's side: reader_cards.py with this list (mock engine) into the page's card file beside the reading file
@@ -90,7 +93,7 @@ const r = spawnSync(PY, [join(K, 'reader_cards.py'), req], { encoding: 'utf8', e
 out.cards = (JSON.parse(r.stdout || '{}').added || []).map(x => x.split(' ').pop())
 // Show meaning, hover (WCAG 1.4.13): opens after the pointer rests 500 ms on a marked word, takes no focus, stays while the
 // pointer moves into the window, closes after it left both or with Esc; with ⌥ (alt mode) only while Alt is held
-await js(`closeWord();if(!document.body.classList.contains('nonav'))toggleNav();WORDS.show='hover';scrollTo(0,0);1`); await sleep(400)
+await js(`closeWord();CP.close();WORDS.show='hover';scrollTo(0,0);1`); await sleep(400)
 const wmPos = await js(`(()=>{const b=document.querySelector('main .v[data-v="de"] .wm').getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]})()`)
 const move = (x, y, modifiers = 0) => cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, modifiers })
 await move(wmPos[0], wmPos[1]); await sleep(200)
@@ -111,8 +114,9 @@ await move(wm2[0], wm2[1]); await sleep(700); out.swap = [await js(`WM.part('w')
 await move(wmPos[0], wmPos[1]); await sleep(80); out.swap.push(await js(`[!WM.isOpen(),WM.part('w').textContent]`))
 await move(5, 700); await sleep(450)
 // single-key shortcuts (ui-template.md 10.13): they work with the focus on a link or button, pause inside a dialog
-out.keysBtn = await js(`(()=>{sideView('toc');const k=b=>b.dispatchEvent(new KeyboardEvent('keydown',{key:'?',bubbles:true}));const s=byId('skip');s.focus();k(s);const a=SV;sideView('toc');
-  const x=byId('toolsx');x.focus();k(x);const b=SV;sideView('toc');if(!document.body.classList.contains('nonav'))toggleNav();document.activeElement?.blur();return [a,b]})()`); await sleep(400)
+// (the page core's registry: ? on the Skip to Text link opens Keyboard Shortcuts; inside the open Settings panel it waits)
+out.keysBtn = await js(`(()=>{sideView('toc');const k=b=>b.dispatchEvent(new KeyboardEvent('keydown',{key:'?',bubbles:true}));const s=byId('skip');s.focus();k(s);const a=CP.view();sideView('toc');
+  SET.open('general');const x=document.querySelector('.spm-panel .spm-x');x.focus();k(x);const b=CP.view();SET.close();sideView('toc');CP.close();document.activeElement?.blur();return [a,b]})()`); await sleep(400)
 // the box's sentence: a paragraph without sentence spans is split; only the sentence with the word, no translation when the counts differ
 out.sentOf = await js(`(()=>{const d=document.createElement('p');d.textContent='Erster Satz hier. Zweiter Satz mit schwierige Sache! Dritter Satz.';return sentOf(d,'schwierige')})()`)
 // a word in no sentence of its paragraph gives no sentence (not the paragraph)
@@ -135,7 +139,7 @@ out.pos = await js(`(async()=>{closeWord();const w=document.querySelector('main 
   const sel=byId('wpos');sel.value='above';sel.dispatchEvent(new Event('change'));openLookup(b.left+b.width/2,b.top+b.height/2,w,true);await WM.placed?.();const Q=WM.box().getBoundingClientRect();
   r.push(Math.round(b.top-Q.bottom),store.get('wordPos'),!byId('wposrow').hidden,WM.box().dataset.side,getComputedStyle(WM.box(),'::before').display);closeWord();store.set('wordPos','');return r})()`)
 // Show meaning in ⚙ Settings > General: the reader's choice, kept in this browser, before the file's
-out.wshow = await js(`(()=>{const r=[!byId('wshowrow').hidden,byId('wshow').value];const s=byId('wshow');s.value='alt';s.dispatchEvent(new Event('change'));r.push(store.get('wordShow'),wShow());store.set('wordShow','');r.push(wShow());return r})()`)
+out.wshow = await js(`(()=>{SET.open('words');SET.close();const r=[!byId('wshowrow').hidden,byId('wshow').value===wShow()];const s=byId('wshow');s.value='alt';s.dispatchEvent(new Event('change'));r.push(store.get('wordShow'),wShow());store.set('wordShow','');r.push(wShow());return r})()`)
 await js(`closeWord();WORDS.show='dblclick';1`); await move(5, 700)
 // Words ↔ Off-list words (transfer lists): ↓ in Words takes an entry out at once (its mark goes) and the off-list appears with it;
 // in the off-list ⌥↓ and dragging ≡ reorder, × (a real click) removes, Undo and ⌘Z take each change back, ↑ puts an entry back into
@@ -169,9 +173,9 @@ out.reset = await js(`(()=>{store.set(FK('wordEdits'),'');RESET.forEach(f=>{try{
 // a new display language draws the open lists again (the move button's name)
 out.relang = await js(`(()=>{const c=document.querySelector('.wallbtn[data-list="word"]');if(c.getAttribute('aria-expanded')!=='true')c.click();setUIL('de');const t=document.querySelector('#wl-word-p .wmv')?.getAttribute('aria-label');setUIL('en');return t})()`)
 // a closed notice is inert (not in the tab order)
-out.noteInert = await js(`(()=>{noteHide();return byId('note').inert===true})()`)
+out.noteInert = await js(`(()=>{const n=note('x');n.close();return !n.el.isConnected})()`)   // a closed notice leaves the page (the page core's notices)
 await js(`store.set(FK('wordEdits'),'');WM.reloadEdits();1`)
-await js(`openTools('gen');1`); await sleep(300); await shot('settings-general'); await js(`setTools(false);1`)
+await js(`SET.open('general');1`); await sleep(300); await shot('settings-general'); await js(`SET.close();1`)
 
 // The lists at the end of the file (the module's chips): Words opens with rows as the word window writes them, listed in the
 // contents; ↩ marks the sentence, + adds the word to Word Cards with its meaning; the chip follows the display language; printing
@@ -191,14 +195,16 @@ out.inlineHtml = spawnSync(PY, ['-c', 'import sys; sys.path.insert(0, sys.argv[1
 // abbreviations (k "abbr"): the same row as the word box writes them; their own list, never counted in Words
 out.abbr = await js(`(()=>{const k='a0-0:0',L=WORDS.items[k],e={w:'IEDM',k:'abbr',al:'en',e:'International Electron Devices Meeting',m:'Langform',t:'uzun biçim'};
   const rw=WM.row(e,false,'de'),h=[rw.querySelector('.whw').textContent+'|'+rw.querySelector('.whw').lang,[...rw.querySelectorAll('.wmn span')].map(x=>x.lang+':'+x.textContent),/\\((en|de|tr)\\)/.test(rw.textContent)],kk=WORDS.kinds;WORDS.kinds=['abbr','term','word'];L.push(e);const r=[WM.marked('abbr').length,WM.marked('word').every(x=>x.e.k!=='abbr'),h];L.pop();WORDS.kinds=kk;return r})()`)
-out.wlist = await js(`(()=>{const d=byId('wl-word-p');return [!d.hidden,[...d.querySelectorAll('li .wlt')].map(x=>x.querySelector('.whw').textContent+' | '+x.querySelector('.wmn').textContent),[...d.querySelectorAll('li .wex span:first-child')].map(x=>x.textContent+'|'+x.lang),!!document.querySelector('nav li.wl a[href="#wl-word"]'),d.closest('article')?.id]})()`)
+out.wlist = await js(`(()=>{const d=byId('wl-word-p');return [!d.hidden,[...d.querySelectorAll('li .wlt')].map(x=>x.querySelector('.whw').textContent+' | '+x.querySelector('.wmn').textContent),[...d.querySelectorAll('li .wex span:first-child')].map(x=>x.textContent+'|'+x.lang),!!document.querySelector('.cpm-panel [data-id="wl-word"]'),d.closest('article')?.id]})()`)
 out.wlex = await js(`document.querySelector('.wrows .wex')?.textContent`)
 out.wgo = await js(`(()=>{document.querySelectorAll('#wl-word-p .wgo')[1].click();const p=srcEl('a0-0:1');return !!(p.classList.contains('flash')||p.querySelector('.flash'))})()`)
-await js(`if(!document.body.classList.contains('nonav'))toggleNav();byId('wm-lists').scrollIntoView({block:'center'});1`); await sleep(400); await shot('words-and-terms')
+await js(`CP.close();byId('wm-lists').scrollIntoView({block:'center'});1`); await sleep(400); await shot('words-and-terms')
 out.wplus = await js(`(()=>{document.querySelectorAll('#wl-word-p .wplus')[0].click();const c=CARDS.find(x=>x.w==='schwierige');return c?[c.m,c.s]:null})()`)
-out.wlang = await js(`(()=>{setUIL('de');const r=[document.querySelector('.wallbtn[data-list="word"]').textContent,document.querySelector('#wl-word-p .whw').textContent,document.querySelector('nav li.wl a').textContent];setUIL('en');return r})()`)
-out.wprint = await js(`(()=>{const d=byId('wl-word-p');d.hidden=true;dispatchEvent(new Event('beforeprint'));const a=!d.hidden;dispatchEvent(new Event('afterprint'));const r=[a,!d.hidden];
-  const c=byId('wprint-word');c.click();dispatchEvent(new Event('beforeprint'));r.push(!d.hidden);dispatchEvent(new Event('afterprint'));c.click();return r})()`)
+out.wlang = await js(`(async()=>{SET.set('uiLang','de');CP.open('peek');await new Promise(r=>setTimeout(r,200));const r=[document.querySelector('.wallbtn[data-list="word"]').textContent,document.querySelector('#wl-word-p .whw').textContent,document.querySelector('.cpm-panel [data-id="wl-word"] .cpm-t').textContent];SET.set('uiLang','en');CP.close();return r})()`)
+// the list left out in Print… (kept with Print…, the print window itself not opened here) is hidden in print; Cancel would keep the stored choice
+out.wprint = await js(`(async()=>{const w=ms=>new Promise(f=>setTimeout(f,ms)),go=async()=>{document.querySelector('dialog[open] .prn-go').click();await w(250);};window.print=()=>{};
+  const d=byId('wl-word-p');d.hidden=true;dispatchEvent(new Event('beforeprint'));const a=!d.hidden;dispatchEvent(new Event('afterprint'));const r=[a,!d.hidden];
+  PRN.open();byId('wprint-word').click();await go();dispatchEvent(new Event('beforeprint'));r.push(!d.hidden);dispatchEvent(new Event('afterprint'));PRN.open();byId('wprint-word').click();await go();return r})()`)
 // a window up to 600 px wide (mouse, no touch): the word box is a bottom sheet, 8 px from the sides, without the notch
 await cdp('Emulation.setDeviceMetricsOverride', { width: 600, height: 800, deviceScaleFactor: 1, mobile: false }); await sleep(400)
 out.sheet = await js(`(()=>{closeWord();scrollTo(0,0);const w=document.querySelector('main .v[data-v="de"] .wm');if(!w)return null;w.scrollIntoView({block:'center'});const b=w.getBoundingClientRect();openLookup(b.left+2,b.top+b.height/2,w);
@@ -231,8 +237,8 @@ await js(`(()=>{closeWord&&closeWord();window.__pc=0;document.addEventListener('
 out.dismiss = []
 out.dismiss.push(await js(`(()=>{byId('morebtn').click();return !byId('moremenu').hidden})()`))
 await clickAt('main .v[data-v="de"] [data-p]'); out.dismiss.push(await js(`[!byId('moremenu').hidden,window.__pc]`))
-out.dismiss.push(await js(`(()=>{byId('menubtn').click();return document.body.classList.contains('tools-open')})()`))
-await clickAt('main .v[data-v="de"] [data-p]'); out.dismiss.push(await js(`[document.body.classList.contains('tools-open'),window.__pc]`))
+out.dismiss.push(await js(`(()=>{byId('menubtn').click();return SET.isOpen()})()`))
+await clickAt('main .v[data-v="de"] [data-p]'); out.dismiss.push(await js(`[SET.isOpen(),window.__pc]`))
 await js(`(()=>{const m=document.querySelector('main .wm');const r=m.getBoundingClientRect();WM.open(r.left+2,r.top+2,m,false);return 1})()`)
 await clickAt('h1, header .ttl, main article h2'); out.dismiss.push(await js(`[!WM.isOpen(),window.__pc]`))
 await clickAt('main .v[data-v="de"] [data-p]'); out.dismiss.push(await js(`window.__pc`))
@@ -250,7 +256,7 @@ const checks = {
   keysBtn: JSON.stringify(out.keysBtn) === '["keys","toc"]',
   pos: Array.isArray(out.pos) && out.pos[0] >= 7 && out.pos[0] <= 9 && out.pos[1].startsWith('Beispiel mit schwierige hier.') && out.pos[2] >= 6 && out.pos[2] <= 10 && out.pos[3] === 'above' && out.pos[4] === true && out.pos[5] === 'above' && out.pos[6] === 'block',
   swap: JSON.stringify(out.swap) === JSON.stringify(['gemeinsam', [false, 'schwierige']]),
-  wshow: JSON.stringify(out.wshow) === JSON.stringify([true, 'dblclick', 'alt', 'alt', 'hover']),
+  wshow: JSON.stringify(out.wshow) === JSON.stringify([true, true, 'alt', 'alt', 'hover']),   // the Words tab (in the settings module's panel) shows the choice in use
   wall: JSON.stringify(out.wall) === JSON.stringify([['a0-0:1|gemeinsam', 'a0-0:0|schwierige'], 0, false, '{"word":0}', 1]),
   wallKey: JSON.stringify(out.wallKey) === JSON.stringify([['a0-0:0|schwierige', 'a0-0:1|gemeinsam'], 'a0-0:1|gemeinsam']),
   wallDel: JSON.stringify(out.wallDel) === JSON.stringify([1, ['a0-0:0|schwierige'], true]),
@@ -276,8 +282,8 @@ const checks = {
   mark: Array.isArray(out.mark) && out.mark[0] >= 1 && +out.mark[1] >= 600 && out.mark[2] >= 7 && out.mark[2] >= out.mark[3],
   tip: JSON.stringify(out.tip) === '[true,true,true,"1"]', help: out.help === true, singleReads: out.singleReads === true, dblNoRead: out.dblNoRead === true,
   defaultOn: out.defaultOn === true, singleClosed: out.singleClosed === true, tap: JSON.stringify(out.tap) === '[false,"Geduld"]',
-  added: JSON.stringify(out.added) === JSON.stringify([1, 'Geduld', 'de', '1']),
-  copy: typeof out.copy === 'string' && out.copy.includes('- Geduld (de) — '),
-  cards: JSON.stringify(out.cards) === JSON.stringify(['Geduld']) }
+  added: JSON.stringify(out.added) === JSON.stringify([1, 'schwierige', 'de', '1']), noMeaning: JSON.stringify(out.noMeaning) === '[true,true]',
+  copy: typeof out.copy === 'string' && out.copy.includes('- schwierige (de) — '),
+  cards: JSON.stringify(out.cards) === JSON.stringify(['schwierige']) }
 out.failed = Object.keys(checks).filter((k) => !checks[k]); out.ok = !out.failed.length
 console.log(JSON.stringify(out)); process.exit(0)

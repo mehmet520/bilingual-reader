@@ -5,6 +5,8 @@
 # A text language other than the source (Settings > Words > Mark words in) has its own segment keys: "<paragraph key>@<lang>".
 #   meanings(folder, text_lang, langs, engines, keys, emit, claude_host, level, text_type, ranges, have, technical, exclude,
 #            candidates, kinds, src) -> ({key: [entry]} marked, {key: [entry]} more, report)
+#   requested(reqs, segments, langs, engines, items, more, removed, kinds, src, emit, claude_host, term_expl)
+#            -> (items, more, failed, report)   the words the reader asked a meaning for on the page (Add Meaning)
 import os, sys
 
 import app_paths
@@ -69,3 +71,12 @@ def meanings(folder, text_lang, langs, engines, keys=None, emit=lambda e: None, 
                       sentences=_sentences, emit=emit, keys=keys, level=level, text_type=text_type, ranges=ranges, have=have,
                       technical=technical, exclude=exclude, candidates=candidates, kinds=kinds, structure=E.structure(),
                       prune=E.prune_twins, lang_name=E.LANG_NAME, errors=(E.EngineError,), term_expl=term_expl)
+
+
+def requested(reqs, segments, langs, engines, items, more, removed, kinds, src, emit=lambda e: None, claude_host=None, term_expl=False):
+    """The words the reader asked a meaning for on the page (Add Meaning, sent with the list edits): the module's requested_meanings
+    with Bilingual Reader's engines (an AI engine; Apple translates only) and sentence splitter; each filed by its kind, the ones that
+    cannot get a meaning come back with the reason"""
+    return W.requested_meanings(reqs, segments, langs, lambda name, p: _ask(name, p, claude_host), [e for e in engines if e != "apple"],
+                                items=items, more=more, removed=removed, kinds=kinds, src=src, sentences=_sentences, term_expl=term_expl,
+                                structure=E.structure(), prune=E.prune_twins, lang_name=E.LANG_NAME, errors=(E.EngineError,), emit=emit)
