@@ -1,6 +1,11 @@
 [
- ["Add to Word Cards", "Kelime Kartlarına Ekle", "Zu Wortkarten hinzufügen"],
+ ["Add to Word Cards", "Kelime Kartları'na Ekle", "Zu Wortkarten hinzufügen"],
  ["Adds this word with its sentence to Word Cards", "Bu kelimeyi cümlesiyle Kelime Kartları'na ekler", "Fügt dieses Wort mit seinem Satz zu den Wortkarten hinzu"],
- ["Added to Word Cards: {w}", "Kelime Kartlarına eklendi: {w}", "Zu den Wortkarten hinzugefügt: {w}"],
- ["Already in Word Cards: {w}", "Kelime Kartlarında zaten var: {w}", "Schon in den Wortkarten: {w}"]
+ ["Added to Word Cards: {w}", "Kelime Kartları'na eklendi: {w}", "Zu den Wortkarten hinzugefügt: {w}"],
+ ["Already in Word Cards: {w}", "Kelime Kartları'nda zaten var: {w}", "Schon in den Wortkarten: {w}"],
+ ["Add Selected to Word Cards", "Seçilenleri Kelime Kartları'na Ekle", "Ausgewählte zu Wortkarten hinzufügen"],
+ ["Add {n} to Word Cards", "{n} Öğeyi Kelime Kartları'na Ekle", "{n} zu Wortkarten hinzufügen"],
+ ["Adds the chosen words with their sentences to Word Cards; one already there is skipped", "Seçilen kelimeleri cümleleriyle Kelime Kartları'na ekler; zaten olan atlanır", "Fügt die gewählten Wörter mit ihren Sätzen zu den Wortkarten hinzu; vorhandene werden übersprungen"],
+ ["Added to Word Cards: {n}", "Kelime Kartları'na eklendi: {n}", "Zu den Wortkarten hinzugefügt: {n}"],
+ ["{n} already in Word Cards", "{n} tanesi Kelime Kartları'nda zaten var", "{n} schon in den Wortkarten"]
 ]

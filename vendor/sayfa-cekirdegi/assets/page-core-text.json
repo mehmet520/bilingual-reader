@@ -1,0 +1,7 @@
+[
+ ["Close", "Kapat", "Schließen"],
+ ["Undo", "Geri Al", "Widerrufen"],
+ ["Close notice", "Bildirimi kapat", "Hinweis schließen"],
+ ["Closes the notice", "Bildirimi kapatır", "Schließt den Hinweis"],
+ ["Takes back what was just done ({k})", "Az önce yapılanı geri alır ({k})", "Nimmt das gerade Getane zurück ({k})"]
+]

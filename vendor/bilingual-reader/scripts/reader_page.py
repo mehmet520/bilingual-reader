@@ -761,8 +761,8 @@ nav .sv{padding:8px 2px 24px;font-size:var(--ui-fs);line-height:1.4}nav .sv[hidd
 nav .sv h3.svh{font-size:var(--ui-fs);margin:18px 0 4px}nav .sv details{margin:10px 0}nav .sv details li{margin:6px 0}
 body.review main .v [data-p]{cursor:pointer}body.editing main .v .s,body.editing main .v [data-p]{cursor:text}
 .edited::before{content:"✎\\FE0E  ";color:var(--muted);font-style:normal}
-/* the word box (#wpop) and the marks (.wm): the module's word-meanings.css */
-main{touch-action:manipulation}#cardlist .xs{border:0;background:none;color:var(--muted);cursor:pointer;font:inherit}
+/* the word popover (.wpop, the page core's popover) and the marks (.wm): the module's word-meanings.css */
+main{touch-action:manipulation}#cardlist .xs{display:inline-flex;align-items:center;gap:4px;vertical-align:middle;min-height:24px;padding:0 8px;border:1px solid var(--outline);border-radius:6px;background:none;color:var(--muted);cursor:pointer;font:inherit;font-size:.9em}
 #wtip{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:55;display:flex;gap:10px;align-items:center;padding:6px 8px 6px 12px;border:1px solid var(--outline);border-radius:var(--r-l);background:var(--side);color:var(--fg);font-size:var(--ui-fs);box-shadow:0 2px 10px rgba(0,0,0,.2)}#wtip[hidden]{display:none}
 #wtip button{min-height:var(--ctl-h);padding:3px 12px;border:1px solid var(--outline);border-radius:var(--r-m);background:var(--bg);color:var(--fg);font:inherit;cursor:pointer}
 #player #pFlag{margin-left:10px}   /* its own hit area: not within reach of ▶ (21 px around the centre, touch) */
@@ -2268,11 +2268,11 @@ const CARDS=WC?WC.items:[];let WPICK=null;
 function saveCards(){if(WC)WC.save();}
 function showCards(){byId('cardn').textContent=CARDS.length;const L=byId('cardlist');if(!L)return;L.textContent='';
  CARDS.forEach((c,i)=>{const li=document.createElement('li'),x=document.createElement('button');li.textContent=c.w+' ('+c.lang.toUpperCase()+') · '+(c.s.length>70?c.s.slice(0,70)+'…':c.s)+' ';
-  x.type='button';x.className='xs';x.textContent='×';x.setAttribute('aria-label',T('Remove {w}',{w:c.w}));x.addEventListener('click',()=>{WC.remove(i);});li.appendChild(x);L.appendChild(li);});
+  x.type='button';x.className='xs';x.innerHTML='<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6.3 4.5V2.8h3.4v1.7M4 4.5l.7 8.7h6.6l.7-8.7M6.7 6.8v4.4M9.3 6.8v4.4"/></svg>';x.append(T('Remove'));x.setAttribute('aria-label',T('Remove {w}',{w:c.w}));x.addEventListener('click',()=>{WC.remove(i);});li.appendChild(x);L.appendChild(li);});
  if(!CARDS.length){const li=document.createElement('li');li.className='muted';li.textContent=T('No words yet. Double-click or double-tap a word.');L.appendChild(li);}
  byId('cardcopy').disabled=byId('cardclear').disabled=!CARDS.length;byId('cardapp').disabled=!CARDS.length||location.protocol!=='file:';}
 function setLookup(on){LOOKUP=on;store.set('lookup',on?'1':'0');if(on){if(REVIEW)setReview(false);if(EDITING)setEditing(false);}document.body.classList.toggle('lookup',on);swSet('lookup',on);
- if(!on)byId('wpop').hidden=true;note(T(on?'Look up words is on: double-click or double-tap a word.':'Look up words is off.'));}
+ if(!on&&window.WM)WM.close();note(T(on?'Look up words is on: double-click or double-tap a word.':'Look up words is off.'));}
 byId('lookup').addEventListener('click',()=>setLookup(!LOOKUP));swSet('lookup',LOOKUP);document.body.classList.toggle('lookup',LOOKUP);
 // the word under the pointer: the browser's caret at that point, widened to the word (Intl.Segmenter, the text's language)
 function wordAt(x,y){let n,o;if(document.caretPositionFromPoint){const c=document.caretPositionFromPoint(x,y);n=c&&c.offsetNode;o=c&&c.offset;}
@@ -2335,16 +2335,16 @@ const popSheet=()=>COARSE||matchMedia('(max-width:600px)').matches;
 // A term gloss's meanings, each with its own language ((<span lang="en">accessibility</span> – <span lang="tr">erişilebilirlik</span>)):
 // the box shows each in its colour, the display language first
 function glossParts(gl){const L=[...gl.querySelectorAll('[lang]')].map(s=>[s.textContent.trim(),s.lang]).filter(p=>p[0]);return L.length?L:[[gl.textContent.replace(/^[(]|[)]$/g,''),langOf(gl)]];}
-function openLookup(x,y,target,hov,wd){if(!LOOKUP||REVIEW||EDITING)return false;if(target.closest('a,button,input,select,textarea,header,nav,.tabs,.readrow,#player,#wpop'))return false;
+function openLookup(x,y,target,hov,wd){if(!LOOKUP||REVIEW||EDITING)return false;if(target.closest('a,button,input,select,textarea,header,nav,.tabs,.readrow,#player,.wpop'))return false;
  const host=target.closest('main .v [data-p],main .ilc');if(!host)return false;needS();const w=wd||wmWord(target.closest('.wm'))||wordAt(x,y);if(!w)return false;
  const unit=w.node.parentElement.closest('.s[data-s]')||host,gl=w.node.parentElement.closest('.gt')?.querySelector('.gl')||(w.node.nextSibling?.classList?.contains('gl')?w.node.nextSibling:null);
  clearTimeout(clickT);const mean=meaningOf(w.w,host),clean=WordMeanings.clean,lang=w.lang||LANGS[0];
  const m=clean(mean?WM.meaningText(mean,lang):gl?gl.textContent.replace(/^[(]|[)]$/g,''):'');
  const [ss,st,sl]=sentOf(unit,w.w);WPICK={w:w.w,lang:(w.lang||'').slice(0,2),s:ss,t:clean(st)};if(WPICK.t&&sl)WPICK.tl=sl.slice(0,2);if(mean){WPICK.l=mean.l||mean.w;}if(m)WPICK.m=m;
  if(mean&&mean.x)WPICK.x=clean(mean.x);
- const pop=WM.fill({word:w.w,wordLang:lang,entry:mean,plain:gl?glossParts(gl):'',sentence:ss,translation:WPICK.t,translationLang:sl||''});
- pop.hidden=false;WM.place(pop,x,y,unit,w);WM.unit=unit;WM.hovered=!!hov;
- if(byId('wadd'))byId('wadd').disabled=!!WC&&WC.has(WPICK.w,WPICK.lang);if(!hov)pop.focus({preventScroll:true});return true;}
+ WM.fill({word:w.w,wordLang:lang,entry:mean,plain:gl?glossParts(gl):'',sentence:ss,translation:WPICK.t,translationLang:sl||''});
+ if(byId('wadd'))byId('wadd').disabled=!!WC&&WC.has(WPICK.w,WPICK.lang);
+ return WM.present(x,y,unit,w,hov,unit);}   // the page core's popover: placed (Auto, Below, Above), the focus in it unless hovered
 function closeWord(){WM.close();}
 // Light dismiss (ui-template.md §10.8): while a menu, panel or popover is open (⚙ Settings and its ⓘ box and palette menu, ⋯ More,
 // Save as PDF, Contents opened over the text), a click or tap outside it only closes it: the page does not act on that click (no
@@ -2359,7 +2359,6 @@ function closeWord(){WM.close();}
  addEventListener('click',e=>{const t=eat;eat=0;if(t&&e.detail>0&&Date.now()-t<2000){e.stopPropagation();e.preventDefault();}},true);})();
 // Add to Word Cards in the word box: the module adds it through the word meanings module's actions hook (WM.addAction)
 if(WC)WC.attach(WM,{pick:()=>WPICK,after:(it,ok)=>{closeWord();note(T(ok?'Added to Word Cards: {w}':'Already in Word Cards: {w}',{w:it.w}));}});
-byId('wclose').addEventListener('click',closeWord);
 if(WC){byId('cardapp').addEventListener('click',()=>{if(!CARDS.length)return;
  location.href='bilingual-reader://cards?file='+encodeURIComponent(decodeURIComponent(location.pathname))+'&words='+encodeURIComponent(JSON.stringify(CARDS));});
 byId('cardcopy').addEventListener('click',()=>{const t=WC.copyText(document.title),done=()=>note(T('Copied: {n} words',{n:CARDS.length}));
@@ -2590,7 +2589,7 @@ function macKeys(){document.querySelectorAll('[title]').forEach(e=>{const v=e.ge
 macKeys();RELANG.push(macKeys);
 // H-32, H-36: the interface is marked with the interface language; language buttons and options with their own language,
 // Arabic script right to left (dir) as well as by CSS
-{const ui=['header','#tools','nav .phd','#sv-flags','#sv-cards','#sv-keys','#sv-how','#player','#note','.tabs','.tabs2','.readbtn','.pager','#scrim','#edbox','#edsel','#wpop','#wtip'],mark=()=>document.querySelectorAll(ui.join(',')).forEach(e=>e.setAttribute('lang',UIL));
+{const ui=['header','#tools','nav .phd','#sv-flags','#sv-cards','#sv-keys','#sv-how','#player','#note','.tabs','.tabs2','.readbtn','.pager','#scrim','#edbox','#edsel','.wpop','#wtip'],mark=()=>document.querySelectorAll(ui.join(',')).forEach(e=>e.setAttribute('lang',UIL));
  mark();RELANG.push(mark);
  document.querySelectorAll('.tabs button[data-v],.tabs2 button[data-v],#lang option,#side option').forEach(b=>{const l=b.dataset.v||b.value;if(!l)return;b.lang=l;if(RTL.has(l))b.dir='rtl';});
  document.querySelectorAll('.v[lang],.ilc[lang]').forEach(v=>{if(RTL.has(v.lang))v.dir='rtl';});}
@@ -3216,7 +3215,5 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
             '<button id="edsplit" type="button">Split at Cursor</button><button id="edmerge" type="button">Merge with Next</button><button id="eddel" type="button">Delete Sentence</button>'
             '<button id="edcancel" type="button">Cancel</button></div></dialog>'
             '<div id="wtip" role="status" hidden><span></span> <button id="wtipx" type="button">OK</button></div>'
-            '<div id="wpop" role="dialog" aria-labelledby="wpopW" tabindex="-1" hidden><button id="wclose" class="wx" type="button" aria-label="Close">×</button><div class="wpin">'
-            '<p class="wph"><b id="wpopW" class="whw"></b></p><p id="wpopM" class="wmn"></p><p id="wpopO" class="wle" hidden></p><p id="wpopS"></p><p id="wpopT"></p><div id="wpopX" class="wex" hidden></div></div></div>'
             '<div id="edsel" hidden role="status"><span id="edseln"></span><button id="edselgo" type="button">Edit Selected…</button><button id="edselx" type="button">Clear Selection</button></div>')
     return head + bar + tools + body + player + audio + art + '<script>' + JS + '</script></body></html>'

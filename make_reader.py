@@ -1674,7 +1674,7 @@ def main(argv):
             i += 2; continue
         elif a in ("--structure", "--no-structure"):        # Show the original's structure in the translation and the meanings
             cv["structure"] = a == "--structure"
-        elif a == "--word-pos" and value in ("auto", "below", "above"):   # Word box position: where the word's box opens on the page
+        elif a == "--word-pos" and value in ("auto", "below", "above", "right"):   # Word box position: where the word's box opens on the page
             cv["word_pos"] = value; i += 2; continue
         elif a == "--word-show" and value in ("hover", "alt", "dblclick"):   # Show Meaning: how the page opens a word's meaning
             cv["word_show"] = value; i += 2; continue

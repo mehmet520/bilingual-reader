@@ -1,4 +1,4 @@
-agent-skills 55f4831 committed
+agent-skills 13c2847 with changes
 bilingual-reader/scripts
 tema-modulu/assets
 tema-modulu/VERSION
@@ -10,6 +10,9 @@ kelime-verisi/VERSION
 kelime-karti-modulu/scripts/word_cards
 kelime-karti-modulu/assets
 kelime-karti-modulu/VERSION
+sayfa-cekirdegi/assets
+sayfa-cekirdegi/scripts/page_core.py
+sayfa-cekirdegi/VERSION
 icerik-cikarma/scripts/ocr.swift
 arac-gelistirme/scripts/bundle_python.sh
 arac-gelistirme/scripts/make_dmg.sh

@@ -4,7 +4,7 @@
 # write(), an agent through add_blocks() (python3 -m word_cards add).
 import datetime, json, os, re, shutil, subprocess, tempfile, unicodedata
 
-from word_entry import LANG_NAME, kind_of
+from word_entry import HEAD_PREFIXES, HEAD_WORDS, LANG_NAME, kind_of
 
 FIELDS = ["Anlam", "Cümle içinde kullanımı", "Çeldirici Anlam", "Çeldirici Kelime"]
 # the test kinds of the list format (dil-koclugu references/kelime-listesi-bicimi.md, "Türler"); the last three are for terms
@@ -94,15 +94,39 @@ def _key(h):
 
 
 def known(path):
-    """The headings (cards) already in a card file, lower case"""
+    """The headings (cards) already in a card file"""
     if not os.path.isfile(path):
         return set()
-    return {_key(m) for m in re.findall(r"(?m)^### (.+)$", open(path, encoding="utf-8").read())}
+    with open(path, encoding="utf-8") as f:   # as written (their capitals tell a German noun after an article, _base)
+        return {unicodedata.normalize("NFC", m).strip() for m in re.findall(r"(?m)^### (.+)$", f.read())}
 
 
-def _have(have, word):
-    k = _key(word)
-    return k in have or any(h.split()[-1] == k.split()[-1] for h in have if h and k)
+# a card's identity: its heading without a leading article ("die Spannung" = "Spannung"; "die elektrische Spannung" stays its own).
+# The language's own words (kelime-verisi HEAD_WORDS; Gemini 32): an English "die down" keeps its "die". Without the language, every
+# language's words, but the German ones only before a capital (a German noun): "die Spannung", not "die down"
+_DE = set(HEAD_WORDS["de"])
+_ANY = {w for ws in HEAD_WORDS.values() for w in ws}
+_PREF = tuple(p for ps in HEAD_PREFIXES.values() for p in ps)
+
+
+def _base(h, lang=None):
+    raw = unicodedata.normalize("NFC", h or "").strip().split()
+    w = _key(h).split()
+    words = set(HEAD_WORDS.get(lang, ())) if lang else _ANY
+    pref = HEAD_PREFIXES.get(lang, ()) if lang else _PREF
+    while len(w) > 1 and w[0] in words and (lang or w[0] not in _DE or w[0] in _ANY - _DE or (len(raw) > 1 and raw[1][:1].isupper())):
+        w, raw = w[1:], raw[1:]
+    if w and pref:
+        for p in pref:
+            if w[0].startswith(p) and len(w[0]) > len(p):
+                w[0] = w[0][len(p):]
+                break
+    return " ".join(w)
+
+
+def _have(have, word, lang=None):
+    b = _base(word, lang)
+    return bool(b) and b in {_base(h, lang) for h in have}
 
 
 def file_name(title):
@@ -133,7 +157,11 @@ def reader_check(text):
         f = os.path.join(d, "check.md")
         open(f, "w", encoding="utf-8").write(text)
         r = subprocess.run([node, READER, f], capture_output=True, text=True, timeout=60)
-        return [l.strip() for l in r.stdout.splitlines()[1:] if l.strip()] if r.returncode else []
+        if not r.returncode:
+            return []
+        # a reader that fails says why: its problem lines, else its error output; an exit without either is still a failure
+        lines = [l.strip() for l in r.stdout.splitlines()[1:] if l.strip()]
+        return lines or [l.strip() for l in r.stderr.splitlines() if l.strip()][:5] or ["the reader exited with %d" % r.returncode]
     finally:
         shutil.rmtree(d, ignore_errors=True)
 
@@ -159,7 +187,7 @@ def add_blocks(text, path, title):
         return res
     keep = []
     for w, b in got:
-        if _have(have, w) or _key(w) in {_key(x) for x, _ in keep}:
+        if _have(have, w) or _base(w) in {_base(x) for x, _ in keep}:   # the same card twice in one batch too (Gemini 32)
             res["skipped"].append(w)
         else:
             keep.append((w, b))
@@ -189,7 +217,7 @@ def write(req, ask=None, emit=lambda e: None):
         if not k:
             continue
         lang = (w.get("lang") or req.get("lang") or "").lower()[:2]
-        if _have(have, k) or (w.get("l") and _have(have, w["l"])):
+        if _have(have, k, lang) or (w.get("l") and _have(have, w["l"], lang)):
             res["skipped"].append(k)
         elif k.lower() not in {x["w"].lower() for x in by.get(lang, [])}:
             by.setdefault(lang, []).append({x: w[x] for x in ("w", "k", "l", "s", "t", "m") if w.get(x)})
@@ -197,24 +225,41 @@ def write(req, ask=None, emit=lambda e: None):
     for lang, items in by.items():
         native = req.get("native") or "tr"
         native = native.get(lang, "tr") if isinstance(native, dict) else native
-        tried = []                                     # this language's problems: kept only when no engine wrote its cards
+        tried = []                                     # this language's problems: kept only when a card stays unwritten
+        pending = list(items)                          # the cards no engine has written yet: the next engine is asked for these
         for name in [e for e in req.get("engines") or [] if e != "apple"]:
+            if not pending:
+                break
             try:
-                text = mock(items) if name == "mock" else ask(name, prompt(lang, native, items))
+                text = mock(pending) if name == "mock" else ask(name, prompt(lang, native, pending))
             except Exception as e:                     # an engine that fails: the next one
                 tried.append(("%s: %s" % (name, e))[:200]); continue
             got = entries(text)
             bad = ["%s: %s" % (w, ", ".join(p)) for w, b in got for p in [problems(b)] if p]
             if not got or bad:
                 tried += bad or ["%s: no cards" % name]; continue
-            rc = reader_check(section(req.get("title"), [b for _, b in got]).strip() + "\n")
+            # each card answers one asked item (its heading = the item's word or dictionary form); extra and repeated ones are left out
+            want = {}
+            for it in pending:
+                for f in (it.get("l"), it["w"]):
+                    if f:
+                        want.setdefault(_base(f), it)
+            mine, done = [], set()
+            for w, b in got:
+                it = want.get(_base(w))
+                if it is None or id(it) in done:
+                    tried.append("%s: %s was not asked for or came twice" % (name, w)); continue
+                done.add(id(it)); mine.append((w, b))
+            if not mine:
+                continue
+            rc = reader_check(section(req.get("title"), [b for _, b in mine]).strip() + "\n")
             if rc:
                 tried += ["reader: " + x for x in rc[:10]]; continue
-            blocks += got; res["engine"] = name; tried = None
-            emit({"event": "cards", "lang": lang, "engine": name, "n": len(got)})
-            break
-        if tried is not None:
-            failed += tried or ["%s: no engine to write the cards" % lang]
+            blocks += mine; res["engine"] = res["engine"] or name
+            pending = [it for it in pending if id(it) not in done]
+            emit({"event": "cards", "lang": lang, "engine": name, "n": len(mine)})
+        if pending:
+            failed += tried + ["%s: no card for %s" % (lang, ", ".join(it["w"] for it in pending))]
             emit({"event": "warning", "code": "cards_failed", "lang": lang})
     if blocks:
         append(path, req.get("title"), [b for _, b in blocks])

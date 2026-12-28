@@ -1,7 +1,7 @@
 /* Theme editor module (theme-editor.js). Fixed neutral colours by default, so the editor stays readable whatever the previewed theme
    does; a tool may set the --te-* variables on .te to match its own panel. */
-.te{--te-bg:#ffffff;--te-ink:#1d1d1f;--te-muted:#45474d;--te-line:#8a8d93;--te-sep:#e3e5e8;--te-accent:#0a4ba6;--te-on-accent:#ffffff;
-  --te-bad:#9b1c1c;--te-bad-bg:#fdecea;--te-bad-line:#e7b4ae;--te-ok:#14532d;
+.te{--te-bg:#ffffff;--te-ink:#1d1d1f;--te-muted:#45474d;--te-line:#6b6b70;--te-sep:#e3e5e8;--te-accent:#0a4ba6;--te-on-accent:#ffffff;
+  --te-bad:#9b1c1c;--te-bad-bg:#fdecea;--te-bad-line:#e7b4ae;--te-ok:#14532d;--te-code:#f2f3f5;
   color:var(--te-ink);background:var(--te-bg);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
 .te *{box-sizing:border-box}
 .te button,.te input{font:inherit;color:inherit}
@@ -10,7 +10,7 @@
 .te-row label{font-weight:600}
 .te-sub{display:block;font-weight:400;font-size:12px;color:var(--te-muted)}
 .te input[type=color]{width:44px;height:34px;border:1px solid var(--te-line);border-radius:6px;padding:2px;background:var(--te-bg);cursor:pointer}
-.te-hex{width:84px;font:13px ui-monospace,Menlo,monospace!important;padding:6px;border:1px solid var(--te-line);border-radius:6px;background:var(--te-bg)}
+.te .te-hex{width:84px;font:13px ui-monospace,Menlo,monospace;padding:6px;border:1px solid var(--te-line);border-radius:6px;background:var(--te-bg)}
 .te-lock{width:40px;height:34px;border:1px solid var(--te-line);border-radius:6px;background:var(--te-bg);cursor:pointer;display:grid;place-items:center;color:var(--te-muted)}
 .te-lock[aria-pressed="true"]{background:var(--te-accent);border-color:var(--te-accent);color:var(--te-on-accent)}
 .te-lock svg{width:18px;height:18px}
@@ -25,7 +25,7 @@
 .te-gap.te-off label,.te-gap.te-off .te-gapv{color:var(--te-muted)}
 .te-gap.te-off input{opacity:.45;cursor:not-allowed}
 .te-gap .te-hint{flex-basis:100%;margin:0}
-.te-h{font-size:13px;margin:14px 0 6px;color:var(--te-muted);text-transform:uppercase;letter-spacing:.04em}
+.te-h{font-size:13px;margin:14px 0 6px;color:var(--te-muted);font-weight:700}
 .te-cr{margin:0;padding:0;list-style:none;font-size:14px}
 .te-cr li{display:flex;justify-content:space-between;gap:8px;padding:3px 0}
 .te-v{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
@@ -48,7 +48,7 @@
 .te-savebox{margin-top:12px;border:1px solid var(--te-line);border-radius:10px;padding:10px 12px;font-size:13px}
 .te-sbh{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}
 .te-x{border:0;background:none;font-size:20px;line-height:1;cursor:pointer;color:var(--te-muted);width:32px;height:32px}
-.te-cmd{white-space:pre-wrap;word-break:break-all;background:#f2f3f5;border:1px solid var(--te-sep);border-radius:6px;padding:8px;font:12px/1.4 ui-monospace,Menlo,monospace;margin:8px 0 6px;max-height:7em;overflow:auto}
+.te-cmd{white-space:pre-wrap;word-break:break-all;background:var(--te-code);color:var(--te-ink);border:1px solid var(--te-sep);border-radius:6px;padding:8px;font:12px/1.4 ui-monospace,Menlo,monospace;margin:8px 0 6px;max-height:7em;overflow:auto}
 .te-every{margin:6px 0 0;font-weight:600}
 .te-sbr{display:flex;align-items:center;gap:8px}
 .te-copied{font-size:12px;color:var(--te-ok)}
@@ -64,3 +64,6 @@
 .te-sw{display:block;height:54px;border-radius:8px;position:relative;box-shadow:inset 0 0 0 1px #00000026}
 .te-sw-c{position:absolute;left:9px;right:9px;top:8px;bottom:8px;border-radius:5px;display:flex;gap:4px;overflow:hidden;white-space:nowrap;align-items:center;justify-content:space-between;padding:0 6px;font-weight:600;font-size:15px;box-shadow:0 0 0 1px #0000001a}
 .te-sw-b{flex:0 0 14px;height:20px;border-radius:3px}
+/* touch: the lock buttons, colour wells and the radio buttons 44 px high (ui-template 10.16, Codex 27) */
+@media (pointer:coarse){.te .te-row{grid-template-columns:1fr 44px 84px 44px}.te-lock{width:44px;height:44px}.te input[type=color]{height:44px}.te-seg button{min-height:44px}
+  .te .te-btn,.te-x{min-height:44px;min-width:44px}.te .te-hex{font-size:16px}}   /* 44 px targets and 16 px fields everywhere (Gemini 20); the hex field's 13 px no longer !important */

@@ -59,8 +59,11 @@ if [ $SYNC = 1 ]; then
   cp "$SK/icerik-cikarma/scripts/ocr.swift" "$V/icerik-cikarma/ocr.swift"
   # the shared modules, each with its VERSION, beside bilingual-reader as in ~/.agent-skills (reader_page.py and reader_words.py find
   # them there): tema-modulu (themes, theme editor, language colours), kelime-anlamlari-modulu (word meanings) and its core
-  # kelime-verisi (the word entry, simplemma)
-  for m in tema-modulu kelime-anlamlari-modulu kelime-karti-modulu kelime-verisi; do mkdir -p "$V/$m"; cp "$SK/$m/VERSION" "$V/$m/VERSION"; done
+  # kelime-verisi (the word entry, simplemma); the page core sayfa-cekirdegi (the word popover is its popover; word_meanings/page.py
+  # finds page_core.py beside the module)
+  for m in tema-modulu kelime-anlamlari-modulu kelime-karti-modulu kelime-verisi sayfa-cekirdegi; do mkdir -p "$V/$m"; cp "$SK/$m/VERSION" "$V/$m/VERSION"; done
+  mkdir -p "$V/sayfa-cekirdegi/scripts"; cp "$SK/sayfa-cekirdegi/scripts/page_core.py" "$V/sayfa-cekirdegi/scripts/page_core.py"
+  /usr/bin/rsync -a --delete "$SK/sayfa-cekirdegi/assets/" "$V/sayfa-cekirdegi/assets/"
   /usr/bin/rsync -a --delete --exclude backups --exclude .gitignore "$SK/tema-modulu/assets/" "$V/tema-modulu/assets/"
   mkdir -p "$V/kelime-anlamlari-modulu/scripts" "$V/kelime-verisi/scripts"
   /usr/bin/rsync -a --delete --exclude __pycache__ "$SK/kelime-anlamlari-modulu/scripts/word_meanings/" "$V/kelime-anlamlari-modulu/scripts/word_meanings/"
@@ -71,7 +74,7 @@ if [ $SYNC = 1 ]; then
   /usr/bin/rsync -a --delete --exclude __pycache__ "$SK/kelime-karti-modulu/scripts/word_cards/" "$V/kelime-karti-modulu/scripts/word_cards/"
   /usr/bin/rsync -a --delete "$SK/kelime-karti-modulu/assets/" "$V/kelime-karti-modulu/assets/"
   # which commit of the skills vendor/ comes from; "with changes" when those folders had uncommitted edits (a release stops)
-  P=(bilingual-reader/scripts tema-modulu/assets tema-modulu/VERSION kelime-anlamlari-modulu/scripts/word_meanings kelime-anlamlari-modulu/assets kelime-anlamlari-modulu/VERSION kelime-verisi/scripts/word_entry kelime-verisi/VERSION kelime-karti-modulu/scripts/word_cards kelime-karti-modulu/assets kelime-karti-modulu/VERSION icerik-cikarma/scripts/ocr.swift arac-gelistirme/scripts/bundle_python.sh arac-gelistirme/scripts/make_dmg.sh arac-gelistirme/scripts/dmg-background.tiff)
+  P=(bilingual-reader/scripts tema-modulu/assets tema-modulu/VERSION kelime-anlamlari-modulu/scripts/word_meanings kelime-anlamlari-modulu/assets kelime-anlamlari-modulu/VERSION kelime-verisi/scripts/word_entry kelime-verisi/VERSION kelime-karti-modulu/scripts/word_cards kelime-karti-modulu/assets kelime-karti-modulu/VERSION sayfa-cekirdegi/assets sayfa-cekirdegi/scripts/page_core.py sayfa-cekirdegi/VERSION icerik-cikarma/scripts/ocr.swift arac-gelistirme/scripts/bundle_python.sh arac-gelistirme/scripts/make_dmg.sh arac-gelistirme/scripts/dmg-background.tiff)
   st="$(git -C "$SK" status --porcelain -- "${P[@]}" 2>/dev/null)"
   printf '%s\n' "agent-skills $(git -C "$SK" rev-parse --short HEAD 2>/dev/null || echo unknown) $([ -z "$st" ] && echo committed || echo "with changes")" \
     "${P[@]}" > "$V/SOURCES.txt"
@@ -83,7 +86,7 @@ cp "$K"/{make_reader,app_paths,components,translate_doc,translate_engines,punctu
 cp "$K/bin/apple-text" "$K/bin/ocr" "$S/bin/"
 cp "$K/LICENSE" "$K/THIRD_PARTY_LICENSES" "$R/"
 /usr/bin/rsync -a --exclude __pycache__ "$V/bilingual-reader/scripts/" "$S/bilingual-reader/scripts/"
-for m in tema-modulu kelime-anlamlari-modulu kelime-karti-modulu kelime-verisi; do /usr/bin/rsync -a --exclude __pycache__ "$V/$m/" "$S/$m/"; done
+for m in tema-modulu kelime-anlamlari-modulu kelime-karti-modulu kelime-verisi sayfa-cekirdegi; do /usr/bin/rsync -a --exclude __pycache__ "$V/$m/" "$S/$m/"; done
 # .pyc made now: the app never writes __pycache__ into itself (that would break its signature)
 "$R/python/bin/python3" -m compileall -q "$S" >/dev/null
 cat > "$T/Contents/Info.plist" <<PL

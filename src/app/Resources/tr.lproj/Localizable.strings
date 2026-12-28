@@ -733,6 +733,7 @@
 "Where the box with a word's meaning opens on the reading page. The page's ⚙ Settings can change it for this browser." = "Okuma sayfasında kelime anlamı kutusunun açıldığı yer. Sayfanın ⚙ Settings'i bu tarayıcı için değiştirebilir.";
 "Below the Word" = "Kelimenin Altında";
 "Above the Word" = "Kelimenin Üstünde";
+"Right of the Word" = "Kelimenin Sağında";
 "Candidates per 1000 words" = "Aday sayısı (1000 kelimede)";
 "Word candidates per 1000 words" = "Kelime adayı (1000 kelimede)";
 "Term candidates per 1000 words" = "Terim adayı (1000 kelimede)";

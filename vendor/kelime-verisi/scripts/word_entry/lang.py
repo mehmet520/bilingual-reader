@@ -9,6 +9,11 @@ LANG_NAME = {"de": "German", "en": "English", "tr": "Turkish", "es": "Spanish", 
 
 _LEMMA = None
 ARTICLES = {"de": ("der ", "die ", "das ", "sich "), "en": ("to ",), "nl": ("de ", "het ", "zich "), "es": ("el ", "la ", "los ", "las ")}
+# the words a word card's heading may start with that are not its word, per language (articles, "to", reflexive pronouns): a card's
+# identity is its heading without them ("die Spannung" = "Spannung"; kelime-karti-modulu); French l' and d' are prefixes
+HEAD_WORDS = {"de": ("der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "einem", "einer", "sich"), "en": ("the", "a", "an", "to"),
+              "es": ("el", "la", "los", "las", "un", "una"), "fr": ("le", "la", "les", "un", "une"), "nl": ("de", "het", "een", "zich")}
+HEAD_PREFIXES = {"fr": ("l'", "d'", "l’", "d’")}
 
 
 def lemmatize(word, lang):

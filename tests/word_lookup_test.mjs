@@ -43,39 +43,40 @@ const pos = await js(`(()=>{const p=document.querySelector('main .v[data-v="de"]
 // a single click does not open it (it reads aloud when Read aloud is on); a double-click does
 for (const t of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type: t, x: pos[0], y: pos[1], button: 'left', clickCount: 1 })
 await sleep(400)
-out.singleClosed = await js(`byId('wpop').hidden`)
+out.singleClosed = await js(`!WM.isOpen()`)
 out.singleReads = await js(`!!speakingEl`)                 // the single click read aloud after the double-click interval
 await js(`stopSpeak();ttsHi(null);1`); await sleep(200)
 for (const n of [1, 2]) for (const t of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type: t, x: pos[0], y: pos[1], button: 'left', clickCount: n })
 await sleep(400)
-out.pop = await js(`[byId('wpop').hidden,byId('wpopW').textContent,byId('wpopM').textContent,byId('wpopT').textContent,document.activeElement===byId('wpop')]`)
+out.pop = await js(`[!WM.isOpen(),WM.part('w').textContent,WM.part('m').textContent,WM.part('t').textContent,document.activeElement===WM.box()]`)
 out.dblNoRead = await js(`!speakingEl`)                   // the double-click did not start reading
 out.meaning = await js(`(()=>{const p=document.querySelector('main .v[data-v="de"] p[data-p="0"]');return meaningOf('schwierige',p)?.m})()`)
 // a technical term: its equivalent in the target language, then its explanation
-out.term = await js(`(()=>{byId('wpop').hidden=true;const p=document.querySelector('main .v[data-v="de"] p[data-p="1"]'),k=flagKey(p);(WORDS.items[k]=WORDS.items[k]||[]).unshift({w:'Garten',m:'Ort mit Pflanzen',t:'bahçe',k:'term'});
+out.term = await js(`(()=>{WM.close();const p=document.querySelector('main .v[data-v="de"] p[data-p="1"]'),k=flagKey(p);(WORDS.items[k]=WORDS.items[k]||[]).unshift({w:'Garten',m:'Ort mit Pflanzen',t:'bahçe',k:'term'});
   const w=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const i=n.textContent.indexOf('Garten');if(i>=0){const r=document.createRange();r.setStart(n,i+2);r.setEnd(n,i+3);const b=r.getBoundingClientRect();openLookup(b.left+b.width/2,b.top+b.height/2,n.parentElement);break;}}
-  return byId('wpopM').textContent+'|'+byId('wpopO').textContent})()`)
+  return WM.part('m').textContent+'|'+WM.part('o').textContent})()`)
 await sleep(300); await shot('word-window-term'); await js(`closeWord();1`)
 // the window for a marked word (with its meaning), for the screenshot
-await js(`(()=>{byId('wpop').hidden=true;const w=document.querySelector('main .v[data-v="de"] .wm');const b=w.getBoundingClientRect();openLookup(b.left+b.width/2,b.top+b.height/2,w);return 1})()`)
+await js(`(()=>{WM.close();const w=document.querySelector('main .v[data-v="de"] .wm');const b=w.getBoundingClientRect();openLookup(b.left+b.width/2,b.top+b.height/2,w);return 1})()`)
 await sleep(300); await shot('word-window-with-meaning'); await js(`closeWord();1`)
 await shot('word-lookup-window')
 // closing: Esc (focus back to the sentence), a click outside; × is there for touch
-out.close = await js(`(async()=>{const r=[];document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));r.push(byId('wpop').hidden,!!document.activeElement?.closest('main [data-p]'));
-  byId('wpop').hidden=false;document.querySelector('header').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));r.push(byId('wpop').hidden,!!byId('wclose'));return r})()`)
+out.close = await js(`(async()=>{const r=[];document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));r.push(!WM.isOpen(),!!document.activeElement?.closest('main [data-p]'));
+  const w=document.querySelector('main .v[data-v="de"] .wm'),b=w.getBoundingClientRect();openLookup(b.left+b.width/2,b.top+b.height/2,w);const h=document.querySelector('header');
+  h.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,isPrimary:true,button:0}));h.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,isPrimary:true,button:0}));r.push(!WM.isOpen(),!!WM.part('close'));return r})()`)
 // the marked words: bold, one tone further from the background than the text, a dotted underline; contrast stays >= 7:1
 out.mark = await js(`(()=>{const w=document.querySelector('main .wm');if(!w)return null;const c=s=>{const v=s.match(/[\\d.]+/g).slice(0,3).map(Number);return s.startsWith('color(')?v.map(x=>x*255):v},L=([r,g,b])=>{const f=v=>{v/=255;return v<=0.03928?v/12.92:((v+0.055)/1.055)**2.4};return 0.2126*f(r)+0.7152*f(g)+0.0722*f(b)};
   const cs=getComputedStyle(w),bgEl=w.closest('[data-p]');let bg=getComputedStyle(bgEl).backgroundColor;if(/rgba\\(0, 0, 0, 0\\)|transparent/.test(bg))bg=getComputedStyle(document.body).backgroundColor;
   const a=L(c(cs.color)),b=L(c(bg)),ct=(Math.max(a,b)+0.05)/(Math.min(a,b)+0.05),pc=getComputedStyle(bgEl).color;const a2=L(c(pc)),ct2=(Math.max(a2,b)+0.05)/(Math.min(a2,b)+0.05);
   return [document.querySelectorAll('main .wm').length,cs.fontWeight,Math.round(ct*10)/10,Math.round(ct2*10)/10,w.textContent]})()`)
 // a double tap (touch) opens it too
-await js(`byId('wpop').hidden=true;1`)
+await js(`WM.close();1`)
 for (let k = 0; k < 2; k++) {
   await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pos[0], y: pos[1] }] })
   await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(120)
 }
 await sleep(300)
-out.tap = await js(`[byId('wpop').hidden,byId('wpopW').textContent]`)
+out.tap = await js(`[!WM.isOpen(),WM.part('w').textContent]`)
 out.added = await js(`(()=>{byId('wadd').click();return [CARDS.length,CARDS[0]?.w,CARDS[0]?.lang,byId('cardn').textContent]})()`)
 out.addedNote = await js(`byId('notet').textContent.startsWith('Added to Word Cards: Geduld')`)
 await js(`toggleNav();sideView('cards');1`); await sleep(300); await shot('word-cards-list')
@@ -92,21 +93,21 @@ await js(`closeWord();if(!document.body.classList.contains('nonav'))toggleNav();
 const wmPos = await js(`(()=>{const b=document.querySelector('main .v[data-v="de"] .wm').getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]})()`)
 const move = (x, y, modifiers = 0) => cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, modifiers })
 await move(wmPos[0], wmPos[1]); await sleep(200)
-out.hover = [await js(`byId('wpop').hidden`)]; await sleep(500)
-out.hover.push(await js(`[byId('wpop').hidden,byId('wpopW').textContent,document.activeElement!==byId('wpop')]`))
-const popPos = await js(`(()=>{const b=byId('wpop').getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]})()`)
-await move(popPos[0], popPos[1]); await sleep(500); out.hover.push(await js(`byId('wpop').hidden`))
-await move(5, 700); await sleep(450); out.hover.push(await js(`byId('wpop').hidden`))
+out.hover = [await js(`!WM.isOpen()`)]; await sleep(500)
+out.hover.push(await js(`[!WM.isOpen(),WM.part('w').textContent,document.activeElement!==WM.box()]`))
+const popPos = await js(`(()=>{const b=WM.box().getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]})()`)
+await move(popPos[0], popPos[1]); await sleep(500); out.hover.push(await js(`!WM.isOpen()`))
+await move(5, 700); await sleep(450); out.hover.push(await js(`!WM.isOpen()`))
 await move(wmPos[0], wmPos[1]); await sleep(700)
-out.hover.push(await js(`(()=>{const a=byId('wpop').hidden;document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return [a,byId('wpop').hidden]})()`))
+out.hover.push(await js(`(()=>{const a=!WM.isOpen();document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return [a,!WM.isOpen()]})()`))
 await move(5, 700); await js(`WORDS.show='alt';1`); await sleep(200)
-await move(wmPos[0], wmPos[1]); await sleep(700); out.alt = [await js(`byId('wpop').hidden`)]
-await move(wmPos[0] + 1, wmPos[1], 1); await sleep(300); out.alt.push(await js(`byId('wpop').hidden`))
+await move(wmPos[0], wmPos[1]); await sleep(700); out.alt = [await js(`!WM.isOpen()`)]
+await move(wmPos[0] + 1, wmPos[1], 1); await sleep(300); out.alt.push(await js(`!WM.isOpen()`))
 // another marked word while a hover window is open: the old one closes at once, the new one opens without waiting
 await move(5, 700); await js(`closeWord();WORDS.show='hover';1`); await sleep(200)
 const wm2 = await js(`(()=>{const b=document.querySelector('main .v[data-v="de"] p[data-p="1"] .wm').getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]})()`)
-await move(wm2[0], wm2[1]); await sleep(700); out.swap = [await js(`byId('wpopW').textContent`)]   // the window opens under it
-await move(wmPos[0], wmPos[1]); await sleep(80); out.swap.push(await js(`[byId('wpop').hidden,byId('wpopW').textContent]`))
+await move(wm2[0], wm2[1]); await sleep(700); out.swap = [await js(`WM.part('w').textContent`)]   // the window opens under it
+await move(wmPos[0], wmPos[1]); await sleep(80); out.swap.push(await js(`[!WM.isOpen(),WM.part('w').textContent]`))
 await move(5, 700); await sleep(450)
 // single-key shortcuts (ui-template.md 10.13): they work with the focus on a link or button, pause inside a dialog
 out.keysBtn = await js(`(()=>{sideView('toc');const k=b=>b.dispatchEvent(new KeyboardEvent('keydown',{key:'?',bubbles:true}));const s=byId('skip');s.focus();k(s);const a=SV;sideView('toc');
@@ -128,9 +129,9 @@ out.wmMulti = await js(`(()=>{const p=document.createElement('p');p.textContent=
 // Word box position (ui-template.md 10.8): Auto opens the box under the whole sentence, 8 px away; Above the Word over the word's
 // line; the reader's choice in ⚙ Settings > General; the box shows the engine's example sentence and its translation
 out.pos = await js(`(()=>{closeWord();const w=document.querySelector('main .v[data-v="de"] p[data-p="0"] .wm'),u=w.closest('.s[data-s]')||w.closest('[data-p]'),b=w.getBoundingClientRect();
-  openLookup(b.left+b.width/2,b.top+b.height/2,w,true);const P=byId('wpop').getBoundingClientRect(),U=u.getBoundingClientRect(),r=[Math.round(P.top-U.bottom),byId('wpopX').textContent];closeWord();
-  const sel=byId('wpos');sel.value='above';sel.dispatchEvent(new Event('change'));openLookup(b.left+b.width/2,b.top+b.height/2,w,true);const Q=byId('wpop').getBoundingClientRect();
-  r.push(Math.round(b.top-Q.bottom),store.get('wordPos'),!byId('wposrow').hidden,byId('wpop').dataset.side,getComputedStyle(byId('wpop'),'::before').display);closeWord();store.set('wordPos','');return r})()`)
+  openLookup(b.left+b.width/2,b.top+b.height/2,w,true);const P=WM.box().getBoundingClientRect(),U=u.getBoundingClientRect(),r=[Math.round(P.top-U.bottom),WM.part('x').textContent];closeWord();
+  const sel=byId('wpos');sel.value='above';sel.dispatchEvent(new Event('change'));openLookup(b.left+b.width/2,b.top+b.height/2,w,true);const Q=WM.box().getBoundingClientRect();
+  r.push(Math.round(b.top-Q.bottom),store.get('wordPos'),!byId('wposrow').hidden,WM.box().dataset.side,getComputedStyle(WM.box(),'::before').display);closeWord();store.set('wordPos','');return r})()`)
 // Show meaning in ⚙ Settings > General: the reader's choice, kept in this browser, before the file's
 out.wshow = await js(`(()=>{const r=[!byId('wshowrow').hidden,byId('wshow').value];const s=byId('wshow');s.value='alt';s.dispatchEvent(new Event('change'));r.push(store.get('wordShow'),wShow());store.set('wordShow','');r.push(wShow());return r})()`)
 await js(`closeWord();WORDS.show='dblclick';1`); await move(5, 700)
@@ -181,7 +182,7 @@ out.wcols = await js(`(()=>{const c=document.querySelector('.wallbtn[data-list="
   return [one,wide,narrow,parts(d.querySelector('li'))==='whw,wbd']})()`)
 // the word box: word — meaning, then the translation of the text's sentence, then the example and its translation in an inner box,
 // each line in its language's colour
-out.popOrder = await js(`[[byId('wpop').firstElementChild.id,...[...byId('wpop').querySelector('.wpin').children].map(c=>c.id||c.className)].join(),getComputedStyle(byId('wpopX')).borderTopStyle,getComputedStyle(byId('wpop')).overflow]`)
+out.popOrder = await js(`[[WM.box().firstElementChild.className.split(' ').pop(),...[...WM.box().querySelector('.wpin').children].map(c=>[...c.classList].find(x=>x.startsWith('wpop-'))||c.className)].join(),getComputedStyle(WM.part('x')).borderTopStyle,getComputedStyle(WM.box()).overflow,WM.box().matches('[popover]'),!document.querySelector('#wpop,#wpopW,#wclose')]`)
 // inline HTML in a text stays text, only attribute-less <sub>/<sup> pairs are shown as such
 out.inlineHtml = spawnSync(PY, ['-c', 'import sys; sys.path.insert(0, sys.argv[1]); import reader_page as r; print(r.inline("HfO<sub>2</sub> <b>x</b> <sub class=a>3</sub>"))',
   process.env.OKUMA_READER || join(K, 'vendor/bilingual-reader/scripts')], { encoding: 'utf8' }).stdout.trim()
@@ -199,7 +200,7 @@ out.wprint = await js(`(()=>{const d=byId('wl-word-p');d.hidden=true;dispatchEve
 // a window up to 600 px wide (mouse, no touch): the word box is a bottom sheet, 8 px from the sides, without the notch
 await cdp('Emulation.setDeviceMetricsOverride', { width: 600, height: 800, deviceScaleFactor: 1, mobile: false }); await sleep(400)
 out.sheet = await js(`(()=>{closeWord();scrollTo(0,0);const w=document.querySelector('main .v[data-v="de"] .wm');if(!w)return null;w.scrollIntoView({block:'center'});const b=w.getBoundingClientRect();openLookup(b.left+2,b.top+b.height/2,w);
-  const P=byId('wpop').getBoundingClientRect(),r=[Math.abs(innerHeight-84-P.bottom)<2,Math.round(P.left),!!byId('wpop').dataset.side];closeWord();return r})()`)
+  const P=WM.box().getBoundingClientRect(),r=[Math.abs(innerHeight-84-P.bottom)<2,Math.round(P.left),!!WM.box().dataset.side];closeWord();return r})()`)
 await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 800, deviceScaleFactor: 1, mobile: true }); await sleep(500)
 await js(`byId('wl-word-p').hidden=false;byId('wm-lists').scrollIntoView({block:'center'});1`); await sleep(300); await shot('words-and-terms-phone')
 out.wphone = await js(`(()=>{const l=document.querySelector('.wrows li'),t=l.querySelector('.wlt').getBoundingClientRect(),b=l.querySelector('.wlb').getBoundingClientRect();return b.top>=t.bottom-1})()`)
@@ -231,7 +232,7 @@ await clickAt('main .v[data-v="de"] [data-p]'); out.dismiss.push(await js(`[!byI
 out.dismiss.push(await js(`(()=>{byId('menubtn').click();return document.body.classList.contains('tools-open')})()`))
 await clickAt('main .v[data-v="de"] [data-p]'); out.dismiss.push(await js(`[document.body.classList.contains('tools-open'),window.__pc]`))
 await js(`(()=>{const m=document.querySelector('main .wm');const r=m.getBoundingClientRect();WM.open(r.left+2,r.top+2,m,false);return 1})()`)
-await clickAt('h1, header .ttl, main article h2'); out.dismiss.push(await js(`[byId('wpop').hidden,window.__pc]`))
+await clickAt('h1, header .ttl, main article h2'); out.dismiss.push(await js(`[!WM.isOpen(),window.__pc]`))
 await clickAt('main .v[data-v="de"] [data-p]'); out.dismiss.push(await js(`window.__pc`))
 const checks = {
   langOrder: JSON.stringify(out.langOrder) === JSON.stringify(['en,tr', 'tr,en', 'tr']),
@@ -256,7 +257,7 @@ const checks = {
   hover: JSON.stringify(out.hover) === JSON.stringify([true, [false, 'schwierige', true], false, true, [false, true]]),
   alt: JSON.stringify(out.alt) === '[true,false]',
   wcols: JSON.stringify(out.wcols) === JSON.stringify([true, 1, 1, true]),
-  popOrder: JSON.stringify(out.popOrder) === JSON.stringify(['wclose,wph,wpopM,wpopO,wpopS,wpopT,wpopX,lv', 'solid', 'visible']),
+  popOrder: JSON.stringify(out.popOrder) === JSON.stringify(['wpop-close,wph,wpop-m,wpop-o,wpop-s,wpop-t,wpop-x,lv', 'solid', 'visible', true, true]),   // the page core's popover (top layer), no fixed ids
   inlineHtml: out.inlineHtml === 'HfO<sub>2</sub> &lt;b&gt;x&lt;/b&gt; &lt;sub class=a&gt;3&lt;/sub&gt;',
   abbr: JSON.stringify(out.abbr) === JSON.stringify([1, true, ['IEDM|en', ['en:International Electron Devices Meeting', 'de:Langform', 'tr:uzun biçim'], false]]),
   wlist: JSON.stringify(out.wlist) === JSON.stringify([true, ['schwierige | schwierige', 'gemeinsam | gemeinsam'], ['Beispiel mit schwierige hier.|de', 'Beispiel mit gemeinsam hier.|de'], true, 'a0-0']),

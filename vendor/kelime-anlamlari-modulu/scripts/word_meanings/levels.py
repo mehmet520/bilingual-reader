@@ -200,7 +200,8 @@ def identify(path, tools=None):
     p = str(path)
     if p.lower().endswith((".xlsx", ".zip")):
         try:
-            names = zipfile.ZipFile(p).namelist()
+            with zipfile.ZipFile(p) as z:
+                names = z.namelist()
         except zipfile.BadZipFile:
             return None
         if any(n.startswith("CEFR-J") for n in names) or ("xl/workbook.xml" in names and "CEFR-J" in os.path.basename(p)):
@@ -220,11 +221,11 @@ def identify(path, tools=None):
 
 def _xlsx_rows(path, sheet):
     """Rows of one sheet of an .xlsx (or the .xlsx inside a .zip) as lists of strings; standard library only"""
-    z = zipfile.ZipFile(path)
-    inner = next((n for n in z.namelist() if n.lower().endswith(".xlsx")), None)
-    if inner:
-        import io
-        z = zipfile.ZipFile(io.BytesIO(z.read(inner)))
+    with zipfile.ZipFile(path) as outer:   # the files closed when read (Gemini 42)
+        inner = next((n for n in outer.namelist() if n.lower().endswith(".xlsx")), None)
+        data = outer.read(inner) if inner else open(path, "rb").read()
+    import io
+    z = zipfile.ZipFile(io.BytesIO(data))
     wb = z.read("xl/workbook.xml").decode()
     rels = z.read("xl/_rels/workbook.xml.rels").decode()
     rid = re.search(r'<sheet [^>]*name="%s"[^>]*r:id="([^"]+)"' % re.escape(sheet), wb).group(1)
@@ -407,12 +408,19 @@ def write_list(sid, rows, inputs, dest=None):
     head = {"id": sid, "name": src["name"], "version": src.get("version", ""), "lang": src["lang"], "forms": len(best),
             "levels": {lv: sum(1 for v in best.values() if v[0] == lv) for lv in LEVELS if any(v[0] == lv for v in best.values())},
             "made": datetime.date.today().isoformat(), "from": inputs, "licence": src.get("licence", "")}
-    tmp = d / (sid + ".tsv.part")
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write("# " + json.dumps(head, ensure_ascii=False) + "\n")
-        for form in sorted(best):
-            f.write("%s\t%s\t%s\n" % (form, best[form][0], best[form][1]))
-    os.replace(tmp, d / (sid + ".tsv"))
+    fd, tmp = tempfile.mkstemp(prefix="." + sid + ".", suffix=".tsv.part", dir=str(d))   # a temporary file of its own, gone on an error
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write("# " + json.dumps(head, ensure_ascii=False) + "\n")
+            for form in sorted(best):
+                f.write("%s\t%s\t%s\n" % (form, best[form][0], best[form][1]))
+        os.replace(tmp, d / (sid + ".tsv"))
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
     _CACHE.pop(src["lang"], None)
     return d / (sid + ".tsv")
 
@@ -447,7 +455,7 @@ def convert(sid, files, tools=None, dest=None):
             rows += convert_oxford(path, tools)
         elif sid == "goethe":
             rows += convert_goethe(path, part, tools)
-    inputs = [{"part": part, "file": os.path.basename(files[part]), "sha256": hashlib.sha256(open(files[part], "rb").read()).hexdigest()}
+    inputs = [{"part": part, "file": os.path.basename(files[part]), "sha256": hashlib.sha256(pathlib.Path(files[part]).read_bytes()).hexdigest()}
               for part in need]
     return write_list(sid, rows, inputs, dest)
 
@@ -495,7 +503,9 @@ def download(ids=None, emit=lambda e: None, tools=None, dest=None):
                     emit({"event": "progress", "detail": name})
                     path = os.path.join(tmp, name)
                     _get(p["url"], path, emit)
-                    if open(path, "rb").read(5) != b"%PDF-" and name.lower().endswith(".pdf"):
+                    with open(path, "rb") as fh:
+                        head5 = fh.read(5)
+                    if head5 != b"%PDF-" and name.lower().endswith(".pdf"):
                         raise RuntimeError("%s is not a PDF (the address may have changed)" % name)
                     files[p["part"]] = path
                 emit({"event": "progress", "detail": "%s: converting" % src["name"]})

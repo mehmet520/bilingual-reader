@@ -445,7 +445,7 @@ struct WordsTab: View {
           }
           .help(L("Decides how a word's meaning opens on the reading page, so that it appears only when you want it; on a phone a double tap always opens it."))
           Picker(L("Word box position"), selection: Binding(get: { s.wordPos }, set: { s.wordPos = $0; s.save() })) {
-            Text(L("Auto")).tag("auto"); Text(L("Below the Word")).tag("below"); Text(L("Above the Word")).tag("above")
+            Text(L("Auto")).tag("auto"); Text(L("Below the Word")).tag("below"); Text(L("Above the Word")).tag("above"); Text(L("Right of the Word")).tag("right")
           }
           .help(L("Decides where the box opens when a word's meaning is shown, so that it does not cover the sentence you are reading; the reading page's ⚙ Settings can change it in that browser."))
           Picker(L("Word level"), selection: Binding(get: { s.wordLevel }, set: { s.wordLevel = $0; s.save() })) {

@@ -147,7 +147,7 @@ final class Store: ObservableObject {
   var termCands: Int { max(termRange[1], termCandidates) }
   @Published var structure = false                 // Show the Original's Structure: the translation and the meanings (--structure)
   @Published var wordShow = "hover"                // Show Meaning on the page: hover, alt (hover with ⌥), dblclick (--word-show)
-  @Published var wordPos = "auto"                  // Word box position on the page: auto, below, above (--word-pos)
+  @Published var wordPos = "auto"                  // Word box position on the page: auto, below, above, right (--word-pos)
   @Published var textType = "auto"                 // Text Type: auto (the AI engine decides), technical, general (--text-type)
   @Published var cleanWeb = false                 // an engine names the parts of a web page that are not the article (--clean-web)
   @Published var checkWhileMaking = false         // a second engine checks every new translation (--check-with)
@@ -251,7 +251,7 @@ final class Store: ObservableObject {
     wordTextLangs = (g["wordTextLangs"] as? [String] ?? []).filter { $0 == "src" || $0.range(of: "^[a-z]{2,3}$", options: .regularExpression) != nil }
     wordLevel = wordLevelCodes.contains(g["wordLevel"] as? String ?? "") ? g["wordLevel"] as! String : "B1"
     wordLang = g["wordLang"] as? String ?? ""
-    wordPos = ["auto", "below", "above"].contains(g["wordPos"] as? String ?? "") ? g["wordPos"] as! String : "auto"
+    wordPos = ["auto", "below", "above", "right"].contains(g["wordPos"] as? String ?? "") ? g["wordPos"] as! String : "auto"
     wordShow = ["hover", "alt", "dblclick"].contains(g["wordShow"] as? String ?? "") ? g["wordShow"] as! String : "hover"
     // per 1000 words (rangeUnit); numbers saved per file before are not carried over
     let per1000 = g["rangeUnit"] as? String == "per1000"

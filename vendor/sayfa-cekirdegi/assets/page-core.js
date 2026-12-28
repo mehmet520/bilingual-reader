@@ -1,0 +1,544 @@
+// page-core.js - the page core of the shared page modules (sayfa-cekirdegi skill): what several modules of a single-file HTML tool do
+// alike, written once. The text table ([[en, tr, de]], T, the display language and its change), notices (durations §10.10, Undo,
+// ⌘ Z, the Notices setting, at most three with Undo), dialogs (name, Esc, focus back, outside click by the kind of window §10.8), the
+// popover (a box opened over the text by hover, ⌥, double-click, a key or a double tap; WCAG 1.4.13),
+// light dismiss of panels and menus (a press that starts AND ends outside), one panel at a time, and the single-key shortcut
+// registry (conflicts, paused in text fields, menus and dialogs, the Single-key shortcuts switch, the "?" list). One global:
+// PageCore; a second copy on the page (every module's head() brings it) leaves the first in place. No dependencies, no network.
+// API: the skill's README.md; the rules: arayuz-tasarimi skill, references/ui-template.md (§10.8, §10.9, §10.10, §10.13).
+var PageCore = window.PageCore || (function () {
+  'use strict';
+  var VERSION = '1.3.0';
+  var TEXT = [];                           // the core's own strings [[en, tr, de]] (page-core-text.json, pushed by head())
+  var MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  var ICONS = {close: '<path d="M4 4l8 8M12 4l-8 8"/>'};
+  function icon(n, cls) {
+    return '<svg class="' + (cls || 'pc-ic') + '" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor"'
+      + ' stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[n] || '') + '</svg>';
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function fill(x, v) { return String(x).replace(/\{(\w+)\}/g, function (m, k) { return v && k in v ? v[k] : m; }); }
+  function norm(l) { l = String(l || 'en').slice(0, 2).toLowerCase(); return l === 'tr' || l === 'de' ? l : 'en'; }
+  function words(t) { return (String(t).trim().match(/\S+/g) || []).length; }
+  // a percent-encoded text that may be malformed (a folder "100% Physics", a link "#100%"): decoded when it can be, else as it is; in
+  // Unicode NFC, so a file name reached in its decomposed form (macOS, NFD) gives the same storage key (Claude L18)
+  function nfc(s) { return s.normalize ? s.normalize('NFC') : s; }
+  function safeDecode(s) { try { return nfc(decodeURIComponent(s)); } catch (e) { return nfc(String(s)); } }
+  // the page's path as the modules' storage keys use it ("<key>@<path>."), and the keys of an older form (not NFC) carried over once
+  function pagePath() { return safeDecode(location.pathname || ''); }
+  function carryPageKeys(P) {
+    var raw; try { raw = decodeURIComponent(location.pathname || ''); } catch (e) { raw = String(location.pathname || ''); }
+    var a = P + '@' + raw + '.', b = P + '@' + pagePath() + '.'; if (a === b) return 0;
+    var n = 0;
+    try {
+      var ks = []; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k.indexOf(a) === 0) ks.push(k); }
+      ks.forEach(function (k) { var to = b + k.slice(a.length); if (localStorage.getItem(to) == null) localStorage.setItem(to, localStorage.getItem(k)); localStorage.removeItem(k); n++; });
+    } catch (e) {}
+    return n;
+  }
+  // a modal dialog is open (showModal): a non-modal one (show(), the note window beside the text) does not stop keys or Esc
+  function isModal(d) { try { return d.matches(':modal'); } catch (e) { return d.open && d.hasAttribute('aria-modal'); } }
+  function modalOpen() { try { return !!document.querySelector('dialog:modal'); } catch (e) { return Array.prototype.some.call(document.querySelectorAll('dialog[open]'), isModal); } }
+  // a shortcut as it is shown: combo('mod', 'Z') -> "⌘ Z" on a Mac, "Ctrl+Z" elsewhere; mods: mod (⌘ or Ctrl), ctrl, alt, shift
+  function combo(mods, k) {
+    var m = String(mods || '').split(/[+ ]/).filter(Boolean), mac = {mod: '⌘', ctrl: '⌃', alt: '⌥', shift: '⇧', meta: '⌘'}, pc = {mod: 'Ctrl', ctrl: 'Ctrl', alt: 'Alt', shift: 'Shift', meta: 'Win'};
+    var order = ['ctrl', 'alt', 'shift', 'mod', 'meta'];
+    m.sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); });
+    return MAC ? m.map(function (x) { return mac[x] || x; }).concat([k]).join(' ') : m.map(function (x) { return pc[x] || x; }).concat([k]).join('+');
+  }
+  // a text field: a single key there is typing, not a command (ui-template.md §10.13)
+  function editable(el) {
+    if (!el || el.nodeType !== 1) return false;
+    if (el.isContentEditable || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') return true;
+    return el.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|reset|range|color|file|image)$/i.test(el.type);
+  }
+
+  // ================================================================ small helpers several modules need (ÖNERİ-523: one copy, here)
+  // the theme set's ids (tema-modulu themes.css): the settings panel draws them, print knows the dark ones
+  var THEMES = {light: ['original', 'ivory', 'paper', 'sepia', 'parchment', 'green', 'fresh', 'blue'],
+                dark: ['night', 'quiet', 'gray', 'slate', 'calm', 'focus', 'ocean', 'forest']};
+  // download(name, text or Blob, type): the browser saves the file into Downloads
+  function download(name, data, type) {
+    var blob = data instanceof Blob ? data : new Blob([String(data)], {type: type || 'text/markdown;charset=utf-8'});
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  // copy(text) -> Promise of true when the text is on the clipboard: execCommand's answer, else the Clipboard API's; the focus and the
+  // marked text stay where they were; inside an open modal dialog the helper field goes into it (outside it is inert)
+  function copy(text) {
+    var was = document.activeElement, sel = window.getSelection(), keep = [], ok = false;
+    for (var i = 0; sel && i < sel.rangeCount; i++) keep.push(sel.getRangeAt(i).cloneRange());
+    var ta = document.createElement('textarea'); ta.value = String(text); ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    (topModal() || document.querySelector('dialog[open]') || document.body).appendChild(ta); ta.select();
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    ta.remove(); if (was && was !== document.body && was.focus) was.focus({preventScroll: true});
+    if (keep.length && sel) { sel.removeAllRanges(); keep.forEach(function (r) { sel.addRange(r); }); }
+    if (ok) return Promise.resolve(true);
+    if (navigator.clipboard && window.isSecureContext !== false) return navigator.clipboard.writeText(String(text)).then(function () { return true; }, function () { return false; });
+    return Promise.resolve(false);
+  }
+  function topModal() { var all; try { all = document.querySelectorAll('dialog:modal'); } catch (e) { all = []; } return all.length ? all[all.length - 1] : null; }
+  // inertOthers(owner, on, keep): a panel that is modal on a phone makes the rest of the page inert (its own element, the notices, the
+  // live region and dialogs stay usable); owner tells whose marks are taken back
+  function inertOthers(owner, on, keep) {
+    keep = [].concat(keep || []);
+    Array.prototype.forEach.call(document.body.children, function (c) {
+      if (keep.indexOf(c) >= 0 || /^(SCRIPT|STYLE|DIALOG)$/.test(c.tagName) || c.classList.contains('pc-ns') || c.classList.contains('pc-live')) return;
+      if (on) { if (!c.hasAttribute('inert')) { c.setAttribute('inert', ''); c.dataset.pcInert = owner; } }
+      else if (c.dataset.pcInert === owner) { c.removeAttribute('inert'); delete c.dataset.pcInert; }
+    });
+  }
+  // trapTab(box, e): Tab and ⇧ Tab go round inside box (a modal panel); true when the key was taken
+  function trapTab(box, e) {
+    if (e.key !== 'Tab' || !box) return false;
+    var fs = Array.prototype.slice.call(box.querySelectorAll('a[href], button, select, input, textarea, [tabindex], [contenteditable]:not([contenteditable="false"])')).filter(function (x) {
+      return !x.disabled && x.tabIndex >= 0 && x.getClientRects().length; });
+    if (!fs.length) return false; var k = fs.indexOf(document.activeElement);
+    if (e.shiftKey && k <= 0) { e.preventDefault(); fs[fs.length - 1].focus(); return true; }
+    if (!e.shiftKey && (k === fs.length - 1 || k < 0)) { e.preventDefault(); fs[0].focus(); return true; }
+    return false;
+  }
+  // dragBox(e, how, handle, o): moving (how 'move') or resizing (n, s, e, w, ne, …) a floating window with the pointer from its title bar
+  // or an edge; o.el the window, o.minW/o.minH, o.move({x, y, w, h}, how) on every step (the module clamps and applies), o.end(how)
+  function dragBox(e, how, t, o) {
+    if (e.button) return false; e.preventDefault();
+    var r0 = o.el.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, mw = o.minW || 0, mh = o.minH || 0;
+    try { t.setPointerCapture(e.pointerId); } catch (er) {}
+    var mv = function (ev) {
+      var dx = ev.clientX - x0, dy = ev.clientY - y0, b = {x: r0.left, y: r0.top, w: r0.width, h: r0.height};
+      if (how === 'move') { b.x += dx; b.y += dy; }
+      else {
+        if (how.indexOf('e') >= 0) b.w = Math.max(mw, r0.width + dx);
+        if (how.indexOf('s') >= 0) b.h = Math.max(mh, r0.height + dy);
+        if (how.indexOf('w') >= 0) { b.w = Math.max(mw, r0.width - dx); b.x = r0.right - b.w; }
+        if (how.indexOf('n') >= 0) { b.h = Math.max(mh, r0.height - dy); b.y = r0.bottom - b.h; }
+      }
+      o.move(b, how);
+    };
+    var up = function () { t.removeEventListener('pointermove', mv); t.removeEventListener('pointerup', up); t.removeEventListener('pointercancel', up); if (o.end) o.end(how); };
+    t.addEventListener('pointermove', mv); t.addEventListener('pointerup', up); t.addEventListener('pointercancel', up);
+    return true;
+  }
+
+  // ================================================================ the text table and the display language
+  // The display language: set by the settings module (its Display language row) or a host (PageCore.setLang); else <html lang>.
+  var LANG = null, langHooks = [];
+  function lang() { return LANG || norm(document.documentElement.lang || 'en'); }
+  function setLang(l) {
+    var was = lang(); LANG = l == null ? null : norm(l);
+    if (lang() !== was) langHooks.slice().forEach(function (f) { try { f(lang()); } catch (e) { console.error(e); } });
+  }
+  function onLang(f) { langHooks.push(f); return function () { var i = langHooks.indexOf(f); if (i >= 0) langHooks.splice(i, 1); }; }
+  // a string of a table [[en, tr, de]] in a language (the English text is the key), {name} filled from vars
+  function T(table, s, vars, l) {
+    var i = {tr: 1, de: 2}[norm(l || lang())] || 0;
+    for (var k = 0; k < (table || []).length; k++) if (table[k][0] === s) return fill(table[k][i] || s, vars);
+    return fill(s, vars);
+  }
+  // a module's translator: its own table, the language from its cfg (a function or a code) or the page's
+  function texts(table, cfg) {
+    cfg = cfg || {};
+    var L = function () { return typeof cfg.lang === 'function' ? norm(cfg.lang()) : cfg.lang ? norm(cfg.lang) : lang(); };
+    var mt = function (s, v) { return T(table, s, v, L()); };
+    // a host's text: {en, tr, de}, a function of the language, a key of cfg.t or of cfg.texts ([[en, tr, de]]), else as it is
+    mt.host = function (x, v) {
+      if (x == null || x === false) return '';
+      if (typeof x === 'function') return String(x(L()));
+      if (typeof x === 'object') return fill(x[L()] != null ? x[L()] : (x.en != null ? x.en : ''), v);
+      if (cfg.t) return String(cfg.t(x, v));
+      if (cfg.texts) return T(cfg.texts, x, v, L());
+      return fill(x, v);
+    };
+    mt.lang = L;
+    return mt;
+  }
+  var ct = function (s, v) { return T(TEXT, s, v); };
+
+  // ================================================================ one panel at a time (ui-template.md §10.9)
+  var PANELS = [];
+  var panels = {
+    add: function (close) { if (PANELS.indexOf(close) < 0) PANELS.push(close); return panels; },
+    remove: function (close) { var i = PANELS.indexOf(close); if (i >= 0) PANELS.splice(i, 1); return panels; },
+    closeOthers: function (keep) { PANELS.slice().forEach(function (f) { if (f !== keep) try { f(); } catch (e) { console.error(e); } }); return panels; }
+  };
+
+  // ================================================================ light dismiss (§10.8): a panel, menu or box closes on a press that
+  // starts AND ends outside it (a drag or a text selection that starts inside never closes it). o.inside: more elements (its button)
+  // that count as inside; o.eat: the closing click does nothing else on the page (a function(e): only when it returns true);
+  // o.when(): only while it returns true. el may be a function (an element drawn again). Only the primary button counts: a right-click
+  // outside neither closes nor eats the next click (Gemini 13); a notice and a modal dialog count as inside, a non-modal window does not
+  function lightDismiss(el0, close, o) {
+    o = o || {};
+    var downOut = false, eatT = 0, el = function () { return typeof el0 === 'function' ? el0() : el0; };
+    var inside = function (e) {
+      var E = el(), p = e.composedPath ? e.composedPath() : [e.target], els = [E].concat(typeof o.inside === 'function' ? o.inside() : o.inside || []);
+      return els.some(function (x) { return x && p.indexOf(x) >= 0; }) || p.some(function (n) {
+        return n.nodeType === 1 && n !== E && !(E && n.contains(E)) && (n.classList.contains('pc-ns') || (n.tagName === 'DIALOG' && n.open && isModal(n))); });
+    };
+    var primary = function (e) { return (e.button == null || e.button === 0) && e.isPrimary !== false; };
+    var active = function () { var E = el(); return (o.when ? o.when() : true) && !!E && E.isConnected && !E.hidden; };
+    var down = function (e) { eatT = 0; downOut = primary(e) && active() && !inside(e); };   // a new press: a click that never came is not eaten later
+    var up = function (e) {   // a focus change on the press may have closed it already: the click is still eaten
+      var ok = downOut && primary(e) && !inside(e); downOut = false; if (!ok) return;
+      if (o.eat && (typeof o.eat !== 'function' || o.eat(e))) eatT = Date.now();
+      if (active()) close(e);
+    };
+    var click = function (e) { var t = eatT; eatT = 0; if (t && e.detail > 0 && Date.now() - t < 1000) { e.stopPropagation(); e.preventDefault(); } };   // a keyboard click (detail 0) is never eaten
+    document.addEventListener('pointerdown', down, true); document.addEventListener('pointerup', up, true); document.addEventListener('click', click, true);
+    return function () { document.removeEventListener('pointerdown', down, true); document.removeEventListener('pointerup', up, true); document.removeEventListener('click', click, true); };
+  }
+
+  // ================================================================ dialogs (§10.9, §10.8)
+  // wireDialog(d, o): a module's own <dialog> gets the shared behaviour: an accessible name (aria-labelledby its first heading, an id
+  // made when it has none), the focus back to the element that had it when the dialog opened, and the outside click by its kind:
+  // 'choice' (only choices: closes like Cancel), 'view' (only shows something: closes), 'typed' (the reader typed something: never)
+  var DN = 0;
+  function nameDialog(d) {
+    if (d.hasAttribute('aria-labelledby') && document.getElementById(d.getAttribute('aria-labelledby'))) return;
+    var h = d.querySelector('h1, h2, h3, [data-dialog-title]'); if (!h) return;
+    if (!h.id) h.id = 'pc-dh-' + (++DN);
+    d.setAttribute('aria-labelledby', h.id);
+  }
+  function wireDialog(d, o) {
+    o = o || {};
+    if (d._pc) { d._pc.o = o; return d; }
+    var st = d._pc = {o: o, back: null, downOut: false};
+    var out = function (e) { var r = d.getBoundingClientRect(); return e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom); };
+    d.addEventListener('pointerdown', function (e) { st.downOut = out(e); });
+    d.addEventListener('click', function (e) {
+      var ok = st.downOut && out(e); st.downOut = false; if (!ok) return;
+      var k = st.o.kind || 'choice'; if (k === 'typed') return;
+      if (st.o.onOutside) st.o.onOutside(); else if (k === 'choice' && st.o.onCancel) st.o.onCancel(); else d.close('');
+    });
+    var show = d.showModal;
+    d.showModal = function () {
+      if (!d.open) st.back = document.activeElement;   // a dialog opened from a panel (Reset All Settings…) leaves the panel open beneath it
+      nameDialog(d); show.call(d);
+    };
+    d.addEventListener('close', function () {
+      var b = st.o.returnFocus || st.back; st.back = null;
+      setTimeout(function () { if (d.open) return; var a = document.activeElement; if (b && b.isConnected && b.focus && (!a || a === document.body || d.contains(a))) b.focus({preventScroll: true}); }, 0);
+    });
+    return d;
+  }
+  // dialog(o): a small dialog of its own: {title, html (body), buttons [[value, label, class?]], kind, className, lang, onClose(value)}
+  function dialog(o) {
+    o = o || {};
+    var d = document.createElement('dialog'); d.className = 'pc-dlg' + (o.className ? ' ' + o.className : '');
+    if (o.lang) d.setAttribute('lang', o.lang);
+    d.innerHTML = '<form method="dialog"><h2></h2><div class="pc-dlgbody"></div><div class="pc-dlgb">' + (o.buttons || [['close', ct('Close')]]).map(function (b, i) {
+      return '<button value="' + esc(b[0]) + '"' + (b[2] ? ' class="' + esc(b[2]) + '"' : '') + (i === 0 ? ' autofocus' : '') + '>' + esc(b[1]) + '</button>'; }).join('') + '</div></form>';
+    d.querySelector('h2').textContent = o.title || '';
+    d.querySelector('.pc-dlgbody').innerHTML = o.html || '';
+    document.body.appendChild(d);
+    wireDialog(d, {kind: o.kind || 'choice', onCancel: function () { d.close('cancel'); }});
+    d.addEventListener('close', function () { var v = d.returnValue; setTimeout(function () { d.remove(); }, 0); if (o.onClose) try { o.onClose(v); } catch (e) { console.error(e); } });
+    d.returnValue = '';
+    d.showModal();
+    return d;
+  }
+
+  // ================================================================ notices (§10.10): at the bottom; ✕ closes; a new short notice takes
+  // the place of the last one, each notice with Undo keeps its own (at most three); the time stops while the pointer, the focus or a
+  // touch is on it and while the tab is hidden, afterwards at least 3 s are left; ⌘ Z / Ctrl Z takes the newest Undo. The Notices
+  // setting (the settings module): 'standard' (4 s + 0.4 s a word, at most 10 s; longer text stays), 'longer' (double, at most 20 s),
+  // 'closed' (every notice stays until closed)
+  var MODE = 'standard', ns = null, live = null, plain = null, acts = [], others = [];
+  function noticeMs(text, mode, stay) {
+    var ms = 4000 + 400 * words(text);
+    if (stay || mode === 'closed' || ms > 10000) return Infinity;
+    return mode === 'longer' ? Math.min(20000, ms * 2) : ms;
+  }
+  // while a modal dialog is open everything outside it is inert (HTML): the notices and the live region go into it and come back to the
+  // page when it closes, so a notice shown over it can be read, heard and pressed (Claude L7)
+  function nsEl() {
+    if (!ns) { ns = document.createElement('div'); ns.className = 'pc-ns'; }
+    var host = topModal() || document.body;
+    if (ns.parentNode !== host) { host.appendChild(ns); var l = liveEl(); if (l && l.parentNode !== host) host.appendChild(l);
+      if (host !== document.body && !host._pcNs) { host._pcNs = true; host.addEventListener('close', function () { host._pcNs = false; if (ns.parentNode === host) document.body.appendChild(ns); if (live && live.parentNode === host) document.body.appendChild(live); }); } }
+    liveEl(); return ns;
+  }
+  // the screen reader hears a notice from a live region that was there, empty, before it (APG live regions; a region made in the same
+  // step as its text is often not read; Gemini 28); the notices themselves with their buttons are not inside it
+  function liveEl() {
+    if (!document.body) return null;
+    if (!live || !live.isConnected) { live = document.createElement('div'); live.className = 'pc-live'; live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite'); document.body.appendChild(live); }
+    return live;
+  }
+  function say(text) { var l = liveEl(); if (!l) return; l.textContent = ''; setTimeout(function () { l.textContent = text; }, 60); }
+  if (document.body) liveEl(); else document.addEventListener('DOMContentLoaded', liveEl);
+  function timer(n, ms, done) {
+    var why = {}, left = ms, at = 0, t = 0, off = false, paused = false;
+    function held() { return why.p || why.f || why.t || document.hidden; }
+    function stop() { if (t) { clearTimeout(t); t = 0; left = Math.max(0, left - (Date.now() - at)); } }
+    function go() { if (off || t || left === Infinity || held()) return; at = Date.now(); t = setTimeout(function () { t = 0; off = true; done(); }, left); }
+    function upd() { if (held()) { stop(); paused = true; } else if (paused) { paused = false; if (left !== Infinity) left = Math.max(left, 3000); go(); } }
+    var h = function (k, v) { return function (e) { if (k === 'f' && !v && e.relatedTarget && n.contains(e.relatedTarget)) return; why[k] = v; upd(); }; };
+    n.addEventListener('pointerenter', h('p', true)); n.addEventListener('pointerleave', h('p', false));
+    n.addEventListener('focusin', h('f', true)); n.addEventListener('focusout', h('f', false));
+    n.addEventListener('touchstart', h('t', true), {passive: true}); n.addEventListener('touchend', h('t', false)); n.addEventListener('touchcancel', h('t', false));
+    document.addEventListener('visibilitychange', upd);
+    if (held()) paused = true; go();
+    return {stop: function () { off = true; stop(); document.removeEventListener('visibilitychange', upd); }, left: function () { return t ? left - (Date.now() - at) : left; }};
+  }
+  // notify(text, {undo, undoLabel, action: {label, run}, stay, ms, lang, focus, returnFocus, onClose(why)}) -> {el, close, left, action}
+  // Three kinds keep their places apart: a notice with Undo (at most three; ⌘ Z takes the newest), one with another button (Open in a
+  // New Tab, Download; at most three; ⌘ Z never presses it, Gemini 5), and a plain one (a new plain notice takes the place of the last
+  // short one; a plain notice that stays, an error, is not replaced by a short one, Gemini 23)
+  function notify(text, o) {
+    o = o || {};
+    var box = nsEl(), n = document.createElement('div'), l = o.lang || lang();
+    var act = o.undo ? {label: o.undoLabel || T(TEXT, 'Undo', null, l), run: o.undo} : o.action ? {label: o.action.label, run: o.action.run} : null;
+    n.className = 'pc-n'; n.setAttribute('lang', l);
+    n.innerHTML = '<span class="pc-nt"></span>' + (act ? '<button type="button" class="pc-na"></button>' : '')
+      + '<button type="button" class="pc-nx" aria-label="' + esc(T(TEXT, 'Close notice', null, l)) + '" title="' + esc(T(TEXT, 'Closes the notice', null, l)) + '">' + icon('close') + '</button>';
+    n.querySelector('.pc-nt').textContent = text;
+    if (act) { var ab = n.querySelector('.pc-na'); ab.textContent = act.label; if (o.undo) ab.title = T(TEXT, 'Takes back what was just done ({k})', {k: MAC ? '⌘ Z' : 'Ctrl+Z'}, l); }
+    // the Notices setting applies to a given time too (Until Closed, Longer; Gemini 28)
+    var ms = o.ms != null ? (o.stay || MODE === 'closed' ? Infinity : MODE === 'longer' ? Math.min(20000, o.ms * 2) : o.ms) : noticeMs(String(text) + (act ? ' ' + act.label : ''), MODE, o.stay), h = null, handle;
+    function done(why) {
+      if (!n.isConnected) return;
+      if (h) h.stop();
+      var hadFocus = n.contains(document.activeElement);
+      n.remove();
+      if (plain === handle) plain = null;
+      [acts, others].forEach(function (a) { var i = a.indexOf(handle); if (i >= 0) a.splice(i, 1); });
+      if (hadFocus && o.returnFocus && o.returnFocus.focus) o.returnFocus.focus();
+      if (o.onClose) try { o.onClose(why || 'closed'); } catch (e) { console.error(e); }
+    }
+    handle = {el: n, ms: ms, undo: !!o.undo, close: function (why) { done(why || 'closed'); }, left: function () { return h ? h.left() : ms; },
+      action: act ? function () { done('action'); act.run(); } : null};
+    n.querySelector('.pc-nx').addEventListener('click', function () { done('closed'); });
+    if (act) n.querySelector('.pc-na').addEventListener('click', function () { done('action'); try { act.run(); } catch (e) { console.error(e); } });
+    if (o.undo) { acts.push(handle); while (acts.length > 3) acts[0].close('replaced'); }
+    else if (act || ms === Infinity) { others.push(handle); while (others.length > 3) others[0].close('replaced'); }
+    else { if (plain) plain.close('replaced'); plain = handle; }
+    n.classList.toggle('stay', ms === Infinity);
+    box.appendChild(n); say(String(text));
+    h = timer(n, ms, function () { done('timeout'); });
+    // o.focus: a notice that asks for something (Resume Saving…) takes the focus to its button; Esc in it closes it
+    n.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done('closed'); } });
+    if (o.focus) { var fb = n.querySelector('.pc-na') || n.querySelector('.pc-nx'); if (fb) fb.focus({preventScroll: true}); }
+    return handle;
+  }
+  // ⌘ Z / Ctrl Z: the newest notice's Undo while the focus is not in a text field (a module's own ⌘ Z in its list stops the event first)
+  document.addEventListener('keydown', function (e) {
+    if (e.defaultPrevented || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || String(e.key).toLowerCase() !== 'z' || editable(e.target) || !undoKey) return;
+    var last = null; for (var i = acts.length - 1; i >= 0; i--) if (acts[i].undo && acts[i].el.isConnected && acts[i].action) { last = acts[i]; break; }
+    if (!last) return; e.preventDefault(); last.action();
+  });
+  var undoKey = true;
+
+  // ================================================================ single-key shortcuts (§10.13): a module registers a key with what it
+  // does and its name; the same key twice is a conflict (the second is refused, with a warning). A key runs only while the Single-key
+  // shortcuts switch is on: the settings module owns the switch (setEnabled); a page without it has none, so its keys stay off
+  // unless the host registered them with {standalone: true}. Paused while the focus is in a text field, a menu, panel or dialog is
+  // open (pause() hooks) or the host is busy
+  var KEYS = [], INFO = [], ENABLED = null, pauses = [], keyHooks = [];
+  var keys = {
+    add: function (k, fn, o) {
+      o = o || {};
+      // o.scope (an element or a function giving one): the key runs only while the focus is inside it (a window's own keys, ÖNERİ-524);
+      // a scoped key may share its letter with a page key, it wins inside its scope. o.shown: how "?" shows the key ("⌫")
+      if (KEYS.some(function (x) { return x.key === k && !x.scope === !o.scope && (!o.scope || x.scope === o.scope); })) { console.warn('PageCore: the key "' + k + '" is taken; ' + (o.owner || 'this registration') + ' was refused'); return false; }
+      KEYS.push({key: k, fn: fn, label: o.label, tip: o.tip, owner: o.owner, standalone: !!o.standalone, scope: o.scope || null, shown: o.shown});
+      keyHooks.slice().forEach(function (f) { try { f(); } catch (e) { console.error(e); } });
+      return true;
+    },
+    remove: function (k) { KEYS = KEYS.filter(function (x) { return x.key !== k; }); INFO = INFO.filter(function (x) { return x.key !== k; }); return keys; },
+    // a shortcut with ⌘, ⌃ or ⇧ that a module handles itself, only listed in "?" (ui-template §10.13: the list holds every key that
+    // works on the page; Gemini 22): info(shown, label) with shown as combo() gives it ("⌃ ⌘ S", "⌘ P")
+    info: function (shown, label, o) { o = o || {}; INFO = INFO.filter(function (x) { return x.key !== shown; }); INFO.push({key: shown, label: label, owner: o.owner, info: true}); keyHooks.slice().forEach(function (f) { try { f(); } catch (e) { console.error(e); } }); return keys; },
+    infos: function () { return INFO.slice(); },
+    // [[key, name]]: the keys that run on this page now ("?" lists them); name: the label (a function of the language or a text)
+    list: function () { return KEYS.filter(function (x) { return keys.works(x); }).map(function (x) { return [x.key, typeof x.label === 'function' ? x.label(lang()) : x.label || '']; }); },
+    all: function () { return KEYS.slice(); },
+    count: function () { return KEYS.length; },
+    works: function (x) { return ENABLED === true || (ENABLED === null && x.standalone); },
+    setEnabled: function (v) { ENABLED = v == null ? null : !!v; return keys; },
+    enabled: function () { return ENABLED; },
+    pause: function (f) { pauses.push(f); return keys; },
+    onChange: function (f) { keyHooks.push(f); return keys; }
+  };
+  document.addEventListener('keydown', function (e) {
+    if (!KEYS.length || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+    if (editable(document.activeElement) || modalOpen() || pauses.some(function (f) { try { return f(); } catch (er) { return false; } })) return;
+    // a letter is matched by the letter and ⇧, not by its case: Caps Lock does not turn N into ⇧ N (Claude L22)
+    var k = e.key; if (k.length === 1 && k.toLowerCase() !== k.toUpperCase()) k = e.shiftKey ? k.toUpperCase() : k.toLowerCase();
+    var a = document.activeElement, inScope = function (x) { var sc = typeof x.scope === 'function' ? x.scope() : x.scope; return !!(sc && a && sc.contains(a)); };
+    var hit = KEYS.filter(function (x) { return x.key === k && x.scope && inScope(x); })[0] || KEYS.filter(function (x) { return x.key === k && !x.scope; })[0];
+    if (!hit || !keys.works(hit)) return;
+    e.preventDefault(); try { hit.fn(e); } catch (er) { console.error(er); }
+  });
+
+  // ================================================================ popover (ui-template.md §10.8, WCAG 1.4.13): the one component for
+  // every box that opens over the text from a trigger (a word's meaning, a sticky note's preview). The HTML popover attribute (the top
+  // layer, above every panel) where the browser has it, else a fixed element; placed by this code (CSS anchor positioning is not in
+  // Safari). It stays when the pointer moves onto it, Esc closes it, it never goes away on a timer, the page scrolls under it, one
+  // popover is open at a time, and the trigger's title tooltip is held back while it is open (and when ⌥ is pressed over the trigger).
+  // Opened by hover (after 500 ms), hover with ⌥ (at once), double-click, the keyboard (Enter / Space on the trigger, or ⌥ with the
+  // focus on it) and a double tap; the host gives its default and the reader's choice (o.mode, o.place). A hover box closes 300 ms
+  // after the pointer left both the trigger and the box; a box opened on purpose closes with Esc, ×, a click outside (that click does
+  // nothing else) or, opened by the keyboard, when the focus goes elsewhere
+  var POPS = [], PN = 0, POPSUP = typeof HTMLElement !== 'undefined' && typeof HTMLElement.prototype.showPopover === 'function';
+  function popOpen() { for (var i = 0; i < POPS.length; i++) if (POPS[i].isOpen()) return POPS[i]; return null; }
+  // the place (ported from the word box of Bilingual Reader and the word meanings module, with its fixes): a = {x (the pointer or the
+  // trigger's middle), line (the trigger's line: top, bottom, left, right), block (the trigger's sentence), right (what the box goes
+  // right of)}. Auto: right under the sentence (above it without room), 8 px away, so the sentence stays readable; a sentence taller
+  // than a third of the window, Below and Above use the trigger's line; no room on the chosen side: the other side. Right: in the free
+  // space right of a.right (the text column, in a side-by-side layout the column of the trigger's language; a sticky note's icons and
+  // its +) at the height of the trigger's line, never over the line; without that space: Auto (the user's decision 28.12.2026).
+  // data-side and --ax give the notch
+  function placePop(el, a, mode) {
+    var pw = el.offsetWidth, ph = el.offsetHeight, G = 8, H = innerHeight, L = a.line || {top: a.y || 0, bottom: a.y || 0}, top, left, ref;
+    if (mode === 'right') {
+      var R = a.right || L, W = document.documentElement.clientWidth || innerWidth;
+      if (R.right + G + pw <= W - 8) {
+        left = R.right + G; top = Math.max(8, Math.min(H - ph - 8, L.top)); el.dataset.side = 'right';
+        el.style.left = left + 'px'; el.style.top = top + 'px'; el.style.removeProperty('--ax'); return;
+      }
+      mode = 'auto';
+    }
+    var U = a.block || L, whole = mode === 'auto' && U.height <= H / 3, below = (whole ? U.bottom : L.bottom) + G, above = (whole ? U.top : L.top) - G - ph;
+    top = mode === 'above' ? (above >= 8 ? above : below) : (below + ph <= H - 8 ? below : above);
+    top = Math.max(8, Math.min(H - ph - 8, top));
+    left = Math.max(8, Math.min(innerWidth - pw - 8, (a.x != null ? a.x : (L.left + L.right) / 2) - pw / 2));
+    el.style.left = left + 'px'; el.style.top = top + 'px';
+    ref = L.left !== undefined ? (L.left + L.right) / 2 : a.x;
+    el.dataset.side = top >= L.bottom ? 'below' : 'above';
+    el.style.setProperty('--ax', Math.max(14, Math.min(pw - 14, ref - left)) + 'px');
+  }
+  // popover(o) -> P. o: el (an element of the host, else a <div> is made), className, role ('dialog' default, 'tooltip': no focus,
+  // aria-describedby on the trigger), label; place() -> 'auto' | 'below' | 'above' | 'right'; sheet() -> true: a phone's bottom sheet
+  // (the host's CSS places it); focus: false (a box opened on purpose keeps the focus where it is); onClose(why).
+  // The triggers (all optional): mode() -> 'hover' | 'alt' | 'dblclick' (the reader's choice); hoverTarget(target) -> the trigger
+  // element under the pointer (hover modes); canHover(); open(how, target, x, y) -> true when the host filled the box and called
+  // P.show(trigger, anchor, how): how 'hover', 'alt', 'dblclick', 'touch', 'key'; dblclick: true (double-click opens whatever the mode);
+  // touch: true (double tap); keyboard: 'activate' (Enter / Space and a click without a pointer on keyTarget(target)) or 'alt' (⌥ with
+  // the focus on keyTarget(target))
+  function popover(o) {
+    o = o || {};
+    var el = o.el || document.createElement('div'), st = {open: false, trig: null, how: '', anchor: null}, held = null, cT = 0;
+    el.classList.add('pc-pop'); if (o.className) o.className.split(/\s+/).forEach(function (c) { if (c) el.classList.add(c); });
+    el.setAttribute('role', o.role || 'dialog'); if (o.role !== 'tooltip' && !el.hasAttribute('tabindex')) el.tabIndex = -1;
+    if (o.label) el.setAttribute('aria-label', o.label);
+    if (POPSUP) el.setAttribute('popover', 'manual'); else el.hidden = true;
+    if (!el.id) el.id = 'pc-pop-' + (++PN);
+    // the trigger's title held back while the box is open (and when ⌥ is pressed over it), so the browser's tooltip never covers it
+    function hold(t) { if (held && held !== t) unhold(); if (t && t.nodeType === 1 && t.hasAttribute('title')) { t.dataset.pcTitle = t.getAttribute('title'); t.removeAttribute('title'); held = t; } else if (t && t.dataset && t.dataset.pcTitle != null) held = t; }
+    function unhold() { var t = held; held = null; if (t && t.dataset && t.dataset.pcTitle != null) { if (!t.hasAttribute('title')) t.setAttribute('title', t.dataset.pcTitle); delete t.dataset.pcTitle; } }
+    var hoverHow = function () { return st.how === 'hover' || st.how === 'alt'; };
+    var P = {el: el, POPOVER: POPSUP,
+      isOpen: function () { return st.open; }, trigger: function () { return st.trig; }, how: function () { return st.how; }, hovered: hoverHow,
+      show: function (trigger, a, how) {
+        var other = popOpen(); if (other && other !== P) other.close('other');
+        if (!el.isConnected) document.body.appendChild(el);
+        if (st.open && st.trig && st.trig !== trigger && o.role === 'tooltip') st.trig.removeAttribute('aria-describedby');
+        st.trig = trigger || null; st.how = how || 'click'; st.anchor = a || st.anchor; hold(st.trig); clearTimeout(cT);
+        if (!st.open) { st.open = true; if (POPSUP) { try { el.showPopover(); } catch (e) {} } else el.hidden = false; }
+        P.place();
+        if (o.role === 'tooltip' && st.trig) st.trig.setAttribute('aria-describedby', el.id);
+        if (!hoverHow() && o.focus !== false && o.role !== 'tooltip') el.focus({preventScroll: true});
+        return P;
+      },
+      place: function (a) {
+        if (a) st.anchor = a; if (!st.open || !st.anchor) return P;
+        if (o.sheet && o.sheet()) { delete el.dataset.side; return P; }
+        placePop(el, typeof st.anchor === 'function' ? st.anchor() : st.anchor, o.place ? o.place() : 'auto'); return P;
+      },
+      // why: 'esc', 'outside', 'focus' (the focus went elsewhere), 'leave' (the pointer left), 'other' (another popover), a host's word
+      close: function (why) {
+        if (!st.open) return P;
+        var t = st.trig, wasHover = hoverHow(); st.open = false; clearTimeout(cT);
+        if (POPSUP) { try { el.hidePopover(); } catch (e) {} } else el.hidden = true;
+        unhold(); if (t && o.role === 'tooltip') t.removeAttribute('aria-describedby');
+        st.trig = null; st.how = '';
+        // a box opened on purpose gives the focus back to its trigger; a hover box, a tooltip and a box the focus left do not take it
+        if (!wasHover && o.role !== 'tooltip' && why !== 'focus' && why !== 'other' && t && t.isConnected && t.focus) { if (!t.hasAttribute('tabindex') && !/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) t.tabIndex = -1; t.focus({preventScroll: true}); }
+        if (o.onClose) try { o.onClose(why || ''); } catch (e) { console.error(e); }
+        return P;
+      }
+    };
+    POPS.push(P);
+    // light dismiss (§10.8): a press outside closes it; after a box opened on purpose that click does nothing else on the page
+    lightDismiss(el, function () { P.close('outside'); }, {when: function () { return st.open; }, eat: function () { return !hoverHow(); }});
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && st.open) { e.stopPropagation(); P.close('esc'); } }, true);
+    // a box opened by the keyboard closes when the focus goes elsewhere, without taking it back (it would cover what gets the focus,
+    // WCAG 2.4.11; Claude L21)
+    document.addEventListener('focusin', function (e) { if (st.open && st.how === 'key' && !el.contains(e.target) && !(st.trig && st.trig.contains(e.target))) P.close('focus'); });
+    var M = function () { return o.mode ? o.mode() : 'hover'; };
+    // hover (WCAG 1.4.13): after the pointer rests on a trigger (500 ms; in the ⌥ mode at once while ⌥ is held); not while text is being
+    // selected, a button is down or the page scrolls. Another trigger while a hover box is open: the old one closes, the new one opens
+    if (o.open && o.hoverTarget) {
+      var hT = 0, hw = null, lastScroll = 0, px = 0, py = 0, alt = false;
+      addEventListener('scroll', function () { lastScroll = Date.now(); clearTimeout(hT); }, {passive: true});
+      var quiet = function () { return Date.now() - lastScroll > 300 && !String(getSelection()).trim(); };
+      var how = function () { return M() === 'alt' ? 'alt' : 'hover'; };
+      // a press of ⌥ is on purpose: it opens also right after the page scrolled (a hover waits until the page is still)
+      var openNow = function (key) { if (hw && hw.isConnected && (key ? !String(getSelection()).trim() : quiet()) && (M() !== 'alt' || alt) && !st.open) o.open(how(), hw, px, py); };
+      document.addEventListener('pointermove', function (e) {
+        if (e.pointerType === 'touch' || (M() !== 'hover' && M() !== 'alt') || (o.canHover && !o.canHover())) return;
+        px = e.clientX; py = e.clientY; alt = e.altKey;
+        var inPop = el.contains(e.target), m = o.hoverTarget(e.target);
+        if (hoverHow() && st.open && m && m !== hw && !inPop) { clearTimeout(cT); P.close('leave'); hw = m; if (quiet() && (M() !== 'alt' || alt)) o.open(how(), m, px, py); return; }
+        if (hoverHow() && st.open) {
+          if (inPop || (m && m === hw)) { clearTimeout(cT); return; }
+          clearTimeout(cT); cT = setTimeout(function () { if (hoverHow()) P.close('leave'); }, o.sheet && o.sheet() ? 1200 : 300);
+        }
+        if (m !== hw) { if (held === hw && !st.open) unhold(); hw = m; clearTimeout(hT); }
+        if (!m || e.buttons || st.open) return;
+        clearTimeout(hT); hT = setTimeout(openNow, M() === 'alt' ? (alt ? 60 : 1e9) : 500);
+      }, {passive: true});
+      document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Alt' || !hw || !hw.isConnected) return;
+        hold(hw);   // ⌥ over a trigger: its tooltip goes, only the box shows (the user's request, 28.12.2026)
+        if (M() === 'alt') { alt = true; clearTimeout(hT); hT = setTimeout(function () { openNow(true); }, 60); }
+      });
+      document.addEventListener('keyup', function (e) { if (e.key === 'Alt') alt = false; });
+    }
+    if (o.open && o.dblclick) document.addEventListener('dblclick', function (e) { if (o.open('dblclick', e.target, e.clientX, e.clientY)) { var s = getSelection(); if (s) s.removeAllRanges(); } });
+    if (o.open && o.touch) {
+      var last = null;
+      document.addEventListener('pointerup', function (e) {
+        if (e.pointerType !== 'touch') return;
+        var now = Date.now();
+        if (last && now - last.t < 350 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 30) { last = null; if (o.open('touch', e.target, e.clientX, e.clientY)) e.preventDefault(); return; }
+        last = {t: now, x: e.clientX, y: e.clientY};
+      });
+    }
+    // the keyboard (WCAG 2.1.1): Enter or Space on a trigger (and a click without a pointer: VoiceOver's VO-Space, iOS double-tap, Claude
+    // M7), or ⌥ with the focus on it
+    var mid = function (m) { var r = m.getClientRects()[0]; return r ? [r.left + Math.min(r.width / 2, r.width - 1), r.top + r.height / 2] : null; };
+    if (o.open && o.keyTarget && o.keyboard === 'activate') {
+      addEventListener('keydown', function (e) {
+        var m = o.keyTarget(e.target); if (!m || (e.key !== 'Enter' && e.key !== ' ') || e.altKey || e.metaKey || e.ctrlKey) return;
+        var c = mid(m); if (!c) return; e.preventDefault(); e.stopPropagation(); o.open('key', m, c[0], c[1]);
+      }, true);
+      document.addEventListener('click', function (e) {
+        if (e.detail !== 0) return; var m = o.keyTarget(e.target); if (!m) return;
+        var c = mid(m); if (!c) return; e.preventDefault(); e.stopPropagation(); o.open('key', m, c[0], c[1]);
+      }, true);
+    }
+    if (o.open && o.keyTarget && o.keyboard === 'alt') document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Alt' || st.open) return; var m = o.keyTarget(document.activeElement); if (!m) return;
+      var c = mid(m); if (!c) return; hold(m); o.open('key', m, c[0], c[1]);
+    });
+    return P;
+  }
+  popover.close = function (why) { var p = popOpen(); if (p) p.close(why); };
+  popover.open = popOpen;
+  popover.place = placePop;
+
+  return {
+    VERSION: VERSION, version: VERSION, TEXT: TEXT, MAC: MAC,
+    esc: esc, fill: fill, norm: norm, words: words, editable: editable, icon: icon, safeDecode: safeDecode, pagePath: pagePath, carryPageKeys: carryPageKeys,
+    modalOpen: modalOpen, isModal: isModal, topModal: topModal, combo: combo,
+    THEMES: THEMES, download: download, copy: copy, inertOthers: inertOthers, trapTab: trapTab, dragBox: dragBox,
+    lang: lang, setLang: setLang, onLang: onLang, T: T, texts: texts,
+    panels: panels, lightDismiss: lightDismiss, wireDialog: wireDialog, nameDialog: nameDialog, dialog: dialog, popover: popover,
+    notify: notify, noticeMs: noticeMs, setNoticeMode: function (m) { MODE = m === 'longer' || m === 'closed' ? m : 'standard'; }, noticeMode: function () { return MODE; },
+    undoKey: function (on) { undoKey = on !== false; },
+    keys: keys
+  };
+})();
+window.PageCore = PageCore;

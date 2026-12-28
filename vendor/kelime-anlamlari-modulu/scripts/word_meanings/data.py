@@ -85,7 +85,7 @@ def validate(data, segments, sentences=None):
             for e in entries:
                 for p in entry_problems(e, s["text"], lang, langs, sents, expl_langs):
                     add(key, e.get("w", "") if isinstance(e, dict) else "", p)
-                if isinstance(e, dict) and _str(e.get("w")):
+                if isinstance(e, dict) and _str(e.get("w")) and (e.get("l") is None or isinstance(e.get("l"), str)):
                     lm = (lang, lemma(e))
                     if lm in seen and seen[lm] != (key, g, id(e)):
                         add(key, e["w"], "listed twice (also in %s)" % seen[lm][0])

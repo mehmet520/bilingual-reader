@@ -87,7 +87,8 @@
   // lang: the reading page's language colours on its sentence colours, 7:1 as that tool measures them (language_colors.py);
   // shown with the text pairs. sep: a meaning box (warning, correct, why, exam, short) stands apart from the page and the card,
   // 1.08:1 (profile "separate"); shown with the line pairs
-  var T = SPEC.target, GROUP = { text: 'text', lang: 'text', line: 'line', focus: 'focus', sep: 'line' };
+  // sep has its own row: a box's tone against the page (1.08:1) is no border (shown under "Lines, borders" it read "at least 1.0:1"; Claude L12)
+  var T = SPEC.target, GROUP = { text: 'text', lang: 'text', line: 'line', focus: 'focus', sep: 'sep' };
   // default themes of the shared set: light Ivory, dark Night
   var DEFAULTS = { light: 'ivory', dark: 'night' };
 
@@ -151,10 +152,10 @@
   function measure(t, pairs, cardMain) {
     pairs = pairs || PAIRS; cardMain = cardMain || 'surface';
     // per group the pair nearest to (or furthest below) its target: [ratio, pair, target]
-    var g = { text: [99, '', T.text], line: [99, '', T.line], focus: [99, '', T.focus] }, fails = [];
+    var g = { text: [99, '', T.text], line: [99, '', T.line], focus: [99, '', T.focus], sep: [99, '', T.sep] }, fails = [];
     pairs.forEach(function (p) { if (!t[p[0]] || !t[p[1]]) return; var r = ratio(t[p[0]], t[p[1]]), k = GROUP[p[2]], need = T[p[2]];
       if (r / need < g[k][0] / g[k][2]) g[k] = [r, p[0] + ' / ' + p[1], need]; if (r < need - 1e-9) fails.push({ fg: p[0], bg: p[1], r: r, need: need }); });
-    return { text: g.text, line: g.line, focus: g.focus, fails: fails, cardPage: t[cardMain] && t.paper ? ratio(t[cardMain], t.paper) : 1 };
+    return { text: g.text, line: g.line, focus: g.focus, sep: g.sep, fails: fails, cardPage: t[cardMain] && t.paper ? ratio(t[cardMain], t.paper) : 1 };
   }
   // lowest contrast of one token in its pairs (as foreground or background)
   function tokenContrast(t, n, pairs) {
@@ -314,74 +315,87 @@
   }
 
   // ---------- interface ----------
-  var TXT = {
-    tr: { title: 'Temayı Düzenle', page: 'Sayfa zemini', card: 'Kart zemini', box: 'Kutu zemini', text: 'Yazı',
-      pageSub: 'sayfanın kendisi', cardSub: 'okunan metnin kartı, çözüm', boxSub: 'görev, sınav, neden … kutuları', textSub: 'metin; öteki yazı renkleri ondan',
-      lock: 'Kilitle', unlock: 'Kilidi aç', hex: 'onaltılık değer',
-      sem: 'Özel anlam taşıyan renkler', semTip: 'Doğru (yeşil), dikkat (turuncu), hata ve sınav kutuları kendi renk tonunu korur ya da seçilen kutu rengine uyar',
-      keep: 'Koru', follow: 'Seçilen renge uydur',
-      gap: 'Kart ile sayfa arasındaki ton farkı', gapTip: 'Kartın sayfadan ne kadar açık olacağı (açıklık yüzdesi). Sayfa beyaza yakınsa kart en çok beyaz olur.',
-      gapLocked: 'Kart kilitli: ton farkı kartın renginden gelir.',
-      cTitle: 'Kontrast', cText: 'Yazı', cLine: 'Çizgi, çerçeve', cFocus: 'Odak halkası', cCard: 'Kart / sayfa farkı', cPanel: 'Panel / sayfa farkı', atLeast: 'en az', info: 'bilgi',
-      bad: 'Bu renkle {t}:1 olmuyor.', badText: 'Bu yazı rengi', badLayer: '{l} bu renkte', withLocked: 'kilitli {l} ile', withOthers: 'öteki renklerle',
-      badRest: 'birlikte en az {t}:1 yazı kontrastını tutamıyor; şu an en düşük {r}:1. Bu renk kaydedilmez.',
-      nearest: 'En yakın geçerli ton', apply: 'Uygula', unlockOne: 'Bir kilidi açın.', fixedClash: 'Aracın sabit renkleri (örneğin cümle renkleri) bu zeminle birlikte okunmuyor; başka bir zemin seçin.',
-      reset: 'Bu Temayı Varsayılana Döndür', resetTip: 'Yalnız bu temanın düzenlemesini siler, hazır renkleri geri gelir; öteki temaların düzenlemeleri kalır',
-      save: 'Kalıcı Olarak Kaydet', saveTip: 'Hazır temayı bu renklerle değiştiren Terminal komutunu kopyalar',
-      stored: 'Düzenleme bu tarayıcıda kayıtlı; hazır tema değişmez.',
-      saveTitle: 'Ayarların kaydedilmesi için Terminal\'de çalıştırın.', copied: 'Komut panoya kopyalandı.', copyFail: 'Kopyalanamadı: komutu seçip kopyalayın.', copy: 'Kopyala',
-      thLayer: 'Katman', thToken: 'Belirteç', thNow: 'Şimdi', thNew: 'Yeni', thCr: 'Kontrast', thTone: 'Ton (açıklık %)',
-      file: 'Değişecek dosya', section: 'Bölüm', check: 'Dosyayı elle düzenlerseniz denetleyin', nothing: 'Hazır temadan farklı değer yok.',
-      after: 'Komut kontrastı yeniden ölçer; tutmazsa hiçbir şeyi değiştirmez. Eski değerler yedeklenir. Sayfalar yeniden üretilince yeni renkleri alır.',
-      panel: 'Panel zemini', panelSub: 'yan panel, düğme dolgusu; grup kutusu ondan', gapPanel: 'Panel ile sayfa arasındaki ton farkı',
-      gapPanelTip: 'Panelin sayfadan ne kadar ayrıldığı (açıklık yüzdesi); yönü temanın kendisinden gelir.', gapLockedPanel: 'Panel kilitli: ton farkı panelin renginden gelir.',
-      everyTool: 'Bu tema bütün araçlarda değişir: Bilingual Reader\'da ve çalışma sayfalarında.',
-      close: 'Kapat', layers: { page: 'Sayfa', card: 'Kart', box: 'Kutu', text: 'Yazı', other: 'türetilen' } },
-    en: { title: 'Edit Theme', page: 'Page background', card: 'Card background', box: 'Box background', text: 'Text',
-      pageSub: 'the page itself', cardSub: 'card of the text, solution', boxSub: 'task, exam, why … boxes', textSub: 'text; the other text colours follow',
-      lock: 'Lock', unlock: 'Unlock', hex: 'hex value',
-      sem: 'Special-meaning colours', semTip: 'Correct (green), warning (orange), error and exam boxes keep their own hue or take the chosen box colour',
-      keep: 'Keep', follow: 'Match Chosen Colour',
-      gap: 'Tone difference between card and page', gapTip: 'How much lighter the card is than the page (lightness percent). On a near-white page the card is at most white.',
-      gapLocked: 'Card locked: the difference comes from the card colour.',
-      cTitle: 'Contrast', cText: 'Text', cLine: 'Lines, borders', cFocus: 'Focus ring', cCard: 'Card / page', cPanel: 'Panel / page', atLeast: 'at least', info: 'info',
-      bad: 'This colour cannot reach {t}:1.', badText: 'This text colour', badLayer: '{l} in this colour', withLocked: 'with locked {l}', withOthers: 'with the other colours',
-      badRest: 'cannot keep at least {t}:1 text contrast; lowest now {r}:1. This colour is not saved.',
-      nearest: 'Nearest valid tone', apply: 'Apply', unlockOne: 'Unlock one colour.', fixedClash: 'The tool\'s fixed colours (for example the sentence colours) are not readable with this background; choose another background.',
-      reset: 'Restore This Theme', resetTip: 'Removes only this theme\'s edit and brings back its preset colours; the other themes keep their edits',
-      save: 'Save Permanently', saveTip: 'Copies the Terminal command that changes the preset to these colours',
-      stored: 'The edit is kept in this browser; the preset does not change.',
-      saveTitle: 'Run this in Terminal to save the settings.', copied: 'Command copied to the clipboard.', copyFail: 'Could not copy: select the command and copy it.', copy: 'Copy',
-      thLayer: 'Layer', thToken: 'Token', thNow: 'Now', thNew: 'New', thCr: 'Contrast', thTone: 'Tone (lightness %)',
-      file: 'File to change', section: 'Section', check: 'After editing the file by hand, check it', nothing: 'No value differs from the preset.',
-      after: 'The command measures the contrast again and changes nothing if it fails. The old values are backed up. Pages take the new colours when they are rebuilt.',
-      panel: 'Panel background', panelSub: 'side panel, button fill; group box follows', gapPanel: 'Tone difference between panel and page',
-      gapPanelTip: 'How far the panel stands apart from the page (lightness percent); the direction comes from the theme.', gapLockedPanel: 'Panel locked: the difference comes from the panel colour.',
-      everyTool: 'This theme changes in every tool: in Bilingual Reader and in the study pages.',
-      close: 'Close', layers: { page: 'Page', card: 'Card', box: 'Box', text: 'Text', other: 'derived' } },
-    de: { title: 'Thema bearbeiten', page: 'Seitenhintergrund', card: 'Kartenhintergrund', box: 'Kastenhintergrund', text: 'Schrift',
-      pageSub: 'die Seite selbst', cardSub: 'Karte des Textes, Lösung', boxSub: 'Aufgabe, Klausur, Warum … Kästen', textSub: 'Text; die anderen Schriftfarben folgen',
-      lock: 'Sperren', unlock: 'Entsperren', hex: 'Hexwert',
-      sem: 'Farben mit besonderer Bedeutung', semTip: 'Richtig (grün), Achtung (orange), Fehler- und Klausurkästen behalten ihren Farbton oder nehmen die gewählte Kastenfarbe an',
-      keep: 'Beibehalten', follow: 'An gewählte Farbe anpassen',
-      gap: 'Tonunterschied zwischen Karte und Seite', gapTip: 'Wie viel heller die Karte als die Seite ist (Helligkeit in Prozent). Auf einer fast weißen Seite ist die Karte höchstens weiß.',
-      gapLocked: 'Karte gesperrt: der Unterschied ergibt sich aus der Kartenfarbe.',
-      cTitle: 'Kontrast', cText: 'Schrift', cLine: 'Linien, Rahmen', cFocus: 'Fokusring', cCard: 'Karte / Seite', cPanel: 'Panel / Seite', atLeast: 'mindestens', info: 'Info',
-      bad: 'Mit dieser Farbe sind {t}:1 nicht erreichbar.', badText: 'Diese Schriftfarbe', badLayer: '{l} in dieser Farbe', withLocked: 'mit gesperrtem {l}', withOthers: 'mit den anderen Farben',
-      badRest: 'hält nicht mindestens {t}:1 Schriftkontrast; niedrigster Wert jetzt {r}:1. Diese Farbe wird nicht gespeichert.',
-      nearest: 'Nächster gültiger Ton', apply: 'Übernehmen', unlockOne: 'Eine Sperre aufheben.', fixedClash: 'Die festen Farben des Werkzeugs (zum Beispiel die Satzfarben) sind mit diesem Hintergrund nicht lesbar; einen anderen Hintergrund wählen.',
-      reset: 'Dieses Thema zurücksetzen', resetTip: 'Löscht nur die Bearbeitung dieses Themas, seine vorgegebenen Farben kehren zurück; die anderen Themen behalten ihre Bearbeitung',
-      save: 'Dauerhaft speichern', saveTip: 'Kopiert den Terminal-Befehl, der das Thema mit diesen Farben ändert',
-      stored: 'Die Bearbeitung ist in diesem Browser gespeichert; das Thema selbst ändert sich nicht.',
-      saveTitle: 'Zum Speichern der Einstellungen im Terminal ausführen.', copied: 'Befehl in die Zwischenablage kopiert.', copyFail: 'Kopieren nicht möglich: Befehl markieren und kopieren.', copy: 'Kopieren',
-      thLayer: 'Ebene', thToken: 'Token', thNow: 'Jetzt', thNew: 'Neu', thCr: 'Kontrast', thTone: 'Ton (Helligkeit %)',
-      file: 'Zu ändernde Datei', section: 'Abschnitt', check: 'Nach Bearbeitung von Hand prüfen', nothing: 'Kein Wert weicht vom Thema ab.',
-      after: 'Der Befehl misst den Kontrast erneut und ändert nichts, wenn er nicht reicht. Die alten Werte werden gesichert. Seiten übernehmen die Farben beim Neuerstellen.',
-      panel: 'Panelhintergrund', panelSub: 'Seitenleiste, Schaltflächenfüllung; Gruppenkasten folgt', gapPanel: 'Tonunterschied zwischen Panel und Seite',
-      gapPanelTip: 'Wie weit sich das Panel von der Seite abhebt (Helligkeit in Prozent); die Richtung kommt vom Thema.', gapLockedPanel: 'Panel gesperrt: der Unterschied ergibt sich aus der Panelfarbe.',
-      everyTool: 'Dieses Thema ändert sich in allen Werkzeugen: in Bilingual Reader und in den Lernseiten.',
-      close: 'Schließen', layers: { page: 'Seite', card: 'Karte', box: 'Kasten', text: 'Schrift', other: 'abgeleitet' } }
-  };
+  // the interface strings: the shared text table [[en, tr, de]] (the English text is the key; Codex 38) and the editor's names for them
+  var TEXT = [
+    ["Edit Theme", "Temayı Düzenle", "Thema bearbeiten"],
+    ["Page background", "Sayfa zemini", "Seitenhintergrund"],
+    ["Card background", "Kart zemini", "Kartenhintergrund"],
+    ["Box background", "Kutu zemini", "Kastenhintergrund"],
+    ["Text", "Yazı", "Schrift"],
+    ["the page itself", "sayfanın kendisi", "die Seite selbst"],
+    ["card of the text, solution", "okunan metnin kartı, çözüm", "Karte des Textes, Lösung"],
+    ["task, exam, why … boxes", "görev, sınav, neden … kutuları", "Aufgabe, Klausur, Warum … Kästen"],
+    ["text; the other text colours follow", "metin; öteki yazı renkleri ondan", "Text; die anderen Schriftfarben folgen"],
+    ["Lock", "Kilitle", "Sperren"],
+    ["Unlock", "Kilidi aç", "Entsperren"],
+    ["Keeps this colour while the other colours are adjusted to it", "Diğer renkler ona göre ayarlanırken bu rengi sabit tutar", "Behält diese Farbe, während die anderen an sie angepasst werden"],
+    ["Lets this colour change again with the others", "Bu rengin yeniden ötekilerle birlikte değişmesine izin verir", "Lässt diese Farbe wieder mit den anderen wechseln"],
+    ["hex value", "onaltılık değer", "Hexwert"],
+    ["Special-meaning colours", "Özel anlam taşıyan renkler", "Farben mit besonderer Bedeutung"],
+    ["Decides whether the correct (green), warning (orange), error and exam boxes keep their own hue or take the chosen box colour", "Doğru (yeşil), dikkat (turuncu), hata ve sınav kutularının kendi renk tonunu koruyacağını ya da seçilen kutu rengine uyacağını belirler", "Legt fest, ob Richtig- (grün), Achtung- (orange), Fehler- und Klausurkästen ihren eigenen Farbton behalten oder die gewählte Kastenfarbe annehmen"],
+    ["Keep", "Koru", "Beibehalten"],
+    ["Match Chosen Colour", "Seçilen renge uydur", "An gewählte Farbe anpassen"],
+    ["Tone difference between card and page", "Kart ile sayfa arasındaki ton farkı", "Tonunterschied zwischen Karte und Seite"],
+    ["Sets how much lighter the card is than the page (lightness percent). On a near-white page the card is at most white.", "Kartın sayfadan ne kadar açık olacağını belirler (açıklık yüzdesi). Sayfa beyaza yakınsa kart en çok beyaz olur.", "Legt fest, wie viel heller die Karte als die Seite ist (Helligkeit in Prozent). Auf einer fast weißen Seite ist die Karte höchstens weiß."],
+    ["Card locked: the difference comes from the card colour.", "Kart kilitli: ton farkı kartın renginden gelir.", "Karte gesperrt: der Unterschied ergibt sich aus der Kartenfarbe."],
+    ["Contrast", "Kontrast", "Kontrast"],
+    ["Lines, borders", "Çizgi, çerçeve", "Linien, Rahmen"],
+    ["Boxes against the page", "Kutuların sayfadan ayrımı", "Kästen gegen die Seite"],
+    ["weakest:", "en zayıf:", "schwächste:"],
+    ["Focus ring", "Odak halkası", "Fokusring"],
+    ["Card / page", "Kart / sayfa farkı", "Karte / Seite"],
+    ["Panel / page", "Panel / sayfa farkı", "Panel / Seite"],
+    ["at least", "en az", "mindestens"],
+    ["info", "bilgi", "Info"],
+    ["This colour cannot reach {t}:1.", "Bu renkle {t}:1 olmuyor.", "Mit dieser Farbe sind {t}:1 nicht erreichbar."],
+    ["This text colour", "Bu yazı rengi", "Diese Schriftfarbe"],
+    ["{l} in this colour", "{l} bu renkte", "{l} in dieser Farbe"],
+    ["with locked {l}", "kilitli {l} ile", "mit gesperrtem {l}"],
+    ["with the other colours", "öteki renklerle", "mit den anderen Farben"],
+    ["cannot keep at least {t}:1 text contrast; lowest now {r}:1. This colour is not saved.", "birlikte en az {t}:1 yazı kontrastını tutamıyor; şu an en düşük {r}:1. Bu renk kaydedilmez.", "hält nicht mindestens {t}:1 Schriftkontrast; niedrigster Wert jetzt {r}:1. Diese Farbe wird nicht gespeichert."],
+    ["Nearest valid tone", "En yakın geçerli ton", "Nächster gültiger Ton"],
+    ["Apply", "Uygula", "Übernehmen"],
+    ["Unlock one colour.", "Bir kilidi açın.", "Eine Sperre aufheben."],
+    ["The tool's fixed colours (for example the sentence colours) are not readable with this background; choose another background.", "Aracın sabit renkleri (örneğin cümle renkleri) bu zeminle birlikte okunmuyor; başka bir zemin seçin.", "Die festen Farben des Werkzeugs (zum Beispiel die Satzfarben) sind mit diesem Hintergrund nicht lesbar; einen anderen Hintergrund wählen."],
+    ["Restore This Theme", "Bu Temayı Varsayılana Döndür", "Dieses Thema zurücksetzen"],
+    ["Removes only this theme's edit and brings back its preset colours; the other themes keep their edits", "Yalnız bu temanın düzenlemesini siler, hazır renkleri geri gelir; öteki temaların düzenlemeleri kalır", "Löscht nur die Bearbeitung dieses Themas, seine vorgegebenen Farben kehren zurück; die anderen Themen behalten ihre Bearbeitung"],
+    ["Save Permanently", "Kalıcı Olarak Kaydet", "Dauerhaft speichern"],
+    ["Copies the Terminal command that changes the preset to these colours", "Hazır temayı bu renklerle değiştiren Terminal komutunu kopyalar", "Kopiert den Terminal-Befehl, der das Thema mit diesen Farben ändert"],
+    ["The edit is kept in this browser; the preset does not change.", "Düzenleme bu tarayıcıda kayıtlı; hazır tema değişmez.", "Die Bearbeitung ist in diesem Browser gespeichert; das Thema selbst ändert sich nicht."],
+    ["Run this in Terminal to save the settings.", "Ayarların kaydedilmesi için Terminal'de çalıştırın.", "Zum Speichern der Einstellungen im Terminal ausführen."],
+    ["Command copied to the clipboard.", "Komut panoya kopyalandı.", "Befehl in die Zwischenablage kopiert."],
+    ["Could not copy: select the command and copy it.", "Kopyalanamadı: komutu seçip kopyalayın.", "Kopieren nicht möglich: Befehl markieren und kopieren."],
+    ["Copy", "Kopyala", "Kopieren"],
+    ["Layer", "Katman", "Ebene"],
+    ["Token", "Belirteç", "Token"],
+    ["Now", "Şimdi", "Jetzt"],
+    ["New", "Yeni", "Neu"],
+    ["Tone (lightness %)", "Ton (açıklık %)", "Ton (Helligkeit %)"],
+    ["File to change", "Değişecek dosya", "Zu ändernde Datei"],
+    ["Section", "Bölüm", "Abschnitt"],
+    ["After editing the file by hand, check it", "Dosyayı elle düzenlerseniz denetleyin", "Nach Bearbeitung von Hand prüfen"],
+    ["No value differs from the preset.", "Hazır temadan farklı değer yok.", "Kein Wert weicht vom Thema ab."],
+    ["The command measures the contrast again and changes nothing if it fails. The old values are backed up. Pages take the new colours when they are rebuilt.", "Komut kontrastı yeniden ölçer; tutmazsa hiçbir şeyi değiştirmez. Eski değerler yedeklenir. Sayfalar yeniden üretilince yeni renkleri alır.", "Der Befehl misst den Kontrast erneut und ändert nichts, wenn er nicht reicht. Die alten Werte werden gesichert. Seiten übernehmen die Farben beim Neuerstellen."],
+    ["Panel background", "Panel zemini", "Panelhintergrund"],
+    ["side panel, button fill; group box follows", "yan panel, düğme dolgusu; grup kutusu ondan", "Seitenleiste, Schaltflächenfüllung; Gruppenkasten folgt"],
+    ["Tone difference between panel and page", "Panel ile sayfa arasındaki ton farkı", "Tonunterschied zwischen Panel und Seite"],
+    ["Sets how far the panel stands apart from the page (lightness percent); the direction comes from the theme.", "Panelin sayfadan ne kadar ayrılacağını belirler (açıklık yüzdesi); yönü temanın kendisinden gelir.", "Legt fest, wie weit sich das Panel von der Seite abhebt (Helligkeit in Prozent); die Richtung kommt vom Thema."],
+    ["Panel locked: the difference comes from the panel colour.", "Panel kilitli: ton farkı panelin renginden gelir.", "Panel gesperrt: der Unterschied ergibt sich aus der Panelfarbe."],
+    ["This theme changes in every tool: in Bilingual Reader and in the study pages.", "Bu tema bütün araçlarda değişir: Bilingual Reader'da ve çalışma sayfalarında.", "Dieses Thema ändert sich in allen Werkzeugen: in Bilingual Reader und in den Lernseiten."],
+    ["Close", "Kapat", "Schließen"],
+    ["Page", "Sayfa", "Seite"],
+    ["Card", "Kart", "Karte"],
+    ["Box", "Kutu", "Kasten"],
+    ["derived", "türetilen", "abgeleitet"]
+  ];
+  var KEYS = {"title": "Edit Theme", "page": "Page background", "card": "Card background", "box": "Box background", "text": "Text", "pageSub": "the page itself", "cardSub": "card of the text, solution", "boxSub": "task, exam, why … boxes", "textSub": "text; the other text colours follow", "lock": "Lock", "unlock": "Unlock", "lockTip": "Keeps this colour while the other colours are adjusted to it", "unlockTip": "Lets this colour change again with the others", "hex": "hex value", "sem": "Special-meaning colours", "semTip": "Decides whether the correct (green), warning (orange), error and exam boxes keep their own hue or take the chosen box colour", "keep": "Keep", "follow": "Match Chosen Colour", "gap": "Tone difference between card and page", "gapTip": "Sets how much lighter the card is than the page (lightness percent). On a near-white page the card is at most white.", "gapLocked": "Card locked: the difference comes from the card colour.", "cTitle": "Contrast", "cText": "Text", "cLine": "Lines, borders", "cFocus": "Focus ring", "cCard": "Card / page", "cSep": "Boxes against the page", "weakest": "weakest:", "cPanel": "Panel / page", "atLeast": "at least", "info": "info", "bad": "This colour cannot reach {t}:1.", "badText": "This text colour", "badLayer": "{l} in this colour", "withLocked": "with locked {l}", "withOthers": "with the other colours", "badRest": "cannot keep at least {t}:1 text contrast; lowest now {r}:1. This colour is not saved.", "nearest": "Nearest valid tone", "apply": "Apply", "unlockOne": "Unlock one colour.", "fixedClash": "The tool's fixed colours (for example the sentence colours) are not readable with this background; choose another background.", "reset": "Restore This Theme", "resetTip": "Removes only this theme's edit and brings back its preset colours; the other themes keep their edits", "save": "Save Permanently", "saveTip": "Copies the Terminal command that changes the preset to these colours", "stored": "The edit is kept in this browser; the preset does not change.", "saveTitle": "Run this in Terminal to save the settings.", "copied": "Command copied to the clipboard.", "copyFail": "Could not copy: select the command and copy it.", "copy": "Copy", "thLayer": "Layer", "thToken": "Token", "thNow": "Now", "thNew": "New", "thCr": "Contrast", "thTone": "Tone (lightness %)", "file": "File to change", "section": "Section", "check": "After editing the file by hand, check it", "nothing": "No value differs from the preset.", "after": "The command measures the contrast again and changes nothing if it fails. The old values are backed up. Pages take the new colours when they are rebuilt.", "panel": "Panel background", "panelSub": "side panel, button fill; group box follows", "gapPanel": "Tone difference between panel and page", "gapPanelTip": "Sets how far the panel stands apart from the page (lightness percent); the direction comes from the theme.", "gapLockedPanel": "Panel locked: the difference comes from the panel colour.", "everyTool": "This theme changes in every tool: in Bilingual Reader and in the study pages.", "close": "Close", "layers.page": "Page", "layers.card": "Card", "layers.box": "Box", "layers.text": "Text", "layers.other": "derived"};
+  // a string in a language: the page core's T when the page has it (sayfa-cekirdegi), else the same lookup here: Bilingual Reader and the
+  // study page still inline this file without the core (until they adopt the shared modules), and the tests run it in Node
+  function tx(s, l) {
+    if (root.PageCore) return root.PageCore.T(TEXT, s, null, l);
+    var i = {tr: 1, de: 2}[l] || 0; for (var k = 0; k < TEXT.length; k++) if (TEXT[k][0] === s) return TEXT[k][i] || s; return s;
+  }
+  function strings(l) { var L = {layers: {}}; Object.keys(KEYS).forEach(function (k) { var v = tx(KEYS[k], l); if (k.indexOf('layers.') === 0) L.layers[k.slice(7)] = v; else L[k] = v; }); return L; }
   var LAYERS = ['page', 'card', 'box', 'text'];
   var LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
   var UNLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>';
@@ -393,9 +407,10 @@
   // before the first paint (an inline script in <head>, after this one): the stored edit of theme `id` as inline variables on el
   function applyStored(el, key, id) { var t = stored(key, id); if (t) Object.keys(t).forEach(function (k) { if (/^#[0-9a-f]{6}$/i.test(t[k])) el.style.setProperty('--' + k, t[k]); }); return t; }
 
-  // cfg: {el, preset, themeId, lang, storageKey, onChange(tokens|null), themesFile, script}
+  // cfg: {el, preset, themeId, lang, storageKey, onChange(tokens|null), themesFile, script, toolsNote (which tools the saved file changes;
+  // without it the sentence names the shared file's tools only when the file is the shared one)}
   function mount(cfg) {
-    var el = cfg.el, L = TXT[cfg.lang] || TXT.en, key = cfg.storageKey || 'theme-editor.edits', id = cfg.themeId || DEFAULTS[cfg.dark ? 'dark' : 'light'];
+    var el = cfg.el, L = strings(cfg.lang || 'en'), key = cfg.storageKey || 'theme-editor.edits', id = cfg.themeId || DEFAULTS[cfg.dark ? 'dark' : 'light'];
     var file = cfg.themesFile || '~/.agent-skills/tema-modulu/assets/themes.css';
     var script = cfg.script || '~/.agent-skills/tema-modulu/scripts/apply_theme.py';
     var E = create(cfg.preset, readStore(key)[id], { profile: cfg.profile, extra: cfg.extra }), uid = 'te' + Math.random().toString(36).slice(2, 7);
@@ -405,7 +420,7 @@
     // tokens of the theme file: only these go into the Save Permanently command (a tool's own colours stay in the browser edit)
     var FILE = cfg.fileTokens || Object.keys(cfg.preset);
     var nf = function (r, d) { return (Math.floor(r * Math.pow(10, d || 1)) / Math.pow(10, d || 1)).toLocaleString(cfg.lang || 'en', { minimumFractionDigits: d || 1, maximumFractionDigits: d || 1 }); };
-    var names = function (k) { if (RD && k === 'card') k = 'panel'; return ['tr', 'en', 'de'].map(function (l) { return TXT[l][k]; }).join(' · '); };
+    var names = function (k) { if (RD && k === 'card') k = 'panel'; return ['tr', 'en', 'de'].map(function (l) { return tx(KEYS[k], l); }).join(' · '); };
     el.classList.add('te');
     el.innerHTML = '<div class="te-rows">' + LY.map(function (k) {
       return '<div class="te-row"><label for="' + uid + '-c-' + k + '" title="' + esc(names(k)) + '">' + L[k] + '<span class="te-sub">' + L[k + 'Sub'] + '</span></label>'
@@ -429,12 +444,14 @@
       var st = E.state(), t = E.tokens(), m = E.measure();
       LY.forEach(function (k) { var v = st.seeds[k], c = q('#' + uid + '-c-' + k), h = q('#' + uid + '-h-' + k), b = q('.te-lock[data-k="' + k + '"]');
         c.value = v; if (document.activeElement !== h) h.value = v;
-        b.setAttribute('aria-pressed', String(st.locks[k])); b.innerHTML = st.locks[k] ? LOCK : UNLOCK; b.title = st.locks[k] ? L.unlock : L.lock; });
-      qa('.te-seg button').forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.sem === st.semantic)); });
+        b.setAttribute('aria-pressed', String(st.locks[k])); b.innerHTML = st.locks[k] ? LOCK : UNLOCK; b.title = st.locks[k] ? L.unlockTip : L.lockTip; });   // what locking does, not its name again (Gemini 40)
+      qa('.te-seg button').forEach(function (b) { var on = b.dataset.sem === st.semantic; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
       var g = q('#' + uid + '-gap'); g.disabled = st.locks.card; g.value = String(Math.round(st.gap * 200) / 2); var gv = nf(st.gap * 100, 1); q('.te-gapv').textContent = cfg.lang === 'tr' ? '%' + gv : cfg.lang === 'de' ? gv + ' %' : gv + '%';
       q('.te-gap').classList.toggle('te-off', st.locks.card); q('.te-gaphint').hidden = !st.locks.card;
-      var li = function (lab, r, need) { return '<li><span>' + lab + ' <span class="te-w">(' + L.atLeast + ' ' + nf(need, need % 1 ? 1 : 0) + ':1; ' + esc(r[1]) + ')</span></span><span class="te-v ' + (r[0] < need ? 'te-bad' : 'te-ok') + '">' + nf(r[0]) + ':1</span></li>'; };
-      q('.te-cr').innerHTML = li(L.cText, m.text, m.text[2]) + li(L.cLine, m.line, m.line[2]) + li(L.cFocus, m.focus, m.focus[2])
+      // the weakest pair named with the reader's words (page, card, box), not the theme's token names (Claude L12)
+      var where = function (r, both) { var pq = String(r[1]).split(' / '); if (pq.length < 2) return ''; var a = L.layers[layerOf(pq[0])] || '', b = L.layers[layerOf(pq[1])] || ''; return '; ' + L.weakest + ' ' + (both ? a + ' / ' + b : b); };
+      var li = function (lab, r, need, both) { if (!r[1]) return ''; return '<li><span>' + lab + ' <span class="te-w">(' + L.atLeast + ' ' + nf(need, need % 1 ? (need * 10 % 1 ? 2 : 1) : 0) + ':1' + esc(where(r, both)) + ')</span></span><span class="te-v ' + (r[0] < need ? 'te-bad' : 'te-ok') + '">' + nf(r[0], 2) + ':1</span></li>'; };
+      q('.te-cr').innerHTML = li(L.cText, m.text, m.text[2]) + li(L.cLine, m.line, m.line[2]) + li(L.cSep, m.sep, m.sep[2], true) + li(L.cFocus, m.focus, m.focus[2])
         + '<li><span>' + L.cCard + ' <span class="te-w">(' + L.info + ')</span></span><span class="te-v">' + nf(m.cardPage, 2) + ':1</span></li>';
       var p = st.problem, nm = function (k) { return L[k].toLowerCase(); };
       q('.te-note').innerHTML = p ? '<div class="te-alert" role="alert"><b>' + L.bad.replace('{t}', nf(T.text)) + '</b> ' + (p.layer === 'text' ? L.badText : L.badLayer.replace('{l}', L[p.layer])) + ' '
@@ -467,7 +484,11 @@
       Object.keys(o).forEach(function (k) { if (FILE.indexOf(k) < 0 || o[k] === E.preset[k]) delete o[k]; });
       return o;
     }
-    function command() { return 'python3 ' + script + ' --theme ' + id + ' --values ' + b64(JSON.stringify(saveValues())); }
+    // a path for the shell: in single quotes, a leading ~/ as "$HOME" (a quoted ~ is not expanded)
+    function qp(f) { var q = function (x) { return "'" + String(x).replace(/'/g, "'\\''") + "'"; }; return /^~\//.test(f) ? '"$HOME"' + q(f.slice(1)) : q(f); }
+    // the command changes the file shown in the window: the host's themesFile goes into it (Codex 38)
+    function sq(x) { return /^~?[\w@%+=:,.\/-]+$/.test(String(x)) ? String(x) : qp(x); }   // a safe word as it is, else quoted
+    function command() { return 'python3 ' + sq(script) + ' --theme ' + sq(id) + ' --values ' + b64(JSON.stringify(saveValues())) + (cfg.themesFile ? ' --file ' + qp(cfg.themesFile) : ''); }   // every part quoted (a path with spaces; Gemini 38)
     function saveBox(copy) {
       var box = q('.te-savebox'), ch = saveValues(), P = E.preset, ks = Object.keys(ch), t = Object.assign({}, P, ch, E.tokens());
       var order = { page: 0, card: 1, box: 2, text: 3, other: 4 }; ks.sort(function (a, b) { return order[layerOf(a)] - order[layerOf(b)]; });
@@ -476,11 +497,11 @@
           + '<td>' + (c ? '<span class="' + (c.r < c.need ? 'te-bad' : '') + '">' + nf(c.r, 2) + ':1</span> <span class="te-w">(' + nf(c.need, c.need % 1 ? 1 : 0) + ':1, --' + c.other + ')</span>' : '—') + '</td>'
           + '<td>' + nf(lch(P[n])[0] * 100, 1) + ' → ' + nf(lch(ch[n])[0] * 100, 1) + '</td></tr>'; }).join('');
       var cmd = command();
-      box.innerHTML = '<div class="te-sbh"><b>' + L.saveTitle + '</b><button type="button" class="te-x" aria-label="' + esc(L.close) + '">×</button></div><p class="te-every">' + L.everyTool + '</p>'
+      box.innerHTML = '<div class="te-sbh"><b>' + L.saveTitle + '</b><button type="button" class="te-x" aria-label="' + esc(L.close) + '">×</button></div>' + (cfg.toolsNote ? '<p class="te-every">' + esc(cfg.toolsNote) + '</p>' : cfg.themesFile ? '' : '<p class="te-every">' + L.everyTool + '</p>')
         + (ks.length ? '<pre class="te-cmd" tabindex="0">' + esc(cmd) + '</pre><div class="te-sbr"><button type="button" class="te-btn te-copy">' + L.copy + '</button><span class="te-copied" role="status"></span></div>'
         + '<div class="te-tabwrap"><table class="te-tab"><thead><tr><th>' + L.thLayer + '</th><th>' + L.thToken + '</th><th>' + L.thNow + '</th><th>' + L.thNew + '</th><th>' + L.thCr + '</th><th>' + L.thTone + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<p>' + L.nothing + '</p>')
         + '<dl class="te-dl"><dt>' + L.file + '</dt><dd><code>' + esc(file) + '</code></dd><dt>' + L.section + '</dt><dd><code>[data-theme-name="' + esc(id) + '"]</code></dd>'
-        + '<dt>' + L.check + '</dt><dd><code>python3 ' + esc(script) + ' --check</code></dd></dl><p class="te-hint">' + L.after + '</p>';
+        + '<dt>' + L.check + '</dt><dd><code>' + esc('python3 ' + sq(script) + (cfg.themesFile ? ' --file ' + qp(cfg.themesFile) : '') + ' --check') + '</code></dd></dl><p class="te-hint">' + L.after + '</p>';
       box.hidden = false;
       if (copy && ks.length) {
         var done = function (ok) { var s = q('.te-copied'); if (s) { s.textContent = ok ? L.copied : L.copyFail; s.classList.toggle('te-fail', !ok); } };
@@ -498,6 +519,14 @@
       else return;
       if (first) raf(flush);
     });
+    // the radio group: one tab stop, arrows move and choose (WAI-ARIA APG radio group; Codex 24)
+    on('keydown', function (e) {
+      var b = e.target; if (!b.closest || !b.closest('.te-seg') || b.getAttribute('role') !== 'radio') return;
+      var d = {ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1}[e.key]; if (!d) return;
+      e.preventDefault(); e.stopPropagation();
+      var bs = qa('.te-seg [role=radio]'), n = bs[(bs.indexOf(b) + d + bs.length) % bs.length];
+      E.setSemantic(n.dataset.sem); paint(); var f = q('.te-seg [data-sem="' + n.dataset.sem + '"]'); if (f) f.focus();
+    });
     on('change', function (e) { if (e.target.classList.contains('te-hex')) { var v = e.target.value.trim(); if (/^[0-9a-f]{6}$/i.test(v)) v = '#' + v; E.set(e.target.dataset.k, v); paint(); } });
     on('click', function (e) {
       var b = e.target.closest('button'); if (!b || !el.contains(b)) return;
@@ -514,5 +543,5 @@
   }
 
   root.ThemeEditor = { DEFAULTS: DEFAULTS, SPEC: SPEC, PAIRS: PAIRS, pairsOf: pairsOf, create: create, mount: mount, swatch: swatch, parseThemes: parseThemes, measure: measure,
-    stored: stored, applyStored: applyStored, contrast: ratio, oklch: lch, fit: fit };
+    stored: stored, applyStored: applyStored, contrast: ratio, oklch: lch, fit: fit, VERSION: '1.3.0', version: '1.3.0' };
 })(typeof window !== 'undefined' ? window : this);

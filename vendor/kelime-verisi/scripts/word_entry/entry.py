@@ -41,7 +41,11 @@ def kind_of(e):
 
 
 def lemma(e):
-    return (e.get("l") or e["w"]).strip().lower()
+    """The dictionary form (lower case): "l" when it is a text, else the word; a field of another type never breaks it (Gemini 31)"""
+    v = e.get("l")
+    if not (isinstance(v, str) and v.strip()):
+        v = e.get("w") if isinstance(e.get("w"), str) else ""
+    return v.strip().lower()
 
 
 VERSION = 2
@@ -87,7 +91,8 @@ def entry_problems(e, text, text_lang, langs, sentences=(), expl_langs=()):
     A word is complete: "r", an example "x" and, in every explanation language other than the text's, the example's translation
     "xt" and its meaning "m" (1–4 words). A term: "r" and, in every explanation language other than the text's, its equivalent
     "t"; an example is optional (with one, its translations too); expl_langs (the data's "term_expl_langs", the host asks): its
-    explanation "d" in these explanation languages too. The first explanation language's fields flat in the entry, the others'
+    explanation "d" in these explanation languages too. An abbreviation: its full form "t" in every explanation language other
+    than the text's. The first explanation language's fields flat in the entry, the others'
     in "o", which is required for them"""
     if not isinstance(e, dict):
         return ["not an object"]
@@ -122,6 +127,15 @@ def entry_problems(e, text, text_lang, langs, sentences=(), expl_langs=()):
             out.append('the full form does not give the abbreviation "%s" (%s)' % (e["w"], e.get("e") or e["m"]))
         if any(e.get(f) for f in ("x", "xt", "r")):
             out.append('an abbreviation has no "r", "x" or "xt"')
+        if tgt and tgt != text_lang and not _str(e.get("t")):
+            out.append('an abbreviation needs "t", its full form in %s' % tgt)
+        o_ = e.get("o") if isinstance(e.get("o"), dict) else {}
+        for l in langs[1:]:                    # every further explanation language: its full form there
+            if l == text_lang:
+                continue
+            v = o_.get(l) if isinstance(o_.get(l), dict) else None
+            if v is None or not _str(v.get("t")):
+                out.append('"o"."%s" needs "t", the abbreviation\'s full form in %s' % (l, l))
     else:
         r = e.get("r")
         # 1–10 from the producer; 100 and more: the reader's own order (a rebuild after All Words / All Terms was edited)
@@ -146,6 +160,8 @@ def entry_problems(e, text, text_lang, langs, sentences=(), expl_langs=()):
                 out.append('"o"."%s" needs "xt", the example\'s translation in %s' % (l, l))
             if kind == "word" and _str(v.get("m")) and meaning_words(v["m"]) > MEANING_WORDS:
                 out.append("\"o\".\"%s\": a word's meaning has more than %d words" % (l, MEANING_WORDS))
+            if kind == "term" and _str(v.get("d")) and len(v["d"].split()) > EXPLAIN_WORDS:   # the same limit in every language (Gemini 31)
+                out.append("\"o\".\"%s\": a term's explanation has more than %d words" % (l, EXPLAIN_WORDS))
             if kind == "term" and l in expl_langs and not _str(v.get("d")):
                 out.append('a term needs "o"."%s"."d", its explanation in %s (the page asks for it: "term_expl_langs")' % (l, l))
     if e.get("x"):

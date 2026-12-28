@@ -6,6 +6,6 @@ from .abbr import (ABBR_KNOWN, ABBR_RULE, ALL_FUNCTION_WORDS, FUNCTION_WORDS, SI
                    unit_ok)
 from .entry import (EXAMPLE_WORDS, EXPLAIN_WORDS, KINDS, LANG_FIELDS, MEANING_WORDS, VERSION, WORD_LEVELS, entry_problems, kind_of,
                     kinds_on, langs_of, lemma, level_of, level_ok, meaning_words, normalize)
-from .lang import ARTICLES, LANG_NAME, forms, lemmatize
+from .lang import ARTICLES, HEAD_PREFIXES, HEAD_WORDS, LANG_NAME, forms, lemmatize
 
 __version__ = open(__import__("os").path.join(__import__("os").path.dirname(__file__), "..", "..", "VERSION")).read().strip()

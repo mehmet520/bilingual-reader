@@ -337,13 +337,15 @@ def meanings(blocks, src, langs, ask=None, names=("mock",), *, sentences=None, e
     all_sents = {norm(s) for ss in sentences([t for _, t in blocks], src) for s in ss}   # an example is none of them
     text_of = dict(blocks)
 
-    def extra(w, kind):
-        """The further explanation languages' fields of an engine entry -> {"o": {...}} or {}"""
+    def extra(w, kind, has_x=True):
+        """The further explanation languages' fields of an engine entry -> {"o": {...}} or {}; has_x: the entry kept its example (else
+        no example translation "xt" either: a valid term was dropped for "xt" without "x", Gemini 9)"""
         o = w.get("o") if isinstance(w.get("o"), dict) else {}
         got = {}
         for l in also:
             v = o.get(l) if isinstance(o.get(l), dict) else {}
-            f = {k: MARK.sub("", v[k]).strip() for k in LANG_FIELDS[kind] if isinstance(v.get(k), str) and MARK.sub("", v[k]).strip()}
+            f = {k: MARK.sub("", v[k]).strip() for k in LANG_FIELDS[kind] if isinstance(v.get(k), str) and MARK.sub("", v[k]).strip()
+                 and (has_x or k != "xt")}
             if f and (kind != "word" or f.get("m")):
                 got[l] = f
         return {"o": got} if got else {}
@@ -416,8 +418,8 @@ def meanings(blocks, src, langs, ask=None, names=("mock",), *, sentences=None, e
                     if kind == "term":
                         e["k"] = "term"
                         t = MARK.sub("", w.get("t") or "").strip() if isinstance(w.get("t"), str) else ""
-                        if t and t.lower() != ws.lower():
-                            e["t"] = t                                   # a term's equivalent in the explanation language
+                        if t:                                        # a term's equivalent in the explanation language, also when it is
+                            e["t"] = t                                   # the same word (Plasma, Laser: the check needs it; Gemini 9)
                         d_ = MARK.sub("", w.get("d") or "").strip() if isinstance(w.get("d"), str) else ""
                         if d_ and term_expl:
                             e["d"] = d_                                  # its explanation in the explanation language
@@ -430,9 +432,9 @@ def meanings(blocks, src, langs, ask=None, names=("mock",), *, sentences=None, e
                             e["xt"] = prune(e["xt"])
                     r = w.get("r")
                     e["r"] = max(1, min(10, int(r))) if (isinstance(r, (int, float)) and math.isfinite(r)) or (isinstance(r, str) and r.isdigit()) else 5
-                    e |= extra(w, kind)
-                    if e["m"]:
-                        if entry_problems(e, text_of[k], src, langs):
+                    e |= extra(w, kind, "x" in e)
+                    if e["m"]:   # the same check as validate (its sentences and the explanation languages asked for)
+                        if entry_problems(e, text_of[k], src, langs, all_sents, langs if term_expl else ()):
                             report["dropped"] += 1; continue
                         per_sent[(k, si, kind)] = per_sent.get((k, si, kind), 0) + 1; lemmas.add((lm or ws).lower())
                         found.append((k, si, e))

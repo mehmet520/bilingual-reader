@@ -733,6 +733,7 @@
 "Where the box with a word's meaning opens on the reading page. The page's ⚙ Settings can change it for this browser." = "Wo sich das Feld mit der Bedeutung eines Worts auf der Leseseite öffnet. Die ⚙ Einstellungen der Seite können es für diesen Browser ändern.";
 "Below the Word" = "Unter dem Wort";
 "Above the Word" = "Über dem Wort";
+"Right of the Word" = "Rechts vom Wort";
 "Candidates per 1000 words" = "Kandidaten je 1000 Wörter";
 "Word candidates per 1000 words" = "Wortkandidaten je 1000 Wörter";
 "Term candidates per 1000 words" = "Begriffskandidaten je 1000 Wörter";
