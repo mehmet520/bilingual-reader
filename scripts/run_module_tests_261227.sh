@@ -1,5 +1,5 @@
 #!/bin/bash
-# The shared page modules' test suites (~/.agent-skills/*-modulu, sayfa-cekirdegi, kelime-verisi), several at a time: every suite is
+# The shared page modules' test suites (~/.agent-skills/*-modulu, sayfa-cekirdegi, kelime-verisi; zamanlayici-modulu's screenshots go into docs/shots-TAG-timer/), several at a time: every suite is
 # independent (its own mktemp -d folder and browser profile, a port the browser chooses itself, only its own processes ended), so
 # they run in parallel; each writes its own log, the end merges them with exit code and time per suite and the total wall time.
 # Usage: bash scripts/run_module_tests_261227.sh [-j N] [--serial] [--only name,name] [--shots TAG] [--with-br]
@@ -38,6 +38,7 @@ printf '%s\t%s\t%s\n' kelime-anlamlari-test_levels "$S/kelime-anlamlari-modulu" 
 printf '%s\t%s\t%s\n' tema-test_apply_theme "$S/tema-modulu" "\"$P\" tests/test_apply_theme.py"
 printf '%s\t%s\t%s\n' tema-test_theme_editor "$S/tema-modulu" "\"$P\" tests/test_theme_editor.py"
 printf '%s\t%s\t%s\n' tema-apply_theme-check "$S/tema-modulu" "\"$P\" scripts/apply_theme.py --check"
+printf '%s\t%s\t%s\n' zamanlayici-modulu "$S/zamanlayici-modulu" "\"$N\" tests/test_page_timer.mjs \"$(shotdir timer)\""   # its screenshots: docs/shots-TAG-timer/
 } | awk -F'\t' -v only="$ONLY" 'only=="" {print; next} {n=split(only,w,","); for(i=1;i<=n;i++) if (index($1,w[i])) {print; next}}' > "$LIST"
 T0=$(date +%s)
 tr '\n' '\0' < "$LIST" | xargs -0 -P "$J" -I{} bash -c 'IFS=$(printf "\t") read -r n d c <<< "$1"; bash "$0" --one "$n" "$d" "$c"' "$0" {}
