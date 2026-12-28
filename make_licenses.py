@@ -8,6 +8,7 @@ Python release in build_app.sh (PY_REL) changes:  python3 make_licenses.py
   - pip and the libraries it vendors (pip stays in the app: Components installs yt-dlp and edge-tts with it).
   - Amiri (SIL OFL 1.1), from vendor/bilingual-reader/scripts/fonts.
   - simplemma (MIT) and the CEFR-J Wordlist (its acknowledgement), from vendor/kelime-verisi and vendor/kelime-anlamlari-modulu (the word modules).
+  - Floating UI (MIT; places the reading page's popovers), from vendor/sayfa-cekirdegi (the page core).
   - A list of the components users download themselves; they are not distributed with the app."""
 import hashlib, io, json, os, re, subprocess, sys, tarfile, urllib.request
 
@@ -78,12 +79,14 @@ def main():
     with open(os.path.join(wm, "assets", "levels", "en", "cefrj.tsv"), encoding="utf-8") as f:
         cefrj = json.loads(f.readline()[1:])
     part("CEFR-J Wordlist 1.6 (level list, in the word meanings module)", cefrj["licence"] + ".\nhttps://www.cefr-j.org/download.html")
+    part("Floating UI 1.8.1 (@floating-ui/core, @floating-ui/dom; places the reading page's popovers, in the page core sayfa-cekirdegi) - MIT License",
+         open(os.path.join(K, "vendor", "sayfa-cekirdegi", "assets", "floating-ui.LICENSE"), encoding="utf-8").read())
     out.extend(["=" * 100, "Components users download themselves (not distributed with the app)", "=" * 100, ""])
     for name, lic, url in USER_DOWNLOADED:
         out.append(f"- {name}: {lic}. {url}")
     out.append("")
     open(os.path.join(K, "THIRD_PARTY_LICENSES"), "w", encoding="utf-8").write("\n".join(out))
-    print(f"THIRD_PARTY_LICENSES: {len(used) + len(pip) + 4} texts")
+    print(f"THIRD_PARTY_LICENSES: {len(used) + len(pip) + 5} texts")
 
 
 if __name__ == "__main__":
