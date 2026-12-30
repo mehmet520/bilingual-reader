@@ -113,6 +113,20 @@ out.look = await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),bad
    if(/outset|inset/.test(c.borderTopStyle))bad.push((e.id||e.className)+' default look');if(e.matches('.ctl button')&&(x.left<b.left+1||x.right>b.right-1))bad.push(e.id+' cut')}
   const v=byId('pVoice');if(v&&v.offsetWidth){const o=v.options[0],k=o.textContent;o.textContent='Automatic (a voice with a long name · high quality)';v.selectedIndex=0;await w(100);if(v.scrollHeight>v.clientHeight+1)bad.push('pVoice cut');o.textContent=k}}
   SET.close();return [n>20,bad]})()`)
+// the page's own segmented controls (Light / Dark / System, Font, the palette's appearance), with the mouse and on a 390 px touch screen, English
+// and German: the two ends as round as their frame, the joints square, no text cut; on touch each part answers a tap 21 px above and below its middle (44 px)
+const seg = () => js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),bad=[],touch=matchMedia('(pointer:coarse)').matches;let n=0;SET.open('appearance');byId('palbox').open=true;await w(200);
+  for(const g of document.querySelectorAll('.spm-panel .brset [role=radiogroup]:not(#palList)')){const c=getComputedStyle(g),bs=[...g.querySelectorAll('[role=radio]')],z=bs[bs.length-1];if(!g.offsetWidth||!(parseFloat(c.borderTopWidth)>0)||bs.length<2)continue;
+   const id=g.id||g.getAttribute('aria-label');n++;const rad=(b,k)=>parseFloat(getComputedStyle(b)['border'+k+'Radius']),need=parseFloat(c.borderTopLeftRadius)-parseFloat(c.borderTopWidth)-.5;
+   if(c.overflow==='visible'&&Math.min(rad(bs[0],'TopLeft'),rad(bs[0],'BottomLeft'),rad(z,'TopRight'),rad(z,'BottomRight'))<need)bad.push(id+' square end');
+   if(bs.some((b,i)=>(i&&rad(b,'TopLeft'))||(b!==z&&rad(b,'TopRight'))))bad.push(id+' round joint');g.scrollIntoView({block:'center'});await w(50);
+   for(const b of bs){const r=b.getBoundingClientRect(),q=document.createRange();q.selectNodeContents(b);const k=q.getBoundingClientRect();if(k.left<r.left||k.right>r.right||k.top<r.top||k.bottom>r.bottom||r.width+r.left>innerWidth)bad.push(id+' cut '+b.textContent);
+    if(touch&&[-21,21].some(d=>document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2+d)?.closest('[role=radio]')!==b))bad.push(id+' touch area '+b.textContent)}}
+  byId('palbox').open=false;SET.close();return [n,touch,bad]})()`)
+out.seg = [await seg()]
+await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); await sleep(400)
+out.seg.push(await seg()); await js(`SET.set('uiLang','de');1`); await sleep(500); out.seg.push(await seg()); await js(`SET.set('uiLang','en');1`)
+await cdp('Emulation.setTouchEmulationEnabled', { enabled: false })
 await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false })
 await js(`(()=>{Object.keys(localStorage).filter(k=>/wordsTip/.test(k)).forEach(k=>localStorage.removeItem(k));location.reload();return 1})()`); await sleep(2000)
 out.tip = await js(`(()=>{const b=byId('wtip');if(!b||b.hidden)return null;const r=b.getBoundingClientRect(),x=byId('wtipx');return [Math.round(r.left),Math.round(document.documentElement.clientWidth-r.right),Math.round(r.height)<=56,x.textContent,x.getAttribute('aria-label')]})()`)
@@ -135,7 +149,7 @@ const checks = {
   folder: Array.isArray(out.folder) && out.folder[0] === 'Where should this page keep its files?' && /questions to the AI, its answers and your notes/.test(out.folder[1]) && out.folder[2] === true,
   pick: Array.isArray(out.pick) && out.pick[1] === true && out.pick[2] === 1 && out.pick[3] === true && out.pick[4] === false && out.pick[5] === true && out.pick[6] === 'In Word Cards',
   list: JSON.stringify(out.list) === JSON.stringify([1, 'Add to Word Cards in Bilingual Reader|Copy for an AI|Clear List…', '1', 0, '0', 1, '1']),
-  look: JSON.stringify(out.look) === '[true,[]]',
+  look: JSON.stringify([out.look, out.seg]) === '[[true,[]],[[3,false,[]],[3,true,[]],[3,true,[]]]]',
   tip: JSON.stringify(out.tip) === JSON.stringify([0, 0, true, '×', 'Close']),
   errors: out.errors.length === 0 }
 out.failed = Object.keys(checks).filter((k) => !checks[k]); out.ok = !out.failed.length
