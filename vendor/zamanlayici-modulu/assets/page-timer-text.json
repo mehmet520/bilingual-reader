@@ -1,7 +1,7 @@
 [
  [
   "Timer",
-  "Sayaç",
+  "Zamanlayıcı",
   "Timer"
  ],
  [
@@ -41,7 +41,7 @@
  ],
  [
   "Kind of timer",
-  "Sayacın türü",
+  "Zamanlayıcının türü",
   "Art des Timers"
  ],
  [
@@ -71,7 +71,7 @@
  ],
  [
   "Closes the timer; it keeps running",
-  "Sayaç panelini kapatır; sayaç çalışmayı sürdürür",
+  "Zamanlayıcı panelini kapatır; zamanlayıcı çalışmayı sürdürür",
   "Schließt den Timer; er läuft weiter"
  ],
  [
@@ -171,7 +171,7 @@
  ],
  [
   "Starts the timer ({key:timer.startPause})",
-  "Sayacı başlatır ({key:timer.startPause})",
+  "Zamanlayıcıyı başlatır ({key:timer.startPause})",
   "Startet den Timer ({key:timer.startPause})"
  ],
  [
@@ -191,7 +191,7 @@
  ],
  [
   "Stops the timer and sets it back to {t}",
-  "Sayacı durdurur ve {t} süresine geri alır",
+  "Zamanlayıcıyı durdurur ve {t} süresine geri alır",
   "Hält den Timer an und setzt ihn auf {t} zurück"
  ],
  [
@@ -361,7 +361,7 @@
  ],
  [
   "Timer started; ends at {t}",
-  "Sayaç başladı; bitiş {t}",
+  "Zamanlayıcı başladı; bitiş {t}",
   "Timer gestartet; Ende {t}"
  ],
  [
@@ -371,12 +371,12 @@
  ],
  [
   "Timer paused",
-  "Sayaç duraklatıldı",
+  "Zamanlayıcı duraklatıldı",
   "Timer angehalten"
  ],
  [
   "Timer resumed; ends at {t}",
-  "Sayaç sürdü; bitiş {t}",
+  "Zamanlayıcı sürdü; bitiş {t}",
   "Timer läuft weiter; Ende {t}"
  ],
  [
@@ -386,7 +386,7 @@
  ],
  [
   "Shows the timer ({key:timer})",
-  "Sayacı gösterir ({key:timer})",
+  "Zamanlayıcıyı gösterir ({key:timer})",
   "Zeigt den Timer ({key:timer})"
  ],
  [
@@ -396,17 +396,17 @@
  ],
  [
   "Timer: {t} left, running",
-  "Sayaç: {t} kaldı, çalışıyor",
+  "Zamanlayıcı: {t} kaldı, çalışıyor",
   "Timer: noch {t}, läuft"
  ],
  [
   "Timer: paused, {t} left",
-  "Sayaç: duraklatıldı, {t} kaldı",
+  "Zamanlayıcı: duraklatıldı, {t} kaldı",
   "Timer: angehalten, noch {t}"
  ],
  [
   "Timer: time is up, {t} over",
-  "Sayaç: süre doldu, {t} aşıldı",
+  "Zamanlayıcı: süre doldu, {t} aşıldı",
   "Timer: Zeit abgelaufen, {t} überzogen"
  ],
  [
@@ -441,42 +441,42 @@
  ],
  [
   "Show or hide the timer",
-  "Sayacı göster ya da gizle",
+  "Zamanlayıcıyı göster ya da gizle",
   "Timer ein- oder ausblenden"
  ],
  [
   "Start or pause the timer",
-  "Sayacı başlat ya da duraklat",
+  "Zamanlayıcıyı başlat ya da duraklat",
   "Timer starten oder anhalten"
  ],
  [
   "Add a minute (in the timer)",
-  "Bir dakika ekle (sayaçta)",
+  "Bir dakika ekle (zamanlayıcıta)",
   "Eine Minute hinzufügen (im Timer)"
  ],
  [
   "Lap or next task (in the timer)",
-  "Tur ya da sonraki görev (sayaçta)",
+  "Tur ya da sonraki görev (zamanlayıcıta)",
   "Runde oder nächste Aufgabe (im Timer)"
  ],
  [
   "A running timer",
-  "Çalışan bir sayaç",
+  "Çalışan bir zamanlayıcı",
   "Ein laufender Timer"
  ],
  [
   "A paused timer",
-  "Duraklatılmış bir sayaç",
+  "Duraklatılmış bir zamanlayıcı",
   "Ein angehaltener Timer"
  ],
  [
   "A timer whose time is up",
-  "Süresi dolmuş bir sayaç",
+  "Süresi dolmuş bir zamanlayıcı",
   "Ein abgelaufener Timer"
  ],
  [
   "The timer's last duration",
-  "Sayacın son süresi",
+  "Zamanlayıcının son süresi",
   "Die letzte Dauer des Timers"
  ],
  [
@@ -561,12 +561,12 @@
  ],
  [
   "Keep the screen on while the timer runs",
-  "Sayaç çalışırken ekranı açık tut",
+  "Zamanlayıcı çalışırken ekranı açık tut",
   "Bildschirm eingeschaltet lassen, solange der Timer läuft"
  ],
  [
   "Keeps a phone or tablet from dimming and locking while the timer runs and this page is in front; uses more battery",
-  "Sayaç çalışırken ve bu sayfa öndeyken telefonun ya da tabletin ekranı kararmaz ve kilitlenmez; pili daha çok kullanır",
+  "Zamanlayıcı çalışırken ve bu sayfa öndeyken telefonun ya da tabletin ekranı kararmaz ve kilitlenmez; pili daha çok kullanır",
   "Verhindert, dass ein Telefon oder Tablet abdunkelt und sperrt, solange der Timer läuft und diese Seite vorne ist; braucht mehr Akku"
  ]
 ]

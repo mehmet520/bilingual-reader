@@ -1,4 +1,4 @@
-agent-skills 6b9d9d7 committed
+agent-skills eac680c committed
 bilingual-reader/scripts
 tema-modulu/assets
 tema-modulu/VERSION

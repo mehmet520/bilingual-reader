@@ -348,7 +348,7 @@ header strong{flex:1 1 0;min-width:0;text-align:center;line-height:1.2;overflow:
 
 /* With the player open the menu stays above the player and ends above it: the top bar's layer (5) is put above the player's (8) */
 
-.brset .grp{display:flex;flex-direction:column;gap:7px;padding-top:8px;border-top:1px solid var(--line)}
+.brset .grp{display:flex;flex-direction:column;gap:7px;padding-top:6px}
 /* setting groups as in macOS System Settings (ui-template.md §3): the rows of a group in a rounded box (group-box tone, thin border,
    10 px corner) with thin dividers; a group's header (.sgh, .pgt) bold in the text colour */
 .brset{display:flex;flex-direction:column;font-size:var(--ui-fs,13px)}.brprint{display:flex;flex-direction:column;gap:8px;margin:0 0 10px}.brprint[hidden]{display:none}.brprint label{display:flex;justify-content:space-between;align-items:center;gap:12px}.brprint label[hidden]{display:none}.brprint select{min-width:10em;min-height:var(--ctl-h,28px)}.brset>*{padding-top:6px;padding-bottom:6px}.brset>:not([hidden])~:not([hidden]){border-top:1px solid var(--line)}.brset .pgt{font-weight:600;color:var(--fg)}#brset,#brviews{display:none}
@@ -372,7 +372,7 @@ body.two #twobox,.brset details.box[open]{background:var(--code);border-color:va
 /* Buttons are not selectable like text: clicking several times selected text and distracted */
 header button,header summary,header label,header .keys,header strong{-webkit-user-select:none;user-select:none}
 header input{padding:6px 10px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--bg);color:var(--fg);font:inherit;font-size:var(--fs-ui-l)}
-header button,header select{padding:6px 10px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--side);color:var(--fg);font:inherit;font-size:var(--fs-ui-m);cursor:pointer}
+header button,header select,:where(.brset) :is(button,select){padding:6px 10px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--side);color:var(--fg);font:inherit;font-size:var(--fs-ui-m);cursor:pointer}
 .wrap{display:block}
 
 
@@ -710,13 +710,13 @@ body.pmini #player :is(#pPrev,#pNext,#pStop,#pOther,#pEnd){display:none!importan
 :root{--ui-fs:13px;--ui-fs-s:12px;--ctl-h:24px;--tb-h:28px}
 #pHi :is(select,input[type=color],button),#palbox .lv button{height:var(--ctl-h);min-height:var(--ctl-h);font-size:var(--ui-fs)}#fontseg button,#palmode button{min-height:var(--ctl-h);padding:2px 8px;font-size:var(--ui-fs);line-height:1.25}#palbox .sws{gap:4px}
 .brset :is(button,select,summary,input:not([type=checkbox]):not([type=range]):not([type=color])),.brset .row2 input,header :is(button,select,input),:is(.tabs,.tabs2) button,.readbtn,.pager button,:is(#player,#pset) :is(button,select),#pHi :is(select,input,button),#palbox button,#palmode button,#themebox .seg button{min-height:var(--ctl-h);font-size:var(--ui-fs);line-height:1.25}
-.brset :is(button,summary):not(.tl):not(.seg button):not([role=tab]):not([role=radio]):not(.swon),:is(.tabs,.tabs2) button,.readbtn,.pager button,:is(#player,#pset) select{padding:3px 10px;border-radius:var(--r-m)}
+.brset :is(button,summary):not(.tl):not(.seg button):not(.ctl button):not([role=tab]):not([role=radio]):not(.swon),:is(.tabs,.tabs2) button,.readbtn,.pager button,:is(#player,#pset) select{padding:3px 10px;border-radius:var(--r-m)}
 .brset select,header select{padding:2px 6px;border-radius:var(--r-s)}
 #palmode{border-radius:var(--r-m)}#palmode button{min-height:var(--ctl-h)}
 label.sel,.row2,.brset label.sel,#pHi label.sel{font-size:var(--ui-fs);min-height:var(--tb-h)}#keylist ul,#howlist ul{font-size:var(--ui-fs-s)}#keylist h3{font-size:var(--ui-fs)}
 
 .val{min-height:var(--ctl-h);border-radius:var(--r-s)}.val input{min-height:22px;font-size:var(--ui-fs)}.val .unit{font-size:var(--ui-fs-s)}
-.row2 .ctl{grid-template-columns:28px 76px 28px;gap:6px}.brset .row2 .ctl button,.brset .row2 .ctl button{min-width:var(--tb-h);padding:2px}
+.row2 .ctl{grid-template-columns:28px 76px 28px;gap:6px}.brset .row2 .ctl button{min-width:var(--tb-h);padding:2px;text-align:center;border-radius:var(--r-m)}
 .ic{width:16px;height:16px}
 #navbtn,#menubtn,#morebtn,#findbtn{min-width:var(--tb-h);min-height:var(--tb-h);padding:4px}#menubtn{line-height:1}#navbtn svg{width:18px;height:14px}
 .brset #themebox .tl{min-height:var(--hit);padding:3px 6px;gap:1px;border-radius:var(--r-m)}#themebox .tl .tn{font-size:var(--ui-fs-s);line-height:1.2}#themebox .tl[aria-checked="true"]{outline-width:2px}#themebox .tl[aria-checked="true"]::after{top:2px;right:5px;font-size:var(--fs-caption)}
@@ -803,6 +803,7 @@ header>:is(button,.ttl)+:is(button,.ttl){margin-left:16px}:is(#player,#pset) .tp
 }
 /* The page's own controls in the settings module's panel (custom rows): touch sizes over the module's compact ones; unlayered, as the
    module's rules are (a layered rule loses to them) */
+.spm-panel .brset #pVoice{height:auto}   /* a long voice name takes two lines */
 @media (pointer:coarse){.spm-panel .brset :is(select,button:not(.tl),summary,input:not([type=checkbox]):not([type=range]):not([type=color])){min-height:var(--hit,44px);height:auto}}
 """
 JS = """
