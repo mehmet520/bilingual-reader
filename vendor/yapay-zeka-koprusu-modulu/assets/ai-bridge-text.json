@@ -1,5 +1,6 @@
 [
-["Where should the questions for the AI be saved?", "YZ'ye sorular nereye kaydedilsin?", "Wo sollen die Fragen für die KI gespeichert werden?"],
+["Where should this page keep its files?", "Bu sayfa dosyalarını hangi klasörde saklasın?", "Wo soll diese Seite ihre Dateien speichern?"],
+["The page keeps its files in sub-folders here: {list}.", "Sayfa dosyalarını bu klasörün alt klasörlerinde saklar: {list}.", "Die Seite speichert ihre Dateien hier in Unterordnern: {list}."],
 ["“{f}” is a folder this page makes inside the chosen folder. Choose the folder above it.", "“{f}”, bu sayfanın seçilen klasörün içinde açtığı bir klasör. Onun üstündeki klasörü seçin.", "„{f}“ ist ein Ordner, den diese Seite im gewählten Ordner anlegt. Wählen Sie den Ordner darüber."],
 ["Choose Folder…", "Klasör Seç…", "Ordner wählen …"],
 ["Not Now", "Şimdi Değil", "Nicht jetzt"],

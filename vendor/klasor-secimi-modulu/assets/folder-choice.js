@@ -49,7 +49,8 @@ var FolderChoice = (function () {
   }
 
   // choose(o) -> Promise of {kind: 'folder', handle, name} | {kind: 'downloads'} | null (cancelled).
-  // o: {key: the purpose ("cards:<page>", "ai"), title: the question, file: the file's name (shown), lang | t, page: {folder, file}}
+  // o: {key: the purpose ("cards:<page>", "ai"), title: the question, description: what the page keeps there (a line under the
+  // question), file: the file's name (shown), lang | t, page: {folder, file}}
   function choose(o) {
     o = o || {};
     // without a purpose of its own, the page's address: file:// pages share one browser storage, and a folder chosen on another page is
@@ -64,11 +65,13 @@ var FolderChoice = (function () {
         if (picker()) opts.push({id: 'other', label: T('Another folder…'), hint: T('Choose any folder in the next window and allow the access.'),
           note: T('Downloads itself cannot be chosen there (Chrome and Edge do not allow it): choose “Downloads” above, or a folder inside it.')});
         var d = document.createElement('dialog'), hid = 'fc-h-' + (++N); d.className = 'fc'; d.setAttribute('aria-labelledby', hid);   // named by its question (Codex 25)
-        d.innerHTML = '<form method="dialog"><h2 class="fc-h" id="' + hid + '"></h2><p class="fc-f"></p><div class="fc-l" role="radiogroup" aria-labelledby="' + hid + '"></div>' +
+        d.innerHTML = '<form method="dialog"><h2 class="fc-h" id="' + hid + '"></h2><p class="fc-d" id="' + hid + '-d"></p><p class="fc-f"></p><div class="fc-l" role="radiogroup" aria-labelledby="' + hid + '"></div>' +
           (picker() ? '' : '<p class="fc-n"></p>') + '<p class="fc-e" role="alert" hidden></p>' +
           '<div class="fc-b"><button type="button" class="fc-c"></button><button type="submit" class="fc-ok" value="ok"></button></div></form>';
         d.querySelector('.fc-h').textContent = o.title || T('Where to save?');
-        d.querySelector('.fc-f').textContent = o.file ? T('File: {name}', {name: o.file}) : '';
+        var ds = d.querySelector('.fc-d'); ds.textContent = o.description || ''; ds.hidden = !o.description;
+        if (o.description) d.setAttribute('aria-describedby', hid + '-d');   // read with the window's name
+        var fl = d.querySelector('.fc-f'); fl.textContent = o.file ? T('File: {name}', {name: o.file}) : ''; fl.hidden = !o.file;
         if (!picker()) d.querySelector('.fc-n').textContent = T('This browser can save only into Downloads.');
         var list = d.querySelector('.fc-l');
         opts.forEach(function (x, i) {
@@ -145,5 +148,5 @@ var FolderChoice = (function () {
   }
 
   return {choose: choose, write: write, save: save, supported: picker, page: pageOf, TEXT: TEXT,
-    db: db, pick: function (o) { return window.showDirectoryPicker(o); }, download: download, VERSION: '1.4.0', version: '1.4.0'};
+    db: db, pick: function (o) { return window.showDirectoryPicker(o); }, download: download, VERSION: '1.5.0', version: '1.5.0'};
 })();

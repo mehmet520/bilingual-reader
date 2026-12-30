@@ -18,7 +18,8 @@ def text_rows():
 
 
 def head():
-    """<script> for the page's <head>: WordCards; code comments left out, "</script" escaped"""
+    """<style> and <script> for the page's <head>: the Word Cards list's style and WordCards; code comments left out, "</script" escaped"""
+    css = (ASSETS / "word-cards.css").read_text(encoding="utf-8")
     js = "\n".join(l for l in (ASSETS / "word-cards.js").read_text(encoding="utf-8").split("\n") if not l.lstrip().startswith("//"))
     js += "\nWordCards.TEXT.push.apply(WordCards.TEXT," + json.dumps(text_rows(), ensure_ascii=False, separators=(",", ":")) + ");"   # its strings with it (Gemini 33)
-    return "<script>" + re.sub(r"</(script)", r"<\\/\1", js, flags=re.I) + "</script>"
+    return "<style>" + css + "</style><script>" + re.sub(r"</(script)", r"<\\/\1", js, flags=re.I) + "</script>"

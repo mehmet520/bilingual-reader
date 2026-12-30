@@ -771,9 +771,9 @@ header #moremenu button:hover,header #moremenu button:focus-visible{background:v
 body.review main .v [data-p]{cursor:pointer}body.editing main .v .s,body.editing main .v [data-p]{cursor:text}
 .edited::before{content:"✎\\FE0E  ";color:var(--muted);font-style:normal}
 /* the word popover (.wpop, the page core's popover) and the marks (.wm): the module's word-meanings.css */
-main{touch-action:manipulation}#cardlist .xs{display:inline-flex;align-items:center;justify-content:center;gap:4px;vertical-align:middle;min-height:24px;min-width:24px;padding:0 5px;border:1px solid var(--outline);border-radius:6px;background:none;color:var(--muted);cursor:pointer;font:inherit;font-size:.9em}
-#wtip{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:55;display:flex;gap:10px;align-items:center;padding:6px 8px 6px 12px;border:1px solid var(--outline);border-radius:var(--r-l);background:var(--side);color:var(--fg);font-size:var(--ui-fs);box-shadow:0 2px 10px rgba(0,0,0,.2)}#wtip[hidden]{display:none}
-#wtip button{min-height:var(--ctl-h);padding:3px 12px;border:1px solid var(--outline);border-radius:var(--r-m);background:var(--bg);color:var(--fg);font:inherit;cursor:pointer}
+main{touch-action:manipulation}
+#wtip{position:fixed;left:0;right:0;bottom:0;z-index:55;display:flex;gap:8px;align-items:center;padding:4px 4px 4px 14px;padding-bottom:calc(4px + env(safe-area-inset-bottom));border-top:1px solid var(--outline);background:var(--side);color:var(--fg);font-size:var(--ui-fs);line-height:1.35;box-shadow:0 -2px 10px rgba(0,0,0,.12)}#wtip>span{flex:1;min-width:0}body.player #wtip{bottom:var(--ph,64px)}#wtip[hidden]{display:none}
+#wtip button{flex:none;display:inline-flex;align-items:center;justify-content:center;width:var(--ctl-h);height:var(--ctl-h);padding:0;border:0;border-radius:var(--r-m);background:none;color:var(--muted);font:inherit;font-size:1.25em;line-height:1;cursor:pointer}#wtip button:hover{color:var(--fg)}@media (pointer:coarse){#wtip button{width:44px;height:44px}}
 #player #pFlag{margin-left:10px}   /* its own hit area: not within reach of ▶ (21 px around the centre, touch) */
 main .esel{outline:2px solid var(--accent);outline-offset:1px;border-radius:3px}main .esel::before{content:"☑\\FE0E ";font-style:normal}
 #edbox #edlist{display:none;max-height:40vh;overflow:auto;margin:4px 0 0;padding-left:20px;font-size:var(--ui-fs-s)}#edbox.multi #edlist{display:block}
@@ -846,6 +846,8 @@ const NICON={'▶':['play','Play'],'↺':['repeat','Repeat'],'✓':['check','Don
 function iconText(el,t){el.textContent='';String(t).split(/([▶↺✓])/).forEach(x=>{const i=NICON[x];if(!i){if(x)el.append(x);return;}
  el.insertAdjacentHTML('beforeend','<svg class="ic ni" aria-hidden="true"><use href="#i-'+i[0]+'"/></svg><span class="sr">'+T(i[1])+'</span>');});}
 // Notices (ui-template.md 10.10) are the page core's: 4 s + 0.4 s a word, at most 10 s; Settings > General > Notices; stay: until ✕
+// a destructive command asks first in the page core's dialog: the count in the question, the action's name on its button (ui-template §10.11)
+function ask(title,label,run,body){PC.dialog({title,html:body?'<p>'+PC.esc(body)+'</p>':'',lang:UIL,buttons:[['cancel',T('Cancel')],['ok',label,'pc-danger']],onClose:v=>{if(v==='ok')run();}});}
 function note(t,stay,o){const n=PC.notify(String(t),Object.assign({stay:!!stay},o||{}));const x=n&&n.el&&n.el.querySelector('.pc-nt');if(x&&/[▶↺✓]/.test(t))iconText(x,t);return n;}
 // Display language: menus, buttons, tooltips and messages in en / tr / de. The dictionary is embedded at build time from ui_text.json (#ui18n),
 // keyed by the English text. Fixed texts are translated once at start (not the text content .v, headings and contents names),
@@ -2030,8 +2032,9 @@ document.getElementById('flagsave').addEventListener('click',()=>{if(!flags.size
  let d={};try{d=JSON.parse(bi.textContent)||{}}catch(e){}d.flags=[...flags];bi.textContent=JSON.stringify(d).replace(/<\\//g,'<\\\\/');
  const f=new URLSearchParams(location.search).get('f')||decodeURIComponent(location.pathname.split('/').pop())||'reader.html',n=f.replace(/\\.html?$/i,'')+'-flags.html';
  const dt=document.doctype;dlBlob(new Blob([(dt?'<!doctype '+dt.name+'>\\n':'')+c.outerHTML],{type:'text/html'}),n);});
-document.getElementById('flagclear').addEventListener('click',()=>{if(!confirm(flags.size===1?T('Remove the flag?'):T('Remove all {n} flags?',{n:flags.size})))return;
- flags.forEach(k=>flagEls(k).forEach(e=>e.classList.remove('flagged')));flags.clear();saveFlags();showFlags();});
+document.getElementById('flagclear').addEventListener('click',()=>{if(!flags.size)return;const one=flags.size===1;
+ ask(one?T('Remove the flag?'):T('Remove all {n} flags?',{n:flags.size}),one?T('Remove Flag'):T('Remove Flags'),()=>{
+ flags.forEach(k=>flagEls(k).forEach(e=>e.classList.remove('flagged')));flags.clear();saveFlags();showFlags();});});
 // Check Translations (the panel's switch, review mode): a click or tap on a sentence flags it instead of reading it aloud; ⚑ in
 // the player flags the sentence being read; Flag This Text / Flag All flag every paragraph of the text on screen / the document.
 // The app retranslates or checks a flagged sentence's whole paragraph (retranslate.py keys_of).
@@ -2151,8 +2154,8 @@ byId('edsave').addEventListener('click',()=>{if(!editAny())return;const l=editPa
  let d={};try{d=JSON.parse(bi.textContent)||{}}catch(e){}d.edits=l;bi.textContent=JSON.stringify(d).replace(/<\\//g,'<\\\\/');
  const f=new URLSearchParams(location.search).get('f')||decodeURIComponent(location.pathname.split('/').pop())||'reader.html',n=f.replace(/\\.html?$/i,'')+'-changes.html';
  const dt=document.doctype;dlBlob(new Blob([(dt?'<!doctype '+dt.name+'>\\n':'')+c.outerHTML],{type:'text/html'}),n);});
-byId('edclear').addEventListener('click',()=>{const n=Object.keys(EDITS).length;if(!n||!confirm(T('Discard the changes in {n} paragraphs?',{n})))return;
- Object.keys(EDITS).forEach(k=>delete EDITS[k]);saveEdits();location.reload();});
+byId('edclear').addEventListener('click',()=>{const n=Object.keys(EDITS).length;if(!n)return;ask(n===1?T('Discard the changes in this paragraph?'):T('Discard the changes in {n} paragraphs?',{n}),T('Discard Changes'),()=>{
+ Object.keys(EDITS).forEach(k=>delete EDITS[k]);saveEdits();location.reload();});});
 Object.keys(EDITS).forEach(drawEdit);showEdits();
 // Word cards: with Look Up Words on (⋯ More > Word Cards), a click or tap on a word opens a small window: the word, its
 // sentence, that sentence in the other language on screen (the meaning in context) and a term gloss when the page has one.
@@ -2162,13 +2165,12 @@ Object.keys(EDITS).forEach(drawEdit);showEdits();
 // The picked words are the word cards module's (WordCards, kelime-karti-modulu skill), kept per file in this browser; without the module
 // the page has Look Up Words only
 let LOOKUP=store.get('lookup')!=='0';const WC=window.WordCards?WordCards.create({store,key:FK('cards'),t:T,onChange:()=>showCards()}):null;
-const CARDS=WC?WC.items:[];let WPICK=null;
-function saveCards(){if(WC)WC.save();}
-function showCards(){byId('cardn').textContent=CARDS.length;const L=byId('cardlist');if(!L)return;L.textContent='';
- CARDS.forEach((c,i)=>{const li=document.createElement('li'),x=document.createElement('button');li.textContent=c.w+' ('+c.lang.toUpperCase()+') · '+(c.s.length>70?c.s.slice(0,70)+'…':c.s)+' ';
-  x.type='button';x.className='xs';x.innerHTML='<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6.3 4.5V2.8h3.4v1.7M4 4.5l.7 8.7h6.6l.7-8.7M6.7 6.8v4.4M9.3 6.8v4.4"/></svg>';x.title=T('Remove');x.setAttribute('aria-label',T('Remove {w}',{w:c.w}));x.addEventListener('click',()=>{WC.remove(i);});li.appendChild(x);L.appendChild(li);});
- if(!CARDS.length){const li=document.createElement('li');li.className='muted';li.textContent=T('No words yet. Double-click or double-tap a word.');L.appendChild(li);}
- byId('cardcopy').disabled=byId('cardclear').disabled=!CARDS.length;byId('cardapp').disabled=!CARDS.length||location.protocol!=='file:';}
+const CARDS=WC?WC.items:[];
+// the Word Cards view: the module's list (each word with its sentence, Remove with Undo, Copy for an AI, Clear List…) and this page's
+// own button, Add to Word Cards in Bilingual Reader (the app writes the cards; only from a file on this Mac)
+function showCards(){byId('cardn').textContent=CARDS.length;const b=byId('cardbox');if(!b||!WC)return;
+ WC.list(b,{buttons:[{id:'cardapp',label:T('Add to Word Cards in Bilingual Reader'),title:T("Opens Bilingual Reader on this Mac: an AI engine writes a card for each word into this page's card file beside the reading file"),
+  disabled:()=>location.protocol!=='file:',run:items=>{location.href='bilingual-reader://cards?file='+encodeURIComponent(decodeURIComponent(location.pathname))+'&words='+encodeURIComponent(JSON.stringify(items));}}]});}
 function setLookup(on){LOOKUP=on;store.set('lookup',on?'1':'0');if(on){if(REVIEW)setReview(false);if(EDITING)setEditing(false);}document.body.classList.toggle('lookup',on);swSet('lookup',on);
  if(!on&&window.WM)WM.close();note(T(on?'Look up words is on: double-click or double-tap a word.':'Look up words is off.'));}
 byId('lookup').addEventListener('click',()=>setLookup(!LOOKUP));swSet('lookup',LOOKUP);document.body.classList.toggle('lookup',LOOKUP);
@@ -2238,23 +2240,16 @@ function openLookup(x,y,target,hov,wd){if(!LOOKUP||REVIEW||EDITING)return false;
  const unit=w.node.parentElement.closest('.s[data-s]')||host,gl=w.node.parentElement.closest('.gt')?.querySelector('.gl')||(w.node.nextSibling?.classList?.contains('gl')?w.node.nextSibling:null);
  clearTimeout(clickT);const mean=meaningOf(w.w,host),clean=WordMeanings.clean,lang=w.lang||LANGS[0];
  const m=clean(mean?WM.meaningText(mean,lang):gl?gl.textContent.replace(/^[(]|[)]$/g,''):'');
- const [ss,st,sl]=sentOf(unit,w.w);WPICK={w:w.w,lang:(w.lang||'').slice(0,2),s:ss,t:clean(st)};if(WPICK.t&&sl)WPICK.tl=sl.slice(0,2);if(mean){WPICK.l=mean.l||mean.w;}if(m)WPICK.m=m;
- if(mean&&mean.x)WPICK.x=clean(mean.x);
- WM.fill({word:w.w,wordLang:lang,entry:mean,plain:gl?glossParts(gl):'',sentence:ss,translation:WPICK.t,translationLang:sl||''});
- if(byId('wadd'))byId('wadd').disabled=!!WC&&WC.has(WPICK.w,WPICK.lang);
+ const [ss,st,sl]=sentOf(unit,w.w);   // the sentence of this occurrence: the box shows it and Add to Word Cards takes it (the module's pick)
+ WM.fill({word:w.w,wordLang:lang,entry:mean,plain:gl?glossParts(gl):'',sentence:ss,translation:clean(st),translationLang:sl||''});
  return WM.present(x,y,unit,w,hov,unit);}   // the page core's popover: placed (Auto, Below, Above), the focus in it unless hovered
 function closeWord(){WM.close();}
 // Light dismiss (ui-template.md §10.8): the palette menu in ⚙ Settings > Appearance closes on a press that starts and ends outside it
 // and that click does nothing else (the page core's light dismiss, as the shared modules' panels, ⋯ More and the word box)
 PC.lightDismiss(()=>byId('palMenu'),()=>{byId('palMenu').hidden=true;byId('palMore').setAttribute('aria-expanded','false');},{inside:()=>[byId('palMore')],eat:true});
 // Add to Word Cards in the word box: the module adds it through the word meanings module's actions hook (WM.addAction)
-if(WC)WC.attach(WM,{pick:()=>WPICK,after:(it,ok)=>{closeWord();note(T(ok?'Added to Word Cards: {w}':'Already in Word Cards: {w}',{w:it.w}));}});
-if(WC){byId('cardapp').addEventListener('click',()=>{if(!CARDS.length)return;
- location.href='bilingual-reader://cards?file='+encodeURIComponent(decodeURIComponent(location.pathname))+'&words='+encodeURIComponent(JSON.stringify(CARDS));});
-byId('cardcopy').addEventListener('click',()=>{const t=WC.copyText(document.title),done=()=>note(T('Copied: {n} words',{n:CARDS.length}));
- navigator.clipboard?.writeText(t).then(done,()=>{})??0;});
-byId('cardclear').addEventListener('click',()=>{if(!confirm(T('Remove all {n} words from the list?',{n:CARDS.length})))return;WC.clear();});
-showCards();}
+// (its default pick: the opened occurrence's sentence and translation from the box; its notice; the box closes)
+if(WC){WC.attach(WM);showCards();}
 // The marked lists' rows (Abbreviations, Terms, Words): ↩ goes to the word's sentence and marks it, + adds the word to Word Cards
 // as the word window does (its sentence and the sentence's translation)
 document.addEventListener('click',e=>{const b=e.target.closest('.wrows button');if(!b)return;const li=b.closest('li'),p=wmEl(li.dataset.k),w=li.dataset.w;if(!p)return;
@@ -2263,8 +2258,6 @@ document.addEventListener('click',e=>{const b=e.target.closest('.wrows button');
  if(!WC)return;const mean=meaningOf(w,p),lang=langOf(p).slice(0,2);if(WC.has(w,lang)){note(T('Already in Word Cards: {w}',{w}));return;}
  const [cs,ct,cl]=sentOf(unit,w),c={w,lang,s:cs,t:(ct||'').trim()};if(c.t&&cl)c.tl=cl.slice(0,2);if(mean){c.l=mean.l||mean.w;c.m=WM.meaningText(mean,langOf(p));}
  if(mean&&mean.k==='term')c.k='term';WC.add(c);note(T('Added to Word Cards: {w}',{w}));});
-// Print and Save as PDF: the lists chosen in the PDF dialog's Include in print go in (the module's print options)
-addEventListener('beforeprint',()=>WM.beforePrint());addEventListener('afterprint',()=>WM.afterPrint());
 window.wordHoverNote=()=>WM.hint();
 // The word lists' edits (the module keeps them per file in this browser: removals, moves between a list and its off-list, new
 // places): the lists' one Apply in Bilingual Reader, Edit Text's and Save Copy with Changes… send them; a rebuild marks exactly
@@ -2430,9 +2423,9 @@ function palDup(){const p=palById(palSel());if(!p)return;const x=Object.assign({
  const i=PALS.findIndex(y=>y.id===p.id);PALS.splice(i<0?0:i+1,0,x);palWrite();palSelect(x.id);palRename();}
 // − asks first (Apple's Colors panel); the next palette in the list is selected
 function palRemove(){const id=palSel(),p=palById(id);if(!p||p.locked)return;
- if(!confirm(T('Remove color palette “{n}”?',{n:p.name})+' '+T('Removing a color palette is permanent.')))return;
+ ask(T('Remove color palette “{n}”?',{n:p.name}),T('Remove Palette'),()=>{
  const i=palAll().findIndex(x=>x.id===id);PALS=PALS.filter(x=>x.id!==id);palWrite();const rest=palAll();palSelect(rest[Math.min(i,rest.length-1)].id);
- const c=byId('palList').querySelector('[aria-checked="true"]');if(c)c.focus();}
+ const c=byId('palList').querySelector('[aria-checked="true"]');if(c)c.focus();},T('Removing a color palette is permanent.'));}
 if(CD){const pm=byId('palMenu'),pb=byId('palMore');
  const menu=o=>{pm.hidden=!o;pb.setAttribute('aria-expanded',String(o));if(o)(pm.querySelector('button:not(:disabled)')||pm).focus();};
  colApply();palShow();hiShow();palList();
@@ -2699,7 +2692,8 @@ PRN=PagePrint.create({key:'reading-page',settings:SET,scope:'main'});
 {const b=byId('brprint'),home=b.parentElement;PRN.slot(el=>{b.hidden=false;el.appendChild(b);byId('pdfwhatrow').hidden=TEXTS.length<2;});
  // the print window leaves the page when it closes: the block goes back to its place (Range is read by id while reading, prDefault)
  new MutationObserver(()=>{if(!b.isConnected){b.hidden=true;home.appendChild(b);}}).observe(document.body,{childList:true,subtree:true});}
-if(WORDS&&WORDS.items)PRN.slot(el=>WM.printOptions(el));
+// the word lists are parts of Print…'s one "Include in print" list (the word meanings module's printWith)
+if(WORDS&&WORDS.items)WM.printWith(PRN);
 byId('mPrint').addEventListener('click',()=>PRN.open());
 
 // ---- Ask AI (yapay-zeka-koprusu-modulu): a place is the paragraph (in the language marked) with the same paragraph in the other
@@ -2710,7 +2704,9 @@ function aiPlace(x){const el=x.el&&(x.el.nodeType===1?x.el:x.el.parentElement),p
  return {place:a?titleOf(a):'',anchor:a?a.id:'',context:cleanText(p),context_label:T('the paragraph'),extra:{text_language:l,paragraph:k||''},
   sections:others.map(([v,e])=>({label:T('Translation ({l})',{l:langName(v)}),text:cleanText(e),fence:true}))};}
 function svcName(){return AI?AI.service().name:'ChatGPT';}
-AI=AiBridge.create({tool:'bilingual-reader',key:'reading-page.ai',settings:SET,root:()=>document.querySelector('main'),lang:()=>UIL,subfolders:['notes'],
+AI=AiBridge.create({tool:'bilingual-reader',key:'reading-page.ai',settings:SET,
+ // the folder window says what this page keeps there (the module's title stays general)
+ folder:{description:()=>T('Your questions to the AI, its answers and your notes are kept here, each in its own sub-folder (ai, output, notes).')},root:()=>document.querySelector('main'),lang:()=>UIL,subfolders:['notes'],
  current:()=>{const an=topAnchor();return an&&an.el;},placeOf:aiPlace,beforeOpen:()=>PC.panels.closeOthers(null),
  topInset:()=>Math.max(0,document.querySelector('header').getBoundingClientRect().bottom),
  // one row near the marked text: → Sticky Note and → Scratchpad (notlar-modulu; their switches in Settings > General) and ✦ Ask AI
@@ -3158,8 +3154,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
             '<button id="edsave" type="button" title="Saves a copy of this file with the changes inside; open it in Bilingual Reader on any Mac to apply them">Save Copy with Changes…</button><button id="edclear" type="button">Discard Changes</button></div></section>'
             '<section id="sv-cards" class="sv" hidden><p class="muted">With Look up words on, a double-click or double-tap on a word shows its meaning, its sentence and the translation of that sentence. Add it to your word cards: Bilingual Reader writes complete cards into this page\'s card file beside the reading file (Kelime Kartı opens it); without the app, copy the list for an AI.</p>'
             '<div class="lv"><button id="lookup" class="sw" type="button" role="switch" aria-checked="false" title="Shows a word\'s meaning in context on a double-click or double-tap; a single click still reads aloud">Look up words</button></div>'
-            + ('<ol id="cardlist"></ol><div class="lv"><button id="cardapp" type="button" title="Opens Bilingual Reader on this Mac: an AI engine writes a card for each word into this page\'s card file beside the reading file">Add to Word Cards in Bilingual Reader</button>'
-               '<button id="cardcopy" type="button" title="Copies the words with their sentences, to paste into an AI chat that writes the cards">Copy for an AI</button><button id="cardclear" type="button">Clear List</button></div>' if WCP else '')
+            + ('<div id="cardbox"></div>' if WCP else '')
             + '</section>'
             '<section id="sv-keys" class="sv" hidden><div id="keylist"></div></section><section id="sv-how" class="sv" hidden><div id="howlist"></div></section><section id="sv-answers" class="sv" hidden><div id="ailist"></div></section></div><main id="main" tabindex="-1">' + main + '\n'
             + footer + '\n</main></div>'
@@ -3169,6 +3164,6 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
             '<div class="lv edone"><button id="edok" type="button">Save</button>'
             '<button id="edsplit" type="button">Split at Cursor</button><button id="edmerge" type="button">Merge with Next</button><button id="eddel" type="button">Delete Sentence</button>'
             '<button id="edcancel" type="button">Cancel</button></div></dialog>'
-            '<div id="wtip" role="status" hidden><span></span> <button id="wtipx" type="button">OK</button></div>'
+            '<div id="wtip" role="status" hidden><span></span><button id="wtipx" type="button" title="Close" aria-label="Close">×</button></div>'
             '<div id="edsel" hidden role="status"><span id="edseln"></span><button id="edselgo" type="button">Edit Selected…</button><button id="edselx" type="button">Clear Selection</button></div>')
     return head + bar + tools + body + player + audio + art + '<script>' + JS + '</script></body></html>'

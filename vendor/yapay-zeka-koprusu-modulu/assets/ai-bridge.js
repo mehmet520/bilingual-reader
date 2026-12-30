@@ -200,9 +200,17 @@ var AiBridge = (function () {
         return (h.queryPermission ? h.queryPermission({mode: 'readwrite'}) : Promise.resolve('granted')).then(function (s) { F.state = s === 'granted' ? 'live' : 'paused'; });
       }).catch(function () { F.state = 'none'; });
     })().then(function () { setTimeout(emit, 0); });
-    function chooseFolder() {
+    // the folder window (klasor-secimi-modulu) asks a general question and lists the sub-folders the page makes; the host says what
+    // it keeps there (cfg.folder: {title, description}, each a text or a function of nothing), a call may give its own
+    // (chooseFolder({title, description}): e.g. a host's own command that uses the same folder for another purpose)
+    var val = function (x) { return typeof x === 'function' ? x() : x; };
+    function chooseFolder(o) {
       if (!FC) return Promise.resolve(false);
-      return FC.choose({key: key, title: T('Where should the questions for the AI be saved?'), file: 'ai/ai-question.md', lang: lang(), page: cfg.folderPage ? cfg.folderPage() : undefined}).then(function (t) {
+      o = o && typeof o === 'object' && !o.target ? o : {};   // a click handler's event is no option
+      var hf = cfg.folder || {};
+      var title = val(o.title) || val(hf.title) || T('Where should this page keep its files?');
+      var desc = val(o.description) || val(hf.description) || T('The page keeps its files in sub-folders here: {list}.', {list: SUBS.join(', ')});
+      return FC.choose({key: key, title: title, description: desc, lang: lang(), page: cfg.folderPage ? cfg.folderPage() : undefined}).then(function (t) {
         if (!t) return false;
         if (t.kind === 'downloads') { store.set('downloads:' + key, '1'); F.state = 'downloads'; F.dir = null; emit(); return true; }
         if (SUBS.indexOf(t.name) >= 0) {   // a sub-folder of an earlier choice: the page wants the folder above it
@@ -876,6 +884,6 @@ var AiBridge = (function () {
     return B;
   }
 
-  return {create: create, TEXT: TEXT, PROMPTS: PROMPTS, SERVICES: SERVICES, TEMPLATE: '', VERSION: '1.4.0', version: '1.4.0',
+  return {create: create, TEXT: TEXT, PROMPTS: PROMPTS, SERVICES: SERVICES, TEMPLATE: '', VERSION: '1.5.0', version: '1.5.0',
     buildRecord: buildRecord, parseEntries: parseEntries, prune: prune, shorter: shorter, answeredIds: answeredIds, cut: cut, SEP: SEP, END: END};
 })();

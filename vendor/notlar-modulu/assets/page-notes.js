@@ -15,7 +15,7 @@
 // a time are the page core's (sayfa-cekirdegi). One global: PageNotes; needs PageCore and NotesDoc (head() brings both). No network.
 var PageNotes = (function () {
   'use strict';
-  var VERSION = '2.7.0';
+  var VERSION = '2.8.0';
   var PC = window.PageCore, TEXT = NotesDoc.TEXT;
   // the sticky note of note apps: a square with a folded corner and lines; the same picture in light and dark. The note colours (Apple
   // Notes, Acrobat's note colours): [fill, fold, outline]; the outline keeps 3:1 on every light page, the fill on every dark one (the
@@ -443,7 +443,7 @@ var PageNotes = (function () {
         var p = pos[n.id]; if (!p) return; p = [p[0] - ox, p[1] - oy];
         var short = clean(n.text || n.quote).slice(0, 60);
         html += '<button type="button" class="pnt-mark" data-id="' + n.id + '" style="top:' + p[1] + 'px;left:' + p[0] + 'px" aria-label="' + esc(mt('Sticky Note {n}: {text}', {n: k + 1, text: short}))
-          + '" title="' + esc(mt('Opens the note; hold {k} over it to see its first lines; drag the icon anywhere on the page, or move it with {k} + arrow keys', {k: ALT})) + '">' + icon('note', n.color) + '<span class="pnt-num" aria-hidden="true">' + (k + 1) + '</span></button>';
+          + '" title="' + esc(mt(pvMode() === 'alt' ? 'Opens the note; hold {k} over it to see its first lines; drag the icon anywhere on the page, or move it with {k} + arrow keys' : 'Opens the note; rest the pointer on it to see its first lines; drag the icon anywhere on the page, or move it with {k} + arrow keys', {k: ALT})) + '">' + icon('note', n.color) + '<span class="pnt-num" aria-hidden="true">' + (k + 1) + '</span></button>';
       });
       layer.innerHTML = html;
       if (focusId) { var f = layer.querySelector('.pnt-mark[data-id="' + focusId + '"]'); if (f) f.focus({preventScroll: true}); }   // the focus stays on its note (Codex 46)
@@ -852,10 +852,10 @@ var PageNotes = (function () {
     var dragEnd = 0;   // the click that ends a drag does not open the note
     document.addEventListener('click', function (e) { var m = e.target.closest && e.target.closest('.pnt-mark'); if (m && layer && layer.contains(m) && Date.now() - dragEnd > 400) { if (PV) PV.close('open'); edit(m.dataset.id); } });
 
-    // ---- the note preview (the page core's popover; ui-template §10.8): the note's first lines by hover with ⌥ (the default) or hover,
-    // and ⌥ with the focus on the icon; right of the icons and the + of that line (default), below or above; the reader chooses both in
+    // ---- the note preview (the page core's popover; ui-template §10.8): the note's first lines when the pointer rests on the icon
+    // (about 500 ms, as Acrobat's comment preview; the default) or only while ⌥ is held, and ⌥ with the focus on the icon; right of the icons and the + of that line (default), below or above; the reader chooses both in
     // Settings > General > Note Preview. It stays while the pointer is on it, Esc closes it; the icon's tooltip is held back meanwhile
-    function pvMode() { var v = SP && SP.get ? SP.get('notePreviewOpen') : null; return v === 'hover' ? 'hover' : 'alt'; }
+    function pvMode() { var v = SP && SP.get ? SP.get('notePreviewOpen') : null; return v === 'alt' ? 'alt' : 'hover'; }
     function pvPlace() { var v = SP && SP.get ? SP.get('notePreviewPlace') : null; return v === 'auto' ? 'room' : v === 'below' || v === 'above' ? v : 'right'; }
     var PV = PC.popover ? PC.popover({className: 'pnt-peek', role: 'tooltip', mode: pvMode, place: pvPlace, keyboard: 'alt', onClose: function () { hidePlace('force'); },
       hoverTarget: function (t) { var m = t && t.closest && t.closest('.pnt-mark'); return m && layer && layer.contains(m) ? m : null; },
@@ -891,11 +891,12 @@ var PageNotes = (function () {
         label: function () { return '→ ' + mt('Sticky Note'); }, tip: function () { return mt('Shows “→ {name}” beside text you select: it keeps a note at that place', {name: mt('Sticky Note')}); }});
       SP.row({key: 'scratchButton', type: 'switch', group: SP.group ? 'general:selbuttons' : undefined, tab: 'general', default: true, showIf: function () { return !!doc.parts.scratch; },
         label: function () { return '→ ' + mt('Scratchpad'); }, tip: function () { return mt('Shows “→ {name}” beside text you select: it adds the text with its place to the Scratchpad', {name: mt('Scratchpad')}); }});
-      // the note preview: how it opens and where (the page core's popover; the host's default: hover with ⌥, right of the icons)
+      // the note preview: how it opens and where (the page core's popover; default: on hover, right of the icons)
       if (SP.group) SP.group({id: 'general:notepreview', tab: 'general', title: function () { return mt('Note Preview'); }, note: false});
-      SP.row({key: 'notePreviewOpen', type: 'segmented', group: SP.group ? 'general:notepreview' : undefined, tab: 'general', default: 'alt',
+      SP.row({key: 'notePreviewOpen', type: 'segmented', group: SP.group ? 'general:notepreview' : undefined, tab: 'general', default: 'hover',
         label: function () { return mt('Opens on'); }, tip: function () { return mt('Decides when a sticky note shows its first lines, so that it appears only when you want it'); },
-        options: function () { return [['alt', mt('Hover with {k}', {k: ALT})], ['hover', mt('Hover')]]; }});
+        options: function () { return [['hover', mt('Hover')], ['alt', mt('Hover with {k}', {k: ALT})]]; }});
+      if (SP.on) SP.on('notePreviewOpen', function () { drawMarks(); });   // the icons' tooltip says how the preview opens
       SP.row({key: 'notePreviewPlace', type: 'segmented', group: SP.group ? 'general:notepreview' : undefined, tab: 'general', default: 'right',
         label: function () { return mt('Position'); }, tip: function () { return mt('Decides where a sticky note\'s first lines show, so that they do not cover the line you are reading; Auto: on the side of the icon with the most room'); },
         options: function () { return [['auto', mt('Auto')], ['right', mt('Right')], ['below', mt('Below')], ['above', mt('Above')]]; }});

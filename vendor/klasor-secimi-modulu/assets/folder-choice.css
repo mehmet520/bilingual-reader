@@ -7,7 +7,7 @@
  max-width:min(460px,92vw);border:1px solid var(--fc-line);border-radius:var(--r-l,10px);padding:18px 20px;color:var(--fc-fg);
  background:var(--fc-bg);box-shadow:0 12px 40px rgba(0,0,0,.25);font:inherit}
 .fc::backdrop{background:rgba(0,0,0,.35)}
-.fc-h{margin:0 0 4px;font-size:1.1em}.fc-f{margin:0 0 12px;color:var(--fc-muted);font-size:.9em;word-break:break-all}
+.fc-h{margin:0 0 4px;font-size:1.1em}.fc-d{margin:0 0 8px;color:var(--fc-fg);line-height:1.4}.fc-f{margin:0 0 12px;color:var(--fc-muted);font-size:.9em;word-break:break-all}.fc-d[hidden],.fc-f[hidden]{display:none}.fc-d+.fc-f[hidden]{margin:0}.fc form>.fc-d:has(+.fc-f[hidden]){margin-bottom:12px}
 .fc-l{display:grid;gap:6px}.fc-o{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--fc-line);
  border-radius:var(--r-m,8px);cursor:pointer;min-height:44px;box-sizing:border-box}
 .fc-o:has(input:checked){border-color:var(--fc-accent);box-shadow:0 0 0 1px var(--fc-accent)}

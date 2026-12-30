@@ -142,7 +142,10 @@ var WordMeanings = (function () {
       return ok(u) ? u : ok(v) ? v : 'auto';
     };
     // The marked lists that go into print and PDF (the print options; default all)
-    wm.printKinds = function () { var off = list('wordPrintOff') || []; return wm.kinds().filter(function (k) { return off.indexOf(k) < 0; }); };
+    wm.printKinds = function () {
+      if (PRW) return wm.kinds().filter(function (k) { return PRW.isOn('words-wl-' + k); });
+      var off = list('wordPrintOff') || []; return wm.kinds().filter(function (k) { return off.indexOf(k) < 0; });
+    };
 
     // ---- the entries ------------------------------------------------------------------------------------------------------
     var segLang = function (k) {
@@ -1052,6 +1055,7 @@ var WordMeanings = (function () {
     // others hide; an open off-list prints as it is
     var printed = null;
     wm.beforePrint = function () {
+      if (PRW) return;   // the print module's parts do it (printWith)
       var kinds = wm.printKinds(); printed = [];
       document.querySelectorAll('.wpan').forEach(function (p) {
         var on = p.dataset.list ? kinds.indexOf(p.dataset.list) >= 0 : !p.hidden;
@@ -1059,6 +1063,32 @@ var WordMeanings = (function () {
       });
     };
     wm.afterPrint = function () { (printed || []).forEach(function (x) { x[0].hidden = x[1]; }); printed = null; };
+    // Print… of the print module (yazdirma-modulu): every list is an ordinary part of its one "Include in print" list (the dialog's
+    // draft: kept only with Print…): Abbreviations, Terms and Words on offer whenever the page has them; an off-list and Requested only
+    // while open (as before: an open list prints as it is). A closed list chosen for print opens for print and closes again after;
+    // a list left out goes with its heading. The choice is the print module's (Reset All Settings… resets it); the earlier choice of
+    // this module (wordPrintOff) is carried over once
+    var PRW = null;
+    wm.printWith = function (PR) {
+      if (!PR || !PR.part) return wm;
+      PRW = PR;
+      var want = cfg.lists || ['abbr', 'term', 'word', 'all-word', 'all-term', 'req'];
+      want.forEach(function (w, i) {
+        var lid = w === 'req' ? 'wl-req' : (w.indexOf('all-') === 0 ? 'wall-' : 'wl-') + w.replace(/^all-/, ''), keep = [];
+        var cur = function () { return wm.lists().filter(function (x) { return x.id === lid; })[0] || null; };
+        var panels = function () { var x = cur(); if (!x) return [];
+          return [].slice.call(document.querySelectorAll(x.req ? '.wpan[data-req]' : x.all ? '.wpan[data-kind="' + x.kind + '"]' : '.wpan[data-list="' + x.kind + '"]')).filter(function (p) { return mine.has(p); }); };
+        PR.part({id: 'words-' + lid, order: 100 + i, default: true,
+          label: function () { var x = cur(); return x ? T(x.name) : lid; },
+          elements: panels,
+          when: function () { var x = cur(); if (!x) return false; return x.all || x.req ? panels().some(function (p) { return !p.hidden; }) : true; },
+          before: function () { keep = panels().map(function (p) { var h = p.hidden; p.hidden = false; wm.open_(p); var x = cur(); if (x && x.all && h) wm.draw(x.kind); return [p, h]; }); },
+          after: function () { keep.forEach(function (x) { x[0].hidden = x[1]; }); keep = []; }});
+      });
+      var off = list('wordPrintOff') || [];
+      if (off.length) { off.forEach(function (k) { if (PR.parts().some(function (p) { return p.id === 'words-wl-' + k; })) PR.set('words-wl-' + k, false); }); store.set('wordPrintOff', ''); }
+      return wm;
+    };
 
     // ---- the Words settings tab (hook 1: the host gives the mount point) --------------------------------------------------------
     // Rows in the template's form (ui-template.md 10.4: label | control; switches for on/off), only the choices this page has:
@@ -1147,12 +1177,13 @@ var WordMeanings = (function () {
       var i = wm.info(), b = function (s) { return esc(s).replace(/\[\[(.+?)\]\]/g, function (m, x) { return '<b>' + x + '</b>'; }); };
       return (i.note ? '<p>' + esc(i.note) + '</p>' : '') + i.topics.map(function (x) { return '<p><b>' + esc(T(x[0])) + '</b> — ' + b(x[1]) + '</p>'; }).join('');
     };
-    // The print options (hook 5: the host gives a slot in its print dialog): which marked lists go into print and PDF. Inside the print
-    // module's window (yazdirma-modulu, .prn-dlg) the choice is a draft like the window's own: kept only with Print… (the returned
-    // {commit, cancel}, which the window calls), Cancel, Esc and an outside click leave it as it was (the review's #6); elsewhere a
-    // change is kept at once
+    // The print options of a page without the print module (hook 5: the host gives a mount point): which marked lists go into print
+    // and PDF, kept at once. A page with the print module uses printWith (its parts); a slot of that module's window stays empty then.
+    // Inside the print window without printWith the choice is a draft like the window's own: kept only with Print… (the returned
+    // {commit, cancel}), Cancel, Esc and an outside click leave it as it was
     var prEl = null;
     wm.printOptions = function (el) {
+      if (PRW && ((el && el.closest && el.closest('.prn-dlg')) || (!el && prEl && prEl.closest && prEl.closest('.prn-dlg')))) { if (el) { el.hidden = true; el.textContent = ''; } return {commit: function () {}, cancel: function () {}}; }   // the lists are the print module's parts
       prEl = el || prEl; if (!prEl) return;
       var draft = !!(prEl.closest && prEl.closest('.prn-dlg'));
       var write = function () { var off = []; wm.lists().filter(function (x) { return !x.all && !x.req; }).forEach(function (x) { var c = prEl.querySelector('#wprint-' + x.kind); if (c && !c.checked) off.push(x.kind); else if (!c && wm.printKinds().indexOf(x.kind) < 0) off.push(x.kind); }); store.set('wordPrintOff', off.join(',')); };
