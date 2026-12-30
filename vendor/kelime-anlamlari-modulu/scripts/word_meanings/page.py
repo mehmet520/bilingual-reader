@@ -45,7 +45,8 @@ def head():
 
 def lists_of(data, text_langs_of=None):
     """The lists the page shows by default (before the reader switches a kind off): [(id, name)] — Abbreviations, Terms, Words
-    with marked entries of a kind switched on, then Off-list words and Off-list terms with candidates not shown. The page's JS (wm.lists()) gives
+    with marked entries of a kind switched on, then Off-list words and Off-list terms with candidates not shown, then Requested
+    (the reader's requests a rebuild could not fill; shown by a page with the option requests). The page's JS (wm.lists()) gives
     the same; a builder writes Contents headings from this. text_langs_of(key) -> the segment's language (optional: entries of
     a text language not in "text_langs" are left out)"""
     d = data or {}
@@ -64,5 +65,6 @@ def lists_of(data, text_langs_of=None):
                         cands[kind_of(e)] += 1
                     if g == "items" and e.get("m"):
                         marked[kind_of(e)] += 1
+    req = [r for r in d.get("requested") or [] if isinstance(r, dict) and r.get("w")]
     return ([("wl-" + k, n) for k, n in LISTS if marked.get(k)] +
-            [("wall-" + k, n) for k, n in ALL_LISTS if cands.get(k)])
+            [("wall-" + k, n) for k, n in ALL_LISTS if cands.get(k)] + ([("wl-req", "Requested")] if req else []))

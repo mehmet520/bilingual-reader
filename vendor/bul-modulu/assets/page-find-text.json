@@ -1,0 +1,13 @@
+[
+["Find", "Bul", "Suchen"],
+["Finds words on this page ({key:find})", "Bu sayfada kelime bulur ({key:find})", "Sucht Wörter auf dieser Seite ({key:find})"],
+["Find on this page", "Bu sayfada bul", "Auf dieser Seite suchen"],
+["{i} / {n}", "{i} / {n}", "{i} / {n}"],
+["No matches", "Sonuç yok", "Keine Treffer"],
+["Previous Match", "Önceki Sonuç", "Vorheriger Treffer"],
+["Next Match", "Sonraki Sonuç", "Nächster Treffer"],
+["Goes to the match before this one (⇧ Enter, {k})", "Bundan önceki sonuca gider (⇧ Enter, {k})", "Geht zum Treffer davor (⇧ Enter, {k})"],
+["Goes to the next match (Enter, {k})", "Sonraki sonuca gider (Enter, {k})", "Geht zum nächsten Treffer (Enter, {k})"],
+["Close", "Kapat", "Schließen"],
+["Closes the find bar and removes the marks (Esc)", "Bulma çubuğunu kapatır ve işaretleri kaldırır (Esc)", "Schließt die Suchleiste und entfernt die Markierungen (Esc)"]
+]

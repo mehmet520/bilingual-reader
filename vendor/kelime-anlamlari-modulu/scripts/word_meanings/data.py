@@ -94,6 +94,18 @@ def validate(data, segments, sentences=None):
     for (lang, lm), (key, _, _) in seen.items():
         if lm in removed:
             add(key, lm, "removed by the reader but listed")
+    # the reader's requests a rebuild could not fill (Add Meaning; engine.requested_meanings): {k, w, why[, lang, s, detail]}
+    rq = data.get("requested")
+    if rq is not None:
+        why = ("gone", "listed", "kind", "engine", "check", "lang")
+        if not isinstance(rq, list):
+            add("", "", '"requested" is a list of {"k", "w", "why"}')
+        else:
+            for r in rq:
+                if not (isinstance(r, dict) and _str(r.get("k")) and _str(r.get("w"))):
+                    add("", "", 'a "requested" entry needs "k" and "w"')
+                elif r.get("why") is not None and r["why"] not in why:
+                    add(r["k"], r["w"], '"why" is one of %s' % ", ".join(why))
     return probs
 
 

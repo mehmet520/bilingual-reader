@@ -6,6 +6,7 @@
 # meaning, xt: its translation}; terms (k "term") with their explanation in the text's language (m) and equivalent (t);
 # abbreviations (k "abbr") with their full forms. Only entries that stand in their sentence and keep every rule of data.py are
 # kept; a malformed answer leaves that part without meanings (a warning event).
+# requested_meanings: the words a reader asked a meaning for on the page (Add Meaning), each filed by its kind with the same checks.
 import json, math, os, re, subprocess
 
 from word_entry import LANG_NAME
@@ -115,6 +116,8 @@ def mock(text, tgt):
     d = json.loads(text.rstrip().splitlines()[-1])
     if "text" in d:
         return json.dumps({"technical": "Quanten" in d["text"]})
+    if REQ_MARK in text:
+        return _mock_requests(text, d, tgt, mode)
     tech = "This is a technical text" in text
     words = '"k": "word"' in text
     lv = re.search(r"words of CEFR level (\w\w) or higher", text)
@@ -151,6 +154,33 @@ def mock(text, tgt):
             if bad:
                 os.environ["WORDS_MOCK_STATE"] = "_retry"          # the engine asked again answers right
         out.append({"id": x["id"], "w": [o(e) for e in es]})
+    return json.dumps({"s": out})
+
+
+def _mock_requests(text, d, tgt, mode):
+    """The test engine for requested_meanings: the word asked for as an abbreviation (2–6 capitals), a term (its sentence has
+    "Quanten") or a word, by the kinds allowed; WORDS_MOCK=reqbad: a word without its example (the check rejects it)"""
+    allowed = re.search(r"Kinds allowed: ([a-z, ]+)\.", text)
+    allowed = allowed.group(1).split(", ") if allowed else list(KINDS)
+    also = re.search(r"Further explanation languages: ([a-z, ]+)\.", text)
+    also = also.group(1).split(", ") if also else []
+    out = []
+    for x in d["items"]:
+        w = x["w"]
+        if re.fullmatch(r"[A-Z]{2,6}", w) and "abbr" in allowed:
+            full = " ".join(c + "xx" for c in w)
+            e = {"w": w, "k": "abbr", "al": "en", "e": full, "m": "(Langform) " + full, "t": "[%s] %s (%s)" % (tgt, full, tgt)}
+        elif "Quanten" in x["t"] and "term" in allowed:
+            e = {"w": w, "l": w.lower(), "k": "term", "m": "(Erklärung) " + w, "t": "[%s] %s (%s)" % (tgt, w.lower(), tgt), "r": 8}
+            if '"d"' in text:
+                e["d"] = "[%s] explanation of %s" % (tgt, w.lower())
+        else:
+            e = {"w": w, "l": w.lower(), "k": "word", "m": "[%s] %s" % (tgt, w.lower()), "r": 7}
+            if mode != "reqbad":
+                e |= {"x": "Beispiel mit %s hier." % w, "xt": "[%s] örnek: %s" % (tgt, w.lower())}
+        if also:
+            e["o"] = {l: {f: "[%s] %s %s" % (l, f, w.lower()) for f in LANG_FIELDS[kind_of(e)] if f in e or f == "m"} for l in also}
+        out.append({"id": x["id"], "w": [e]})
     return json.dumps({"s": out})
 
 
@@ -288,6 +318,213 @@ def split_sentences(texts, lang):
     return out
 
 
+REQ_MARK = "A reader asked for the meaning of"
+REQ_WHY = ("gone", "listed", "kind", "engine", "check", "lang")
+
+
+def request_prompt(src, tgt, items, kinds=KINDS, also=(), term_expl=False, structure=False, lang_name=None):
+    """The request for the words a reader asked a meaning for: items [{"id", "t": its sentence, "w": the word}], one entry each,
+    of one of the kinds allowed (the data's kinds); the same fields as prompt()"""
+    ln = lang_name or LANG_NAME
+    sl, tl = ln.get(src, src), ln.get(tgt, tgt)
+    kinds = [k for k in KINDS if k in kinds] or ["word"]
+    defs = {"word": (f"a word: \"k\": \"word\", \"l\": its dictionary form (German nouns with der/die/das, verbs in the infinitive), \"m\": its "
+                     f"meaning in this sentence in {tl}, short (1–4 words), \"x\": a short, simple {sl} example sentence of your own (at most "
+                     f"{EXAMPLE_WORDS} words) that uses the word with the same meaning but is not taken from the text, \"xt\": its translation "
+                     f"into {tl}, \"r\": how much it is worth teaching, 10 most … 1 least"),
+            "term": (f"a specialised term (a word the text uses in its field's technical sense): \"k\": \"term\", \"l\": its dictionary form, "
+                     f"\"m\": a short explanation in {sl} (at most {EXPLAIN_WORDS} words), \"t\": its usual equivalent in {tl} (1–4 words; "
+                     f"always give it)" + (f", \"d\": the explanation written in {tl} (at most {EXPLAIN_WORDS} words)" if term_expl else "")
+                     + ", \"r\": how much it is worth teaching, 10 most … 1 least"),
+            "abbr": (f"an abbreviation: \"k\": \"abbr\", \"al\": the code of the language it comes from, \"e\": its full form in that "
+                     f"language, whose word initials give the abbreviation, \"m\": the full form in {sl} (the same as \"e\" when it is "
+                     f"{sl}), \"t\": the full form in {tl}; no \"r\", \"x\" or \"xt\"")}
+    what = (f"{REQ_MARK} one word of a {sl} text in each sentence below: \"w\" is the word as it stands in the sentence \"t\". "
+            f"Give exactly one entry for that word as it is used in that sentence, with \"w\" exactly as it stands there. "
+            f"Kinds allowed: {', '.join(kinds)}. Choose the kind that fits: " + "; ".join(defs[k] for k in kinds) + ".")
+    if structure:
+        what += (f" Write each meaning so that it shows how the {sl} word is built (a reflexive verb, a preposition or case it governs, "
+                 f"a separable verb, the parts of a compound, a fixed phrase); the natural {tl} follows in parentheses. Never write \"=\" or \"…\".")
+    if also:
+        names = ", ".join(ln.get(l, l) for l in also)
+        what += (f" Further explanation languages: {', '.join(also)}. For every entry also give \"o\": an object with one key per "
+                 f"further language ({names}), each holding the same language-dependent fields in that language: for a word \"m\" "
+                 f"and \"xt\", for a term \"t\"" + (" and \"d\"" if term_expl else "") + " (\"xt\" when it has an example), for an "
+                 f"abbreviation \"t\".")
+    return ("This is a vocabulary task, not a translation. Do not run commands or read files.\n" + what +
+            " Reply only with JSON {\"s\":[{\"id\":\"...\",\"w\":[{\"w\":\"...\",\"l\":\"...\",\"k\":\"word\",\"m\":\"...\",\"r\":7,"
+            "\"x\":\"...\",\"xt\":\"...\"}]}]} with every id exactly once.\n" + json.dumps({"items": items}, ensure_ascii=False))
+
+
+def requested_meanings(reqs, segments, langs, ask=None, names=("mock",), *, items=None, more=None, removed=None, kinds=KINDS,
+                       src="", sentences=None, term_expl=False, structure=False, prune=None, lang_name=None, errors=(),
+                       emit=lambda e: None):
+    """The words a reader asked a meaning for (the page's Add Meaning: [{"k": segment key, "w": the word, "lang", "s": its
+    sentence}]), each written by the engine and filed by its kind (word, term, abbreviation) with the same check as every entry
+    (entry_problems; a term's "d" with term_expl), marked ("items") and flagged "q": true (the level filter keeps it).
+    segments [{"key", "text", "lang"}] of the text languages the data marks; a request whose key no longer has the word is looked
+    up by its sentence. A word already among the candidates ("more") is moved into the marked ones without asking; one already
+    marked elsewhere in its language fails ("listed"). removed (a set of lemmas the reader removed): a requested lemma leaves it.
+    -> (items, more, failed [request + {"why": one of REQ_WHY, "detail"}], report)"""
+    langs = [langs] if isinstance(langs, str) else list(langs)
+    tgt, also = langs[0], [l for l in langs[1:] if l]
+    sentences = sentences or split_sentences
+    errs = ERRORS + tuple(errors)
+    call = lambda name, p: mock(p, tgt) if name == "mock" else ask(name, p)
+    kinds = [k for k in KINDS if k in (kinds or ())]
+    items = {k: list(v) for k, v in (items or {}).items()}
+    more = {k: list(v) for k, v in (more or {}).items()}
+    removed = removed if removed is not None else set()
+    seg = {s["key"]: s for s in segments}
+    lang_of = lambda s: (s.get("lang") or src or "")
+    report = {"requested": 0, "added": [], "moved": [], "failed": [], "engine": None, "chars_in": 0, "chars_out": 0}
+    failed = []
+
+    def fail(r, why, detail=""):
+        failed.append({k: r[k] for k in ("k", "w", "lang", "s") if r.get(k)} | {"why": why} | ({"detail": detail[:300]} if detail else {}))
+        report["failed"].append({"w": r["w"], "why": why})
+
+    def index():                         # (language, lemma or word) -> (group, key, entry)
+        ix = {}
+        for g, name in ((items, "items"), (more, "more")):
+            for k, v in g.items():
+                s = seg.get(k)
+                for e in v:
+                    if s and isinstance(e, dict) and e.get("w"):
+                        for f in {(e.get("l") or e["w"]).strip().lower(), e["w"].strip().lower()}:
+                            ix.setdefault((lang_of(s), f), (name, k, e))
+        return ix
+
+    def move(hit, r):                    # a candidate already there: marked, flagged
+        name, k, e = hit
+        if name == "more":
+            more[k] = [x for x in more[k] if x is not e]
+            if not more[k]:
+                del more[k]
+            e["q"] = True
+            items.setdefault(k, []).append(e)
+            report["moved"].append({"w": e["w"], "k": k})
+            return True
+        fail(r, "listed")
+        return False
+
+    pending, seen = {}, set()            # language -> [(request, key, sentence)]
+    for r in reqs or []:
+        if not (isinstance(r, dict) and isinstance(r.get("k"), str) and isinstance(r.get("w"), str) and r["w"].strip()):
+            continue
+        r = {k: str(r[k]).strip() for k in ("k", "w", "lang", "s") if isinstance(r.get(k), str) and r[k].strip()}
+        if (r["k"], r["w"]) in seen:
+            continue
+        seen.add((r["k"], r["w"]))
+        report["requested"] += 1
+        want = r["k"].rsplit("@", 1)[1] if "@" in r["k"] else (r.get("lang") or src)
+        same = [s for s in segments if lang_of(s)[:2] == (want or "")[:2]]
+        if not same:
+            fail(r, "lang"); continue
+        s = seg.get(r["k"])
+        if not (s and stands_in(r["w"], s["text"])):      # the paragraph's key moved (an edit removed one before it): by its sentence
+            s = next((x for x in same if r.get("s") and r["s"] in x["text"] and stands_in(r["w"], x["text"])), None)
+        if not s:
+            fail(r, "gone"); continue
+        lang = lang_of(s)
+        hit = index().get((lang, r["w"].lower()))
+        if hit:
+            if move(hit, r):
+                removed.discard(r["w"].lower())
+            continue
+        sent = next((x for x in sentences([s["text"]], lang)[0] if stands_in(r["w"], x)), r.get("s") or s["text"][:400])
+        pending.setdefault(lang, []).append((r, s["key"], sent))
+
+    for lang, todo in pending.items():
+        all_sents = {norm(x) for ss in sentences([s_["text"] for s_ in segments if lang_of(s_) == lang], lang) for x in ss}
+        left = list(range(len(todo)))
+        why = {i: ("engine", "") for i in left}
+        for name in [n for n in names if n != "apple"]:
+            if not left:
+                break
+            its = [{"id": str(i), "t": todo[i][2], "w": todo[i][0]["w"]} for i in left]
+            p = request_prompt(lang, tgt, its, kinds, also, term_expl, structure, lang_name)
+            try:
+                reply = call(name, p)
+                got = parse(reply, {x["id"] for x in its})
+                report["chars_in"] += len(p); report["chars_out"] += len(reply)
+            except errs as e:
+                for i in left:
+                    why[i] = ("engine", ("%s: %s" % (name, e))[:200])
+                continue
+            for i in list(left):
+                r, key, sent = todo[i]
+                cand = got.get(str(i)) or []
+                raw = next((x for x in cand if x["w"].strip().lower() == r["w"].lower()), cand[0] if cand else None)
+                if not raw:
+                    continue
+                kind = raw.get("k") if raw.get("k") in ("term", "abbr") else "word"
+                if kind not in kinds:
+                    why[i] = ("kind", kind); continue
+                e = _entry(r["w"] if not stands_in(raw["w"].strip(), seg[key]["text"]) else raw["w"].strip(), raw, kind, also,
+                           all_sents, term_expl, structure, prune)
+                probs = entry_problems(e, seg[key]["text"], lang, langs, all_sents, langs if term_expl else ())
+                if probs:
+                    why[i] = ("check", "; ".join(probs)); continue
+                lm = (e.get("l") or e["w"]).strip().lower()
+                hit = index().get((lang, lm))
+                if hit:                       # its dictionary form is listed already: that entry is used
+                    if move(hit, r):
+                        removed.discard(lm)
+                    left.remove(i); continue
+                e["q"] = True
+                items.setdefault(key, []).append(e)
+                removed.discard(lm); removed.discard(e["w"].lower())
+                report["added"].append({"w": e["w"], "k": key, "kind": kind})
+                report["engine"] = report["engine"] or name
+                left.remove(i)
+        for i in left:
+            fail(todo[i][0], *why[i])
+    if failed:
+        emit({"event": "warning", "code": "words_requested", "detail": "; ".join("%s: %s" % (f["w"], f["why"]) for f in failed)[:300]})
+    return items, more, failed, report
+
+
+def _entry(w, raw, kind, also, all_sents, term_expl, structure=False, prune=None):
+    """One entry from an engine's answer, cleaned as meanings() keeps it"""
+    cl = lambda f: MARK.sub("", raw.get(f) or "").strip() if isinstance(raw.get(f), str) else ""
+    e = {"w": w, "m": cl("m")}
+    if kind == "abbr":
+        e["k"] = "abbr"
+        for f in ("t", "al", "e"):
+            if cl(f):
+                e[f] = cl(f).lower() if f == "al" else cl(f)
+    else:
+        if cl("l") and cl("l") != w:
+            e["l"] = cl("l")
+        if structure and prune:
+            e["m"] = prune(e["m"])
+        if kind == "term":
+            e["k"] = "term"
+            if cl("t"):
+                e["t"] = cl("t")
+            if term_expl and cl("d"):
+                e["d"] = cl("d")
+        x = cl("x")
+        if x and len(x.split()) <= EXAMPLE_WORDS and norm(x) not in all_sents:
+            e["x"] = x
+            if cl("xt"):
+                e["xt"] = prune(cl("xt")) if structure and prune else cl("xt")
+        r = raw.get("r")
+        e["r"] = max(1, min(10, int(r))) if (isinstance(r, (int, float)) and math.isfinite(r)) or (isinstance(r, str) and r.isdigit()) else 7
+    o = raw.get("o") if isinstance(raw.get("o"), dict) else {}
+    got = {}
+    for l in also:
+        v = o.get(l) if isinstance(o.get(l), dict) else {}
+        f = {k: MARK.sub("", v[k]).strip() for k in LANG_FIELDS[kind] if isinstance(v.get(k), str) and MARK.sub("", v[k]).strip()
+             and ("x" in e or k != "xt")}
+        if f:
+            got[l] = f
+    if got:
+        e["o"] = got
+    return e
+
+
 def meanings(blocks, src, langs, ask=None, names=("mock",), *, sentences=None, emit=lambda e: None, keys=None, level=None,
              text_type="auto", ranges=None, have=None, technical=None, exclude=(), candidates=None, kinds=("term", "word"),
              structure=False, prune=None, lang_name=None, errors=(), strict_level=False, term_expl=False):
@@ -329,8 +566,8 @@ def meanings(blocks, src, langs, ask=None, names=("mock",), *, sentences=None, e
     report["technical"] = bool(technical)
     terms_on = bool(technical) and want_terms
     for kind, on in (("term", terms_on), ("abbr", abbr), ("word", want_words)):   # a kind switched off or a general text: none kept
-        if not on:
-            have = {k: [e for e in v if kind_of(e) != kind] for k, v in have.items()}
+        if not on:                                   # (a term the reader asked for, "q", stays in a general text while terms are on)
+            have = {k: [e for e in v if kind_of(e) != kind or (e.get("q") and kind in kinds)] for k, v in have.items()}
     lemmas = {(e.get("l") or e["w"]).strip().lower() for v in have.values() for e in v} | set(exclude)   # exclude: removed by the reader
     found, per_sent = [], {}                                     # per_sent: (key, sentence, kind) -> candidates, both requests
     words_all = sum(len(re.findall(r"\w+", t)) for _, t in blocks)

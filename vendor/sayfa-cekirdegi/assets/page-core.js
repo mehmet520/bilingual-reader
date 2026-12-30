@@ -457,6 +457,14 @@ var PageCore = window.PageCore || (function () {
   var clearHooks = [];
   function onClear(f) { clearHooks.push(f); return function () { var i = clearHooks.indexOf(f); if (i >= 0) clearHooks.splice(i, 1); }; }
   function clear(info) { clearHooks.slice().forEach(function (f) { try { f(info || {}); } catch (e) { console.error(e); } }); }
+  // the storage keys a module keeps for this page under a name of its own (the word cards' cards@<page>, the word lists' edits):
+  // pageKeys.add(key or function giving keys); the settings module's Clear This File's Browser Data… removes them with the page's
+  // own and names them in the 'clear' event, so no host has to know a module's keys (the review's #4, 28.12.2026)
+  var PKEYS = [];
+  var pageKeys = {
+    add: function (k) { if (k && PKEYS.indexOf(k) < 0) PKEYS.push(k); return pageKeys; },
+    list: function () { var out = []; PKEYS.forEach(function (k) { var v = typeof k === 'function' ? k() : k; [].concat(v || []).forEach(function (x) { if (x && out.indexOf(x) < 0) out.push(String(x)); }); }); return out; }
+  };
 
   // ================================================================ popover (ui-template.md §10.8, WCAG 1.4.13): the one component for
   // every box that opens over the text from a trigger (a word's meaning, a sticky note's preview). The HTML popover attribute (the top
@@ -715,7 +723,7 @@ var PageCore = window.PageCore || (function () {
     modalOpen: modalOpen, isModal: isModal, topModal: topModal, combo: combo,
     THEMES: THEMES, download: download, copy: copy, inertOthers: inertOthers, trapTab: trapTab, dragBox: dragBox,
     lang: lang, setLang: setLang, onLang: onLang, T: T, texts: texts,
-    onClear: onClear, clear: clear, dev: false,
+    onClear: onClear, clear: clear, pageKeys: pageKeys, dev: false,
     panels: panels, lightDismiss: lightDismiss, wireDialog: wireDialog, nameDialog: nameDialog, dialog: dialog, popover: popover,
     notify: notify, noticeMs: noticeMs, setNoticeMode: function (m) { MODE = m === 'longer' || m === 'closed' ? m : 'standard'; }, noticeMode: function () { return MODE; },
     undoKey: function (on) { undoKey = on !== false; },

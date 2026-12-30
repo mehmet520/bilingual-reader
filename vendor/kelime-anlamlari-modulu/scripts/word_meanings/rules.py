@@ -62,7 +62,8 @@ def select(blocks, pool_in, found, ranges, cands=None):
         if kind == "abbr":                                      # abbreviations: all of them, outside the numbers
             rows += [(x[1], x[2], x[3], x[4], True) for x in v]; counts[kind] = (len(v), len(v)); continue
         hi = lim[kind + "s"][1]
-        ranked = sorted(v, key=lambda x: (-x[0], x[1]))[:max(hi, round(cands[kind] * words / 1000), 1)]
+        # a word the reader asked for ("q", Add Meaning) first: it stays marked whatever the range
+        ranked = sorted(v, key=lambda x: (not x[4].get("q"), -x[0], x[1]))[:max(hi, round(cands[kind] * words / 1000), 1)]
         counts[kind] = (min(hi, len(ranked)), len(ranked))
         top = set(id(x[4]) for x in ranked[:hi])
         rows += [(x[1], x[2], x[3], x[4], id(x[4]) in top) for x in ranked]

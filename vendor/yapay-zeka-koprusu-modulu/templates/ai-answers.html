@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="{{LANG}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<!--
+ai-bridge answers: the answer file of one page (template of the yapay-zeka-koprusu-modulu skill)
+For the AI that adds an answer:
+- Insert ONE new <article> directly before the line with "ai-answers:end" at the end of <main>. Never change or remove earlier
+  articles; keep the rest of this file as it is. An article with the attribute hidden was hidden by the reader on the page:
+  leave it as it is.
+- <article class="ai-answer" data-id="ID" data-anchor="ANCHOR" data-asked="ASKED">: ID, ANCHOR and ASKED are the values "id",
+  "anchor" and "asked" of the question record. The page shows the article at that place.
+- Inside: <h2> with the place (the last part of "place"), <p class="q"> with the question (and the answer style), <p class="where">
+  <a href="LINK">PLACE</a></p> (LINK and PLACE from the record), then the answer.
+- Before writing, read the earlier articles with the same data-anchor, and when the question refers to an earlier answer ("your
+  drawing", "as you said") also the last articles of the file wherever they are; build on them, do not repeat them.
+- Formulas: $...$ inline, $$...$$ on their own line (LaTeX). This is HTML: in formulas write \lt for <, \gt for > and &amp; for &
+  (also the & of aligned). Drawings: inline <svg viewBox="..."> with labels, colours from the variables below (var(--c1) ...
+  var(--c4)); labels in an SVG are plain text with Unicode (α, Φ₀), never $...$. Lists, tables and <details> are fine; a <script>
+  only for an interactive drawing, inside the article.
+- Write in the answer language of the question record (answer_language).
+-->
+<style>
+:root{color-scheme:light dark;--bg:#fbfaf7;--card:#fff;--ink:#1f1f1f;--muted:#4f4f4f;--rule:#8b8b8b;--accent:#1b4780;--c1:#1d5f8a;--c2:#a0412d;--c3:#2e7d4f;--c4:#7a4a9a}
+@media (prefers-color-scheme:dark){:root{--bg:#18191b;--card:#222326;--ink:#ececec;--muted:#c4c4c4;--rule:#7a7b80;--accent:#9cc7ea;--c1:#7cb7e0;--c2:#f0a08c;--c3:#8fd3a8;--c4:#cfa6ec}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 -apple-system,"Segoe UI",system-ui,sans-serif}
+main{max-width:46rem;margin:0 auto;padding:24px 18px 64px}
+h1{font-size:1.4em;margin:0 0 4px}
+.lead{color:var(--muted);margin:0 0 20px}
+article.ai-answer{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:4px 18px 14px;margin:18px 0}
+article.ai-answer h2{font-size:1.12em;margin:14px 0 6px}
+article.ai-answer .q{color:var(--muted);border-left:3px solid var(--accent);padding-left:10px}
+article.ai-answer .where{font-size:.85em;color:var(--muted)} article.ai-answer .where a{color:var(--accent)}
+svg{max-width:100%;height:auto}
+svg text{fill:currentColor;font-family:inherit}
+.katex-display{overflow-x:auto;overflow-y:hidden}
+</style>
+{{KATEX}}
+</head>
+<body>
+<main>
+<h1>{{HEADING}}</h1>
+<p class="lead">{{LEAD}}</p>
+<!-- ai-answers:end -->
+</main>
+</body>
+</html>

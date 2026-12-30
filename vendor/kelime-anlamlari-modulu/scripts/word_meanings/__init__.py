@@ -12,8 +12,8 @@ from .rules import (ABBR_KNOWN, ABBR_RULE, ALL_FUNCTION_WORDS, EXAMPLE_WORDS, EX
                     norm, norm_ranges, select, stands_in)
 from .data import (LANG_FIELDS, VERSION, drop_invalid, entry_problems, format_problems, hashes, kinds_on, langs_of, normalize, rebuild_plan, renews,
                    still_valid, validate)
-from .engine import (BATCH, LANG_NAME, NEVER, REFERENCE, check_abbr, check_complete, check_terms, command_engine, is_technical, meanings, mock,
-                     parse, prompt, split_sentences, technical_prompt)
+from .engine import (BATCH, LANG_NAME, NEVER, REFERENCE, REQ_WHY, check_abbr, check_complete, check_terms, command_engine, is_technical, meanings, mock,
+                     parse, prompt, request_prompt, requested_meanings, split_sentences, technical_prompt)
 from . import page  # noqa: E402,F401  (the page part: page.head(), page.lists_of())
 from . import levels  # noqa: E402,F401  (the level lists and their filter)
 import word_entry  # noqa: E402,F401  (the entry: kelime-verisi)

@@ -2,7 +2,7 @@
 // marks in the text (words, technical terms, abbreviations), the word popover (the page core's popover, sayfa-cekirdegi: hover, hover
 // with ⌥, double-click, double tap or Enter; Auto, Below, Above), the lists Abbreviations, Terms, Words (the marked entries: ↓ moves one to its off-list, 🗑 Remove removes)
 // and Off-list words, Off-list terms (the candidates not shown: ↑ moves one into the list, ≡ or ⌥↑ ⌥↓ reorders, 🗑 Remove removes; Undo), the Words settings tab with its ⓘ topics, and the
-// print options. The host only fills five hooks (README.md "Hooks"): a mount point for the settings tab, Contents headings,
+// print options, and (cfg.requests) Add Meaning with the Requested list. The host only fills five hooks (README.md "Hooks"): a mount point for the settings tab, Contents headings,
 // the segments and their languages, the default triggers, a slot in its print dialog. One global: WordMeanings.
 // Never marked: formulas (KaTeX, MathML), code, figure labels (SKIP); the host adds its own places with cfg.skip. Needs PageCore (the
 // page core: page.head() brings it).
@@ -11,6 +11,11 @@ var WordMeanings = (function () {
   var KINDS = ['abbr', 'term', 'word'];
   var LIST_NAMES = {abbr: 'Abbreviations', term: 'Terms', word: 'Words'};
   var ALL_NAMES = {word: 'Off-list words', term: 'Off-list terms'};   // the candidates not shown (transfer lists)
+  var REQ_NAME = 'Requested';   // the words the reader asked a meaning for (cfg.requests: Add Meaning in the word box)
+  // why a request could not get a meaning when the page was made again (the data's "requested"[].why; engine.requested_meanings)
+  var REQ_WHY = {gone: 'The word is no longer in its paragraph.', listed: 'Already in the lists, marked where it first stands.',
+    kind: 'Its kind is switched off for this file.', engine: 'No AI engine gave a meaning.', check: 'The meaning did not pass the check.',
+    lang: 'Words of this text language are not marked in this file.'};
   var PER_NAMES = {word: 'Words per 1000 words', term: 'Technical terms per 1000 words'};
   var SWITCH_NAMES = {word: 'Words', term: 'Technical terms', abbr: 'Abbreviations'};   // the same names as Bilingual Reader's Settings > Words
   var SKIP = '.katex,.katex-display,.katex-mathml,math,mjx-container,code,pre,kbd,samp,svg,figcaption,.fig-label,' +
@@ -269,10 +274,25 @@ var WordMeanings = (function () {
           try { return !!wm.open(x, y, target, how === 'hover' || how === 'alt', how === 'key' ? wm.wordOf(target) : undefined); } finally { opening = null; openingAt = null; }
         }});
       (cfg.actions || []).forEach(function (a) { var e = b.querySelector('[data-act="' + a.id + '"]'); if (!e) return; if (a.onClick) e.addEventListener('click', function () { a.onClick(wm.current); }); if (a.title) e.title = T(a.title); });
+      syncActs();
       b.querySelector('.wpop-close').addEventListener('click', function () { wm.close('close'); });
       return b;
     };
-    // wm.addAction({id, label, title?, onClick(current)}): another module adds its button to the box (the actions hook; the word
+    // The box's buttons for the word shown (an action's when(current): shown only while true, e.g. Add to Word Cards only for a word
+    // with a meaning; state(current) -> {disabled, label}: e.g. Meaning Requested); the button row goes when none is shown
+    var syncActs = function () {
+      if (!PP) return;
+      var b = PP.el, any = false;
+      (cfg.actions || []).forEach(function (a) {
+        var e = b.querySelector('[data-act="' + a.id + '"]'); if (!e) return;
+        var on = !a.when || !!a.when(wm.current), st = on && a.state ? a.state(wm.current) || {} : {};
+        e.hidden = !on; e.disabled = !!st.disabled; e.textContent = T(st.label || a.label); if (on) any = true;
+      });
+      var lv = b.querySelector('.wpin > .lv'); if (lv) lv.hidden = !any;
+    };
+    // whether the word shown has a meaning: its entry, or meanings the host gave without one (a gloss)
+    wm.hasMeaning = function (c) { c = c || wm.current; return !!(c && (c.entry || c.meaning)); };
+    // wm.addAction({id, label, title?, onClick(current), when(current)?, state(current)?}): another module adds its button to the box (the actions hook; the word
     // cards module adds Add to Word Cards this way, so the button is there only when that module is on the page). A box the host
     // wrote at build time gets the button in its foot; a box made later gets it with the others
     wm.addAction = function (a) {
@@ -288,6 +308,7 @@ var WordMeanings = (function () {
         lv.appendChild(bt);
       }
       if (a.onClick) bt.addEventListener('click', function () { a.onClick(wm.current); });
+      syncActs();
       return wm;
     };
     var sheet = function () { return COARSE || matchMedia('(max-width:600px)').matches; };   // a bottom sheet on a phone
@@ -354,7 +375,8 @@ var WordMeanings = (function () {
       if (hasT) { S.append(span(info.sentence, src)); Tr.append(span(info.translation, info.translationLang || '')); }
       S.hidden = Tr.hidden = !hasT;
       X.textContent = ''; P.ex.forEach(function (p) { X.append(span(p[0], p[1], 'wxl')); }); X.hidden = !P.ex.length;
-      wm.current = {word: info.word, entry: e, info: info};
+      wm.current = {word: info.word, entry: e, info: info, meaning: !!(e || P.mean.length)};
+      syncActs();
       return wm.box();
     };
     // Word box position (ui-template.md 10.8): Auto puts the box right under the sentence being read (above it when there is no
@@ -396,6 +418,7 @@ var WordMeanings = (function () {
       wm.box();
       var how = opening || (hov ? 'hover' : 'click');
       PP.el.setAttribute('lang', uiLang());   // the interface language (its texts), each language part keeps its own
+      if (wm.current) { wm.current.unit = unit; wm.current.key = keyOf(unit); syncActs(); }   // the word's segment (Add Meaning needs it)
       PP.show(how === 'key' && openingAt ? openingAt : trigger || unit, anchorOf(x, y, unit, wd), how);
       return true;
     };
@@ -653,10 +676,21 @@ var WordMeanings = (function () {
       },
       set: function (v) { store.set(EDK, v ? JSON.stringify(v) : ''); }
     };
+    // the edits' storage key is one of the page's keys (the page core's register): Clear This File's Browser Data… removes it with the
+    // page's own keys and names it in the 'clear' event (a host with cfg.edits keeps them under its own keys and clears them itself)
+    if (!cfg.edits && window.PageCore && PageCore.pageKeys) PageCore.pageKeys.add(cfg.store ? EDK : 'wm.' + EDK);
     // {order: {kind: [id]}, removed: [id], count: {kind: n}}: count, how many of the ranked candidates are shown after a move
     wm.ed = edits.get() || {order: {}, removed: [], count: {}};
-    wm.editCount = function () { return (wm.ed.removed || []).length + Object.keys(wm.ed.order || {}).length + Object.keys(wm.ed.count || {}).length; };
-    wm.editPayload = function () { return wm.editCount() ? {order: wm.ed.order || {}, removed: wm.ed.removed || [], count: wm.ed.count || {}} : null; };
+    // requested / dropped: the words the reader asked a meaning for and the file's open requests taken off the list (Add Meaning, below)
+    wm.editCount = function () { return (wm.ed.removed || []).length + Object.keys(wm.ed.order || {}).length + Object.keys(wm.ed.count || {}).length +
+      (wm.ed.requested || []).length + (wm.ed.dropped || []).length; };
+    wm.editPayload = function () {
+      if (!wm.editCount()) return null;
+      var o = {order: wm.ed.order || {}, removed: wm.ed.removed || [], count: wm.ed.count || {}};
+      if ((wm.ed.requested || []).length) o.requested = wm.ed.requested.map(function (r) { return {k: r.k, w: r.w, lang: r.lang || '', s: r.s || ''}; });
+      if ((wm.ed.dropped || []).length) o.dropped = wm.ed.dropped.slice();
+      return o;
+    };
     var listSig = function () { return wm.lists().map(function (x) { return x.id; }).join(); };
     var saveEd = function () {
       var was = listSig();
@@ -672,6 +706,78 @@ var WordMeanings = (function () {
       document.querySelectorAll('.wrows[data-list]:not([data-lazy])').forEach(function (u) { wm.renderList(u, u.dataset.list); });
       wm.counts();
     };
+    // ---- Add Meaning and the Requested list (cfg.requests) ---------------------------------------------------------------------
+    // A word without a meaning opened in the word box (a host whose opener looks up any word: cfg.open) gets Add Meaning: the word
+    // with its segment, language and sentence ({k, w, lang, s}) joins the Requested list, kept with the list edits (wm.ed.requested)
+    // and sent with them (editPayload; Bilingual Reader: Apply in Bilingual Reader); the producer writes its meaning when the page is
+    // made again and files it by its kind (engine.requested_meanings). A request it could not fill comes back in the data's
+    // "requested" with the reason (why) and stays listed; taking one off is an edit too (wm.ed.dropped). Adding and removing: Undo in
+    // a notice (the page core's)
+    var reqOn = !!cfg.requests, reqId = function (r) { return r.k + '|' + r.w; };
+    var tell = function (text, undo) {
+      if (undo && window.PageCore && PageCore.notify) PageCore.notify(text, {undo: undo, lang: uiLang()}); else note(text);
+    };
+    wm.requests = function () {
+      var own = wm.ed.requested || [], ids = new Set(own.map(reqId)), dr = new Set(wm.ed.dropped || []);
+      var file = (Array.isArray(D.requested) ? D.requested : []).filter(function (r) { return r && r.k && r.w && !dr.has(reqId(r)) && !ids.has(reqId(r)); })
+        .map(function (r) { return Object.assign({}, r, {id: reqId(r), file: true}); });
+      return file.concat(own.map(function (r) { return Object.assign({}, r, {id: reqId(r)}); }));
+    };
+    wm.isRequested = function (k, w) { var id = k + '|' + w; return wm.requests().some(function (r) { return r.id === id; }); };
+    // the word box offers Add Meaning for a word without a meaning, in a segment of a text language the data marks
+    var reqLang = function (c) { return (c.key && segLang(c.key)) || (c.info && c.info.wordLang) || D.src || ''; };
+    var requestable = function (c) {
+      if (!reqOn || !c || wm.hasMeaning(c) || !c.key || !c.word || !langsOf(D).length) return false;
+      var l = reqLang(c).slice(0, 2), tl = wm.textLangs();
+      return !tl.length || tl.some(function (x) { return x.slice(0, 2) === l; });
+    };
+    var saveReq = function () {
+      edits.set(wm.editCount() ? wm.ed : null);
+      if (listSig() !== builtSig) { if (listsEl) wm.buildLists(); if (cfg.onChange) cfg.onChange('lists'); } else drawReq();
+      wm.counts(); syncActs(); if (cfg.onEdit) cfg.onEdit();
+    };
+    wm.request = function (r) {
+      if (!r || !r.k || !r.w) return false;
+      r = {k: String(r.k), w: String(r.w).trim(), lang: String(r.lang || '').slice(0, 8), s: String(r.s || '').trim().slice(0, 500)};
+      if (wm.isRequested(r.k, r.w)) { note(T('Already requested: {w}', {w: r.w})); return false; }
+      wm.ed.requested = (wm.ed.requested || []).concat([r]); saveReq();
+      tell(T('Meaning requested: {w}. It is added when the page is made again.', {w: r.w}), function () {
+        wm.ed.requested = (wm.ed.requested || []).filter(function (x) { return reqId(x) !== reqId(r); }); saveReq();
+      });
+      return true;
+    };
+    wm.unrequest = function (id) {
+      var x = wm.requests().filter(function (r) { return r.id === id; })[0]; if (!x) return false;
+      var back;
+      if (x.file) { wm.ed.dropped = (wm.ed.dropped || []).concat([id]); back = function () { wm.ed.dropped = (wm.ed.dropped || []).filter(function (v) { return v !== id; }); saveReq(); }; }
+      else {
+        var own = wm.ed.requested || [], at = own.findIndex(function (r) { return reqId(r) === id; }), r0 = own[at];
+        wm.ed.requested = own.filter(function (r) { return reqId(r) !== id; });
+        back = function () { var L = (wm.ed.requested || []).slice(); L.splice(Math.min(at, L.length), 0, r0); wm.ed.requested = L; saveReq(); };
+      }
+      saveReq(); tell(T('Removed from Requested: {w}', {w: x.w}), back);
+      return true;
+    };
+    if (reqOn) (cfg.actions = cfg.actions || []).push({id: 'wreqadd', label: 'Add Meaning',
+      title: 'Asks for this word\'s meaning: it goes to the Requested list and gets its meaning when the page is made again',
+      when: requestable, state: function (c) { return wm.isRequested(c.key, c.word) ? {disabled: true, label: 'Meaning Requested'} : null; },
+      onClick: function (c) { if (!requestable(c) || wm.isRequested(c.key, c.word)) return; wm.request({k: c.key, w: c.word, lang: reqLang(c), s: c.info && c.info.sentence}); wm.close(); }});
+    // the Requested list: one card a word (the word in its language's colour, its sentence, the reason a rebuild gave), 🗑 Remove
+    function drawReq(ul) {
+      var L = ul ? [ul] : [].filter.call(document.querySelectorAll('.wpan[data-req] ul.wreqs'), function (u) { return own(u); });
+      L.forEach(function (u) {
+        u.textContent = '';
+        wm.requests().forEach(function (r) {
+          var li = document.createElement('li'); li.dataset.id = r.id; li.dataset.k = r.k; li.dataset.w = r.w;
+          var t = document.createElement('div'); t.className = 'wlt';
+          var h = headEl(document.createElement('b'), {head: [r.w, r.lang || D.src || '']}), bd = document.createElement('div'); bd.className = 'wbd';
+          if (r.s) { var sx = document.createElement('div'); sx.className = 'wreq-s'; sx.append(span(r.s, r.lang || D.src || '')); bd.append(sx); }
+          if (r.why) { var y = document.createElement('div'); y.className = 'wreq-why'; y.textContent = T('Not added: {why}', {why: T(REQ_WHY[r.why] || 'The meaning did not pass the check.')}); if (r.detail) y.title = r.detail; bd.append(y); }
+          t.append(h, bd);
+          var s = document.createElement('span'); s.className = 'wlb'; s.append(delBtn({e: {w: r.w}})); li.append(t, s); u.append(li);
+        });
+      });
+    }
     var UNDO = {word: [], term: [], abbr: []}, MACZ = MAC ? '⌘Z' : 'Ctrl+Z';
     wm.reloadEdits = function () {
       var was = JSON.stringify(wm.ed); wm.ed = edits.get() || {order: {}, removed: [], count: {}}; ver++; fresh = false;
@@ -786,6 +892,14 @@ var WordMeanings = (function () {
           if (on) wm.open_(d);
           return;
         }
+        var rq = e.target.closest('.wpan[data-req] .wdel');
+        if (rq && own(rq)) {
+          var rli = rq.closest('li'), rul = rli.parentElement, rat = [].indexOf.call(rul.children, rli);
+          wm.unrequest(rli.dataset.id);
+          var rul2 = document.querySelector('.wpan[data-req] ul.wreqs'), rnx = rul2 && rul2.children[Math.min(rat, rul2.children.length - 1)];
+          var rf = rnx ? rnx.querySelector('.wdel') : byId('wl-req'); if (rf) { if (!rnx) rf.tabIndex = -1; rf.focus(); }
+          return;
+        }
         var x = e.target.closest('.wpan .wdel, .wpan .wmv');
         if (x && own(x)) {
           var li = x.closest('li'), list = li.parentElement, kind = list.dataset.kind || list.dataset.list, at = [].indexOf.call(list.children, li);
@@ -857,7 +971,7 @@ var WordMeanings = (function () {
     wm.counts = function () {
       document.querySelectorAll('.wallbtn').forEach(function (b) {
         var k = b.dataset.kind, l = b.dataset.list, n = byId(b.getAttribute('aria-controls').replace(/-p$/, '-n'));
-        if (n) n.textContent = '(' + (k ? wm.all(k).length : wm.marked(l).length) + ')';
+        if (n) n.textContent = '(' + (b.dataset.req ? wm.requests().length : k ? wm.all(k).length : wm.marked(l).length) + ')';
         if (k && b.getAttribute('aria-expanded') === 'true') wm.draw(k);
       });
     };
@@ -865,8 +979,9 @@ var WordMeanings = (function () {
     // Terms, Words), then Off-list words and Off-list terms (the candidates not shown)
     wm.lists = function () {
       var out = [], on = wm.kinds();
-      var want = cfg.lists || ['abbr', 'term', 'word', 'all-word', 'all-term'], nm = cfg.names || {};
+      var want = cfg.lists || ['abbr', 'term', 'word', 'all-word', 'all-term', 'req'], nm = cfg.names || {};
       want.forEach(function (id) {
+        if (id === 'req') { var nr = reqOn ? wm.requests().length : 0; if (nr) out.push({id: 'wl-req', kind: 'req', name: nm.req || REQ_NAME, n: nr, req: true}); return; }
         var all = id.indexOf('all-') === 0, k = all ? id.slice(4) : id;
         if (KINDS.indexOf(k) < 0 || (all && k === 'abbr')) return;
         var n = all ? (on.indexOf(k) >= 0 ? wm.all(k).length : 0) : wm.marked(k).length;
@@ -878,7 +993,12 @@ var WordMeanings = (function () {
     wm.panel = function (p, x) {
       p.classList.add('wpan'); mine.add(p);         // the list styles and handlers belong to the panel: no wrapper needed
       var h = document.createElement('h3'); h.id = x.id; h.textContent = T(x.name); h.dataset.ui = x.name; p.append(h);
-      if (x.all) {
+      if (x.req) {
+        p.dataset.req = '1';
+        var rh = document.createElement('p'); rh.className = 'whelp';
+        rh.textContent = T('Words you asked a meaning for. They get it when the page is made again; a word that could not get one stays here with the reason. Remove takes a word off the list; Undo in the notice brings it back.');
+        var rl = document.createElement('ul'); rl.className = 'wrows wreqs'; rl.setAttribute('translate', 'no'); p.append(rh, rl); drawReq(rl);
+      } else if (x.all) {
         p.dataset.kind = x.kind;
         var help = document.createElement('p'); help.className = 'whelp'; help.textContent = cfg.candidateHelp ? cfg.candidateHelp(x.kind) :
           T('Prepared but not marked in the text, the most useful first. ↑ puts one into the list above and marks it at once; Remove removes it; dragging ≡ or ⌥↑ ⌥↓ changes the order; Undo takes back each change in turn.');
@@ -902,18 +1022,19 @@ var WordMeanings = (function () {
     };
     // The lists at the end of a document: a row of chips, each opening and closing its list (el gets class "wall"). Hook 2: the
     // host's cfg.contents(lists) adds a Contents heading per list ([{id, name (English, for T), n}])
-    var listsEl = null;
+    var listsEl = null, builtSig = '';   // builtSig: the lists drawn last (a request that makes or empties Requested draws them again)
     wm.buildLists = function (el) {
       listsEl = el || listsEl; if (!listsEl) return [];
       var open = {};
       listsEl.querySelectorAll('.wallbtn[aria-expanded="true"]').forEach(function (b) { open[b.getAttribute('aria-controls')] = 1; });
       listsEl.classList.add('wall'); listsEl.textContent = '';
       var L = wm.lists(), chips = document.createElement('div'); chips.className = 'wallb'; listsEl.append(chips);
+      builtSig = L.map(function (x) { return x.id; }).join();
       // one host action for every list edit together (Bilingual Reader: Apply in Bilingual Reader): cfg.listActions() -> HTML
       if (cfg.listActions && L.length) { var acts = document.createElement('div'); acts.className = 'wacts'; acts.innerHTML = cfg.listActions(); listsEl.append(acts); }
       L.forEach(function (x) {
         var b = document.createElement('button'); b.type = 'button'; b.className = 'wallbtn'; b.title = T('Shows or hides this list.');
-        if (x.all) b.dataset.kind = x.kind; else b.dataset.list = x.kind;
+        if (x.all) b.dataset.kind = x.kind; else if (x.req) b.dataset.req = '1'; else b.dataset.list = x.kind;
         var on = !!open[x.id + '-p'];
         b.setAttribute('aria-expanded', String(on)); b.setAttribute('aria-controls', x.id + '-p');
         var s = document.createElement('span'); s.textContent = T(x.name); s.dataset.ui = x.name;
@@ -1026,21 +1147,28 @@ var WordMeanings = (function () {
       var i = wm.info(), b = function (s) { return esc(s).replace(/\[\[(.+?)\]\]/g, function (m, x) { return '<b>' + x + '</b>'; }); };
       return (i.note ? '<p>' + esc(i.note) + '</p>' : '') + i.topics.map(function (x) { return '<p><b>' + esc(T(x[0])) + '</b> — ' + b(x[1]) + '</p>'; }).join('');
     };
-    // The print options (hook 5: the host gives a slot in its print dialog): which marked lists go into print and PDF
+    // The print options (hook 5: the host gives a slot in its print dialog): which marked lists go into print and PDF. Inside the print
+    // module's window (yazdirma-modulu, .prn-dlg) the choice is a draft like the window's own: kept only with Print… (the returned
+    // {commit, cancel}, which the window calls), Cancel, Esc and an outside click leave it as it was (the review's #6); elsewhere a
+    // change is kept at once
     var prEl = null;
     wm.printOptions = function (el) {
       prEl = el || prEl; if (!prEl) return;
-      var L = wm.lists().filter(function (x) { return !x.all; });
+      var draft = !!(prEl.closest && prEl.closest('.prn-dlg'));
+      var write = function () { var off = []; wm.lists().filter(function (x) { return !x.all && !x.req; }).forEach(function (x) { var c = prEl.querySelector('#wprint-' + x.kind); if (c && !c.checked) off.push(x.kind); else if (!c && wm.printKinds().indexOf(x.kind) < 0) off.push(x.kind); }); store.set('wordPrintOff', off.join(',')); };
+      var L = wm.lists().filter(function (x) { return !x.all && !x.req; });
       prEl.hidden = !L.length;
       prEl.innerHTML = L.length ? '<fieldset class="wm-print"><legend>' + esc(T('Include in print')) + '</legend>' + L.map(function (x) {
         return '<label><input type="checkbox" id="wprint-' + x.kind + '"' + (wm.printKinds().indexOf(x.kind) >= 0 ? ' checked' : '') + '> ' + esc(T(x.name)) + '</label>';
       }).join('') + '</fieldset>' : '';
       L.forEach(function (x) {
-        byId('wprint-' + x.kind).addEventListener('change', function () {
+        prEl.querySelector('#wprint-' + x.kind).addEventListener('change', function () {
+          if (draft) return;
           var off = (list('wordPrintOff') || []).filter(function (k) { return k !== x.kind; }); if (!this.checked) off.push(x.kind);
           store.set('wordPrintOff', off.join(','));
         });
       });
+      return {commit: function () { if (draft && prEl && prEl.isConnected) write(); }, cancel: function () {}};
     };
     // After a change of the reader's choices: marks, lists, print options and the settings drawn again
     wm.refresh = function () {
@@ -1055,6 +1183,7 @@ var WordMeanings = (function () {
       if (b) {
         var x = b.querySelector('.wpop-close'); if (x) x.setAttribute('aria-label', T('Close'));
         (cfg.actions || []).forEach(function (a) { var e = b.querySelector('[data-act="' + a.id + '"]'); if (!e) return; e.textContent = T(a.label); if (a.title) e.title = T(a.title); });
+        syncActs();
         if (wm.isOpen() && wm.current && wm.current.info) wm.fill(wm.current.info);
       }
     };

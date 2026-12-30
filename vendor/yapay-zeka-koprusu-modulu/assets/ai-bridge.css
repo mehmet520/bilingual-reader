@@ -1,0 +1,80 @@
+/* text on the accent: the page theme's own pair (--paper on --accent), else the module's: a page theme and a device appearance that
+   differ never put white on a light accent (2.11:1, Codex 22) */
+/* ai-bridge.css - the AI bridge's window, buttons near the marked text, notices, answer list and settings rows. Colours: the host's
+   theme tokens (tema-modulu: --surface, --side, --code, --ink, --muted, --line, --outline, --accent, --focus, --paper), else the
+   module's own light and dark values (--aib-*), chosen so that text reaches 7:1 and borders 4.5:1 on their background. */
+:root{--aib-on:var(--paper,var(--aib-on-accent));--aib-bg:#ffffff;--aib-side:#f3f3f4;--aib-group:#ebebed;--aib-ink:#1d1d1f;--aib-muted:#394958;--aib-line:#6b6b70;--aib-accent:#1b4780;--aib-on-accent:#ffffff;--aib-err:#88281f}
+@media (prefers-color-scheme:dark){:root{--aib-on:var(--paper,var(--aib-on-accent));--aib-bg:#232427;--aib-side:#2b2c30;--aib-group:#34353a;--aib-ink:#ececec;--aib-muted:#c9ccd1;--aib-line:#9a9ca3;--aib-accent:#9cc7ea;--aib-on-accent:#111111;--aib-err:#ffb4a8}}
+.aib-dlg,.aib-view,.aib-note,.aib-toast,.aib-bar-b,.aib-settings,.aib-list{color:var(--ink,var(--aib-ink));font:inherit}
+.aib-dlg,.aib-view{padding:0;border:1px solid var(--outline,var(--aib-line));border-radius:12px;background:var(--surface,var(--aib-bg));box-shadow:0 12px 40px rgba(0,0,0,.28);max-width:min(560px,94vw);width:100%}
+.aib-dlg::backdrop,.aib-view::backdrop{background:rgba(0,0,0,.38)}
+.aib-in{padding:16px 18px}
+.aib-dlg h2{margin:0 0 2px;font-size:1.08em}
+.aib-where{margin:0 0 10px;color:var(--muted,var(--aib-muted));font-size:.9em;overflow-wrap:anywhere}
+.aib-dlg textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;border:1px solid var(--line,var(--aib-line));border-bottom:1.5px solid var(--outline,var(--aib-line));border-radius:8px;background:var(--paper,var(--aib-bg));color:inherit;resize:vertical}
+.aib-styles{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 4px}
+.aib-lbl{font-size:.88em;color:var(--muted,var(--aib-muted));margin-right:4px}
+.aib-chip{font:inherit;font-size:.9em;min-height:30px;padding:0 12px;border-radius:15px;border:1px solid var(--outline,var(--aib-line));background:transparent;color:inherit;cursor:pointer}
+.aib-chip[aria-pressed="true"]{background:var(--accent,var(--aib-accent));border-color:var(--accent,var(--aib-accent));color:var(--aib-on)}
+.aib-chip[aria-pressed="true"]::before{content:"✓ "}
+.aib-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px}
+.aib-btn{font:inherit;font-size:.95em;min-height:32px;padding:0 14px;border-radius:7px;border:1px solid var(--outline,var(--aib-line));background:var(--surface,var(--aib-bg));color:inherit;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.aib-btn:hover{border-color:var(--accent,var(--aib-accent))}
+.aib-primary{background:var(--accent,var(--aib-accent));border-color:var(--accent,var(--aib-accent));color:var(--aib-on)}
+.aib-split{display:inline-flex}.aib-split .aib-btn:first-child{border-radius:7px 0 0 7px}.aib-split .aib-more{border-radius:0 7px 7px 0;border-left-width:0;padding:0 9px}
+.aib-menu{position:relative;margin:6px 0 0 auto;width:max-content;max-width:100%;display:grid;border:1px solid var(--outline,var(--aib-line));border-radius:8px;background:var(--surface,var(--aib-bg));padding:4px;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+.aib-menu[hidden]{display:none}
+.aib-menu button{font:inherit;text-align:left;padding:6px 12px;border:0;border-radius:5px;background:transparent;color:inherit;cursor:pointer}
+.aib-menu button:hover,.aib-menu button:focus{background:var(--code,var(--aib-group))}
+.aib-menu button:focus{outline:2px solid var(--focus,var(--aib-accent));outline-offset:-2px}
+.aib-dlg :focus-visible,.aib-view :focus-visible,.aib-note :focus-visible,.aib-toast :focus-visible,.aib-bar-b:focus-visible,.aib-settings :focus-visible,.aib-list :focus-visible{outline:2px solid var(--focus,var(--aib-accent));outline-offset:2px}
+.aib-bar{position:absolute;z-index:60;display:flex;gap:6px}
+.aib-bar[hidden]{display:none}
+.aib-bar-b{font:inherit;font-size:.9em;min-height:32px;padding:0 12px;border-radius:16px;border:1px solid var(--accent,var(--aib-accent));background:var(--surface,var(--aib-bg));cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.2);white-space:nowrap}
+.aib-bar-b:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(0,0,0,.24)}
+@media (prefers-reduced-motion:reduce){.aib-bar-b:hover{transform:none}}
+.aib-view .aib-in{display:flex;flex-direction:column;height:min(80vh,760px);box-sizing:border-box}
+.aib-x{font:inherit;min-width:30px;min-height:30px;border-radius:7px;border:1px solid var(--outline,var(--aib-line));background:transparent;color:inherit;cursor:pointer}
+.aib-view-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}.aib-view-h h2{margin:0;font-size:1.05em}
+.aib-view iframe{flex:1;width:100%;border:1px solid var(--line,var(--aib-line));border-radius:8px;background:#fff}
+.aib-list .aib-intro{color:var(--muted,var(--aib-muted));margin:0 0 10px}
+.aib-cards{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.aib-card{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:start;padding:10px 12px;border-radius:10px;background:var(--side,var(--aib-side));border:1px solid var(--line,var(--aib-line))}
+.aib-card p{margin:0}.aib-c-place{font-weight:700}.aib-c-q{margin-top:2px!important}.aib-c-quote{color:var(--muted,var(--aib-muted));font-size:.92em;margin-top:4px!important;overflow-wrap:anywhere}
+.aib-c-act{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.aib-hidden{margin-top:12px}.aib-hidden summary{cursor:pointer;color:var(--muted,var(--aib-muted));margin-bottom:8px}
+@media (max-width:600px){.aib-card{grid-template-columns:1fr}.aib-c-act{justify-content:flex-start}}
+.aib-settings{display:grid;gap:14px}
+.aib-shead{font-size:1em;font-weight:700;margin:0 0 6px}
+.aib-sbox{background:var(--code,var(--aib-group));border:1px solid var(--line,var(--aib-line));border-radius:10px}
+/* the answer language row in a custom row of the settings module (ayarlar-modulu) is one row of that row's group box: no box of its own */
+.spm-custom>.aib-settings>.aib-sgroup>.aib-sbox{background:none;border:0;border-radius:0}
+.aib-srow{padding:9px 12px}.aib-srow+.aib-srow{border-top:1px solid var(--line,var(--aib-line))}
+.aib-sline{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.aib-sname{flex:1 1 auto}
+.aib-wide .aib-sline{display:block}.aib-wide .aib-sname{display:block;margin-bottom:6px}
+.aib-snote{margin:6px 0 0;font-size:.88em;color:var(--muted,var(--aib-muted))}
+.aib-surl{font-size:.82em;color:var(--muted,var(--aib-muted));overflow-wrap:anywhere;flex:1 1 200px}
+.aib-fold{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}.aib-fname{font-weight:600;overflow-wrap:anywhere}
+.aib-stext{width:100%;box-sizing:border-box;font:inherit;font-size:.92em;padding:6px 8px;border:1px solid var(--line,var(--aib-line));border-bottom:1.5px solid var(--outline,var(--aib-line));border-radius:7px;background:var(--paper,var(--aib-bg));color:inherit}
+.aib-sstack{display:grid;gap:6px;justify-items:start}
+.aib-settings select,.aib-add input{font:inherit;min-height:30px;padding:0 8px;border:1px solid var(--outline,var(--aib-line));border-radius:7px;background:var(--paper,var(--aib-bg));color:inherit}
+.aib-add{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}.aib-add label{display:grid;gap:2px;font-size:.88em;flex:1 1 160px}.aib-add input{width:100%;box-sizing:border-box}
+.aib-err{flex-basis:100%;margin:0;color:var(--bad,var(--aib-err));font-size:.9em}
+.aib-switch{position:relative;width:40px;height:24px;flex:none;border-radius:12px;border:1px solid var(--outline,var(--aib-line));background:var(--paper,var(--aib-bg));cursor:pointer;padding:0}
+.aib-switch .aib-knob{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--outline,var(--aib-line));transition:left .15s}
+.aib-switch[aria-checked="true"]{background:var(--accent,var(--aib-accent));border-color:var(--accent,var(--aib-accent))}
+.aib-switch[aria-checked="true"] .aib-knob{left:19px;background:var(--aib-on)}
+@media (prefers-reduced-motion:reduce){.aib-switch .aib-knob{transition:none}}
+.aib-seg{display:inline-flex;border:1px solid var(--outline,var(--aib-line));border-radius:7px;overflow:hidden}
+.aib-seg button{font:inherit;font-size:.9em;min-height:30px;padding:0 10px;border:0;background:transparent;color:inherit;cursor:pointer}
+.aib-seg button+button{border-left:1px solid var(--outline,var(--aib-line))}
+.aib-seg button[aria-checked="true"]{background:var(--accent,var(--aib-accent));color:var(--aib-on)}
+.aib-seg button[aria-checked="true"]::before{content:"✓ "}
+/* touch: 44 px targets (ui-template 10.16); the switch keeps its look with a 44 px area; text fields 16 px, iPhone zooms into smaller ones (Gemini 20) */
+@media (pointer:coarse){.aib-chip,.aib-btn,.aib-x,.aib-seg button,.aib-menu button,.aib-bar-b,.aib-settings select,.aib-add input{min-height:44px}.aib-x,.aib-more{min-width:44px}
+  .aib-switch::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:44px;transform:translate(-50%,-50%)}
+  .aib-dlg textarea,.aib-settings select,.aib-add input,.aib-stext{font-size:16px}}
+@media print{.aib-bar,.aib-dlg,.aib-view{display:none!important}}
+.aib-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.aib-btn.aib-del{justify-content:center;min-width:32px;padding:0}.aib-del .aib-ic{flex:none}

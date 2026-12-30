@@ -1,4 +1,4 @@
-agent-skills 577f88d committed
+agent-skills 16c023c committed
 bilingual-reader/scripts
 tema-modulu/assets
 tema-modulu/VERSION
@@ -13,6 +13,31 @@ kelime-karti-modulu/VERSION
 sayfa-cekirdegi/assets
 sayfa-cekirdegi/scripts/page_core.py
 sayfa-cekirdegi/VERSION
+ayarlar-modulu/scripts/settings_panel.py
+ayarlar-modulu/assets
+ayarlar-modulu/VERSION
+icindekiler-modulu/scripts/contents_panel.py
+icindekiler-modulu/assets
+icindekiler-modulu/VERSION
+bul-modulu/scripts/page_find.py
+bul-modulu/assets
+bul-modulu/VERSION
+yazdirma-modulu/scripts/page_print.py
+yazdirma-modulu/assets
+yazdirma-modulu/VERSION
+notlar-modulu/scripts/page_notes.py
+notlar-modulu/assets
+notlar-modulu/VERSION
+zamanlayici-modulu/scripts/page_timer.py
+zamanlayici-modulu/assets
+zamanlayici-modulu/VERSION
+klasor-secimi-modulu/scripts/folder_choice.py
+klasor-secimi-modulu/assets
+klasor-secimi-modulu/VERSION
+yapay-zeka-koprusu-modulu/scripts/ai_bridge
+yapay-zeka-koprusu-modulu/assets
+yapay-zeka-koprusu-modulu/templates
+yapay-zeka-koprusu-modulu/VERSION
 icerik-cikarma/scripts/ocr.swift
 arac-gelistirme/scripts/bundle_python.sh
 arac-gelistirme/scripts/make_dmg.sh

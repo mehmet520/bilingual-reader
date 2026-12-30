@@ -64,5 +64,20 @@
 ["Remove", "Çıkar", "Entfernen"],
 ["Right of the Word", "Kelimenin Sağında", "Rechts vom Wort"],
 ["In the free space right of the text, at the word's line; without that space: Auto", "Metnin sağındaki boşlukta, kelimenin satırı hizasında; boşluk yoksa Otomatik", "Im freien Raum rechts vom Text, auf Höhe der Zeile des Worts; ohne diesen Raum: Automatisch"],
-["[[Right of the Word]]: in the free space right of the text (of its column when two languages stand side by side), at the word's line; without that space as Auto.", "[[Kelimenin Sağında]]: metnin sağındaki boşlukta (iki dil yan yanaysa kelimenin sütununun sağında), kelimenin satırı hizasında; boşluk yoksa Otomatik gibi.", "[[Rechts vom Wort]]: im freien Raum rechts vom Text (bei zwei Sprachen nebeneinander rechts von seiner Spalte), auf Höhe der Zeile des Worts; ohne diesen Raum wie Automatisch."]
+["[[Right of the Word]]: in the free space right of the text (of its column when two languages stand side by side), at the word's line; without that space as Auto.", "[[Kelimenin Sağında]]: metnin sağındaki boşlukta (iki dil yan yanaysa kelimenin sütununun sağında), kelimenin satırı hizasında; boşluk yoksa Otomatik gibi.", "[[Rechts vom Wort]]: im freien Raum rechts vom Text (bei zwei Sprachen nebeneinander rechts von seiner Spalte), auf Höhe der Zeile des Worts; ohne diesen Raum wie Automatisch."],
+["Requested", "İstenenler", "Angefragt"],
+["Add Meaning", "Anlam Ekle", "Bedeutung hinzufügen"],
+["Meaning Requested", "Anlam İstendi", "Bedeutung angefragt"],
+["Asks for this word's meaning: it goes to the Requested list and gets its meaning when the page is made again", "Bu kelimenin anlamını ister: kelime İstenenler listesine girer, sayfa yeniden yapılınca anlamını alır", "Fragt die Bedeutung dieses Worts an: Es kommt in die Liste „Angefragt“ und bekommt seine Bedeutung, wenn die Seite neu erstellt wird"],
+["Meaning requested: {w}. It is added when the page is made again.", "Anlam istendi: {w}. Sayfa yeniden yapılınca eklenir.", "Bedeutung angefragt: {w}. Sie wird hinzugefügt, wenn die Seite neu erstellt wird."],
+["Already requested: {w}", "Zaten istendi: {w}", "Schon angefragt: {w}"],
+["Removed from Requested: {w}", "İstenenlerden çıkarıldı: {w}", "Aus „Angefragt“ entfernt: {w}"],
+["Words you asked a meaning for. They get it when the page is made again; a word that could not get one stays here with the reason. Remove takes a word off the list; Undo in the notice brings it back.", "Anlamını istediğiniz kelimeler. Sayfa yeniden yapılınca anlamlarını alırlar; anlam alamayan kelime nedeniyle burada kalır. Çıkar, kelimeyi listeden çıkarır; bildirimdeki Geri Al onu geri getirir.", "Wörter, deren Bedeutung du angefragt hast. Sie bekommen sie, wenn die Seite neu erstellt wird; ein Wort, das keine bekam, bleibt mit dem Grund hier. Entfernen nimmt ein Wort von der Liste; „Widerrufen“ in der Mitteilung holt es zurück."],
+["Not added: {why}", "Eklenmedi: {why}", "Nicht hinzugefügt: {why}"],
+["The word is no longer in its paragraph.", "Kelime artık paragrafında yok.", "Das Wort steht nicht mehr in seinem Absatz."],
+["Already in the lists, marked where it first stands.", "Zaten listelerde; ilk geçtiği yerde işaretli.", "Schon in den Listen, markiert an der Stelle, wo es zuerst steht."],
+["Its kind is switched off for this file.", "Türü bu dosya için kapalı.", "Seine Art ist für diese Datei ausgeschaltet."],
+["No AI engine gave a meaning.", "Hiçbir yapay zekâ motoru anlam vermedi.", "Keine KI-Engine hat eine Bedeutung geliefert."],
+["The meaning did not pass the check.", "Anlam denetimden geçmedi.", "Die Bedeutung hat die Prüfung nicht bestanden."],
+["Words of this text language are not marked in this file.", "Bu dosyada bu metin dilinin kelimeleri işaretlenmiyor.", "In dieser Datei werden Wörter dieser Textsprache nicht markiert."]
 ]

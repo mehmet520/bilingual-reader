@@ -1,0 +1,150 @@
+/* page-notes.css - the notes module (notlar-modulu): the sticky-note marks, "→ Notes", the note window, the Notes list. Colours: the
+   host's tokens of the shared theme set (tema-modulu) or Bilingual Reader's, else its own light and dark values. The sticky note keeps
+   its yellow in every theme (note apps, PDF readers' note annotations); its dark outline keeps it 3:1 on a light page, its yellow on a
+   dark one. Sizes: web-uygulama-standartlari.md §2. */
+.pnt-layer,.pnt-fly,.pnt-dlg,.pnt-list,.pnt-plus,.pnt-peek,.psc-panel,.psc-view{
+  --pnt-bg:var(--surface,var(--side,light-dark(#fff,#1c1c1e)));
+  --pnt-page:var(--paper,var(--bg,light-dark(#fbfaf7,#000)));
+  --pnt-card:var(--tint,var(--code,light-dark(#eef0f0,#2c2c2e)));
+  --pnt-fg:var(--ink,var(--fg,light-dark(#1d1d1f,#ececf1)));
+  --pnt-muted:var(--muted,light-dark(#43443f,#b9b9c0));
+  --pnt-line:var(--line,var(--rule,light-dark(#949495,#77777c)));
+  --pnt-outline:var(--outline,var(--accent,light-dark(#646466,#a4a4aa)));
+  --pnt-accent:var(--accent,light-dark(#1b4780,#a9c7f5));
+  --pnt-on:var(--paper,var(--bg,light-dark(#fff,#000)));
+  --pnt-focus:var(--focus,var(--pnt-accent));
+  --pnt-font:var(--font-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif)}
+.pnt-ic{width:16px;height:16px;flex:none;vertical-align:-3px}
+.pnt-layer{position:absolute;left:0;top:0;width:0;height:0;z-index:15}
+.pnt-mark{position:absolute;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:5px;background:none;cursor:pointer}
+.pnt-mark .pnt-ic{width:18px;height:18px;filter:drop-shadow(0 1px 1px #0004)}
+/* the note's number on its icon (the same on its card and in its window's title): dark on the light note colours, every theme */
+.pnt-num{position:absolute;right:-5px;bottom:-5px;min-width:15px;height:15px;padding:0 3px;border-radius:8px;background:#1d1d1f;color:#fff;font:700 11px/15px var(--pnt-font);text-align:center;pointer-events:none}
+.pnt-cn{display:inline-block;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--pnt-fg);color:var(--pnt-bg);font:700 11px/18px var(--pnt-font);text-align:center;margin-left:2px}
+.pnt-mark.pnt-dragging{cursor:grabbing;opacity:.85}
+.pnt-mark:hover{background:var(--pnt-card)}
+.pnt-mark:focus-visible,.pnt-fly :focus-visible,.pnt-plus:focus-visible,.pnt-list :focus-visible,.pnt-dlg :focus-visible,.psc-panel :focus-visible,.psc-view :focus-visible{outline:2px solid var(--pnt-focus);outline-offset:2px}
+::highlight(pnt-place){background-color:#ffd43b;color:#1d1d1f}
+.pnt-fly{position:absolute;z-index:960;display:inline-flex;align-items:stretch;font:600 13px var(--pnt-font);color:var(--pnt-fg);background:var(--pnt-bg);
+  border:1px solid var(--pnt-outline);border-radius:8px;box-shadow:0 4px 14px var(--shadow,#0003)}
+.pnt-flyb{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:0 10px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;border-radius:7px}
+.pnt-flyv{padding:0 6px;border-left:1px solid var(--pnt-line);border-radius:0 7px 7px 0}
+.pnt-flym{position:absolute;top:100%;right:0;margin-top:4px;padding:4px;background:var(--pnt-bg);border:1px solid var(--pnt-outline);border-radius:8px;box-shadow:0 6px 20px var(--shadow,#0003)}
+.pnt-flym button{display:flex;gap:10px;align-items:center;white-space:nowrap;min-height:28px;padding:0 10px;border:0;background:none;color:var(--pnt-fg);font:inherit;cursor:pointer;border-radius:5px}
+.pnt-flym button:hover{background:var(--pnt-card)}.pnt-flym kbd{font:600 11px var(--pnt-font);color:var(--pnt-muted)}
+.pnt-fly[hidden],.pnt-flym[hidden],.pnt-plus[hidden]{display:none}
+.pnt-plus{position:absolute;z-index:16;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:1px solid var(--pnt-outline);
+  border-radius:11px;background:var(--pnt-bg);color:var(--pnt-fg);cursor:pointer;opacity:.85}
+.pnt-plus:hover{opacity:1}
+.pnt-mark.pnt-dragging{cursor:grabbing;opacity:.8;z-index:17}
+.pnt-mark.pnt-glow{animation:pnt-glow 1s ease-out}
+@keyframes pnt-glow{0%{box-shadow:0 0 0 0 #ffd43bcc}40%{box-shadow:0 0 0 8px #ffd43b66}100%{box-shadow:0 0 0 14px #ffd43b00}}
+@media (prefers-reduced-motion:reduce){.pnt-mark.pnt-glow{animation:none;outline:3px solid #e0a800}}
+/* the note window: beside its paragraph (not modal, no backdrop: the text stays readable, like comments), moved by its title bar,
+   resized from every edge and corner (the text area fills it) */
+.pnt-dlg{position:fixed;inset:auto;margin:0;z-index:950;width:340px;min-width:260px;min-height:200px;box-sizing:border-box;padding:0;color:var(--pnt-fg);background:var(--pnt-bg);
+  border:1px solid var(--pnt-outline);border-radius:10px;box-shadow:0 12px 40px var(--shadow,#0003);font:13px/1.45 var(--pnt-font);overflow:visible}
+.pnt-dlg[open]{display:flex}
+.pnt-in{flex:1;display:flex;flex-direction:column;min-height:0;padding:10px 14px 12px}
+.pnt-bar{display:flex;align-items:center;gap:6px;margin:-10px -14px 4px;padding:8px 10px 6px 14px;cursor:move;border-bottom:1px solid var(--pnt-line);touch-action:none}
+.pnt-bar h2{flex:1;display:flex;align-items:center;gap:6px;margin:0;font:700 15px/1.3 var(--pnt-font)}
+.pnt-bar .pnt-btn{width:28px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.pnt-rz{position:absolute;touch-action:none;z-index:1}
+.pnt-rz-n,.pnt-rz-s{left:8px;right:8px;height:8px;cursor:ns-resize}.pnt-rz-n{top:-4px}.pnt-rz-s{bottom:-4px}
+.pnt-rz-e,.pnt-rz-w{top:8px;bottom:8px;width:8px;cursor:ew-resize}.pnt-rz-e{right:-4px}.pnt-rz-w{left:-4px}
+.pnt-rz-ne,.pnt-rz-nw,.pnt-rz-se,.pnt-rz-sw{width:14px;height:14px}.pnt-rz-ne{top:-5px;right:-5px;cursor:nesw-resize}.pnt-rz-sw{bottom:-5px;left:-5px;cursor:nesw-resize}
+.pnt-rz-nw{top:-5px;left:-5px;cursor:nwse-resize}.pnt-rz-se{bottom:-5px;right:-5px;cursor:nwse-resize}
+.pnt-place,.pnt-date,.pnt-where,.pnt-hint{margin:0 0 6px;font-size:12px;color:var(--pnt-muted)}
+.pnt-q{margin:6px 0 10px;padding:4px 10px;border-left:3px solid #e0a800;color:var(--pnt-fg);font-style:italic;background:var(--pnt-card);border-radius:0 6px 6px 0;overflow-wrap:anywhere}
+.pnt-lab{display:block;font-weight:700;margin-bottom:4px}
+.pnt-dlg textarea{display:block;flex:1 1 auto;width:100%;box-sizing:border-box;min-height:80px;padding:6px 8px;font:14px/1.45 var(--pnt-font);color:var(--pnt-fg);background:var(--pnt-page);
+  border:1px solid var(--pnt-line);border-bottom-color:var(--pnt-muted);border-radius:6px;resize:none}
+.pnt-b{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}.pnt-gap{flex:1}.pnt-b button{white-space:nowrap}.pnt-b .pnt-done{margin-left:auto}
+/* a button that deletes data: boxed, 🗑 with its name (ui-template §10.2; ÖNERİ-530) */
+/* a button that deletes data (a boxed 🗑) and the reset buttons (↺): icon only, the name in the tooltip and the aria-label (ui-template §10.2) */
+.pnt-btn.pnt-reset,.pnt-btn.pnt-resetall,.pnt-b .pnt-del,.pnt-head .pnt-x,.psc-b.psc-del{display:inline-flex;align-items:center;justify-content:center;width:28px;padding:0}
+.pnt-tools{margin:0 0 8px}
+/* the note preview: the page core's popover (placed by the core: fixed, top layer); it takes the pointer, so the reader can move onto it */
+.pnt-peek{max-width:280px;max-height:var(--pc-avail-h,none);overflow:auto;padding:8px 10px;color:var(--pnt-fg);background:var(--pnt-bg);border:1px solid var(--pnt-outline);
+  border-radius:8px;box-shadow:0 6px 20px var(--shadow,#0003);font:13px/1.45 var(--pnt-font)}
+.pnt-pk-h{display:flex;align-items:center;gap:6px;margin:0 0 4px;font-weight:700}
+.pnt-pk-t{margin:0;white-space:pre-line;overflow-wrap:anywhere}
+.pnt-peek .pnt-q{margin:0}
+/* the note colours: a radio group of swatches (the chosen one ringed and ticked, not by colour alone) */
+.pnt-cols{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px}.pnt-coll{font-weight:700}
+.pnt-colg{display:inline-flex;gap:6px}
+.pnt-col{width:22px;height:22px;padding:0;border:1.5px solid;border-radius:11px;cursor:pointer;position:relative}
+@media (pointer:coarse){.pnt-col::before{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}}
+.pnt-col[aria-checked="true"]{box-shadow:0 0 0 2px var(--pnt-bg),0 0 0 4px var(--pnt-fg)}
+.pnt-col[aria-checked="true"]::after{content:"✓";position:absolute;inset:0;display:grid;place-items:center;font:700 12px var(--pnt-font);color:#1d1d1f}
+.pnt-cols .pnt-reset{margin-left:auto}
+.pnt-b button,.pnt-btn{height:28px;padding:0 10px;font:600 13px var(--pnt-font);color:var(--pnt-fg);background:var(--pnt-page);border:1px solid var(--pnt-outline);border-radius:8px;cursor:pointer}
+.pnt-b .pnt-done{background:var(--pnt-accent);color:var(--pnt-on);border-color:var(--pnt-accent)}
+.pnt-list{font:13px/1.45 var(--pnt-font);color:var(--pnt-fg)}
+.pnt-cards{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.pnt-card{padding:8px 10px;border-radius:10px;background:var(--pnt-card);border:1px solid var(--pnt-line)}
+.pnt-card.lost{border-style:dashed}
+.pnt-head{display:flex;align-items:center;gap:6px}
+.pnt-pl{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;padding:2px 0;border:0;background:none;color:var(--pnt-fg);font:700 13px/1.3 var(--pnt-font);text-align:left;cursor:pointer}
+span.pnt-pl{cursor:default}
+.pnt-head .pnt-btn{width:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.pnt-text{margin:0 0 4px;white-space:pre-line}
+.pnt-card .pnt-q{margin:4px 0 6px;background:var(--pnt-page)}
+.pnt-empty{color:var(--pnt-muted)}
+.pnt-lost-h{margin:16px 0 4px;font:700 14px var(--pnt-font)}
+/* the scratch pad: a floating window (wide) or a view of the Contents panel (narrow); written in the formatted view */
+.psc-panel{position:fixed;right:16px;top:72px;z-index:940;width:min(420px,calc(100vw - 32px));height:min(480px,calc(100vh - 96px));display:flex;flex-direction:column;
+  box-sizing:border-box;color:var(--pnt-fg);background:var(--pnt-bg);border:1px solid var(--pnt-outline);border-radius:10px;box-shadow:0 12px 40px var(--shadow,#0003);font:13px/1.45 var(--pnt-font)}
+.psc-panel[hidden]{display:none}
+.psc-view{display:flex;flex-direction:column;min-height:60vh;font:13px/1.45 var(--pnt-font);color:var(--pnt-fg)}
+.psc-bar{display:flex;align-items:center;gap:6px;padding:8px 10px 6px 14px;border-bottom:1px solid var(--pnt-line);cursor:move;touch-action:none}
+.psc-h{flex:1;margin:0;font:700 15px/1.3 var(--pnt-font)}
+.psc-b{min-height:28px;padding:0 8px;font:600 13px var(--pnt-font);color:var(--pnt-fg);background:var(--pnt-page);border:1px solid var(--pnt-outline);border-radius:7px;cursor:pointer}
+.psc-tabs{display:flex;flex-wrap:wrap;gap:4px;padding:6px 10px 0}
+.psc-tabbar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:4px;padding:6px 10px 0}.psc-tabbar .psc-tabs{padding:0}
+.psc-tab{min-height:26px;padding:0 10px;font:600 12px var(--pnt-font);color:var(--pnt-fg);background:none;border:1px solid var(--pnt-outline);border-radius:7px 7px 0 0;cursor:pointer}
+.psc-tab[aria-selected="true"]{background:var(--pnt-accent);color:var(--pnt-on);border-color:var(--pnt-accent)}
+.psc-tabin{min-height:26px;box-sizing:border-box;padding:0 8px;font:600 12px var(--pnt-font);color:var(--pnt-fg);background:var(--pnt-page);border:2px solid var(--pnt-accent);border-radius:7px 7px 0 0}
+.psc-tab[hidden]{display:none}
+.psc-f[aria-pressed="true"]{background:var(--pnt-accent);color:var(--pnt-on);border-color:var(--pnt-accent)}
+.psc-tools{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:6px 10px;border-bottom:1px solid var(--pnt-line)}
+.psc-f{width:30px;padding:0}.psc-sp{flex:1}
+.psc-ed{flex:1 1 auto;min-height:120px;overflow:auto;padding:8px 14px 4.5em;outline:none;font:15px/1.5 var(--font-text,var(--pnt-font));background:var(--pnt-page)}
+.psc-ed:focus-visible{box-shadow:inset 0 0 0 2px var(--pnt-focus)}
+.psc-ed p,.psc-ed h4,.psc-ed blockquote,.psc-ed ul{margin:0 0 .6em}.psc-ed h4{font-size:1.05em}
+.psc-ed blockquote{padding:2px 10px;border-left:3px solid #e0a800;background:var(--pnt-card);font-style:italic}
+/* the lines of one quote: one block (paragraph spacing only between paragraphs; ÖNERİ-526 f, h) */
+.psc-ed blockquote:has(+ blockquote){margin-bottom:0}.psc-ed blockquote + blockquote{padding-top:0}
+.psc-ed ol{margin:0 0 6px;padding-left:22px}
+.psc-ed ul.psc-ck{list-style:none;padding-left:4px}
+/* the checklist item's checkbox: a real checkbox element, not text (Claude M14) */
+.psc-ed .psc-box{display:inline-block;box-sizing:border-box;width:15px;height:15px;margin:0 7px -2px 0;border:1.5px solid var(--pnt-outline);border-radius:4px;background:var(--pnt-page);cursor:pointer;vertical-align:baseline;position:relative}
+.psc-ed .psc-box[aria-checked="true"]{background:var(--pnt-accent);border-color:var(--pnt-accent)}
+.psc-ed .psc-box[aria-checked="true"]::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;border:solid var(--pnt-on);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.psc-ed ul.psc-ck li[data-checked="true"]{color:var(--pnt-muted);text-decoration:line-through}
+/* the empty pad's placeholder line (Claude L10) */
+.psc-ed{position:relative}.psc-ed.psc-empty::before{content:attr(data-ph);position:absolute;left:14px;top:8px;color:var(--pnt-muted);pointer-events:none}
+/* ✕ Close as in the other panels (Claude L10) */
+.psc-x{display:inline-flex;align-items:center;gap:4px}.psc-x .pc-ic,.psc-del .pc-ic{width:14px;height:14px}
+.psc-tabacts{display:inline-flex;gap:6px}
+.psc-where{margin:0;padding:6px 14px 8px;font-size:12px;color:var(--pnt-muted)}
+.psc-rz{position:absolute;touch-action:none}
+.psc-rz-n,.psc-rz-s{left:8px;right:8px;height:8px;cursor:ns-resize}.psc-rz-n{top:-4px}.psc-rz-s{bottom:-4px}
+.psc-rz-e,.psc-rz-w{top:8px;bottom:8px;width:8px;cursor:ew-resize}.psc-rz-e{right:-4px}.psc-rz-w{left:-4px}
+.psc-rz-ne,.psc-rz-nw,.psc-rz-se,.psc-rz-sw{width:14px;height:14px}.psc-rz-ne{top:-5px;right:-5px;cursor:nesw-resize}.psc-rz-sw{bottom:-5px;left:-5px;cursor:nesw-resize}
+.psc-rz-nw{top:-5px;left:-5px;cursor:nwse-resize}.psc-rz-se{bottom:-5px;right:-5px;cursor:nwse-resize}
+/* touch: 44 px targets everywhere (Gemini 20), text fields 16 px */
+/* touch: the icon lifts for a drag after a long press; the "+" keeps its 22 px look with a 44 px hit area (house rule §2; the review's L8) */
+@media (pointer:coarse){.pnt-mark{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.pnt-plus::before{content:"";position:absolute;inset:-11px}}
+@media (pointer:coarse){.pnt-mark{width:44px;height:44px;border-radius:22px}.pnt-b button,.pnt-btn,.pnt-flyb,.pnt-flym button,.psc-b,.psc-tab,.psc-tabin{min-height:44px}
+  .pnt-head .pnt-btn,.pnt-bar .pnt-btn,.psc-f,.pnt-b .pnt-del,.psc-b.psc-del,.pnt-btn.pnt-reset,.pnt-btn.pnt-resetall{width:44px}.psc-add{min-width:44px}.psc-ed .psc-box::before{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}.pnt-flyv{min-width:44px}.pnt-col{width:32px;height:32px;border-radius:16px}.pnt-colg{gap:12px}
+  .pnt-dlg textarea,.psc-ed{font-size:16px}}
+@media print{.pnt-layer,.pnt-fly,.pnt-plus,.pnt-peek,.pnt-dlg,.psc-panel,.pnt-list .pnt-btn,.pnt-list .pnt-where button{display:none!important}}
+
+/* the number stays inside the icon's 44 px touch box; a phone's text keeps a gutter for the icons (Claude L9) */
+@media (pointer:coarse){.pnt-num{right:3px;bottom:3px}}
+.pnt-gutter{padding-right:calc(var(--pnt-pad0,0px) + var(--pnt-gw,52px))!important}
+
+/* a phone: the note window is a bottom sheet (ui-template §10.16); its line is scrolled above it */
+.pnt-dlg.pnt-sheet{left:0!important;right:0;bottom:0;top:auto!important;width:auto!important;max-width:none;height:auto!important;max-height:62vh;border-radius:14px 14px 0 0;margin:0}
+.pnt-dlg.pnt-sheet .pnt-rz{display:none}

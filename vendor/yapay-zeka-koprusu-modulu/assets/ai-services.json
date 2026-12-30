@@ -1,0 +1,18 @@
+[
+ {"id": "chatgpt", "name": "ChatGPT", "url": "https://chatgpt.com/?prompt={q}", "fills": "input", "max": 6000,
+  "checked": "measured 20.12.2026 (Safari, Chrome): ?prompt= fills the input field and never sends, 9,000 characters arrived whole; ?q= sends at once"},
+ {"id": "claude", "name": "Claude", "url": "https://claude.ai/new?q={q}", "fills": "input", "max": 6000,
+  "checked": "third-party test 11.2026 (dev.to, signed in and out): fills the input field, never sends; Anthropic documents the same q for claude:// links"},
+ {"id": "gemini", "name": "Gemini", "url": "https://gemini.google.com/app", "fills": "copy",
+  "checked": "no working prompt parameter known (11.2026): copied, the page opened"},
+ {"id": "copilot", "name": "Microsoft Copilot", "url": "https://copilot.microsoft.com/", "fills": "copy",
+  "checked": "?q= reported switched off by Microsoft (2026): copied, the page opened"},
+ {"id": "perplexity", "name": "Perplexity", "url": "https://www.perplexity.ai/search?q={q}", "fills": "sends", "max": 6000,
+  "checked": "third-party test 11.2026: sends the question at once"},
+ {"id": "mistral", "name": "Le Chat (Mistral)", "url": "https://chat.mistral.ai/chat?q={q}", "fills": "sends", "max": 6000,
+  "checked": "third-party test 11.2026: sends the question at once"},
+ {"id": "grok", "name": "Grok", "url": "https://grok.com/?q={q}", "fills": "unknown", "max": 6000,
+  "checked": "user reports (2025): fills the input field; whether it sends at once is not confirmed"},
+ {"id": "deepseek", "name": "DeepSeek", "url": "https://chat.deepseek.com/", "fills": "copy",
+  "checked": "no prompt parameter known: copied, the page opened"}
+]

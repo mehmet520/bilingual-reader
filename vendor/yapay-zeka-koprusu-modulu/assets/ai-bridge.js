@@ -1,0 +1,881 @@
+// ai-bridge.js - the AI bridge (yapay-zeka-koprusu-modulu skill): a reader marks a place on a page and asks an AI about it. The place
+// becomes one record (YAML header + question, answer style, quote, context, the host's extra fields and sections) that goes three
+// parallel ways: saved for the AI in the folder the reader chose (ai/ai-question.md, newest; ai/ai-questions.md, the list), into the
+// input field of a browser AI (any service with a prompt address; else copied and the service opened) or only to the clipboard. The
+// AI's answers come back in one answer file per page (output/<title>_AI answers.html or .md) that the page reads and lists.
+// The host tells the module where things are through hooks (placeOf, current, quoteOf, ...); nothing here knows a tool's class names.
+// The texts, notices (the Undo ones too), the dialogs' behaviour (name, Esc, focus back, an outside click by the kind of window) and
+// light dismiss are the page core's (sayfa-cekirdegi, PageCore). One global: AiBridge; needs PageCore and uses FolderChoice
+// (klasor-secimi-modulu) for the folder; both come with its head(); no network. README.md of the skill: API and hooks.
+var AiBridge = (function () {
+  'use strict';
+  var TEXT = [];          // [[en, tr, de]] interface strings (ai-bridge-text.json)
+  var PROMPTS = {};       // {en: {preamble, def, styles, chatintro, ...}, tr, de} (ai-bridge-prompts.json)
+  var SERVICES = [];      // the built-in AI services (ai-services.json)
+  var SEP = '\n\n<!-- next entry -->\n\n';
+  var FENCE = /\n(`{3,})text\n([\s\S]*?)\n\1(?=\n|$)/;
+  var END = '<!-- ai-answers:end -->';
+  var MAXQ = 2000, RECENT = 2 * 3600 * 1000;
+
+  // ---------------------------------------------------------------- small helpers (pure; also used by the tests)
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function stamp(d) {
+    var off = -d.getTimezoneOffset();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) +
+      (off >= 0 ? '+' : '-') + pad(Math.floor(Math.abs(off) / 60)) + ':' + pad(Math.abs(off) % 60);
+  }
+  // time and a random part: unique across browsers, computers and cleared storage (261227-103455-k3q8)
+  function newId(d) {
+    return String(d.getFullYear()).slice(2) + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()) +
+      '-' + (Math.random().toString(36) + '0000').slice(2, 6);
+  }
+  var y = function (v) { return JSON.stringify(String(v == null ? '' : v)); };
+  function yv(v) { return typeof v === 'number' && isFinite(v) ? String(v) : typeof v === 'boolean' ? String(v) : y(v); }
+  function fence(t) { var f = '```'; while (t.indexOf(f) >= 0) f += '`'; return f + 'text\n' + t + '\n' + f; }
+  // cuts at a code point (never between the halves of an emoji) and marks the cut with " …"
+  function cut(t, n) {
+    if (t.length <= n) return t;
+    var out = '', a = Array.from(t);
+    for (var k = 0; k < a.length && out.length + a[k].length <= n - 2; k++) out += a[k];
+    return out + ' …';
+  }
+  function wellFormed(t) { return t.toWellFormed ? t.toWellFormed() : t.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '\uFFFD'); }
+  var escH = PageCore.esc;   // the page core's (no copies; Gemini 34)
+  // 🗑 of a button that deletes data: boxed, never an unboxed ✕; its name in the tooltip and the aria-label (ui-template §10.2)
+  var TRASH = '<svg class="aib-ic" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6.3 4.5V2.8h3.4v1.7M4 4.5l.7 8.7h6.6l.7-8.7M6.7 6.8v4.4M9.3 6.8v4.4"/></svg>';
+  // a style's tip: what the AI is told, without the name the chip already shows (Gemini 40)
+  function styleTip(p) { var n = styleName(p); return p.indexOf(n) === 0 ? p.slice(n.length).replace(/^\s*:\s*/, '') || p : p; }
+  // the chip's tooltip says what it does, the AI's instruction quoted (not an order to the reader; Claude L15)
+  function styleName(p) { var i = p.indexOf(':'); return (i > 0 && i <= 30 ? p.slice(0, i) : p.split(/\s+/).slice(0, 3).join(' ')).trim(); }
+  function plain(t) { return String(t || '').replace(/\$([^$]*)\$/g, '$1').replace(/\\([A-Za-z]+)/g, '$1').replace(/[{}]/g, ''); }
+  function langName(code, ui) {
+    try { var n = new Intl.DisplayNames([ui], {type: 'language'}).of(code); if (n) return n.charAt(0).toLocaleUpperCase(ui) + n.slice(1); } catch (e) {}
+    return code;
+  }
+  function typing(e) { return PageCore.editable(e.target); }   // a text field (a checkbox or a range is not one: the page core's rule)
+
+  // one record (no preamble) from its parts; the Python twin is scripts/ai_bridge/record.py build_record (the tests compare them)
+  // r: {type, id, kind, asked, tool, page, page_file, place, anchor, link, ui_language, answer_language, question_source, answer_mode,
+  //     answer_file, extra: {k: v}, question, style, quote, context, context_label, sections: [{label, text, fence}], labels: {q, style, ctx, chatq}}
+  function buildRecord(r) {
+    var L = r.labels, head = ['---', 'type: ' + (r.type || 'ai-question'), 'id: ' + r.id, 'kind: ' + (r.kind || 'question'), 'asked: ' + r.asked,
+      'tool: ' + y(r.tool), 'page: ' + y(r.page), 'page_file: ' + y(r.page_file), 'place: ' + y(r.place), 'anchor: ' + y(r.anchor), 'link: ' + y(r.link),
+      'ui_language: ' + r.ui_language, 'answer_language: ' + r.answer_language, 'question_source: ' + r.question_source,
+      'answer_mode: ' + r.answer_mode, 'answer_file: ' + y(r.answer_file)];
+    var ex = r.extra || {}, keys = Object.keys(ex).filter(function (k) { return /^[a-z][a-z0-9_]*$/.test(k) && ex[k] != null; });
+    if (keys.length) { head.push('extra:'); keys.forEach(function (k) { head.push('  ' + k + ': ' + yv(ex[k])); }); }
+    head.push('---');
+    var q = r.question || '', style = r.style || '', body = [''];
+    body.push('**' + L.q + ':** ' + (q || (style ? '' : L.chatq)).trim());
+    if (style) body.push('**' + L.style + ':** ' + style);
+    var qt = r.quote || '';
+    if (qt.replace(/^[^:]{0,40}:\s*$/, '').trim().length >= 3) body.push('', '> ' + qt.replace(/\n/g, '\n> '));   // not a bare label ("Calculation:")
+    if (r.context) body.push('', '**' + L.ctx + '**' + (r.context_label ? ' (' + r.context_label + ')' : '') + ':', fence(r.context));
+    (r.sections || []).forEach(function (s) {
+      if (!s || !s.label || !String(s.text || '').trim()) return;
+      if (s.fence) body.push('', '**' + s.label + ':**', fence(String(s.text)));
+      else body.push('', '**' + s.label + ':** ' + String(s.text).replace(/\s*\n\s*/g, ' '));
+    });
+    return head.join('\n') + '\n' + body.join('\n').replace(/\*\*[^*\n]+:\*\* \n/g, '') + '\n';
+  }
+
+  // ---- the question list ai-questions.md (shared by every page that uses the folder)
+  // in the list a context that one of the last 5 entries already has is written as "= #<its id>" (ai-question.md keeps it whole)
+  function shorter(text, es) {
+    var m = text.match(FENCE); if (!m) return text;
+    for (var i = es.length - 1; i >= Math.max(0, es.length - 5); i--) {
+      var o = es[i].match(FENCE), id = (es[i].match(/\nid: (\S+)/) || [])[1];
+      if (o && id && o[2] === m[2] && !/^= #/.test(o[2])) return text.replace(m[0], '\n= #' + id);
+    }
+    return text;
+  }
+  function fileOf(e) { var m = e.match(/\npage_file: (.*)/); if (!m) return ''; try { return JSON.parse(m[1]).normalize('NFC'); } catch (x) { return m[1].trim(); } }
+  // which entries stay: every entry the AI answered, and of this page's unanswered ones the last 2 (the AI reads the newest before it
+  // answers); other pages' entries are left to those pages; at most 300. A kept "= #<id>" whose entry drops out gets its context back.
+  function prune(all, ans, mine) {
+    var open = [];
+    all.forEach(function (e, i) { var id = (e.match(/\nid: (\S+)/) || [])[1]; if (fileOf(e) === mine && !(id && ans && ans[id])) open.push(i); });
+    var drop = {}; open.slice(0, -2).forEach(function (i) { drop[i] = 1; });
+    return keepN(all.filter(function (e, i) { return !drop[i]; }), 300, all);
+  }
+  function keepN(all, N, src) {
+    var ctx = {};
+    (src || all).forEach(function (e) { var id = (e.match(/\nid: (\S+)/) || [])[1], m = e.match(FENCE); if (id && m && !/^= #/.test(m[2])) ctx[id] = m[0]; });
+    var kept = all.slice(-N), ids = {};
+    kept.forEach(function (e) { var id = (e.match(/\nid: (\S+)/) || [])[1]; if (id) ids[id] = 1; });
+    return kept.map(function (e) { return e.replace(/\n= #(\S+)/, function (r, id) { return ids[id] || !ctx[id] ? r : ctx[id]; }); });
+  }
+  // the ids answered in an answer file: <article data-id> (HTML) and <!-- ai-answer id --> (Markdown)
+  function answeredIds(html, md) {
+    var ids = {};
+    (String(html || '').match(/<article\b[^>]*\bdata-id="([^"]+)"/g) || []).concat(String(md || '').match(/<!-- ai-answer\b[^>]*\bid="([^"]+)"/g) || [])
+      .forEach(function (t) { ids[t.match(/id="([^"]+)"/)[1]] = 1; });
+    return ids;
+  }
+  // the entries of a list (or of ai-question.md): {id, anchor, place, asked, page, file, question, style, source, quote}
+  function parseEntries(t) {
+    var parts = String(t || '').split(SEP); parts = parts.length > 1 ? parts.slice(1) : [String(t || '').replace(/^[\s\S]*?(?=---\ntype: )/, '')];
+    return parts.filter(function (e) { return /\nid: /.test('\n' + e); }).map(function (e) {
+      var g = function (k) { var m = ('\n' + e).match(new RegExp('\\n' + k + ': (.*)')); if (!m) return ''; var v = m[1].trim(); try { return /^"/.test(v) ? JSON.parse(v) : v; } catch (x) { return v; } };
+      var body = e.split(/\n---\n/).slice(1).join('\n---\n'), bl = [];
+      body.split('\n').some(function (l) { if (/^(> |`{3})/.test(l)) return true; var m = l.match(/^\*\*[^*\n]+:\*\* ?(.*)$/); if (m) bl.push(m[1]); else if (/^\*\*/.test(l)) return true; return false; });
+      var qt = (e.match(/\n> (.*)/) || [])[1] || '', src = g('question_source');
+      return {id: g('id'), anchor: g('anchor'), place: g('place'), asked: g('asked'), page: g('page'), file: String(g('page_file') || '').normalize('NFC'),
+        question: src === 'typed' || !src ? bl[0] || '' : '', style: (src === 'preset' ? bl[0] : bl[1]) || '', source: src, quote: qt, mode: g('answer_mode')};
+    });
+  }
+
+  // ================================================================ an instance on a page
+  function create(cfg) {
+    cfg = cfg || {};
+    var B = {cfg: cfg}, mounted = {settings: [], language: [], list: []}, uid = 'aib' + Math.random().toString(36).slice(2, 7);   // ids per instance (Claude L20)
+    var rootEl = function () { var r = typeof cfg.root === 'function' ? cfg.root() : cfg.root; return r || document.querySelector('main') || document.body; };
+    var lang = function () { var l = String((cfg.lang && cfg.lang()) || PageCore.lang() || 'en').slice(0, 2); return PROMPTS[l] ? l : 'en'; };
+    var V = PageCore.combo ? PageCore.combo('mod', 'V') : '⌘ V';   // the paste key of this computer ({v} in the texts; Gemini 41)
+    function T(s, v) {   // the host's translator first, else the module's table through the page core
+      if (/\{v\}/.test(s)) { var w = {}; for (var k in v || {}) w[k] = v[k]; if (w.v == null) w.v = V; v = w; }
+      if (cfg.t) { var h = cfg.t(s, v); if (h != null && h !== s) return h; }
+      return PageCore.T(TEXT, s, v, lang());
+    }
+    B.t = T;
+    // the prompts in the display language; a host may replace parts per language (cfg.prompts.tr.styles …)
+    function P() { var l = lang(), o = {}, a = PROMPTS[l] || PROMPTS.en || {}, b = (cfg.prompts && cfg.prompts[l]) || {}; Object.keys(a).forEach(function (k) { o[k] = a[k]; }); Object.keys(b).forEach(function (k) { o[k] = b[k]; }); return o; }
+    B.prompts = P;
+
+    // ---- settings (the host may give its own store: {get(k), set(k, v)}; values are strings)
+    // the tool's own prefix (cfg.key; two tools on file:// share one storage: their answer styles and service stay apart; Claude L17)
+    var SK = (cfg.key || 'ai-bridge') + '.';
+    var store = cfg.store || {get: function (k) { try { return localStorage.getItem(SK + k); } catch (e) { return null; } },
+      set: function (k, v) { try { if (v == null) localStorage.removeItem(SK + k); else localStorage.setItem(SK + k, v); } catch (e) {} }};
+    // Reset All Settings… of the settings module resets the AI choices too; what the reader made (own services, own answer styles) and
+    // the folder stay (ui-template §4; Claude L19)
+    if (cfg.settings && cfg.settings.resetKeys && !cfg.store) cfg.settings.resetKeys(['askbtn', 'answer', 'service', 'ailang'].map(function (k) { return SK + k; }));
+    function get(k, d) { var v = store.get(k); return v == null || v === '' ? d : v; }
+    function set(k, v) { store.set(k, v); if (cfg.onSettings) cfg.onSettings(k, v); renderSettings(); }
+    B.get = get; B.set = set;
+    var mode = function () { var m = get('answer', cfg.answerMode || 'html'); return m === 'md' || m === 'chat' ? m : 'html'; };
+    var styles = function () { var s = get('styles', ''); return s ? s.split('\n').map(function (l) { return l.trim(); }).filter(Boolean) : P().styles || []; };
+    B.styles = styles;
+
+    // ---- the page: its title and file; the answer file's name
+    function pageInfo() {
+      var p = cfg.page ? cfg.page() : {}, file = p.file || decodeURIComponent(location.protocol === 'file:' ? location.pathname : location.href.split('#')[0]);
+      return {title: p.title || document.title, file: String(file).normalize('NFC')};
+    }
+    function base() { return pageInfo().title.normalize('NFC').replace(/\s+[–-]\s+/, '_').replace(/[\/\\:*?"<>|]+/g, '-').trim().slice(0, 120) || 'page'; }
+    function answerName(m) {
+      if (cfg.answerFile) return cfg.answerFile(m);
+      var de = String(cfg.pageLang || document.documentElement.lang || '').slice(0, 2) === 'de';
+      return base() + '_' + (de ? 'KI-Antworten' : 'AI answers') + (m === 'md' ? '.md' : '.html');
+    }
+    B.answerName = answerName;
+
+    // ---- services: the built-in list and the reader's own (Settings > AI > AI services)
+    function own() { try { return JSON.parse(get('services', '[]')) || []; } catch (e) { return []; } }
+    function services() {
+      return SERVICES.concat(own().map(function (s) { return {id: s.id, name: s.name, url: s.url, fills: /\{q\}/.test(s.url) ? 'unknown' : 'copy', max: 6000, own: true}; }));
+    }
+    function service(id) { var all = services(); return all.filter(function (s) { return s.id === (id || get('service', cfg.service || 'chatgpt')); })[0] || all[0]; }
+    B.services = services; B.service = service;
+
+    // ================================================================ the folder (FolderChoice: the folder chosen before, this page's
+    // folder, Downloads, another folder). Each page has its own folder (template § 7); several pages may choose the same one.
+    var FC = window.FolderChoice, SUBS = ['ai', 'output'].concat(cfg.subfolders || []);
+    var key = cfg.folderKey || 'ai:' + pageInfo().file;
+    var F = {state: 'wait', dir: null};
+    function emit() { renderSettings(); B.reload(); if (cfg.onFolder) cfg.onFolder(B.folder()); }
+    // Clear This File's Browser Data… (the page core's 'clear' event): the page's choice "save in Downloads" goes from memory too; the
+    // questions and answers live in the chosen folder's files (ai/, output/) and stay
+    if (window.PageCore && PageCore.onClear) PageCore.onClear(function (info) { if (info.keys && info.keys.indexOf(SK + 'downloads:' + key) < 0) return; if (F.state === 'downloads') { F.state = 'none'; F.dir = null; } emit(); });
+    B.folder = function () {
+      return {state: F.state, name: F.dir ? F.dir.name : '', handle: F.state === 'live' ? F.dir : null,
+        sub: function (n, make) { return F.dir.getDirectoryHandle(n, {create: !!make}); }};
+    };
+    B.ready = (function () {
+      if (get('downloads:' + key, '') === '1') { F.state = 'downloads'; return Promise.resolve(); }
+      if (!FC || !FC.supported()) { F.state = 'none'; return Promise.resolve(); }
+      return FC.db.get(key).then(function (h) {
+        if (!h) { F.state = 'none'; return; }
+        F.dir = h;
+        return (h.queryPermission ? h.queryPermission({mode: 'readwrite'}) : Promise.resolve('granted')).then(function (s) { F.state = s === 'granted' ? 'live' : 'paused'; });
+      }).catch(function () { F.state = 'none'; });
+    })().then(function () { setTimeout(emit, 0); });
+    function chooseFolder() {
+      if (!FC) return Promise.resolve(false);
+      return FC.choose({key: key, title: T('Where should the questions for the AI be saved?'), file: 'ai/ai-question.md', lang: lang(), page: cfg.folderPage ? cfg.folderPage() : undefined}).then(function (t) {
+        if (!t) return false;
+        if (t.kind === 'downloads') { store.set('downloads:' + key, '1'); F.state = 'downloads'; F.dir = null; emit(); return true; }
+        if (SUBS.indexOf(t.name) >= 0) {   // a sub-folder of an earlier choice: the page wants the folder above it
+          FC.db.set(key, null); note(T('“{f}” is a folder this page makes inside the chosen folder. Choose the folder above it.', {f: t.name}), [{label: T('Choose Folder…'), run: chooseFolder}, {label: T('Not Now')}]);
+          return false;
+        }
+        store.set('downloads:' + key, null); F.dir = t.handle; F.state = 'live'; emit(); return true;
+      });
+    }
+    function resume() {
+      if (!F.dir) return chooseFolder();
+      return F.dir.requestPermission({mode: 'readwrite'}).then(function (r) { if (r === 'granted') { F.state = 'live'; emit(); return true; } return false; }, function () { return false; });
+    }
+    B.chooseFolder = chooseFolder; B.resume = resume;
+
+    function putIn(d, name, text) {
+      return d.getFileHandle(name, {create: true}).then(function (fh) { return fh.createWritable(); }).then(function (w) { return w.write(text).then(function () { return w.close(); }); });
+    }
+    // a file that is not there reads as empty; any other reading error stops the write that needed it (the list is never replaced by
+    // a list read as empty; Codex 18)
+    function readIn(d, name) { return d.getFileHandle(name).then(function (fh) { return fh.getFile(); }).then(function (f) { return f.text(); }, function (e) { if (e && e.name === 'NotFoundError') return ''; throw e; }); }
+    function sub(n, make) { return F.dir.getDirectoryHandle(n, {create: !!make}); }
+    function newAnswerFile(m) {
+      var t = pageInfo().title, ul = lang(), h = T('AI answers'), lead = T('Answers of an AI to questions asked on the page “{t}”. The newest is at the end.', {t: t});
+      if (m === 'md') return '# ' + t + ' – ' + h + '\n\n' + lead + '\n\n_' + T('For the AI: append each answer at the end: first a line <!-- ai-answer id="ID" anchor="ANCHOR" asked="ASKED" --> with the values id, anchor and asked of the question record, then a heading ## with the place, the question as a quote (>), then the answer; formulas $…$; never change earlier answers.') + '_\n';
+      return (AiBridge.TEMPLATE || '<!DOCTYPE html>\n<html lang="{{LANG}}"><head><meta charset="utf-8"><title>{{TITLE}}<\/title><\/head><body><main><h1>{{HEADING}}<\/h1><p class="lead">{{LEAD}}<\/p>\n' + END + '\n<\/main><\/body><\/html>\n')
+        .replace('{{KATEX}}', function () { return '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"><script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"><\/script><script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:\'$$\',right:\'$$\',display:true},{left:\'$\',right:\'$\',display:false}],throwOnError:false})"><\/script>'; }).replace('{{LANG}}', function () { return ul; }).replace('{{TITLE}}', function () { return escH(t + ' – ' + h); }).replace('{{HEADING}}', function () { return escH(t + ' – ' + h); }).replace('{{LEAD}}', function () { return escH(lead); });   // a function: "$&" or "$$" in a title stays as it is (Gemini 25)
+    }
+    B.newAnswerFile = newAnswerFile;
+
+    // one write after the other: a queue here, across open pages the Web Locks API; the job keeps the folder and mode it was asked with.
+    // Resolves: the path written ("Folder/ai/ai-question.md"), false (no folder), {error: 'denied' | 'failed', partly}
+    var chain = Promise.resolve();
+    function writeRecord(text, note0) {
+      if (F.state !== 'live') return Promise.resolve(F.state === 'paused' ? {error: 'denied'} : false);
+      var to = {dir: F.dir, name: F.dir.name, m: mode()}, job = function () { return write1(text, note0, to); };
+      var run = function () { return navigator.locks ? navigator.locks.request('ai-bridge-questions', job) : job(); };
+      var p = chain.then(run, run); chain = p.catch(function () {}); return p;
+    }
+    function write1(text, note0, to) {
+      var first = false, ai, out, mine = pageInfo().file;
+      var fail = function (e) { var denied = e && /NotAllowed|Security/.test(e.name || ''); if (denied && to.dir === F.dir) { F.state = 'paused'; emit(); } return {error: denied ? 'denied' : 'failed', partly: first}; };
+      return to.dir.getDirectoryHandle('ai', {create: true}).then(function (d) { ai = d; return putIn(ai, 'ai-question.md', note0 + '\n' + text); }).then(function () {
+        first = true;
+        // In Chat (no file): only ai-question.md, for an AI that reads the folder; no entry in the list, so it is not listed as answered
+        if (to.m === 'chat') return;
+        return to.dir.getDirectoryHandle('output', {create: true}).then(function (o) { out = o; return Promise.all([readIn(out, answerName('html')), readIn(out, answerName('md')), readIn(ai, 'ai-questions.md')]); })
+          .then(function (r) { var es = r[2].split(SEP).slice(1); return putIn(ai, 'ai-questions.md', note0 + SEP + prune(es.concat([shorter(text, es)]), answeredIds(r[0], r[1]), mine).join(SEP)); })
+          .then(function () { var n = answerName(to.m); return out.getFileHandle(n).then(function () {}, function () { return putIn(out, n, newAnswerFile(to.m)); }); });
+      }).then(function () { return to.name + '/ai/ai-question.md'; }, fail);
+    }
+
+    // ================================================================ the place and the record
+    // what is asked about: the marked text in the root (not in a field), else the host's current place (cfg.current), else nothing
+    function target() {
+      var sel = window.getSelection(), r = rootEl(), t = sel && !sel.isCollapsed && sel.rangeCount ? sel.toString().replace(/\s+/g, ' ').trim() : '', el = null, rg = null;
+      if (t) {
+        rg = sel.getRangeAt(0); var n = rg.startContainer;
+        el = n && (n.nodeType === 1 ? (n.childNodes[rg.startOffset] && n.childNodes[rg.startOffset].nodeType === 1 ? n.childNodes[rg.startOffset] : n) : n.parentElement);
+        if (!el || !r.contains(el) || el.closest('textarea,input,select,[contenteditable="true"],.aib-dlg,.aib-bar')) { el = null; t = ''; rg = null; }
+      }
+      if (!el && cfg.current) { var c = cfg.current(); if (c) return c.nodeType ? {text: '', el: c, range: null} : c; }
+      if (!el) return null;
+      return {text: t, el: el, range: rg ? rg.cloneRange() : null};
+    }
+    B.target = target;
+    // a menu click may clear the selection: the host calls capture() when its menu opens, ask() then takes it (one minute)
+    var CAP = null;
+    B.capture = function () { var x = target(), now = Date.now(); if (x && (x.text || !CAP || now - CAP.t > 1000)) CAP = {x: x, t: now}; };
+    function captured() { var c = CAP; CAP = null; return c && Date.now() - c.t < 60000 ? c.x : target(); }
+
+    // the default place: the headings before it (h1–h4, as a path), the nearest id, the block around it
+    function defaultPlace(x) {
+      var r = rootEl(), el = x.el, stack = [];
+      [].forEach.call(r.querySelectorAll('h1,h2,h3,h4'), function (h) {
+        if (!(h === el || h.contains(el) || (h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING))) return;
+        var lv = +h.tagName.slice(1); while (stack.length && stack[stack.length - 1].lv >= lv) stack.pop(); stack.push({lv: lv, h: h});
+      });
+      var idEl = el.closest('[id]'), anchor = idEl && r.contains(idEl) && idEl !== r ? idEl.id : '';
+      if (!anchor) for (var i = stack.length - 1; i >= 0; i--) if (stack[i].h.id) { anchor = stack[i].h.id; break; }
+      var block = el.closest('p,li,dd,dt,blockquote,td,th,pre,figure,tr') || el, ctx = (block.innerText || block.textContent || '').replace(/[ \t\u00a0]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{2,}/g, '\n').trim();
+      var title = pageInfo().title.replace(/\s+/g, ' ').trim();   // the page's own title (often the h1) is the record's page, not a part of the place
+      return {place: stack.map(function (s) { return (s.h.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 90); }).filter(function (t) { return t && t !== title; }).join(' › '),
+        anchor: anchor, link: location.href.split('#')[0] + (anchor ? '#' + anchor : ''), context: ctx, context_label: '', extra: {}, sections: []};
+    }
+    // the host's hook wins field by field: placeOf(x) -> {place, anchor, link, context, context_label, extra, sections, quote, chat}
+    function placeInfo(x) {
+      var d = defaultPlace(x), h = cfg.placeOf ? cfg.placeOf(x) || {} : {};
+      Object.keys(h).forEach(function (k) { if (h[k] != null) d[k] = h[k]; });
+      if (h.anchor != null && h.link == null) d.link = location.href.split('#')[0] + (h.anchor ? '#' + h.anchor : '');
+      return d;
+    }
+    B.placeOf = placeInfo;
+    function quoteOf(x) { return x.text ? (cfg.quoteOf ? cfg.quoteOf(x) || x.text : x.text) : ''; }
+    function answerLang() { var a = get('ailang', 'auto'); return a && a !== 'auto' ? a : lang(); }
+    // record(x, question, style, kind) -> the record text (no preamble); fixed {id, asked} only for tests
+    function record(x, q, style, kind, fixed) {
+      var p = placeInfo(x), pi = pageInfo(), m = mode(), d0 = new Date(), L = P(), ctx = String(p.context || '');
+      if (ctx.length > 6000) ctx = ctx.slice(0, 6000) + ' …';
+      var r = {type: cfg.recordType || 'ai-question', id: (fixed && fixed.id) || newId(d0), kind: kind || 'question', asked: (fixed && fixed.asked) || stamp(d0),
+        tool: cfg.tool || '', page: pi.title, page_file: pi.file, place: p.place, anchor: p.anchor, link: p.link, ui_language: lang(),
+        answer_language: answerLang(), question_source: q ? 'typed' : style ? 'preset' : 'chat', answer_mode: m,
+        answer_file: m === 'chat' ? '' : '../output/' + answerName(m), extra: p.extra, question: q, style: style, quote: quoteOf(x),
+        context: ctx, context_label: p.context_label, sections: p.sections, labels: {q: L.q, style: L.style, ctx: L.ctx, chatq: L.chatq}};
+      B.lastFields = r;
+      return buildRecord(r);
+    }
+    B.record = record;
+    function preamble() {
+      var L = P(), out = L.preamble.join('\n').replace('{def}', L.def) + '\n';
+      var ex = cfg.preambleExtra ? cfg.preambleExtra(lang()) : null;
+      if (ex && !Array.isArray(ex)) ex = ex[lang()] || ex.en;
+      if (ex && ex.length) out += '\n' + L.tool + '\n' + ex.join('\n') + '\n';
+      return out;
+    }
+    B.preamble = preamble;
+    // the message for a chat: a short intro, the question, where, the quote and the context; at most max characters (the context is
+    // cut first, then the quote); a question longer than 2,000 characters is cut (the whole record goes to the clipboard)
+    function chatText(x, question, style, max) {
+      max = max || 6000;
+      var p = placeInfo(x), pi = pageInfo(), L = P(), ul = lang(), ctx = String(p.context || '').replace(/\s*\n\s*/g, ' ¶ ');
+      var where = cut(pi.title + (p.place ? ' › ' + p.place : '') + (p.chat ? ' · ' + p.chat : ''), 400);
+      var qq = question || (style ? '' : L.def), cutQ = qq.length > MAXQ;
+      var q = (qq ? L.q + ': ' + cut(qq, MAXQ) : '') + (style ? (qq ? '\n' : '') + L.style + ': ' + style : ''), quote = quoteOf(x).replace(/\s+/g, ' ');
+      if (quote.replace(/^[^:]{0,40}:\s*$/, '').trim().length < 3) quote = '';
+      var ex = cfg.chatExtra ? cfg.chatExtra(lang()) : '';
+      var intro = L.chatintro + (ex ? ' ' + ex : '') + L.ansin.replace('{l}', langName(answerLang(), ul));
+      var secs = (p.sections || []).filter(function (s) { return s && s.label && String(s.text || '').trim() && s.chat !== false; })
+        .map(function (s) { return s.label + ': ' + cut(String(s.text).replace(/\s+/g, ' '), 600); });
+      var make = function (qt, cx) { return [intro, '', q, '', where].concat(qt ? ['', '> ' + qt] : []).concat(cx ? ['', L.ctx + ': ' + cx] : []).concat(secs.length ? [''].concat(secs) : []).join('\n'); };
+      var room = max - make('', '').length - 12;
+      if (quote.length > room) { quote = cut(quote, Math.max(0, room)); ctx = ''; }
+      else {
+        room -= quote.length;
+        if (quote && ctx.indexOf(quote) >= 0 && ctx.length > room) { var i = ctx.indexOf(quote), s0 = Math.max(0, i - Math.floor((room - quote.length) / 2)); ctx = cut((s0 ? '… ' : '') + ctx.slice(s0), room); }
+        else if (ctx.length > room) ctx = room > 20 ? cut(ctx, room) : '';
+      }
+      return {text: wellFormed(cut(make(quote, ctx), max)), cut: cutQ};
+    }
+    B.chatText = chatText;
+
+    // ================================================================ clipboard, notices
+    // -> Promise of true when the text is on the clipboard: execCommand's answer, else the Clipboard API's (Codex 19)
+    function copy(text) { B.lastCopy = text; return PageCore.copy(text); }   // the core's helper (ÖNERİ-523): the marked text stays marked
+    // what the reader is told after a copy: the message when it worked, else that it did not
+    function copied(p, say) { return p.then(function (ok) { if (ok) say(); else PageCore.notify(T('Not copied: the browser did not allow the clipboard. Allow it for this page, or copy the text yourself.'), {stay: true, lang: lang()}); return ok; }); }
+    B.copy = copy;
+    // notices: the page core's (ui-template § 10.10: times, the Notices setting, Undo, ⌘ Z); buttons: [{label, title, run}] with
+    // onClose / onTime (a deletion is committed when its notice goes without Undo). The host may give its own plain notice (cfg.toast).
+    function toast(text, buttons, ms) {
+      if (cfg.toast && !buttons) { cfg.toast(text); return; }
+      var b = (buttons || []).filter(function (x) { return x.run; })[0];   // an Undo button goes as Undo (⌘ Z, its tip; Gemini 5)
+      return PageCore.notify(text, {lang: lang(), ms: ms, undo: b && b.undo ? b.run : null, undoLabel: b && b.undo ? b.label : null, action: b && !b.undo ? {label: b.label, run: b.run} : null,
+        onClose: function (why) { if (!buttons || why === 'action') return; if (why === 'timeout' && buttons.onTime) buttons.onTime(); else if (buttons.onClose) buttons.onClose(); }});
+    }
+    B.toast = function (t) { return toast(t); };
+    // a notice that stays until it is closed (what to do next): its action button has the focus, ✕ or Esc is "Not now"
+    function note(text, buttons) {
+      if (cfg.notice) { cfg.notice(text, buttons); return; }
+      var b = (buttons || []).filter(function (x) { return x.run; })[0];
+      return PageCore.notify(text, {lang: lang(), stay: true, focus: true, action: b ? {label: b.label, run: b.run} : null, returnFocus: document.activeElement});
+    }
+    B.notice = note;
+
+    // ================================================================ the three ways
+    // Save for the AI: the record into ai/ in the folder (and the list) and to the clipboard at once (still inside the click)
+    function save(x, q, style, kind) {
+      var text = record(x, q || '', style || '', kind), pre = preamble(); B.lastRecord = text;
+      var cp = copy(pre + '\n' + text);
+      // every notice says what happened to the clipboard too: one that says "copied" never stands over a failed copy (Gemini 23); a
+      // failed copy has its own notice that stays (copied()) and the file's notice says only what happened to the file
+      return Promise.all([cp, B.ready]).then(function (r) {
+        var ok = r[0], c = function (withCopy, without) { return ok ? withCopy : without; };
+        if (!ok) copied(cp, function () {});
+        if (!FC) { if (ok) toast(T('Copied with its place. Paste it into any chat with {v}.')); return false; }   // the page has no folder choice module: clipboard only
+        if (F.state === 'downloads' && FC) { FC.download('ai-question.md', new Blob([pre + '\n' + text], {type: 'text/markdown;charset=utf-8'})); toast(c(T('Saved in Downloads as ai-question.md and copied. Tell the AI: “read my question”.'), T('Saved in Downloads as ai-question.md. Tell the AI: “read my question”.'))); return 'downloads'; }
+        return writeRecord(text, pre).then(function done(f) {
+          if (f && f.error === 'denied') note(c(T('Copied, but not saved: the page may no longer write to the folder “{f}”.', {f: F.dir ? F.dir.name : ''}), T('Not saved: the page may no longer write to the folder “{f}”.', {f: F.dir ? F.dir.name : ''})), [{label: T('Resume Saving…'), title: T('Asks the browser again to let this page write to the folder'), run: function () { resume().then(function (ok2) { if (ok2) writeRecord(text, pre).then(done); }); }}, {label: T('Not Now')}]);
+          else if (f && f.error) toast(f.partly ? T('Copied; ai-question.md was written, the list ai-questions.md or the answer file was not.') : c(T('Copied, but the file could not be written.'), T('The file could not be written.')));
+          else if (f) { toast(c(T('Saved in {f} and copied. Tell the AI: “read my question”.', {f: f}), T('Saved in {f}. Tell the AI: “read my question”.', {f: f}))); B.reload(); }
+          else note(c(T('Copied, not saved as a file: this page has no folder for the AI yet.'), T('Not saved as a file: this page has no folder for the AI yet.')), [{label: T('Choose Folder…'), title: T('Chooses where the questions for the AI are saved'), run: function () {
+            chooseFolder().then(function (ok2) { if (!ok2) return; if (F.state === 'downloads') { FC.download('ai-question.md', new Blob([pre + '\n' + text], {type: 'text/markdown;charset=utf-8'})); toast(c(T('Saved in Downloads as ai-question.md and copied. Tell the AI: “read my question”.'), T('Saved in Downloads as ai-question.md. Tell the AI: “read my question”.'))); } else writeRecord(text, pre).then(done); }); }}, {label: T('Not Now')}]);
+          return f;
+        });
+      });
+    }
+    function copyOnly(x, q, style) { var text = record(x, q || '', style || ''); B.lastRecord = text; return copied(copy(preamble() + '\n' + text), function () { toast(T('Copied with its place. Paste it into any chat with {v}.')); }); }
+    // a browser AI: the prompt address fills its input field (or sends, as the service does), else copied and the service opened.
+    // chatgpt.com cuts the link to a tab it was opened in (Cross-Origin-Opener-Policy, measured 21.12.2026) and a new address starts a
+    // new chat elsewhere: so while a tab of that service is probably open (2 h) the next question is copied for pasting there.
+    function openTab(url, svc) {
+      var w = window.open(url, '_blank'); try { if (w) w.opener = null; } catch (e) {}
+      if (w || cfg.openOk) store.set('opened:' + svc.id, String(Date.now()));
+      return w;
+    }
+    function send(x, q, style, id) {
+      var svc = service(id), text = record(x, q || '', style || ''), withQ = /\{q\}/.test(svc.url) && svc.fills !== 'copy';
+      var c = chatText(x, q || '', style || '', withQ ? svc.max || 6000 : 20000), extra = c.cut ? ' ' + T('Your question was longer than 2,000 characters: the AI gets its beginning; the whole record with the whole question is on the clipboard ({v}).') : '';
+      B.lastRecord = text; B.lastChat = c.text;
+      var cp = copy(c.cut ? preamble() + '\n' + text : c.text);
+      var url = withQ ? svc.url.replace('{q}', encodeURIComponent(c.text)) : svc.url;
+      B.lastUrl = url;
+      var last = +store.get('opened:' + svc.id) || 0, recent = Date.now() - last < RECENT;
+      // the reader needs the clipboard here (no {q}, a cut question, or a tab of the service still open: pasted there; Gemini 23)
+      if (!withQ || c.cut || recent) cp.then(function (ok) { if (!ok) copied(cp, function () {}); });
+      if (recent) {
+        note(T('Copied for {name}. Your {name} tab is probably still open: switch to it, paste with {v} and press Enter.', {name: svc.name}) + extra,
+          [{label: T('OK')}, {label: T('Open in a New Tab'), title: T('Opens {name} in a new tab with the question', {name: svc.name}), run: function () { openTab(url, svc); }}]);
+        return 'recent';
+      }
+      var w = openTab(url, svc);
+      if (!w && !cfg.openOk) { toast(T('The browser blocked the new tab; the question is copied: paste it into {name} with {v}.', {name: svc.name}) + extra); return 'blocked'; }
+      toast((svc.fills === 'input' ? T('{name} opens with the question in its input field: check it and press Enter.', {name: svc.name})
+        : svc.fills === 'sends' ? T('{name} opens and sends the question at once.', {name: svc.name})
+        : svc.fills === 'unknown' ? T('{name} opens with the question; if it was not sent, check it and press Enter.', {name: svc.name})
+        : T('Copied. {name} opens: paste the question with {v} and press Enter.', {name: svc.name})) + extra);
+      return 'opened';
+    }
+    B.save = function (x, q, s, kind) { x = x || target(); if (!x) { toast(T('Select some text first.')); return Promise.resolve(null); } return save(x, q, s, kind); };
+    B.copyOnly = function (x, q, s) { x = x || target(); if (!x) { toast(T('Select some text first.')); return Promise.resolve(false); } return copyOnly(x, q, s); };
+    B.send = function (x, q, s, id) { x = x || target(); if (!x) { toast(T('Select some text first.')); return; } return send(x, q, s, id); };
+
+    // ================================================================ the Ask AI window: the place, an optional question, the answer
+    // styles (one at a time), Save for the AI · Ask <service> (▾ the other services) · Copy · Cancel; Enter does the action it was opened
+    // for, Esc cancels. A modal <dialog>: the page behind it is inert.
+    var dlg = document.createElement('dialog'); dlg.className = 'aib-dlg'; dlg.setAttribute('aria-labelledby', uid + '-h');
+    var cur = null, back = null, act = 'save';
+    function dlgHtml() {
+      var svc = service();
+      return '<div class="aib-in"><h2 id="' + uid + '-h">' + escH(T('Ask AI about this place')) + '</h2><p class="aib-where" id="' + uid + '-w"></p>' +
+        '<textarea rows="3" aria-labelledby="' + uid + '-h ' + uid + '-w" placeholder="' + escH(T('Your question (empty: you ask it in the chat) …')) + '"></textarea>' +
+        '<div class="aib-styles" role="group" aria-labelledby="' + uid + '-sl" title="' + escH(T('Adds this answer style to your question; press it again to remove it. With no question you ask it in the chat.')) + '"><span class="aib-lbl" id="' + uid + '-sl">' + escH(P().style) + '</span>' +
+        styles().map(function (p, i) { return '<button type="button" class="aib-chip" aria-pressed="false" data-i="' + i + '" title="' + escH(T('Adds to your question: “{p}”', {p: styleTip(p)})) + '">' + escH(styleName(p)) + '</button>'; }).join('') + '</div>' +
+        '<div class="aib-row"><button type="button" class="aib-btn aib-no">' + escH(T('Cancel')) + '</button>' +
+        '<button type="button" class="aib-btn" data-act="copy" title="' + escH(T('Copies the question with its place to the clipboard only')) + '">' + escH(T('Copy')) + '</button>' +
+        '<button type="button" class="aib-btn" data-act="save" title="' + escH(T('Saves the question with its place for the AI: ai-question.md in the chosen folder, and the clipboard')) + '">' + escH(T('Save for the AI')) + '</button>' +
+        '<span class="aib-split"><button type="button" class="aib-btn" data-act="send" title="' + escH(svc.fills === 'copy' ? T('Copies the question with its place and opens {name}', {name: svc.name}) : T('Puts the question with its place into {name} in a new tab', {name: svc.name})) + '">' + escH(T('Ask {name}', {name: svc.name})) + '</button>' +
+        '<button type="button" class="aib-btn aib-more" aria-haspopup="menu" aria-expanded="false" aria-label="' + escH(T('Other AI services')) + '" title="' + escH(T('Asks another AI service once; Settings > AI chooses the usual one')) + '">▾</button></span>' +
+        '</div>' +
+        '<div class="aib-menu" role="menu" hidden>' + services().filter(function (s) { return s.id !== svc.id; }).map(function (s) {
+          return '<button type="button" role="menuitem" tabindex="-1" data-svc="' + escH(s.id) + '">' + escH(s.name) + '</button>'; }).join('') + '</div></div>';
+    }
+    function dq() { return dlg.querySelector('textarea'); }
+    function chosenStyle() { var b = dlg.querySelector('.aib-chip[aria-pressed="true"]'); return b ? styles()[+b.dataset.i] || '' : ''; }
+    function menu(open, keepFocus) {   // keepFocus: closed because the focus went elsewhere (Tab, a click): it stays there
+      var m = dlg.querySelector('.aib-menu'), mb = dlg.querySelector('.aib-more'); m.hidden = !open; mb.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) { var f = m.querySelector('button'); if (f) f.focus(); } else if (!keepFocus) mb.focus();
+    }
+    var menuOff = null;
+    function bindDlg() {
+      dlg.querySelectorAll('[data-act]').forEach(function (b) { b.addEventListener('click', function () { doAct(b.dataset.act); }); });
+      dlg.querySelector('.aib-no').addEventListener('click', close);
+      dlg.querySelectorAll('.aib-chip').forEach(function (b) {
+        b.addEventListener('click', function () { var on = b.getAttribute('aria-pressed') !== 'true'; dlg.querySelectorAll('.aib-chip').forEach(function (o) { o.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      });
+      dq().addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); doAct(act); } });
+      dlg.querySelector('.aib-more').addEventListener('click', function () { menu(dlg.querySelector('.aib-menu').hidden); });
+      var m = dlg.querySelector('.aib-menu');
+      m.querySelectorAll('[data-svc]').forEach(function (b) { b.addEventListener('click', function () { doAct('send', b.dataset.svc); }); });
+      // the menu closes when the focus leaves it (Tab) or a press starts and ends outside it and ▾ (WAI-ARIA APG menu; Codex 47)
+      m.addEventListener('focusout', function (e) { var t = e.relatedTarget; if (!m.hidden && t && !m.contains(t) && t !== dlg.querySelector('.aib-more')) menu(false, true); });
+      if (menuOff) menuOff();
+      menuOff = PageCore.lightDismiss(m, function () { menu(false, true); }, {when: function () { return !m.hidden; }, inside: function () { return [dlg.querySelector('.aib-more')]; }});
+      m.addEventListener('keydown', function (e) {
+        var it = [].slice.call(m.querySelectorAll('button')), i = it.indexOf(document.activeElement);
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); menu(false); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); it[(i + 1) % it.length].focus(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); it[(i - 1 + it.length) % it.length].focus(); }
+        else if (e.key === 'Home') { e.preventDefault(); it[0].focus(); }
+        else if (e.key === 'End') { e.preventDefault(); it[it.length - 1].focus(); }
+      });
+    }
+    // new texts keep what the reader did in the window: the typed question, the chosen answer style, the focus (Codex 20)
+    function relabelDlg() {
+      var open = dlg.open, q = dlg.querySelector('textarea') ? dq().value : '', chip = dlg.querySelector('.aib-chip[aria-pressed="true"]'), ci = chip ? chip.dataset.i : null;
+      var a = document.activeElement, fsel = open && dlg.contains(a) ? (a.tagName === 'TEXTAREA' ? 'textarea' : a.dataset.act ? '[data-act="' + a.dataset.act + '"]' : a.classList.contains('aib-chip') ? '.aib-chip[data-i="' + a.dataset.i + '"]' : null) : null;
+      dlg.innerHTML = dlgHtml(); bindDlg(); if (open && cur) fillDlg();
+      if (open) { dq().value = q; if (ci != null) { var c = dlg.querySelector('.aib-chip[data-i="' + ci + '"]'); if (c) c.setAttribute('aria-pressed', 'true'); } if (fsel) { var f = dlg.querySelector(fsel); if (f) f.focus(); } }
+    }
+    function fillDlg() {
+      dlg.querySelectorAll('[data-act]').forEach(function (b) { b.classList.toggle('aib-primary', b.dataset.act === act); });
+      // the default button rightmost, Cancel at the left (Apple HIG, ui-template §10.2; Claude M10): Save, or Ask ▾ when it was opened for that
+      var row = dlg.querySelector('.aib-row'), sv = row.querySelector('[data-act="save"]'), sp = row.querySelector('.aib-split');
+      if (act === 'send') row.appendChild(sp); else row.appendChild(sv);
+      var p = placeInfo(cur);
+      dlg.querySelector('.aib-where').textContent = plain(p.place || pageInfo().title) + (cur.text ? ' — “' + cur.text.slice(0, 120) + (cur.text.length > 120 ? '…' : '') + '”' : '');
+    }
+    dlg.innerHTML = dlgHtml(); bindDlg(); document.body.appendChild(dlg);
+    PageCore.wireDialog(dlg, {kind: 'typed'});   // named by its heading; an outside click never closes it (the typed question; ui-template § 10.8)
+    dlg.addEventListener('cancel', function (e) { e.preventDefault(); if (!dlg.querySelector('.aib-menu').hidden) { menu(false); return; } close(); });
+    function ask(how, x) {
+      x = x || captured(); if (!x) { toast(T('Select some text first.')); return; }
+      if (how === 'copy') { copyOnly(x); return; }
+      if (cfg.beforeOpen) cfg.beforeOpen();
+      cur = x; act = how === 'send' ? 'send' : 'save';
+      relabelDlg(); fillDlg();
+      dlg.querySelectorAll('.aib-chip').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
+      back = document.activeElement; dq().value = '';
+      if (!dlg.isConnected) document.body.appendChild(dlg);
+      dlg.showModal(); dq().focus();
+    }
+    // the focus back to the opener; opened from the bar or ⌥ (no opener): the marked text's paragraph (Claude L8)
+    function close() {
+      var x = cur; if (dlg.open) dlg.close(); cur = null; var b = back; back = null;
+      if (!(b && b.isConnected && b !== document.body)) { var n = x && ((x.range && x.range.startContainer) || x.el); b = n && (n.nodeType === 1 ? n : n.parentElement); b = b && (b.closest('p, li, h2, h3, h4, dd, td, blockquote, figcaption, pre, section, article') || b);
+        if (b && b.tabIndex < 0 && !b.hasAttribute('tabindex')) b.setAttribute('tabindex', '-1'); }
+      if (b && b.isConnected && b.focus) b.focus({preventScroll: true});
+    }
+    function doAct(a, id) { var x = cur, q = dq().value.trim(), s = chosenStyle(); close(); if (!x) return; if (a === 'send') send(x, q, s, id); else if (a === 'copy') copyOnly(x, q, s); else save(x, q, s); }
+    B.ask = function (how, x) { ask(how || 'save', x); };
+    B.close = close;
+    B.dialog = dlg;
+
+    // ================================================================ the buttons near the marked text: the host's extras (e.g. "→ Notes")
+    // and "✦ Ask AI" in one row (Medium, Apple Books, Kindle, Edge's mini menu): only after the mouse button is let go (≈350 ms; touch:
+    // when the selection rests), above or below the selection, at least 28 px away from the pointer; a button acts only on a press that
+    // starts AND ends on it (that alone keeps the press that made the selection from acting on it; Codex 49: no wait after it appears);
+    // Enter and Space always. ⌥ (Option) with marked text opens the window.
+    var bar = document.createElement('div'); bar.className = 'aib-bar'; bar.hidden = true; document.body.appendChild(bar);
+    var barX = null, down = false, upAt = {x: -1e4, y: -1e4, t: 0}, shownAt = 0, armed = null, barT = 0, lastPtr = '';
+    var wantAsk = function () { return get('askbtn', 'on') !== 'off'; };
+    function hideBar() { bar.hidden = true; bar.innerHTML = ''; }
+    function selIn() {
+      var sel = window.getSelection(); if (!sel || sel.isCollapsed || !sel.rangeCount || !sel.toString().trim()) return false;
+      var n = sel.getRangeAt(0).startContainer, el = n && (n.nodeType === 1 ? n : n.parentElement);
+      return !!(el && rootEl().contains(el) && !el.closest('textarea,input,button,select,[contenteditable="true"]'));
+    }
+    function barButton(label, title, run) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'aib-bar-b'; b.textContent = label; b.title = title;
+      b.addEventListener('pointerdown', function (e) { e.preventDefault(); armed = b; });
+      b.addEventListener('pointerup', function (e) { e.preventDefault(); var ok = armed === b; armed = null; if (ok) { var x = barX; hideBar(); run(x); } });
+      b.addEventListener('pointerleave', function () { if (armed === b) armed = null; });
+      b.addEventListener('click', function (e) { if (e.detail === 0) { var x = barX; hideBar(); run(x); } });   // Enter or Space
+      return b;
+    }
+    function placeBar() {
+      if (!selIn() || dlg.open || down || cfg.selectionBar === false) { hideBar(); return; }
+      barX = target(); if (!barX) { hideBar(); return; }
+      var was = !bar.hidden; bar.innerHTML = '';
+      (cfg.barExtras ? cfg.barExtras() : []).forEach(function (e) { if (!e.show || e.show(barX)) bar.appendChild(barButton(e.label, e.title || '', e.run)); });
+      if (wantAsk()) bar.appendChild(barButton('✦ ' + T('Ask AI'), T('Asks an AI about the marked text: save it for the AI, ask an AI service or copy it'), function (x) { ask('save', x); }));
+      if (!bar.children.length) { hideBar(); return; }
+      bar.hidden = false;
+      var sel = window.getSelection(), rs = [].slice.call(sel.getRangeAt(0).getClientRects()).filter(function (r) { return r.width > 1; }), r = sel.getRangeAt(0).getBoundingClientRect();
+      if (!rs.length) rs = [r];
+      var first = rs[0], last = rs[rs.length - 1], top0 = cfg.topInset ? cfg.topInset() : 0, w = bar.offsetWidth, h = bar.offsetHeight, gap = 10;
+      var above = upAt.y >= (r.top + r.bottom) / 2 || upAt.y < 0, y0;
+      if (above && first.top - h - gap < top0 + 4) above = false;
+      if (!above && last.bottom + h + gap > innerHeight - 4 && first.top - h - gap >= top0 + 4) above = true;
+      y0 = above ? first.top - h - gap : last.bottom + gap;
+      var cw = document.documentElement.clientWidth, x0 = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, cw - w - 8));
+      var near = function () { return upAt.x > x0 - 28 && upAt.x < x0 + w + 28 && upAt.y > y0 - 28 && upAt.y < y0 + h + 28; };
+      if (near()) x0 = upAt.x - x0 - w / 2 > 0 ? Math.max(8, upAt.x - w - 32) : Math.min(upAt.x + 32, cw - w - 8);
+      if (near()) { var y1 = above ? last.bottom + gap : first.top - h - gap; if (y1 >= top0 + 4 && y1 + h <= innerHeight - 4) y0 = y1; }
+      if (near()) y0 = upAt.y - y0 > 0 ? upAt.y - h - 28 : upAt.y + 28;
+      bar.style.top = (y0 + scrollY) + 'px'; bar.style.left = (x0 + scrollX) + 'px';
+      if (!was) shownAt = Date.now();   // moving it on scroll does not restart the 300 ms
+    }
+    function soon(ms) { clearTimeout(barT); barT = setTimeout(placeBar, ms); }
+    function optAsk() { if (cfg.optionKey === false || !selIn() || dlg.open) return; clearTimeout(barT); hideBar(); ask('save', target()); }
+    var onBar = function (t) { return t && t.closest && t.closest('.aib-bar'); };
+    document.addEventListener('pointerdown', function (e) { lastPtr = e.pointerType; if (onBar(e.target)) return; down = true; clearTimeout(barT); hideBar(); }, true);
+    document.addEventListener('pointerup', function (e) {
+      if (onBar(e.target)) return;
+      down = false; upAt = {x: e.clientX, y: e.clientY, t: Date.now()};
+      if (e.detail >= 2) { clearTimeout(barT); hideBar(); return; }   // a double-click only selects (the word meanings module may open its box on it)
+      var inUi = e.target.closest && e.target.closest('.aib-dlg,.aib-note,.aib-toasts,button,textarea,input,select');
+      if (!inUi) { if (e.altKey) setTimeout(optAsk, 20); else soon(e.pointerType === 'touch' ? 600 : 350); }
+    }, true);
+    document.addEventListener('pointercancel', function () { down = false; }, true);
+    document.addEventListener('keyup', function (e) { if (e.shiftKey && /Arrow|Home|End/.test(e.key)) { upAt = {x: -1e4, y: -1e4, t: 0}; soon(500); } });
+    // ⌥ (Option) pressed and let go alone opens the window: with another key or a click in between (⌥ ⇧ → extends the selection, ⌥-click)
+    // nothing happens (Apple HIG: a system modifier keeps its meaning; Claude M4)
+    var altAlone = false;
+    document.addEventListener('keydown', function (e) { if (e.key === 'Alt') { altAlone = !e.repeat ? !(e.shiftKey || e.ctrlKey || e.metaKey) && !down && !typing(e) : altAlone; } else altAlone = false; }, true);
+    document.addEventListener('pointerdown', function () { altAlone = false; }, true);
+    document.addEventListener('keyup', function (e) { if (e.key === 'Alt') { var go = altAlone; altAlone = false; if (go && !e.shiftKey && !e.ctrlKey && !e.metaKey && !typing(e)) optAsk(); } });
+    document.addEventListener('selectionchange', function () {
+      if (down) return; var s = window.getSelection();
+      if (!s || s.isCollapsed) { clearTimeout(barT); hideBar(); } else if (lastPtr !== 'mouse' && bar.hidden && Date.now() - upAt.t > 900) soon(600);
+    });
+    window.addEventListener('scroll', function () { if (!bar.hidden && !down) { clearTimeout(barT); barT = setTimeout(placeBar, 150); } }, {passive: true});
+    B.bar = bar;
+
+    // ================================================================ the AI's answers: read from the answer file in the folder (Edge,
+    // Chrome) after loading, when the page gets the focus back (the reader returns from the chat) and when the folder changes.
+    // byAnchor: {anchor: {items: [asked …], ids: [...], doc: '<!DOCTYPE html>…' (only that anchor's articles, for a sandboxed frame)}}
+    var ANS = {}, QS = [], answered = {}, pend = {};
+    function readOut(n) { return sub('output').then(function (o) { return readIn(o, n); }).catch(function () { return ''; }); }
+    // mine: the ids of this page's questions: in an answer file that pages with the same title share, another page's answers are left
+    // out (Codex 16); an answer without an id stays
+    function readAnswers(mine) {
+      if (F.state !== 'live') return Promise.resolve({});
+      var ours = function (id) { return !mine || !id || mine[id]; };
+      return Promise.all([readOut(answerName('html')), readOut(answerName('md'))]).then(function (r) {
+        var out = {}; answered = {};
+        if (r[0]) {
+          var d = new DOMParser().parseFromString(r[0], 'text/html');
+          [].forEach.call(d.querySelectorAll('article.ai-answer[data-anchor]'), function (a) {
+            var id = a.getAttribute('data-id'); if (!ours(id)) { a.setAttribute('data-other', ''); return; } if (id) answered[id] = a.hasAttribute('hidden') ? 'hidden' : 'shown'; if (a.hasAttribute('hidden')) return;
+            var k = a.getAttribute('data-anchor'); (out[k] = out[k] || {items: [], ids: []}).items.push(a.getAttribute('data-asked') || ''); if (id) out[k].ids.push(id);
+          });
+          Object.keys(out).forEach(function (k) {
+            var c = d.cloneNode(true); [].forEach.call(c.querySelectorAll('article.ai-answer'), function (a) { if (a.getAttribute('data-anchor') !== k || a.hasAttribute('hidden') || a.hasAttribute('data-other')) a.remove(); });
+            out[k].doc = '<!DOCTYPE html>\n' + c.documentElement.outerHTML;
+          });
+        }
+        if (r[1]) {
+          var parts = r[1].split(/(<!-- ai-answer[^>]*-->)/);
+          for (var i = 1; i < parts.length; i += 2) {
+            var cm = parts[i], k = (cm.match(/anchor="([^"]*)"/) || [])[1] || '', mi = (cm.match(/\bid="([^"]*)"/) || [])[1], hid = /hidden="1"/.test(cm);
+            if (!ours(mi)) continue;
+            if (mi) answered[mi] = hid ? 'hidden' : 'shown'; if (hid) continue;
+            var o = out[k] = out[k] || {items: [], ids: []}; o.items.push((cm.match(/asked="([^"]*)"/) || [])[1] || ''); (o.md = o.md || []).push(parts[i + 1].trim()); if (mi) o.ids.push(mi);
+          }
+          Object.keys(out).forEach(function (k) {
+            if (!out[k].md) return;
+            out[k].doc = (out[k].doc || '<!DOCTYPE html>\n<html lang="' + lang() + '"><head><meta charset="utf-8"><style>body{font:16px/1.55 -apple-system,system-ui,sans-serif;margin:16px;color-scheme:light dark}pre{white-space:pre-wrap;font:inherit}hr{border:0;border-top:1px solid #8888}<\/style><\/head><body><\/body><\/html>')
+              .replace('<\/body>', out[k].md.map(function (t) { return '<pre>' + escH(t) + '<\/pre>'; }).join('<hr>') + '<\/body>');
+          });
+        }
+        return out;
+      });
+    }
+    // this page's entries of ai/ai-questions.md, newest first
+    function readQuestions() {
+      if (F.state !== 'live') return Promise.resolve([]);
+      var mine = pageInfo().file, title = pageInfo().title;
+      return sub('ai').then(function (d) { return readIn(d, 'ai-questions.md'); }).then(function (t) {
+        return parseEntries(t).filter(function (x) { return x.file === mine || (!x.file && x.page === title); }).reverse();
+      }).catch(function () { return []; });
+    }
+    // hide or show answers in the answer file: only the article's opening tag (Markdown: its comment) changes, the rest stays byte for byte
+    function hide(ids, on) {
+      if (F.state !== 'live' || !ids.length) return Promise.resolve(false);
+      var want = {}; ids.forEach(function (i) { want[i] = 1; });
+      // one write after the other with the question writes (the queue here, Web Locks across pages; Codex 17): read just before writing
+      var job = function () { return sub('output').then(function (o) {
+        return Promise.all([answerName('html'), answerName('md')].map(function (n) {
+          return readIn(o, n).then(function (t) {
+            if (!t) return; var t2 = t;
+            if (/\.html$/.test(n)) t2 = t.replace(/<article\b[^>]*>/g, function (tag) { var id = (tag.match(/\bdata-id="([^"]+)"/) || [])[1]; if (!id || !want[id]) return tag; var bare = tag.replace(/\s+hidden(="[^"]*")?(?=[\s>])/, ''); return on ? bare.replace(/^<article\b/, '<article hidden') : bare; });
+            else t2 = t.replace(/<!-- ai-answer\b[^>]*-->/g, function (c) { var id = (c.match(/\bid="([^"]+)"/) || [])[1]; if (!id || !want[id]) return c; var bare = c.replace(/\s+hidden="1"/, ''); return on ? bare.replace(/\s*-->$/, ' hidden="1" -->') : bare; });
+            if (t2 !== t) return putIn(o, n, t2);
+          });
+        }));
+      }); };
+      var run = function () { return navigator.locks ? navigator.locks.request('ai-bridge-questions', job) : job(); };
+      var p = chain.then(run, run); chain = p.catch(function () {});
+      return p.then(function () { return true; }, function () { return false; });
+    }
+    B.readAnswers = readAnswers; B.readQuestions = readQuestions; B.hide = hide;
+    B.answered = function () { return answered; };
+    B.answers = function () { return ANS; };
+    var loading = null;
+    B.reload = function () {
+      if (loading) return loading;
+      loading = readQuestions().then(function (qs) {
+        var mine = {}; qs.forEach(function (q) { if (q.id) mine[q.id] = 1; });
+        return readAnswers(mine).then(function (a) { return [a, qs]; });
+      }).then(function (r) {
+        ANS = r[0] || {}; QS = r[1] || []; renderLists(); if (cfg.onAnswers) cfg.onAnswers(ANS);
+      }).catch(function () {}).then(function () { loading = null; });
+      return loading;
+    };
+    window.addEventListener('focus', function () { B.reload(); });
+    // an answer: the host shows it (its side panel) or a window with the answer file's own styles, formulas and drawings, sandboxed
+    var view = null;
+    function showAnswer(anchor) {
+      var a = ANS[anchor]; if (!a) return;
+      var q = QS.filter(function (x) { return x.anchor === anchor; })[0], title = T('AI Answers') + ' · ' + plain(q ? q.place.split(' › ').pop() : anchor).slice(0, 60);
+      if (cfg.showAnswer) { cfg.showAnswer(anchor, a.doc, title); return; }
+      if (!view) {
+        view = document.createElement('dialog'); view.className = 'aib-view';
+        view.innerHTML = '<div class="aib-in"><div class="aib-view-h"><h2></h2><button type="button" class="aib-x"></button></div><iframe sandbox="allow-scripts allow-popups"></iframe></div>';
+        view.querySelector('.aib-x').addEventListener('click', function () { view.close(); });
+        PageCore.wireDialog(view, {kind: 'view'});   // named by its heading (Codex 25); an outside click (pressed and let go outside) closes it
+        document.body.appendChild(view);
+      }
+      view.querySelector('h2').textContent = title; var x = view.querySelector('.aib-x'); x.textContent = '✕'; x.setAttribute('aria-label', T('Close')); x.title = T('Closes this window');
+      view.querySelector('iframe').title = T('AI Answers'); view.querySelector('iframe').srcdoc = a.doc;
+      view.showModal(); x.focus();
+    }
+    B.showAnswer = showAnswer;
+
+    // ---- the answer list ("AI Answers"): only the questions the AI has answered, newest first, each in its own card (template § 10.5):
+    // the place, the question and the answer style, the marked text, Go to Passage, Answer, 🗑 Delete. Delete hides the answer in the answer file
+    // after a few seconds (each deletion its own Undo notice); "Hidden (n)" at the end shows them with Restore.
+    B.answerList = function (el) { if (mounted.list.indexOf(el) < 0) mounted.list.push(el); renderList(el); return el; };
+    function renderLists() { mounted.list = mounted.list.filter(function (e) { return e.isConnected; }); mounted.list.forEach(renderList); }
+    function folderButton(box) {
+      var st = F.state, b = document.createElement('button'); b.type = 'button'; b.className = 'aib-btn';
+      b.textContent = st === 'paused' ? T('Resume Saving…') : T('Choose Folder…');
+      b.title = st === 'paused' ? T('Asks the browser again to let this page write to the folder') : T('Chooses where the questions for the AI are saved');
+      b.addEventListener('click', function () { (st === 'paused' ? resume() : chooseFolder()); }); box.appendChild(b);
+    }
+    function renderList(el) {
+      el.classList.add('aib-list'); el.innerHTML = '';
+      var intro = document.createElement('p'); intro.className = 'aib-intro'; el.appendChild(intro);
+      var st = F.state, ans = answered;
+      var shown = QS.filter(function (q) { return ans[q.id] === 'shown' && !pend[q.id]; }), hid = QS.filter(function (q) { return ans[q.id] === 'hidden'; });
+      intro.textContent = !FC ? T('Questions are copied to the clipboard only: this page cannot save files.') : st === 'wait' ? T('Reading the folder …')
+        : st === 'downloads' || (st === 'none' && !(FC && FC.supported())) ? T('This browser cannot read files: open the answer file in the folder output/ yourself (Edge and Chrome list the answers here).')
+        : st === 'none' ? T('Choose a folder for the AI to list your questions and the AI\'s answers here.')
+        : st === 'paused' ? T('Saving is paused for the folder “{f}”: “Resume Saving…” lists the answers here again.', {f: F.dir ? F.dir.name : ''})
+        : shown.length ? T('The questions about this page that the AI has answered, newest first.') : T('No answered question about this page yet.');
+      if (FC && (st === 'none' || st === 'paused' || (st === 'downloads' && FC.supported()))) folderButton(el);
+      if (st !== 'live') return;
+      if (shown.length) el.appendChild(cards(shown, false));
+      if (hid.length) { var det = document.createElement('details'); det.className = 'aib-hidden'; det.innerHTML = '<summary></summary>'; det.firstChild.textContent = T('Hidden ({n})', {n: hid.length}); det.appendChild(cards(hid, true)); el.appendChild(det); }
+    }
+    function cards(rows, hiddenRows) {
+      var ul = document.createElement('ul'); ul.className = 'aib-cards';
+      rows.forEach(function (q) {
+        var li = document.createElement('li'); li.className = 'aib-card'; li.dataset.id = q.id;
+        li.innerHTML = '<div class="aib-c-main"><p class="aib-c-place"></p><p class="aib-c-q"></p><p class="aib-c-quote"></p></div><div class="aib-c-act"></div>';
+        li.querySelector('.aib-c-place').textContent = plain(q.place) || pageInfo().title;
+        var qq = [q.question, q.style ? styleName(q.style) : ''].filter(Boolean); li.querySelector('.aib-c-q').textContent = qq.length ? qq.join(' · ') : P().chatq;
+        if (q.quote) li.querySelector('.aib-c-quote').textContent = '“' + plain(q.quote).slice(0, 140) + (q.quote.length > 140 ? '…' : '') + '”'; else li.querySelector('.aib-c-quote').remove();
+        var acts = li.querySelector('.aib-c-act');
+        var go = document.createElement('a'); go.className = 'aib-btn'; go.href = '#' + q.anchor; go.textContent = T('Go to Passage'); go.title = T('Shows the place on the page this question is about');
+        if (cfg.goTo) go.addEventListener('click', function (e) { e.preventDefault(); cfg.goTo(q.anchor, q); });
+        acts.appendChild(go);
+        if (!hiddenRows && ANS[q.anchor]) { var a = document.createElement('button'); a.type = 'button'; a.className = 'aib-btn'; a.textContent = T('Answer'); a.title = T('Shows the AI\'s answers about this place'); a.addEventListener('click', function () { showAnswer(q.anchor); }); acts.appendChild(a); }
+        var d = document.createElement('button'); d.type = 'button';
+        if (hiddenRows) { d.className = 'aib-btn aib-restore'; d.textContent = T('Restore'); d.title = T('Shows this answer in the list and at its place again'); d.addEventListener('click', function () { hide([q.id], false).then(B.reload); }); }
+        else { d.className = 'aib-btn aib-del'; d.innerHTML = TRASH; d.title = T('Delete'); d.setAttribute('aria-label', T('Delete') + ': ' + plain(q.place).slice(0, 60)); d.addEventListener('click', function () { del(q, li); }); }
+        acts.appendChild(d); ul.appendChild(li);
+      });
+      return ul;
+    }
+    function del(q, li) {
+      var next = li.nextElementSibling || li.previousElementSibling, nextId = next && next.dataset ? next.dataset.id : null;   // taken before the list is drawn again (Gemini 24)
+      pend[q.id] = 1; renderLists();
+      var what = q.question || plain(q.quote) || plain(q.place); if (what.length > 60) what = what.slice(0, 59) + '…';
+      var commit = function () { if (!pend[q.id]) return; hide([q.id], true).then(function () { delete pend[q.id]; B.reload(); }); };
+      var btns = [{label: T('Undo'), title: T('Brings the question back into the list'), undo: true, run: function () { delete pend[q.id]; renderLists(); }}];
+      btns.onClose = commit; btns.onTime = commit;
+      var tt = toast(T('Deleted question: {q}', {q: '“' + what + '”'}), btns);
+      undos.push(commit);
+      // the focus goes to the row now in the same place, else to the first button of the list
+      var f = nextId && mounted.list[0] ? mounted.list[0].querySelector('[data-id="' + String(nextId).replace(/"/g, '\\"') + '"] .aib-x') : null;
+      if (!f && mounted.list[0]) f = mounted.list[0].querySelector('.aib-x, .aib-btn');
+      if (f) f.focus({preventScroll: true});
+      return tt;
+    }
+    var undos = [];
+    window.addEventListener('pagehide', function () { undos.forEach(function (c) { c(); }); });   // leaving the page commits waiting deletions
+
+    // ================================================================ settings (Settings > AI): the host mounts them in its AI tab;
+    // the answer language row goes to its Languages tab (template § 3). Rows in groups, the control at the right, tips on hover.
+    function row(name, tip, ctl, noteText) {
+      var r = document.createElement('div'); r.className = 'aib-srow';
+      r.innerHTML = '<div class="aib-sline"><span class="aib-sname"></span></div>';
+      r.querySelector('.aib-sname').textContent = name; if (tip) r.title = tip;
+      r.firstChild.appendChild(ctl);
+      if (tip) { var d = document.createElement('span'); d.className = 'aib-sr'; d.id = uid + '-d' + (++row.n); d.textContent = tip; r.appendChild(d);   // the tip describes the control for a screen reader (Claude M9)
+        var c = ctl.matches && ctl.matches('button, input, select, textarea, [role]') ? ctl : ctl.querySelector && ctl.querySelector('button, input, select, textarea, [role]'); if (c) c.setAttribute('aria-describedby', d.id); }
+      if (noteText) { var n = document.createElement('p'); n.className = 'aib-snote'; n.textContent = noteText; r.appendChild(n); }
+      return r;
+    }
+    row.n = 0;
+    function group(title, rows, noteText) {
+      var g = document.createElement('section'); g.className = 'aib-sgroup';
+      if (title) { var h = document.createElement('h3'); h.className = 'aib-shead'; h.textContent = title; g.appendChild(h); }
+      var box = document.createElement('div'); box.className = 'aib-sbox'; rows.forEach(function (r) { box.appendChild(r); }); g.appendChild(box);
+      if (noteText) { var n = document.createElement('p'); n.className = 'aib-snote aib-scope'; n.textContent = noteText; g.appendChild(n); }
+      return g;
+    }
+    function sw(on, label, run) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'aib-switch'; b.dataset.k = 'sw:' + label; b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', on ? 'true' : 'false'); b.setAttribute('aria-label', label);
+      b.innerHTML = '<span class="aib-knob"></span>'; b.addEventListener('click', function () { run(b.getAttribute('aria-checked') !== 'true'); }); return b;
+    }
+    function seg(opts, val, label, run) {
+      var g = document.createElement('div'); g.className = 'aib-seg'; g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', label);
+      opts.forEach(function (o) { var b = document.createElement('button'); b.type = 'button'; b.dataset.k = 'seg:' + label + ':' + o[0]; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', o[0] === val ? 'true' : 'false'); b.tabIndex = o[0] === val ? 0 : -1; b.textContent = o[1]; if (o[2]) b.title = o[2];
+        b.addEventListener('click', function () { run(o[0]); }); g.appendChild(b); });
+      g.addEventListener('keydown', function (e) { var bs = [].slice.call(g.children), i = bs.indexOf(document.activeElement), d = /ArrowRight|ArrowDown/.test(e.key) ? 1 : /ArrowLeft|ArrowUp/.test(e.key) ? -1 : 0;
+        if (d && i >= 0) { e.preventDefault(); var n = bs[(i + d + bs.length) % bs.length]; n.focus(); n.click(); } });   // the focus moves with the choice (APG radio group; Codex 21)
+      return g;
+    }
+    function folderText() {
+      return F.state === 'live' ? F.dir.name : F.state === 'paused' ? T('{f} (saving paused)', {f: F.dir ? F.dir.name : ''}) : F.state === 'downloads' ? T('Downloads') : F.state === 'wait' ? '…' : T('Not chosen');
+    }
+    function settingsEl() {
+      var wrap = document.createElement('div'); wrap.className = 'aib-settings';
+      wrap.appendChild(group('', [row(T('Show “Ask AI” button at selected text'), T('Shows “✦ Ask AI” near the text you mark, so you can ask about it with one click; ⌥ (Option) with marked text opens the window anyway.'),
+        sw(wantAsk(), T('Show “Ask AI” button at selected text'), function (on) { set('askbtn', on ? 'on' : 'off'); if (!on) hideBar(); }))]));
+      var fb = document.createElement('span'); fb.className = 'aib-fold';
+      var fv = document.createElement('span'); fv.className = 'aib-fname'; fv.textContent = folderText(); fb.appendChild(fv);
+      if (FC && (F.state === 'paused' || FC.supported() || F.state !== 'downloads')) folderButton(fb);
+      else if (!FC) fv.textContent = T('Questions are copied to the clipboard only: this page cannot save files.');
+      wrap.appendChild(group(T('Where to save'), [
+        row(T('Folder'), T('The folder where this page saves the questions for the AI (ai/) and where the AI writes its answer file (output/).'), fb),
+        row(T('AI answer file'), T('Where the AI puts its answer: only in the chat, or in an answer file in output/ that this page lists under AI Answers.'),
+          seg([['chat', T('In Chat (no file)')], ['html', 'HTML', T('A web page with formulas and drawings; this page shows it at its place')], ['md', 'Markdown']], mode(), T('AI answer file'), function (v) { set('answer', v); }))
+      ], T('The folder is saved for this page; the other AI settings apply to every page in this browser.')));
+      var ta = document.createElement('textarea'); ta.className = 'aib-stext'; ta.rows = 5; ta.value = styles().join('\n'); ta.setAttribute('aria-label', T('Answer styles'));
+      ta.addEventListener('change', function () { var v = ta.value.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).join('\n'); set('styles', v && v !== (P().styles || []).join('\n') ? v : null); });
+      var rs = document.createElement('button'); rs.type = 'button'; rs.className = 'aib-btn'; rs.dataset.k = 'btn:restore-styles'; rs.textContent = '↺ ' + T('Restore Default'); rs.title = T('Puts back the answer styles this page came with');
+      rs.addEventListener('click', function () { set('styles', null); });
+      var sbox = document.createElement('div'); sbox.className = 'aib-sstack'; sbox.appendChild(ta); if (get('styles', '')) sbox.appendChild(rs);
+      var sr = row(T('Answer styles'), T('The buttons of the Ask AI window that tell the AI how to answer.'), sbox, T('One style per line: name, colon, instruction (Briefly: State the core idea in 2–4 sentences.). The name is the button.'));
+      sr.classList.add('aib-wide'); wrap.appendChild(group('', [sr]));
+      var sel = document.createElement('select'); sel.dataset.k = 'sel:service'; sel.setAttribute('aria-label', T('Ask with'));
+      services().forEach(function (s) { var o = document.createElement('option'); o.value = s.id; o.textContent = s.name; o.selected = s.id === service().id; sel.appendChild(o); });
+      sel.addEventListener('change', function () { set('service', sel.value); relabelDlg(); });
+      var rows = [row(T('Ask with'), T('The AI service that “Ask …” in the Ask AI window opens; ▾ there asks another one once.'), sel)];
+      own().forEach(function (s) {
+        var x = document.createElement('button'); x.type = 'button'; x.className = 'aib-btn aib-del'; x.dataset.k = 'x:service:' + s.id; x.innerHTML = TRASH; x.setAttribute('aria-label', T('Remove') + ': ' + s.name); x.title = T('Remove');
+        x.addEventListener('click', function () {
+          var all = own(), i = all.map(function (o) { return o.id; }).indexOf(s.id); if (i < 0) return; all.splice(i, 1); set('services', JSON.stringify(all)); relabelDlg();
+          toast(T('Removed: {name}', {name: s.name}), [{label: T('Undo'), title: T('Brings the AI service back'), undo: true, run: function () { var a2 = own(); a2.splice(i, 0, s); set('services', JSON.stringify(a2)); relabelDlg(); }}]);
+        });
+        var line = document.createElement('span'); line.className = 'aib-surl'; line.textContent = s.url;
+        var r2 = row(s.name, T('Your own AI service'), x); r2.querySelector('.aib-sline').insertBefore(line, x); rows.push(r2);
+      });
+      var form = document.createElement('div'); form.className = 'aib-add';
+      form.innerHTML = '<label><span></span><input type="text" class="aib-an" autocomplete="off"></label><label><span></span><input type="url" class="aib-au" autocomplete="off" spellcheck="false"></label><button type="button" class="aib-btn"></button><p class="aib-err" role="alert" hidden></p>';
+      var ls = form.querySelectorAll('label span'); ls[0].textContent = T('Name'); ls[1].textContent = T('Address');
+      form.querySelector('.aib-an').placeholder = T('My physics chat'); form.querySelector('.aib-au').placeholder = 'https://chatgpt.com/c/…?prompt={q}';
+      var ab = form.querySelector('button'); ab.dataset.k = 'btn:add-service'; ab.textContent = T('Add AI Service'); ab.title = T('Adds this AI service to the list of the Ask AI window');
+      ab.addEventListener('click', function () {
+        var n = form.querySelector('.aib-an').value.trim(), u = form.querySelector('.aib-au').value.trim(), er = form.querySelector('.aib-err');
+        var bad = !n ? T('Enter a name.') : !/^https:\/\/[^\s/]+\.[^\s]+/.test(u) ? T('Enter an address that starts with https://') : '';
+        er.textContent = bad; er.hidden = !bad; if (bad) return;
+        var all = own(); all.push({id: 'own-' + Date.now().toString(36), name: n, url: u}); set('services', JSON.stringify(all)); relabelDlg();
+      });
+      var ar = row(T('Add an AI service'), '', form, T('{q} in the address marks where the question goes (e.g. a ChatGPT chat link + ?prompt={q}); without {q} the question is copied and the address opened.'));
+      ar.classList.add('aib-wide'); rows.push(ar);
+      wrap.appendChild(group(T('AI services'), rows));
+      return wrap;
+    }
+    function languageEl() {
+      var sel = document.createElement('select'); sel.dataset.k = 'sel:ailang'; sel.setAttribute('aria-label', T('AI answer language'));
+      var cur0 = get('ailang', 'auto'), ul = lang();
+      [['auto', T('Display Language')]].concat((cfg.answerLanguages || ['en', 'de', 'tr', 'es', 'nl']).map(function (c) { return [c, langName(c, c)]; })).forEach(function (o) {
+        var e = document.createElement('option'); e.value = o[0]; e.textContent = o[1]; e.selected = o[0] === cur0; sel.appendChild(e); });
+      sel.addEventListener('change', function () { set('ailang', sel.value); });
+      var w = document.createElement('div'); w.className = 'aib-settings';
+      w.appendChild(group('', [row(T('AI answer language'), T('The language the AI answers in, whatever the display language is.'), sel)]));
+      return w;
+    }
+    B.settings = function (el) { if (mounted.settings.indexOf(el) < 0) mounted.settings.push(el); el.innerHTML = ''; el.appendChild(settingsEl()); return el; };
+    B.languageSetting = function (el) { if (mounted.language.indexOf(el) < 0) mounted.language.push(el); el.innerHTML = ''; el.appendChild(languageEl()); return el; };
+    function renderSettings() {
+      mounted.settings = mounted.settings.filter(function (e) { return e.isConnected; }); mounted.language = mounted.language.filter(function (e) { return e.isConnected; });
+      var a = document.activeElement, key = a && a.dataset && a.dataset.k, cls = a && a.className, inS = a && mounted.settings.concat(mounted.language).some(function (e) { return e.contains(a); });
+      if (inS && a.tagName === 'TEXTAREA') return;   // never while the reader types in it
+      mounted.settings.forEach(function (e) { e.innerHTML = ''; e.appendChild(settingsEl()); });
+      mounted.language.forEach(function (e) { e.innerHTML = ''; e.appendChild(languageEl()); });
+      // the focus back on the same control (a stable key each control carries; Codex 21), else on the first of its class
+      // a control that is gone after its own click (Restore Default, a removed service) gives the focus to the one beside it (Gemini 24)
+      var gone = {'btn:restore-styles': '.aib-stext', 'x:service': '[data-k="sel:service"]'};
+      if (inS) {
+        var n = key ? document.querySelector('.aib-settings [data-k="' + key.replace(/"/g, '\\"') + '"]') : cls ? document.querySelector('.aib-settings .' + String(cls).split(' ')[0]) : null;
+        if (!n && key) n = document.querySelector('.aib-settings ' + (gone[key] || gone[key.split(':').slice(0, 2).join(':')] || '[data-k="sel:service"]'));
+        if (n) n.focus({preventScroll: true});
+      }
+    }
+    // ⓘ of the AI tab: [{title, text}] in the display language, in the order of the settings
+    B.info = function () {
+      return [{title: T('Show “Ask AI” button at selected text'), text: T('Mark some text and press “✦ Ask AI”, or press ⌥ (Option) while text is marked.')},
+        {title: T('Folder'), text: T('Questions go to ai/ai-question.md in the folder; tell the AI “read my question”. Its answers come back into output/ and are listed under AI Answers (Edge, Chrome). Safari saves into Downloads only.')},
+        {title: T('AI answer file'), text: T('HTML shows formulas and drawings; Markdown is plain text; In Chat keeps the answer in the chat only.')},
+        {title: T('AI services'), text: T('ChatGPT and Claude get the question in their input field, Perplexity and Le Chat send it at once, the others get it from the clipboard. Nothing is sent to an AI without your click.')}];
+    };
+    // the display language changed: every part of the module is written again in place (the page is never reloaded)
+    B.relabel = function () { relabelDlg(); hideBar(); renderSettings(); renderLists(); };
+    if (PageCore.onLang) PageCore.onLang(function () { B.relabel(); });   // the display language changed (Settings): redrawn by itself like every module (Gemini 34)
+    return B;
+  }
+
+  return {create: create, TEXT: TEXT, PROMPTS: PROMPTS, SERVICES: SERVICES, TEMPLATE: '', VERSION: '1.4.0', version: '1.4.0',
+    buildRecord: buildRecord, parseEntries: parseEntries, prune: prune, shorter: shorter, answeredIds: answeredIds, cut: cut, SEP: SEP, END: END};
+})();

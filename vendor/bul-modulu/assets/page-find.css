@@ -1,0 +1,40 @@
+/* page-find.css - the find bar and the marks of the find module (bul-modulu). Colours: the host's tokens of the shared theme set
+   (tema-modulu: --surface, --paper, --ink, --muted, --line, --outline, --accent, --focus, --bad)
+   or Bilingual Reader's (--side, --bg, --fg, --rule), else its own light and dark values. Sizes: web-uygulama-standartlari.md §2. */
+.fnd-bar{
+  --fnd-bg:var(--surface,var(--side,light-dark(#fff,#1c1c1e)));
+  --fnd-page:var(--paper,var(--bg,light-dark(#fbfaf7,#000)));
+  --fnd-fg:var(--ink,var(--fg,light-dark(#1d1d1f,#ececf1)));
+  --fnd-muted:var(--muted,light-dark(#43443f,#b9b9c0));
+  --fnd-line:var(--line,var(--rule,light-dark(#949495,#77777c)));
+  --fnd-outline:var(--outline,var(--accent,light-dark(#646466,#a4a4aa)));
+  --fnd-accent:var(--accent,light-dark(#1b4780,#a9c7f5));
+  --fnd-focus:var(--focus,var(--fnd-accent));
+  --fnd-bad:var(--bad,light-dark(#8a1c1c,#ffb4a8));
+  --fnd-font:var(--font-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif);
+  display:flex;align-items:center;gap:6px;flex:1 1 100%;min-width:0;max-width:100%;box-sizing:border-box;padding:6px 0 2px;font:13px/1.3 var(--fnd-font);color:var(--fnd-fg)}
+.fnd-bar[hidden]{display:none!important}
+.fnd-bar *{box-sizing:border-box}
+.fnd-bar.fnd-float{position:fixed;right:12px;top:56px;z-index:950;width:min(440px,calc(100vw - 24px));padding:6px 8px;background:var(--fnd-bg);border:1px solid var(--fnd-line);
+  border-radius:10px;box-shadow:0 6px 20px var(--shadow,#0003)}
+.fnd-in{flex:1 1 12em;min-width:0;height:28px;padding:0 8px;font:14px var(--fnd-font);color:var(--fnd-fg);background:var(--fnd-page);border:1px solid var(--fnd-line);
+  border-bottom-color:var(--fnd-muted);border-radius:6px;margin:0}
+.fnd-in::-webkit-search-cancel-button{display:none}   /* the bar's own ✕ closes; a second ✕ in the field confused */
+.fnd-in:focus-visible,.fnd-b:focus-visible{outline:2px solid var(--fnd-focus);outline-offset:1px}
+.fnd-out{flex:none;min-width:4.6em;text-align:center;font-variant-numeric:tabular-nums;font-weight:600;color:var(--fnd-fg)}
+.fnd-out.none{color:var(--fnd-bad)}
+.fnd-b{flex:none;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;padding:0;margin:0;color:var(--fnd-fg);background:var(--fnd-page);
+  border:1px solid var(--fnd-outline);border-radius:8px;cursor:pointer;position:relative}
+.fnd-b:disabled{opacity:.45;cursor:default}
+.fnd-ic{width:16px;height:16px}
+/* the marks (CSS Custom Highlight API): every match in the change colour, the current one in the accent */
+/* the theme's change colour was too close to the page (Ivory 1.09:1), so the marks have their own search colour; a host can set
+   --fnd-mark and --fnd-mark-ink. The current match is underlined as well, so it is told apart without colour. */
+:root{--fnd-mark:light-dark(#ffcf33,#634a00);--fnd-mark-ink:light-dark(#1d1d1f,#fff6dc)}
+::highlight(fnd-hit){background-color:var(--fnd-mark);color:var(--fnd-mark-ink)}
+::highlight(fnd-cur){background-color:var(--accent,#1b4780);color:var(--paper,#fff);text-decoration:underline 2px var(--paper,#fff)}
+/* touch: 36 px buttons, 8 px apart, whose 44 px hit areas (::before) meet without overlapping; the bar fits a 390 px phone (with
+   12 px gaps it was 405 px wide and Close was cut off, Codex 45; WCAG 1.4.10) */
+@media (pointer:coarse){.fnd-in{font-size:16px;height:36px}.fnd-b::before{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}
+  .fnd-bar{gap:8px}.fnd-b{width:36px;height:36px}.fnd-out{min-width:3.4em}}
+@media print{.fnd-bar{display:none!important}}

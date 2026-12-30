@@ -96,7 +96,7 @@ def lookup(e, lang):
 # ---------------------------------------------------------------- the filter
 
 def filter_levels(data, level=None, segments=None):
-    """Drops the words (never terms or abbreviations) whose dictionary form a level list puts below the word level of their
+    """Drops the words (never terms or abbreviations, never a word the reader asked for: "q") whose dictionary form a level list puts below the word level of their
     text language, from the marked entries ("items") and the candidates ("more"); each dropped marked word is replaced by the
     next candidate of its text language (r, then document order), so the number shown stays unless the candidates run out.
     level: one level, {lang: level} ("*" for the rest), or None: the data's own "level". segments: [{"key", "lang"}] give each
@@ -132,7 +132,7 @@ def filter_levels(data, level=None, segments=None):
                     continue
                 keep = []
                 for e in g[k]:
-                    hit = lookup(e, lang) if kind_of(e) == "word" else None
+                    hit = lookup(e, lang) if kind_of(e) == "word" and not e.get("q") else None   # a word the reader asked for stays
                     if name == "items" and kind_of(e) == "word":
                         rep["marked"] += 1
                     if hit and _rank(hit[0]) < below:

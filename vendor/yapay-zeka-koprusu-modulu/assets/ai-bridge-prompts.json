@@ -1,0 +1,104 @@
+{
+ "en": {
+  "preamble": [
+   "<!-- ai-bridge questions -->",
+   "# Questions from a page",
+   "",
+   "For the AI that reads this file. Someone reading the page named in each entry asked about a place there. Each entry has a header, the question, the marked text (`>`), the text around it (**Context**) and sometimes more sections from the tool the page was made with.",
+   "1. Which entry: the newest is the LAST one; every entry has an `id`. If the message in the chat points to an earlier mark (\"this\", \"the one above\", \"the formula with …\"), match it with the quotes and places of the last entries and say which place you answer about (name the place, not the `id`). Earlier entries are in `ai-questions.md` in the same folder; on a reference read its last 5 entries.",
+   "2. What and how:",
+   "   a. The **Question** decides what to explain, the **Answer style** decides form and length. If they conflict, the question wins; follow the style as far as it fits.",
+   "   b. `question_source: chat`: the question was left empty and is asked in the chat; if the chat has none, answer the default question: \"{def}\"",
+   "   c. `question_source: preset`: only an answer style was chosen; explain the place in that style.",
+   "   d. If the question is about something outside the context, open the page (`link`, `page_file`) and say which part you answer from.",
+   "3. Content: work from the quote and the context (`= #<id>`: the same context as that entry; find it in the file). If the reader says the page has a mistake, do not take the claim over: check it yourself; if the page is right, say so plainly and show why, if it is wrong, give the correct version. The fields under `extra:` and the sections after the context come from the tool; use them where they help. Fields under `extra:` whose name ends in `_file` are paths relative to this file (e.g. `my_notes_file`: the reader's notes); read them when the question refers to them.",
+   "4. Language: write in `answer_language`.",
+   "5. Where to answer (`answer_mode`): `chat` → in the chat. `html` → add the answer to `answer_file` (a path relative to this file) as the comment at the top of the answer file says: one `<article class=\"ai-answer\" data-id=\"…\" data-anchor=\"…\" data-asked=\"…\">` right before the line `<!-- ai-answers:end -->`; in formulas write `\\lt` for <, `\\gt` for > and `&amp;` for &; never change earlier answers. Before writing, read the earlier answers there with the same `data-anchor`, and when the question refers to an earlier answer (\"your drawing\", \"as you said\"), also the last answers of the file wherever they are; build on them, do not repeat them. Then say in the chat that the answer is there. `md` → append it to `answer_file` (its first lines say how). If you cannot write files, answer in the chat.",
+   "6. The place: `place` names it, `link` opens it at that place."
+  ],
+  "tool": "Notes of the tool that made this page:",
+  "def": "Explain this place so that I can follow it: what it says, why it is so, and how it connects to what comes before.",
+  "styles": [
+   "Briefly: State the core idea of this place in 2–4 sentences.",
+   "Step by step: Go through this place in order; for each step say what happens and why.",
+   "In detail: Explain this place in depth: the idea behind it, what the text leaves out, the assumptions it needs and one typical misunderstanding.",
+   "With an example: Explain this place with one concrete example, then connect the example back to the text.",
+   "With a drawing: Explain this place with a labelled drawing, then explain it with reference to the drawing. In the answer file an inline SVG; in a chat an image if you can draw one, otherwise a text sketch."
+  ],
+  "chatintro": "Question about a page I am reading (place, marked text and context below). Explain the place; my question decides what, the answer style how; with no question, explain the marked place. If you see something wrong on the page, say so; if I say there is a mistake, check it yourself.",
+  "ansin": " Answer in {l}.",
+  "q": "Question",
+  "style": "Answer style",
+  "ctx": "Context",
+  "chatq": "(asked in the chat)",
+  "where": "Place"
+ },
+ "tr": {
+  "preamble": [
+   "<!-- ai-bridge questions -->",
+   "# Bir sayfadan sorular",
+   "",
+   "Bu dosyayı okuyan yapay zekâ için. Her kayıtta adı geçen sayfayı okuyan biri orada bir yer hakkında soru sordu. Her kayıtta bir başlık, soru, işaretli metin (`>`), çevresindeki metin (**Bağlam**) ve bazen sayfanın yapıldığı aracın eklediği bölümler vardır.",
+   "1. Hangi kayıt: en yenisi EN SONDADIR; her kaydın bir `id`'si vardır. Sohbetteki mesaj daha önceki bir işarete gönderme yapıyorsa („bunu“, „yukarıdaki“, „şu formül“), onu son kayıtların alıntı ve yerleriyle eşleştir ve hangi yer hakkında cevap verdiğini söyle (`id`'yi değil yeri an). Önceki kayıtlar aynı klasördeki `ai-questions.md` dosyasındadır; gönderme varsa oradan son 5 kaydı oku.",
+   "2. Ne ve nasıl:",
+   "   a. **Soru** neyin açıklanacağını, **Cevap biçimi** biçimi ve uzunluğu belirler. İkisi çelişirse soru önce gelir; biçime uyabildiğin kadar uy.",
+   "   b. `question_source: chat`: soru alanı boş bırakıldı, soru sohbette soruluyor; sohbette soru yoksa varsayılan soruyu cevapla: „{def}“",
+   "   c. `question_source: preset`: yalnız bir cevap biçimi seçildi; yeri o biçimde açıkla.",
+   "   d. Soru bağlamın dışını soruyorsa sayfayı (`link`, `page_file`) aç ve hangi bölümden cevap verdiğini söyle.",
+   "3. İçerik: alıntı ve bağlamdan çalış (`= #<id>`: bağlam o kayıttakiyle aynı; kaydı dosyada bul). Okuyan sayfada hata olduğunu söylüyorsa iddiasını benimseme: kendin denetle; sayfa doğruysa bunu açıkça söyle ve nedenini göster, yanlışsa doğrusunu ver. `extra:` altındaki alanlar ve bağlamdan sonraki bölümler araçtan gelir; işe yaradığı yerde kullan. `extra:` altında adı `_file` ile biten alanlar bu dosyaya göre yollardır (ör. `my_notes_file`: okurun notları); soru onlara gönderme yapıyorsa oku.",
+   "4. Dil: `answer_language` dilinde yaz.",
+   "5. Cevap nereye (`answer_mode`): `chat` → sohbete. `html` → cevabı `answer_file` dosyasına (bu dosyaya göre yol), cevap dosyasının başındaki açıklamada yazdığı gibi ekle: `<!-- ai-answers:end -->` satırından hemen önce tek bir `<article class=\"ai-answer\" data-id=\"…\" data-anchor=\"…\" data-asked=\"…\">`; formüllerde < yerine `\\lt`, > yerine `\\gt`, & yerine `&amp;` yaz; önceki cevapları asla değiştirme. Yazmadan önce oradaki aynı `data-anchor`'lu cevapları, soru önceki bir cevaba gönderme yapıyorsa („çizimin“, „dediğin gibi“) yeri ne olursa olsun dosyanın son cevaplarını da oku; onların üzerine kur, tekrarlama. Sonra sohbette cevabın orada olduğunu söyle. `md` → `answer_file` dosyasının sonuna ekle (ilk satırları nasıl olacağını söyler). Dosya yazamıyorsan sohbette cevap ver.",
+   "6. Yer: `place` yeri adlandırır, `link` sayfayı o yerde açar."
+  ],
+  "tool": "Bu sayfayı yapan aracın notları:",
+  "def": "Bu yeri izleyebileceğim biçimde açıkla: ne söylüyor, neden böyle ve öncesiyle nasıl bağlanıyor.",
+  "styles": [
+   "Kısaca: Bu yerin ana fikrini 2–4 cümleyle söyle.",
+   "Adım adım: Bu yeri sırayla aç; her adımda ne olduğunu ve nedenini söyle.",
+   "Ayrıntılı: Bu yeri derinlemesine açıkla: arkasındaki fikir, metnin atladıkları, gereken varsayımlar ve sık yapılan bir yanlış anlama.",
+   "Örnekle: Bu yeri somut bir örnekle açıkla, sonra örneği metne bağla.",
+   "Çizerek: Bu yeri etiketli bir çizimle açıkla, sonra çizim üzerinden anlat. Cevap dosyasında satır içi SVG; sohbette resim çizebiliyorsan resim, çizemiyorsan metinle çizilmiş bir taslak."
+  ],
+  "chatintro": "Okuduğum bir sayfadan bir soru (yer, işaretli metin ve bağlam aşağıda). Bu yeri açıkla; neyi açıklayacağını sorum, nasıl açıklayacağını cevap biçimi belirler; soru yoksa işaretli yeri açıkla. Sayfada yanlış bir şey görürsen söyle; ben hata olduğunu söylüyorsam kendin denetle.",
+  "ansin": " {l} cevap ver.",
+  "q": "Soru",
+  "style": "Cevap biçimi",
+  "ctx": "Bağlam",
+  "chatq": "(sohbette soruldu)",
+  "where": "Yer"
+ },
+ "de": {
+  "preamble": [
+   "<!-- ai-bridge questions -->",
+   "# Fragen aus einer Seite",
+   "",
+   "Für die KI, die diese Datei liest. Jemand liest die Seite, die in jedem Eintrag steht, und fragt dort zu einer Stelle. Jeder Eintrag hat einen Kopf, die Frage, den markierten Text (`>`), den Text darum herum (**Kontext**) und manchmal weitere Abschnitte des Werkzeugs, mit dem die Seite gemacht wurde.",
+   "1. Welcher Eintrag: der neueste steht ZULETZT; jeder Eintrag hat eine `id`. Verweist die Nachricht im Chat auf eine frühere Markierung („das“, „oben“, „die Formel mit …“), ordne sie über Zitate und Stellen der letzten Einträge zu und sag, zu welcher Stelle du antwortest (die Stelle nennen, nicht die `id`). Frühere Einträge stehen in `ai-questions.md` im selben Ordner; bei einem Verweis lies dort die letzten 5.",
+   "2. Was und wie:",
+   "   a. Die **Frage** bestimmt, was erklärt wird, der **Antwortstil** Form und Länge. Widersprechen sie sich, geht die Frage vor; den Stil so weit befolgen, wie er passt.",
+   "   b. `question_source: chat`: die Frage blieb leer und kommt im Chat; kommt keine, beantworte die Standardfrage: „{def}“",
+   "   c. `question_source: preset`: nur ein Antwortstil wurde gewählt; erkläre die Stelle in diesem Stil.",
+   "   d. Fragt die Frage nach etwas außerhalb des Kontexts, öffne die Seite (`link`, `page_file`) und sag, aus welchem Teil du antwortest.",
+   "3. Inhalt: arbeite mit Zitat und Kontext (`= #<id>`: derselbe Kontext wie in diesem Eintrag; such ihn in der Datei). Sagt die lesende Person, auf der Seite sei ein Fehler, übernimm die Behauptung nicht: prüfe selbst; ist die Seite richtig, sag das deutlich und zeig warum, ist sie falsch, gib die richtige Fassung. Die Felder unter `extra:` und die Abschnitte nach dem Kontext kommen vom Werkzeug; nutze sie, wo sie helfen. Felder unter `extra:`, deren Name auf `_file` endet, sind Pfade relativ zu dieser Datei (z. B. `my_notes_file`: die Notizen der lesenden Person); lies sie, wenn die Frage sich darauf bezieht.",
+   "4. Sprache: schreib in `answer_language`.",
+   "5. Wohin (`answer_mode`): `chat` → im Chat. `html` → die Antwort in `answer_file` ergänzen (Pfad relativ zu dieser Datei), wie der Kommentar am Anfang der Antwortdatei sagt: ein `<article class=\"ai-answer\" data-id=\"…\" data-anchor=\"…\" data-asked=\"…\">` direkt vor der Zeile `<!-- ai-answers:end -->`; in Formeln `\\lt` für <, `\\gt` für > und `&amp;` für &; frühere Antworten nie ändern. Vor dem Schreiben die früheren Antworten dort mit demselben `data-anchor` lesen und, wenn die Frage auf eine frühere Antwort verweist („deine Zeichnung“, „wie du gesagt hast“), auch die letzten Antworten der Datei, egal wo; darauf aufbauen, nicht wiederholen. Dann im Chat sagen, dass die Antwort dort steht. `md` → an `answer_file` anhängen (seine ersten Zeilen sagen wie). Wenn du keine Dateien schreiben kannst, antworte im Chat.",
+   "6. Die Stelle: `place` nennt sie, `link` öffnet die Seite dort."
+  ],
+  "tool": "Hinweise des Werkzeugs, das diese Seite gemacht hat:",
+  "def": "Erkläre diese Stelle so, dass ich ihr folgen kann: was sie sagt, warum es so ist und wie sie an das Vorherige anschließt.",
+  "styles": [
+   "Kurz: Sag den Kern dieser Stelle in 2–4 Sätzen.",
+   "Schritt für Schritt: Geh diese Stelle der Reihe nach durch; sag bei jedem Schritt, was passiert und warum.",
+   "Ausführlich: Erkläre diese Stelle gründlich: die Idee dahinter, was der Text auslässt, die nötigen Annahmen und ein typisches Missverständnis.",
+   "Mit Beispiel: Erkläre diese Stelle mit einem konkreten Beispiel und verbinde das Beispiel dann mit dem Text.",
+   "Mit Zeichnung: Erkläre diese Stelle mit einer beschrifteten Zeichnung und dann anhand der Zeichnung. In der Antwortdatei ein SVG; im Chat ein Bild, wenn du zeichnen kannst, sonst eine Textskizze."
+  ],
+  "chatintro": "Frage zu einer Seite, die ich lese (Stelle, markierter Text und Kontext unten). Erkläre die Stelle; meine Frage bestimmt was, der Antwortstil wie; ohne Frage erkläre die markierte Stelle. Siehst du auf der Seite einen Fehler, sag es; sage ich, da sei ein Fehler, prüfe es selbst.",
+  "ansin": " Antworte auf {l}.",
+  "q": "Frage",
+  "style": "Antwortstil",
+  "ctx": "Kontext",
+  "chatq": "(im Chat gefragt)",
+  "where": "Stelle"
+ }
+}

@@ -1,0 +1,35 @@
+/* page-print.css - the print dialog and the print rules of the print module (yazdirma-modulu). Colours: the host's tokens of the
+   shared theme set (tema-modulu: --surface, --paper, --ink, --muted, --line, --outline, --accent, --focus) or Bilingual Reader's
+   (--side, --bg, --fg, --rule), else its own light and dark values. Sizes: web-uygulama-standartlari.md §2. */
+.prn-dlg{
+  --prn-bg:var(--surface,var(--side,light-dark(#fff,#1c1c1e)));
+  --prn-page:var(--paper,var(--bg,light-dark(#fbfaf7,#000)));
+  --prn-fg:var(--ink,var(--fg,light-dark(#1d1d1f,#ececf1)));
+  --prn-muted:var(--muted,light-dark(#43443f,#b9b9c0));
+  --prn-line:var(--line,var(--rule,light-dark(#949495,#77777c)));
+  --prn-outline:var(--outline,var(--accent,light-dark(#646466,#a4a4aa)));
+  --prn-accent:var(--accent,light-dark(#1b4780,#a9c7f5));
+  --prn-on:var(--paper,var(--bg,light-dark(#fff,#000)));
+  --prn-focus:var(--focus,var(--prn-accent));
+  --prn-font:var(--font-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif);
+  width:min(400px,92vw);box-sizing:border-box;padding:18px 20px;color:var(--prn-fg);background:var(--prn-bg);border:1px solid var(--prn-line);border-radius:10px;
+  box-shadow:0 12px 40px var(--shadow,#0003);font:13px/1.45 var(--prn-font)}
+.prn-dlg::backdrop{background:#00000059}
+.prn-dlg h2{margin:0 0 10px;font:700 15px/1.3 var(--prn-font);color:var(--prn-fg)}
+.prn-parts{margin:0 0 10px;padding:4px 10px;border:1px solid var(--prn-line);border-radius:10px;background:var(--code,var(--prn-page))}
+.prn-parts legend{padding:0 4px;font-weight:700}
+.prn-row{display:flex;align-items:center;gap:8px;min-height:32px;cursor:pointer}
+.prn-row+.prn-row{border-top:1px solid var(--prn-line)}
+.prn-row input{width:16px;height:16px;margin:0;accent-color:var(--prn-accent)}
+.prn-note{margin:0 0 4px;font-size:12px;color:var(--prn-muted)}
+.prn-b{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.prn-b button{min-height:28px;padding:0 12px;font:600 13px var(--prn-font);color:var(--prn-fg);background:var(--prn-page);border:1px solid var(--prn-outline);border-radius:8px;cursor:pointer}
+.prn-b .prn-go{background:var(--prn-accent);color:var(--prn-on);border-color:var(--prn-accent)}
+.prn-dlg :focus-visible{outline:2px solid var(--prn-focus);outline-offset:2px}
+@media (pointer:coarse){.prn-row{min-height:44px}.prn-b button{min-height:44px}}   /* 44 px touch targets (ui-template 10.16, Codex 27) */
+/* print: excluded parts and their headings go, the parts opened for print show, the dialog never prints */
+@media print{
+  .prn-off,.prn-dlg{display:none!important}
+  .prn-show{display:revert!important}
+}
+.prn-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

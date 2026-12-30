@@ -1,0 +1,105 @@
+/* page-timer.css - the timer's toolbar chip and panel (zamanlayici-modulu). Colours: the host's tokens of the shared theme set
+   (tema-modulu: --surface, --paper, --ink, --muted, --line, --outline, --accent, --focus, --bad, --shadow) or Bilingual Reader's (--side,
+   --bg, --fg, --rule), else its own light and dark values (light-dark(): the page's declared color-scheme decides, like the core's windows).
+   Sizes: web-uygulama-standartlari.md §2 (controls 28 px, 44 px touch areas, interface text 13 px). Not printed. */
+.ptm-chip,.ptm-panel{
+  --ptm-bg:var(--surface,var(--side,light-dark(#fff,#1c1c1e)));
+  --ptm-page:var(--paper,var(--bg,light-dark(#fbfaf7,#000)));
+  --ptm-fg:var(--ink,var(--fg,light-dark(#1d1d1f,#ececf1)));
+  --ptm-muted:var(--muted,light-dark(#43443f,#b9b9c0));
+  --ptm-line:var(--line,var(--rule,light-dark(#949495,#77777c)));
+  --ptm-outline:var(--outline,var(--accent,light-dark(#646466,#a4a4aa)));
+  --ptm-accent:var(--accent,light-dark(#1b4780,#a9c7f5));
+  --ptm-on:var(--paper,var(--bg,light-dark(#fff,#000)));
+  --ptm-focus:var(--focus,var(--ptm-accent));
+  --ptm-bad:var(--bad,light-dark(#8a1c1c,#ffb4a8));
+  --ptm-shadow:var(--shadow,#0003);
+  --ptm-font:var(--font-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif);
+}
+.ptm-chip[hidden],.ptm-panel[hidden],.ptm-panel [hidden]{display:none!important}
+.ptm-panel *,.ptm-panel *::before,.ptm-panel *::after{box-sizing:border-box}
+.ptm-panel button,.ptm-panel input{font:inherit;margin:0}
+.ptm-ic{width:16px;height:16px;flex:none}
+/* the chip: fixed width and tabular figures, so the toolbar never moves while the time changes; overtime red with "+" (the sign and
+   the screen reader's name say it without the colour, WCAG 1.4.1); paused: the pause icon */
+.ptm-chip{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 8px;border:1px solid var(--ptm-outline);border-radius:8px;
+  background:var(--ptm-page);color:var(--ptm-fg);font:600 13px/1 var(--ptm-font);cursor:pointer;position:relative;white-space:nowrap}
+.ptm-ct{display:inline-block;min-width:5.6ch;text-align:left;font-variant-numeric:tabular-nums}
+.ptm-chip:focus-visible{outline:2px solid var(--ptm-focus);outline-offset:2px}
+.ptm-chip.over{color:var(--ptm-bad);border-color:var(--ptm-bad);border-width:2px;padding:0 7px}
+/* the chip never shrinks or grows (flex: none); under 600 px it is narrower (about 60 px), so a toolbar's flexible part (the study page's tab
+   row) loses as little as possible while it runs */
+.ptm-chip{flex:none}
+@media (max-width:599px){.ptm-chip{gap:2px;padding:0 5px}.ptm-chip.over{padding:0 4px}.ptm-chip .ptm-ic{width:14px;height:14px}.ptm-ct{min-width:4.3ch}}
+.ptm-chip.paused .ptm-ct{color:var(--ptm-muted)}
+@media (hover:hover){.ptm-chip:hover{border-color:var(--ptm-fg)}.ptm-chip.over:hover{border-color:var(--ptm-bad)}}
+/* the panel: under the chip at the right; not modal (the reader may go on writing); a bottom sheet on a phone */
+.ptm-panel{position:fixed;right:12px;top:56px;z-index:980;width:min(340px,calc(100vw - 24px));max-height:calc(100vh - 68px);overflow:auto;
+  overscroll-behavior:contain;padding:0 14px 12px;background:var(--ptm-bg);color:var(--ptm-fg);border:1px solid var(--ptm-line);border-radius:10px;
+  box-shadow:0 8px 24px var(--ptm-shadow);font:13px/1.4 var(--ptm-font);text-align:left}
+.ptm-panel :focus-visible{outline:2px solid var(--ptm-focus);outline-offset:2px}
+.ptm-hd{display:flex;align-items:center;gap:8px;padding:10px 0 6px}
+.ptm-hd h2{flex:1;margin:0;padding:0;border:0;font:700 15px/28px var(--ptm-font);color:var(--ptm-fg)}
+.ptm-x{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:14px;background:none;
+  color:var(--ptm-fg);cursor:pointer;position:relative}
+@media (hover:hover){.ptm-x:hover{background:color-mix(in srgb,var(--ptm-fg) 10%,transparent)}}
+/* the kind of timer: a segmented control (one accent border, the chosen one filled) */
+.ptm-modes{display:flex;border:1px solid var(--ptm-accent);border-radius:8px;overflow:hidden;margin:2px 0 10px}
+.ptm-modes button{flex:1 1 0;min-width:0;height:28px;padding:0 4px;border:0;border-left:1px solid var(--ptm-accent);background:none;color:var(--ptm-fg);
+  cursor:pointer;font-weight:600;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}
+.ptm-modes button:first-child{border-left:0}
+.ptm-modes button[aria-checked="true"]{background:var(--ptm-accent);color:var(--ptm-on)}
+.ptm-modes button:disabled{color:var(--ptm-muted);cursor:default}
+.ptm-modes button:focus-visible{outline-offset:-3px}
+/* the dial: the progress ring (panel only) around the big time */
+.ptm-dial{position:relative;width:184px;height:184px;margin:4px auto 6px}
+.ptm-ring{position:absolute;inset:0;width:100%;height:100%}
+.ptm-ring circle{fill:none;stroke-width:6}
+.ptm-rb{stroke:color-mix(in srgb,var(--ptm-line) 55%,transparent)}
+.ptm-rf{stroke:var(--ptm-accent);stroke-linecap:round}
+@media (prefers-reduced-motion:no-preference){.ptm-rf{transition:stroke-dashoffset .4s linear}}
+.ptm-ring.none circle.ptm-rf,.ptm-ring.zero circle.ptm-rf{display:none}
+.ptm-ring.over .ptm-rf{stroke:var(--ptm-bad)}
+.ptm-dt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 18px;text-align:center}
+.ptm-sub{font-size:12px;color:var(--ptm-muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:16px}
+.ptm-big{font:600 30px/1.1 var(--ptm-font);font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.ptm-panel.over .ptm-big{color:var(--ptm-bad)}
+.ptm-st{margin:0 0 8px;font-size:12px;color:var(--ptm-muted);min-height:16px;text-align:center}
+.ptm-panel.over .ptm-st{color:var(--ptm-bad);font-weight:600}
+/* setting the time: hours and minutes, the host's presets */
+.ptm-set{display:flex;justify-content:center;gap:12px;margin:4px 0 8px}
+.ptm-set label{display:inline-flex;align-items:center;gap:4px;color:var(--ptm-muted)}
+.ptm-set input{width:58px;height:28px;padding:0 6px;text-align:right;font-variant-numeric:tabular-nums;color:var(--ptm-fg);background:var(--ptm-page);
+  border:1px solid var(--ptm-outline);border-radius:6px}
+.ptm-pre{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;margin:0 0 10px}
+.ptm-p{min-width:36px;height:26px;padding:0 6px;border:1px solid var(--ptm-outline);border-radius:13px;background:var(--ptm-page);color:var(--ptm-fg);
+  cursor:pointer;font-variant-numeric:tabular-nums;position:relative}
+.ptm-p[aria-pressed="true"]{border-color:var(--ptm-accent);box-shadow:inset 0 0 0 1px var(--ptm-accent);font-weight:700}
+.ptm-pu{color:var(--ptm-muted)}
+.ptm-info{margin:0 0 10px;text-align:center;color:var(--ptm-muted);font-size:12px}
+/* the buttons: one primary (accent filled), the others neutral (ui-template §10.2) */
+.ptm-ctl{display:flex;justify-content:center;gap:8px;margin:0 0 8px}
+.ptm-main,.ptm-b{min-width:84px;height:30px;padding:0 12px;border-radius:8px;cursor:pointer;font-weight:600;position:relative}
+.ptm-main{border:1px solid var(--ptm-accent);background:var(--ptm-accent);color:var(--ptm-on)}
+.ptm-b{border:1px solid var(--ptm-outline);background:var(--ptm-page);color:var(--ptm-fg)}
+.ptm-more .ptm-b{min-width:64px;height:28px;font-weight:600}
+.ptm-b:disabled{color:var(--ptm-muted);border-color:color-mix(in srgb,var(--ptm-outline) 45%,transparent);cursor:default}
+@media (hover:hover){.ptm-b:not(:disabled):hover{border-color:var(--ptm-fg)}.ptm-main:hover{filter:brightness(1.08)}}
+.ptm-task{margin:2px 0 6px;font-size:12px;text-align:center}
+.ptm-laps{list-style:none;margin:0 0 6px;padding:0;max-height:150px;overflow:auto;border-top:1px solid var(--ptm-line)}
+.ptm-laps li{display:grid;grid-template-columns:1fr auto;gap:0 8px;padding:4px 0;border-bottom:1px solid color-mix(in srgb,var(--ptm-line) 60%,transparent)}
+.ptm-ln{font-weight:600;min-width:0;overflow-wrap:anywhere}
+.ptm-lt{font-variant-numeric:tabular-nums;font-weight:600}
+.ptm-lp{grid-column:1 / -1;font-size:12px;color:var(--ptm-muted);font-variant-numeric:tabular-nums}
+.ptm-note{margin:6px 0 0;font-size:12px;color:var(--ptm-muted);text-align:center}
+/* phone: a bottom sheet (ui-template §10.16), the buttons' touch areas 44 px */
+@media (max-width:599px){
+  .ptm-panel{left:0!important;right:0!important;top:auto!important;bottom:0;width:auto;max-height:78vh;border-radius:14px 14px 0 0;border-bottom:0;
+    padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+}
+@media (pointer:coarse){
+  .ptm-main,.ptm-b,.ptm-p,.ptm-x,.ptm-modes button,.ptm-chip{min-height:36px}
+  .ptm-main::before,.ptm-b::before,.ptm-p::before,.ptm-x::before,.ptm-chip::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:44px;transform:translate(-50%,-50%)}
+  .ptm-set input{font-size:16px;height:36px}
+}
+@media print{.ptm-chip,.ptm-panel{display:none!important}}

@@ -1,0 +1,572 @@
+[
+ [
+  "Timer",
+  "Sayaç",
+  "Timer"
+ ],
+ [
+  "Countdown",
+  "Geri Sayım",
+  "Countdown"
+ ],
+ [
+  "Stopwatch",
+  "Kronometre",
+  "Stoppuhr"
+ ],
+ [
+  "Pomodoro",
+  "Pomodoro",
+  "Pomodoro"
+ ],
+ [
+  "Exam",
+  "Sınav",
+  "Prüfung"
+ ],
+ [
+  "Focus",
+  "Odak",
+  "Fokus"
+ ],
+ [
+  "Short Break",
+  "Kısa Mola",
+  "Kurze Pause"
+ ],
+ [
+  "Long Break",
+  "Uzun Mola",
+  "Lange Pause"
+ ],
+ [
+  "Kind of timer",
+  "Sayacın türü",
+  "Art des Timers"
+ ],
+ [
+  "Counts down from a time you set",
+  "Belirlediğiniz süreden geriye sayar",
+  "Zählt von einer Zeit, die Sie festlegen, herunter"
+ ],
+ [
+  "Measures how long something takes; Lap keeps a time without stopping",
+  "Bir işin ne kadar sürdüğünü ölçer; Tur, durdurmadan bir ara süre tutar",
+  "Misst, wie lange etwas dauert; Runde hält eine Zeit fest, ohne anzuhalten"
+ ],
+ [
+  "Focus and break rounds; their lengths are in Settings",
+  "Odak ve mola turları; süreleri Ayarlar'dadır",
+  "Fokus- und Pausenrunden; ihre Längen stehen in den Einstellungen"
+ ],
+ [
+  "Counts down an exam and gives each task its planned time",
+  "Sınavın süresini geriye sayar ve her göreve planlanan süresini verir",
+  "Zählt eine Prüfung herunter und gibt jeder Aufgabe ihre geplante Zeit"
+ ],
+ [
+  "Close",
+  "Kapat",
+  "Schließen"
+ ],
+ [
+  "Closes the timer; it keeps running",
+  "Sayaç panelini kapatır; sayaç çalışmayı sürdürür",
+  "Schließt den Timer; er läuft weiter"
+ ],
+ [
+  "Hours",
+  "Saat",
+  "Stunden"
+ ],
+ [
+  "Minutes",
+  "Dakika",
+  "Minuten"
+ ],
+ [
+  "h",
+  "sa",
+  "Std."
+ ],
+ [
+  "min",
+  "dk.",
+  "Min."
+ ],
+ [
+  "rounds",
+  "tur",
+  "Runden"
+ ],
+ [
+  "Presets",
+  "Hazır süreler",
+  "Voreinstellungen"
+ ],
+ [
+  "{n} minutes",
+  "{n} dakika",
+  "{n} Minuten"
+ ],
+ [
+  "Sets the countdown to {n} minutes",
+  "Geri sayımı {n} dakikaya ayarlar",
+  "Stellt den Countdown auf {n} Minuten"
+ ],
+ [
+  "+{n} min",
+  "+{n} dk.",
+  "+{n} Min."
+ ],
+ [
+  "Adds a minute; the end moves with it ({key:timer.addMinute})",
+  "Bir dakika ekler; bitiş de o kadar kayar ({key:timer.addMinute})",
+  "Fügt eine Minute hinzu; das Ende verschiebt sich mit ({key:timer.addMinute})"
+ ],
+ [
+  "Adds five minutes; when the time is up, it starts again with five minutes",
+  "Beş dakika ekler; süre dolduysa beş dakikayla yeniden başlar",
+  "Fügt fünf Minuten hinzu; ist die Zeit abgelaufen, beginnt er neu mit fünf Minuten"
+ ],
+ [
+  "Keeps running in the background, also after a reload.",
+  "Arka planda çalışmayı sürdürür; sayfa yeniden yüklenince de.",
+  "Läuft im Hintergrund weiter, auch nach dem Neuladen."
+ ],
+ [
+  "Start",
+  "Başlat",
+  "Start"
+ ],
+ [
+  "Pause",
+  "Duraklat",
+  "Pause"
+ ],
+ [
+  "Resume",
+  "Sürdür",
+  "Weiter"
+ ],
+ [
+  "Reset",
+  "Sıfırla",
+  "Löschen"
+ ],
+ [
+  "Lap",
+  "Tur",
+  "Runde"
+ ],
+ [
+  "Next Task",
+  "Sonraki Görev",
+  "Nächste Aufgabe"
+ ],
+ [
+  "Start {phase}",
+  "Başlat: {phase}",
+  "{phase} starten"
+ ],
+ [
+  "Starts the timer ({key:timer.startPause})",
+  "Sayacı başlatır ({key:timer.startPause})",
+  "Startet den Timer ({key:timer.startPause})"
+ ],
+ [
+  "Stops the time for now; Resume goes on from here ({key:timer.startPause})",
+  "Süreyi şimdilik durdurur; Sürdür buradan devam eder ({key:timer.startPause})",
+  "Hält die Zeit vorerst an; Weiter macht hier weiter ({key:timer.startPause})"
+ ],
+ [
+  "Goes on from where it stopped ({key:timer.startPause})",
+  "Durduğu yerden devam eder ({key:timer.startPause})",
+  "Macht dort weiter, wo er angehalten hat ({key:timer.startPause})"
+ ],
+ [
+  "Starts the next part of the Pomodoro round ({key:timer.startPause})",
+  "Pomodoro turunun sonraki bölümünü başlatır ({key:timer.startPause})",
+  "Startet den nächsten Teil der Pomodoro-Runde ({key:timer.startPause})"
+ ],
+ [
+  "Stops the timer and sets it back to {t}",
+  "Sayacı durdurur ve {t} süresine geri alır",
+  "Hält den Timer an und setzt ihn auf {t} zurück"
+ ],
+ [
+  "Stops the stopwatch and sets it back to 0:00:00",
+  "Kronometreyi durdurur ve 0:00:00'a geri alır",
+  "Hält die Stoppuhr an und setzt sie auf 0:00:00 zurück"
+ ],
+ [
+  "Marks the task as done and starts the next one; keeps its time against the plan ({key:timer.lap})",
+  "Görevi bitti olarak işaretler ve sonrakini başlatır; süresini planla karşılaştırarak tutar ({key:timer.lap})",
+  "Markiert die Aufgabe als erledigt und beginnt die nächste; hält ihre Zeit gegen den Plan fest ({key:timer.lap})"
+ ],
+ [
+  "Keeps the time of this lap without stopping ({key:timer.lap})",
+  "Durdurmadan bu turun süresini tutar ({key:timer.lap})",
+  "Hält die Zeit dieser Runde fest, ohne anzuhalten ({key:timer.lap})"
+ ],
+ [
+  "Remaining time",
+  "Kalan süre",
+  "Verbleibende Zeit"
+ ],
+ [
+  "Elapsed time",
+  "Geçen süre",
+  "Vergangene Zeit"
+ ],
+ [
+  "Overtime",
+  "Aşılan süre",
+  "Überzogene Zeit"
+ ],
+ [
+  "Paused",
+  "Duraklatıldı",
+  "Angehalten"
+ ],
+ [
+  "Ends at {t}",
+  "Bitiş {t}",
+  "Ende {t}"
+ ],
+ [
+  "Started at {t}",
+  "Başlangıç {t}",
+  "Beginn {t}"
+ ],
+ [
+  "Time was up at {t}",
+  "Süre doldu: {t}",
+  "Die Zeit war um {t} abgelaufen"
+ ],
+ [
+  "Time's up",
+  "Süre doldu",
+  "Zeit abgelaufen"
+ ],
+ [
+  "Round {r} of {n}",
+  "Tur {r} / {n}",
+  "Runde {r} von {n}"
+ ],
+ [
+  "{f} min focus · {s} min short break · {l} min long break after {n} rounds",
+  "{f} dk. odak · {s} dk. kısa mola · {n} turdan sonra {l} dk. uzun mola",
+  "{f} Min. Fokus · {s} Min. kurze Pause · nach {n} Runden {l} Min. lange Pause"
+ ],
+ [
+  "{n} tasks · {m} min",
+  "{n} görev · {m} dk.",
+  "{n} Aufgaben · {m} Min."
+ ],
+ [
+  "Counts up from 0:00:00.",
+  "0:00:00'dan ileri sayar.",
+  "Zählt ab 0:00:00 hoch."
+ ],
+ [
+  "All tasks done",
+  "Bütün görevler bitti",
+  "Alle Aufgaben erledigt"
+ ],
+ [
+  "Task {i} of {n}: {name}",
+  "Görev {i} / {n}: {name}",
+  "Aufgabe {i} von {n}: {name}"
+ ],
+ [
+  "Task {n}",
+  "Görev {n}",
+  "Aufgabe {n}"
+ ],
+ [
+  "Task {n} done",
+  "Görev {n} bitti",
+  "Aufgabe {n} erledigt"
+ ],
+ [
+  "{task} done",
+  "{task} bitti",
+  "{task} erledigt"
+ ],
+ [
+  "planned until {t} ({m} min left)",
+  "planlanan bitiş {t} ({m} dk. kaldı)",
+  "geplant bis {t} (noch {m} Min.)"
+ ],
+ [
+  "{m} min over its planned time",
+  "planlanan süresini {m} dk. aştı",
+  "{m} Min. über der geplanten Zeit"
+ ],
+ [
+  "{task}: the planned time is up. Next: {next}",
+  "{task}: planlanan süre doldu. Sıradaki: {next}",
+  "{task}: Die geplante Zeit ist um. Als Nächstes: {next}"
+ ],
+ [
+  "Done tasks",
+  "Biten görevler",
+  "Erledigte Aufgaben"
+ ],
+ [
+  "Laps",
+  "Turlar",
+  "Runden"
+ ],
+ [
+  "Lap {n}",
+  "{n}. Tur",
+  "Runde {n}"
+ ],
+ [
+  "plan {t}",
+  "plan {t}",
+  "Plan {t}"
+ ],
+ [
+  "{t} under",
+  "{t} az",
+  "{t} weniger"
+ ],
+ [
+  "{t} over",
+  "{t} fazla",
+  "{t} mehr"
+ ],
+ [
+  "total {t}",
+  "toplam {t}",
+  "gesamt {t}"
+ ],
+ [
+  "{n} minutes left",
+  "{n} dakika kaldı",
+  "Noch {n} Minuten"
+ ],
+ [
+  "Focus done (round {r} of {n}). Next: {next}, {m} min",
+  "Odak bitti (tur {r} / {n}). Sıradaki: {next}, {m} dk.",
+  "Fokus vorbei (Runde {r} von {n}). Als Nächstes: {next}, {m} Min."
+ ],
+ [
+  "{phase} done. Next: {next}, {m} min",
+  "{phase} bitti. Sıradaki: {next}, {m} dk.",
+  "{phase} vorbei. Als Nächstes: {next}, {m} Min."
+ ],
+ [
+  "Timer started; ends at {t}",
+  "Sayaç başladı; bitiş {t}",
+  "Timer gestartet; Ende {t}"
+ ],
+ [
+  "Stopwatch started",
+  "Kronometre başladı",
+  "Stoppuhr gestartet"
+ ],
+ [
+  "Timer paused",
+  "Sayaç duraklatıldı",
+  "Timer angehalten"
+ ],
+ [
+  "Timer resumed; ends at {t}",
+  "Sayaç sürdü; bitiş {t}",
+  "Timer läuft weiter; Ende {t}"
+ ],
+ [
+  "Stopwatch resumed",
+  "Kronometre sürdü",
+  "Stoppuhr läuft weiter"
+ ],
+ [
+  "Shows the timer ({key:timer})",
+  "Sayacı gösterir ({key:timer})",
+  "Zeigt den Timer ({key:timer})"
+ ],
+ [
+  "Counts down, measures time or runs Pomodoro rounds; the time stays in the toolbar while it runs ({key:timer})",
+  "Geri sayar, süre ölçer ya da Pomodoro turları yürütür; çalışırken süre araç çubuğunda kalır ({key:timer})",
+  "Zählt herunter, misst die Zeit oder führt Pomodoro-Runden; die Zeit bleibt in der Symbolleiste, solange er läuft ({key:timer})"
+ ],
+ [
+  "Timer: {t} left, running",
+  "Sayaç: {t} kaldı, çalışıyor",
+  "Timer: noch {t}, läuft"
+ ],
+ [
+  "Timer: paused, {t} left",
+  "Sayaç: duraklatıldı, {t} kaldı",
+  "Timer: angehalten, noch {t}"
+ ],
+ [
+  "Timer: time is up, {t} over",
+  "Sayaç: süre doldu, {t} aşıldı",
+  "Timer: Zeit abgelaufen, {t} überzogen"
+ ],
+ [
+  "Stopwatch: {t}, running",
+  "Kronometre: {t}, çalışıyor",
+  "Stoppuhr: {t}, läuft"
+ ],
+ [
+  "Stopwatch: paused at {t}",
+  "Kronometre: duraklatıldı, {t}",
+  "Stoppuhr: bei {t} angehalten"
+ ],
+ [
+  "{h} h {m} min",
+  "{h} sa {m} dk.",
+  "{h} Std. {m} Min."
+ ],
+ [
+  "{m} min",
+  "{m} dk.",
+  "{m} Min."
+ ],
+ [
+  "{n} min",
+  "{n} dk.",
+  "{n} Min."
+ ],
+ [
+  "{n} s",
+  "{n} sn",
+  "{n} s"
+ ],
+ [
+  "Show or hide the timer",
+  "Sayacı göster ya da gizle",
+  "Timer ein- oder ausblenden"
+ ],
+ [
+  "Start or pause the timer",
+  "Sayacı başlat ya da duraklat",
+  "Timer starten oder anhalten"
+ ],
+ [
+  "Add a minute (in the timer)",
+  "Bir dakika ekle (sayaçta)",
+  "Eine Minute hinzufügen (im Timer)"
+ ],
+ [
+  "Lap or next task (in the timer)",
+  "Tur ya da sonraki görev (sayaçta)",
+  "Runde oder nächste Aufgabe (im Timer)"
+ ],
+ [
+  "A running timer",
+  "Çalışan bir sayaç",
+  "Ein laufender Timer"
+ ],
+ [
+  "A paused timer",
+  "Duraklatılmış bir sayaç",
+  "Ein angehaltener Timer"
+ ],
+ [
+  "A timer whose time is up",
+  "Süresi dolmuş bir sayaç",
+  "Ein abgelaufener Timer"
+ ],
+ [
+  "The timer's last duration",
+  "Sayacın son süresi",
+  "Die letzte Dauer des Timers"
+ ],
+ [
+  "Notice before the end",
+  "Bitişten önce bildirim",
+  "Hinweis vor dem Ende"
+ ],
+ [
+  "Shows one quiet notice, without a sound, this long before a countdown of {n} minutes or more ends, so you can plan the time that is left",
+  "{n} dakika ya da daha uzun bir geri sayım bitmeden bu kadar önce sessiz bir bildirim gösterir; kalan süreyi planlayabilirsiniz",
+  "Zeigt so lange vor dem Ende eines Countdowns von {n} Minuten oder mehr einen stillen Hinweis ohne Ton, damit Sie die restliche Zeit planen können"
+ ],
+ [
+  "Off",
+  "Kapalı",
+  "Aus"
+ ],
+ [
+  "Sound at the end",
+  "Bitişte ses",
+  "Ton am Ende"
+ ],
+ [
+  "Plays a chime when the time is up; the notice and the red time in the toolbar come either way",
+  "Süre dolunca bir zil sesi çalar; bildirim ve araç çubuğundaki kırmızı süre her durumda gelir",
+  "Spielt einen Gong, wenn die Zeit abgelaufen ist; der Hinweis und die rote Zeit in der Symbolleiste kommen in jedem Fall"
+ ],
+ [
+  "Volume",
+  "Ses yüksekliği",
+  "Lautstärke"
+ ],
+ [
+  "Sets how loud the chime is, next to the volume of this computer",
+  "Zilin ne kadar yüksek çalacağını belirler; bilgisayarın ses düzeyi de etkiler",
+  "Legt fest, wie laut der Gong ist, zusätzlich zur Lautstärke dieses Computers"
+ ],
+ [
+  "Try the sound",
+  "Sesi dene",
+  "Ton ausprobieren"
+ ],
+ [
+  "Play Sound",
+  "Sesi Çal",
+  "Ton abspielen"
+ ],
+ [
+  "Plays the chime once at the volume set above",
+  "Zili yukarıda ayarlanan seste bir kez çalar",
+  "Spielt den Gong einmal in der oben eingestellten Lautstärke"
+ ],
+ [
+  "Pomodoro: focus",
+  "Pomodoro: odak",
+  "Pomodoro: Fokus"
+ ],
+ [
+  "Pomodoro: short break",
+  "Pomodoro: kısa mola",
+  "Pomodoro: kurze Pause"
+ ],
+ [
+  "Pomodoro: long break",
+  "Pomodoro: uzun mola",
+  "Pomodoro: lange Pause"
+ ],
+ [
+  "Pomodoro: long break after",
+  "Pomodoro: uzun mola şundan sonra",
+  "Pomodoro: lange Pause nach"
+ ],
+ [
+  "Sets the length of this part of a Pomodoro round; a round that runs keeps its length",
+  "Pomodoro turunun bu bölümünün süresini belirler; çalışan tur kendi süresini korur",
+  "Legt die Länge dieses Teils einer Pomodoro-Runde fest; eine laufende Runde behält ihre Länge"
+ ],
+ [
+  "Sets after how many focus rounds the long break comes instead of the short one",
+  "Kaç odak turundan sonra kısa mola yerine uzun molanın geleceğini belirler",
+  "Legt fest, nach wie vielen Fokusrunden die lange Pause statt der kurzen kommt"
+ ],
+ [
+  "Keep the screen on while the timer runs",
+  "Sayaç çalışırken ekranı açık tut",
+  "Bildschirm eingeschaltet lassen, solange der Timer läuft"
+ ],
+ [
+  "Keeps a phone or tablet from dimming and locking while the timer runs and this page is in front; uses more battery",
+  "Sayaç çalışırken ve bu sayfa öndeyken telefonun ya da tabletin ekranı kararmaz ve kilitlenmez; pili daha çok kullanır",
+  "Verhindert, dass ein Telefon oder Tablet abdunkelt und sperrt, solange der Timer läuft und diese Seite vorne ist; braucht mehr Akku"
+ ]
+]

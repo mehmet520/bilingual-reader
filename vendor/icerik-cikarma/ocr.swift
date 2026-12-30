@@ -12,11 +12,15 @@
 //   satirlar oradan alinir. Tek geciste Arapca ile Latin birlikte iyi okunmuyor. Belge okuma (RecognizeDocumentsRequest)
 //   tek basina Arapca satir dusurdu ve kotu taramada harf bozdu; --paragraf yalniz onun paragraf duzenini kullanir,
 //   metin satir okumadan gelir.
+//   --ekran: ekran goruntusu kipi (kucuk yazi). Vision kucuk yazida i/ı ve İ/I karistiriyor; dil ayari bunu degistirmiyor.
+//   Goruntu 3 kat buyutulur, dil duzeltmesi kapanir, Turkce satirlarda i/ı kelimeleri macOS sozluguyle, sozlugun
+//   cozemedigi Tesseract (tur+deu+eng) okumasiyla duzeltilir. Olcum: 66_Screen-Text/README.md.
 // Derleme: swiftc -O -parse-as-library -target arm64-apple-macos26.0 -o scripts/ocr scripts/ocr.swift
 import Foundation
 import Vision
 import ImageIO
 import PDFKit
+import AppKit
 
 struct Line: Codable { let t: String; let x: Double; let y: Double; let w: Double; let h: Double; let c: Float; let arabic: Bool }
 struct Para: Codable { let t: String; let x: Double; let y: Double; let w: Double; let h: Double }
@@ -35,10 +39,10 @@ func overlaps(_ a: (Double, Double, Double, Double), _ b: (Double, Double, Doubl
 func rect(_ l: Line) -> (Double, Double, Double, Double) { (l.x, l.y, l.w, l.h) }
 
 /// Satir okuma: Latin dilleri, gerekirse Arapca ikinci gecis. Satirlar Vision'in okuma sirasinda (Arapca eklenince yukseklige gore).
-func readLines(_ img: CGImage) -> [Line] {
+func readLines(_ img: CGImage, correction: Bool = true) -> [Line] {
   let W = Double(img.width), H = Double(img.height)
   func pass(_ langs: [String]) -> [Line] {
-    let r = VNRecognizeTextRequest(); r.recognitionLevel = .accurate; r.recognitionLanguages = langs; r.usesLanguageCorrection = true
+    let r = VNRecognizeTextRequest(); r.recognitionLevel = .accurate; r.recognitionLanguages = langs; r.usesLanguageCorrection = correction
     try? VNImageRequestHandler(cgImage: img).perform([r])
     return (r.results ?? []).compactMap { o in
       guard let top = o.topCandidates(1).first, !top.string.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
@@ -116,12 +120,122 @@ func render(_ page: PDFPage, dpi: CGFloat = 300) -> CGImage? {
   return ctx.makeImage()
 }
 
+// MARK: --ekran
+
+func enlarged(_ img: CGImage) -> CGImage {
+  let px = img.width * img.height
+  let k = [3, 2].first { px * $0 * $0 <= 60_000_000 } ?? 1
+  guard k > 1, let c = CGContext(data: nil, width: img.width * k, height: img.height * k, bitsPerComponent: 8, bytesPerRow: 0,
+                                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return img }
+  c.interpolationQuality = .high
+  c.draw(img, in: CGRect(x: 0, y: 0, width: img.width * k, height: img.height * k))
+  return c.makeImage() ?? img
+}
+
+/// i/ı ve İ/I duzeltmesi. Yalniz bu dort harf degisir; baska harfe dokunulmaz.
+final class DotFixer {
+  private let checker = NSSpellChecker.shared
+  private var cache: [String: Bool] = [:]
+  private let image: CGImage
+  private lazy var votes: [String: String] = tesseractWords()
+  init(_ image: CGImage) { self.image = image }
+
+  private func ok(_ w: String, _ lang: String) -> Bool {
+    if let v = cache[lang + w] { return v }
+    let v = checker.checkSpelling(of: w, startingAt: 0, language: lang, wrap: false, inSpellDocumentWithTag: 0, wordCount: nil).location == NSNotFound
+    cache[lang + w] = v
+    return v
+  }
+  private func fold(_ s: String) -> String { String(s.map { "ıİI".contains($0) ? "i" : $0 }) }
+  private func isApostrophe(_ c: Character) -> Bool { c == "'" || c == "’" }
+  private func stem(_ w: String) -> String { String(w.prefix { !isApostrophe($0) }) }
+
+  private func variants(_ w: String) -> [String] {
+    var out = [""]
+    for c in w {
+      let o: [Character] = "iı".contains(c) ? ["i", "ı"] : "Iİ".contains(c) ? ["I", "İ"] : [c]
+      out = out.flatMap { p in o.map { p + String($0) } }
+      if out.count > 256 { return [w] }
+    }
+    return out
+  }
+  private func mapWords(_ line: String, _ f: (String) -> String) -> String {
+    var out = "", cur = ""
+    for c in line {
+      if c.isLetter || c.isNumber || (isApostrophe(c) && !cur.isEmpty) { cur.append(c) }
+      else { if !cur.isEmpty { out += f(cur); cur = "" }; out.append(c) }
+    }
+    return cur.isEmpty ? out : out + f(cur)
+  }
+  private func isTurkish(_ line: String) -> Bool {
+    var tr = 0, other = 0
+    _ = mapWords(line) { w in
+      let s = stem(w)
+      if s.count > 2 {
+        let t = variants(s).contains { ok($0, "tr") }, o = ok(s, "de") || ok(s, "en")
+        if t && !o { tr += 1 } else if o && !t { other += 1 }
+      }
+      return w
+    }
+    return tr > other
+  }
+  /// Kelime basindaki I: sonraki unlu ince ise İ (İngilizce, İzmir); kalin ise sozluk, sonra Tesseract (Isparta / İstanbul).
+  private func fixInitial(_ s: String) -> String {
+    guard s.first == "I", s.count > 2, s != s.uppercased() else { return s }
+    let dotted = "İ" + s.dropFirst()
+    if let v = s.dropFirst().first(where: { "aıoueiöü".contains($0) }), "eiöü".contains(v) { return dotted }
+    let plain = ok(s, "tr"), dot = ok(dotted, "tr")
+    if plain != dot { return dot ? dotted : s }
+    return votes[fold(s)].map { stem($0) } ?? s
+  }
+  private func fixTurkish(_ w: String) -> String {
+    guard w.contains(where: { "ıiIİ".contains($0) }) else { return w }
+    var s = stem(w)
+    let suffix = String(w.dropFirst(s.count))
+    let good = variants(s).filter { ok($0, "tr") }
+    if !good.contains(s) {
+      if good.count == 1 { s = good[0] }
+      else if !good.isEmpty || !(ok(s, "de") || ok(s, "en")), let v = votes[fold(w)].map({ stem($0) }), good.isEmpty || good.contains(v) { s = v }
+      else if let g = good.first { s = g }
+    }
+    if suffix.count > 1, s.first == "i" { s = "İ" + s.dropFirst() }      // ozel ad + ek: izmir'in -> İzmir'in
+    s = fixInitial(s)
+    if suffix.contains(where: { "iı".contains($0) }), let v = votes[fold(w)], stem(v).count < v.count { return s + suffix.prefix(1) + v.dropFirst(stem(v).count + 1) }
+    return s + suffix
+  }
+  /// Turkce olmayan satirda ı/İ, noktali/noktasiz karsiligi Almanca ya da Ingilizce ise ona cevrilir.
+  private func fixOther(_ w: String) -> String {
+    guard w.contains(where: { "ıİ".contains($0) }) else { return w }
+    let p = String(w.map { $0 == "ı" ? "i" : $0 == "İ" ? "I" : $0 })
+    return ok(p, "de") || ok(p, "en") ? p : w
+  }
+  func fix(_ line: String) -> String { mapWords(line, isTurkish(line) ? fixTurkish : fixOther) }
+
+  /// Ikinci gorus; yalniz sozluk karar veremezse bir kez calisir. Tesseract yoksa bos doner.
+  private func tesseractWords() -> [String: String] {
+    let tool = "/opt/homebrew/bin/tesseract"
+    let png = FileManager.default.temporaryDirectory.appendingPathComponent("ocr-\(UUID().uuidString).png")
+    defer { try? FileManager.default.removeItem(at: png) }
+    guard FileManager.default.isExecutableFile(atPath: tool),
+          let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]), (try? data.write(to: png)) != nil else { return [:] }
+    let p = Process(), pipe = Pipe()
+    p.executableURL = URL(fileURLWithPath: tool); p.arguments = [png.path, "-", "-l", "tur+deu+eng", "--psm", "6"]
+    p.standardOutput = pipe; p.standardError = FileHandle.nullDevice
+    guard (try? p.run()) != nil else { return [:] }
+    let text = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+    p.waitUntilExit()
+    var out: [String: String] = [:]
+    for line in text.split(separator: "\n") { _ = mapWords(String(line)) { out[fold($0)] = $0; return $0 } }
+    return out
+  }
+}
+
 @main struct OCR {
   static func main() async {
     var args = Array(CommandLine.arguments.dropFirst())
-    let json = args.contains("--json"), para = args.contains("--paragraf")
-    args.removeAll { $0 == "--json" || $0 == "--paragraf" }
-    guard let path = args.first else { print("kullanim: ocr [--json] [--paragraf] <dosya> [maxsayfa]"); exit(1) }
+    let json = args.contains("--json"), para = args.contains("--paragraf"), screen = args.contains("--ekran")
+    args.removeAll { $0 == "--json" || $0 == "--paragraf" || $0 == "--ekran" }
+    guard let path = args.first else { print("kullanim: ocr [--json] [--paragraf] | [--ekran] <dosya> [maxsayfa]"); exit(1) }
     let maxPages = args.count > 1 ? Int(args[1]) ?? 3 : 3
     let url = URL(fileURLWithPath: path), isPDF = path.lowercased().hasSuffix(".pdf")
     var images: [CGImage] = [], head = "[OCR gorsel]"
@@ -134,6 +248,14 @@ func render(_ page: PDFPage, dpi: CGFloat = 300) -> CGImage? {
       guard let src = CGImageSourceCreateWithURL(url as CFURL, nil), let cg = CGImageSourceCreateImageAtIndex(src, 0, nil)
       else { print("ERR: gorsel acilamadi"); exit(1) }
       images = [cg]
+    }
+    if screen {
+      print(head)
+      for img in images {
+        let fixer = DotFixer(img)
+        print(readLines(enlarged(img), correction: false).map { fixer.fix($0.t) }.joined(separator: "\n"))
+      }
+      return
     }
     var pages: [Page] = []
     for (i, img) in images.enumerated() {

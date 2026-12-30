@@ -24,6 +24,7 @@ var WordCards = (function () {
     wc.has = function (w, lang) { return items.some(function (a) { return same(a, w, lang); }); };
     wc.save = function () { store.set(key, JSON.stringify(items)); if (cfg.onChange) cfg.onChange(items); return wc; };
     // Clear This File's Browser Data… (the page core's 'clear' event): the picked words of this page go from memory too
+    if (PC && PC.pageKeys) PC.pageKeys.add(key);   // removed by Clear This File's Browser Data… with the page's own keys
     if (PC && PC.onClear) PC.onClear(function (info) { if (info.keys && info.keys.indexOf(key) < 0) return; items.length = 0; if (cfg.onChange) cfg.onChange(items); });
     // an item: {w: the word as it stands, lang, s: its sentence, t: the sentence's translation, tl: its language, l: dictionary
     // form, m: the meaning the page has, k: "term" for a term, x: the page's example}; false when it is already there
@@ -50,7 +51,9 @@ var WordCards = (function () {
       // the labels in the page's language: translated here and again when the display language changes (the word meanings module keeps
       // the objects and reads their labels when it draws)
       var one = {id: o.id || 'wadd', label: T('Add to Word Cards'), title: T('Adds this word with its sentence to Word Cards'),
-        onClick: function (cur) { var it = o.pick ? o.pick(cur) : null; if (!it) return; var ok = wc.add(it); after(it, ok); }};
+        onClick: function (cur) { var it = o.pick ? o.pick(cur) : null; if (!it) return; var ok = wc.add(it); after(it, ok); },
+        // only for a word with a meaning (a card needs one; a word without gets the word meanings module's Add Meaning)
+        when: function (cur) { return WM.hasMeaning ? WM.hasMeaning(cur) : true; }};
       WM.addAction(one);
       // the selected rows of Words and Terms at once (ui-template 10.5 "Seçilebilir liste"): "Add 12 to Word Cards" at the list's top;
       // pickRow(row) gives the item of a list row (default: the word meanings module's rowItem), afterMany(added, already) tells the reader
