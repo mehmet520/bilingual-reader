@@ -107,6 +107,12 @@ out.list = await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));WC.
   const a=[box.querySelectorAll('.wcl-l>li').length,[...box.querySelectorAll('.wcl-b button')].map(b=>b.textContent).join('|'),byId('cardn').textContent];
   box.querySelector('.wcl-x').click();await w(200);a.push(WC.items.length,byId('cardn').textContent);const n=[...document.querySelectorAll('.pc-n')].pop();const u=n&&[...n.querySelectorAll('button')].find(b=>/Undo/.test(b.textContent));
   if(u)u.click();await w(200);a.push(WC.items.length,byId('cardn').textContent);WC.clear();CP.close();return a})()`)
+// the page's own controls in the settings panel: none in the browser's default button look, no cut text (A− / A+, a long voice name)
+out.look = await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),bad=[];let n=0;SET.open();for(const t of document.querySelectorAll('.spm-tabs [role=tab]')){t.click();await w(120);
+  for(const e of document.querySelectorAll('.spm-panel .brset :is(button,select)')){if(!e.offsetWidth)continue;n++;const c=getComputedStyle(e),b=e.getBoundingClientRect(),r=document.createRange();r.selectNodeContents(e);const x=r.getBoundingClientRect();
+   if(/outset|inset/.test(c.borderTopStyle))bad.push((e.id||e.className)+' default look');if(e.matches('.ctl button')&&(x.left<b.left+1||x.right>b.right-1))bad.push(e.id+' cut')}
+  const v=byId('pVoice');if(v&&v.offsetWidth){const o=v.options[0],k=o.textContent;o.textContent='Automatic (a voice with a long name · high quality)';v.selectedIndex=0;await w(100);if(v.scrollHeight>v.clientHeight+1)bad.push('pVoice cut');o.textContent=k}}
+  SET.close();return [n>20,bad]})()`)
 await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false })
 await js(`(()=>{Object.keys(localStorage).filter(k=>/wordsTip/.test(k)).forEach(k=>localStorage.removeItem(k));location.reload();return 1})()`); await sleep(2000)
 out.tip = await js(`(()=>{const b=byId('wtip');if(!b||b.hidden)return null;const r=b.getBoundingClientRect(),x=byId('wtipx');return [Math.round(r.left),Math.round(document.documentElement.clientWidth-r.right),Math.round(r.height)<=56,x.textContent,x.getAttribute('aria-label')]})()`)
@@ -129,6 +135,7 @@ const checks = {
   folder: Array.isArray(out.folder) && out.folder[0] === 'Where should this page keep its files?' && /questions to the AI, its answers and your notes/.test(out.folder[1]) && out.folder[2] === true,
   pick: Array.isArray(out.pick) && out.pick[1] === true && out.pick[2] === 1 && out.pick[3] === true && out.pick[4] === false && out.pick[5] === true && out.pick[6] === 'In Word Cards',
   list: JSON.stringify(out.list) === JSON.stringify([1, 'Add to Word Cards in Bilingual Reader|Copy for an AI|Clear List…', '1', 0, '0', 1, '1']),
+  look: JSON.stringify(out.look) === '[true,[]]',
   tip: JSON.stringify(out.tip) === JSON.stringify([0, 0, true, '×', 'Close']),
   errors: out.errors.length === 0 }
 out.failed = Object.keys(checks).filter((k) => !checks[k]); out.ok = !out.failed.length
