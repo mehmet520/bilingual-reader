@@ -54,16 +54,16 @@ out.dblNoRead = await js(`!speakingEl`)                   // the double-click di
 out.meaning = await js(`(()=>{const p=document.querySelector('main .v[data-v="de"] p[data-p="0"]');return meaningOf('schwierige',p)?.m})()`)
 // a technical term: its equivalent in the target language, then its explanation
 out.term = await js(`(()=>{WM.close();const p=document.querySelector('main .v[data-v="de"] p[data-p="1"]'),k=flagKey(p);(WORDS.items[k]=WORDS.items[k]||[]).unshift({w:'Garten',m:'Ort mit Pflanzen',t:'bahçe',k:'term'});
-  const w=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const i=n.textContent.indexOf('Garten');if(i>=0){const r=document.createRange();r.setStart(n,i+2);r.setEnd(n,i+3);const b=r.getBoundingClientRect();openLookup(b.left+b.width/2,b.top+b.height/2,n.parentElement);break;}}
+  const w=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const i=n.textContent.indexOf('Garten');if(i>=0){const r=document.createRange();r.setStart(n,i+2);r.setEnd(n,i+3);const b=r.getBoundingClientRect();WM.open(b.left+b.width/2,b.top+b.height/2,n.parentElement);break;}}
   return WM.part('m').textContent+'|'+WM.part('o').textContent})()`)
-await sleep(300); await shot('word-window-term'); await js(`closeWord();1`)
+await sleep(300); await shot('word-window-term'); await js(`WM.close();1`)
 // the window for a marked word (with its meaning), for the screenshot
-await js(`(()=>{WM.close();const w=document.querySelector('main .v[data-v="de"] .wm');const b=w.getBoundingClientRect();openLookup(b.left+b.width/2,b.top+b.height/2,w);return 1})()`)
-await sleep(300); await shot('word-window-with-meaning'); await js(`closeWord();1`)
+await js(`(()=>{WM.close();const w=document.querySelector('main .v[data-v="de"] .wm');const b=w.getBoundingClientRect();WM.open(b.left+b.width/2,b.top+b.height/2,w);return 1})()`)
+await sleep(300); await shot('word-window-with-meaning'); await js(`WM.close();1`)
 await shot('word-lookup-window')
 // closing: Esc (focus back to the sentence), a click outside; × is there for touch
 out.close = await js(`(async()=>{const r=[];document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));r.push(!WM.isOpen(),!!document.activeElement?.closest('main [data-p]'));
-  const w=document.querySelector('main .v[data-v="de"] .wm'),b=w.getBoundingClientRect();openLookup(b.left+b.width/2,b.top+b.height/2,w);const h=document.querySelector('header');
+  const w=document.querySelector('main .v[data-v="de"] .wm'),b=w.getBoundingClientRect();WM.open(b.left+b.width/2,b.top+b.height/2,w);const h=document.querySelector('header');
   h.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,isPrimary:true,button:0}));h.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,isPrimary:true,button:0}));r.push(!WM.isOpen(),!!WM.part('close'));return r})()`)
 // the marked words: bold, one tone further from the background than the text, a dotted underline; contrast stays >= 7:1
 out.mark = await js(`(()=>{const w=document.querySelector('main .wm');if(!w)return null;const c=s=>{const v=s.match(/[\\d.]+/g).slice(0,3).map(Number);return s.startsWith('color(')?v.map(x=>x*255):v},L=([r,g,b])=>{const f=v=>{v/=255;return v<=0.03928?v/12.92:((v+0.055)/1.055)**2.4};return 0.2126*f(r)+0.7152*f(g)+0.0722*f(b)};
@@ -80,7 +80,7 @@ await sleep(300)
 out.tap = await js(`[!WM.isOpen(),WM.part('w').textContent]`)
 // a word without a meaning (Geduld): no Add to Word Cards, Add Meaning instead (the word meanings module's requests); a marked word is added
 out.noMeaning = await js(`[byId('wadd')?.hidden===true,(()=>{const b=WM.box().querySelector('[data-act="wreqadd"]');return !!b&&!b.hidden})()]`)
-await js(`(()=>{WM.close();const w=[...document.querySelectorAll('main .v[data-v="de"] .wm')].find(x=>x.textContent==='schwierige');const b=w.getBoundingClientRect();openLookup(b.left+b.width/2,b.top+b.height/2,w);return 1})()`); await sleep(300)
+await js(`(()=>{WM.close();const w=[...document.querySelectorAll('main .v[data-v="de"] .wm')].find(x=>x.textContent==='schwierige');const b=w.getBoundingClientRect();WM.open(b.left+b.width/2,b.top+b.height/2,w);return 1})()`); await sleep(300)
 out.added = await js(`(()=>{byId('wadd').click();return [CARDS.length,CARDS[0]?.w,CARDS[0]?.lang,byId('cardn').textContent]})()`)
 out.addedNote = await js(`[...document.querySelectorAll('.pc-n .pc-nt')].some(x=>x.textContent.startsWith('Added to Word Cards: schwierige'))`)   // the page core's notice
 await js(`sideView('cards');1`); await sleep(300); await shot('word-cards-list')
@@ -93,7 +93,7 @@ const r = spawnSync(PY, [join(K, 'reader_cards.py'), req], { encoding: 'utf8', e
 out.cards = (JSON.parse(r.stdout || '{}').added || []).map(x => x.split(' ').pop())
 // Show meaning, hover (WCAG 1.4.13): opens after the pointer rests 500 ms on a marked word, takes no focus, stays while the
 // pointer moves into the window, closes after it left both or with Esc; with ⌥ (alt mode) only while Alt is held
-await js(`closeWord();CP.close();WORDS.show='hover';scrollTo(0,0);1`); await sleep(400)
+await js(`WM.close();CP.close();WORDS.show='hover';scrollTo(0,0);1`); await sleep(400)
 const wmPos = await js(`(()=>{const b=document.querySelector('main .v[data-v="de"] .wm').getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]})()`)
 const move = (x, y, modifiers = 0) => cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, modifiers })
 await move(wmPos[0], wmPos[1]); await sleep(200)
@@ -108,7 +108,7 @@ await move(5, 700); await js(`WORDS.show='alt';1`); await sleep(200)
 await move(wmPos[0], wmPos[1]); await sleep(700); out.alt = [await js(`!WM.isOpen()`)]
 await move(wmPos[0] + 1, wmPos[1], 1); await sleep(300); out.alt.push(await js(`!WM.isOpen()`))
 // another marked word while a hover window is open: the old one closes at once, the new one opens without waiting
-await move(5, 700); await js(`closeWord();WORDS.show='hover';1`); await sleep(200)
+await move(5, 700); await js(`WM.close();WORDS.show='hover';1`); await sleep(200)
 const wm2 = await js(`(()=>{const b=document.querySelector('main .v[data-v="de"] p[data-p="1"] .wm').getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]})()`)
 await move(wm2[0], wm2[1]); await sleep(700); out.swap = [await js(`WM.part('w').textContent`)]   // the window opens under it
 await move(wmPos[0], wmPos[1]); await sleep(80); out.swap.push(await js(`[!WM.isOpen(),WM.part('w').textContent]`))
@@ -129,18 +129,18 @@ out.pairVis = await js(`(()=>{const a=document.querySelector('main article'),tr=
   en.remove();root.dataset.side=s0;return r})()`)
 // a marked word: the first whole-word match in a text part, also after a part-word match ("Krankenhaus … Haus"); Enter opens it with its entry
 out.wmMulti = await js(`(()=>{const p=document.createElement('p');p.textContent='Hausboot Haus';const k='zz-0:0';document.querySelector('main').append(p);
-  const save=srcEl;window.srcEl=x=>x===k?p:save(x);WORDS.items[k]=[{w:'Haus',m:'x'}];markWords();const m=p.querySelector('.wm'),r=[m&&m.textContent,p.querySelectorAll('.wm').length,m&&wmWord(m).w];
+  const save=srcEl;window.srcEl=x=>x===k?p:save(x);WORDS.items[k]=[{w:'Haus',m:'x'}];markWords();const m=p.querySelector('.wm'),r=[m&&m.textContent,p.querySelectorAll('.wm').length,m&&WM.wordOf(m).w];
   delete WORDS.items[k];window.srcEl=save;p.remove();return r})()`)
 // Word box position (ui-template.md 10.8): Auto opens the box under the whole sentence, 8 px away; Above the Word over the word's
 // line; the reader's choice in ⚙ Settings > General; the box shows the engine's example sentence and its translation
 // the word popover is placed asynchronously (Floating UI, before the next frame): WM.placed() waits for the last placing
-out.pos = await js(`(async()=>{closeWord();const w=document.querySelector('main .v[data-v="de"] p[data-p="0"] .wm'),u=w.closest('.s[data-s]')||w.closest('[data-p]'),b=w.getBoundingClientRect();
-  openLookup(b.left+b.width/2,b.top+b.height/2,w,true);await WM.placed?.();const P=WM.box().getBoundingClientRect(),U=u.getBoundingClientRect(),r=[Math.round(P.top-U.bottom),WM.part('x').textContent];closeWord();
-  const sel=byId('wpos');sel.value='above';sel.dispatchEvent(new Event('change'));openLookup(b.left+b.width/2,b.top+b.height/2,w,true);await WM.placed?.();const Q=WM.box().getBoundingClientRect();
-  r.push(Math.round(b.top-Q.bottom),store.get('wordPos'),!byId('wposrow').hidden,WM.box().dataset.side,getComputedStyle(WM.box(),'::before').display);closeWord();store.set('wordPos','');return r})()`)
+out.pos = await js(`(async()=>{WM.close();const w=document.querySelector('main .v[data-v="de"] p[data-p="0"] .wm'),u=w.closest('.s[data-s]')||w.closest('[data-p]'),b=w.getBoundingClientRect();
+  WM.open(b.left+b.width/2,b.top+b.height/2,w,true);await WM.placed?.();const P=WM.box().getBoundingClientRect(),U=u.getBoundingClientRect(),r=[Math.round(P.top-U.bottom),WM.part('x').textContent];WM.close();
+  const sel=byId('wpos');sel.value='above';sel.dispatchEvent(new Event('change'));WM.open(b.left+b.width/2,b.top+b.height/2,w,true);await WM.placed?.();const Q=WM.box().getBoundingClientRect();
+  r.push(Math.round(b.top-Q.bottom),store.get('wordPos'),!byId('wposrow').hidden,WM.box().dataset.side,getComputedStyle(WM.box(),'::before').display);WM.close();store.set('wordPos','');return r})()`)
 // Show meaning in ⚙ Settings > General: the reader's choice, kept in this browser, before the file's
 out.wshow = await js(`(()=>{SET.open('words');SET.close();const r=[!byId('wshowrow').hidden,byId('wshow').value===wShow()];const s=byId('wshow');s.value='alt';s.dispatchEvent(new Event('change'));r.push(store.get('wordShow'),wShow());store.set('wordShow','');r.push(wShow());return r})()`)
-await js(`closeWord();WORDS.show='dblclick';1`); await move(5, 700)
+await js(`WM.close();WORDS.show='dblclick';1`); await move(5, 700)
 // Words ↔ Off-list words (transfer lists): ↓ in Words takes an entry out at once (its mark goes) and the off-list appears with it;
 // in the off-list ⌥↓ and dragging ≡ reorder, × (a real click) removes, Undo and ⌘Z take each change back, ↑ puts an entry back into
 // Words; the edits (order, removed, count) are what the lists' one Apply in Bilingual Reader sends
@@ -208,8 +208,8 @@ out.wprint = await js(`(async()=>{const w=ms=>new Promise(f=>setTimeout(f,ms)),g
   const cb=()=>document.querySelector('dialog[open] input[data-id="words-wl-word"]');PRN.open();cb().click();await go();dispatchEvent(new Event('beforeprint'));r.push(!d.hidden);dispatchEvent(new Event('afterprint'));PRN.open();cb().click();await go();return r})()`)
 // a window up to 600 px wide (mouse, no touch): the word box is a bottom sheet, 8 px from the sides, without the notch
 await cdp('Emulation.setDeviceMetricsOverride', { width: 600, height: 800, deviceScaleFactor: 1, mobile: false }); await sleep(400)
-out.sheet = await js(`(()=>{closeWord();scrollTo(0,0);const w=document.querySelector('main .v[data-v="de"] .wm');if(!w)return null;w.scrollIntoView({block:'center'});const b=w.getBoundingClientRect();openLookup(b.left+2,b.top+b.height/2,w);
-  const P=WM.box().getBoundingClientRect(),r=[Math.abs(innerHeight-84-P.bottom)<2,Math.round(P.left),!!WM.box().dataset.side];closeWord();return r})()`)
+out.sheet = await js(`(()=>{WM.close();scrollTo(0,0);const w=document.querySelector('main .v[data-v="de"] .wm');if(!w)return null;w.scrollIntoView({block:'center'});const b=w.getBoundingClientRect();WM.open(b.left+2,b.top+b.height/2,w);
+  const P=WM.box().getBoundingClientRect(),r=[Math.abs(innerHeight-84-P.bottom)<2,Math.round(P.left),!!WM.box().dataset.side];WM.close();return r})()`)
 await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 800, deviceScaleFactor: 1, mobile: true }); await sleep(500)
 await js(`byId('wl-word-p').hidden=false;byId('wm-lists').scrollIntoView({block:'center'});1`); await sleep(300); await shot('words-and-terms-phone')
 out.wphone = await js(`(()=>{const l=document.querySelector('.wrows li'),t=l.querySelector('.wlt').getBoundingClientRect(),b=l.querySelector('.wlb').getBoundingClientRect();return b.top>=t.bottom-1})()`)
@@ -226,7 +226,7 @@ out.hlMarked = await js(`(()=>{const e=[...document.querySelectorAll('main .v.on
   ttsHi(null);g.remove();palSelect('original');delete root.dataset.theme;return bad.length?bad.slice(0,5):true})()`)
 // an abbreviation in the word box: its own expansion and language code first when it comes from another language, then the text's
 // language, then the translation; an expansion equal to an earlier one is left out
-out.abbrBox = await js(`[abbrText({w:'DRAM',k:'abbr',al:'en',e:'Dynamic Random-Access Memory',m:'Dynamischer Speicher',t:'dinamik bellek'}),abbrText({w:'Kfz',k:'abbr',al:'de',e:'kraftfahrzeug',m:'Kraftfahrzeug',t:'motorlu taşıt'}),abbrText({w:'Kfz',k:'abbr',m:'Kraftfahrzeug',t:'Kraftfahrzeug'})]`)
+out.abbrBox = await js(`[(e=>WM.abbrText(e,LANGS[0]))({w:'DRAM',k:'abbr',al:'en',e:'Dynamic Random-Access Memory',m:'Dynamischer Speicher',t:'dinamik bellek'}),(e=>WM.abbrText(e,LANGS[0]))({w:'Kfz',k:'abbr',al:'de',e:'kraftfahrzeug',m:'Kraftfahrzeug',t:'motorlu taşıt'}),(e=>WM.abbrText(e,LANGS[0]))({w:'Kfz',k:'abbr',m:'Kraftfahrzeug',t:'Kraftfahrzeug'})]`)
 // several explanation languages (Settings > Words > Explanation language): the box and the rows show the display language's first
 out.langOrder = await js(`(()=>{const was=WORDS.langs;WORDS.langs=['tr','en'];const r=[];setUIL('en');r.push(WM.order().join());setUIL('tr');r.push(WM.order().join());setUIL('en');
   WORDS.langs=['tr'];r.push(WM.order().join());WORDS.langs=was;return r})()`)
@@ -234,7 +234,7 @@ out.langOrder = await js(`(()=>{const was=WORDS.langs;WORDS.langs=['tr','en'];co
 // page gets no click: no reading starts); the next click is the page's again
 const clickAt = async (sel) => { const q = await js(`(()=>{const b=document.querySelector('${sel}').getBoundingClientRect();return [b.left+6,b.top+Math.min(10,b.height/2)]})()`)
   for (const t of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type: t, x: q[0], y: q[1], button: 'left', clickCount: 1 }); await sleep(200) }
-await js(`(()=>{closeWord&&closeWord();window.__pc=0;document.addEventListener('click',e=>{if(e.target.closest('main'))window.__pc++;});scrollTo(0,0);return 1})()`)
+await js(`(()=>{WM.close();window.__pc=0;document.addEventListener('click',e=>{if(e.target.closest('main'))window.__pc++;});scrollTo(0,0);return 1})()`)
 out.dismiss = []
 out.dismiss.push(await js(`(()=>{byId('morebtn').click();return !byId('moremenu').hidden})()`))
 await clickAt('main .v[data-v="de"] [data-p]'); out.dismiss.push(await js(`[!byId('moremenu').hidden,window.__pc]`))

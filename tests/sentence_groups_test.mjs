@@ -45,7 +45,7 @@ async function shot(name) {
 // while a later article (a paragraph with line breaks) was laid out. Prints {"articles": [[wrapped, grouped], ...], "ok": bool}
 const out = {}
 for (const mode of ['light', 'dark']) {
-  await js(`document.querySelector('#themebox [data-mode="${mode}"]').click(); setCol('s'); 1`)
+  await js(`document.querySelector('.spm-theme [data-mode="${mode}"]').click(); setCol('s'); 1`)
   await sleep(600)
   out[mode] = await js(`[...document.querySelectorAll('article')].map(a=>[a.querySelectorAll('.v.on p.has-s').length,a.querySelectorAll('.v.on .sm').length,
     a.querySelectorAll('.v.on span.s[data-g]').length])`)

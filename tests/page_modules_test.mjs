@@ -96,13 +96,13 @@ out.asks = await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));win
 out.folder = await js(`(async()=>{AI.chooseFolder();await new Promise(r=>setTimeout(r,300));const d=document.querySelector('dialog.fc');if(!d)return null;const a=[d.querySelector('.fc-h').textContent,d.querySelector('.fc-d').textContent,d.querySelector('.fc-f').hidden];d.querySelector('.fc-c').click();return a})()`)
 // a marked word written once more in the last paragraph (a sentence added for the test): opened there, its card carries that sentence
 out.pick = await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));CP.close();WC.clear();setLookup(true);const ps=[...document.querySelectorAll('main .v[data-v="de"] [data-p]')],p=ps[ps.length-1];p.scrollIntoView({block:'center'});
-  const m0=document.querySelector('main .v[data-v="de"] .wm'),word=m0.textContent,e=WM.entry(word,m0),keepM=meaningOf;meaningOf=(x,h)=>x===word?e:keepM(x,h);
+  const m0=document.querySelector('main .v[data-v="de"] .wm'),word=m0.textContent,e=WM.entry(word,m0),keepM=WM.entry;WM.entry=(x,h)=>x===word?e:keepM(x,h);
   const last=p.querySelector('.s[data-s]:last-of-type')||p;last.append(' '+word+' hilft.');
-  const t=[...p.querySelectorAll('*')].concat([p]).flatMap(x=>[...x.childNodes]).find(n=>n.nodeType===3&&n.nodeValue.includes(word));if(!t){meaningOf=keepM;return 'no second '+word;}
+  const t=[...p.querySelectorAll('*')].concat([p]).flatMap(x=>[...x.childNodes]).find(n=>n.nodeType===3&&n.nodeValue.includes(word));if(!t){WM.entry=keepM;return 'no second '+word;}
   const i=t.nodeValue.indexOf(word),r=document.createRange();r.setStart(t,i+1);r.setEnd(t,i+2);const b=r.getBoundingClientRect();
-  openLookup(b.left+1,b.top+b.height/2,t.parentElement,false,null);await w(300);const a=[word,!byId('wadd').hidden];byId('wadd').click();await w(200);
+  WM.open(b.left+1,b.top+b.height/2,t.parentElement,false,null);await w(300);const a=[word,!byId('wadd').hidden];byId('wadd').click();await w(200);
   a.push(WC.items.length,/hilft/.test((WC.items[0]||{}).s||'')&&!/Heute/.test((WC.items[0]||{}).s||''),WM.isOpen());
-  openLookup(b.left+1,b.top+b.height/2,t.parentElement,false,null);await w(300);a.push(byId('wadd').disabled,byId('wadd').textContent);WM.close();meaningOf=keepM;setLookup(false);return a})()`)
+  WM.open(b.left+1,b.top+b.height/2,t.parentElement,false,null);await w(300);a.push(byId('wadd').disabled,byId('wadd').textContent);WM.close();WM.entry=keepM;setLookup(false);return a})()`)
 out.list = await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));WC.clear();WC.add({w:'Garten',lang:'de',s:'Wir spielen gemeinsam im Garten.'});sideView('cards');await w(300);const box=byId('cardbox');
   const a=[box.querySelectorAll('.wcl-l>li').length,[...box.querySelectorAll('.wcl-b button')].map(b=>b.textContent).join('|'),byId('cardn').textContent];
   box.querySelector('.wcl-x').click();await w(200);a.push(WC.items.length,byId('cardn').textContent);const n=[...document.querySelectorAll('.pc-n')].pop();const u=n&&[...n.querySelectorAll('button')].find(b=>/Undo/.test(b.textContent));
@@ -113,7 +113,7 @@ out.look = await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),bad
    if(/outset|inset/.test(c.borderTopStyle))bad.push((e.id||e.className)+' default look');if(e.matches('.ctl button')&&(x.left<b.left+1||x.right>b.right-1))bad.push(e.id+' cut')}
   const v=byId('pVoice');if(v&&v.offsetWidth){const o=v.options[0],k=o.textContent;o.textContent='Automatic (a voice with a long name · high quality)';v.selectedIndex=0;await w(100);if(v.scrollHeight>v.clientHeight+1)bad.push('pVoice cut');o.textContent=k}}
   SET.close();return [n>20,bad]})()`)
-// the page's own segmented controls (Light / Dark / System, Font, the palette's appearance), with the mouse and on a 390 px touch screen, English
+// the page's own segmented controls (Font, the palette's appearance), with the mouse and on a 390 px touch screen, English
 // and German: the two ends as round as their frame, the joints square, no text cut; on touch each part answers a tap 21 px above and below its middle (44 px)
 const seg = () => js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),bad=[],touch=matchMedia('(pointer:coarse)').matches;let n=0;SET.open('appearance');byId('palbox').open=true;await w(200);
   for(const g of document.querySelectorAll('.spm-panel .brset [role=radiogroup]:not(#palList)')){const c=getComputedStyle(g),bs=[...g.querySelectorAll('[role=radio]')],z=bs[bs.length-1];if(!g.offsetWidth||!(parseFloat(c.borderTopWidth)>0)||bs.length<2)continue;
@@ -132,6 +132,46 @@ await js(`(()=>{Object.keys(localStorage).filter(k=>/wordsTip/.test(k)).forEach(
 out.tip = await js(`(()=>{const b=byId('wtip');if(!b||b.hidden)return null;const r=b.getBoundingClientRect(),x=byId('wtipx');return [Math.round(r.left),Math.round(document.documentElement.clientWidth-r.right),Math.round(r.height)<=56,x.textContent,x.getAttribute('aria-label')]})()`)
 await shot('word-hint-390')
 await cdp('Emulation.clearDeviceMetricsOverride')
+// ⌥ with text marked (Note Preview and Show meaning on "Hover with ⌥"): over a sticky note only its preview, over a word with a meaning only its box,
+// over the marked text and anywhere else only Ask AI; a short press too
+await js(`(()=>{localStorage.clear();store.set('wordShow','alt');SET.set('notePreviewOpen','alt');location.reload();return 1})()`); await sleep(2000)
+await js(`(async()=>{NOTES.notes().slice().forEach(n=>NOTES.remove(n.id));const ps=document.querySelectorAll('main .v[data-v="de"] [data-p]');NOTES.addAt(ps[1]);await new Promise(r=>setTimeout(r,200));document.querySelector('dialog.pnt-dlg textarea').value='Notiz';document.querySelector('dialog.pnt-dlg textarea').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('.pnt-done').click();await new Promise(r=>setTimeout(r,500))})()`)
+const opt = async (sel, hold, dx = 0) => {   // the pointer to an element, then ⌥; what is open after
+  const p = await js(`(()=>{const ps=[...document.querySelectorAll('main .v[data-v="de"] [data-p]')],q=ps[ps.length-1],r=document.createRange();r.selectNodeContents(q);getSelection().removeAllRanges();getSelection().addRange(r);document.activeElement.blur();const b=(${sel}).getBoundingClientRect();return [b.left+Math.min(b.width/2,30)+${dx},b.top+b.height/2]})()`)
+  await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 3, y: 400 }); await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p[0], y: p[1] }); await sleep(500)
+  const k = (type, m) => cdp('Input.dispatchKeyEvent', { type, key: 'Alt', code: 'AltLeft', windowsVirtualKeyCode: 18, modifiers: m }); await k('rawKeyDown', 1); await sleep(hold); await k('keyUp', 0); await sleep(400)
+  const o = await js(`[...document.querySelectorAll('[popover]:popover-open')].map(e=>/wpop/.test(e.className)?'word':/pnt-peek/.test(e.className)?'note':'?').concat([...document.querySelectorAll('dialog[open]')].map(e=>/aib/.test(e.className)?'ai':'?')).join('+')`)
+  await js(`(()=>{PC.popover.close('host');document.querySelectorAll('dialog[open]').forEach(d=>d.close())})()`); await sleep(150); return o }
+const MARK = `document.querySelector('.pnt-mark')`, WORD = `document.querySelector('main .v[data-v="de"] .wm')`, LAST = `[...document.querySelectorAll('main .v[data-v="de"] [data-p]')].pop()`, HEAD = `document.querySelector('main h2,main h1')`
+out.option = []; for (const [s, h] of [[MARK, 300], [MARK, 25], [WORD, 300], [WORD, 25], [LAST, 300], [HEAD, 300]]) out.option.push(await opt(s, h))
+// a word without a meaning, in each Show meaning mode: the resting pointer and ⌥ open nothing, a double-click its box; the word stays marked, and nothing of Ask AI
+// shows on it (no buttons, no window with ⌥); with a paragraph marked ⌥ over such a word is Ask AI
+const PLAIN = `(()=>{const p=document.querySelector('main .v[data-v="de"] [data-p]'),w=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let t;while((t=w.nextNode())){const i=t.nodeValue.indexOf('lernen');if(i>=0){const r=document.createRange();r.setStart(t,i);r.setEnd(t,i+6);const b=r.getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]}}})()`
+const OPENED = `[...document.querySelectorAll('[popover]:popover-open')].map(e=>/wpop/.test(e.className)?'word':'note').concat([...document.querySelectorAll('dialog[open]')].map(()=>'ai'),[...document.querySelectorAll('.aib-bar')].filter(b=>!b.hidden).map(()=>'bar')).join('+')`
+const altAt = async () => { const k = (type, m) => cdp('Input.dispatchKeyEvent', { type, key: 'Alt', code: 'AltLeft', windowsVirtualKeyCode: 18, modifiers: m }); await k('rawKeyDown', 1); await sleep(150); await k('keyUp', 0); await sleep(350); const o = await js(OPENED); await js(`PC.popover.close('host');document.querySelectorAll('dialog[open]').forEach(d=>d.close())`); return o }
+out.plain = []
+for (const m of ['hover', 'alt', 'dblclick']) { await js(`store.set('wordShow','${m}');getSelection().removeAllRanges();document.activeElement.blur();1`); const p = await js(PLAIN), mv = async () => { await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 3, y: 500 }); await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p[0], y: p[1] }) }
+  await mv(); await sleep(700); const o = [await js(OPENED), await altAt()]; await mv(); for (const n of [1, 2]) for (const t of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type: t, x: p[0], y: p[1], button: 'left', clickCount: n }); await sleep(900)
+  o.push(await js(OPENED), await js(`String(getSelection())`)); await js(`PC.popover.close('esc')`); await sleep(1200); o.push(await js(OPENED), await altAt()); await js(`getSelection().removeAllRanges()`)
+  const d = await js(`(()=>{const ps=[...document.querySelectorAll('main .v[data-v="de"] [data-p]')],r=document.createRange();r.selectNodeContents(ps[ps.length-1]);const b=r.getClientRects()[0];return [b.left+2,b.top+b.height/2,b.right-4]})()`), ms = (type, x, b) => cdp('Input.dispatchMouseEvent', { type, x, y: d[1], button: 'left', buttons: b, clickCount: 1 })
+  await ms('mousePressed', d[0], 1); await ms('mouseMoved', d[2], 1); await ms('mouseReleased', d[2], 0); await sleep(500); await mv(); await sleep(100); o.push(await altAt()); out.plain.push(o) }
+await js(`store.set('wordShow','');getSelection().removeAllRanges();1`)
+// one language, one text: Settings > Appearance has no Layout row (nothing to lay out) and no line above its first row; the reader's theme of an earlier version is
+// carried over once and is not back after a change
+await js(`(()=>{localStorage.clear();localStorage.setItem('rmode','dark');localStorage.setItem('rlight','fresh');localStorage.setItem('rdark','dark');location.reload();return 1})()`); await sleep(2000)
+out.theme = await js(`(()=>{const R=document.documentElement,o=[R.dataset.theme,JSON.stringify(SET.get('theme'))];document.querySelector('.spm-theme [data-mode=light]').click();o.push(R.dataset.theme,document.querySelectorAll('.spm-theme .spm-tile').length);return o})()`)
+await js(`location.reload()`); await sleep(1800); out.theme.push(await js(`document.documentElement.dataset.theme`))
+out.rows = await js(`(async()=>{const f=()=>[...document.querySelectorAll('#bs-view>*')].map(e=>[!!e.offsetHeight,parseFloat(getComputedStyle(e).borderTopWidth)]).filter(x=>x[0]).map(x=>x[1]);SET.open('appearance');await new Promise(r=>setTimeout(r,250));const o=[f()];setSide('');await new Promise(r=>setTimeout(r,250));o.push(f(),!!document.querySelector('#lay').offsetHeight);setSide('tr');SET.close();return o})()`)
+// print from a dark theme the reader edited: the reader's light theme with its own edit, nothing of the dark one, and the dark one back after; first use (the
+// word hint still open), a notice, a sentence picked for editing, the player: no fixed element and no button of the page in print
+await js(`(()=>{Object.keys(localStorage).filter(k=>/wordsTip/.test(k)).forEach(k=>localStorage.removeItem(k));localStorage.setItem('reading-page.theme',JSON.stringify({mode:'dark',light:'sepia',dark:'night'}));
+  localStorage.setItem('reading-page.themes',JSON.stringify({night:{t:{paper:'#101418',ink:'#f0e0d0','g-de':'#99e6a7'}},sepia:{t:{paper:'#fff6e0'}}}));location.reload();return 1})()`); await sleep(2000)
+const TH = `(()=>{const r=document.documentElement,c=getComputedStyle(r);return [r.dataset.theme,c.getPropertyValue('--paper').trim(),r.style.getPropertyValue('--ink'),r.style.getPropertyValue('--g-de'),r.style.length]})()`
+out.printDark = [await js(TH)]
+await js(`(()=>{byId('wtip').hidden=false;PC.notify('x',{stay:true});byId('edsel').hidden=false;TMR.start({mode:'down',min:5});dispatchEvent(new Event('beforeprint'))})()`); await cdp('Emulation.setEmulatedMedia', { media: 'print' }); await sleep(300)
+out.printDark.push(await js(TH)); out.printOrder = await js(`(()=>{const a=document.querySelector('.rows'),b=document.querySelector('#wm-lists');return !!a&&!!b&&a.getBoundingClientRect().bottom<=b.getBoundingClientRect().top+1})()`); await shot('print-from-night')
+out.printFixed = await js(`[...document.querySelectorAll('body *')].filter(e=>{if(!e.getClientRects().length)return false;const c=getComputedStyle(e);return c.visibility!=='hidden'&&(c.position==='fixed'||c.position==='sticky'||(e.localName==='button'&&!e.closest('.wm')))}).map(e=>e.id||e.className||e.localName)`)
+await cdp('Emulation.setEmulatedMedia', { media: '' }); await js(`dispatchEvent(new Event('afterprint'))`); await sleep(200); out.printDark.push(await js(TH)); out.printFixed.push(await js(`!byId('wtip').hidden`))
 out.errors = errors.slice(0, 3)
 const checks = {
   oneButton: JSON.stringify(out.oneButton) === JSON.stringify([true, true, true]),
@@ -149,8 +189,16 @@ const checks = {
   folder: Array.isArray(out.folder) && out.folder[0] === 'Where should this page keep its files?' && /questions to the AI, its answers and your notes/.test(out.folder[1]) && out.folder[2] === true,
   pick: Array.isArray(out.pick) && out.pick[1] === true && out.pick[2] === 1 && out.pick[3] === true && out.pick[4] === false && out.pick[5] === true && out.pick[6] === 'In Word Cards',
   list: JSON.stringify(out.list) === JSON.stringify([1, 'Add to Word Cards in Bilingual Reader|Copy for an AI|Clear List…', '1', 0, '0', 1, '1']),
-  look: JSON.stringify([out.look, out.seg]) === '[[true,[]],[[3,false,[]],[3,true,[]],[3,true,[]]]]',
+  look: JSON.stringify([out.look, out.seg]) === '[[true,[]],[[2,false,[]],[2,true,[]],[2,true,[]]]]',
   tip: JSON.stringify(out.tip) === JSON.stringify([0, 0, true, '×', 'Close']),
+  printDark: Array.isArray(out.printDark) && JSON.stringify(out.printDark[0]) === JSON.stringify(out.printDark[2]) && out.printDark[0][0] === 'night' && out.printDark[0][1] === '#101418'
+    && JSON.stringify(out.printDark[1].slice(0, 4)) === JSON.stringify(['sepia', '#fff6e0', '', '']),
+  option: JSON.stringify(out.option) === JSON.stringify(['note', 'note', 'word', 'word', 'ai', 'ai']),
+  plain: JSON.stringify(out.plain) === JSON.stringify([0, 1, 2].map(() => ['', '', 'word', 'lernen', '', '', 'ai'])),
+  theme: JSON.stringify(out.theme) === JSON.stringify(['slate', '{"mode":"dark","light":"fresh","dark":"slate"}', 'fresh', 8, 'fresh']),
+  rows: JSON.stringify(out.rows) === '[[0,1],[0],false]',
+  printOrder: out.printOrder === true,   // side by side: the text, then the word lists
+  printFixed: JSON.stringify(out.printFixed) === '[true]',
   errors: out.errors.length === 0 }
 out.failed = Object.keys(checks).filter((k) => !checks[k]); out.ok = !out.failed.length
 console.log(JSON.stringify(out)); process.exit(0)

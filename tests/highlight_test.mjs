@@ -70,7 +70,7 @@ async function measure(c) {
 }
 const near = (a, b) => a && b && [1, 3, 5].every((i) => Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)) <= 24)
 for (const mode of ['light', 'dark']) {
-  await js(`document.querySelector('#themebox [data-mode="${mode}"]').click(); setCol('s'); 1`)
+  await js(`document.querySelector('.spm-theme [data-mode="${mode}"]').click(); setCol('s'); 1`)
   await sleep(300); await setCU({})
   const res = []
   for (let c = 0; c < 12; c++) { res.push(await measure(c)); if (SHOTS && c === 3) await shot(`highlight-pink-${mode}`) }
@@ -94,7 +94,7 @@ for (const mode of ['light', 'dark']) {
 await js('ttsHi(null)')
 // The page's own colour settings: a colour, its order (the dark colours edited from the light theme), the highlight; Original
 // stays: the change goes into "Original copy", this file's palette after a reload; back to Original and to the copy; the marks switch
-await js(`document.querySelector('#themebox [data-mode="light"]').click(); 1`)
+await js(`document.querySelector('.spm-theme [data-mode="light"]').click(); 1`)
 const v = (k) => js(`getComputedStyle(root).getPropertyValue('${k}').trim()`)
 const d0 = await v('--c0')
 await js(`(()=>{palSelect('original');byId('palbox').open=true;palK='light';palShow();const i=byId('sws').children[0].querySelector('input');i.value='#123456';i.dispatchEvent(new Event('input'));palMove('light',0,11);

@@ -46,7 +46,7 @@ async function shot(name) {
 // while a later article (a paragraph with line breaks) was laid out. Prints {"articles": [[wrapped, grouped], ...], "ok": bool}
 const out = {}, W = Number((process.argv[4] || '1280').split(',')[0])
 const TH = process.env.THEME || 'light'
-await js(`document.querySelector('#themebox [data-mode="${TH}"]').click(); 1`)
+await js(`document.querySelector('.spm-theme [data-mode="${TH}"]').click(); 1`)
 const key = (k, extra = '') => js(`(()=>{const e=new KeyboardEvent('keydown',{key:'${k}',bubbles:true,cancelable:true});${extra}(document.activeElement||document.body).dispatchEvent(e);return 1})()`)
 if (W >= 700) {
   // H-02 switches; H-32 interface language on the interface parts
