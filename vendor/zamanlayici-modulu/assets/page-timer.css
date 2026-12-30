@@ -43,11 +43,12 @@
 .ptm-x{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:14px;background:none;
   color:var(--ptm-fg);cursor:pointer;position:relative}
 @media (hover:hover){.ptm-x:hover{background:color-mix(in srgb,var(--ptm-fg) 10%,transparent)}}
-/* the kind of timer: a segmented control (one accent border, the chosen one filled) */
-.ptm-modes{display:flex;border:1px solid var(--ptm-accent);border-radius:8px;overflow:hidden;margin:2px 0 10px}
-.ptm-modes button{flex:1 1 0;min-width:0;height:28px;padding:0 4px;border:0;border-left:1px solid var(--ptm-accent);background:none;color:var(--ptm-fg);
-  cursor:pointer;font-weight:600;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}
-.ptm-modes button:first-child{border-left:0}
+/* the kind of timer: a segmented control (one accent border, the chosen one filled), as the settings module's: the end parts round by
+   themselves, nothing clipped, so that the 44 px touch areas reach over the edge */
+.ptm-modes{display:flex;border:1px solid var(--ptm-accent);border-radius:8px;margin:2px 0 10px}
+.ptm-modes button{flex:1 1 auto;height:28px;padding:0 4px;border:0;border-left:1px solid var(--ptm-accent);border-radius:0;background:none;color:var(--ptm-fg);
+  cursor:pointer;font-weight:600;font-size:12px;white-space:nowrap;position:relative}
+.ptm-modes button:first-child{border-left:0;border-radius:7px 0 0 7px}.ptm-modes button:last-child{border-radius:0 7px 7px 0}.ptm-modes button:only-child{border-radius:7px}
 .ptm-modes button[aria-checked="true"]{background:var(--ptm-accent);color:var(--ptm-on)}
 .ptm-modes button:disabled{color:var(--ptm-muted);cursor:default}
 .ptm-modes button:focus-visible{outline-offset:-3px}
@@ -99,7 +100,7 @@
 }
 @media (pointer:coarse){
   .ptm-main,.ptm-b,.ptm-p,.ptm-x,.ptm-modes button,.ptm-chip{min-height:36px}
-  .ptm-main::before,.ptm-b::before,.ptm-p::before,.ptm-x::before,.ptm-chip::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:44px;transform:translate(-50%,-50%)}
+  .ptm-main::before,.ptm-b::before,.ptm-modes button::before,.ptm-p::before,.ptm-x::before,.ptm-chip::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:44px;transform:translate(-50%,-50%)}
   .ptm-set input{font-size:16px;height:36px}
 }
 @media print{.ptm-chip,.ptm-panel{display:none!important}}

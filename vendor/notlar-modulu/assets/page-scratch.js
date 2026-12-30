@@ -13,7 +13,7 @@
 // brings both). No network.
 var PageScratch = (function () {
   'use strict';
-  var VERSION = '1.5.1';
+  var VERSION = '1.5.2';
   var PC = window.PageCore, TEXT = NotesDoc.TEXT, esc = PC.esc;
   var NARROW = 720;
   // 🗑 of Delete Note: a boxed icon button, its name in the tooltip and the aria-label (ui-template §10.2), drawn like the page core's icons
@@ -569,7 +569,7 @@ var PageScratch = (function () {
       var sel = getSelection(), r = sel && sel.rangeCount && !sel.isCollapsed && String(sel).trim() ? sel.getRangeAt(0) : null;
       if (!r) { if (!api.isOpen()) open(); else if (ed) ed.focus(); return; }
       if (pageDoc.parts.toScratch) { pageDoc.parts.toScratch(r); return; }
-      var q = String(r.toString()).replace(/\s+/g, ' ').trim().slice(0, 600); if (q.length < 2) return;
+      var q = PC.plainText(r, {flat: true}).slice(0, 600); if (q.length < 2) return;
       try { sel.removeAllRanges(); } catch (e) {} addQuote(q, '');
     }, {id: 'scratchpad', label: function () { return mt('Add the marked text to the Scratchpad, or open it'); }, owner: 'notlar-modulu'});
     // Clear This File's Browser Data… (the page core's 'clear' event): the pad of this page starts empty in memory too, without saving

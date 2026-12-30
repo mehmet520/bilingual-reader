@@ -9,7 +9,7 @@
 // PageCore (its head() brings it). No network. API: the skill's README.md; rules: arayuz-tasarimi ui-template.md §2, §10.9.
 var PagePrint = (function () {
   'use strict';
-  var VERSION = '1.3.0';
+  var VERSION = '1.6.0';
   var TEXT = [];                           // [[en, tr, de]] (page-print-text.json, pushed by head() or the host)
   var PC = window.PageCore, esc = PC.esc, fillv = PC.fill, MAC = PC.MAC;   // the page core's (no copies; Gemini 34)
   var DARK = PC.THEMES.dark;               // the theme set's dark ids: the core's list (ÖNERİ-523)
@@ -81,14 +81,17 @@ var PagePrint = (function () {
         e.classList.add('prn-show'); undo.push(function () { e.classList.remove('prn-show'); });
       });
       // the light theme: the light theme of the settings module's choice, else the host's, else Ivory; a dark theme's edit goes for print
-      var attr = cfg.themeAttr || 'data-theme-name', cur = root.getAttribute(attr), light = cfg.lightTheme;
+      var attr = cfg.themeAttr || (SP && SP.themeAttr && SP.themeAttr()) || 'data-theme-name', cur = root.getAttribute(attr), light = typeof cfg.lightTheme === 'function' ? cfg.lightTheme() : cfg.lightTheme;   // a function: the reader's choice now
       if (!light && SP && SP.get && SP.get('theme')) light = SP.get('theme').light;
       // always the light scheme, also on a page that is dark through prefers-color-scheme without the theme set (Gemini 15)
       var dark = cur && DARK.indexOf(cur) >= 0, ap = root.getAttribute('data-appearance'), st = root.getAttribute('style');
       if (dark || ap === 'dark' || root.style.colorScheme === 'dark') {
         if (cur) root.setAttribute(attr, light || 'ivory');
         root.setAttribute('data-appearance', 'light');
-        themeTokens().forEach(function (t) { root.style.removeProperty('--' + t); });
+        // the dark theme's edit goes (its own tokens too, beyond the theme set's), the light theme's edit comes
+        var ed = function (id) { return (SP && SP.themeEdit && SP.themeEdit(id)) || {}; }, lt = ed(light || 'ivory');
+        themeTokens().concat(Object.keys(ed(cur))).forEach(function (t) { root.style.removeProperty('--' + t); });
+        Object.keys(lt).forEach(function (t) { if (/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(lt[t])) root.style.setProperty('--' + t, lt[t]); });
       }
       root.style.colorScheme = 'light';
       undo.push(function () { if (cur) root.setAttribute(attr, cur); if (ap) root.setAttribute('data-appearance', ap); else root.removeAttribute('data-appearance'); if (st == null) root.removeAttribute('style'); else root.setAttribute('style', st); });

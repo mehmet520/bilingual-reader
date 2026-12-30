@@ -85,7 +85,7 @@ var WordMeanings = (function () {
     };
     var textOf = function (k) {
       var p = elOf(k); if (!p) return '';
-      var t = segText.get(k); if (t == null) { t = p.textContent || ''; segText.set(k, t); }
+      var t = segText.get(k); if (t == null) { t = window.PageCore.plainText(p); segText.set(k, t); }   // a formula once
       return t;
     };
     var keyOf = cfg.keyOf || function (el) { var s = el && el.closest('[data-wm-key]'); return s ? s.dataset.wmKey : null; };
@@ -426,25 +426,55 @@ var WordMeanings = (function () {
       return true;
     };
     // The sentence a word stands in, for a host without its own (cfg.sentence(unit, word) -> [sentence, translation, its lang])
-    var sentence = cfg.sentence || function (unit, w) {
-      var t = unit.textContent || '', S = t.split(/(?<=[.!?…])\s+(?=[\p{Lu}\d"„“(])/u);
-      return [S.find(function (s) { return hasWord(s, w); }) || '', '', ''];
+    var sentIn = function (t, w) {   // the sentence of a text a word stands in, on one line (the box and the lists take the same one)
+      return (t.split(/(?<=[.!?…])\s+(?=[\p{Lu}\d"„“($])/u).find(function (s) { return hasWord(s, w); }) || '').replace(/\s+/g, ' ').trim();
     };
+    var sentence = cfg.sentence || function (unit, w) { return [sentIn(window.PageCore.plainText(unit), w), '', '']; };
     Object.defineProperty(wm, 'unit', {get: function () { return PP ? PP.trigger() : null; }, set: function () {}});
     Object.defineProperty(wm, 'hovered', {get: function () { return !!PP && PP.isOpen() && PP.hovered(); }, set: function () {}});
     Object.defineProperty(wm, 'kb', {get: function () { return !!PP && PP.how() === 'key'; }, set: function () {}});
-    // The module's own opener: a marked word only (the host may replace it with cfg.open, e.g. to look up any word)
+    // Any word of a segment (cfg.requests): the word at a point, for a word that is not marked. -> {w, node, i, lang} or null: the text's caret there
+    // widened to the word (Intl.Segmenter in the text's language), and the point on the word (a caret beside a line snaps to its last word)
+    wm.wordAt = function (x, y) {
+      var n = null, o = 0, c;
+      if (document.caretPositionFromPoint) { c = document.caretPositionFromPoint(x, y); if (c) { n = c.offsetNode; o = c.offset; } }
+      else if (document.caretRangeFromPoint) { c = document.caretRangeFromPoint(x, y); if (c) { n = c.startContainer; o = c.startOffset; } }
+      if (!n || n.nodeType !== 3 || !n.parentElement) return null;
+      var t = n.nodeValue, lang = langAt(n.parentElement), w = null, segs = null;
+      try { if (window.Intl && Intl.Segmenter) segs = new Intl.Segmenter(lang || undefined, {granularity: 'word'}).segment(t); } catch (e) {}
+      if (segs) for (var g of segs) { if (g.isWordLike && o >= g.index && o <= g.index + g.segment.length) { w = {w: g.segment, i: g.index}; break; } }
+      else { var b = o, z = o, L = /[\p{L}\p{M}\p{N}'’-]/u; while (b > 0 && L.test(t[b - 1])) b--; while (z < t.length && L.test(t[z])) z++; if (z > b) w = {w: t.slice(b, z), i: b}; }
+      if (!w || !/\p{L}/u.test(w.w)) return null;
+      var r = document.createRange(); r.setStart(n, w.i); r.setEnd(n, w.i + w.w.length);
+      var on = [].some.call(r.getClientRects(), function (q) { return x >= q.left - 6 && x <= q.right + 6 && y >= q.top - 6 && y <= q.bottom + 6; });
+      return on ? {w: w.w, node: n, i: w.i, lang: lang} : null;
+    };
+    // the segment element a word at this place belongs to, or null: not in a control, the page's furniture, a formula or code
+    var segment = cfg.segment || '[data-wm-key]', NOWORD = 'a,label,summary,[contenteditable="true"],.wpop,' + (window.PageCore.FURNITURE || 'button') + ',' + cskip;
+    function wordHost(t) { var h = t && t.closest && !t.closest(NOWORD) ? t.closest(segment) : null; return h && h.closest(scope) ? h : null; }
+    // The module's opener: a marked word with its entry; with cfg.requests any other word too, its meanings from the host (cfg.gloss) or none (Add Meaning)
+    wm.openWord = function (x, y, target, hov, wd) {
+      if (target && target.closest && target.closest(scope + ' .wm')) return wm.openMarked(x, y, target, hov, wd);
+      // on purpose only (a double-click, a double tap, the host): resting the pointer and ⌥ open marked words alone, whatever Show meaning says
+      var host = reqOn && !hov ? wordHost(target) : null; if (!host || (cfg.canOpen && !cfg.canOpen(target))) return false;
+      var w = wd || wm.wordAt(x, y); if (!w) return false;
+      var p = w.node.parentElement, m = p.closest('.wm'); if (m) return wm.openMarked(x, y, m, hov);
+      var unit = p.closest('.s[data-s]') || host, st = sentence(unit, w.w);
+      wm.fill({word: w.w, wordLang: w.lang, entry: wm.entry(w.w, host), plain: cfg.gloss ? cfg.gloss(w, unit) || '' : '', sentence: st[0], translation: clean(st[1]), translationLang: st[2]});
+      return wm.present(x, y, unit, w, hov, unit);
+    };
+    // The opener of a marked word (its entry)
     wm.openMarked = function (x, y, target, hov, wd) {
       if (cfg.canOpen && !cfg.canOpen(target)) return false;
       var m = target.closest && target.closest('.wm');
       if (!m || !m.closest(scope)) return false;
       var w = wd || wm.wordOf(m); if (!w) return false;
-      var e = wm.entry(w.w, m), unit = m.closest('.s[data-s]') || m.closest('[data-wm-key]') || m.parentElement;
+      var e = wm.entry(w.w, m), unit = m.closest('.s[data-s]') || m.closest(segment) || m.parentElement;
       var st = sentence(unit, w.w);
       wm.fill({word: w.w, wordLang: w.lang, entry: e, sentence: st[0], translation: clean(st[1]), translationLang: st[2]});
       return wm.present(x, y, unit, w, hov, m);
     };
-    wm.open = function (x, y, target, hov, wd) { return (cfg.open || wm.openMarked)(x, y, target, hov, wd); };
+    wm.open = function (x, y, target, hov, wd) { return (cfg.open || wm.openWord)(x, y, target, hov, wd); };
     // closes with Esc, a click or tap outside it, or × (Space stays the host's); the focus goes back to the word (the page core's popover)
     wm.close = function (why) { if (PP) PP.close(why || 'host'); };
     wm.isOpen = function () { return !!PP && PP.isOpen(); };
@@ -599,10 +629,8 @@ var WordMeanings = (function () {
     // a row as an item for another module: the word, its language, dictionary form, meaning, kind, example and the sentence of the
     // text it stands in
     wm.rowItem = function (x) {
-      var e = x.e, lang = (segLang(x.k) || D.src || '').slice(0, 2), t = textOf(x.k), w = e.w, s = '';
-      var parts = t.split(/(?<=[.!?…])\s+/);
-      for (var i = 0; i < parts.length; i++) if (parts[i].indexOf(w) >= 0) { s = parts[i].trim(); break; }
-      var it = {w: w, lang: lang, s: s || clean(t).slice(0, 300)};
+      var e = x.e, lang = (segLang(x.k) || D.src || '').slice(0, 2), t = textOf(x.k), w = e.w;
+      var it = {w: w, lang: lang, s: sentIn(t, w) || clean(t).replace(/\s+/g, ' ').slice(0, 300)};
       if (e.l) it.l = e.l; if (e.k === 'term') it.k = 'term'; if (e.x) it.x = clean(e.x);
       var m = wm.meaningText(e, lang); if (m) it.m = m;
       return it;
@@ -710,7 +738,7 @@ var WordMeanings = (function () {
       wm.counts();
     };
     // ---- Add Meaning and the Requested list (cfg.requests) ---------------------------------------------------------------------
-    // A word without a meaning opened in the word box (a host whose opener looks up any word: cfg.open) gets Add Meaning: the word
+    // Any word opens the word box (wm.openWord); one without a meaning gets Add Meaning: the word
     // with its segment, language and sentence ({k, w, lang, s}) joins the Requested list, kept with the list edits (wm.ed.requested)
     // and sent with them (editPayload; Bilingual Reader: Apply in Bilingual Reader); the producer writes its meaning when the page is
     // made again and files it by its kind (engine.requested_meanings). A request it could not fill comes back in the data's

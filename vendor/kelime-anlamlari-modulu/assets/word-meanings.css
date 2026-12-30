@@ -83,7 +83,7 @@
 .wpan .wundo{min-height:var(--wm-ctl);padding:4px 12px;border:1px solid var(--wm-outline);border-radius:var(--wm-r-m);background:transparent;color:var(--wm-fg);font:inherit;cursor:pointer;margin:0 8px 8px 0}
 /* the Requested list (Add Meaning): the word's sentence small under it, the reason a rebuild gave muted */
 .wpan .wreq-s{font-size:.92em}.wpan .wreq-why{margin-top:4px;color:var(--wm-muted);font-size:.88em}
-@media print{.wpan .wsel,.wpan .wselrow,.wall .wallb,.wpan .wdel,.wpan .wgrip,.wpan .wundo,.wpan .wlb{display:none}.wall{border-top:0}}
+@media print{.wpan .wsel,.wpan .wselrow,.wall .wallb,.wpan .wdel,.wpan .wgrip,.wpan .wundo,.wpan .wlb,.wpan .whelp{display:none}.wall{border-top:0}}
 /* the Words settings tab and the print options: the host's rows (label.sel, .swrow) look the same; these are only the fallback */
 /* groups as in macOS System Settings (ui-template.md §3): a bold header in the text colour above a rounded box (group-box tone, thin
    border, 10 px corner), the rows inside with thin dividers */

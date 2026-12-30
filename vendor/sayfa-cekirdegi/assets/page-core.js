@@ -9,7 +9,7 @@
 // API: the skill's README.md; the rules: arayuz-tasarimi skill, references/ui-template.md (§10.8, §10.9, §10.10, §10.13).
 var PageCore = window.PageCore || (function () {
   'use strict';
-  var VERSION = '1.6.0';
+  var VERSION = '1.9.0';
   var TEXT = [];                           // the core's own strings [[en, tr, de]] (page-core-text.json, pushed by head())
   var MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   var ICONS = {close: '<path d="M4 4l8 8M12 4l-8 8"/>'};
@@ -42,6 +42,106 @@ var PageCore = window.PageCore || (function () {
       ks.forEach(function (k) { var to = b + k.slice(a.length); if (localStorage.getItem(to) == null) localStorage.setItem(to, localStorage.getItem(k)); localStorage.removeItem(k); n++; });
     } catch (e) {}
     return n;
+  }
+  // ---- the text of a place, each formula once. A KaTeX formula stands in the page twice (its MathML with the TeX for a screen reader,
+  // and the drawn glyphs) and the drawn glyphs of a fraction come denominator first: textContent, a selection's text and innerText give it
+  // two or three times over. plainText reads it from its MathML as one line: 0<b<a, (a−b)/(d−a), e^x (the linear form of Unicode Technical
+  // Note 28); {tex: true}: $…$ (a displayed one $$…$$) with the source TeX, as KaTeX's own copy-tex extension copies it
+  // accents: over one letter a combining mark (ẑ, x̄), else the name ASCIIMath gives it (hat(vec z)); an arrow always by its name (vec b): its
+  // combining mark U+20D7 is an empty box in the interface fonts (measured: San Francisco, Avenir Next, Helvetica, Georgia, Charter)
+  var ACCENT = {'^': ['hat', '\u0302'], '¯': ['bar', '\u0304'], 'ˉ': ['bar', '\u0304'], '~': ['tilde', '\u0303'], '˙': ['dot', '\u0307'], '¨': ['ddot', '\u0308'], '\u20d7': ['vec'], '→': ['vec']};
+  function mathLine(m) {
+    var kids = function (e) { return [].slice.call(e.children); }, all = function (e) { return kids(e).map(f).join(''); };
+    var one = function (s) { return /^(?:[\d.,]+|[\p{L}∞∂∇]\p{M}*[′″]*)$/u.test(s) ? s : '(' + s + ')'; };   // a number or one letter needs no brackets
+    var up = function (b, s) { return !s ? b : /^[′″‴*†]+$/.test(s) ? b + s : end(b) + '^' + one(s) + '\ue001'; }, lo = function (b, s) { return !s || /^[⏟⏞]$/.test(s) ? b : end(b) + '_' + one(s) + '\ue001'; };
+    var end = function (b) { return b.replace(/\ue001$/, ''); };
+    function f(e) {
+      var k = kids(e), n = e.localName;
+      switch (n) {
+        case 'annotation': case 'annotation-xml': case 'mphantom': return '';
+        case 'mi': case 'mn': case 'mo': case 'mtext': case 'ms': return e.textContent.replace(/\u2061/g, '\ue001').replace(/[\u200b\u2062-\u2064]/g, '');
+        case 'mspace': return parseFloat(e.getAttribute('width')) >= 1 ? ' ' : '';
+        case 'mfrac': return '\ue000' + one(f(k[0])) + '/' + one(f(k[1])) + '\ue002';
+        case 'msup': return up(f(k[0]), f(k[1]));
+        case 'msub': return lo(f(k[0]), f(k[1]));
+        case 'msubsup': case 'munderover': return up(lo(f(k[0]), f(k[1])), f(k[2]));
+        case 'munder': return lo(f(k[0]), f(k[1]));
+        case 'mover': { var o = f(k[1]), b = f(k[0]), a = ACCENT[o]; if (e.getAttribute('accent') !== 'true') return up(b, o);
+          return !a ? one(b) + o : a[1] && /^\p{L}$/u.test(b) ? b + a[1] : '\ue000' + a[0] + (/^\p{L}$/u.test(b) ? ' ' + b : '(' + b + ')') + '\ue001'; }
+        case 'msqrt': return '√' + one(all(e));
+        case 'mroot': return one(f(k[1])) + '√' + one(f(k[0]));
+        case 'mtable': return k.map(function (row) { return kids(row).map(f).join(' ').trim(); }).join('; ');
+        default: return k.length ? all(e) : '';
+      }
+    }
+    // \ue000 … \ue001 around a name, a fraction (its end \ue002), an index: a space where a letter or a number touches it (q vec E, a/d q)
+    return f(m).replace(/([\p{L}\p{M}\p{N})′″])[\ue001\ue002]?\ue000/gu, '$1 ').replace(/\ue001(?=[\p{L}\p{N}])|\ue002(?=[\p{L}\p{N}(])/gu, ' ').replace(/[\ue000-\ue002]/g, '').replace(/\s+/g, ' ').trim();
+  }
+  function formulaText(el, tex) {   // el: .katex or a <math> of its own
+    var html = el.querySelector('.katex-html'), m = el.localName === 'math' ? el : el.querySelector('math'), out;
+    if (tex) {
+      var a = el.querySelector('annotation[encoding="application/x-tex"]'), t = el.getAttribute('data-tex'); if (t == null && a) t = a.textContent;
+      if (t != null) { var d = el.closest('.katex-display') || (m && m.getAttribute('display') === 'block'); out = d ? '\n$$' + t.trim() + '$$\n' : '$' + t.trim() + '$'; }
+    }
+    if (out == null) out = m ? mathLine(m) : html ? html.textContent.replace(/\u200b/g, '') : el.textContent;
+    // punctuation the page set right behind the formula, into its drawn part (so that no line breaks before it): what the drawn part's end has
+    // more than the MathML ("…)." after a formula in brackets); the end of a drawn fraction is its numerator, so the marks are counted
+    if (m && html) {
+      var sem = m.querySelector('semantics'), src = (sem && sem.firstElementChild || m).textContent, dr = html.textContent.replace(/\u200b/g, ''), run = (/[.,;:!?…)\]“”"»]+$/.exec(dr) || [''])[0], more = '';
+      var cnt = function (t, c) { return t.split(c).length - 1; };
+      for (var q = run.length - 1; q >= 0 && cnt(more, run[q]) < cnt(dr, run[q]) - cnt(src, run[q]); q--) more = run[q] + more;
+      if (more) out = out.replace(/\n$/, '') + more + (/\n$/.test(out) ? '\n' : '');
+    }
+    return out;
+  }
+  // x: an element, a text node, a fragment or a Range (a formula it touches is taken whole). o: {tex, shown: only what is shown on the
+  // screen, skip: a selector of parts left out, figures: a word: a figure, drawing or picture as "[Figure: caption]" (else its caption alone),
+  // as: {selector: text => text} for parts written otherwise}. Blocks and <br> end a line, a table cell a space; flat: on one line
+  var NOTEXT = 'script,style,noscript,template,svg,canvas', LINES = /^(?:address|article|aside|blockquote|dd|div|dl|dt|figcaption|figure|h[1-6]|hr|li|ol|p|pre|section|summary|table|tr|ul)$/;
+  function flatText(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
+  function plainText(x, o) {
+    if (x == null) return ''; if (typeof x === 'string') return x;
+    o = o || {}; var R = typeof Range !== 'undefined' && x instanceof Range ? wholeFormulas(x) : null, root = R ? R.commonAncestorContainer : x, as = Object.keys(o.as || {});
+    var up = root.nodeType === 1 ? root : root.parentElement, k = up && up.closest ? up.closest('.katex, math') : null; if (k) root = k.closest('.katex') || k;
+    var inside = function (n) { var t = ''; for (var i = n.firstChild; i; i = i.nextSibling) t += walk(i); return t; };
+    function walk(n) {
+      if (R && !R.intersectsNode(n)) return '';
+      if (n.nodeType === 3) { var v = n.nodeValue; if (R && n === R.endContainer) v = v.slice(0, R.endOffset); if (R && n === R.startContainer) v = v.slice(R.startOffset); return v; }
+      if (n.nodeType !== 1) return n.nodeType === 11 ? inside(n) : '';
+      if (o.skip && n !== root && n.matches(o.skip)) return '';
+      if (o.shown) { var c = getComputedStyle(n); if (c.display === 'none' || c.visibility === 'hidden') return ''; }
+      if (o.figures && n.matches('figure,svg,canvas,img')) {
+        var cap = n.localName === 'figure' ? n.querySelector('figcaption') : null, t = cap ? flatText(inside(cap)) : n.getAttribute('alt') || '', w = '[' + o.figures + (t ? ': ' + t : '') + ']';
+        return n.localName === 'figure' ? '\n' + w + '\n' : ' ' + w + ' ';
+      }
+      if (n.matches(NOTEXT)) return '';
+      if (n.localName === 'br') return '\n';
+      if (n.localName === 'math' || n.classList.contains('katex')) return formulaText(n, o.tex);
+      var s = inside(n); as.forEach(function (q) { if (n.matches(q)) s = o.as[q](s, n); });
+      return s + (n !== root && LINES.test(n.localName) ? '\n' : n.localName === 'td' || n.localName === 'th' ? ' ' : '');
+    }
+    var out = walk(root); return o.flat ? flatText(out) : out;
+  }
+  // a range with the formulas it starts or ends in taken whole (as KaTeX's copy-tex extension does)
+  function wholeFormulas(range) {
+    var r = range.cloneRange(), of = function (n) { var e = n.nodeType === 1 ? n : n.parentElement; return e ? e.closest('.katex') : null; }, a = of(r.startContainer), z = of(r.endContainer);
+    if (a) r.setStartBefore(a); if (z) r.setEndAfter(z); return r;
+  }
+  // the text nodes of a part of the page as the reader sees it, in order: for a module that looks a text up in the page and marks it (Find,
+  // the sticky notes). Not the page's furniture (menus, panels, dialogs, fields, drawings) nor o.skip; of a formula only its drawn part.
+  // o.base replaces the furniture list; o.accept(node) → false leaves a node out
+  var FURNITURE = 'script, style, noscript, template, textarea, input, select, button, svg, nav, header, aside, dialog, [role=dialog], [role=menu], [role=search], '
+    + '.spm-panel, .pc-ns, .pc-pop, .cpm-panel, .cpm-chip, .fnd-bar';
+  function textNodes(root, o) {
+    o = o || {}; var skip = (o.base || FURNITURE) + (o.skip ? ', ' + o.skip : ''), memo = new Map(), out = [];
+    var ok = function (e) {
+      var v = memo.get(e); if (v !== undefined) return v;
+      var k = e.closest('.katex, math'); v = k ? !!e.closest('.katex-html') && !k.closest(skip) : !e.closest(skip);
+      memo.set(e, v); return v;
+    };
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), t;
+    while ((t = w.nextNode())) if (t.parentElement && t.nodeValue && ok(t.parentElement) && (!o.accept || o.accept(t))) out.push(t);
+    return out;
   }
   // a modal dialog is open (showModal): a non-modal one (show(), the note window beside the text) does not stop keys or Esc
   function isModal(d) { try { return d.matches(':modal'); } catch (e) { return d.open && d.hasAttribute('aria-modal'); } }
@@ -560,6 +660,10 @@ var PageCore = window.PageCore || (function () {
   // P.show(trigger, anchor, how): how 'hover', 'alt', 'dblclick', 'touch', 'key'; dblclick: true (double-click opens whatever the mode);
   // touch: true (double tap); keyboard: 'activate' (Enter / Space and a click without a pointer on keyTarget(target)) or 'alt' (⌥ with
   // the focus on keyTarget(target))
+  // ⌥ pressed over a trigger of a hover popover (a sticky note's icon, a word with a meaning) belongs to that popover: whoever else acts on
+  // ⌥ let go alone (the AI bridge) asks optionTaken() first, so that one press never opens two boxes
+  var OPTION = false;
+  document.addEventListener('keydown', function (e) { if (e.key === 'Alt' && !e.repeat) OPTION = false; }, true);
   function popover(o) {
     o = o || {};
     var el = o.el || document.createElement('div'), st = {open: false, trig: null, how: '', anchor: null, line: null}, held = null, cT = 0, seq = 0, done = Promise.resolve(), stopAU = null, hovering = null, down = null;
@@ -649,7 +753,7 @@ var PageCore = window.PageCore || (function () {
     // hover (WCAG 1.4.13): after the pointer rests on a trigger (500 ms; in the ⌥ mode at once while ⌥ is held); not while text is being
     // selected, a button is down or the page scrolls. Another trigger while a hover box is open: the old one closes, the new one opens
     if (o.open && o.hoverTarget) {
-      var hT = 0, hw = null, lastScroll = 0, px = 0, py = 0, alt = false;
+      var hT = 0, hw = null, lastScroll = 0, px = 0, py = 0, alt = false, tap = false;
       addEventListener('scroll', function () { lastScroll = Date.now(); clearTimeout(hT); }, {passive: true});
       // a selection stops the hover only where the pointer is over the selected text (the reader may select to copy, the boxes go on
       // opening elsewhere; the review's L6)
@@ -674,18 +778,33 @@ var PageCore = window.PageCore || (function () {
         clearTimeout(hT); hT = setTimeout(openNow, M() === 'alt' ? (alt ? 60 : 1e9) : 500);
       }, {passive: true});
       document.addEventListener('keydown', function (e) {
-        if (e.key !== 'Alt' || !hw || !hw.isConnected) return;
+        if (e.key !== 'Alt') { tap = false; return; }
+        if ((M() === 'alt' || M() === 'hover') && (!o.canHover || o.canHover())) {   // the pointer over a trigger, or over the box a trigger opened
+          var u = px || py ? document.elementFromPoint(px, py) : null; if (u && ((o.hoverTarget(u) && !overSel()) || (st.open && hoverHow() && el.contains(u)))) OPTION = true;
+        }
+        if (!hw || !hw.isConnected) return;
         hold(hw);   // ⌥ over a trigger: its tooltip goes, only the box shows (the user's request, 28.12.2026)
-        if (M() === 'alt') { alt = true; clearTimeout(hT); hT = setTimeout(function () { openNow(true); }, 60); }
+        if (M() === 'alt' && !e.repeat) { alt = tap = true; clearTimeout(hT); hT = setTimeout(function () { tap = false; openNow(true); }, 60); }
       });
-      document.addEventListener('keyup', function (e) { if (e.key === 'Alt') alt = false; });
+      document.documentElement.addEventListener('mouseleave', function () { px = py = 0; });
+      document.addEventListener('keyup', function (e) {
+        if (e.key !== 'Alt') return;
+        if (tap) { tap = false; clearTimeout(hT); openNow(true); }   // a short press opens too
+        alt = false;
+      });
     }
-    if (o.open && o.dblclick) document.addEventListener('dblclick', function (e) { if (o.open('dblclick', e.target, e.clientX, e.clientY)) { var s = getSelection(); if (s) s.removeAllRanges(); } });
+    // a double-click drawn on over more words selects them (the system's way): no box; the word it marked stays marked, the box opens beside it; a finger's
+    // double tap has its own path below
+    var ptype = ''; document.addEventListener('pointerdown', function (e) { ptype = e.pointerType; }, true);
+    if (o.open && o.dblclick) document.addEventListener('dblclick', function (e) { if (/\S\s+\S/.test(String(getSelection() || '')) || (o.touch && ptype === 'touch')) return; o.open('dblclick', e.target, e.clientX, e.clientY); });
     if (o.open && o.touch) {
-      var last = null;
+      // a press that is held is no tap: it marks the word (the system's text selection with its own menu, as in Apple Books)
+      var last = null, tD = 0;
+      document.addEventListener('pointerdown', function (e) { if (e.pointerType === 'touch') tD = Date.now(); }, true);
+      document.addEventListener('pointercancel', function () { last = null; });
       document.addEventListener('pointerup', function (e) {
         if (e.pointerType !== 'touch') return;
-        var now = Date.now();
+        var now = Date.now(); if (now - tD > 350) { last = null; return; }
         if (last && now - last.t < 350 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 30) { last = null; if (o.open('touch', e.target, e.clientX, e.clientY)) e.preventDefault(); return; }
         last = {t: now, x: e.clientX, y: e.clientY};
       });
@@ -709,7 +828,7 @@ var PageCore = window.PageCore || (function () {
       if (e.key !== 'Alt' || st.open) return; var m = o.keyTarget(document.activeElement); if (!m) return;
       if (hovering && hovering !== m) return;
       try { if (!m.matches(':focus-visible')) return; } catch (er) {}
-      var c = mid(m); if (!c) return; hold(m); o.open('key', m, c[0], c[1]);
+      var c = mid(m); if (!c) return; hold(m); OPTION = true; o.open('key', m, c[0], c[1]);
     });
     return P;
   }
@@ -719,7 +838,7 @@ var PageCore = window.PageCore || (function () {
 
   return {
     VERSION: VERSION, version: VERSION, TEXT: TEXT, MAC: MAC,
-    esc: esc, fill: fill, norm: norm, words: words, editable: editable, icon: icon, safeDecode: safeDecode, pagePath: pagePath, carryPageKeys: carryPageKeys,
+    esc: esc, fill: fill, norm: norm, words: words, plainText: plainText, wholeFormulas: wholeFormulas, textNodes: textNodes, FURNITURE: FURNITURE, optionTaken: function () { return OPTION; }, editable: editable, icon: icon, safeDecode: safeDecode, pagePath: pagePath, carryPageKeys: carryPageKeys,
     modalOpen: modalOpen, isModal: isModal, topModal: topModal, combo: combo,
     THEMES: THEMES, download: download, copy: copy, inertOthers: inertOthers, trapTab: trapTab, dragBox: dragBox,
     lang: lang, setLang: setLang, onLang: onLang, T: T, texts: texts,

@@ -9,6 +9,7 @@
 // (klasor-secimi-modulu) for the folder; both come with its head(); no network. README.md of the skill: API and hooks.
 var AiBridge = (function () {
   'use strict';
+  var VERSION = '1.6.0';
   var TEXT = [];          // [[en, tr, de]] interface strings (ai-bridge-text.json)
   var PROMPTS = {};       // {en: {preamble, def, styles, chatintro, ...}, tr, de} (ai-bridge-prompts.json)
   var SERVICES = [];      // the built-in AI services (ai-services.json)
@@ -265,8 +266,17 @@ var AiBridge = (function () {
 
     // ================================================================ the place and the record
     // what is asked about: the marked text in the root (not in a field), else the host's current place (cfg.current), else nothing
+    // the text of a place (an element or a Range), the page core's plainText: only what is shown, without buttons, fields and the notes' marks, a
+    // figure as "[Figure: caption]". The host's own parts: cfg.text = {skip: 'selector', as: {'selector': text => text}}; o.tex: formulas as $TeX$
+    var OWN = cfg.text || {}, NOPART = 'button,select,textarea,input,output,[data-ai-skip],.pnt-layer' + (OWN.skip ? ',' + OWN.skip : '');
+    function textOf(x, o) {
+      var t = PageCore.plainText(x, Object.assign({shown: true, skip: NOPART, as: OWN.as, figures: T('Figure')}, o || {}));
+      return t.replace(/[ \t\u00a0]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{2,}/g, '\n').trim();
+    }
+    B.textOf = textOf;
+    function flat(s) { return s.replace(/\s+/g, ' ').trim(); }
     function target() {
-      var sel = window.getSelection(), r = rootEl(), t = sel && !sel.isCollapsed && sel.rangeCount ? sel.toString().replace(/\s+/g, ' ').trim() : '', el = null, rg = null;
+      var sel = window.getSelection(), r = rootEl(), t = sel && !sel.isCollapsed && sel.rangeCount ? flat(textOf(sel.getRangeAt(0))) : '', el = null, rg = null;   // a formula once (the page core's plainText)
       if (t) {
         rg = sel.getRangeAt(0); var n = rg.startContainer;
         el = n && (n.nodeType === 1 ? (n.childNodes[rg.startOffset] && n.childNodes[rg.startOffset].nodeType === 1 ? n.childNodes[rg.startOffset] : n) : n.parentElement);
@@ -291,9 +301,9 @@ var AiBridge = (function () {
       });
       var idEl = el.closest('[id]'), anchor = idEl && r.contains(idEl) && idEl !== r ? idEl.id : '';
       if (!anchor) for (var i = stack.length - 1; i >= 0; i--) if (stack[i].h.id) { anchor = stack[i].h.id; break; }
-      var block = el.closest('p,li,dd,dt,blockquote,td,th,pre,figure,tr') || el, ctx = (block.innerText || block.textContent || '').replace(/[ \t\u00a0]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{2,}/g, '\n').trim();
+      var block = el.closest('p,li,dd,dt,blockquote,td,th,pre,figure,tr') || el, ctx = textOf(block, {tex: true});
       var title = pageInfo().title.replace(/\s+/g, ' ').trim();   // the page's own title (often the h1) is the record's page, not a part of the place
-      return {place: stack.map(function (s) { return (s.h.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 90); }).filter(function (t) { return t && t !== title; }).join(' › '),
+      return {place: stack.map(function (s) { return flat(textOf(s.h, {shown: false})).slice(0, 90); }).filter(function (t) { return t && t !== title; }).join(' › '),
         anchor: anchor, link: location.href.split('#')[0] + (anchor ? '#' + anchor : ''), context: ctx, context_label: '', extra: {}, sections: []};
     }
     // the host's hook wins field by field: placeOf(x) -> {place, anchor, link, context, context_label, extra, sections, quote, chat}
@@ -304,7 +314,8 @@ var AiBridge = (function () {
       return d;
     }
     B.placeOf = placeInfo;
-    function quoteOf(x) { return x.text ? (cfg.quoteOf ? cfg.quoteOf(x) || x.text : x.text) : ''; }
+    // the marked text as the record has it: the host's own, else with every formula as $TeX$ (what an AI reads best)
+    function quoteOf(x) { return x.text ? (cfg.quoteOf ? cfg.quoteOf(x) : x.range ? flat(textOf(x.range, {tex: true})) : '') || x.text : ''; }
     function answerLang() { var a = get('ailang', 'auto'); return a && a !== 'auto' ? a : lang(); }
     // record(x, question, style, kind) -> the record text (no preamble); fixed {id, asked} only for tests
     function record(x, q, style, kind, fixed) {
@@ -570,27 +581,30 @@ var AiBridge = (function () {
       if (!was) shownAt = Date.now();   // moving it on scroll does not restart the 300 ms
     }
     function soon(ms) { clearTimeout(barT); barT = setTimeout(placeBar, ms); }
-    function optAsk() { if (cfg.optionKey === false || !selIn() || dlg.open) return; clearTimeout(barT); hideBar(); ask('save', target()); }
+    var dbl = false;   // the marked text is a double-click's word: nothing from the bridge on it until the next press or selection key (the word box may be open there)
+    function optAsk() { if (cfg.optionKey === false || dbl || !selIn() || dlg.open) return; clearTimeout(barT); hideBar(); ask('save', target()); }
     var onBar = function (t) { return t && t.closest && t.closest('.aib-bar'); };
-    document.addEventListener('pointerdown', function (e) { lastPtr = e.pointerType; if (onBar(e.target)) return; down = true; clearTimeout(barT); hideBar(); }, true);
+    document.addEventListener('pointerdown', function (e) { lastPtr = e.pointerType; if (onBar(e.target)) return; down = true; dbl = false; clearTimeout(barT); hideBar(); }, true);
     document.addEventListener('pointerup', function (e) {
       if (onBar(e.target)) return;
       down = false; upAt = {x: e.clientX, y: e.clientY, t: Date.now()};
-      if (e.detail >= 2) { clearTimeout(barT); hideBar(); return; }   // a double-click only selects (the word meanings module may open its box on it)
+      // a double-click only selects (the word meanings module may open its box on it); drawn on over more words, or a triple-click, it is a selection like any other
+      if (dbl || e.detail >= 2) { dbl = !/\S\s+\S/.test(String(window.getSelection() || '')); if (dbl) { clearTimeout(barT); hideBar(); return; } }
       var inUi = e.target.closest && e.target.closest('.aib-dlg,.aib-note,.aib-toasts,button,textarea,input,select');
       if (!inUi) { if (e.altKey) setTimeout(optAsk, 20); else soon(e.pointerType === 'touch' ? 600 : 350); }
     }, true);
     document.addEventListener('pointercancel', function () { down = false; }, true);
-    document.addEventListener('keyup', function (e) { if (e.shiftKey && /Arrow|Home|End/.test(e.key)) { upAt = {x: -1e4, y: -1e4, t: 0}; soon(500); } });
+    document.addEventListener('mousedown', function (e) { if (e.detail >= 2 && !onBar(e.target)) dbl = true; }, true);   // a pointer event does not count clicks, a mouse event does
+    document.addEventListener('keyup', function (e) { if (e.shiftKey && /Arrow|Home|End/.test(e.key)) { dbl = false; upAt = {x: -1e4, y: -1e4, t: 0}; soon(500); } });
     // ⌥ (Option) pressed and let go alone opens the window: with another key or a click in between (⌥ ⇧ → extends the selection, ⌥-click)
     // nothing happens (Apple HIG: a system modifier keeps its meaning; Claude M4)
     var altAlone = false;
     document.addEventListener('keydown', function (e) { if (e.key === 'Alt') { altAlone = !e.repeat ? !(e.shiftKey || e.ctrlKey || e.metaKey) && !down && !typing(e) : altAlone; } else altAlone = false; }, true);
     document.addEventListener('pointerdown', function () { altAlone = false; }, true);
-    document.addEventListener('keyup', function (e) { if (e.key === 'Alt') { var go = altAlone; altAlone = false; if (go && !e.shiftKey && !e.ctrlKey && !e.metaKey && !typing(e)) optAsk(); } });
+    document.addEventListener('keyup', function (e) { if (e.key === 'Alt') { var go = altAlone; altAlone = false; if (go && !e.shiftKey && !e.ctrlKey && !e.metaKey && !typing(e) && !PageCore.optionTaken()) optAsk(); } });   // ⌥ over a sticky note or a word with a meaning opens only that one's box
     document.addEventListener('selectionchange', function () {
       if (down) return; var s = window.getSelection();
-      if (!s || s.isCollapsed) { clearTimeout(barT); hideBar(); } else if (lastPtr !== 'mouse' && bar.hidden && Date.now() - upAt.t > 900) soon(600);
+      if (!s || s.isCollapsed) { clearTimeout(barT); hideBar(); } else if (!dbl && lastPtr !== 'mouse' && bar.hidden && Date.now() - upAt.t > 900) soon(600);
     });
     window.addEventListener('scroll', function () { if (!bar.hidden && !down) { clearTimeout(barT); barT = setTimeout(placeBar, 150); } }, {passive: true});
     B.bar = bar;
@@ -884,6 +898,6 @@ var AiBridge = (function () {
     return B;
   }
 
-  return {create: create, TEXT: TEXT, PROMPTS: PROMPTS, SERVICES: SERVICES, TEMPLATE: '', VERSION: '1.5.0', version: '1.5.0',
+  return {create: create, TEXT: TEXT, PROMPTS: PROMPTS, SERVICES: SERVICES, TEMPLATE: '', VERSION: VERSION, version: VERSION,
     buildRecord: buildRecord, parseEntries: parseEntries, prune: prune, shorter: shorter, answeredIds: answeredIds, cut: cut, SEP: SEP, END: END};
 })();

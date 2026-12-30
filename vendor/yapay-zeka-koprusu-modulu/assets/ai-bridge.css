@@ -75,6 +75,6 @@
 @media (pointer:coarse){.aib-chip,.aib-btn,.aib-x,.aib-seg button,.aib-menu button,.aib-bar-b,.aib-settings select,.aib-add input{min-height:44px}.aib-x,.aib-more{min-width:44px}
   .aib-switch::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:44px;transform:translate(-50%,-50%)}
   .aib-dlg textarea,.aib-settings select,.aib-add input,.aib-stext{font-size:16px}}
-@media print{.aib-bar,.aib-dlg,.aib-view{display:none!important}}
+@media print{.aib-bar,.aib-dlg,.aib-view,.aib-intro,.aib-list button{display:none!important}}   /* the answers print, not what only works on the screen */
 .aib-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .aib-btn.aib-del{justify-content:center;min-width:32px;padding:0}.aib-del .aib-ic{flex:none}

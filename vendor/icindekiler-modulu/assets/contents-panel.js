@@ -8,7 +8,7 @@
 // API and embedding: the skill's README.md; the rules: arayuz-tasarimi skill, references/ui-template.md §2.
 var ContentsPanel = (function () {
   'use strict';
-  var VERSION = '1.4.0';
+  var VERSION = '1.5.0';
   var TEXT = [];                           // [[en, tr, de]] (contents-panel-text.json, pushed by head() or the host)
   var ICONS = {
     list: '<path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><path d="M2.5 4h.1M2.5 8h.1M2.5 12h.1" stroke-width="2"/>',
@@ -63,8 +63,7 @@ var ContentsPanel = (function () {
     var levelsOf = function () { return cfg.levels || ['h2', 'h3']; };
     function scopeEl() { return (typeof cfg.scope === 'string' ? document.querySelector(cfg.scope) : cfg.scope) || document.querySelector('main') || document.body; }
     function headText(h) {
-      var c = h.cloneNode(true); c.querySelectorAll('[data-contents-skip], .katex-mathml, button, script, style').forEach(function (x) { x.remove(); });
-      var t = c.textContent.replace(/\s+/g, ' ').trim(); return t.length > 90 ? t.slice(0, 88) + '…' : t;
+      var t = PC.plainText(h, {flat: true, skip: '[data-contents-skip], button'}); return t.length > 90 ? t.slice(0, 88) + '…' : t;
     }
     function readHeadings() {
       var lv = levelsOf(), out = [], stack = [];
@@ -222,7 +221,7 @@ var ContentsPanel = (function () {
       if (s === 'kept' && innerWidth < NARROW) s = 'peek';
       if (was && view === 'toc') keptTop = el.scrollTop;   // opened again, the panel comes back at the same place (§2)
       if (s === 'peek' && was !== 'peek') { PC.panels.closeOthers(closePeek); if (!el.contains(document.activeElement)) back = document.activeElement; }
-      state = s;
+      state = s; if (!s) view = 'toc';   // a closed panel opens on Contents again, whatever it showed last: ☰ is named Contents (WCAG 2.4.6, 4.1.2)
       el.classList.remove('closing', 'picked-wait');
       var splitFocus = split && document.activeElement === split;
       el.hidden = !s; el.classList.toggle('kept', s === 'kept'); el.classList.toggle('peek', s === 'peek');
@@ -296,7 +295,7 @@ var ContentsPanel = (function () {
         if (t.closest('.cpm-x')) {   // ✕: a view goes back to a kept Contents; Close also ends Keep Open
           if (view !== 'toc' && state === 'kept') { show('toc'); return; }
           if (state === 'kept') openSet(false);   // the mode stays: ☰ opens it beside the text again (ÖNERİ-522 A)
-          view = 'toc'; setState(''); var f = back && back.isConnected ? back : btn; if (f && f.focus) f.focus(); return; }
+          setState(''); var f = back && back.isConnected ? back : btn; if (f && f.focus) f.focus(); return; }
         if (t.closest('.cpm-back')) { show('toc'); return; }
         if (t.closest('.cpm-keep')) { if (state === 'kept') { keepSet(false); setState('peek', false); } else { keepSet(true); openSet(true); setState('kept', false); } var k = el.querySelector('.cpm-keep'); if (k) k.focus(); return; }
         if (t.closest('.cpm-all')) { var open = [].some.call(el.querySelectorAll('.cpm-fold'), function (f) { return f.getAttribute('aria-expanded') === 'true'; });

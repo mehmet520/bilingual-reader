@@ -12,7 +12,7 @@
 // API: the skill's README.md. Rules: arayuz-tasarimi skill, references/ui-template.md §1, §10.2, §10.8, §10.10, §10.13, §10.16.
 var PageTimer = (function () {
   'use strict';
-  var VERSION = '1.1.1';
+  var VERSION = '1.1.2';
   var PC = window.PageCore, TEXT = [], esc = PC.esc;
   var MODES = ['down', 'up', 'pomo', 'exam'];
   var MODE_NAME = {down: 'Countdown', up: 'Stopwatch', pomo: 'Pomodoro', exam: 'Exam'};

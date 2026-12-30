@@ -139,7 +139,7 @@ span.pnt-pl{cursor:default}
 @media (pointer:coarse){.pnt-mark{width:44px;height:44px;border-radius:22px}.pnt-b button,.pnt-btn,.pnt-flyb,.pnt-flym button,.psc-b,.psc-tab,.psc-tabin{min-height:44px}
   .pnt-head .pnt-btn,.pnt-bar .pnt-btn,.psc-f,.pnt-b .pnt-del,.psc-b.psc-del,.pnt-btn.pnt-reset,.pnt-btn.pnt-resetall{width:44px}.psc-add{min-width:44px}.psc-ed .psc-box::before{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}.pnt-flyv{min-width:44px}.pnt-col{width:32px;height:32px;border-radius:16px}.pnt-colg{gap:12px}
   .pnt-dlg textarea,.psc-ed{font-size:16px}}
-@media print{.pnt-layer,.pnt-fly,.pnt-plus,.pnt-peek,.pnt-dlg,.psc-panel,.pnt-list .pnt-btn,.pnt-list .pnt-where button{display:none!important}}
+@media print{.pnt-layer,.pnt-fly,.pnt-plus,.pnt-peek,.pnt-dlg,.psc-panel,.pnt-list .pnt-btn,.pnt-list .pnt-where button,.pnt-list .pnt-empty{display:none!important}}
 
 /* the number stays inside the icon's 44 px touch box; a phone's text keeps a gutter for the icons (Claude L9) */
 @media (pointer:coarse){.pnt-num{right:3px;bottom:3px}}

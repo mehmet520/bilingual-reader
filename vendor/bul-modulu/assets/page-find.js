@@ -9,7 +9,7 @@
 // brings it). No network. API: the skill's README.md; rules: arayuz-tasarimi ui-template.md §6.
 var PageFind = (function () {
   'use strict';
-  var VERSION = '1.4.0';
+  var VERSION = '1.4.1';
   var TEXT = [];                           // [[en, tr, de]] (page-find-text.json, pushed by head() or the host)
   var ICONS = {
     search: '<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5l3.5 3.5"/>',
@@ -82,9 +82,6 @@ var PageFind = (function () {
     var root = document.documentElement, SP = cfg.settings || null, CP = cfg.contents || null;
     var bar = null, input = null, out = null, btn = null, built = false, open = false, back = null;
     var index = null, hits = [], hi = -1, lastQ = '', timer = 0, counts = {}, mo = null;
-    var SKIP = (cfg.skipBase || 'script, style, noscript, template, textarea, input, select, button, svg, math, .katex-mathml, annotation, [data-find-skip], '
-      + 'nav, header, aside, dialog, [role=menu], [role=dialog], [role=search], .spm-panel, .pc-ns, .cpm-panel, .cpm-chip, .fnd-bar')
-      + (cfg.skip ? ', ' + cfg.skip : '');
     var BLOCK = 'p, li, dt, dd, td, th, h1, h2, h3, h4, h5, h6, pre, blockquote, figcaption, caption, summary, div, section, article, main, label';
 
     // ---- texts
@@ -111,14 +108,9 @@ var PageFind = (function () {
     function build_index() {
       var nodes = [], U = [], memo = new Map(), lmemo = new Map(), bmemo = new Map(), g = 0, lastBlock = null;
       scopes().forEach(function (sc) {
-        var w = document.createTreeWalker(sc, NodeFilter.SHOW_TEXT, {acceptNode: function (t) {
-          var p = t.parentElement; if (!p || !t.nodeValue) return NodeFilter.FILTER_REJECT;
-          if (p.closest(SKIP) && !p.closest('.katex-html')) return NodeFilter.FILTER_REJECT;
-          if (p.closest('.katex-html') && p.closest('[data-find-skip]')) return NodeFilter.FILTER_REJECT;
-          return hiddenOk(p, memo) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
-        }});
-        while (w.nextNode()) {
-          var t = w.currentNode, p = t.parentElement, n = nodes.length;
+        // the text the reader sees, a formula by its drawn part (the page core's list of what is no text)
+        PC.textNodes(sc, {base: cfg.skipBase, skip: '[data-find-skip]' + (cfg.skip ? ', ' + cfg.skip : ''), accept: function (t) { return hiddenOk(t.parentElement, memo); }}).forEach(function (t) {
+          var p = t.parentElement, n = nodes.length;
           var lg = lmemo.get(p); if (lg === undefined) { var le = p.closest('[lang]'); lg = le ? le.getAttribute('lang') : ''; lmemo.set(p, lg); }
           var blk = bmemo.get(p); if (blk === undefined) { blk = p.closest(BLOCK); bmemo.set(p, blk); }
           if (blk !== lastBlock) { g++; lastBlock = blk; }
@@ -129,7 +121,7 @@ var PageFind = (function () {
             if (WS.test(ch)) { if (U.length && U[U.length - 1].s && U[U.length - 1].g === g) continue; U.push({c: ' ', b: ' ', n: n, o: o, k: k, s: true, g: g}); continue; }
             pushChar(U, ch, lg, n, o, k, g);
           }
-        }
+        });
       });
       index = {nodes: nodes, U: U};
       return index;

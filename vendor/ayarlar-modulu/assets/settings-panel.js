@@ -8,7 +8,7 @@
 // arayuz-tasarimi skill, references/ui-template.md (§3 Settings, §4 Reset, §10.8 ⓘ box, §10.10 notices, §10.13 keyboard).
 var SettingsPanel = (function () {
   'use strict';
-  var VERSION = '2.3.0';
+  var VERSION = '2.5.0';
   var PC = window.PageCore;
   var TEXT = [];                           // [[en, tr, de]] (settings-panel-text.json, pushed by head() or the host)
   // the shared theme set (tema-modulu): the ids of each appearance, in the set's order
@@ -43,6 +43,24 @@ var SettingsPanel = (function () {
   function clone(v) { return v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v; }
   var editable = PC.editable, noticeMs = PC.noticeMs;
 
+  // the theme of a page: its attribute, light or dark, and the reader's edit of it as inline variables (those of the theme before go)
+  var EDITS = [];
+  function storedEdit(editKey, id) { var TE = window.ThemeEditor; return (TE && TE.stored && TE.stored(editKey, id)) || null; }
+  function setTheme(id, dark, attr, editKey) {
+    var root = document.documentElement, t = storedEdit(editKey, id);
+    root.setAttribute(attr || 'data-theme-name', id); root.setAttribute('data-appearance', dark ? 'dark' : 'light');
+    EDITS.forEach(function (p) { root.style.removeProperty(p); }); EDITS = [];
+    if (t) Object.keys(t).forEach(function (k) { if (/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(t[k])) { root.style.setProperty('--' + k, t[k]); EDITS.push('--' + k); } });
+  }
+  // for a page that calls create() at its end: in <head>, after this script and the theme module, the stored theme before the first paint.
+  // o: {key, attr, editKey, light, dark, mode} as cfg.key and cfg.themes
+  function paintTheme(o) {
+    var v = null; try { v = JSON.parse(localStorage.getItem(o.key + '.theme')); } catch (e) {}
+    v = Object.assign({mode: o.mode || 'system', light: o.light || 'ivory', dark: o.dark || 'night'}, v || {});
+    var dk = v.mode === 'dark' || (v.mode === 'system' && !!window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+    setTheme(dk ? v.dark : v.light, dk, o.attr, o.editKey || o.key + '.themes');
+  }
+
   function create(cfg) {
     cfg = cfg || {};
     var root = document.documentElement, P = cfg.key || 'settings', uid = 'spm' + (++N);
@@ -55,7 +73,7 @@ var SettingsPanel = (function () {
     };
     var tabs = [], groups = [], rows = [], byKey = {}, listeners = [], langHooks = [];
     var el = null, scrim = null, dlg = null, btn = null, built = false, cur = null, isOpen = false, back = null;
-    var themeProps = [], PRESETS = null, paintN = 0, tEd = null;
+    var PRESETS = null, paintN = 0, tEd = null;
     var mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
     var MAC = PC.MAC;
     var narrow = function () { return innerWidth < 600; };
@@ -215,7 +233,7 @@ var SettingsPanel = (function () {
     if (cfg.themes) {
       var TC = typeof cfg.themes === 'object' ? cfg.themes : {};
       group({id: 'appearance:module', tab: 'appearance', pos: -1});
-      row({key: 'theme', type: 'theme', group: 'appearance:module', editor: TC.editor !== false, attr: TC.attr, editKey: TC.editKey,
+      row({key: 'theme', type: 'theme', group: 'appearance:module', editor: TC.editor !== false, attr: TC.attr, editKey: TC.editKey, editorOptions: TC.editorOptions, swatch: TC.swatch,
         default: {mode: TC.mode || 'system', light: TC.light || 'ivory', dark: TC.dark || 'night'}});
     }
 
@@ -229,12 +247,8 @@ var SettingsPanel = (function () {
     function darkNow(v) { return v.mode === 'dark' || (v.mode === 'system' && !!(mq && mq.matches)); }
     function applyTheme() {
       var r = themeRow(); if (!r) return;
-      var v = get(r.key), dk = darkNow(v), id = dk ? v.dark : v.light, TE = window.ThemeEditor;
-      root.setAttribute(r.attr || 'data-theme-name', id);
-      root.setAttribute('data-appearance', dk ? 'dark' : 'light');
-      themeProps.forEach(function (p) { root.style.removeProperty(p); }); themeProps = [];
-      var t = TE && TE.stored ? TE.stored(themeKey(r), id) : null;
-      if (t) Object.keys(t).forEach(function (k) { if (/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(t[k])) { root.style.setProperty('--' + k, t[k]); themeProps.push('--' + k); } });
+      var v = get(r.key), dk = darkNow(v), id = dk ? v.dark : v.light;
+      setTheme(id, dk, r.attr, themeKey(r));
       if (!presets()) root.style.colorScheme = dk ? 'dark' : 'light';
     }
 
@@ -252,7 +266,7 @@ var SettingsPanel = (function () {
       return THEMES[dk ? 'dark' : 'light'].map(function (id) {
         var ed = TE.stored ? TE.stored(themeKey(r), id) : null, t = Object.assign({}, pr[id] || {}, ed || {});
         return '<button type="button" class="spm-tile' + (ed ? ' edited' : '') + '" role="radio" aria-checked="false" data-v="' + id + '" aria-label="'
-          + esc(themeName(id) + (ed ? ' (' + mt('edited') + ')' : '')) + '">' + (t.paper ? TE.swatch(t) : '') + '<span class="spm-tn">' + esc(themeName(id)) + '</span></button>';
+          + esc(themeName(id) + (ed ? ' (' + mt('edited') + ')' : '')) + '">' + (t.paper ? TE.swatch(t, r.swatch) : '') + '<span class="spm-tn">' + esc(themeName(id)) + '</span></button>';
       }).join('');
     }
     function control(r) {
@@ -539,8 +553,9 @@ var SettingsPanel = (function () {
       var r = themeRow(), TE = window.ThemeEditor, v = get(r.key), dk = darkNow(v), id = dk ? v.dark : v.light;
       if (tEd) tEd.destroy();
       ed.hidden = false; el.querySelector('.spm-tedit').setAttribute('aria-expanded', 'true');
-      tEd = TE.mount({el: ed, preset: presets()[id], themeId: id, dark: dk, lang: lang(), storageKey: themeKey(r),
-        onChange: function () { applyTheme(); paintN++; syncRow(r); }});
+      // the host's own part of the editor (cfg.themes.editorOptions(id, preset) -> {profile, preset, extra, fileTokens})
+      tEd = TE.mount(Object.assign({el: ed, preset: presets()[id], themeId: id, dark: dk, lang: lang(), storageKey: themeKey(r),
+        onChange: function () { applyTheme(); paintN++; syncRow(r); }}, r.editorOptions ? r.editorOptions(id, presets()[id]) : null));
       sheet();
     }
     function closeEditor(ed) { if (tEd) { tEd.destroy(); tEd = null; } ed.hidden = true; ed.innerHTML = ''; var b = el.querySelector('.spm-tedit'); if (b) b.setAttribute('aria-expanded', 'false'); sheet(); }
@@ -817,6 +832,8 @@ var SettingsPanel = (function () {
       isOpen: function () { return isOpen; }, notify: notify, key: key, shortcuts: shortcuts, reset: reset, confirmReset: confirmReset,
       lang: lang, setLang: setLang, onLang: function (f) { langHooks.push(f); return api; }, text: mt,
       refresh: function () { if (built) render(); return api; }, element: function () { build(); return el; },
+      // for the print module: the attribute the theme stands in and the reader's edit of a theme ({token: colour} or null)
+      themeAttr: function () { var r = themeRow(); return r ? r.attr || 'data-theme-name' : ''; }, themeEdit: function (id) { var r = themeRow(); return r ? storedEdit(themeKey(r), id) : null; },
       storageKey: function (k) { return byKey[k] ? skey(byKey[k]) : null; }, button: function (b) { cfg.button = b; wireButton(); return api; },
       resetKeys: function (ks) { cfg.resetKeys = (cfg.resetKeys || []).concat(ks || []); return api; },   // another module's keys for Reset All Settings…
       panels: panels, clearPage: clearPage, confirmClearPage: confirmClearPage, pageKeys: pageKeys, pageData: pageDataAdd, showShortcuts: showShortcuts, migrate: migrate
@@ -824,5 +841,5 @@ var SettingsPanel = (function () {
     return api;
   }
 
-  return {create: create, TEXT: TEXT, THEMES: THEMES, panels: panels, noticeMs: noticeMs, icon: icon, version: VERSION};
+  return {create: create, paintTheme: paintTheme, TEXT: TEXT, THEMES: THEMES, panels: panels, noticeMs: noticeMs, icon: icon, version: VERSION};
 })();

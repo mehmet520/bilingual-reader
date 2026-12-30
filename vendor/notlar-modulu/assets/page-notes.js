@@ -15,7 +15,7 @@
 // a time are the page core's (sayfa-cekirdegi). One global: PageNotes; needs PageCore and NotesDoc (head() brings both). No network.
 var PageNotes = (function () {
   'use strict';
-  var VERSION = '2.8.0';
+  var VERSION = '2.9.0';
   var PC = window.PageCore, TEXT = NotesDoc.TEXT;
   // the sticky note of note apps: a square with a folded corner and lines; the same picture in light and dark. The note colours (Apple
   // Notes, Acrobat's note colours): [fill, fold, outline]; the outline keeps 3:1 on every light page, the fill on every dark one (the
@@ -55,9 +55,7 @@ var PageNotes = (function () {
     };
     var mt = PC.texts(TEXT, cfg), lang = mt.lang;
     var clearing = false, deleted = {}, notes = load(), ranges = {}, layer = null, fly = null, plus = null, dlg = null, lists = [], storeBad = false;
-    var SKIP = 'script, style, noscript, template, textarea, input, select, button, svg, math, .katex-mathml, annotation, [data-notes-skip], '
-      + 'nav, header, aside, dialog, [role=dialog], [role=menu], [role=search], .spm-panel, .pc-ns, .cpm-panel, .cpm-chip, .fnd-bar, .pnt-layer, .pnt-list, .psc-panel'
-      + (cfg.skip ? ', ' + cfg.skip : '');
+    var OWNSKIP = '[data-notes-skip], .pnt-layer, .pnt-list, .psc-panel' + (cfg.skip ? ', ' + cfg.skip : ''), SKIP = PC.FURNITURE + ', ' + OWNSKIP;   // the page's furniture is the core's list
     function scopeEl() { return (typeof cfg.scope === 'string' ? document.querySelector(cfg.scope) : cfg.scope) || document.querySelector('main') || document.body; }
     function dateStr(t) { try { return new Date(t).toLocaleString(lang(), {dateStyle: 'medium', timeStyle: 'short'}); } catch (e) { return new Date(t).toISOString(); } }
 
@@ -121,18 +119,26 @@ var PageNotes = (function () {
 
     // ---- the page's text as one string (white space as one space) with the way back to its nodes
     function index(rootEl) {
+      return indexOf(PC.textNodes(rootEl, {skip: OWNSKIP}));
+    }
+    function indexOf(nodes) {
       var S = [], map = [], last = ' ';
-      var w = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, {acceptNode: function (t) {
-        var p = t.parentElement; if (!p || (p.closest(SKIP) && !p.closest('.katex-html'))) return NodeFilter.FILTER_REJECT; return NodeFilter.FILTER_ACCEPT; }});
-      while (w.nextNode()) {
-        var t = w.currentNode, v = t.nodeValue;
-        for (var o = 0; o < v.length; o++) {
+      nodes.forEach(function (t) {
+        for (var v = t.nodeValue, o = 0; o < v.length; o++) {
           var c = v[o]; if (WS.test(c)) { if (last === ' ') continue; c = ' '; }
           S.push(c); map.push([t, o]); last = c;
         }
-      }
+      });
       return {s: S.join(''), map: map};
     }
+    // a range's text as the index has it (a formula by its drawn letters): what the note is found again by (n.find). What the reader sees is
+    // n.quote, the core's plainText (0<b<a); the two differ only where a formula stands
+    function findText(range) {
+      var c = range.commonAncestorContainer; c = c.nodeType === 1 ? c : c.parentElement; if (!scopeEl().contains(c)) c = scopeEl();
+      var I = index(c), n = I.map.length, first = function (past, d) { var a = 0, z = n; while (a < z) { var m = (a + z) >> 1, x = I.map[m], q = 1; try { q = range.comparePoint(x[0], x[1] + d); } catch (e) {} if (past ? q > 0 : q >= 0) z = m; else a = m + 1; } return a; };
+      return clean(I.s.slice(first(false, 0), first(true, 1)));
+    }
+    function readText(range) { return PC.plainText(range, {flat: true, skip: OWNSKIP}); }
     function clean(s) { return String(s).replace(/\s+/g, ' ').trim(); }
     function rangeAt(I, i, len) { var r = document.createRange(), a = I.map[i], z = I.map[i + len - 1]; r.setStart(a[0], a[1]); r.setEnd(z[0], z[1] + 1); return r; }
     function all(s, q) { var out = [], i = s.indexOf(q); while (i >= 0) { out.push(i); i = s.indexOf(q, i + 1); } return out; }
@@ -145,13 +151,25 @@ var PageNotes = (function () {
     }
     // a note's place: (1) its anchor element, the quote nearest its offset; (2) the whole text, the quote whose surroundings agree most
     function resolve(n) {
-      var q = clean(n.quote); if (!q) return null;
+      var r = (n.find && resolveBy(n, clean(n.find))) || resolveBy(n, clean(n.quote)); if (r || n.find) return r;
+      // a note of an earlier version beside a formula: its quote has the formula two or three times (its MathML and TeX too) and is not in the
+      // index. It is looked up once in the page's whole text, then gets the two texts and its surroundings as a new note has them
+      var sc = scopeEl(); if (!sc.querySelector('.katex-mathml')) return null;
+      var all_ = [], w = document.createTreeWalker(sc, NodeFilter.SHOW_TEXT), t; while ((t = w.nextNode())) if (!t.parentElement.closest('script, style, template')) all_.push(t);
+      r = resolveBy(n, clean(n.quote), indexOf(all_)); if (!r) return null;
+      r = PC.wholeFormulas(r); var f = findText(r); if (f.length < 2) return null;
+      var pl = placeOf(r, f); n.find = f; n.quote = readText(r).slice(0, 400); ['offset', 'before', 'after'].forEach(function (k) { n[k] = pl[k]; }); if (pl.anchor) n.anchor = pl.anchor;
+      repaired = true; return resolveBy(n, f);
+    }
+    var repaired = false;
+    function resolveBy(n, q, whole) {
+      if (!q) return null;
       var el = n.anchor && document.getElementById(n.anchor);
-      if (el && scopeEl().contains(el)) {
+      if (el && !whole && scopeEl().contains(el)) {
         var A = index(el), occ = all(A.s, q);
         if (occ.length) { var best = occ.sort(function (x, y) { return Math.abs(x - (n.offset || 0)) - Math.abs(y - (n.offset || 0)); })[0]; return rangeAt(A, best, q.length); }
       }
-      var I = index(scopeEl()), o2 = all(I.s, q); if (!o2.length) return null;
+      var I = whole || index(scopeEl()), o2 = all(I.s, q); if (!o2.length) return null;
       var score = function (i) { return common(I.s.slice(Math.max(0, i - 60), i), n.before || '', true) + common(I.s.slice(i + q.length, i + q.length + 60), n.after || '', false); };
       o2.sort(function (x, y) { return score(y) - score(x); });
       return rangeAt(I, o2[0], q.length);
@@ -159,13 +177,14 @@ var PageNotes = (function () {
     function resolveAll() {
       var changed = false;
       notes.forEach(function (n) { var r = resolve(n); ranges[n.id] = r; var lost = !r; if (!!n.lost !== lost) { n.lost = lost; changed = true; } });
+      if (repaired) { repaired = false; changed = true; }
       if (changed) { saveLocal(); drawLists(); if (CP && CP.refresh) CP.refresh(); }
       drawMarks();
     }
     function headingPlace(node) {   // the headings above the place: "2. Widerstand › Teil 2.1"
       if (cfg.placeOf) try { var p = cfg.placeOf(node); if (p) return p; } catch (e) {}
       var hs = scopeEl().querySelectorAll('h2, h3, h4'), path = [];
-      hs.forEach(function (h) { if (h.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) { var lv = +h.tagName[1]; while (path.length && path[path.length - 1][0] >= lv) path.pop(); path.push([lv, clean(h.textContent).slice(0, 60)]); } });
+      hs.forEach(function (h) { if (h.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) { var lv = +h.tagName[1]; while (path.length && path[path.length - 1][0] >= lv) path.pop(); path.push([lv, PC.plainText(h, {flat: true, skip: 'button'}).slice(0, 60)]); } });
       return path.map(function (x) { return x[1]; }).join(' › ');
     }
     // the fields of a place from a range: quote, anchor and its offset, the text around it, the headings
@@ -179,23 +198,23 @@ var PageNotes = (function () {
     }
     // a paragraph as a place (the "+" beside it, a sticky note dragged onto it): its first words are the quote
     function blockRange(b) {
-      var t = clean(b.textContent), q = t.length > 80 ? t.slice(0, 80).replace(/\s\S*$/, '') : t; if (q.length < 2) return null;
-      var I = index(b), i = I.s.indexOf(q); if (i < 0) return null;
+      var I = index(b), t = clean(I.s), q = t.length > 80 ? t.slice(0, 80).replace(/\s\S*$/, '') : t; if (q.length < 2) return null;
+      var i = I.s.indexOf(q); if (i < 0) return null;
       return {range: rangeAt(I, i, q.length), quote: q};
     }
 
     // ---- adding a note from a selection (or a range the AI bridge gives, or a paragraph)
     function selRange() {
       var s = getSelection(); if (!s || s.isCollapsed || !s.rangeCount) return null;
-      var r = s.getRangeAt(0), a = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement;
+      var r = PC.wholeFormulas(s.getRangeAt(0)), a = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement;
       if (!a || !scopeEl().contains(a) || a.closest(SKIP)) return null;
-      return clean(r.toString()).length >= 2 ? r : null;
+      return readText(r).length >= 2 ? r : null;
     }
     var COLK = P + '.noteColor';   // the colour last chosen in a note window: new notes start in it (ÖNERİ-526 d)
     function add(range, text, quote, near) {
       range = range || selRange(); if (!range) return null;
-      var q = quote || clean(range.toString()).slice(0, 400), pl = placeOf(range, q);
-      var now = Date.now(), n = {id: 'n' + now.toString(36) + Math.random().toString(36).slice(2, 5), quote: q, text: text || '', before: pl.before, after: pl.after,
+      range = PC.wholeFormulas(range); var f = quote || findText(range).slice(0, 400), pl = placeOf(range, f), q = readText(range).slice(0, 400) || f;
+      var now = Date.now(), n = {id: 'n' + now.toString(36) + Math.random().toString(36).slice(2, 5), quote: q, find: f === q ? undefined : f, text: text || '', before: pl.before, after: pl.after,
         anchor: pl.anchor, offset: pl.offset, place: pl.place, created: now, updated: now, lost: false};
       var lc = store.get(COLK); if (lc && lc !== 'yellow' && COLORS[lc]) n.color = lc;
       n.draft = true; notes.push(n); ranges[n.id] = pl.range;   // a draft until it is closed with text: an empty one is never kept
@@ -762,7 +781,7 @@ var PageNotes = (function () {
     }
     function toScratch(range) {
       var S = doc.parts.scratch; range = range || selRange(); if (!S || !range) return false;
-      var q = clean(range.toString()).slice(0, 600), start = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+      var q = readText(range).slice(0, 600), start = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
       var pl = headingPlace(start); try { getSelection().removeAllRanges(); } catch (e) {} hideFly(); S.addQuote(q, pl); return true;   // the pad then puts its caret at the added line
     }
     document.addEventListener('pointerup', function (e) { ptr = {x: e.clientX, y: e.clientY}; if (fly && fly.contains(e.target)) return; clearTimeout(flyT); flyT = setTimeout(showFly, 350); });

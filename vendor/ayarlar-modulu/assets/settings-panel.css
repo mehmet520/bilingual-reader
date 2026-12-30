@@ -109,7 +109,7 @@
 .spm-tile{display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:3px;border:1px solid var(--spm-line);border-radius:8px;cursor:pointer;
   position:relative;background:var(--spm-bg);color:var(--spm-fg)}
 .spm-tile .te-sw{height:40px}.spm-tile .te-sw-c{left:6px;right:6px;top:6px;bottom:6px;font-size:13px;padding:0 4px}.spm-tile .te-sw-b{flex-basis:10px;height:14px}
-.spm-tn{font-size:11px;font-weight:600;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spm-tn{font-size:12px;font-weight:600;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .spm-tile[aria-checked="true"]{outline:2px solid var(--spm-accent);outline-offset:1px}
 .spm-tile[aria-checked="true"]::after{content:"✓";position:absolute;z-index:1;top:3px;right:3px;padding:2px 3px;border-radius:6px;background:var(--spm-bg);
   color:var(--spm-fg);font:700 11px/1 var(--spm-font)}
@@ -148,7 +148,8 @@
   .spm-panel :is(.spm-x,.spm-btn,.spm-tabs [role=tab],.spm-seg [role=radio])::before{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
   .spm-panel :is(.spm-sb,.spm-ib,.spm-tipb)::before{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}
   .spm-tabs [role=tab],.spm-seg [role=radio]{min-width:44px}
-  .spm-row{min-height:44px}.spm-num{gap:20px}.spm-themerow{gap:12px}
+  /* a row on two lines: 28/2 + 18 + 24/2 = 44 px between the middles of its ⓘ and of the control under it, so neither area takes the other's */
+  .spm-row{min-height:44px;padding-block:10px;row-gap:18px}.spm-num{gap:20px}.spm-themerow{gap:12px}
   .spm-row>label.spm-l{align-self:stretch;display:flex;align-items:center;min-height:44px;max-width:none;cursor:pointer}
   .spm-panel :is(select,.spm-txt,.spm-val input,.te .te-hex){font-size:16px}
   .spm-panel .te-row{grid-template-columns:1fr 44px 76px 44px}

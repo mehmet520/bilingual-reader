@@ -1,5 +1,5 @@
 /* word-cards.css - the Word Cards list of the word cards module (kelime-karti-modulu): one row per picked word (the word in bold in
-   its language, the language, the sentence in two lines at most), the row's 🗑 Remove, then the buttons. Colours: the host's tokens of
+   its language, the language, the sentence in two lines at most, the word in it bold and always in view), the row's 🗑 Remove, then the buttons. Colours: the host's tokens of
    the shared theme set (tema-modulu) or Bilingual Reader's, else light and dark values. Sizes: web-uygulama-standartlari.md §2. */
 .wcl{--wcl-fg:var(--ink,var(--fg,light-dark(#1d1d1f,#ececf1)));--wcl-muted:var(--muted,light-dark(#43443f,#b9b9c0));
   --wcl-line:var(--line,var(--rule,light-dark(#949495,#77777c)));--wcl-outline:var(--outline,var(--accent,light-dark(#646466,#a4a4aa)));
@@ -10,7 +10,7 @@
 .wcl-t{flex:1;min-width:0;color:var(--wcl-fg)}
 .wcl-w{font-weight:600}
 .wcl-g{color:var(--wcl-muted);font-size:.9em}
-.wcl-s{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--wcl-muted);font-size:.92em;font-style:italic}
+.wcl-s{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--wcl-muted);font-size:.92em;font-style:italic}.wcl-s b{font-weight:700;color:var(--wcl-fg)}
 .wcl-e{color:var(--wcl-muted);padding:6px 0}
 .wcl-x{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:28px;min-height:28px;padding:0;border:1px solid var(--wcl-outline);
   border-radius:6px;background:none;color:var(--wcl-muted);cursor:pointer}

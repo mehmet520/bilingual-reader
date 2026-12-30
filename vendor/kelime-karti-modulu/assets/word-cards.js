@@ -6,6 +6,7 @@
 // One global: WordCards. Needs PageCore for the list (notices, dialog, copy). No network. README.md of the skill: API and embedding.
 var WordCards = (function () {
   'use strict';
+  var VERSION = '1.6.0';
   var KEY = 'cards';
   var TEXT = [];                         // [[en, tr, de]] (word-cards-text.json, pushed by head(); Gemini 33: the buttons in the page's language)
   var PC = window.PageCore || null;
@@ -124,7 +125,7 @@ var WordCards = (function () {
         li.innerHTML = '<span class="wcl-t"><span class="wcl-w"></span>' + (lg ? ' <span class="wcl-g">(' + esc(lg) + ')</span>' : '') + (c.s ? '<span class="wcl-s"></span>' : '') + '</span>'
           + '<button type="button" class="wcl-x">' + TRASH + '</button>';
         var w = li.querySelector('.wcl-w'); w.textContent = c.l || c.w; if (c.lang) w.setAttribute('lang', c.lang);
-        var s = li.querySelector('.wcl-s'); if (s) { s.textContent = c.s; if (c.lang) s.setAttribute('lang', c.lang); }
+        var s = li.querySelector('.wcl-s'); if (s) { sentenceIn(s, c); if (c.lang) s.setAttribute('lang', c.lang); }
         var x = li.querySelector('.wcl-x'); x.title = T('Remove'); x.setAttribute('aria-label', T('Remove {w}', {w: c.w}));
         x.addEventListener('click', function () { removeAt(i, el); });
         ol.appendChild(li);
@@ -139,6 +140,30 @@ var WordCards = (function () {
       var cl = button(T('Clear List…'), T('Removes every word from this list')); cl.className = 'wcl-clear'; cl.disabled = !n;
       cl.addEventListener('click', function () { clearAsk(); });
       bar.appendChild(cp); bar.appendChild(cl);
+      fit(el);
+      if (!l.ro && window.ResizeObserver) { var w0 = 0; l.ro = new ResizeObserver(function () { var w = el.clientWidth; if (w && w !== w0) { w0 = w; fit(el); } }); l.ro.observe(el); }   // another width, or shown now
+    }
+    // the card's sentence on its two lines, the word in bold; a word that would fall behind them is brought in: the sentence then starts a few
+    // words before it, after "…" (as a search result's excerpt; "keyword in context"). The item keeps the whole sentence (title, Copy for an AI)
+    function wordAt(t, w) {
+      var L = /[\p{L}\p{N}]/u, i = w ? t.indexOf(w) : -1, i0 = i;
+      while (i >= 0 && (L.test(t[i - 1] || '') || L.test(t[i + w.length] || ''))) i = t.indexOf(w, i + 1);
+      return i >= 0 ? i : i0 >= 0 || !w ? i0 : t.toLowerCase().indexOf(w.toLowerCase());
+    }
+    function sentenceIn(s, c) { s._t = c.s; s._w = c.w; s._i = wordAt(c.s, c.w); put(s, 0); }
+    function put(s, from) {
+      var t = s._t, i = s._i; s.textContent = '';
+      if (i < 0) { s.textContent = t; return; }
+      var b = document.createElement('b'); b.textContent = t.substr(i, s._w.length); s.append((from ? '… ' : '') + t.slice(from, i), b, t.slice(i + s._w.length));
+      if (from) s.title = t; else s.removeAttribute('title');
+    }
+    function fit(el) {
+      var S = [].filter.call(el.querySelectorAll('.wcl-s'), function (s) { return s._i > 0; }); if (!S.length || !S[0].clientHeight) return;
+      S.forEach(function (s) { put(s, 0); });
+      [6, 3, 1, 0].forEach(function (n) {   // so many words stay before it: first as many as go
+        S = S.filter(function (s) { var b = s.querySelector('b').getClientRects(), z = b[b.length - 1]; return z.bottom > s.getBoundingClientRect().bottom + 2; });
+        S.forEach(function (s) { var a = s._t.slice(0, s._i).split(/(?<=\s)/); put(s, a.slice(0, Math.max(0, a.length - n)).join('').length); });
+      });
     }
     function button(label, title) { var b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (title) b.title = title; return b; }
     // Remove at once with Undo (ui-template §10.11: what can be undone is not asked); the focus stays in the list
@@ -168,5 +193,5 @@ var WordCards = (function () {
     return wc;
   }
 
-  return {create: create, TEXT: TEXT, VERSION: '1.5.0', version: '1.5.0'};
+  return {create: create, TEXT: TEXT, VERSION: VERSION, version: VERSION};
 })();

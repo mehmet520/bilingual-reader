@@ -6,6 +6,7 @@
 // needs PageCore (its head() brings it). No network. README.md of the skill: API and embedding; the pattern: arayuz-tasarimi ui-template.md ("Kaydetme yeri").
 var FolderChoice = (function () {
   'use strict';
+  var VERSION = '1.5.0';
   var TEXT = [];                         // [[en, tr, de]] (folder-choice-text.json, set by the host or by head())
   var PC = window.PageCore, N = 0;
   function tr(o) {   // the host's translator, else the module's table in the language asked for or the page's
@@ -148,5 +149,5 @@ var FolderChoice = (function () {
   }
 
   return {choose: choose, write: write, save: save, supported: picker, page: pageOf, TEXT: TEXT,
-    db: db, pick: function (o) { return window.showDirectoryPicker(o); }, download: download, VERSION: '1.5.0', version: '1.5.0'};
+    db: db, pick: function (o) { return window.showDirectoryPicker(o); }, download: download, VERSION: VERSION, version: VERSION};
 })();

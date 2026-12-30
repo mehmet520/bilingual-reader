@@ -361,7 +361,7 @@ label.sel,.row2{display:flex;align-items:center;justify-content:space-between;ga
 .val{display:inline-flex;align-items:center;min-height:var(--hit-l);padding:0 10px 0 4px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--bg)}.val:focus-within{outline:2px solid var(--accent);outline-offset:1px}
 .val input{flex:1 1 auto;width:3em;min-width:0;border:0!important;outline:0;background:transparent!important;color:var(--fg);font:inherit;font-size:var(--fs-ui-l);text-align:right;padding:0 4px!important;min-height:var(--hit);box-shadow:none}
 .val .unit{color:var(--muted);font-size:var(--fs-title3);-webkit-user-select:none;user-select:none}:is(#player,#pset) .val{min-width:5.2em}:is(#player,#pset) .rate,:is(#player,#pset) .pg{gap:10px}
-#two[aria-pressed="true"]{background:var(--accent);color:var(--bg);border-color:var(--accent)}.brset .twoon{display:none}body.two .brset .twoon{display:flex}
+#two[aria-pressed="true"]{background:var(--accent);color:var(--bg);border-color:var(--accent)}
 .brset button,.brset summary{text-align:left}
 
 
@@ -525,7 +525,7 @@ body.player #player{display:block}body.player{padding-bottom:var(--ph,64px)}body
 
 :root[data-theme="calm"] :is(#player,#pset) .tb{background:color-mix(in srgb,var(--accent) 14%,var(--bg))}:root[data-theme="calm"] :is(#player,#pset) #pSet{background:color-mix(in srgb,var(--accent) var(--gearmix,45%),var(--bg))}:root:is([data-theme="night"],[data-theme="quiet"]) body:is(.col-s,.col-p) [data-c]{color:#dfdacd}
 /* Buttons and selects in the menu are finger-sized (at least 48 px, 16 px text: on iPhone a tap on a box with less than 16 px zooms the page) */
-.brset :is(button,select,summary,input:not([type=checkbox])){min-height:var(--hit-l);font-size:var(--fs-ui-l)}.brset :is(button,summary):not(.tl):not(.seg button){padding:10px 14px}.brset .row2 .ctl button{min-width:48px;padding:6px}.brset .row2 input{min-height:var(--hit-l)}
+.brset :is(button,select,summary,input:not([type=checkbox])){min-height:var(--hit-l);font-size:var(--fs-ui-l)}.brset :is(button,summary){padding:10px 14px}.brset .row2 .ctl button{min-width:48px;padding:6px}.brset .row2 input{min-height:var(--hit-l)}
 
 /* Scrim: with a panel open the text behind darkens; a tap closes the panel */
 
@@ -535,7 +535,7 @@ body.player #player{display:block}body.player{padding-bottom:var(--ph,64px)}body
  }
 /* Print ("Save as PDF") looks like the screen: colours, theme, text size and line height are kept. */
 @media print{*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
- header,#prog,.tabs,.src,.readrow,.pager,main::after,#player{display:none!important}body.player{padding-bottom:0!important}.wrap{display:block}main{max-width:none;padding:0}
+ header,#prog,.skip,.tabs,.src,.readrow,.pager,main::after,#player,#wtip,#edsel,#edbox{display:none!important}body.player{padding-bottom:0!important}.wrap{display:block}main{max-width:none;padding:0}
  .v{display:none!important}.v.on{display:block!important}article.sbs{display:block}
  .v [data-p]{min-height:0!important}article.printing>.v{display:none!important}
  .rows .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:5mm;break-inside:avoid}
@@ -545,13 +545,6 @@ body.player #player{display:block}body.player{padding-bottom:var(--ph,64px)}body
  article.empty{display:none}.flagged::before{content:none}body.pr-one .pr-off{display:none!important}}
 /* Control border outline, slider and switch in the accent colour, value box in the panel tone */
 input[type=range]{accent-color:var(--accent)}header :is(button,select,input),.brset :is(button,select,summary,input:not([type=checkbox])),.tabs button,.pager button,.readbtn,:is(#player,#pset) :is(button,select),:is(#player,#pset) .num,#pRateN,.val,.wall :is(.wallbtn,.wundo,.wallapp),.wlist button{border-color:var(--outline)}.val,header input{background:var(--side)}
-/* Appearance (Light / Dark / System) and theme tiles: each tile shows "Aa" in its theme's colours; the selected one has an accent frame and ✓ */
-#themebox .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#themebox.g-dark .tl[data-g="light"],#themebox:not(.g-dark) .tl[data-g="dark"]{display:none}
-#themebox .tl{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:76px;padding:6px;border:1px solid var(--outline);border-radius:var(--r-xl);text-align:center;cursor:pointer}
-#themebox .tl .tn{font-size:var(--fs-body)}#themebox .tl.edited .tn::after{content:" •"}
-#themebox .segrow{display:flex;gap:8px;align-items:center}#themebox .tedit{flex:none;min-width:var(--hit);padding:0;display:grid;place-items:center}#themebox .tedit svg{width:20px;height:20px}
-#teditor{margin-top:8px;border-radius:var(--r-l);padding:10px 12px;display:block}#teditor[hidden]{display:none}
-#themebox .tl[aria-checked="true"]{outline:3px solid var(--accent);outline-offset:1px}#themebox .tl[aria-checked="true"]::after{content:"✓";position:absolute;top:4px;right:7px;font-size:var(--fs-body);font-weight:700}
 /* "Read to the end of the document" only in Single page; the Repeat unit is a two-part choice */
 #pDocRow{display:none!important}body.single #pDocRow{display:flex!important}
 :is(#player,#pset) .seg2{display:grid;grid-template-columns:1fr 1fr;flex:1 1 100%;border:1px solid var(--outline);border-radius:var(--r-l);overflow:hidden}:is(#player,#pset) .seg2[hidden]{display:none}
@@ -695,7 +688,7 @@ body.pmini #player :is(#pPrev,#pNext,#pStop,#pOther,#pEnd){display:none!importan
 /* Switch rows: the name on the left, on one line when it fits; the switch at the right edge (macOS and iOS settings rows) */
 .brset label.sel.swrow{display:flex;justify-content:space-between;gap:12px}.brset label.sel.swrow>span{flex:1 1 auto;min-width:0}.skip{position:fixed;left:8px;top:-60px;z-index:50;padding:4px 10px;background:var(--bg);color:var(--fg);border:2px solid var(--accent);border-radius:var(--r-m);font-size:var(--fs-body)}.skip:focus{top:8px}main:focus{outline:none}:is(#player,#pset) label.swrow{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%}:is(#player,#pset) label.swrow>span:first-child{flex:1 1 auto;min-width:0}:is(#player,#pset) .pg[hidden]{display:none!important}.swst{display:none;font-size:var(--fs-callout);color:var(--muted)}body.marks .swst{display:inline}#pSleep{align-items:stretch}#pSleep button{display:flex;align-items:center;justify-content:center;white-space:nowrap}
 #pHi{align-items:stretch}.brset #pHi label.sel{display:grid;grid-template-columns:minmax(0,1fr) auto;justify-items:start;text-align:left}.brset #pHi label.sel>:last-child{justify-self:end}#pHi .pgt{text-align:left}
-.brset button.sw{width:100%;border:0!important;background:transparent!important;box-shadow:none!important;color:var(--fg);font-weight:400}
+.brset button.sw{width:100%;border:0;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:var(--fg);font-weight:400}
 .brset .hint{margin:-4px 0 2px;font-size:var(--fs-body);line-height:1.3;color:var(--muted)}
 }
 /* Every screen (ÖNERİ-289): the sizes of the Bilingual Reader app's own controls (macOS 26, measured in tests/render.sh
@@ -705,7 +698,7 @@ body.pmini #player :is(#pPrev,#pNext,#pStop,#pOther,#pEnd){display:none!importan
 :root{--ui-fs:13px;--ui-fs-s:12px;--ctl-h:24px;--tb-h:28px}
 #pHi :is(select,input[type=color],button),#palbox .lv button{height:var(--ctl-h);min-height:var(--ctl-h);font-size:var(--ui-fs)}#palbox .sws{gap:4px}
 .brset :is(button,select,summary,input:not([type=checkbox]):not([type=range]):not([type=color])),.brset .row2 input,header :is(button,select,input),:is(.tabs,.tabs2) button,.readbtn,.pager button,:is(#player,#pset) :is(button,select),#pHi :is(select,input,button),#palbox button{min-height:var(--ctl-h);font-size:var(--ui-fs);line-height:1.25}
-.brset :is(button,summary):not(.tl):not(.seg button):not(.ctl button):not([role=tab]):not([role=radio]):not(.swon),:is(.tabs,.tabs2) button,.readbtn,.pager button,:is(#player,#pset) select{padding:3px 10px;border-radius:var(--r-m)}
+.brset :is(button,summary):not(.ctl button):not([role=tab]):not([role=radio]):not(.swon),:is(.tabs,.tabs2) button,.readbtn,.pager button,:is(#player,#pset) select{padding:3px 10px;border-radius:var(--r-m)}
 .brset select,header select{padding:2px 6px;border-radius:var(--r-s)}
 label.sel,.row2,.brset label.sel,#pHi label.sel{font-size:var(--ui-fs);min-height:var(--tb-h)}#keylist ul,#howlist ul{font-size:var(--ui-fs-s)}#keylist h3{font-size:var(--ui-fs)}
 
@@ -713,7 +706,7 @@ label.sel,.row2,.brset label.sel,#pHi label.sel{font-size:var(--ui-fs);min-heigh
 .row2 .ctl{grid-template-columns:28px 76px 28px;gap:6px}.brset .row2 .ctl button{min-width:var(--tb-h);padding:2px;text-align:center;border-radius:var(--r-m)}
 .ic{width:16px;height:16px}
 #navbtn,#menubtn,#morebtn,#findbtn{min-width:var(--tb-h);min-height:var(--tb-h);padding:4px}#menubtn{line-height:1}#navbtn svg{width:18px;height:14px}
-.brset #themebox .tl{min-height:var(--hit);padding:3px 6px;gap:1px;border-radius:var(--r-m)}#themebox .tl .tn{font-size:var(--ui-fs-s);line-height:1.2}#themebox .tl[aria-checked="true"]{outline-width:2px}#themebox .tl[aria-checked="true"]::after{top:2px;right:5px;font-size:var(--fs-caption)}
+
 
 :is(#player,#pset) .tb{min-width:var(--tb-h);min-height:var(--tb-h);padding:4px 8px;line-height:1}#player .tb .ic{width:16px;height:16px}:is(#player,#pset) #pPlay{min-width:40px}
 #player{font-size:var(--ui-fs)}:is(#player,#pset) button:not(.tb){padding:2px 8px}:is(#player,#pset) .sb{min-width:var(--ctl-h);padding:0 6px;line-height:1}
@@ -787,7 +780,7 @@ main .esel{outline:2px solid var(--accent);outline-offset:1px;border-radius:3px}
    field stays 16 px (iPhone Safari zooms into a smaller field); a setting row is 44 px high, a tap on its name works its switch or list */
 @media (pointer:coarse){
 .brset :is(select,input:not([type=checkbox]):not([type=range]):not([type=color])),header :is(select,input:not([type=checkbox]):not([type=range]):not([type=color])),:is(#player,#pset) select{font-size:var(--fs-ui-l)}
-.brset label.sel,.brset .row2,#pset label,#pHi label.sel{min-height:var(--hit)}input[type=range]{height:var(--hit)}
+.brset label.sel{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)}.brset label.sel,.brset .row2,#pset label,#pHi label.sel{min-height:var(--hit)}input[type=range]{height:var(--hit)}
 :is(button,summary,[role=tab],[role=radio]):not(.fold){position:relative;z-index:1}
 header>:is(button,.ttl)+:is(button,.ttl){margin-left:16px}:is(#player,#pset) .tp{gap:16px}:is(.tabs,.tabs2){gap:16px}.brset label.sel.swrow{margin-right:-10px;padding-right:10px}
 :is(button,summary,[role=tab],[role=radio]):not(#pSet)::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
@@ -798,13 +791,12 @@ header>:is(button,.ttl)+:is(button,.ttl){margin-left:16px}:is(#player,#pset) .tp
 /* The page's own controls in the settings module's panel (custom rows): touch sizes over the module's compact ones; unlayered, as the
    module's rules are (a layered rule loses to them) */
 .spm-panel .brset #pVoice{height:auto}   /* a long voice name takes two lines */
-/* Light / Dark / System, Font and the palette's appearance are the module's segmented control (.spm-seg): its look, round ends and
-   invisible 44 px touch areas; here only what the page's own button rules change, the row's width and the room for the touch areas */
+/* Font and the palette's appearance are the module's segmented control (.spm-seg): its look, round ends and
+   invisible 44 px touch areas; here only what the page's own button rules change and the room for the touch areas */
 .spm-panel .brset .spm-seg [role=radio]{text-align:center}.spm-panel .brset .spm-seg [role=radio]:not(:first-child,:last-child){border-radius:0}
-.spm-panel .brset .segrow .spm-seg{flex:1 1 0}
 .spm-panel .brset #palmode [role=radio]{height:auto;min-height:24px;white-space:normal}   /* long names (German) take two lines */
 @media (pointer:coarse){.spm-panel .brset #palmode{margin-block:10px}}
-@media (pointer:coarse){.spm-panel .brset :is(select,button:not(.tl,.spm-seg *),summary,input:not([type=checkbox]):not([type=range]):not([type=color])){min-height:var(--hit,44px);height:auto}}
+@media (pointer:coarse){.spm-panel .brset :is(select,button:not(.spm-seg *),summary,input:not([type=checkbox]):not([type=range]):not([type=color])){min-height:var(--hit,44px);height:auto}}
 """
 JS = """
 // Silent copy: in a file with recorded audio "Save copy without audio" in the PDF box downloads the file strip_audio.py
@@ -860,7 +852,14 @@ const I18N=(()=>{try{return JSON.parse(document.getElementById('ui18n').textCont
 // and Clear This File's Browser Data…; this page's rows are its own controls mounted as custom rows (further down). key
 // 'reading-page': its values are stored as 'reading-page.<row>' (the theme edits already were 'reading-page.themes')
 let UIL='en',LANG_READY=false;   // the display language; a change before the page's first translation only sets it
-const SET=SettingsPanel.create({key:'reading-page',button:'#menubtn',shortcuts:true,displayLanguage:true,
+// Light · Dark · System, the theme tiles and ✎ Edit Theme are the module's theme row (its value 'reading-page.theme'; edits 'reading-page.themes').
+// The editor's part that is this page's: the language colours and --err are re-derived with the theme, the sentence colours of the palette
+// are constraints (text and language colours keep 7.2:1 on them); both read without the edit
+function themeEditor(id,preset){const own=['g-en','g-de','g-tr','g-es','g-nl','g-ar','err'],hx=/^#[0-9a-f]{6}$/i,st=root.getAttribute('style'),o={},x={};
+ Object.keys(SET.themeEdit(id)||{}).forEach(k=>root.style.removeProperty('--'+k));const cs=getComputedStyle(root),v=k=>cs.getPropertyValue('--'+k).trim().toLowerCase();
+ own.forEach(k=>{if(hx.test(v(k)))o[k]=v(k);});for(let i=0;i<12;i++)if(hx.test(v('c'+i)))x['c'+i]=v('c'+i);if(st===null)root.removeAttribute('style');else root.setAttribute('style',st);
+ return {profile:'reader',preset:Object.assign({},preset,o),extra:x,fileTokens:Object.keys(preset)};}
+const SET=SettingsPanel.create({key:'reading-page',button:'#menubtn',shortcuts:true,displayLanguage:true,themes:{attr:'data-theme',editorOptions:themeEditor,swatch:{card:'side',box:'code'}},
  texts:Object.keys(I18N).map(k=>[k,I18N[k].tr||k,I18N[k].de||k]),pagePrefixes:[FK('')],
  resetNote:'Your palettes, read marks, flags, the reading position, sticky notes and the Scratchpad stay.',
  busy:()=>{const m=document.getElementById('moremenu');return !!m&&!m.hidden;},
@@ -874,7 +873,7 @@ UIL=SET.lang();
 let CP=null,FIND=null,PRN=null,NOTES=null,SCR=null,AI=null,TMR=null,WLISTS=[];
 function T(s,o){let r=UIL!=='en'&&I18N[s]&&I18N[s][UIL]||s;if(o)r=r.replace(/\\{(\\w+)\\}/g,(m,k)=>k in o?o[k]:m);return r;}
 // On a Mac, iPhone or iPad the modifier is written ⌥ (Option-click), elsewhere Alt+ (H-52)
-const MACK=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent)?s=>s.replace(/Alt\\+(?=[←→])/g,'⌥').replace(/Alt\\+/g,'⌥-'):s=>s;
+const MACK=PC.MAC?s=>s.replace(/Alt\\+(?=[←→])/g,'⌥').replace(/Alt\\+/g,'⌥-'):s=>s;
 // Reverse dictionary of a language: its text -> the English key; texts with {placeholders} as patterns
 const I18R={};
 function i18nRev(l){if(I18R[l])return I18R[l];const ex={},tp=[];const esc=x=>x.replace(/[.*+?^$()|[\\]\\\\]/g,'\\\\$&');
@@ -1097,7 +1096,7 @@ function align(a){a.querySelectorAll('.v [data-p]').forEach(e=>e.style.minHeight
 // The language being read and the second language are saved per file; init: the default at opening is not saved (so it does not count as the user's choice)
 function setSide(v,init){(init?f=>keep(null,f):langKeep)(()=>{root.dataset.side=v;layoutBody();document.querySelectorAll('article').forEach(sideOf);});
  if(!init){store.set(FK('side'),v);if(v)store.set('sideLast',v);}if(v)document.getElementById('side').value=v;
- document.body.classList.toggle('two',!!v);const t=document.getElementById('two');swSet('two',!!v);laySync();langLabels();}
+ document.body.classList.toggle('two',!!v);document.querySelectorAll('.twoon').forEach(e=>{e.hidden=!v;});const t=document.getElementById('two');swSet('two',!!v);laySync();langLabels();}
 // Scrolling done by the page itself (language, text size, window size) does not hide the top bar: the user should see the result
 let quietUntil=0;function quiet(){quietUntil=Date.now()+500;}
 // Flash on language change: the target is chosen in one function: while audio plays the paragraph being read,
@@ -1297,7 +1296,7 @@ function buildRows(){document.querySelectorAll('article.sbs').forEach(a=>{const 
   [e,o].forEach((x,i)=>{const c=document.createElement('div');c.className='cell';c.lang=(i?sd:on).lang;
    if(x){let k=x.cloneNode(true);k.style.minHeight='';k.classList.remove('flash');if(x.tagName==='LI'){const ul=document.createElement(x.parentElement&&x.parentElement.tagName==='OL'?'ol':'ul');ul.appendChild(k);k=ul;}c.appendChild(k);}
    row.appendChild(c);});box.appendChild(row);});
- a.appendChild(box);a.classList.add('printing');});}
+ [...a.querySelectorAll(':scope>.v')].pop().after(box);a.classList.add('printing');});}   // where the text stands: the word lists follow it
 function clearRows(){document.querySelectorAll('.rows').forEach(r=>r.remove());document.querySelectorAll('article.printing').forEach(a=>a.classList.remove('printing'));}
 const pageStyle=document.createElement('style');document.head.appendChild(pageStyle);
 function preparePrint(){prMark(null,true);clearRows();if(document.body.classList.contains('sbs'))buildRows();
@@ -1308,8 +1307,7 @@ addEventListener('beforeprint',preparePrint);addEventListener('afterprint',()=>{
 // (Web Share, "Save to Files"); <a download> is not reliable in a home screen web app. Without sharing, download.
 function noAudioName(){const f=new URLSearchParams(location.search).get('f')||decodeURIComponent(location.pathname.split('/').pop())||'reader.html';
  return f.replace(/\\.html?$/i,'')+'-no-audio.html';}
-function dlBlob(b,n){const a=document.createElement('a'),u=URL.createObjectURL(b);a.href=u;a.download=n;a.hidden=true;document.body.appendChild(a);a.click();a.remove();
- setTimeout(()=>URL.revokeObjectURL(u),60000);note(T('Saved: {n}',{n}));}
+function dlBlob(b,n){PC.download(n,b);note(T('Saved: {n}',{n}));}
 if(PRISTINE){const b=document.getElementById('mNoAud');b.hidden=false;b.addEventListener('click',()=>{
  const n=noAudioName(),blob=new Blob([noAudioHtml()],{type:'text/html'});
  if(IOS&&navigator.canShare){const f=new File([blob],n,{type:'text/html'});
@@ -1344,43 +1342,6 @@ let SV='toc';
 function sideView(v){SV=v;if(!CP)return;if(v==='toc'){CP.show('toc');return;}if(v==='flags')showFlags();if(v==='cards')showCards();if(v==='keys')buildKeys();
  if(!CP.state())CP.open('peek');CP.show(v);}
 RELANG.push(()=>{if(CP&&CP.state()&&SV!=='toc'&&CP.view()===SV)CP.show(SV);});
-// Appearance and theme: rmode light | dark | system (default system); the light and dark themes are stored separately
-// (rlight default ivory, rdark default night). With System the theme changes when the device's mode changes. Old saved values are converted
-// once: the older ids Classic, Fresh, Slate and the dark Paper are Ivory, Fresh, Slate and Gray of the shared theme set.
-{const LT=['original','ivory','paper','sepia','parchment','green','fresh','blue'],DT=['night','quiet','gray','slate','calm','focus','ocean','forest'],mq=matchMedia('(prefers-color-scheme: dark)');
- const ML={classic:'ivory',light:'fresh'},MD={dark:'slate',paper:'gray'};
- let mode=store.get('rmode'),lt=store.get('rlight'),dt=store.get('rdark');
- if(ML[lt]){lt=ML[lt];store.set('rlight',lt);}if(MD[dt]){dt=MD[dt];store.set('rdark',dt);}
- if(mode===null){const o0=store.get('rtheme'),o=MD[o0]||ML[o0]||o0,t=store.get('theme');mode='system';
-  if(LT.includes(o)){lt=o;mode='light';}else if(DT.includes(o)){dt=o;mode='dark';}else if(t==='light')mode='light';else if(t==='dark')mode='dark';
-  store.set('rmode',mode);}
- if(!LT.includes(lt))lt='ivory';if(!DT.includes(dt))dt='night';
- const box=document.getElementById('themebox');
- // Edit Theme (✎, the shared theme module, reader profile): an edit is stored per theme in this browser ('reading-page.themes') and
- // laid over the theme as inline variables; the language colours and --err are this page's own and are re-derived with it; the
- // sentence colours of the palette are constraints (text and language colours keep 7.2:1 on them)
- const TE=window.ThemeEditor,TKEY='reading-page.themes',PRE=TE?TE.parseThemes(document.getElementById('te-themes').textContent):{},OWN=['g-en','g-de','g-tr','g-es','g-nl','g-ar','err'],TV=new Set(OWN),hx=/^#[0-9a-f]{6}$/i;
- Object.values(PRE).forEach(t=>Object.keys(t).forEach(k=>TV.add(k)));
- let ted=null;const tedEl=document.getElementById('teditor'),tedBtn=document.getElementById('tedit');
- function teSet(t){TV.forEach(k=>root.style.removeProperty('--'+k));if(t)Object.keys(t).forEach(k=>{if(hx.test(t[k]))root.style.setProperty('--'+k,t[k]);});}
- function teOwn(){teSet(null);const cs=getComputedStyle(root),o={},x={},v=k=>cs.getPropertyValue('--'+k).trim().toLowerCase();
-  OWN.forEach(k=>{if(hx.test(v(k)))o[k]=v(k);});for(let i=0;i<12;i++)if(hx.test(v('c'+i)))x['c'+i]=v('c'+i);return [o,x];}
- function teTiles(){box.querySelectorAll('.tl').forEach(b=>{const id=b.dataset.t,e=TE.stored(TKEY,id),t=Object.assign({},PRE[id],e||{}),sw=b.querySelector('.te-sw');
-  if(sw&&PRE[id]){sw.style.background=t.paper;const c=sw.querySelector('.te-sw-c');c.style.background=t.side;c.style.color=t.ink;sw.querySelector('.te-sw-b').style.background=t.code;}
-  b.classList.toggle('edited',!!e);});}
- function teMount(){if(!TE||tedEl.hidden)return;if(ted)ted.destroy();const id=root.dataset.theme,[o,x]=teOwn();
-  ted=TE.mount({el:tedEl,preset:Object.assign({},PRE[id],o),themeId:id,lang:UIL,storageKey:TKEY,profile:'reader',extra:x,fileTokens:Object.keys(PRE[id]),
-   onChange:t=>{teSet(t);teTiles();}});}
- function teApply(){if(!TE)return;teSet(TE.stored(TKEY,root.dataset.theme));teTiles();teMount();}
- tedBtn.addEventListener('click',()=>{const o=tedEl.hidden;tedEl.hidden=!o;tedBtn.setAttribute('aria-expanded',String(o));if(o)teMount();else if(ted){ted.destroy();ted=null;}});
- function apply(){const dark=mode==='dark'||(mode==='system'&&mq.matches);root.dataset.theme=dark?dt:lt;box.classList.toggle('g-dark',dark);
-  box.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-checked',b.dataset.mode===mode));
-  box.querySelectorAll('.tl').forEach(b=>b.setAttribute('aria-checked',b.dataset.t===(dark?dt:lt)));teApply();}
- box.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.mode;store.set('rmode',mode);apply();}));
- box.querySelectorAll('.tl').forEach(b=>b.addEventListener('click',()=>{const t=b.dataset.t;if(LT.includes(t)){lt=t;store.set('rlight',t);}else{dt=t;store.set('rdark',t);}apply();}));
- mq.addEventListener('change',()=>{if(mode==='system')apply();});apply();
- RESET.push(()=>{mode=store.get('rmode')||'system';lt=LT.includes(store.get('rlight'))?store.get('rlight'):'ivory';dt=DT.includes(store.get('rdark'))?store.get('rdark'):'night';apply();});
- const tnames=()=>box.querySelectorAll('.tn').forEach(x=>{x.textContent=x.dataset[UIL]||x.dataset.en;});tnames();RELANG.push(tnames);RELANG.push(teMount);}
 if(store.get('fs'))root.style.setProperty('--fs',store.get('fs')+'px');showFs();
 {const f=parseFloat(store.get('ls'));if(f>0)root.style.setProperty('--ls',f);document.getElementById('lsin').value=(f>0?f:1).toFixed(1);}
 // Read aloud: each sentence is a separate utterance
@@ -1400,7 +1361,7 @@ const TS={st:'idle',src:null,u:null,gen:0,timer:0,vt:0,cx:0,follow:true,wl:null,
 let ttsOn=store.get('tts')!=='0',speakingEl=null,hlEls=[];
 // Circled numbers (①-⑳, ⓪, ❶-➓) show on the page but are not read aloud
 const NUMS=/[\\u2460-\\u2473\\u24EA-\\u24FF\\u2776-\\u2793]/g;
-const cleanText=e=>{const k=e.cloneNode(true);k.querySelectorAll('.gl,.ilc').forEach(g=>g.remove());return k.textContent.replace(NUMS,'').replace(/\\s+/g,' ').trim();};
+const cleanText=e=>PC.plainText(e,{skip:'.gl,.ilc'}).replace(NUMS,'').replace(/\\s+/g,' ').trim();
 const langOf=e=>((e&&e.closest('span[lang],[data-p][lang],.ilc[lang],.v[lang]')?.lang)||root.dataset.lang||'en').slice(0,2);
 // Splits text into sentences (selection, a paragraph that could not be split): Intl.Segmenter, else punctuation
 function sents(t,l){t=t.replace(/\\s+/g,' ').trim();if(!t)return [];if(!window.Intl||!Intl.Segmenter)return t.split(/(?<=[.!?…])\\s+/).filter(Boolean);
@@ -1968,7 +1929,7 @@ function setTts(on){ttsOn=on;store.set('tts',on?'1':'0');document.body.classList
 // Turning Read aloud off clears the reading position: the next ▶ starts from the reading line
 byId('tts').addEventListener('click',()=>{if(ttsOn)store.set(FK('ttsPos'),'');setTts(!ttsOn);});
 // With Look Up Words on, a click waits for the double-click interval (macOS: about 250 ms; a double tap: 350 ms): a second
-// click opens only the word window and reading does not start (openLookup clears the waiting click)
+// click opens only the word window and reading does not start (opening the box clears the waiting click)
 let clickT=0;
 document.addEventListener('click',e=>{if(e.target.closest('.cpm-panel'))manualScroll(e);if(e.target.closest('a,button,header,.cpm-panel,.tabs,.readrow,#player'))return;
  if(e.detail>1){clearTimeout(clickT);return;}
@@ -2020,9 +1981,7 @@ function flagText(){
   a.querySelectorAll(':scope>.v').forEach(v=>{const e=v.querySelector('[data-p="'+p+'"]');if(e)out.push(v.dataset.v.toUpperCase()+(v.dataset.v===LANGS[0]?' (source)':'')+': '+cleanText(e));});out.push('');});
  return out.join('\\n');}
 document.getElementById('flag').addEventListener('click',toggleFlag);
-document.getElementById('flagcopy').addEventListener('click',()=>{const t=flagText(),done=()=>note(flags.size===1?T('Copied: 1 flagged paragraph'):T('Copied: {n} flagged paragraphs',{n:flags.size}));
- const old=()=>{const x=document.createElement('textarea');x.value=t;document.body.appendChild(x);x.select();document.execCommand('copy');x.remove();done();};
- navigator.clipboard?.writeText(t).then(done,old)??old();});
+document.getElementById('flagcopy').addEventListener('click',()=>{PC.copy(flagText()).then(ok=>note(!ok?T('Not copied: the browser did not allow the clipboard.'):flags.size===1?T('Copied: 1 flagged paragraph'):T('Copied: {n} flagged paragraphs',{n:flags.size})));});
 // Retranslate in Bilingual Reader: the app on this Mac opens with these paragraphs (bilingual-reader://; the browser asks once)
 document.getElementById('flagapp').addEventListener('click',()=>{if(!flags.size)return;
  const ed=typeof editList==='function'?editList():[];
@@ -2175,12 +2134,6 @@ function showCards(){byId('cardn').textContent=CARDS.length;const b=byId('cardbo
 function setLookup(on){LOOKUP=on;store.set('lookup',on?'1':'0');if(on){if(REVIEW)setReview(false);if(EDITING)setEditing(false);}document.body.classList.toggle('lookup',on);swSet('lookup',on);
  if(!on&&window.WM)WM.close();note(T(on?'Look up words is on: double-click or double-tap a word.':'Look up words is off.'));}
 byId('lookup').addEventListener('click',()=>setLookup(!LOOKUP));swSet('lookup',LOOKUP);document.body.classList.toggle('lookup',LOOKUP);
-// the word under the pointer: the browser's caret at that point, widened to the word (Intl.Segmenter, the text's language)
-function wordAt(x,y){let n,o;if(document.caretPositionFromPoint){const c=document.caretPositionFromPoint(x,y);n=c&&c.offsetNode;o=c&&c.offset;}
- else if(document.caretRangeFromPoint){const r=document.caretRangeFromPoint(x,y);n=r&&r.startContainer;o=r&&r.startOffset;}
- if(!n||n.nodeType!==3)return null;const lang=n.parentElement.closest('[lang]')?.lang||LANGS[0],t=n.textContent;
- if(window.Intl&&Intl.Segmenter)for(const g of new Intl.Segmenter(lang,{granularity:'word'}).segment(t)){if(g.isWordLike&&o>=g.index&&o<=g.index+g.segment.length)return {w:g.segment,node:n,lang,i:g.index};}
- const b=Math.max(0,t.lastIndexOf(' ',o-1)+1),m=/[\\p{L}\\p{M}'’-]+/u.exec(t.slice(b));return m?{w:m[0],node:n,lang,i:b+m.index}:null;}
 // The translation of a word's sentence comes from the column the reader sees opposite the word: the second language on screen when
 // the word is in the main one, the main language when it is in the second (an inline copy under a paragraph is the second); with
 // one language on screen the meaning language, else the next column. -> {t: the text, l: its language code}
@@ -2199,7 +2152,7 @@ const hasWord=WordMeanings.hasWord;
 // reader_words.py with the shared module word_meanings). The module's page part (WordMeanings, kelime-anlamlari-modulu skill) marks
 // them, opens the word box, draws the lists at the end of the file, the Words settings tab and the print options; this page
 // fills its hooks: the segments (a paragraph key; "@<lang>" for a text language other than the source), the store and the
-// strings, Look Up Words for any word (openLookup), the sentence and its translation (sentOf), the Contents headings, the
+// strings, when a word may be looked up (LOOKUP, not while checking or editing), a word's term gloss (glossOf), the sentence and its translation (sentOf), the Contents headings, the
 // row buttons ↩ and +, and one Apply in Bilingual Reader for every edit of the word lists. Works offline and on the phone.
 const WORDS=(()=>{try{return JSON.parse(byId('buildinfo')?.textContent||'{}').words||null}catch(e){return null}})();
 function wmEl(k){const i=k.indexOf('@');if(i<0)return srcEl(k);const [id,p]=k.slice(0,i).split(':'),a=document.getElementById(id);
@@ -2207,7 +2160,8 @@ function wmEl(k){const i=k.indexOf('@');if(i<0)return srcEl(k);const [id,p]=k.sl
 function wmKey(el){const k=flagKey(el);if(!k)return null;const l=el.closest('.ilc')?(root.dataset.side||''):el.closest('.v')?.dataset.v;return !l||l===LANGS[0]?k:k+'@'+l;}
 var WM=WordMeanings.create({   // var: Edit Text asks for the list edits before this line runs
 data:WORDS||{},requests:true,elOf:k=>wmEl(k),keyOf:wmKey,t:T,store,scope:'main .v',note,
- canOpen:()=>LOOKUP&&!REVIEW&&!EDITING,canHover:()=>LOOKUP,open:(x,y,t,h,w)=>openLookup(x,y,t,h,w),sentence:(u,w)=>sentOf(u,w),
+ // any word opens the box (requests): a marked one with its entry, another one with its term gloss or Add Meaning; the sentences are split first, a waiting click does not read
+ segment:'main .v [data-p],main .ilc',canOpen:()=>{if(!LOOKUP||REVIEW||EDITING)return false;needS();clearTimeout(clickT);return true;},canHover:()=>LOOKUP,gloss:w=>glossOf(w),sentence:(u,w)=>sentOf(u,w),
  langsOrder:'ui-first',uiLang:()=>UIL,   // several explanation languages: the display language's first
  edits:{get:()=>{try{return JSON.parse(store.get(FK('wordEdits'))||'null')}catch(e){return null}},
   set:v=>{if(v)store.set(FK('wordEdits'),JSON.stringify(v));else if(store.del)store.del(FK('wordEdits'));else store.set(FK('wordEdits'),'');}},
@@ -2218,7 +2172,6 @@ data:WORDS||{},requests:true,elOf:k=>wmEl(k),keyOf:wmKey,t:T,store,scope:'main .
  contents:L=>{WLISTS=L;if(CP)CP.refresh();if(typeof showEdits==='function')showEdits();}});
 // Show meaning and Word box position (the Words tab): the reader's choice, else the file's (the app's Settings > Words)
 function wShow(){return WM.show();}
-function wPos(){return WM.pos();}
 function meaningOf(w,host){return WM.entry(w,host);}
 // The one sentence a word stands in and its translation, for the word box, the list rows and Word Cards alike: the page's
 // sentence span, or in a paragraph not split yet the same cuts (sents: Intl.Segmenter with the abbreviation rule)
@@ -2227,24 +2180,10 @@ function sentOf(unit,w){const one=x=>{const p=pairOf(x);return [cleanText(x).tri
  const sp=[...unit.querySelectorAll(':scope>.s[data-s]')].find(x=>hasWord(cleanText(x),w));if(sp)return one(sp);
  const S=sents(cleanText(unit),langOf(unit)),i=S.findIndex(x=>hasWord(x,w));if(i<0)return ['','',''];
  const pr=pairOf(unit),P=pr.t?sents(pr.t,pr.l||langOf(unit)):[];return [S[i],P.length===S.length?P[i]:'',pr.l];}
-function abbrParts(e){return WM.abbrParts(e,LANGS[0]);}
-const abbrText=e=>WM.abbrText(e,LANGS[0]);
-function wmWord(m){return WM.wordOf(m);}
-const popSheet=()=>COARSE||matchMedia('(max-width:600px)').matches;
-// Look Up Words: any word opens the box (its meaning when the file has one, else the page's term gloss), with its sentence and
-// the sentence's translation and Add to Word Cards; the module fills and places the box
 // A term gloss's meanings, each with its own language ((<span lang="en">accessibility</span> – <span lang="tr">erişilebilirlik</span>)):
 // the box shows each in its colour, the display language first
 function glossParts(gl){const L=[...gl.querySelectorAll('[lang]')].map(s=>[s.textContent.trim(),s.lang]).filter(p=>p[0]);return L.length?L:[[gl.textContent.replace(/^[(]|[)]$/g,''),langOf(gl)]];}
-function openLookup(x,y,target,hov,wd){if(!LOOKUP||REVIEW||EDITING)return false;if(target.closest('a,button,input,select,textarea,header,nav,.tabs,.readrow,#player,.wpop'))return false;
- const host=target.closest('main .v [data-p],main .ilc');if(!host)return false;needS();const w=wd||wmWord(target.closest('.wm'))||wordAt(x,y);if(!w)return false;
- const unit=w.node.parentElement.closest('.s[data-s]')||host,gl=w.node.parentElement.closest('.gt')?.querySelector('.gl')||(w.node.nextSibling?.classList?.contains('gl')?w.node.nextSibling:null);
- clearTimeout(clickT);const mean=meaningOf(w.w,host),clean=WordMeanings.clean,lang=w.lang||LANGS[0];
- const m=clean(mean?WM.meaningText(mean,lang):gl?gl.textContent.replace(/^[(]|[)]$/g,''):'');
- const [ss,st,sl]=sentOf(unit,w.w);   // the sentence of this occurrence: the box shows it and Add to Word Cards takes it (the module's pick)
- WM.fill({word:w.w,wordLang:lang,entry:mean,plain:gl?glossParts(gl):'',sentence:ss,translation:clean(st),translationLang:sl||''});
- return WM.present(x,y,unit,w,hov,unit);}   // the page core's popover: placed (Auto, Below, Above), the focus in it unless hovered
-function closeWord(){WM.close();}
+function glossOf(w){const n=w.node,gl=n.parentElement.closest('.gt')?.querySelector('.gl')||(n.nextSibling?.classList?.contains('gl')?n.nextSibling:null);return gl?glossParts(gl):'';}
 // Light dismiss (ui-template.md §10.8): the palette menu in ⚙ Settings > Appearance closes on a press that starts and ends outside it
 // and that click does nothing else (the page core's light dismiss, as the shared modules' panels, ⋯ More and the word box)
 PC.lightDismiss(()=>byId('palMenu'),()=>{byId('palMenu').hidden=true;byId('palMore').setAttribute('aria-expanded','false');},{inside:()=>[byId('palMore')],eat:true});
@@ -2269,7 +2208,6 @@ function wedPayload(){return WM?WM.editPayload():null;}
 function markWords(){return WM.mark();}
 markWords();
 if(WORDS&&WORDS.items)WM.buildLists(byId('wm-lists'));   // the Words tab and the print options: the settings and print modules mount them (further down)
-function wallCounts(){WM.counts();}
 // Clear This File's Browser Data… and Reset All Settings… take the reader's choices and the list edits from the browser again:
 // the marks, the lists, their counts and Undo follow at once; a new display language draws the module's texts again
 RESET.push(()=>{WM.reloadEdits();if(WORDS&&WORDS.items){WM.refresh();WM.settings();}});
@@ -2336,7 +2274,7 @@ setTts(ttsOn);flags.forEach(k=>flagEls(k).forEach(e=>e.classList.add('flagged'))
 if(TEXTS.length>1){PR={cur:null};document.querySelector('main').prepend(pgTop);const h=location.hash&&document.getElementById(decodeURIComponent(location.hash.slice(1)));
  const s=document.getElementById(store.get(FK('spText'))||'');SP.cur=(h&&textOf(h))||(TEXTS.includes(s)?s:TEXTS[0]);
  if(store.get(FK('view'))==='single')setView('single',true);prDefault();prMark(null,true);}
-else ['viewrow','pdfwhatrow'].forEach(id=>byId(id)?.classList.add('hidden'));
+else ['viewrow','pdfwhatrow'].forEach(id=>{const e=byId(id);if(e)e.hidden=true;});
 // Resume where it stopped: if the address does not point to a place the last block read is brought to the reading line
 if(!location.hash){try{const p=JSON.parse(store.get(FK('pos'))||'null');const a=p&&document.getElementById(p.a);
  if(a&&!(SP.on&&a!==SP.cur)){const t=(p.p!==null&&a.querySelector('.v.on [data-p="'+p.p+'"]'))||a;const hb=document.querySelector('header').getBoundingClientRect().bottom;
@@ -2346,7 +2284,7 @@ if(!location.hash){try{const p=JSON.parse(store.get(FK('pos'))||'null');const a=
 // each on or off, and the highlight of the sentence being read). Changes are saved at once (Apple HIG: no Save button); a change
 // to File Colors or Original goes into a copy, which becomes this file's palette. fill / frame "auto": the theme's own highlight.
 const jget=jg;
-const DKT=['night','quiet','gray','slate','calm','focus','ocean','forest'];
+const DKT=PC.THEMES.dark;
 function colCss(c){const pal=a=>a.map((x,i)=>'--c'+i+':'+x).join(';'),ds=':root:is('+DKT.map(t=>'[data-theme="'+t+'"]').join(',')+')';
  let v=pal(c.light)+';--spw:'+c.width+'px;--sps:'+c.style;v+=c.fill!=='auto'?';--spf:'+c.fill+';--spf2:color-mix(in srgb,'+c.fill+' 55%,transparent)':';--spf:initial;--spf2:initial';v+=c.frame!=='auto'?';--spb:'+c.frame:';--spb:initial';
  return ':root{'+v+'}@media (prefers-color-scheme:dark){:root:not([data-theme]){'+pal(c.dark)+'}}'+ds+'{'+pal(c.dark)+'}';}
@@ -2442,7 +2380,7 @@ if(CD){const pm=byId('palMenu'),pb=byId('palMore');
  // another tab of this browser changed the palettes: read them again
  addEventListener('storage',e=>{if(e.key==='palettes'||e.key===null){PALS=palRead()||[];palApply();}});
  RELANG.push(palList);RESET.push(()=>{PALS=palRead()||[];palApply();});
- byId('themebox').addEventListener('click',()=>setTimeout(()=>{palShow();spText();hiShow();palList();},0));matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{palShow();spText();hiShow();palList();});}
+ SET.on('theme',()=>{palShow();spText();hiShow();palList();});matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{palShow();spText();hiShow();palList();});}
 // Marks besides colours (one switch, on by default; this browser): on/off on switches, item types in the contents,
 // the matching sentence of the other language framed when a sentence is clicked with Colours on
 {const mk=byId('marks'),on=()=>store.get('marks')!=='0',set=()=>{document.body.classList.toggle('marks',on());if(mk)mk.checked=on();};
@@ -2484,7 +2422,7 @@ addEventListener('resize',()=>requestAnimationFrame(laySync));
 // H-23: with "Differentiate without color" a selected segment, tab or tile carries ✓ besides its colour (a palette row has its filled radio dot)
 // H-38: a radio group has one tab stop (the selected option); arrow keys choose
 function selMarks(){const on=document.body.classList.contains('marks');
- document.querySelectorAll('.tabs button,.tabs2 button,[role=radio]:not(.tl):not(.prow)').forEach(b=>{const sel=b.getAttribute('aria-pressed')==='true'||b.getAttribute('aria-checked')==='true';
+ document.querySelectorAll('.tabs button,.tabs2 button,[role=radio]:not(.spm-tile):not(.prow)').forEach(b=>{const sel=b.getAttribute('aria-pressed')==='true'||b.getAttribute('aria-checked')==='true';
   let c=b.querySelector(':scope>.ck');if(on&&sel&&!c){c=document.createElement('span');c.className='ck';c.setAttribute('aria-hidden','true');c.textContent='✓ ';b.prepend(c);}else if((!on||!sel)&&c)c.remove();});
  document.querySelectorAll('[role=radiogroup]').forEach(g=>{const r=[...g.querySelectorAll('[role=radio]')].filter(x=>x.offsetParent!==null);if(!r.length)return;
   const s=r.find(x=>x.getAttribute('aria-checked')==='true')||r[0];r.forEach(x=>x.tabIndex=x===s?0:-1);});}
@@ -2514,7 +2452,7 @@ document.querySelector('header').addEventListener('focusin',()=>hdrHide(false,tr
  const u=ui;ui=function(){u();if(TS.st==='play'&&pe)pe.hidden=true;const o=byId('pOther'),v=root.dataset.side;if(o){o.hidden=!v;o.querySelector('.pol').textContent=v?' '+otherLang().toUpperCase():'';}};}
 // H-13 (part): headphone and lock-screen seek buttons step one sentence
 if(navigator.mediaSession){const h=(k,f)=>{try{navigator.mediaSession.setActionHandler(k,f)}catch(e){}};h('seekbackward',()=>ttsStep(-1));h('seekforward',()=>ttsStep(1));}
-const ALTK=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent)?'⌥-':'Alt+';
+const ALTK=PC.MAC?'⌥-':'Alt+';
 // ---- Design decisions (docs/page-review, group b) ----
 // H-16, ÖNERİ-254: ⇄ names the language reading moves to: the main language while the second one is read, else the second
 function otherLang(){const x=ttsCur(),e=x&&x.el,s=e&&(e.closest('.v.side')||e.closest('.ilc'));return s?root.dataset.lang:(root.dataset.side||'');}
@@ -2525,7 +2463,7 @@ document.addEventListener('click',e=>{if(e.target.closest('.tabs button,.tabs2 b
 ['lang','side'].forEach(id=>byId(id).addEventListener('change',()=>setTimeout(sayLangs,0)));
 // ÖNERİ-285: one Reset All Settings… (General) instead of a Restore Defaults per tab; ÖNERİ-280: it and Clear This File's Browser Data…
 // apply in place: the keys are removed, every setting is read again (RESET) and applied like a change by hand
-const TABKEYS={lang:[FK('lang'),FK('side'),'sideLast'],look:['lay','layLast','rmode','rlight','rdark','fs','fsAr','ls','col','font',FK('palette'),'lastPalette'],
+const TABKEYS={lang:[FK('lang'),FK('side'),'sideLast'],look:['lay','layLast','fs','fsAr','ls','col','font',FK('palette'),'lastPalette'],
  audio:['tts','ttsCont','ttsBoth','ttsDocEnd','ttsGapOn','ttsGap','ttsRep','ttsRepX','ttsRepAll','ttsBroken','ttsFail'],gen:[FK('view'),'pin','marks','flagbox'],
  words:['wordShow','wordPos','wordKindsOff','wordLangsOff','wordPrintOff','wordsPer1000:word','wordsPer1000:term']};   // the word meanings module's Words tab and print options
 function lsKeys(){const r=[];try{for(let i=0;i<localStorage.length;i++)r.push(localStorage.key(i));}catch(e){}return r;}
@@ -2644,7 +2582,6 @@ byId('pSleep').querySelectorAll('button').forEach(b=>b.addEventListener('click',
 {const BS={};document.querySelectorAll('#brset>.brset').forEach(e=>{BS[e.id.slice(3)]=e;});   // kept: a panel drawn again mounts the same elements
  const mount=id=>el=>{const b=BS[id];if(b)el.appendChild(b);},grp=(id,tab,note)=>SET.group({id,tab,note:note||false}),
   row=(id,g)=>SET.row({key:'br.'+id,type:'custom',group:g,render:mount(id)});
- grp('appearance:theme','appearance');row('theme','appearance:theme');
  grp('appearance:view','appearance',()=>TEXTS.length>1?T('The Continuous Scroll or Single Page choice is saved for this reading file.'):'');row('view','appearance:view');
  grp('appearance:text','appearance');row('text','appearance:text');
  grp('appearance:color','appearance');row('color','appearance:color');
@@ -2689,7 +2626,7 @@ document.addEventListener('focusin',e=>{if(!e.target.closest||!e.target.closest(
 
 // ---- Print… (yazdirma-modulu): ⋯ More and ⌘ P open its window; orientation, paper size and range (This Text / All Texts), and the word
 // lists to print (the word meanings module's options) are its blocks; then the browser's print window (Save as PDF is there)
-PRN=PagePrint.create({key:'reading-page',settings:SET,scope:'main'});
+PRN=PagePrint.create({key:'reading-page',settings:SET,scope:'main'});   // the light theme for print and its edit come from the theme row
 {const b=byId('brprint'),home=b.parentElement;PRN.slot(el=>{b.hidden=false;el.appendChild(b);byId('pdfwhatrow').hidden=TEXTS.length<2;});
  // the print window leaves the page when it closes: the block goes back to its place (Range is read by id while reading, prDefault)
  new MutationObserver(()=>{if(!b.isConnected){b.hidden=true;home.appendChild(b);}}).observe(document.body,{childList:true,subtree:true});}
@@ -2859,12 +2796,6 @@ SPRITE = ('<svg width="0" height="0" style="position:absolute" aria-hidden="true
 def ic(name):
     return f'<svg class="ic" aria-hidden="true"><use href="#i-{name}"/></svg>'
 
-# the shared theme set of every tool (arayuz-tasarimi skill, web-uygulama-standartlari.md §7): 8 light and 8 dark themes; their colours
-# are in the module's themes.css (theme_head)
-THEME_TILES = (("original", "light", "Original"), ("ivory", "light", "Ivory"), ("paper", "light", "Paper"), ("sepia", "light", "Sepia"),
-               ("parchment", "light", "Parchment"), ("green", "light", "Green"), ("fresh", "light", "Fresh"), ("blue", "light", "Blue"),
-               ("night", "dark", "Night"), ("quiet", "dark", "Quiet"), ("gray", "dark", "Gray"), ("slate", "dark", "Slate"),
-               ("calm", "dark", "Calm"), ("focus", "dark", "Focus"), ("ocean", "dark", "Ocean"), ("forest", "dark", "Forest"))
 # The theme module (tema-modulu skill, its assets/): beside this folder as in ~/.agent-skills, in vendor/ and in the app
 THEME_DIR = HERE.parent.parent / "tema-modulu" / "assets"
 
@@ -2877,11 +2808,6 @@ def theme_files():
         raise SystemExit(f"The theme module is missing: {THEME_DIR} ({e.strerror}). It comes from the tema-modulu skill.")
 
 
-def theme_tokens():
-    """{theme: {token: value}} of themes.css."""
-    return {k: dict(re.findall(r"--([\w-]+)\s*:\s*([^;]+);", b)) for k, b in re.findall(r'\[data-theme-name="([\w-]+)"\]\s*\{([^}]*)\}', theme_files()["themes.css"])}
-
-
 def theme_head():
     """The module inlined: its CSS, themes.css with this page's selector (:root[data-theme="id"]; Ivory and, on a dark device, Night
     when no theme is chosen yet) and the editor script."""
@@ -2892,18 +2818,14 @@ def theme_head():
            + ":root:not([data-theme]){%s}@media (prefers-color-scheme:dark){:root:not([data-theme]){%s}}" % (body["ivory"], body["night"]))
     js = re.sub(r"</(script)", r"<\\/\1", f["theme-editor.js"], flags=re.I)
     js = "\n".join(l for l in js.split("\n") if not l.lstrip().startswith("//"))     # no code comments in a page (as JS below)
-    # the module's CSS in the last layer (te, after base, sizes and touch): the page's control rules do not reach into the editor;
-    # the tile picture's size for this page's tiles is set in the same layer
-    tile = ("#themebox .tl .te-sw{width:100%;height:22px}#themebox .tl .te-sw-c{inset:3px 5px;font-size:var(--fs-callout);padding:0 4px}"
-            "#themebox .tl .te-sw-b{flex-basis:8px;height:10px}#themebox .tl .te-sw .aa{font-size:var(--fs-title3);font-weight:700;line-height:1}")
-    # before the first paint: the chosen theme (the body script's rules, Ivory and Night by default) and its stored edit, so an
-    # edited theme never shows its preset colours first
-    first = ("<script>(function(){try{var r=document.documentElement,g=function(k){return localStorage.getItem(k)},"
-             "L=['original','ivory','paper','sepia','parchment','green','fresh','blue'],D=['night','quiet','gray','slate','calm','focus','ocean','forest'],"
-             "m=g('rmode')||'system',lt={classic:'ivory',light:'fresh'}[g('rlight')]||g('rlight'),dt={dark:'slate',paper:'gray'}[g('rdark')]||g('rdark');"
-             "if(L.indexOf(lt)<0)lt='ivory';if(D.indexOf(dt)<0)dt='night';"
-             "var d=m==='dark'||(m!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);r.dataset.theme=d?dt:lt;"
-             "ThemeEditor.applyStored(r,'reading-page.themes',r.dataset.theme);}catch(e){}})();</script>")
+    # the module's CSS in the last layer (te, after base, sizes and touch): the page's control rules do not reach into the editor
+    # before the first paint: the stored theme and its edit (the settings module's paintTheme). The choice of an earlier version of this page
+    # (rmode, rlight, rdark) is carried over once; the old keys stay for files made before
+    first = ("<script>(function(){try{var g=function(k){return localStorage.getItem(k)},s=function(k,v){localStorage.setItem(k,v)},T=PageCore.THEMES,f='reading-page.migrated:rmode';"
+             "if(g(f)==null){s(f,'1');if(g('rmode')!=null&&g('reading-page.theme')==null){"
+             "var l={classic:'ivory',light:'fresh'}[g('rlight')]||g('rlight'),d={dark:'slate',paper:'gray'}[g('rdark')]||g('rdark');"
+             "s('reading-page.theme',JSON.stringify({mode:g('rmode'),light:T.light.indexOf(l)<0?'ivory':l,dark:T.dark.indexOf(d)<0?'night':d}));}}}catch(e){}"
+             "SettingsPanel.paintTheme({key:'reading-page',attr:'data-theme'});})();</script>")
     # the language colours (--g-en … --g-ar) as plain values per appearance: the editor reads them from the computed style as #rrggbb
     pairs = re.findall(r"--(g-[a-z]{2,3}):light-dark\((#[0-9a-fA-F]{6}),(#[0-9a-fA-F]{6})\)", f["language-colors.css"])
     if not pairs:
@@ -2911,15 +2833,10 @@ def theme_head():
     lt, dk = (";".join("--%s:%s" % (k, v[i]) for k, *v in pairs) for i in (0, 1))
     darks = ",".join('[data-theme="%s"]' % k for k, _ in blocks if "color-scheme:dark" in body[k].replace(" ", ""))
     langs = ":root{%s}@media (prefers-color-scheme:dark){:root:not([data-theme]){%s}}:root:is(%s){%s}" % (lt, dk, darks, dk)
-    return ("<style>@layer te{" + f["theme-editor.css"] + tile + '}</style><style id="te-themes">' + css + '</style><style id="te-langs">'
+    return ("<style>@layer te{" + f["theme-editor.css"] + '}</style><style id="te-themes">' + css + '</style><style id="te-langs">'
             + langs + "</style><script>" + js + "</script>" + first)
 
 
-# Turkish and German theme names (web-uygulama-standartlari.md §7; Apple Books' own strings where Apple uses the name)
-THEME_NAMES = {"original": ("Özgün", "Original"), "ivory": ("Fildişi", "Elfenbein"), "paper": ("Kâğıt", "Papier"), "sepia": ("Sepya", "Sepia"),
-               "parchment": ("Parşömen", "Pergament"), "green": ("Yeşil", "Grün"), "fresh": ("Ferah", "Frisch"), "blue": ("Mavi", "Blau"),
-               "night": ("Gece", "Nacht"), "quiet": ("Sessiz", "Leise"), "gray": ("Gri", "Grau"), "slate": ("Arduvaz", "Schiefer"),
-               "calm": ("Sakin", "Ruhig"), "focus": ("Odak", "Fokus"), "ocean": ("Okyanus", "Ozean"), "forest": ("Orman", "Wald")}
 ARTWORK = HERE / "artwork-256.png"            # the app icon, 256 px, on the lock screen while recorded audio plays
 
 
@@ -3060,15 +2977,6 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
     art = ""
     if audio and ARTWORK.exists():
         art = '<script id="artwork" type="text/plain">data:image/png;base64,' + base64.b64encode(ARTWORK.read_bytes()).decode() + "</script>"
-    # theme names have their own table (THEME_NAMES), not the interface dictionary: the theme Original is "Özgün" in Turkish while
-    # the colour palette Original keeps its own name; the page writes the name of the display language (translate="no")
-    # the tile picture is the theme module's swatch: page colour as the field, the panel inset with "Aa" in the text colour, a group-box stripe
-    tt = theme_tokens()
-    sw = lambda t: (f'<span class="te-sw" style="background:{t["paper"]}"><span class="te-sw-c" style="background:{t["side"]};color:{t["ink"]}"><span class="aa">Aa</span>'
-                    f'<span class="te-sw-b" style="background:{t["code"]}"></span></span></span>')
-    tiles = "".join(f'<button type="button" class="tl" role="radio" aria-checked="false" data-t="{t}" data-g="{g}">{sw(tt[t])}'
-                    f'<span class="tn" translate="no" data-en="{n}" data-tr="{THEME_NAMES[t][0]}" data-de="{THEME_NAMES[t][1]}">{n}</span></button>'
-                    for t, g, n in THEME_TILES)
     head = ('<!doctype html>\n<html lang="' + lang + '" data-langs="' + " ".join(langs) + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
             '<title>' + html.escape(title) + '</title><style>' + CSS + '</style>' + PCORE.dedupe(module_heads() + WMP.head() + (WCP.head() if WCP else '')) + theme_head() + colors_css()
             + '<script id="colorDefaults" type="application/json">' + json.dumps(color_defaults()) + '</script><script id="colorFactory" type="application/json">' + json.dumps(color_defaults({})) + '</script>'
@@ -3103,7 +3011,6 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
               '<div class="box" id="twobox"><button id="two" class="sw" type="button" role="switch" aria-checked="false" title="Shows a second language next to or under the text; V changes where it goes">Two languages</button>\n'
               '<label class="sel twoon"><span id="sidelbl">Second language</span> <select id="side" title="Chooses the language shown in the right column of all texts, or under each paragraph on narrow screens. Keys ⇧ + {letters}; choosing the main language swaps the two.">' + opts + '<option value="">None</option></select></label>\n'
               '</div></div>' + '\n'
-             '<div class="brset" id="bs-theme"><div class="grp" id="themebox"><div class="segrow"><div class="seg spm-seg spm-seg3" role="radiogroup" aria-label="Appearance"><button type="button" role="radio" data-mode="light">Light</button><button type="button" role="radio" data-mode="dark">Dark</button><button type="button" role="radio" data-mode="system" title="Follows the device: light by day, dark at night">System</button></div><button id="tedit" type="button" class="tedit" aria-expanded="false" aria-controls="teditor" aria-label="Edit Theme" title="Changes the page, panel and text colours of the selected theme">' + ic("pencil") + '</button></div><div class="tiles" role="radiogroup" aria-label="Theme">' + tiles + '</div></div><div id="teditor" class="grp" role="group" aria-label="Edit Theme" hidden></div></div>\n'
              '<div class="brset" id="bs-view"><label class="sel" id="viewrow">View <select id="view" title="Decides whether you scroll through all texts at once or read one text at a time; one at a time, the ← → buttons and keys, swiping, the contents and N / P change the text."><option value="seamless">Continuous Scroll</option><option value="single">Single Page</option></select></label><label class="sel twoon">Layout <select id="lay" title="Chooses where the second language goes; below 700 px side by side becomes \'under each paragraph\' (key V)"><option value="sbs">Side by Side</option><option value="p">Under Each Paragraph</option><option value="s">Under Each Sentence</option></select></label>'
               '<button id="pin" class="sw" type="button" role="switch" aria-checked="false" title="Stops the toolbar from hiding while you scroll down (H)">' + ic("pin") + ' <span>Always show toolbar</span></button></div>'
              '<div class="brset" id="bs-text"><div class="row2">Font <span class="spm-seg" id="fontseg" role="radiogroup" aria-label="Font"><button type="button" role="radio" data-f="sans">System</button><button type="button" role="radio" data-f="serif" style="font-family:ui-serif,\'Iowan Old Style\',Charter,Georgia,serif">Serif</button></span></div>\n'

@@ -111,5 +111,6 @@
 ["The file could not be written.", "Dosya yazılamadı.", "Die Datei konnte nicht geschrieben werden."],
 ["Not saved as a file: this page has no folder for the AI yet.", "Dosya olarak kaydedilmedi: bu sayfanın yapay zekâ için henüz bir klasörü yok.", "Nicht als Datei gespeichert: Diese Seite hat noch keinen Ordner für die KI."],
 ["Adds to your question: “{p}”", "Sorunuza ekler: “{p}”", "Fügt Ihrer Frage hinzu: „{p}“"],
-["Not copied: the browser did not allow the clipboard. Allow it for this page, or copy the text yourself.", "Kopyalanmadı: tarayıcı panoya izin vermedi. Bu sayfaya izin verin ya da metni kendiniz kopyalayın.", "Nicht kopiert: Der Browser hat die Zwischenablage nicht erlaubt. Erlauben Sie sie für diese Seite oder kopieren Sie den Text selbst."]
+["Not copied: the browser did not allow the clipboard. Allow it for this page, or copy the text yourself.", "Kopyalanmadı: tarayıcı panoya izin vermedi. Bu sayfaya izin verin ya da metni kendiniz kopyalayın.", "Nicht kopiert: Der Browser hat die Zwischenablage nicht erlaubt. Erlauben Sie sie für diese Seite oder kopieren Sie den Text selbst."],
+["Figure", "Şekil", "Abbildung"]
 ]
