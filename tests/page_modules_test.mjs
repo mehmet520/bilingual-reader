@@ -2,7 +2,8 @@
 // engine, word meanings): one ☰; a Find match in a closed word list is reached and the list opens; Print… from ⋯ More and ⌘ P, the
 // choice applied on beforeprint (a word list left out is hidden in print); S a sticky note, ⇧ S the Scratchpad; no key conflict and
 // no key of a fixed meaning used otherwise; the timer's + inside its panel leaves the text size; the reader's earlier settings
-// (Single-key shortcuts, Notices, Display language) carried over once. Usage: node page_modules_test.mjs <repo> [folder for screenshots]
+// (Single-key shortcuts, Notices, Display language) carried over once; the Work review's items (one print list, dialogs, folder window,
+// the opened occurrence's card, the Word Cards list, the word hint strip). Usage: node page_modules_test.mjs <repo> [folder for screenshots]
 //   -> last line JSON {"ok": bool, "failed": [...]}
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync, readdirSync, readFileSync } from 'node:fs'
@@ -49,10 +50,10 @@ await key('Escape')
 out.printMenu = await js(`(async()=>{byId('morebtn').click();byId('mPrint').click();await new Promise(r=>setTimeout(r,200));const a=PRN.isOpen()&&!!document.querySelector('dialog[open] #brprint');PRN.close();return a})()`)
 await key('p', 4); await sleep(200)
 // the review's #6: Cancel keeps the stored choice of the word lists, Print… keeps the new one (the print window itself is not opened here)
-out.printKey = await js(`(async()=>{window.print=()=>{window.PRINTED=(window.PRINTED||0)+1};const a=PRN.isOpen();let c=byId('wprint-word');const on=c&&c.checked;if(c&&on)c.click();PRN.close();
-  await new Promise(r=>setTimeout(r,150));const kept=WM.printKinds().includes('word');PRN.open();await new Promise(r=>setTimeout(r,150));c=byId('wprint-word');if(c&&c.checked)c.click();document.querySelector('dialog[open] .prn-go').click();
+out.printKey = await js(`(async()=>{window.print=()=>{window.PRINTED=(window.PRINTED||0)+1};const a=PRN.isOpen();let c=document.querySelector('dialog[open] input[data-id="words-wl-word"]');const on=c&&c.checked;if(c&&on)c.click();PRN.close();
+  await new Promise(r=>setTimeout(r,150));const kept=WM.printKinds().includes('word');PRN.open();await new Promise(r=>setTimeout(r,150));c=document.querySelector('dialog[open] input[data-id="words-wl-word"]');if(c&&c.checked)c.click();document.querySelector('dialog[open] .prn-go').click();
   await new Promise(r=>setTimeout(r,300));return [a,!!c,on,kept,!WM.printKinds().includes('word'),window.PRINTED===1]})()`)
-out.beforePrint = await js(`(()=>{const p=byId('wl-word-p');dispatchEvent(new Event('beforeprint'));const a=getComputedStyle(p).display==='none'||p.hidden||p.classList.contains('prn-off');dispatchEvent(new Event('afterprint'));const c=byId('wprint-word');if(c&&!c.checked)c.click();return a})()`)
+out.beforePrint = await js(`(()=>{const p=byId('wl-word-p');dispatchEvent(new Event('beforeprint'));const a=getComputedStyle(p).display==='none'||p.hidden||p.classList.contains('prn-off');dispatchEvent(new Event('afterprint'));PRN.set('words-wl-word',true);return a})()`)
 // S: a sticky note at the marked text; ⇧ S: the Scratchpad
 out.note = await js(`(()=>{const p=document.querySelector('main .v[data-v="de"] p[data-p="1"]');p.scrollIntoView({block:'center'});const r=document.createRange();r.selectNodeContents(p);getSelection().removeAllRanges();getSelection().addRange(r);return 1})()`)
 await key('s'); await sleep(400)
@@ -79,6 +80,38 @@ out.twoTip = await js(`byId('two').title`)
 out.dark = await js(`(()=>{const rgb=c=>{const v=document.createElement('canvas').getContext('2d');v.fillStyle=c;v.fillRect(0,0,1,1);return [...v.getImageData(0,0,1,1).data]},L=a=>{const f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(a[0])+.7152*f(a[1])+.0722*f(a[2])},cr=(a,b)=>{const x=L(a),y=L(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
   const r=[],w=ms=>new Promise(f=>setTimeout(f,ms));return (async()=>{document.querySelectorAll('.flash').forEach(e=>e.classList.remove('flash'));for(const t of ['night','quiet']){document.documentElement.dataset.theme=t;await w(800);   // after the colour transition
    r.push(Math.min(...[...document.querySelectorAll('main .v [data-p][data-c]')].map(p=>[rgb(getComputedStyle(p).color),rgb(getComputedStyle(p).backgroundColor)]).filter(x=>x[1][3]===255).map(x=>cr(x[0],x[1])))) }return r.map(x=>Math.round(x*100)/100)})()})()`)
+// the joint review (Work, 30.12.2026): one "Include in print" list (the word lists are print parts); the page's destructive commands ask
+// in the page core's dialog (the action's name on its button); the folder window's general question with this page's description;
+// Add to Word Cards takes the opened occurrence's sentence (the module's pick); the module's Word Cards list (Remove with Undo, Clear
+// List… asked); the first word hint a strip at the bottom with ×
+await js(`(()=>{SET.set('uiLang','en');WC.clear();return 1})()`); await sleep(300)
+out.printOne = await js(`(async()=>{PRN.open();await new Promise(r=>setTimeout(r,200));const d=document.querySelector('dialog[open]');const r=[...d.querySelectorAll('fieldset')].map(f=>f.querySelector('legend').textContent);
+  const parts=[...d.querySelectorAll('fieldset input[data-id]')].map(i=>i.dataset.id);PRN.close();return [r,parts.includes('words-wl-word')]})()`)
+out.asks = await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));window.CONF=0;window.confirm=()=>{CONF++;return false};const r=[];
+  const dl=async()=>{await w(150);const d=document.querySelector('dialog.pc-dlg[open]');const a=d?[d.querySelector('h2').textContent,[...d.querySelectorAll('button')].map(b=>b.textContent).join('|')]:null;if(d)d.querySelector('button[value=cancel]').click();await w(150);return a};
+  flags.add('x');const fb=byId('flagclear');fb.disabled=false;fb.click();r.push(await dl());flags.clear();
+  EDITS['x']={t:'a'};const eb=byId('edclear');eb.disabled=false;eb.click();r.push(await dl());delete EDITS['x'];
+  palDup();await w(100);palRemove();r.push(await dl());WC.add({w:'A',lang:'de',s:'a'});sideView('cards');await w(300);byId('cardbox').querySelector('.wcl-clear').click();r.push(await dl());WC.clear();
+  r.push(CONF);return r})()`)
+out.folder = await js(`(async()=>{AI.chooseFolder();await new Promise(r=>setTimeout(r,300));const d=document.querySelector('dialog.fc');if(!d)return null;const a=[d.querySelector('.fc-h').textContent,d.querySelector('.fc-d').textContent,d.querySelector('.fc-f').hidden];d.querySelector('.fc-c').click();return a})()`)
+// a marked word written once more in the last paragraph (a sentence added for the test): opened there, its card carries that sentence
+out.pick = await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));CP.close();WC.clear();setLookup(true);const ps=[...document.querySelectorAll('main .v[data-v="de"] [data-p]')],p=ps[ps.length-1];p.scrollIntoView({block:'center'});
+  const m0=document.querySelector('main .v[data-v="de"] .wm'),word=m0.textContent,e=WM.entry(word,m0),keepM=meaningOf;meaningOf=(x,h)=>x===word?e:keepM(x,h);
+  const last=p.querySelector('.s[data-s]:last-of-type')||p;last.append(' '+word+' hilft.');
+  const t=[...p.querySelectorAll('*')].concat([p]).flatMap(x=>[...x.childNodes]).find(n=>n.nodeType===3&&n.nodeValue.includes(word));if(!t){meaningOf=keepM;return 'no second '+word;}
+  const i=t.nodeValue.indexOf(word),r=document.createRange();r.setStart(t,i+1);r.setEnd(t,i+2);const b=r.getBoundingClientRect();
+  openLookup(b.left+1,b.top+b.height/2,t.parentElement,false,null);await w(300);const a=[word,!byId('wadd').hidden];byId('wadd').click();await w(200);
+  a.push(WC.items.length,/hilft/.test((WC.items[0]||{}).s||'')&&!/Heute/.test((WC.items[0]||{}).s||''),WM.isOpen());
+  openLookup(b.left+1,b.top+b.height/2,t.parentElement,false,null);await w(300);a.push(byId('wadd').disabled,byId('wadd').textContent);WM.close();meaningOf=keepM;setLookup(false);return a})()`)
+out.list = await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));WC.clear();WC.add({w:'Garten',lang:'de',s:'Wir spielen gemeinsam im Garten.'});sideView('cards');await w(300);const box=byId('cardbox');
+  const a=[box.querySelectorAll('.wcl-l>li').length,[...box.querySelectorAll('.wcl-b button')].map(b=>b.textContent).join('|'),byId('cardn').textContent];
+  box.querySelector('.wcl-x').click();await w(200);a.push(WC.items.length,byId('cardn').textContent);const n=[...document.querySelectorAll('.pc-n')].pop();const u=n&&[...n.querySelectorAll('button')].find(b=>/Undo/.test(b.textContent));
+  if(u)u.click();await w(200);a.push(WC.items.length,byId('cardn').textContent);WC.clear();CP.close();return a})()`)
+await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false })
+await js(`(()=>{Object.keys(localStorage).filter(k=>/wordsTip/.test(k)).forEach(k=>localStorage.removeItem(k));location.reload();return 1})()`); await sleep(2000)
+out.tip = await js(`(()=>{const b=byId('wtip');if(!b||b.hidden)return null;const r=b.getBoundingClientRect(),x=byId('wtipx');return [Math.round(r.left),Math.round(document.documentElement.clientWidth-r.right),Math.round(r.height)<=56,x.textContent,x.getAttribute('aria-label')]})()`)
+await shot('word-hint-390')
+await cdp('Emulation.clearDeviceMetricsOverride')
 out.errors = errors.slice(0, 3)
 const checks = {
   oneButton: JSON.stringify(out.oneButton) === JSON.stringify([true, true, true]),
@@ -91,6 +124,12 @@ const checks = {
   once: JSON.stringify(out.once) === JSON.stringify(['standard', true, 'longer']),
   cards: JSON.stringify(out.cards) === JSON.stringify([0, null, ['GPS']]), twoTip: /\bV\b/.test(out.twoTip || '') && !/\bS side\b/.test(out.twoTip || ''),
   dark: Array.isArray(out.dark) && out.dark.every((x) => x >= 7.2),
+  printOne: JSON.stringify(out.printOne) === JSON.stringify([['Include in print'], true]),
+  asks: JSON.stringify(out.asks) === JSON.stringify([['Remove the flag?', 'Cancel|Remove Flag'], ['Discard the changes in this paragraph?', 'Cancel|Discard Changes'], ['Remove color palette “Original copy”?', 'Cancel|Remove Palette'], ['Remove “A” from the list?', 'Cancel|Clear List'], 0]),
+  folder: Array.isArray(out.folder) && out.folder[0] === 'Where should this page keep its files?' && /questions to the AI, its answers and your notes/.test(out.folder[1]) && out.folder[2] === true,
+  pick: Array.isArray(out.pick) && out.pick[1] === true && out.pick[2] === 1 && out.pick[3] === true && out.pick[4] === false && out.pick[5] === true && out.pick[6] === 'In Word Cards',
+  list: JSON.stringify(out.list) === JSON.stringify([1, 'Add to Word Cards in Bilingual Reader|Copy for an AI|Clear List…', '1', 0, '0', 1, '1']),
+  tip: JSON.stringify(out.tip) === JSON.stringify([0, 0, true, '×', 'Close']),
   errors: out.errors.length === 0 }
 out.failed = Object.keys(checks).filter((k) => !checks[k]); out.ok = !out.failed.length
 console.log(JSON.stringify(out)); process.exit(0)

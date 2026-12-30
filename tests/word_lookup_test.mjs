@@ -85,7 +85,7 @@ out.added = await js(`(()=>{byId('wadd').click();return [CARDS.length,CARDS[0]?.
 out.addedNote = await js(`[...document.querySelectorAll('.pc-n .pc-nt')].some(x=>x.textContent.startsWith('Added to Word Cards: schwierige'))`)   // the page core's notice
 await js(`sideView('cards');1`); await sleep(300); await shot('word-cards-list')
 out.link = await js(`(()=>{let u='';const d=Object.getOwnPropertyDescriptor(Location.prototype,'href');return CARDS.length})()`)
-out.copy = await js(`(()=>{let t='';navigator.clipboard.writeText=x=>{t=x;return Promise.resolve()};byId('cardcopy').click();return t})()`)
+out.copy = await js(`(async()=>{let t='';PC.copy=x=>{t=x;return Promise.resolve(true)};document.querySelector('#cardbox .wcl-copy').click();await new Promise(r=>setTimeout(r,50));return t})()`)   // the word cards module's list
 // the app's side: reader_cards.py with this list (mock engine) into the page's card file beside the reading file
 const req = join(T, 'req.json')
 writeFileSync(req, JSON.stringify({ page: join(T, 'a.html'), title: 'a', native: 'tr', engines: ['mock'], items: JSON.parse(await js(`JSON.stringify(CARDS)`)) }))
@@ -201,10 +201,11 @@ out.wgo = await js(`(()=>{document.querySelectorAll('#wl-word-p .wgo')[1].click(
 await js(`CP.close();byId('wm-lists').scrollIntoView({block:'center'});1`); await sleep(400); await shot('words-and-terms')
 out.wplus = await js(`(()=>{document.querySelectorAll('#wl-word-p .wplus')[0].click();const c=CARDS.find(x=>x.w==='schwierige');return c?[c.m,c.s]:null})()`)
 out.wlang = await js(`(async()=>{SET.set('uiLang','de');CP.open('peek');await new Promise(r=>setTimeout(r,200));const r=[document.querySelector('.wallbtn[data-list="word"]').textContent,document.querySelector('#wl-word-p .whw').textContent,document.querySelector('.cpm-panel [data-id="wl-word"] .cpm-t').textContent];SET.set('uiLang','en');CP.close();return r})()`)
-// the list left out in Print… (kept with Print…, the print window itself not opened here) is hidden in print; Cancel would keep the stored choice
+// the list left out in Print… (kept with Print…, the print window itself not opened here) is hidden in print; Cancel would keep the stored choice;
+// the word lists are parts of Print…'s one Include in print list (the word meanings module's printWith)
 out.wprint = await js(`(async()=>{const w=ms=>new Promise(f=>setTimeout(f,ms)),go=async()=>{document.querySelector('dialog[open] .prn-go').click();await w(250);};window.print=()=>{};
   const d=byId('wl-word-p');d.hidden=true;dispatchEvent(new Event('beforeprint'));const a=!d.hidden;dispatchEvent(new Event('afterprint'));const r=[a,!d.hidden];
-  PRN.open();byId('wprint-word').click();await go();dispatchEvent(new Event('beforeprint'));r.push(!d.hidden);dispatchEvent(new Event('afterprint'));PRN.open();byId('wprint-word').click();await go();return r})()`)
+  const cb=()=>document.querySelector('dialog[open] input[data-id="words-wl-word"]');PRN.open();cb().click();await go();dispatchEvent(new Event('beforeprint'));r.push(!d.hidden);dispatchEvent(new Event('afterprint'));PRN.open();cb().click();await go();return r})()`)
 // a window up to 600 px wide (mouse, no touch): the word box is a bottom sheet, 8 px from the sides, without the notch
 await cdp('Emulation.setDeviceMetricsOverride', { width: 600, height: 800, deviceScaleFactor: 1, mobile: false }); await sleep(400)
 out.sheet = await js(`(()=>{closeWord();scrollTo(0,0);const w=document.querySelector('main .v[data-v="de"] .wm');if(!w)return null;w.scrollIntoView({block:'center'});const b=w.getBoundingClientRect();openLookup(b.left+2,b.top+b.height/2,w);

@@ -98,7 +98,9 @@ await key('Escape')
 out.escKeeps = await js(`palById(palSel()).name==='Mine'&&!byId('palList').querySelector('.pren')&&SET.isOpen()`)
 // − asks, removes, selects the next palette; Original can't be removed or renamed
 const before = await js(`palAll().map(p=>p.id)`)
-await click('#palDel')
+await click('#palDel'); await sleep(200)
+// it asks in the page core's dialog: the palette's name in the question, Remove Palette on the button (ui-template §10.11)
+out.asked = await js(`(()=>{const d=document.querySelector('dialog.pc-dlg[open]');if(!d)return null;const a=[d.querySelector('h2').textContent,[...d.querySelectorAll('button')].map(b=>b.textContent).join('|')];d.querySelector('.pc-danger').click();return a})()`); await sleep(200)
 const mineAt = before.indexOf(await js(`palSel()`))
 out.removed = await js(`!palAll().some(p=>p.name==='Mine')&&palAll().length===${before.length - 1}&&palSel()===palAll()[Math.min(${mineAt},palAll().length-1)].id`)
 await click('#palList [data-id=original]'); out.locked = await js(`byId('palDel').disabled&&byId('palRen').disabled&&byId('palList').querySelector('[data-id=original] .plk')!==null`)
@@ -136,7 +138,7 @@ out.storage = (await v('--c0')) === '#0a0b0c'
 await cdp('Target.closeTarget', { targetId: t2 })
 
 const exp = { appStart: true, appColor: true, select: true, keys: true, plainStart: true, copy: true, addRename: true, renamed: true, menu: true, taken: true, escKeeps: true, removed: true, locked: true, kept: true, migrate: true, reset: true, storage: true }
-out.ok = Object.entries(exp).every(([k, x]) => out[k] === x) && out.addName === 'Original copy 2' && (!TOUCH || out.rowHeight >= 44)
+out.ok = Object.entries(exp).every(([k, x]) => out[k] === x) && JSON.stringify(out.asked) === JSON.stringify(['Remove color palette “Mine”?', 'Cancel|Remove Palette']) && out.addName === 'Original copy 2' && (!TOUCH || out.rowHeight >= 44)
   && out.tile.h >= 44 && out.tile.h <= 46 && out.tile.aa >= 15 && out.tile.aa <= 17 && out.tile.tn >= 12 && out.contrast.text >= 7 && out.contrast.mark >= 4.5 && out.contrast.ring >= 4.5
 console.log(JSON.stringify(out))
 process.exit(0)
