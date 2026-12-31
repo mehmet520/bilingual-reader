@@ -19,7 +19,7 @@ export const wait = (ms) => new Promise((r) => setTimeout(r, ms))   // real time
 export async function openEdge({ width = 1280, height = 900, scale = 1, args = [], clean = [], onEvent = () => {} } = {}) {
   const prof = mkdtempSync(join(tmpdir(), 'page-edge-'))
   // the browser takes a free port and writes it into its profile: runs side by side never share one; the real home: no keychain prompt
-  const edge = spawn(EDGE, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--use-mock-keychain', '--password-store=basic', '--no-first-run',
+  const edge = spawn(EDGE, ['--headless=new', '--disable-component-update', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--use-mock-keychain', '--password-store=basic', '--no-first-run',
     '--window-size=800,600', ...args, 'about:blank'], { stdio: 'ignore', detached: true, env: { ...process.env, HOME: userInfo().homedir } })
   process.on('exit', () => { try { process.kill(-edge.pid, 'SIGKILL') } catch {} ; spawnSync('/bin/rm', ['-rf', prof, ...clean]) })
   let ws, id = 0; const pending = new Map()

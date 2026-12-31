@@ -33,7 +33,7 @@ const port = () => +readFileSync(join(prof, 'DevToolsActivePort'), 'utf8').split
 // not stop it (measured); it keeps the "Safe Storage" item out of the Keychain. --password-store=basic is its Linux
 // counterpart (not in the macOS build). `open` passes our environment to the browser, so the real home goes there too.
 const BENV = { ...process.env, HOME: userInfo().homedir }
-const ARGS = ['--headless=new', `--remote-debugging-port=0`, `--user-data-dir=${prof}`, '--window-size=1280,900',
+const ARGS = ['--headless=new', '--disable-component-update', `--remote-debugging-port=0`, `--user-data-dir=${prof}`, '--window-size=1280,900',
   '--use-mock-keychain', '--password-store=basic',
   '--no-first-run', '--no-default-browser-check', '--disable-component-update', '--disable-background-networking', '--incognito', `file://${FILE}`]
 // A browser inside an .app starts through Launch Services (open -n), not as our child: the browser is then responsible for
