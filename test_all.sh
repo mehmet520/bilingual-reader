@@ -328,7 +328,7 @@ if [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ] && co
     set -- $x
     [ "$1" = taranmis ] && ! need_ocr "taranmis.html @1280" && continue
     r=$(node "$K/single_lang_test.mjs" "$O/$1/$1.html" "$2" 2>&1); c=$?
-    ok=$(echo "$r" | grep -c '^OK'); [ $c = 0 ] && pass "$1.html @$2: $ok checks" || { fail "$1.html @$2"; echo "$r" | grep -v '^OK' | sed 's/^/      /'; }
+    ok=$(echo "$r" | grep -c '^OK'); [ $c = 0 ] && pass "$1.html @$2: $ok checks" || { fail "$1.html @$2: $(echo "$r" | grep -v '^OK' | head -c 700)"; }
   done
   # 36_HTML-Okuma-Dosyasi/smoke_test.mjs expects two languages; it is expected to crash on a one-language page (info, not counted)
   S36="$HOME/Agent-Works/36_HTML-Okuma-Dosyasi/smoke_test.mjs"
@@ -609,14 +609,16 @@ if [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ]; then
   C "$T10/hl.md" --hedef "$T10/hl" --langs tr --engine mock --fallback none >/dev/null
   hj=$(node "$K/tests/highlight_test.mjs" "$(find "$T10/hl" -name '*.html' | head -1)" 2>&1 | tail -1)
   hv=$("$PY" -c "import json,sys
-d=json.loads(sys.argv[1]); out=[]
+d=json.loads(sys.argv[1]); bad=[]
 for m in ('light','dark'):
     x=d[m]; r=x['colours']; o=x['opposite']
-    out.append(len(r)==12 and len({v.get('rgb') for v in r})<=2 and all(v.get('contrast',0)>=7 for v in r))
-    out.append(all(f['ok'] for f in x['frames']) and not x['textMoved'] and len(o)==12 and all(v.get('contrast',0)>=7 for v in o))
-print('ok' if all(out) and d['editor']['ok'] and d['marks']['ok'] and d['anim']['ok'] and min(v for k,v in d['palette'].items() if k!='nightAll')>=7 else 'bad')" "$hj" 2>&1)
+    if not (len(r)==12 and len({v.get('rgb') for v in r})<=2 and all(v.get('contrast',0)>=7 for v in r)): bad.append(m+' fill')
+    if not (all(f['ok'] for f in x['frames']) and not x['textMoved']): bad.append(m+' frame')
+    if not (len(o)==12 and all(v.get('contrast',0)>=7 for v in o)): bad.append(m+' opposite fill')
+bad+=[k for k in ('editor','marks','anim') if not d[k]['ok']]+[k for k,v in d['palette'].items() if k!='nightAll' and v<7]
+print('failed: '+', '.join(bad) if bad else 'ok')" "$hj" 2>&1)
   [ "$hv" = ok ] && pass "read-aloud highlight: one opaque colour on all 12 sentence colours, light and dark, text >= 7:1 (also on a light fill in dark and a dark fill in light); the frame (1, 2, 4 px; dashed, dotted, solid, none) lies in the sentence's own line box, the text does not move; the page's own colour settings work and are kept (both palettes, Save as Default, Restore Original); text >= 7:1 on the 12 colours in all 16 themes; marks switch and the matching sentence frame" \
-    || fail "read-aloud highlight: $(echo "$hj" | head -c 600)"
+    || fail "read-aloud highlight: $(echo "$hv" | tail -1) $(echo "$hj" | head -c 600)"
   /usr/bin/trash "$T10"
 else skip "no Microsoft Edge" "reading page tests in a hidden Edge (pages1)"; fi
 }

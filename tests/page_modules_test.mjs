@@ -5,10 +5,11 @@
 // (Single-key shortcuts, Notices, Display language) carried over once; the Work review's items (one print list, dialogs, folder window,
 // the opened occurrence's card, the Word Cards list, the word hint strip). Usage: node page_modules_test.mjs <repo> [folder for screenshots]
 //   -> last line JSON {"ok": bool, "failed": [...]}
-import { spawn, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync, readdirSync, readFileSync, copyFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { openEdge, report } from './edge.mjs'
 
 const K = resolve(process.argv[2]), SHOTS = process.argv[3]
 const T = mkdtempSync(join(tmpdir(), 'modules-page-'))
@@ -17,24 +18,13 @@ const env = { ...process.env, OKUMA_CACHE: 'off', OKUMA_SESSIZ: '1', OKUMA_UI_LA
 writeFileSync(join(T, 'a.txt'), 'Heute lernen wir eine schwierige Sprache. Das braucht vor allem Geduld.\n\nWir spielen gemeinsam im Garten.\n\nDie Kinder malen Bilder. Sie zeigen sie den Eltern.\n')
 spawnSync(PY, [join(K, 'make_reader.py'), join(T, 'a.txt'), '--hedef', join(T, 'o'), '--langs', 'tr', '--engine', 'mock', '--fallback', 'none', '--word-meanings', '--word-range', '100-150'], { env, encoding: 'utf8', timeout: 300000 })
 const FILE = join(T, 'o', readdirSync(join(T, 'o')).find((f) => f.endsWith('.html')))
-const EDGE = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'
-const port = () => +readFileSync(join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]   // the browser takes a free port and writes it into its profile
-const prof = mkdtempSync(join(tmpdir(), 'pm-edge-'))
-const edge = spawn(EDGE, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--use-mock-keychain', '--window-size=1280,860', '--no-first-run', '--force-device-scale-factor=1',
-  '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1', `file://${FILE}`], { stdio: 'ignore', detached: true })
-process.on('exit', () => { try { process.kill(-edge.pid, 'SIGKILL') } catch {}; spawnSync('/bin/rm', ['-rf', prof, T, env.WORD_LEVELS_DIR]) })
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); let ws, id = 0; const pend = new Map(), errors = []
-for (let i = 0; i < 60 && !ws; i++) { try { const p = (await (await fetch(`http://127.0.0.1:${port()}/json`)).json()).find((t) => t.type === 'page'); if (p) ws = new WebSocket(p.webSocketDebuggerUrl) } catch {}; await sleep(200) }
-if (!ws) { console.log('{"ok": false, "failed": ["no Edge"]}'); process.exit(1) }
-if (ws.readyState !== 1) await new Promise((r) => (ws.onopen = r))
-ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id) }
-  if (d.method === 'Runtime.exceptionThrown') errors.push((d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text).slice(0, 200)) }
-const cdp = (method, params = {}) => new Promise((r) => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })) })
-const js = async (e) => { const r = await cdp('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); return r.result?.exceptionDetails ? 'EXC ' + JSON.stringify(r.result.exceptionDetails).slice(0, 300) : r.result?.result?.value }
+const errors = []
+const { cdp, js, view, sleep, until, loaded, go } = await openEdge({ width: 1280, height: 860, clean: [T, env.WORD_LEVELS_DIR], args: ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'],
+  onEvent: (d) => { if (d.method === 'Runtime.exceptionThrown') errors.push((d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text).slice(0, 200)) } })
 const shot = async (n) => { if (SHOTS) writeFileSync(join(SHOTS, n + '.png'), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
 // a real key (the page core's registry and the modules listen to the document)
 const key = async (k, mods = 0) => { for (const type of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key: k, code: k.length === 1 && /[a-z]/i.test(k) ? 'Key' + k.toUpperCase() : k === '+' ? 'BracketRight' : k, text: type === 'keyDown' && !(mods & 6) && k.length === 1 ? k : undefined, modifiers: mods, windowsVirtualKeyCode: k === 'Escape' ? 27 : k.toUpperCase().charCodeAt(0) }); await sleep(250) }
-await cdp('Runtime.enable'); await sleep(1500)
+await cdp('Runtime.enable'); await go(FILE)
 const out = {}
 out.oneButton = await js(`[!!document.getElementById('navbtn')?.querySelector('svg'),!document.getElementById('navpeek'),!!CP&&!!FIND&&!!PRN&&!!NOTES&&!!SCR&&!!AI&&!!TMR]`)
 out.keys = await js(`[PC.keys.conflicts().length,PC.keys.misused().length,PC.keys.key('reader.layout'),PC.keys.key('stickyNote'),PC.keys.key('scratchpad'),PC.keys.key('find'),PC.keys.key('contents'),PC.keys.key('timer'),PC.keys.key('reader.read')]`)
@@ -67,9 +57,9 @@ out.timerPlus = await js(`(()=>{TMR.open();const b=document.querySelector('.ptm-
 await key('+'); out.timerPlus.push(await js(`getComputedStyle(document.documentElement).getPropertyValue('--fs')`)); await js(`TMR.close();document.activeElement?.blur();1`); await sleep(200)
 await key('+'); out.timerPlus.push(await js(`getComputedStyle(document.documentElement).getPropertyValue('--fs')`))   // outside the panel + is larger text
 // the reader's earlier choices of this page's own (before the settings module) are carried over once
-await js(`(()=>{localStorage.clear();localStorage.setItem('keys','0');localStorage.setItem('notices','longer');localStorage.setItem('uiLang','de');location.reload();return 1})()`); await sleep(1800)
+await js(`(()=>{localStorage.clear();localStorage.setItem('keys','0');localStorage.setItem('notices','longer');localStorage.setItem('uiLang','de');location.reload();return 1})()`); await loaded()
 out.migrate = await js(`[SET.get('keys'),SET.get('notices'),SET.get('uiLang'),UIL,PC.keys.enabled()]`)
-await js(`(()=>{SET.set('notices','standard');SET.set('keys',true);location.reload();return 1})()`); await sleep(1800)
+await js(`(()=>{SET.set('notices','standard');SET.set('keys',true);location.reload();return 1})()`); await loaded()
 out.once = await js(`[SET.get('notices'),SET.get('keys'),localStorage.getItem('notices')]`)
 // the joint review (28.12.2026): #5 word cards go with Clear This File's Browser Data… and do not come back with the next card;
 // #10 the Two languages tooltip names V; #11 text on the dark paragraph colours of Night and Quiet at least 7.2:1
@@ -126,17 +116,18 @@ const seg = () => js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),ba
     if(touch&&[-21,21].some(d=>document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2+d)?.closest('[role=radio]')!==b))bad.push(id+' touch area '+b.textContent)}}
   byId('palbox').open=false;SET.close();return [n,touch,bad]})()`)
 out.seg = [await seg()]
-await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); await sleep(400)
+await view(390, 844, true); await cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); await sleep(400)
 out.seg.push(await seg()); await js(`SET.set('uiLang','de');1`); await sleep(500); out.seg.push(await seg()); await js(`SET.set('uiLang','en');1`)
 await cdp('Emulation.setTouchEmulationEnabled', { enabled: false })
-await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false })
-await js(`(()=>{Object.keys(localStorage).filter(k=>/wordsTip/.test(k)).forEach(k=>localStorage.removeItem(k));location.reload();return 1})()`); await sleep(2000)
+await view(390, 844)
+await js(`(()=>{Object.keys(localStorage).filter(k=>/wordsTip/.test(k)).forEach(k=>localStorage.removeItem(k));location.reload();return 1})()`); await loaded()
+await until(`!!document.querySelector('.wm-tip')`)
 out.tip = await js(`(()=>{const b=document.querySelector('.wm-tip');if(!b)return null;const r=b.getBoundingClientRect(),x=b.querySelector('button');return [Math.round(r.left),Math.round(document.documentElement.clientWidth-r.right),Math.round(r.height)<=56,x.textContent,x.getAttribute('aria-label')]})()`)
 await shot('word-hint-390')
-await cdp('Emulation.clearDeviceMetricsOverride')
+await view()
 // ⌥ with text marked (Note Preview and Show meaning on "Hover with ⌥"): over a sticky note only its preview, over a word with a meaning only its box,
 // over the marked text and anywhere else only Ask AI; a short press too
-await js(`(()=>{localStorage.clear();store.set('wordShow','alt');SET.set('notePreviewOpen','alt');location.reload();return 1})()`); await sleep(2000)
+await js(`(()=>{localStorage.clear();store.set('wordShow','alt');SET.set('notePreviewOpen','alt');location.reload();return 1})()`); await loaded()
 await js(`(async()=>{NOTES.notes().slice().forEach(n=>NOTES.remove(n.id));const ps=document.querySelectorAll('main .v[data-v="de"] [data-p]');NOTES.addAt(ps[1]);await new Promise(r=>setTimeout(r,200));document.querySelector('dialog.pnt-dlg textarea').value='Notiz';document.querySelector('dialog.pnt-dlg textarea').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('.pnt-done').click();await new Promise(r=>setTimeout(r,500))})()`)
 const opt = async (sel, hold, dx = 0) => {   // the pointer to an element, then ⌥; what is open after
   const p = await js(`(()=>{const ps=[...document.querySelectorAll('main .v[data-v="de"] [data-p]')],q=ps[ps.length-1],r=document.createRange();r.selectNodeContents(q);getSelection().removeAllRanges();getSelection().addRange(r);document.activeElement.blur();const b=(${sel}).getBoundingClientRect();return [b.left+Math.min(b.width/2,30)+${dx},b.top+b.height/2]})()`)
@@ -160,14 +151,14 @@ for (const m of ['hover', 'alt', 'dblclick']) { await js(`store.set('wordShow','
 await js(`store.set('wordShow','');getSelection().removeAllRanges();1`)
 // one language, one text: Settings > Appearance has no Layout row (nothing to lay out) and no line above its first row; the reader's theme of an earlier version is
 // carried over once and is not back after a change
-await js(`(()=>{localStorage.clear();localStorage.setItem('rmode','dark');localStorage.setItem('rlight','fresh');localStorage.setItem('rdark','dark');location.reload();return 1})()`); await sleep(2000)
+await js(`(()=>{localStorage.clear();localStorage.setItem('rmode','dark');localStorage.setItem('rlight','fresh');localStorage.setItem('rdark','dark');location.reload();return 1})()`); await loaded()
 out.theme = await js(`(()=>{const R=document.documentElement,o=[R.dataset.theme,JSON.stringify(SET.get('theme'))];document.querySelector('.spm-theme [data-mode=light]').click();o.push(R.dataset.theme,document.querySelectorAll('.spm-theme .spm-tile').length);return o})()`)
-await js(`location.reload()`); await sleep(1800); out.theme.push(await js(`document.documentElement.dataset.theme`))
+await js(`location.reload()`); await loaded(); out.theme.push(await js(`document.documentElement.dataset.theme`))
 out.rows = await js(`(async()=>{const f=()=>[...document.querySelectorAll('.spm-item')].filter(e=>/^(view|layout|toolbar)$/.test(e.dataset.key)&&e.offsetHeight).map(e=>e.dataset.key);SET.open('appearance');await new Promise(r=>setTimeout(r,250));const o=[f()];setSide('');await new Promise(r=>setTimeout(r,250));o.push(f(),!!document.querySelector('#lay').offsetHeight);setSide('tr');SET.close();return o})()`)
 // print from a dark theme the reader edited: the reader's light theme with its own edit, nothing of the dark one, and the dark one back after; first use (the
 // word hint still open), a notice, a sentence picked for editing, the player: no fixed element and no button of the page in print
 await js(`(()=>{Object.keys(localStorage).filter(k=>/wordsTip/.test(k)).forEach(k=>localStorage.removeItem(k));localStorage.setItem('reading-page.theme',JSON.stringify({mode:'dark',light:'sepia',dark:'night'}));
-  localStorage.setItem('reading-page.themes',JSON.stringify({night:{t:{paper:'#101418',ink:'#f0e0d0','g-de':'#99e6a7'}},sepia:{t:{paper:'#fff6e0'}}}));location.reload();return 1})()`); await sleep(2000)
+  localStorage.setItem('reading-page.themes',JSON.stringify({night:{t:{paper:'#101418',ink:'#f0e0d0','g-de':'#99e6a7'}},sepia:{t:{paper:'#fff6e0'}}}));location.reload();return 1})()`); await loaded()
 const TH = `(()=>{const r=document.documentElement,c=getComputedStyle(r);return [r.dataset.theme,c.getPropertyValue('--paper').trim(),r.style.getPropertyValue('--ink'),r.style.getPropertyValue('--g-de'),r.style.length]})()`
 out.printDark = [await js(TH)]
 await js(`(()=>{WM.firstNote();PC.notify('x',{stay:true});byId('edsel').hidden=false;TMR.start({mode:'down',min:5});dispatchEvent(new Event('beforeprint'))})()`); await cdp('Emulation.setEmulatedMedia', { media: 'print' }); await sleep(300)
@@ -176,14 +167,14 @@ out.printFixed = await js(`[...document.querySelectorAll('body *')].filter(e=>{i
 await cdp('Emulation.setEmulatedMedia', { media: '' }); await js(`dispatchEvent(new Event('afterprint'))`); await sleep(200); out.printDark.push(await js(TH)); out.printFixed.push(await js(`!!document.querySelector('.wm-tip')`))
 // the page's settings are the settings module's rows: the choices of an earlier version carried over once; a row works the page and a key the row; a language
 // chosen twice swaps the two; what has no effect is hidden; Reset All Settings… applies every default at once
-await js(`(()=>{localStorage.clear();const o={lay:'p',fs:'21',ls:'1.3',col:'s',font:'serif',marks:'0',pin:'1',tts:'0',ttsCont:'0',ttsGapOn:'1',ttsGap:'2.5',ttsRep:'1',ttsRepX:'3',ttsRepAll:'1',lookup:'0'};for(const k in o)localStorage.setItem(k,o[k]);localStorage.setItem(FK('lang'),'tr');localStorage.setItem(FK('side'),'de');location.reload();return 1})()`); await sleep(2000)
+await js(`(()=>{localStorage.clear();const o={lay:'p',fs:'21',ls:'1.3',col:'s',font:'serif',marks:'0',pin:'1',tts:'0',ttsCont:'0',ttsGapOn:'1',ttsGap:'2.5',ttsRep:'1',ttsRepX:'3',ttsRepAll:'1',lookup:'0'};for(const k in o)localStorage.setItem(k,o[k]);localStorage.setItem(FK('lang'),'tr');localStorage.setItem(FK('side'),'de');location.reload();return 1})()`); await loaded()
 out.carried = await js(`(()=>{const b=document.body.classList,v=SET.values(),R=document.documentElement;return [effLay(),getComputedStyle(R).getPropertyValue('--fs').trim(),R.style.getPropertyValue('--ls'),b.contains('col-s'),b.contains('serif'),b.contains('marks'),pinned,ttsOn,contOn(),gapS(),repN(),v.repeatWhat,LOOKUP,R.dataset.lang,R.dataset.side].join(' ')})()`)
 await js(`SET.reset();1`); await sleep(500)
 out.reset = await js(`(()=>{const b=document.body.classList,R=document.documentElement;return [effLay(),getComputedStyle(R).getPropertyValue('--fs').trim(),R.style.getPropertyValue('--ls'),b.contains('col-p'),b.contains('serif'),b.contains('marks'),pinned,ttsOn,contOn(),gapS(),repN(),LOOKUP,R.dataset.lang,R.dataset.side].join(' ')})()`)
 out.bound = await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),R=document.documentElement,o=[],pick=(id,v)=>{const s=byId(id);s.selectedIndex=LANGS.indexOf(v);s.dispatchEvent(new Event('change',{bubbles:true}))},vis=k=>!!document.querySelector('.spm-item[data-key="'+k+'"]').offsetHeight;
   SET.open('languages');await w(200);pick('side','de');await w(150);o.push(R.dataset.lang+R.dataset.side,byId('lang').selectedOptions[0].textContent+'/'+byId('side').selectedOptions[0].textContent);byId('two').click();await w(150);o.push(R.dataset.side||'-',vis('side'));byId('two').click();await w(150);o.push(R.dataset.lang+R.dataset.side);
   SET.open('audio');await w(200);o.push(vis('pauseLength'));byId('pGapOn').click();await w(100);o.push(vis('pauseLength'));SET.close();await w(100);cycleLay();o.push(SET.get('layout'));fontStep(2);o.push(SET.get('textSize'),byId('fsin').value);SET.reset();await w(300);return o})()`)
-// Settings, the panel's views and the timer through their modules: Keyboard Shortcuts drawn by the settings module, Word Cards the module's view, four kinds of timer; Print… offers the
+// Settings, the panel's views and the timer through their modules: Keyboard Shortcuts drawn by the settings module, Word Cards the module's view, three kinds of timer; Print… offers the
 // AI's answers and the sticky notes only when there are any
 out.views = await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),o=[],b=()=>document.querySelector('.cpm-body');SET.showShortcuts();await w(200);o.push(CP.view(),b().querySelectorAll('.pc-keys').length>=4&&/Main language/.test(b().textContent)&&/⌘ P/.test(b().textContent));CP.show('how');await w(100);o.push(b().querySelectorAll('li').length>=3);
   WC.clear();WC.add({w:'Garten',lang:'de',s:'x'});byId('mCards').click();await w(200);o.push(!!b().querySelector('.wcl-l'),byId('mCards').textContent);WC.clear();CP.close();TMR.open();await w(200);o.push(document.querySelectorAll('.ptm-panel [role=radiogroup] [role=radio]').length);TMR.close();
@@ -193,20 +184,54 @@ out.views = await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),o=
 await js(`localStorage.clear()`)
 out.flash = []
 for (const t of ['ivory', 'sepia', 'night', 'slate', 'calm', 'forest']) { const dk = !/ivory|sepia/.test(t)
-  await js(`(()=>{localStorage.setItem('reading-page.theme',JSON.stringify({mode:'${dk ? 'dark' : 'light'}',light:'${dk ? 'ivory' : t}',dark:'${dk ? t : 'night'}'}));location.reload();return 1})()`); await sleep(1300)
+  await js(`(()=>{localStorage.setItem('reading-page.theme',JSON.stringify({mode:'${dk ? 'dark' : 'light'}',light:'${dk ? 'ivory' : t}',dark:'${dk ? t : 'night'}'}));location.reload();return 1})()`); await loaded()
   out.flash.push(await js(`(()=>{const v=document.createElement('canvas').getContext('2d',{willReadFrequently:true}),rgb=c=>{v.clearRect(0,0,1,1);v.fillStyle=c;v.fillRect(0,0,1,1);const d=v.getImageData(0,0,1,1).data;return [d[0],d[1],d[2],d[3]/255]},L=a=>{const f=x=>{x/=255;return x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4)};return .2126*f(a[0])+.7152*f(a[1])+.0722*f(a[2])};
    const cr=(a,b)=>{const x=L(a),y=L(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)},under=e=>{let o=[255,255,255];const st=[];for(let x=e;x;x=x.parentElement)st.unshift(rgb(getComputedStyle(x).backgroundColor));st.forEach(c=>{o=o.map((p,i)=>c[i]*c[3]+p*(1-c[3]))});return o};
    let m=99;document.querySelectorAll('.v.on [data-p="1"],.v.side [data-p="1"]').forEach(e=>{e.classList.add('flash');const s=e.querySelector('.s')||e,a=e.getAnimations()[0];a.pause();for(let i=0;i<1600;i+=100){a.currentTime=i;m=Math.min(m,cr(rgb(getComputedStyle(s).color),under(s)))}e.classList.remove('flash')});return m.toFixed(1)>=7.2?0:'${t} '+m.toFixed(2)})()`)) }
 // the contents beside the text only while the text has room: side by side at 1100 px they open over it, one column or 1280 px beside it
 out.side = []; await js(`(()=>{localStorage.clear();location.reload();return 1})()`)
-for (const w of [1280, 1100]) { await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: 860, deviceScaleFactor: 1, mobile: false }); await sleep(1200); out.side.push(await js(`CP.state()`)) }
+for (const w of [1280, 1100]) { await view(w, 860); await sleep(300); out.side.push(await js(`CP.state()`)) }
 out.side.push(await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));setLay('p');await w(200);const a=[CP.state()];setLay('sbs');await w(200);a.push(CP.state());byId('navbtn').click();await w(200);a.push(CP.state());CP.close();return a.join()})()`))
-await cdp('Emulation.clearDeviceMetricsOverride')
+await view()
 // a file name with a % that is no code: the page starts, its files and links have the real name
-{ const F2 = join(T, 'o', '100% Physik.html'); copyFileSync(FILE, F2); const n0 = errors.length; await cdp('Page.navigate', { url: 'file://' + join(T, 'o') + '/100%%20Physik.html' }); await sleep(1500)
+// a copy of the file (without audio, with flags, with changes): where to save is asked in the folder choice module's window; the bytes are the same in Downloads and in a folder and are
+// the file with the flags or changes in it; a copy of the same name in the folder stays; Cancel saves nothing; the notice says where
+{ const F2 = join(T, 'o', 'mit Ton.html'); writeFileSync(F2, readFileSync(FILE, 'utf8').replace(/<script id="buildinfo"|<script type="application\/json" id="buildinfo"/, '<script id="audmap" type="application/json">{}</script><script type="text/plain" id="aud-de">QUJD</script>$&'))
+  await cdp('Page.navigate', { url: 'file://' + encodeURI(F2) }); await sleep(2000)
+  out.copies = await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),o=[],files={},dt=document.doctype,H={name:'Kurs',queryPermission:async()=>'granted',getFileHandle:async(n,c)=>{if(!(n in files)){if(!c||!c.create)throw new DOMException('x','NotFoundError');files[n]='';}
+      return {getFile:async()=>new Blob([files[n]]),createWritable:async()=>{let t='';return {write:async x=>{t+=x},close:async()=>{files[n]=t}}}}}};let dl=null;FolderChoice.pick=async()=>H;let KEPT=null;FolderChoice.db.get=async()=>KEPT;FolderChoice.db.set=async(k,v)=>{KEPT=v};FolderChoice.download=(n,b)=>{dl=[n,b]};
+    const k=Object.keys(blocks_())[0];function blocks_(){const e=document.querySelector('main .v[data-v="de"] [data-p]');return {[flagKey(e)]:1}}
+    flags.add(k);saveFlags();showFlags();EDITS[k]={old:['a'],new:[{t:'b',from:[0],changed:true}]};saveEdits();
+    const with_=(name,v)=>{const c=ORIG.cloneNode(true),bi=c.querySelector('script#buildinfo'),d=JSON.parse(bi.textContent);d[name]=v;bi.textContent=JSON.stringify(d).replace(/<\\//g,'<\\\\/');return '<!doctype '+dt.name+'>\\n'+c.outerHTML};
+    const last=()=>{const n=[...document.querySelectorAll('.pc-n .pc-nt')].pop();return n?n.textContent:''},clear=()=>document.querySelectorAll('.pc-n').forEach(n=>n.remove());
+    const go=async(id,pick)=>{clear();byId(id).click();await w(250);const d=document.querySelector('dialog.fc[open]');if(!d)return ['no window'];const a=[d.querySelector('.fc-h').textContent,d.querySelector('.fc-f').textContent,[...d.querySelectorAll('input')].map(x=>x.value).join()];
+      if(!pick)d.querySelector('.fc-c').click();else{d.querySelector('input[value='+pick+']').click();d.querySelector('.fc-ok').click()}await w(350);return a};
+    for(const [id,name,want] of [['mNoAud','mit Ton-no-audio.html',noAudioHtml()],['flagsave','mit Ton-flags.html',with_('flags',[k])],['edsave','mit Ton-changes.html',with_('edits',editPayload())]]){dl=null;const a=await go(id,'downloads'),n1=last(),t=dl?await dl[1].text():'',b=await go(id,'other');
+      o.push([a[0],a[1],a[2],!!dl&&dl[0]===name&&dl[1].type==='text/html',!!dl&&dl[1].size===new TextEncoder().encode(want).length&&t===want,n1===('Saved in Downloads: '+name),files[name]===want,last()===('Saved in Kurs: '+name),b[2]])}
+    const n0=Object.keys(files).length;files['mit Ton-flags.html']='old';await go('flagsave','prev');o.push([files['mit Ton-flags.html'],Object.keys(files).filter(x=>/flags [(]/.test(x)).join(),last()]);dl=null;await go('flagsave',null);o.push([Object.keys(files).length-n0,dl,last()]);
+    o.push([byId('mNoAud').textContent,byId('flagsave').textContent,byId('edsave').textContent].every(x=>/…$/.test(x)));flags.clear();saveFlags();delete EDITS[k];saveEdits();return o})()`)
+  // Exam is not a kind here (a reading file has no tasks): a page left on it opens on Countdown, one running goes on as a countdown
+  out.exam = await js(`(()=>{const k=TMR.storageKey,m=TMR.state();localStorage.setItem(k,JSON.stringify({v:2,mode:'exam',dur:2700,acc:0,start:Date.now()-60000,startedAt:Date.now()-60000,setDur:2700,examDur:2700,fixedDur:true}));location.reload();return 1})()`); await sleep(1800)
+  out.exam = await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),s=TMR.state(),o=[s.mode,s.status,Math.round(s.remaining/60)];TMR.open();await w(150);const m=()=>[...document.querySelectorAll('.ptm-modes [role=radio]')].map(b=>b.dataset.mode+(b.getAttribute('aria-checked')==='true'?'*':'')).join();o.push(m());TMR.reset();await w(100);o.push(m(),TMR.state().dur);TMR.close();return o})()`) }
+// a file with several texts: Print…'s range This Text / All Texts is the print module's: the choice of an earlier version carried over once, until a choice it follows View; This Text
+// prints the text being read with the sticky note that stands in it, not the note of another text; one text: no row
+{ writeFileSync(join(T, 'm.md'), '# Eins\n\nHeute lernen wir eine neue Sprache.\n\nWir spielen im Garten.\n\n# Zwei\n\nDie Kinder malen Bilder.\n\n# Drei\n\nMorgen fahren wir ans Meer.\n')
+  spawnSync(PY, [join(K, 'make_reader.py'), join(T, 'm.md'), '--hedef', join(T, 'm'), '--langs', 'tr', '--engine', 'mock', '--fallback', 'none', '--word-meanings', '--word-range', '100-150'], { env, encoding: 'utf8', timeout: 300000 })
+  out.range = [await js(`PRN.rangeValue()`)]; await go('file://' + join(T, 'm', readdirSync(join(T, 'm')).find((f) => f.endsWith('.html'))))
+  out.range.push(await js(`(()=>{const o=[PRN.rangeValue()];setView('single');o.push(PRN.rangeValue());setView('seamless');localStorage.setItem(FK('pdfwhat'),'this');return o})()`)); await js(`location.reload()`); await sleep(2000)
+  out.range.push(await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),o=[PRN.rangeValue(),localStorage.getItem(FK('pdfwhat'))];for(const i of [0,1]){NOTES.addAt(TEXTS[i].querySelector('.v.on [data-p]'));await w(250);const t=document.querySelector('dialog.pnt-dlg textarea');t.value='Notiz '+i;t.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('.pnt-done').click();await w(600)}
+    PRN.open();await w(150);o.push([...document.querySelectorAll('.prn-dlg [data-range]')].map(b=>b.textContent.replace('✓ ','')+(b.getAttribute('aria-checked')==='true'?'*':'')).join(),document.querySelectorAll('.prn-dlg select').length);PRN.close();setView('single');showText(TEXTS[1],true,true);await w(200);return o})()`))
+  const inPrint = async () => { await js(`PRN.prepare()`); await cdp('Emulation.setEmulatedMedia', { media: 'print' }); await sleep(200); const r = await js(`(()=>{const t=document.querySelector('main').innerText;return ['Sprache.','malen','Meer','Notiz 0','Notiz 1'].map(x=>+t.includes(x)).join('')})()`); await cdp('Emulation.setEmulatedMedia', { media: '' }); await js(`PRN.restore()`); return r }
+  out.range.push(await inPrint()); const lists = async () => { await js(`PRN.prepare()`); await cdp('Emulation.setEmulatedMedia', { media: 'print' }); await sleep(150); const r = await js(`!!byId('wm-lists')&&byId('wm-lists').checkVisibility()&&/Meer/.test(document.querySelector('main').innerText)`); await cdp('Emulation.setEmulatedMedia', { media: '' }); await js(`PRN.restore()`); return r }
+  await js(`showText(TEXTS[2],true,true)`); await sleep(150); out.range.push([await js(`!!byId('wm-lists').querySelector('.wpan')`), await lists()]); await js(`PRN.setRange('all')`); out.range.at(-1).push(await lists()); await js(`showText(TEXTS[1],true,true)`); await sleep(150); out.range.push(await inPrint(), await js(`[SP.cur===TEXTS[1],document.querySelectorAll('.prn-off').length]`)) }
+{ const F2 = join(T, 'o', '100% Physik.html'); copyFileSync(FILE, F2); const n0 = errors.length; await go('file://' + join(T, 'o') + '/100%%20Physik.html')
   out.percent = await js(`[location.pathname.endsWith('/100%%20Physik.html'),!!CP&&!!AI&&!!NOTES&&!!TMR,noAudioName(),PC.pagePath().endsWith('/100% Physik.html')]`); out.percent.push(errors.length - n0) }
 out.errors = errors.slice(0, 3)
 const checks = {
+  range: JSON.stringify(out.range) === JSON.stringify([null, ['all', 'this'], ['this', null, 'This Text*,All Texts', 2], '01001', [true, false, true], '11111', [true, 0]]),
+  copies: JSON.stringify(out.copies) === JSON.stringify([...[['no-audio', 'page,downloads,other', 'page,downloads,other'], ['flags', 'prev,page,downloads,other', 'prev,page,downloads,other'], ['changes', 'prev,page,downloads,other', 'prev,page,downloads,other']]
+    .map(([n, a, b]) => ['Where should the copy be saved?', `File: mit Ton-${n}.html`, a, true, true, true, true, true, b]), ['old', 'mit Ton-flags (1).html', 'Saved in Kurs: mit Ton-flags (1).html'], [1, null, ''], true]),
+  exam: JSON.stringify(out.exam) === JSON.stringify(['down', 'running', 44, 'down*,up,pomo', 'down*,up,pomo', 2700]),
   clearNames: Array.isArray(out.clearNames) && out.clearNames.includes('1 für Wortkarten ausgewähltes Wort') && out.clearNames.includes('1 als gelesen markierter Text'),
   oneButton: JSON.stringify(out.oneButton) === JSON.stringify([true, true, true]),
   keys: Array.isArray(out.keys) && out.keys[0] === 0 && out.keys[1] === 0 && JSON.stringify(out.keys.slice(2)) === JSON.stringify(['v', 's', 'S', '/', 'c', 'z', 'r']),
@@ -236,10 +261,9 @@ const checks = {
   carried: out.carried === 'p 21px 1.3 true true false true false false 2.5 4 whole false tr de',
   reset: out.reset === 'sbs   true false true false true true 0 1 true de tr',
   bound: JSON.stringify(out.bound) === JSON.stringify(['trde', 'Türkçe/Deutsch', '-', false, 'trde', false, true, 'p', 19, '19']),
-  views: JSON.stringify(out.views) === JSON.stringify(['keys', true, true, true, 'Word Cards (1)', 4, '', 'notes', true]),
+  views: JSON.stringify(out.views) === JSON.stringify(['keys', true, true, true, 'Word Cards (1)', 3, '', 'notes', true]),
   flash: JSON.stringify(out.flash) === '[0,0,0,0,0,0]',
   side: JSON.stringify(out.side) === '["kept","","kept,,peek"]',
   percent: JSON.stringify(out.percent) === '[true,true,"100% Physik-no-audio.html",true,0]',
   errors: out.errors.length === 0 }
-out.failed = Object.keys(checks).filter((k) => !checks[k]); out.ok = !out.failed.length
-console.log(JSON.stringify(out)); process.exit(0)
+report(out, Object.keys(checks).filter((k) => !checks[k]))

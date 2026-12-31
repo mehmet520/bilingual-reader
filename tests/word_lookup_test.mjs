@@ -3,10 +3,11 @@
 // word opens the small window with the word, its sentence and the translated sentence; a word without a meaning offers Add Meaning
 // and no Add to Word Cards (a card needs a meaning), a word with one Add to Word Cards, which puts it in the list (once), the app link carries the list, and the list goes to reader_cards.py (the word cards module) as the app would send it.
 // Usage: node word_lookup_test.mjs <repo> [folder for screenshots]   -> last line JSON {"ok": bool, "failed": [...]}
-import { spawn, spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, readdirSync, readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, writeFileSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { openEdge, report } from './edge.mjs'
 
 const K = resolve(process.argv[2]), SHOTS = process.argv[3]
 const T = mkdtempSync(join(tmpdir(), 'lookup-page-'))
@@ -15,20 +16,9 @@ const env = { ...process.env, OKUMA_CACHE: 'off', OKUMA_SESSIZ: '1', OKUMA_UI_LA
 writeFileSync(join(T, 'a.txt'), 'Heute lernen wir eine schwierige Sprache. Das braucht vor allem Geduld.\n\nWir spielen gemeinsam im Garten.\n')
 spawnSync(PY, [join(K, 'make_reader.py'), join(T, 'a.txt'), '--hedef', join(T, 'o'), '--langs', 'tr', '--engine', 'mock', '--fallback', 'none', '--level', 'B1', '--word-meanings', '--word-range', '100-150', '--word-show', 'dblclick'], { env, encoding: 'utf8', timeout: 300000 })
 const FILE = join(T, 'o', readdirSync(join(T, 'o')).find((f) => f.endsWith('.html')))
-const EDGE = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'
-const port = () => +readFileSync(join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]   // the browser takes a free port (--remote-debugging-port=0) and writes it into its profile: runs side by side never share one
-const prof = mkdtempSync(join(tmpdir(), 'lk-edge-'))
-const edge = spawn(EDGE, ['--headless=new', `--remote-debugging-port=0`, `--user-data-dir=${prof}`, '--use-mock-keychain', '--window-size=1100,800', '--no-first-run', '--force-device-scale-factor=1', `file://${FILE}`], { stdio: 'ignore', detached: true })
-process.on('exit', () => { try { process.kill(-edge.pid, 'SIGKILL') } catch {}; spawnSync('/bin/rm', ['-rf', prof, T]) })
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); let ws, id = 0; const pend = new Map()
-for (let i = 0; i < 60 && !ws; i++) { try { const p = (await (await fetch(`http://127.0.0.1:${port()}/json`)).json()).find((t) => t.type === 'page'); if (p) ws = new WebSocket(p.webSocketDebuggerUrl) } catch {}; await sleep(200) }
-if (!ws) { console.log('{"ok": false, "failed": ["no Edge"]}'); process.exit(1) }
-if (ws.readyState !== 1) await new Promise((r) => (ws.onopen = r))
-ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id) } }
-const cdp = (method, params = {}) => new Promise((r) => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })) })
-const js = async (e) => { const r = await cdp('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); return r.result?.exceptionDetails ? 'EXC ' + JSON.stringify(r.result.exceptionDetails).slice(0, 300) : r.result?.result?.value }
+const { cdp, js, view, sleep, go } = await openEdge({ width: 1100, height: 800, clean: [T] })
 const shot = async (n) => { if (SHOTS) writeFileSync(join(SHOTS, n + '.png'), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
-await sleep(1500)
+await go(FILE)
 const out = {}
 out.level = await js(`howHtml().includes('Translated at level B1.') && !document.querySelector('main').innerText.includes('B1 ')`)
 out.trB1 = await js(`document.querySelector('main .v[data-v="tr"] p[data-p="0"]').textContent.startsWith('[tr:B1]')`)
@@ -72,11 +62,9 @@ out.mark = await js(`(()=>{const w=document.querySelector('main .wm');if(!w)retu
   return [document.querySelectorAll('main .wm').length,cs.fontWeight,Math.round(ct*10)/10,Math.round(ct2*10)/10,w.textContent]})()`)
 // a double tap (touch) opens it too
 await js(`WM.close();1`)
-for (let k = 0; k < 2; k++) {
-  await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pos[0], y: pos[1] }] })
-  await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(120)
-}
-await sleep(300)
+// (the two taps are sent together: waiting for the answer in between made them two single taps on a slow machine)
+await Promise.all([1, 2].flatMap(() => [cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pos[0], y: pos[1] }] }), cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })]))
+await sleep(400)
 out.tap = await js(`[!WM.isOpen(),WM.part('w').textContent]`)
 // a word without a meaning (Geduld): no Add to Word Cards, Add Meaning instead (the word meanings module's requests); a marked word is added
 out.noMeaning = await js(`[byId('wadd')?.hidden===true,(()=>{const b=WM.box().querySelector('[data-act="wreqadd"]');return !!b&&!b.hidden})()]`)
@@ -188,7 +176,8 @@ out.wcols = await js(`(()=>{const c=document.querySelector('.wallbtn[data-list="
   return [one,wide,narrow,parts(d.querySelector('li'))==='whw,wbd']})()`)
 // the word box: word — meaning, then the translation of the text's sentence, then the example and its translation in an inner box,
 // each line in its language's colour
-out.popOrder = await js(`[[WM.box().firstElementChild.className.split(' ').pop(),...[...WM.box().querySelector('.wpin').children].map(c=>[...c.classList].find(x=>x.startsWith('wpop-'))||c.className)].join(),getComputedStyle(WM.part('x')).borderTopStyle,getComputedStyle(WM.box()).overflow,WM.box().matches('[popover]'),!document.querySelector('#wpop,#wpopW,#wclose')]`)
+// the parts of the box from top to bottom, those of the scrolling part .wpin in its place (the word stands outside it, beside the close button)
+out.popOrder = await js(`[[...WM.box().children].flatMap(c=>c.matches('.wpin')?[...c.children]:[c]).map(c=>[...c.classList].find(x=>x.startsWith('wpop-'))||c.className).join(),getComputedStyle(WM.part('x')).borderTopStyle,getComputedStyle(WM.box()).overflow,WM.box().matches('[popover]'),!document.querySelector('#wpop,#wpopW,#wclose')]`)
 // inline HTML in a text stays text, only attribute-less <sub>/<sup> pairs are shown as such
 out.inlineHtml = spawnSync(PY, ['-c', 'import sys; sys.path.insert(0, sys.argv[1]); import reader_page as r; print(r.inline("HfO<sub>2</sub> <b>x</b> <sub class=a>3</sub>"))',
   process.env.OKUMA_READER || join(K, 'vendor/bilingual-reader/scripts')], { encoding: 'utf8' }).stdout.trim()
@@ -207,13 +196,13 @@ out.wprint = await js(`(async()=>{const w=ms=>new Promise(f=>setTimeout(f,ms)),g
   const d=byId('wl-word-p');d.hidden=true;dispatchEvent(new Event('beforeprint'));const a=!d.hidden;dispatchEvent(new Event('afterprint'));const r=[a,!d.hidden];
   const cb=()=>document.querySelector('dialog[open] input[data-id="words-wl-word"]');PRN.open();cb().click();await go();dispatchEvent(new Event('beforeprint'));r.push(!d.hidden);dispatchEvent(new Event('afterprint'));PRN.open();cb().click();await go();return r})()`)
 // a window up to 600 px wide (mouse, no touch): the word box is a bottom sheet, 8 px from the sides, without the notch
-await cdp('Emulation.setDeviceMetricsOverride', { width: 600, height: 800, deviceScaleFactor: 1, mobile: false }); await sleep(400)
+await view(600, 800); await sleep(400)
 out.sheet = await js(`(()=>{WM.close();scrollTo(0,0);const w=document.querySelector('main .v[data-v="de"] .wm');if(!w)return null;w.scrollIntoView({block:'center'});const b=w.getBoundingClientRect();WM.open(b.left+2,b.top+b.height/2,w);
   const P=WM.box().getBoundingClientRect(),r=[Math.abs(innerHeight-84-P.bottom)<2,Math.round(P.left),!!WM.box().dataset.side];WM.close();return r})()`)
-await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 800, deviceScaleFactor: 1, mobile: true }); await sleep(500)
+await view(390, 800, true); await sleep(500)
 await js(`byId('wl-word-p').hidden=false;byId('wm-lists').scrollIntoView({block:'center'});1`); await sleep(300); await shot('words-and-terms-phone')
 out.wphone = await js(`(()=>{const l=document.querySelector('.wrows li'),t=l.querySelector('.wlt').getBoundingClientRect(),b=l.querySelector('.wlb').getBoundingClientRect();return b.top>=t.bottom-1})()`)
-await cdp('Emulation.clearDeviceMetricsOverride')
+await view()
 // inside the sentence being read every marking (word with a meaning, gloss and its language colours, link) has the highlight's text
 // colour, >= 7:1 on the fill, in a light theme, a dark one and Quiet (which colours a coloured sentence's text), with the theme's
 // highlight, a dark fill and a light fill
@@ -286,5 +275,4 @@ const checks = {
   added: JSON.stringify(out.added) === JSON.stringify([1, 'schwierige', 'de', '1']), noMeaning: JSON.stringify(out.noMeaning) === '[true,true]',
   copy: typeof out.copy === 'string' && out.copy.includes('- schwierige (de) — '),
   cards: JSON.stringify(out.cards) === JSON.stringify(['schwierige']) }
-out.failed = Object.keys(checks).filter((k) => !checks[k]); out.ok = !out.failed.length
-console.log(JSON.stringify(out)); process.exit(0)
+report(out, Object.keys(checks).filter((k) => !checks[k]))

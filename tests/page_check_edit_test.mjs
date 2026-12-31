@@ -4,10 +4,11 @@
 // sentence instead of reading it, Flag All flags every paragraph; Edit Text changes, splits, merges and deletes sentences, Save
 // Copy with Changes… carries them in buildinfo, and make_reader --edits applies them (only changed sentences translated).
 // Usage: node page_check_edit_test.mjs <repo> [folder for screenshots]   -> last line JSON {"ok": bool, ...}
-import { spawn, spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, readdirSync, readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, writeFileSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { openEdge, report } from './edge.mjs'
 
 const K = resolve(process.argv[2]), SHOTS = process.argv[3]
 const T = mkdtempSync(join(tmpdir(), 'check-edit-page-'))
@@ -18,27 +19,9 @@ const htmlIn = (d) => { try { return join(d, readdirSync(d).find((f) => f.endsWi
 writeFileSync(join(T, 'a.txt'), 'Erster Satz ist gut. Zweiter Satz ist WRONG hier.\n\nDer zweite Absatz ist da. Er hat zwei Sätze.\n\nDritter Absatz.\n')
 make(join(T, 'a.txt'), '--hedef', join(T, 'o'), '--langs', 'tr', '--engine', 'mock', '--fallback', 'none', '--check-with', 'mock')
 const FILE = htmlIn(join(T, 'o'))
-const EDGE = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'
-const port = () => +readFileSync(join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]   // the browser takes a free port (--remote-debugging-port=0) and writes it into its profile: runs side by side never share one
-const prof = mkdtempSync(join(tmpdir(), 'ce-edge-'))
-const edge = spawn(EDGE, ['--headless=new', `--remote-debugging-port=0`, `--user-data-dir=${prof}`, '--use-mock-keychain',
-  '--window-size=1100,900', '--no-first-run', '--force-device-scale-factor=1', `file://${FILE}`], { stdio: 'ignore', detached: true })
-const stop = () => { try { process.kill(-edge.pid, 'SIGKILL') } catch {} ; spawnSync('/bin/rm', ['-rf', prof, T]) }
-process.on('exit', stop)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-let ws, id = 0
-const pending = new Map()
-for (let i = 0; i < 60 && !ws; i++) {
-  try { const p = (await (await fetch(`http://127.0.0.1:${port()}/json`)).json()).find((t) => t.type === 'page'); if (p) { ws = new WebSocket(p.webSocketDebuggerUrl); break } } catch {}
-  await sleep(200)
-}
-if (!ws) { console.log('{"ok": false, "error": "no Edge"}'); process.exit(1) }
-if (ws.readyState !== 1) await new Promise((r) => (ws.onopen = r))
-ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id) } }
-const cdp = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })) })
-const js = async (expr) => { const r = await cdp('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); return r.result?.exceptionDetails ? 'EXC ' + JSON.stringify(r.result.exceptionDetails).slice(0, 300) : r.result?.result?.value }
+const { cdp, js, sleep, go } = await openEdge({ width: 1100, height: 900, clean: [T] })
 const shot = async (name) => { if (SHOTS) writeFileSync(join(SHOTS, name + '.png'), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
-await sleep(1500)
+await go(FILE)
 const out = {}
 // the check: nothing on the text; the summary in How This Page Works and in Translation Issues (closed)
 out.noMarks = await js(`[(document.querySelector('main').innerText.match(/checked by|corrected|Mock|✎/i)||[null])[0], [...document.querySelectorAll('main .v[data-v="tr"]')].map(v=>v.textContent).join(' ').includes('WRONG')]`)
@@ -75,7 +58,7 @@ out.tr_untouched = await js(`document.querySelector('main .v[data-v="tr"] p[data
 out.edits = await js(`editList()`)
 await sleep(200); await shot('edit-mode-changed')
 // Save Copy with Changes…: buildinfo carries them
-out.copy = await js(`(async()=>{let got;dlBlob=(b,n)=>{got=[b,n]};byId('edsave').click();const t=await got[0].text();
+out.copy = await js(`(async()=>{let got;FolderChoice.download=(n,b)=>{got=[b,n]};byId('edsave').click();await new Promise(r=>setTimeout(r,250));const d=document.querySelector('dialog.fc[open]');d.querySelector('input[value=downloads]').click();d.querySelector('.fc-ok').click();await new Promise(r=>setTimeout(r,250));const t=await got[0].text();
   const bi=JSON.parse(new DOMParser().parseFromString(t,'text/html').getElementById('buildinfo').textContent);return [got[1],bi.edits.length]})()`)
 // the app's side: make_reader --edits with the page's list
 const ef = join(T, 'edits.json'); writeFileSync(ef, JSON.stringify(out.edits || []))
@@ -96,7 +79,4 @@ const checks = {
   edited: N(a['a0-0:0']?.de) === 'Erster Satz ist neu. Zweiter Satz ist WRONG hier.' && /^\[tr\] Erster Satz ist neu\./.test(a['a0-0:0']?.tr || ''),
   split: N(a['a0-0:1']?.de) === 'Der zweite. Absatz ist da. Er hat zwei Sätze.' && (a['a0-0:1']?.tr || '').startsWith('[tr] Der zweite.'),
   deleted: !a['a0-0:2'] }
-out.failed = Object.keys(checks).filter((k) => !checks[k])
-out.ok = !out.failed.length
-console.log(JSON.stringify(out))
-process.exit(0)
+report(out, Object.keys(checks).filter((k) => !checks[k]))

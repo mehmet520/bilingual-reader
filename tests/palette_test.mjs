@@ -6,36 +6,18 @@
 // Usage: node palette_test.mjs <file without colours of its own> <file made in the app with a palette> [folder for screenshots]
 //        [width,height]   THEME=light|dark TOUCH=1
 // Prints one JSON line; "ok" is true when every check passed.
-import { spawn, spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync, mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { openEdge, report } from './edge.mjs'
 
 const PLAIN = resolve(process.argv[2]), APP = resolve(process.argv[3]), SHOTS = process.argv[4], WH = process.argv[5] || '1280,900', TOUCH = process.env.TOUCH === '1'
-const EDGE = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'
-const port = () => +readFileSync(join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]   // the browser takes a free port (--remote-debugging-port=0) and writes it into its profile: runs side by side never share one
-const prof = mkdtempSync(join(tmpdir(), 'pal-edge-'))
-const edge = spawn(EDGE, ['--headless=new', `--remote-debugging-port=0`, `--user-data-dir=${prof}`, '--use-mock-keychain', '--lang=en-US',
-  `--window-size=${WH}`, '--no-first-run', '--force-device-scale-factor=2', 'about:blank'], { stdio: 'ignore', detached: true })
-const stop = () => { try { process.kill(-edge.pid, 'SIGKILL') } catch {} ; spawnSync('/bin/rm', ['-rf', prof]) }
-process.on('exit', stop)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-let ws, id = 0
-const pending = new Map()
-for (let i = 0; i < 60 && !ws; i++) {
-  try { const p = (await (await fetch(`http://127.0.0.1:${port()}/json`)).json()).find((t) => t.type === 'page'); if (p) { ws = new WebSocket(p.webSocketDebuggerUrl); break } } catch {}
-  await sleep(200)
-}
-if (!ws) { console.log('{"error": "no Edge"}'); process.exit(1) }
-if (ws.readyState !== 1) await new Promise((r) => (ws.onopen = r))
-ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id) } }
-const cdp = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })) })
-const js = async (expr) => { const r = (await cdp('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true })).result; return r?.exceptionDetails ? 'EXC ' + (r.exceptionDetails.exception?.description || r.exceptionDetails.text) : r?.result?.value }
-const W = Number(WH.split(',')[0]), TH = process.env.THEME || 'light'
+const [W, TALL] = (WH).split(',').map(Number)
+const { cdp, js, sleep, until, go } = await openEdge({ width: W, height: TALL, scale: 2, args: ['--lang=en-US'] })
+const TH = process.env.THEME || 'light'
 if (TOUCH) await cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
 await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: TH }] })
 await cdp('Page.enable')
-const open = async (f) => { await cdp('Page.navigate', { url: 'file://' + f }); await sleep(1500); await js(`window.confirm=()=>true;1`) }
+const open = async (f) => { await go('file://' + f); await js(`window.confirm=()=>true;1`) }
 async function shot(name) { if (!SHOTS) return; mkdirSync(SHOTS, { recursive: true }); writeFileSync(join(SHOTS, name + '.png'), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
 // a real mouse click (or a tap) at the middle of an element
 // centred: at 'nearest' a row could stop under the panel's sticky tab bar (phone size, six palettes) and the tap hit the tab
@@ -128,17 +110,15 @@ out.reset = await js(`PALS.length===${n4}&&JSON.parse(localStorage.getItem('pale
 
 // 5 another tab of this browser changes the palettes: this one follows (storage event)
 const t2 = (await cdp('Target.createTarget', { url: 'file://' + APP })).result?.targetId
-await sleep(1500)
+const sess = (await cdp('Target.attachToTarget', { targetId: t2, flatten: true })).result?.sessionId
+await until(`document.readyState==='complete'&&typeof PALS!=='undefined'&&PALS.length>0`, 60000, sess)   // the other tab has started
 await js(`(()=>{palSelect(PALS[0].id);return 1})()`)
 const firstId = await js(`PALS[0].id`)
-const sess = (await cdp('Target.attachToTarget', { targetId: t2, flatten: true })).result?.sessionId
-const cdp2 = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params, sessionId: sess })) })
-await cdp2('Runtime.evaluate', { expression: `(()=>{const p=PALS.find(x=>x.id===${JSON.stringify(firstId)});p[${JSON.stringify(K)}][0]='#0a0b0c';palWrite();return 1})()` }); await sleep(400)
-out.storage = (await v('--c0')) === '#0a0b0c'
+out.otherTab = await js(`(()=>{const p=PALS.find(x=>x.id===${JSON.stringify(firstId)});if(!p)return 'the palette is not in the other tab';p[${JSON.stringify(K)}][0]='#0a0b0c';palWrite();return 1})()`, sess)
+out.storage = await until(`getComputedStyle(root).getPropertyValue('--c0').trim()==='#0a0b0c'`)
 await cdp('Target.closeTarget', { targetId: t2 })
 
 const exp = { appStart: true, appColor: true, select: true, keys: true, plainStart: true, copy: true, addRename: true, renamed: true, menu: true, taken: true, escKeeps: true, removed: true, locked: true, kept: true, migrate: true, reset: true, storage: true }
-out.ok = Object.entries(exp).every(([k, x]) => out[k] === x) && JSON.stringify(out.asked) === JSON.stringify(['Remove color palette “Mine”?', 'Cancel|Remove Palette']) && out.addName === 'Original copy 2' && (!TOUCH || out.rowHeight >= 44)
-  && out.tile.h >= 44 && out.tile.aa >= 13 && out.tile.tn >= 12 && out.contrast.text >= 7 && out.contrast.mark >= 4.5 && out.contrast.ring >= 4.5
-console.log(JSON.stringify(out))
-process.exit(0)
+const more = { asked: JSON.stringify(out.asked) === JSON.stringify(['Remove color palette “Mine”?', 'Cancel|Remove Palette']), addName: out.addName === 'Original copy 2', rowHeight: !TOUCH || out.rowHeight >= 44,
+  tile: out.tile.h >= 44 && out.tile.aa >= 13 && out.tile.tn >= 12, contrast: out.contrast.text >= 7 && out.contrast.mark >= 4.5 && out.contrast.ring >= 4.5 }
+report(out, [...Object.keys(exp).filter((k) => out[k] !== exp[k]), ...Object.keys(more).filter((k) => !more[k])])

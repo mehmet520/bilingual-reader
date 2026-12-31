@@ -4,36 +4,18 @@
 // showed "File not found" after a reload) with the same texts as a fresh page in that language.
 // Usage: node names_layout_test.mjs <reading-file.html, two languages> [folder for screenshots] [width,height]   THEME=light|dark TOUCH=1
 // Prints one JSON line; "ok" is true when every check passed.
-import { spawn, spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync, mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { openEdge, report } from './edge.mjs'
 
 const FILE = resolve(process.argv[2]), SHOTS = process.argv[3], WH = process.argv[4] || '1280,900', TOUCH = process.env.TOUCH === '1'
-const EDGE = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'
-const port = () => +readFileSync(join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]   // the browser takes a free port (--remote-debugging-port=0) and writes it into its profile: runs side by side never share one
-const prof = mkdtempSync(join(tmpdir(), 'nl-edge-'))
-const edge = spawn(EDGE, ['--headless=new', `--remote-debugging-port=0`, `--user-data-dir=${prof}`, '--use-mock-keychain', '--lang=en-US',
-  `--window-size=${WH}`, '--no-first-run', '--force-device-scale-factor=2', 'about:blank'], { stdio: 'ignore', detached: true })
-const stop = () => { try { process.kill(-edge.pid, 'SIGKILL') } catch {} ; spawnSync('/bin/rm', ['-rf', prof]) }
-process.on('exit', stop)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-let ws, id = 0
-const pending = new Map()
-for (let i = 0; i < 60 && !ws; i++) {
-  try { const p = (await (await fetch(`http://127.0.0.1:${port()}/json`)).json()).find((t) => t.type === 'page'); if (p) { ws = new WebSocket(p.webSocketDebuggerUrl); break } } catch {}
-  await sleep(200)
-}
-if (!ws) { console.log('{"error": "no Edge"}'); process.exit(1) }
-if (ws.readyState !== 1) await new Promise((r) => (ws.onopen = r))
-ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id) } }
-const cdp = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })) })
-const js = async (expr) => { const r = (await cdp('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true })).result; return r?.exceptionDetails ? 'EXC ' + (r.exceptionDetails.exception?.description || r.exceptionDetails.text) : r?.result?.value }
-const W = Number(WH.split(',')[0]), TH = process.env.THEME || 'light'
+const [W, TALL] = (WH).split(',').map(Number)
+const { cdp, js, view, sleep, go } = await openEdge({ width: W, height: TALL, scale: 2, args: ['--lang=en-US'] })
+const TH = process.env.THEME || 'light'
 if (TOUCH) await cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
 await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: TH }] })
 await cdp('Page.enable')
-const open = async () => { await cdp('Page.navigate', { url: 'file://' + FILE }); await sleep(1600) }
+const open = async () => { await go('file://' + FILE) }
 await open()
 async function shot(name) { if (!SHOTS) return; mkdirSync(SHOTS, { recursive: true }); writeFileSync(join(SHOTS, name + '.png'), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
 // a real mouse click at the middle of an element (the document's click handlers see it like a user's)
@@ -132,8 +114,7 @@ const liveEn = await js(texts)
 out.backToBrowser = await js(`(()=>{SET.open('general');const t=document.querySelector('.spm-tabs [role=tab][data-tab="general"]').textContent;SET.close();return window.__same===2&&localStorage.getItem('reading-page.uiLang')===null&&t==='General'&&UIL==='en'})()`)
 await open()
 out.enDiff = diff(liveEn, await js(texts))
-out.langOk = out.noReload && out.backToBrowser && out.deDiff.length === 0 && out.enDiff.length === 0 && out.liveTab === 'Allgemein' && out.printDe === true
-out.ok = out.names === true && out.swrow === true && out.sizeOk && out.cmds === true && out.anim === true && out.more && out.sideFlags && out.sideBack && out.pdfDlg && out.resetAll && out.clearData && out.levels
-  && out.palOpen === true && out.swonKeepsOpen === true && out.palCloseKeepsOpen === true && out.langOk
-console.log(JSON.stringify(out))
-process.exit(0)
+const checks = { names: out.names === true, swrow: out.swrow === true, sizeOk: out.sizeOk, cmds: out.cmds === true, anim: out.anim === true, more: out.more, sideFlags: out.sideFlags, sideBack: out.sideBack,
+  pdfDlg: out.pdfDlg, resetAll: out.resetAll, clearData: out.clearData, levels: out.levels, palOpen: out.palOpen === true, swonKeepsOpen: out.swonKeepsOpen === true, palCloseKeepsOpen: out.palCloseKeepsOpen === true,
+  noReload: out.noReload, backToBrowser: out.backToBrowser, deDiff: out.deDiff.length === 0, enDiff: out.enDiff.length === 0, liveTab: out.liveTab === 'Allgemein', printDe: out.printDe === true }
+report(out, Object.keys(checks).filter((k) => !checks[k]))

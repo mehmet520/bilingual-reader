@@ -1,33 +1,15 @@
 // page_review_test.mjs - regressions of the reading-page review (docs/page-review, group a) in a headless Edge.
 // Usage: node page_review_test.mjs <reading-file.html, two languages> [folder for screenshots] [width,height]
 // Prints one JSON line {name: true|false|value, ...}; "ok" is true when every check passed.
-import { spawn, spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { inflateSync } from 'node:zlib'
+import { openEdge, report } from './edge.mjs'
 
 const FILE = resolve(process.argv[2]), SHOTS = process.argv[3]
-const EDGE = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'
-const port = () => +readFileSync(join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]   // the browser takes a free port (--remote-debugging-port=0) and writes it into its profile: runs side by side never share one
-const prof = mkdtempSync(join(tmpdir(), 'hl-edge-'))
-const edge = spawn(EDGE, ['--headless=new', `--remote-debugging-port=0`, `--user-data-dir=${prof}`, '--use-mock-keychain',
-  `--window-size=${process.argv[4]||'1280,900'}`, '--no-first-run', '--force-device-scale-factor=1', `file://${FILE}`], { stdio: 'ignore', detached: true })
-const stop = () => { try { process.kill(-edge.pid, 'SIGKILL') } catch {} ; spawnSync('/bin/rm', ['-rf', prof]) }
-process.on('exit', stop)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-let ws, id = 0
-const pending = new Map()
-for (let i = 0; i < 60 && !ws; i++) {
-  try { const p = (await (await fetch(`http://127.0.0.1:${port()}/json`)).json()).find((t) => t.type === 'page'); if (p) { ws = new WebSocket(p.webSocketDebuggerUrl); break } } catch {}
-  await sleep(200)
-}
-if (!ws) { console.log('{"error": "no Edge"}'); process.exit(1) }
-if (ws.readyState !== 1) await new Promise((r) => (ws.onopen = r))
-ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id) } }
-const cdp = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })) })
-const js = async (expr) => (await cdp('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true })).result?.result?.value
-await sleep(1500)
+const [W, TALL] = (process.argv[4] || '1280,900').split(',').map(Number)
+const { cdp, js, sleep, go } = await openEdge({ width: W, height: TALL })
+await go(FILE)
 
 // one pixel of the screen -> [r, g, b] (a 1 × 1 PNG: the row's filter byte, then the pixel)
 async function pixel(x, y) {
@@ -44,7 +26,7 @@ async function shot(name) {
 }
 // Colours by sentence: every article gets its sentence groups (.sm, data-g), also when the sentences were first wrapped
 // while a later article (a paragraph with line breaks) was laid out. Prints {"articles": [[wrapped, grouped], ...], "ok": bool}
-const out = {}, W = Number((process.argv[4] || '1280').split(',')[0])
+const out = {}
 const TH = process.env.THEME || 'light'
 await js(`document.querySelector('.spm-theme [data-mode="${TH}"]').click(); 1`)
 const key = (k, extra = '') => js(`(()=>{const e=new KeyboardEvent('keydown',{key:'${k}',bubbles:true,cancelable:true});${extra}(document.activeElement||document.body).dispatchEvent(e);return 1})()`)
@@ -92,6 +74,4 @@ if (W >= 700) {
   await key('Escape'); await sleep(200)
   out.phoneEsc = await js(`!SET.isOpen()`)
 }
-out.ok = Object.entries(out).every(([k, v]) => k === 'phonePanel' || v === true || v === 'one text')
-console.log(JSON.stringify(out))
-process.exit(0)
+report(out, Object.keys(out).filter((k) => k !== 'phonePanel' && out[k] !== true && out[k] !== 'one text'))

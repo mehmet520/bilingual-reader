@@ -3,44 +3,19 @@
 // ayni yontemle (CDP) tek dilde gereken her seyi dener: hata yok, oteki dil tuslari zararsiz, renkler, sesli okuma (taklit),
 // yazi boyu, arama, ⚑ isareti, yatay tasma yok, baski (PDF) metinli.
 // Kullanim: node single_lang_test.mjs <html dosyasi, tam yol> [genislik]   Cikis 0 = hepsi gecti.
-import { spawn, spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { openEdge } from './tests/edge.mjs'
 
 const FILE = resolve(process.argv[2])
 const WIDTH = Number(process.argv[3] || 1280)
-const EDGE = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'
-const port = () => +readFileSync(join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]   // the browser takes a free port (--remote-debugging-port=0) and writes it into its profile: runs side by side never share one
-const prof = mkdtempSync(join(tmpdir(), 'okuma-single-edge-'))   // its own profile: no other run's browser is touched
-const edge = spawn(EDGE, ['--headless=new', `--remote-debugging-port=0`, `--user-data-dir=${prof}`,
-  `--window-size=${Math.max(WIDTH, 500)},900`, '--no-first-run', '--incognito', '--use-mock-keychain', '--password-store=basic', `file://${FILE}`], { stdio: 'ignore', detached: true,
-  env: { ...process.env, HOME: (await import('node:os')).userInfo().homedir } })   // real home: no keychain prompt
-// Edge yardimci surecleriyle birlikte kapanir (surec grubu); test takilirsa 90 sn sonra kendini kapatir
-const stopEdge = () => { try { process.kill(-edge.pid, 'SIGKILL') } catch {} ; spawnSync('/bin/rm', ['-rf', prof]) }
-process.on('exit', stopEdge)
-setTimeout(() => { console.log('ZAMAN ASIMI'); process.exit(3) }, 90000).unref()
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-
-let ws, id = 0
-const pending = new Map(), errors = []
-for (let i = 0; i < 60 && !ws; i++) {
-  try {
-    const p = (await (await fetch(`http://127.0.0.1:${port()}/json`)).json()).find((t) => t.type === 'page')
-    if (p) ws = new WebSocket(p.webSocketDebuggerUrl)
-  } catch {}
-  if (!ws) await sleep(200)
-}
-if (!ws) { console.log('Edge acilmadi'); process.exit(3) }
-await new Promise((r) => (ws.onopen = r))
-ws.onmessage = (m) => {
-  const d = JSON.parse(m.data)
-  if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id) }
+const errors = []
+const { cdp: send, js: ev, sleep, loaded, go } = await openEdge({ width: WIDTH, height: 900, args: ['--incognito'], onEvent: (d) => {
   if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text)
-  if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') errors.push(JSON.stringify(d.params.args))
-}
-const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })) })
-const ev = async (e) => (await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true })).result?.result?.value
+  if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') errors.push(JSON.stringify(d.params.args)) } })
+setTimeout(() => { console.log('FAIL the test did not end in 180 s'); process.exit(3) }, 180000).unref()
 async function key(k) {
   const code = /\d/.test(k) ? 'Digit' + k : 'Key' + k.toUpperCase()
   await send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, text: k, code, windowsVirtualKeyCode: k.toUpperCase().charCodeAt(0) })
@@ -49,12 +24,7 @@ async function key(k) {
 const log = [], fails = []
 const check = (label, ok, info) => { log.push(`${ok ? 'OK  ' : 'FAIL'} ${label}: ${JSON.stringify(info)}`); if (!ok) fails.push(label) }
 
-await send('Runtime.enable'); await send('Page.enable'); await sleep(1200)
-if (WIDTH < 500) await send('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: 900, deviceScaleFactor: 1, mobile: false })
-// Sayfa hazir olana kadar bekle (yavas CI makinesinde sabit bekleme yetmedi: LANGS henuz tanimsizdi)
-async function ready() { for (let i = 0; i < 100; i++) { if (await ev(`document.readyState === 'complete' && typeof LANGS !== 'undefined' && !!document.querySelector('article')`)) return true; await sleep(200) } return false }
-await ev('localStorage.clear()'); await send('Page.reload'); await sleep(300)
-if (!await ready()) { console.log('Sayfa 20 sn icinde hazir olmadi'); process.exit(1) }
+await go(FILE); await ev('localStorage.clear()'); await send('Page.reload'); await loaded()
 
 // 1) Sayfa: tek dil, her metinde gorunen bir dil kutusu, yuklemede hata yok
 const ST = `({lang:root.dataset.lang,side:root.dataset.side||'',two:document.body.classList.contains('two'),langs:LANGS,src:document.documentElement.lang,
@@ -144,4 +114,4 @@ spawnSync('/usr/bin/trash', [dir])
 check('no errors at the end', errors.length === 0, errors.slice(0, 3))
 console.log(log.join('\n'))
 console.log(`FAILS: ${fails.length}${fails.length ? '\n' + fails.join('\n') : ''}`)
-ws.close(); process.exit(fails.length ? 1 : 0)
+process.exit(fails.length ? 1 : 0)

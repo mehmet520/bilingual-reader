@@ -1,33 +1,15 @@
 // page_design_test.mjs - the reading page's design decisions (docs/page-review, group b: ÖNERİ-243…273) and the one-shape read-aloud frame, in a headless Edge.
 // Usage: node page_design_test.mjs <reading-file.html, two languages, three texts> [folder for screenshots] [width,height]   THEME=light|dark
 // Prints one JSON line {name: true|false|value, ...}; "ok" is true when every check passed.
-import { spawn, spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync, mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { inflateSync } from 'node:zlib'
+import { openEdge, report } from './edge.mjs'
 
 const FILE = resolve(process.argv[2]), SHOTS = process.argv[3]
-const EDGE = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'
-const port = () => +readFileSync(join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]   // the browser takes a free port (--remote-debugging-port=0) and writes it into its profile: runs side by side never share one
-const prof = mkdtempSync(join(tmpdir(), 'hl-edge-'))
-const edge = spawn(EDGE, ['--headless=new', `--remote-debugging-port=0`, `--user-data-dir=${prof}`, '--use-mock-keychain',
-  `--window-size=${process.argv[4]||'1280,900'}`, '--no-first-run', '--force-device-scale-factor=1', `file://${FILE}`], { stdio: 'ignore', detached: true })
-const stop = () => { try { process.kill(-edge.pid, 'SIGKILL') } catch {} ; spawnSync('/bin/rm', ['-rf', prof]) }
-process.on('exit', stop)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-let ws, id = 0
-const pending = new Map()
-for (let i = 0; i < 60 && !ws; i++) {
-  try { const p = (await (await fetch(`http://127.0.0.1:${port()}/json`)).json()).find((t) => t.type === 'page'); if (p) { ws = new WebSocket(p.webSocketDebuggerUrl); break } } catch {}
-  await sleep(200)
-}
-if (!ws) { console.log('{"error": "no Edge"}'); process.exit(1) }
-if (ws.readyState !== 1) await new Promise((r) => (ws.onopen = r))
-ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id) } }
-const cdp = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })) })
-const js = async (expr) => (await cdp('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true })).result?.result?.value
-await sleep(1500)
+const [W, TALL] = (process.argv[4] || '1280,900').split(',').map(Number)
+const { cdp, js, view, sleep, go } = await openEdge({ width: W, height: TALL })
+await go(FILE)
 
 // one pixel of the screen -> [r, g, b] (a 1 × 1 PNG: the row's filter byte, then the pixel)
 async function pixel(x, y) {
@@ -37,7 +19,7 @@ async function pixel(x, y) {
   const raw = inflateSync(Buffer.concat(idat)); return [raw[1], raw[2], raw[3]]
 }
 async function shot(name) { mkdirSync(SHOTS, { recursive: true }); writeFileSync(join(SHOTS, name + '.png'), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
-const out = {}, W = Number((process.argv[4] || '1280').split(',')[0]), TH = process.env.THEME || 'light'
+const out = {}, TH = process.env.THEME || 'light'
 // the animations are checked with motion allowed: a machine set to Reduce Motion (the GitHub macOS runner) plays none of them
 await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: process.env.MOTION || 'no-preference' }] })
 await js(`document.querySelector('.spm-theme [data-mode="${TH}"]').click(); 1`)
@@ -118,10 +100,13 @@ out.colOff = await js(`(()=>{window.__set=o=>{if(!Object.keys(o).length){palSele
 if (SHOTS) { await js(`(()=>{__set({off:[2,6]});SET.open('appearance');byId('palbox').open=true;palShow();byId('palbox').scrollIntoView({block:'start'});return 1})()`); await sleep(300); await shot(`b-colours-off-${W}-${TH}`); await js(`palSelect('original');SET.close();1`) }
 // one frame around a sentence over several lines, not on the text of the lines above and below (1, 2, 4 px), in both layouts
 out.frame = {}
+// the text and the frame stand still: the same place in five frames one after another, no animation of the frame left
+await js(`window.still=async()=>{let a='',n=0;for(const end=performance.now()+20000;n<5&&performance.now()<end;){await new Promise(r=>requestAnimationFrame(r));
+  const b=[...document.querySelectorAll('.v.on p[data-p],.hfr')].map(e=>{const q=e.getBoundingClientRect();return [q.left,q.top,q.width,q.height].join()}).join(';')+hlBox.some(x=>x.getAnimations({subtree:true}).some(y=>y.playState==='running'));if(b===a)n++;else n=0;a=b}};1`)
 for (const lay of ['sbs', 'p']) for (const w of [1, 2, 4]) {
-  const r = await js(`(async()=>{setLay('${lay}');setCol('s');__set({width:${w},style:'solid',frame:'#d01060'});await new Promise(r=>setTimeout(r,150));
+  const r = await js(`(async()=>{setLay('${lay}');setCol('s');__set({width:${w},style:'solid',frame:'#d01060'});await still();
    const e=[...document.querySelectorAll('.v.on p[data-p] span.s')].find(x=>x.getClientRects().length>=2);if(!e)return {missing:true};e.scrollIntoView({block:'center'});ttsHi({el:e});
-   await new Promise(r=>setTimeout(r,300));const fr=hlBox.filter(b=>b.classList.contains('hlf'));const out={frames:fr.length,shapes:fr.map(b=>(b.querySelector('.hfr').getAttribute('d').match(/M/g)||[]).length)};
+   await still();const fr=hlBox.filter(b=>b.classList.contains('hlf'));const out={frames:fr.length,shapes:fr.map(b=>(b.querySelector('.hfr').getAttribute('d').match(/M/g)||[]).length)};
    // the frame's band (each edge of the path, w wide) against the letters of the other sentences (must not touch) and of its own (overlap)
    const host=e.closest('[data-p]'),hs=fr.find(b=>!b.classList.contains('hlf2')),H=hs.getBoundingClientRect(),pts=hs.querySelector('.hfr').getAttribute('d').split(/[MLZ]/).filter(Boolean).map(q=>q.trim().split(' ').map(Number));
    const band=[];for(let i=0;i<pts.length;i++){const [x1,y1]=pts[i],[x2,y2]=pts[(i+1)%pts.length];band.push({l:H.left+Math.min(x1,x2)-${w}/2,r:H.left+Math.max(x1,x2)+${w}/2,t:H.top+Math.min(y1,y2)-${w}/2,b:H.top+Math.max(y1,y2)+${w}/2});}
@@ -138,9 +123,8 @@ for (const lay of ['sbs', 'p']) for (const w of [1, 2, 4]) {
 out.animOne = await js(`(()=>{setLay('sbs');setCol('s');__set({});const e=document.querySelector('.v.on p.sm span.s');ttsHi({el:e});const a=hlBox.find(b=>b.classList.contains('hlf')&&!b.classList.contains('hlf2')),b=hlBox.find(b=>b.classList.contains('hlf2'));
   return !!a&&!!b&&getComputedStyle(a).animationName==='hlIn'&&getComputedStyle(b).animationName==='none'})()`)
 await js(`ttsHi(null);__set({});setLay('sbs');1`)
-out.frameOk = Object.values(out.frame).every((r) => r.missing || (r.frames >= 1 && r.shapes.every((n) => n === 1) && r.neighbourOverlap === 0 && r.mates.every((n) => n === 1)))
+const bad = Object.entries(out.frame).filter(([, r]) => !(r?.missing || (r?.frames >= 1 && r.shapes.every((n) => n === 1) && r.neighbourOverlap === 0 && r.mates.every((n) => n === 1))))
+out.frameOk = !bad.length || bad   // the frames that are not right, with what was measured
 // 267 the matching sentence: 1.5 px, one shape
 out.match = await js(`(()=>{setTts(false);setCol('s');const e=document.querySelector('.v.on p[data-p] span.s');e.click();const m=[...document.querySelectorAll('svg.mtf .hfr')];return m.length>0&&m.every(p=>p.getAttribute('stroke-width')==='1.5')})()`)
-out.ok = Object.entries(out).every(([k, v]) => k === 'frame' || k === 'langKeysV' || v === true)
-console.log(JSON.stringify(out))
-process.exit(0)
+report(out, Object.keys(out).filter((k) => k !== 'frame' && k !== 'langKeysV' && out[k] !== true))

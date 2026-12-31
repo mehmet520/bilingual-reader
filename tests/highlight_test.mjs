@@ -3,33 +3,14 @@
 // screenshot and the text's contrast on it is computed. Prints one JSON line: {"light": [...12], "dark": [...12]} with
 // {c, rgb, contrast} per colour, then "editor": the page's own colour settings (change, order, kept after a reload, Reset).
 // Usage: node highlight_test.mjs <reading-file.html> [folder for screenshots]
-import { spawn, spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { inflateSync } from 'node:zlib'
+import { openEdge, report } from './edge.mjs'
 
 const FILE = resolve(process.argv[2]), SHOTS = process.argv[3]
-const EDGE = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'
-const port = () => +readFileSync(join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]   // the browser takes a free port (--remote-debugging-port=0) and writes it into its profile: runs side by side never share one
-const prof = mkdtempSync(join(tmpdir(), 'hl-edge-'))
-const edge = spawn(EDGE, ['--headless=new', `--remote-debugging-port=0`, `--user-data-dir=${prof}`, '--use-mock-keychain',
-  '--window-size=1100,900', '--no-first-run', '--force-device-scale-factor=1', `file://${FILE}`], { stdio: 'ignore', detached: true })
-const stop = () => { try { process.kill(-edge.pid, 'SIGKILL') } catch {} ; spawnSync('/bin/rm', ['-rf', prof]) }
-process.on('exit', stop)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-let ws, id = 0
-const pending = new Map()
-for (let i = 0; i < 60 && !ws; i++) {
-  try { const p = (await (await fetch(`http://127.0.0.1:${port()}/json`)).json()).find((t) => t.type === 'page'); if (p) { ws = new WebSocket(p.webSocketDebuggerUrl); break } } catch {}
-  await sleep(200)
-}
-if (!ws) { console.log('{"error": "no Edge"}'); process.exit(1) }
-if (ws.readyState !== 1) await new Promise((r) => (ws.onopen = r))
-ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id) } }
-const cdp = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })) })
-const js = async (expr) => (await cdp('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true })).result?.result?.value
-await sleep(1500)
+const { cdp, js, sleep, loaded, go } = await openEdge({ width: 1100, height: 900 })
+await go(FILE)
 
 // one pixel of the screen -> [r, g, b] (a 1 × 1 PNG: the row's filter byte, then the pixel)
 async function pixel(x, y) {
@@ -101,7 +82,7 @@ await js(`(()=>{palSelect('original');byId('palbox').open=true;palK='light';palS
   byId('palmode').querySelector('[data-k="dark"]').click();const j=byId('sws').children[1].querySelector('input');j.value='#222244';j.dispatchEvent(new Event('input'));
   byId('hiFill').value='#ff0000';byId('hiOp').value=100;byId('hiFill').dispatchEvent(new Event('input'));byId('hiS').value='dashed';byId('hiS').dispatchEvent(new Event('change'));return 1})()`)
 const a1 = [await v('--c11'), await v('--spf'), await js(`eff().dark[1]`), await js(`palById(palSel()).name==='Original copy'&&palById('original').light[0]===CF.light[0]&&palById('original').fill==='auto'`)]
-await cdp('Page.reload'); await sleep(1500)
+await cdp('Page.reload'); await loaded()
 const a2 = [await v('--c11'), await v('--spf')]
 const copyId = await js(`palSel()`)
 await js(`(()=>{palSelect('original');return 1})()`)

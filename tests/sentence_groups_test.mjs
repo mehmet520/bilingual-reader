@@ -1,32 +1,13 @@
 // sentence_groups_test.mjs - colours by sentence in a reading page with several texts (headless Edge, CDP): every text gets its
 // sentence groups, light and dark. Usage: node sentence_groups_test.mjs <reading-file.html> [folder for screenshots]
-import { spawn, spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { inflateSync } from 'node:zlib'
+import { openEdge, report } from './edge.mjs'
 
 const FILE = resolve(process.argv[2]), SHOTS = process.argv[3]
-const EDGE = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'
-const port = () => +readFileSync(join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]   // the browser takes a free port (--remote-debugging-port=0) and writes it into its profile: runs side by side never share one
-const prof = mkdtempSync(join(tmpdir(), 'hl-edge-'))
-const edge = spawn(EDGE, ['--headless=new', `--remote-debugging-port=0`, `--user-data-dir=${prof}`, '--use-mock-keychain',
-  '--window-size=1100,900', '--no-first-run', '--force-device-scale-factor=1', `file://${FILE}`], { stdio: 'ignore', detached: true })
-const stop = () => { try { process.kill(-edge.pid, 'SIGKILL') } catch {} ; spawnSync('/bin/rm', ['-rf', prof]) }
-process.on('exit', stop)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-let ws, id = 0
-const pending = new Map()
-for (let i = 0; i < 60 && !ws; i++) {
-  try { const p = (await (await fetch(`http://127.0.0.1:${port()}/json`)).json()).find((t) => t.type === 'page'); if (p) { ws = new WebSocket(p.webSocketDebuggerUrl); break } } catch {}
-  await sleep(200)
-}
-if (!ws) { console.log('{"error": "no Edge"}'); process.exit(1) }
-if (ws.readyState !== 1) await new Promise((r) => (ws.onopen = r))
-ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id) } }
-const cdp = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })) })
-const js = async (expr) => (await cdp('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true })).result?.result?.value
-await sleep(1500)
+const { cdp, js, sleep, go } = await openEdge({ width: 1100, height: 900 })
+await go(FILE)
 
 // one pixel of the screen -> [r, g, b] (a 1 × 1 PNG: the row's filter byte, then the pixel)
 async function pixel(x, y) {
@@ -57,6 +38,5 @@ for (const mode of ['light', 'dark']) {
   if (SHOTS) await shot(`highlight-both-columns-${mode}`)
   await js('ttsHi(null)')
 }
-out.ok = ['light', 'dark'].every((m) => out[m].length > 1 && out[m].every(([w, g, s]) => w === 0 || (g === w && s > 0)) && out[m + 'Frame'][0] > 0 && out[m + 'Frame'][1] > 0 && out[m + 'Frame'][2] === 'solid')
-console.log(JSON.stringify(out))
-process.exit(0)
+report(out, ['light', 'dark'].flatMap((m) => [out[m].length > 1 && out[m].every(([w, g, s]) => w === 0 || (g === w && s > 0)) ? '' : m,
+  out[m + 'Frame'][0] > 0 && out[m + 'Frame'][1] > 0 && out[m + 'Frame'][2] === 'solid' ? '' : m + 'Frame']).filter(Boolean))
