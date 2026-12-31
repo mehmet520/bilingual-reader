@@ -48,11 +48,11 @@ const noteText = () => js(`[...document.querySelectorAll('.pc-n .pc-nt')].map(x=
 // (⚙ Settings is the settings module's panel: General, Appearance, Audio, AI, Languages, and Words on a page with word meanings; the
 // page's own controls are mounted in its rows)
 out.tabs = await js(`(()=>{SET.open('general');const P=document.querySelector('.spm-panel'),t=[...P.querySelectorAll('.spm-tabs [role=tab]')].map(b=>b.dataset.tab).join();
-  const r=t==='general,appearance,audio,ai,languages'&&byId('menubtn').getAttribute('aria-label')==='Settings'&&!!byId('menubtn').querySelector('svg')&&!P.querySelector('#brprint,#mFlags,#resetfile,#keylist')
-   &&!!byId('moremenu').querySelector('#mPrint')&&!!byId('moremenu').querySelector('#resetfile')&&!!byId('palbox').querySelector('#pHi')&&!!byId('bs-audio').querySelector('#pVoice')
+  const r=t==='general,appearance,audio,words,ai,languages'&&byId('menubtn').getAttribute('aria-label')==='Settings'&&!!byId('menubtn').querySelector('svg')&&!P.querySelector('#brprint,#mFlags,#resetfile,#keylist')
+   &&!!byId('moremenu').querySelector('#mPrint')&&!!byId('moremenu').querySelector('#resetfile')&&!!byId('palbox').querySelector('#pHi')&&!!byId('bs-voice').querySelector('#pVoice')
    &&byId('pSet').getAttribute('aria-label')==='Audio settings'&&byId('pSet').innerHTML.includes('i-gear');SET.close();return r||t})()`)
 await js(`setTts(true);byId('pSet').click();1`); await sleep(200)
-out.gearAudio = await js(`SET.isOpen()&&!byId('bs-audio').closest('[role=tabpanel]').hidden&&byId('bs-lang').closest('[role=tabpanel]').hidden`)
+out.gearAudio = await js(`SET.isOpen()&&!byId('pContin').closest('[role=tabpanel]').hidden&&byId('lang').closest('[role=tabpanel]').hidden`)
 if (SHOTS) await shot(`b-menu-audio-${W}-${TH}`)
 await key('Escape'); out.escCloses = await js(`!SET.isOpen()`)
 // 249 Browser Language first; the groups whose choices are saved for this file say so (scope notes); ⓘ in the title bar
@@ -74,8 +74,8 @@ await js(`document.querySelector('.fnd-bar input').focus();1`); await key('Escap
 out.findClose = await js(`!FIND.isOpen()&&FIND.hits()===0`)
 // 252 ? opens the key list in General; only keys of this file
 await js(`document.activeElement&&document.activeElement.blur();1`); await key('?')
-out.keys = await js(`CP.view()==='keys'&&!byId('sv-keys').hidden&&document.querySelector('.cpm-panel h2').textContent==='Keyboard Shortcuts'&&byId('keylist').querySelectorAll('li').length>10&&byId('howlist').querySelectorAll('li').length>=3`)
-await js(`sideView('toc');1`)
+out.keys = await js(`CP.view()==='keys'&&document.querySelector('.cpm-panel h2').textContent==='Keyboard Shortcuts'&&byId('keylist').querySelectorAll('li').length>10&&(()=>{const d=document.createElement('div');d.innerHTML=howHtml();return d.querySelectorAll('li').length>=3})()`)
+await js(`CP.show('toc');1`)
 if (SHOTS) { await sleep(200); await shot(`b-keys-${W}-${TH}`) }
 await js(`SET.close();CP.close();1`)
 // 253 Space with nothing read scrolls (does not start reading)
@@ -97,7 +97,7 @@ out.hpos = await js(`/^(\\d+ \\/ \\d+( · \\d+ %)?|\\d+ %)$/.test(byId('hpos').t
 // 261 one column: 68 characters at most
 out.measure = await js(`(()=>{const v=document.querySelector('article .v.on'),cs=getComputedStyle(v);return parseFloat(cs.maxWidth)>0&&parseFloat(cs.maxWidth)<=parseFloat(cs.fontSize)*0.62*68+40})()`)
 // 262 serif
-out.serif = await js(`(()=>{byId('fontseg').querySelector('[data-f=serif]').click();const a=document.body.classList.contains('serif')&&/serif/i.test(getComputedStyle(document.querySelector('.v.on p')).fontFamily);byId('fontseg').querySelector('[data-f=sans]').click();return a&&!document.body.classList.contains('serif')})()`)
+out.serif = await js(`(()=>{SET.set('font','serif');const a=document.body.classList.contains('serif')&&/serif/i.test(getComputedStyle(document.querySelector('.v.on p')).fontFamily);SET.set('font','sans');return a&&!document.body.classList.contains('serif')})()`)
 // 268 one row until reading starts; 257 the counter while reading
 out.mini = await js(`(()=>{userStop();ui();return document.body.classList.contains('pmini')&&getComputedStyle(byId('pPrev')).display==='none'&&byId('pPlay').offsetParent!==null})()`)
 await js(`(()=>{const e=document.querySelector('.v.on p[data-p] span.s');startAt(e,true,true);return 1})()`); await sleep(500)

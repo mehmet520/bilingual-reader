@@ -57,7 +57,7 @@ A reading file with German on the left and the Turkish translation on the right:
   (`vendor/kelime-anlamlari-modulu` with its core `vendor/kelime-verisi`); themes and language colours come from
   `vendor/tema-modulu`.
 - **Word cards:** double-click or double-tap a word to see its meaning, its sentence and the translated
-  sentence (⋯ More > Word Cards > Look up words switches this off); a word without a meaning offers **Add Meaning**: it joins the Requested list, and Apply in Bilingual Reader writes its meaning when the file is made again; **Add to Word Cards in Bilingual Reader** writes complete cards (meaning, example, distractors, tests) into the page's
+  sentence (Settings > Words > Look up words switches this off); a word without a meaning offers **Add Meaning**: it joins the Requested list, and Apply in Bilingual Reader writes its meaning when the file is made again; **Add to Word Cards in Bilingual Reader** writes complete cards (meaning, example, distractors, tests) into the page's
   card file beside the reading file (`<title>_kelime-kartlari.md`, the format the Kelime Kartı tool reads; the shared module
   `vendor/kelime-karti-modulu`); without the app, **Copy for an AI**.
 - **Interface** in English, German and Turkish.

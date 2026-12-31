@@ -36,6 +36,7 @@ printf '%s\t%s\t%s\n' module-versions "$S/sayfa-cekirdegi" "\"$P\" tests/test_ve
 printf '%s\t%s\t%s\n' kelime-karti-page "$S/kelime-karti-modulu" "\"$N\" tests/test_word_cards_page.mjs"
 printf '%s\t%s\t%s\n' kelime-anlamlari-test_word_meanings "$S/kelime-anlamlari-modulu" "\"$P\" tests/test_word_meanings.py"
 printf '%s\t%s\t%s\n' kelime-anlamlari-page_test "$S/kelime-anlamlari-modulu" "\"$N\" tests/page_test.mjs \"$(shotdir kelime-anlamlari)\""
+printf '%s\t%s\t%s\n' kelime-anlamlari-places "$S/kelime-anlamlari-modulu" "\"$N\" tests/places_test.mjs"
 printf '%s\t%s\t%s\n' kelime-anlamlari-test_levels "$S/kelime-anlamlari-modulu" "\"$P\" tests/test_levels.py"
 printf '%s\t%s\t%s\n' tema-test_apply_theme "$S/tema-modulu" "\"$P\" tests/test_apply_theme.py"
 printf '%s\t%s\t%s\n' tema-test_theme_editor "$S/tema-modulu" "\"$P\" tests/test_theme_editor.py"

@@ -68,12 +68,12 @@ check('no errors on load', errors.length === 0, errors.slice())
 const before = errors.length
 // S and A are the sticky note's and Ask AI's keys (the shared modules): left out; V and X are the second language's
 for (const k of ['v', 'x', '2', '3', 't', 'd', 'e', 'i', 'l', '1']) { await key(k); await sleep(120) }
-await ev(`document.getElementById('two').click()`); await sleep(200)
+await ev(`document.getElementById('two').click();1`); await sleep(200)
 await ev(`setLay('s')`); await sleep(150); await ev(`setLay('p')`); await sleep(150); await ev(`setLay('sbs')`); await sleep(150)
 const s1 = await ev(ST)
 s1.dlg = await ev(`!!document.querySelector('dialog[open]')`)
 check('second-language keys (V X 2 3 T D E I L) and "Show two languages" harmless', errors.length === before && s1.lang === s0.lang && !s1.sideV && !s1.ilc && !s1.two && s1.on === s0.on && !s1.dlg, s1)
-const tb = await ev(`({shown:getComputedStyle(document.getElementById('twobox')).display!=='none',opts:[...document.getElementById('side').options].map(o=>o.value)})`)
+const tb = await ev(`({shown:!!document.getElementById('two').offsetParent,opts:[...document.getElementById('side').options].map(o=>o.value)})`)
 log.push(`INFO "Show two languages" box visible with one language: ${JSON.stringify(tb)}`)
 
 // 3) Renkler (cumle ve paragraf)
@@ -90,7 +90,7 @@ check('colours: sentences and paragraphs', (!multi || (!!cs && cs !== 'rgba(0, 0
 await ev(`window.__u=[];speechSynthesis.speak=u=>{__u.push(u);setTimeout(()=>u.onstart&&u.onstart({}))};speechSynthesis.cancel=()=>{};
   window.__end=()=>{const u=__u[__u.length-1];u&&u.onend&&u.onend({})}`)
 await ev(`setTts(true)`); await sleep(200)
-await ev(`(()=>{const c=document.getElementById('pContin');c.checked=true;c.dispatchEvent(new Event('change'))})()`)
+await ev(`SET.set('continuous',true)`)
 // Ilk iki cumle belge sirasiyla (ayni ya da sonraki paragrafta); tek cumlelik paragraf <span class=s>'e bolunmez, kendisi okunur
 // with Look Up Words on (the default) a click reads only after the double-click time (250 ms mouse, 350 ms touch): a double
 // click opens the word popover instead, as in Apple Books; the check waits 400 ms after the click
@@ -108,9 +108,9 @@ check('read aloud: click reads the sentence in the page language, continues, Esc
 // 5) Yazi boyu, arama, ⚑ isareti
 const FS = `parseFloat(getComputedStyle(document.querySelector('main .v.on p[data-p]')).fontSize)`
 const fs0 = await ev(FS)
-await ev(`document.getElementById('fsp').click()`); await sleep(100)
+await ev(`fontStep(1)`); await sleep(100)
 const fs1 = await ev(FS)
-await ev(`document.getElementById('fsm').click()`)
+await ev(`fontStep(-1)`)
 check('text size A+', fs1 > fs0, { fs0, fs1 })
 const word = await ev(`(document.querySelector('main .v.on p[data-p]')?.innerText.match(/\\p{L}{5,}/u)||[''])[0]`)
 // Find is the find module (bul-modulu, FIND): the matches are highlights (CSS Custom Highlight API), "1 / n" in its bar

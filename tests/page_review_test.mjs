@@ -50,7 +50,7 @@ await js(`document.querySelector('.spm-theme [data-mode="${TH}"]').click(); 1`)
 const key = (k, extra = '') => js(`(()=>{const e=new KeyboardEvent('keydown',{key:'${k}',bubbles:true,cancelable:true});${extra}(document.activeElement||document.body).dispatchEvent(e);return 1})()`)
 if (W >= 700) {
   // H-02 switches; H-32 interface language on the interface parts
-  out.switches = await js(`(()=>{if(byId('two').getAttribute('aria-checked')!=='true')byId('two').click();return byId('two').getAttribute('role')==='switch'&&byId('two').getAttribute('aria-checked')==='true'&&byId('two').textContent.trim()===T('Two languages')})()`)
+  out.switches = await js(`(()=>{SET.set('two',true);return byId('two').getAttribute('role')==='switch'&&byId('two').checked&&document.querySelector('label[for=two]').textContent.trim()===T('Two languages')})()`)
   out.uiLang = await js(`document.querySelector('header').lang===UIL&&byId('player').lang===UIL`)
   // H-04 search finds the second language too (a Turkish word); the count names the languages
   // (Find is the find module, FIND: its matches are highlights; each match's range is checked for the right column)
@@ -85,7 +85,7 @@ if (W >= 700) {
 } else {
   // H-40 phone: the read-aloud options (the Audio tab of the bottom panel) fit; the panel is at most 78 % of the screen and scrolls inside
   await js(`(()=>{setTts(true);document.body.classList.add('player');ui&&ui();byId('pSet').click();return 1})()`); await sleep(400)
-  out.phonePanel = await js(`(()=>{const o=document.querySelector('.spm-panel'),t=o.getBoundingClientRect(),a=byId('bs-audio');
+  out.phonePanel = await js(`(()=>{const o=document.querySelector('.spm-panel'),t=o.getBoundingClientRect(),a=byId('pContin');
     return {top:Math.round(t.top),h:Math.round(t.height),audio:SET.isOpen()&&!!a&&o.contains(a)&&!a.closest('[role=tabpanel]').hidden,fits:t.top>=0&&t.bottom<=innerHeight+1&&t.height<=innerHeight*0.79,scrolls:o.scrollHeight>o.clientHeight}})()`)
   out.phonePanelOk = out.phonePanel.fits && out.phonePanel.audio
   if (SHOTS) await shot(`player-options-phone-${TH}`)

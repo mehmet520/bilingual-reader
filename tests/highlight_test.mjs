@@ -119,7 +119,7 @@ out.anim = await js(`(()=>{const h=byId('hiAn'),set=v=>{h.value=v;h.dispatchEven
   set('fade');return a.concat(b,[c,h.options.length])})()`)
 out.anim = { ok: JSON.stringify(out.anim) === JSON.stringify([true, 'fade', true, false, 'wipe', 6]), v: out.anim }
 // marks: on by default; a click on a coloured sentence frames its counterpart; off: no frame
-const m1 = await js(`(()=>{ttsHi(null);if(byId('two').getAttribute('aria-checked')!=='true')byId('two').click();setCol('s');const e=document.querySelector('.v.on p[data-p] span.s');e.click();return [document.body.classList.contains('marks'),document.querySelectorAll('.match').length,mates(e).length,e.parentElement.className,e.dataset.g,document.querySelectorAll('.v.side').length,document.body.className]})()`)
+const m1 = await js(`(()=>{ttsHi(null);SET.set('two',true);setCol('s');const e=document.querySelector('.v.on p[data-p] span.s');e.click();return [document.body.classList.contains('marks'),document.querySelectorAll('.match').length,mates(e).length,e.parentElement.className,e.dataset.g,document.querySelectorAll('.v.side').length,document.body.className]})()`)
 if (SHOTS) { await js(`(()=>{document.body.classList.remove('player');SET.close();const m=document.querySelector('.match');if(m)m.scrollIntoView({block:'center'});return 1})()`); await sleep(300); await shot('page-matching-sentence') }
 const m2 = await js(`(()=>{byId('marks').click();const e=document.querySelector('.v.on p[data-p] span.s');e.click();return [document.body.classList.contains('marks'),document.querySelectorAll('.match').length]})()`)
 await js(`(()=>{byId('marks').click();localStorage.removeItem('myColors');return 1})()`)

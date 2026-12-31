@@ -467,7 +467,7 @@ d = sys.argv[1]; m = json.load(open(d + "/meta.json")); h = open(d + "/karisik.h
 want = {"0-0": {"0": {"s": [["Das ist ein ganz kurzer deutscher Satz hier.", "de"]]}, "1": {"l": "ar"}, "2": {"l": "en"}}}
 ok = (m.get("block_langs") == want and '<p data-p="1" lang="ar">' in h and '<p data-p="2" lang="en">' in h
       and '<span lang="de" class="ol">Das ist' in h and '<span lang="ar" dir="rtl">بسم الله</span> deriz' in h
-      and '<span lang="ar" dir="rtl" class="arl">بسم الله الرحمن الرحيم</span>' in h and 'id="fsam"' in h and "@font-face" in h)
+      and '<span lang="ar" dir="rtl" class="arl">بسم الله الرحمن الرحيم</span>' in h and ' data-arabic' in h and "@font-face" in h)
 sys.exit(0 if ok else 1)
 PY
 out=$(C "$T10/weg.md" --hedef "$T10/o2" --langs tr,en --engine mock --fallback none); grep -q '"mock (cache)": 8' <<<"$(S "$out")" && pass "second build from the cache (no engine call)" || fail "cache: $(S "$out" | head -c 300)"

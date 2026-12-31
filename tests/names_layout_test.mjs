@@ -50,19 +50,19 @@ const openTab = async (t) => { if (!(await js(`SET.isOpen()`))) await click('#me
 
 // 1 names: the General tab and the commands, in English
 await openTab('gen')
-out.names = await js(`(()=>{const t=s=>document.querySelector(s)?.textContent.trim();return t('#pin span')==='Always show toolbar'&&t('label:has(#marks)>span')==='Differentiate without color'
+out.names = await js(`(()=>{const t=s=>document.querySelector(s)?.textContent.trim();return t('label[for=pin]')==='Always show toolbar'&&t('label[for=marks]')==='Differentiate without color'
   &&t('.spm-item[data-key="uiLang"] .spm-l')==='Display language'&&document.querySelector('.spm-item[data-key="uiLang"] select').options[0].textContent==='Browser Language'&&t('#resetfile')==="Clear This File's Browser Data…"&&t('#pSleep [data-m=end]')==='End of Text'&&t('#mFlags span span')==='Translation Issues'&&t('.spm-reset')==='Reset All Settings…'&&t('#palL')==='Color Palettes'&&t('#palDup')==='Duplicate Palette'&&t('#palRen')==='Rename…'
   &&t('#mPrint')==='Print…'&&t('#mScratch')==='Scratchpad'&&t('.spm-item[data-key="keys"] .spm-hint').length>20})()`)
 // 2 switch rows: name on one line on the left, switch at the right edge of the row
 await openTab('look')
-out.swrow = await js(`[...document.querySelectorAll('.spm-panel .brset label.sel.swrow')].filter(l=>l.offsetParent).every(l=>{const s=l.querySelector('span'),i=l.querySelector('input'),L=l.getBoundingClientRect(),S=s.getBoundingClientRect(),I=i.getBoundingClientRect();
+out.swrow = await js(`[...document.querySelectorAll('.spm-panel .spm-row:has(#pin,#marks)')].filter(l=>l.offsetParent).every(l=>{const s=l.querySelector('label'),i=l.querySelector('input'),L=l.getBoundingClientRect(),S=s.getBoundingClientRect(),I=i.getBoundingClientRect();
   const lh=parseFloat(getComputedStyle(s).lineHeight)||parseFloat(getComputedStyle(s).fontSize)*1.4;return S.height<=lh*1.5&&S.left<I.left&&Math.abs(I.right-(L.right-parseFloat(getComputedStyle(l).paddingRight)))<=2})`)
 await shot(`n-general-${W}-${TH}${TOUCH ? '-touch' : ''}`)
 // 3 sizes: compact like the app on a desktop, touch sizes on a touch screen
 const H = async (s) => js(`(()=>{const e=document.querySelector(${JSON.stringify(s)});if(!e)return 0;const r=e.getBoundingClientRect();return Math.round(r.height)})()`)
 // (the page's own controls; the settings and contents modules' controls are sized by those modules and tested there)
-out.sizes = { menubtn: await H('#menubtn'), select: await H('#view'), button: await H('#palAdd'), play: await H('#pPlay') }
-out.fontPx = await js(`parseFloat(getComputedStyle(byId('view')).fontSize)`)
+out.sizes = { menubtn: await H('#menubtn'), select: await H('#lay'), button: await H('#palAdd'), play: await H('#pPlay') }
+out.fontPx = await js(`parseFloat(getComputedStyle(byId('lay')).fontSize)`)
 out.page = await js(`(()=>{const fs=parseFloat(getComputedStyle(document.querySelector('main p')).fontSize),f=s=>{const e=document.querySelector(s);return e?Math.round(parseFloat(getComputedStyle(e).fontSize)/fs*100)/100:0},h=s=>{const e=document.querySelector(s);return e?Math.round(e.getBoundingClientRect().height):0};
   return {h1:f('main :is(h1,h2.modh)'),h3:f('article h3'),h1h:h('main :is(h1,h2.modh)'),chip:h('article>.tabs button'),chipFont:parseFloat(getComputedStyle(document.querySelector('article>.tabs button')).fontSize),title:parseFloat(getComputedStyle(document.querySelector('header strong')).fontSize)}})()`)
 // hit area: 21 px above, below, left and right of the centre still hit the control (a point off the screen, e.g. above the
@@ -70,7 +70,7 @@ out.page = await js(`(()=>{const fs=parseFloat(getComputedStyle(document.querySe
 const hitOf = (list) => js(`(()=>{const r={};for(const s of ${JSON.stringify(list)}){const e=document.querySelector(s);if(!e||!e.getClientRects().length){r[s]='-';continue;}
   e.scrollIntoView({block:'center',inline:'nearest'});const b=e.getBoundingClientRect(),cx=b.left+b.width/2,cy=b.top+b.height/2,own=p=>{if(p[1]<0||p[1]>=innerHeight||p[0]<0||p[0]>=innerWidth)return true;const x=document.elementFromPoint(p[0],p[1]);return !!x&&(x===e||e.contains(x)||!!x.closest("label")?.contains(e));};
   r[s]=[Math.round(b.height),[[cx,cy-21],[cx,cy+21],[cx-21,cy],[cx+21,cy]].every(own)];}return r;})()`)
-out.hit = await hitOf(['#view','#lay','#palAdd','#fsp'])   // J-27: the page's own controls in the Settings panel keep their own area
+out.hit = await hitOf(['#palAdd'])   // J-27: the page's own controls in the Settings panel keep their own area
 await js(`SET.close();setTts(true);1`); await sleep(150)
 Object.assign(out.hit, await hitOf(['#menubtn','#morebtn','#navbtn','#findbtn','#pPlay','#pSet','article>.tabs button','.readbtn']))
 await openTab('gen')
@@ -91,9 +91,9 @@ await js('CP.close();1'); await click('#morebtn'); await click('#mPrint'); out.p
 await shot(`n-pdf-${W}-${TH}${TOUCH ? '-touch' : ''}`); await js('PRN.close();1')
 // ÖNERİ-280: Reset All Settings… and Clear Website Data… in place (no reload): the values are the defaults again, the page stays
 // (Reset All Settings… and Clear This File's Browser Data… are the settings module's: its dialog, then Reset All Settings / Clear Data)
-await js(`window.__same=7;fontSet(24);setCol('s');byId('pBoth').checked=true;store.set('ttsBoth','1');markRead(TEXTS[0].id,true);SET.open('general');document.querySelector('.spm-reset').click();1`); await sleep(300)
+await js(`window.__same=7;SET.set('textSize',24);setCol('s');SET.set('bothLanguages',true);markRead(TEXTS[0].id,true);SET.open('general');document.querySelector('.spm-reset').click();1`); await sleep(300)
 await js(`document.querySelector('dialog[open] .pc-danger').click();1`); await sleep(300)
-out.resetAll = await js(`window.__same===7&&byId('fsin').value==='17'&&col==='p'&&!byId('pBoth').checked&&localStorage.getItem('fs')===null&&read.has(TEXTS[0].id)`)
+out.resetAll = await js(`window.__same===7&&byId('fsin').value==='17'&&col==='p'&&!byId('pBoth').checked&&SET.get('textSize')===17&&!localStorage.getItem('reading-page.textSize')&&read.has(TEXTS[0].id)`)
 await js(`SET.close();byId('resetfile').click();1`); await sleep(300); await js(`document.querySelector('dialog[open] .pc-danger').click();1`); await sleep(300)
 out.clearData = await js(`window.__same===7&&read.size===0&&!Object.keys(localStorage).some(k=>k.startsWith(FK('readMarks')))`)
 // ÖNERİ-290: palettes instead of Set as Default / Reset to Default / Restore Original; Original (locked) selected, − off
@@ -125,6 +125,7 @@ await open()   // a fresh page; uiLang=de is stored
 const fresh = await js(texts)
 const diff = (a, b) => { const m = new Map(); a.forEach((x) => m.set(x, (m.get(x) || 0) + 1)); b.forEach((x) => m.set(x, (m.get(x) || 0) - 1)); return [...m].filter(([, n]) => n !== 0).map(([x, n]) => (n > 0 ? 'live+ ' : 'fresh+ ') + x.slice(0, 90)) }
 out.deDiff = diff(live, fresh)
+await js(`CP.show('keys')`); await sleep(200)
 out.keysDe = await js(`byId('keylist').textContent.includes('Tastaturkurzbefehle')||byId('keylist').textContent.length>50`)
 await js(`window.__same=2;SET.set('uiLang','auto');1`); await sleep(500)
 const liveEn = await js(texts)

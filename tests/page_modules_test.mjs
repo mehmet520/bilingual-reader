@@ -73,10 +73,11 @@ await js(`(()=>{SET.set('notices','standard');SET.set('keys',true);location.relo
 out.once = await js(`[SET.get('notices'),SET.get('keys'),localStorage.getItem('notices')]`)
 // the joint review (28.12.2026): #5 word cards go with Clear This File's Browser Data… and do not come back with the next card;
 // #10 the Two languages tooltip names V; #11 text on the dark paragraph colours of Night and Quiet at least 7.2:1
-await js(`(()=>{WC.add({w:'LED',lang:'de',s:'x'});byId('resetfile').click();return 1})()`); await sleep(200)
+await js(`(()=>{WC.add({w:'LED',lang:'de',s:'x'});markRead(document.querySelector('main article').id,true);byId('resetfile').click();return 1})()`); await sleep(200)
+out.clearNames = await js(`[...document.querySelectorAll('dialog[open] .pc-list li')].map(x=>x.textContent)`)
 await js(`(()=>{document.querySelector('dialog[open] .pc-danger').click();return 1})()`); await sleep(300)
 out.cards = await js(`(()=>{const a=[CARDS.length,localStorage.getItem(FK('cards'))];WC.add({w:'GPS',lang:'de',s:'y'});return a.concat([JSON.parse(localStorage.getItem(FK('cards'))||'[]').map(x=>x.w)])})()`)
-out.twoTip = await js(`byId('two').title`)
+out.twoTip = await js(`document.querySelector('.spm-row:has(#two)').title`)
 out.dark = await js(`(()=>{const rgb=c=>{const v=document.createElement('canvas').getContext('2d');v.fillStyle=c;v.fillRect(0,0,1,1);return [...v.getImageData(0,0,1,1).data]},L=a=>{const f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(a[0])+.7152*f(a[1])+.0722*f(a[2])},cr=(a,b)=>{const x=L(a),y=L(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
   const r=[],w=ms=>new Promise(f=>setTimeout(f,ms));return (async()=>{document.querySelectorAll('.flash').forEach(e=>e.classList.remove('flash'));for(const t of ['night','quiet']){document.documentElement.dataset.theme=t;await w(800);   // after the colour transition
    r.push(Math.min(...[...document.querySelectorAll('main .v [data-p][data-c]')].map(p=>[rgb(getComputedStyle(p).color),rgb(getComputedStyle(p).backgroundColor)]).filter(x=>x[1][3]===255).map(x=>cr(x[0],x[1])))) }return r.map(x=>Math.round(x*100)/100)})()})()`)
@@ -91,7 +92,7 @@ out.asks = await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));win
   const dl=async()=>{await w(150);const d=document.querySelector('dialog.pc-dlg[open]');const a=d?[d.querySelector('h2').textContent,[...d.querySelectorAll('button')].map(b=>b.textContent).join('|')]:null;if(d)d.querySelector('button[value=cancel]').click();await w(150);return a};
   flags.add('x');const fb=byId('flagclear');fb.disabled=false;fb.click();r.push(await dl());flags.clear();
   EDITS['x']={t:'a'};const eb=byId('edclear');eb.disabled=false;eb.click();r.push(await dl());delete EDITS['x'];
-  palDup();await w(100);palRemove();r.push(await dl());WC.add({w:'A',lang:'de',s:'a'});sideView('cards');await w(300);byId('cardbox').querySelector('.wcl-clear').click();r.push(await dl());WC.clear();
+  palDup();await w(100);palRemove();r.push(await dl());WC.add({w:'A',lang:'de',s:'a'});WC.open();await w(300);document.querySelector('.cpm-panel .wcl-clear').click();r.push(await dl());WC.clear();
   r.push(CONF);return r})()`)
 out.folder = await js(`(async()=>{AI.chooseFolder();await new Promise(r=>setTimeout(r,300));const d=document.querySelector('dialog.fc');if(!d)return null;const a=[d.querySelector('.fc-h').textContent,d.querySelector('.fc-d').textContent,d.querySelector('.fc-f').hidden];d.querySelector('.fc-c').click();return a})()`)
 // a marked word written once more in the last paragraph (a sentence added for the test): opened there, its card carries that sentence
@@ -103,16 +104,16 @@ out.pick = await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));CP.
   WM.open(b.left+1,b.top+b.height/2,t.parentElement,false,null);await w(300);const a=[word,!byId('wadd').hidden];byId('wadd').click();await w(200);
   a.push(WC.items.length,/hilft/.test((WC.items[0]||{}).s||'')&&!/Heute/.test((WC.items[0]||{}).s||''),WM.isOpen());
   WM.open(b.left+1,b.top+b.height/2,t.parentElement,false,null);await w(300);a.push(byId('wadd').disabled,byId('wadd').textContent);WM.close();WM.entry=keepM;setLookup(false);return a})()`)
-out.list = await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));WC.clear();WC.add({w:'Garten',lang:'de',s:'Wir spielen gemeinsam im Garten.'});sideView('cards');await w(300);const box=byId('cardbox');
-  const a=[box.querySelectorAll('.wcl-l>li').length,[...box.querySelectorAll('.wcl-b button')].map(b=>b.textContent).join('|'),byId('cardn').textContent];
-  box.querySelector('.wcl-x').click();await w(200);a.push(WC.items.length,byId('cardn').textContent);const n=[...document.querySelectorAll('.pc-n')].pop();const u=n&&[...n.querySelectorAll('button')].find(b=>/Undo/.test(b.textContent));
-  if(u)u.click();await w(200);a.push(WC.items.length,byId('cardn').textContent);WC.clear();CP.close();return a})()`)
+out.list = await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));WC.clear();WC.add({w:'Garten',lang:'de',s:'Wir spielen gemeinsam im Garten.'});WC.open();await w(300);const box=document.querySelector('.cpm-body');
+  const a=[box.querySelectorAll('.wcl-l>li').length,[...box.querySelectorAll('.wcl-b button')].map(b=>b.textContent).join('|'),byId('mCards').textContent.replace(/\\D/g,'')];
+  box.querySelector('.wcl-x').click();await w(200);a.push(WC.items.length,byId('mCards').textContent.replace(/\\D/g,''));const n=[...document.querySelectorAll('.pc-n')].pop();const u=n&&[...n.querySelectorAll('button')].find(b=>/Undo/.test(b.textContent));
+  if(u)u.click();await w(200);a.push(WC.items.length,byId('mCards').textContent.replace(/\\D/g,''));WC.clear();CP.close();return a})()`)
 // the page's own controls in the settings panel: none in the browser's default button look, no cut text (A− / A+, a long voice name)
 out.look = await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),bad=[];let n=0;SET.open();for(const t of document.querySelectorAll('.spm-tabs [role=tab]')){t.click();await w(120);
   for(const e of document.querySelectorAll('.spm-panel .brset :is(button,select)')){if(!e.offsetWidth)continue;n++;const c=getComputedStyle(e),b=e.getBoundingClientRect(),r=document.createRange();r.selectNodeContents(e);const x=r.getBoundingClientRect();
    if(/outset|inset/.test(c.borderTopStyle))bad.push((e.id||e.className)+' default look');if(e.matches('.ctl button')&&(x.left<b.left+1||x.right>b.right-1))bad.push(e.id+' cut')}
   const v=byId('pVoice');if(v&&v.offsetWidth){const o=v.options[0],k=o.textContent;o.textContent='Automatic (a voice with a long name · high quality)';v.selectedIndex=0;await w(100);if(v.scrollHeight>v.clientHeight+1)bad.push('pVoice cut');o.textContent=k}}
-  SET.close();return [n>20,bad]})()`)
+  SET.close();return [n>3,bad]})()`)
 // the page's own segmented controls (Font, the palette's appearance), with the mouse and on a 390 px touch screen, English
 // and German: the two ends as round as their frame, the joints square, no text cut; on touch each part answers a tap 21 px above and below its middle (44 px)
 const seg = () => js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),bad=[],touch=matchMedia('(pointer:coarse)').matches;let n=0;SET.open('appearance');byId('palbox').open=true;await w(200);
@@ -162,7 +163,7 @@ await js(`store.set('wordShow','');getSelection().removeAllRanges();1`)
 await js(`(()=>{localStorage.clear();localStorage.setItem('rmode','dark');localStorage.setItem('rlight','fresh');localStorage.setItem('rdark','dark');location.reload();return 1})()`); await sleep(2000)
 out.theme = await js(`(()=>{const R=document.documentElement,o=[R.dataset.theme,JSON.stringify(SET.get('theme'))];document.querySelector('.spm-theme [data-mode=light]').click();o.push(R.dataset.theme,document.querySelectorAll('.spm-theme .spm-tile').length);return o})()`)
 await js(`location.reload()`); await sleep(1800); out.theme.push(await js(`document.documentElement.dataset.theme`))
-out.rows = await js(`(async()=>{const f=()=>[...document.querySelectorAll('#bs-view>*')].map(e=>[!!e.offsetHeight,parseFloat(getComputedStyle(e).borderTopWidth)]).filter(x=>x[0]).map(x=>x[1]);SET.open('appearance');await new Promise(r=>setTimeout(r,250));const o=[f()];setSide('');await new Promise(r=>setTimeout(r,250));o.push(f(),!!document.querySelector('#lay').offsetHeight);setSide('tr');SET.close();return o})()`)
+out.rows = await js(`(async()=>{const f=()=>[...document.querySelectorAll('.spm-item')].filter(e=>/^(view|layout|toolbar)$/.test(e.dataset.key)&&e.offsetHeight).map(e=>e.dataset.key);SET.open('appearance');await new Promise(r=>setTimeout(r,250));const o=[f()];setSide('');await new Promise(r=>setTimeout(r,250));o.push(f(),!!document.querySelector('#lay').offsetHeight);setSide('tr');SET.close();return o})()`)
 // print from a dark theme the reader edited: the reader's light theme with its own edit, nothing of the dark one, and the dark one back after; first use (the
 // word hint still open), a notice, a sentence picked for editing, the player: no fixed element and no button of the page in print
 await js(`(()=>{Object.keys(localStorage).filter(k=>/wordsTip/.test(k)).forEach(k=>localStorage.removeItem(k));localStorage.setItem('reading-page.theme',JSON.stringify({mode:'dark',light:'sepia',dark:'night'}));
@@ -173,6 +174,21 @@ await js(`(()=>{WM.firstNote();PC.notify('x',{stay:true});byId('edsel').hidden=f
 out.printDark.push(await js(TH)); out.printOrder = await js(`(()=>{const a=document.querySelector('.rows'),b=document.querySelector('#wm-lists');return !!a&&!!b&&a.getBoundingClientRect().bottom<=b.getBoundingClientRect().top+1})()`); await shot('print-from-night')
 out.printFixed = await js(`[...document.querySelectorAll('body *')].filter(e=>{if(!e.getClientRects().length)return false;const c=getComputedStyle(e);return c.visibility!=='hidden'&&(c.position==='fixed'||c.position==='sticky'||(e.localName==='button'&&!e.closest('.wm')))}).map(e=>e.id||e.className||e.localName)`)
 await cdp('Emulation.setEmulatedMedia', { media: '' }); await js(`dispatchEvent(new Event('afterprint'))`); await sleep(200); out.printDark.push(await js(TH)); out.printFixed.push(await js(`!!document.querySelector('.wm-tip')`))
+// the page's settings are the settings module's rows: the choices of an earlier version carried over once; a row works the page and a key the row; a language
+// chosen twice swaps the two; what has no effect is hidden; Reset All Settings… applies every default at once
+await js(`(()=>{localStorage.clear();const o={lay:'p',fs:'21',ls:'1.3',col:'s',font:'serif',marks:'0',pin:'1',tts:'0',ttsCont:'0',ttsGapOn:'1',ttsGap:'2.5',ttsRep:'1',ttsRepX:'3',ttsRepAll:'1',lookup:'0'};for(const k in o)localStorage.setItem(k,o[k]);localStorage.setItem(FK('lang'),'tr');localStorage.setItem(FK('side'),'de');location.reload();return 1})()`); await sleep(2000)
+out.carried = await js(`(()=>{const b=document.body.classList,v=SET.values(),R=document.documentElement;return [effLay(),getComputedStyle(R).getPropertyValue('--fs').trim(),R.style.getPropertyValue('--ls'),b.contains('col-s'),b.contains('serif'),b.contains('marks'),pinned,ttsOn,contOn(),gapS(),repN(),v.repeatWhat,LOOKUP,R.dataset.lang,R.dataset.side].join(' ')})()`)
+await js(`SET.reset();1`); await sleep(500)
+out.reset = await js(`(()=>{const b=document.body.classList,R=document.documentElement;return [effLay(),getComputedStyle(R).getPropertyValue('--fs').trim(),R.style.getPropertyValue('--ls'),b.contains('col-p'),b.contains('serif'),b.contains('marks'),pinned,ttsOn,contOn(),gapS(),repN(),LOOKUP,R.dataset.lang,R.dataset.side].join(' ')})()`)
+out.bound = await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),R=document.documentElement,o=[],pick=(id,v)=>{const s=byId(id);s.selectedIndex=LANGS.indexOf(v);s.dispatchEvent(new Event('change',{bubbles:true}))},vis=k=>!!document.querySelector('.spm-item[data-key="'+k+'"]').offsetHeight;
+  SET.open('languages');await w(200);pick('side','de');await w(150);o.push(R.dataset.lang+R.dataset.side,byId('lang').selectedOptions[0].textContent+'/'+byId('side').selectedOptions[0].textContent);byId('two').click();await w(150);o.push(R.dataset.side||'-',vis('side'));byId('two').click();await w(150);o.push(R.dataset.lang+R.dataset.side);
+  SET.open('audio');await w(200);o.push(vis('pauseLength'));byId('pGapOn').click();await w(100);o.push(vis('pauseLength'));SET.close();await w(100);cycleLay();o.push(SET.get('layout'));fontStep(2);o.push(SET.get('textSize'),byId('fsin').value);SET.reset();await w(300);return o})()`)
+// Settings, the panel's views and the timer through their modules: Keyboard Shortcuts drawn by the settings module, Word Cards the module's view, four kinds of timer; Print… offers the
+// AI's answers and the sticky notes only when there are any
+out.views = await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),o=[],b=()=>document.querySelector('.cpm-body');SET.showShortcuts();await w(200);o.push(CP.view(),b().querySelectorAll('.pc-keys').length>=4&&/Main language/.test(b().textContent)&&/⌘ P/.test(b().textContent));CP.show('how');await w(100);o.push(b().querySelectorAll('li').length>=3);
+  WC.clear();WC.add({w:'Garten',lang:'de',s:'x'});byId('mCards').click();await w(200);o.push(!!b().querySelector('.wcl-l'),byId('mCards').textContent);WC.clear();CP.close();TMR.open();await w(200);o.push(document.querySelectorAll('.ptm-panel [role=radiogroup] [role=radio]').length);TMR.close();
+  const parts=()=>PRN.parts().filter(p=>p.offered&&/notes|ai-answers/.test(p.id)).map(p=>p.id).join();o.push(parts());NOTES.addAt(document.querySelector('main .v.on [data-p]'));await w(200);const t=document.querySelector('dialog.pnt-dlg textarea');t.value='Merken';t.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('.pnt-done').click();await w(600);o.push(parts());
+  PRN.prepare();const s=document.querySelector('.pnt-print');o.push(!!s&&/Merken/.test(s.textContent)&&getComputedStyle(s).display==='none');PRN.restore();NOTES.notes().slice().forEach(n=>NOTES.remove(n.id));document.querySelectorAll('.pc-n').forEach(n=>n.remove());return o})()`)
 // the mark that shows where a language change or a link has led (.flash): the text at 7.2:1 the whole time it fades, in the dark themes too
 await js(`localStorage.clear()`)
 out.flash = []
@@ -191,6 +207,7 @@ await cdp('Emulation.clearDeviceMetricsOverride')
   out.percent = await js(`[location.pathname.endsWith('/100%%20Physik.html'),!!CP&&!!AI&&!!NOTES&&!!TMR,noAudioName(),PC.pagePath().endsWith('/100% Physik.html')]`); out.percent.push(errors.length - n0) }
 out.errors = errors.slice(0, 3)
 const checks = {
+  clearNames: Array.isArray(out.clearNames) && out.clearNames.includes('1 für Wortkarten ausgewähltes Wort') && out.clearNames.includes('1 als gelesen markierter Text'),
   oneButton: JSON.stringify(out.oneButton) === JSON.stringify([true, true, true]),
   keys: Array.isArray(out.keys) && out.keys[0] === 0 && out.keys[1] === 0 && JSON.stringify(out.keys.slice(2)) === JSON.stringify(['v', 's', 'S', '/', 'c', 'z', 'r']),
   find: out.listClosed === true && Array.isArray(out.find) && out.find[0] >= 2 && out.find[1] === 'wl-word-p' && out.find[2] === true && out.find[3] === true,
@@ -206,16 +223,20 @@ const checks = {
   folder: Array.isArray(out.folder) && out.folder[0] === 'Where should this page keep its files?' && /questions to the AI, its answers and your notes/.test(out.folder[1]) && out.folder[2] === true,
   pick: Array.isArray(out.pick) && out.pick[1] === true && out.pick[2] === 1 && out.pick[3] === true && out.pick[4] === false && out.pick[5] === true && out.pick[6] === 'In Word Cards',
   list: JSON.stringify(out.list) === JSON.stringify([1, 'Add to Word Cards in Bilingual Reader|Copy for an AI|Clear List…', '1', 0, '0', 1, '1']),
-  look: JSON.stringify([out.look, out.seg]) === '[[true,[]],[[2,false,[]],[2,true,[]],[2,true,[]]]]',
+  look: JSON.stringify([out.look, out.seg]) === '[[true,[]],[[1,false,[]],[1,true,[]],[1,true,[]]]]',
   tip: JSON.stringify(out.tip) === JSON.stringify([0, 0, true, '×', 'Close']),
   printDark: Array.isArray(out.printDark) && JSON.stringify(out.printDark[0]) === JSON.stringify(out.printDark[2]) && out.printDark[0][0] === 'night' && out.printDark[0][1] === '#101418'
     && JSON.stringify(out.printDark[1].slice(0, 4)) === JSON.stringify(['sepia', '#fff6e0', '', '']),
   option: JSON.stringify(out.option) === JSON.stringify(['note', 'note', 'word', 'word', 'ai', 'ai']),
   plain: JSON.stringify(out.plain) === JSON.stringify([0, 1, 2].map(() => ['', '', 'word', 'lernen', '', '', 'ai'])),
   theme: JSON.stringify(out.theme) === JSON.stringify(['slate', '{"mode":"dark","light":"fresh","dark":"slate"}', 'fresh', 8, 'fresh']),
-  rows: JSON.stringify(out.rows) === '[[0,1],[0],false]',
+  rows: JSON.stringify(out.rows) === '[["layout","toolbar"],["toolbar"],false]',
   printOrder: out.printOrder === true,   // side by side: the text, then the word lists
   printFixed: JSON.stringify(out.printFixed) === '[true]',
+  carried: out.carried === 'p 21px 1.3 true true false true false false 2.5 4 whole false tr de',
+  reset: out.reset === 'sbs   true false true false true true 0 1 true de tr',
+  bound: JSON.stringify(out.bound) === JSON.stringify(['trde', 'Türkçe/Deutsch', '-', false, 'trde', false, true, 'p', 19, '19']),
+  views: JSON.stringify(out.views) === JSON.stringify(['keys', true, true, true, 'Word Cards (1)', 4, '', 'notes', true]),
   flash: JSON.stringify(out.flash) === '[0,0,0,0,0,0]',
   side: JSON.stringify(out.side) === '["kept","","kept,,peek"]',
   percent: JSON.stringify(out.percent) === '[true,true,"100% Physik-no-audio.html",true,0]',

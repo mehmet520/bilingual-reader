@@ -42,11 +42,11 @@ await sleep(1500)
 const out = {}
 // the check: nothing on the text; the summary in How This Page Works and in Translation Issues (closed)
 out.noMarks = await js(`[(document.querySelector('main').innerText.match(/checked by|corrected|Mock|✎/i)||[null])[0], [...document.querySelectorAll('main .v[data-v="tr"]')].map(v=>v.textContent).join(' ').includes('WRONG')]`)
-out.how = await js(`byId('howlist').textContent.includes('Translated by Mock and checked by Mock (')`)
+out.how = await js(`howHtml().includes('Translated by Mock and checked by Mock (')`)
 out.ckinfo = await js(`(()=>{const d=byId('ckinfo');return [!d.hidden,d.open,byId('cklist').children.length,byId('cksum').textContent]})()`)
-await js(`sideView('flags');byId('ckinfo').open=true;1`); await sleep(300); await shot('translation-issues-check-info')
-await js(`byId('ckinfo').open=false;sideView('how');1`); await sleep(200); await shot('how-this-page-works-translated-by')
-await js(`sideView('flags');1`)
+await js(`CP.show('flags');byId('ckinfo').open=true;1`); await sleep(300); await shot('translation-issues-check-info')
+await js(`byId('ckinfo').open=false;CP.show('how');1`); await sleep(200); await shot('how-this-page-works-translated-by')
+await js(`CP.show('flags');1`)
 // review mode: a click flags the sentence and does not read
 out.review = await js(`(()=>{byId('review').click();const s=document.querySelector('main .v[data-v="de"] p[data-p="1"] .s[data-s="1"]')||document.querySelector('main .v[data-v="de"] p[data-p="1"]');
   s.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));return [[...flags],!!speakingEl,byId('review').getAttribute('aria-checked'),document.querySelectorAll('main .flagged').length]})()`)

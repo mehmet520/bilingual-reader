@@ -30,13 +30,13 @@ const js = async (e) => { const r = await cdp('Runtime.evaluate', { expression: 
 const shot = async (n) => { if (SHOTS) writeFileSync(join(SHOTS, n + '.png'), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
 await sleep(1500)
 const out = {}
-out.level = await js(`byId('howlist').textContent.includes('Translated at level B1.') && !document.querySelector('main').innerText.includes('B1 ')`)
+out.level = await js(`howHtml().includes('Translated at level B1.') && !document.querySelector('main').innerText.includes('B1 ')`)
 out.trB1 = await js(`document.querySelector('main .v[data-v="tr"] p[data-p="0"]').textContent.startsWith('[tr:B1]')`)
-out.defaultOn = await js(`LOOKUP===true&&byId('lookup').getAttribute('aria-checked')==='true'`)   // on by default
+out.defaultOn = await js(`LOOKUP===true&&byId('lookup').checked`)   // on by default
 // the one-time note at the bottom: shown on the first page with meanings, closed once and remembered
 await shot('word-meanings-note')
 out.tip = await js(`(()=>{const b=document.querySelector('.wm-tip'),r=[!!b,b.textContent.includes('bold with a dotted underline')];document.querySelector('.wm-tip button').click();return r.concat([!b.isConnected,store.get('wordsTip')])})()`)
-out.help = await js(`byId('howlist').textContent.includes('A double-click')&&byId('keylist').textContent.includes('Word window')`)
+out.help = await js(`howHtml().includes('A double-click')&&keyGroups().some(g=>g.rows.some(r=>r[0]==='Word window'))`)
 await js(`setTts(true);1`)
 await js(`CP.close();1`); await sleep(400)   // the panel would cover the text
 // a real pointer click on the word "Geduld": its position from a text range
@@ -81,11 +81,11 @@ out.tap = await js(`[!WM.isOpen(),WM.part('w').textContent]`)
 // a word without a meaning (Geduld): no Add to Word Cards, Add Meaning instead (the word meanings module's requests); a marked word is added
 out.noMeaning = await js(`[byId('wadd')?.hidden===true,(()=>{const b=WM.box().querySelector('[data-act="wreqadd"]');return !!b&&!b.hidden})()]`)
 await js(`(()=>{WM.close();const w=[...document.querySelectorAll('main .v[data-v="de"] .wm')].find(x=>x.textContent==='schwierige');const b=w.getBoundingClientRect();WM.open(b.left+b.width/2,b.top+b.height/2,w);return 1})()`); await sleep(300)
-out.added = await js(`(()=>{byId('wadd').click();return [CARDS.length,CARDS[0]?.w,CARDS[0]?.lang,byId('cardn').textContent]})()`)
+out.added = await js(`(()=>{byId('wadd').click();return [CARDS.length,CARDS[0]?.w,CARDS[0]?.lang,byId('mCards').textContent.replace(/\\D/g,'')]})()`)
 out.addedNote = await js(`[...document.querySelectorAll('.pc-n .pc-nt')].some(x=>x.textContent.startsWith('Added to Word Cards: schwierige'))`)   // the page core's notice
-await js(`sideView('cards');1`); await sleep(300); await shot('word-cards-list')
+await js(`WC.open();1`); await sleep(300); await shot('word-cards-list')
 out.link = await js(`(()=>{let u='';const d=Object.getOwnPropertyDescriptor(Location.prototype,'href');return CARDS.length})()`)
-out.copy = await js(`(async()=>{let t='';PC.copy=x=>{t=x;return Promise.resolve(true)};document.querySelector('#cardbox .wcl-copy').click();await new Promise(r=>setTimeout(r,50));return t})()`)   // the word cards module's list
+out.copy = await js(`(async()=>{let t='';PC.copy=x=>{t=x;return Promise.resolve(true)};document.querySelector('.cpm-panel .wcl-copy').click();await new Promise(r=>setTimeout(r,50));return t})()`)   // the word cards module's list
 // the app's side: reader_cards.py with this list (mock engine) into the page's card file beside the reading file
 const req = join(T, 'req.json')
 writeFileSync(req, JSON.stringify({ page: join(T, 'a.html'), title: 'a', native: 'tr', engines: ['mock'], items: JSON.parse(await js(`JSON.stringify(CARDS)`)) }))
@@ -115,8 +115,8 @@ await move(wmPos[0], wmPos[1]); await sleep(80); out.swap.push(await js(`[!WM.is
 await move(5, 700); await sleep(450)
 // single-key shortcuts (ui-template.md 10.13): they work with the focus on a link or button, pause inside a dialog
 // (the page core's registry: ? on the Skip to Text link opens Keyboard Shortcuts; inside the open Settings panel it waits)
-out.keysBtn = await js(`(()=>{sideView('toc');const k=b=>b.dispatchEvent(new KeyboardEvent('keydown',{key:'?',bubbles:true}));const s=byId('skip');s.focus();k(s);const a=CP.view();sideView('toc');
-  SET.open('general');const x=document.querySelector('.spm-panel .spm-x');x.focus();k(x);const b=CP.view();SET.close();sideView('toc');CP.close();document.activeElement?.blur();return [a,b]})()`); await sleep(400)
+out.keysBtn = await js(`(()=>{CP.show('toc');const k=b=>b.dispatchEvent(new KeyboardEvent('keydown',{key:'?',bubbles:true}));const s=byId('skip');s.focus();k(s);const a=CP.view();CP.show('toc');
+  SET.open('general');const x=document.querySelector('.spm-panel .spm-x');x.focus();k(x);const b=CP.view();SET.close();CP.show('toc');CP.close();document.activeElement?.blur();return [a,b]})()`); await sleep(400)
 // the box's sentence: a paragraph without sentence spans is split; only the sentence with the word, no translation when the counts differ
 out.sentOf = await js(`(()=>{const d=document.createElement('p');d.textContent='Erster Satz hier. Zweiter Satz mit schwierige Sache! Dritter Satz.';return sentOf(d,'schwierige')})()`)
 // a word in no sentence of its paragraph gives no sentence (not the paragraph)
@@ -180,7 +180,7 @@ await js(`SET.open('general');1`); await sleep(300); await shot('settings-genera
 // The lists at the end of the file (the module's chips): Words opens with rows as the word window writes them, listed in the
 // contents; ↩ marks the sentence, + adds the word to Word Cards with its meaning; the chip follows the display language; printing
 // takes the lists chosen in the PDF dialog's Include in print
-await js(`sideView('toc');1`); await sleep(200)
+await js(`CP.show('toc');1`); await sleep(200)
 // One list component: Words one column at every width, every row the same card parts (word, body)
 out.wcols = await js(`(()=>{const c=document.querySelector('.wallbtn[data-list="word"]');if(c.getAttribute('aria-expanded')!=='true')c.click();const d=byId('wl-word-p'),u=d.querySelector('ul'),n=()=>getComputedStyle(u).gridTemplateColumns.split(' ').length;
   const wl=u,one=wl.children.length>0&&new Set([...wl.children].map(li=>Math.round(li.getBoundingClientRect().left))).size===1&&getComputedStyle(wl).columnCount==='auto';
