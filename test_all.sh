@@ -48,7 +48,9 @@ fi
 # a short path: TMPDIR of a group lies in it and the browser's socket path must stay under 104 characters
 TROOT="$(mktemp -d /tmp/br-tests.XXXXXX)"; T="$TROOT"
 online() { [ $OFFLINE = 0 ] && return 0; info "skipped (--offline): $1"; return 1; }
-pass() { PASSED=$((PASSED+1)); echo "  ✓ $1"; }; fail() { FAILED=$((FAILED+1)); echo "  ✗ $1"; }; info() { echo "  · $1"; }
+pass() { PASSED=$((PASSED+1)); echo "  ✓ $1"; }; fail() { FAILED=$((FAILED+1)); echo "  ✗ $1"; annotate "$1"; }; info() { echo "  · $1"; }
+# on GitHub a failed check also becomes an annotation of the run: it is shown on the run's page and can be read without signing in (the log cannot)
+annotate() { [ -n "${GITHUB_ACTIONS:-}" ] || return 0; local m="${1:0:900}"; m="${m//%/%25}"; m="${m//$'\n'/%0A}"; echo "::error title=Failed check::$m"; }
 skip() { SKIPPED=$((SKIPPED+1)); echo "  · skipped ($1): $2"; }
 export OKUMA_SESSIZ=1 OKUMA_UI_LANG=en                 # English messages, whatever the Mac or app language
 export OKUMA_LAYOUT=folder                             # most checks read the Markdown next to the page; "file" is tested on its own
@@ -853,7 +855,7 @@ for g in $SHOW; do
   if [ -s "$TROOT/$g.counts" ]; then
     read -r p f s t < "$TROOT/$g.counts"
   else
-    p=0; f=1; s=0; t=0; echo "  ✗ group $g ended without its counts (it stopped early; its log is above)"
+    p=0; f=1; s=0; t=0; echo "  ✗ group $g ended without its counts (it stopped early; its log is above)"; annotate "group $g ended without its counts"
   fi
   PASSED=$((PASSED+p)); FAILED=$((FAILED+f)); SKIPPED=$((SKIPPED+s)); SUM=$((SUM+t))
   printf '%-10s %7d %7d %8d %5d s\n' "$g" "$p" "$f" "$s" "$t"
