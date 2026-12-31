@@ -15,7 +15,7 @@
 // a time are the page core's (sayfa-cekirdegi). One global: PageNotes; needs PageCore and NotesDoc (head() brings both). No network.
 var PageNotes = (function () {
   'use strict';
-  var VERSION = '2.10.0';
+  var VERSION = '2.11.0';
   var PC = window.PageCore, TEXT = NotesDoc.TEXT;
   // the sticky note of note apps: a square with a folded corner and lines; the same picture in light and dark. The note colours (Apple
   // Notes, Acrobat's note colours): [fill, fold, outline]; the outline keeps 3:1 on every light page, the fill on every dark one (the
@@ -138,7 +138,7 @@ var PageNotes = (function () {
       var I = index(c), n = I.map.length, first = function (past, d) { var a = 0, z = n; while (a < z) { var m = (a + z) >> 1, x = I.map[m], q = 1; try { q = range.comparePoint(x[0], x[1] + d); } catch (e) {} if (past ? q > 0 : q >= 0) z = m; else a = m + 1; } return a; };
       return clean(I.s.slice(first(false, 0), first(true, 1)));
     }
-    function readText(range) { return PC.plainText(range, {flat: true, skip: OWNSKIP}); }
+    function readText(range) { var o = {flat: true, skip: OWNSKIP}; return PC.readText(range, o) || PC.plainText(range, o); }   // the second: a selection inside a part the page leaves out (a result mark)
     function clean(s) { return String(s).replace(/\s+/g, ' ').trim(); }
     function rangeAt(I, i, len) { var r = document.createRange(), a = I.map[i], z = I.map[i + len - 1]; r.setStart(a[0], a[1]); r.setEnd(z[0], z[1] + 1); return r; }
     function all(s, q) { var out = [], i = s.indexOf(q); while (i >= 0) { out.push(i); i = s.indexOf(q, i + 1); } return out; }
@@ -955,7 +955,14 @@ var PageNotes = (function () {
     function start() {
       resolveAll(); drawLists(); doc.restore().then(function () { resolveAll(); drawLists(); });
       if (cfg.list) list(typeof cfg.list === 'string' ? document.querySelector(cfg.list) : cfg.list);
-      if (PR && PR.part && cfg.list) PR.part({id: 'notes', label: function () { return mt('Sticky Notes'); }, elements: function () { return lists.filter(function (el) { return !el.closest('.cpm-panel'); }); }, default: true, order: 40,
+      // a host without a list on the page (cfg.list): a list of the module's own after the text, seen only in print
+      var pbox = null, printed = function () {
+        var on = lists.filter(function (el) { return !el.closest('.cpm-panel, .pnt-print'); }); if (cfg.list) return on;
+        if (!pbox) { pbox = document.createElement('section'); pbox.className = 'pnt-print'; pbox.innerHTML = '<h2></h2><div></div>'; }
+        if (!pbox.isConnected) { scopeEl().appendChild(pbox); list(pbox.lastChild); }
+        pbox.firstChild.textContent = mt('Sticky Notes'); return [pbox];
+      };
+      if (PR && PR.part) PR.part({id: 'notes', label: function () { return mt('Sticky Notes'); }, tip: function () { return mt('Prints your sticky notes with the text they stand at'); }, elements: printed, default: true, order: 40,
         when: function () { return notes.length > 0; }});
       if (window.MutationObserver) new MutationObserver(function (ms) {
         if (ms.every(function (m) { var t = m.target.nodeType === 1 ? m.target : m.target.parentElement; return t && t.closest && t.closest('.pnt-layer, .pnt-list, .pnt-fly, .pnt-plus, .fnd-bar, .pnt-dlg'); })) return;

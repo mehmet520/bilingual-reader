@@ -9,7 +9,7 @@
 // (klasor-secimi-modulu) for the folder; both come with its head(); no network. README.md of the skill: API and hooks.
 var AiBridge = (function () {
   'use strict';
-  var VERSION = '1.7.0';
+  var VERSION = '1.8.0';
   var TEXT = [];          // [[en, tr, de]] interface strings (ai-bridge-text.json)
   var PROMPTS = {};       // {en: {preamble, def, styles, chatintro, ...}, tr, de} (ai-bridge-prompts.json)
   var SERVICES = [];      // the built-in AI services (ai-services.json)
@@ -320,10 +320,10 @@ var AiBridge = (function () {
     // ================================================================ the place and the record
     // what is asked about: the marked text in the root (not in a field), else the host's current place (cfg.current), else nothing
     // the text of a place (an element or a Range), the page core's plainText: only what is shown, without buttons, fields and the notes' marks, a
-    // figure as "[Figure: caption]". The host's own parts: cfg.text = {skip: 'selector', as: {'selector': text => text}}; o.tex: formulas as $TeX$
-    var OWN = cfg.text || {}, NOPART = 'button,select,textarea,input,output,[data-ai-skip],.pnt-layer' + (OWN.skip ? ',' + OWN.skip : '');
+    // figure as "[Figure: caption]". The host's own parts: the page core's textRules (for every module), or cfg.text = {skip, as} for the bridge alone; o.tex: formulas as $TeX$
+    var OWN = cfg.text || {}, NOPART = '[data-ai-skip]' + (OWN.skip ? ',' + OWN.skip : '');
     function textOf(x, o) {
-      var t = PageCore.plainText(x, Object.assign({shown: true, skip: NOPART, as: OWN.as, figures: T('Figure')}, o || {}));
+      var t = PageCore.readText(x, Object.assign({shown: true, skip: NOPART, as: OWN.as, figures: T('Figure')}, o || {}));
       return t.replace(/[ \t\u00a0]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{2,}/g, '\n').trim();
     }
     B.textOf = textOf;
@@ -707,9 +707,25 @@ var AiBridge = (function () {
           out[k].doc = (out[k].doc || '<!DOCTYPE html>\n<html lang="' + lang() + '"><head><meta charset="utf-8"><style>body{font:16px/1.55 -apple-system,system-ui,sans-serif;margin:16px;color-scheme:light dark}pre{white-space:pre-wrap;font:inherit}hr{border:0;border-top:1px solid #8888}<\/style><\/head><body><\/body><\/html>')
             .replace('<\/body>', function (x) { return out[k].md.map(function (t) { return '<pre>' + escH(t) + '<\/pre>'; }).join('<hr>') + x; });
         });
+        Object.keys(out).forEach(function (k) { out[k].doc = out[k].doc.replace(/<\/body>/, function (x) { return '<script>' + WORDJS + '<\/script>' + x; }); });
         ONE = one; return out;
       });
     }
+
+    // a double-click (a double tap) on a word of an answer: the frame is sandboxed, so a small script in it says which word, its paragraph and where; the page opens
+    // its word box there (B.onWord(f): the word meanings module). f({word, lang, text, key: '~ai:<id>', el: the frame, line})
+    var wordHooks = [];
+    B.onWord = function (f) { if (wordHooks.indexOf(f) < 0) wordHooks.push(f); return B; };
+    var WORDJS = 'document.addEventListener("dblclick",function(){var s=getSelection(),t=String(s).trim();if(!/^\\S*\\p{L}\\S*$/u.test(t)||!s.rangeCount)return;var r=s.getRangeAt(0),b=r.getBoundingClientRect(),n=r.startContainer,e=n.nodeType===1?n:n.parentElement;if(!e||!e.closest("article")||e.closest("math,.katex,code,pre code,button,a"))return;'
+      + 'var p=e.closest("p,li,td,th,dd,dt,figcaption,blockquote,h1,h2,h3,h4,pre")||e,a=e.closest("article"),c=p.cloneNode(true);[].forEach.call(c.querySelectorAll(".katex-html,annotation,script"),function(x){x.remove()});var x=c.textContent.replace(/\\s+/g," ").trim();'
+      + 'parent.postMessage({aibWord:{word:t,text:x.slice(0,6000),lang:(e.closest("[lang]")||document.documentElement).lang||"",id:a&&a.dataset.id||"",r:[b.left,b.top,b.right,b.bottom]}},"*")})';
+    window.addEventListener('message', function (e) {
+      var q = e.data && e.data.aibWord; if (!q || !wordHooks.length || !Array.isArray(q.r)) return;
+      var f = [].filter.call(document.querySelectorAll('iframe[sandbox]'), function (x) { return x.contentWindow === e.source; })[0]; if (!f) return;
+      var b = f.getBoundingClientRect(), n = function (v) { return +v || 0; };
+      wordHooks.forEach(function (h) { h({word: String(q.word).slice(0, 80), text: String(q.text || '').slice(0, 6000), lang: String(q.lang).slice(0, 8), key: '~ai:' + String(q.id).slice(0, 60), el: f,
+        line: {left: b.left + n(q.r[0]), top: b.top + n(q.r[1]), right: b.left + n(q.r[2]), bottom: b.top + n(q.r[3])}}); });
+    });
 
     // ---- the answers in print. On the screen an answer opens in a sandboxed frame with the answer file's own styles and scripts; a frame does
     // not break over printed pages. For print each card of the list carries its answer as plain content in a shadow root (its styles and
@@ -726,7 +742,7 @@ var AiBridge = (function () {
         if (e.localName === 'details') e.setAttribute('open', ''); });
       return d.body.innerHTML;
     }
-    var PRINTCSS = 'h2:first-child,.q,.where{display:none}pre{white-space:pre-wrap;font:inherit;margin:0}svg,img{max-width:100%;height:auto;break-inside:avoid}svg text{fill:currentColor;font-family:inherit}table{border-collapse:collapse}td,th{border:1px solid #6b6b70;padding:3px 7px}math[display=block]{margin:.5em 0}summary{font-weight:700}';
+    var PRINTCSS = 'style+h2,.q,.where{display:none}pre{white-space:pre-wrap;font:inherit;margin:0}p,ul,ol,table{margin:.4em 0}h2,h3,h4{font-size:1.05em;margin:.7em 0 .3em}svg,img{max-width:100%;height:auto;break-inside:avoid}svg text{fill:currentColor;font-family:inherit}table{border-collapse:collapse}td,th{border:1px solid #6b6b70;padding:3px 7px}math[display=block]{margin:.5em 0}summary{font-weight:700}';
     function fillAnswer(el, id) {
       var o = ONE[id]; if (!o) { el.remove(); return; }
       var r = el.shadowRoot || el.attachShadow({mode: 'open'}), h = DRAWN[id] && DRAWN[id].src === o.html ? DRAWN[id].html : o.html;
@@ -892,7 +908,9 @@ var AiBridge = (function () {
     // the answer language row goes to its Languages tab (template § 3). Rows in groups, the control at the right, tips on hover.
     function row(name, tip, ctl, noteText) {
       var r = document.createElement('div'); r.className = 'aib-srow';
-      r.innerHTML = '<div class="aib-sline"><span class="aib-sname"></span></div>';
+      // a list: its label works it (WCAG 2.5.8), in the settings module's own row (spm-row, spm-l), so that it looks as that panel's lists do
+      var list = ctl.localName === 'select'; if (list && !ctl.id) ctl.id = uid + '-s' + (++row.n);
+      r.innerHTML = list ? '<div class="aib-sline spm-row"><label class="aib-sname spm-l" for="' + ctl.id + '"></label></div>' : '<div class="aib-sline"><span class="aib-sname"></span></div>';
       r.querySelector('.aib-sname').textContent = name; if (tip) r.title = tip;
       r.firstChild.appendChild(ctl);
       if (tip) { var d = document.createElement('span'); d.className = 'aib-sr'; d.id = uid + '-d' + (++row.n); d.textContent = tip; r.appendChild(d);   // the tip describes the control for a screen reader (Claude M9)

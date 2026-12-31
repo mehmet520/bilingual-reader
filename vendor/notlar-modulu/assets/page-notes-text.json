@@ -129,5 +129,6 @@
 ["Note {n}", "Not {n}", "Notiz {n}"],
 ["Add the marked text to the Scratchpad, or open it", "İşaretli metni Not Defteri'ne ekle ya da Not Defteri'ni aç", "Markierten Text zum Notizblock hinzufügen oder ihn öffnen"],
 ["Put Window Under the Paragraph", "Pencereyi Paragrafın Altına Al", "Fenster unter den Absatz setzen"],
-["Put Window Beside the Paragraph", "Pencereyi Paragrafın Yanına Al", "Fenster neben den Absatz setzen"]
+["Put Window Beside the Paragraph", "Pencereyi Paragrafın Yanına Al", "Fenster neben den Absatz setzen"],
+["Prints your sticky notes with the text they stand at", "Yapışkan notlarınızı, bağlı oldukları metinle birlikte yazdırır", "Druckt Ihre Haftnotizen mit dem Text, bei dem sie stehen"]
 ]

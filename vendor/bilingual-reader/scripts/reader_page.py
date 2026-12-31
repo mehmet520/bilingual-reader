@@ -313,7 +313,7 @@ article.sbs>.v:not([lang="ar"]) [data-p]{padding-top:var(--bt,0px)}
 [lang="ar"] .cn{--c:.85;--d:.5}
 .cn::before{content:attr(data-n);-webkit-text-fill-color:currentColor;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:calc(var(--d)*1em);width:calc(var(--c)/var(--d)*1em);height:calc(var(--c)/var(--d)*1em);box-sizing:border-box;border:calc(.07em/var(--d)) solid currentColor;border-radius:50%;display:flex;align-items:center;justify-content:center;line-height:1;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;direction:ltr}
 /* One-language file: no second language, layout, language buttons, ⇄ or Both languages */
-body.one-lang :is(#twobox,#pOther,.tabs,.tabs2),body.one-lang label:has(#pBoth){display:none}
+body.one-lang :is(#pOther,.tabs,.tabs2){display:none}
 /* Themes: Appearance Light / Dark / System; each appearance remembers its own theme (default light Ivory, dark Night). The colours are
    the shared theme set of the tema-modulu skill (assets/themes.css, inlined by theme_head() as <style id="te-themes">
    with this page's selector :root[data-theme="…"]); this page maps two names once: --bg is the page (--paper), --fg the text (--ink);
@@ -350,24 +350,24 @@ header strong{flex:1 1 0;min-width:0;text-align:center;line-height:1.2;overflow:
 
 .brset .grp{display:flex;flex-direction:column;gap:7px;padding-top:6px}
 /* setting groups as in macOS System Settings (ui-template.md §3): the rows of a group in a rounded box (group-box tone, thin border,
-   10 px corner) with thin dividers; a group's header (.sgh, .pgt) bold in the text colour */
-.brset{display:flex;flex-direction:column;font-size:var(--ui-fs,13px)}.brprint{display:flex;flex-direction:column;gap:8px;margin:0 0 10px}.brprint[hidden]{display:none}.brprint label{display:flex;justify-content:space-between;align-items:center;gap:12px}.brprint label[hidden]{display:none}.brprint select{min-width:10em;min-height:var(--ctl-h,28px)}.brset>*{padding-top:6px;padding-bottom:6px}.brset>:not([hidden])~:not([hidden]){border-top:1px solid var(--line)}.brset .pgt{font-weight:600;color:var(--fg)}#brset,#brviews{display:none}
+   10 px corner) with thin dividers; a group's header (.pgt) bold in the text colour */
+.brset{display:flex;flex-direction:column;font-size:var(--ui-fs,13px)}.brprint{display:flex;flex-direction:column;gap:8px;margin:0 0 10px}.brprint[hidden]{display:none}.brprint label{display:flex;justify-content:space-between;align-items:center;gap:12px}.brprint label[hidden]{display:none}.brprint select{min-width:10em;min-height:var(--ctl-h,28px)}#bs-pal>*{padding-top:6px;padding-bottom:6px}#bs-pal>:not([hidden])~:not([hidden]){border-top:1px solid var(--line)}.brset .pgt{font-weight:600;color:var(--fg)}#brset,#brviews{display:none}
 .brset .sbox>*{padding-top:6px;padding-bottom:6px}.brset .sbox>:not([hidden])~:not([hidden]){border-top:1px solid var(--line)}
-.brset .sbox .grp{border-top:0;padding-top:6px}.brset .sbox #twobox,.brset .sbox #palbox{background:none;border:0;box-shadow:none;padding-left:0;padding-right:0}
+.brset .sbox .grp{border-top:0;padding-top:6px}.brset .sbox #palbox{background:none;border:0;box-shadow:none;padding-left:0;padding-right:0}
 .brset .sbox .pgt{font-weight:600;color:var(--fg)}.brset .sbox>.hint{border-top:0!important;padding-top:0}
-label.sel,.row2{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:var(--fs-title3);color:var(--muted)}label.sel select{flex:0 1 62%}
+label.sel{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:var(--fs-title3);color:var(--muted)}label.sel select{flex:0 1 62%}
 /* Value box: the unit (px, ×, s) inside the value's box; − / + buttons apart from the value and in the same column on every row */
-.row2 .ctl{display:grid;grid-template-columns:48px 104px 48px;gap:10px;align-items:center}
+
 .val{display:inline-flex;align-items:center;min-height:var(--hit-l);padding:0 10px 0 4px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--bg)}.val:focus-within{outline:2px solid var(--accent);outline-offset:1px}
 .val input{flex:1 1 auto;width:3em;min-width:0;border:0!important;outline:0;background:transparent!important;color:var(--fg);font:inherit;font-size:var(--fs-ui-l);text-align:right;padding:0 4px!important;min-height:var(--hit);box-shadow:none}
-.val .unit{color:var(--muted);font-size:var(--fs-title3);-webkit-user-select:none;user-select:none}:is(#player,#pset) .val{min-width:5.2em}:is(#player,#pset) .rate,:is(#player,#pset) .pg{gap:10px}
-#two[aria-pressed="true"]{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.val .unit{color:var(--muted);font-size:var(--fs-title3);-webkit-user-select:none;user-select:none}#player .val{min-width:5.2em}#player .rate,#player .pg{gap:10px}
+
 .brset button,.brset summary{text-align:left}
 
 
 /* Opening group (two languages, PDF): its button and options in one box with its own background */
 .brset .box{display:flex;flex-direction:column;gap:7px;border:1px solid transparent;border-radius:var(--r-m)}.brset details.box{display:block}
-body.two #twobox,.brset details.box[open]{background:var(--code);border-color:var(--line);padding:8px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.brset details.box[open]{background:var(--code);border-color:var(--line);padding:8px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
 .brset input[type=search]{width:100%;box-sizing:border-box}
 /* Buttons are not selectable like text: clicking several times selected text and distracted */
 header button,header summary,header label,header .keys,header strong{-webkit-user-select:none;user-select:none}
@@ -387,7 +387,7 @@ article.sbs>h3{grid-column:1/-1}article.sbs>.tabs{grid-column:1;grid-row:2}.tabs
 #prog{position:fixed;left:0;top:0;height:3px;width:0;background:var(--hlmark);z-index:7}
 /* The hidden top bar is also invisible: otherwise the browser scrolled the page to its list when it got focus */
 header{transition:transform .2s,visibility 0s}body.hdr-hidden header{transform:translateY(-100%);visibility:hidden;transition:transform .2s,visibility 0s .2s}
-button[aria-pressed="false"]#pin{opacity:.5}button#menubtn[aria-expanded="true"]{background:var(--line)}
+button#menubtn[aria-expanded="true"]{background:var(--line)}
 
 /* Opened by hand at a width where the panel is closed by default, it opens over the text; side by side columns do not narrow */
 
@@ -481,38 +481,38 @@ span.boxed:is(.speaking,.speaking2),body:is(.col-s,.col-p) span.boxed:is(.speaki
 body:is(.col-s,.col-p) .speaking[data-c]:not(#_){background:linear-gradient(var(--spf,color-mix(in srgb,var(--hl) var(--spfa,30%),transparent)),var(--spf,color-mix(in srgb,var(--hl) var(--spfa,30%),transparent))) var(--bg)}
 body:is(.col-s,.col-p) .speaking2[data-c]:not(#_){background:linear-gradient(var(--spf2,color-mix(in srgb,var(--hl) calc(var(--spfa,30%)*.55),transparent)),var(--spf2,color-mix(in srgb,var(--hl) calc(var(--spfa,30%)*.55),transparent))) var(--bg)}
 #player{display:none;position:fixed;left:0;right:0;bottom:0;z-index:8;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--bg);color:var(--fg);border-top:1px solid var(--line);box-shadow:0 -4px 14px rgba(0,0,0,.12);font-size:var(--fs-title3)}
-body.player #player{display:block}body.player{padding-bottom:var(--ph,64px)}body.player .pc-ns{bottom:calc(var(--ph,64px) + 12px + env(safe-area-inset-bottom))}@media (pointer:coarse){:is(#player,#pset) input:is([type=number],[type=text]){font-size:16px!important}}
-:is(#player,#pset) .pr{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;max-width:960px;margin:0 auto}:is(#player,#pset) .pset{padding-top:6px;gap:8px 14px}
-:is(#player,#pset) button,:is(#player,#pset) select{min-height:var(--hit-l);padding:4px 12px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--side);color:var(--fg);font:inherit;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
-:is(#player,#pset) .tb{min-width:56px;min-height:56px;font-size:var(--fs-large-title);line-height:1;background:color-mix(in srgb,var(--accent) 22%,var(--bg));border-color:var(--accent)}:is(#player,#pset) #pPlay{min-width:64px;background:var(--accent);color:var(--bg);border-color:var(--accent)}:is(#player,#pset) button:disabled{opacity:.4;cursor:default}
-:is(#player,#pset) .rate,:is(#player,#pset) .pset label{display:flex;align-items:center;gap:5px;color:var(--muted)}
+body.player #player{display:block}body.player{padding-bottom:var(--ph,64px)}body.player .pc-ns{bottom:calc(var(--ph,64px) + 12px + env(safe-area-inset-bottom))}@media (pointer:coarse){#player input:is([type=number],[type=text]){font-size:16px!important}}
+#player .pr{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;max-width:960px;margin:0 auto}
+#player button,#player select{min-height:var(--hit-l);padding:4px 12px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--side);color:var(--fg);font:inherit;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#player .tb{min-width:56px;min-height:56px;font-size:var(--fs-large-title);line-height:1;background:color-mix(in srgb,var(--accent) 22%,var(--bg));border-color:var(--accent)}#player #pPlay{min-width:64px;background:var(--accent);color:var(--bg);border-color:var(--accent)}#player button:disabled{opacity:.4;cursor:default}
+#player .rate{display:flex;align-items:center;gap:5px;color:var(--muted)}
 /* Audio settings (⚙) in boxes by function: voice, reading mode, pause between sentences, repeat. Box in the group box tone (--code) */
-:is(#player,#pset) .pset{flex-direction:column;align-items:stretch;gap:8px}:is(#player,#pset) .pgrp{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 10px;background:var(--code);border:1px solid var(--line);border-radius:var(--r-l)}
-:is(#player,#pset) .pgv{flex-wrap:nowrap}:is(#player,#pset) .pgv>label{flex:1 1 auto;min-width:0}:is(#player,#pset) .pgv #pVoice{flex:1 1 auto;min-width:0;max-width:none}#pVoiceL{display:inline-block;max-width:5.5em;line-height:1.25}:is(#player,#pset) .pset{display:grid;grid-template-columns:minmax(0,1fr)}:is(#player,#pset) .pgrp{min-width:0}:is(#player,#pset) .pgrp .pg{flex:1 1 100%;flex-wrap:wrap;min-width:0}:is(#player,#pset) .pgv #pVoice{width:100%}#pRate{width:120px}:is(#player,#pset) #pVoice{max-width:min(280px,72vw);font-size:var(--fs-ui-l)}
+
+#pVoiceL{display:inline-block;max-width:5.5em;line-height:1.25}#pRate{width:120px}#player #pVoice{max-width:min(280px,72vw);font-size:var(--fs-ui-l)}
 /* The voice list opens inside the page, upwards when there is no room: on the Mac Edge's own menu put the selected row over the box and
    pushed the voices below off the screen. A browser without support (iOS) shows its own picker. */
 @supports (appearance:base-select){#pVoice,#pVoice::picker(select){appearance:base-select}#pVoice::picker(select){max-height:min(60vh,440px);max-height:min(60dvh,440px);overflow:auto;padding:4px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:var(--r-m);box-shadow:0 4px 14px rgba(0,0,0,.2);position-try-order:most-block-size;position-try-fallbacks:flip-block}#pVoice option{padding:6px 10px;border-radius:var(--r-s)}#pVoice option:hover{background:var(--code)}#pVoice option:checked{background:var(--hl);color:#000}}
-:is(#player,#pset) #pErr{color:var(--err);font-size:var(--fs-body)}
+#player #pErr{color:var(--err);font-size:var(--fs-body)}
 #pRateN{width:4.6em;min-height:var(--hit-l);font-size:var(--fs-ui-l);padding:4px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--bg);color:var(--fg);font:inherit;text-align:center}
-:is(#player,#pset) [hidden]{display:none!important}:is(#player,#pset) #pFollow{background:var(--hl);color:#000;border-color:var(--hl)}
+#player [hidden]{display:none!important}#player #pFollow{background:var(--hl);color:#000;border-color:var(--hl)}
 /* Small buttons (− / +) and number boxes; the pause and repeat groups wrap inside themselves on a narrow screen */
-:is(#player,#pset) .sb{min-width:48px;padding:4px 8px;font-size:var(--fs-title1);line-height:1}/* Switch: settings apply at once, so a switch instead of a checkbox (Material, iOS). 52×32 px, the whole row
+#player .sb{min-width:48px;padding:4px 8px;font-size:var(--fs-title1);line-height:1}/* Switch: settings apply at once, so a switch instead of a checkbox (Material, iOS). 52×32 px, the whole row
    is a 48 px touch target. Off: framed, small pale knob; on: accent colour, large knob. Accent and background colours of each theme */
-:is(#player,#pset) input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;position:relative;width:52px;height:var(--ctl-s);margin:0;border:2px solid var(--muted);border-radius:16px;background:var(--side);cursor:pointer;transition:background .2s,border-color .2s}
-:is(#player,#pset) input[type=checkbox]::before{content:"";position:absolute;top:50%;left:6px;width:16px;height:16px;border-radius:50%;background:var(--muted);transform:translateY(-50%);transition:left .2s,width .2s,height .2s,background .2s}
-:is(#player,#pset) input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}:is(#player,#pset) input[type=checkbox]:checked::before{left:24px;width:22px;height:22px;background:var(--bg)}
-:is(#player,#pset) input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}:is(#player,#pset) input[type=checkbox]:disabled{cursor:default}
-@media (prefers-reduced-motion:reduce){:is(#player,#pset) input[type=checkbox],:is(#player,#pset) input[type=checkbox]::before{transition:none}}:is(#player,#pset) .pset label{min-height:var(--hit-l)}:is(#player,#pset) .pg{display:flex;flex-wrap:wrap;align-items:center;gap:5px;color:var(--muted)}
-:is(#player,#pset) .num{width:4.2em;min-height:var(--hit-l);font-size:var(--fs-ui-l);padding:4px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--bg);color:var(--fg);font:inherit;text-align:center}
-#pGapR{width:110px}:is(#player,#pset) label.off{opacity:.5}body.marks button#pin[aria-pressed="true"]{background:var(--accent);color:var(--bg);opacity:1}body.marks button#pin[aria-pressed="true"]::after{content:var(--t-on);font-size:var(--fs-callout);margin-left:4px}body.marks button#pin[aria-pressed="false"]::after{content:var(--t-off);font-size:var(--fs-callout);margin-left:4px}.match:not(.mboxed){outline:1.5px solid var(--fg);outline-offset:1px;border-radius:3px}#pRep{background:var(--hl);color:#000;border-color:var(--hl)}
-@media (max-width:520px){#pRate{flex:1 1 60px;width:auto;max-width:160px}#pGapR{width:80px}:is(#player,#pset) .pr{gap:4px}:is(#player,#pset) .rate{flex-basis:100%;justify-content:center;font-size:var(--fs-body)}:is(#player,#pset) .rtg>*{order:4}:is(#player,#pset) .pr .tb{order:0}:is(#player,#pset) .rtg>.rate{order:5}:is(#player,#pset) #pPlay{min-width:56px}#player{padding-left:6px;padding-right:6px}:is(#player,#pset) .rate,:is(#player,#pset) .pg{gap:6px;flex-wrap:nowrap;max-width:100%}:is(#player,#pset) .pg{flex:1 1 100%;justify-content:center}#pRate,#pGapR{flex:1 1 40px;min-width:40px;width:auto;max-width:140px}:is(#player,#pset) .val{min-width:4.4em}:is(#player,#pset) .pgrp .pg{flex-wrap:wrap;justify-content:flex-start}:is(#player,#pset) .pgrp .pg>label{flex:1 1 100%}:is(#player,#pset) .pgrp .pg #pGapR{flex:1 1 60px;max-width:none}}
+
+
+
+
+@media (prefers-reduced-motion:reduce){#player input[type=checkbox],}#player .pg{display:flex;flex-wrap:wrap;align-items:center;gap:5px;color:var(--muted)}
+#player .num{width:4.2em;min-height:var(--hit-l);font-size:var(--fs-ui-l);padding:4px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--bg);color:var(--fg);font:inherit;text-align:center}
+#player label.off{opacity:.5}.match:not(.mboxed){outline:1.5px solid var(--fg);outline-offset:1px;border-radius:3px}#pRep{background:var(--hl);color:#000;border-color:var(--hl)}
+@media (max-width:520px){#pRate{flex:1 1 60px;width:auto;max-width:160px}#player .pr{gap:4px}#player .rate{flex-basis:100%;justify-content:center;font-size:var(--fs-body)}#player .rtg>*{order:4}#player .pr .tb{order:0}#player .rtg>.rate{order:5}#player #pPlay{min-width:56px}#player{padding-left:6px;padding-right:6px}#player .rate,#player .pg{gap:6px;flex-wrap:nowrap;max-width:100%}#player .pg{flex:1 1 100%;justify-content:center}#pRate{flex:1 1 40px;min-width:40px;width:auto;max-width:140px}#player .val{min-width:4.4em}}
 /* Wide screen: the speed group apart from the play buttons; audio settings in a two-column box, slider at most 200 px */
-:is(#player,#pset) .tp,:is(#player,#pset) .rtg{display:contents}
-@media (min-width:521px){:is(#player,#pset) .rate{margin-left:18px;padding-left:18px;border-left:1px solid var(--line)}:is(#player,#pset) .pgrp .pg{flex:1 1 auto;flex-wrap:nowrap}:is(#player,#pset) .pgrp .pg>label{white-space:nowrap}#pGapR{width:auto;flex:1 1 120px;min-width:40px;max-width:200px}}
+#player .tp,#player .rtg{display:contents}
+@media (min-width:521px){#player .rate{margin-left:18px;padding-left:18px;border-left:1px solid var(--line)}}
 /* Wide screen: the play buttons in the middle of the left half, speed in the middle of the right half (aligned with the two columns of the audio settings); ⚙ set apart from speed by a line */
-@media (min-width:760px){:is(#player,#pset) .pr:not(.pset){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px}:is(#player,#pset) .tp,:is(#player,#pset) .rtg{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}
- :is(#player,#pset) .rate{margin-left:0;padding-left:0;border-left:0}:is(#player,#pset) #pSet{position:relative;margin-left:14px}:is(#player,#pset) #pSet::before{content:"";position:absolute;left:-12px;top:6px;bottom:6px;border-left:1px solid var(--outline)}
- :is(#player,#pset) .pset{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}:is(#player,#pset) .pgrp .pg{flex-wrap:wrap}:is(#player,#pset) .pgrp .pg>label{flex:1 1 100%}#pGapR{max-width:none}}
+@media (min-width:760px){#player .pr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px}#player .tp,#player .rtg{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}
+ #player .rate{margin-left:0;padding-left:0;border-left:0}#player #pSet{position:relative;margin-left:14px}#player #pSet::before{content:"";position:absolute;left:-12px;top:6px;bottom:6px;border-left:1px solid var(--outline)}
+ }
 .flagged::before{content:"⚑\\FE0E  ";color:var(--err);font-style:normal}
 
 /* On a narrow screen the contents are not above the page but a panel opening from the left (C or ☰); it closes when a text is chosen */
@@ -523,16 +523,14 @@ body.player #player{display:block}body.player{padding-bottom:var(--ph,64px)}body
 
 
 
-:root[data-theme="calm"] :is(#player,#pset) .tb{background:color-mix(in srgb,var(--accent) 14%,var(--bg))}:root[data-theme="calm"] :is(#player,#pset) #pSet{background:color-mix(in srgb,var(--accent) var(--gearmix,45%),var(--bg))}:root:is([data-theme="night"],[data-theme="quiet"]) body:is(.col-s,.col-p) [data-c]{color:#dfdacd}
+:root[data-theme="calm"] #player .tb{background:color-mix(in srgb,var(--accent) 14%,var(--bg))}:root[data-theme="calm"] #player #pSet{background:color-mix(in srgb,var(--accent) var(--gearmix,45%),var(--bg))}:root:is([data-theme="night"],[data-theme="quiet"]) body:is(.col-s,.col-p) [data-c]{color:#dfdacd}
 /* Buttons and selects in the menu are finger-sized (at least 48 px, 16 px text: on iPhone a tap on a box with less than 16 px zooms the page) */
-.brset :is(button,select,summary,input:not([type=checkbox])){min-height:var(--hit-l);font-size:var(--fs-ui-l)}.brset :is(button,summary){padding:10px 14px}.brset .row2 .ctl button{min-width:48px;padding:6px}.brset .row2 input{min-height:var(--hit-l)}
+.brset :is(button,select,summary,input:not([type=checkbox])){min-height:var(--hit-l);font-size:var(--fs-ui-l)}.brset :is(button,summary){padding:10px 14px}
 
 /* Scrim: with a panel open the text behind darkens; a tap closes the panel */
 
 /* On a phone (below 600 px): contents full page, settings a panel from the bottom; the top of the text stays visible, a change shows at once */
-@media (max-width:600px),(max-height:500px){
- 
- }
+
 /* Print ("Save as PDF") looks like the screen: colours, theme, text size and line height are kept. */
 @media print{*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
  header,#prog,.skip,.tabs,.src,.readrow,.pager,main::after,#player,#edsel,#edbox{display:none!important}body.player{padding-bottom:0!important}.wrap{display:block}main{max-width:none;padding:0}
@@ -544,21 +542,21 @@ body.player #player{display:block}body.player{padding-bottom:var(--ph,64px)}body
  section.module+section.module :is(h1,h2.modh){break-before:page}p,li,pre,article>h2,h3,h4,h5,h6{break-inside:avoid}article>h2,h3,h4,h5,h6{break-after:avoid}
  article.empty{display:none}.flagged::before{content:none}body.pr-one .pr-off{display:none!important}}
 /* Control border outline, slider and switch in the accent colour, value box in the panel tone */
-input[type=range]{accent-color:var(--accent)}header :is(button,select,input),.brset :is(button,select,summary,input:not([type=checkbox])),.tabs button,.pager button,.readbtn,:is(#player,#pset) :is(button,select),:is(#player,#pset) .num,#pRateN,.val,.wall :is(.wallbtn,.wundo,.wallapp),.wlist button{border-color:var(--outline)}.val,header input{background:var(--side)}
+input[type=range]{accent-color:var(--accent)}header :is(button,select,input),.brset :is(button,select,summary,input:not([type=checkbox])),.tabs button,.pager button,.readbtn,#player :is(button,select),#player .num,#pRateN,.val,.wall :is(.wallbtn,.wundo,.wallapp),.wlist button{border-color:var(--outline)}.val,header input{background:var(--side)}
 /* "Read to the end of the document" only in Single page; the Repeat unit is a two-part choice */
-#pDocRow{display:none!important}body.single #pDocRow{display:flex!important}
-:is(#player,#pset) .seg2{display:grid;grid-template-columns:1fr 1fr;flex:1 1 100%;border:1px solid var(--outline);border-radius:var(--r-l);overflow:hidden}:is(#player,#pset) .seg2[hidden]{display:none}
-:is(#player,#pset) .seg2 button{min-height:var(--hit);border:0;border-radius:0;background:var(--side);color:var(--fg)}:is(#player,#pset) .seg2 button+button{border-left:1px solid var(--outline)}
-:is(#player,#pset) .seg2 button[aria-checked="true"]{background:var(--accent);color:var(--bg);font-weight:700}
+
+
+
+
 /* Proximity: a label 8 px from its own switch, 28 px from the other one; a long label wraps to two lines */
-:is(#player,#pset) .pset label{gap:6px}:is(#player,#pset) .pgrp{column-gap:28px}:is(#player,#pset) .pgrp>label{max-width:13em;line-height:1.25}:is(#player,#pset) .pgrp .pg>label{max-width:none}:is(#player,#pset) .pgv>label{max-width:none}
+
 /* ⚙ always at the far right, its background one tone darker than the other buttons (45 % of the accent), the icon in the theme's text colour (Calm, Quiet: white); the
    Follow and repeat indicator that appears goes at the end of the play group, on a phone at the end of the speed row */
-:is(#player,#pset) #pSet{background:color-mix(in srgb,var(--accent) var(--gearmix,45%),var(--bg));border-color:var(--accent);color:var(--gearfg,var(--fg))}
-@media (max-width:520px){:is(#player,#pset) .tp>:is(#pRep,#pFollow,#pSel,#pErr){order:6}}
-@media (min-width:521px) and (max-width:759px){:is(#player,#pset) #pSet{order:9;margin-left:auto}}
+#player #pSet{background:color-mix(in srgb,var(--accent) var(--gearmix,45%),var(--bg));border-color:var(--accent);color:var(--gearfg,var(--fg))}
+@media (max-width:520px){#player .tp>:is(#pRep,#pFollow,#pSel,#pErr){order:6}}
+@media (min-width:521px) and (max-width:759px){#player #pSet{order:9;margin-left:auto}}
 /* Right half: speed in the middle, ⚙ at the far right in the flow (no fixed position; it does not cover the speed in a narrow window) */
-@media (min-width:760px){:is(#player,#pset) .rtg{flex-wrap:nowrap;justify-content:flex-start;gap:22px}:is(#player,#pset) .rtg>.rate{margin-left:auto;flex-wrap:nowrap;min-width:0}:is(#player,#pset) #pSet{margin-left:auto;flex:none}#pRate{flex:1 1 60px;min-width:40px;width:auto;max-width:120px}}
+@media (min-width:760px){#player .rtg{flex-wrap:nowrap;justify-content:flex-start;gap:22px}#player .rtg>.rate{margin-left:auto;flex-wrap:nowrap;min-width:0}#player #pSet{margin-left:auto;flex:none}#pRate{flex:1 1 60px;min-width:40px;width:auto;max-width:120px}}
 
 /* ⚙ in the player: its icon >= 7:1 on its fill in every theme: black on the light themes, white on the dark ones; the accent's share
    of the fill is smaller where white would not reach 7:1 */
@@ -572,7 +570,7 @@ input[type=range]{accent-color:var(--accent)}header :is(button,select,input),.br
 main :is(.speaking,.speaking2) :is(.wm,.gl,.gl [lang],span[lang],a,abbr,sub,sup,i,b,em,strong,[data-c]){color:inherit!important}
 @media (prefers-color-scheme:dark){:root:not([data-theme]){--ibname:#b4d0ff}}:root:is([data-theme="night"],[data-theme="quiet"],[data-theme="gray"],[data-theme="slate"],[data-theme="calm"],[data-theme="focus"],[data-theme="ocean"],[data-theme="forest"]){--ibname:#b4d0ff}
 /* H-21 an off setting is not faded (faded means disabled) */
-button[aria-pressed="false"]#pin,#pin,#navbtn,:is(#player,#pset) label.off{opacity:1}
+#navbtn,#player label.off{opacity:1}
 /* H-22 Close in Calm and Quiet */
 
 /* H-24 headings grow with the text size */
@@ -598,25 +596,25 @@ header strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp
 button.sw{display:inline-flex;align-items:center;justify-content:space-between;gap:10px}
 button.sw::after{content:"";flex:none;width:52px;height:var(--ctl-s);border-radius:16px;border:2px solid var(--muted);box-sizing:border-box;background:radial-gradient(circle at 14px 50%,var(--muted) 9px,transparent 10px) var(--side)}
 button.sw[aria-checked="true"]::after{border-color:var(--accent);background:radial-gradient(circle at 36px 50%,var(--bg) 9px,transparent 10px) var(--accent)}
-.brset input[type=checkbox][role=switch]:not(#pset *){-webkit-appearance:none;appearance:none;flex:none;position:relative;width:52px;height:var(--ctl-s);margin:0;border:2px solid var(--muted);border-radius:16px;background:radial-gradient(circle at 14px 50%,var(--muted) 9px,transparent 10px) var(--side);cursor:pointer}
-.brset input[type=checkbox][role=switch]:not(#pset *):checked{border-color:var(--accent);background:radial-gradient(circle at 36px 50%,var(--bg) 9px,transparent 10px) var(--accent)}
+.brset input[type=checkbox][role=switch]{-webkit-appearance:none;appearance:none;flex:none;position:relative;width:52px;height:var(--ctl-s);margin:0;border:2px solid var(--muted);border-radius:16px;background:radial-gradient(circle at 14px 50%,var(--muted) 9px,transparent 10px) var(--side);cursor:pointer}
+.brset input[type=checkbox][role=switch]:checked{border-color:var(--accent);background:radial-gradient(circle at 36px 50%,var(--bg) 9px,transparent 10px) var(--accent)}
 /* H-11 the read mark is real text; .sr: for screen readers only */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 /* H-23 ✓ on the selected option (with Differentiate without color) */
 .ck{font-weight:700}
 /* H-15, H-16 end-of-text line; ⇄ shows its target language */
-:is(#player,#pset) .pend{font-size:var(--fs-ui-m);color:var(--muted);display:inline-flex;align-items:center;gap:6px}:is(#player,#pset) .pend button{min-height:var(--ctl-m);padding:2px 10px}
+#player .pend{font-size:var(--fs-ui-m);color:var(--muted);display:inline-flex;align-items:center;gap:6px}#player .pend button{min-height:var(--ctl-m);padding:2px 10px}
 /* H-17 521–759 px: the speed group starting a row has no left divider; ⚙ ends the speed row */
-@media (min-width:521px) and (max-width:759px){:is(#player,#pset) .rate{border-left:0!important;padding-left:0!important;margin-left:0!important}:is(#player,#pset) #pSet{order:0;margin-left:auto}}
+@media (min-width:521px) and (max-width:759px){#player .rate{border-left:0!important;padding-left:0!important;margin-left:0!important}#player #pSet{order:0;margin-left:auto}}
 /* H-36 language names in their own script: Arabic a bit larger */
-:is(.tabs,.tabs2) button:lang(ar),#lang option:lang(ar),#side option:lang(ar){font-size:1.15em}
+:is(.tabs,.tabs2) button:lang(ar){font-size:1.15em}
 /* H-37 the hidden bar is only moved, not made invisible: its buttons keep their tab stop */
 body.hdr-hidden header{visibility:visible!important}
 /* H-39 panel titles are headings, styled as before */
-.psethd{display:flex;align-items:center;justify-content:space-between;flex:1 1 100%;margin:0 0 4px}
+
 /* H-40 the read-aloud options fit on a phone: the player at most the screen below the bar, the options scroll inside */
 #player{max-height:calc(100vh - var(--hh,53px) - 8px);max-height:calc(100dvh - var(--hh,53px) - 8px);display:none;flex-direction:column}
-body.player #player{display:flex}:is(#player,#pset) .pset{overflow-y:auto;overscroll-behavior:contain;min-height:0;flex:1 1 auto}
+body.player #player{display:flex}
 /* H-42 touch screens: 48 px targets and 16 px text (iPhone does not zoom) */
 @media (pointer:coarse){:is(.tabs,.tabs2) button,.readbtn,#pHi :is(select,input,button),#palbox button{min-height:var(--hit-l);font-size:var(--fs-ui-l)}
  input[type=range]{min-height:var(--hit-l)}#pRateN{min-height:var(--hit-l)}}
@@ -654,14 +652,14 @@ header{flex-wrap:wrap}
 
 
 
-#keylist h3{font-size:var(--fs-title3);margin:10px 0 4px}#keylist ul,#howlist ul{margin:0;padding-left:18px;font-size:var(--fs-ui-m);line-height:1.45}#keylist li,#howlist li{margin:3px 0}
+#howlist ul{margin:0;padding-left:18px;font-size:var(--fs-ui-m);line-height:1.45}#howlist li{margin:3px 0}
 kbd{display:inline-block;min-width:1.4em;padding:0 5px;border:1px solid var(--outline);border-radius:5px;background:var(--side);font:inherit;font-size:.9em;font-weight:700;text-align:center}
 /* the read-aloud options inside the Audio tab */
-#pset{display:flex;flex-direction:column;gap:8px}#pset .pgrp{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 10px;background:var(--code);border:1px solid var(--line);border-radius:var(--r-l)}
-#pset label{display:flex;align-items:center;gap:6px;color:var(--fg);min-height:var(--hit-l)}#pset .pgrp>label{max-width:none}#pset .pg{flex:1 1 100%;flex-wrap:wrap}#pset .pg>label{flex:1 1 100%}#pset .pgt{flex:1 1 100%;font-weight:600}
-#pset #pVoice{width:100%;max-width:none;min-width:0}#pset .pgv{flex-wrap:nowrap}#pset .pgv>label{flex:1 1 auto;min-width:0}#pGapR{flex:1 1 60px;min-width:40px}
-#tts{display:flex;align-items:center;gap:8px}#tts>span{flex:1 1 auto}#pin{display:flex;align-items:center;gap:8px}#pin>span{flex:1 1 auto}
-.seg2.seg4{grid-template-columns:repeat(4,1fr)!important}.seg2.seg4 button{font-size:var(--fs-ui-m);padding:4px 2px}
+
+
+
+
+
 /* ÖNERİ-245, 265 B: the highlight settings under the colours, in the same rows as the other settings */
 #pHi{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}#pHi .pgt{font-weight:600}#pHi label.sel{min-height:40px}
 #pHi .opr{display:flex;align-items:center;gap:6px}#pHi #hiOp{flex:1 1 auto;width:auto;min-width:0}#pHi input[type=color]{justify-self:start}
@@ -686,7 +684,7 @@ body.pmini #player :is(#pPrev,#pNext,#pStop,#pOther,#pEnd){display:none!importan
 @media (max-width:400px){body #player .pr{gap:2px}body #player .rate{gap:0}body #player .rate .val{flex:none;min-width:0;width:3.8em}}
 @media print{svg.hlb,svg.hlf,svg.mtf,.tall{display:none}.ilc[data-lab]::before{content:none}}
 /* Switch rows: the name on the left, on one line when it fits; the switch at the right edge (macOS and iOS settings rows) */
-.brset label.sel.swrow{display:flex;justify-content:space-between;gap:12px}.brset label.sel.swrow>span{flex:1 1 auto;min-width:0}.skip{position:fixed;left:8px;top:-60px;z-index:50;padding:4px 10px;background:var(--bg);color:var(--fg);border:2px solid var(--accent);border-radius:var(--r-m);font-size:var(--fs-body)}.skip:focus{top:8px}main:focus{outline:none}:is(#player,#pset) label.swrow{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%}:is(#player,#pset) label.swrow>span:first-child{flex:1 1 auto;min-width:0}:is(#player,#pset) .pg[hidden]{display:none!important}.swst{display:none;font-size:var(--fs-callout);color:var(--muted)}body.marks .swst{display:inline}#pSleep{align-items:stretch}#pSleep button{display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.skip{position:fixed;left:8px;top:-60px;z-index:50;padding:4px 10px;background:var(--bg);color:var(--fg);border:2px solid var(--accent);border-radius:var(--r-m);font-size:var(--fs-body)}.skip:focus{top:8px}main:focus{outline:none}#player .pg[hidden]{display:none!important}#pSleep{align-items:stretch}#pSleep button{display:flex;align-items:center;justify-content:center;white-space:nowrap}
 #pHi{align-items:stretch}.brset #pHi label.sel{display:grid;grid-template-columns:minmax(0,1fr) auto;justify-items:start;text-align:left}.brset #pHi label.sel>:last-child{justify-self:end}#pHi .pgt{text-align:left}
 .brset button.sw{width:100%;border:0;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:var(--fg);font-weight:400}
 .brset .hint{margin:-4px 0 2px;font-size:var(--fs-body);line-height:1.3;color:var(--muted)}
@@ -697,24 +695,23 @@ body.pmini #player :is(#pPrev,#pNext,#pStop,#pOther,#pEnd){display:none!importan
 @layer sizes{
 :root{--ui-fs:13px;--ui-fs-s:12px;--ctl-h:24px;--tb-h:28px}
 #pHi :is(select,input[type=color],button),#palbox .lv button{height:var(--ctl-h);min-height:var(--ctl-h);font-size:var(--ui-fs)}#palbox .sws{gap:4px}
-.brset :is(button,select,summary,input:not([type=checkbox]):not([type=range]):not([type=color])),.brset .row2 input,header :is(button,select,input),:is(.tabs,.tabs2) button,.readbtn,.pager button,:is(#player,#pset) :is(button,select),#pHi :is(select,input,button),#palbox button{min-height:var(--ctl-h);font-size:var(--ui-fs);line-height:1.25}
-.brset :is(button,summary):not(.ctl button):not([role=tab]):not([role=radio]):not(.swon),:is(.tabs,.tabs2) button,.readbtn,.pager button,:is(#player,#pset) select{padding:3px 10px;border-radius:var(--r-m)}
+.brset :is(button,select,summary,input:not([type=checkbox]):not([type=range]):not([type=color])),header :is(button,select,input),:is(.tabs,.tabs2) button,.readbtn,.pager button,#player :is(button,select),#pHi :is(select,input,button),#palbox button{min-height:var(--ctl-h);font-size:var(--ui-fs);line-height:1.25}
+.brset :is(button,summary):not(.ctl button):not([role=tab]):not([role=radio]):not(.swon),:is(.tabs,.tabs2) button,.readbtn,.pager button,#player select{padding:3px 10px;border-radius:var(--r-m)}
 .brset select,header select{padding:2px 6px;border-radius:var(--r-s)}
-label.sel,.row2,.brset label.sel,#pHi label.sel{font-size:var(--ui-fs);min-height:var(--tb-h)}#keylist ul,#howlist ul{font-size:var(--ui-fs-s)}#keylist h3{font-size:var(--ui-fs)}
+label.sel,.brset label.sel,#pHi label.sel{font-size:var(--ui-fs);min-height:var(--tb-h)}#keylist ul,#howlist ul{font-size:var(--ui-fs-s)}#keylist h3{font-size:var(--ui-fs)}
 
 .val{min-height:var(--ctl-h);border-radius:var(--r-s)}.val input{min-height:22px;font-size:var(--ui-fs)}.val .unit{font-size:var(--ui-fs-s)}
-.row2 .ctl{grid-template-columns:28px 76px 28px;gap:6px}.brset .row2 .ctl button{min-width:var(--tb-h);padding:2px;text-align:center;border-radius:var(--r-m)}
+
 .ic{width:16px;height:16px}
 #navbtn,#menubtn,#morebtn,#findbtn{min-width:var(--tb-h);min-height:var(--tb-h);padding:4px}#menubtn{line-height:1}#navbtn svg{width:18px;height:14px}
 
 
-:is(#player,#pset) .tb{min-width:var(--tb-h);min-height:var(--tb-h);padding:4px 8px;line-height:1}#player .tb .ic{width:16px;height:16px}:is(#player,#pset) #pPlay{min-width:40px}
-#player{font-size:var(--ui-fs)}:is(#player,#pset) button:not(.tb){padding:2px 8px}:is(#player,#pset) .sb{min-width:var(--ctl-h);padding:0 6px;line-height:1}
-:is(#player,#pset) .val{min-width:4.2em}:is(.tabs,.tabs2) button{border-radius:var(--r-xl)}
-.brset input[type=checkbox][role=switch]:not(#pset *){min-height:0;width:36px;height:20px;border-width:1.5px;border-radius:var(--r-l);background:radial-gradient(circle at 8.5px 50%,var(--muted) 6px,transparent 7px) var(--side)}
-.brset input[type=checkbox][role=switch]:not(#pset *):checked{background:radial-gradient(circle at 24.5px 50%,var(--bg) 6px,transparent 7px) var(--accent)}
-:is(#player,#pset) input[type=checkbox]{width:36px;height:20px;border-width:1.5px;border-radius:var(--r-l)}
-:is(#player,#pset) input[type=checkbox]::before{left:3px;width:11px;height:11px}:is(#player,#pset) input[type=checkbox]:checked::before{left:18px;width:13px;height:13px}
+#player .tb{min-width:var(--tb-h);min-height:var(--tb-h);padding:4px 8px;line-height:1}#player .tb .ic{width:16px;height:16px}#player #pPlay{min-width:40px}
+#player{font-size:var(--ui-fs)}#player button:not(.tb){padding:2px 8px}#player .sb{min-width:var(--ctl-h);padding:0 6px;line-height:1}
+#player .val{min-width:4.2em}:is(.tabs,.tabs2) button{border-radius:var(--r-xl)}
+.brset input[type=checkbox][role=switch]{min-height:0;width:36px;height:20px;border-width:1.5px;border-radius:var(--r-l);background:radial-gradient(circle at 8.5px 50%,var(--muted) 6px,transparent 7px) var(--side)}
+.brset input[type=checkbox][role=switch]:checked{background:radial-gradient(circle at 24.5px 50%,var(--bg) 6px,transparent 7px) var(--accent)}
+
 button.sw::after{width:36px;height:20px;border-width:1.5px;border-radius:var(--r-l);background:radial-gradient(circle at 8.5px 50%,var(--muted) 6px,transparent 7px) var(--side)}
 button.sw[aria-checked="true"]::after{background:radial-gradient(circle at 24.5px 50%,var(--bg) 6px,transparent 7px) var(--accent)}
 #pin.sw::after{width:36px;height:20px;border-radius:var(--r-l)}#pin.sw:not([aria-checked="true"])::after{background:radial-gradient(circle at 8.5px 50%,var(--muted) 6px,transparent 7px) var(--side)}
@@ -722,7 +719,7 @@ button.sw[aria-checked="true"]::after{background:radial-gradient(circle at 24.5p
 header{padding-top:max(5px,env(safe-area-inset-top));padding-bottom:5px}header .ttl strong{font-size:var(--ui-fs)}#hpos{font-size:var(--fs-caption)}
 :is(h1,h2.modh){font-size:calc(var(--fs,17px)*1.31);margin:28px 0 8px;padding:6px 12px}article>:is(h2,h3){font-size:calc(var(--fs,17px)*1.15)}:is(h4.sub:not([data-s]),.sub[data-s="4"]){font-size:var(--fs,17px)}
 h2.lesson{font-size:var(--ui-fs);margin-top:24px}.tall,.pgn,.pcount{font-size:var(--ui-fs-s)}
-:is(#player,#pset) .val input{font-size:var(--ui-fs);min-height:22px}:is(#player,#pset) .val .unit{font-size:var(--ui-fs-s)}
+#player .val input{font-size:var(--ui-fs);min-height:22px}#player .val .unit{font-size:var(--ui-fs-s)}
 
 .brset button.sw,.brset :is(#tts,#pin,#two).sw{padding:2px 0}#palbox .swon{padding:0 4px}
 #pRate,#pRateN{min-height:var(--ctl-h)}
@@ -772,16 +769,16 @@ main .esel{outline:2px solid var(--accent);outline-offset:1px;border-radius:3px}
 
 #flaglist{list-style:none;margin:8px 0 0;padding:0}#flaglist li{margin:0;padding:0}#flaglist li.muted{padding:8px 0}#flaglist a{display:block;min-height:0;padding:6px 8px;border-radius:var(--r-s);color:var(--fg);text-decoration:none;border-top:1px solid var(--line)}
 /* Reset Text Size next to the value (Apple Books) */
-.row2 .ctl{margin-left:auto}.row2 .rst{flex:none;margin-left:6px;min-width:24px;padding:2px 4px}.row2 .rst[hidden]{display:none}
+
 }
 @layer touch{
 /* Touch screens (ÖNERİ-289): the same look, a hit area of at least 44 × 44 px around every control (an invisible ::before); text in a
    field stays 16 px (iPhone Safari zooms into a smaller field); a setting row is 44 px high, a tap on its name works its switch or list */
 @media (pointer:coarse){
-.brset :is(select,input:not([type=checkbox]):not([type=range]):not([type=color])),header :is(select,input:not([type=checkbox]):not([type=range]):not([type=color])),:is(#player,#pset) select{font-size:var(--fs-ui-l)}
-.brset label.sel{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)}.brset label.sel,.brset .row2,#pset label,#pHi label.sel{min-height:var(--hit)}input[type=range]{height:var(--hit)}
+.brset :is(select,input:not([type=checkbox]):not([type=range]):not([type=color])),header :is(select,input:not([type=checkbox]):not([type=range]):not([type=color])),#player select{font-size:var(--fs-ui-l)}
+.brset label.sel{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)}.brset label.sel,#pHi label.sel{min-height:var(--hit)}input[type=range]{height:var(--hit)}
 :is(button,summary,[role=tab],[role=radio]):not(.fold){position:relative;z-index:1}
-header>:is(button,.ttl)+:is(button,.ttl){margin-left:16px}:is(#player,#pset) .tp{gap:16px}:is(.tabs,.tabs2){gap:16px}.brset label.sel.swrow{margin-right:-10px;padding-right:10px}
+header>:is(button,.ttl)+:is(button,.ttl){margin-left:16px}#player .tp{gap:16px}:is(.tabs,.tabs2){gap:16px}.brset label.sel.swrow{margin-right:-10px;padding-right:10px}
 :is(button,summary,[role=tab],[role=radio]):not(#pSet)::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
 #pSet::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
 
@@ -796,6 +793,8 @@ header>:is(button,.ttl)+:is(button,.ttl){margin-left:16px}:is(#player,#pset) .tp
 .spm-panel .brset #palmode [role=radio]{height:auto;min-height:24px;white-space:normal}   /* long names (German) take two lines */
 @media (pointer:coarse){.spm-panel .brset #palmode{margin-block:10px}}
 @media (pointer:coarse){.spm-panel .brset :is(select,button:not(.spm-seg *),summary,input:not([type=checkbox]):not([type=range]):not([type=color])){min-height:var(--hit,44px);height:auto}}
+/* the voice of the language being read with its ↺ on one line, the sleep timer under its name; Edit Colors, while closed, a row like the others (its line straight) */
+.spm-panel #bs-voice{flex-direction:row;align-items:center;gap:8px}.spm-panel #bs-voice .spm-l{flex:1 1 auto}.spm-panel #bs-voice #pVoice{flex:0 1 58%;min-width:0}.spm-panel #bs-sleep{gap:8px;padding:4px 0}.spm-panel .brset details.box:not([open]){border-radius:0}
 """
 JS = """
 // Silent copy: in a file with recorded audio "Save copy without audio" in the PDF box downloads the file strip_audio.py
@@ -862,11 +861,57 @@ const SET=SettingsPanel.create({key:'reading-page',button:'#menubtn',shortcuts:t
  texts:Object.keys(I18N).map(k=>[k,I18N[k].tr||k,I18N[k].de||k]),pagePrefixes:[FK('')],
  resetNote:'Your palettes, read marks, flags, the reading position, sticky notes and the Scratchpad stay.',
  busy:()=>{const m=document.getElementById('moremenu');return !!m&&!m.hidden;},
- onReset:()=>resetRun(false),onClearPage:()=>resetRun(true),onLang:l=>{if(LANG_READY)setUIL(l);else UIL=l;},showShortcuts:()=>sideView('keys')});
+ onReset:()=>resetRun(false),onClearPage:()=>resetRun(true),onLang:l=>{if(LANG_READY)setUIL(l);else UIL=l;},showShortcuts:()=>{if(CP)CP.show('keys');}});
 // the reader's earlier choices, once: Single-key shortcuts, Notices and Display language had keys of their own
 SET.migrate({keys:raw=>({keys:raw!=='0'}),notices:raw=>(['standard','longer','closed'].includes(raw)?{notices:raw}:{}),
  uiLang:raw=>(['en','tr','de'].includes(raw)?{uiLang:raw}:{})});
 UIL=SET.lang();
+// ---- this page's rows in ⚙ Settings, of the settings module's own kinds: their values are the module's ('reading-page.<key>'; those of one
+// file 'reading-page@<path>.<key>'), read with SET.get and changed with SET.set by the panel, the keys and the page alike; what a change does is
+// bound further down, where the page's function for it stands (SET.on). Labels and tips are keys of ui_text.json. The palettes, the voice of the language being
+// read and the sleep timer are the page's own elements (custom rows): a list that is edited in place, a list that follows the language read, a
+// state of the reading going on now
+const wide=()=>matchMedia('(min-width: 700px)').matches;  // side by side from 700 px
+const LNAME=__LNAME__,FS0=parseInt(getComputedStyle(root).getPropertyValue('--fs'))||17,twoOn=get=>LANGS.length>1&&get('two');
+{const many=()=>document.querySelectorAll('main article:not(.empty)').length>1,row=(group,o)=>SET.row(Object.assign({group},o)),
+  letters=second=>LANGS.map((l,i)=>PC.keys.shown((second?'reader.side.':'reader.lang.')+l)||(second?'':PC.keys.shown('reader.lang'+(i+1)))).filter(Boolean).join(' · '),opts=()=>LANGS.map(l=>[l,LNAME[l]||l]);
+ SET.group({id:'appearance:view',tab:'appearance'});SET.group({id:'appearance:text',tab:'appearance'});SET.group({id:'appearance:color',tab:'appearance'});
+ row('appearance:view',{key:'view',id:'view',type:'segmented',scope:'page',default:'seamless',options:[['seamless','Continuous Scroll'],['single','Single Page']],label:'View',showIf:many,wrap:true,
+  tip:'Decides whether you scroll through all texts at once or read one text at a time; one at a time, the ← → buttons and keys, swiping, the contents and N / P change the text.'});
+ row('appearance:view',{key:'layout',id:'lay',type:'select',default:'sbs',options:()=>[['sbs',wide()?'Side by Side':'Side by side — wide screens',null,!wide()],['p','Under Each Paragraph'],['s','Under Each Sentence']],display:()=>effLay(),label:'Layout',showIf:twoOn,
+  tip:"Chooses where the second language goes; below 700 px side by side becomes 'under each paragraph' (key V)"});
+ row('appearance:view',{key:'toolbar',id:'pin',type:'switch',default:false,label:'Always show toolbar',tip:'Stops the toolbar from hiding while you scroll down (H)'});
+ row('appearance:text',{key:'font',id:'fontseg',type:'segmented',default:'sans',options:[['sans','System'],['serif','Serif']],label:'Font'});
+ row('appearance:text',{key:'textSize',id:'fsin',type:'number',min:6,step:1,default:FS0,unit:'px',reset:l=>T('Reset text size'),label:'Text size',tip:'Makes the text larger or smaller for comfortable reading; type any size in px'});
+ if('arabic' in root.dataset)row('appearance:text',{key:'arabicSize',id:'fsain',type:'number',min:6,step:1,default:()=>Math.round(SET.get('textSize')*1.3),unit:'px',reset:true,label:'Arabic text size',
+  tip:'Sizes Arabic script on its own, since it reads smaller than Latin letters at the same size; type any size in px'});
+ row('appearance:text',{key:'lineSpacing',id:'lsin',type:'number',min:0.5,step:0.1,default:1,unit:'×',reset:true,label:'Line spacing',tip:'Gives lines, paragraphs and lists more or less room together, for easier reading; 1 is normal'});
+ row('appearance:color',{key:'marks',id:'marks',type:'switch',default:true,label:'Differentiate without color',
+  tip:'Adds marks besides colour, so that nothing depends on colour alone: ✓ on chosen items, the matching sentence framed on click'});
+ row('appearance:color',{key:'coloring',id:'col',type:'segmented',default:'p',options:[['','Off'],['p','Paragraphs'],['s','Sentences']],label:'Coloring',tip:'Colors the same paragraph or sentence alike in every language (pastel background)'});
+ SET.tab({id:'audio',label:()=>T('Audio'),info:()=>[[T('Voice'),T('Chosen separately for each language, and for a reading file with recorded audio separately for that file.')],[T('Speed'),T('Kept separately for each language, in the player.')]]});
+ ['on','voice','order','gap','repeat','sleep'].forEach(g=>SET.group({id:'audio:'+g,tab:'audio'}));
+ row('audio:on',{key:'readAloud',id:'tts',type:'switch',default:true,label:'Read aloud',tip:'Reads a clicked sentence aloud and shows a player at the bottom. ▶ goes on after a pause; after Stop it starts at the reading line. R reads from the reading line to the end (with text selected: the selection), Alt+click from that sentence, Space bar plays / pauses while reading, Esc stops. Uses the voices of this device.'});
+ row('audio:order',{key:'continuous',id:'pContin',type:'switch',default:true,label:'Continuous reading',tip:'Reads on to the end of the text; off: a click reads only that sentence or paragraph'});
+ row('audio:order',{key:'bothLanguages',id:'pBoth',type:'switch',default:false,label:'Both languages',showIf:twoOn,tip:'Reads each sentence in the column where reading started, then in the other column (needs a second language); X swaps the order'});
+ row('audio:order',{key:'toDocumentEnd',id:'pDocEnd',type:'switch',default:false,label:'Read to the end of the document',showIf:get=>many()&&get('view')==='single',tip:'Reads on into the next sections up to the end of the document in View Single Page; off: stops at the end of the section shown'});
+ row('audio:gap',{key:'pause',id:'pGapOn',type:'switch',default:false,label:'Pause between sentences',tip:'Adds silence after each sentence, also between repeats (off: no pause)'});
+ row('audio:gap',{key:'pauseLength',id:'pGapN',type:'number',min:0.3,step:0.1,default:1,unit:'s',label:'Pause length',showIf:get=>get('pause'),tip:'Leaves time to repeat or think after each sentence: the silence in seconds, at least 0.3'});
+ row('audio:repeat',{key:'repeat',id:'pRepOn',type:'switch',default:false,label:'Repeat',tip:'Reads again: a clicked sentence or paragraph, a selection; with Continuous reading each sentence (or paragraph) before moving on. The number is how many extra times (1 = read twice).'});
+ row('audio:repeat',{key:'repeatTimes',id:'pRepN',type:'number',min:1,step:1,default:1,unit:'×',label:'Extra times',showIf:get=>get('repeat'),tip:'Sets how many extra times (at least 1; 1 = read twice)'});
+ row('audio:repeat',{key:'repeatWhat',id:'pRepU',type:'segmented',wrap:true,default:'each',options:[['each','Each Sentence','Reads each sentence again before moving on'],['whole','Start to End','Reads to the end, then starts again from the same point']],label:'What is repeated',showIf:get=>get('repeat')&&get('continuous')});
+ SET.tab({id:'words',label:()=>T('Words')});SET.group({id:'words:lookup',tab:'words'});
+ row('words:lookup',{key:'lookUpWords',id:'lookup',type:'switch',default:true,label:'Look up words',tip:"Shows a word's meaning in context on a double-click or double-tap; a single click still reads aloud"});
+ SET.group({id:'languages:reader',tab:'languages'});
+ row('languages:reader',{key:'lang',id:'lang',type:'select',scope:'page',default:LANGS[0],options:opts,label:()=>T(LANGS.length>1?'Main language':'Language'),tip:()=>T('Chooses the language of the left column of all texts. Its key ({k}) changes it; ⇧ + the key changes the second language.',{k:letters(false)})});
+ row('languages:reader',{key:'two',id:'two',type:'switch',scope:'page',default:true,label:'Two languages',showIf:()=>LANGS.length>1,tip:'Shows a second language next to or under the text; V changes where it goes'});
+ row('languages:reader',{key:'side',id:'side',type:'select',scope:'page',default:()=>defSide(),options:opts,label:'Second language',showIf:twoOn,tip:()=>T('Chooses the language shown in the right column of all texts, or under each paragraph on narrow screens. Keys: {k}; choosing the main language swaps the two.',{k:letters(true)})});}
+// the choices this page kept under names of its own, once
+{const on=k=>raw=>({[k]:raw!=='0'}),off=k=>raw=>({[k]:raw==='1'}),num=k=>raw=>(parseFloat(raw)>0?{[k]:parseFloat(raw)}:{}),val=k=>raw=>({[k]:raw});
+ SET.migrate({lay:val('layout'),pin:off('toolbar'),font:val('font'),fs:num('textSize'),fsAr:num('arabicSize'),ls:num('lineSpacing'),marks:on('marks'),col:val('coloring'),tts:on('readAloud'),ttsCont:on('continuous'),
+  ttsBoth:off('bothLanguages'),ttsDocEnd:off('toDocumentEnd'),ttsGapOn:off('pause'),ttsGap:raw=>{const g=parseFloat(raw);return g>0?Object.assign({pauseLength:Math.max(0.3,g)},store.get('ttsGapOn')===null?{pause:true}:{}):{};},
+  ttsRep:off('repeat'),ttsRepX:num('repeatTimes'),ttsRepN:raw=>(store.get('ttsRepX')===null?{repeatTimes:Math.max(1,Math.round(parseFloat(raw)||2)-1)}:{}),ttsRepAll:raw=>({repeatWhat:raw==='1'?'whole':'each'}),lookup:on('lookUpWords'),
+  [FK('view')]:val('view'),[FK('lang')]:val('lang'),[FK('side')]:raw=>(raw?{side:raw,two:true}:{two:false})});}
 // the shared modules' instances (made further down, once the page's own code is there): Contents, Find, Print…, sticky notes, the
 // Scratchpad, the AI bridge, the timer
 let CP=null,FIND=null,PRN=null,NOTES=null,SCR=null,AI=null,TMR=null,WLISTS=[];
@@ -918,10 +963,9 @@ function nextArticle(el){let n=el;while(n&&!(n.tagName==='ARTICLE'&&!n.classList
 function show(a,v){const bs=a.querySelectorAll('.tabs button');if(!bs.length)return;const has=x=>[...bs].some(b=>b.dataset.v===x);const pick=has(v)?v:has('en')?'en':bs[0].dataset.v;
  bs.forEach(b=>{b.setAttribute('aria-checked',b.dataset.v===pick);b.tabIndex=b.dataset.v===pick?0:-1;});a.querySelectorAll('.v').forEach(d=>d.classList.toggle('on',d.dataset.v===pick));sideOf(a);}
 // Side by side: the second language on the right; blocks with the same number get the same height, lines stay aligned
-const wide=()=>matchMedia('(min-width: 700px)').matches;  // side by side from 700 px
 // Layout: side by side (sbs), under each paragraph (p), under each sentence (s). Below 700 px p instead of side by side.
 // Default: colours by paragraph, read-aloud on; the user's choice (off included) is saved and wins
-let lay=store.get('lay')||'sbs',col=store.get('col')??'p';
+let lay=SET.get('layout'),col=SET.get('coloring');
 const effLay=()=>lay==='sbs'&&!wide()?'p':lay;
 // Colours that are off (ÖNERİ-273: the 12 colours each have an on/off switch; an off colour stays in its place and is skipped):
 // the n-th paragraph or sentence gets the n-th colour that is on. data-cn keeps the number, data-c the colour; cRecolor after a change.
@@ -1063,12 +1107,14 @@ function ensureSentences(){if(sentDone)return false;sentDone=true;
  setTimeout(()=>keep(topAnchor(),()=>document.querySelectorAll('article').forEach(sideOf)),0);return true;}
 function layoutBody(){const v=root.dataset.side||'',e=effLay(),b=document.body.classList;
  if(v&&e==='s')ensureSentences();b.toggle('sbs',!!v&&e==='sbs');b.toggle('il',!!v&&e!=='sbs');
- langLabels();laySync();if(CP)CP.fit();}   // two columns need more room than one: the contents beside the text go or come back
+ if(CP)CP.fit();}   // two columns need more room than one: the contents beside the text go or come back
 function setLay(v){keep(topAnchor(),()=>{lay=v;layoutBody();document.querySelectorAll('article').forEach(sideOf);});
- store.set('lay',v);document.getElementById('lay').value=v;if(v!=='sbs')store.set('layLast',v);}
+ SET.set('layout',v);}
+SET.on('layout',v=>{if(v!==lay)setLay(v);});
 function setCol(v){const fresh=v==='s'&&ensureSentences();col=v;const b=document.body.classList;
  keep(topAnchor(),()=>{b.toggle('col-p',v==='p');b.toggle('col-s',v==='s');if(fresh)document.querySelectorAll('article').forEach(sideOf);});
- store.set('col',v);document.getElementById('col').value=v;}
+ SET.set('coloring',v);}
+SET.on('coloring',v=>{if(v!==col)setCol(v);});
 function baseOf(v){const p=v.querySelector('p[data-p]');if(!p)return NaN;const s=document.createElement('span');s.style.cssText='display:inline-block;width:0;height:0';p.prepend(s);
  const b=s.getBoundingClientRect().bottom-p.getBoundingClientRect().top;s.remove();return b;}
 function align(a){a.querySelectorAll('.v [data-p]').forEach(e=>e.style.minHeight='');a.querySelectorAll('.v .ln').forEach(p=>{p.classList.remove('ln');p.querySelectorAll(':scope>.s').forEach(s=>s.style.minHeight='');});a.querySelectorAll('.v').forEach(v=>v.style.removeProperty('--bt'));if(!a.classList.contains('sbs'))return;
@@ -1094,8 +1140,10 @@ function align(a){a.querySelectorAll('.v [data-p]').forEach(e=>e.style.minHeight
  pairs.forEach(([e,o,h])=>{e.style.minHeight=o.style.minHeight=h+'px';});try{if(hlBox.length)requestAnimationFrame(hlDraw);}catch(e){}}
 // The language being read and the second language are saved per file; init: the default at opening is not saved (so it does not count as the user's choice)
 function setSide(v,init){(init?f=>keep(null,f):langKeep)(()=>{root.dataset.side=v;layoutBody();document.querySelectorAll('article').forEach(sideOf);});
- if(!init){store.set(FK('side'),v);if(v)store.set('sideLast',v);}if(v)document.getElementById('side').value=v;
- document.body.classList.toggle('two',!!v);document.querySelectorAll('.twoon').forEach(e=>{e.hidden=!v;});const t=document.getElementById('two');swSet('two',!!v);laySync();langLabels();}
+ if(!init){if(v)SET.set('side',v);SET.set('two',!!v);}document.body.classList.toggle('two',!!v);}
+// the panel's rows: choosing the main language as the second one swaps the two (otherwise both columns would show the same language)
+SET.on('side',v=>{const R=root.dataset.side||'';if(!R||v===R)return;if(v===root.dataset.lang)setLang(R);else setSide(v);});
+SET.on('two',on=>{if(on===!!root.dataset.side)return;const v=SET.get('side');setSide(!on?'':v&&v!==root.dataset.lang?v:defSide());});
 // Scrolling done by the page itself (language, text size, window size) does not hide the top bar: the user should see the result
 let quietUntil=0;function quiet(){quietUntil=Date.now()+500;}
 // Flash on language change: the target is chosen in one function: while audio plays the paragraph being read,
@@ -1123,8 +1171,9 @@ function keep(anchor,change,noFlash){quiet();change();if(!anchor)return;let t=an
 // The language changes in all texts together.
 // If the new language is the second language they swap: the left column gets the new language, the right column the old one.
 function setLang(v,init){const old=root.dataset.lang,sd=root.dataset.side||'',swap=!!sd&&v===sd&&!!old&&old!==v;
- (init?f=>keep(null,f):langKeep)(()=>{if(swap){root.dataset.side=old;document.getElementById('side').value=old;}document.querySelectorAll('article').forEach(a=>show(a,v));root.dataset.lang=v;findAgain();});
- if(!init){store.set(FK('lang'),v);if(swap){store.set(FK('side'),old);store.set('sideLast',old);}}document.getElementById('lang').value=v;}
+ (init?f=>keep(null,f):langKeep)(()=>{if(swap)root.dataset.side=old;document.querySelectorAll('article').forEach(a=>show(a,v));root.dataset.lang=v;findAgain();});
+ if(!init){SET.set('lang',v);if(root.dataset.side)SET.set('side',root.dataset.side);}}
+SET.on('lang',v=>{if(v!==root.dataset.lang)setLang(v);});
 // Shortcuts (ÖNERİ-254): a language's letter (T, D, E, I Spanish, L Dutch, B Arabic) or its number (1-9, menu order) makes it the main
 // language of all texts; ⇧ + the letter or number makes it the second language (on if it was off). Choosing the other column's
 // language swaps the two. Every change is said in a note. V the layout of the second language (side by side → under each paragraph →
@@ -1162,7 +1211,7 @@ function langKey(v,second){const L=root.dataset.lang,R=root.dataset.side||'';
 function sayLay(){const v=root.dataset.side;note(!v?T('Second language: off'):T('{l}: {how}',{l:langName(v),how:T(effLay()==='sbs'?'Side by Side':effLay()==='s'?'Under Each Sentence':'Under Each Paragraph')}));}
 // V: the second language's layout in turn, side by side → under each paragraph → under each sentence (a narrow screen has no side by
 // side); without a second language shown, V shows the last one in the layout chosen; the note names the new layout
-function cycleLay(){if(!(root.dataset.side||'')){setSide(store.get('sideLast')||defSide());sayLay();return;}
+function cycleLay(){if(!(root.dataset.side||'')){SET.set('two',true);sayLay();return;}
  const order=wide()?['sbs','p','s']:['p','s'],i=order.indexOf(effLay());setLay(order[(i+1)%order.length]);sayLay();}
 function sayText(){const a=SP.on?SP.cur:null;if(a)note(T('Text {i} / {n}',{i:TEXTS.indexOf(a)+1,n:TEXTS.length})+': '+titleOf(a));}
 function jump(d){if(SP.on){if(d<0&&SP.cur.getBoundingClientRect().top<document.querySelector('header').offsetHeight-26){hold();scrollTo(0,0);return;}goText(d);return;}
@@ -1172,16 +1221,12 @@ function jump(d){if(SP.on){if(d<0&&SP.cur.getBoundingClientRect().top<document.q
  let t;if(d>0){t=arts.find(a=>top(a)>14);}
  else{let i=-1;arts.forEach((a,k)=>{if(top(a)<=14)i=k;});if(i<0)return;t=top(arts[i])<-14?arts[i]:arts[i-1];}
  if(t){hold();t.scrollIntoView({block:'start'});}}
-// Text size (no upper limit); the place being read is kept
-function fontStep(d){fontSet((parseInt(getComputedStyle(root).getPropertyValue('--fs'))||17)+d);}
-const showFs=()=>{document.getElementById('fsin').value=parseInt(getComputedStyle(root).getPropertyValue('--fs'))||17;const r=document.getElementById('fsr');if(r)r.hidden=!store.get('fs');};
-function fsReset(){keep(topAnchor(),()=>{root.style.removeProperty('--fs');document.querySelectorAll('article.sbs').forEach(align);});try{localStorage.removeItem('fs')}catch(e){}showFs();
- try{if(fsArEl)fsArEl.value=fsArCur();}catch(e){}}
-function fontSet(n){n=Math.max(6,Math.round(n));  // no upper limit; a floor of 6 px so the text does not vanish
- keep(topAnchor(),()=>{root.style.setProperty('--fs',n+'px');document.querySelectorAll('article.sbs').forEach(align);});store.set('fs',n);showFs();
- try{if(fsArEl)fsArEl.value=fsArCur();}catch(e){}}
-// Line spacing: one factor (--ls) grows line, paragraph and list spacing together
-function lsSet(f){f=Math.max(0.5,Math.round(f*10)/10);keep(topAnchor(),()=>{root.style.setProperty('--ls',f);document.querySelectorAll('article.sbs').forEach(align);});store.set('ls',f);document.getElementById('lsin').value=f.toFixed(1);}
+// Text size (no upper limit; a floor of 6 px so the text does not vanish), Arabic text size (not chosen: 1.3 times the text size, CSS --fs-ar) and
+// line spacing (one factor, --ls, grows line, paragraph and list spacing together); the place being read is kept
+function fontStep(d){SET.set('textSize',SET.get('textSize')+d);}
+function sizeVar(k,v,dflt){if(v===dflt)root.style.removeProperty(k);else root.style.setProperty(k,v);}
+function sizes(){sizeVar('--fs',SET.get('textSize')+'px',FS0+'px');sizeVar('--ls',SET.get('lineSpacing'),1);const a=SET.get('arabicSize');if(a)sizeVar('--fs-ar',a+'px',Math.round(SET.get('textSize')*1.3)+'px');}
+['textSize','arabicSize','lineSpacing'].forEach(k=>SET.on(k,()=>keep(topAnchor(),()=>{sizes();document.querySelectorAll('article.sbs').forEach(align);})));
 
 // The language buttons above a text change the language of all texts too: the left buttons the left column, the right buttons (tabs2) the second language;
 // choosing the left column's language on the right swaps the two. Position and flash follow the langKeep rule (even if the language does not change).
@@ -1199,7 +1244,6 @@ function tabTitles(){document.querySelectorAll('article>.tabs:not(.tabs2)').forE
  t.querySelectorAll('button').forEach(b=>b.title=T('Shows all texts in {l} in the left column (main language)',{l:langName(b.dataset.v)}));
  k.querySelectorAll('button').forEach(b=>b.title=T('Shows {l} in the right column of all texts (key {k})',{l:langName(b.dataset.v),k:KEY_OF[b.dataset.v]||''}));});}
 tabTitles();RELANG.push(tabTitles);
-document.getElementById('lang').addEventListener('change',e=>{setLang(e.target.value);pblur(e.target);});
 // Hidden if there is no element without text (general texts)
 if(!document.querySelector('article.empty'))document.getElementById('empty').hidden=true;
 document.getElementById('empty').addEventListener('click',e=>{const h=document.body.classList.toggle('hide-empty');
@@ -1225,25 +1269,6 @@ const hh=()=>root.style.setProperty('--hh',document.querySelector('header').offs
 let lastAn=null,resizing=false;
 addEventListener('resize',()=>{if(resizing)return;resizing=true;requestAnimationFrame(()=>{resizing=false;
  keep(lastAn&&lastAn.el.isConnected?lastAn:null,()=>{fitTitle();hh();layoutBody();document.querySelectorAll('article').forEach(sideOf);});});});
-// Second language list: choosing the main language swaps the two languages (otherwise both columns would show the same language), none turns it off
-document.getElementById('side').addEventListener('change',e=>{const v=e.target.value,R=root.dataset.side||'';if(v&&R&&v===root.dataset.lang)setLang(R);else setSide(v);pblur(e.target);});
-document.getElementById('lay').addEventListener('change',e=>{setLay(e.target.value);pblur(e.target);});
-document.getElementById('col').addEventListener('change',e=>{setCol(e.target.value);pblur(e.target);});
-document.getElementById('fsm').addEventListener('click',()=>fontStep(-1));document.getElementById('fsr').addEventListener('click',()=>{fsReset();byId('fsin').focus();});document.getElementById('fsp').addEventListener('click',()=>fontStep(1));
-document.getElementById('fsin').addEventListener('change',e=>{const n=parseFloat(e.target.value);if(n>0)fontSet(n);else showFs();});
-// Arabic text size: separate buttons, a shared preference; if not chosen 1.3 times the general size (CSS --fs-ar)
-const fsArEl=document.getElementById('fsain');
-const fsArCur=()=>parseInt(getComputedStyle(root).getPropertyValue('--fs-ar'))||Math.round((parseInt(getComputedStyle(root).getPropertyValue('--fs'))||17)*1.3);
-function fsArSet(n){n=Math.max(6,Math.round(n));keep(topAnchor(),()=>{root.style.setProperty('--fs-ar',n+'px');document.querySelectorAll('article.sbs').forEach(align);});store.set('fsAr',n);fsArEl.value=n;}
-if(fsArEl){if(store.get('fsAr'))root.style.setProperty('--fs-ar',store.get('fsAr')+'px');fsArEl.value=fsArCur();
- document.getElementById('fsam').addEventListener('click',()=>fsArSet(fsArCur()-1));document.getElementById('fsap').addEventListener('click',()=>fsArSet(fsArCur()+1));
- fsArEl.addEventListener('change',e=>{const n=parseFloat(e.target.value);if(n>0)fsArSet(n);else fsArEl.value=fsArCur();});}
-const lsNow=()=>parseFloat(getComputedStyle(root).getPropertyValue('--ls'))||1;
-document.getElementById('lsm').addEventListener('click',()=>lsSet(lsNow()-0.1));document.getElementById('lsp').addEventListener('click',()=>lsSet(lsNow()+0.1));
-document.getElementById('lsin').addEventListener('change',e=>{const f=parseFloat(e.target.value);if(f>0)lsSet(f);else e.target.value=lsNow().toFixed(1);});
-// Two languages: the button turns the second language on; only then the second language and layout lists show
-document.getElementById('two').addEventListener('click',()=>{const v=root.dataset.side||'';
- setSide(v?'':(store.get('sideLast')||defSide()));});
 // Progress bar, the text being read in the contents and the reading position (stored in the browser)
 // The read mark is set by hand: a button at the end of each text (an automatic mark counted every text scrolled past as read)
 // Old marks without a file name: all ids are moved to the first file on this page that has them, then deleted
@@ -1264,13 +1289,12 @@ document.querySelectorAll('article:not(.empty)').forEach(a=>{const row=document.
 // ⚙ Settings is the settings module's panel (SET, above); the player's ⚙ and the repeat counter open its Audio tab
 function openTools(t){SET.open(t);}
 // The top bar hides while reading: hidden when scrolling down, visible when scrolling up or when the mouse reaches the top edge; 📌 pins it, H key
-let pinned=store.get('pin')==='1';
+let pinned=SET.get('toolbar');
 // Jumping from the contents or with N/P does not hide the bar: the text comes right under the bar, no space stays above it
 let holdBar=0;const hold=()=>{holdBar=Date.now()+800;quiet();hdrHide(false);};
 document.querySelector('header').addEventListener('click',quiet,true);document.querySelector('header').addEventListener('change',quiet,true);
 function hdrHide(h,manual){if(h&&!manual&&(pinned||Date.now()<holdBar))return;document.body.classList.toggle('hdr-hidden',h);}
-document.getElementById('pin').addEventListener('click',e=>{pinned=!pinned;store.set('pin',pinned?'1':'0');swSet('pin',pinned);if(pinned)hdrHide(false);});
-swSet('pin',pinned);
+SET.on('toolbar',on=>{pinned=on;if(on)hdrHide(false);});
 addEventListener('mousemove',e=>{if(e.clientY<24)hdrHide(false);},{passive:true});
 document.querySelector('header').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&e.detail)b.blur();});
 // If an element in the hidden bar gets focus (Tab) the bar shows at once; otherwise the browser scrolled the page to show the element
@@ -1332,17 +1356,11 @@ moreM.addEventListener('click',e=>{if(e.target.closest('[role=menuitem]'))moreOp
 // only for a file opened from disk
 if(location.protocol==='file:'){const b=document.getElementById('mApp');b.hidden=false;
  b.addEventListener('click',()=>{location.href='bilingual-reader://open?file='+encodeURIComponent(PC.safeDecode(location.pathname));});}
-document.getElementById('mFlags').addEventListener('click',()=>sideView('flags'));document.getElementById('mCards').addEventListener('click',()=>sideView('cards'));
-document.getElementById('mKeys').addEventListener('click',()=>showKeys());document.getElementById('mHow').addEventListener('click',()=>sideView('how'));
+document.getElementById('mFlags').addEventListener('click',()=>CP.show('flags'));document.getElementById('mCards').addEventListener('click',()=>WC.open());
+document.getElementById('mKeys').addEventListener('click',()=>SET.showShortcuts());document.getElementById('mHow').addEventListener('click',()=>CP.show('how'));
 // The Contents panel also shows Translation Issues, Word Cards, Keyboard Shortcuts, How This Page Works and AI Answers (ÖNERİ-288,
-// Apple Books "Notes and Highlights"): views of the contents module, "‹ Contents" goes back; each view mounts its section
-const VIEWS={flags:'Translation Issues',cards:'Word Cards',keys:'Keyboard Shortcuts',how:'How This Page Works',answers:'AI Answers'};
-let SV='toc';
-function sideView(v){SV=v;if(!CP)return;if(v==='toc'){CP.show('toc');return;}if(v==='flags')showFlags();if(v==='cards')showCards();if(v==='keys')buildKeys();
- if(!CP.state())CP.open('peek');CP.show(v);}
-RELANG.push(()=>{if(CP&&CP.state()&&SV!=='toc'&&CP.view()===SV)CP.show(SV);});
-if(store.get('fs'))root.style.setProperty('--fs',store.get('fs')+'px');showFs();
-{const f=parseFloat(store.get('ls'));if(f>0)root.style.setProperty('--ls',f);document.getElementById('lsin').value=(f>0?f:1).toFixed(1);}
+// Apple Books "Notes and Highlights"): views of the contents module, "‹ Contents" goes back (made further down)
+sizes();
 // Read aloud: each sentence is a separate utterance
 // (SpeechSynthesisUtterance), the next starts on onend: Chrome/Edge cut a long utterance at ~15 s, onboundary does not fire with every voice.
 // Pause = cancel + remember the position, resume = the same sentence from its start (pause()/resume() are unreliable in browsers). After cancel
@@ -1357,7 +1375,7 @@ const icon=n=>'<svg class="ic" aria-hidden="true"><use href="#i-'+n+'"/></svg>';
 // iPad/iPhone (also with the iPadOS desktop identity)
 const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform));
 const TS={st:'idle',src:null,u:null,gen:0,timer:0,vt:0,cx:0,follow:true,wl:null,lastUnit:'s',sel:null,selT:0,skip:new Set()};
-let ttsOn=store.get('tts')!=='0',speakingEl=null,hlEls=[];
+let ttsOn=SET.get('readAloud'),speakingEl=null,hlEls=[];
 // Circled numbers (①-⑳, ⓪, ❶-➓) show on the page but are not read aloud
 const NUMS=/[\\u2460-\\u2473\\u24EA-\\u24FF\\u2776-\\u2793]/g;
 const cleanText=e=>PC.plainText(e,{skip:'.gl,.ilc'}).replace(NUMS,'').replace(/\\s+/g,' ').trim();
@@ -1391,7 +1409,7 @@ function ttsStep(d,auto,s=TS.src){if(!s)return false;if(s.L){if(s.i+d<0||s.i+d>=
  if(auto&&s.lim==='s')return false;const U=s.U||(s.U=unitsOf(s.b));if(s.k+d>=0&&s.k+d<U.length){s.k+=d;return true;}
  if(auto&&s.lim==='b')return false;const b=blkStep(s.b,d);if(!b)return false;
  // Single page: continuous reading and repeat only on the page on screen; at the end of the page it stops or repeats from the start
- if(auto&&SP.on&&store.get('ttsDocEnd')!=='1'&&b.closest('article')!==s.b.closest('article')){s.pgEnd=1;return false;}s.b=b;s.U=null;s.k=d>0?0:unitsOf(b).length-1;return true;}
+ if(auto&&SP.on&&!SET.get('toDocumentEnd')&&b.closest('article')!==s.b.closest('article')){s.pgEnd=1;return false;}s.b=b;s.U=null;s.k=d>0?0:unitsOf(b).length-1;return true;}
 function stepBlk(d){const s=TS.src;if(!s||s.L)return ttsStep(d);const b=blkStep(s.b,d);if(!b)return false;s.b=b;s.U=null;s.k=0;return true;}
 // Voice list: only the page's locales (en: en-GB and en-US; de-DE, tr-TR, es-ES, nl-NL), the voices on the device
 // and only the Natural ones of the online voices; no novelty and Eloquence voices ("Eddy
@@ -1436,9 +1454,9 @@ function autoVoice(l,vs){if(!vs.length)return null;const by=q=>vs.filter(v=>vQ(v
  const loc=vs.filter(v=>v.localService!==false);
  return d||by(2)||(navigator.onLine!==false?by(1):null)||loc.find(v=>v.default)||loc.find(v=>v.lang.replace('_','-')===LOCALE[l])||loc[0]||vs[0];}
 const rateOf=l=>{const r=parseFloat(store.get('ttsRate:'+l));return r>0?r:1;};
-const plLang=()=>ttsCur()?.lang||root.dataset.lang||'en',contOn=()=>store.get('ttsCont')!=='0';
+const plLang=()=>ttsCur()?.lang||root.dataset.lang||'en',contOn=()=>SET.get('continuous');
 // a language named inside a sentence: in the interface language (Intl.DisplayNames); the buttons keep the language's own name
-function langName(l){try{return new Intl.DisplayNames([UIL],{type:'language'}).of(l)||l}catch(e){return document.querySelector('#lang option[value="'+l+'"]')?.textContent||l}}
+function langName(l){try{return new Intl.DisplayNames([UIL],{type:'language'}).of(l)||l}catch(e){return LNAME[l]||l}}
 function noVoice(l){if(!hasTTS){note(T('This browser cannot read aloud.'));return true;}
  if(speechSynthesis.getVoices().length&&!voicesOf(l).length){note(T('No {l} voice on this device. Add one in the system settings for speech or spoken content (Mac: System Settings > Accessibility > Spoken Content > System voice > Manage Voices…).',{l:langName(l)}));return true;}return false;}
 // Highlight: the sentence being read; with two languages visible its counterpart (same paragraph, same sentence group data-g; the paragraph if the sentences did not match)
@@ -1652,17 +1670,16 @@ if(navigator.mediaSession&&Object.keys(AUD).length){const h=(k,f)=>{try{navigato
  h('nexttrack',()=>navSent(1));h('previoustrack',()=>navSent(-1));}
 // Repeat: the number is the count of extra readings, 1 = repeat once (read twice), default 1; repN is the total number of readings
 // (1 with Repeat off). An old saved value (ttsRepN, total) is moved once to ttsRepX (total - 1). Wait (0 with Pause off); shared preferences.
-if(store.get('ttsRepX')===null&&store.get('ttsRepN')!==null)store.set('ttsRepX',Math.max(1,Math.round(parseFloat(store.get('ttsRepN'))||2)-1));
-const repX=()=>Math.max(1,Math.round(parseFloat(store.get('ttsRepX'))||1));
-const repN=()=>store.get('ttsRep')==='1'?1+repX():1;
+const repX=()=>Math.round(SET.get('repeatTimes'));
+const repN=()=>SET.get('repeat')?1+repX():1;
 // An unsaved wait = the default shown (1 s; otherwise 0 was used until the value was first changed)
 // Pause = the TOTAL silence between sentences (including the natural gap in the recording); at least 0.3 s
-const gapS=()=>store.get('ttsGapOn')==='1'?Math.max(0.3,parseFloat(store.get('ttsGap'))||1):0;
+const gapS=()=>SET.get('pause')?SET.get('pauseLength'):0;
 // End of the unit: sentence every utterance; paragraph at its last sentence (list: at the last item); whole reading when it cannot advance. Start: the paragraph's first
 // sentence, in a whole reading the place where it started (TS.src.st).
 function unitEnd(s){if(s.unit==='s')return true;if(s.unit==='b')return s.L?s.i>=s.L.length-1:s.k>=(s.U||unitsOf(s.b)).length-1;return !ttsStep(1,true,{...s});}
 function unitStart(s){if(s.unit==='s')return;if(s.L){s.i=s.unit==='b'?0:s.st.i;return;}if(s.unit==='b'){s.k=0;return;}s.b=s.st.b;s.U=null;s.k=s.st.k;}
-function begin(s,cont){s.unit=cont&&store.get('ttsRepAll')==='1'?'all':TS.lastUnit;s.rep=0;s.st={b:s.b,k:s.k,i:s.i};}
+function begin(s,cont){s.unit=cont&&SET.get('repeatWhat')==='whole'?'all':TS.lastUnit;s.rep=0;s.st={b:s.b,k:s.k,i:s.i};}
 // When an utterance ends: back to the unit's start if it was not read N times yet, else to the next utterance (the counter is zero in a new unit). The wait comes after every utterance,
 // between repeats too. iOS may block a speak after a timer, to be tried on a device.
 function advOne(s){const end=unitEnd(s);
@@ -1670,7 +1687,7 @@ function advOne(s){const end=unitEnd(s);
 // Reading in both languages (Both languages): after the sentence group being read its counterpart in the other column (same
 // data-g; the whole paragraph in a paragraph whose sentences do not match), then the next group. The first column read is the column where reading started; X changes the order
 // too. Voice, Pause, Repeat (together with the unit's counterpart) follow the existing rules. s.alt: the counterpart is being read, s.P/s.pi the counterpart units.
-const bothOn=s=>store.get('ttsBoth')==='1'&&!!root.dataset.side&&!!s&&!!(s.L?s.L[0]&&s.L[0].el:s.b);
+const bothOn=s=>SET.get('bothLanguages')&&!!root.dataset.side&&!!s&&!!(s.L?s.L[0]&&s.L[0].el:s.b);
 const grpOf=u=>u&&u.el&&u.el.classList&&u.el.classList.contains('s')&&(u.el.closest('.sm')||u.el.classList.contains('ilc'))?u.el.dataset.g:null;
 const prim=s=>s.L?[s.L,s.i]:[s.U||(s.U=unitsOf(s.b)),s.k];
 function chunkEnd(s){const [A,i]=prim(s),g=grpOf(A[i]);return g==null?i>=A.length-1:!(i+1<A.length&&grpOf(A[i+1])===g);}
@@ -1855,7 +1872,7 @@ function ui(){const p=byId('player'),on=ttsOn||TS.st!=='idle';document.body.clas
  const r=rateOf(plLang());byId('pRate').value=r;if(document.activeElement!==byId('pRateN'))byId('pRateN').value=r;
  byId('pFollow').hidden=TS.st==='idle'||TS.follow||!speakingEl;
  const n=repN()-1,rp=byId('pRep');rp.hidden=n<1;if(n>0)rp.querySelector('.prn').textContent=' '+(TS.st!=='idle'&&TS.src?TS.src.rep+'/'+n:n+'×');
- byId('pBoth').disabled=!root.dataset.side;byId('pPrev').disabled=byId('pNext').disabled=!TS.src;byId('pStop').disabled=TS.st==='idle';fillVoices();root.style.setProperty('--ph',p.offsetHeight+'px');}
+ byId('pPrev').disabled=byId('pNext').disabled=!TS.src;byId('pStop').disabled=TS.st==='idle';fillVoices();root.style.setProperty('--ph',p.offsetHeight+'px');}
 if(window.ResizeObserver)new ResizeObserver(()=>root.style.setProperty('--ph',byId('player').offsetHeight+'px')).observe(byId('player'));
 // Player buttons take no focus or text selection with the mouse (so a selection can be read, the space key does not go to the button)
 const pBtn=(id,f)=>{const b=byId(id);b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',f);};
@@ -1868,30 +1885,9 @@ pBtn('pSet',()=>{if(SET.isOpen())SET.close();else openTools('audio');});
 byId('pRate').addEventListener('input',e=>{byId('pRateN').value=e.target.value;});byId('pRate').addEventListener('change',e=>setRate(parseFloat(e.target.value)));
 byId('pRateN').addEventListener('change',e=>{setRate(parseFloat(e.target.value));pblur(e.target);});
 byId('pVoice').addEventListener('change',e=>{const l=plLang();if(AUD[l]&&vSel(l)==='rec'&&e.target.value!=='rec'&&store.get('recNote')!=='1'){store.set('recNote','1');note(T('Only the recorded voice reads on with the screen locked; this voice stops when the screen locks.'));}store.set(AUD[l]?FK('voice:'+l):'ttsVoice:'+l,e.target.value);pblur(e.target);fillVoices(true);if(TS.st==='play')ttsPlay();});
-{const c=byId('pBoth');c.checked=store.get('ttsBoth')==='1';c.addEventListener('change',()=>{store.set('ttsBoth',c.checked?'1':'0');const s=TS.src;if(s&&!c.checked&&s.alt){s.alt=0;s.P=null;}});}
-{const c=byId('pContin');c.checked=contOn();c.addEventListener('change',()=>{store.set('ttsCont',c.checked?'1':'0');if(c.checked&&TS.src)TS.src.lim=null;});}
-// Wait: checkbox (off by default), slider 0.1-5 s, − / + 0.1 s, a number that can be typed; no upper limit in the number and buttons
-// (above 5 the slider stays at the end). Changing the value ticks the box too. The value of the old selection list (ttsGap > 0) counts as on.
-{const on=byId('pGapOn'),R=byId('pGapR'),N=byId('pGapN'),cur=()=>Math.max(0.3,parseFloat(store.get('ttsGap'))||1);
- if(store.get('ttsGapOn')===null&&parseFloat(store.get('ttsGap'))>0)store.set('ttsGapOn','1');
- if(parseFloat(store.get('ttsGap'))<0.3)store.set('ttsGap',0.3);
- const show=g=>{R.value=Math.min(5,Math.max(0.3,g));N.value=g;};
- const set=g=>{g=Math.round(g*100)/100;if(!(g>0)){show(cur());return;}g=Math.max(0.3,g);store.set('ttsGap',g);show(g);};
- on.checked=store.get('ttsGapOn')==='1';show(cur());const dep=()=>{byId('pGapC').hidden=!on.checked;};dep();on.addEventListener('change',()=>{store.set('ttsGapOn',on.checked?'1':'0');dep();});
- R.addEventListener('input',()=>{N.value=R.value;});R.addEventListener('change',()=>set(parseFloat(R.value)));
- N.addEventListener('change',()=>{set(parseFloat(N.value));pblur(N);});
- pBtn('pGapM',()=>{const g=Math.round((cur()-0.1)*100)/100;if(g>=0.3)set(g);});pBtn('pGapP',()=>set(cur()+0.1));}
-// Repeat: checkbox, count of extra readings (default 1, at least 1, no upper limit) and − / +; Whole reading only with Repeat on
-{const on=byId('pRepOn'),N=byId('pRepN'),all=byId('pRepAll'),cnt=repX;
- const set=n=>{n=Math.round(n);if(n>=1)store.set('ttsRepX',n);N.value=cnt();ui();};
- // Unit choice: visible with Repeat and Continuous on; the state is in the hidden pRepAll box (ttsRepAll)
- const U=byId('pRepU'),C=byId('pContin'),dis=()=>{U.hidden=!(on.checked&&C.checked);byId('pRepC').hidden=!on.checked;U.querySelectorAll('button').forEach(b=>b.setAttribute('aria-checked',(b.dataset.u==='1')===all.checked));};
- U.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{all.checked=b.dataset.u==='1';all.dispatchEvent(new Event('change'));}));C.addEventListener('change',dis);
- on.checked=store.get('ttsRep')==='1';all.checked=store.get('ttsRepAll')==='1';N.value=cnt();dis();
- on.addEventListener('change',()=>{store.set('ttsRep',on.checked?'1':'0');dis();ui();});
- all.addEventListener('change',()=>{store.set('ttsRepAll',all.checked?'1':'0');dis();});
- {const d=byId('pDocEnd');d.checked=store.get('ttsDocEnd')==='1';d.addEventListener('change',()=>store.set('ttsDocEnd',d.checked?'1':'0'));}
- N.addEventListener('change',()=>{set(parseFloat(N.value));pblur(N);});pBtn('pRepM',()=>set(cnt()-1));pBtn('pRepP',()=>set(cnt()+1));}
+// what a change of these settings does to the reading going on: Both languages off ends the other column's turn, Continuous reading on takes the
+// limit of one sentence away; Repeat shows in the player
+SET.on('bothLanguages',on=>{const s=TS.src;if(s&&!on&&s.alt){s.alt=0;s.P=null;}});SET.on('continuous',on=>{if(on&&TS.src)TS.src.lim=null;});['repeat','repeatTimes'].forEach(k=>SET.on(k,()=>ui()));
 if(hasTTS)speechSynthesis.addEventListener?.('voiceschanged',()=>fillVoices(true));
 // With a selection the player shows "Speak Selection"; on touch the selection can get lost when the button is pressed, the last selection is kept for 1.5 s
 document.addEventListener('selectionchange',()=>{const i=selInfo(),b=byId('pSel');clearTimeout(TS.selT);
@@ -1921,12 +1917,11 @@ function ttsKey(e,k){const act=TS.st!=='idle',pl=document.body.classList.contain
  if(!act)return false;const n={arrowleft:[-1],arrowright:[1],arrowup:[-1,1],arrowdown:[1,1]}[k];
  if(n){e.preventDefault();navSent(n[0],!!n[1]);return true;}
  return false;}
-function setTts(on){ttsOn=on;store.set('tts',on?'1':'0');document.body.classList.toggle('tts',on);const b=byId('tts');
- swSet('tts',on);if(!on)stopSpeak();
+function setTts(on){ttsOn=on;SET.set('readAloud',on);document.body.classList.toggle('tts',on);if(!on)stopSpeak();
  // Sentences are split so a sentence can be clicked; colours and the under-each-other sentence layout are rebuilt
  if(on)needS();ui();}
 // Turning Read aloud off clears the reading position: the next ▶ starts from the reading line
-byId('tts').addEventListener('click',()=>{if(ttsOn)store.set(FK('ttsPos'),'');setTts(!ttsOn);});
+SET.on('readAloud',on=>{if(on===ttsOn)return;if(!on)store.set(FK('ttsPos'),'');setTts(on);});
 // With Look Up Words on, a click waits for the double-click interval (macOS: about 250 ms; a double tap: 350 ms): a second
 // click opens only the word window and reading does not start (opening the box clears the waiting click)
 let clickT=0;
@@ -2116,23 +2111,23 @@ byId('edsave').addEventListener('click',()=>{if(!editAny())return;const l=editPa
 byId('edclear').addEventListener('click',()=>{const n=Object.keys(EDITS).length;if(!n)return;ask(n===1?T('Discard the changes in this paragraph?'):T('Discard the changes in {n} paragraphs?',{n}),T('Discard Changes'),()=>{
  Object.keys(EDITS).forEach(k=>delete EDITS[k]);saveEdits();location.reload();});});
 Object.keys(EDITS).forEach(drawEdit);showEdits();
-// Word cards: with Look Up Words on (⋯ More > Word Cards), a click or tap on a word opens a small window: the word, its
+// Word cards: with Look Up Words on (Settings > Words), a click or tap on a word opens a small window: the word, its
 // sentence, that sentence in the other language on screen (the meaning in context) and a term gloss when the page has one.
 // Add to Word Cards collects it per file in this browser; Add to Word Cards in Bilingual Reader sends the list to the app
 // (bilingual-reader://cards), whose AI engine writes complete cards into the page's card file beside the reading file (reader_cards.py
 // with the word cards module, the Kelime Kartı format); Copy for an AI is the way without the app (phone, another computer). On a touch screen the window sits at the bottom.
 // The picked words are the word cards module's (WordCards, kelime-karti-modulu skill), kept per file in this browser; without the module
 // the page has Look Up Words only
-let LOOKUP=store.get('lookup')!=='0';const WC=window.WordCards?WordCards.create({store,key:FK('cards'),t:T,onChange:()=>showCards()}):null;
+let LOOKUP=SET.get('lookUpWords');const WC=window.WordCards?WordCards.create({store,key:FK('cards'),t:T,onChange:()=>{if(window.moreSync)moreSync();}}):null;
 const CARDS=WC?WC.items:[];
-// the Word Cards view: the module's list (each word with its sentence, Remove with Undo, Copy for an AI, Clear List…) and this page's
-// own button, Add to Word Cards in Bilingual Reader (the app writes the cards; only from a file on this Mac)
-function showCards(){byId('cardn').textContent=CARDS.length;const b=byId('cardbox');if(!b||!WC)return;
- WC.list(b,{buttons:[{id:'cardapp',label:T('Add to Word Cards in Bilingual Reader'),title:T("Opens Bilingual Reader on this Mac: an AI engine writes a card for each word into this page's card file beside the reading file"),
-  disabled:()=>location.protocol!=='file:',run:items=>{location.href='bilingual-reader://cards?file='+encodeURIComponent(PC.safeDecode(location.pathname))+'&words='+encodeURIComponent(JSON.stringify(items));}}]});}
-function setLookup(on){LOOKUP=on;store.set('lookup',on?'1':'0');if(on){if(REVIEW)setReview(false);if(EDITING)setEditing(false);}document.body.classList.toggle('lookup',on);swSet('lookup',on);
+// the Word Cards view is the module's (WC.addView, with the other views further down): its list and this page's own button there, Add to Word
+// Cards in Bilingual Reader (the app writes the cards; only from a file on this Mac)
+const CARDAPP={id:'cardapp',label:T('Add to Word Cards in Bilingual Reader'),title:T("Opens Bilingual Reader on this Mac: an AI engine writes a card for each word into this page's card file beside the reading file"),
+  disabled:()=>location.protocol!=='file:',run:items=>{location.href='bilingual-reader://cards?file='+encodeURIComponent(PC.safeDecode(location.pathname))+'&words='+encodeURIComponent(JSON.stringify(items));}};
+RELANG.push(()=>{CARDAPP.label=T('Add to Word Cards in Bilingual Reader');CARDAPP.title=T("Opens Bilingual Reader on this Mac: an AI engine writes a card for each word into this page's card file beside the reading file");});
+function setLookup(on){LOOKUP=on;SET.set('lookUpWords',on);if(on){if(REVIEW)setReview(false);if(EDITING)setEditing(false);}document.body.classList.toggle('lookup',on);
  if(!on&&window.WM)WM.close();note(T(on?'Look up words is on: double-click or double-tap a word.':'Look up words is off.'));}
-byId('lookup').addEventListener('click',()=>setLookup(!LOOKUP));swSet('lookup',LOOKUP);document.body.classList.toggle('lookup',LOOKUP);
+SET.on('lookUpWords',on=>{if(on!==LOOKUP)setLookup(on);});document.body.classList.toggle('lookup',LOOKUP);
 // The translation of a word's sentence comes from the column the reader sees opposite the word: the second language on screen when
 // the word is in the main one, the main language when it is in the second (an inline copy under a paragraph is the second); with
 // one language on screen the meaning language, else the next column. -> {t: the text, l: its language code}
@@ -2190,7 +2185,7 @@ function glossOf(w){const n=w.node,gl=n.parentElement.closest('.gt')?.querySelec
 PC.lightDismiss(()=>byId('palMenu'),()=>{byId('palMenu').hidden=true;byId('palMore').setAttribute('aria-expanded','false');},{inside:()=>[byId('palMore')],eat:true});
 // Add to Word Cards in the word box: the module adds it through the word meanings module's actions hook (WM.addAction)
 // (its default pick: the opened occurrence's sentence and translation from the box; its notice; the box closes)
-if(WC){WC.attach(WM,{rowButton:true});showCards();}   // + on each row of Words and Terms too
+if(WC)WC.attach(WM,{rowButton:true});   // + on each row of Words and Terms too
 window.wordHoverNote=()=>WM.hint();
 // The word lists' edits (the module keeps them per file in this browser: removals, moves between a list and its off-list, new
 // places): the lists' one Apply in Bilingual Reader, Edit Text's and Save Copy with Changes… send them; a rebuild marks exactly
@@ -2237,8 +2232,8 @@ function setView(v,init){const on=v==='single'&&TEXTS.length>1;let an=init?null:
  if(on&&!init){SP.cur=textAt();if(!an||textOf(an.el)!==SP.cur||an.a!==SP.cur)an=null;}
  keep(an,()=>{SP.on=on;if(on)store.set(FK('spText'),SP.cur.id);spMark();if(on)align(SP.cur);else document.querySelectorAll('article.sbs').forEach(align);});
  if(on&&SP.cur)try{history.replaceState({sp:SP.cur.id},'',location.pathname+location.search+'#'+SP.cur.id)}catch(e){}
- if(on&&!init&&!an)scrollTo(0,0);if(!init)store.set(FK('view'),on?'single':'seamless');document.getElementById('view').value=on?'single':'seamless';prDefault();}
-document.getElementById('view').addEventListener('change',e=>{setView(e.target.value);pblur(e.target);});
+ if(on&&!init&&!an)scrollTo(0,0);if(!init)SET.set('view',on?'single':'seamless');prDefault();}
+SET.on('view',v=>{if((v==='single')!==SP.on)setView(v);});
 // Print: in the PDF box "This text" prints only the text being read (with module and lesson title), "All texts" all texts.
 // Default by mode: Single page → This text, Seamless → All texts. A manual choice is saved per file (FK('pdfwhat')) and wins from then
 // on: it stays after printing and after a mode change. The rule is in CSS (@media print: body.pr-one .pr-off): the browser's own print (⌘ P) follows it too.
@@ -2255,16 +2250,15 @@ byId('pdfwhat').addEventListener('change',e=>{store.set(FK('pdfwhat'),e.target.v
 addEventListener('hashchange',()=>{if(!SP.on)return;const t=document.getElementById(PC.safeDecode(location.hash.slice(1))),a=t&&textOf(t);
  if(a&&a!==SP.cur){showText(a,false,true);t.scrollIntoView();}});
 document.querySelectorAll('.v p[data-p],.v li[data-p]').forEach(e=>cSet(e,+e.dataset.p));
-if(!['sbs','p','s'].includes(lay))lay='sbs';document.getElementById('lay').value=lay;
 // Opening: in the original language, two languages on (second language defSide; layout side by side on a wide screen, under each paragraph below 700 px).
 // A language and second language chosen in this file (even if off) are kept.
-{const l=store.get(FK('lang'));setLang(LANGS.includes(l)?l:LANGS[0],true);const s=store.get(FK('side'));
- setSide(s===null?defSide():LANGS.includes(s)&&s!==root.dataset.lang?s:'',true);if(['p','s'].includes(col))setCol(col);}
+function openLangs(init){setLang(SET.get('lang'),init);const v=SET.get('side');setSide(LANGS.length<2||!SET.get('two')?'':v&&v!==root.dataset.lang?v:defSide(),init);}
+openLangs(true);if(col)setCol(col);
 setTts(ttsOn);flags.forEach(k=>flagEls(k).forEach(e=>e.classList.add('flagged')));showFlags();
 if(TEXTS.length>1){PR={cur:null};document.querySelector('main').prepend(pgTop);const h=location.hash&&document.getElementById(PC.safeDecode(location.hash.slice(1)));
  const s=document.getElementById(store.get(FK('spText'))||'');SP.cur=(h&&textOf(h))||(TEXTS.includes(s)?s:TEXTS[0]);
- if(store.get(FK('view'))==='single')setView('single',true);prDefault();prMark(null,true);}
-else ['viewrow','pdfwhatrow'].forEach(id=>{const e=byId(id);if(e)e.hidden=true;});
+ if(SET.get('view')==='single')setView('single',true);prDefault();prMark(null,true);}
+else byId('pdfwhatrow').hidden=true;
 // Resume where it stopped: if the address does not point to a place the last block read is brought to the reading line
 if(!location.hash){try{const p=JSON.parse(store.get(FK('pos'))||'null');const a=p&&document.getElementById(p.a);
  if(a&&!(SP.on&&a!==SP.cur)){const t=(p.p!==null&&a.querySelector('.v.on [data-p="'+p.p+'"]'))||a;const hb=document.querySelector('header').getBoundingClientRect().bottom;
@@ -2371,18 +2365,13 @@ if(CD){const pm=byId('palMenu'),pb=byId('palMore');
  addEventListener('storage',e=>{if(e.key==='palettes'||e.key===null){PALS=palRead()||[];palApply();}});
  RELANG.push(palList);RESET.push(()=>{PALS=palRead()||[];palApply();});
  SET.on('theme',()=>{palShow();spText();hiShow();palList();});matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{palShow();spText();hiShow();palList();});}
-// Marks besides colours (one switch, on by default; this browser): on/off on switches, item types in the contents,
+// Marks besides colours (one switch, on by default; this browser): ✓ on chosen items,
 // the matching sentence of the other language framed when a sentence is clicked with Colours on
-{const mk=byId('marks'),on=()=>store.get('marks')!=='0',set=()=>{document.body.classList.toggle('marks',on());if(mk)mk.checked=on();};
- const tv=()=>[['--t-on','on'],['--t-off','off'],['--t-quiz','Quiz'],['--t-task','Task'],['--t-coach','Coach']].forEach(([k,s])=>root.style.setProperty(k,JSON.stringify(' '+T(s))));tv();RELANG.push(tv);
- // J-29: the state of an audio switch as text (Differentiate without color), not CSS content
- const swst=()=>document.querySelectorAll('#pset input[role=switch],#player input[role=switch]').forEach(i=>{let x=i.parentElement.querySelector(':scope>.swst');
-  if(!x){x=document.createElement('span');x.className='swst';x.setAttribute('aria-hidden','true');i.before(x);}x.textContent=T(i.checked?'on':'off');});
- swst();RELANG.push(swst);
+{const set=()=>document.body.classList.toggle('marks',SET.get('marks'));
  // J-36: the footer's date in the interface language
  const fdate=()=>document.querySelectorAll('p.muted time[datetime]').forEach(t=>{try{t.textContent=new Intl.DateTimeFormat(UIL,{dateStyle:UIL==='tr'?'long':'medium'}).format(new Date(t.getAttribute('datetime')+'T12:00'))}catch(e){}});
- fdate();RELANG.push(fdate);RESET.push(swst);document.addEventListener('change',e=>{if(e.target.matches&&e.target.matches('input[role=switch]'))swst();},true);
- set();RESET.push(set);if(mk)mk.addEventListener('change',()=>{store.set('marks',mk.checked?'1':'0');set();});
+ fdate();RELANG.push(fdate);
+ set();SET.on('marks',set);
  document.addEventListener('click',e=>{document.querySelectorAll('.match').forEach(x=>x.classList.remove('match','mboxed'));
   if(!document.body.classList.contains('marks')||!document.body.matches('.col-s,.col-p'))return;
   const el=e.target.closest&&e.target.closest('main .v span.s,main .v [data-p]');if(el)matchOf(el).forEach(x=>x.classList.add('match'));matchDraw();},true);}
@@ -2400,15 +2389,12 @@ macKeys();RELANG.push(macKeys);
 // Arabic script right to left (dir) as well as by CSS
 {const ui=['header','#brset','#brprint','#sv-flags','#sv-cards','#sv-keys','#sv-how','#sv-answers','#player','.tabs','.tabs2','.readbtn','.pager','#edbox','#edsel','.wpop'],mark=()=>document.querySelectorAll(ui.join(',')).forEach(e=>e.setAttribute('lang',UIL));
  mark();RELANG.push(mark);
- document.querySelectorAll('.tabs button[data-v],.tabs2 button[data-v],#lang option,#side option').forEach(b=>{const l=b.dataset.v||b.value;if(!l)return;b.lang=l;if(RTL.has(l))b.dir='rtl';});
+ document.querySelectorAll('.tabs button[data-v],.tabs2 button[data-v]').forEach(b=>{const l=b.dataset.v||b.value;if(!l)return;b.lang=l;if(RTL.has(l))b.dir='rtl';});
  document.querySelectorAll('.v[lang],.ilc[lang]').forEach(v=>{if(RTL.has(v.lang))v.dir='rtl';});}
-// H-01: fixed names for the two language lists (the position is the Layout row's business)
-function langLabels(){const a=document.getElementById('langlbl'),b=document.getElementById('sidelbl');if(a)a.textContent=T('Main language');if(b)b.textContent=T('Second language');}
 // H-02: on/off settings are switches with a fixed name; the state is aria-checked only
 function swSet(id,on){const b=document.getElementById(id);if(b){b.setAttribute('aria-checked',String(!!on));b.removeAttribute('aria-pressed');}}
-// H-09: on a narrow screen the layout list shows the layout in use; Side by side is for wide screens only
-function laySync(){const s=document.getElementById('lay');if(!s)return;const o=s.querySelector('option[value="sbs"]');if(o){o.disabled=!wide();o.textContent=T(wide()?'Side by Side':'Side by side — wide screens');}s.value=effLay();}
-addEventListener('resize',()=>requestAnimationFrame(laySync));
+// H-09: on a narrow screen the Layout list shows the layout in use, Side by Side is for wide screens only: the panel is drawn again when the width crosses that
+{let w=wide();addEventListener('resize',()=>{if(wide()!==w){w=wide();SET.refresh();}});}
 // H-23: with "Differentiate without color" a selected segment, tab or tile carries ✓ besides its colour (a palette row has its filled radio dot)
 // H-38: a radio group has one tab stop (the selected option); arrow keys choose
 function selMarks(){const on=document.body.classList.contains('marks');
@@ -2450,25 +2436,15 @@ function otherLang(){const x=ttsCur(),e=x&&x.el,s=e&&(e.closest('.v.side')||e.cl
 document.querySelectorAll('article>.tabs,article>.tabs2').forEach(t=>{const x=document.createElement('span');x.className='tall';x.textContent=T('All texts');t.append(x);});RELANG.push(()=>document.querySelectorAll('.tall').forEach(x=>{x.textContent=T('All texts');}));
 function sayLangs(){const nl=root.dataset.lang,ns=root.dataset.side||'';note(T('Main language: {l}',{l:langName(nl)})+(ns?' | '+T('Second language: {l}',{l:langName(ns)}):''));}
 document.addEventListener('click',e=>{if(e.target.closest('.tabs button,.tabs2 button'))setTimeout(sayLangs,0);});
-['lang','side'].forEach(id=>byId(id).addEventListener('change',()=>setTimeout(sayLangs,0)));
+['lang','side'].forEach(k=>SET.on(k,(v,key,info)=>{if(info.source==='user')setTimeout(sayLangs,0);}));
 // ÖNERİ-285: one Reset All Settings… (General) instead of a Restore Defaults per tab; ÖNERİ-280: it and Clear This File's Browser Data…
 // apply in place: the keys are removed, every setting is read again (RESET) and applied like a change by hand
-const TABKEYS={lang:[FK('lang'),FK('side'),'sideLast'],look:['lay','layLast','fs','fsAr','ls','col','font',FK('palette'),'lastPalette'],
- audio:['tts','ttsCont','ttsBoth','ttsDocEnd','ttsGapOn','ttsGap','ttsRep','ttsRepX','ttsRepAll','ttsBroken','ttsFail'],gen:[FK('view'),'pin','marks','flagbox'],
+const TABKEYS={look:[FK('palette'),'lastPalette'],audio:['ttsBroken','ttsFail'],gen:['flagbox'],   // not rows of the settings module
  words:['wordShow','wordPos','wordKindsOff','wordLangsOff','wordPrintOff','wordsPer1000:word','wordsPer1000:term']};   // the word meanings module's Words tab and print options
 function lsKeys(){const r=[];try{for(let i=0;i<localStorage.length;i++)r.push(localStorage.key(i));}catch(e){}return r;}
 function lsDel(ks){ks.forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});}
-// settings read again from the store, in the order of the tabs
-RESET.push(()=>{const l=store.get(FK('lang'));setLang(LANGS.includes(l)?l:LANGS[0]);const s=store.get(FK('side'));setSide(s===null?defSide():LANGS.includes(s)&&s!==root.dataset.lang?s:'');
- setLay(store.get('lay')||'sbs');laySync();setCol(store.get('col')??'p');byId('col').value=col;
- if(store.get('fs'))fontSet(+store.get('fs'));else fsReset();
- const fa=store.get('fsAr');if(fsArEl){if(fa)fsArSet(+fa);else{root.style.removeProperty('--fs-ar');fsArEl.value=fsArCur();}}
- const f=parseFloat(store.get('ls'));if(f>0)lsSet(f);else{keep(topAnchor(),()=>{root.style.removeProperty('--ls');document.querySelectorAll('article.sbs').forEach(align);});byId('lsin').value='1.0';}
- setTts(store.get('tts')!=='0');byId('pContin').checked=contOn();byId('pBoth').checked=store.get('ttsBoth')==='1';byId('pDocEnd').checked=store.get('ttsDocEnd')==='1';
- byId('pGapOn').checked=store.get('ttsGapOn')==='1';const g=Math.max(0.3,parseFloat(store.get('ttsGap'))||1);byId('pGapR').value=Math.min(5,g);byId('pGapN').value=g;
- byId('pRepOn').checked=store.get('ttsRep')==='1';byId('pRepAll').checked=store.get('ttsRepAll')==='1';byId('pRepN').value=repX();byId('pRepU').hidden=!(byId('pRepOn').checked&&byId('pContin').checked);byId('pGapC').hidden=!byId('pGapOn').checked;byId('pRepC').hidden=!byId('pRepOn').checked;
- TS.skip.clear();fillVoices(true);if(typeof SLEEP!=='undefined'){SLEEP.m='0';SLEEP.until=0;sleepUi();}ui();
- setView(store.get(FK('view'))==='single'&&TEXTS.length>1?'single':'seamless');pinned=store.get('pin')==='1';swSet('pin',pinned);});
+// the rows of the settings module are applied by their own listeners (SET.on); here the reading's own state: voices, the sleep timer
+RESET.push(()=>{TS.skip.clear();fillVoices(true);if(typeof SLEEP!=='undefined'){SLEEP.m='0';SLEEP.until=0;sleepUi();}ui();});
 // the file's reading data: read marks, flags
 RESET.push(()=>{const r=new Set(jget(FK('readMarks'))||[]);TEXTS.concat([...document.querySelectorAll('main article')]).forEach(a=>{if(a.id)markRead(a.id,r.has(a.id));});
  const fl=new Set(jget(FK('flags'))||[]);flags.forEach(k=>{if(!fl.has(k))flagEls(k).forEach(e=>e.classList.remove('flagged'));});flags.clear();fl.forEach(k=>{flags.add(k);flagEls(k).forEach(e=>e.classList.add('flagged'));});showFlags();});
@@ -2477,32 +2453,31 @@ RESET.push(()=>{const r=new Set(jget(FK('readMarks'))||[]);TEXTS.concat([...docu
 // then this page removes its own keys (Reset: TABKEYS, the speeds and voices of every language, the file's languages, palette and view)
 // and reads every setting again, applied in place like a change by hand (RESET). The keys are removed again afterwards: applying a
 // default stores it (the same value), the store stays as after a fresh start
-function resetKeysAll(file){return file?lsKeys().filter(k=>k.startsWith(FK(''))):[].concat(...Object.values(TABKEYS),lsKeys().filter(k=>/^ttsRate:|^ttsVoice:/.test(k)||/^f:.*:(lang|side|palette|view)$/.test(k)||/^f:.*:voice:/.test(k)));}
+function resetKeysAll(file){return file?lsKeys().filter(k=>k.startsWith(FK(''))):[].concat(...Object.values(TABKEYS),lsKeys().filter(k=>/^ttsRate:|^ttsVoice:/.test(k)||/^reading-page@.*[.](lang|two|side|view)$/.test(k)||/^f:.*:palette$/.test(k)||/^f:.*:voice:/.test(k)));}
 function resetRun(file){lsDel(resetKeysAll(file));RESET.forEach(f=>{try{f()}catch(e){console.error(e)}});lsDel(resetKeysAll(file));}
 byId('resetfile').addEventListener('click',()=>SET.confirmClearPage());
-// ÖNERİ-252: Keyboard Shortcuts (⋯ More, ?; a view of the Contents panel): Name (Key): what it does, only the keys that work in this
+// its dialog names what the reader made in this file with its number (the notes, the Scratchpad and the timer name their own); the rest is counted
+[[['readMarks'],()=>read.size,'1 text marked as read','{n} texts marked as read'],[['flags','flagh'],()=>flags.size,'1 flagged paragraph','{n} flagged paragraphs'],
+ [['edits'],()=>Object.keys(EDITS).length,'1 edited paragraph','{n} edited paragraphs'],[['cards'],()=>CARDS.length,'1 word picked for Word Cards','{n} words picked for Word Cards'],
+ [['wordEdits'],()=>wedCount(),'1 change to the word lists','{n} changes to the word lists']].forEach(([k,n,one,many])=>SET.pageData({keys:k.map(x=>FK(x)),label:()=>n()?T(n()===1?one:many,{n:n()}):''}));
+// ÖNERİ-252: Keyboard Shortcuts (⋯ More, ?; a view of the Contents panel), drawn by the settings module (SET.shortcutsList) with this page's order and explanations, only the keys that work in this
 // file. The single keys come from the page core's registry (a key changed or turned off follows; with Single-key shortcuts off the list
 // says so); the keys of the player and the shared modules' panels follow. A short "How this page works" for what cannot be guessed.
-function buildKeys(){const two=LANGS.length>1,many=TEXTS.length>1,kb=s=>'<kbd>'+s+'</kbd>',G=[],k=id=>{const s=PC.keys.shown(id);return s?kb(s):'';},ks=(...a)=>a.map(k).filter(Boolean).join(' ');
- const L1=LANGS.map(l=>k('reader.lang.'+l)).filter(Boolean).join(' '),L2=LANGS.map((l,i)=>k('reader.lang'+(i+1))).filter(Boolean).join(' ');
- if(two)G.push([T('Languages'),[[T('Main language'),L1&&L2?L1+' '+T('or')+' '+L2:L1||L2,T('shows that language in the left column of all texts')],
-  [T('Second language'),L1||L2?'⇧ + '+(L1||L2):'',T('shows that language next to or under all texts')],[T('Layout'),k('reader.layout'),T('side by side, under each paragraph, under each sentence in turn')]]]);
- G.push([T('Reading'),[...(many?[[T('Next / Previous Text'),ks('reader.next','reader.previous'),T('goes to the next or previous text')],[T('Single Page'),kb('←')+' '+kb('→'),T('previous or next text while not reading aloud')]]:[]),
-  [T('Search'),k('find'),T('opens the search bar; Enter and ⇧ Enter go to the next and previous match')],[T('Text size'),ks('reader.bigger','reader.smaller'),T('larger or smaller text')],[T('Speed'),ks('reader.slower','reader.faster'),T('slower or faster reading aloud')],
-  ...(WORDS&&WORDS.items?[[T('Word window'),wShow()==='hover'?T('rest the pointer on a bold word with a dotted underline'):wShow()==='alt'?T('⌥ + point at a bold word with a dotted underline'):T('double-click'),T('the meaning of a word and Add to Word Cards')]]:[]),
-  [T('Contents'),k('contents'),T('shows or hides the list of texts')],[T('Always show toolbar'),k('reader.toolbar'),T('shows or hides the toolbar')],[T('Flag Translation'),k('reader.flag'),T('marks the paragraph at the reading line as badly translated')],
-  [T('Keyboard Shortcuts'),k('shortcutList'),T('opens this list')]]]);
- G.push([T('Read aloud'),[[T('Read aloud'),k('reader.read'),T('reads from the reading line to the end; with text selected, the selection')],[T('Read from here'),ALTK+T('click'),T('reads from the clicked sentence to the end')],
-  [T('Play / Pause'),kb(T('Space bar')),T('while reading; otherwise the page scrolls')],[T('Sentence'),kb('←')+' '+kb('→'),T('previous or next sentence while reading')],[T('Paragraph'),kb('↑')+' '+kb('↓'),T('previous or next paragraph while playing')],
-  ...(two?[[T('Other column'),k('reader.otherColumn'),T('goes on reading in the other language')]]:[]),[T('Stop'),kb('Esc'),T('stops reading (first closes an open panel)')]]]);
- // the shared modules' keys (Settings, sticky notes, the Scratchpad, the timer, Ask AI …) and their ⌘ / ⌃ shortcuts, as they name them
- const mine=new Set(['find','contents','shortcutList']),lab=x=>typeof x.label==='function'?x.label(UIL):x.label||'';
- const other=PC.keys.all().filter(x=>!x.scope&&lab(x)&&!mine.has(x.id)&&!/^reader\\./.test(x.id||'')).map(x=>[lab(x),kb(PC.keys.shownOf(x.key)),'']).concat((PC.keys.infos?PC.keys.infos():[]).map(x=>[lab(x),kb(x.key),'']));
- if(other.length)G.push([T('Notes, AI, Timer and Settings'),other]);
- const off=PC.keys.enabled()===false;
- byId('keylist').innerHTML=(off?'<p class="muted">'+T('Single-key shortcuts are off (Settings > General); only keys with ⌘, Ctrl or the arrows work.')+'</p>':'')
-  +G.map(([h,R])=>'<h3>'+h+'</h3><ul>'+R.filter(x=>x[1]).map(([n,k,d])=>'<li><b>'+n+'</b> ('+k+')'+(d?': '+d:'')+'</li>').join('')+'</ul>').join('');
- const H=[...(two?[T('The language buttons above a text and the language keys change all texts, not only that one.'),T('A language\\'s letter key sets the main language; ⇧ + the letter sets the second language.')]:[]),
+function keyGroups(){const two=LANGS.length>1,many=TEXTS.length>1,W=k=>({key:k}),G=[];
+ const ids=p=>LANGS.map(l=>'reader.'+p+'.'+l),digits=LANGS.map((l,i)=>'reader.lang'+(i+1)),n=LANGS.length;
+ if(two)G.push({title:T('Languages'),rows:[[T('Main language'),[...ids('lang'),...digits],T('shows that language in the left column of all texts')],
+  [T('Second language'),[...ids('side'),...(PC.keys.shown('reader.lang1')?[W('⇧ 1'+(n>1?' – '+n:''))]:[])],T('shows that language next to or under all texts')],[T('Layout'),'reader.layout',T('side by side, under each paragraph, under each sentence in turn')]]});
+ G.push({title:T('Reading'),rows:[...(many?[[T('Next / Previous Text'),['reader.next','reader.previous'],T('goes to the next or previous text')],[T('Single Page'),[W('←'),W('→')],T('previous or next text while not reading aloud')]]:[]),
+  [T('Search'),'find',T('opens the search bar; Enter and ⇧ Enter go to the next and previous match')],[T('Text size'),['reader.bigger','reader.smaller'],T('larger or smaller text')],[T('Speed'),['reader.slower','reader.faster'],T('slower or faster reading aloud')],
+  ...(WORDS&&WORDS.items?[[T('Word window'),[W(T('double-click'))],T('the meaning of a word and Add to Word Cards')+(wShow()==='hover'?'; '+T('rest the pointer on a bold word with a dotted underline'):wShow()==='alt'?'; '+T('⌥ + point at a bold word with a dotted underline'):'')]]:[]),
+  [T('Contents'),'contents',T('shows or hides the list of texts')],[T('Always show toolbar'),'reader.toolbar',T('shows or hides the toolbar')],[T('Flag Translation'),'reader.flag',T('marks the paragraph at the reading line as badly translated')],
+  [T('Keyboard Shortcuts'),'shortcutList',T('opens this list')]]});
+ G.push({title:T('Read aloud'),rows:[[T('Read aloud'),'reader.read',T('reads from the reading line to the end; with text selected, the selection')],[T('Read from here'),[W(ALTK+T('click'))],T('reads from the clicked sentence to the end')],
+  [T('Play / Pause'),[W(T('Space bar'))],T('while reading; otherwise the page scrolls')],[T('Sentence'),[W('←'),W('→')],T('previous or next sentence while reading')],[T('Paragraph'),[W('↑'),W('↓')],T('previous or next paragraph while playing')],
+  ...(two?[[T('Other column'),'reader.otherColumn',T('goes on reading in the other language')]]:[]),[T('Stop'),[W('Esc')],T('stops reading (first closes an open panel)')]]});
+ return G;}
+// How This Page Works: what cannot be guessed
+function howHtml(){const two=LANGS.length>1,H=[...(two?[T('The language buttons above a text and the language keys change all texts, not only that one.'),T('A language\\'s letter key sets the main language; ⇧ + the letter sets the second language.')]:[]),
   T('A click on a sentence reads it aloud (Read aloud on); {alt}click reads from there to the end.',{alt:ALTK}),
   T('A change to a palette is saved at once and applies to every reading file that uses it; File Colors and Original are locked, so a change to them goes into a copy.'),
   T('Drag a color number in Edit Colors to change the order; a switched-off color keeps its place and is skipped.'),
@@ -2512,13 +2487,11 @@ function buildKeys(){const two=LANGS.length>1,many=TEXTS.length>1,kb=s=>'<kbd>'+
   T('Ask AI… (A, ✦ near the marked text, or ⌥ pressed and let go with text marked) saves the place with the paragraph and its translation for an AI, with your question; Ask … (G) puts it into the input field of the AI service chosen in Settings > AI.'),
   T('Print… (⋯ More, ⌘ P) chooses what to print, the word lists too, then opens the browser\\'s print window; Save as PDF is there. The timer (⋯ More, Z) shows in the top bar while it runs.'),
   ...(mainLine()?[mainLine().replace(/&/g,'&amp;').replace(/</g,'&lt;')]:[]),...(levelLine()?[levelLine()]:[]),
-  ...(WORDS&&WORDS.items?[...(wShow()==='dblclick'?[]:[T(wShow()==='alt'?'Holding ⌥ while pointing at a bold word with a dotted underline shows its meaning.':'Resting the pointer on a bold word with a dotted underline shows its meaning.')]),T('A double-click (a double tap on a phone) on a word shows its meaning, its sentence and Add to Word Cards; ⋯ More > Word Cards > Look up words switches this off.')]:[])];
- byId('howlist').innerHTML='<ul>'+H.map(x=>'<li>'+x+'</li>').join('')+'</ul>';}
-buildKeys();RELANG.push(buildKeys);
+  ...(WORDS&&WORDS.items?[...(wShow()==='dblclick'?[]:[T(wShow()==='alt'?'Holding ⌥ while pointing at a bold word with a dotted underline shows its meaning.':'Resting the pointer on a bold word with a dotted underline shows its meaning.')]),T('A double-click (a double tap on a phone) on a word shows its meaning, its sentence and Add to Word Cards; Settings > Words > Look up words switches this off.')]:[])];
+ return '<ul>'+H.map(x=>'<li>'+x+'</li>').join('')+'</ul>';}
 // texts the page makes itself, again in the new display language
-RELANG.push(()=>{langLabels();laySync();if(SP.on)spMark();fillVoices(true);ui();showFlags();palShow();hiShow();
+RELANG.push(()=>{if(SP.on)spMark();fillVoices(true);ui();showFlags();palShow();hiShow();
  if(typeof sleepUi==='function')sleepUi();dispatchEvent(new Event('scroll'));});
-function showKeys(){SET.showShortcuts();}
 // ÖNERİ-255: under each other, the first line of the second language in a text says which language it is (TR)
 {const so=sideOf;sideOf=function(a){so(a);a.querySelectorAll('.ilc[data-lab]').forEach(x=>x.removeAttribute('data-lab'));const f=a.querySelector('.v.on .ilc');if(f)f.dataset.lab=(f.lang||'').toUpperCase();};
  document.querySelectorAll('article').forEach(a=>{const f=a.querySelector('.v.on .ilc');if(f)f.dataset.lab=(f.lang||'').toUpperCase();});}
@@ -2557,29 +2530,19 @@ byId('pSleep').querySelectorAll('button').forEach(b=>b.addEventListener('click',
 // ÖNERİ-260: the lock screen shows the app icon with the recorded audio (artwork)
 {const art=byId('artwork')?.textContent.trim();if(art){const m0=audMeta;audMeta=function(x){m0(x);const ms=navigator.mediaSession;try{if(ms&&ms.metadata&&!(ms.metadata.artwork||[]).length)ms.metadata.artwork=[{src:art,sizes:'256x256',type:'image/png'}];}catch(e){}};}}
 // ÖNERİ-262: body text font System or Serif (no font is embedded: New York / Iowan / Charter / Georgia of the device)
-{const fs=byId('fontseg'),set=f=>{document.body.classList.toggle('serif',f==='serif');fs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-checked',b.dataset.f===f));};
- fs.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{store.set('font',b.dataset.f);keep(topAnchor(),()=>{set(b.dataset.f);document.querySelectorAll('article.sbs').forEach(align);});}));set(store.get('font')==='serif'?'serif':'sans');
- RESET.push(()=>set(store.get('font')==='serif'?'serif':'sans'));}
+{const set=()=>document.body.classList.toggle('serif',SET.get('font')==='serif');set();SET.on('font',()=>keep(topAnchor(),()=>{set();document.querySelectorAll('article.sbs').forEach(align);}));}
 // ÖNERİ-269: Single Page: a clear horizontal swipe (more than 60 px across, less than 30 px up or down, no text selected) changes the text
 {let x0=null,y0=0;const m=document.querySelector('main');
  m.addEventListener('touchstart',e=>{x0=e.touches.length===1?e.touches[0].clientX:null;y0=e.touches.length===1?e.touches[0].clientY:0;},{passive:true});
  m.addEventListener('touchend',e=>{if(x0==null||!SP.on)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;
   if(Math.abs(dx)>60&&Math.abs(dy)<30&&!String(getSelection()).trim()){const rtl=getComputedStyle(SP.cur).direction==='rtl';goText((dx<0)!==rtl?1:-1);sayText();}},{passive:true});}
 // ================================================================ the shared page modules (made once the page's own code is there)
-// ---- ⚙ Settings: this page's rows. The page's own controls (#brset, their handlers and stored keys unchanged) are mounted in the
-// settings module's custom rows; the module's own rows are Single-key shortcuts, Notices and Reset All Settings… (General) and Display
-// language (Languages). Tabs: General, Appearance, Audio, Words, AI, Languages (ui-template.md §3)
+// ---- ⚙ Settings: the page's own elements in custom rows (#brset: the palettes, the voice, the sleep timer), the Words tab's content (the word meanings module's)
 {const BS={};document.querySelectorAll('#brset>.brset').forEach(e=>{BS[e.id.slice(3)]=e;});   // kept: a panel drawn again mounts the same elements
- const mount=id=>el=>{const b=BS[id];if(b)el.appendChild(b);},grp=(id,tab,note)=>SET.group({id,tab,note:note||false}),
-  row=(id,g)=>SET.row({key:'br.'+id,type:'custom',group:g,render:mount(id)});
- grp('appearance:view','appearance',()=>TEXTS.length>1?T('The Continuous Scroll or Single Page choice is saved for this reading file.'):'');row('view','appearance:view');
- grp('appearance:text','appearance');row('text','appearance:text');
- grp('appearance:color','appearance');row('color','appearance:color');
- grp('appearance:palette','appearance',()=>T('The palette you choose is saved for this reading file; changing a palette\\'s colors applies to every reading file.'));row('pal','appearance:palette');
- SET.tab({id:'audio',label:()=>T('Audio'),render:mount('audio'),
-  info:()=>[[T('Voice'),T('Chosen separately for each language, and for a reading file with recorded audio separately for that file.')],[T('Speed'),T('Kept separately for each language, in the player.')]]});
- if(WORDS&&WORDS.items)SET.tab({id:'words',label:()=>T('Words'),render:el=>WM.settings(el),info:()=>WM.info()});
- grp('languages:reader','languages',()=>LANGS.length>1?T('The language, two-language and second-language choices are saved for this reading file; another file opens with its own language choices.'):'');row('lang','languages:reader');}
+ const put=(id,group)=>SET.row({key:'br.'+id,type:'custom',group,render:el=>{const b=BS[id];if(b)el.appendChild(b);}});
+ SET.group({id:'appearance:palette',tab:'appearance',note:()=>T('The palette you choose is saved for this reading file; changing a palette\\'s colors applies to every reading file.')});put('pal','appearance:palette');
+ put('voice','audio:voice');put('sleep','audio:sleep');
+ if(WORDS&&WORDS.items)SET.tab({id:'words',render:el=>WM.settings(el),info:()=>WM.info()});}
 
 // ---- Contents (icindekiler-modulu): the tree is the page's list of texts (<ol id="toc">: texts, and the sections of a collection
 // with their texts), then the word lists the page shows (WLISTS, from the word meanings module's contents hook)
@@ -2601,12 +2564,14 @@ CP=ContentsPanel.create({key:'reading-page',button:'#navbtn',bar:'header',scope:
  busy:()=>!byId('moremenu').hidden});
 // Keep Open was this page's own key: carried over once
 SET.migrate({navKeep:raw=>raw==='0'?{contentsKeep:false}:raw==='1'?{contentsKeep:true}:{}});
-const SVS={};Object.keys(VIEWS).forEach(v=>{SVS[v]=byId('sv-'+v);});
-// a view the panel draws again (or another view in its place) takes its section out of the page: it goes back to its holder, so the
-// page's code still finds its buttons and lists by id (Translation Issues' counters, Word Cards' list)
-new MutationObserver(()=>{for(const v in SVS){const s=SVS[v];if(s&&!s.isConnected){s.hidden=true;byId('brviews').appendChild(s);}}}).observe(document.body,{childList:true,subtree:true});
-Object.keys(VIEWS).forEach(v=>CP.addView({id:v,title:()=>T(VIEWS[v]),render:el=>{const s=SVS[v];if(!s)return;s.hidden=false;el.appendChild(s);
- if(v==='flags')showFlags();if(v==='cards')showCards();if(v==='keys')buildKeys();}}));
+// the panel's other views: Translation Issues is this page's own section (its buttons and counters are found by id: it goes back to its holder when the panel draws
+// something else), Keyboard Shortcuts the settings module's list, Word Cards, AI Answers and Sticky Notes the views of their modules
+{const s=byId('sv-flags'),home=byId('brviews');new MutationObserver(()=>{if(!s.isConnected){s.hidden=true;home.appendChild(s);}}).observe(document.body,{childList:true,subtree:true});
+ CP.addView({id:'flags',title:()=>T('Translation Issues'),render:el=>{s.hidden=false;el.appendChild(s);showFlags();}});}
+CP.addView({id:'keys',title:()=>T('Keyboard Shortcuts'),render:el=>{const d=document.createElement('div');d.id='keylist';el.appendChild(d);SET.shortcutsList(d,{groups:keyGroups,rest:()=>T('Notes, AI, Timer and Settings')});}});
+CP.addView({id:'how',title:()=>T('How This Page Works'),render:el=>{const d=document.createElement('div');d.id='howlist';d.innerHTML=howHtml();el.appendChild(d);}});
+CP.addView({id:'answers',title:()=>T('AI Answers'),render:el=>{const d=document.createElement('div');el.appendChild(d);AI.answerList(d);}});
+if(WC)WC.addView(CP,{buttons:[CARDAPP]});else byId('mCards').hidden=true;
 
 // ---- Find (bul-modulu): every text and language shown, the word lists too; a hidden text of Single Page or a closed word list opens
 FIND=PageFind.create({button:'#findbtn',container:'header',bar:'header',scope:'main',skip:'.v:not(.on):not(.side),.tabs,.tabs2,.pager,.readrow,.wallb,.wacts',
@@ -2634,23 +2599,21 @@ function aiPlace(x){const el=x.el&&(x.el.nodeType===1?x.el:x.el.parentElement),p
  return {place:a?titleOf(a):'',anchor:a?a.id:'',context:cleanText(p),context_label:T('the paragraph'),extra:{text_language:l,paragraph:k||''},
   sections:others.map(([v,e])=>({label:T('Translation ({l})',{l:langName(v)}),text:cleanText(e),fence:true}))};}
 function svcName(){return AI?AI.service().name:'ChatGPT';}
-AI=AiBridge.create({tool:'bilingual-reader',key:'reading-page.ai',settings:SET,
+AI=AiBridge.create({tool:'bilingual-reader',key:'reading-page.ai',settings:SET,print:PRN,onAnswers:()=>{if(window.moreSync)moreSync();},
  // the folder window says what this page keeps there (the module's title stays general)
  folder:{description:()=>T('Your questions to the AI, its answers and your notes are kept here, each in its own sub-folder (ai, output, notes).')},root:()=>document.querySelector('main'),lang:()=>UIL,subfolders:['notes'],
  current:()=>{const an=topAnchor();return an&&an.el;},placeOf:aiPlace,beforeOpen:()=>PC.panels.closeOthers(null),
  topInset:()=>Math.max(0,document.querySelector('header').getBoundingClientRect().bottom),
- // one row near the marked text: → Sticky Note and → Scratchpad (notlar-modulu; their switches in Settings > General) and ✦ Ask AI
- barExtras:()=>{const out=[];if(!NOTES)return out;if(SET.get('noteButton')!==false)out.push(NOTES.barExtra());
-  if(SCR&&SET.get('scratchButton')!==false)out.push({label:'→ '+NOTES.text('Scratchpad'),title:NOTES.text('Adds the marked text with its place to the Scratchpad ({k})',{k:PC.keys.shown('scratchpad')}),run:x=>NOTES.toScratch(x&&x.range)});
-  return out;},
+  // one row near the marked text: → Sticky Note and → Scratchpad (notlar-modulu, each with its switch in Settings > General) and ✦ Ask AI
+ barExtras:()=>NOTES?NOTES.barExtras():[],
  showAnswer:(anchor,doc,title)=>{CP.addView({id:'ai-answer',title:()=>T('AI Answers')+' · '+(title||anchor),render:el=>{el.innerHTML='<iframe class="aians-frame" sandbox="allow-scripts allow-popups"></iframe>';const f=el.querySelector('iframe');f.title=T('AI Answers');f.srcdoc=doc;}});
-  if(!CP.state())CP.open('peek');CP.show('ai-answer');},
+  CP.show('ai-answer');},
  goTo:anchor=>{const a=document.getElementById(anchor);if(!a)return;if(SP.on&&TEXTS.includes(a))showText(a,true,true);else a.scrollIntoView({block:'start'});}});
 SET.tab({id:'ai',label:{en:'AI',tr:'YZ',de:'KI'},render:el=>AI.settings(el),info:()=>AI.info().map(x=>[x.title,x.text])});
 SET.row({key:'aiLanguage',type:'custom',tab:'languages',render:el=>AI.languageSetting(el)});
-AI.answerList(byId('ailist'));
 byId('mAsk').addEventListener('click',()=>AI.ask('save'));byId('mSend').addEventListener('click',()=>AI.ask('send'));byId('mCopyAi').addEventListener('click',()=>AI.ask('copy'));
-byId('mAnswers').addEventListener('click',()=>sideView('answers'));
+byId('mAnswers').addEventListener('click',()=>CP.show('answers'));
+moreBtn.addEventListener('pointerdown',()=>AI.capture());   // the marked text, before the menu's click may take it away
 
 // ---- sticky notes and the Scratchpad (notlar-modulu): their buttons near the marked text are in the AI bridge's row (above); the
 // notes file goes into the folder chosen in Settings > AI (notes/<title>_my notes.md)
@@ -2659,13 +2622,14 @@ NOTES=PageNotes.create({key:'reading-page',scope:'main',title:document.title,set
 SCR=PageScratch.create({key:'reading-page',title:document.title,settings:SET,contents:CP,ai:AI});
 byId('mScratch').addEventListener('click',()=>SCR.open());
 
-// ---- the timer (zamanlayici-modulu): Stopwatch, Pomodoro and Countdown; its chip left of 🔍 while it runs, Timer in ⋯ More
+// ---- the timer (zamanlayici-modulu): Countdown, Stopwatch, Pomodoro and Exam; its chip left of 🔍 while it runs, Timer in ⋯ More
 {const mb=document.createElement('button');mb.type='button';mb.id='mTimer';mb.setAttribute('role','menuitem');byId('empty').before(mb);
- TMR=PageTimer.create({key:'reading-page',settings:SET,modes:['up','pomo','down'],presets:[10,20,30,45],mountChip:c=>byId('findbtn').before(c),
+ TMR=PageTimer.create({key:'reading-page',settings:SET,mountChip:c=>byId('findbtn').before(c),
   menuItem:it=>{const s=()=>{mb.textContent=it.label();mb.title=it.title();};s();mb.addEventListener('click',()=>it.run());RELANG.push(s);mb.sync=s;},returnFocus:'#morebtn'});}
 // the ⋯ entries that change: the AI service's name, the timer's state, the answers' number
 window.moreSync=()=>{byId('mSend').textContent=T('Ask {name}…',{name:svcName()});byId('mSend').title=T('Puts your question, the place and the marked text into the input field of {name}; you send it ({k})',{name:svcName(),k:PC.keys.shown('reader.send')});
  byId('mAsk').title=T('Saves the marked text (or the paragraph being read) with your question for the AI: ai-question.md in the chosen folder and the clipboard ({k})',{k:PC.keys.shown('reader.ask')});
+ if(WC)byId('mCards').textContent=WC.label();
  byId('mCopyAi').title=T('Copies the marked text (or the paragraph being read) with its place, for pasting into any chat');
  const n=AI.answers?AI.answers().length:0;byId('mAnswers').textContent=T('AI Answers')+(n?' ('+n+')':'');
  const tb=byId('mTimer');if(tb&&tb.sync)tb.sync();};
@@ -2691,7 +2655,7 @@ onScroll();
 LOCALE = {x["code"]: x["locale"] for x in LANG_TABLE}
 # the voices a language's list shows: its locale (English: British and American); Arabic: every Arabic voice
 VLOC = {c: ([l.lower()] + (["en-us"] if c == "en" else [])) for c, l in LOCALE.items() if c != "ar"}
-JS = (JS.replace("__NOVELTY__", json.dumps(sorted(NOVELTY))).replace("__KEY_OF__", json.dumps(KEY_OF))
+JS = (JS.replace("__LNAME__", json.dumps(LANG_NAME, ensure_ascii=False)).replace("__NOVELTY__", json.dumps(sorted(NOVELTY))).replace("__KEY_OF__", json.dumps(KEY_OF))
       .replace("__LOCALE__", json.dumps(LOCALE)).replace("__VLOC__", json.dumps(VLOC)).replace("__RTL__", json.dumps(RTL))
       .replace("__ABBR__", json.dumps({x["code"]: sorted({a.lower() for a in x.get("abbr", [])}) for x in LANG_TABLE if x.get("abbr")}, ensure_ascii=False)))
 CSS = CSS.replace('[lang="ar"]', RTL_SEL)               # Persian, Urdu and Pashto read right to left like Arabic
@@ -2935,14 +2899,11 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
     letters = " · ".join(key_of(l, i) for i, l in enumerate(langs))
     has_ar = any(l in RTL for l in langs) or any(f'lang="{c}"' in main for c in RTL)   # an Arabic-script tab, block or run
     ar_font = arabic_fonts(main) if has_ar else ""
-    ar_row = ('<div class="row2">Arabic text size <span class="ctl"><button id="fsam" type="button" aria-label="Smaller Arabic text">A−</button>'
-              '<span class="val"><input id="fsain" type="number" min="6" step="1" aria-label="Arabic text size in pixels" title="Sizes Arabic script on its own, since it reads smaller than Latin letters at the same size; type any size in px"><span class="unit">px</span></span>'
-              '<button id="fsap" type="button" aria-label="Larger Arabic text">A+</button></span></div>') if has_ar else ""
     # lock-screen picture of recorded audio (Media Session artwork, ÖNERİ-260): the app icon, only in a file with audio
     art = ""
     if audio and ARTWORK.exists():
         art = '<script id="artwork" type="text/plain">data:image/png;base64,' + base64.b64encode(ARTWORK.read_bytes()).decode() + "</script>"
-    head = ('<!doctype html>\n<html lang="' + lang + '" data-langs="' + " ".join(langs) + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
+    head = ('<!doctype html>\n<html lang="' + lang + '" data-langs="' + " ".join(langs) + '"' + (' data-arabic' if has_ar else '') + '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
             '<title>' + html.escape(title) + '</title><style>' + CSS + '</style>' + PCORE.dedupe(module_heads() + WMP.head() + (WCP.head() if WCP else '')) + theme_head() + colors_css()
             + '<script id="colorDefaults" type="application/json">' + json.dumps(color_defaults()) + '</script><script id="colorFactory" type="application/json">' + json.dumps(color_defaults({})) + '</script>'
             + palettes_json()
@@ -2959,7 +2920,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
             '<button id="mApp" type="button" role="menuitem" title="Opens this reading file in Bilingual Reader to change its languages, engines or audio; needs the app on this Mac" hidden>Open in Bilingual Reader</button>'
             '<button id="mNoAud" type="button" role="menuitem" hidden title="Downloads a copy of this file without the recorded audio (much smaller). The copy reads aloud with the voices of the device. On iPad: choose “Save to Files”.">Save Copy Without Audio</button>'
             '<button id="mFlags" type="button" role="menuitem" title="Collects the paragraphs you flagged as badly translated, so you can copy them for an AI to fix (F flags a paragraph)"><span><span>Translation Issues</span> (<span id="flagn">0</span>)</span></button>'
-            '<button id="mCards" type="button" role="menuitem" title="Looks up words on the page and collects them for your word cards"><span><span>Word Cards</span> (<span id="cardn">0</span>)</span></button>'
+            '<button id="mCards" type="button" role="menuitem" title="Looks up words on the page and collects them for your word cards">Word Cards</button>'
             '<button id="mScratch" type="button" role="menuitem" title="Opens the Scratchpad: notes in tabs; marked text goes in with its place">Scratchpad</button>'
             '<button id="mAsk" type="button" role="menuitem">Ask AI…</button><button id="mSend" type="button" role="menuitem"></button><button id="mCopyAi" type="button" role="menuitem">Copy for the AI</button>'
             '<button id="mAnswers" type="button" role="menuitem" title="Lists the questions the AI answered for this page; needs a folder chosen in Settings > AI">AI Answers</button>'
@@ -2972,29 +2933,14 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
             '<label id="pdfwhatrow" title="Decides whether the print holds only the text you are reading, with its headings, or the whole file; until you choose it follows View, then your choice stays for this file and also applies to ⌘ P.">Range <select id="pdfwhat"><option value="this">This Text</option><option value="all">All Texts</option></select></label></div>\n')
     # ⚙ Settings is the settings module's panel (ayarlar-modulu); the page's own controls stay these elements, kept here until the
     # panel mounts them in its rows (custom rows): their ids, handlers and stored keys do not change
-    brset = ('<div id="brset" hidden>' + '<div class="brset" id="bs-lang"><label class="sel"><span id="langlbl">Language</span> <select id="lang" title="Chooses the language of the left column of all texts. Its letter key ({letters}) changes it; ⇧ + the letter changes the second language.">' + opts + '</select></label>\n'
-              '<div class="box" id="twobox"><button id="two" class="sw" type="button" role="switch" aria-checked="false" title="Shows a second language next to or under the text; V changes where it goes">Two languages</button>\n'
-              '<label class="sel twoon"><span id="sidelbl">Second language</span> <select id="side" title="Chooses the language shown in the right column of all texts, or under each paragraph on narrow screens. Keys ⇧ + {letters}; choosing the main language swaps the two.">' + opts + '<option value="">None</option></select></label>\n'
-              '</div></div>' + '\n'
-             '<div class="brset" id="bs-view"><label class="sel" id="viewrow">View <select id="view" title="Decides whether you scroll through all texts at once or read one text at a time; one at a time, the ← → buttons and keys, swiping, the contents and N / P change the text."><option value="seamless">Continuous Scroll</option><option value="single">Single Page</option></select></label><label class="sel twoon">Layout <select id="lay" title="Chooses where the second language goes; below 700 px side by side becomes \'under each paragraph\' (key V)"><option value="sbs">Side by Side</option><option value="p">Under Each Paragraph</option><option value="s">Under Each Sentence</option></select></label>'
-              '<button id="pin" class="sw" type="button" role="switch" aria-checked="false" title="Stops the toolbar from hiding while you scroll down (H)">' + ic("pin") + ' <span>Always show toolbar</span></button></div>'
-             '<div class="brset" id="bs-text"><div class="row2">Font <span class="spm-seg" id="fontseg" role="radiogroup" aria-label="Font"><button type="button" role="radio" data-f="sans">System</button><button type="button" role="radio" data-f="serif" style="font-family:ui-serif,\'Iowan Old Style\',Charter,Georgia,serif">Serif</button></span></div>\n'
-              '<div class="row2">Text size <span class="ctl"><button id="fsm" type="button" aria-label="Smaller text">A−</button><span class="val"><input id="fsin" type="number" inputmode="numeric" min="6" step="1" aria-label="Text size in pixels" title="Makes the text larger or smaller for comfortable reading; type any size in px"><span class="unit">px</span></span><button id="fsp" type="button" aria-label="Larger text">A+</button></span><button id="fsr" class="rst" type="button" aria-label="Reset text size" title="Returns to the standard text size (17 px)" hidden>' + ic("repeat") + '</button></div>' + ar_row + '\n'
-              '<div class="row2">Line spacing <span class="ctl"><button id="lsm" type="button" aria-label="Less line spacing">−</button><span class="val"><input id="lsin" type="number" inputmode="decimal" min="0.5" step="0.1" aria-label="Line spacing factor" title="Gives lines, paragraphs and lists more or less room together, for easier reading; 1 is normal"><span class="unit">×</span></span><button id="lsp" type="button" aria-label="More line spacing">+</button></span></div></div>\n'
-             '<div class="brset" id="bs-color"><label class="sel swrow" title="Adds marks besides colour, so that nothing depends on colour alone: ✓ on chosen items, on/off on switches, item types in the contents, the matching sentence framed on click"><span>Differentiate without color</span> <input id="marks" type="checkbox" role="switch"></label>'
-              '<label class="sel">Coloring <select id="col" title="Colors the same paragraph or sentence alike in every language (pastel background)"><option value="">Off</option><option value="p">Paragraphs</option><option value="s">Sentences</option></select></label></div>'
+    brset = ('<div id="brset" hidden>'
              '<div class="brset" id="bs-pal"><div class="grp" id="palgrp"><span class="pgt" id="palL">Color Palettes</span><div id="palList" role="radiogroup" aria-labelledby="palL" title="Saves a change to the selected palette at once; it applies to every reading file that uses it"></div><div class="palbar"><button id="palAdd" type="button" aria-label="Add palette" title="Adds a copy of the selected palette: change only what you want">' + ic("plus") + '</button><button id="palDel" type="button" aria-label="Remove palette" title="Removes the selected palette after asking">' + ic("minus") + '</button><button id="palMore" type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false" aria-controls="palMenu" title="Duplicates or renames the selected palette">' + ic("ellipsis") + '</button><div id="palMenu" role="menu" aria-label="More" hidden><button id="palDup" type="button" role="menuitem">Duplicate Palette</button><button id="palRen" type="button" role="menuitem">Rename…</button></div></div></div>'
               '<details id="palbox" class="box"><summary title="Changes the sentence and paragraph colors and the read-aloud highlight of the selected palette; a change is saved in it at once">Edit Colors</summary><div class="palin"><div class="spm-seg spm-seg3" id="palmode" role="radiogroup" aria-label="Palette"><button type="button" role="radio" data-k="light">Light Appearance</button><button type="button" role="radio" data-k="dark">Dark Appearance</button></div><div class="sws" id="sws" title="Changes the order when you drag a number (Alt+← → on a color); a switched-off color keeps its place and is skipped"></div>'
                             '<div id="pHi"><span class="pgt">Read-Aloud Highlight</span><label class="sel">Background color <input id="hiFill" type="color"></label><label class="sel">Opacity <span class="opr"><input id="hiOp" type="range" min="10" max="100" step="5" aria-label="Background opacity in percent"><output id="hiOpV" for="hiOp"></output></span></label><label class="sel">Border color <input id="hiFrame" type="color"></label><label class="sel">Border width <select id="hiW"><option value="1">1 px</option><option value="2">2 px</option><option value="3">3 px</option><option value="4">4 px</option></select></label><label class="sel">Border style <select id="hiS"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option><option value="none">None</option></select></label><label class="sel" title="Picks dark text on a light highlight, light text on a dark one (contrast at least 7:1)">Text color <select id="hiT"><option value="auto">Automatic</option><option value="custom">Custom</option></select></label><input id="hiTc" type="color" aria-label="Custom text color" hidden><label class="sel" title="Chooses how the highlight appears on the next sentence; only the sentence read moves, never when the device asks for reduced motion">Animation <select id="hiAn"><option value="fade">Fade In</option><option value="pulse">Pulse Once</option><option value="sweep">Underline Sweep</option><option value="wipe">Wipe</option><option value="glow">Glow</option><option value="none">None</option></select></label>'
               '</div></div></details></div>'
-             '<div class="brset" id="bs-audio">'
-               '<button id="tts" class="sw" type="button" role="switch" aria-checked="false" title="Reads a clicked sentence aloud and shows a player at the bottom. ▶ goes on after a pause; after Stop it starts at the reading line. R reads from the reading line to the end (with text selected: the selection), Alt+click from that sentence, Space bar plays / pauses while reading, Esc stops. Uses the voices of this device.">' + ic("speaker") + ' <span>Read aloud</span></button>'
-               '<div class="pset" id="pset"><div class="pgrp pgv"><label><span id="pVoiceL">Voice</span> <select id="pVoice" aria-label="Voice"></select></label><button id="pVreset" class="sb" type="button" aria-label="Reload the voice list" title="Reloads the voice list and brings back voices hidden after failing twice">↺</button></div>'
-               '<div class="pgrp"><label class="swrow" title="Reads on to the end of the text; off: a click reads only that sentence or paragraph"><span>Continuous reading</span> <input id="pContin" type="checkbox" role="switch"></label><label class="swrow" title="Reads each sentence in the column where reading started, then in the other column (needs a second language); X swaps the order"><span>Both languages</span> <input id="pBoth" type="checkbox" role="switch"></label><label class="swrow" id="pDocRow" title="Reads on into the next sections up to the end of the document in View Single Page; off: stops at the end of the section shown"><span>Read to the end of the document</span> <input id="pDocEnd" type="checkbox" role="switch"></label></div>'
-               '<div class="pgrp"><label class="swrow" title="Adds silence after each sentence, also between repeats (off: no pause)"><span>Pause between sentences</span> <input id="pGapOn" type="checkbox" role="switch"></label><span class="pg" id="pGapC"><button id="pGapM" class="sb" type="button" aria-label="Shorter pause" title="Shortens the pause by 0.1 s">−</button><input id="pGapR" type="range" min="0.3" max="5" step="0.1" aria-label="Pause in seconds" title="Leaves time to repeat or think after each sentence: 0.3–5 s of silence in total (type a longer pause in the box)"><button id="pGapP" class="sb" type="button" aria-label="Longer pause" title="Lengthens the pause by 0.1 s">+</button><span class="val"><input id="pGapN" class="num" type="number" min="0.3" step="any" aria-label="Pause value in seconds" title="Leaves time to repeat or think after each sentence: the silence in seconds, at least 0.3"><span class="unit">s</span></span></span></div>'
-               '<div class="pgrp"><label class="swrow" title="Reads again: a clicked sentence or paragraph, a selection; with Continuous reading each sentence (or paragraph) before moving on. The number is how many extra times (1 = read twice)."><span>Repeat</span> <input id="pRepOn" type="checkbox" role="switch"></label><span class="pg" id="pRepC"><button id="pRepM" class="sb" type="button" aria-label="Fewer repeats" title="Reads each part one time less">−</button><span class="val"><input id="pRepN" class="num" type="number" min="1" step="1" aria-label="Extra times" title="Sets how many extra times (at least 1; 1 = read twice)"><span class="unit">×</span></span><button id="pRepP" class="sb" type="button" aria-label="More repeats" title="Reads each part one time more">+</button></span><label hidden><input id="pRepAll" type="checkbox"> Whole reading</label><div class="seg2" id="pRepU" role="radiogroup" aria-label="What is repeated" hidden><button type="button" role="radio" data-u="0" title="Reads each sentence again before moving on">Each Sentence</button><button type="button" role="radio" data-u="1" title="Reads to the end, then starts again from the same point">Start to End</button></div></div>'
-               '<div class="pgrp"><span class="pgt">Sleep Timer</span><div class="seg2 seg4" id="pSleep" role="radiogroup" aria-label="Sleep timer"><button type="button" role="radio" data-m="0" title="Keeps reading until you stop it">Off</button><button type="button" role="radio" data-m="15" title="Pauses reading after 15 minutes, at the end of a sentence; ▶ goes on from there">15 min</button><button type="button" role="radio" data-m="30" title="Pauses reading after 30 minutes, at the end of a sentence; ▶ goes on from there">30 min</button><button type="button" role="radio" data-m="end" title="Pauses reading at the end of the text being read; ▶ goes on with the next text">End of Text</button></div><span id="pSleepT" class="muted" role="status"></span></div></div>'
-               '</div>' + '</div>\n').replace("{letters}", letters)
+             '<div class="brset" id="bs-voice"><label class="spm-l" id="pVoiceL" for="pVoice">Voice</label><select id="pVoice"></select><button id="pVreset" class="spm-sb" type="button" aria-label="Reload the voice list" title="Reloads the voice list and brings back voices hidden after failing twice">↺</button></div>'
+             '<div class="brset" id="bs-sleep"><span class="spm-l">Sleep Timer</span><div class="spm-seg spm-seg3" id="pSleep" role="radiogroup" aria-label="Sleep timer"><button type="button" role="radio" data-m="0" title="Keeps reading until you stop it">Off</button><button type="button" role="radio" data-m="15" title="Pauses reading after 15 minutes, at the end of a sentence; ▶ goes on from there">15 min</button><button type="button" role="radio" data-m="30" title="Pauses reading after 30 minutes, at the end of a sentence; ▶ goes on from there">30 min</button><button type="button" role="radio" data-m="end" title="Pauses reading at the end of the text being read; ▶ goes on with the next text">End of Text</button></div><span id="pSleepT" class="muted" role="status"></span></div>'
+             '</div>\n')
     tools = brset + more + '</header>\n'
     player = ('<div id="player" role="region" aria-label="Read aloud player"><div id="pprog" role="slider" tabindex="0" aria-label="Position in the text" aria-valuemin="1" title="Goes to a sentence: click or tap on the line"><span id="pprogf"></span></div><div class="pr"><span class="tp">'
               '<button id="pPrev" class="tb" type="button" aria-label="Previous sentence" title="Goes back one sentence (←); ↑ goes back one paragraph">' + ic("prev") + '</button>'
@@ -3025,11 +2971,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
             '<div class="lv"><button id="edit" class="sw" type="button" role="switch" aria-checked="false" title="Opens a clicked sentence of the original language for editing">Edit text</button></div><p id="edcount" class="muted"></p>'
             '<div class="lv"><button id="edapp" type="button" title="Opens Bilingual Reader on this Mac with the changes; it makes a new reading file">Apply in Bilingual Reader</button>'
             '<button id="edsave" type="button" title="Saves a copy of this file with the changes inside; open it in Bilingual Reader on any Mac to apply them">Save Copy with Changes…</button><button id="edclear" type="button">Discard Changes</button></div></section>'
-            '<section id="sv-cards" class="sv" hidden><p class="muted">With Look up words on, a double-click or double-tap on a word shows its meaning, its sentence and the translation of that sentence. Add it to your word cards: Bilingual Reader writes complete cards into this page\'s card file beside the reading file (Kelime Kartı opens it); without the app, copy the list for an AI.</p>'
-            '<div class="lv"><button id="lookup" class="sw" type="button" role="switch" aria-checked="false" title="Shows a word\'s meaning in context on a double-click or double-tap; a single click still reads aloud">Look up words</button></div>'
-            + ('<div id="cardbox"></div>' if WCP else '')
-            + '</section>'
-            '<section id="sv-keys" class="sv" hidden><div id="keylist"></div></section><section id="sv-how" class="sv" hidden><div id="howlist"></div></section><section id="sv-answers" class="sv" hidden><div id="ailist"></div></section></div><main id="main" tabindex="-1">' + main + '\n'
+            '</div><main id="main" tabindex="-1">' + main + '\n'
             + footer + '\n</main></div>'
             '<dialog id="edbox" aria-labelledby="edT"><h2 id="edT">Edit Sentence</h2><textarea id="edtext" rows="4" aria-labelledby="edT"></textarea>'
             '<ol id="edlist"></ol><p class="muted edone">Split at Cursor makes two sentences where the cursor is (a period is added when the first part has no end mark).</p>'

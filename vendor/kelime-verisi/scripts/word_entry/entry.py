@@ -103,7 +103,7 @@ def entry_problems(e, text, text_lang, langs, sentences=(), expl_langs=()):
     if k not in (None, "word", "term", "abbr"):
         out.append('"k" is "word", "term" or "abbr"')
     kind = kind_of(e)
-    for f in ("l", "t", "x", "xt", "e", "al", "d"):
+    for f in ("l", "t", "x", "xt", "e", "al", "d", "s", "sl"):   # s, sl: the entry's own sentence and its language (a place that is no segment)
         if e.get(f) is not None and not isinstance(e[f], str):
             out.append('"%s" is a string' % f)
     if out:

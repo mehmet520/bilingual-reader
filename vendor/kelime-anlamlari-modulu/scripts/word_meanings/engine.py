@@ -358,13 +358,15 @@ def request_prompt(src, tgt, items, kinds=KINDS, also=(), term_expl=False, struc
 
 def requested_meanings(reqs, segments, langs, ask=None, names=("mock",), *, items=None, more=None, removed=None, kinds=KINDS,
                        src="", sentences=None, term_expl=False, structure=False, prune=None, lang_name=None, errors=(),
-                       emit=lambda e: None):
+                       own_sentence=False, emit=lambda e: None):
     """The words a reader asked a meaning for (the page's Add Meaning: [{"k": segment key, "w": the word, "lang", "s": its
     sentence}]), each written by the engine and filed by its kind (word, term, abbreviation) with the same check as every entry
     (entry_problems; a term's "d" with term_expl), marked ("items") and flagged "q": true (the level filter keeps it).
     segments [{"key", "text", "lang"}] of the text languages the data marks; a request whose key no longer has the word is looked
     up by its sentence. A word already among the candidates ("more") is moved into the marked ones without asking; one already
-    marked elsewhere in its language fails ("listed"). removed (a set of lemmas the reader removed): a requested lemma leaves it.
+    marked elsewhere in its language fails ("listed"). A word no segment has is "gone", except one asked for at a place that is no
+    segment (its key begins with ~: a figure's caption, an AI's answer) or, with own_sentence, at any place whose text is not in the source (a text a
+    script writes): it stands in its own sentence, kept in the entry as "s" (its language "sl"); it is listed, not marked. removed (a set of lemmas the reader removed): a requested lemma leaves it.
     -> (items, more, failed [request + {"why": one of REQ_WHY, "detail"}], report)"""
     langs = [langs] if isinstance(langs, str) else list(langs)
     tgt, also = langs[0], [l for l in langs[1:] if l]
@@ -390,9 +392,9 @@ def requested_meanings(reqs, segments, langs, ask=None, names=("mock",), *, item
             for k, v in g.items():
                 s = seg.get(k)
                 for e in v:
-                    if s and isinstance(e, dict) and e.get("w"):
+                    if isinstance(e, dict) and e.get("w") and (s or e.get("s")):
                         for f in {(e.get("l") or e["w"]).strip().lower(), e["w"].strip().lower()}:
-                            ix.setdefault((lang_of(s), f), (name, k, e))
+                            ix.setdefault((e.get("sl") or lang_of(s or {}), f), (name, k, e))
         return ix
 
     def move(hit, r):                    # a candidate already there: marked, flagged
@@ -427,8 +429,12 @@ def requested_meanings(reqs, segments, langs, ask=None, names=("mock",), *, item
             plain = lambda t: re.sub(r"[\W_]+", "", t or "").casefold()
             q = plain(r.get("s"))
             s = next((x for x in same if q and q in plain(x["text"]) and stands_in(r["w"], x["text"])), None)
+        own = None
         if not s:
-            fail(r, "gone"); continue
+            if not (r.get("s") and stands_in(r["w"], r["s"]) and (own_sentence or r["k"].startswith("~"))):
+                fail(r, "gone"); continue
+            own = {"key": r["k"], "text": r["s"], "lang": r.get("lang") or src, "own": True}
+            s = own
         lang = lang_of(s)
         hit = index().get((lang, r["w"].lower()))
         if hit:
@@ -436,7 +442,7 @@ def requested_meanings(reqs, segments, langs, ask=None, names=("mock",), *, item
                 removed.discard(r["w"].lower())
             continue
         sent = next((x for x in sentences([s["text"]], lang)[0] if stands_in(r["w"], x)), r.get("s") or s["text"][:400])
-        pending.setdefault(lang, []).append((r, s["key"], sent))
+        pending.setdefault(lang, []).append((r, s["key"], sent, s))
 
     for lang, todo in pending.items():
         all_sents = {norm(x) for ss in sentences([s_["text"] for s_ in segments if lang_of(s_) == lang], lang) for x in ss}
@@ -456,7 +462,7 @@ def requested_meanings(reqs, segments, langs, ask=None, names=("mock",), *, item
                     why[i] = ("engine", ("%s: %s" % (name, e))[:200])
                 continue
             for i in list(left):
-                r, key, sent = todo[i]
+                r, key, sent, at = todo[i]
                 cand = got.get(str(i)) or []
                 raw = next((x for x in cand if x["w"].strip().lower() == r["w"].lower()), cand[0] if cand else None)
                 if not raw:
@@ -464,9 +470,9 @@ def requested_meanings(reqs, segments, langs, ask=None, names=("mock",), *, item
                 kind = raw.get("k") if raw.get("k") in ("term", "abbr") else "word"
                 if kind not in kinds:
                     why[i] = ("kind", kind); continue
-                e = _entry(r["w"] if not stands_in(raw["w"].strip(), seg[key]["text"]) else raw["w"].strip(), raw, kind, also,
+                e = _entry(r["w"] if not stands_in(raw["w"].strip(), at["text"]) else raw["w"].strip(), raw, kind, also,
                            all_sents, term_expl, structure, prune)
-                probs = entry_problems(e, seg[key]["text"], lang, langs, all_sents, langs if term_expl else ())
+                probs = entry_problems(e, at["text"], lang, langs, all_sents, langs if term_expl else ())
                 if probs:
                     why[i] = ("check", "; ".join(probs)); continue
                 lm = (e.get("l") or e["w"]).strip().lower()
@@ -476,6 +482,8 @@ def requested_meanings(reqs, segments, langs, ask=None, names=("mock",), *, item
                         removed.discard(lm)
                     left.remove(i); continue
                 e["q"] = True
+                if at.get("own"):
+                    e["s"], e["sl"] = r["s"], lang
                 items.setdefault(key, []).append(e)
                 removed.discard(lm); removed.discard(e["w"].lower())
                 report["added"].append({"w": e["w"], "k": key, "kind": kind})

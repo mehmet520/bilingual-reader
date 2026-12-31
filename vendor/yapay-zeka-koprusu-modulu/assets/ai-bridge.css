@@ -48,17 +48,17 @@
 .aib-shead{font-size:1em;font-weight:700;margin:0 0 6px}
 .aib-sbox{background:var(--code,var(--aib-group));border:1px solid var(--line,var(--aib-line));border-radius:10px}
 /* the answer language row in a custom row of the settings module (ayarlar-modulu) is one row of that row's group box: no box of its own */
-.spm-custom>.aib-settings>.aib-sgroup>.aib-sbox{background:none;border:0;border-radius:0}
+.spm-custom>.aib-settings>.aib-sgroup>.aib-sbox{background:none;border:0;border-radius:0}.spm-custom>.aib-settings>.aib-sgroup>.aib-sbox>.aib-srow{padding:0}.spm-custom>.aib-settings .aib-sname{font-weight:600}.spm-custom>.aib-settings .aib-sline.spm-row{padding-block:0;min-height:0}
 .aib-srow{padding:9px 12px}.aib-srow+.aib-srow{border-top:1px solid var(--line,var(--aib-line))}
 .aib-sline{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
-.aib-sname{flex:1 1 auto}
+.aib-sname{flex:1 1 auto}.spm-panel .aib-srow:has(>.spm-row){padding-block:0} /* the settings module's row has its own */
 .aib-wide .aib-sline{display:block}.aib-wide .aib-sname{display:block;margin-bottom:6px}
 .aib-snote{margin:6px 0 0;font-size:.88em;color:var(--muted,var(--aib-muted))}
 .aib-surl{font-size:.82em;color:var(--muted,var(--aib-muted));overflow-wrap:anywhere;flex:1 1 200px}
 .aib-fold{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}.aib-fname{font-weight:600;overflow-wrap:anywhere}
 .aib-stext{width:100%;box-sizing:border-box;font:inherit;font-size:.92em;padding:6px 8px;border:1px solid var(--line,var(--aib-line));border-bottom:1.5px solid var(--outline,var(--aib-line));border-radius:7px;background:var(--paper,var(--aib-bg));color:inherit}
 .aib-sstack{display:grid;gap:6px;justify-items:start}
-.aib-settings select,.aib-add input{font:inherit;min-height:30px;padding:0 8px;border:1px solid var(--outline,var(--aib-line));border-radius:7px;background:var(--paper,var(--aib-bg));color:inherit}
+.aib-settings:not(.spm-panel *) select,.aib-add input{font:inherit;min-height:30px;padding:0 8px;border:1px solid var(--outline,var(--aib-line));border-radius:7px;background:var(--paper,var(--aib-bg));color:inherit}
 .aib-add{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}.aib-add label{display:grid;gap:2px;font-size:.88em;flex:1 1 160px}.aib-add input{width:100%;box-sizing:border-box}
 .aib-err{flex-basis:100%;margin:0;color:var(--bad,var(--aib-err));font-size:.9em}
 .aib-switch{position:relative;width:40px;height:24px;flex:none;border-radius:12px;border:1px solid var(--outline,var(--aib-line));background:var(--paper,var(--aib-bg));cursor:pointer;padding:0}
@@ -72,9 +72,9 @@
 .aib-seg button[aria-checked="true"]{background:var(--accent,var(--aib-accent));color:var(--aib-on)}
 .aib-seg button[aria-checked="true"]::before{content:"✓ "}
 /* touch: 44 px targets (ui-template 10.16); the switch keeps its look with a 44 px area; text fields 16 px, iPhone zooms into smaller ones (Gemini 20) */
-@media (pointer:coarse){.aib-chip,.aib-btn,.aib-x,.aib-seg button,.aib-menu button,.aib-bar-b,.aib-settings select,.aib-add input{min-height:44px}.aib-x,.aib-more{min-width:44px}
+@media (pointer:coarse){.aib-chip,.aib-btn,.aib-x,.aib-seg button,.aib-menu button,.aib-bar-b,.aib-settings:not(.spm-panel *) select,.aib-add input{min-height:44px}.aib-x,.aib-more{min-width:44px}
   .aib-switch::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:44px;transform:translate(-50%,-50%)}
-  .aib-dlg textarea,.aib-settings select,.aib-add input,.aib-stext{font-size:16px}}
+  .aib-dlg textarea,.aib-settings:not(.spm-panel *) select,.aib-add input,.aib-stext{font-size:16px}}
 /* the answers print with their questions; not what only works on the screen, nor the answers the reader hid. .aib-c-ans, .aib-print: only in print */
 .aib-c-ans,.aib-print{display:none}.aib-draw{position:fixed;left:-9999px;top:0;width:700px;height:400px;border:0;visibility:hidden}
 @media print{.aib-bar,.aib-dlg,.aib-view,.aib-intro,.aib-list button,.aib-c-act,.aib-hidden,.aib-draw{display:none!important}

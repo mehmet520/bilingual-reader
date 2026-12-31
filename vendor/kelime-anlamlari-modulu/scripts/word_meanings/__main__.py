@@ -34,7 +34,7 @@ import argparse, glob, json, os, re, sys, unicodedata
 from . import levels as L
 from . import (KINDS, POSITIONS, TEXT_TYPES, TRIGGERS, WORD_LEVELS, cands_of, command_engine, drop_invalid, format_problems, hashes,
                level_ok, norm_ranges, rebuild_plan, renews,
-               meanings, normalize, requested_meanings, split_sentences, still_valid, validate)
+               meanings, normalize, own_entries, requested_meanings, split_sentences, still_valid, validate)
 
 
 def load(path):
@@ -108,6 +108,10 @@ def fill(a):
         reports[lang] = rep
         data["items"].update(marked); data["more"].update(more); data["h"].update(hashes(blocks))
         data["technical"] = data.get("technical") or rep.get("technical", False)
+    # the words asked for at places that are no segment stay (another explanation language or level asks them again: not kept)
+    if not plan["renew"]:
+        for k, v in drop_invalid(own_entries(prev.get("items")), segs, langs, data["src"])[0].items():
+            data["items"].setdefault(k, []).extend(e for e in v if not any(x["w"] == e["w"] for x in data["items"].get(k, [])))
     if prev.get("removed"):
         data["removed"] = prev["removed"]
     probs = validate(data, segs, split_sentences)
@@ -176,12 +180,12 @@ def requests_cmd(a):
     names = ["mock"] if a.engine in (None, "mock") else ["engine"]
     removed = set(data.get("removed") or [])
     items, more, failed, rep = requested_meanings(todo, marked, data["langs"], ask, names, items=data.get("items"), more=data.get("more"), removed=removed,
-                                                  kinds=data.get("kinds") or KINDS, src=src, sentences=split_sentences, term_expl=bool(data.get("term_expl_langs")))
+                                                  kinds=data.get("kinds") or KINDS, src=src, sentences=split_sentences, term_expl=bool(data.get("term_expl_langs")), own_sentence=True)
     if a.engine is None:                          # an agent writes them itself: where each stands, which cannot be done and why
         why = {rid(r): r for r in failed}
         seg = {e["w"].lower(): k for k, v in items.items() for e in v if isinstance(e, dict) and e.get("q")}
         print(json.dumps({"file": path, "requests": [dict({k: r[k] for k in ("k", "w", "lang", "s") if r.get(k)},
-              **({"why": why[rid(r)]["why"]} if rid(r) in why else {"segment": seg.get(r["w"].lower(), r["k"])})) for r in todo]}, ensure_ascii=False, indent=1))
+              **({"why": why[rid(r)]["why"]} if rid(r) in why else {"segment": seg.get(r["w"].lower(), r["k"])}), **({"own_sentence": True} if any(e.get("s") and e["w"].lower() == r["w"].lower() for v in items.values() for e in v if isinstance(e, dict)) else {})) for r in todo]}, ensure_ascii=False, indent=1))
         return 0
     data["items"], data["more"] = items, more
     data.pop("requested", None)

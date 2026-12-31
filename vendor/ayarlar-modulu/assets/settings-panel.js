@@ -136,12 +136,14 @@ var SettingsPanel = (function () {
         default: return r.valid ? !!r.valid(v) : v !== undefined;
       }
     }
+    // a default may be a function: a value that follows another row until the reader chooses one (Arabic text at 1.3 times the text size)
+    function dflt(r) { return typeof r.default === 'function' ? r.default() : r.default; }
     function get(key) {
       var r = byKey[key]; if (!r) return undefined;
       if (!stores(r)) return undefined;
       var s = store.get(skey(r));
       if (s != null) { var v; try { v = JSON.parse(s); } catch (e) { v = undefined; } if (valid(r, v)) return v; }
-      return clone(r.default);
+      return clone(dflt(r));
     }
     function values() { var o = {}; rows.forEach(function (r) { if (stores(r)) o[r.key] = get(r.key); }); return o; }
     function set(key, v, src) {
@@ -150,14 +152,14 @@ var SettingsPanel = (function () {
       if (r.type === 'colour' && typeof v === 'string') v = v.toLowerCase();
       if (!valid(r, v)) return false;
       var old = get(key);
-      if (same(v, r.default)) store.remove(skey(r)); else store.set(skey(r), JSON.stringify(v));
+      if (same(v, dflt(r))) store.remove(skey(r)); else store.set(skey(r), JSON.stringify(v));
       changed(r, old, src || 'api');
       return true;
     }
     function changed(r, old, src) {
       var v = get(r.key);
       if (r.type === 'theme') applyTheme();
-      if (built) { syncRow(r); shown(); }
+      if (built) { syncRow(r); rows.forEach(function (x) { if (x !== r && (typeof x.default === 'function' || x.display)) syncRow(x); }); shown(); }
       if (!same(old, v)) emit(r.key, v, src, old);
     }
     function emit(key, v, src, old) {
@@ -253,7 +255,7 @@ var SettingsPanel = (function () {
     }
 
     // ---- drawing
-    function rid(r) { return uid + '-r-' + String(r.key).replace(/[^\w-]/g, '_'); }
+    function rid(r) { return r.id || uid + '-r-' + String(r.key).replace(/[^\w-]/g, '_'); }
     function visibleTabs() {
       return tabs.filter(function (t) { return t.render || groups.some(function (g) { return g.tab === t.id && g.rows.length; }); })
         .sort(function (a, b) { return a.order - b.order || a.seq - b.seq; });
@@ -274,7 +276,7 @@ var SettingsPanel = (function () {
       switch (r.type) {
         case 'switch': return '<label class="spm-l" for="' + id + '">' + lab + '</label><input type="checkbox" role="switch" class="spm-sw" id="' + id + '">';
         case 'select':
-          o = opts(r).map(function (x, i) { return '<option value="' + i + '">' + esc(ht(x[1])) + '</option>'; }).join('');
+          o = opts(r).map(function (x, i) { return '<option value="' + i + '"' + (x[3] ? ' disabled' : '') + '>' + esc(ht(x[1])) + '</option>'; }).join('');
           return '<label class="spm-l" for="' + id + '">' + lab + '</label><select id="' + id + '">' + o + '</select>';
         case 'segmented':
           o = opts(r).map(function (x, i) { return '<button type="button" role="radio" aria-checked="false" tabindex="-1" data-i="' + i + '"'
@@ -385,14 +387,14 @@ var SettingsPanel = (function () {
       var id = rid(r), c = document.getElementById(id), v = get(r.key); if (!c) return;
       switch (r.type) {
         case 'switch': c.checked = !!v; break;
-        case 'select': opts(r).forEach(function (x, i) { if (x[0] === v) c.selectedIndex = i; }); break;
+        case 'select': { var sv = r.display ? r.display(v) : v; opts(r).forEach(function (x, i) { if (x[0] === sv) c.selectedIndex = i; }); break; }   // display: what is in use now when the page cannot follow the choice
         case 'segmented': radios(c, function (b) { return opts(r)[+b.dataset.i][0] === v; }); break;
         case 'number':
           if (document.activeElement !== c) c.value = fmt(r, v);
           var item = c.closest('.spm-item'), rs = item.querySelector('.spm-rst');
           item.querySelector('[data-act=dec]').disabled = r.min != null && v <= r.min;
           item.querySelector('[data-act=inc]').disabled = r.max != null && v >= r.max;
-          if (rs) { rs.hidden = same(v, r.default); var rl = typeof r.reset === 'object' || typeof r.reset === 'function' ? ht(r.reset) : mt('Reset to {value}', {value: fmt(r, r.default) + (r.unit ? ' ' + ht(r.unit) : '')}); rs.setAttribute('aria-label', rl); rs.title = rl; }
+          if (rs) { rs.hidden = same(v, dflt(r)); var rl = typeof r.reset === 'object' || typeof r.reset === 'function' ? ht(r.reset) : mt('Reset to {value}', {value: fmt(r, dflt(r)) + (r.unit ? ' ' + ht(r.unit) : '')}); rs.setAttribute('aria-label', rl); rs.title = rl; }
           c.setAttribute('aria-valuenow', String(v)); c.setAttribute('aria-valuetext', fmt(r, v) + (r.unit ? ' ' + ht(r.unit) : ''));   // a spin button (APG; Claude L6)
           break;
         case 'range':
@@ -589,7 +591,7 @@ var SettingsPanel = (function () {
         if (r.type === 'number' && (b = t.closest('[data-act]'))) {
           var cv = get(r.key), st = r.step || 1;
           if (b.dataset.act === 'dec') set(r.key, cv - st, 'user'); else if (b.dataset.act === 'inc') set(r.key, cv + st, 'user');
-          else { set(r.key, r.default, 'user'); var inc = b.parentNode.querySelector('[data-act=inc]'); if (inc) inc.focus(); }
+          else { set(r.key, dflt(r), 'user'); var inc = b.parentNode.querySelector('[data-act=inc]'); if (inc) inc.focus(); }
           return;
         }
         if (r.type === 'button' && t.closest('.spm-btn')) { try { r.onClick(api); } catch (er) { console.error(er); } }
@@ -668,7 +670,7 @@ var SettingsPanel = (function () {
       var r0 = themeRow(); if (r0 && e.key === themeKey(r0)) { applyTheme(); paintN++; syncRow(r0); return; }
       rows.forEach(function (r) { if (!stores(r)) return; var k = skey(r); if (e.key === null || e.key === k) changed(r, e.key === k ? safeParse(e.oldValue, r) : undefined, 'storage'); });
     });
-    function safeParse(s, r) { if (s == null) return clone(r.default); try { var v = JSON.parse(s); return valid(r, v) ? v : clone(r.default); } catch (er) { return clone(r.default); } }
+    function safeParse(s, r) { if (s == null) return clone(dflt(r)); try { var v = JSON.parse(s); return valid(r, v) ? v : clone(dflt(r)); } catch (er) { return clone(dflt(r)); } }
 
     // ---- Reset All Settings… (§4): every setting back to its default; what the reader made (rows with keep, theme edits, the host's
     // own data) stays. A confirmation names what stays; the page is not reloaded.

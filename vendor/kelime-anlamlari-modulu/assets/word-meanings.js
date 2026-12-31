@@ -85,7 +85,7 @@ var WordMeanings = (function () {
     };
     var textOf = function (k) {
       var p = elOf(k); if (!p) return '';
-      var t = segText.get(k); if (t == null) { t = window.PageCore.plainText(p); segText.set(k, t); }   // a formula once
+      var t = segText.get(k); if (t == null) { t = window.PageCore.readText(p); segText.set(k, t); }   // a formula once, without buttons and the page's own marks (PageCore.textRules)
       return t;
     };
     var keyOf = cfg.keyOf || function (el) { var s = el && el.closest('[data-wm-key]'); return s ? s.dataset.wmKey : null; };
@@ -148,9 +148,12 @@ var WordMeanings = (function () {
     };
 
     // ---- the entries ------------------------------------------------------------------------------------------------------
+    // an entry with a sentence of its own ("s", its language "sl"): the word was asked for at a place that is no segment of the page's source (a figure's caption, a text
+    // a script writes, an AI's answer); its key begins with ~, or is a segment whose source has not the word
+    var ownLang = function (k) { var e = ((D.items || {})[k] || []).filter(function (x) { return x && x.sl; })[0]; return e ? e.sl : ''; };
     var segLang = function (k) {
       var c = cache(); c.lang = c.lang || new Map();
-      if (!c.lang.has(k)) { var p = elOf(k); c.lang.set(k, p ? langAt(p) : ''); }
+      if (!c.lang.has(k)) { var p = elOf(k); c.lang.set(k, p ? langAt(p) : ownLang(k)); }
       return c.lang.get(k);
     };
     var langShown = function (l) { var s = wm.shownLangs(); return !l || s.indexOf(l) >= 0 || s.indexOf(l.slice(0, 2)) >= 0; };
@@ -158,12 +161,19 @@ var WordMeanings = (function () {
     wm.entry = function (w, el) {
       if (!D || !D.items) return null;
       var k = keyOf(el);
-      if (!k || !langShown(segLang(k))) return null;
+      if (!k) return ownEntry(w, el && window.PageCore.readText(el));
+      if (!langShown(segLang(k))) return null;
       var ids = shownIds(), x = w.toLowerCase(), l = ((D.items || {})[k] || []).concat((D.more || {})[k] || []).filter(function (e) { return e && e.w && ids.has(k + '|' + e.w); });
       return l.find(function (e) { return e.w.toLowerCase() === x; }) ||
         l.find(function (e) { return (e.l || '').toLowerCase().replace(/^(der|die|das) /, '') === x; }) ||
         l.find(function (e) { return e.w.toLowerCase().indexOf(x) === 0 || x.indexOf(e.w.toLowerCase()) === 0; }) || null;
     };
+    // the entry with a sentence of its own that a word of this text belongs to: the same word in the same sentence
+    function ownEntry(w, text) {
+      var t = letters(text || ''), x = w.toLowerCase(), hit = null; if (!t) return null;
+      Object.keys(D.items || {}).some(function (k) { hit = (D.items[k] || []).filter(function (e) { return e && e.s && e.w && e.w.toLowerCase() === x && t.indexOf(letters(e.s)) >= 0; })[0] || null; return !!hit; });
+      return hit;
+    }
     // A further explanation language's fields of an entry ({m, t, xt}) or {}
     var other = function (e, l) { return (e && e.o && e.o[l]) || {}; };
     // The explanation-language fields of an entry in language l: the first data language's are flat in the entry (a term's "m" is
@@ -224,6 +234,7 @@ var WordMeanings = (function () {
         if (!p || !langShown(langAt(p))) return;
         var sl = langAt(p);
         by[k].forEach(function (e) {
+          if (e.s) return;   // it stands in a text a script writes (its own sentence): a mark there would be written over, or break that script's text
           var tw = document.createTreeWalker(p, NodeFilter.SHOW_TEXT), t;
           while ((t = tw.nextNode())) {
             if (t.parentElement.closest(skip)) continue;
@@ -422,15 +433,20 @@ var WordMeanings = (function () {
       wm.box();
       var how = opening || (hov ? 'hover' : 'click');
       PP.el.setAttribute('lang', uiLang());   // the interface language (its texts), each language part keeps its own
-      if (wm.current) { wm.current.unit = unit; wm.current.key = keyOf(unit); syncActs(); }   // the word's segment (Add Meaning needs it)
+      if (wm.current) { wm.current.unit = unit; wm.current.key = wm.current.info.key || placeKey(unit); syncActs(); }   // the word's segment (Add Meaning needs it)
       PP.show(how === 'key' && openingAt ? openingAt : trigger || unit, anchorOf(x, y, unit, wd), how);
       return true;
     };
     // The sentence a word stands in, for a host without its own (cfg.sentence(unit, word) -> [sentence, translation, its lang])
+    var ABBR = /(?:^|[\s(])(?:\p{L}\.\s?\p{L}\.|(?:Dr|Prof|Hr|Fr|Mr|Mrs|St|vgl|bzw)\.)$/u, ABBRNO = /(?:^|[\s(])(?:Abb|Fig|Nr|No|Gl|Eq|Kap|Tab|Bd|Art|Aufg|S|pp?|ca)\.$/u;
     var sentIn = function (t, w) {   // the sentence of a text a word stands in, on one line (the box and the lists take the same one)
-      return (t.split(/(?<=[.!?…])\s+(?=[\p{Lu}\d"„“($])/u).find(function (s) { return hasWord(s, w); }) || '').replace(/\s+/g, ' ').trim();
+      // no end inside or after an abbreviation: "z. B. Das", "Dr. Schober", "Abb. 1"; a single letter ends a sentence as a rule ("a charge moving with v. The …")
+      var L = []; t.split(/(?<=[.!?…])\s+(?=[\p{Lu}\d"„“($])/u).forEach(function (s) { var p = L[L.length - 1]; if (p && (ABBR.test(p) || (/^\d/.test(s) && ABBRNO.test(p)) || (/(?:^|[\s(])\p{Ll}\.$/u.test(p) && /^\p{L}\.(?:\s|$)/u.test(s)))) L[L.length - 1] = p + ' ' + s; else L.push(s); });
+      return (L.find(function (s) { return hasWord(s, w); }) || '').replace(/\s+/g, ' ').trim();
     };
-    var sentence = cfg.sentence || function (unit, w) { return [sentIn(window.PageCore.plainText(unit), w), '', '']; };
+    var sentence = cfg.sentence || function (unit, w) { return [sentIn(window.PageCore.readText(unit), w), '', '']; };
+    // a word in a part the page leaves out of its text (a result mark: PageCore.textRules) stands in that part's own text
+    var sentAt = function (unit, w, el) { var st = sentence(unit, w); return st[0] || !el ? st : [window.PageCore.plainText(el, {flat: true}).slice(0, 300), st[1], st[2]]; };
     Object.defineProperty(wm, 'unit', {get: function () { return PP ? PP.trigger() : null; }, set: function () {}});
     Object.defineProperty(wm, 'hovered', {get: function () { return !!PP && PP.isOpen() && PP.hovered(); }, set: function () {}});
     Object.defineProperty(wm, 'kb', {get: function () { return !!PP && PP.how() === 'key'; }, set: function () {}});
@@ -451,8 +467,11 @@ var WordMeanings = (function () {
       return on ? {w: w.w, node: n, i: w.i, lang: lang} : null;
     };
     // the segment element a word at this place belongs to, or null: not in a control, the page's furniture, a formula or code
-    var segment = cfg.segment || '[data-wm-key]', NOWORD = 'a,label,summary,[contenteditable="true"],.wpop,' + (window.PageCore.FURNITURE || 'button') + ',' + cskip;
-    function wordHost(t) { var h = t && t.closest && !t.closest(NOWORD) ? t.closest(segment) : null; return h && h.closest(scope) ? h : null; }
+    var segment = cfg.segment || '[data-wm-key]', CAPTION = 'figcaption,.fig-label', NOWORD = 'a,label,summary,[contenteditable="true"],.wpop,.wpan,' + (window.PageCore.FURNITURE || 'button') + ',' + cskip.split(',').filter(function (s) { return CAPTION.split(',').indexOf(s) < 0; }).join(',');
+    // a caption is no segment (nothing is marked in it), but its words are read: a double-click opens them too
+    function wordHost(t) { var h = t && t.closest && !t.closest(NOWORD) ? t.closest(segment) || t.closest(CAPTION) : null; return h && h.closest(scope) ? h : null; }
+    // the key of a place that is no segment: ~ and the nearest id around it
+    function placeKey(el) { var k = keyOf(el); if (k) return k; var i = el && el.closest && el.closest('[id]'); return '~' + (i && i.closest(scope) ? i.id : ''); }
     // The module's opener: a marked word with its entry; with cfg.requests any other word too, its meanings from the host (cfg.gloss) or none (Add Meaning)
     wm.openWord = function (x, y, target, hov, wd) {
       if (target && target.closest && target.closest(scope + ' .wm')) return wm.openMarked(x, y, target, hov, wd);
@@ -460,7 +479,7 @@ var WordMeanings = (function () {
       var host = reqOn && !hov ? wordHost(target) : null; if (!host || (cfg.canOpen && !cfg.canOpen(target))) return false;
       var w = wd || wm.wordAt(x, y); if (!w) return false;
       var p = w.node.parentElement, m = p.closest('.wm'); if (m) return wm.openMarked(x, y, m, hov);
-      var unit = p.closest('.s[data-s]') || host, st = sentence(unit, w.w);
+      var unit = p.closest('.s[data-s]') || host, st = sentAt(unit, w.w, p);
       wm.fill({word: w.w, wordLang: w.lang, entry: wm.entry(w.w, host), plain: cfg.gloss ? cfg.gloss(w, unit) || '' : '', sentence: st[0], translation: clean(st[1]), translationLang: st[2]});
       return wm.present(x, y, unit, w, hov, unit);
     };
@@ -471,9 +490,18 @@ var WordMeanings = (function () {
       if (!m || !m.closest(scope)) return false;
       var w = wd || wm.wordOf(m); if (!w) return false;
       var e = wm.entry(w.w, m), unit = m.closest('.s[data-s]') || m.closest(segment) || m.parentElement;
-      var st = sentence(unit, w.w);
+      var st = sentAt(unit, w.w, m.parentElement);
       wm.fill({word: w.w, wordLang: w.lang, entry: e, sentence: st[0], translation: clean(st[1]), translationLang: st[2]});
       return wm.present(x, y, unit, w, hov, m);
+    };
+    // a word at a place the page cannot reach itself (an answer of the AI in its sandboxed frame): q {word, lang, text: the paragraph (its sentence is cut
+    // here, as everywhere) or sentence, key ("~…"), el: the element on the page, line: the word's rectangle in the window}
+    wm.openAt = function (q) {
+      if (!q || !q.word || (cfg.canOpen && !cfg.canOpen(q.el))) return false;
+      var s = q.sentence || sentIn(String(q.text || ''), q.word), e = ownEntry(q.word, s); if (!e && !reqOn) return false; wm.box();
+      wm.fill({word: q.word, wordLang: q.lang || '', entry: e, sentence: s, key: q.key});
+      wm.current.unit = q.el; wm.current.key = q.key; syncActs(); PP.el.setAttribute('lang', uiLang());
+      var L = q.line || q.el.getBoundingClientRect(); PP.show(q.el, {x: (L.left + L.right) / 2, line: L, block: L}, 'dblclick'); return true;
     };
     wm.open = function (x, y, target, hov, wd) { return (cfg.open || wm.openWord)(x, y, target, hov, wd); };
     // closes with Esc, a click or tap outside it, or × (Space stays the host's); the focus goes back to the word (the page core's popover)
@@ -645,7 +673,7 @@ var WordMeanings = (function () {
     // a row as an item for another module: the word, its language, dictionary form, meaning, kind, example and the sentence of the
     // text it stands in
     wm.rowItem = function (x) {
-      var e = x.e, lang = (segLang(x.k) || D.src || '').slice(0, 2), t = textOf(x.k), w = e.w, p = elOf(x.k), S = p && cfg.sentence ? cfg.sentence(p, w) || [] : [];
+      var e = x.e, w = e.w, lang = (segLang(x.k) || D.src || '').slice(0, 2), t = e.s && !hasWord(textOf(x.k), w) ? e.s : textOf(x.k), p = elOf(x.k), S = p && cfg.sentence ? cfg.sentence(p, w) || [] : [];
       var it = {w: w, lang: lang, s: clean(S[0]) || sentIn(t, w) || clean(t).replace(/\s+/g, ' ').slice(0, 300)};
       if (S[1]) { it.t = clean(S[1]); if (S[2]) it.tl = String(S[2]).slice(0, 2); }   // the host knows the sentence's translation (cfg.sentence)
       if (e.l) it.l = e.l; if (e.k === 'term') it.k = 'term'; if (e.x) it.x = clean(e.x);
@@ -696,7 +724,7 @@ var WordMeanings = (function () {
         li.append(wm.row(x.e, false, segLang(x.k)));
         var s = document.createElement('span'); s.className = 'wlb';
         if (cfg.rowControls) s.innerHTML = cfg.rowControls(kind, x);
-        var go = document.createElement('button'); go.type = 'button'; go.className = 'wgo'; go.textContent = '↩'; go.title = T('Goes to the sentence of the text this word comes from'); go.setAttribute('aria-label', T('Go to the Sentence') + ': ' + (x.e.l || x.e.w)); s.append(go);
+        var go = document.createElement('button'); go.type = 'button'; go.className = 'wgo'; go.textContent = '↩'; go.title = T('Goes to the sentence of the text this word comes from'); go.setAttribute('aria-label', T('Go to the Sentence') + ': ' + (x.e.l || x.e.w)); if (placeOf(x.k, x.e.w)) s.append(go);   // no place on the page (an AI's answer): no button
         RACT.forEach(function (a) { if ((a.kinds || ['word', 'term']).indexOf(kind) < 0) return; var b = document.createElement('button'); b.type = 'button'; b.className = 'wract'; b.dataset.act = a.id; b.textContent = a.text; if (a.title) b.title = T(a.title); b.setAttribute('aria-label', T(a.label) + ': ' + (x.e.l || x.e.w)); s.append(b); });
         if (kind !== 'abbr') s.append(moveBtn(x, true));
         s.append(delBtn(x)); li.append(s);
@@ -710,8 +738,14 @@ var WordMeanings = (function () {
     // ↩ Go to the Sentence of a list row: the place in the text comes into view and is marked for a moment. The host shows a text that is hidden first
     // (cfg.reveal(segment element, word)), may name the sentence's own element (cfg.place(segment element, word)) and its own class for the
     // mark (cfg.foundClass; the class is taken away again when its animation ends, else after 2 s)
+    // the element an entry stands in: its segment; an entry with a sentence of its own, the caption or segment with that sentence, near its id
+    var placeOf = function (k, w) {
+      var p = elOf(k), e = ((D.items || {})[k] || []).filter(function (x) { return x && x.w === w && x.s; })[0]; if (!e || (p && hasWord(textOf(k), w))) return p;
+      var near = k[0] === '~' && k.length > 1 ? byId(k.slice(1)) : p, s = letters(e.s); if (!near) return null;
+      return (near.matches(CAPTION) ? [near] : [].slice.call(near.querySelectorAll(CAPTION))).concat(p || []).filter(function (x) { return letters(window.PageCore.readText(x)).indexOf(s) >= 0; })[0] || p;
+    };
     wm.goTo = function (k, w, kb) {
-      var p = elOf(k); if (!p) return false;
+      var p = placeOf(k, w); if (!p) return false;
       if (cfg.reveal) cfg.reveal(p, w);
       var el = (cfg.place && cfg.place(p, w)) || [].filter.call(p.querySelectorAll('.wm'), function (m) { return m.textContent === w; })[0] || p, cl = cfg.foundClass || 'wm-found';
       el.scrollIntoView({block: 'center'}); el.classList.remove(cl); void el.offsetWidth; el.classList.add(cl);
@@ -824,6 +858,7 @@ var WordMeanings = (function () {
     window.addEventListener('pagehide', function () { if (saveT) { clearTimeout(saveT); writeRequests(); } });
     wm.saveWith = function (AI) {
       if (!AI || !AI.saveFile || AIB) return wm;
+      if (AI.onWord) AI.onWord(function (q) { return wm.openAt(q); });   // a double-click on a word of an AI's answer
       AIB = AI; var closed = settled === null ? (settled = settleRequests()) : settled; if (closed) reqDrawn();
       var look = function () { if (AI.folder().state === 'live' && (closed || (!wrote && ((wm.ed.requested || []).length || (wm.ed.dropped || []).length)))) { closed = false; writeRequests(); } else reqFoot(); };
       AI.onFolder(look); Promise.resolve(AI.ready).then(look); return wm;

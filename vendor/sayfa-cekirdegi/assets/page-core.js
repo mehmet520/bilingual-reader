@@ -9,7 +9,7 @@
 // API: the skill's README.md; the rules: arayuz-tasarimi skill, references/ui-template.md (§10.8, §10.9, §10.10, §10.13).
 var PageCore = window.PageCore || (function () {
   'use strict';
-  var VERSION = '1.10.0';
+  var VERSION = '1.11.0';
   var TEXT = [];                           // the core's own strings [[en, tr, de]] (page-core-text.json, pushed by head())
   var MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   var ICONS = {close: '<path d="M4 4l8 8M12 4l-8 8"/>'};
@@ -120,8 +120,10 @@ var PageCore = window.PageCore || (function () {
   }
   // x: an element, a text node, a fragment or a Range (a formula it touches is taken whole). o: {tex, shown: only what is shown on the
   // screen, skip: a selector of parts left out, figures: a word: a figure, drawing or picture as "[Figure: caption]" (else its caption alone),
-  // as: {selector: text => text} for parts written otherwise}. Blocks and <br> end a line, a table cell a space; flat: on one line
+  // as: {selector: text => text} for parts written otherwise}. Blocks (by their tag, or drawn as one by the page's CSS) and <br> end a line, a table cell a space; flat: on one line
   var NOTEXT = 'script,style,noscript,template,svg,canvas', LINES = /^(?:address|article|aside|blockquote|dd|div|dl|dt|figcaption|figure|h[1-6]|hr|li|ol|p|pre|section|summary|table|tr|ul)$/;
+  // an element the page's CSS draws as a line of its own (a label <span> or <b> set as a block above its text): it ends a line too, as in innerText
+  function blockBox(n) { var d = getComputedStyle(n).display; return !!d && !/^(?:inline|contents|none|ruby|table-cell)/.test(d); }
   function flatText(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
   function plainText(x, o) {
     if (x == null) return ''; if (typeof x === 'string') return x;
@@ -141,11 +143,18 @@ var PageCore = window.PageCore || (function () {
       if (n.matches(NOTEXT)) return '';
       if (n.localName === 'br') return '\n';
       if (n.localName === 'math' || n.classList.contains('katex')) return formulaText(n, o.tex);
-      var s = inside(n); as.forEach(function (q) { if (n.matches(q)) s = o.as[q](s, n); });
+      var s = inside(n), own = false; as.forEach(function (q) { if (n.matches(q)) { s = o.as[q](s, n); own = true; } });
+      if (!own && n !== root && s && !LINES.test(n.localName) && (n.previousSibling || n.nextSibling) && blockBox(n)) return '\n' + s + '\n';
       return s + (n !== root && LINES.test(n.localName) ? '\n' : n.localName === 'td' || n.localName === 'th' ? ' ' : '');
     }
     var out = walk(root); return o.flat ? flatText(out) : out;
   }
+  // the page's own parts of its text, said once for every module: textRules({skip: a selector of what is no text (a result mark, an answer
+  // button), as: {selector: text => text} for parts written otherwise (a label "Looking for" with its colon)}). readText(x, o) is plainText with these rules and
+  // without buttons, fields and the notes' icons: the text of a place for the AI, a note, a word's sentence
+  var RULES = {skip: '', as: {}}, NOREAD = 'button,select,textarea,input,output,.pnt-layer';
+  function textRules(o) { if (o) RULES = {skip: o.skip || '', as: o.as || {}}; return RULES; }
+  function readText(x, o) { o = o || {}; return plainText(x, Object.assign({}, o, {skip: [NOREAD, RULES.skip, o.skip].filter(Boolean).join(','), as: Object.assign({}, RULES.as, o.as || {})})); }
   // a range with the formulas it starts or ends in taken whole (as KaTeX's copy-tex extension does)
   function wholeFormulas(range) {
     var r = range.cloneRange(), of = function (n) { var e = n.nodeType === 1 ? n : n.parentElement; return e ? e.closest('.katex') : null; }, a = of(r.startContainer), z = of(r.endContainer);
@@ -153,8 +162,9 @@ var PageCore = window.PageCore || (function () {
   }
   // the text nodes of a part of the page as the reader sees it, in order: for a module that looks a text up in the page and marks it (Find,
   // the sticky notes). Not the page's furniture (menus, panels, dialogs, fields, drawings) nor o.skip; of a formula only its drawn part.
-  // o.base replaces the furniture list; o.accept(node) → false leaves a node out
-  var FURNITURE = 'script, style, noscript, template, textarea, input, select, button, svg, nav, header, aside, dialog, [role=dialog], [role=menu], [role=search], '
+  // o.base replaces the furniture list; o.accept(node) → false leaves a node out. header and aside are furniture at the edge of the page;
+  // inside its main text they are read (HTML: an aside there is content beside the paragraph, a hint box, a note)
+  var FURNITURE = 'script, style, noscript, template, textarea, input, select, button, svg, nav, :is(header, aside):not(main *), dialog, [role=dialog], [role=menu], [role=search], '
     + '.spm-panel, .pc-ns, .pc-pop, .cpm-panel, .cpm-chip, .fnd-bar';
   function textNodes(root, o) {
     o = o || {}; var skip = (o.base || FURNITURE) + (o.skip ? ', ' + o.skip : ''), memo = new Map(), out = [];
@@ -871,7 +881,7 @@ var PageCore = window.PageCore || (function () {
 
   return {
     VERSION: VERSION, version: VERSION, TEXT: TEXT, MAC: MAC,
-    esc: esc, fill: fill, norm: norm, words: words, plainText: plainText, wholeFormulas: wholeFormulas, textNodes: textNodes, FURNITURE: FURNITURE, optionTaken: function () { return OPTION; }, editable: editable, icon: icon, safeDecode: safeDecode, pagePath: pagePath, oldPath: oldPath, carryPageKeys: carryPageKeys, ownName: ownName,
+    esc: esc, fill: fill, norm: norm, words: words, plainText: plainText, textRules: textRules, readText: readText, wholeFormulas: wholeFormulas, textNodes: textNodes, FURNITURE: FURNITURE, optionTaken: function () { return OPTION; }, editable: editable, icon: icon, safeDecode: safeDecode, pagePath: pagePath, oldPath: oldPath, carryPageKeys: carryPageKeys, ownName: ownName,
     modalOpen: modalOpen, isModal: isModal, topModal: topModal, combo: combo,
     THEMES: THEMES, download: download, copy: copy, inertOthers: inertOthers, trapTab: trapTab, dragBox: dragBox,
     lang: lang, setLang: setLang, onLang: onLang, T: T, texts: texts,

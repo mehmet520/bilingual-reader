@@ -60,7 +60,7 @@
 .wm-tip{position:fixed;left:0;right:0;bottom:var(--wm-note-bottom,0px);z-index:55;display:flex;gap:8px;align-items:center;padding:4px 4px calc(4px + env(safe-area-inset-bottom)) 14px;border-top:1px solid var(--outline,#646466);background:var(--side,var(--surface,light-dark(#fff,#1c1c1e)));color:var(--fg,var(--ink,light-dark(#1d1d1f,#ececf1)));font:13px/1.35 var(--font-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif);box-shadow:0 -2px 10px rgba(0,0,0,.12)}
 .wm-tip>span{flex:1;min-width:0}.wm-tip button{flex:none;width:28px;height:28px;padding:0;border:0;border-radius:8px;background:none;color:var(--muted,inherit);font:inherit;font-size:1.25em;line-height:1;cursor:pointer}.wm-tip button:hover{color:inherit}
 @media (pointer:coarse){.wm-tip button{width:44px;height:44px}}@media print{.wm-tip{display:none!important}}
-.wpan .wlb{display:flex;gap:6px}
+.wpan .wlb{display:flex;gap:6px;align-items:flex-start}.wpan ul.wrows .wlb .wdel{margin-top:0;min-height:var(--wm-hit)}
 .wpan .wsel{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 10px}.wpan .wsela{display:inline-flex;align-items:center;gap:8px;min-height:var(--wm-hit);cursor:pointer}
 .wpan .wsel input,.wpan .wselrow{width:18px;height:18px;margin:0;accent-color:var(--wm-accent,var(--accent));flex:none}.wpan ul.wrows li .wselrow{margin-top:4px}
 .wpan .wselact{min-height:var(--wm-ctl);padding:4px 12px;border:1px solid var(--wm-outline);border-radius:var(--wm-r-m);background:transparent;color:var(--wm-fg);font:inherit;font-weight:600;cursor:pointer}
@@ -104,3 +104,5 @@
 :where(.wm-settings) input[type=checkbox][role=switch]:focus-visible{outline:2px solid var(--wm-accent);outline-offset:2px}
 .wm-print{border:0;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 14px}.wm-print legend{padding:0;margin-bottom:2px}.wm-print label{display:inline-flex;align-items:center;gap:6px;min-height:32px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* inside the settings module its rows' label weight */
+.spm-panel .wm-settings label{font-weight:600;color:var(--spm-fg)}

@@ -30,6 +30,21 @@ def still_valid(blocks, words, old_hashes=None):
     return keep, [k for k in have if k not in same]
 
 
+def own_text(e, segment):
+    """The text an entry stands in: its segment's, or its own sentence "s" when it was asked for at a place that is no segment of the
+    source (a figure's caption, a text a script writes, an AI's answer). -> (text, language or None); (None, None) when it has neither"""
+    text = segment["text"] if segment else None
+    if isinstance(e, dict) and _str(e.get("s")) and _str(e.get("w")) and (text is None or not stands_in(e["w"], text)):
+        return e["s"], e.get("sl")
+    return text, None
+
+
+def own_entries(groups):
+    """{key: [entries with a sentence of their own]}: a rebuild keeps them, no segment of the source has them"""
+    out = {k: [e for e in v if isinstance(e, dict) and _str(e.get("s"))] for k, v in (groups or {}).items() if isinstance(v, list)}
+    return {k: v for k, v in out.items() if v}
+
+
 def text_sentences(segments, sentences, src=""):
     """The normalised sentences of all segments (one call of the splitter per language) -> set"""
     out = set()
@@ -76,14 +91,15 @@ def validate(data, segments, sentences=None):
         if not isinstance(v, dict):
             add("", "", '"%s" is an object {segment key: [entry]}' % g); continue
         for key, entries in v.items():
-            if key not in seg:
-                add(key, "", "no segment has this key"); continue
             if not isinstance(entries, list):
                 add(key, "", "the entries are a list"); continue
-            s = seg[key]
-            lang = s.get("lang") or data.get("src") or ""
+            s = seg.get(key)
+            if s is None and not (entries and all(isinstance(e, dict) and _str(e.get("s")) for e in entries)):
+                add(key, "", "no segment has this key"); continue
             for e in entries:
-                for p in entry_problems(e, s["text"], lang, langs, sents, expl_langs):
+                text, own = own_text(e, s)
+                lang = own or (s or {}).get("lang") or data.get("src") or ""
+                for p in entry_problems(e, text, lang, langs, sents, expl_langs):
                     add(key, e.get("w", "") if isinstance(e, dict) else "", p)
                 if isinstance(e, dict) and _str(e.get("w")) and (e.get("l") is None or isinstance(e.get("l"), str)):
                     lm = (lang, lemma(e))
@@ -117,7 +133,11 @@ def drop_invalid(groups, segments, langs, src="", sentences=None, gone=None, exp
     out = {}
     for k, v in (groups or {}).items():
         s = seg.get(k)
-        keep = [e for e in v if s and not entry_problems(e, s["text"], s.get("lang") or src, langs, sents, expl_langs)]
+        keep = []
+        for e in v:
+            text, own = own_text(e, s)
+            if text is not None and not entry_problems(e, text, own or (s or {}).get("lang") or src, langs, sents, expl_langs):
+                keep.append(e)
         n += len(v) - len(keep)
         if gone is not None and len(keep) < len(v):
             gone.add(k)
