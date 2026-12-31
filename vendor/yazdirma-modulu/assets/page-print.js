@@ -9,7 +9,7 @@
 // PageCore (its head() brings it). No network. API: the skill's README.md; rules: arayuz-tasarimi ui-template.md §2, §10.9.
 var PagePrint = (function () {
   'use strict';
-  var VERSION = '1.7.0';
+  var VERSION = '1.8.0';
   var TEXT = [];                           // [[en, tr, de]] (page-print-text.json, pushed by head() or the host)
   var PC = window.PageCore, esc = PC.esc, fillv = PC.fill, MAC = PC.MAC;   // the page core's (no copies; Gemini 34)
   var DARK = PC.THEMES.dark;               // the theme set's dark ids: the core's list (ÖNERİ-523)
@@ -95,6 +95,7 @@ var PagePrint = (function () {
       if (RNG.with) out = out.concat(elsOf({elements: RNG.with}));
       out = out.filter(function (e) { return e && e.isConnected; }); return out.length ? out : null;
     }
+    function here(E, r) { return r.slice(1).some(function (e) { return within(E, e); }); }   // a row of a part: [row, place, further places …]
     function within(E, e) { return !!e && E.some(function (x) { return x.contains(e); }); }
     var words = {}; TEXT.forEach(function (r) { words[r[0]] = 1; });
     function lt(x) { return typeof x === 'string' && words[x] ? mt(x) : ht(x); }   // the module's own names: This Section, Whole Page, This Text, All Texts
@@ -130,7 +131,7 @@ var PagePrint = (function () {
         // with a range: of a part's rows only those that belong to a place in it; a part that cannot say where its rows belong prints with the
         // whole page only (or when it stands in the range)
         if (on && E && !self) {
-          var rows = p.rows ? p.rows() : null, mine = (rows || []).filter(function (r) { return within(E, r[1]); });
+          var rows = p.rows ? p.rows() : null, mine = (rows || []).filter(function (r) { return here(E, r); });
           if (rows) rows.forEach(function (r) { if (mine.indexOf(r) < 0) off(r[0]); });
           on = rows ? mine.length > 0 : els.some(function (e) { return within(E, e); });
         }
@@ -217,10 +218,11 @@ var PagePrint = (function () {
       var seg = [].slice.call(dlg.querySelectorAll('[data-range]:not([disabled])')), live0 = seg[0], show = function (id, focus) {
         seg.forEach(function (b) { var on = b.dataset.range === id; b.setAttribute('aria-checked', String(on)); b.tabIndex = on || (typeof id !== 'string' && b === live0) ? 0 : -1; if (on && focus) b.focus(); });
         var E = rangeEls(id);
-        list.forEach(function (p) { var c = dlg.querySelector('input[data-id="' + CSS.escape(p.id) + '"]'), els = E ? elsOf(p) : [], no = !!E && !p.rows && !isRange(E, els) && !els.some(function (e) { return within(E, e); });
+        list.forEach(function (p) { var c = dlg.querySelector('input[data-id="' + CSS.escape(p.id) + '"]'), els = E ? elsOf(p) : [], out = !!E && !isRange(E, els), rows = out && p.rows ? p.rows() : null,
+          none = !!rows && !rows.some(function (r) { return here(E, r); }), no = none || (out && !p.rows && !els.some(function (e) { return within(E, e); }));
           c.disabled = no; c.parentNode.classList.toggle('prn-dim', no);
           var why = c.parentNode.querySelector('.prn-why'); if (why) why.remove();   // said in the row (a tooltip is not seen on touch)
-          if (no) { why = document.createElement('span'); why.className = 'prn-why'; why.textContent = mt('only with {range}', {range: lt(names.all || 'Whole Page')}); c.parentNode.appendChild(why); } });
+          if (no) { why = document.createElement('span'); why.className = 'prn-why'; why.textContent = none ? mt('nothing in this range') : mt('only with {range}', {range: lt(names.all || 'Whole Page')}); c.parentNode.appendChild(why); } });
       };
       seg.forEach(function (b, i) {
         b.addEventListener('click', function () { rdraft = b.dataset.range; show(rdraft, true); });

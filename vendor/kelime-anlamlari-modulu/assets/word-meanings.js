@@ -1317,6 +1317,21 @@ var WordMeanings = (function () {
     // a list left out goes with its heading. The choice is the print module's (Reset All Settings… resets it); the earlier choice of
     // this module (wordPrintOff) is carried over once
     var PRW = null;
+    // the rows of a list for a print of some sections only (the print module's part.rows): [row, place, further places …], the entry's own place first, then every
+    // text of the page its word stands in: whole words of its language, a capital or not (an abbreviation as it is written). A list not drawn yet is drawn
+    function rowsOf(P, x) {
+      if (!x) return [];
+      var segs = [].filter.call(document.querySelectorAll(segment), function (el) { return el.closest(scope) && !el.closest('.wpan'); }).map(function (el) { var k = keyOf(el); return {el: el, lang: segLang(k), t: textOf(k)}; }), out = [];
+      segs.forEach(function (g) { g.low = g.t.toLowerCase(); });
+      P.forEach(function (p) {
+        wm.open_(p); if (x.all && !p.querySelector('li')) wm.draw(x.kind);
+        p.querySelectorAll('li[data-id]').forEach(function (li) {
+          var id = li.dataset.id, k = id.split('|')[0], w = id.slice(k.length + 1), own = placeOf(k, w), l = segLang(k), ab = x.kind === 'abbr', q = ab ? w : w.toLowerCase();
+          out.push([li, own || null].concat(segs.filter(function (g) { return g.el !== own && (!l || !g.lang || g.lang === l) && hasWord(ab ? g.t : g.low, q); }).map(function (g) { return g.el; })));
+        });
+      });
+      return out;
+    }
     wm.printWith = function (PR) {
       if (!PR || !PR.part) return wm;
       PRW = PR;
@@ -1331,8 +1346,18 @@ var WordMeanings = (function () {
           elements: panels,
           when: function () { var x = cur(); if (!x) return false; return x.all || x.req ? panels().some(function (p) { return !p.hidden; }) : true; },
           before: function () { keep = panels().map(function (p) { var h = p.hidden; p.hidden = false; wm.open_(p); var x = cur(); if (x && x.all && h) wm.draw(x.kind); return [p, h]; }); },
-          after: function () { keep.forEach(function (x) { x[0].hidden = x[1]; }); keep = []; }});
+          after: function () { keep.forEach(function (x) { x[0].hidden = x[1]; }); keep = []; },
+          rows: function () { return rowsOf(panels(), cur()); }});
       });
+      // a heading of a list that says its number of entries ("Terms (42)": a host's own heading with the list's id) says the number of rows printed
+      var said = [];
+      if (PR.on) { PR.on('before', function () {
+        wm.lists().forEach(function (x) {
+          var h = byId(x.id), t = h && h.lastChild, P = [].filter.call(document.querySelectorAll(x.req ? '.wpan[data-req]' : x.all ? '.wpan[data-kind="' + x.kind + '"]' : '.wpan[data-list="' + x.kind + '"]'), function (p) { return mine.has(p) && !p.closest('.prn-off'); })[0];
+          if (!P || !t || t.nodeType !== 3 || !/\(\d+\)\s*$/.test(t.nodeValue)) return;
+          said.push([t, t.nodeValue]); t.nodeValue = t.nodeValue.replace(/\(\d+\)\s*$/, '(' + P.querySelectorAll('li[data-id]:not(.prn-off)').length + ')');
+        });
+      }); PR.on('after', function () { said.forEach(function (x) { x[0].nodeValue = x[1]; }); said = []; }); }
       var off = list('wordPrintOff') || [];
       if (off.length) { off.forEach(function (k) { if (PR.parts().some(function (p) { return p.id === 'words-wl-' + k; })) PR.set('words-wl-' + k, false); }); store.set('wordPrintOff', ''); }
       return wm;

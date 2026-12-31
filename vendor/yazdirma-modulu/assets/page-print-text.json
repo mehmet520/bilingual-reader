@@ -6,6 +6,7 @@
 ["Print", "Yazdır", "Drucken"],
 ["Range", "Kapsam", "Umfang"],
 ["only with {range}", "yalnız {range} ile", "nur mit {range}"],
+["nothing in this range", "bu kapsamda bir şey yok", "nichts in diesem Umfang"],
 ["This Section", "Bu Bölüm", "Dieser Abschnitt"],
 ["Whole Page", "Bütün Sayfa", "Ganze Seite"],
 ["This Text", "Bu Metin", "Dieser Text"],
