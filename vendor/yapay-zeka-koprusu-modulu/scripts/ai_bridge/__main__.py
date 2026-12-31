@@ -3,12 +3,14 @@
   show FILE [--id ID]                       the newest record of FILE (or the one with ID) as JSON: header, question, style, quote, context
   check FILE                                the problems of every record in FILE (exit 1 when there is one)
   answer --record FILE --body ANSWER [--id ID] [--again]   adds the answer (HTML part or Markdown) to the record's answer file
-  preamble [--lang en|tr|de]                the preamble that starts the question files"""
+  preamble [--lang en|tr|de]                the preamble that starts the question files
+  check-sets [NAME | FILE.json]             the question sets checked, or one of them, or a draft that is not in the module yet (exit 1 on a problem)"""
 import argparse
 import json
 import pathlib
 import sys
 
+from . import question_sets
 from . import record as R
 
 
@@ -20,6 +22,7 @@ def main(argv=None):
     a = sub.add_parser("check"); a.add_argument("file")
     a = sub.add_parser("answer"); a.add_argument("--record", required=True); a.add_argument("--body", required=True); a.add_argument("--id"); a.add_argument("--again", action="store_true")
     a = sub.add_parser("preamble"); a.add_argument("--lang", default="en")
+    a = sub.add_parser("check-sets"); a.add_argument("set", nargs="?")
     o = ap.parse_args(argv)
     if o.cmd == "latest":
         p = R.latest(o.root, o.minutes)
@@ -49,6 +52,16 @@ def main(argv=None):
             print(str(e), file=sys.stderr); return 1
     if o.cmd == "preamble":
         sys.stdout.write(R.preamble(o.lang)); return 0
+    if o.cmd == "check-sets":
+        try:
+            r = question_sets.check(o.set)
+        except (ValueError, OSError) as e:
+            print(str(e), file=sys.stderr); return 1
+        for n, ps in r:
+            for p in ps:
+                print("%s: %s" % (n, p))
+        bad = sum(len(ps) for n, ps in r)
+        print("%s: %d checked, %d problems" % (", ".join(n for n, ps in r), len(r), bad)); return 1 if bad else 0
 
 
 if __name__ == "__main__":

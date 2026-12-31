@@ -1,0 +1,38 @@
+{
+ "questions": [
+  {
+   "id": "answer",
+   "name": {
+    "en": "Check my answer",
+    "tr": "Cevabımı kontrol et",
+    "de": "Meine Antwort prüfen"
+   },
+   "text": {
+    "en": "Check my answer on the page: first say what is right, then show each mistake with its place and reason. Put the full solution last.",
+    "tr": "Sayfadaki cevabımı kontrol et: önce doğru olanı söyle, sonra her hatayı yeri ve nedeniyle göster. Tam çözümü en sona koy.",
+    "de": "Prüfe meine Antwort auf der Seite: Sag zuerst, was richtig ist, dann zeig jeden Fehler mit Stelle und Grund. Die ganze Lösung kommt zuletzt."
+   },
+   "suits": "answer",
+   "note": [
+    {
+     "en": "If the reader asks to check an answer and the record holds none, ask for the answer first.",
+     "tr": "Okur cevabının kontrol edilmesini istiyor ama kayıtta cevap yoksa önce cevabını iste.",
+     "de": "Soll eine Antwort geprüft werden und steht keine im Eintrag, bitte zuerst um die Antwort."
+    }
+   ]
+  },
+  {
+   "id": "exam",
+   "name": {
+    "en": "How is it asked in the exam?",
+    "tr": "Sınavda nasıl sorulur?",
+    "de": "Wie wird es geprüft?"
+   },
+   "text": {
+    "en": "How could this place be asked in the exam? Write the likely form of the question, the expected answer and the most common mistake. Then ask me one sample question, and give its solution only after I have answered.",
+    "tr": "Bu yer sınavda nasıl sorulabilir? Olası soru biçimini, beklenen cevabı ve en sık yapılan hatayı yaz. Sonunda bana örnek bir soru sor; çözümünü ben cevapladıktan sonra ver.",
+    "de": "Wie könnte diese Stelle in der Prüfung gefragt werden? Nenne die wahrscheinliche Form der Frage, die erwartete Antwort und den häufigsten Fehler. Stell mir danach eine Beispielfrage und gib ihre Lösung erst, wenn ich geantwortet habe."
+   }
+  }
+ ]
+}

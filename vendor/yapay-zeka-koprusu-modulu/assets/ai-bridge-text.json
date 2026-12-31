@@ -118,7 +118,7 @@
 ["Writes into the question box: “{p}”", "Soru kutusuna yazar: “{p}”", "Schreibt in das Fragefeld: „{p}“"],
 ["The AI answers this question in the chat, not in the answer file.", "Yapay zekâ bu soruyu cevap dosyasında değil, sohbette cevaplar.", "Die KI beantwortet diese Frage im Chat, nicht in der Antwortdatei."],
 ["The buttons above the question box of the Ask AI window. The AI is told the text; the marked place and the text around it go with it.", "YZ'ye Sor penceresinde soru kutusunun üstündeki düğmeler. Yapay zekâya buradaki metin gider; işaretlenen yer ve çevresindeki metin ona eklenir.", "Die Tasten über dem Fragefeld im Fenster „KI fragen“. Die KI bekommt den Text hier; die markierte Stelle und der Text darum herum kommen dazu."],
-["A button of this row writes its question into the question box, where you can add to it; nothing is sent. Press it again to take it back. Change, hide, sort and add questions here.", "Bu satırdaki bir düğme sorusunu soru kutusuna yazar; orada ekleme yapabilirsiniz, hiçbir şey gönderilmez. Yeniden basınca soru geri alınır. Soruları burada değiştirin, gizleyin, sıralayın ve yenilerini ekleyin.", "Eine Taste dieser Reihe schreibt ihre Frage in das Fragefeld, dort können Sie sie ergänzen; gesendet wird nichts. Erneutes Drücken nimmt sie zurück. Hier ändern, verbergen, ordnen und ergänzen Sie die Fragen."],
+["A button of this row writes its question into the question box, where you can add to it; nothing is sent. Press it again to take it back. A dot marks the questions that suit the marked place; every question works everywhere. Change, hide, sort and add questions here.", "Bu satırdaki bir düğme sorusunu soru kutusuna yazar; orada ekleme yapabilirsiniz, hiçbir şey gönderilmez. Yeniden basınca soru geri alınır. Nokta, işaretlenen yere uygun soruları gösterir; her soru her yerde çalışır. Soruları burada değiştirin, gizleyin, sıralayın ve yenilerini ekleyin.", "Eine Taste dieser Reihe schreibt ihre Frage in das Fragefeld, dort können Sie sie ergänzen; gesendet wird nichts. Erneutes Drücken nimmt sie zurück. Ein Punkt zeigt die Fragen, die zur markierten Stelle passen; jede Frage geht überall. Hier ändern, verbergen, ordnen und ergänzen Sie die Fragen."],
 ["Add Question", "Soru Ekle", "Frage hinzufügen"],
 ["Add Answer Style", "Cevap Biçimi Ekle", "Antwortstil hinzufügen"],
 ["Opens an empty row at the end of the list", "Listenin sonunda boş bir satır açar", "Öffnet eine leere Zeile am Ende der Liste"],
@@ -147,5 +147,12 @@
 ["Deletes your question", "Eklediğiniz soruyu siler", "Löscht Ihre Frage"],
 ["Deletes your answer style", "Eklediğiniz cevap biçimini siler", "Löscht Ihren Antwortstil"],
 ["Deleted answer style: {q}", "Silinen cevap biçimi: {q}", "Gelöschter Antwortstil: {q}"],
-["Brings the row back", "Satırı geri getirir", "Bringt die Zeile zurück"]
+["Brings the row back", "Satırı geri getirir", "Bringt die Zeile zurück"],
+["Suits a marked word", "İşaretli bir kelimeye uygun", "Passt zu einem markierten Wort"],
+["Suits a few marked words", "İşaretli birkaç kelimeye uygun", "Passt zu ein paar markierten Wörtern"],
+["Suits a marked sentence", "İşaretli bir cümleye uygun", "Passt zu einem markierten Satz"],
+["Suits a marked paragraph", "İşaretli bir paragrafa uygun", "Passt zu einem markierten Absatz"],
+["Suits this paragraph", "Bu paragrafa uygun", "Passt zu diesem Absatz"],
+["Suits a place with a formula", "Formül olan bir yere uygun", "Passt zu einer Stelle mit einer Formel"],
+["Suits a place with your answer", "Cevabınızın bulunduğu bir yere uygun", "Passt zu einer Stelle mit Ihrer Antwort"]
 ]

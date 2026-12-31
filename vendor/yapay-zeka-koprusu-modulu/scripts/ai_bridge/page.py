@@ -1,5 +1,5 @@
 """page.py - for a Python page builder: the AI bridge inlined into a page's <head>: its CSS, AiBridge, the interface strings, the
-prompts, the AI services and the answer file template; with folder_choice=True also the folder choice module it writes through
+prompts, the page's question sets, the AI services and the answer file template; with folder_choice=True also the folder choice module it writes through
 (klasor-secimi-modulu, found beside this skill as in ~/.agent-skills or a tool's vendor/ folder)."""
 import importlib.util
 import json
@@ -29,6 +29,7 @@ def _load(name, f):
 
 
 _katex = _load("ai_bridge_katex", pathlib.Path(__file__).resolve().parent / "katex.py")
+question_sets = _load("ai_bridge_question_sets", pathlib.Path(__file__).resolve().parent / "question_sets.py")
 
 
 def folder_choice_head():
@@ -40,14 +41,17 @@ def folder_choice_head():
     return m.head()
 
 
-def head(folder_choice=True, katex=True):
+def head(folder_choice=True, katex=True, question_set=()):
     """The page core first, then <style> and <script> for a page's <head>; code comment lines left out. katex: the answer file the page
-    starts carries KaTeX inlined (about 700 KB in the page; formulas without a network); False: the file loads KaTeX from jsDelivr"""
+    starts carries KaTeX inlined (about 700 KB in the page; formulas without a network); False: the file loads KaTeX from jsDelivr. question_set: the question set the page uses
+    (create({questionSet: …})), or several; the general set is always in the page. A name without a file, or a set with a problem, is a ValueError"""
+    sets = question_sets.for_page([question_set] if isinstance(question_set, str) else question_set)
     js = "\n".join(l for l in (ASSETS / "ai-bridge.js").read_text(encoding="utf-8").split("\n") if not l.lstrip().startswith("//"))
     js = js.replace("<!--", "<\\!--")
     js = re.sub(r"</(script)", r"<\\/\1", js, flags=re.I)
     js += ("\nAiBridge.TEXT.push.apply(AiBridge.TEXT," + _blob(json.loads((ASSETS / "ai-bridge-text.json").read_text(encoding="utf-8"))) + ");"
            "\nObject.assign(AiBridge.PROMPTS," + _blob(json.loads((ASSETS / "ai-bridge-prompts.json").read_text(encoding="utf-8"))) + ");"
+           "\nObject.assign(AiBridge.SETS," + _blob(sets) + ");"
            "\nAiBridge.SERVICES.push.apply(AiBridge.SERVICES," + _blob(json.loads((ASSETS / "ai-services.json").read_text(encoding="utf-8"))) + ");"
            "\nAiBridge.TEMPLATE=" + _blob(_katex.fill((SKILL / "templates" / "ai-answers.html").read_text(encoding="utf-8"), katex)) + ";")
     css = re.sub(r"/\*.*?\*/", "", (ASSETS / "ai-bridge.css").read_text(encoding="utf-8"), flags=re.S)

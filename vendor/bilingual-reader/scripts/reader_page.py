@@ -2602,8 +2602,9 @@ function aiPlace(x){const p=aiPar(x);if(!p)return null;
   sections:others.map(([v,e])=>({label:T('Translation ({l})',{l:langName(v)}),text:cleanText(e),fence:true}))};}
 // the reader's level in a language (Settings > Languages > Your language level); '' while it is not set
 function levelOf(l){return LANGS.includes(l)?SET.get('level.'+l):'';}
-// Ready questions for a language learner, the default question and what the AI is told about this page (ai_questions.json, en, tr, de). A question has a text for
-// each kind of place it is offered for (word, sentence, paragraph; a phrase counts as a word) with the language and the reader's level filled in,
+// Ready questions for a language learner, the default question and what the AI is told about this page (ai_questions.json, en, tr, de). Every question is offered at every place,
+// always in the same order (understand, see how it is built, the words around it, examples, a text, one's own sentence), and marked as recommended where it suits; it has a text for each
+// kind of place (word, sentence, paragraph; a phrase counts as a word) with the language and the reader's level filled in,
 // and one for any place (Settings, a place without a language): what the reader changes there is kept for every file, so it names no language
 const AIQ=__AIQ__,aiKind=x=>x&&x.kind==='phrase'?'word':x&&x.kind||'';
 function aiText(t,x,l){const g=aiLang(x),v=g&&t[aiKind(x)]||t.any,n=levelOf(g);return (v[l]||v.en).replace(' ({level})',()=>n?' ('+n+')':'').replace(/\{lang\}/g,()=>langName(g));}
@@ -2611,7 +2612,7 @@ function aiAbout(l){const A=AIQ.page,s=k=>A[k][l]||A[k].en,v=LANGS.filter(levelO
  return [s('about'),v?s('levels').replace('{levels}',()=>v):s('noLevel'),s('translation')];}
 function svcName(){return AI?AI.service().name:'ChatGPT';}
 AI=AiBridge.create({tool:'bilingual-reader',key:'reading-page.ai',settings:SET,print:PRN,
- questions:AIQ.questions.map(q=>({id:q.id,name:q.name,text:(x,l)=>aiText(q.text,x,l),when:x=>!!q.text[aiKind(x)],chatOnly:q.chatOnly})),styles:['brief','detail','example'],
+ questions:AIQ.questions.map(q=>({id:q.id,name:q.name,text:(x,l)=>aiText(q.text,x,l),suits:q.suits,chatOnly:q.chatOnly})),styles:['brief','detail','example'],
  prompts:{en:{def:(x,l)=>{const v=AIQ.default[aiKind(x)]||AIQ.default.sentence;return v[l]||v.en}}},preambleExtra:aiAbout,chatExtra:l=>aiAbout(l).join(' '),
  onAnswers:()=>{if(window.moreSync)moreSync();},
  // the folder window says what this page keeps there (the module's title stays general)

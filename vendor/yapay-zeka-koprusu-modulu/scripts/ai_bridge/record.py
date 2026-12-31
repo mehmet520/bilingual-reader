@@ -26,11 +26,14 @@ QUOTED = {"tool", "page", "page_file", "place", "anchor", "link", "answer_file"}
 
 
 def prompts(lang="en"):
-    """The preamble, ready questions, answer styles and labels of one display language (en, tr, de; else en); def: the default question,
+    """The preamble and labels of one display language (en, tr, de; else en) and the general set's ready questions and answer styles in it; def: the default question,
     which is the ready question "explain\""""
     p = json.loads((ASSETS / "ai-bridge-prompts.json").read_text(encoding="utf-8"))
-    p = p.get(lang) or p["en"]
-    return dict(p, **{"def": next(q["text"] for q in p["questions"] if q["id"] == "explain")})
+    lang = lang if lang in p else "en"
+    g = json.loads((ASSETS / "question-sets" / "general.json").read_text(encoding="utf-8"))
+    one = lambda k: [{"id": o["id"], "name": o["name"][lang], "text": o["text"][lang]} for o in g[k]]
+    q = one("questions")
+    return dict(p[lang], questions=q, styles=one("styles"), **{"def": next(o["text"] for o in q if o["id"] == "explain")})
 
 
 def text_rows():

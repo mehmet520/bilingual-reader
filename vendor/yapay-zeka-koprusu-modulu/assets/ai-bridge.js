@@ -9,9 +9,10 @@
 // (klasor-secimi-modulu) for the folder; both come with its head(); no network. README.md of the skill: API and hooks.
 var AiBridge = (function () {
   'use strict';
-  var VERSION = '1.11.0';
+  var VERSION = '1.12.0';
   var TEXT = [];          // [[en, tr, de]] interface strings (ai-bridge-text.json)
-  var PROMPTS = {};       // {en: {preamble, questions, styles, chatintro, ...}, tr, de} (ai-bridge-prompts.json)
+  var PROMPTS = {};       // {en: {preamble, chatintro, ...}, tr, de} (ai-bridge-prompts.json)
+  var SETS = {};          // the question sets of the page: {general, shared, science …} (question-sets/*.json; head() puts in general and the ones the page asks for)
   var SERVICES = [];      // the built-in AI services (ai-services.json)
   var SEP = '\n\n<!-- next entry -->\n\n';
   var FENCE = /\n(`{3,})text\n([\s\S]*?)\n\1(?=\n|$)/;
@@ -160,39 +161,100 @@ var AiBridge = (function () {
     var mode = function () { var m = get('answer', cfg.answerMode || 'html'); return m === 'md' || m === 'chat' ? m : 'html'; };
 
     // ---- the ready questions (kind 'questions') and the answer styles (kind 'styles'): one list each, made of the tool's own (cfg.questions,
-    // cfg.styles; else the module's) and what the reader changed. Only the difference is stored (LISTS: {edit: {id: {name, text}}, hide: [id],
-    // order: [id], own: [{id, name, text}]}), so an untouched row follows the display language and the module's or the tool's later wording.
-    // An item: {id, name, text, when(x), chatOnly}; name and text: a text, {en, tr, de} or a function (x, lang), x null in Settings
+    // cfg.styles; else the page's question set, cfg.questionSet) and what the reader changed. Only the difference is stored (LISTS: {edit: {id: {name,
+    // text}}, hide: [id], order: [id], own: [{id, name, text}]}), so an untouched row follows the display language and the module's or the tool's later
+    // wording. An item: {id, name, text, add, suits, chatOnly}; name and text: a text, {en, tr, de} or a function (x, lang), x null in Settings; a text
+    // for each kind of place: {word: {en …}, sentence: {…}, paragraph: {…}, any: {…}}. Every question is always in the row, at its place: only the reader
+    // hides one. suits says for which place it is recommended (marked, never moved or left out)
     var LISTS = {questions: 'questionlist', styles: 'stylelist'};
+    var setName = cfg.questionSet || 'general';
+    if (!SETS[setName]) { console.error('AiBridge: the question set “' + setName + '” is not in this page (head(question_set=…)); the page has: ' + Object.keys(SETS).filter(function (n) { return n !== 'shared'; }).join(', ')); setName = 'general'; }
     function word(v, x, l) {
       if (typeof v === 'function') { try { v = v(x || null, l); } catch (e) { console.error(e); v = ''; } }
+      if (v && typeof v === 'object' && v.any) v = (x && (v[x.kind] || (x.kind === 'phrase' && v.word))) || v.any;
       if (v && typeof v === 'object') v = v[l] || v.en || '';
       return String(v == null ? '' : v).trim();
     }
-    function moduleItems(k, l) { return (PROMPTS[l] || PROMPTS.en || {})[k] || []; }
+    // a text of a set with its placeholders filled from cfg.questionValues ({exam: a text, {en, tr, de} or a function (x, lang)}): " ({level})" goes when
+    // the tool gives no value; any other text with a placeholder left takes the wording for any place, or is empty (a line not written)
+    function fill(t, x, l) {
+      var vals = cfg.questionValues || {}, miss = false, val = function (n) { return Object.prototype.hasOwnProperty.call(vals, n) ? word(vals[n], x, l) : ''; };
+      t = t.replace(/ \(\{([a-z][a-z0-9_]*)\}\)/g, function (m, n) { var v = val(n); return v ? ' (' + v + ')' : ''; }).replace(/\{([a-z][a-z0-9_]*)\}/g, function (m, n) { var v = val(n); if (!v) miss = true; return v; });
+      return miss ? '' : t;
+    }
+    function setText(v, x, l) { return v ? fill(word(v, x, l), x, l) || (v.any ? fill(word(v.any, x, l), x, l) : '') : ''; }
+    function byId(list, id) { return (list || []).filter(function (o) { return (o.id || o) === id; })[0]; }
+    // an item every set may take by its id: the general set's, then the shared ones
+    function common(k, id) { return byId((SETS.general || {})[k], id) || byId((SETS.shared || {})[k], id); }
+    // the page's set, each item whole: what the set says over what the common item says; a text of the set's own takes no "add" from there
+    function setItems(k) {
+      var S = SETS[setName] || {}, g = SETS.general || {};
+      return (S[k] || g[k] || []).map(function (o) {
+        if (S === g || !S[k]) return o;
+        if (typeof o === 'string') o = {id: o};
+        return Object.assign({}, common(k, o.id), {retired: false}, o);
+      });
+    }
     function hostPrompt(k, l) { var p = cfg.prompts || {}; return (p[l] || {})[k] || (p.en || {})[k] || null; }
-    // the tool's list in one language, before the reader's changes. An item of the module marked "retired" is no longer offered: a tool may still name it,
+    // the tool's list in one language, before the reader's changes. An item of the set marked "retired" is no longer offered: a tool may still name it,
     // and a reader who had changed it keeps it (all: every item, for reading an older setting)
     function baseItems(k, x, l, all) {
-      var mod = moduleItems(k, l), list = cfg[k];
-      if (list == null && k === 'styles' && hostPrompt('styles', l)) {   // the older option prompts.<lang>.styles: "Name: instruction", the same order in every language
-        var en = hostPrompt('styles', 'en') || [], enMod = moduleItems('styles', 'en');
+      var mod = setItems(k), list = cfg[k];
+      if (list == null && k === 'styles' && !cfg.questionSet && hostPrompt('styles', l)) {   // the older option prompts.<lang>.styles: "Name: instruction", the same order in every language
+        var en = hostPrompt('styles', 'en') || [];
         return hostPrompt('styles', l).map(function (p, i) {
           if (typeof p !== 'string') return {id: p.id, name: word(p.name, x, l), text: word(p.text, x, l)};
-          var n = styleName(typeof en[i] === 'string' ? en[i] : p), m = enMod.filter(function (o) { return o.name === n; })[0];
+          var n = styleName(typeof en[i] === 'string' ? en[i] : p), m = mod.filter(function (o) { return o.name.en === n; })[0];
           return {id: m ? m.id : n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 's' + i, name: styleName(p), text: styleTip(p)};
         });
       }
-      // a tool with its own default question (the older option prompts.<lang>.def) and no list of its own shows no row of the module's general questions
-      if (list == null) { var ed = load(k).edit; list = k === 'questions' && hostPrompt('def', l) ? [] : mod.filter(function (o) { return !o.retired || all || ed[o.id]; }).map(function (o) { return o.id; }); }
+      // a tool with its own default question (the older option prompts.<lang>.def) and neither a list nor a set shows no row of general questions
+      if (list == null) { var ed = load(k).edit; list = k === 'questions' && !cfg.questionSet && hostPrompt('def', l) ? [] : mod.filter(function (o) { return !o.retired || all || ed[o.id]; }).map(function (o) { return o.id; }); }
       var seen = {};
       return list.map(function (o) {
         if (typeof o === 'string') o = {id: o};
-        var m = mod.filter(function (q) { return q.id === o.id; })[0] || {}, name = word(o.name, x, l) || m.name || '', text = word(o.text, x, l) || (o.text == null ? m.text || '' : '');
-        if (!o.id || seen[o.id] || !(name || text)) { console.error('AiBridge ' + k + ': no such item, or twice: ' + o.id); return null; }
-        seen[o.id] = 1;
-        return {id: o.id, name: name || styleName(text), text: text, when: o.when, chatOnly: !!o.chatOnly, was: m.was};
+        var m = byId(mod, o.id) || common(k, o.id), mine = o.text != null, add = o.add != null ? o.add : mine || !m ? null : m.add, name, text;
+        if (!o.id || seen[o.id] || !(m || o.name || mine)) { console.error('AiBridge ' + k + ': no such item in the set “' + setName + '”, or twice: ' + o.id); return null; }
+        seen[o.id] = 1; m = m || {};
+        text = mine ? word(o.text, x, l) : setText(m.text, x, l);
+        if (!text && x) { text = mine ? word(o.text, null, l) : setText(m.text, null, l); console.error('AiBridge ' + k + ': no text of “' + o.id + '” for this place (' + x.kind + ')'); }
+        if (text && add) { add = setText(add, x, l); if (add) text += ' ' + add; }
+        name = word(o.name, x, l) || word(m.name, x, l);
+        return {id: o.id, name: name || styleName(text), text: text, suits: o.suits !== undefined ? o.suits : m.suits, note: m.note, chatOnly: !!(o.chatOnly !== undefined ? o.chatOnly : m.chatOnly), was: m.was};
       }).filter(Boolean);
+    }
+    // what a question suits: one of 'word', 'phrase', 'sentence', 'paragraph' (x.kind; a phrase counts as a word too), 'formula' (one in the marked text or the
+    // text around it), 'answer' (the tool gives a section {kind: 'answer'}), a list of them, or a function (x) -> true, or the reason as a text
+    var MATH = 'math,.katex,mjx-container,.MathJax';
+    function hasFormula(x, p) {
+      var t = quoteOf(x) + '\n' + (p.context || ''), bl = x.el && x.el.closest && (x.el.closest('p,li,dd,dt,blockquote,td,th,figure') || x.el);
+      return /\$\$|\$(?=[^\s$])[^$\n]*[^\s$]\$(?!\d)|\\\(|\\\[|\s[=≈≤≥∝]\s/.test(t) || !!(bl && (bl.closest(MATH) || bl.querySelector(MATH)));
+    }
+    var SUITS = {word: 'Suits a marked word', phrase: 'Suits a few marked words', sentence: 'Suits a marked sentence', paragraph: 'Suits a marked paragraph', here: 'Suits this paragraph',
+      formula: 'Suits a place with a formula', answer: 'Suits a place with your answer'};
+    function kindReason(x) { return T(SUITS[x.kind === 'paragraph' && !x.text ? 'here' : x.kind] || SUITS.here); }
+    // {id: why} of the questions to mark for a place. When every one suits it, a mark says nothing: none
+    function recommended(qs, x) {
+      var out = {}, n = 0, p = null, place = function () { return p || (p = placeInfo(x)); };
+      withKind(x);
+      qs.forEach(function (q) {
+        var why = '', s = q.suits; if (!s) return;
+        if (typeof s === 'function') { try { s = s(x); } catch (e) { console.error(e); s = false; } why = s === true ? kindReason(x) : word(s || '', x, lang()); }
+        else [].concat(s).some(function (w) {
+          if (w === 'answer') { if ((place().sections || []).some(function (c) { return c && c.kind === 'answer' && String(c.text || '').trim(); })) why = T(SUITS.answer); }
+          else if (w === 'formula') { if (hasFormula(x, place())) why = T(SUITS.formula); }
+          else if (w === x.kind || (w === 'word' && x.kind === 'phrase')) why = kindReason(x);
+          return why;
+        });
+        if (why) { out[q.id] = why; n++; }
+      });
+      return n === qs.length ? {} : out;
+    }
+    // the set's lines for the AI (its note), before the tool's own; one with a value the tool does not give is left out, or its "else" is written
+    function noteLines(x) {
+      var n = [].concat((SETS[setName] || {}).note || []), l = lang();
+      baseItems('questions', x, l).forEach(function (q) { n = n.concat(q.note || []); });   // what a question of the page asks for whenever it is used
+      return n.map(function (o) { return setText(o.text || o, x, l) || setText(o.else, x, l); }).filter(Boolean);
     }
     function load(k) { var o = {}; try { o = JSON.parse(get(LISTS[k], '') || '{}') || {}; } catch (e) {} return {edit: o.edit || {}, hide: o.hide || [], order: o.order || [], own: o.own || []}; }
     // ids in the reader's order; one the order does not know yet (new in the module) stands after the one before it in the tool's list, a new one of the reader's at the end
@@ -201,12 +263,12 @@ var AiBridge = (function () {
       ids.forEach(function (id, i) { if (out.indexOf(id) < 0) out.splice(/^own-/.test(id) ? out.length : i ? out.indexOf(ids[i - 1]) + 1 : 0, 0, id); });
       return out;
     }
-    // every row, also the hidden ones: {id, name, text, base, own, hidden, changed, when, chatOnly}
+    // every row, also the hidden ones: {id, name, text, base, own, hidden, changed, suits, chatOnly}
     function items(k, x) {
       var o = load(k), by = {}, ids = [];
       baseItems(k, x, lang()).forEach(function (b) {
         var e = o.edit[b.id] || {}; ids.push(b.id);
-        by[b.id] = {id: b.id, name: e.name || b.name, text: e.text || b.text, base: b, own: false, changed: !!(e.name || e.text), when: b.when, chatOnly: b.chatOnly};
+        by[b.id] = {id: b.id, name: e.name || b.name, text: e.text || b.text, base: b, own: false, changed: !!(e.name || e.text), suits: b.suits, chatOnly: b.chatOnly};
       });
       // [] of the tool: no row at all, the reader's own ones neither
       if (ids.length) o.own.forEach(function (q) { ids.push(q.id); by[q.id] = {id: q.id, name: q.name || styleName(q.text), text: q.text, base: null, own: true, changed: false}; });
@@ -214,16 +276,18 @@ var AiBridge = (function () {
     }
     function shown(k, x) {
       if (x) withKind(x);
-      return items(k, x).filter(function (q) {
-        if (q.hidden || !q.text) return false;
-        if (!q.when || !x) return true;
-        try { return !!q.when(x); } catch (e) { console.error(e); return true; }
-      });
+      return items(k, x).filter(function (q) { return !q.hidden && q.text; });
     }
+    // the ids this page shows. The store is the tool's, and another page of it may use another set: what is kept for ids unknown here stays as it is
+    function hereIds(k, o) { return baseItems(k, null, lang()).map(function (b) { return b.id; }).concat(o.own.map(function (q) { return q.id; })); }
+    // a new order of the ids shown here; an id only another page shows stays behind the one it stood behind
+    function setOrder(o, ids) {
+      var out = ids.slice(); o.order.forEach(function (u, i) { if (out.indexOf(u) < 0) out.splice(i ? out.indexOf(o.order[i - 1]) + 1 : 0, 0, u); }); o.order = out;
+    }
+    function moved(k, o) { var ids = hereIds(k, o); return inOrder(ids, o.order).join('\n') !== ids.join('\n'); }
     function keep(k, o) {   // without drawing the settings again: the list draws itself, a field being typed in stays
       Object.keys(o.edit).forEach(function (id) { if (!o.edit[id].name && !o.edit[id].text) delete o.edit[id]; });
-      var ids = baseItems(k, null, lang()).map(function (b) { return b.id; }).concat(o.own.map(function (q) { return q.id; }));
-      if (inOrder(ids, o.order).join('\n') === ids.join('\n')) o.order = [];
+      var ids = hereIds(k, o); if (!moved(k, o) && o.order.every(function (id) { return ids.indexOf(id) >= 0; })) o.order = [];
       var n = {}, any = false; Object.keys(o).forEach(function (p) { if (Object.keys(o[p]).length) { n[p] = o[p]; any = true; } });
       // '{}': moved over from the older setting and back at the default (the older value stays for pages made with an older module)
       var v = any ? JSON.stringify(n) : k === 'styles' && get('styles', '') ? '{}' : null;
@@ -234,15 +298,20 @@ var AiBridge = (function () {
     function moveStyles() {
       var old = get('styles', ''); if (!old || store.get(LISTS.styles)) return;
       var o = {edit: {}, hide: [], order: [], own: []}, used = {}, res = [];
-      var all = []; Object.keys(PROMPTS).forEach(function (l) { baseItems('styles', null, l, true).forEach(function (b) { all.push(b); (b.was || []).forEach(function (t) { all.push({id: b.id, name: b.name, text: t}); }); }); });
+      var all = [], here = {};
+      Object.keys(PROMPTS).forEach(function (l) {
+        var put = function (b, t) { all.push({id: b.id, name: b.name, text: t}); };
+        baseItems('styles', null, l, true).forEach(function (b) { here[b.id] = 1; put(b, b.text); (b.was || []).forEach(function (t) { put(b, word(t, null, l)); }); });
+        ((SETS.general || {}).styles || []).forEach(function (o) { [o.text].concat(o.was || []).forEach(function (t) { put({id: o.id, name: word(o.name, null, l)}, word(t, null, l)); }); });
+      });
       var lines = old.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) { return {name: styleName(l), text: styleTip(l)}; });
       var take = function (same, put) {
         lines.forEach(function (n, i) { if (res[i]) return; var b = all.filter(function (a) { return !used[a.id] && same(a, n); })[0]; if (!b) return; used[b.id] = 1; res[i] = b.id; if (put) o.edit[b.id] = put(n); });
       };
       var low = function (t) { return t.toLocaleLowerCase(); };
       take(function (a, n) { return a.name === n.name && a.text === n.text; });
-      take(function (a, n) { return low(a.name) === low(n.name); }, function (n) { return {text: n.text}; });
-      take(function (a, n) { return a.text === n.text; }, function (n) { return {name: n.name}; });
+      take(function (a, n) { return here[a.id] && low(a.name) === low(n.name); }, function (n) { return {text: n.text}; });
+      take(function (a, n) { return here[a.id] && a.text === n.text; }, function (n) { return {name: n.name}; });
       lines.forEach(function (n, i) { if (!res[i]) { res[i] = newOwn() + i; o.own.push({id: res[i], name: n.name, text: n.text}); } });
       o.hide = baseItems('styles', null, 'en').map(function (b) { return b.id; }).filter(function (id) { return !used[id]; });
       o.order = res; keep('styles', o);
@@ -253,13 +322,15 @@ var AiBridge = (function () {
     function styleLine(q) { return q.text.indexOf(q.name) === 0 ? q.text : q.name + ': ' + q.text; }
     var styles = function () { return shown('styles').map(styleLine); };
     B.styles = styles;
-    // the ready questions the reader sees for a target; AI.save, send, copyOnly, record and chatText take one in place of a text
-    B.questions = function (x) { return shown('questions', x || target()).map(function (q) { return {id: q.id, name: q.name, text: q.text, chatOnly: !!q.chatOnly}; }); };
-    // the default question (nothing typed, no style): the tool's own, else the ready question "explain" as the reader has it
+    // the ready questions the reader sees for a target; AI.save, send, copyOnly, record and chatText take one in place of a text. suits: why it is
+    // recommended for this place ('': not marked)
+    B.questions = function (x) { x = x || target(); var qs = shown('questions', x), why = x ? recommended(qs, x) : {}; return qs.map(function (q) { return {id: q.id, name: q.name, text: q.text, chatOnly: !!q.chatOnly, suits: why[q.id] || ''}; }); };
+    // the default question (nothing typed, no style): the tool's own, the set's, else the ready question "explain" as the reader has it
     function defText(x) {
       var own = hostPrompt('def', lang()); if (own) return word(own, x, lang());
-      var q = items('questions', x).filter(function (i) { return i.id === 'explain' && i.text; })[0] || moduleItems('questions', lang()).filter(function (i) { return i.id === 'explain'; })[0];
-      return q ? q.text : '';
+      own = setText((SETS[setName] || {}).default, x, lang()); if (own) return own;
+      var q = items('questions', x).filter(function (i) { return i.id === 'explain' && i.text; })[0] || 0;
+      return q ? q.text : setText((common('questions', 'explain') || {}).text, x, lang());
     }
     // a question of any form -> {text, id, name, chatOnly}: a text, or a ready question
     function asked(q) { return q && typeof q === 'object' ? q : {text: String(q == null ? '' : q)}; }
@@ -523,7 +594,8 @@ var AiBridge = (function () {
       var L = P(), out = L.preamble.join('\n').replace('{def}', function () { return defText(x); }) + '\n';
       var ex = cfg.preambleExtra ? cfg.preambleExtra(lang()) : null;
       if (ex && !Array.isArray(ex)) ex = ex[lang()] || ex.en;
-      if (ex && ex.length) out += '\n' + L.tool + '\n' + ex.join('\n') + '\n';
+      ex = noteLines(x).concat(ex || []);
+      if (ex.length) out += '\n' + L.tool + '\n' + ex.join('\n') + '\n';
       return out;
     }
     B.preamble = preamble;
@@ -536,7 +608,7 @@ var AiBridge = (function () {
       var qq = question || (style ? '' : defText(x)), cutQ = qq.length > MAXQ;
       var q = (qq ? L.q + ': ' + cut(qq, MAXQ) : '') + (style ? (qq ? '\n' : '') + L.style + ': ' + style : ''), quote = quoteOf(x).replace(/\s+/g, ' ');
       if (quote.replace(/^[^:]{0,40}:\s*$/, '').trim().length < 3) quote = '';
-      var ex = cfg.chatExtra ? cfg.chatExtra(lang()) : '';
+      var ex = noteLines(x).concat(cfg.chatExtra ? cfg.chatExtra(lang()) || [] : []).join(' ');
       var intro = L.chatintro + (ex ? ' ' + ex : '') + L.ansin.replace('{l}', langName(answerLang(), ul));
       var secs = (p.sections || []).filter(function (s) { return s && s.label && String(s.text || '').trim() && s.chat !== false; })
         .map(function (s) { return s.label + ': ' + cut(String(s.text).replace(/\s+/g, ' '), 600); });
@@ -660,9 +732,12 @@ var AiBridge = (function () {
           return '<button type="button" role="menuitem" tabindex="-1" data-svc="' + escH(s.id) + '">' + escH(s.name) + '</button>'; }).join('') + '</div></div>';
     }
     function questionRow() {
-      var qs = cur ? shown('questions', cur) : []; if (!qs.length) return '';
+      var qs = cur ? shown('questions', cur) : [], why = qs.length ? recommended(qs, cur) : {}, all = []; if (!qs.length) return '';
+      qs.forEach(function (q) { if (why[q.id] && all.indexOf(why[q.id]) < 0) all.push(why[q.id]); });
       return '<div class="aib-qs" role="group" aria-labelledby="' + uid + '-ql"><span class="aib-lbl" id="' + uid + '-ql">' + escH(P().ready) + '</span>' +
-        qs.map(function (q) { return '<button type="button" class="aib-q" aria-pressed="false" data-q="' + escH(q.id) + '" title="' + escH(T('Writes into the question box: “{p}”', {p: q.text})) + '">' + escH(q.name) + '</button>'; }).join('') + '</div>';
+        qs.map(function (q) { return '<button type="button" class="aib-q' + (why[q.id] ? ' aib-suits" aria-describedby="' + uid + '-y' + all.indexOf(why[q.id]) : '') + '" aria-pressed="false" data-q="' + escH(q.id) + '" title="' + escH((why[q.id] ? why[q.id] + '. ' : '') + T('Writes into the question box: “{p}”', {p: q.text})) + '">' + escH(q.name) + '</button>'; }).join('') +
+        // what the mark means, in sight: by touch there is no tooltip
+        all.map(function (w, i) { return '<span class="aib-why" id="' + uid + '-y' + i + '">' + escH(w) + '</span>'; }).join('') + '</div>';
     }
     function dq() { return dlg.querySelector('textarea'); }
     // the box's new text as one edit the browser can take back (⌘ Z); by touch without the focus, so that no keyboard covers the window
@@ -1153,7 +1228,7 @@ var AiBridge = (function () {
       var r = [].filter.call(box.querySelectorAll('.aib-li'), function (l) { return !l.querySelector('[data-move]').hidden; });
       r.forEach(function (l, i) { [['up', !i], ['down', i === r.length - 1]].forEach(function (e) { var b = l.querySelector('[data-move="' + e[0] + '"]'); if (e[1]) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled'); }); });
     }
-    function syncFoot(k, box) { var o = load(k), base = baseItems(k, null, lang()).map(function (b) { return b.id; }); box.querySelector('.aib-lback').hidden = !(Object.keys(o.edit).length || o.order.length || o.hide.some(function (id) { return base.indexOf(id) >= 0; })); }
+    function syncFoot(k, box) { var o = load(k), base = baseItems(k, null, lang()).map(function (b) { return b.id; }); box.querySelector('.aib-lback').hidden = !(moved(k, o) || base.some(function (id) { return o.edit[id] || o.hide.indexOf(id) >= 0; })); }
     // drawn again, the focus on the control with this key (else on Add), the other copies of the settings too
     function redraw(k, box, key, say) {
       if (!box.isConnected) box = document.querySelector('.aib-settings [data-list="' + k + '"]') || box;   // the settings were drawn again meanwhile (Undo later)
@@ -1171,7 +1246,7 @@ var AiBridge = (function () {
       var move = function (d, w) {
         var m = button('aib-lb', key + ':' + w, icon(w), '-', T(d < 0 ? 'Move up' : 'Move down'), function () {
           if (m.getAttribute('aria-disabled')) return;
-          var o = load(k), all = items(k), ids = all.map(function (r) { return r.id; }), j = ids.indexOf(id), nm = all[j].name; ids.splice(j, 1); ids.splice(j + d, 0, id); o.order = ids; keep(k, o);
+          var o = load(k), all = items(k), ids = all.map(function (r) { return r.id; }), j = ids.indexOf(id), nm = all[j].name; ids.splice(j, 1); ids.splice(j + d, 0, id); setOrder(o, ids); keep(k, o);
           redraw(k, box, key + ':' + w, T('{name}: place {i} of {n}', {name: nm, i: j + d + 1, n: ids.length})); });
         m.dataset.move = w; tools.push(m); head.appendChild(m); };
       move(-1, 'up'); move(1, 'down');
@@ -1223,12 +1298,13 @@ var AiBridge = (function () {
       o.own.splice(at, 1); o.hide = o.hide.filter(function (h) { return h !== id; }); o.order = o.order.filter(function (h) { return h !== id; }); keep(k, o); redraw(k, box, 'li:' + k + ':' + next + ':name');
       toast(T(SAY[k].gone, {q: was.name || styleName(was.text)}), [{label: T('Undo'), title: T('Brings the row back'), undo: true, run: function () {
         var o2 = load(k); o2.own.splice(Math.min(at, o2.own.length), 0, was); if (hid) o2.hide.push(id); keep(k, o2);
-        o2 = load(k); var now = items(k).map(function (r) { return r.id; }).filter(function (r) { return r !== id; }); now.splice(Math.min(j, now.length), 0, id); o2.order = now; keep(k, o2); redraw(k, box); }}]);
+        o2 = load(k); var now = items(k).map(function (r) { return r.id; }).filter(function (r) { return r !== id; }); now.splice(Math.min(j, now.length), 0, id); setOrder(o2, now); keep(k, o2); redraw(k, box); }}]);
     }
     function restoreList(k, box) {
-      var was = load(k), own = was.own.map(function (r) { return r.id; });
-      keep(k, {edit: {}, hide: was.hide.filter(function (h) { return own.indexOf(h) >= 0; }), order: [], own: was.own}); redraw(k, box, 'li:' + k + ':add');
-      toast(T(SAY[k].reset), [{label: T('Undo'), title: T('Brings your changes back'), undo: true, run: function () { var o = load(k); keep(k, {edit: was.edit, hide: was.hide, order: was.order, own: o.own}); redraw(k, box); }}]);
+      var was = load(k), o = load(k), base = baseItems(k, null, lang()).map(function (b) { return b.id; }), here = hereIds(k, o), other = function (ids) { return function (id) { return ids.indexOf(id) < 0; }; };
+      base.forEach(function (id) { delete o.edit[id]; }); o.hide = o.hide.filter(other(base)); o.order = o.order.filter(other(here)); keep(k, o); redraw(k, box, 'li:' + k + ':add');
+      toast(T(SAY[k].reset), [{label: T('Undo'), title: T('Brings your changes back'), undo: true, run: function () {
+        var o2 = load(k); base.forEach(function (id) { if (was.edit[id]) o2.edit[id] = was.edit[id]; if (was.hide.indexOf(id) >= 0 && o2.hide.indexOf(id) < 0) o2.hide.push(id); }); o2.order = was.order; keep(k, o2); redraw(k, box); }}]);
     }
     function settingsEl() {
       var wrap = document.createElement('div'); wrap.className = 'aib-settings';
@@ -1308,7 +1384,7 @@ var AiBridge = (function () {
     B.info = function () {
       return [{title: T('Show “Ask AI” button at selected text'), text: T('Mark some text and press “✦ Ask AI”, or press ⌥ (Option) while text is marked.')},
         {title: T('Folder'), text: T('Questions go to ai/ai-question.md in the folder; tell the AI “read my question”. Its answers come back into output/ and are listed under AI Answers (Edge, Chrome). Safari saves into Downloads only.')},
-        {title: T('Ready questions'), text: T('A button of this row writes its question into the question box, where you can add to it; nothing is sent. Press it again to take it back. Change, hide, sort and add questions here.')},
+        {title: T('Ready questions'), text: T('A button of this row writes its question into the question box, where you can add to it; nothing is sent. Press it again to take it back. A dot marks the questions that suit the marked place; every question works everywhere. Change, hide, sort and add questions here.')},
         {title: T('AI answer file'), text: T('HTML shows formulas and drawings; Markdown is plain text; In Chat keeps the answer in the chat only.')},
         {title: T('AI services'), text: T('ChatGPT and Claude get the question in their input field, Perplexity and Le Chat send it at once, the others get it from the clipboard. Nothing is sent to an AI without your click.')}];
     };
@@ -1319,6 +1395,6 @@ var AiBridge = (function () {
     return B;
   }
 
-  return {create: create, TEXT: TEXT, PROMPTS: PROMPTS, SERVICES: SERVICES, TEMPLATE: '', VERSION: VERSION, version: VERSION,
+  return {create: create, TEXT: TEXT, PROMPTS: PROMPTS, SETS: SETS, SERVICES: SERVICES, TEMPLATE: '', VERSION: VERSION, version: VERSION,
     buildRecord: buildRecord, parseEntries: parseEntries, prune: prune, shorter: shorter, answeredIds: answeredIds, cut: cut, SEP: SEP, END: END};
 })();

@@ -1,0 +1,75 @@
+{
+ "id": "science",
+ "name": {
+  "en": "Science",
+  "tr": "Fen",
+  "de": "Naturwissenschaft"
+ },
+ "values": {
+  "exam": "the reader's exam, as the AI should read it (\"Theoretische Physik II, Universität Bonn, written, 120 minutes\"); left out while the tool does not know it"
+ },
+ "questions": [
+  {
+   "id": "brief",
+   "add": {
+    "en": "Use at most one formula and no derivation.",
+    "tr": "En çok bir formül kullan, türetme yapma.",
+    "de": "Nutze höchstens eine Formel und keine Herleitung."
+   }
+  },
+  "explain",
+  "points",
+  {
+   "id": "steps",
+   "add": {
+    "en": "Keep to the way the page takes; if there is a shorter one, name it in one sentence at the very end.",
+    "tr": "Sayfanın izlediği yoldan ayrılma; daha kısa bir yol varsa en sonda tek cümleyle söyle.",
+    "de": "Bleib beim Weg der Seite; gibt es einen kürzeren, nenne ihn ganz am Ende in einem Satz."
+   }
+  },
+  {
+   "id": "between",
+   "name": {
+    "en": "Show the steps in between",
+    "tr": "Ara adımları göster",
+    "de": "Zwischenschritte zeigen"
+   },
+   "text": {
+    "en": "Show the steps the page skips here: write one by one how you get from one line to the next, which rule is used and why it is allowed. Keep to the way the page takes.",
+    "tr": "Sayfanın burada atladığı ara adımları göster: bir satırdan ötekine nasıl geçildiğini, hangi kuralın kullanıldığını ve buna neden izin olduğunu tek tek yaz. Sayfanın izlediği yoldan ayrılma.",
+    "de": "Zeig die Zwischenschritte, die die Seite hier auslässt: Schreib einzeln auf, wie man von einer Zeile zur nächsten kommt, welche Regel benutzt wird und warum sie erlaubt ist. Bleib beim Weg der Seite."
+   },
+   "suits": "formula"
+  },
+  "background",
+  {
+   "id": "check",
+   "add": {
+    "en": "Recalculate the formulas and numbers yourself.",
+    "tr": "Formülleri ve sayıları kendin yeniden hesapla.",
+    "de": "Rechne Formeln und Zahlen selbst nach."
+   }
+  },
+  "answer",
+  "exam",
+  "quiz"
+ ],
+ "styles": [
+  {
+   "id": "detail",
+   "text": {
+    "en": "Explain this place in depth: the idea behind it, the intermediate steps the page skips, the assumptions it needs, one typical mistake, and how it could be asked in the exam.",
+    "tr": "Bu yeri derinlemesine açıkla: arkasındaki fikir, sayfanın atladığı ara adımlar, gereken varsayımlar, sık yapılan bir hata ve sınavda nasıl sorulabileceği.",
+    "de": "Erkläre diese Stelle gründlich: die Idee dahinter, die Zwischenschritte, die die Seite auslässt, die nötigen Annahmen, einen typischen Fehler und wie es in der Klausur gefragt werden könnte."
+   }
+  },
+  "example"
+ ],
+ "note": [
+  {
+   "en": "The learner's exam: {exam}.",
+   "tr": "Öğrenenin sınavı: {exam}.",
+   "de": "Prüfung der lernenden Person: {exam}."
+  }
+ ]
+}

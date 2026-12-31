@@ -18,7 +18,17 @@
 .aib-chip,.aib-q{font:inherit;font-size:.9em;min-height:30px;padding:0 12px;border-radius:15px;border:1px solid var(--outline,var(--aib-line));background:transparent;color:inherit;cursor:pointer}
 .aib-chip[aria-pressed="true"],.aib-q[aria-pressed="true"]{background:var(--accent,var(--aib-accent));border-color:var(--accent,var(--aib-accent));color:var(--aib-on)}
 .aib-chip[aria-pressed="true"]::before,.aib-q[aria-pressed="true"]::before{content:"✓ "}
+/* a question recommended for the marked place: a tint, a second line of border and a dot (never colour alone; WCAG 1.4.1). The dot stands in the button's own
+   padding, so no button changes its size or place. Not the pressed look (filled, ✓), not the focus ring (outside, with a gap); the others look as always */
+:root{--aib-tint:12%}[data-appearance="dark"]{--aib-tint:6%}@media (prefers-color-scheme:dark){:root:not([data-appearance="light"]){--aib-tint:6%}} /* text on the tint at least 7:1 in all 16 themes */
+.aib-suits{position:relative;border-color:var(--accent,var(--aib-accent));box-shadow:inset 0 0 0 1px var(--accent,var(--aib-accent));background:var(--surface,var(--aib-bg));background:color-mix(in srgb,var(--accent,var(--aib-accent)) var(--aib-tint),var(--surface,var(--aib-bg)))}
+.aib-suits::after,.aib-why::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent,var(--aib-accent))}
+.aib-suits::after{position:absolute;left:5px;top:calc(50% - 2.5px)}.aib-suits[aria-pressed="true"]::after{display:none}
+.aib-why{font-size:.85em;color:var(--muted,var(--aib-muted))}.aib-why::before{display:inline-block;margin-right:5px;vertical-align:middle}
+@media (forced-colors:active){.aib-suits{border-width:3px}.aib-suits::after,.aib-why::before{background:CanvasText;forced-color-adjust:none}}
 .aib-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px}
+/* many questions on a phone: the buttons stay in sight while the window scrolls */
+.aib-dlg .aib-row{position:sticky;bottom:0;margin:4px -18px -10px;padding:10px 18px;background:var(--surface,var(--aib-bg))}
 .aib-btn{font:inherit;font-size:.95em;min-height:32px;padding:0 14px;border-radius:7px;border:1px solid var(--outline,var(--aib-line));background:var(--surface,var(--aib-bg));color:inherit;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;box-shadow:0 1px 2px rgba(0,0,0,.12)}
 .aib-btn:hover{border-color:var(--accent,var(--aib-accent))}
 .aib-primary{background:var(--accent,var(--aib-accent));border-color:var(--accent,var(--aib-accent));color:var(--aib-on)}

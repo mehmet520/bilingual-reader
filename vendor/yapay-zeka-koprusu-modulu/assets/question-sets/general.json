@@ -1,0 +1,175 @@
+{
+ "id": "general",
+ "name": {
+  "en": "General",
+  "tr": "Genel",
+  "de": "Allgemein"
+ },
+ "questions": [
+  {
+   "id": "brief",
+   "name": {
+    "en": "Explain briefly",
+    "tr": "Kısaca açıkla",
+    "de": "Kurz erklären"
+   },
+   "text": {
+    "en": "Explain this place briefly: its core idea in 2–4 sentences.",
+    "tr": "Bu yeri kısaca açıkla: ana fikrini 2–4 cümleyle söyle.",
+    "de": "Erkläre diese Stelle kurz: ihren Kern in 2–4 Sätzen."
+   }
+  },
+  {
+   "id": "explain",
+   "name": {
+    "en": "Explain",
+    "tr": "Açıkla",
+    "de": "Erklären"
+   },
+   "text": {
+    "en": "Explain this place so that I can follow it: what it says, why it is so, and how it connects to what comes before. Show it with the visual that fits: a labelled drawing or diagram for how something is built or arranged, a graph for how quantities depend on each other, a table for a comparison.",
+    "tr": "Bu yeri izleyebileceğim biçimde açıkla: ne söylüyor, neden böyle ve öncesiyle nasıl bağlanıyor. Uygun görselle göster: bir şeyin yapısı ya da düzeni için etiketli çizim ya da şema, büyüklüklerin birbirine bağlılığı için grafik, karşılaştırma için tablo.",
+    "de": "Erkläre diese Stelle so, dass ich ihr folgen kann: was sie sagt, warum es so ist und wie sie an das Vorherige anschließt. Zeig es mit der passenden Darstellung: eine beschriftete Zeichnung oder ein Schema für Aufbau und Anordnung, ein Diagramm für die Abhängigkeit von Größen, eine Tabelle für einen Vergleich."
+   }
+  },
+  {
+   "id": "points",
+   "name": {
+    "en": "Key points",
+    "tr": "Ana noktalar",
+    "de": "Kernpunkte"
+   },
+   "text": {
+    "en": "What are the most important points of this place, and which of them should I remember? Keep to what the text says. Show the points and how they belong together as a mind map; add a table where things are compared, and a drawing or a graph where a point is easier to see than to read.",
+    "tr": "Bu yerin en önemli noktaları neler ve hangilerini aklımda tutmalıyım? Metnin söylediğine bağlı kal. Noktaları ve aralarındaki bağı bir zihin haritasında (mind map) göster; karşılaştırılan şeyler varsa tablo, görülünce daha kolay anlaşılan bir nokta varsa çizim ya da grafik ekle.",
+    "de": "Was sind die wichtigsten Punkte dieser Stelle, und welche davon sollte ich mir merken? Bleib bei dem, was der Text sagt. Zeig die Punkte und ihren Zusammenhang als Mindmap; ergänze eine Tabelle, wo etwas verglichen wird, und eine Zeichnung oder ein Diagramm, wo ein Punkt leichter zu sehen als zu lesen ist."
+   }
+  },
+  {
+   "id": "steps",
+   "name": {
+    "en": "Explain step by step",
+    "tr": "Adım adım açıkla",
+    "de": "Schritt für Schritt erklären"
+   },
+   "text": {
+    "en": "Go through this place in order; for each step say what happens and why. Show the order of the steps as a flow chart, and put a drawing, a graph or a small table beside a step where it makes the step clearer. If several ideas come together, end with a mind map of how they are connected.",
+    "tr": "Bu yeri sırayla geç; her adımda ne olduğunu ve nedenini söyle. Adımların sırasını bir akış şemasıyla (flow chart) göster; bir adımı daha açık yapıyorsa yanına çizim, grafik ya da küçük bir tablo koy. Birkaç fikir bir araya geliyorsa sonunda bağlarını bir zihin haritasında (mind map) göster.",
+    "de": "Geh diese Stelle der Reihe nach durch; sag bei jedem Schritt, was geschieht und warum. Zeig die Reihenfolge der Schritte als Flussdiagramm und stell eine Zeichnung, ein Diagramm oder eine kleine Tabelle neben einen Schritt, wo sie ihn klarer macht. Kommen mehrere Ideen zusammen, zeig am Ende ihren Zusammenhang als Mindmap."
+   }
+  },
+  {
+   "id": "background",
+   "name": {
+    "en": "Background",
+    "tr": "Arka plan",
+    "de": "Hintergrund"
+   },
+   "text": {
+    "en": "What do I need to know that the text does not say: where this comes from, what it belongs to, and why it matters? Show how this place is connected with its background as a mind map; use a timeline for a development over time, and a drawing, a graph or a table where it says more than words.",
+    "tr": "Metnin söylemediği neyi bilmem gerekiyor: bu nereden geliyor, neyin parçası ve neden önemli? Bu yerin arka planıyla bağını bir zihin haritasında (mind map) göster; zaman içindeki bir gelişme için zaman çizelgesi, sözden daha çok şey anlattığı yerde çizim, grafik ya da tablo kullan.",
+    "de": "Was muss ich wissen, das der Text nicht sagt: woher das kommt, wozu es gehört und warum es wichtig ist? Zeig den Zusammenhang dieser Stelle mit ihrem Hintergrund als Mindmap; nimm einen Zeitstrahl für eine Entwicklung und eine Zeichnung, ein Diagramm oder eine Tabelle, wo sie mehr sagt als Worte."
+   }
+  },
+  {
+   "id": "check",
+   "name": {
+    "en": "Is this right?",
+    "tr": "Doğru mu?",
+    "de": "Stimmt das?"
+   },
+   "text": {
+    "en": "Is what this place says right? Check each claim: say what holds, what is wrong or disputed, what is only an opinion, and what you could not check.",
+    "tr": "Bu yerde söylenen doğru mu? Her iddiayı denetle: neyin doğru, neyin yanlış ya da tartışmalı, neyin yalnız görüş olduğunu ve neyi denetleyemediğini söyle.",
+    "de": "Stimmt, was diese Stelle sagt? Prüfe jede Behauptung: sag, was stimmt, was falsch oder umstritten ist, was nur eine Meinung ist und was du nicht prüfen konntest."
+   }
+  },
+  {
+   "id": "quiz",
+   "name": {
+    "en": "Quiz me",
+    "tr": "Beni sına",
+    "de": "Frag mich ab"
+   },
+   "text": {
+    "en": "Ask me three questions that show whether I have understood this place. In a chat, wait for my answers before you give the solutions; in an answer file, put the solutions after all the questions.",
+    "tr": "Bu yeri anlayıp anlamadığımı gösteren üç soru sor. Sohbette çözümleri vermeden önce cevaplarımı bekle; cevap dosyasında çözümleri bütün soruların sonuna yaz.",
+    "de": "Stell mir drei Fragen, die zeigen, ob ich diese Stelle verstanden habe. Warte im Chat auf meine Antworten, bevor du die Lösungen gibst; in einer Antwortdatei stehen die Lösungen nach allen Fragen."
+   }
+  }
+ ],
+ "styles": [
+  {
+   "id": "brief",
+   "name": {
+    "en": "Briefly",
+    "tr": "Kısaca",
+    "de": "Kurz"
+   },
+   "text": {
+    "en": "State the core idea of this place in 2–4 sentences.",
+    "tr": "Bu yerin ana fikrini 2–4 cümleyle söyle.",
+    "de": "Sag den Kern dieser Stelle in 2–4 Sätzen."
+   }
+  },
+  {
+   "id": "steps",
+   "name": {
+    "en": "Step by step",
+    "tr": "Adım adım",
+    "de": "Schritt für Schritt"
+   },
+   "text": {
+    "en": "Go through this place in order; for each step say what happens and why.",
+    "tr": "Bu yeri sırayla aç; her adımda ne olduğunu ve nedenini söyle.",
+    "de": "Geh diese Stelle der Reihe nach durch; sag bei jedem Schritt, was passiert und warum."
+   }
+  },
+  {
+   "id": "detail",
+   "name": {
+    "en": "In detail",
+    "tr": "Ayrıntılı",
+    "de": "Ausführlich"
+   },
+   "text": {
+    "en": "Explain this place in depth: the idea behind it, what the text leaves out, the assumptions it needs and one typical misunderstanding.",
+    "tr": "Bu yeri derinlemesine açıkla: arkasındaki fikir, metnin atladıkları, gereken varsayımlar ve sık yapılan bir yanlış anlama.",
+    "de": "Erkläre diese Stelle gründlich: die Idee dahinter, was der Text auslässt, die nötigen Annahmen und ein typisches Missverständnis."
+   }
+  },
+  {
+   "id": "example",
+   "name": {
+    "en": "With an example",
+    "tr": "Örnekle",
+    "de": "Mit Beispiel"
+   },
+   "text": {
+    "en": "Explain this place with one concrete example, then connect the example back to the text.",
+    "tr": "Bu yeri somut bir örnekle açıkla, sonra örneği metne bağla.",
+    "de": "Erkläre diese Stelle mit einem konkreten Beispiel und verbinde das Beispiel dann mit dem Text."
+   }
+  },
+  {
+   "id": "drawing",
+   "name": {
+    "en": "With a drawing",
+    "tr": "Çizerek",
+    "de": "Mit Zeichnung"
+   },
+   "text": {
+    "en": "Explain this place with a labelled drawing, then explain it with reference to the drawing.",
+    "tr": "Bu yeri etiketli bir çizimle açıkla, sonra çizim üzerinden anlat.",
+    "de": "Erkläre diese Stelle mit einer beschrifteten Zeichnung und dann anhand der Zeichnung."
+   },
+   "was": [
+    {
+     "en": "Explain this place with a labelled drawing, then explain it with reference to the drawing. In the answer file an inline SVG; in a chat an image if you can draw one, otherwise a text sketch.",
+     "tr": "Bu yeri etiketli bir çizimle açıkla, sonra çizim üzerinden anlat. Cevap dosyasında satır içi SVG; sohbette resim çizebiliyorsan resim, çizemiyorsan metinle çizilmiş bir taslak.",
+     "de": "Erkläre diese Stelle mit einer beschrifteten Zeichnung und dann anhand der Zeichnung. In der Antwortdatei ein SVG; im Chat ein Bild, wenn du zeichnen kannst, sonst eine Textskizze."
+    }
+   ]
+  }
+ ]
+}
