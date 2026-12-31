@@ -9,7 +9,7 @@
 // (klasor-secimi-modulu) for the folder; both come with its head(); no network. README.md of the skill: API and hooks.
 var AiBridge = (function () {
   'use strict';
-  var VERSION = '1.8.0';
+  var VERSION = '1.10.0';
   var TEXT = [];          // [[en, tr, de]] interface strings (ai-bridge-text.json)
   var PROMPTS = {};       // {en: {preamble, def, styles, chatintro, ...}, tr, de} (ai-bridge-prompts.json)
   var SERVICES = [];      // the built-in AI services (ai-services.json)
@@ -233,6 +233,9 @@ var AiBridge = (function () {
       var p = chain.then(run, run); chain = p.catch(function () {});
       return p.catch(function (e) { if (e && /NotAllowed|Security/.test(e.name || '') && dir === F.dir) { F.state = 'paused'; emit(); } return false; });
     };
+    // the same file into Downloads, for the reader's own click only (Downloads chosen, or a browser without the folder window: the page cannot write there by
+    // itself). -> the file's name; the browser numbers a second one ("… (1).json")
+    B.downloadFile = function (o) { var n = base() + o.suffix; PageCore.download(n, new Blob([o.text(n)], {type: o.type || 'application/json;charset=utf-8'})); return n; };
     // Clear This File's Browser Data… (the page core's 'clear' event): the page's choice "save in Downloads" goes from memory too; the
     // questions and answers live in the chosen folder's files (ai/, output/) and stay
     if (window.PageCore && PageCore.onClear) PageCore.onClear(function (info) { if (info.keys && info.keys.indexOf(SK + 'downloads:' + key) < 0) return; if (F.state === 'downloads') { F.state = 'none'; F.dir = null; } emit(); });
@@ -259,7 +262,7 @@ var AiBridge = (function () {
       var hf = cfg.folder || {};
       var title = val(o.title) || val(hf.title) || T('Where should this page keep its files?');
       var desc = val(o.description) || val(hf.description) || T('The page keeps its files in sub-folders here: {list}.', {list: SUBS.join(', ')});
-      return FC.choose({key: key, title: title, description: desc, lang: lang(), page: cfg.folderPage ? cfg.folderPage() : undefined}).then(function (t) {
+      return FC.choose({key: key, title: title, description: desc, ongoing: true, lang: lang(), page: cfg.folderPage ? cfg.folderPage() : undefined}).then(function (t) {
         if (!t) return false;
         if (t.kind === 'downloads') { store.set('downloads:' + key, '1'); F.state = 'downloads'; F.dir = null; emit(); return true; }
         if (SUBS.indexOf(t.name) >= 0) {   // a sub-folder of an earlier choice: the page wants the folder above it
@@ -444,19 +447,24 @@ var AiBridge = (function () {
     function save(x, q, style, kind) {
       var text = record(x, q || '', style || '', kind), pre = preamble(); B.lastRecord = text;
       var cp = copy(pre + '\n' + text);
+      // Downloads has no output/ folder: the answer file is named beside the question there
+      var toDownloads = function (c) {
+        FC.download('ai-question.md', new Blob([pre + '\n' + text.replace(/(\nanswer_file: "?)\.\.\/output\//, '$1')], {type: 'text/markdown;charset=utf-8'}));
+        toast(c(T('Saved in Downloads as ai-question.md and copied. Tell the AI: “read my question”.'), T('Saved in Downloads as ai-question.md. Tell the AI: “read my question”.')));
+      };
       // every notice says what happened to the clipboard too: one that says "copied" never stands over a failed copy (Gemini 23); a
       // failed copy has its own notice that stays (copied()) and the file's notice says only what happened to the file
       return Promise.all([cp, B.ready]).then(function (r) {
         var ok = r[0], c = function (withCopy, without) { return ok ? withCopy : without; };
         if (!ok) copied(cp, function () {});
         if (!FC) { if (ok) toast(T('Copied with its place. Paste it into any chat with {v}.')); return false; }   // the page has no folder choice module: clipboard only
-        if (F.state === 'downloads' && FC) { FC.download('ai-question.md', new Blob([pre + '\n' + text], {type: 'text/markdown;charset=utf-8'})); toast(c(T('Saved in Downloads as ai-question.md and copied. Tell the AI: “read my question”.'), T('Saved in Downloads as ai-question.md. Tell the AI: “read my question”.'))); return 'downloads'; }
+        if (F.state === 'downloads' && FC) { toDownloads(c); return 'downloads'; }
         return writeRecord(text, pre).then(function done(f) {
           if (f && f.error === 'denied') note(c(T('Copied, but not saved: the page may no longer write to the folder “{f}”.', {f: F.dir ? F.dir.name : ''}), T('Not saved: the page may no longer write to the folder “{f}”.', {f: F.dir ? F.dir.name : ''})), [{label: T('Resume Saving…'), title: T('Asks the browser again to let this page write to the folder'), run: function () { resume().then(function (ok2) { if (ok2) writeRecord(text, pre).then(done); }); }}, {label: T('Not Now')}]);
           else if (f && f.error) toast(f.partly ? T('Copied; ai-question.md was written, the list ai-questions.md or the answer file was not.') : c(T('Copied, but the file could not be written.'), T('The file could not be written.')));
           else if (f) { toast(c(T('Saved in {f} and copied. Tell the AI: “read my question”.', {f: f}), T('Saved in {f}. Tell the AI: “read my question”.', {f: f}))); B.reload(); }
           else note(c(T('Copied, not saved as a file: this page has no folder for the AI yet.'), T('Not saved as a file: this page has no folder for the AI yet.')), [{label: T('Choose Folder…'), title: T('Chooses where the questions for the AI are saved'), run: function () {
-            chooseFolder().then(function (ok2) { if (!ok2) return; if (F.state === 'downloads') { FC.download('ai-question.md', new Blob([pre + '\n' + text], {type: 'text/markdown;charset=utf-8'})); toast(c(T('Saved in Downloads as ai-question.md and copied. Tell the AI: “read my question”.'), T('Saved in Downloads as ai-question.md. Tell the AI: “read my question”.'))); } else writeRecord(text, pre).then(done); }); }}, {label: T('Not Now')}]);
+            chooseFolder().then(function (ok2) { if (!ok2) return; if (F.state === 'downloads') { toDownloads(c); } else writeRecord(text, pre).then(done); }); }}, {label: T('Not Now')}]);
           return f;
         });
       });
@@ -774,7 +782,9 @@ var AiBridge = (function () {
         box.firstChild.textContent = T('AI Answers'); return [box];
       };
       PR.part({id: 'ai-answers', order: 60, default: true, label: function () { return T('AI Answers'); }, tip: function () { return T('Prints the questions about this page with the answers of the AI'); },
-        when: function () { return QS.some(function (q) { return answered[q.id] === 'shown' && !pend[q.id]; }); }, elements: els});
+        when: function () { return QS.some(function (q) { return answered[q.id] === 'shown' && !pend[q.id]; }); }, elements: els,
+        // which place each card belongs to: a range of the page (This Section) prints with its own answers
+        rows: function () { var by = {}, out = []; QS.forEach(function (q) { by[q.id] = q; }); els().forEach(function (el) { el.querySelectorAll('.aib-card').forEach(function (c) { var q = by[c.dataset.id]; out.push([c, q && q.anchor ? document.getElementById(q.anchor) : null]); }); }); return out; }});
       return B;
     };
 
@@ -856,6 +866,7 @@ var AiBridge = (function () {
       var st = F.state, ans = answered;
       var shown = QS.filter(function (q) { return ans[q.id] === 'shown' && !pend[q.id]; }), hid = QS.filter(function (q) { return ans[q.id] === 'hidden'; });
       intro.textContent = !FC ? T('Questions are copied to the clipboard only: this page cannot save files.') : st === 'wait' ? T('Reading the folder …')
+        : st === 'downloads' && FC.supported() ? T('The page cannot read Downloads: open the answer file there yourself, or choose a folder to list the answers here.')
         : st === 'downloads' || (st === 'none' && !(FC && FC.supported())) ? T('This browser cannot read files: open the answer file in the folder output/ yourself (Edge and Chrome list the answers here).')
         : st === 'none' ? T('Choose a folder for the AI to list your questions and the AI\'s answers here.')
         : st === 'paused' ? T('Saving is paused for the folder “{f}”: “Resume Saving…” lists the answers here again.', {f: F.dir ? F.dir.name : ''})
@@ -939,7 +950,7 @@ var AiBridge = (function () {
       return g;
     }
     function folderText() {
-      return F.state === 'live' ? F.dir.name : F.state === 'paused' ? T('{f} (saving paused)', {f: F.dir ? F.dir.name : ''}) : F.state === 'downloads' ? T('Downloads') : F.state === 'wait' ? '…' : T('Not chosen');
+      return F.state === 'live' ? F.dir.name : F.state === 'paused' ? T('{f} (saving paused)', {f: F.dir ? F.dir.name : ''}) : F.state === 'downloads' ? T('Downloads (only what you save with a button)') : F.state === 'wait' ? '…' : T('Not chosen');
     }
     function settingsEl() {
       var wrap = document.createElement('div'); wrap.className = 'aib-settings';

@@ -10,6 +10,7 @@ from word_entry.entry import _str
 from .rules import (cands_of, norm_ranges, EXAMPLE_WORDS, EXPLAIN_WORDS, KINDS, MARK, MEANING_WORDS, POSITIONS, TRIGGERS, WORD_LEVELS,
                     abbr_entry_ok, kind_of, lemma, level_of, level_ok, meaning_words, norm, stands_in)
 
+from .sentences import check as check_sentences
 
 def hashes(blocks):
     """{key: a short hash of the segment's text}: the page records them, a rebuild sees which segments changed"""
@@ -112,6 +113,8 @@ def validate(data, segments, sentences=None):
             add(key, lm, "removed by the reader but listed")
     if data.get("edits") is not None and data["edits"] != list_edits(data["edits"]):
         add("", "", '"edits" is {"order": {kind: [ids]}, "removed": [ids], "count": {kind: number}} (list_edits)')
+    for k, s, p in check_sentences(data, segments):
+        add(k, s, p)
     # the reader's requests a rebuild could not fill (Add Meaning; engine.requested_meanings): {k, w, why[, lang, s, detail]}
     rq = data.get("requested")
     if rq is not None:

@@ -113,5 +113,7 @@
 ["Adds to your question: “{p}”", "Sorunuza ekler: “{p}”", "Fügt Ihrer Frage hinzu: „{p}“"],
 ["Not copied: the browser did not allow the clipboard. Allow it for this page, or copy the text yourself.", "Kopyalanmadı: tarayıcı panoya izin vermedi. Bu sayfaya izin verin ya da metni kendiniz kopyalayın.", "Nicht kopiert: Der Browser hat die Zwischenablage nicht erlaubt. Erlauben Sie sie für diese Seite oder kopieren Sie den Text selbst."],
 ["Figure", "Şekil", "Abbildung"],
-["Prints the questions about this page with the answers of the AI", "Bu sayfayla ilgili soruları yapay zekânın cevaplarıyla birlikte yazdırır", "Druckt die Fragen zu dieser Seite mit den Antworten der KI"]
+["Prints the questions about this page with the answers of the AI", "Bu sayfayla ilgili soruları yapay zekânın cevaplarıyla birlikte yazdırır", "Druckt die Fragen zu dieser Seite mit den Antworten der KI"],
+["Downloads (only what you save with a button)", "İndirilenler (yalnız bir düğmeyle kaydettikleriniz)", "Downloads (nur, was Sie mit einer Schaltfläche speichern)"],
+["The page cannot read Downloads: open the answer file there yourself, or choose a folder to list the answers here.", "Sayfa İndirilenler'i okuyamaz: cevap dosyasını orada kendiniz açın ya da cevapların burada listelenmesi için bir klasör seçin.", "Die Seite kann den Download-Ordner nicht lesen: Öffnen Sie die Antwortdatei dort selbst oder wählen Sie einen Ordner, damit die Antworten hier erscheinen."]
 ]

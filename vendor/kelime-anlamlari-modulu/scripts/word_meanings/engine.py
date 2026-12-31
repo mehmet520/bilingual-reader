@@ -14,6 +14,7 @@ from word_entry import LANG_NAME
 from .data import LANG_FIELDS, entry_problems
 from .rules import (EXAMPLE_WORDS, EXPLAIN_WORDS, KINDS, MARK, PER_SENTENCE, TEXT_TYPES, WORD_LEVELS, abbr_entry_ok, cands_of,
                     kind_of, level_of, limits, meaning_words, MEANING_WORDS, norm, norm_ranges, select, stands_in)
+from .sentences import split_sentences
 
 BATCH = 30
 REFERENCE = {"de": "the Goethe-Institut word lists and Profile deutsch", "en": "the English Vocabulary Profile",
@@ -295,27 +296,6 @@ def is_technical(names, src, text, ask, errors=(), lang_name=None):
         except ERRORS + tuple(errors):
             continue
     return None
-
-
-def split_sentences(texts, lang):
-    """A simple sentence splitter for hosts without their own, for any script: a sentence ends at . ! ? … ؟ 。 ！ ？ followed by
-    a space, unless the next word starts with a lower-case letter or the end is a common abbreviation (z. B., d. h., e.g., Nr.,
-    a single letter with a dot). -> [[sentence]] per text"""
-    abbr = re.compile(r"(?:(?<![^\s(])[^\W\d_]\.\s?){1,3}$|(?<!\w)(?:Nr|S|bzw|usw|vgl|ca|Dr|Prof|Fr|Hr|etc|e\.g|i\.e|Abb|Gl|Kap|Tab)\.$")
-    out = []
-    for t in texts:
-        parts, cur = [], ""
-        for piece in re.split(r"(?<=[.!?…؟。！？])\s+", (t or "").strip()):
-            if cur and (abbr.search(cur) or piece[:1].islower()):
-                cur = cur + " " + piece                # an abbreviation, or the sentence goes on in lower case
-                continue
-            if cur:
-                parts.append(cur)
-            cur = piece
-        if cur:
-            parts.append(cur)
-        out.append([p for p in parts if p.strip()])
-    return out
 
 
 REQ_MARK = "A reader asked for the meaning of"

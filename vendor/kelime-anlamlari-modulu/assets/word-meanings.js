@@ -291,6 +291,8 @@ var WordMeanings = (function () {
       (cfg.actions || []).forEach(function (a) { var e = b.querySelector('[data-act="' + a.id + '"]'); if (!e) return; if (a.onClick) e.addEventListener('click', function () { a.onClick(wm.current); }); if (a.title) e.title = T(a.title); });
       syncActs();
       b.querySelector('.wpop-close').addEventListener('click', function () { wm.close('close'); });
+      var In = b.querySelector('.wpin'), scr = function () { b.toggleAttribute('data-scroll', In.scrollHeight > In.clientHeight + 1); };   // the box scrolls: room for × above the scroll bar
+      if (window.ResizeObserver) { var ro = new ResizeObserver(scr); ro.observe(In); [].forEach.call(In.children, function (c) { ro.observe(c); }); }
       return b;
     };
     // The box's buttons for the word shown (an action's when(current): shown only while true, e.g. Add to Word Cards only for a word
@@ -439,12 +441,38 @@ var WordMeanings = (function () {
     };
     // The sentence a word stands in, for a host without its own (cfg.sentence(unit, word) -> [sentence, translation, its lang])
     var ABBR = /(?:^|[\s(])(?:\p{L}\.\s?\p{L}\.|(?:Dr|Prof|Hr|Fr|Mr|Mrs|St|vgl|bzw)\.)$/u, ABBRNO = /(?:^|[\s(])(?:Abb|Fig|Nr|No|Gl|Eq|Kap|Tab|Bd|Art|Aufg|S|pp?|ca)\.$/u;
-    var sentIn = function (t, w) {   // the sentence of a text a word stands in, on one line (the box and the lists take the same one)
-      // no end inside or after an abbreviation: "z. B. Das", "Dr. Schober", "Abb. 1"; a single letter ends a sentence as a rule ("a charge moving with v. The …")
-      var L = []; t.split(/(?<=[.!?…])\s+(?=[\p{Lu}\d"„“($])/u).forEach(function (s) { var p = L[L.length - 1]; if (p && (ABBR.test(p) || (/^\d/.test(s) && ABBRNO.test(p)) || (/(?:^|[\s(])\p{Ll}\.$/u.test(p) && /^\p{L}\.(?:\s|$)/u.test(s)))) L[L.length - 1] = p + ' ' + s; else L.push(s); });
-      return (L.find(function (s) { return hasWord(s, w); }) || '').replace(/\s+/g, ' ').trim();
+    // one rule with the Python part's split_sentences (tests/fixtures/sentences.json holds both to one result); a formula stands as one character (\ue100) and is never cut
+    var OPENS = /^[\p{Lu}\p{Lt}\p{Lo}\d"„“«‚‘'(\[¿¡\ue100]/u;
+    function cutText(t) {
+      // no end inside or after an abbreviation: "z. B. Das", "Dr. Schober", "Abb. 1"; a single letter ends a sentence as a rule ("a charge moving with v. The …"); " … " is an omission
+      var P = [], a = 0, L = []; t = String(t).trim();
+      t.replace(/\s+/g, function (g, i) { var b = i + g.length; if (/[.!?…؟。！？]/.test(t[i - 1]) && OPENS.test(t.slice(b, b + 2)) && !(t[i - 1] === '…' && /^\s?$/.test(t[i - 2] || ''))) { P.push(t.slice(a, i)); a = b; } return g; });
+      P.push(t.slice(a));
+      P.forEach(function (s) { var p = L[L.length - 1]; if (p && (ABBR.test(p) || (/^\d/.test(s) && ABBRNO.test(p)) || (/(?:^|[\s(])\p{Ll}\.$/u.test(p) && /^\p{L}\.(?:\s|$)/u.test(s)))) L[L.length - 1] = p + ' ' + s; else L.push(s); });
+      return L.map(function (s) { return s.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+    }
+    wm.sentences = cutText;
+    var sentIn = function (t, w) { return cutText(t).find(function (s) { return hasWord(s, w); }) || ''; };   // the sentence of a text a word stands in, on one line (the box and the lists take the same one)
+    // the sentence in the page, and its translation from the data ("sents": {segment key: [{s, t: {language: text}}]}, $TeX$ for a formula) in the first explanation
+    // language that has one: compared by its words, in any order (a page may show a term and its equivalent the other way round), and by the number of formulas; each formula of the translation as the page writes it, or no translation
+    var FORM = /\$\$(?:\\[\s\S]|[^$\\])+\$\$|\$(?:\\[\s\S]|[^$\\])+\$/g;
+    function transOf(k, s, F) {
+      var L = D && D.sents && D.sents[k]; if (!Array.isArray(L)) return null;
+      var tight = function (x) { return String(x || '').replace(/[\s$]+/g, ''); }, words = function (x) { return (clean(x).toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).sort().join(' '); }, b = letters(s), bw = words(s);
+      var x = L.filter(function (x) { return x && x.s && x.t && (x.s.match(FORM) || []).length === F.length && (letters(x.s.replace(FORM, ' ')) === b || words(x.s.replace(FORM, ' ')) === bw); })[0]; if (!x) return null;
+      var l = wm.order().filter(function (l) { return x.t[l]; })[0]; if (!l) return null;
+      var left = F.slice(), ok = true;
+      var t = x.t[l].replace(FORM, function (m) { var i = left.findIndex(function (f) { return tight(f[1]) === tight(m); }); if (i < 0) { ok = false; return m; } return left.splice(i, 1)[0][0]; });
+      return ok && !left.length ? [t, l] : null;
+    }
+    var sentence = cfg.sentence || function (unit, w) {
+      var F = [], n = 0, L = cutText(window.PageCore.readText(unit, {formula: function (line, tex) { F.push([line, tex]); return '\ue100'; }}));
+      for (var i = 0; i < L.length; i++) {
+        var c = L[i].split('\ue100').length - 1, f = F.slice(n, n + c), q = 0, tr; n += c;
+        if (hasWord(L[i], w)) { tr = transOf(keyOf(unit), L[i], f) || ['', '']; return [L[i].replace(/\ue100/g, function () { return f[q++][0]; }), tr[0], tr[1]]; }
+      }
+      return ['', '', ''];
     };
-    var sentence = cfg.sentence || function (unit, w) { return [sentIn(window.PageCore.readText(unit), w), '', '']; };
     // a word in a part the page leaves out of its text (a result mark: PageCore.textRules) stands in that part's own text
     var sentAt = function (unit, w, el) { var st = sentence(unit, w); return st[0] || !el ? st : [window.PageCore.plainText(el, {flat: true}).slice(0, 300), st[1], st[2]]; };
     Object.defineProperty(wm, 'unit', {get: function () { return PP ? PP.trigger() : null; }, set: function () {}});
@@ -693,9 +721,9 @@ var WordMeanings = (function () {
     // a row as an item for another module: the word, its language, dictionary form, meaning, kind, example and the sentence of the
     // text it stands in
     wm.rowItem = function (x) {
-      var e = x.e, w = e.w, lang = (segLang(x.k) || D.src || '').slice(0, 2), t = e.s && !hasWord(textOf(x.k), w) ? e.s : textOf(x.k), p = elOf(x.k), S = p && cfg.sentence ? cfg.sentence(p, w) || [] : [];
+      var e = x.e, w = e.w, lang = (segLang(x.k) || D.src || '').slice(0, 2), t = e.s && !hasWord(textOf(x.k), w) ? e.s : textOf(x.k), p = elOf(x.k), S = p && !(e.s && t === e.s) ? sentence(p, w) || [] : [];
       var it = {w: w, lang: lang, s: clean(S[0]) || sentIn(t, w) || clean(t).replace(/\s+/g, ' ').slice(0, 300)};
-      if (S[1]) { it.t = clean(S[1]); if (S[2]) it.tl = String(S[2]).slice(0, 2); }   // the host knows the sentence's translation (cfg.sentence)
+      if (S[1]) { it.t = clean(S[1]); if (S[2]) it.tl = String(S[2]).slice(0, 2); }   // the sentence's translation: the host's (cfg.sentence) or the data's ("sents")
       if (e.l) it.l = e.l; if (e.k === 'term') it.k = 'term'; if (e.x) it.x = clean(e.x);
       var m = wm.meaningText(e, lang); if (m) it.m = m;
       return it;
@@ -802,7 +830,7 @@ var WordMeanings = (function () {
     var fileEd = function () { var f = (D && D.edits) || {}; return JSON.parse(JSON.stringify({order: f.order || {}, removed: f.removed || [], count: f.count || {}})); };
     var listsOf = function (e) { return JSON.stringify([['abbr', 'word', 'term'].map(function (k) { return [(e.order || {})[k] || 0, (e.count || {})[k] == null ? -1 : e.count[k]]; }), e.removed || []]); };
     wm.ed = edits.get() || fileEd();
-    var keepEd = function () { edits.set(wm.editCount() || wrote ? wm.ed : null); };   // wrote: the file may be in the page already, so an undone edit is kept as undone
+    var keepEd = function () { edits.set(wm.editCount() || wrote || reqSaved() ? wm.ed : null); };   // wrote: the file may be in the page already, so an undone edit is kept as undone
     // requested / dropped: the words the reader asked a meaning for and the file's open requests taken off the list (Add Meaning, below)
     wm.editCount = function () { return (listsOf(wm.ed) === listsOf(fileEd()) ? 0 : Math.max(1, (wm.ed.removed || []).length + Object.keys(wm.ed.order || {}).length + Object.keys(wm.ed.count || {}).length)) +
       (wm.ed.requested || []).length + (wm.ed.dropped || []).length; };
@@ -891,17 +919,34 @@ var WordMeanings = (function () {
       var look = function () { if (AI.folder().state === 'live' && (closed || (!wrote && wm.editCount()))) { closed = false; writeRequests(); } else reqFoot(); };
       AI.onFolder(look); Promise.resolve(AI.ready).then(look); return wm;
     };
-    // under the list Requested: where the requests are saved, or the two ways to bring them to the AI
+    // Downloads chosen, or a browser without the folder window: the page cannot write there by itself, the reader saves the file with a button. What was in
+    // the last one ({f: its name, ids, sig}) is kept, so that the line under the list says what is not in it yet
+    var REQK = 'wordReqSaved@' + window.PageCore.pagePath();
+    if (reqOn && window.PageCore.pageKeys) window.PageCore.pageKeys.add(cfg.store ? REQK : 'wm.' + REQK);
+    function reqSaved() { try { return reqOn && JSON.parse(store.get(REQK) || 'null'); } catch (e) { return null; } }
+    function reqSig() { var o = JSON.parse(requestsText()); delete o.written; return JSON.stringify(o); }
+    function saveDown() {
+      var f = AIB.downloadFile({suffix: REQ_SUFFIX, text: requestsText}); store.set(REQK, JSON.stringify({f: f, ids: wm.requests().map(function (r) { return r.id; }), sig: reqSig()})); reqFoot();
+      window.PageCore.notify(T('Saved in Downloads as {f}. Tell the AI: “add the requested words”.', {f: f}), {lang: uiLang()});
+    }
+    function downText() {
+      var s = reqSaved(), n = s ? wm.requests().filter(function (r) { return s.ids.indexOf(r.id) < 0; }).length : 0;
+      return !s ? T('These words are not saved by themselves. Save them to Downloads, then tell the AI: “add the requested words”.')
+        : n ? T('Saved in Downloads as {f}. New requests since then, not saved yet: {n}.', {f: s.f, n: n})
+        : s.sig !== reqSig() ? T('Saved in Downloads as {f}. The list has changed since then: save it again.', {f: s.f}) : T('Saved in Downloads as {f}. Tell the AI: “add the requested words”.', {f: s.f});
+    }
+    // under the list Requested: where the requests are saved, or the ways to bring them to the AI
     function reqFoot() {
       if (!AIB) return; var st = AIB.folder().state, FC = window.FolderChoice, can = !!(FC && FC.supported && FC.supported());
       [].forEach.call(document.querySelectorAll('.wpan[data-req]'), function (p) {
         if (!mine.has(p)) return; var f = p.querySelector('.wreq-foot'); if (!f) { f = document.createElement('div'); f.className = 'wreq-foot'; p.append(f); }
         f.textContent = ''; if (!wm.requests().length) return;
-        var t = document.createElement('p'); f.append(t);
-        t.textContent = st === 'live' && savedTo ? T('Saved for the AI in {f}. Tell the AI: “add the requested words”.', {f: savedTo})
+        var t = document.createElement('p'), down = !!AIB.downloadFile && (st === 'downloads' || (!can && st !== 'live')); f.append(t);
+        t.textContent = st === 'live' && savedTo ? T('Saved for the AI in {f}. Tell the AI: “add the requested words”.', {f: savedTo}) : down ? downText()
           : can ? T('The AI adds these meanings when it makes the page again. Choose the folder the AI works in, or copy the list and paste it into its chat.') : T('The AI adds these meanings when it makes the page again. Copy the list and paste it into its chat.');
         if (st === 'live' && savedTo) return;
         var b = function (label, title, run) { var x = document.createElement('button'); x.type = 'button'; x.className = 'wselact'; x.textContent = T(label); x.title = T(title); x.addEventListener('click', run); f.append(x); };
+        if (down) b('Save to Downloads', 'Saves the requested words as a file in Downloads, for the AI that makes the page again', saveDown);
         if (can && st === 'paused') b('Resume Saving…', 'Asks the browser again to let this page write to the folder', function () { AIB.resume(); });
         else if (can && st !== 'live') b('Choose Folder…', 'Chooses the folder where the requested words are saved for the AI', function () { AIB.chooseFolder(); });
         b('Copy for an AI', 'Copies the requested words with their sentences, to paste into the chat with the AI', function () {
@@ -1435,7 +1480,7 @@ var WordMeanings = (function () {
   function boxHTML(actions, T, u) {
     T = T || function (s) { return s; }; u = u || 'wm' + Math.random().toString(36).slice(2, 7);
     return '<div class="wpop" aria-labelledby="' + u + '-w"><button class="wx wpop-close" type="button" aria-label="' +
-      esc(T('Close')) + '">×</button><div class="wpin"><p class="wph"><b id="' + u + '-w" class="whw wpop-w"></b></p><p class="wmn wpop-m"></p><p class="wle wpop-o" hidden></p>' +
+      esc(T('Close')) + '">×</button><p class="wph"><b id="' + u + '-w" class="whw wpop-w"></b></p><div class="wpin"><p class="wmn wpop-m"></p><p class="wle wpop-o" hidden></p>' +
       '<p class="wpop-s"></p><p class="wpop-t"></p><div class="wex wpop-x" hidden></div>' +
       ((actions || []).length ? '<div class="lv">' + actions.map(function (a) { return '<button id="' + esc(a.id) + '" data-act="' + esc(a.id) + '" type="button">' + esc(T(a.label)) + '</button>'; }).join('') + '</div>' : '') +
       '</div></div>';

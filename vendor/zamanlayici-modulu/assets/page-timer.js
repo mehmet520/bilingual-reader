@@ -12,7 +12,7 @@
 // API: the skill's README.md. Rules: arayuz-tasarimi skill, references/ui-template.md §1, §10.2, §10.8, §10.10, §10.13, §10.16.
 var PageTimer = (function () {
   'use strict';
-  var VERSION = '1.1.2';
+  var VERSION = '1.1.3';
   var PC = window.PageCore, TEXT = [], esc = PC.esc;
   var MODES = ['down', 'up', 'pomo', 'exam'];
   var MODE_NAME = {down: 'Countdown', up: 'Stopwatch', pomo: 'Pomodoro', exam: 'Exam'};
@@ -124,14 +124,28 @@ var PageTimer = (function () {
       s.warned = s.mode === 'down' && s.dur * 1000 - s.acc - (s.start ? now() - s.start : 0) <= (+opt('warn') || 0) * 60000;
       return s;
     }
+    // a kept timer of a kind this page does not offer (cfg.modes; the page offered it before): the first kind on offer that counts down too, with the
+    // length and what runs kept; idle without a counterpart: a new one. A running one without a counterpart goes on until Reset, and the
+    // host's own start() may use any kind
+    function offered(s) {
+      var on = !!s.start || !!s.paused; if (modes.indexOf(s.mode) >= 0 || (on && s.startedBy === 'host')) return s;
+      var m = s.mode === 'up' ? null : ['down', 'exam', 'pomo'].filter(function (x) { return modes.indexOf(x) >= 0; })[0];
+      if (!m) return on ? s : fresh();
+      var n = fresh(m), len = s.mode === 'pomo' ? null : s.setDur || s.dur;
+      if (on) ['start', 'acc', 'paused', 'startedAt', 'label', 'warned', 'rang', 'ringer', 'startedBy', 'startId', 'dur'].forEach(function (k) { n[k] = s[k]; });
+      else if (len && m !== 'pomo') n.dur = len;
+      if (len && m !== 'pomo') n.setDur = len;
+      if (m === 'exam') n.fixedDur = true;
+      n.rev = s.rev; return n;
+    }
     function parse(raw) {
       if (!raw) return null; var o; try { o = JSON.parse(raw); } catch (e) { return null; }
       if (!o || typeof o !== 'object' || !o.mode) return null;
-      if (o.v !== 2) return fromV1(o);
+      if (o.v !== 2) return offered(fromV1(o));
       var s = fresh(o.mode); Object.keys(s).forEach(function (k) { if (o[k] !== undefined) s[k] = o[k]; });
       if (MODES.indexOf(s.mode) < 0) s.mode = modes[0];
       s.laps = Array.isArray(s.laps) ? s.laps : []; s.plan = normPlan(s.plan);
-      return s;
+      return offered(s);
     }
     function load() {
       var raw = null; try { raw = localStorage.getItem(K); } catch (e) {}

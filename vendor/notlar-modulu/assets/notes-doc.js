@@ -111,8 +111,12 @@ var NotesDoc = window.NotesDoc || (function () {
     function choose() {
       if (!window.FolderChoice) return Promise.resolve(null);
       var mt = function (s, v) { return PageCore.T(TEXT, s, v, lang()); };
-      return FolderChoice.choose({key: FKEY, title: mt('Where should the notes be kept?'), file: 'notes/' + fileName(), lang: lang()}).then(function (pl) {
-        if (!pl || pl.kind !== 'folder') { if (pl && pl.kind === 'downloads') FolderChoice.write(pl, fileName(), markdown(lang())); return null; }
+      return FolderChoice.choose({key: FKEY, ongoing: true, title: mt('Where should the notes be kept?'), file: 'notes/' + fileName(), lang: lang()}).then(function (pl) {
+        if (!pl) return null;
+        if (pl.kind !== 'folder') {   // one copy now: the page cannot write into Downloads by itself, so the notes go on being kept in the browser
+          FolderChoice.write(pl, fileName(), markdown(lang())); if (!folder()) set('none');
+          PageCore.notify(mt('Saved in Downloads as {name}. Later notes are kept in this browser only, until you save again.', {name: fileName()}), {lang: lang()}); return null;
+        }
         chosen = pl.handle; checked = null;
         return write().then(function (ok) { if (ok) PageCore.notify(mt('Notes saved in {name}', {name: pl.name + '/notes'}), {lang: lang()}); return pl; });
       });

@@ -9,7 +9,7 @@
 // API: the skill's README.md; the rules: arayuz-tasarimi skill, references/ui-template.md (§10.8, §10.9, §10.10, §10.13).
 var PageCore = window.PageCore || (function () {
   'use strict';
-  var VERSION = '1.11.0';
+  var VERSION = '1.12.0';
   var TEXT = [];                           // the core's own strings [[en, tr, de]] (page-core-text.json, pushed by head())
   var MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   var ICONS = {close: '<path d="M4 4l8 8M12 4l-8 8"/>'};
@@ -101,13 +101,12 @@ var PageCore = window.PageCore || (function () {
     // \ue000 … \ue001 around a name, a fraction (its end \ue002), an index: a space where a letter or a number touches it (q vec E, a/d q)
     return f(m).replace(/([\p{L}\p{M}\p{N})′″])[\ue001\ue002]?\ue000/gu, '$1 ').replace(/\ue001(?=[\p{L}\p{N}])|\ue002(?=[\p{L}\p{N}(])/gu, ' ').replace(/[\ue000-\ue002]/g, '').replace(/\s+/g, ' ').trim();
   }
-  function formulaText(el, tex) {   // el: .katex or a <math> of its own
-    var html = el.querySelector('.katex-html'), m = el.localName === 'math' ? el : el.querySelector('math'), out;
-    if (tex) {
-      var a = el.querySelector('annotation[encoding="application/x-tex"]'), t = el.getAttribute('data-tex'); if (t == null && a) t = a.textContent;
-      if (t != null) { var d = el.closest('.katex-display') || (m && m.getAttribute('display') === 'block'); out = d ? '\n$$' + t.trim() + '$$\n' : '$' + t.trim() + '$'; }
-    }
+  function formulaText(el, tex, fn) {   // el: .katex or a <math> of its own; fn(line, TeX, el): the caller's own form of it
+    var html = el.querySelector('.katex-html'), m = el.localName === 'math' ? el : el.querySelector('math'), out, t = null;
+    if (tex || fn) { var a = el.querySelector('annotation[encoding="application/x-tex"]'); t = el.getAttribute('data-tex'); if (t == null && a) t = a.textContent; }
+    if (tex && t != null) { var d = el.closest('.katex-display') || (m && m.getAttribute('display') === 'block'); out = d ? '\n$$' + t.trim() + '$$\n' : '$' + t.trim() + '$'; }
     if (out == null) out = m ? mathLine(m) : html ? html.textContent.replace(/\u200b/g, '') : el.textContent;
+    if (fn) out = fn(out, t, el);
     // punctuation the page set right behind the formula, into its drawn part (so that no line breaks before it): what the drawn part's end has
     // more than the MathML ("…)." after a formula in brackets); the end of a drawn fraction is its numerator, so the marks are counted
     if (m && html) {
@@ -120,7 +119,7 @@ var PageCore = window.PageCore || (function () {
   }
   // x: an element, a text node, a fragment or a Range (a formula it touches is taken whole). o: {tex, shown: only what is shown on the
   // screen, skip: a selector of parts left out, figures: a word: a figure, drawing or picture as "[Figure: caption]" (else its caption alone),
-  // as: {selector: text => text} for parts written otherwise}. Blocks (by their tag, or drawn as one by the page's CSS) and <br> end a line, a table cell a space; flat: on one line
+  // as: {selector: text => text} for parts written otherwise, formula: (line, TeX, element) => the text a formula stands as}. Blocks (by their tag, or drawn as one by the page's CSS) and <br> end a line, a table cell a space; flat: on one line
   var NOTEXT = 'script,style,noscript,template,svg,canvas', LINES = /^(?:address|article|aside|blockquote|dd|div|dl|dt|figcaption|figure|h[1-6]|hr|li|ol|p|pre|section|summary|table|tr|ul)$/;
   // an element the page's CSS draws as a line of its own (a label <span> or <b> set as a block above its text): it ends a line too, as in innerText
   function blockBox(n) { var d = getComputedStyle(n).display; return !!d && !/^(?:inline|contents|none|ruby|table-cell)/.test(d); }
@@ -142,7 +141,7 @@ var PageCore = window.PageCore || (function () {
       }
       if (n.matches(NOTEXT)) return '';
       if (n.localName === 'br') return '\n';
-      if (n.localName === 'math' || n.classList.contains('katex')) return formulaText(n, o.tex);
+      if (n.localName === 'math' || n.classList.contains('katex')) return formulaText(n, o.tex, o.formula);
       var s = inside(n), own = false; as.forEach(function (q) { if (n.matches(q)) { s = o.as[q](s, n); own = true; } });
       if (!own && n !== root && s && !LINES.test(n.localName) && (n.previousSibling || n.nextSibling) && blockBox(n)) return '\n' + s + '\n';
       return s + (n !== root && LINES.test(n.localName) ? '\n' : n.localName === 'td' || n.localName === 'th' ? ' ' : '');

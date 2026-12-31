@@ -22,11 +22,13 @@
 .wm:focus-visible{outline:2px solid var(--wm-accent);outline-offset:2px;border-radius:2px}
 /* the word box */
 .wpop{position:fixed;z-index:70;max-width:min(420px,92vw);overflow:visible;padding:10px 12px;border:1px solid var(--wm-outline);border-radius:var(--wm-r-l);background:var(--wm-box);color:var(--wm-fg);font-size:var(--wm-fs);box-shadow:0 4px 16px rgba(0,0,0,.25)}
-.wpop[hidden]{display:none}.wpop{inset:auto;margin:0}.wpop::before{content:"";position:absolute;left:var(--ax,50%);width:10px;height:10px;background:var(--wm-box);border:1px solid var(--wm-outline);transform:translateX(-50%) rotate(45deg)}
+.wpop[hidden]{display:none}.wpop{inset:auto;margin:0;box-sizing:border-box;display:flex;flex-direction:column;max-height:min(calc(100dvh - 16px),var(--pc-avail-h,100dvh))}.wpop::before{content:"";position:absolute;left:var(--ax,50%);width:10px;height:10px;background:var(--wm-box);border:1px solid var(--wm-outline);transform:translateX(-50%) rotate(45deg)}
 .wpop[data-side="below"]::before{top:-6px;border-right:0;border-bottom:0}.wpop:is([data-side="right"],[data-side="left"])::before{display:none}.wpop[data-side="above"]::before{bottom:-6px;border-left:0;border-top:0}.wpop:not([data-side])::before{display:none}
 @media (pointer:coarse),(max-width:600px){.wpop::before{display:none}}
-.wpop .wpin{max-height:min(calc(100dvh - 38px),calc(var(--pc-avail-h,100dvh) - 22px));overflow:auto;overscroll-behavior:contain}
-.wpop p{margin:4px 0;line-height:1.45}.wpop .wph{margin:0 26px 2px 0;font-size:calc(var(--wm-fs) + 2px)}
+/* the word and × stand above the part that scrolls: a scroll bar never lies under ×. Their row is as high as × only while the box scrolls (data-scroll) */
+.wpop[data-scroll]>.wph{min-height:24px}@media (pointer:coarse){.wpop[data-scroll]>.wph{min-height:40px}}
+.wpop>.wph{flex:none}.wpop .wpin{flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
+.wpop p{margin:4px 0;line-height:1.45}.wpop .wph{margin:0 26px 0 0;font-size:calc(var(--wm-fs) + 2px)}
 .wpop .wpop-s{font-size:var(--wm-fs-s);margin:6px 0 0}.wpop .wpop-s+.wpop-t{margin-top:2px}.wpop .wpop-t{font-size:var(--wm-fs-s);margin:2px 0 0}
 .wpop .wpop-x{margin:6px 0 8px}.wpop .lv{margin-top:8px}
 .wpop .lv{display:flex;gap:6px;flex-wrap:wrap}
@@ -34,7 +36,7 @@
 .wpop .lv[hidden],.wpop .lv button[hidden]{display:none}
 .wpop button{min-height:var(--wm-ctl);padding:3px 10px;border:1px solid var(--wm-outline);border-radius:var(--wm-r-m);background:var(--wm-bg);color:var(--wm-fg);font:inherit;cursor:pointer}.wpop button:disabled{color:var(--wm-muted)}
 .wpop .wx{position:absolute;top:4px;right:4px;min-height:28px;min-width:28px;padding:0;border:0;background:none;font-size:calc(var(--wm-fs) + 5px);color:var(--wm-muted)}
-@media (pointer:coarse),(max-width:600px){.wpop{left:8px!important;right:8px;bottom:84px;top:auto!important;max-width:none}.wpop .wpin{max-height:calc(100dvh - 122px)}}
+@media (pointer:coarse),(max-width:600px){.wpop{left:8px!important;right:8px;bottom:84px;top:auto!important;max-width:none;max-height:calc(100dvh - 100px)}}
 /* the card (ui-template.md 10.5; the word box 10.8 the same): the word bold in its language's colour; its meanings joined by " · ";
    a term's short explanation in the text's language; the example box (thin border, page background): the sentence, then its
    translations. Every language in its colour (set by the module), the interface language upright, the others italic (.wit) */

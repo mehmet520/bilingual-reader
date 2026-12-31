@@ -29,12 +29,12 @@
 SEGMENTS.json: [{"key": "s1-p2", "text": "…", "lang": "de"}] in document order (the page's text segments).
 Run with the scripts folder on the path: cd ~/.agent-skills/kelime-anlamlari-modulu/scripts && python3 -m word_meanings …
 """
-import argparse, glob, json, os, re, sys, unicodedata
+import argparse, json, os, re, sys, unicodedata
 
 from . import levels as L
 from . import (KINDS, POSITIONS, TEXT_TYPES, TRIGGERS, WORD_LEVELS, cands_of, command_engine, drop_invalid, format_problems, hashes,
                level_ok, norm_ranges, rebuild_plan, renews,
-               edits_kept, list_edits, meanings, normalize, own_entries, rejected, requested_meanings, split_sentences, still_valid, validate, word_changes)
+               edits_kept, list_edits, meanings, normalize, own_entries, rejected, requested_meanings, sentences_kept, split_sentences, still_valid, translate_sentences, validate, word_changes)
 
 
 def load(path):
@@ -129,6 +129,9 @@ def fill(a):
             del data["edits"]
     if removed:
         data["removed"] = sorted(removed)
+    if a.sentences or prev.get("sents"):          # the translations of the listed words' sentences: only a new or changed one is asked
+        data["sents"] = prev.get("sents") or {}
+        reports["sentences"] = translate_sentences(data, segs, ask, names)
     probs = validate(data, segs, split_sentences)
     if probs:
         print(format_problems(probs), file=sys.stderr)
@@ -161,30 +164,38 @@ def filter_cmd(a):
 
 
 def requests_file(folder, page_file, title=None):
-    """(path, content) of the page's requests file in the folder's ai/: by the page's path; a page that was moved by its file name or its title, with
-    a warning. ValueError when none or more than one fits"""
+    """(path, content, [older files of the page]) of the page's requests file in the folder or in its ai/ (the folder the reader chose, its ai/, or Downloads): by
+    the page's path; a page that was moved by its file name or its title, with a warning. Of several files of the page ("… (1).json", as a browser numbers
+    downloads) the one written last. ValueError when none or files of more than one page fit"""
     nfc = lambda s: unicodedata.normalize("NFC", s or "")
     want, got = nfc(os.path.abspath(page_file)), []
-    for p in sorted(glob.glob(os.path.join(glob.escape(folder), "*_word requests.json"))):
-        try:
-            o = load(p)
-        except ValueError:
-            continue
-        if isinstance(o, dict) and isinstance(o.get("requested"), list):
-            got.append((p, o))
+    for d in (folder, os.path.join(folder, "ai")):
+        for n in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+            if not re.search(r"_word requests(?: ?\(\d+\)|[ -]\d+)?\.json$", nfc(n)):
+                continue
+            try:
+                o = load(os.path.join(d, n))
+            except (ValueError, OSError):
+                continue
+            if isinstance(o, dict) and isinstance(o.get("requested"), list):
+                got.append((os.path.join(d, n), o))
     hit = [x for x in got if nfc(x[1].get("page_file")) == want]
     if not hit:
         hit = [x for x in got if os.path.basename(nfc(x[1].get("page_file"))) == os.path.basename(want)] or [x for x in got if title and nfc(x[1].get("page")) == nfc(title)]
-        if len(hit) == 1:
+        if len({nfc(x[1].get("page_file")) for x in hit}) == 1:
             print("word_meanings: warning: the requests were written for %s; the page is %s now" % (hit[0][1].get("page_file"), want), file=sys.stderr)
-    if len(hit) != 1:
-        raise ValueError("%s for %s in %s" % ("more than one requests file" if hit else "no requests file", want, folder))
-    return hit[0]
+    if len({nfc(x[1].get("page_file")) for x in hit}) != 1:
+        raise ValueError("%s for %s in %s" % ("requests files of more than one page" if hit else "no requests file", want, folder))
+    hit.sort(key=lambda x: (str(x[1].get("written") or ""), os.path.getmtime(x[0])))
+    old = [x[0] for x in hit[:-1]]
+    if old:
+        print("word_meanings: the newest requests file is used: %s; older ones of this page: %s" % (hit[-1][0], ", ".join(old)), file=sys.stderr)
+    return hit[-1] + (old,)
 
 
 def requests_cmd(a):
     data, segs = normalize(load(a.data)), load(a.segments)
-    path, req = requests_file(a.folder, a.page_file, a.page_title)
+    path, req, older = requests_file(a.folder, a.page_file, a.page_title)
     ch, edits = word_changes(req) or {}, list_edits(req)       # the file is the reader's whole state: an edit it no longer has was undone
     write = lambda d: open(a.out or a.data, "w", encoding="utf-8").write(json.dumps(d, ensure_ascii=False, indent=1) + "\n")
     dropped = set(ch.get("dropped") or [])
@@ -216,7 +227,7 @@ def requests_cmd(a):
         if edits != data.get("edits"):            # the list edits need no engine
             data.pop("edits", None)
             write(data | ({"edits": edits} if edits else {}))
-        print(json.dumps({"file": path, "edits": edits or {}, "requests": [dict({k: r[k] for k in ("k", "w", "lang", "s") if r.get(k)},
+        print(json.dumps({"file": path, "older": older, "edits": edits or {}, "requests": [dict({k: r[k] for k in ("k", "w", "lang", "s") if r.get(k)},
               **({"why": why[rid(r)]["why"]} if rid(r) in why else {"segment": seg.get(r["w"].lower(), r["k"])}), **({"own_sentence": True} if any(e.get("s") and e["w"].lower() == r["w"].lower() for v in items.values() for e in v if isinstance(e, dict)) else {})) for r in todo],
               "rewrite": [{"k": k, "w": e["w"], "problem": p} for _, k, e, p in bad]}, ensure_ascii=False, indent=1))
         return 0
@@ -237,6 +248,7 @@ def requests_cmd(a):
                 more.setdefault(r["k"], []).append(e)
     failed += [dict(r, detail=(old[rid(r)][2] + ("; " + r["detail"] if r.get("detail") else ""))[:300]) for r in failed2 if r["why"] != "listed"]   # still wanted: on the list Requested, asked again next time
     data["items"], data["more"] = {k: v for k, v in items.items() if v}, {k: v for k, v in more.items() if v}
+    sent = translate_sentences(data, segs, ask, names) if data.get("sents") else None   # a page with translated sentences: the new words' too
     data.pop("requested", None); data.pop("edits", None)
     if failed:
         data["requested"] = failed
@@ -249,8 +261,28 @@ def requests_cmd(a):
         print(format_problems(probs), file=sys.stderr)
         return 1
     write(data)
-    print(json.dumps({"file": path, "added": rep["added"], "moved": rep["moved"], "failed": rep["failed"], "edits": edits or {},
+    print(json.dumps({"file": path, "older": older, "added": rep["added"], "moved": rep["moved"], "failed": rep["failed"], **({"sentences": sent} if sent else {}), "edits": edits or {},
                       "rewritten": [{"k": k, "w": e["w"], "problem": p, "ok": "%s|%s" % (k, e["w"]) in have()} for _, k, e, p in bad]}, ensure_ascii=False))
+    return 0
+
+
+def sentences_cmd(a):
+    data, segs = normalize(load(a.data)), load(a.segments)
+    if a.engine is None:                          # an agent writes them itself: what is missing, and what no longer belongs to a sentence
+        keep, missing = sentences_kept(data, segs)
+        now = {(x["s"], l) for v in keep.values() for x in v for l in x["t"]}
+        old = [(k, x) for k, v in (data.get("sents") or {}).items() if isinstance(v, list) for x in v if isinstance(x, dict)]
+        print(json.dumps({"missing": missing, "outdated": [{"k": k, "s": x.get("s"), "lang": l} for k, x in old for l in (x.get("t") or {}) if (re.sub(r"\s+", " ", str(x.get("s"))).strip(), l) not in now]},
+                         ensure_ascii=False, indent=1))
+        return 0
+    rep = translate_sentences(data, segs, None if a.engine == "mock" else command_engine(a.engine), ["mock"] if a.engine == "mock" else ["engine"])
+    probs = validate(data, segs, split_sentences)
+    if probs:
+        print(format_problems(probs), file=sys.stderr)
+        return 1
+    with open(a.out or a.data, "w", encoding="utf-8") as f:
+        f.write(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
+    print(json.dumps(rep, ensure_ascii=False))
     return 0
 
 
@@ -283,6 +315,7 @@ def main(argv=None):
     f.add_argument("--term-range", type=rng, help="technical terms per 1000 words, MIN-MAX (default 10-15)")
     f.add_argument("--word-candidates", type=int, default=0, help="ranked words prepared per 1000 words (at least the range maximum)")
     f.add_argument("--term-candidates", type=int, default=0)
+    f.add_argument("--sentences", action="store_true", help="also the translations of the sentences the listed words stand in (kept and completed anyway once the data has them)")
     f.add_argument("--term-expl", action="store_true", help="a term's explanation also in every explanation language (\"d\"; written as term_expl_langs)")
     f.add_argument("--show", default="hover", choices=TRIGGERS); f.add_argument("--pos", default="auto", choices=POSITIONS)
     r = sub.add_parser("filter", help="drop the words a level list puts below the word level; the next candidates take their place")
@@ -290,10 +323,13 @@ def main(argv=None):
     r.add_argument("--segments", help="the page's segments (their languages)"); r.add_argument("--out", help="write here instead of DATA")
     r.add_argument("--json", action="store_true", help="print the report as JSON")
     q = sub.add_parser("requests", help="the words the reader asked a meaning for on the page: into the page's data")
-    q.add_argument("data"); q.add_argument("--from", dest="folder", required=True, help="the ai/ folder with the page's requests file")
+    q.add_argument("data"); q.add_argument("--from", dest="folder", required=True, help="the folder with the page's requests file: the folder chosen on the page, its ai/, or Downloads")
     q.add_argument("--page-file", required=True, help="the page the requests belong to"); q.add_argument("--page-title", help="for a page that was moved and renamed")
     q.add_argument("--segments", required=True); q.add_argument("--engine", help='a command reading the prompt on stdin ("claude -p"), or mock; without it the requests are only printed')
     q.add_argument("--out", help="write here instead of DATA")
+    n = sub.add_parser("sentences", help="the translations of the sentences the listed words stand in (the word box and the word cards show them)")
+    n.add_argument("data"); n.add_argument("--segments", required=True)
+    n.add_argument("--engine", help='a command reading the prompt on stdin ("claude -p"), or mock: asks the missing ones; without it they are only printed'); n.add_argument("--out", help="write here instead of DATA")
     v = sub.add_parser("levels", help="the level lists: status, download, add, remove")
     v.add_argument("action", choices=("status", "download", "add", "remove")); v.add_argument("args", nargs="*")
     a = ap.parse_args(argv)
@@ -302,6 +338,8 @@ def main(argv=None):
             return filter_cmd(a)
         if a.cmd == "requests":
             return requests_cmd(a)
+        if a.cmd == "sentences":
+            return sentences_cmd(a)
         if a.cmd == "levels":
             return levels_cmd(a)
         if a.cmd == "check":

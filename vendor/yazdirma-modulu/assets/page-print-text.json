@@ -4,5 +4,11 @@
 ["Cancel", "Vazgeç", "Abbrechen"],
 ["Chooses what goes into print, then opens the browser’s print window ({k})", "Baskıya neyin gireceğini seçtirir, sonra tarayıcının yazdırma penceresini açar ({k})", "Lässt wählen, was gedruckt wird, und öffnet dann das Druckfenster des Browsers ({k})"],
 ["Print", "Yazdır", "Drucken"],
-["Next, the browser’s print window opens: there you see the preview and choose the printer, or “Save as PDF” for a PDF file. The whole page prints in the light theme at its normal text size.", "Sonra tarayıcının yazdırma penceresi açılır: önizlemeyi orada görür, yazıcıyı ya da PDF dosyası için “PDF olarak kaydet”i seçersiniz. Sayfanın tamamı açık temada, normal yazı boyunda basılır.", "Danach öffnet sich das Druckfenster des Browsers: Dort sehen Sie die Vorschau und wählen den Drucker oder „Als PDF speichern“ (Safari: „Als PDF sichern“) für eine PDF-Datei. Die ganze Seite wird im hellen Thema in normaler Textgröße gedruckt."]
+["Range", "Kapsam", "Umfang"],
+["only with {range}", "yalnız {range} ile", "nur mit {range}"],
+["This Section", "Bu Bölüm", "Dieser Abschnitt"],
+["Whole Page", "Bütün Sayfa", "Ganze Seite"],
+["This Text", "Bu Metin", "Dieser Text"],
+["All Texts", "Bütün Metinler", "Alle Texte"],
+["Next, the browser’s print window opens: there you see the preview and choose the printer, or “Save as PDF” for a PDF file. It prints in the light theme at the normal text size.", "Sonra tarayıcının yazdırma penceresi açılır: önizlemeyi orada görür, yazıcıyı ya da PDF dosyası için “PDF olarak kaydet”i seçersiniz. Baskı açık temada, normal yazı boyundadır.", "Danach öffnet sich das Druckfenster des Browsers: Dort sehen Sie die Vorschau und wählen den Drucker oder „Als PDF speichern“ (Safari: „Als PDF sichern“) für eine PDF-Datei. Gedruckt wird im hellen Thema in normaler Textgröße."]
 ]

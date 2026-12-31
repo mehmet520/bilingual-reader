@@ -35,7 +35,7 @@ A reading file with German on the left and the Turkish translation on the right:
 - **Rebuild:** give a reading file back to the app to add a language or audio, or to fix its text; on the page,
   **⋯ More > Open in Bilingual Reader** opens it in the app directly.
 - **Retranslate flagged paragraphs:** flag a wrong translation on the page, then **Retranslate in Bilingual Reader**
-  translates only those paragraphs again with the engines you choose (a copy saved with its flags works on another Mac).
+  translates only those paragraphs again with the engines you choose (a copy saved with its flags works on another Mac; the page asks where to save it).
   **Check translations** on the page flags a sentence with one click or tap (⚑ in the player flags the one being read).
 - **Second-engine check:** a second engine compares each sentence with its translation; what it reports, the first engine
   translates again (Settings > Translation, or **Check in Bilingual Reader** on the page). The text is not marked;

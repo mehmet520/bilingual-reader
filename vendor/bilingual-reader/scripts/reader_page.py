@@ -449,8 +449,8 @@ main p{margin-block:calc(1em*var(--ls,1))}main li{margin-block:calc(.2em*var(--l
 /* the text keeps its own colour while the mark fades: on a dark theme the mark is the theme's own highlight (--spfa), so the text stays at 7.2:1 */@keyframes flash{from{background:light-dark(var(--hl),color-mix(in srgb,var(--hl) calc(var(--spfa,30%)*.9),var(--bg)))}to{background:transparent}}.flash{animation:flash 1.6s ease-out}
 mark{background:var(--hl);color:#000}
 .hidden{display:none!important}
-/* View Single page: only the text being read is on screen (with module and lesson title); hidden on screen only. Follows the
-   "This text / All texts" choice in the print PDF box (@media print: body.pr-one .pr-off) */
+/* View Single page: only the text being read is on screen (with module and lesson title); hidden on screen only; what
+   prints is Print…'s range (This Text / All Texts) */
 @media screen{body.single .sp-off{display:none!important}}
 .pager{display:none;align-items:center;justify-content:space-between;gap:8px;margin:10px 0;grid-column:1/-1}body.single .pager{display:flex}
 .pager button{min-height:var(--hit-l);padding:8px 18px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--side);color:var(--fg);font:inherit;font-size:var(--fs-ui-l);cursor:pointer}.pager button:disabled{opacity:.4;cursor:default}.pager .pgn{color:var(--muted);font-size:var(--fs-body)}
@@ -540,7 +540,7 @@ body.player #player{display:block}body.player{padding-bottom:var(--ph,64px)}body
  .rows .cell+.cell{border-left:1px solid #ccc;padding-left:3mm}
  .rows .cell>*{margin-top:0}
  section.module+section.module :is(h1,h2.modh){break-before:page}p,li,pre,article>h2,h3,h4,h5,h6{break-inside:avoid}article>h2,h3,h4,h5,h6{break-after:avoid}
- article.empty{display:none}.flagged::before{content:none}body.pr-one .pr-off{display:none!important}}
+ article.empty{display:none}.flagged::before{content:none}}
 /* Control border outline, slider and switch in the accent colour, value box in the panel tone */
 input[type=range]{accent-color:var(--accent)}header :is(button,select,input),.brset :is(button,select,summary,input:not([type=checkbox])),.tabs button,.pager button,.readbtn,#player :is(button,select),#player .num,#pRateN,.val,.wall :is(.wallbtn,.wundo,.wallapp),.wlist button{border-color:var(--outline)}.val,header input{background:var(--side)}
 /* "Read to the end of the document" only in Single page; the Repeat unit is a two-part choice */
@@ -1307,7 +1307,7 @@ function onScroll(){if(location.hash&&!SP.on){const h=document.getElementById(PC
  if(!busy){if(dy>6&&scrollY>200)hdrHide(true);else if(dy<-6)hdrHide(false);}
  const max=document.documentElement.scrollHeight-innerHeight-innerHeight;
  document.getElementById('prog').style.width=Math.min(100,Math.max(0,scrollY/Math.max(1,max)*100))+'%';
- const an=topAnchor();if(an){lastAn=an;prMark(an.el);}if(!an||!an.a)return;
+ const an=topAnchor();if(an)lastAn=an;if(!an||!an.a)return;
  if(an.a.id!==curText){curText=an.a.id;if(CP)CP.marks();}
  clearTimeout(saveT);saveT=setTimeout(()=>store.set(FK('pos'),JSON.stringify({a:an.a.id,p:an.p})),400);}
 addEventListener('scroll',()=>{if(!ticking){ticking=true;requestAnimationFrame(onScroll);}},{passive:true});
@@ -1322,24 +1322,25 @@ function buildRows(){document.querySelectorAll('article.sbs').forEach(a=>{const 
  [...a.querySelectorAll(':scope>.v')].pop().after(box);a.classList.add('printing');});}   // where the text stands: the word lists follow it
 function clearRows(){document.querySelectorAll('.rows').forEach(r=>r.remove());document.querySelectorAll('article.printing').forEach(a=>a.classList.remove('printing'));}
 const pageStyle=document.createElement('style');document.head.appendChild(pageStyle);
-function preparePrint(){prMark(null,true);clearRows();if(document.body.classList.contains('sbs'))buildRows();
+function preparePrint(){clearRows();if(document.body.classList.contains('sbs'))buildRows();
  const size=document.getElementById('pdfsize').value,o=document.getElementById('pdforient').value;
  pageStyle.textContent='@page{size:'+size+' '+o+';margin:'+(size==='A5'?'8mm 8mm 10mm':'12mm 12mm 14mm')+'}';}
-addEventListener('beforeprint',preparePrint);addEventListener('afterprint',()=>{clearRows();prDefault();});
-// Name: file name + -no-audio.html (?f=<name> on a reader page). Mac: download (Blob + <a download>). iPad/iPhone: share sheet
-// (Web Share, "Save to Files"); <a download> is not reliable in a home screen web app. Without sharing, download.
+// Name: file name + -no-audio.html (?f=<name> on a reader page). iPad/iPhone: share sheet (Web Share, "Save to Files" asks for the place);
+// <a download> is not reliable in a home screen web app. Everywhere else, and without sharing: saveCopy.
 function noAudioName(){const f=new URLSearchParams(location.search).get('f')||PC.safeDecode(location.pathname.split('/').pop())||'reader.html';
  return f.replace(/\\.html?$/i,'')+'-no-audio.html';}
-function dlBlob(b,n){PC.download(n,b);note(T('Saved: {n}',{n}));}
+// A copy of this file: the folder choice module's window asks where, keeps a file of the same name and says what it wrote
+function saveCopy(name,html){FolderChoice.save({key:'copy@'+PC.pagePath(),title:T('Where should the copy be saved?'),file:name,lang:UIL,type:'text/html'},html)
+ .then(r=>{if(r)note(r.where==='folder'?T('Saved in {folder}: {n}',{folder:r.folder,n:r.name}):T('Saved in Downloads: {n}',{n:r.name}));}).catch(e=>note(T('Not saved: {e}',{e:e&&e.message||e}),true));}
 if(PRISTINE){const b=document.getElementById('mNoAud');b.hidden=false;b.addEventListener('click',()=>{
- const n=noAudioName(),blob=new Blob([noAudioHtml()],{type:'text/html'});
- if(IOS&&navigator.canShare){const f=new File([blob],n,{type:'text/html'});
-  if(navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(e=>{if(e.name!=='AbortError')dlBlob(blob,n);});return;}}
- dlBlob(blob,n);});}
+ const n=noAudioName(),h=noAudioHtml();
+ if(IOS&&navigator.canShare){const f=new File([h],n,{type:'text/html'});
+  if(navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(e=>{if(e.name!=='AbortError')saveCopy(n,h);});return;}}
+ saveCopy(n,h);});}
 ['pdfsize','pdforient'].forEach(id=>{const el=document.getElementById(id),v=store.get(id);if(v&&[...el.options].some(o=>o.value===v))el.value=v;
  el.addEventListener('change',()=>store.set(id,el.value));});
 // ⋯ More (ÖNERİ-283): a menu of commands (arrow keys move, Esc closes and returns to ⋯): Print… (the print module's window), Open in
-// Bilingual Reader, Save Copy Without Audio, the page's lists (Translation Issues, Word Cards), the Scratchpad, Ask AI…, Ask <service>…,
+// Bilingual Reader, Save Copy Without Audio…, the page's lists (Translation Issues, Word Cards), the Scratchpad, Ask AI…, Ask <service>…,
 // Copy for the AI, AI Answers, the timer, Hide Empty Items, Keyboard Shortcuts, How This Page Works and, last, Clear This File's Browser
 // Data…; one panel at a time (the page core's register) and a click outside only closes it (light dismiss)
 const moreBtn=document.getElementById('morebtn'),moreM=document.getElementById('moremenu');
@@ -1985,7 +1986,7 @@ document.getElementById('flagsave').addEventListener('click',()=>{if(!flags.size
  let bi=c.querySelector('script#buildinfo');if(!bi){bi=document.createElement('script');bi.type='application/json';bi.id='buildinfo';bi.textContent='{}';c.querySelector('body').appendChild(bi);}
  let d={};try{d=JSON.parse(bi.textContent)||{}}catch(e){}d.flags=[...flags];bi.textContent=JSON.stringify(d).replace(/<\\//g,'<\\\\/');
  const f=new URLSearchParams(location.search).get('f')||PC.safeDecode(location.pathname.split('/').pop())||'reader.html',n=f.replace(/\\.html?$/i,'')+'-flags.html';
- const dt=document.doctype;dlBlob(new Blob([(dt?'<!doctype '+dt.name+'>\\n':'')+c.outerHTML],{type:'text/html'}),n);});
+ const dt=document.doctype;saveCopy(n,(dt?'<!doctype '+dt.name+'>\\n':'')+c.outerHTML);});
 document.getElementById('flagclear').addEventListener('click',()=>{if(!flags.size)return;const one=flags.size===1;
  ask(one?T('Remove the flag?'):T('Remove all {n} flags?',{n:flags.size}),one?T('Remove Flag'):T('Remove Flags'),()=>{
  flags.forEach(k=>flagEls(k).forEach(e=>e.classList.remove('flagged')));flags.clear();saveFlags();showFlags();});});
@@ -2107,7 +2108,7 @@ byId('edsave').addEventListener('click',()=>{if(!editAny())return;const l=editPa
  let bi=c.querySelector('script#buildinfo');if(!bi){bi=document.createElement('script');bi.type='application/json';bi.id='buildinfo';bi.textContent='{}';c.querySelector('body').appendChild(bi);}
  let d={};try{d=JSON.parse(bi.textContent)||{}}catch(e){}d.edits=l;bi.textContent=JSON.stringify(d).replace(/<\\//g,'<\\\\/');
  const f=new URLSearchParams(location.search).get('f')||PC.safeDecode(location.pathname.split('/').pop())||'reader.html',n=f.replace(/\\.html?$/i,'')+'-changes.html';
- const dt=document.doctype;dlBlob(new Blob([(dt?'<!doctype '+dt.name+'>\\n':'')+c.outerHTML],{type:'text/html'}),n);});
+ const dt=document.doctype;saveCopy(n,(dt?'<!doctype '+dt.name+'>\\n':'')+c.outerHTML);});
 byId('edclear').addEventListener('click',()=>{const n=Object.keys(EDITS).length;if(!n)return;ask(n===1?T('Discard the changes in this paragraph?'):T('Discard the changes in {n} paragraphs?',{n}),T('Discard Changes'),()=>{
  Object.keys(EDITS).forEach(k=>delete EDITS[k]);saveEdits();location.reload();});});
 Object.keys(EDITS).forEach(drawEdit);showEdits();
@@ -2203,7 +2204,7 @@ RELANG.push(()=>{if(WORDS&&WORDS.items)WM.relabel();});
 // View: Seamless all texts on one page; Single page one text at a time (article; elements without text
 // hidden). Changing text: ← → buttons and keys, contents, N / P; read aloud moves on to the next text when one ends (spFollow).
 // Only in a file with several texts. The mode and the text being read are per file. Hidden on screen only (@media screen);
-// the print rule is below (prMark).
+// what prints is Print…'s range (printSections).
 const TEXTS=[...document.querySelectorAll('main article:not(.empty)')],SP={on:false,cur:null};
 function mkPager(){const d=document.createElement('div');d.className='pager';
  d.innerHTML='<button type="button" data-d="-1">'+T('← Previous Text')+'</button><span class="pgn"></span><button type="button" data-d="1">'+T('Next Text →')+'</button>';
@@ -2214,7 +2215,7 @@ const titleOf=a=>{const k=a.querySelector(':scope>:is(h2,h3)').cloneNode(true);k
 // The element's text: itself or the article in it; for a section or an element without text the next text
 function textOf(n){const a=n.closest?.('article');if(a&&TEXTS.includes(a))return a;return TEXTS.find(t=>n.compareDocumentPosition(t)&Node.DOCUMENT_POSITION_FOLLOWING)||null;}
 function textAt(){const an=topAnchor();return (an&&textOf(an.el))||SP.cur||TEXTS[0];}
-function spMark(){prMark(null,true);const a=SP.cur,sec=a&&a.closest('section.module'),les=a&&lessonOf(a);
+function spMark(){const a=SP.cur,sec=a&&a.closest('section.module'),les=a&&lessonOf(a);
  document.querySelectorAll('main section.module,main article,main h2.lesson').forEach(e=>e.classList.toggle('sp-off',SP.on&&e!==a&&e!==sec&&e!==les));
  document.body.classList.toggle('single',SP.on);if(!SP.on||!a)return;const i=TEXTS.indexOf(a);a.appendChild(pgBot);
  [pgTop,pgBot].forEach(p=>{const [b0,b1]=p.querySelectorAll('button');p.querySelector('.pgn').textContent=T('Text {i} / {n}',{i:i+1,n:TEXTS.length});
@@ -2232,20 +2233,13 @@ function setView(v,init){const on=v==='single'&&TEXTS.length>1;let an=init?null:
  if(on&&!init){SP.cur=textAt();if(!an||textOf(an.el)!==SP.cur||an.a!==SP.cur)an=null;}
  keep(an,()=>{SP.on=on;if(on)store.set(FK('spText'),SP.cur.id);spMark();if(on)align(SP.cur);else document.querySelectorAll('article.sbs').forEach(align);});
  if(on&&SP.cur)try{history.replaceState({sp:SP.cur.id},'',location.pathname+location.search+'#'+SP.cur.id)}catch(e){}
- if(on&&!init&&!an)scrollTo(0,0);if(!init)SET.set('view',on?'single':'seamless');prDefault();}
+ if(on&&!init&&!an)scrollTo(0,0);if(!init)SET.set('view',on?'single':'seamless');}
 SET.on('view',v=>{if((v==='single')!==SP.on)setView(v);});
-// Print: in the PDF box "This text" prints only the text being read (with module and lesson title), "All texts" all texts.
-// Default by mode: Single page → This text, Seamless → All texts. A manual choice is saved per file (FK('pdfwhat')) and wins from then
-// on: it stays after printing and after a mode change. The rule is in CSS (@media print: body.pr-one .pr-off): the browser's own print (⌘ P) follows it too.
-// The text being read: in Single page the one shown, in Seamless the one on the reading line (onScroll and beforeprint mark it). Only in a file with several
-// texts. PR exists: onScroll can be called before these lines too (TEXTS not there yet).
-var PR;
-function prMark(el,force){if(!PR||TEXTS.length<2)return;const a=SP.on?SP.cur:el?textOf(el):textAt();if(a===PR.cur&&!force)return;PR.cur=a;
- const sec=a&&a.closest('section.module'),les=a&&lessonOf(a);
- document.querySelectorAll('main section.module,main article,main h2.lesson').forEach(e=>e.classList.toggle('pr-off',!!a&&e!==a&&e!==sec&&e!==les));}
-function prSync(){if(PR)document.body.classList.toggle('pr-one',byId('pdfwhat').value==='this');}
-function prDefault(){if(!PR)return;const w=store.get(FK('pdfwhat'));byId('pdfwhat').value=w==='this'||w==='all'?w:SP.on?'this':'all';prSync();}
-byId('pdfwhat').addEventListener('change',e=>{store.set(FK('pdfwhat'),e.target.value);prSync();pblur(e.target);});
+// Print…'s range (the print module's; made further down): the texts as its sections, each under its module and lesson title. The one being read is the
+// one shown in Single Page, else the one on the reading line. The word lists stand in the last text but belong to the whole file: they are no part of that text's section
+function printSections(){const R=[],up=new Map(),own=(e,id,label,parent)=>{if(!up.has(e)){up.set(e,id);R.push({id,label,parent,elements:e});}return id;};
+ TEXTS.forEach(a=>{const sec=a.closest('section.module'),les=lessonOf(a);let p=null;if(sec)p=own(sec,sec.id,(sec.querySelector(':scope>h2')||sec).textContent.trim(),null);
+  if(les){const t=les.textContent.trim();p=own(les,les.id||(p||'')+'/'+t,t,p);}const w=a.querySelector('#wm-lists');R.push({id:a.id,label:titleOf(a),parent:p,elements:w&&w.parentElement===a?[...a.children].filter(e=>e!==w):a});});return R;}
 // Contents and in-page links: the target's text is shown first, then the browser scrolls to it
 addEventListener('hashchange',()=>{if(!SP.on)return;const t=document.getElementById(PC.safeDecode(location.hash.slice(1))),a=t&&textOf(t);
  if(a&&a!==SP.cur){showText(a,false,true);t.scrollIntoView();}});
@@ -2255,10 +2249,9 @@ document.querySelectorAll('.v p[data-p],.v li[data-p]').forEach(e=>cSet(e,+e.dat
 function openLangs(init){setLang(SET.get('lang'),init);const v=SET.get('side');setSide(LANGS.length<2||!SET.get('two')?'':v&&v!==root.dataset.lang?v:defSide(),init);}
 openLangs(true);if(col)setCol(col);
 setTts(ttsOn);flags.forEach(k=>flagEls(k).forEach(e=>e.classList.add('flagged')));showFlags();
-if(TEXTS.length>1){PR={cur:null};document.querySelector('main').prepend(pgTop);const h=location.hash&&document.getElementById(PC.safeDecode(location.hash.slice(1)));
+if(TEXTS.length>1){document.querySelector('main').prepend(pgTop);const h=location.hash&&document.getElementById(PC.safeDecode(location.hash.slice(1)));
  const s=document.getElementById(store.get(FK('spText'))||'');SP.cur=(h&&textOf(h))||(TEXTS.includes(s)?s:TEXTS[0]);
- if(SET.get('view')==='single')setView('single',true);prDefault();prMark(null,true);}
-else byId('pdfwhatrow').hidden=true;
+ if(SET.get('view')==='single')setView('single',true);}
 // Resume where it stopped: if the address does not point to a place the last block read is brought to the reading line
 if(!location.hash){try{const p=JSON.parse(store.get(FK('pos'))||'null');const a=p&&document.getElementById(p.a);
  if(a&&!(SP.on&&a!==SP.cur)){const t=(p.p!==null&&a.querySelector('.v.on [data-p="'+p.p+'"]'))||a;const hb=document.querySelector('header').getBoundingClientRect().bottom;
@@ -2581,14 +2574,19 @@ FIND=PageFind.create({button:'#findbtn',container:'header',bar:'header',scope:'m
 document.addEventListener('focusin',e=>{if(!e.target.closest||!e.target.closest('[role=search]')||!window.WM)return;
  document.querySelectorAll('main .wpan').forEach(p=>{WM.open_(p);const k=p.dataset.kind,l=k&&byId('wall-'+k+'-l');if(l&&!l.children.length)WM.draw(k);});});
 
-// ---- Print… (yazdirma-modulu): ⋯ More and ⌘ P open its window; orientation, paper size and range (This Text / All Texts), and the word
-// lists to print (the word meanings module's options) are its blocks; then the browser's print window (Save as PDF is there)
-PRN=PagePrint.create({key:'reading-page',settings:SET,scope:'main'});   // the light theme for print and its edit come from the theme row
-{const b=byId('brprint'),home=b.parentElement;PRN.slot(el=>{b.hidden=false;el.appendChild(b);byId('pdfwhatrow').hidden=TEXTS.length<2;});
- // the print window leaves the page when it closes: the block goes back to its place (Range is read by id while reading, prDefault)
+// ---- Print… (yazdirma-modulu): ⋯ More and ⌘ P open its window: the range (This Text / All Texts; until the reader chooses it follows
+// View), the word lists, the sticky notes and the AI's answers are the module's rows; orientation and paper size are this page's block; then the browser's print window (Save as PDF is there)
+PRN=PagePrint.create({key:'reading-page',settings:SET,scope:'main',
+ range:TEXTS.length>1?{tip:()=>T('Decides whether the print holds only the text you are reading, with its headings, or the whole file; until you choose it follows View, then your choice stays for this file and also applies to ⌘ P.'),
+  default:()=>SP.on?'this':'all',names:{this:'This Text',all:'All Texts'},sections:printSections,current:()=>(SP.on?SP.cur:textAt())?.id,with:'main>.muted'}:null});   // the light theme for print and its edit come from the theme row
+// the range chosen before it was the module's: carried over once
+{const w=store.get(FK('pdfwhat'));if(w){if(w==='this'||w==='all')PRN.setRange(w);store.del(FK('pdfwhat'));}}
+{const b=byId('brprint'),home=b.parentElement;PRN.slot(el=>{b.hidden=false;el.appendChild(b);});
+ // the print window leaves the page when it closes: the block goes back to its place
  new MutationObserver(()=>{if(!b.isConnected){b.hidden=true;home.appendChild(b);}}).observe(document.body,{childList:true,subtree:true});}
 // the word lists are parts of Print…'s one "Include in print" list (the word meanings module's printWith)
 if(WORDS&&WORDS.items)WM.printWith(PRN);
+PRN.on('before',preparePrint).on('after',clearRows);   // after the range is taken: the rows built for print move the text at the reading line
 byId('mPrint').addEventListener('click',()=>PRN.open());
 
 // ---- Ask AI (yapay-zeka-koprusu-modulu): a place is the paragraph (in the language marked) with the same paragraph in the other
@@ -2622,9 +2620,9 @@ NOTES=PageNotes.create({key:'reading-page',scope:'main',title:document.title,set
 SCR=PageScratch.create({key:'reading-page',title:document.title,settings:SET,contents:CP,ai:AI});
 byId('mScratch').addEventListener('click',()=>SCR.open());
 
-// ---- the timer (zamanlayici-modulu): Countdown, Stopwatch, Pomodoro and Exam; its chip left of 🔍 while it runs, Timer in ⋯ More
+// ---- the timer (zamanlayici-modulu): Countdown, Stopwatch and Pomodoro (Exam divides its time among tasks, a reading file has none); its chip left of 🔍 while it runs, Timer in ⋯ More
 {const mb=document.createElement('button');mb.type='button';mb.id='mTimer';mb.setAttribute('role','menuitem');byId('empty').before(mb);
- TMR=PageTimer.create({key:'reading-page',settings:SET,mountChip:c=>byId('findbtn').before(c),
+ TMR=PageTimer.create({key:'reading-page',settings:SET,modes:['down','up','pomo'],mountChip:c=>byId('findbtn').before(c),
   menuItem:it=>{const s=()=>{mb.textContent=it.label();mb.title=it.title();};s();mb.addEventListener('click',()=>it.run());RELANG.push(s);mb.sync=s;},returnFocus:'#morebtn'});}
 // the ⋯ entries that change: the AI service's name, the timer's state, the answers' number
 window.moreSync=()=>{byId('mSend').textContent=T('Ask {name}…',{name:svcName()});byId('mSend').title=T('Puts your question, the place and the marked text into the input field of {name}; you send it ({k})',{name:svcName(),k:PC.keys.shown('reader.send')});
@@ -2918,7 +2916,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
     more = ('<div id="moremenu" role="menu" aria-label="More" hidden>'
             '<button id="mPrint" type="button" role="menuitem" title="Chooses what to print, then opens the browser\'s print window; Save as PDF is there">Print…</button>'
             '<button id="mApp" type="button" role="menuitem" title="Opens this reading file in Bilingual Reader to change its languages, engines or audio; needs the app on this Mac" hidden>Open in Bilingual Reader</button>'
-            '<button id="mNoAud" type="button" role="menuitem" hidden title="Downloads a copy of this file without the recorded audio (much smaller). The copy reads aloud with the voices of the device. On iPad: choose “Save to Files”.">Save Copy Without Audio</button>'
+            '<button id="mNoAud" type="button" role="menuitem" hidden title="Saves a copy of this file without the recorded audio (much smaller). The copy reads aloud with the voices of the device. On iPad: choose “Save to Files”.">Save Copy Without Audio…</button>'
             '<button id="mFlags" type="button" role="menuitem" title="Collects the paragraphs you flagged as badly translated, so you can copy them for an AI to fix (F flags a paragraph)"><span><span>Translation Issues</span> (<span id="flagn">0</span>)</span></button>'
             '<button id="mCards" type="button" role="menuitem" title="Looks up words on the page and collects them for your word cards">Word Cards</button>'
             '<button id="mScratch" type="button" role="menuitem" title="Opens the Scratchpad: notes in tabs; marked text goes in with its place">Scratchpad</button>'
@@ -2930,7 +2928,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
             '<button id="resetfile" type="button" role="menuitem" title="Removes everything this browser keeps for this reading file: settings for this file, palette choice, read marks, reading position, flags, word cards, text edits, list changes, sticky notes and the Scratchpad. The file itself does not change">Clear This File\'s Browser Data…</button></div>\n'
             '<div id="brprint" class="brprint" hidden><label>Orientation <select id="pdforient"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>'
             '<label>Paper size <select id="pdfsize"><option value="A4">A4</option><option value="A5">A5</option></select></label>'
-            '<label id="pdfwhatrow" title="Decides whether the print holds only the text you are reading, with its headings, or the whole file; until you choose it follows View, then your choice stays for this file and also applies to ⌘ P.">Range <select id="pdfwhat"><option value="this">This Text</option><option value="all">All Texts</option></select></label></div>\n')
+            '</div>\n')
     # ⚙ Settings is the settings module's panel (ayarlar-modulu); the page's own controls stay these elements, kept here until the
     # panel mounts them in its rows (custom rows): their ids, handlers and stored keys do not change
     brset = ('<div id="brset" hidden>'

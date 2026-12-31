@@ -15,7 +15,7 @@
 // a time are the page core's (sayfa-cekirdegi). One global: PageNotes; needs PageCore and NotesDoc (head() brings both). No network.
 var PageNotes = (function () {
   'use strict';
-  var VERSION = '2.11.0';
+  var VERSION = '2.13.0';
   var PC = window.PageCore, TEXT = NotesDoc.TEXT;
   // the sticky note of note apps: a square with a folded corner and lines; the same picture in light and dark. The note colours (Apple
   // Notes, Acrobat's note colours): [fill, fold, outline]; the outline keeps 3:1 on every light page, the fill on every dark one (the
@@ -963,6 +963,8 @@ var PageNotes = (function () {
         pbox.firstChild.textContent = mt('Sticky Notes'); return [pbox];
       };
       if (PR && PR.part) PR.part({id: 'notes', label: function () { return mt('Sticky Notes'); }, tip: function () { return mt('Prints your sticky notes with the text they stand at'); }, elements: printed, default: true, order: 40,
+        // which place each card belongs to: a range of the page (This Section) prints with its own notes
+        rows: function () { var out = []; printed().forEach(function (el) { el.querySelectorAll('.pnt-card, .pnt-lost-h, .pnt-hint').forEach(function (c) { var r = ranges[c.dataset.id], x = r && r.startContainer; out.push([c, x ? (x.nodeType === 1 ? x : x.parentElement) : null]); }); }); return out; },
         when: function () { return notes.length > 0; }});
       if (window.MutationObserver) new MutationObserver(function (ms) {
         if (ms.every(function (m) { var t = m.target.nodeType === 1 ? m.target : m.target.parentElement; return t && t.closest && t.closest('.pnt-layer, .pnt-list, .pnt-fly, .pnt-plus, .fnd-bar, .pnt-dlg'); })) return;
