@@ -3,22 +3,27 @@
 // ("Sticky Notes", "Scratchpad") and a data block that brings them back. Before the first write into a folder, and whenever it changed
 // since this page wrote it, the file there is read:
 // notes of this page are merged by id (never overwritten), a file of another page with the same title makes this page use its own name.
-// Writes go one after the other (a queue here, the Web Locks API across open pages); a failed write says why (access, folder gone,
-// other) and stays until it works again. One global: NotesDoc (one document per page path). Needs PageCore. No network.
+// The file is read and written through the folder choice module (FolderChoice.inTurn, read, put: one after the other, also across open pages);
+// a failed write says why (access, folder gone, other) and stays until it works again. One global: NotesDoc (one document per page path).
+// Needs PageCore, and klasor-secimi-modulu on the page for a folder. No network.
 var NotesDoc = window.NotesDoc || (function () {
   'use strict';
   var DOCS = {};
-  var DATA = /<!-- page-notes v(\d) ([\s\S]*?) -->/;
-  function kindOf(e) { var n = e && e.name || ''; return /NotAllowed|Security/.test(n) ? 'paused' : /NotFound/.test(n) ? 'missing' : 'failed'; }
-  // the data of a notes file: {page, sections: {id: data}} (a file of version 1 held only the place notes)
+  var HEAD = '<!-- page-notes v', DATA = /^<!-- page-notes v(\d) ([\s\S]*?) -->/;
+  // the data of a notes file: {page, sections: {id: data}} (a file of version 1 held only the place notes). The data block is the last one in
+  // the file: a note may quote such a line itself (Gemini 32; in the data its "--" is written otherwise)
   function parse(text) {
-    var m = String(text || '').match(DATA); if (!m) return null;
-    try {
-      var o = JSON.parse(m[2].replace(/-\\u002d/g, '--'));
-      if (m[1] === '1') return {page: o.page, sections: {notes: o.notes || []}};
-      return {page: o.page, sections: o.sections || {}};
-    } catch (e) { return null; }
+    text = String(text || '');
+    for (var i = text.lastIndexOf(HEAD); i >= 0; i = i ? text.lastIndexOf(HEAD, i - 1) : -1) {
+      var m = text.slice(i).match(DATA); if (!m) continue;
+      try {
+        var o = JSON.parse(m[2].replace(/-\\u002d/g, '--')); if (!o || typeof o !== 'object') continue;
+        return {page: o.page, sections: m[1] === '1' ? {notes: o.notes || []} : o.sections || {}};
+      } catch (e) {}
+    }
+    return null;
   }
+  function hash(s) { var h = 5381; s = String(s); for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36) + '-' + s.length; }
 
   function of(cfg) {
     cfg = cfg || {};
@@ -28,17 +33,24 @@ var NotesDoc = window.NotesDoc || (function () {
   }
 
   function make(PAGE, cfg0) {
-    var cfgs = [cfg0], sections = [], chosen = null, last = null, state = 'none', error = '', writeT = 0, chain = Promise.resolve(), hooks = [], checked = null, override = null, wroteAt = 0;   // checked: the folder whose file was read; override: this session's own file name
+    // checked: the folder whose file was read; wroteAt: that file's time then, or since this page wrote it; override: this session's own file
+    // name; gen: goes up at Clear…, a write begun before it stops; foreign: the parts of the file no part of this page takes (kept in it)
+    var cfgs = [cfg0], sections = [], chosen = null, last = null, state = 'none', error = '', writeT = 0, hooks = [], checked = null, override = null, wroteAt = 0, gen = 0, foreign = {};
     var P = cfg0.key || 'notes', NAMEK = P + '@' + PAGE + '.notesFile', FKEY = cfg0.folderKey || 'notes:' + PAGE;
     var store = {get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
       set: function (k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }};
     function opt(k) { for (var i = 0; i < cfgs.length; i++) if (cfgs[i][k] != null) return cfgs[i][k]; return null; }
     function title() { return String(opt('title') || document.title || 'page').replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim(); }
     function fileName() { return override || opt('fileName') || store.get(NAMEK) || title() + '_my notes.md'; }
-    // the AI bridge's folder, also while its access is paused: the notes then say "paused" and offer Resume Saving… (Gemini 30)
-    function aiInfo() { var AI = opt('ai'); if (!AI || !AI.folder) return null; var f = AI.folder(); return f && f.handle && (f.state === 'live' || f.state === 'paused') ? f : null; }
-    function aiFolder() { var f = aiInfo(); return f ? f.handle : null; }
-    function folder() { var f = opt('folder'); return (typeof f === 'function' ? f() : null) || aiFolder() || chosen; }
+    // the folder: the host's own, else the AI bridge's, else one chosen for the notes. The bridge gives no handle while its access is paused
+    // (AI.folder()); its folder stays the one the notes go to, so nothing is written elsewhere meanwhile (Gemini 31)
+    function hostFolder() { var f = opt('folder'); return (typeof f === 'function' ? f() : null) || null; }
+    function aiInfo() { var AI = opt('ai'); if (!AI || !AI.folder || hostFolder()) return null; var f = AI.folder(); return f && (f.state === 'paused' || (f.state === 'live' && f.handle)) ? f : null; }
+    function folder() {
+      var ai = null, h = hostFolder() || ((ai = aiInfo()) ? ai.handle || null : chosen);
+      if (h && !window.FolderChoice) { console.error('NotesDoc: a folder needs the folder choice module (klasor-secimi-modulu) on the page'); return null; }
+      return h;
+    }
     function emit() { hooks.slice().forEach(function (f) { try { f(state); } catch (e) { console.error(e); } }); }
     function set(s, e) { state = s; error = e || ''; emit(); }
     function dateStr(t, l) { try { return new Date(t).toLocaleString(l || 'en', {dateStyle: 'medium', timeStyle: 'short'}); } catch (e) { return new Date(t).toISOString(); } }
@@ -46,7 +58,7 @@ var NotesDoc = window.NotesDoc || (function () {
     function markdown(l) {
       var mt = function (s) { return PageCore.T(TEXT, s, null, l); };
       var L = ['# ' + mt('My notes') + ': ' + (opt('title') || document.title || ''), '', mt('Page') + ': ' + (PAGE.split('/').pop() || PAGE) + ' · ' + dateStr(Date.now(), l)];
-      var data = {};
+      var data = Object.assign({}, foreign);
       sections.forEach(function (s) {
         var body = s.md(l); data[s.id] = s.data();
         if (!String(body || '').trim()) return;
@@ -55,53 +67,66 @@ var NotesDoc = window.NotesDoc || (function () {
       L.push('', '<!-- page-notes v2 ' + JSON.stringify({page: PAGE, sections: data}).replace(/--/g, '-\\u002d') + ' -->', '');
       return L.join('\n');
     }
+    // the file in the folder: null (none, or an empty one), else its data, raw: true when it is no notes file; any other reading error rejects
+    function fileIn(h, name) {
+      return h.getDirectoryHandle('notes').then(function (d) { return FolderChoice.read(d, name); }, function (e) { if (FolderChoice.kindOf(e) === 'missing') return null; throw e; });
+    }
     function readFrom(h, name) {
-      return h.getDirectoryHandle('notes').then(function (d) { return d.getFileHandle(name || fileName()); }).then(function (f) { return f.getFile(); }).then(function (f) { return f.text(); })
-        .then(function (t) { return !String(t).trim() ? null : parse(t) || {page: null, sections: {}, raw: true}; }, function (e) { if (kindOf(e) === 'missing') return null; throw e; });   // an empty file is no file
+      return fileIn(h, name).then(function (f) { return !f || !f.text.trim() ? null : Object.assign(parse(f.text) || {page: null, sections: {}, raw: true}, {modified: f.modified}); });
     }
     // the file in a folder before the first write there: this page's notes merged in; another page's file, or a file that is not a notes
     // file (written by hand, no data block): this page takes a name of its own beside it (the page core's ownName), never writes over it
     // (Codex 4, Gemini 2). The new name lives in this session too (a fixed name, or a storage that cannot be written, looped for ever); a
     // shared file (the folder's scratch pad) is merged whatever page wrote it
-    function check(h) {
+    function check(h, g) {   // -> the file's data (null: none)
       var got = null;
       return PageCore.ownName({name: opt('fileName') || title() + '_my notes.md', now: fileName(), page: PAGE, suffix: /(_my notes)?\.md$/,
         taken: function (name) { return readFrom(h, name).then(function (o) { got = o; return !!o && (o.raw || (!opt('shared') && !!o.page && o.page !== PAGE)); }); },
         renamed: function (name, was) {
           override = name; if (!opt('fileName')) store.set(NAMEK, name);
           if (got.raw) PageCore.notify(PageCore.T(TEXT, '{name} in the folder is not a notes file of a page; the notes are saved as {other}.', {name: was, other: name}, lang()), {stay: true, lang: lang()});
-        }}).then(function () { if (got) merge(got.sections || {}); });
+        }}).then(function () { if (g !== gen) return null; checked = h; wroteAt = got ? got.modified : 0; foreign = {}; if (got) merge(got.sections || {}); return got; });
     }
-    function merge(secs) {
-      var res = {added: 0, skipped: 0};
-      sections.forEach(function (s) { if (secs[s.id] && s.merge) { var r = s.merge(secs[s.id]) || {}; res.added += r.added || 0; res.skipped += r.skipped || 0; } });
+    function merge(secs, load) {   // load: Load Notes from File…, the reader's own wish: a deleted note comes back
+      var res = {added: 0, skipped: 0}, mine = {};
+      sections.forEach(function (s) { mine[s.id] = 1; if (secs[s.id] && s.merge) { var r = s.merge(secs[s.id], !!load) || {}; res.added += r.added || 0; res.skipped += r.skipped || 0; } });
+      if (!load) Object.keys(secs).forEach(function (id) { if (!mine[id]) foreign[id] = secs[id]; });
       return res;
     }
-    function write1(text) {
-      var h = folder(); if (!h) { if (state !== 'paused' && state !== 'missing' && state !== 'failed') set('none'); return Promise.resolve(false); }
+    // one write or reading after the other, across open pages too
+    function inTurn(job) { return FolderChoice.inTurn('page-notes:' + fileName(), job); }
+    function failed(e) { set(FolderChoice.kindOf(e), (e && e.message) || String(e)); return false; }
+    function write() {
+      clearTimeout(writeT); writeT = 0;
+      var h = folder(), g = gen; if (!h) { if (aiInfo()) emit(); else if (state !== 'paused' && state !== 'missing' && state !== 'failed') set('none'); return Promise.resolve(false); }
       last = h;
       // the file is read again when it changed since this page last wrote it (another browser, a person, an AI): its notes merged first,
-      // never written over (Claude M12)
-      var stale = function () {
-        if (checked !== h) return Promise.resolve(true);
-        return h.getDirectoryHandle('notes').then(function (d) { return d.getFileHandle(fileName()); }).then(function (f) { return f.getFile(); })
-          .then(function (f) { return f.lastModified !== wroteAt; }, function () { return false; });
-      };
-      var fh = null;
-      var job = function () {
-        return stale().then(function (again) { return again ? check(h).then(function () { checked = h; text = markdown(lang()); }) : null; })
+      // never written over (Claude M12). The text is made at the moment of writing; a Clear… meanwhile stops the write
+      return inTurn(function () {
+        return (checked !== h ? Promise.resolve(true) : fileIn(h, fileName()).then(function (f) { return !!f && f.modified !== wroteAt; }))
+          .then(function (again) { return again ? check(h, g) : null; })
           .then(function () { return h.getDirectoryHandle('notes', {create: true}); })
-          .then(function (d) { return d.getFileHandle(fileName(), {create: true}); })
-          .then(function (f) { fh = f; return f.createWritable(); })
-          .then(function (w) { return w.write(text).then(function () { return w.close(); }); })
-          .then(function () { return fh.getFile().then(function (f) { wroteAt = f.lastModified; }, function () {}); })
-          .then(function () { set('live'); return true; }, function (e) { set(kindOf(e), (e && e.message) || String(e)); return false; });
-      };
-      var run = function () { return navigator.locks ? navigator.locks.request('page-notes:' + fileName(), job) : job(); };
-      var p = chain.then(run, run); chain = p.catch(function () {}); return p;
+          .then(function (d) { return g !== gen ? null : FolderChoice.put(d, fileName(), markdown(lang())); })
+          .then(function (r) { if (!r) return false; wroteAt = r.modified; set('live'); return true; }).catch(failed);
+      });
+    }
+    // a folder that can be used again (restored, the AI bridge's opened or resumed): its file is read and merged; what is only here is written
+    function sync(h) {
+      var g = gen; last = h;
+      return inTurn(function () { return check(h, g).then(function (got) { if (g !== gen) return false; set('live'); return more(got); }).catch(failed); }).then(function (m) { return m ? write() : false; });
+    }
+    function more(got) {   // is there something here that the file does not have?
+      return sections.some(function (s) { var there = got && got.sections[s.id]; return there ? JSON.stringify(s.data()) !== JSON.stringify(there) : !!s.md(lang()).trim(); });
+    }
+    // the AI bridge's folder changed (chosen, paused, resumed, left; AI.onFolder): the notes follow at once (Gemini 31)
+    function follow() {
+      var a = opt('active'); if (a && !a()) return Promise.resolve();
+      var f = aiInfo(), h = folder();
+      if (!f) { if (last && last !== hostFolder() && last !== chosen) { last = null; checked = null; set('none'); } return Promise.resolve(); }
+      if (f.state === 'paused' || !h) { emit(); return Promise.resolve(); }
+      return h === checked && state === 'live' ? Promise.resolve() : sync(h);
     }
     function lang() { var l = opt('lang'); return typeof l === 'function' ? PageCore.norm(l()) : l ? PageCore.norm(l) : PageCore.lang(); }
-    function write() { clearTimeout(writeT); writeT = 0; return write1(markdown(lang())); }
     function schedule() { clearTimeout(writeT); writeT = setTimeout(write, 400); }
     // leaving the page: a write still waiting starts at once
     function flush() { if (writeT) write(); }
@@ -124,37 +149,41 @@ var NotesDoc = window.NotesDoc || (function () {
     function resume() {
       var AI = opt('ai'), ai = aiInfo();
       if (ai && ai.state === 'paused' && AI.resume) return Promise.resolve(AI.resume()).then(function () { return write(); }).catch(function () {});   // the AI bridge's folder: its own Resume
-      var h = last || folder() || chosen; if (!h || !h.requestPermission) return choose();
+      var h = last || folder(); if (!h || !h.requestPermission) return choose();
       return h.requestPermission({mode: 'readwrite'}).then(function (s) { if (s === 'granted') return write(); }).catch(function () {});
     }
-    // a folder chosen before (kept by the folder choice module): used again when the browser still allows it; its file is read and merged
+    // a folder chosen before (kept by the folder choice module): used again when the browser still allows it; its file is read and merged. The
+    // AI bridge says first whether the notes go into its folder
     function restore() {
-      if (!window.FolderChoice || !FolderChoice.db) return Promise.resolve();
-      return FolderChoice.db.get(FKEY).then(function (h) {
-        if (!h) return; chosen = h; last = h;
-        var q = h.queryPermission ? h.queryPermission({mode: 'readwrite'}) : Promise.resolve('granted');
-        return q.then(function (s) {
-          if (s !== 'granted') { set('paused'); return; }
-          return check(h).then(function () { checked = h; set('live'); }, function (e) { set(kindOf(e), e && e.message); });
-        });
+      var AI = opt('ai');
+      return Promise.all([window.FolderChoice && FolderChoice.db ? FolderChoice.db.get(FKEY) : null, AI && AI.ready]).then(function (r) {
+        var h = r[0]; if (h) chosen = h;
+        if (!h || hostFolder() || aiInfo()) return follow();
+        last = h;
+        return (h.queryPermission ? h.queryPermission({mode: 'readwrite'}) : Promise.resolve('granted')).then(function (s) { if (s !== 'granted') { set('paused'); return; } return sync(h); });
       }).catch(function () {});
     }
     // Load Notes from File…: a notes file the reader picks (any browser, a file in Downloads too): its notes added, those already here skipped
     function load(file) {
       return file.text().then(function (t) {
         var o = parse(t); if (!o) return {added: 0, skipped: 0, none: true};
-        var r = merge(o.sections || {}); schedule(); return r;
+        var r = merge(o.sections || {}, true); schedule(); return r;
       });
     }
+    // after Clear This File's Browser Data…: a write still waiting or under way is given up, the file in the folder is read and merged again
+    // before the next one (it is not browser data)
+    function recheck() { clearTimeout(writeT); writeT = 0; gen++; checked = null; foreign = {}; }
+    if (PageCore.onClear && !cfg0.shared) PageCore.onClear(recheck);
+    function listen(c) { if (c.ai && c.ai.onFolder) c.ai.onFolder(follow); }
+    listen(cfg0);
     var api = {
-      page: PAGE, use: function (c) { if (cfgs.indexOf(c) < 0) cfgs.push(c); return api; },
-      section: function (s) { sections = sections.filter(function (x) { return x.id !== s.id; }); sections.push(s); sections.sort(function (a, b) { return (a.order || 0) - (b.order || 0); }); return api; },
-      // after Clear This File's Browser Data…: the file in the folder is read and merged again before the next write (it is not browser data)
-      recheck: function () { checked = null; },
+      page: PAGE, use: function (c) { if (cfgs.indexOf(c) < 0) { cfgs.push(c); listen(c); } return api; },
+      section: function (s) { if (foreign[s.id]) { var f = foreign[s.id]; delete foreign[s.id]; if (s.merge) setTimeout(function () { s.merge(f, false); }, 0); } sections = sections.filter(function (x) { return x.id !== s.id; }); sections.push(s); sections.sort(function (a, b) { return (a.order || 0) - (b.order || 0); }); return api; },
+      recheck: recheck,
       markdown: function (l) { return markdown(l || lang()); }, fileName: fileName, title: title, folder: folder, schedule: schedule, write: write, flush: flush,
       choose: choose, resume: resume, restore: restore, load: load, parse: parse,
-      state: function () { if (state === 'none') { var ai = aiInfo(); if (ai && ai.state === 'paused') return 'paused'; } return state; },
-      error: function () { return error; }, folderName: function () { var h = last || folder(); return h ? h.name : ''; },
+      state: function () { var ai = aiInfo(); return ai && ai.state === 'paused' ? 'paused' : state; },
+      error: function () { return error; }, folderName: function () { var ai = aiInfo(), h = last || folder(); return ai ? ai.name || (ai.handle || {}).name || '' : h ? h.name : ''; },
       onState: function (f) { hooks.push(f); return api; }, lang: lang, parts: {}
     };
     return api;
@@ -162,5 +191,5 @@ var NotesDoc = window.NotesDoc || (function () {
   var TEXT = [];                           // the module's strings (page-notes-text.json, pushed by head())
   // the trash can of a button that deletes data (ui-template §10.2: never an unboxed "×"; ÖNERİ-530), drawn like the other icons
   var TRASH = '<path d="M2.5 4.5h11M6.3 4.5V2.8h3.4v1.7M4 4.5l.7 8.7h6.6l.7-8.7M6.7 6.8v4.4M9.3 6.8v4.4"/>';
-  return {of: of, parse: parse, TEXT: TEXT, TRASH: TRASH};
+  return {of: of, parse: parse, hash: hash, TEXT: TEXT, TRASH: TRASH};
 })();

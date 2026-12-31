@@ -74,7 +74,6 @@
 .pnt-cols{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px}.pnt-coll{font-weight:700}
 .pnt-colg{display:inline-flex;gap:6px}
 .pnt-col{width:22px;height:22px;padding:0;border:1.5px solid;border-radius:11px;cursor:pointer;position:relative}
-@media (pointer:coarse){.pnt-col::before{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}}
 .pnt-col[aria-checked="true"]{box-shadow:0 0 0 2px var(--pnt-bg),0 0 0 4px var(--pnt-fg)}
 .pnt-col[aria-checked="true"]::after{content:"✓";position:absolute;inset:0;display:grid;place-items:center;font:700 12px var(--pnt-font);color:#1d1d1f}
 .pnt-cols .pnt-reset{margin-left:auto}
@@ -133,12 +132,16 @@ span.pnt-pl{cursor:default}
 .psc-rz-e,.psc-rz-w{top:8px;bottom:8px;width:8px;cursor:ew-resize}.psc-rz-e{right:-4px}.psc-rz-w{left:-4px}
 .psc-rz-ne,.psc-rz-nw,.psc-rz-se,.psc-rz-sw{width:14px;height:14px}.psc-rz-ne{top:-5px;right:-5px;cursor:nesw-resize}.psc-rz-sw{bottom:-5px;left:-5px;cursor:nesw-resize}
 .psc-rz-nw{top:-5px;left:-5px;cursor:nwse-resize}.psc-rz-se{bottom:-5px;right:-5px;cursor:nwse-resize}
-/* touch: 44 px targets everywhere (Gemini 20), text fields 16 px */
 /* touch: the icon lifts for a drag after a long press; the "+" keeps its 22 px look with a 44 px hit area (house rule §2; the review's L8) */
 @media (pointer:coarse){.pnt-mark{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.pnt-plus::before{content:"";position:absolute;inset:-11px}}
-@media (pointer:coarse){.pnt-mark{width:44px;height:44px;border-radius:22px}.pnt-b button,.pnt-btn,.pnt-flyb,.pnt-flym button,.psc-b,.psc-tab,.psc-tabin{min-height:44px}
-  .pnt-head .pnt-btn,.pnt-bar .pnt-btn,.psc-f,.pnt-b .pnt-del,.psc-b.psc-del,.pnt-btn.pnt-reset,.pnt-btn.pnt-resetall{width:44px}.psc-add{min-width:44px}.psc-ed .psc-box::before{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}.pnt-flyv{min-width:44px}.pnt-col{width:32px;height:32px;border-radius:16px}.pnt-colg{gap:12px}
-  .pnt-dlg textarea,.psc-ed{font-size:16px}}
+/* touch: a control keeps its drawn size and has an invisible area of at least 44 px (the page core's pc-hit; web-uygulama-standartlari §2), the space to
+   its neighbour is what is missing to 44 px, so that no area reaches over another; text fields 16 px (iPhone zooms into smaller ones). The icon at
+   a line is its own area (a bare 18 px picture in a 44 px box, no frame); a menu's rows are 44 px high, as every list row */
+@media (pointer:coarse){.pnt-mark{width:44px;height:44px;border-radius:22px}
+  .pnt-flyb.pnt-flyv::before{left:0;transform:translateY(-50%)}.pnt-flym button{min-height:44px}
+  .pnt-b{gap:16px;margin-top:20px}.pnt-cols{gap:20px 16px;margin-top:14px}.pnt-colg{gap:22px}.pnt-head{gap:16px}.pnt-where .pnt-btn{margin-block:8px}.pnt-tools{margin-block:8px}
+  .psc-tabbar{gap:18px 10px;padding-top:14px}.psc-tabs{gap:18px 6px}.psc-tab{min-width:44px}.psc-tools{gap:16px 14px;padding-block:17px 8px}.psc-where .psc-b{margin-block:8px}
+  .pnt-dlg textarea,.psc-ed,.psc-tabin{font-size:16px}}
 @media print{.pnt-layer,.pnt-fly,.pnt-plus,.pnt-peek,.pnt-dlg,.psc-panel,.pnt-list .pnt-btn,.pnt-list .pnt-where button,.pnt-list .pnt-empty{display:none!important}}
 
 /* the number stays inside the icon's 44 px touch box; a phone's text keeps a gutter for the icons (Claude L9) */

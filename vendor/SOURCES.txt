@@ -1,4 +1,4 @@
-agent-skills 8c4b5b4 committed
+agent-skills c684833 committed
 bilingual-reader/scripts
 tema-modulu/assets
 tema-modulu/scripts/theme_head.py
@@ -13,6 +13,7 @@ kelime-karti-modulu/assets
 kelime-karti-modulu/VERSION
 sayfa-cekirdegi/assets
 sayfa-cekirdegi/scripts/page_core.py
+sayfa-cekirdegi/scripts/address_check.py
 sayfa-cekirdegi/VERSION
 ayarlar-modulu/scripts/settings_panel.py
 ayarlar-modulu/assets

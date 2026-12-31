@@ -15,7 +15,7 @@
 .te-lock[aria-pressed="true"]{background:var(--te-accent);border-color:var(--te-accent);color:var(--te-on-accent)}
 .te-lock svg{width:18px;height:18px}
 .te-opt{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--te-sep)}
-.te-seg{display:inline-flex;border:1px solid var(--te-line);border-radius:7px;overflow:hidden}
+.te-seg{display:inline-flex;border:1px solid var(--te-line);border-radius:7px}.te-seg button:first-child{border-radius:6px 0 0 6px}.te-seg button:last-child{border-radius:0 6px 6px 0}   /* nothing clipped: the touch areas reach over the edge */
 .te-seg button{border:0;background:var(--te-bg);padding:6px 10px;font-size:13px;cursor:pointer}
 .te-seg button+button{border-left:1px solid var(--te-line)}
 .te-seg button[aria-checked="true"]{background:var(--te-accent);color:var(--te-on-accent)}
@@ -64,6 +64,12 @@
 .te-sw{display:block;height:54px;border-radius:8px;position:relative;box-shadow:inset 0 0 0 1px #00000026}
 .te-sw-c{position:absolute;left:9px;right:9px;top:8px;bottom:8px;border-radius:5px;display:flex;gap:4px;overflow:hidden;white-space:nowrap;align-items:center;justify-content:space-between;padding:0 6px;font-weight:600;font-size:15px;box-shadow:0 0 0 1px #0000001a}
 .te-sw-b{flex:0 0 14px;height:20px;border-radius:3px}
-/* touch: the lock buttons, colour wells and the radio buttons 44 px high (ui-template 10.16, Codex 27) */
-@media (pointer:coarse){.te .te-row{grid-template-columns:1fr 44px 84px 44px}.te-lock{width:44px;height:44px}.te input[type=color]{height:44px}.te-seg button{min-height:44px}
-  .te .te-btn,.te-x{min-height:44px;min-width:44px}.te .te-hex{font-size:16px}}   /* 44 px targets and 16 px fields everywhere (Gemini 20); the hex field's 13 px no longer !important */
+/* touch: the controls keep their size, each with an invisible area of 44 px (web-uygulama-standartlari.md §2); a colour well cannot carry one: the field itself is 44 px high,
+   its drawn well 34 px; 16 px in the hex field (iPhone zooms into smaller ones) */
+@media (pointer:coarse){
+  .te :is(.te-lock,.te-seg button,.te-btn,.te-x){position:relative}
+  .te :is(.te-lock,.te-seg button,.te-btn,.te-x)::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:44px;transform:translate(-50%,-50%)}
+  .te .te-row{grid-template-columns:1fr 44px 88px 40px;gap:10px;min-height:44px;padding:4px 0}.te .te-hex{font-size:16px;width:88px;height:44px;border-width:8px 1px;border-style:solid;border-color:transparent;border-radius:9px/16px;background-clip:padding-box;box-shadow:inset 0 0 0 1px var(--te-line);outline-offset:-6px;padding-block:0}
+  .te input[type=color]{height:44px;padding:5px 0;border:0;background:none}.te input[type=color]::-webkit-color-swatch-wrapper{padding:0}.te input[type=color]::-webkit-color-swatch{border:1px solid var(--te-line);border-radius:6px}
+  .te-seg button{min-width:44px}.te-gapctl input{height:44px;margin-block:-8px}.te-foot{row-gap:16px}
+}

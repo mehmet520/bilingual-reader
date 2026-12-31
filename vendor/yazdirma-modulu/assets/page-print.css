@@ -34,8 +34,9 @@
 .prn-fold{flex:none;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:none;color:var(--prn-muted);cursor:pointer}.prn-fold:hover{color:var(--prn-fg)}
 .prn-fold svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.prn-fold[aria-expanded="false"] svg{transform:rotate(-90deg)}
 .prn-none{margin-right:auto;align-self:center;font-weight:600;color:var(--prn-fg)}.prn-b .prn-go:disabled{background:var(--prn-page);color:var(--prn-muted);border-color:var(--prn-line);cursor:default}
-.prn-parts{margin:0 0 10px;padding:4px 10px;border:1px solid var(--prn-line);border-radius:10px;background:var(--code,var(--prn-page))}
-.prn-parts legend{padding:0 4px;font-weight:700}
+/* the parts: the name in bold above the box, as a group of the settings module (.spm-gh, .spm-gb); a fieldset's own legend stood on the box's border and cut it */
+.prn-parts{margin:0 0 10px;padding:0;border:0;min-width:0}.prn-parts legend{display:block;margin:0 0 5px;padding:0;font-weight:700}
+.prn-box{padding:4px 10px;border:1px solid var(--prn-line);border-radius:10px;background:var(--code,var(--prn-page))}
 .prn-row{display:flex;align-items:center;gap:8px;min-height:32px;cursor:pointer}
 .prn-row+.prn-row{border-top:1px solid var(--prn-line)}
 .prn-row input{width:16px;height:16px;margin:0;accent-color:var(--prn-accent)}
@@ -44,7 +45,7 @@
 .prn-b button{min-height:28px;padding:0 12px;font:600 13px var(--prn-font);color:var(--prn-fg);background:var(--prn-page);border:1px solid var(--prn-outline);border-radius:8px;cursor:pointer}
 .prn-b .prn-go{background:var(--prn-accent);color:var(--prn-on);border-color:var(--prn-accent)}
 .prn-dlg :focus-visible{outline:2px solid var(--prn-focus);outline-offset:2px}
-@media (pointer:coarse){.prn-sec{min-height:44px}.prn-sec input{width:20px;height:20px}.prn-fold{width:44px;height:44px;margin-right:-8px}.prn-seg [role=radio]{min-width:44px}.prn-seg [role=radio]::before{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}.prn-range{min-height:44px}.prn-row{min-height:44px}.prn-b button{min-height:44px}}   /* 44 px touch targets (ui-template 10.16, Codex 27) */
+@media (pointer:coarse){.prn-sec{min-height:44px}.prn-sec input{width:20px;height:20px}.prn-fold{margin-right:-2px}.prn-seg [role=radio]{min-width:44px}.prn-seg [role=radio]::before{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}.prn-range{min-height:44px}.prn-row{min-height:44px}.prn-b{row-gap:16px}}   /* 44 px touch targets (ui-template 10.16, Codex 27) */
 /* print: excluded parts and their headings go, the parts opened for print show, the dialog never prints */
 @media print{
   .prn-off,.prn-dlg{display:none!important}

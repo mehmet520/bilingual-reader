@@ -9,7 +9,7 @@
 // API: the skill's README.md; the rules: arayuz-tasarimi skill, references/ui-template.md (§10.8, §10.9, §10.10, §10.13).
 var PageCore = window.PageCore || (function () {
   'use strict';
-  var VERSION = '1.12.0';
+  var VERSION = '1.14.0';
   var TEXT = [];                           // the core's own strings [[en, tr, de]] (page-core-text.json, pushed by head())
   var MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   var ICONS = {close: '<path d="M4 4l8 8M12 4l-8 8"/>'};
@@ -69,28 +69,32 @@ var PageCore = window.PageCore || (function () {
   }
   // ---- the text of a place, each formula once. A KaTeX formula stands in the page twice (its MathML with the TeX for a screen reader,
   // and the drawn glyphs) and the drawn glyphs of a fraction come denominator first: textContent, a selection's text and innerText give it
-  // two or three times over. plainText reads it from its MathML as one line: 0<b<a, (a−b)/(d−a), e^x (the linear form of Unicode Technical
+  // two or three times over. plainText reads it from its MathML as one line: 0 < b < a, (a−b)/(d−a), e^x (the linear form of Unicode Technical
   // Note 28); {tex: true}: $…$ (a displayed one $$…$$) with the source TeX, as KaTeX's own copy-tex extension copies it
   // accents: over one letter a combining mark (ẑ, x̄), else the name ASCIIMath gives it (hat(vec z)); an arrow always by its name (vec b): its
   // combining mark U+20D7 is an empty box in the interface fonts (measured: San Francisco, Avenir Next, Helvetica, Georgia, Charter)
   var ACCENT = {'^': ['hat', '\u0302'], '¯': ['bar', '\u0304'], 'ˉ': ['bar', '\u0304'], '~': ['tilde', '\u0303'], '˙': ['dot', '\u0307'], '¨': ['ddot', '\u0308'], '\u20d7': ['vec'], '→': ['vec']};
+  // a relation stands between spaces, as it is drawn (0 < b < a), except in an index or a power (x_(n=1))
+  var REL = '=<>≤≥≠≈≡≢∼≃≅≪≫∝→←↔⇒⇐⇔↦∈∉∋⊂⊃⊆⊇⟂∥≔≕≐', RELX = new RegExp('^[' + REL + ']$'), RELS = new RegExp(' ([' + REL + ']) ', 'g');
   function mathLine(m) {
     var kids = function (e) { return [].slice.call(e.children); }, all = function (e) { return kids(e).map(f).join(''); };
-    var one = function (s) { return /^(?:[\d.,]+|[\p{L}∞∂∇]\p{M}*[′″]*)$/u.test(s) ? s : '(' + s + ')'; };   // a number or one letter needs no brackets
-    var up = function (b, s) { return !s ? b : /^[′″‴*†]+$/.test(s) ? b + s : end(b) + '^' + one(s) + '\ue001'; }, lo = function (b, s) { return !s || /^[⏟⏞]$/.test(s) ? b : end(b) + '_' + one(s) + '\ue001'; };
+    var one = function (s) { return !s || /^(?:[\d.,]+|[\p{L}∞∂∇]\p{M}*[′″]*)$/u.test(s) ? s : '(' + s + ')'; };   // a number or one letter needs no brackets
+    var tight = function (s) { return s.replace(RELS, '$1').trim(); };
+    var up = function (b, s) { s = tight(s); return !s ? b : /^[′″‴*†]+$/.test(s) ? b + s : end(b) + '^' + one(s) + '\ue001'; }, lo = function (b, s) { s = tight(s); return !s || /^[⏟⏞]$/.test(s) ? b : end(b) + '_' + one(s) + '\ue001'; };
     var end = function (b) { return b.replace(/\ue001$/, ''); };
     function f(e) {
+      if (!e) return '';   // a part an unfinished formula does not have (<mfrac> with one child)
       var k = kids(e), n = e.localName;
       switch (n) {
         case 'annotation': case 'annotation-xml': case 'mphantom': return '';
-        case 'mi': case 'mn': case 'mo': case 'mtext': case 'ms': return e.textContent.replace(/\u2061/g, '\ue001').replace(/[\u200b\u2062-\u2064]/g, '');
+        case 'mi': case 'mn': case 'mo': case 'mtext': case 'ms': { var x = e.textContent.replace(/\u2061/g, '\ue001').replace(/[\u200b\u2062-\u2064]/g, ''); return n === 'mo' && RELX.test(x) ? ' ' + x + ' ' : x; }
         case 'mspace': return parseFloat(e.getAttribute('width')) >= 1 ? ' ' : '';
         case 'mfrac': return '\ue000' + one(f(k[0])) + '/' + one(f(k[1])) + '\ue002';
         case 'msup': return up(f(k[0]), f(k[1]));
         case 'msub': return lo(f(k[0]), f(k[1]));
         case 'msubsup': case 'munderover': return up(lo(f(k[0]), f(k[1])), f(k[2]));
         case 'munder': return lo(f(k[0]), f(k[1]));
-        case 'mover': { var o = f(k[1]), b = f(k[0]), a = ACCENT[o]; if (e.getAttribute('accent') !== 'true') return up(b, o);
+        case 'mover': { var o = f(k[1]).trim(), b = f(k[0]), a = ACCENT[o]; if (e.getAttribute('accent') !== 'true') return up(b, o);
           return !a ? one(b) + o : a[1] && /^\p{L}$/u.test(b) ? b + a[1] : '\ue000' + a[0] + (/^\p{L}$/u.test(b) ? ' ' + b : '(' + b + ')') + '\ue001'; }
         case 'msqrt': return '√' + one(all(e));
         case 'mroot': return one(f(k[1])) + '√' + one(f(k[0]));
@@ -119,16 +123,19 @@ var PageCore = window.PageCore || (function () {
   }
   // x: an element, a text node, a fragment or a Range (a formula it touches is taken whole). o: {tex, shown: only what is shown on the
   // screen, skip: a selector of parts left out, figures: a word: a figure, drawing or picture as "[Figure: caption]" (else its caption alone),
-  // as: {selector: text => text} for parts written otherwise, formula: (line, TeX, element) => the text a formula stands as}. Blocks (by their tag, or drawn as one by the page's CSS) and <br> end a line, a table cell a space; flat: on one line
+  // as: {selector: text => text} for parts written otherwise, formula: (line, TeX, element) => the text a formula stands as}. Blocks (by their tag, or drawn as one by the page's CSS) and <br> end a line, a block behind a text
+  // starts one too (a list inside a list item), a table cell ends with a space; flat: on one line. A Range that lies wholly inside a part left out is read: the reader marked it
   var NOTEXT = 'script,style,noscript,template,svg,canvas', LINES = /^(?:address|article|aside|blockquote|dd|div|dl|dt|figcaption|figure|h[1-6]|hr|li|ol|p|pre|section|summary|table|tr|ul)$/;
   // an element the page's CSS draws as a line of its own (a label <span> or <b> set as a block above its text): it ends a line too, as in innerText
   function blockBox(n) { var d = getComputedStyle(n).display; return !!d && !/^(?:inline|contents|none|ruby|table-cell)/.test(d); }
+  // whether what this node says begins with a block (the block itself, or an inline element around one): then it starts a line of its own
+  function startsBlock(n) { while (n && n.nodeType === 1) { if (LINES.test(n.localName)) return true; n = n.firstElementChild === n.firstChild ? n.firstChild : null; } return false; }
   function flatText(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
   function plainText(x, o) {
     if (x == null) return ''; if (typeof x === 'string') return x;
     o = o || {}; var R = typeof Range !== 'undefined' && x instanceof Range ? wholeFormulas(x) : null, root = R ? R.commonAncestorContainer : x, as = Object.keys(o.as || {});
     var up = root.nodeType === 1 ? root : root.parentElement, k = up && up.closest ? up.closest('.katex, math') : null; if (k) root = k.closest('.katex') || k;
-    var inside = function (n) { var t = ''; for (var i = n.firstChild; i; i = i.nextSibling) t += walk(i); return t; };
+    var inside = function (n) { var t = ''; for (var i = n.firstChild; i; i = i.nextSibling) { var s = walk(i); if (s && startsBlock(i) && /\S[^\n]*$/.test(t) && s[0] !== '\n') t += '\n'; t += s; } return t; };
     function walk(n) {
       if (R && !R.intersectsNode(n)) return '';
       if (n.nodeType === 3) { var v = n.nodeValue; if (R && n === R.endContainer) v = v.slice(0, R.endOffset); if (R && n === R.startContainer) v = v.slice(R.startOffset); return v; }
@@ -156,7 +163,7 @@ var PageCore = window.PageCore || (function () {
   function readText(x, o) { o = o || {}; return plainText(x, Object.assign({}, o, {skip: [NOREAD, RULES.skip, o.skip].filter(Boolean).join(','), as: Object.assign({}, RULES.as, o.as || {})})); }
   // a range with the formulas it starts or ends in taken whole (as KaTeX's copy-tex extension does)
   function wholeFormulas(range) {
-    var r = range.cloneRange(), of = function (n) { var e = n.nodeType === 1 ? n : n.parentElement; return e ? e.closest('.katex') : null; }, a = of(r.startContainer), z = of(r.endContainer);
+    var r = range.cloneRange(), of = function (n) { var e = n.nodeType === 1 ? n : n.parentElement; return e ? e.closest('.katex') || e.closest('math') : null; }, a = of(r.startContainer), z = of(r.endContainer);
     if (a) r.setStartBefore(a); if (z) r.setEndAfter(z); return r;
   }
   // the text nodes of a part of the page as the reader sees it, in order: for a module that looks a text up in the page and marks it (Find,
@@ -393,10 +400,11 @@ var PageCore = window.PageCore || (function () {
   // page when it closes, so a notice shown over it can be read, heard and pressed (Claude L7)
   function nsEl() {
     if (!ns) { ns = document.createElement('div'); ns.className = 'pc-ns'; }
-    var host = topModal() || document.body;
-    if (ns.parentNode !== host) { host.appendChild(ns); var l = liveEl(); if (l && l.parentNode !== host) host.appendChild(l);
-      if (host !== document.body && !host._pcNs) { host._pcNs = true; host.addEventListener('close', function () { host._pcNs = false; if (ns.parentNode === host) document.body.appendChild(ns); if (live && live.parentNode === host) document.body.appendChild(live); }); } }
-    liveEl(); return ns;
+    toTop(ns); toTop(liveEl()); return ns;
+  }
+  function toTop(n) {
+    var host = topModal() || document.body; if (!n || n.parentNode === host) return; host.appendChild(n);
+    if (host !== document.body && !host._pcNs) { host._pcNs = true; host.addEventListener('close', function () { host._pcNs = false; [ns, live].forEach(function (x) { if (x && x.parentNode === host) document.body.appendChild(x); }); }); }
   }
   // the screen reader hears a notice from a live region that was there, empty, before it (APG live regions; a region made in the same
   // step as its text is often not read; Gemini 28); the notices themselves with their buttons are not inside it
@@ -405,7 +413,8 @@ var PageCore = window.PageCore || (function () {
     if (!live || !live.isConnected) { live = document.createElement('div'); live.className = 'pc-live'; live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite'); document.body.appendChild(live); }
     return live;
   }
-  function say(text) { var l = liveEl(); if (!l) return; l.textContent = ''; setTimeout(function () { l.textContent = text; }, 60); }
+  // say(text, {lang}): for a screen reader only, what a control's own place shows and does not announce (a slider at rest); one said before it was read is replaced
+  function say(text, o) { var l = liveEl(); if (!l) return; toTop(l); l.textContent = ''; if (o && o.lang) l.lang = o.lang; else l.removeAttribute('lang'); setTimeout(function () { l.textContent = String(text); }, 60); }
   if (document.body) liveEl(); else document.addEventListener('DOMContentLoaded', liveEl);
   function timer(n, ms, done) {
     var why = {}, left = ms, at = 0, t = 0, off = false, paused = false;
@@ -599,6 +608,62 @@ var PageCore = window.PageCore || (function () {
     list: function () { var out = []; PKEYS.forEach(function (k) { var v = typeof k === 'function' ? k() : k; [].concat(v || []).forEach(function (x) { if (x && out.indexOf(x) < 0) out.push(String(x)); }); }); return out; }
   };
 
+  // ================================================================ record(key, o): one JSON value of the reader's (notes, answers, cards)
+  // in the browser's storage, safe with two open pages, a full storage and a value that cannot be read. o:
+  //   value() -> what to store now (null: nothing, the key goes)
+  //   merge(theirs, was, live) takes in what another open page has stored since; was: the value this page last read or wrote (null: none; after
+  //     a save that failed still the one before); live: it came while the reader may be writing here; return false to hold it back, the next
+  //     save() gives it again
+  //   clear(was) the key is gone since (Clear This File's Browser Data… in another open page): empty memory, but for what was changed since was
+  //   valid(v) -> false for a value of another shape (default: any); changed(why) draw again, 'merged' or 'cleared'; failed() the storage is
+  //     full or blocked, told once until a save works again; unreadable() the stored text could not be read and stands at <key>.unreadable
+  //   store: {get, set, remove} instead of localStorage (without remove a value goes as '', and '' counts as none)
+  //   page: true: the key belongs to this page alone: Clear This File's Browser Data… removes it and its .unreadable copy
+  // keys() -> the key and the names its copies may have, for a store with a prefix (PageCore.pageKeys wants the names in localStorage). load() -> the stored value or null. save() -> true, or false when nothing was written: the storage is read again first and another page's
+  // change taken in, a value that cannot be read is copied to <key>.unreadable before anything is written over it (no room for the copy:
+  // nothing is written), a failed write leaves the stored value as it was
+  function record(key, o) {
+    var S = o.store || {get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+      remove: function (k) { try { localStorage.removeItem(k); } catch (e) {} }};
+    var raw = null, stuck = null, bad = false;   // raw: the text this page last read or wrote; stuck: an unreadable text without a copy yet
+    var get = function (k) { var v = S.get(k); return v == null || v === '' ? null : v; };
+    var put = function (k, t) { if (t != null) S.set(k, t); else if (S.remove) S.remove(k); else S.set(k, ''); return get(k) === t; };   // read back: a store need not say that it failed
+    var copies = function () { var out = []; for (var i = 1; i < 10; i++) out.push(key + '.unreadable' + (i > 1 ? i : '')); return out; };
+    function parse(t) { try { var v = JSON.parse(t); return v === null || !o.valid || o.valid(v) ? v : undefined; } catch (e) { return undefined; } }
+    function aside(t) { for (var i = 0, ks = copies(); i < ks.length; i++) { var was = get(ks[i]); if (was === t) return true; if (was === null) return put(ks[i], t); } return false; }
+    function unread(t) { stuck = aside(t) ? null : t; if (o.unreadable) try { o.unreadable(); } catch (e) { console.error(e); } }
+    function fail() { if (!bad) { bad = true; if (o.failed) o.failed(); } return false; }
+    function take(now, live) {   // -> 'merged', 'cleared' or '' (nothing to take)
+      var was = raw === null ? null : parse(raw); if (was === undefined) was = null;
+      if (now === null) { raw = null; stuck = null; if (o.clear) o.clear(was); return 'cleared'; }
+      var v = parse(now);
+      if (v === undefined) { unread(now); raw = now; return ''; }
+      if (v !== null && o.merge && o.merge(v, was, !!live) === false) return 'merged';
+      raw = now; return 'merged';
+    }
+    function load() {
+      raw = get(key); stuck = null; if (raw === null) return null;
+      var v = parse(raw); if (v === undefined) { unread(raw); return null; }
+      return v;
+    }
+    function save() {
+      var now = get(key), why = now === raw ? '' : take(now, false);
+      if (stuck !== null) { if (!aside(stuck)) return fail(); stuck = null; }
+      var v = o.value(), t = v == null ? null : JSON.stringify(v);
+      if (!put(key, t)) return fail();
+      raw = t; bad = false;
+      if (why && o.changed) setTimeout(function () { o.changed(why); }, 0);
+      return true;
+    }
+    addEventListener('storage', function () {   // the event's key is not asked: a store may put a prefix before it
+      var now = get(key); if (now === raw) return;   // nothing new, or this page has written since: taken in then
+      var why = take(now, true); if (why && o.changed) o.changed(why);
+    });
+    onClear(function () { if (get(key) === null) { raw = null; stuck = null; } });   // this page's own Clear…: the module empties its memory itself
+    if (o.page) pageKeys.add(function () { return [key].concat(copies()); });
+    return {key: key, load: load, save: save, keys: function () { return [key].concat(copies()); }};
+  }
+
   // ================================================================ popover (ui-template.md §10.8, WCAG 1.4.13): the one component for
   // every box that opens over the text from a trigger (a word's meaning, a sticky note's preview). The HTML popover attribute (the top
   // layer, above every panel) where the browser has it, else a fixed element; placed by Floating UI (computePosition with offset, flip,
@@ -637,12 +702,23 @@ var PageCore = window.PageCore || (function () {
     if (!el._pcW) el._pcW = [el.style.width, el.style.maxWidth];
     el.style.maxWidth = 'none'; el.style.width = w + 'px';
   }
+  // the lower edge of the bars that stand at the window's top (a sticky or fixed toolbar, a second row under it): a box over the text keeps clear of them
+  function barBottom(el) {
+    var y = 0, W = document.documentElement.clientWidth, H = innerHeight;
+    for (var i = 0; i < 4; i++) {
+      var hit = document.elementsFromPoint(W / 2, y + 1).filter(function (e) { return !el.contains(e) && !e.closest('.pc-pop,.pc-ns,dialog'); })[0], b = null;
+      for (var e = hit; e && e !== document.body && e !== document.documentElement; e = e.parentElement) if (/^(sticky|fixed)$/.test(getComputedStyle(e).position)) b = e;
+      var r = b && b.getBoundingClientRect(); if (!r || r.top > y + 2 || r.width < W * 0.4 || r.bottom <= y) break;
+      y = r.bottom;
+    }
+    return H - y < 300 ? 0 : Math.max(0, y);   // a low window: the box needs the room
+  }
   function placePop(el, a, mode, live) {
     var F = FUI(), H = innerHeight, W = document.documentElement.clientWidth || innerWidth, L = a.line || {top: a.y || 0, bottom: a.y || 0};
     if (L.left === undefined) L = {top: L.top, bottom: L.bottom, left: a.x || 0, right: a.x || 0};
     var x = a.x != null ? a.x : (L.left + L.right) / 2, ctx = a.ctx;
     el.style.left = '0px'; el.style.top = '0px'; sized(el, null); el.style.removeProperty('--pc-avail-h'); el.style.removeProperty('--pc-avail-w');
-    var pw = el.offsetWidth, ph = el.offsetHeight, ref, place, mw = [];
+    var pw = el.offsetWidth, ph = el.offsetHeight, ref, place, mw = [], PAD = {top: barBottom(el) + G, right: G, bottom: G, left: G};
     if (mode === 'right') {
       // the free space narrows the box down to 200 px (a narrow margin still takes it, a little taller); narrower: Auto
       // the free space ends at a.right.limit (the next column in a side-by-side layout: never over the other language), else the window
@@ -663,19 +739,19 @@ var PageCore = window.PageCore || (function () {
     }
     var unit = function (q) { el.dataset.side = q[0] === 'r' ? 'right' : q[0] === 'l' ? 'left' : q[0] === 't' ? 'above' : 'below'; };
     if (!F) {   // without Floating UI (page-core.js put on a page without head()): under the line, inside the window
-      var tp = L.bottom + G + ph <= H - G ? L.bottom + G : Math.max(G, L.top - G - ph);
+      var tp = L.bottom + G + ph <= H - G ? L.bottom + G : Math.max(PAD.top, L.top - G - ph);
       el.style.left = Math.max(G, Math.min(W - pw - G, x - pw / 2)) + 'px'; el.style.top = tp + 'px'; unit(tp >= L.bottom ? 'b' : 't');
       return Promise.resolve();
     }
-    var sizeMw = F.size({padding: G, apply: function (s) {
+    var sizeMw = F.size({padding: PAD, apply: function (s) {
       el.style.setProperty('--pc-avail-h', Math.max(80, Math.floor(s.availableHeight)) + 'px');
       el.style.setProperty('--pc-avail-w', Math.max(160, Math.floor(s.availableWidth)) + 'px');
       if (mode === 'room' && el.offsetWidth > s.availableWidth) sized(el, Math.max(160, Math.floor(s.availableWidth)));
     }});
     // a.avoid ('left' or 'right'): the side where the text of the trigger's line is (a sticky note's icon right of the text: not left)
-    if (mode === 'room') mw = [F.offset(G), F.autoPlacement({padding: G, allowedPlacements: ['right-start', 'left-start', 'bottom-start', 'top-start'].filter(function (q) { return !a.avoid || q.indexOf(a.avoid) !== 0; })}), F.shift({padding: G}), sizeMw];
-    else if (place === 'right-start') mw = [F.offset(G), F.shift({padding: G}), sizeMw];
-    else mw = [F.offset(G), F.flip({padding: G, crossAxis: false, fallbackPlacements: [place === 'top' ? 'bottom' : 'top']}), F.shift({padding: G}), sizeMw];
+    if (mode === 'room') mw = [F.offset(G), F.autoPlacement({padding: PAD, allowedPlacements: ['right-start', 'left-start', 'bottom-start', 'top-start'].filter(function (q) { return !a.avoid || q.indexOf(a.avoid) !== 0; })}), F.shift({padding: PAD}), sizeMw];
+    else if (place === 'right-start') mw = [F.offset(G), F.shift({padding: PAD}), sizeMw];
+    else mw = [F.offset(G), F.flip({padding: PAD, crossAxis: false, fallbackPlacements: [place === 'top' ? 'bottom' : 'top']}), F.shift({padding: PAD}), sizeMw];
     return F.computePosition(ref, el, {strategy: 'fixed', placement: place, middleware: mw}).then(function (res) {
       if (live && !live()) return res;
       el.style.left = Math.round(res.x) + 'px'; el.style.top = Math.round(res.y) + 'px'; unit(res.placement);
@@ -884,7 +960,7 @@ var PageCore = window.PageCore || (function () {
     modalOpen: modalOpen, isModal: isModal, topModal: topModal, combo: combo,
     THEMES: THEMES, download: download, copy: copy, inertOthers: inertOthers, trapTab: trapTab, dragBox: dragBox,
     lang: lang, setLang: setLang, onLang: onLang, T: T, texts: texts,
-    onClear: onClear, clear: clear, pageKeys: pageKeys, dev: false,
+    onClear: onClear, clear: clear, pageKeys: pageKeys, record: record, say: say, dev: false,
     panels: panels, lightDismiss: lightDismiss, wireDialog: wireDialog, nameDialog: nameDialog, dialog: dialog, popover: popover,
     notify: notify, noticeMs: noticeMs, setNoticeMode: function (m) { MODE = m === 'longer' || m === 'closed' ? m : 'standard'; }, noticeMode: function () { return MODE; },
     undoKey: function (on) { undoKey = on !== false; },

@@ -6,7 +6,7 @@
 // needs PageCore (its head() brings it). No network. README.md of the skill: API and embedding; the pattern: arayuz-tasarimi ui-template.md ("Kaydetme yeri").
 var FolderChoice = (function () {
   'use strict';
-  var VERSION = '1.7.0';
+  var VERSION = '1.9.0';
   var TEXT = [];                         // [[en, tr, de]] (folder-choice-text.json, set by the host or by head())
   var PC = window.PageCore, N = 0;
   function tr(o) {   // the host's translator, else the module's table in the language asked for or the page's
@@ -15,25 +15,26 @@ var FolderChoice = (function () {
   }
   var picker = function () { return typeof window.showDirectoryPicker === 'function'; };
 
-  // the folders chosen before, per purpose (a directory handle can only be kept in IndexedDB)
+  // the folders chosen before, per purpose (a directory handle can only be kept in IndexedDB). Every way a transaction can end settles the
+  // promise: a full storage ends it with abort alone, and the window waited for ever (Gemini 35)
   var db = {
     open: function () {
       return new Promise(function (ok, no) {
         var r = indexedDB.open('folder-choice', 1);
         r.onupgradeneeded = function () { r.result.createObjectStore('folders'); };
-        r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); };
+        r.onsuccess = function () { ok(r.result); }; r.onerror = r.onblocked = function () { no(r.error || new Error('blocked')); };
       });
     },
-    get: function (k) {
-      return db.open().then(function (d) { return new Promise(function (ok) {
-        var q = d.transaction('folders').objectStore('folders').get(k); q.onsuccess = function () { ok(q.result || null); }; q.onerror = function () { ok(null); };
-      }); }).catch(function () { return null; });
+    run: function (mode, f) {
+      return db.open().then(function (d) {
+        return new Promise(function (ok, no) {
+          var t = d.transaction('folders', mode), q = f(t.objectStore('folders'));
+          t.oncomplete = function () { ok(q.result); }; t.onerror = t.onabort = function () { no(t.error || new Error('aborted')); };
+        }).finally(function () { d.close(); });
+      });
     },
-    set: function (k, v) {
-      return db.open().then(function (d) { return new Promise(function (ok) {
-        var t = d.transaction('folders', 'readwrite'); t.objectStore('folders').put(v, k); t.oncomplete = ok; t.onerror = ok;
-      }); }).catch(function () {});
-    }
+    get: function (k) { return db.run('readonly', function (s) { return s.get(k); }).then(function (v) { return v || null; }, function () { return null; }); },
+    set: function (k, v) { return db.run('readwrite', function (s) { return s.put(v, k); }).then(function () { return true; }, function () { return false; }); }   // false: not kept, the folder is good for this visit only
   };
 
   // The page's own folder and file, from its address (file:///…/Folder/page.html)
@@ -69,7 +70,7 @@ var FolderChoice = (function () {
         var d = document.createElement('dialog'), hid = 'fc-h-' + (++N); d.className = 'fc'; d.setAttribute('aria-labelledby', hid);   // named by its question (Codex 25)
         d.innerHTML = '<form method="dialog"><h2 class="fc-h" id="' + hid + '"></h2><p class="fc-d" id="' + hid + '-d"></p><p class="fc-f"></p><div class="fc-l" role="radiogroup" aria-labelledby="' + hid + '"></div>' +
           (picker() ? '' : '<p class="fc-n"></p>') + '<p class="fc-e" role="alert" hidden></p>' +
-          '<div class="fc-b"><button type="button" class="fc-c"></button><button type="submit" class="fc-ok" value="ok"></button></div></form>';
+          '<div class="fc-b"><button type="button" class="fc-c pc-hit"></button><button type="submit" class="fc-ok pc-hit" value="ok"></button></div></form>';
         d.querySelector('.fc-h').textContent = o.title || T('Where to save?');
         var ds = d.querySelector('.fc-d'); ds.textContent = o.description || ''; ds.hidden = !o.description;
         if (o.description) d.setAttribute('aria-describedby', hid + '-d');   // read with the window's name
@@ -120,9 +121,7 @@ var FolderChoice = (function () {
   // write(target, name, text, {append, keep}) -> Promise of {where: 'folder' | 'downloads', name, folder}; name: the file written. Into a folder:
   // appended to the file when append is true (made when missing); keep: a file of that name stays and the new one is numbered ("copy (1).html");
   // else the file is replaced (a page writing its own file again). Into Downloads: a new file (the browser numbers a second one)
-  // Writes to one file go one after the other (a queue here, the Web Locks API across open pages): two appends never read the same old
-  // text (Gemini 29); a write that fails gives up its temporary file (abort)
-  var queues = {};
+  // Writes to one file go one after the other (inTurn): two appends never read the same old text (Gemini 29)
   // the first free name in the folder: name, "name (1)", "name (2)" before the extension, as a browser numbers downloads
   function freeName(h, name, i) {
     var dot = name.lastIndexOf('.'), n = !i ? name : dot > 0 ? name.slice(0, dot) + ' (' + i + ')' + name.slice(dot) : name + ' (' + i + ')';
@@ -136,18 +135,56 @@ var FolderChoice = (function () {
       FolderChoice.download(name, new Blob([text], {type: o.type || 'text/markdown;charset=utf-8'}));
       return Promise.resolve({where: 'downloads', name: name});
     }
-    var job = function () { return (o.keep && !o.append ? freeName(t.handle, name) : Promise.resolve(name)).then(put); };
-    var put = function (n) {
-      return t.handle.getFileHandle(n, {create: true}).then(function (fh) {
-        return (o.append ? fh.getFile().then(function (f) { return f.text(); }) : Promise.resolve('')).then(function (old) {
-          return fh.createWritable().then(function (w) {
-            return w.write(old + text).then(function () { return w.close(); }, function (e) { return Promise.resolve(w.abort && w.abort()).catch(function () {}).then(function () { throw e; }); });
-          });
-        });
-      }).then(function () { return {where: 'folder', name: n, folder: t.name}; });
+    return inTurn('folder-choice:' + (t.name || '') + '/' + name, function () {
+      return (o.keep && !o.append ? freeName(t.handle, name) : Promise.resolve(name)).then(function (n) {
+        return (o.append ? read(t.handle, n) : Promise.resolve(null)).then(function (f) { return put(t.handle, n, (f ? f.text : '') + text); })
+          .then(function () { return {where: 'folder', name: n, folder: t.name}; });
+      });
+    });
+  }
+
+  // ---- a file a page keeps in a folder and writes again and again (notes, questions, answers): the steps every module shares
+  // inTurn(name, job) -> the job's promise: jobs of one name run one after the other, in this page (a queue) and across the open pages of the
+  // browser (the Web Locks API; without it, or where it refuses, the queue alone). A job never asks for its own name again
+  var queues = {};
+  function inTurn(name, job) {
+    var run = function () {
+      var begun = false, go = function () { begun = true; return job(); }, p;
+      if (!navigator.locks) return go();
+      try { p = navigator.locks.request(name, go); } catch (e) { return go(); }
+      return p.catch(function (e) { if (begun) throw e; return go(); });
     };
-    var k = (t.name || '') + '/' + name, run = function () { return navigator.locks ? navigator.locks.request('folder-choice:' + k, job) : job(); };
-    var p = (queues[k] || Promise.resolve()).then(run, run); queues[k] = p.catch(function () {}); return p;
+    var p = (queues[name] || Promise.resolve()).then(run, run); queues[name] = p.catch(function () {}); return p;
+  }
+  // read(dir, name) -> {text, modified}, or null when there is no such file; any other error rejects (a file that cannot be read is not an empty one)
+  function read(dir, name) {
+    return dir.getFileHandle(name).then(function (fh) { return fh.getFile(); }).then(function (f) { return f.text().then(function (t) { return {text: t, modified: f.lastModified}; }); })
+      .catch(function (e) { if (kindOf(e) === 'missing') return null; throw e; });
+  }
+  // put(dir, name, text) -> {modified}: the whole file written; a write that fails gives up its temporary file, the old one stays as it was
+  function put(dir, name, text) {
+    return dir.getFileHandle(name, {create: true}).then(function (fh) {
+      return fh.createWritable().then(function (w) {
+        return w.write(text).then(function () { return w.close(); }).catch(function (e) {
+          return Promise.resolve().then(function () { return w.abort && w.abort(); }).catch(function () {}).then(function () { throw e; });
+        });
+      }).then(function () { return fh.getFile().then(function (f) { return {modified: f.lastModified}; }, function () { return {modified: 0}; }); });
+    });
+  }
+  // why the browser refused: 'paused' (the access has to be allowed again), 'missing' (the folder or file is gone) or 'failed'
+  function kindOf(e) { var n = e && e.name || ''; return /NotAllowed|Security/.test(n) ? 'paused' : /NotFound/.test(n) ? 'missing' : 'failed'; }
+  // update(dir, name, change, {lock}) -> Promise of {written, text, modified}: the file read, changed and written as one step no other open page gets into.
+  // change(old) -> the new text (or a promise of it) from the text there now, null when there is no file; null or the same text: nothing is
+  // written. A file that cannot be read is never written over, a failed write leaves the old one; both reject with the browser's error (kindOf)
+  function update(dir, name, change, o) {
+    return inTurn(o && o.lock || 'folder-choice:' + dir.name + '/' + name, function () {
+      return read(dir, name).then(function (f) {
+        return Promise.resolve(change(f ? f.text : null)).then(function (t) {
+          if (t == null || (f && t === f.text)) return {written: false, text: f ? f.text : null, modified: f ? f.modified : 0};
+          return put(dir, name, t).then(function (r) { return {written: true, text: t, modified: r.modified}; });
+        });
+      });
+    });
   }
 
   function download(name, blob) { window.PageCore.download(name, blob); }   // the core's helper (ÖNERİ-523)
@@ -157,6 +194,6 @@ var FolderChoice = (function () {
     return choose(o).then(function (t) { return t ? write(t, o.file, text, Object.assign({}, o, {keep: !o.replace})) : null; });
   }
 
-  return {choose: choose, write: write, save: save, supported: picker, page: pageOf, TEXT: TEXT,
+  return {choose: choose, write: write, save: save, supported: picker, page: pageOf, update: update, read: read, put: put, inTurn: inTurn, kindOf: kindOf, TEXT: TEXT,
     db: db, pick: function (o) { return window.showDirectoryPicker(o); }, download: download, VERSION: VERSION, version: VERSION};
 })();

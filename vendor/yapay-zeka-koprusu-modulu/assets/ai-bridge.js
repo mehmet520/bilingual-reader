@@ -9,12 +9,12 @@
 // (klasor-secimi-modulu) for the folder; both come with its head(); no network. README.md of the skill: API and hooks.
 var AiBridge = (function () {
   'use strict';
-  var VERSION = '1.13.1';
+  var VERSION = '1.15.0';
   var TEXT = [];          // [[en, tr, de]] interface strings (ai-bridge-text.json)
   var PROMPTS = {};       // {en: {preamble, chatintro, ...}, tr, de} (ai-bridge-prompts.json)
   var SETS = {};          // the question sets of the page: {general, shared, science …} (question-sets/*.json; head() puts in general and the ones the page asks for)
   var SERVICES = [];      // the built-in AI services (ai-services.json)
-  var SEP = '\n\n<!-- next entry -->\n\n';
+  var SEP = '\n\n<!-- next entry -->\n\n', NEXT = /\n\n<!-- next entry -->\n\n(?=---\ntype: )/;   // NEXT: where a list is split: the line between two records, not one a question quotes (Gemini 37)
   var FENCE = /\n(`{3,})text\n([\s\S]*?)\n\1(?=\n|$)/;
   var END = '<!-- ai-answers:end -->';
   var MAXQ = 2000, RECENT = 2 * 3600 * 1000;
@@ -79,7 +79,7 @@ var AiBridge = (function () {
       if (s.fence) body.push('', '**' + s.label + ':**', fence(String(s.text)));
       else body.push('', '**' + s.label + ':** ' + String(s.text).replace(/\s*\n\s*/g, ' '));
     });
-    return head.join('\n') + '\n' + body.join('\n').replace(/\*\*[^*\n]+:\*\* \n/g, '') + '\n';
+    return head.join('\n') + '\n' + body.join('\n').replace(/\*\*[^*\n]+:\*\* \n/g, '').replace(/<!-- next entry -->/g, '&lt;!-- next entry -->') + '\n';
   }
 
   // ---- the question list ai-questions.md (shared by every page that uses the folder)
@@ -117,7 +117,7 @@ var AiBridge = (function () {
   }
   // the entries of a list (or of ai-question.md): {id, anchor, place, asked, page, file, question, name (of a ready question), style, source, quote}
   function parseEntries(t) {
-    var parts = String(t || '').split(SEP); parts = parts.length > 1 ? parts.slice(1) : [String(t || '').replace(/^[\s\S]*?(?=---\ntype: )/, '')];
+    var parts = String(t || '').split(NEXT); parts = parts.length > 1 ? parts.slice(1) : [String(t || '').replace(/^[\s\S]*?(?=---\ntype: )/, '')];
     return parts.filter(function (e) { return /\nid: /.test('\n' + e); }).map(function (e) {
       var g = function (k) { var m = ('\n' + e).match(new RegExp('\\n' + k + ': (.*)')); if (!m) return ''; var v = m[1].trim(); try { return /^"/.test(v) ? JSON.parse(v) : v; } catch (x) { return v; } };
       var body = e.split(/\n---\n/).slice(1).join('\n---\n'), bl = [];
@@ -143,6 +143,7 @@ var AiBridge = (function () {
       return PageCore.T(TEXT, s, v, lang());
     }
     B.t = T;
+    function quoted(t, n) { return T('“{q}”', {q: t.length > n ? t.slice(0, n) + '…' : t}); }   // in the quotation marks of the display language
     // the prompts in the display language; a host may replace parts per language (cfg.prompts.tr.styles …)
     function P() { var l = lang(), o = {}, a = PROMPTS[l] || PROMPTS.en || {}, b = (cfg.prompts && cfg.prompts[l]) || {}; Object.keys(a).forEach(function (k) { o[k] = a[k]; }); Object.keys(b).forEach(function (k) { o[k] = b[k]; }); return o; }
     B.prompts = function () { var o = P(); o.def = defText(); return o; };
@@ -430,7 +431,7 @@ var AiBridge = (function () {
     // ================================================================ the folder (FolderChoice: the folder chosen before, this page's
     // folder, Downloads, another folder). Each page has its own folder (template § 7); several pages may choose the same one.
     var FC = window.FolderChoice, SUBS = ['ai', 'output'].concat(cfg.subfolders || []);
-    var key = cfg.folderKey || 'ai:' + pageInfo().file;
+    var key = cfg.folderKey || 'ai:' + pageInfo().file, OWED = 'deleted:' + pageInfo().file;
     var F = {state: 'wait', dir: null};
     var folderHooks = [];
     function emit() { renderSettings(); B.reload(); if (cfg.onFolder) cfg.onFolder(B.folder()); folderHooks.forEach(function (f) { try { f(B.folder()); } catch (e) { console.error(e); } }); }
@@ -452,15 +453,18 @@ var AiBridge = (function () {
             renamed: function (n) { store.set('file:' + o.suffix + ':' + mine, n); }});
         }).then(function (n) { return putIn(d, n, o.text(n)).then(function () { return name0 + '/' + o.sub + '/' + n; }); });
       };
-      var run = function () { return navigator.locks ? navigator.locks.request('ai-bridge-questions', job) : job(); };
-      var p = chain.then(run, run); chain = p.catch(function () {});
-      return p.catch(function (e) { if (e && /NotAllowed|Security/.test(e.name || '') && dir === F.dir) { F.state = 'paused'; emit(); } return false; });
+      return inTurn(job).catch(function (e) { denied(e, dir); return false; });
     };
+    // one write after the other, also across open pages; every file is read and written by the folder choice module (its put gives up a failed write)
+    function inTurn(job) { return FC.inTurn('ai-bridge-questions', job); }
+    function denied(e, dir) { var no = FC.kindOf(e) === 'paused'; if (no && dir === F.dir && F.state === 'live') { F.state = 'paused'; emit(); } return no; }   // the access ended: saving is paused, the page says so
     // the same file into Downloads, for the reader's own click only (Downloads chosen, or a browser without the folder window: the page cannot write there by
     // itself). -> the file's name; the browser numbers a second one ("… (1).json")
     B.downloadFile = function (o) { var n = base() + o.suffix; PageCore.download(n, new Blob([o.text(n)], {type: o.type || 'application/json;charset=utf-8'})); return n; };
     // Clear This File's Browser Data… (the page core's 'clear' event): the page's choice "save in Downloads" goes from memory too; the
     // questions and answers live in the chosen folder's files (ai/, output/) and stay
+    // (its key is named to the page core, else no Clear… removed it; a folder key the tool shares between pages is not this page's; Gemini 37)
+    if (!cfg.store && PageCore.pageKeys) PageCore.pageKeys.add(function () { return (cfg.folderKey ? [] : [SK + 'downloads:' + key]).concat(SK + OWED); });
     if (window.PageCore && PageCore.onClear) PageCore.onClear(function (info) { if (info.keys && info.keys.indexOf(SK + 'downloads:' + key) < 0) return; if (F.state === 'downloads') { F.state = 'none'; F.dir = null; } emit(); });
     B.folder = function () {
       return {state: F.state, name: F.dir ? F.dir.name : '', handle: F.state === 'live' ? F.dir : null,
@@ -503,12 +507,10 @@ var AiBridge = (function () {
     B.forgetFolder = function () { store.set('downloads:' + key, null); F.state = 'none'; F.dir = null; emit(); return FC ? Promise.resolve(FC.db.set(key, null)).then(function () { return true; }, function () { return false; }) : Promise.resolve(false); };
     B.chooseFolder = chooseFolder; B.resume = resume;
 
-    function putIn(d, name, text) {
-      return d.getFileHandle(name, {create: true}).then(function (fh) { return fh.createWritable(); }).then(function (w) { return w.write(text).then(function () { return w.close(); }); });
-    }
+    function putIn(d, name, text) { return FC.put(d, name, text); }
     // a file that is not there reads as empty; any other reading error stops the write that needed it (the list is never replaced by
     // a list read as empty; Codex 18)
-    function readIn(d, name) { return d.getFileHandle(name).then(function (fh) { return fh.getFile(); }).then(function (f) { return f.text(); }, function (e) { if (e && e.name === 'NotFoundError') return ''; throw e; }); }
+    function readIn(d, name) { return FC.read(d, name).then(function (f) { return f ? f.text : ''; }); }
     function sub(n, make) { return F.dir.getDirectoryHandle(n, {create: !!make}); }
     function newAnswerFile(m) {
       var t = pageInfo().title, ul = lang(), h = T('AI answers'), lead = T('Answers of an AI to questions asked on the page “{t}”. The newest is at the end.', {t: t});
@@ -520,25 +522,23 @@ var AiBridge = (function () {
     var newAnswerText = function (m) { var t = newAnswerFile(m); return m === 'md' ? t : t.replace(/<title>/, function (x) { return pageMark('html') + '\n' + x; }); };
     B.newAnswerFile = newAnswerText;
 
-    // one write after the other: a queue here, across open pages the Web Locks API; the job keeps the folder and mode it was asked with.
+    // the job keeps the folder and mode it was asked with.
     // Resolves: the path written ("Folder/ai/ai-question.md"), false (no folder), {error: 'denied' | 'failed', partly}
-    var chain = Promise.resolve();
     function writeRecord(text, note0, m) {
       if (F.state !== 'live') return Promise.resolve(F.state === 'paused' ? {error: 'denied'} : false);
-      var to = {dir: F.dir, name: F.dir.name, m: m || mode()}, job = function () { return write1(text, note0, to); };
-      var run = function () { return navigator.locks ? navigator.locks.request('ai-bridge-questions', job) : job(); };
-      var p = chain.then(run, run); chain = p.catch(function () {}); return p;
+      var to = {dir: F.dir, name: F.dir.name, m: m || mode()};
+      return inTurn(function () { return write1(text, note0, to); });
     }
     function write1(text, note0, to) {
       var first = false, ai, out, mine = pageInfo().file;
-      var fail = function (e) { var denied = e && /NotAllowed|Security/.test(e.name || ''); if (denied && to.dir === F.dir) { F.state = 'paused'; emit(); } return {error: denied ? 'denied' : 'failed', partly: first}; };
+      var fail = function (e) { return {error: denied(e, to.dir) ? 'denied' : 'failed', partly: first}; };
       // the record names the answer file: when the page has just taken a name of its own, the record says that one
       return ownNames(to.dir).then(function () { if (to.m !== 'chat') text = text.replace(/\nanswer_file: .*/, function () { return '\nanswer_file: ' + y('../output/' + answerName(to.m)); }); return to.dir.getDirectoryHandle('ai', {create: true}); }).then(function (d) { ai = d; return putIn(ai, 'ai-question.md', note0 + '\n' + text); }).then(function () {
         first = true;
         // In Chat (no file): only ai-question.md, for an AI that reads the folder; no entry in the list, so it is not listed as answered
         if (to.m === 'chat') return;
         return to.dir.getDirectoryHandle('output', {create: true}).then(function (o) { out = o; return Promise.all([readIn(ai, 'ai-questions.md')].concat(readNames('html').concat(readNames('md')).map(function (n) { return readIn(out, n); }))); })
-          .then(function (r) { var es = r[0].split(SEP).slice(1), t = r.slice(1).join('\n'); return putIn(ai, 'ai-questions.md', note0 + SEP + prune(es.concat([shorter(text, es)]), answeredIds(t, t), mine).join(SEP)); })
+          .then(function (r) { var es = r[0].split(NEXT).slice(1), t = r.slice(1).join('\n'); return putIn(ai, 'ai-questions.md', note0 + SEP + prune(es.concat([shorter(text, es)]), answeredIds(t, t), mine).join(SEP)); })
           .then(function () { var n = answerName(to.m); return out.getFileHandle(n).then(function () {}, function () { return putIn(out, n, newAnswerText(to.m)); }); });
       }).then(function () { return to.name + '/ai/ai-question.md'; }, fail);
     }
@@ -757,22 +757,28 @@ var AiBridge = (function () {
     B.send = function (x, q, s, id) { x = x || target(); if (!x) { toast(T('Select some text first.')); return; } return send(x, q, s, id); };
 
     // ================================================================ the Ask AI window: the place, the ready questions (one writes its text
-    // into the question box and sends nothing; pressed again it is taken back), the question, the answer styles (one at a time), Save for the AI · Ask <service> (▾ the other services) · Copy · Cancel; Enter does the action it was opened
+    // into the question box and sends nothing; pressed again it is taken back), the question, the answer styles (one at a time; Show Text opens the chosen one's text, to be changed for this question), Save for the AI · Ask <service> (▾ the other services) · Copy · Cancel; Enter does the action it was opened
     // for, Esc cancels. A modal <dialog>: the page behind it is inert.
+    var ICONS = {up: 'M8 13V3.5M4 7.5l4-4 4 4', down: 'M8 3v9.5M4 8.5l4 4 4-4', open: 'M6 3.5 10.5 8 6 12.5'};
+    function icon(n) { return '<svg class="aib-ic" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + ICONS[n] + '"/></svg>'; }
     var dlg = document.createElement('dialog'); dlg.className = 'aib-dlg'; dlg.setAttribute('aria-labelledby', uid + '-h');
     var cur = null, back = null, act = 'save', rq = null;   // rq: the ready question written into the box
+    var styleText = {}, textOpen = false;   // the texts of answer styles the reader changed for this question ({id: text}), and whether the box with the text is open: until the window closes
     function dlgHtml() {
       var svc = service(), st = styles();
       return '<div class="aib-in"><h2 id="' + uid + '-h">' + escH(T('Ask AI about this place')) + '</h2><p class="aib-where" id="' + uid + '-w"></p>' + questionRow() +
         '<textarea rows="3" aria-labelledby="' + uid + '-h ' + uid + '-w"></textarea>' +
         '<p class="aib-only" role="status" hidden></p>' +
-        (st.length ? '<div class="aib-styles" role="group" aria-labelledby="' + uid + '-sl" title="' + escH(T('Adds this answer style to your question; press it again to remove it. Without a question the AI explains the marked place in this style.')) + '"><span class="aib-lbl" id="' + uid + '-sl">' + escH(P().style) + '</span>' +
-        st.map(function (p, i) { return '<button type="button" class="aib-chip" aria-pressed="false" data-i="' + i + '" title="' + escH(T('Adds to your question: “{p}” Without a question the AI explains the marked place this way.', {p: styleTip(p)})) + '">' + escH(styleName(p)) + '</button>'; }).join('') + '</div>' : '') +
-        '<div class="aib-row"><button type="button" class="aib-btn aib-no">' + escH(T('Cancel')) + '</button>' +
-        '<button type="button" class="aib-btn" data-act="copy" title="' + escH(T('Copies the question with its place to the clipboard only')) + '">' + escH(T('Copy')) + '</button>' +
-        '<button type="button" class="aib-btn" data-act="save" title="' + escH(T('Saves the question with its place for the AI: ai-question.md in the chosen folder, and the clipboard')) + '">' + escH(T('Save for the AI')) + '</button>' +
-        '<span class="aib-split"><button type="button" class="aib-btn" data-act="send" title="' + escH(svc.fills === 'copy' ? T('Copies the question with its place and opens {name}', {name: svc.name}) : T('Puts the question with its place into {name} in a new tab', {name: svc.name})) + '">' + escH(T('Ask {name}', {name: svc.name})) + '</button>' +
-        '<button type="button" class="aib-btn aib-more" aria-haspopup="menu" aria-expanded="false" aria-label="' + escH(T('Other AI services')) + '" title="' + escH(T('Asks another AI service once; Settings > AI chooses the usual one')) + '">▾</button></span>' +
+        (st.length ? '<div class="aib-styles pc-hits" role="group" aria-labelledby="' + uid + '-sl" title="' + escH(T('Adds this answer style to your question; press it again to remove it. Without a question the AI explains the marked place in this style.')) + '"><span class="aib-lbl" id="' + uid + '-sl">' + escH(P().style) + '</span>' +
+        st.map(function (p, i) { return '<button type="button" class="aib-chip pc-hit" aria-pressed="false" data-i="' + i + '" title="' + escH(T('Adds to your question: “{p}” Without a question the AI explains the marked place this way.', {p: styleTip(p)})) + '">' + escH(styleName(p)) + '</button>'; }).join('') +
+        '<span class="aib-tg" hidden><button type="button" class="aib-tb pc-hit" aria-expanded="false" aria-controls="' + uid + '-tx">' + icon('open') + '<span></span></button><span class="aib-tc" id="' + uid + '-tc"></span></span></div>' +
+        // the text the chosen style tells the AI, to be changed for this question
+        '<div class="aib-tx" id="' + uid + '-tx" hidden><textarea class="aib-tt" rows="3"></textarea><div class="aib-tf"><span role="status"></span><button type="button" class="aib-btn pc-hit aib-tr">↺ ' + escH(T('Restore Original')) + '</button></div></div>' : '') +
+        '<div class="aib-row pc-hits"><button type="button" class="aib-btn pc-hit aib-no">' + escH(T('Cancel')) + '</button>' +
+        '<button type="button" class="aib-btn pc-hit" data-act="copy" title="' + escH(T('Copies the question with its place to the clipboard only')) + '">' + escH(T('Copy')) + '</button>' +
+        '<button type="button" class="aib-btn pc-hit" data-act="save" title="' + escH(T('Saves the question with its place for the AI: ai-question.md in the chosen folder, and the clipboard')) + '">' + escH(T('Save for the AI')) + '</button>' +
+        '<span class="aib-split"><button type="button" class="aib-btn pc-hit" data-act="send" title="' + escH(svc.fills === 'copy' ? T('Copies the question with its place and opens {name}', {name: svc.name}) : T('Puts the question with its place into {name} in a new tab', {name: svc.name})) + '">' + escH(T('Ask {name}', {name: svc.name})) + '</button>' +
+        '<button type="button" class="aib-btn pc-hit aib-more" aria-haspopup="menu" aria-expanded="false" aria-label="' + escH(T('Other AI services')) + '" title="' + escH(T('Asks another AI service once; Settings > AI chooses the usual one')) + '">▾</button></span>' +
         '</div>' +
         '<div class="aib-menu" role="menu" hidden>' + services().filter(function (s) { return s.id !== svc.id; }).map(function (s) {
           return '<button type="button" role="menuitem" tabindex="-1" data-svc="' + escH(s.id) + '">' + escH(s.name) + '</button>'; }).join('') + '</div></div>';
@@ -780,8 +786,8 @@ var AiBridge = (function () {
     function questionRow() {
       var qs = cur ? shown('questions', cur) : [], why = qs.length ? recommended(qs, cur) : {}, all = []; if (!qs.length) return '';
       qs.forEach(function (q) { if (why[q.id] && all.indexOf(why[q.id]) < 0) all.push(why[q.id]); });
-      return '<div class="aib-qs" role="group" aria-labelledby="' + uid + '-ql"><span class="aib-lbl" id="' + uid + '-ql">' + escH(P().ready) + '</span>' +
-        qs.map(function (q) { return '<button type="button" class="aib-q' + (why[q.id] ? ' aib-suits" aria-describedby="' + uid + '-y' + all.indexOf(why[q.id]) : '') + '" aria-pressed="false" data-q="' + escH(q.id) + '" title="' + escH((why[q.id] ? why[q.id] + '. ' : '') + T('Writes into the question box: “{p}”', {p: q.text})) + '">' + escH(q.name) + '</button>'; }).join('') +
+      return '<div class="aib-qs pc-hits" role="group" aria-labelledby="' + uid + '-ql"><span class="aib-lbl" id="' + uid + '-ql">' + escH(P().ready) + '</span>' +
+        qs.map(function (q) { return '<button type="button" class="aib-q pc-hit' + (why[q.id] ? ' aib-suits" aria-describedby="' + uid + '-y' + all.indexOf(why[q.id]) : '') + '" aria-pressed="false" data-q="' + escH(q.id) + '" title="' + escH((why[q.id] ? why[q.id] + '. ' : '') + T('Writes into the question box: “{p}”', {p: q.text})) + '">' + escH(q.name) + '</button>'; }).join('') +
         // what the mark means, in sight: by touch there is no tooltip
         all.map(function (w, i) { return '<span class="aib-why" id="' + uid + '-y' + i + '">' + escH(w) + '</span>'; }).join('') + '</div>';
     }
@@ -789,8 +795,8 @@ var AiBridge = (function () {
     // what an empty box means: with an answer style alone the AI explains the place in that style (question_source preset)
     function hint() { dq().placeholder = chosenStyle() ? T('Your question (empty: the AI explains the place in this style) …') : T('Your question (empty: the AI explains the place) …'); }
     // the box's new text as one edit the browser can take back (⌘ Z); by touch without the focus, so that no keyboard covers the window
-    function fillBox(v) {
-      var ta = dq();
+    function fillBox(v, ta) {
+      ta = ta || dq();
       if (window.matchMedia && matchMedia('(pointer:coarse)').matches) { ta.value = v; return; }
       ta.focus(); ta.select();
       var ok = false; try { ok = document.execCommand(v ? 'insertText' : 'delete', false, v); } catch (e) {}
@@ -812,21 +818,45 @@ var AiBridge = (function () {
     }
     // what is asked: a ready question as it stands in the list is 'ready'; with the reader's own words it is a typed one (its chatOnly stays)
     function boxQuestion() { var v = dq().value.trim(); return !v ? '' : !rq ? v : rq.text === v ? rq : {text: v, chatOnly: rq.chatOnly}; }
-    function chosenStyle() { var b = dlg.querySelector('.aib-chip[aria-pressed="true"]'); return b ? styles()[+b.dataset.i] || '' : ''; }
+    function chosenItem() { var b = dlg.querySelector('.aib-chip[aria-pressed="true"]'); return b ? shown('styles')[+b.dataset.i] || null : null; }
+    function oneLine(t) { return String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); }
+    // the box and the line under it in sight, above the window's buttons (they stay while it scrolls)
+    function showText() { var b = dlg.querySelector('.aib-tx'); b.style.scrollMarginBottom = dlg.querySelector('.aib-row').offsetHeight + 'px'; b.scrollIntoView({block: 'nearest'}); }
+    // the chosen style as the AI is told it: with the reader's text for this question; an emptied box means the style's own text
+    function chosenStyle() { var q = chosenItem(), t = q && oneLine(styleText[q.id]); return !q ? '' : styleLine(t ? {name: q.name, text: t} : q); }
+    // Show Text: shown while a style is chosen; the box under the styles holds its text. "changed" stands beside the closed button, so that a
+    // changed text that goes to the AI is not forgotten (user, 31.12.2026)
+    function syncText(typed) {
+      var g = dlg.querySelector('.aib-tg'); if (!g) return;
+      var q = chosenItem(), b = g.querySelector('button'), box = dlg.querySelector('.aib-tx'), ta = box.querySelector('textarea'), on = !!q && textOpen; g.hidden = !q; box.hidden = !on; if (!q) return;
+      var own = styleText[q.id], line = oneLine(own), diff = !!line && line !== oneLine(q.text), say = on ? T('Hide Text') : T('Show Text');
+      b.setAttribute('aria-expanded', on ? 'true' : 'false'); b.querySelector('span').textContent = say; b.setAttribute('aria-label', say + ': ' + q.name); b.title = on ? T('Hides the text of this answer style') : T('Shows the text this answer style tells the AI; you can change it for this question');
+      var c = g.querySelector('.aib-tc'); c.textContent = diff && !on ? T('changed') : ''; if (diff && !on) b.setAttribute('aria-describedby', c.id); else b.removeAttribute('aria-describedby');
+      if (!typed) { ta.value = own != null ? own : q.text; ta.placeholder = q.text; ta.setAttribute('aria-label', T('Instruction to the AI') + ': ' + q.name); }
+      box.querySelector('[role="status"]').textContent = diff ? T('This change is for this question only.') : ''; box.querySelector('.aib-tr').hidden = own == null || own === q.text;
+    }
     function menu(open, keepFocus) {   // keepFocus: closed because the focus went elsewhere (Tab, a click): it stays there
       var m = dlg.querySelector('.aib-menu'), mb = dlg.querySelector('.aib-more'); m.hidden = !open; mb.setAttribute('aria-expanded', open ? 'true' : 'false');
       if (open) { var f = m.querySelector('button'); if (f) f.focus(); } else if (!keepFocus) mb.focus();
     }
     var menuOff = null;
+    function enter(e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); doAct(act); } }
     function bindDlg() {
       dlg.querySelectorAll('[data-act]').forEach(function (b) { b.addEventListener('click', function () { doAct(b.dataset.act); }); });
       dlg.querySelector('.aib-no').addEventListener('click', close);
       dlg.querySelectorAll('.aib-chip').forEach(function (b) {
-        b.addEventListener('click', function () { var on = b.getAttribute('aria-pressed') !== 'true'; dlg.querySelectorAll('.aib-chip').forEach(function (o) { o.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-pressed', on ? 'true' : 'false'); hint(); });
+        b.addEventListener('click', function () { var on = b.getAttribute('aria-pressed') !== 'true'; dlg.querySelectorAll('.aib-chip').forEach(function (o) { o.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-pressed', on ? 'true' : 'false'); hint(); syncText(); });
       });
+      var tb = dlg.querySelector('.aib-tb'), tt = dlg.querySelector('.aib-tt');
+      if (tb) {
+        tb.addEventListener('click', function () { textOpen = !textOpen; syncText(); if (textOpen) showText(); });
+        tt.addEventListener('input', function () { var q = chosenItem(); if (!q) return; if (tt.value === q.text) delete styleText[q.id]; else styleText[q.id] = tt.value; var was = dlg.querySelector('.aib-tr').hidden; syncText(true); if (was && !dlg.querySelector('.aib-tr').hidden) showText(); });
+        tt.addEventListener('keydown', enter);
+        dlg.querySelector('.aib-tr').addEventListener('click', function () { var q = chosenItem(); if (!q) return; fillBox(q.text, tt); delete styleText[q.id]; syncText(true); if (!dlg.contains(document.activeElement) || document.activeElement !== tt) tb.focus(); });
+      }
       dlg.querySelectorAll('.aib-q').forEach(function (b) { b.addEventListener('click', function () { pressQuestion(b.dataset.q); }); });
       dq().addEventListener('input', function () { if (rq && (!dq().value.trim() || (dq().value === rq.before && rq.before.indexOf(rq.text) < 0))) { rq = null; markQuestion(); } });
-      dq().addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); doAct(act); } });
+      dq().addEventListener('keydown', enter);
       dlg.querySelector('.aib-more').addEventListener('click', function () { menu(dlg.querySelector('.aib-menu').hidden); });
       var m = dlg.querySelector('.aib-menu');
       m.querySelectorAll('[data-svc]').forEach(function (b) { b.addEventListener('click', function () { doAct('send', b.dataset.svc); }); });
@@ -846,9 +876,9 @@ var AiBridge = (function () {
     // new texts keep what the reader did in the window: the typed question, the chosen answer style, the focus (Codex 20)
     function relabelDlg() {
       var open = dlg.open, q = dlg.querySelector('textarea') ? dq().value : '', chip = dlg.querySelector('.aib-chip[aria-pressed="true"]'), ci = chip ? chip.dataset.i : null;
-      var a = document.activeElement, fsel = open && dlg.contains(a) ? (a.tagName === 'TEXTAREA' ? 'textarea' : a.dataset.act ? '[data-act="' + a.dataset.act + '"]' : a.classList.contains('aib-chip') ? '.aib-chip[data-i="' + a.dataset.i + '"]' : a.classList.contains('aib-q') ? '.aib-q[data-q="' + a.dataset.q + '"]' : null) : null;
+      var a = document.activeElement, fsel = open && dlg.contains(a) ? (a.tagName === 'TEXTAREA' ? (a.classList.contains('aib-tt') ? '.aib-tt' : 'textarea') : a.classList.contains('aib-tb') ? '.aib-tb' : a.dataset.act ? '[data-act="' + a.dataset.act + '"]' : a.classList.contains('aib-chip') ? '.aib-chip[data-i="' + a.dataset.i + '"]' : a.classList.contains('aib-q') ? '.aib-q[data-q="' + a.dataset.q + '"]' : null) : null;
       dlg.innerHTML = dlgHtml(); bindDlg(); if (open && cur) fillDlg();
-      if (open) { dq().value = q; markQuestion(); if (ci != null) { var c = dlg.querySelector('.aib-chip[data-i="' + ci + '"]'); if (c) c.setAttribute('aria-pressed', 'true'); } hint(); if (fsel) { var f = dlg.querySelector(fsel); if (f) f.focus(); } }
+      if (open) { dq().value = q; markQuestion(); if (ci != null) { var c = dlg.querySelector('.aib-chip[data-i="' + ci + '"]'); if (c) c.setAttribute('aria-pressed', 'true'); } hint(); syncText(); if (fsel) { var f = dlg.querySelector(fsel); if (f) f.focus(); } }
     }
     function fillDlg() {
       dlg.querySelectorAll('[data-act]').forEach(function (b) { b.classList.toggle('aib-primary', b.dataset.act === act); });
@@ -856,7 +886,7 @@ var AiBridge = (function () {
       var row = dlg.querySelector('.aib-row'), sv = row.querySelector('[data-act="save"]'), sp = row.querySelector('.aib-split');
       if (act === 'send') row.appendChild(sp); else row.appendChild(sv);
       var p = placeInfo(cur);
-      dlg.querySelector('.aib-where').textContent = plain(p.place || pageInfo().title) + (cur.text ? ' — “' + cur.text.slice(0, 120) + (cur.text.length > 120 ? '…' : '') + '”' : '');
+      dlg.querySelector('.aib-where').textContent = plain(p.place || pageInfo().title) + (cur.text ? ' — ' + quoted(cur.text, 120) : '');
     }
     dlg.innerHTML = dlgHtml(); bindDlg(); document.body.appendChild(dlg);
     PageCore.wireDialog(dlg, {kind: 'typed'});   // named by its heading; an outside click never closes it (the typed question; ui-template § 10.8)
@@ -865,16 +895,16 @@ var AiBridge = (function () {
       x = x || captured(); if (!x) { toast(T('Select some text first.')); return; }
       if (how === 'copy') { copyOnly(x); return; }
       if (cfg.beforeOpen) cfg.beforeOpen();
-      cur = withKind(x); rq = null; act = how === 'send' ? 'send' : 'save';
+      cur = withKind(x); rq = null; styleText = {}; textOpen = false; act = how === 'send' ? 'send' : 'save';
       relabelDlg(); fillDlg();
-      dlg.querySelectorAll('.aib-chip').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); }); hint();
+      dlg.querySelectorAll('.aib-chip').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); }); hint(); syncText();
       back = document.activeElement; dq().value = '';
       if (!dlg.isConnected) document.body.appendChild(dlg);
       dlg.showModal(); dq().focus();
     }
     // the focus back to the opener; opened from the bar or ⌥ (no opener): the marked text's paragraph (Claude L8)
     function close() {
-      var x = cur; if (dlg.open) dlg.close(); cur = null; var b = back; back = null;
+      var x = cur; if (dlg.open) dlg.close(); cur = null; styleText = {}; textOpen = false; var b = back; back = null;
       if (!(b && b.isConnected && b !== document.body)) { var n = x && ((x.range && x.range.startContainer) || x.el); b = n && (n.nodeType === 1 ? n : n.parentElement); b = b && (b.closest('p, li, h2, h3, h4, dd, td, blockquote, figcaption, pre, section, article') || b);
         if (b && b.tabIndex < 0 && !b.hasAttribute('tabindex')) b.setAttribute('tabindex', '-1'); }
       if (b && b.isConnected && b.focus) b.focus({preventScroll: true});
@@ -899,7 +929,7 @@ var AiBridge = (function () {
       return !!(el && rootEl().contains(el) && !el.closest('textarea,input,button,select,[contenteditable="true"]'));
     }
     function barButton(label, title, run) {
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'aib-bar-b'; b.textContent = label; b.title = title;
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'aib-bar-b pc-hit'; b.textContent = label; b.title = title;
       b.addEventListener('pointerdown', function (e) { e.preventDefault(); armed = b; });
       b.addEventListener('pointerup', function (e) { e.preventDefault(); var ok = armed === b; armed = null; if (ok) { var x = barX; hideBar(); run(x); } });
       b.addEventListener('pointerleave', function () { if (armed === b) armed = null; });
@@ -962,6 +992,17 @@ var AiBridge = (function () {
     // Chrome) after loading, when the page gets the focus back (the reader returns from the chat) and when the folder changes.
     // byAnchor: {anchor: {items: [asked …], ids: [...], doc: '<!DOCTYPE html>…' (only that anchor's articles, for a sandboxed frame)}}
     var ANS = {}, QS = [], answered = {}, pend = {};
+    // a deletion the answer file does not have yet (its Undo still offered, the page closed meanwhile, the access ended, a write that failed) is
+    // kept in the browser: the answer stays out of the list and the file gets it at the next reading (Gemini 37). pend: its Undo is offered here
+    function owed() { try { var o = JSON.parse(store.get(OWED) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+    function owe(ids, on) { var o = owed(); ids.forEach(function (id) { if (on) o[id] = Date.now(); else delete o[id]; }); store.set(OWED, Object.keys(o).length ? JSON.stringify(o) : null); }
+    function left(id) { return !!pend[id] || !!owed()[id]; }
+    function settle() {   // after a reading: what is owed goes into the file; what it already has, or no longer holds after 30 days, is done
+      var o = owed(), done = [], todo = Object.keys(o).filter(function (id) {
+        if (pend[id]) return false; if (answered[id] === 'hidden' || (!answered[id] && Date.now() - o[id] > 30 * 864e5)) { done.push(id); return false; } return answered[id] === 'shown'; });
+      if (done.length) owe(done, false);
+      if (todo.length) hide(todo, true).then(function (ok) { if (ok) { owe(todo, false); B.reload(); } });
+    }
     function readOut(n) { return sub('output').then(function (o) { return readIn(o, n); }).catch(function () { return ''; }); }
     // the files read for a kind: this page's own, and the usual one when this page has taken a name of its own (answers written before that)
     function readNames(m) { var a = answerName(m), u = usualName(m); return a === u ? [a] : [a, u]; }
@@ -1013,13 +1054,13 @@ var AiBridge = (function () {
     var wordHooks = [];
     B.onWord = function (f) { if (wordHooks.indexOf(f) < 0) wordHooks.push(f); return B; };
     var WORDJS = 'document.addEventListener("dblclick",function(){var s=getSelection(),t=String(s).trim();if(!/^\\S*\\p{L}\\S*$/u.test(t)||!s.rangeCount)return;var r=s.getRangeAt(0),b=r.getBoundingClientRect(),n=r.startContainer,e=n.nodeType===1?n:n.parentElement;if(!e||!e.closest("article")||e.closest("math,.katex,code,pre code,button,a"))return;'
-      + 'var p=e.closest("p,li,td,th,dd,dt,figcaption,blockquote,h1,h2,h3,h4,pre")||e,a=e.closest("article"),c=p.cloneNode(true);[].forEach.call(c.querySelectorAll(".katex-html,annotation,script"),function(x){x.remove()});var x=c.textContent.replace(/\\s+/g," ").trim();'
-      + 'parent.postMessage({aibWord:{word:t,text:x.slice(0,6000),lang:(e.closest("[lang]")||document.documentElement).lang||"",id:a&&a.dataset.id||"",r:[b.left,b.top,b.right,b.bottom]}},"*")})';
+      + 'var p=e.closest("p,li,td,th,dd,dt,figcaption,blockquote,h1,h2,h3,h4,pre")||e,a=e.closest("article"),c=p.cloneNode(true);[].forEach.call(c.querySelectorAll(".katex-html,script,style"),function(x){x.remove()});'
+      + 'parent.postMessage({aibWord:{word:t,html:c.outerHTML.slice(0,60000),lang:(e.closest("[lang]")||document.documentElement).lang||"",id:a&&a.dataset.id||"",r:[b.left,b.top,b.right,b.bottom]}},"*")})';
     window.addEventListener('message', function (e) {
       var q = e.data && e.data.aibWord; if (!q || !wordHooks.length || !Array.isArray(q.r)) return;
       var f = [].filter.call(document.querySelectorAll('iframe[sandbox]'), function (x) { return x.contentWindow === e.source; })[0]; if (!f) return;
       var b = f.getBoundingClientRect(), n = function (v) { return +v || 0; };
-      wordHooks.forEach(function (h) { h({word: String(q.word).slice(0, 80), text: String(q.text || '').slice(0, 6000), lang: String(q.lang).slice(0, 8), key: '~ai:' + String(q.id).slice(0, 60), el: f,
+      wordHooks.forEach(function (h) { h({word: String(q.word).slice(0, 80), text: PageCore.plainText(new DOMParser().parseFromString(String(q.html || ''), 'text/html').body, {flat: true}).slice(0, 6000), lang: String(q.lang).slice(0, 8), key: '~ai:' + String(q.id).slice(0, 60), el: f,
         line: {left: b.left + n(q.r[0]), top: b.top + n(q.r[1]), right: b.left + n(q.r[2]), bottom: b.top + n(q.r[3])}}); });
     });
 
@@ -1028,7 +1069,7 @@ var AiBridge = (function () {
     // ids stay inside), cleaned of scripts and everything that acts. The formulas are drawn by the answer file's own KaTeX in a hidden sandboxed
     // frame once and go into the card as MathML, which the browser prints itself
     var ONE = {}, DRAWN = {}, drawF = null;
-    var ACTS = 'script,style[data-katex],iframe,frame,object,embed,link,meta,base,form,input,button,select,textarea,template,animate,set,animateTransform,animateMotion,video,audio';
+    var ACTS = 'script,style[data-katex],iframe,frame,object,embed,link,meta,base,form,input,button,select,textarea,template,noscript,animate,set,animateTransform,animateMotion,video,audio';
     function cleanAnswer(html) {
       var d = new DOMParser().parseFromString('<body>' + html, 'text/html');
       [].forEach.call(d.querySelectorAll('.katex'), function (k) { var m = k.querySelector('math'); if (!m) return; [].forEach.call(m.querySelectorAll('annotation'), function (a) { a.remove(); }); if (k.closest('.katex-display')) m.setAttribute('display', 'block'); k.replaceWith(m); });
@@ -1036,13 +1077,15 @@ var AiBridge = (function () {
       [].forEach.call(d.querySelectorAll('*'), function (e) { [].slice.call(e.attributes).forEach(function (a) {
         if (/^on/i.test(a.name) || a.name === 'srcdoc' || (/^(xlink:)?href$|^src$|^action$|^formaction$/i.test(a.name) && /^\s*(javascript|data:text|vbscript)/i.test(a.value.replace(/[\s\u0000-\u001f]/g, '')))) e.removeAttribute(a.name); });
         if (e.localName === 'details') e.setAttribute('open', ''); });
-      return d.body.innerHTML;
+      return d.body;
     }
     var PRINTCSS = 'style+h2,.q,.where{display:none}pre{white-space:pre-wrap;font:inherit;margin:0}p,ul,ol,table{margin:.4em 0}h2,h3,h4{font-size:1.05em;margin:.7em 0 .3em}svg,img{max-width:100%;height:auto;break-inside:avoid}svg text{fill:currentColor;font-family:inherit}table{border-collapse:collapse}td,th{border:1px solid #6b6b70;padding:3px 7px}math[display=block]{margin:.5em 0}summary{font-weight:700}';
     function fillAnswer(el, id) {
       var o = ONE[id]; if (!o) { el.remove(); return; }
       var r = el.shadowRoot || el.attachShadow({mode: 'open'}), h = DRAWN[id] && DRAWN[id].src === o.html ? DRAWN[id].html : o.html;
-      r.innerHTML = '<style>:host{' + String(o.vars || '').replace(/[<>]/g, '').replace(/color-scheme:[^;}]*;?/, '') + ';color-scheme:light}' + PRINTCSS + '<\/style>' + (o.md != null ? '<pre>' + escH(o.md) + '<\/pre>' : cleanAnswer(h));
+      r.innerHTML = '<style>:host{' + String(o.vars || '').replace(/[<>]/g, '').replace(/color-scheme:[^;}]*;?/, '') + ';color-scheme:light}' + PRINTCSS + '<\/style>' + (o.md != null ? '<pre>' + escH(o.md) + '<\/pre>' : '');
+      // the cleaned elements themselves, never their text again: read a second time, by a page that runs scripts, a text can come out as other elements (Gemini 45)
+      if (o.md == null) for (var b = cleanAnswer(h); b.firstChild;) r.appendChild(b.firstChild);
     }
     function drawAnswers() {   // only answers with formulas not drawn yet
       var ids = Object.keys(ONE).filter(function (id) { var o = ONE[id]; return o.html && /\$/.test(o.html) && !(DRAWN[id] && DRAWN[id].src === o.html) && answered[id] === 'shown'; });
@@ -1070,7 +1113,7 @@ var AiBridge = (function () {
         box.firstChild.textContent = T('AI Answers'); return [box];
       };
       PR.part({id: 'ai-answers', order: 60, default: true, label: function () { return T('AI Answers'); }, tip: function () { return T('Prints the questions about this page with the answers of the AI'); },
-        when: function () { return QS.some(function (q) { return answered[q.id] === 'shown' && !pend[q.id]; }); }, elements: els,
+        when: function () { return QS.some(function (q) { return answered[q.id] === 'shown' && !left(q.id); }); }, elements: els,
         // which place each card belongs to: a range of the page (This Section) prints with its own answers
         rows: function () { var by = {}, out = []; QS.forEach(function (q) { by[q.id] = q; }); els().forEach(function (el) { el.querySelectorAll('.aib-card').forEach(function (c) { var q = by[c.dataset.id]; out.push([c, q && q.anchor ? document.getElementById(q.anchor) : null]); }); }); return out; }});
       return B;
@@ -1099,9 +1142,7 @@ var AiBridge = (function () {
           });
         }));
       }); };
-      var run = function () { return navigator.locks ? navigator.locks.request('ai-bridge-questions', job) : job(); };
-      var p = chain.then(run, run); chain = p.catch(function () {});
-      return p.then(function () { return true; }, function () { return false; });
+      var dir = F.dir; return inTurn(job).then(function () { return true; }, function (e) { denied(e, dir); return false; });
     }
     B.readAnswers = readAnswers; B.readQuestions = readQuestions; B.hide = hide;
     B.answered = function () { return answered; };
@@ -1114,7 +1155,7 @@ var AiBridge = (function () {
         return readAnswers(mine).then(function (a) { return [a, qs]; });
       }).then(function (r) {
         ANS = r[0] || {}; QS = r[1] || []; renderLists(); drawAnswers(); if (cfg.onAnswers) cfg.onAnswers(ANS);
-      }).catch(function () {}).then(function () { loading = null; });
+      }).catch(function () {}).then(function () { loading = null; if (F.state === 'live') settle(); });
       return loading;
     };
     window.addEventListener('focus', function () { B.reload(); });
@@ -1126,7 +1167,7 @@ var AiBridge = (function () {
       if (cfg.showAnswer) { cfg.showAnswer(anchor, a.doc, title); return; }
       if (!view) {
         view = document.createElement('dialog'); view.className = 'aib-view';
-        view.innerHTML = '<div class="aib-in"><div class="aib-view-h"><h2></h2><button type="button" class="aib-x"></button></div><iframe sandbox="allow-scripts allow-popups"></iframe></div>';
+        view.innerHTML = '<div class="aib-in"><div class="aib-view-h"><h2></h2><button type="button" class="aib-x pc-hit"></button></div><iframe sandbox="allow-scripts allow-popups"></iframe></div>';
         view.querySelector('.aib-x').addEventListener('click', function () { view.close(); });
         PageCore.wireDialog(view, {kind: 'view'});   // named by its heading (Codex 25); an outside click (pressed and let go outside) closes it
         document.body.appendChild(view);
@@ -1143,7 +1184,7 @@ var AiBridge = (function () {
     B.answerList = function (el) { if (mounted.list.indexOf(el) < 0) mounted.list.push(el); renderList(el); return el; };
     function renderLists() { mounted.list = mounted.list.filter(function (e) { return e.isConnected; }); mounted.list.forEach(renderList); }
     function folderButton(box) {
-      var st = F.state, b = document.createElement('button'); b.type = 'button'; b.className = 'aib-btn';
+      var st = F.state, b = document.createElement('button'); b.type = 'button'; b.className = 'aib-btn pc-hit';
       b.textContent = st === 'paused' ? T('Resume Saving…') : T('Choose Folder…');
       b.title = st === 'paused' ? T('Asks the browser again to let this page write to the folder') : T('Chooses where the questions for the AI are saved');
       b.addEventListener('click', function () { (st === 'paused' ? resume() : chooseFolder()); }); box.appendChild(b);
@@ -1152,7 +1193,7 @@ var AiBridge = (function () {
       el.classList.add('aib-list'); el.innerHTML = '';
       var intro = document.createElement('p'); intro.className = 'aib-intro'; el.appendChild(intro);
       var st = F.state, ans = answered;
-      var shown = QS.filter(function (q) { return ans[q.id] === 'shown' && !pend[q.id]; }), hid = QS.filter(function (q) { return ans[q.id] === 'hidden'; });
+      var shown = QS.filter(function (q) { return ans[q.id] === 'shown' && !left(q.id); }), hid = QS.filter(function (q) { return ans[q.id] === 'hidden'; });
       intro.textContent = !FC ? T('Questions are copied to the clipboard only: this page cannot save files.') : st === 'wait' ? T('Reading the folder …')
         : st === 'downloads' && FC.supported() ? T('The page cannot read Downloads: open the answer file there yourself, or choose a folder to list the answers here.')
         : st === 'downloads' || (st === 'none' && !(FC && FC.supported())) ? T('This browser cannot read files: open the answer file in the folder output/ yourself (Edge and Chrome list the answers here).')
@@ -1168,35 +1209,35 @@ var AiBridge = (function () {
       var ul = document.createElement('ul'); ul.className = 'aib-cards';
       rows.forEach(function (q) {
         var li = document.createElement('li'); li.className = 'aib-card'; li.dataset.id = q.id;
-        li.innerHTML = '<div class="aib-c-main"><p class="aib-c-place"></p><p class="aib-c-q"></p><p class="aib-c-quote"></p></div><div class="aib-c-act"></div>' + (hiddenRows ? '' : '<div class="aib-c-ans"></div>');
+        li.innerHTML = '<div class="aib-c-main"><p class="aib-c-place"></p><p class="aib-c-q"></p><p class="aib-c-quote"></p></div><div class="aib-c-act pc-hits"></div>' + (hiddenRows ? '' : '<div class="aib-c-ans"></div>');
         if (!hiddenRows) fillAnswer(li.querySelector('.aib-c-ans'), q.id);
         li.querySelector('.aib-c-place').textContent = plain(q.place) || pageInfo().title;
         var qq = [q.name || q.question, q.style ? styleName(q.style) : ''].filter(Boolean); li.querySelector('.aib-c-q').textContent = qq.length ? qq.join(' · ') : P().chatq;
-        if (q.quote) li.querySelector('.aib-c-quote').textContent = '“' + plain(q.quote).slice(0, 140) + (q.quote.length > 140 ? '…' : '') + '”'; else li.querySelector('.aib-c-quote').remove();
+        if (q.quote) li.querySelector('.aib-c-quote').textContent = quoted(plain(q.quote), 140); else li.querySelector('.aib-c-quote').remove();
         var acts = li.querySelector('.aib-c-act');
-        var go = document.createElement('a'); go.className = 'aib-btn'; go.href = '#' + q.anchor; go.textContent = T('Go to Passage'); go.title = T('Shows the place on the page this question is about');
+        var go = document.createElement('a'); go.className = 'aib-btn pc-hit'; go.href = '#' + q.anchor; go.textContent = T('Go to Passage'); go.title = T('Shows the place on the page this question is about');
         if (cfg.goTo) go.addEventListener('click', function (e) { e.preventDefault(); cfg.goTo(q.anchor, q); });
         acts.appendChild(go);
-        if (!hiddenRows && ANS[q.anchor]) { var a = document.createElement('button'); a.type = 'button'; a.className = 'aib-btn'; a.textContent = T('Answer'); a.title = T('Shows the AI\'s answers about this place'); a.addEventListener('click', function () { showAnswer(q.anchor); }); acts.appendChild(a); }
+        if (!hiddenRows && ANS[q.anchor]) { var a = document.createElement('button'); a.type = 'button'; a.className = 'aib-btn pc-hit'; a.textContent = T('Answer'); a.title = T('Shows the AI\'s answers about this place'); a.addEventListener('click', function () { showAnswer(q.anchor); }); acts.appendChild(a); }
         var d = document.createElement('button'); d.type = 'button';
-        if (hiddenRows) { d.className = 'aib-btn aib-restore'; d.textContent = T('Restore'); d.title = T('Shows this answer in the list and at its place again'); d.addEventListener('click', function () { hide([q.id], false).then(B.reload); }); }
-        else { d.className = 'aib-btn aib-del'; d.innerHTML = TRASH; d.title = T('Delete'); d.setAttribute('aria-label', T('Delete') + ': ' + plain(q.place).slice(0, 60)); d.addEventListener('click', function () { del(q, li); }); }
+        if (hiddenRows) { d.className = 'aib-btn pc-hit aib-restore'; d.textContent = T('Restore'); d.title = T('Shows this answer in the list and at its place again'); d.addEventListener('click', function () { hide([q.id], false).then(B.reload); }); }
+        else { d.className = 'aib-btn pc-hit aib-del'; d.innerHTML = TRASH; d.title = T('Delete'); d.setAttribute('aria-label', T('Delete') + ': ' + plain(q.place).slice(0, 60)); d.addEventListener('click', function () { del(q, li); }); }
         acts.appendChild(d); ul.appendChild(li);
       });
       return ul;
     }
     function del(q, li) {
       var next = li.nextElementSibling || li.previousElementSibling, nextId = next && next.dataset ? next.dataset.id : null;   // taken before the list is drawn again (Gemini 24)
-      pend[q.id] = 1; renderLists();
-      var what = q.name || q.question || plain(q.quote) || plain(q.place); if (what.length > 60) what = what.slice(0, 59) + '…';
-      var commit = function () { if (!pend[q.id]) return; hide([q.id], true).then(function () { delete pend[q.id]; B.reload(); }); };
-      var btns = [{label: T('Undo'), title: T('Brings the question back into the list'), undo: true, run: function () { delete pend[q.id]; renderLists(); }}];
+      pend[q.id] = 1; owe([q.id], true); renderLists();
+      var what = q.name || q.question || plain(q.quote) || plain(q.place);
+      var commit = function () { if (!pend[q.id]) return; hide([q.id], true).then(function (ok) { if (!pend[q.id]) return; if (ok) owe([q.id], false); delete pend[q.id]; B.reload(); }); };
+      var btns = [{label: T('Undo'), title: T('Brings the question back into the list'), undo: true, run: function () { delete pend[q.id]; owe([q.id], false); renderLists(); hide([q.id], false).then(B.reload); }}];   // another open copy of the page may have written it meanwhile
       btns.onClose = commit; btns.onTime = commit;
-      var tt = toast(T('Deleted question: {q}', {q: '“' + what + '”'}), btns);
+      var tt = toast(T('Deleted question: {q}', {q: quoted(what, 60)}), btns);
       undos.push(commit);
       // the focus goes to the row now in the same place, else to the first button of the list
-      var f = nextId && mounted.list[0] ? mounted.list[0].querySelector('[data-id="' + String(nextId).replace(/"/g, '\\"') + '"] .aib-x') : null;
-      if (!f && mounted.list[0]) f = mounted.list[0].querySelector('.aib-x, .aib-btn');
+      var f = nextId && mounted.list[0] ? mounted.list[0].querySelector('[data-id="' + String(nextId).replace(/"/g, '\\"') + '"] .aib-del') : null;
+      if (!f && mounted.list[0]) f = mounted.list[0].querySelector('.aib-del, .aib-btn');
       if (f) f.focus({preventScroll: true});
       return tt;
     }
@@ -1226,12 +1267,12 @@ var AiBridge = (function () {
       return g;
     }
     function sw(on, label, run) {
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'aib-switch'; b.dataset.k = 'sw:' + label; b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', on ? 'true' : 'false'); b.setAttribute('aria-label', label);
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'aib-switch pc-hit'; b.dataset.k = 'sw:' + label; b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', on ? 'true' : 'false'); b.setAttribute('aria-label', label);
       b.innerHTML = '<span class="aib-knob"></span>'; b.addEventListener('click', function () { run(b.getAttribute('aria-checked') !== 'true'); }); return b;
     }
     function seg(opts, val, label, run) {
       var g = document.createElement('div'); g.className = 'aib-seg'; g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', label);
-      opts.forEach(function (o) { var b = document.createElement('button'); b.type = 'button'; b.dataset.k = 'seg:' + label + ':' + o[0]; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', o[0] === val ? 'true' : 'false'); b.tabIndex = o[0] === val ? 0 : -1; b.textContent = o[1]; if (o[2]) b.title = o[2];
+      opts.forEach(function (o) { var b = document.createElement('button'); b.type = 'button'; b.className = 'pc-hit'; b.dataset.k = 'seg:' + label + ':' + o[0]; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', o[0] === val ? 'true' : 'false'); b.tabIndex = o[0] === val ? 0 : -1; b.textContent = o[1]; if (o[2]) b.title = o[2];
         b.addEventListener('click', function () { run(o[0]); }); g.appendChild(b); });
       g.addEventListener('keydown', function (e) { var bs = [].slice.call(g.children), i = bs.indexOf(document.activeElement), d = /ArrowRight|ArrowDown/.test(e.key) ? 1 : /ArrowLeft|ArrowUp/.test(e.key) ? -1 : 0;
         if (d && i >= 0) { e.preventDefault(); var n = bs[(i + d + bs.length) % bs.length]; n.focus(); n.click(); } });   // the focus moves with the choice (APG radio group; Codex 21)
@@ -1247,15 +1288,13 @@ var AiBridge = (function () {
         what: 'Question to the AI', back: 'Puts back the questions this page came with; your own questions stay', del: 'Deletes your question', gone: 'Deleted question: {q}', reset: 'The questions of this page are back as they came.'},
       styles: {title: 'Answer styles', add: 'Add Answer Style', note: 'The buttons of the Ask AI window that tell the AI how to answer.',
         what: 'Instruction to the AI', back: 'Puts back the answer styles this page came with; your own answer styles stay', del: 'Deletes your answer style', gone: 'Deleted answer style: {q}', reset: 'The answer styles of this page are back as they came.'}};
-    var ICONS = {up: 'M8 13V3.5M4 7.5l4-4 4 4', down: 'M8 3v9.5M4 8.5l4 4 4-4', open: 'M6 3.5 10.5 8 6 12.5'};
-    function icon(n) { return '<svg class="aib-ic" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + ICONS[n] + '"/></svg>'; }
     function listEl(k) {
       var S = SAY[k], box = document.createElement('div'); box.className = 'aib-lbox'; box.dataset.list = k;
       var g = group(T(S.title), [box], T(S.note)); g.classList.add('aib-lgroup');
       drawList(k, box); return g;
     }
     function button(cls, key, html, name, tip, run) {
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'aib-btn ' + cls; b.dataset.k = key; b.innerHTML = html;
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'aib-btn pc-hit ' + cls; b.dataset.k = key; b.innerHTML = html;
       if (name) b.setAttribute('aria-label', name); b.title = tip; b.addEventListener('click', run); return b;
     }
     function drawList(k, box) {
@@ -1264,7 +1303,7 @@ var AiBridge = (function () {
       all.forEach(function (q) { ul.appendChild(listRow(k, box, q)); });
       if (d) ul.appendChild(listRow(k, box, {id: d.id, name: d.name, text: d.text, own: true, draft: true}));
       box.appendChild(ul);
-      var foot = document.createElement('div'); foot.className = 'aib-lfoot';
+      var foot = document.createElement('div'); foot.className = 'aib-lfoot pc-hits';
       foot.appendChild(button('aib-ladd', 'li:' + k + ':add', '+ ' + escH(T(S.add)), '', T('Opens an empty row at the end of the list'), function () {
         if (!draft[k]) draft[k] = {id: newOwn(), name: '', text: ''}; openRow[k][draft[k].id] = 1; redraw(k, box, 'li:' + k + ':' + draft[k].id + ':name-field'); }));
       var rs = button('aib-lback', 'li:' + k + ':back', '↺ ' + escH(T('Restore Default')), '', T(S.back), function () { restoreList(k, box); }); foot.appendChild(rs);
@@ -1302,7 +1341,7 @@ var AiBridge = (function () {
       on.dataset.k = key + ':show'; on.title = T('Shows or hides this button in the Ask AI window'); tools.push(on); head.appendChild(on);
       li.appendChild(head);
       var ed = document.createElement('div'); ed.className = 'aib-le'; ed.id = eid; ed.hidden = !isOpen;
-      ed.innerHTML = '<label><span></span><input type="text" class="aib-li-n" autocomplete="off" maxlength="60"></label><label><span></span><textarea class="aib-stext aib-li-t" rows="4"></textarea></label><div class="aib-la"></div>';
+      ed.innerHTML = '<label><span></span><input type="text" class="aib-li-n" autocomplete="off" maxlength="60"></label><label><span></span><textarea class="aib-stext aib-li-t" rows="4"></textarea></label><div class="aib-la pc-hits"></div>';
       var ls = ed.querySelectorAll('label span'), fn = ed.querySelector('input'), ft = ed.querySelector('textarea'), acts = ed.querySelector('.aib-la');
       ls[0].textContent = T('Name on the button'); ls[1].textContent = T(S.what); fn.value = q.name; ft.value = q.text; fn.dataset.k = key + ':name-field'; ft.dataset.k = key + ':text-field';
       if (q.base && !q.base.text) ft.placeholder = T('The page writes this text for the marked place; what you type here takes its place.');
@@ -1373,7 +1412,7 @@ var AiBridge = (function () {
       sel.addEventListener('change', function () { set('service', sel.value); relabelDlg(); });
       var rows = [row(T('Ask with'), T('The AI service that “Ask …” in the Ask AI window opens; ▾ there asks another one once.'), sel)];
       own().forEach(function (s) {
-        var x = document.createElement('button'); x.type = 'button'; x.className = 'aib-btn aib-del'; x.dataset.k = 'x:service:' + s.id; x.innerHTML = TRASH; x.setAttribute('aria-label', T('Remove') + ': ' + s.name); x.title = T('Remove');
+        var x = document.createElement('button'); x.type = 'button'; x.className = 'aib-btn pc-hit aib-del'; x.dataset.k = 'x:service:' + s.id; x.innerHTML = TRASH; x.setAttribute('aria-label', T('Remove') + ': ' + s.name); x.title = T('Remove');
         x.addEventListener('click', function () {
           var all = own(), i = all.map(function (o) { return o.id; }).indexOf(s.id); if (i < 0) return; all.splice(i, 1); set('services', JSON.stringify(all)); relabelDlg();
           toast(T('Removed: {name}', {name: s.name}), [{label: T('Undo'), title: T('Brings the AI service back'), undo: true, run: function () { var a2 = own(); a2.splice(i, 0, s); set('services', JSON.stringify(a2)); relabelDlg(); }}]);
@@ -1381,8 +1420,8 @@ var AiBridge = (function () {
         var line = document.createElement('span'); line.className = 'aib-surl'; line.textContent = s.url;
         var r2 = row(s.name, T('Your own AI service'), x); r2.querySelector('.aib-sline').insertBefore(line, x); rows.push(r2);
       });
-      var form = document.createElement('div'); form.className = 'aib-add';
-      form.innerHTML = '<label><span></span><input type="text" class="aib-an" autocomplete="off"></label><label><span></span><input type="url" class="aib-au" autocomplete="off" spellcheck="false"></label><button type="button" class="aib-btn"></button><p class="aib-err" role="alert" hidden></p>';
+      var form = document.createElement('div'); form.className = 'aib-add pc-hits';
+      form.innerHTML = '<label><span></span><input type="text" class="aib-an" autocomplete="off"></label><label><span></span><input type="url" class="aib-au" autocomplete="off" spellcheck="false"></label><button type="button" class="aib-btn pc-hit"></button><p class="aib-err" role="alert" hidden></p>';
       var ls = form.querySelectorAll('label span'); ls[0].textContent = T('Name'); ls[1].textContent = T('Address');
       form.querySelector('.aib-an').placeholder = T('My physics chat'); form.querySelector('.aib-au').placeholder = 'https://chatgpt.com/c/…?prompt={q}';
       var ab = form.querySelector('button'); ab.dataset.k = 'btn:add-service'; ab.textContent = T('Add AI Service'); ab.title = T('Adds this AI service to the list of the Ask AI window');

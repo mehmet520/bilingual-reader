@@ -8,7 +8,7 @@
 // arayuz-tasarimi skill, references/ui-template.md (§3 Settings, §4 Reset, §10.8 ⓘ box, §10.10 notices, §10.13 keyboard).
 var SettingsPanel = (function () {
   'use strict';
-  var VERSION = '2.6.1';
+  var VERSION = '2.8.0';
   var PC = window.PageCore;
   var TEXT = [];                           // [[en, tr, de]] (settings-panel-text.json, pushed by head() or the host)
   // the shared theme set (tema-modulu): the ids of each appearance, in the set's order
@@ -146,15 +146,19 @@ var SettingsPanel = (function () {
       return clone(dflt(r));
     }
     function values() { var o = {}; rows.forEach(function (r) { if (stores(r)) o[r.key] = get(r.key); }); return o; }
+    // whether the last value reached the storage (full or blocked: it does not); a host's own store may answer nothing, so it is read back
+    var kept = true, keptNote = null;
+    function put(k, v) { store.set(k, v); return store.get(k) === v; }
     function set(key, v, src) {
       var r = byKey[key]; if (!r || !stores(r)) return false;
       if (r.type === 'number' || r.type === 'range') { v = clamp(r, v); if (r.min != null && v < r.min) v = r.min; if (r.max != null && v > r.max) v = r.max; }
       if (r.type === 'colour' && typeof v === 'string') v = v.toLowerCase();
       if (!valid(r, v)) return false;
       var old = get(key);
-      if (same(v, dflt(r))) store.remove(skey(r)); else store.set(skey(r), JSON.stringify(v));
+      kept = true; if (same(v, dflt(r))) store.remove(skey(r)); else kept = put(skey(r), JSON.stringify(v));
       changed(r, old, src || 'api');
-      return true;
+      if (!kept && src !== 'migrate' && !(keptNote && keptNote.el.isConnected)) keptNote = notify(mt('This setting could not be kept in this browser (its storage is full or blocked).'), {stay: true});
+      return kept;
     }
     function changed(r, old, src) {
       var v = get(r.key);
@@ -349,9 +353,9 @@ var SettingsPanel = (function () {
         + '<button type="button" class="spm-ib" id="' + uid + '-i" aria-haspopup="dialog" aria-expanded="false" aria-controls="' + uid + '-ibox" aria-label="'
         + esc(mt('About this tab')) + '" title="' + esc(mt('Shows what to know about the settings on this tab')) + '" hidden>' + icon('info') + '</button>'
         + '<button type="button" class="spm-x" title="' + esc(mt('Closes the settings (Esc)')) + '">' + icon('close') + '<span>' + esc(mt('Close')) + '</span></button>'
-        + '<div class="spm-tabsw"><div class="spm-tabs" role="tablist" aria-label="' + esc(mt('Settings')) + '">'
+        + '<div class="spm-tabsx"><button type="button" class="spm-more spm-ml" tabindex="-1" aria-hidden="true">‹</button><button type="button" class="spm-more spm-mr" tabindex="-1" aria-hidden="true">›</button><div class="spm-tabsw"><div class="spm-tabs" role="tablist" aria-label="' + esc(mt('Settings')) + '">'
         + T.map(function (t) { return '<button type="button" role="tab" id="' + uid + '-t-' + t.id + '" data-tab="' + esc(t.id) + '" aria-controls="' + uid + '-p-' + t.id
-          + '" aria-selected="false" tabindex="-1"' + (t.title ? ' title="' + esc(ht(t.title)) + '"' : '') + '>' + esc(tabLabel(t)) + '</button>'; }).join('') + '</div></div></div>'
+          + '" aria-selected="false" tabindex="-1"' + (t.title ? ' title="' + esc(ht(t.title)) + '"' : '') + '>' + esc(tabLabel(t)) + '</button>'; }).join('') + '</div></div></div></div>'
         + T.map(function (t) {
           var gs = groups.filter(function (g) { return g.tab === t.id; }).sort(function (a, b) { return (a.pos || 0) - (b.pos || 0) || a.seq - b.seq; });
           return '<div class="spm-tp" role="tabpanel" id="' + uid + '-p-' + t.id + '" aria-labelledby="' + uid + '-t-' + t.id + '" hidden>'
@@ -373,7 +377,9 @@ var SettingsPanel = (function () {
       // the tooltip's text is the control's description for a screen reader too (it reads a row's title on no control; Claude M9)
       el.querySelectorAll('.spm-desc').forEach(function (d) { var c = document.getElementById(d.dataset.for); if (!c) return; var was = c.getAttribute('aria-describedby'); c.setAttribute('aria-describedby', (was ? was + ' ' : '') + d.id); });
       rows.forEach(syncRow); shown(); touchTips();
-      el.querySelector('.spm-tabsw').addEventListener('scroll', edges, {passive: true});
+      var strip = el.querySelector('.spm-tabsw'); strip.addEventListener('scroll', edges, {passive: true});
+      // ‹ › scroll the strip by a pointer (ui-template §10.15); the arrow keys walk the tabs, a finger draws the strip
+      el.querySelectorAll('.spm-more').forEach(function (b) { b.addEventListener('click', function () { strip.scrollBy({left: (b.classList.contains('spm-ml') ? -0.7 : 0.7) * strip.clientWidth, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'}); }); });
       if (cur) setTab(cur);
       if (fid && document.getElementById(fid)) document.getElementById(fid).focus();
       place();
@@ -448,7 +454,7 @@ var SettingsPanel = (function () {
       cur = t; if (store.get(P + '.tab') !== t) store.set(P + '.tab', t);   // the last tab opened comes back (§3)
       el.querySelectorAll('.spm-tabs [role=tab]').forEach(function (b) {
         var x = b.dataset.tab === t; b.setAttribute('aria-selected', String(x)); b.tabIndex = x ? 0 : -1;
-        if (x) { if (focus) b.focus(); if (b.scrollIntoView && isOpen) b.scrollIntoView({block: 'nearest', inline: 'nearest'}); }
+        if (x) { if (focus) b.focus(); if (b.scrollIntoView && isOpen) { b.scrollIntoView({block: 'nearest', inline: 'nearest'}); } }
       });
       el.querySelectorAll('.spm-tp').forEach(function (p) { p.hidden = p.id !== uid + '-p-' + t; });
       edges();
@@ -459,6 +465,7 @@ var SettingsPanel = (function () {
     // edge shows that more tabs lie beyond it (§10.15)
     function edges() {
       var s = el && el.querySelector('.spm-tabsw'); if (!s) return;
+      s.parentNode.classList.toggle('fl', s.scrollLeft > 1); s.parentNode.classList.toggle('fr', s.scrollLeft + s.clientWidth < s.scrollWidth - 1);
       s.classList.toggle('fl', s.scrollLeft > 1); s.classList.toggle('fr', s.scrollLeft + s.clientWidth < s.scrollWidth - 1);
     }
     function topics(t) {
@@ -513,7 +520,7 @@ var SettingsPanel = (function () {
       if (narrow()) { el.style.top = ''; el.style.maxHeight = ''; sheet(); return; }
       var a = anchorEl(), t = (a ? Math.max(0, a.getBoundingClientRect().bottom) : 0) + 6;
       if (innerHeight - t - 12 < 220) t = 6;   // a low window: the panel covers the bar instead of running off the screen
-      el.style.top = t + 'px'; el.style.maxHeight = (innerHeight - t - 12) + 'px'; edges();
+      el.style.top = t + 'px'; el.style.maxHeight = 'calc(' + (innerHeight - t - 12) + 'px - var(--bar-bottom,0px))'; edges();
     }
     // phone: the sheet is a modal dialog (aria-modal, the page behind it inert); the notices stay usable
     function modal(m) {   // the core's helper (ÖNERİ-523)
@@ -760,11 +767,12 @@ var SettingsPanel = (function () {
     function migrate(map) {
       Object.keys(map || {}).forEach(function (old) {
         var flag = P + '.migrated:' + old; if (store.get(flag)) return;
-        var raw = store.get(old); store.set(flag, '1'); if (raw == null) return;
+        var raw = store.get(old), all = true; if (raw == null) { store.set(flag, '1'); return; }
         var got = {}, m = map[old];
         if (typeof m === 'function') { try { got = m(raw) || {}; } catch (e) { got = {}; } }
         else { var v = raw; try { v = JSON.parse(raw); } catch (e) {} got[m] = v; }
-        Object.keys(got).forEach(function (k) { var r = byKey[k]; if (r && stores(r) && store.get(skey(r)) == null) set(k, got[k], 'migrate'); });
+        Object.keys(got).forEach(function (k) { var r = byKey[k]; if (r && stores(r) && store.get(skey(r)) == null) { kept = true; set(k, got[k], 'migrate'); all = all && kept; } });
+        if (all) store.set(flag, '1');   // a value without room in the storage is carried over at the next opening
       });
       return api;
     }

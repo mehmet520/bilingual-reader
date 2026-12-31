@@ -15,7 +15,7 @@
 // a time are the page core's (sayfa-cekirdegi). One global: PageNotes; needs PageCore and NotesDoc (head() brings both). No network.
 var PageNotes = (function () {
   'use strict';
-  var VERSION = '2.13.0';
+  var VERSION = '2.15.0';
   var PC = window.PageCore, TEXT = NotesDoc.TEXT;
   // the sticky note of note apps: a square with a folded corner and lines; the same picture in light and dark. The note colours (Apple
   // Notes, Acrobat's note colours): [fill, fold, outline]; the outline keeps 3:1 on every light page, the fill on every dark one (the
@@ -54,29 +54,46 @@ var PageNotes = (function () {
       remove: function (k) { try { localStorage.removeItem(k); return true; } catch (e) { return false; } }
     };
     var mt = PC.texts(TEXT, cfg), lang = mt.lang;
-    var clearing = false, deleted = {}, notes = load(), ranges = {}, layer = null, fly = null, plus = null, dlg = null, lists = [], storeBad = false;
+    var clearing = false, deleted = {}, notes = [], ranges = {}, layer = null, fly = null, plus = null, dlg = null, lists = [];
     var OWNSKIP = '[data-notes-skip], .pnt-layer, .pnt-list, .psc-panel' + (cfg.skip ? ', ' + cfg.skip : ''), SKIP = PC.FURNITURE + ', ' + OWNSKIP;   // the page's furniture is the core's list
     function scopeEl() { return (typeof cfg.scope === 'string' ? document.querySelector(cfg.scope) : cfg.scope) || document.querySelector('main') || document.body; }
     function dateStr(t) { try { return new Date(t).toLocaleString(lang(), {dateStyle: 'medium', timeStyle: 'short'}); } catch (e) { return new Date(t).toISOString(); } }
 
-    // ---- in the browser: {v: 2, notes, deleted: {id: time}} (an array of version 1 is read too). A write that fails (storage full or
-    // blocked) is said once and stays, with the notes to download (Codex 1); stored text that cannot be read is kept aside, not overwritten
-    function load() {
-      var raw = store.get(KEY); if (!raw) return [];
-      // a note left as an empty draft (the page closed while its window was open) is not kept
-      var keep = function (a) { return a.filter(function (n) { if (!n || !n.draft) return true; if (String(n.text || '').trim()) { delete n.draft; return true; } return false; }); };
-      try { var o = JSON.parse(raw); if (Array.isArray(o)) return keep(o); deleted = o.deleted || {}; return Array.isArray(o.notes) ? keep(o.notes) : []; }
-      catch (e) { store.set(KEY + '.unreadable', raw); return []; }
+    // ---- in the browser: {v: 2, notes, deleted: {id: time}} (an array of version 1 is read too), kept by the page core's record: another open
+    // copy's change is merged before a write, a full storage is said once with the notes to download (Codex 1), stored text that cannot be
+    // read is kept aside, not overwritten
+    // a note from outside (the storage, a file) in the form the page works with: its id goes into the page's HTML and selectors (Gemini 46)
+    function sane(n) {
+      if (!n || typeof n !== 'object') return null;
+      ['quote', 'find', 'text', 'place', 'before', 'after', 'anchor'].forEach(function (k) { if (n[k] != null && typeof n[k] !== 'string') n[k] = String(n[k]); });
+      ['offset', 'created', 'updated'].forEach(function (k) { if (n[k] != null && typeof n[k] !== 'number') n[k] = +n[k] || 0; });
+      if (!/^[\w-]{1,64}$/.test(n.id)) n.id = 'n-' + NotesDoc.hash(n.id || (n.quote + n.text));   // the same note gets the same id each time
+      if (n.color && !Object.prototype.hasOwnProperty.call(COLORS, n.color)) delete n.color;
+      if (n.icon && typeof n.icon !== 'object') delete n.icon;
+      return n;
     }
-    function saveLocal() {
-      if (clearing) return true;
-      var ok = notes.length || Object.keys(deleted).length ? store.set(KEY, JSON.stringify({v: 2, notes: notes, deleted: deleted})) : store.remove(KEY);
-      if (ok === false && !storeBad) {
-        storeBad = true;
-        PC.notify(mt('These notes could not be kept in this browser (its storage is full or blocked). Download them, or choose a folder.'), {stay: true, lang: lang(),
-          action: {label: mt('Download'), run: download}});
-      } else if (ok !== false) storeBad = false;
-      return ok !== false;
+    var rec = PC.record(KEY, {store: store, page: true,
+      valid: function (o) { return typeof o === 'object' && (Array.isArray(o) || o.notes == null || Array.isArray(o.notes)); },
+      value: function () { return notes.length || Object.keys(deleted).length ? {v: 2, notes: notes, deleted: deleted} : null; },
+      merge: function (o) { mergeIn(Array.isArray(o) ? o : o.notes, Array.isArray(o) ? {} : o.deleted); },
+      clear: function (was) { var w = {}; (Array.isArray(was) ? was : was && was.notes || []).forEach(function (n) { w[n.id] = n.updated || 0; }); emptied(function (n) { return w[n.id] !== (n.updated || 0); }); },
+      changed: function () { resolveAll(); drawLists(); if (CP && CP.refresh) CP.refresh(); },
+      failed: function () { PC.notify(mt('These notes could not be kept in this browser (its storage is full or blocked). Download them, or choose a folder.'), {stay: true, lang: lang(), action: {label: mt('Download'), run: download}}); }});
+    (function () {
+      var o = rec.load(); if (!o) return;
+      if (!Array.isArray(o)) deleted = o.deleted || {};
+      notes = (Array.isArray(o) ? o : o.notes || []).map(sane).filter(function (n) {   // a note left as an empty draft (the page closed while its window was open) is not kept
+        if (!n) return false; if (n.draft && String(n.text || '').trim()) delete n.draft; return !n.draft; });
+    })();
+    function saveLocal() { return clearing || rec.save(); }
+    // the notes leave memory and the page (Clear This File's Browser Data…, here or in another open copy), the open window closes without saving:
+    // else the next save wrote them back (the user's report 28.12.2026); keep(n): notes written here since stay
+    function emptied(keep) {
+      clearing = true;
+      var gone = notes.filter(function (n) { return !keep || !keep(n); });
+      try { if (cur && gone.some(function (n) { return n.id === cur.id; })) { cur.finish('clear', true); if (dlg && dlg.open) dlg.close('clear'); } } catch (e) { console.error(e); }
+      notes = notes.filter(function (n) { return gone.indexOf(n) < 0; }); gone.forEach(function (n) { delete ranges[n.id]; }); deleted = {}; clearing = false;
+      doc.recheck(); if (PV) PV.close('gone');
     }
     function save() {
       if (clearing) return;
@@ -85,12 +102,14 @@ var PageNotes = (function () {
       if (cfg.onChange) try { cfg.onChange(notes); } catch (e) { console.error(e); }
     }
     // another open copy of this page changed the notes: both copies' notes kept, the newer text of a note wins, a deletion holds (Codex 3)
-    function mergeIn(list, del) {
+    // load: from a file the reader chose: a note deleted here comes back (Gemini 39)
+    function mergeIn(list, del, load) {
       var r = {added: 0, skipped: 0};
       Object.keys(del || {}).forEach(function (id) { if (!deleted[id] || del[id] > deleted[id]) deleted[id] = del[id]; });
-      (list || []).forEach(function (m) {
-        if (!m || !m.id || !m.quote) return;
+      (Array.isArray(list) ? list : []).forEach(function (m) {
+        if (!m || !m.id || !m.quote || !sane(m)) return;
         var n = byId(m.id);
+        if (load && deleted[m.id]) { delete deleted[m.id]; m.updated = Date.now(); }
         if (deleted[m.id] && deleted[m.id] >= (m.updated || 0)) { r.skipped++; return; }
         if (!n) {
           var same = notes.filter(function (x) { return x.quote === m.quote && x.anchor === m.anchor && (x.text || '') === (m.text || ''); })[0];
@@ -101,18 +120,15 @@ var PageNotes = (function () {
       notes = notes.filter(function (n) { return !(deleted[n.id] && deleted[n.id] >= (n.updated || 0)); });
       return r;
     }
-    addEventListener('storage', function (e) {
-      if (e.key !== KEY || e.newValue == null) return;
-      try { var o = JSON.parse(e.newValue); mergeIn(Array.isArray(o) ? o : o.notes, Array.isArray(o) ? {} : o.deleted); resolveAll(); drawLists(); } catch (er) {}
-    });
+    function kept() { return sorted().filter(function (n) { return !(n.draft && !String(n.text || '').trim()); }); }   // without an empty draft
     function placesMd() {
-      return sorted().filter(function (n) { return !(n.draft && !String(n.text || '').trim()); }).map(function (n) {
+      return kept().map(function (n) {
         return '### ' + (n.place || mt('Note')) + (n.lost ? ' (' + mt('place not found') + ')' : '') + '\n\n> ' + String(n.quote).replace(/\n/g, '\n> ')
           + (n.text && n.text.trim() ? '\n\n' + n.text.trim() : '') + '\n\n<sub>' + dateStr(n.updated || n.created) + (n.anchor ? ' · #' + n.anchor : '') + '</sub>';
       }).join('\n\n');
     }
-    doc.section({id: 'notes', order: 1, title: function (l) { return PC.T(TEXT, 'Sticky Notes', null, l); }, md: function () { return placesMd(); }, data: function () { return notes; },
-      merge: function (list) { var r = mergeIn(list, {}); if (r.added) { saveLocal(); resolveAll(); drawLists(); if (CP && CP.refresh) CP.refresh(); } return r; }});
+    doc.section({id: 'notes', order: 1, title: function (l) { return PC.T(TEXT, 'Sticky Notes', null, l); }, md: function () { return placesMd(); }, data: function () { return notes.filter(function (n) { return !(n.draft && !String(n.text || '').trim()); }); },
+      merge: function (list, load) { var r = mergeIn(list, {}, load); if (r.added) { saveLocal(); resolveAll(); drawLists(); if (CP && CP.refresh) CP.refresh(); } return r; }});
     doc.parts.notes = true; doc.parts.toScratch = function (r) { return toScratch(r); };   // the scratch pad's ⇧ S uses the place notes' place names
     doc.onState(function () { drawLists(); });
     function download() { PC.download(doc.fileName(), doc.markdown()); }   // the core's helper (ÖNERİ-523)
@@ -132,7 +148,7 @@ var PageNotes = (function () {
       return {s: S.join(''), map: map};
     }
     // a range's text as the index has it (a formula by its drawn letters): what the note is found again by (n.find). What the reader sees is
-    // n.quote, the core's plainText (0<b<a); the two differ only where a formula stands
+    // n.quote, the core's plainText (0 < b < a); the two differ only where a formula stands
     function findText(range) {
       var c = range.commonAncestorContainer; c = c.nodeType === 1 ? c : c.parentElement; if (!scopeEl().contains(c)) c = scopeEl();
       var I = index(c), n = I.map.length, first = function (past, d) { var a = 0, z = n; while (a < z) { var m = (a + z) >> 1, x = I.map[m], q = 1; try { q = range.comparePoint(x[0], x[1] + d); } catch (e) {} if (past ? q > 0 : q >= 0) z = m; else a = m + 1; } return a; };
@@ -184,7 +200,7 @@ var PageNotes = (function () {
     function headingPlace(node) {   // the headings above the place: "2. Widerstand › Teil 2.1"
       if (cfg.placeOf) try { var p = cfg.placeOf(node); if (p) return p; } catch (e) {}
       var hs = scopeEl().querySelectorAll('h2, h3, h4'), path = [];
-      hs.forEach(function (h) { if (h.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) { var lv = +h.tagName[1]; while (path.length && path[path.length - 1][0] >= lv) path.pop(); path.push([lv, PC.plainText(h, {flat: true, skip: 'button'}).slice(0, 60)]); } });
+      hs.forEach(function (h) { if (h.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) { var lv = +h.tagName[1]; while (path.length && path[path.length - 1][0] >= lv) path.pop(); path.push([lv, readText(h).slice(0, 60)]); } });
       return path.map(function (x) { return x[1]; }).join(' › ');
     }
     // the fields of a place from a range: quote, anchor and its offset, the text around it, the headings
@@ -580,18 +596,18 @@ var PageNotes = (function () {
       dlg.setAttribute('lang', lang()); dlg.dataset.id = id; winManual = false;
       var col = n.color || 'yellow', blkEl = blockOf(id), K = function (k) { return k ? ' (' + k + ')' : ''; }, KN = function (id) { return K(PC.keys.shown('noteWindow.' + id)); };
       dlg.innerHTML = '<div class="pnt-in"><div class="pnt-bar" title="' + esc(mt('Drag to move the window')) + '"><h2 id="' + DH + '"><span class="pnt-dic">' + icon('note', col) + '</span> <span class="pnt-dt">' + esc(titleText(id)) + '</span></h2>'
-        + '<button type="button" class="pnt-btn pnt-side">' + icon('swap') + '</button></div>'
+        + '<button type="button" class="pnt-btn pc-hit pnt-side">' + icon('swap') + '</button></div>'
         + '<p class="pnt-place">' + esc(n.place || '') + (n.lost ? ' · ' + esc(mt('place not found')) : '') + '</p>'
         + '<blockquote class="pnt-q">' + esc(n.quote) + '</blockquote>'
         + '<label class="pnt-lab" for="' + DH + '-t">' + esc(mt('Your note')) + '</label><textarea id="' + DH + '-t" rows="5" spellcheck="true" title="' + esc(mt('Done: {k} or Esc; Tab goes to the buttons', {k: DONEK})) + '">' + esc(n.text) + '</textarea>'
         + '<p class="pnt-date">' + esc(dateStr(n.updated || n.created)) + '</p>'
         + '<div class="pnt-cols"><span class="pnt-coll" id="' + DH + '-c">' + esc(mt('Colour')) + '</span><span class="pnt-colg" role="radiogroup" aria-labelledby="' + DH + '-c">'
-        + COLOR_IDS.map(function (c, i) { var k = COLORS[c]; return '<button type="button" role="radio" class="pnt-col" data-c="' + c + '" aria-checked="' + (c === col) + '" tabindex="' + (c === col ? 0 : -1)
+        + COLOR_IDS.map(function (c, i) { var k = COLORS[c]; return '<button type="button" role="radio" class="pnt-col pc-hit" data-c="' + c + '" aria-checked="' + (c === col) + '" tabindex="' + (c === col ? 0 : -1)
           + '" aria-label="' + esc(mt(COLOR_NAMES[c])) + '" title="' + esc(mt('Gives the note and its icon this colour') + KN('color' + (i + 1))) + '" style="background:' + k[0] + ';border-color:' + k[2] + '"></button>'; }).join('') + '</span>'
-        + (n.icon ? '<button type="button" class="pnt-btn pnt-reset" aria-label="' + esc(mt('Reset Icon Position')) + '" title="' + esc(mt('Reset Icon Position')) + '">' + icon('reset') + '</button>' : '') + '</div>'
-        + '<div class="pnt-b"><button type="button" class="pnt-del" aria-label="' + esc(mt('Delete Note')) + '" title="' + esc(mt('Delete Note') + KN('delete')) + '">' + icon('trash') + '</button><span class="pnt-gap"></span>'
-        + (n.lost ? '' : '<button type="button" class="pnt-goto" title="' + esc(mt('Goes to the place of this note') + KN('goTo')) + '">' + esc(mt('Go to Place')) + '</button>')
-        + '<button type="button" class="pnt-done" title="' + esc(mt('Keeps the note and closes the window') + K(DONEK + ', Esc')) + '">' + esc(mt('Done')) + '</button></div></div>'
+        + (n.icon ? '<button type="button" class="pnt-btn pc-hit pnt-reset" aria-label="' + esc(mt('Reset Icon Position')) + '" title="' + esc(mt('Reset Icon Position')) + '">' + icon('reset') + '</button>' : '') + '</div>'
+        + '<div class="pnt-b"><button type="button" class="pnt-del pc-hit" aria-label="' + esc(mt('Delete Note')) + '" title="' + esc(mt('Delete Note') + KN('delete')) + '">' + icon('trash') + '</button><span class="pnt-gap"></span>'
+        + (n.lost ? '' : '<button type="button" class="pnt-goto pc-hit" title="' + esc(mt('Goes to the place of this note') + KN('goTo')) + '">' + esc(mt('Go to Place')) + '</button>')
+        + '<button type="button" class="pnt-done pc-hit" title="' + esc(mt('Keeps the note and closes the window') + K(DONEK + ', Esc')) + '">' + esc(mt('Done')) + '</button></div></div>'
         + ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map(function (k) { return '<div class="pnt-rz pnt-rz-' + k + '" data-e="' + k + '" aria-hidden="true"></div>'; }).join('');
       var ta = dlg.querySelector('textarea');
       var me = cur = {id: id, done: false, pick: null, finish: function (why, quiet) {   // the window's closing work, once
@@ -687,28 +703,28 @@ var PageNotes = (function () {
     }
     // where the notes are kept: in this browser, in a folder (live), or why the folder cannot be written now, with what to do (Codex 6)
     function folderLine() {
-      var st = doc.state(), name = doc.folderName(), loadB = ' <button type="button" class="pnt-btn pnt-load" title="' + esc(mt('Adds the notes of a notes file you choose (one kept in a folder or in Downloads); notes already here are skipped')) + '">' + esc(mt('Load Notes from File…')) + '</button>';
+      var st = doc.state(), name = doc.folderName(), loadB = ' <button type="button" class="pnt-btn pc-hit pnt-load" title="' + esc(mt('Adds the notes of a notes file you choose (one kept in a folder or in Downloads); notes already here are skipped')) + '">' + esc(mt('Load Notes from File…')) + '</button>';
       var line = st === 'live' ? esc(mt('Saved in {name}', {name: name + '/notes/' + doc.fileName()}))
-        : st === 'paused' ? esc(mt('Saving to {name} paused: the browser asks again for access.', {name: name})) + ' <button type="button" class="pnt-btn pnt-resume">' + esc(mt('Resume Saving…')) + '</button>'
-        : st === 'missing' ? esc(mt('The folder {name} is no longer there; the notes are kept in this browser.', {name: name})) + (window.FolderChoice ? ' <button type="button" class="pnt-btn pnt-choose">' + esc(mt('Choose Folder…')) + '</button>' : '')
-        : st === 'failed' ? esc(mt('The notes file could not be written ({why}); the notes are kept in this browser.', {why: doc.error() || '?'})) + ' <button type="button" class="pnt-btn pnt-resume">' + esc(mt('Try Again')) + '</button>'
-        : esc(mt('Kept in this browser only.')) + (window.FolderChoice ? ' <button type="button" class="pnt-btn pnt-choose" title="' + esc(mt('Keeps the notes also as a Markdown file in a folder you choose, where an AI or another app can read them')) + '">' + esc(mt('Save to Folder…')) + '</button>' : '');
+        : st === 'paused' ? esc(mt('Saving to {name} paused: the browser asks again for access.', {name: name})) + ' <button type="button" class="pnt-btn pc-hit pnt-resume">' + esc(mt('Resume Saving…')) + '</button>'
+        : st === 'missing' ? esc(mt('The folder {name} is no longer there; the notes are kept in this browser.', {name: name})) + (window.FolderChoice ? ' <button type="button" class="pnt-btn pc-hit pnt-choose">' + esc(mt('Choose Folder…')) + '</button>' : '')
+        : st === 'failed' ? esc(mt('The notes file could not be written ({why}); the notes are kept in this browser.', {why: doc.error() || '?'})) + ' <button type="button" class="pnt-btn pc-hit pnt-resume">' + esc(mt('Try Again')) + '</button>'
+        : esc(mt('Kept in this browser only.')) + (window.FolderChoice ? ' <button type="button" class="pnt-btn pc-hit pnt-choose" title="' + esc(mt('Keeps the notes also as a Markdown file in a folder you choose, where an AI or another app can read them')) + '">' + esc(mt('Save to Folder…')) + '</button>' : '');
       return '<p class="pnt-where">' + line + loadB + '</p>';
     }
     function card(n, k) {   // k: the note's number (its icon shows the same)
       var num = '<span class="pnt-cn" aria-hidden="true">' + k + '</span>', nm = n.place || mt('Sticky Note');
       return '<li class="pnt-card' + (n.lost ? ' lost' : '') + '" data-id="' + n.id + '"><div class="pnt-head">'
-        + (n.lost ? '<span class="pnt-pl">' + num + ' ' + esc(nm) + '</span>' : '<button type="button" class="pnt-pl pnt-go" title="' + esc(mt('Goes to the place of this note')) + '" aria-label="' + esc(mt('Sticky Note') + ' ' + k + ': ' + nm) + '">' + icon('note', n.color) + num + ' ' + esc(nm) + '</button>')
-        + (n.lost ? '' : '<button type="button" class="pnt-btn pnt-to" aria-label="' + esc(mt('Go to Place')) + '" title="' + esc(mt('Goes to the place of this note')) + '">' + icon('go') + '</button>')
-        + '<button type="button" class="pnt-btn pnt-edit" aria-label="' + esc(mt('Edit Note')) + '" title="' + esc(mt('Opens the note to change it')) + '">' + icon('edit') + '</button>'
-        + '<button type="button" class="pnt-btn pnt-x" aria-label="' + esc(mt('Delete Note')) + '" title="' + esc(mt('Delete Note')) + '">' + icon('trash') + '</button></div>'
+        + (n.lost ? '<span class="pnt-pl">' + num + ' ' + esc(nm) + '</span>' : '<button type="button" class="pnt-pl pc-hit pnt-go" title="' + esc(mt('Goes to the place of this note')) + '" aria-label="' + esc(mt('Sticky Note') + ' ' + k + ': ' + nm) + '">' + icon('note', n.color) + num + ' ' + esc(nm) + '</button>')
+        + (n.lost ? '' : '<button type="button" class="pnt-btn pc-hit pnt-to" aria-label="' + esc(mt('Go to Place')) + '" title="' + esc(mt('Goes to the place of this note')) + '">' + icon('go') + '</button>')
+        + '<button type="button" class="pnt-btn pc-hit pnt-edit" aria-label="' + esc(mt('Edit Note')) + '" title="' + esc(mt('Opens the note to change it')) + '">' + icon('edit') + '</button>'
+        + '<button type="button" class="pnt-btn pc-hit pnt-x" aria-label="' + esc(mt('Delete Note')) + '" title="' + esc(mt('Delete Note')) + '">' + icon('trash') + '</button></div>'
         + '<blockquote class="pnt-q">' + esc(n.quote) + '</blockquote>' + (n.text && n.text.trim() ? '<p class="pnt-text">' + esc(n.text.trim()) + '</p>' : '')
         + '<p class="pnt-date">' + esc(dateStr(n.updated || n.created)) + '</p></li>';
     }
     function listHtml() {
       var s = sorted(), ok = s.filter(function (n) { return !n.lost; }), lost = s.filter(function (n) { return n.lost; });
       var moved = notes.some(function (n) { return n.icon; });
-      return (moved ? '<p class="pnt-tools"><button type="button" class="pnt-btn pnt-resetall" aria-label="' + esc(mt('Reset All Icon Positions')) + '" title="' + esc(mt('Reset All Icon Positions')) + '">' + icon('reset') + '</button></p>' : '')
+      return (moved ? '<p class="pnt-tools"><button type="button" class="pnt-btn pc-hit pnt-resetall" aria-label="' + esc(mt('Reset All Icon Positions')) + '" title="' + esc(mt('Reset All Icon Positions')) + '">' + icon('reset') + '</button></p>' : '')
         + folderLine()
         + (notes.length ? '' : '<p class="pnt-empty">' + esc(mt('No notes yet. Select a few words in the text and choose “→ {name}”, or use the + beside a line.', {name: mt('Sticky Note')})) + '</p>')
         + (ok.length ? '<ol class="pnt-cards">' + ok.map(function (n, i) { return card(n, i + 1); }).join('') + '</ol>' : '')
@@ -767,10 +783,10 @@ var PageNotes = (function () {
         });
       }
       var notesB = noteOn(), scrB = scratchOn(), SN = PC.keys.shown('scratchpad');
-      fly.innerHTML = (notesB ? '<button type="button" class="pnt-flyb pnt-flyn" title="' + esc(mt('Keeps a note at the marked place ({key:stickyNote})')) + '">' + icon('note') + '<span>' + esc('→ ' + mt('Sticky Note')) + '</span></button>' : '')
-        + (notesB && scrB ? '<button type="button" class="pnt-flyb pnt-flyv" aria-haspopup="menu" aria-expanded="false" aria-label="' + esc(mt('More')) + '" title="' + esc(mt('Other places for the marked text')) + '">' + icon('down') + '</button>'
+      fly.innerHTML = (notesB ? '<button type="button" class="pnt-flyb pc-hit pnt-flyn" title="' + esc(mt('Keeps a note at the marked place ({key:stickyNote})')) + '">' + icon('note') + '<span>' + esc('→ ' + mt('Sticky Note')) + '</span></button>' : '')
+        + (notesB && scrB ? '<button type="button" class="pnt-flyb pc-hit pnt-flyv" aria-haspopup="menu" aria-expanded="false" aria-label="' + esc(mt('More')) + '" title="' + esc(mt('Other places for the marked text')) + '">' + icon('down') + '</button>'
           + '<div class="pnt-flym" role="menu" hidden><button type="button" role="menuitem" class="pnt-flys">' + esc(mt('Add to Scratchpad')) + (SN ? ' <kbd>' + esc(SN) + '</kbd>' : '') + '</button></div>' : '')
-        + (!notesB && scrB ? '<button type="button" class="pnt-flyb pnt-flys" title="' + esc(mt('Adds the marked text with its place to the Scratchpad ({key:scratchpad})')) + '"><span>' + esc('→ ' + mt('Scratchpad')) + '</span></button>' : '');
+        + (!notesB && scrB ? '<button type="button" class="pnt-flyb pc-hit pnt-flys" title="' + esc(mt('Adds the marked text with its place to the Scratchpad ({key:scratchpad})')) + '"><span>' + esc('→ ' + mt('Scratchpad')) + '</span></button>' : '');
       if (!fly.children.length) { hideFly(); return; }
       fly.hidden = false;
       var rs = r.getClientRects(), b = rs[rs.length - 1] || r.getBoundingClientRect(), w = fly.offsetWidth, h = fly.offsetHeight;
@@ -931,15 +947,11 @@ var PageNotes = (function () {
       PC.keys.info(ALT, function () { return mt('Show the first lines of the note icon under the pointer or with the focus'); }, {owner: 'notlar-modulu'});
     }
     PC.onLang(function () { drawLists(); drawMarks(); });
-    // Clear This File's Browser Data… (the page core's 'clear' event): the notes leave memory and the page too, the open window closes
-    // without saving; else the next save wrote them back (the user's report 28.12.2026). The notes file in a chosen folder stays as it is
+    // Clear This File's Browser Data… (the page core's 'clear' event); the notes file in a chosen folder stays as it is and is read again before
+    // the next write (NotesDoc)
     if (PC.onClear) PC.onClear(function (info) {
       if (info.keys && info.keys.indexOf(KEY) < 0) return;
-      clearing = true;
-      try { if (cur && cur.finish) cur.finish('clear', true); if (dlg && dlg.open) dlg.close('clear'); } catch (e) { console.error(e); }
-      notes = []; ranges = {}; deleted = {}; clearing = false;
-      if (doc.recheck) doc.recheck();   // the folder's notes file is read and merged before the next write: never written over with only the new notes
-      if (PV) PV.close('gone'); drawMarks(); drawLists(); if (CP && CP.refresh) CP.refresh();
+      emptied(); drawMarks(); drawLists(); if (CP && CP.refresh) CP.refresh();
     });
     function contentsView() {
       if (!CP || !CP.addView) return;
@@ -985,7 +997,7 @@ var PageNotes = (function () {
       barExtras: function () {
         var on = function (k) { return !(SP && SP.get && SP.get(k) === false); }, out = [];
         if (on('noteButton')) out.push(api.barExtra());
-        if (doc.parts.scratch && on('scratchButton')) out.push({label: '→ ' + mt('Scratchpad'), title: mt('Adds the marked text with its place to the Scratchpad ({k})', {k: PC.keys.shown('scratchpad')}), run: function (x) { toScratch(x && x.range); }});
+        if (doc.parts.scratch && on('scratchButton')) out.push({label: '→ ' + mt('Scratchpad'), title: mt('Adds the marked text with its place to the Scratchpad ({key:scratchpad})'), run: function (x) { toScratch(x && x.range); }});
         return out;
       },
       barExtra: function () { return {label: '→ ' + mt('Sticky Note'), title: mt('Keeps a note at the marked place ({key:stickyNote})'), show: function () { return true; }, run: function (x) { add(x && x.range ? x.range : null); }}; },

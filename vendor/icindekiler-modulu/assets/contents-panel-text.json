@@ -18,7 +18,7 @@
 ["Already read", "Okundu", "Gelesen"],
 ["read", "okundu", "gelesen"],
 ["↩ Back", "↩ Geri", "↩ Zurück"],
-["Goes back to where you were before the link", "Bağlantıdan önce bulunduğunuz yere döner", "Geht dorthin zurück, wo Sie vor dem Link waren"],
+["Goes back to where you were before the link", "Bağlantıdan önce bulunduğunuz yere döner", "Geht dorthin zurück, wo du vor dem Link warst"],
 ["Contents width", "İçindekiler genişliği", "Breite des Inhalts"],
 ["Drag to change the width of the contents; double-click: the default width (← →)", "Sürükleyerek içindekilerin genişliğini değiştirir; çift tıklama: varsayılan genişlik (← →)", "Ziehen ändert die Breite des Inhalts; Doppelklick: Standardbreite (← →)"],
 ["Move through the contents; → ← open or close a part", "İçindekilerde gezinir; → ← bir bölümü açar ya da kapatır", "Durch den Inhalt gehen; → ← öffnet oder schließt einen Teil"]

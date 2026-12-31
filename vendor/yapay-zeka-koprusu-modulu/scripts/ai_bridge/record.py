@@ -17,6 +17,7 @@ SKILL = pathlib.Path(__file__).resolve().parents[2]
 ASSETS = SKILL / "assets"
 TEMPLATE = SKILL / "templates" / "ai-answers.html"
 SEP = "\n\n<!-- next entry -->\n\n"
+NEXT = re.compile(r"\n\n<!-- next entry -->\n\n(?=---\ntype: )")   # where a list is split: the line between two records, not one a question quotes
 END = "<!-- ai-answers:end -->"
 FENCE = re.compile(r"\n(`{3,})text\n([\s\S]*?)\n\1(?=\n|$)")
 HEAD_KEYS = ["type", "id", "kind", "asked", "tool", "page", "page_file", "place", "anchor", "link", "ui_language", "answer_language",
@@ -129,7 +130,7 @@ def build_record(r):
             body += ["", "**" + s["label"] + ":**", fence(str(s["text"]))]
         else:
             body += ["", "**" + s["label"] + ":** " + re.sub(r"\s*\n\s*", " ", str(s["text"]))]
-    return "\n".join(head) + "\n" + re.sub(r"\*\*[^*\n]+:\*\* \n", "", "\n".join(body)) + "\n"
+    return "\n".join(head) + "\n" + re.sub(r"\*\*[^*\n]+:\*\* \n", "", "\n".join(body)).replace("<!-- next entry -->", "&lt;!-- next entry -->") + "\n"
 
 
 def _value(v):
@@ -148,7 +149,7 @@ def _value(v):
 
 def entries(text):
     """The records of a file: ai-questions.md (split at the entry separator) or ai-question.md (one record after the preamble)"""
-    parts = text.split(SEP)
+    parts = NEXT.split(text)
     if len(parts) > 1:
         parts = parts[1:]
     else:

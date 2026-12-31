@@ -8,7 +8,7 @@
 // API and embedding: the skill's README.md; the rules: arayuz-tasarimi skill, references/ui-template.md §2.
 var ContentsPanel = (function () {
   'use strict';
-  var VERSION = '1.6.1';
+  var VERSION = '1.7.0';
   var TEXT = [];                           // [[en, tr, de]] (contents-panel-text.json, pushed by head() or the host)
   var ICONS = {
     list: '<path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><path d="M2.5 4h.1M2.5 8h.1M2.5 12h.1" stroke-width="2"/>',
@@ -142,7 +142,13 @@ var ContentsPanel = (function () {
       body = el.querySelector('.cpm-body');
       if (view === 'toc') { body.innerHTML = '<ol class="cpm-list">' + rowsHtml(tree, 0) + '</ol>'; scrollPanel(tocTop); mark(true, inside); allLabel(); }
       else { var v = views[view]; try { if (v && v.render) v.render(body, api); } catch (e) { console.error(e); } scrollPanel(0); }
-      drawn = view;
+      drawn = view; tight();
+    }
+    // the head on one line: where the names do not fit beside the title (a longer title, German, a narrow panel), 📌 shows without its name (tooltip and accessible name stay)
+    function tight() {
+      var r = el && el.querySelector('.cpm-hrow'); if (!r) return; r.classList.remove('cpm-tight');
+      var h = r.querySelector('h2'), x = r.querySelector('.cpm-right'), two = function () { return !!h && !!x && h.offsetHeight > 0 && x.offsetTop >= h.offsetTop + h.offsetHeight - 4; };
+      if (two()) { r.classList.add('cpm-tight'); if (two()) r.classList.remove('cpm-tight'); }   // still two lines: the names stay
     }
     function allLabel() { var b = el && el.querySelector('.cpm-all'); if (!b) return; var open = [].some.call(el.querySelectorAll('.cpm-fold'), function (f) { return f.getAttribute('aria-expanded') === 'true'; });
       b.textContent = mt(open ? 'Collapse All' : 'Expand All'); b.title = mt(open ? 'Hides the sub-headings of every part' : 'Shows the sub-headings of every part'); }
@@ -180,7 +186,7 @@ var ContentsPanel = (function () {
       var top = state === 'kept' ? 0 : barBottom(), w = width();   // kept: the whole height beside the moved page; Peek: under the bar
       el.style.top = top + 'px'; el.style.width = w + 'px';
       root.style.setProperty('--cpm-w', w + 'px'); root.style.setProperty('--cpm-top', top + 'px');
-      placeSplit(w, top);
+      placeSplit(w, top); tight();
     }
     // the divider: dragged (pointer), ← → (10 px, ⇧ 50 px), Home / End, Enter or a double-click: the default width
     function placeSplit(w, top) {

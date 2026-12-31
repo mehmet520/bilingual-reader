@@ -34,15 +34,14 @@
 .ptm-chip.paused .ptm-ct{color:var(--ptm-muted)}
 @media (hover:hover){.ptm-chip:hover{border-color:var(--ptm-fg)}.ptm-chip.over:hover{border-color:var(--ptm-bad)}}
 /* the panel: under the chip at the right; not modal (the reader may go on writing); a bottom sheet on a phone */
-.ptm-panel{position:fixed;right:12px;top:56px;z-index:980;width:min(340px,calc(100vw - 24px));max-height:calc(100vh - 68px);overflow:auto;
+.ptm-panel{position:fixed;right:12px;top:56px;z-index:980;width:min(340px,calc(100vw - 24px));max-height:calc(100vh - var(--ptm-top,56px) - 12px - var(--bar-bottom,0px));overflow:auto;
   overscroll-behavior:contain;padding:0 14px 12px;background:var(--ptm-bg);color:var(--ptm-fg);border:1px solid var(--ptm-line);border-radius:10px;
   box-shadow:0 8px 24px var(--ptm-shadow);font:13px/1.4 var(--ptm-font);text-align:left}
 .ptm-panel :focus-visible{outline:2px solid var(--ptm-focus);outline-offset:2px}
 .ptm-hd{display:flex;align-items:center;gap:8px;padding:10px 0 6px}
 .ptm-hd h2{flex:1;margin:0;padding:0;border:0;font:700 15px/28px var(--ptm-font);color:var(--ptm-fg)}
-.ptm-x{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:14px;background:none;
-  color:var(--ptm-fg);cursor:pointer;position:relative}
-@media (hover:hover){.ptm-x:hover{background:color-mix(in srgb,var(--ptm-fg) 10%,transparent)}}
+.ptm-x{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;font-weight:600;color:var(--ptm-fg);background:var(--ptm-page);border:1px solid var(--ptm-outline);
+  border-radius:8px;cursor:pointer;position:relative}   /* ✕ Close as in the settings and the Contents panel */
 /* the kind of timer: a segmented control (one accent border, the chosen one filled), as the settings module's: the end parts round by
    themselves, nothing clipped, so that the 44 px touch areas reach over the edge */
 .ptm-modes{display:flex;border:1px solid var(--ptm-accent);border-radius:8px;margin:2px 0 10px}
@@ -69,9 +68,10 @@
 .ptm-panel.over .ptm-st{color:var(--ptm-bad);font-weight:600}
 /* setting the time: hours and minutes, the host's presets */
 .ptm-set{display:flex;justify-content:center;gap:12px;margin:4px 0 8px}
-.ptm-set label{display:inline-flex;align-items:center;gap:4px;color:var(--ptm-muted)}
-.ptm-set input{width:58px;height:28px;padding:0 6px;text-align:right;font-variant-numeric:tabular-nums;color:var(--ptm-fg);background:var(--ptm-page);
-  border:1px solid var(--ptm-outline);border-radius:6px}
+/* the unit inside the value's box (web-uygulama-standartlari.md §4), as the settings module's numbers */
+.ptm-val{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 8px 0 4px;color:var(--ptm-muted);font-weight:600;background:var(--ptm-page);border:1px solid var(--ptm-outline);border-radius:8px;cursor:text}
+.ptm-val:focus-within{outline:2px solid var(--ptm-focus);outline-offset:2px}
+.ptm-val input{width:3.2em;height:22px;padding:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ptm-fg);background:none;border:0}.ptm-val input:focus-visible{outline:none}
 .ptm-pre{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;margin:0 0 10px}
 .ptm-p{min-width:36px;height:26px;padding:0 6px;border:1px solid var(--ptm-outline);border-radius:13px;background:var(--ptm-page);color:var(--ptm-fg);
   cursor:pointer;font-variant-numeric:tabular-nums;position:relative}
@@ -99,8 +99,8 @@
     padding-bottom:calc(12px + env(safe-area-inset-bottom))}
 }
 @media (pointer:coarse){
-  .ptm-main,.ptm-b,.ptm-p,.ptm-x,.ptm-modes button,.ptm-chip{min-height:36px}
+  .ptm-main,.ptm-b,.ptm-p,.ptm-modes button,.ptm-chip{min-height:36px}
   .ptm-main::before,.ptm-b::before,.ptm-modes button::before,.ptm-p::before,.ptm-x::before,.ptm-chip::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:44px;transform:translate(-50%,-50%)}
-  .ptm-set input{font-size:16px;height:36px}
+  .ptm-hd{padding-bottom:12px}.ptm-val{height:36px}.ptm-val input{font-size:16px;height:44px;margin-block:-4px}.ptm-pre{gap:8px}
 }
 @media print{.ptm-chip,.ptm-panel{display:none!important}}

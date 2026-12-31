@@ -6,14 +6,15 @@
 // breaks the line inside it (Word, Pages, Google Docs); the caret keeps about three lines below it while typing (ÖNERİ-526 f, g, h). A
 // tab is renamed where it is (double-click or Return, as in Finder); 🗑 Delete Note in the toolbar, with Undo (ÖNERİ-529, 530). Marked text comes in with its place (⇧ S, or ▾ Add to Scratchpad
 // beside the selection): the pad opens at the added line. Copy All, Download; with a folder the notes file of the page holds a
-// "Scratchpad" section (NotesDoc). Scope: this page (default) or every page in this folder (<folder>/notes/_folder notes.md). Two open
-// copies merge their notes; when both changed the same note, the other copy's text becomes a note of its own. A floating window that
+// "Scratchpad" section (NotesDoc). Scope: this page (default) or every page in this folder (<folder>/notes/_folder notes.md); the two pads
+// are kept side by side, each with its own storage key and file. Two open copies, and the file another browser wrote, merge their notes;
+// when both changed the same note, the other text becomes a note of its own. A floating window that
 // moves by its title bar and resizes from its edges; on a narrow screen a view of the Contents panel. The texts, notices, dialogs and the
 // helpers (move, download, copy) are the page core's (sayfa-cekirdegi). One global: PageScratch; needs PageCore and NotesDoc (head()
 // brings both). No network.
 var PageScratch = (function () {
   'use strict';
-  var VERSION = '1.5.2';
+  var VERSION = '1.6.1';
   var PC = window.PageCore, TEXT = NotesDoc.TEXT, esc = PC.esc;
   var NARROW = 720;
   // 🗑 of Delete Note: a boxed icon button, its name in the tooltip and the aria-label (ui-template §10.2), drawn like the page core's icons
@@ -33,7 +34,7 @@ var PageScratch = (function () {
     }).join('');
   }
   // the checkbox of a checklist item: a real checkbox for a screen reader (APG Checkbox; Claude M14), not part of the text
-  function boxHtml(on, label) { return '<span class="psc-box" contenteditable="false" role="checkbox" tabindex="-1" aria-checked="' + !!on + '" aria-label="' + esc(label || 'Done') + '"></span>'; }
+  function boxHtml(on, label) { return '<span class="psc-box pc-hit" contenteditable="false" role="checkbox" tabindex="-1" aria-checked="' + !!on + '" aria-label="' + esc(label || 'Done') + '"></span>'; }
   // paragraphs (ÖNERİ-526 f): a blank line between two blocks, each further blank line an empty paragraph; a line break inside a paragraph
   // (⇧ Enter) ends its line with "\" (CommonMark's hard line break). A text line without it is a paragraph of its own (the pad's older
   // notes had one paragraph a line); quote lines ("> ") follow each other, each a line of the quote
@@ -123,78 +124,131 @@ var PageScratch = (function () {
     var SP = cfg.settings || null, CP = cfg.contents || null;
     var mt = PC.texts(TEXT, cfg), lang = mt.lang;
     var SCOPEK = P + '@' + PAGE + '.scratchScope';
+    // the setting first: without its row the settings module does not know the reader's choice, and the wrong pad was read (Gemini 25)
+    if (SP && SP.row) SP.row({key: 'scratchScope', type: 'segmented', tab: 'general', default: 'page', label: function () { return mt('Scratchpad for'); },
+      tip: function () { return mt('Keeps one Scratchpad for this page, or one for every page in this folder (its file: notes/_folder notes.md)'); },
+      options: function () { return [['page', mt('This Page')], ['folder', mt('All Pages in This Folder')]]; }});
     function scope() { var v = SP && SP.get ? SP.get('scratchScope') : null; if (!v) { try { v = localStorage.getItem(SCOPEK); } catch (e) {} } return v === 'folder' ? 'folder' : 'page'; }
     var pageDoc = NotesDoc.of({key: P, page: PAGE, title: cfg.title, fileName: cfg.fileName, folder: cfg.folder, ai: cfg.ai, lang: cfg.lang});
     // the folder's Scratchpad: its file is shared by every page of the folder, also after the folder moved (shared: no other-page check);
     // the path is decoded once ("100% Physics" made a second decoding throw, Gemini 36)
-    var folderDoc = NotesDoc.of({key: P, page: FOLDER, title: FOLDER.split('/').filter(Boolean).pop() || 'folder', fileName: '_folder notes.md', folder: cfg.folder, ai: cfg.ai, lang: cfg.lang, folderKey: 'notes-folder:' + FOLDER, shared: true});
-    function doc() { return scope() === 'folder' ? folderDoc : pageDoc; }
-    function K() { return P + '@' + (scope() === 'folder' ? FOLDER : PAGE) + '.scratch'; }
+    var folderDoc = NotesDoc.of({key: P, page: FOLDER, title: FOLDER.split('/').filter(Boolean).pop() || 'folder', fileName: '_folder notes.md', folder: cfg.folder, ai: cfg.ai, lang: cfg.lang, folderKey: 'notes-folder:' + FOLDER, shared: true, active: function () { return at === pads.folder; }});
+    function doc() { return at.doc; }
+    function K() { return at.rec.key; }
     var PK = P + '@' + PAGE + '.scratch';
-    function fresh() { return {notes: [{id: 1, name: mt('Note {n}', {n: 1}), md: ''}], cur: 1}; }   // "Note 1", short (the user's decision 28.12.2026)
-    var lastRaw = null, base = {}, later = false;
-    var st = read(), panel = null, ed = null, view = null, back = null;
-    // stored text that cannot be read is kept aside (<key>.unreadable) and said once, never overwritten by an empty pad (Gemini 6)
-    function read() {
-      var raw = null; try { raw = localStorage.getItem(K()); } catch (e) {}
-      lastRaw = raw;
-      try { var o = JSON.parse(raw || 'null'); if (o && o.notes && o.notes.length) { setBase(o); return o; } }
-      catch (e) { try { localStorage.setItem(K() + '.unreadable', raw); } catch (er) {} setTimeout(function () { PC.notify(mt('The Scratchpad stored in this browser could not be read; it was kept aside and a new one started.'), {stay: true, lang: lang()}); }, 0); }
-      var f = fresh(); setBase(f); return f;
+    function fresh() { return {notes: [{id: 1, uid: newUid(), name: mt('Note {n}', {n: 1}), md: ''}], cur: 1}; }   // "Note 1", short (the user's decision 28.12.2026)
+    var panel = null, ed = null, view = null, back = null;
+    // ---- a note's version, for the file that several browsers may write: uid names the note everywhere (a note of an earlier version: '~' and
+    // its number), v says which browser changed it last and when, {browser: time}. One version covers another when it knows every change of
+    // it: the newer text of one line takes the older's place; two texts changed apart from each other are both kept (Gemini 36). was: the
+    // text an earlier version had (a hash), until every file is written by this one
+    var hash = NotesDoc.hash, ME = (function () {
+      var k = P + '.browser', id = null; try { id = localStorage.getItem(k); if (!id) { id = Math.random().toString(36).slice(2, 8); localStorage.setItem(k, id); } } catch (e) {}
+      return id || Math.random().toString(36).slice(2, 8);
+    })();
+    function newUid() { return Math.random().toString(36).slice(2, 10); }
+    function uidOf(n) { return n.uid || '~' + n.id; }
+    function covers(a, b) { return Object.keys(b).every(function (k) { return (a[k] || 0) >= b[k]; }); }
+    function join(a, b) { var v = Object.assign({}, a || {}); Object.keys(b || {}).forEach(function (k) { v[k] = Math.max(v[k] || 0, +b[k] || 0); }); return v; }
+    function touch(n) { var v = join(n.v); v[ME] = Math.max(Date.now(), (v[ME] || 0) + 1); n.v = v; }
+    function change(n, md) { if (md === n.md) return; if (!n.v && n.md) n.was = hash(n.md); n.md = md; touch(n); }
+    // which of two different texts of one note is the later one: 'mine', 'theirs' or 'both' (changed apart from each other)
+    function later(n, f) {
+      if (n.v && f.v) { var a = covers(n.v, f.v), b = covers(f.v, n.v); return a === b ? 'both' : a ? 'mine' : 'theirs'; }
+      return n.v && n.was === hash(f.md) ? 'mine' : f.v && f.was === hash(n.md) ? 'theirs' : 'both';
     }
-    function setBase(o) { base = {}; (o.notes || []).forEach(function (n) { base[n.id] = {md: n.md, name: n.name}; }); }
+    function trimmed(n) { return String(n.md || '').trim(); }
+
+    // ---- the two pads, this page's and the folder's: each its notes (st), what the storage last had (base, for two open copies) and its file
+    var pads = {page: pad(PK, pageDoc, true), folder: pad(P + '@' + FOLDER + '.scratch', folderDoc, false)}, at = pads[scope()], st = at.st;
+    function pad(key, d, own) {
+      var p = {doc: d, st: null, base: {}, held: false};
+      var told = function (t, dl) { setTimeout(function () { PC.notify(mt(t), dl ? {stay: true, lang: lang(), action: {label: mt('Download'), run: function () { PC.download(d.fileName(), d.markdown()); }}} : {stay: true, lang: lang()}); }, 0); };
+      p.rec = PC.record(key, {page: own, valid: function (o) { return typeof o === 'object' && Array.isArray(o.notes); }, value: function () { return p.st; },
+        merge: function (o, was, live) { p.held = false; merge(p, o, live && p === at && writing()); return !p.held; },   // a text held back is merged again at the next save: both kept
+        clear: function () { p.doc.recheck(); empty1(p, true); },
+        changed: function (why) { if (p === at) { render(why === 'merged' && writing()); if (CP && CP.refresh) CP.refresh(); } },
+        // stored text that cannot be read is kept aside and said once, never overwritten by an empty pad (Gemini 6)
+        unreadable: function () { told('The Scratchpad stored in this browser could not be read; it was kept aside and a new one started.'); },
+        failed: function () { told('The Scratchpad could not be kept in this browser (its storage is full or blocked). Download it, or choose a folder.', true); }});
+      var o = p.rec.load(); p.st = o && o.notes.length ? o : Object.assign(o || {}, fresh()); setBase(p); return p;
+    }
+    function writing() { return !!(ed && document.activeElement === ed); }
+    function setBase(p) { p.base = {}; p.st.notes.forEach(function (n) { p.base[n.id] = {md: n.md, name: n.name}; }); }
+    // the pad starts empty (its key was removed); changed: a note changed since the storage was last read stays
+    function empty1(p, changed) {
+      var stay = changed ? p.st.notes.filter(function (n) { var b = p.base[n.id]; return b ? b.md !== n.md : trimmed(n); }) : [];
+      p.st = stay.length ? {notes: stay, cur: stay[0].id, box: p.st.box} : fresh(); p.base = {}; p.held = false; if (p === at) st = p.st;
+    }
     // two open copies (or two pages of a folder pad): the stored pad merged into this one note by note. A note only the other copy
     // changed takes its text; one both changed keeps this text and the other's becomes a note of its own "(another tab)"; a note the other
     // deleted goes unless it changed here. skipCur: the note being written here keeps its text until the focus leaves it (Claude H3)
-    function merge(o, skipCur) {
-      if (!o || !o.notes) return false;
-      var changed = false, mine = {}, maxId = Math.max.apply(null, st.notes.map(function (n) { return n.id; }).concat((o.notes || []).map(function (n) { return n.id; })).concat([0]));
-      st.deleted = st.deleted || {}; Object.keys(o.deleted || {}).forEach(function (id) { if (!st.deleted[id] || o.deleted[id] > st.deleted[id]) st.deleted[id] = o.deleted[id]; });
+    function merge(p, o, skipCur) {
+      if (!o || !Array.isArray(o.notes)) return;
+      var st = p.st, base = p.base, mine = {}, maxId = Math.max.apply(null, st.notes.concat(o.notes).map(function (n) { return n.id; }).concat([0]));
+      ['deleted', 'gone'].forEach(function (k) { Object.keys(o[k] || {}).forEach(function (id) { st[k] = st[k] || {}; if (!st[k][id] || o[k][id] > st[k][id]) st[k][id] = o[k][id]; }); });
       st.notes.forEach(function (n) { mine[n.id] = n; });
       o.notes.forEach(function (s) {
         var b = base[s.id], m = mine[s.id];
-        if (!m) { if (!st.deleted[s.id] && !b) { st.notes.push({id: s.id, name: s.name, md: s.md}); changed = true; } return; }
+        if (!m) {   // not here: deleted here (it was in the storage when this page last read it), else new there or brought back there with Undo
+          if (b || (o.deleted || {})[s.id]) return;
+          if (st.deleted) delete st.deleted[s.id]; if (st.gone) delete st.gone[uidOf(s)]; st.notes.push(Object.assign({}, s)); return;
+        }
         var theirs = !b || s.md !== b.md, ours = !b || m.md !== b.md;
-        if (b && s.name !== b.name && m.name === b.name) { m.name = s.name; changed = true; }
-        if (!theirs || s.md === m.md) return;
-        if (skipCur && m.id === st.cur) { later = true; return; }
-        if (ours && m.md.trim()) { st.notes.push({id: ++maxId, name: s.name + ' (' + mt('another tab') + ')', md: s.md}); }
-        else m.md = s.md;
-        changed = true;
+        if (b && s.name !== b.name && m.name === b.name) m.name = s.name;
+        if (!theirs || s.md === m.md) { if (s.md === m.md) { if (s.v) m.v = join(m.v, s.v); if (s.uid) m.uid = s.uid; } return; }
+        if (skipCur && m.id === st.cur) { p.held = true; return; }
+        if (ours && trimmed(m)) { st.notes.push(copyOf(s, ++maxId, 'another tab')); m.v = join(m.v, s.v); touch(m); }
+        else { m.md = s.md; if (s.uid) m.uid = s.uid; if (s.was) m.was = s.was; var old = m.v; m.v = s.v; if (!s.v || (old && covers(old, s.v))) touch(m); }   // a text an earlier version of the page wrote gets a version of its own
       });
       var ids = {}; o.notes.forEach(function (s) { ids[s.id] = 1; });
-      st.notes = st.notes.filter(function (n) { if (ids[n.id] || !base[n.id]) return true; var gone = n.md === base[n.id].md; if (gone) changed = true; return !gone; });   // deleted there, unchanged here
-      if (!st.notes.length) st.notes = fresh().notes;
-      if (!st.notes.some(function (n) { return n.id === st.cur; })) st.cur = st.notes[0].id;
+      st.notes = st.notes.filter(function (n) { return ids[n.id] || !base[n.id] || n.md !== base[n.id].md; });   // deleted there, unchanged here
+      tidyPad(st);
       // the base is what is stored now (a note only here has none: it is never taken for one the other copy deleted)
-      o.notes.forEach(function (s) { if (!(skipCur && s.id === st.cur && later)) base[s.id] = {md: s.md, name: s.name}; });
-      return changed;
+      Object.keys(base).forEach(function (id) { if (!ids[id]) delete base[id]; });
+      o.notes.forEach(function (s) { if (!(p.held && s.id === st.cur)) base[s.id] = {md: s.md, name: s.name}; });
     }
-    function save() {
-      var raw = null; try { raw = localStorage.getItem(K()); } catch (e) {}
-      if (raw !== lastRaw && raw) { try { if (merge(JSON.parse(raw), false)) setTimeout(function () { render(ed && document.activeElement === ed); }, 0); } catch (e) {} }
-      var ok = true, out = JSON.stringify(st); try { localStorage.setItem(K(), out); lastRaw = out; setBase(st); } catch (e) { ok = false; }
-      if (!ok && !save.warned) { save.warned = true; PC.notify(mt('The Scratchpad could not be kept in this browser (its storage is full or blocked). Download it, or choose a folder.'), {stay: true, lang: lang(), action: {label: mt('Download'), run: download}}); }
-      doc().schedule(); if (CP && CP.refresh) CP.refresh();
+    function copyOf(s, id, from) { var c = {id: id, uid: newUid(), name: s.name + ' (' + mt(from) + ')', md: s.md}; touch(c); return c; }
+    function tidyPad(st) { if (!st.notes.length) st.notes = fresh().notes; if (!st.notes.some(function (n) { return n.id === st.cur; })) st.cur = st.notes[0].id; }
+    function keep(p) { if (p.rec.save()) setBase(p); }
+    function save() { keep(at); at.doc.schedule(); if (CP && CP.refresh) CP.refresh(); }
+    // the notes of a notes file (another browser's, an older one) into a pad, by uid and version; load: the reader chose the file, everything in
+    // it that is not here comes in, a deleted note too
+    function mergeFile(p, data, load) {
+      var st = p.st, r = {added: 0, skipped: 0}, max = Math.max.apply(null, st.notes.map(function (n) { return n.id; }).concat([0]));
+      (data && Array.isArray(data.notes) ? data.notes : []).forEach(function (f) {
+        if (!f || typeof f !== 'object' || !trimmed(f)) return;
+        f = {id: f.id, uid: String(uidOf(f)), name: String(f.name || ''), md: String(f.md), v: f.v && typeof f.v === 'object' ? join(f.v) : undefined, was: f.was};
+        var n = st.notes.filter(function (x) { return uidOf(x) === f.uid; })[0], g = (st.gone || {})[f.uid], put = function (x) { x.uid = f.uid; x.name = f.name || x.name; x.md = f.md; x.v = f.v; x.was = f.was; r.added++; };
+        var same = st.notes.filter(function (x) { return trimmed(x) === trimmed(f); })[0];
+        if (same) { if (same === n) { if (f.v && (!n.v || later(n, f) === 'theirs')) n.name = f.name || n.name; if (n.v || f.v) n.v = join(n.v, f.v); } r.skipped++; return; }
+        if (n && !trimmed(n) && !n.v) { put(n); return; }
+        if (n && !load) {
+          var w = later(n, f);
+          if (w === 'mine') { r.skipped++; return; }
+          if (w === 'theirs') { put(n); return; }
+          st.notes.push(copyOf({name: f.name || n.name, md: f.md}, ++max, 'from the notes file')); n.v = join(n.v, f.v); touch(n); r.added++; return;
+        }
+        if (g && !load && (g.v && f.v ? covers(g.v, f.v) : !f.v && (g.h === hash(f.md) || g.w === hash(f.md)))) { r.skipped++; return; }   // deleted here, not changed since
+        if (st.gone) delete st.gone[f.uid];
+        var first = st.notes.length === 1 && st.notes[0].id === f.id && !trimmed(st.notes[0]) && !st.notes[0].v ? st.notes[0] : null;   // the empty note a pad starts with
+        if (first) { put(first); return; }
+        var x = {id: ++max, name: mt('Note {n}', {n: max}), md: ''}, uid = n ? newUid() : f.uid; put(x); x.uid = uid; if (load) touch(x); st.notes.push(x);
+      });
+      return r;
     }
     function cur() { return st.notes.filter(function (n) { return n.id === st.cur; })[0] || st.notes[0]; }
-    function allMd() { return st.notes.filter(function (n) { return n.md.trim(); }).map(function (n) { return '### ' + n.name + '\n\n' + n.md.trim(); }).join('\n\n'); }
-    function section(d) {
-      d.section({id: 'scratch', order: 2, title: function (l) { return PC.T(TEXT, 'Scratchpad', null, l); }, md: function () { return d === doc() ? allMd() : ''; }, data: function () { return d === doc() ? {notes: st.notes} : {notes: []}; },
-        merge: function (data) {
-          if (d !== doc()) return {added: 0, skipped: 0};
-          var r = {added: 0, skipped: 0}, max = Math.max.apply(null, st.notes.map(function (n) { return n.id; }).concat([0]));
-          (data && data.notes || []).forEach(function (n) {
-            if (!n || !String(n.md || '').trim()) return;
-            if (st.notes.some(function (x) { return x.md.trim() === n.md.trim(); })) { r.skipped++; return; }
-            var mine = st.notes.filter(function (x) { return x.id === n.id; })[0];
-            if (mine && !mine.md.trim()) { mine.md = n.md; mine.name = n.name || mine.name; } else st.notes.push({id: ++max, name: n.name || mt('Note {n}', {n: max}), md: n.md});
-            r.added++;
-          });
-          if (r.added) { save(); render(); }
+    function mdOf(p) { return p.st.notes.filter(trimmed).map(function (n) { return '### ' + n.name + '\n\n' + n.md.trim(); }).join('\n\n'); }
+    function allMd() { return mdOf(at); }
+    // each pad writes its own notes into its own file, whichever of the two is shown (the other one was written empty, Gemini 27)
+    function section(p) {
+      p.doc.section({id: 'scratch', order: 2, title: function (l) { return PC.T(TEXT, 'Scratchpad', null, l); }, md: function () { return mdOf(p); }, data: function () { return {notes: p.st.notes.filter(trimmed)}; },
+        merge: function (data, load) {
+          var was = JSON.stringify(p.st.notes), r = mergeFile(p, data, load);
+          if (JSON.stringify(p.st.notes) !== was) { keep(p); if (p === at) { render(); if (CP && CP.refresh) CP.refresh(); } }
           return r;
         }});
-      d.parts.scratch = api;
+      p.doc.parts.scratch = api;
     }
 
     // ---- the window (wide) or the Contents view (narrow)
@@ -206,24 +260,24 @@ var PageScratch = (function () {
         ['strikeThrough', 'S', 'Strikethrough', mt('Strikes through the selected text'), 1], ['list', '•', 'List', mt('Turns the line into a list item, or back into text')],
         ['check', '☐', 'To-Do', mt('Turns the line into a to-do with a checkbox, or back into text ({k} ticks it)', {k: MODK('↩')})], ['quote', '❝', 'Quote', mt('Turns the line into a quote, or back')]];
       return '<div class="psc-bar" title="' + esc(mt('Drag to move the window; double-click: back to its place')) + '"><h2 class="psc-h" id="' + uid + '-h">' + esc(mt('Scratchpad')) + '</h2>'
-        + '<button type="button" class="psc-b psc-x" title="' + esc(mt('Closes the Scratchpad (Esc)')) + '">' + PC.icon('close') + '<span>' + esc(mt('Close')) + '</span></button></div>'
+        + '<button type="button" class="psc-b pc-hit psc-x" title="' + esc(mt('Closes the Scratchpad (Esc)')) + '">' + PC.icon('close') + '<span>' + esc(mt('Close')) + '</span></button></div>'
         + '<div class="psc-tabbar"><div class="psc-tabs" role="tablist" aria-label="' + esc(mt('Notes of the Scratchpad')) + '"></div><span class="psc-tabacts"></span></div>'
-        + '<div class="psc-tools" role="toolbar" aria-label="' + esc(mt('Formatting')) + '">' + tb.map(function (t, i) { return '<button type="button" class="psc-b psc-f" data-f="' + t[0] + '" tabindex="' + (i ? -1 : 0) + '" aria-label="' + esc(mt(t[2])) + '" title="' + esc(t[3]) + '"' + (t[4] ? ' aria-pressed="false"' : '') + '>' + esc(t[1]) + '</button>'; }).join('')
-        + '<span class="psc-sp"></span><button type="button" class="psc-b psc-copy" tabindex="-1" title="' + esc(mt('Copies every Scratchpad note as Markdown')) + '">' + esc(mt('Copy All')) + '</button>'
-        + '<button type="button" class="psc-b psc-dl" tabindex="-1" title="' + esc(mt('Saves the notes file of this page in Downloads')) + '">' + esc(mt('Download')) + '</button>'
-        + '<button type="button" class="psc-b psc-del" tabindex="-1" aria-label="' + esc(mt('Delete Note')) + '" title="' + esc(mt('Delete Note')) + '">' + TRASH + '</button></div>'
+        + '<div class="psc-tools" role="toolbar" aria-label="' + esc(mt('Formatting')) + '">' + tb.map(function (t, i) { return '<button type="button" class="psc-b pc-hit psc-f" data-f="' + t[0] + '" tabindex="' + (i ? -1 : 0) + '" aria-label="' + esc(mt(t[2])) + '" title="' + esc(t[3]) + '"' + (t[4] ? ' aria-pressed="false"' : '') + '>' + esc(t[1]) + '</button>'; }).join('')
+        + '<span class="psc-sp"></span><button type="button" class="psc-b pc-hit psc-copy" tabindex="-1" title="' + esc(mt('Copies every Scratchpad note as Markdown')) + '">' + esc(mt('Copy All')) + '</button>'
+        + '<button type="button" class="psc-b pc-hit psc-dl" tabindex="-1" title="' + esc(mt('Saves the notes file of this page in Downloads')) + '">' + esc(mt('Download')) + '</button>'
+        + '<button type="button" class="psc-b pc-hit psc-del" tabindex="-1" aria-label="' + esc(mt('Delete Note')) + '" title="' + esc(mt('Delete Note')) + '">' + TRASH + '</button></div>'
         + '<div class="psc-ed" id="' + uid + '-ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="' + esc(mt('Scratchpad')) + '" data-ph="' + esc(mt('Write here…')) + '" spellcheck="true"></div>'
         + '<p class="psc-where"></p>'
         + ['e', 's', 'w', 'n', 'se', 'sw', 'ne', 'nw'].map(function (k) { return '<div class="psc-rz psc-rz-' + k + '" data-e="' + k + '" aria-hidden="true"></div>'; }).join('');
     }
     // where the pad is kept: the folder (live), or why the folder cannot be written now, with what to do (the notes' rule, Codex 6; Gemini 6)
     function where() {
-      var d = doc(), s = d.state(), n = d.folderName(), f = scope() === 'folder', FC = window.FolderChoice && FolderChoice.supported();
+      var d = doc(), s = d.state(), n = d.folderName(), f = at === pads.folder, FC = window.FolderChoice && FolderChoice.supported();
       if (s === 'live') return esc(mt('Saved in {name}', {name: n + '/notes/' + d.fileName()}));
-      if (s === 'paused') return esc(mt('Saving to {name} paused: the browser asks again for access.', {name: n})) + ' <button type="button" class="psc-b psc-resume">' + esc(mt('Resume Saving…')) + '</button>';
-      if (s === 'missing') return esc(mt('The folder {name} is no longer there; the notes are kept in this browser.', {name: n})) + (FC ? ' <button type="button" class="psc-b psc-choose">' + esc(mt('Choose Folder…')) + '</button>' : '');
-      if (s === 'failed') return esc(mt('The notes file could not be written ({why}); the notes are kept in this browser.', {why: d.error() || '?'})) + ' <button type="button" class="psc-b psc-resume">' + esc(mt('Try Again')) + '</button>';
-      return esc(f ? mt('Kept in this browser for every page in this folder.') : mt('Kept in this browser only.')) + (FC ? ' <button type="button" class="psc-b psc-choose">' + esc(mt('Save to Folder…')) + '</button>' : '');
+      if (s === 'paused') return esc(mt('Saving to {name} paused: the browser asks again for access.', {name: n})) + ' <button type="button" class="psc-b pc-hit psc-resume">' + esc(mt('Resume Saving…')) + '</button>';
+      if (s === 'missing') return esc(mt('The folder {name} is no longer there; the notes are kept in this browser.', {name: n})) + (FC ? ' <button type="button" class="psc-b pc-hit psc-choose">' + esc(mt('Choose Folder…')) + '</button>' : '');
+      if (s === 'failed') return esc(mt('The notes file could not be written ({why}); the notes are kept in this browser.', {why: d.error() || '?'})) + ' <button type="button" class="psc-b pc-hit psc-resume">' + esc(mt('Try Again')) + '</button>';
+      return esc(f ? mt('Kept in this browser for every page in this folder.') : mt('Kept in this browser only.')) + (FC ? ' <button type="button" class="psc-b pc-hit psc-choose">' + esc(mt('Save to Folder…')) + '</button>' : '');
     }
     function host() { return view && view.isConnected ? view : panel; }
     function render(keepEd) {   // keepEd: the text being written stays as it is (the caret too); only the tabs and the place line change
@@ -235,13 +289,13 @@ var PageScratch = (function () {
       if (tabs._sig !== sig && !tabs.querySelector('.psc-tabin')) {
         tabs.innerHTML = ''; tabs._sig = sig;
         st.notes.forEach(function (n) {
-          var b = document.createElement('button'); b.type = 'button'; b.className = 'psc-tab'; b.setAttribute('role', 'tab'); b.textContent = n.name;
+          var b = document.createElement('button'); b.type = 'button'; b.className = 'psc-tab pc-hit'; b.setAttribute('role', 'tab'); b.textContent = n.name;
           if (edId) b.setAttribute('aria-controls', edId);
           b.title = mt('Shows this note; double-click or {k} renames it', {k: PC.MAC ? '↩' : 'Enter'}); b.dataset.id = n.id; tabs.appendChild(b);
         });
       }
       tabs.querySelectorAll('.psc-tab').forEach(function (b) { var on = +b.dataset.id === st.cur; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
-      if (!acts.children.length) { var x = document.createElement('button'); x.type = 'button'; x.className = 'psc-b psc-add'; x.textContent = '+'; x.setAttribute('aria-label', mt('New Note')); x.title = mt('Adds another Scratchpad note'); acts.appendChild(x); }
+      if (!acts.children.length) { var x = document.createElement('button'); x.type = 'button'; x.className = 'psc-b pc-hit psc-add'; x.textContent = '+'; x.setAttribute('aria-label', mt('New Note')); x.title = mt('Adds another Scratchpad note'); acts.appendChild(x); }
       ed = h.querySelector('.psc-ed'); if (!keepEd) ed.innerHTML = toHtml(cur().md, mt('Done')); empty();
       h.querySelector('.psc-where').innerHTML = where();
       pressed();
@@ -403,7 +457,7 @@ var PageScratch = (function () {
         if (b.classList.contains('psc-x')) close();
         else if (b.classList.contains('psc-resume')) doc().resume().then(render);
         else if (b.classList.contains('psc-tab')) { if (+b.dataset.id !== st.cur) { st.cur = +b.dataset.id; save(); render(); } }
-        else if (b.classList.contains('psc-add')) { var id = nextId(); st.notes.push({id: id, name: mt('Note {n}', {n: id}), md: ''}); st.cur = id; save(); render(); ed.focus(); }
+        else if (b.classList.contains('psc-add')) { var id = nextId(); st.notes.push({id: id, uid: newUid(), name: mt('Note {n}', {n: id}), md: ''}); st.cur = id; save(); render(); ed.focus(); }
         else if (b.classList.contains('psc-del')) delNote();
         else if (b.classList.contains('psc-f')) format(b.dataset.f);
         else if (b.classList.contains('psc-copy')) copyAll();
@@ -432,7 +486,7 @@ var PageScratch = (function () {
       h.addEventListener('input', function (e) { if (e.target.classList.contains('psc-ed')) { tidy(); input(); } });
       h.addEventListener('keyup', function (e) { if (e.target.classList && e.target.classList.contains('psc-ed') && /^(Arrow(Down|Right)|PageDown|End)$/.test(e.key)) keepCaret(); });
     }
-    function input() { var n = cur(); n.md = toMd(ed); empty(); save(); requestAnimationFrame(keepCaret); }
+    function input() { change(cur(), toMd(ed)); empty(); save(); requestAnimationFrame(keepCaret); }
     // while typing, about three lines stay below the caret: the text goes up before the caret reaches the window's bottom (Pages, VS
     // Code; ÖNERİ-526 g). The text's own scroll box, else the panel or page around it
     function scroller() { for (var e = ed; e && e !== document.body; e = e.parentElement) { var o = getComputedStyle(e).overflowY; if ((o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight + 1) return e; } return document.scrollingElement || document.documentElement; }
@@ -458,7 +512,7 @@ var PageScratch = (function () {
       tab.hidden = true; tab.after(inp); inp.focus(); inp.select();
       var over = false, end = function (keep) {
         if (over) return; over = true;
-        var nm = inp.value.trim(); if (keep && nm && nm !== n.name) { n.name = nm; save(); }
+        var nm = inp.value.trim(); if (keep && nm && nm !== n.name) { if (!n.v && n.md) n.was = hash(n.md); n.name = nm; touch(n); save(); }
         var back = document.activeElement === inp || !document.activeElement || document.activeElement === document.body;
         inp.remove(); tab.hidden = false; render(true);
         if (back) { var f = host(); f = f && f.querySelector('.psc-tabs [data-id="' + n.id + '"]'); if (f) f.focus(); }
@@ -473,14 +527,14 @@ var PageScratch = (function () {
     // 🗑 Delete Note (ÖNERİ-530): the open note goes at once, Undo brings it back (ui-template §10.11); the last note leaves an empty one
     function delNote() {
       var n = cur(), at = st.notes.indexOf(n), added = null; if (!n) return;
-      if (ed && host() && host().contains(ed)) n.md = toMd(ed);
-      st.deleted = st.deleted || {}; st.deleted[n.id] = Date.now(); st.notes.splice(at, 1);
-      if (!st.notes.length) { added = {id: nextId(), name: '', md: ''}; added.name = mt('Note {n}', {n: added.id}); st.notes.push(added); }
+      if (ed && host() && host().contains(ed)) change(n, toMd(ed));
+      st.deleted = st.deleted || {}; st.deleted[n.id] = Date.now(); st.gone = st.gone || {}; st.gone[uidOf(n)] = {v: n.v, h: hash(n.md), w: n.was}; st.notes.splice(at, 1);
+      if (!st.notes.length) { added = {id: nextId(), uid: newUid(), name: '', md: ''}; added.name = mt('Note {n}', {n: added.id}); st.notes.push(added); }
       st.cur = st.notes[Math.min(at, st.notes.length - 1)].id; save(); render();
       var f = host(); f = f && f.querySelector('.psc-tabs [aria-selected="true"]'); if (f) f.focus();
       PC.notify(mt('Note deleted'), {lang: lang(), undo: function () {
-        delete st.deleted[n.id];
-        if (added && !added.md.trim()) { st.notes = st.notes.filter(function (x) { return x !== added; }); st.deleted[added.id] = Date.now(); }
+        delete (st.deleted || {})[n.id]; delete (st.gone || {})[uidOf(n)]; touch(n);
+        if (added && !added.md.trim()) { st.notes = st.notes.filter(function (x) { return x !== added; }); (st.deleted = st.deleted || {})[added.id] = Date.now(); }
         st.notes.splice(Math.min(at, st.notes.length), 0, n); st.cur = n.id; save(); render();
         var g = host(); g = g && g.querySelector('.psc-tabs [aria-selected="true"]'); if (g) g.focus();   // the focus on the tab brought back (the review's L9)
       }});
@@ -517,7 +571,7 @@ var PageScratch = (function () {
     // marked text with its place, at the end of the open note (⇧ S, ▾ Add to Scratchpad): the pad opens there, the caret on a new empty
     // line below the quote, ready for the reader's own words (the user's tests, 27.12.2026, 28.12.2026: ÖNERİ-526 e)
     function addQuote(q, place) {
-      var n = cur(); n.md = n.md.replace(/\s*$/, '') + (n.md.trim() ? '\n\n' : '') + '> ' + q.replace(/\n/g, '\n> ') + (place ? '\n> — ' + place : '') + '\n';
+      var n = cur(); change(n, n.md.replace(/\s*$/, '') + (n.md.trim() ? '\n\n' : '') + '> ' + q.replace(/\n/g, '\n> ') + (place ? '\n> — ' + place : '') + '\n');
       save();
       if (!api.isOpen()) open(); else render();
       var h = host(), e2 = h && h.querySelector('.psc-ed');
@@ -531,10 +585,7 @@ var PageScratch = (function () {
     }
 
     // ---- the other modules: the scope setting, the Contents view and row, the host's button, Clear This File's Browser Data…
-    if (SP && SP.row) SP.row({key: 'scratchScope', type: 'segmented', tab: 'general', default: 'page', label: function () { return mt('Scratchpad for'); },
-      tip: function () { return mt('Keeps one Scratchpad for this page, or one for every page in this folder (its file: notes/_folder notes.md)'); },
-      options: function () { return [['page', mt('This Page')], ['folder', mt('All Pages in This Folder')]]; }});
-    if (SP && SP.on) SP.on('scratchScope', function () { st = read(); render(); });
+    if (SP && SP.on) SP.on('scratchScope', function () { at = pads[scope()]; st = at.st; render(); at.doc.restore().then(function () { render(writing()); }); });
     // the dialog of Clear This File's Browser Data… names the pad's notes (Claude H2)
     if (SP && SP.pageData) SP.pageData({keys: function () { return [PK, PK + '.unreadable']; }, label: function () {
       var n = 0; try { var o = JSON.parse(localStorage.getItem(PK) || 'null'); n = o && o.notes ? o.notes.filter(function (x) { return String(x.md || '').trim(); }).length : 0; } catch (e) {}
@@ -551,17 +602,11 @@ var PageScratch = (function () {
       if (panel) { var o = !panel.hidden; panel.innerHTML = html(); if (o) render(); }
     });
     addEventListener('resize', function () { if (panel && !panel.hidden && st.box) fit(); });
-    // another open page changed the pad: merged at once; only the note being written here waits until the focus leaves it (Claude H3)
-    addEventListener('storage', function (e) {
-      if (e.key !== K() || e.newValue == null) return;
-      var focused = ed && document.activeElement === ed, o; try { o = JSON.parse(e.newValue); } catch (er) { return; }
-      later = false; var ch = merge(o, focused);
-      if (!later) lastRaw = e.newValue;   // a note held back is merged again at the next save: both texts kept
-      if (ch) render(focused);
-    });
+    // another open page changed the pad: merged at once (the record's merge); the note being written here takes the other's text when the focus
+    // leaves it (Claude H3)
     document.addEventListener('focusout', function (e) {
-      if (!later || e.target !== ed) return;
-      setTimeout(function () { if (document.activeElement === ed) return; later = false; if (ed) cur().md = toMd(ed); save(); render(); }, 0);
+      if (!at.held || e.target !== ed) return;
+      setTimeout(function () { if (document.activeElement === ed) return; if (ed) change(cur(), toMd(ed)); save(); render(); }, 0);
     });
     // ⇧ S (named scratchpad; the user's decision 28.12.2026): the marked text with its place into the pad (here, so the key is listed only
     // on a page that has the pad; Gemini 26); without marked text it only opens the pad (a shortcut to it), adding nothing
@@ -569,19 +614,18 @@ var PageScratch = (function () {
       var sel = getSelection(), r = sel && sel.rangeCount && !sel.isCollapsed && String(sel).trim() ? sel.getRangeAt(0) : null;
       if (!r) { if (!api.isOpen()) open(); else if (ed) ed.focus(); return; }
       if (pageDoc.parts.toScratch) { pageDoc.parts.toScratch(r); return; }
-      var q = PC.plainText(r, {flat: true}).slice(0, 600); if (q.length < 2) return;
+      var q = PC.readText(r, {flat: true}).slice(0, 600); if (q.length < 2) return;
       try { sel.removeAllRanges(); } catch (e) {} addQuote(q, '');
     }, {id: 'scratchpad', label: function () { return mt('Add the marked text to the Scratchpad, or open it'); }, owner: 'notlar-modulu'});
     // Clear This File's Browser Data… (the page core's 'clear' event): the pad of this page starts empty in memory too, without saving
     if (PC.onClear) PC.onClear(function (info) {
-      if (info.keys && info.keys.indexOf(K()) < 0) return;
-      st = fresh(); lastRaw = null; setBase(st); later = false;
+      [pads.page, pads.folder].forEach(function (p) { if (!info.keys || info.keys.indexOf(p.rec.key) >= 0) empty1(p, false); });
       if ((panel && !panel.hidden) || (view && view.isConnected)) render(); if (CP && CP.refresh) CP.refresh();
     });
 
     var api = {open: open, close: close, toggle: function () { return panel && !panel.hidden ? close() : open(); }, isOpen: function () { return !!(panel && !panel.hidden) || !!(view && view.isConnected && CP && CP.state && CP.state() && CP.view && CP.view() === 'scratch'); },
-      addQuote: addQuote, notes: function () { return st.notes.slice(); }, markdown: allMd, scope: scope, toHtml: function (md) { return toHtml(md, mt('Done')); }, toMd: toMd, element: function () { return ensure(); }, editor: function () { return ed; }, text: mt, version: VERSION};
-    section(pageDoc); section(folderDoc);
+      addQuote: addQuote, notes: function () { return st.notes.slice(); }, markdown: allMd, scope: function () { return at === pads.folder ? 'folder' : 'page'; }, toHtml: function (md) { return toHtml(md, mt('Done')); }, toMd: toMd, element: function () { return ensure(); }, editor: function () { return ed; }, text: mt, version: VERSION};
+    section(pads.page); section(pads.folder);
     doc().restore().then(render);   // a folder chosen before: its notes file is read and merged
     return api;
   }

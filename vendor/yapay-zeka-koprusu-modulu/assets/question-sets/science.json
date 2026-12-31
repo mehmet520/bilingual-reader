@@ -66,9 +66,9 @@
   {
    "id": "detail",
    "text": {
-    "en": "Explain this place in depth: the idea behind it, the intermediate steps the page skips, the assumptions it needs, one typical mistake, and how it could be asked in the exam.",
-    "tr": "Bu yeri derinlemesine açıkla: arkasındaki fikir, sayfanın atladığı ara adımlar, gereken varsayımlar, sık yapılan bir hata ve sınavda nasıl sorulabileceği.",
-    "de": "Erkläre diese Stelle gründlich: die Idee dahinter, die Zwischenschritte, die die Seite auslässt, die nötigen Annahmen, einen typischen Fehler und wie es in der Klausur gefragt werden könnte."
+    "en": "Answer in depth: the idea behind it, the intermediate steps the page skips, the assumptions it needs, one typical mistake, and how it could be asked in the exam.",
+    "tr": "Derinlemesine cevap ver: arkasındaki fikir, sayfanın atladığı ara adımlar, gereken varsayımlar, sık yapılan bir hata ve sınavda nasıl sorulabileceği.",
+    "de": "Antworte gründlich: die Idee dahinter, die Zwischenschritte, die die Seite auslässt, die nötigen Annahmen, einen typischen Fehler und wie es in der Klausur gefragt werden könnte."
    }
   },
   "example",

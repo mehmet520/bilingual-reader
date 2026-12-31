@@ -161,8 +161,11 @@ def main():
     url = meta.get("source_url")
     # an older footer's "Translations: Claude." and "Translations: <date>" go: the date is written below once
     note = re.sub(r"\s*(?:·\s*)?Translations:\s*(?:Claude\.?|\d{1,2}\.\d{1,2}\.\d{4})", "", meta.get("footer") or "").strip(" ·").rstrip(".")
+    # "Source file: notes.md" stands in the language the app had when it made the page (make_reader.py): its label becomes the page's own text, which
+    # follows the display language (ui_text.json); from_html.py reads it back without the tag
+    note = re.sub(r"^(?:Source file|Kaynak dosya|Quelldatei): ", "<span>Source file:</span> ", html.escape(note))
     parts = ([f'<span>Source:</span> <a href="{html.escape(url)}" target="_blank" rel="noopener">{html.escape(url)}</a>'] if url else []) + \
-        ([html.escape(note)] if note else []) + ([f"<span>Translations:</span> <time datetime=\"{datetime.date.today():%Y-%m-%d}\">{datetime.date.today():%d.%m.%Y}</time>"] if len(langs) > 1 else [])  # one language: no translations
+        ([note] if note else []) + ([f"<span>Translations:</span> <time datetime=\"{datetime.date.today():%Y-%m-%d}\">{datetime.date.today():%d.%m.%Y}</time>"] if len(langs) > 1 else [])  # one language: no translations
     # buildinfo: how the page was made (languages, engines, audio type, voices, recorded languages, terms; meta.json "settings"
     # without its report); from_html.py writes it back to meta.json, the Bilingual Reader app shows it when the page is given again
     info = {k: v for k, v in (meta.get("settings") or {}).items() if k not in ("report", "flags")}   # a rebuilt page has no flags

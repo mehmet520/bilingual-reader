@@ -9,7 +9,7 @@
 // PageCore (its head() brings it). No network. API: the skill's README.md; rules: arayuz-tasarimi ui-template.md §2, §10.9.
 var PagePrint = (function () {
   'use strict';
-  var VERSION = '1.9.1';
+  var VERSION = '1.10.0';
   var TEXT = [];                           // [[en, tr, de]] (page-print-text.json, pushed by head() or the host)
   var PC = window.PageCore, esc = PC.esc, fillv = PC.fill, MAC = PC.MAC;   // the page core's (no copies; Gemini 34)
   var DARK = PC.THEMES.dark;               // the theme set's dark ids: the core's list (ÖNERİ-523)
@@ -220,15 +220,15 @@ var PagePrint = (function () {
         // the range first (the print windows of macOS, Word and Chrome begin with Pages): the settings module's segmented control
         + (R.length ? '<div class="prn-range"' + (RNG.tip ? ' title="' + esc(ht(RNG.tip)) + '"' : '') + '><span id="' + rid + '">' + esc(RNG.label ? lt(RNG.label) : mt('Range')) + '</span>' + (RNG.tip ? '<span class="prn-sr" id="' + rid + 'd">' + esc(ht(RNG.tip)) + '</span>' : '')
           + '<div class="prn-seg" role="radiogroup" aria-labelledby="' + rid + '"' + (RNG.tip ? ' aria-describedby="' + rid + 'd"' : '') + '>' + R.map(function (o) { return '<button type="button" role="radio" data-range="' + o[0] + '"' + (o[0] === 'this' && !idsOf('this', sections()).length ? ' disabled' : '') + '>' + esc(lt(o[1])) + '</button>'; }).join('') + '</div></div><div class="prn-secs" role="group" aria-label="' + esc(lt(names.some || 'Selected Sections…').replace(/\s*…$/, '')) + '" hidden></div>' : '')
-        + (list.length ? '<fieldset class="prn-parts"><legend>' + esc(mt('Include in print')) + '</legend>'
+        + (list.length ? '<fieldset class="prn-parts"><legend>' + esc(mt('Include in print')) + '</legend><div class="prn-box">'
           // a part's tooltip is its checkbox's description for a screen reader too (Claude M9)
           + list.map(function (p, i) { var d = p.tip ? uid + '-d' + i : ''; return '<label class="prn-row"' + (p.tip ? ' title="' + esc(ht(p.tip)) + '"' : '') + '><input type="checkbox" data-id="' + esc(p.id) + '"' + (isOn(p.id) ? ' checked' : '') + (d ? ' aria-describedby="' + d + '"' : '') + '> <span>' + esc(ht(p.label)) + '</span>'
             + (d ? '<span class="prn-sr" id="' + d + '">' + esc(ht(p.tip)) + '</span>' : '') + '</label>'; }).join('')
-          + '</fieldset>' : '')
+          + '</div></fieldset>' : '')
         + '<div class="prn-slots"></div>'
         + '<p class="prn-note">' + esc(mt('Next, the browser’s print window opens: there you see the preview and choose the printer, or “Save as PDF” for a PDF file. It prints in the light theme at the normal text size.')) + '</p>'
         // Cancel is no submit button: Enter in the dialog presses Print…, its default button (HTML implicit submission; ui-template §10.2; Claude M1)
-        + '<div class="prn-b"><span class="prn-none" id="' + uid + '-e" role="status"></span><button type="button" class="prn-no">' + esc(mt('Cancel')) + '</button><button value="print" type="submit" class="prn-go">' + esc(mt('Print…')) + '</button></div></form>';
+        + '<div class="prn-b"><span class="prn-none" id="' + uid + '-e" role="status"></span><button type="button" class="prn-no pc-hit">' + esc(mt('Cancel')) + '</button><button value="print" type="submit" class="prn-go pc-hit">' + esc(mt('Print…')) + '</button></div></form>';
       dlg.querySelector('.prn-no').addEventListener('click', function () { dlg.close('cancel'); });
       // the choice is kept only with Print…: Cancel, Esc and an outside click leave the stored choice as it was (Apple HIG Modality; Gemini 14)
       draft = {}; dlg.querySelectorAll('input[data-id]').forEach(function (c) { c.addEventListener('change', function () { draft[c.dataset.id] = c.checked; }); });
@@ -267,7 +267,7 @@ var PagePrint = (function () {
       tree.leaves.forEach(function (n) { for (var x = n; x; x = x.up) if (ids.indexOf(x.id) >= 0) sel[n.id] = 1; });
       var html = function (list, depth) { return '<ul>' + list.map(function (n) { var k = tree.by[n.id].i = rows.push(n) - 1, sub = uid + '-s' + k;
         return '<li><div class="prn-sec" style="--d:' + depth + '"><label><input type="checkbox" data-sec="' + k + '" tabindex="-1"' + (n.kids.length ? ' aria-expanded="false" aria-controls="' + sub + '"' : '') + '> <span>' + esc(ht(n.label)) + '</span></label>'
-          + (n.kids.length ? '<span class="prn-n"></span><button type="button" class="prn-fold" tabindex="-1" data-fold="' + k + '" aria-expanded="false" aria-controls="' + sub + '" aria-label="' + esc(mt('Sub-sections of {name}', {name: ht(n.label)})) + '">' + CH + '</button>' : '') + '</div>'
+          + (n.kids.length ? '<span class="prn-n"></span><button type="button" class="prn-fold pc-hit" tabindex="-1" data-fold="' + k + '" aria-expanded="false" aria-controls="' + sub + '" aria-label="' + esc(mt('Sub-sections of {name}', {name: ht(n.label)})) + '">' + CH + '</button>' : '') + '</div>'
           + (n.kids.length ? '<div id="' + sub + '" hidden>' + html(n.kids, depth + 1) + '</div>' : '') + '</li>'; }).join('') + '</ul>'; };
       box.innerHTML = '<div class="prn-sec prn-all"><label><input type="checkbox" data-sec="all" tabindex="-1"> <span>' + esc(mt('Select All')) + '</span></label><span class="prn-n"></span></div><div class="prn-list">' + html(tree.top, 0) + '</div>';
       var all = box.querySelector('[data-sec="all"]'), lst = box.querySelector('.prn-list'), inp = [].slice.call(lst.querySelectorAll('[data-sec]')), stop = null;

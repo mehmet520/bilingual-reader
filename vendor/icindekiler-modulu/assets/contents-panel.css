@@ -49,6 +49,8 @@ html.cpm-resizing,html.cpm-resizing *{cursor:col-resize!important;user-select:no
 .cpm-right{margin-left:auto;display:inline-flex;gap:6px;align-items:center}
 .cpm-btn{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;font-weight:600;color:var(--cpm-fg);background:var(--cpm-page);
   border:1px solid var(--cpm-outline);border-radius:8px;cursor:pointer;position:relative;white-space:nowrap}
+.cpm-tight h2{font-size:14px}.cpm-tight,.cpm-tight .cpm-right{gap:4px}
+.cpm-tight .cpm-keep span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .cpm-keep .cpm-ic{color:var(--cpm-muted)}
 .cpm-keep[aria-pressed="true"]{border-width:2px;border-color:var(--cpm-accent)}
 .cpm-keep[aria-pressed="true"] .cpm-ic{color:var(--cpm-accent)}.cpm-keep[aria-pressed="true"] .cpm-pinhead{fill:currentColor}

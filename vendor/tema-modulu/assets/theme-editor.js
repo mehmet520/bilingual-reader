@@ -11,6 +11,7 @@
   // The roles and pairs below are read by scripts/apply_theme.py too (between the markers, strict JSON): one source for both.
   // Profiles: "study" (page, card, boxes: study page) and "reader" (page, panel --side with group box --code: reading page). "@extra"
   // stands for the tool's constraint-only colours (opts.extra, e.g. the reading page's sentence colours); they are measured, never changed.
+  // opts.extraInk: the colour of text on them when the tool does not set it in the theme's text colour (the reading page's Night and Quiet)
   /*SPEC-BEGIN*/
   var SPEC = {
     "target": {"text": 7.2, "line": 3, "focus": 4.5, "lang": 7, "sep": 1.08},
@@ -139,10 +140,10 @@
 
   // ---------- pairs (the same list apply_theme.py builds; "@extra" expands to the tool's extra colours) ----------
   function expand(list, extra) { var o = []; list.forEach(function (b) { if (b === '@extra') o.push.apply(o, extra || []); else o.push(b); }); return o; }
-  function pairsOf(SP, extra) {
+  function pairsOf(SP, extra, extraInk) {
     var p = [], seen = {}, add = function (a, b, k) { var key = a + '|' + b; if (!seen[key]) { seen[key] = 1; p.push([a, b, k]); } };
     ['ink', 'muted', 'accent'].forEach(function (t) { SP.surf.forEach(function (s) { add(t, s, 'text'); }); });
-    expand(SP.inkOn, extra).forEach(function (b) { add('ink', b, 'text'); });
+    expand(SP.inkOn, extra).forEach(function (b) { add(extraInk && (extra || []).indexOf(b) >= 0 ? 'extra-ink' : 'ink', b, 'text'); });
     SP.derive.forEach(function (d) { d[1].forEach(function (c) { (c[0] === '@extra' ? extra || [] : [c[0]]).forEach(function (b) { add(d[0], b, c[1]); }); }); });
     SP.extra.forEach(function (e) { add(e[0], e[1], e[2]); });
     (SP.separate || []).forEach(function (e) { add(e[0], e[1], 'sep'); });
@@ -173,6 +174,8 @@
     var PR = pairsOf(SP, EXTRA);
     var P = {}; Object.keys(preset).forEach(function (k) { var v = String(preset[k]).trim().toLowerCase(); if (/^#[0-9a-f]{6}$/.test(v)) P[k] = v; });
     EXTRA.forEach(function (k) { P[k] = opts.extra[k].toLowerCase(); });
+    var XINK = /^#[0-9a-f]{6}$/i.test(opts.extraInk || '') ? opts.extraInk.toLowerCase() : '';
+    if (XINK) PR = pairsOf(SP, EXTRA, true);   // what the reader sees is measured; the solver keeps the theme's text readable on them too
     var BOXN = SP.box.filter(function (b) { return b !== 'cM' && P[b]; }), m = [0, 0, 0];
     BOXN.forEach(function (b) { lab(P[b]).forEach(function (v, i) { m[i] += v / BOXN.length; }); });
     var ref0 = BOXN.length ? hexLab(m[0], m[1], m[2]) : null;
@@ -293,10 +296,10 @@
       applySuggestion: function () { var p = S.problem; if (p && p.sug) { S.seeds[p.layer] = p.sug; solve(p.layer); } },
       normalize: function () { solve(null); },   // derive every token from the current colours (presets: lift pairs to their targets)
       reset: reset,
-      tokens: function () { return Object.assign({}, tok); },
+      tokens: function () { return Object.assign({}, tok); },   // without extraInk, which is not a token
       changed: function () { var o = {}; Object.keys(tok).forEach(function (k) { if (P[k] && EXTRA.indexOf(k) < 0 && tok[k] !== P[k]) o[k] = tok[k]; }); return o; },
       state: function () { return { seeds: Object.assign({}, S.seeds), locks: Object.assign({}, S.locks), gap: S.gap, semantic: S.semantic, boxTouched: S.boxTouched, problem: S.problem }; },
-      measure: function () { return measure(tok, PR, CM); }
+      measure: function () { return measure(XINK ? Object.assign({ 'extra-ink': XINK }, tok) : tok, PR, CM); }
     };
   }
 
@@ -350,7 +353,7 @@
     ["This colour cannot reach {t}:1.", "Bu renkle {t}:1 olmuyor.", "Mit dieser Farbe sind {t}:1 nicht erreichbar."],
     ["This text colour", "Bu yazı rengi", "Diese Schriftfarbe"],
     ["{l} in this colour", "{l} bu renkte", "{l} in dieser Farbe"],
-    ["with locked {l}", "kilitli {l} ile", "mit gesperrtem {l}"],
+    ["with locked {l}", "kilitli {l} ile", "mit gesperrten Farben ({l})"],
     ["with the other colours", "öteki renklerle", "mit den anderen Farben"],
     ["cannot keep at least {t}:1 text contrast; lowest now {r}:1. This colour is not saved.", "birlikte en az {t}:1 yazı kontrastını tutamıyor; şu an en düşük {r}:1. Bu renk kaydedilmez.", "hält nicht mindestens {t}:1 Schriftkontrast; niedrigster Wert jetzt {r}:1. Diese Farbe wird nicht gespeichert."],
     ["Nearest valid tone", "En yakın geçerli ton", "Nächster gültiger Ton"],
@@ -362,6 +365,7 @@
     ["Save Permanently", "Kalıcı Olarak Kaydet", "Dauerhaft speichern"],
     ["Copies the Terminal command that changes the preset to these colours", "Hazır temayı bu renklerle değiştiren Terminal komutunu kopyalar", "Kopiert den Terminal-Befehl, der das Thema mit diesen Farben ändert"],
     ["The edit is kept in this browser; the preset does not change.", "Düzenleme bu tarayıcıda kayıtlı; hazır tema değişmez.", "Die Bearbeitung ist in diesem Browser gespeichert; das Thema selbst ändert sich nicht."],
+    ["The edit could not be kept in this browser (its storage is full or blocked): it goes when this page is closed. Save Permanently keeps it.", "Düzenleme bu tarayıcıda tutulamadı (deposu dolu ya da engelli): bu sayfa kapanınca gider. Kalıcı Olarak Kaydet onu korur.", "Die Bearbeitung konnte in diesem Browser nicht gespeichert werden (sein Speicher ist voll oder gesperrt): Beim Schließen dieser Seite geht sie verloren. „Dauerhaft speichern“ behält sie."],
     ["Run this in Terminal to save the settings.", "Ayarların kaydedilmesi için Terminal'de çalıştırın.", "Zum Speichern der Einstellungen im Terminal ausführen."],
     ["Command copied to the clipboard.", "Komut panoya kopyalandı.", "Befehl in die Zwischenablage kopiert."],
     ["Could not copy: select the command and copy it.", "Kopyalanamadı: komutu seçip kopyalayın.", "Kopieren nicht möglich: Befehl markieren und kopieren."],
@@ -388,7 +392,7 @@
     ["Box", "Kutu", "Kasten"],
     ["derived", "türetilen", "abgeleitet"]
   ];
-  var KEYS = {"title": "Edit Theme", "page": "Page background", "card": "Card background", "box": "Box background", "text": "Text", "pageSub": "the page itself", "cardSub": "card of the text, solution", "boxSub": "task, exam, why … boxes", "textSub": "text; the other text colours follow", "lock": "Lock", "unlock": "Unlock", "lockTip": "Keeps this colour while the other colours are adjusted to it", "unlockTip": "Lets this colour change again with the others", "hex": "hex value", "sem": "Special-meaning colours", "semTip": "Decides whether the correct (green), warning (orange), error and exam boxes keep their own hue or take the chosen box colour", "keep": "Keep", "follow": "Match Chosen Colour", "gap": "Tone difference between card and page", "gapTip": "Sets how much lighter the card is than the page (lightness percent). On a near-white page the card is at most white.", "gapLocked": "Card locked: the difference comes from the card colour.", "cTitle": "Contrast", "cText": "Text", "cLine": "Lines, borders", "cFocus": "Focus ring", "cCard": "Card / page", "cSep": "Boxes against the page", "weakest": "weakest:", "cPanel": "Panel / page", "atLeast": "at least", "info": "info", "bad": "This colour cannot reach {t}:1.", "badText": "This text colour", "badLayer": "{l} in this colour", "withLocked": "with locked {l}", "withOthers": "with the other colours", "badRest": "cannot keep at least {t}:1 text contrast; lowest now {r}:1. This colour is not saved.", "nearest": "Nearest valid tone", "apply": "Apply", "unlockOne": "Unlock one colour.", "fixedClash": "The tool's fixed colours (for example the sentence colours) are not readable with this background; choose another background.", "reset": "Restore This Theme", "resetTip": "Removes only this theme's edit and brings back its preset colours; the other themes keep their edits", "save": "Save Permanently", "saveTip": "Copies the Terminal command that changes the preset to these colours", "stored": "The edit is kept in this browser; the preset does not change.", "saveTitle": "Run this in Terminal to save the settings.", "copied": "Command copied to the clipboard.", "copyFail": "Could not copy: select the command and copy it.", "copy": "Copy", "thLayer": "Layer", "thToken": "Token", "thNow": "Now", "thNew": "New", "thCr": "Contrast", "thTone": "Tone (lightness %)", "file": "File to change", "section": "Section", "check": "After editing the file by hand, check it", "nothing": "No value differs from the preset.", "after": "The command measures the contrast again and changes nothing if it fails. The old values are backed up. Pages take the new colours when they are rebuilt.", "panel": "Panel background", "panelSub": "side panel, button fill; group box follows", "gapPanel": "Tone difference between panel and page", "gapPanelTip": "Sets how far the panel stands apart from the page (lightness percent); the direction comes from the theme.", "gapLockedPanel": "Panel locked: the difference comes from the panel colour.", "everyTool": "This theme changes in every tool: in Bilingual Reader and in the study pages.", "close": "Close", "layers.page": "Page", "layers.card": "Card", "layers.box": "Box", "layers.text": "Text", "layers.other": "derived"};
+  var KEYS = {"title": "Edit Theme", "page": "Page background", "card": "Card background", "box": "Box background", "text": "Text", "pageSub": "the page itself", "cardSub": "card of the text, solution", "boxSub": "task, exam, why … boxes", "textSub": "text; the other text colours follow", "lock": "Lock", "unlock": "Unlock", "lockTip": "Keeps this colour while the other colours are adjusted to it", "unlockTip": "Lets this colour change again with the others", "hex": "hex value", "sem": "Special-meaning colours", "semTip": "Decides whether the correct (green), warning (orange), error and exam boxes keep their own hue or take the chosen box colour", "keep": "Keep", "follow": "Match Chosen Colour", "gap": "Tone difference between card and page", "gapTip": "Sets how much lighter the card is than the page (lightness percent). On a near-white page the card is at most white.", "gapLocked": "Card locked: the difference comes from the card colour.", "cTitle": "Contrast", "cText": "Text", "cLine": "Lines, borders", "cFocus": "Focus ring", "cCard": "Card / page", "cSep": "Boxes against the page", "weakest": "weakest:", "cPanel": "Panel / page", "atLeast": "at least", "info": "info", "bad": "This colour cannot reach {t}:1.", "badText": "This text colour", "badLayer": "{l} in this colour", "withLocked": "with locked {l}", "withOthers": "with the other colours", "badRest": "cannot keep at least {t}:1 text contrast; lowest now {r}:1. This colour is not saved.", "nearest": "Nearest valid tone", "apply": "Apply", "unlockOne": "Unlock one colour.", "fixedClash": "The tool's fixed colours (for example the sentence colours) are not readable with this background; choose another background.", "reset": "Restore This Theme", "resetTip": "Removes only this theme's edit and brings back its preset colours; the other themes keep their edits", "save": "Save Permanently", "saveTip": "Copies the Terminal command that changes the preset to these colours", "stored": "The edit is kept in this browser; the preset does not change.", "notKept": "The edit could not be kept in this browser (its storage is full or blocked): it goes when this page is closed. Save Permanently keeps it.", "saveTitle": "Run this in Terminal to save the settings.", "copied": "Command copied to the clipboard.", "copyFail": "Could not copy: select the command and copy it.", "copy": "Copy", "thLayer": "Layer", "thToken": "Token", "thNow": "Now", "thNew": "New", "thCr": "Contrast", "thTone": "Tone (lightness %)", "file": "File to change", "section": "Section", "check": "After editing the file by hand, check it", "nothing": "No value differs from the preset.", "after": "The command measures the contrast again and changes nothing if it fails. The old values are backed up. Pages take the new colours when they are rebuilt.", "panel": "Panel background", "panelSub": "side panel, button fill; group box follows", "gapPanel": "Tone difference between panel and page", "gapPanelTip": "Sets how far the panel stands apart from the page (lightness percent); the direction comes from the theme.", "gapLockedPanel": "Panel locked: the difference comes from the panel colour.", "everyTool": "This theme changes in every tool: in Bilingual Reader and in the study pages.", "close": "Close", "layers.page": "Page", "layers.card": "Card", "layers.box": "Box", "layers.text": "Text", "layers.other": "derived"};
   // a string in a language: the page core's T when the page has it (sayfa-cekirdegi), else the same lookup here: Bilingual Reader and the
   // study page still inline this file without the core (until they adopt the shared modules), and the tests run it in Node
   function tx(s, l) {
@@ -402,8 +406,14 @@
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
   function b64(s) { return btoa(unescape(encodeURIComponent(s))); }
   function readStore(key) { try { var o = JSON.parse(localStorage.getItem(key) || 'null'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
-  function writeStore(key, o) { try { if (Object.keys(o).length) localStorage.setItem(key, JSON.stringify(o)); else localStorage.removeItem(key); } catch (e) {} }
-  function stored(key, id) { var e = readStore(key || 'theme-editor.edits')[id]; return e && e.t ? e.t : null; }
+  function writeStore(key, o) { try { if (Object.keys(o).length) localStorage.setItem(key, JSON.stringify(o)); else localStorage.removeItem(key); return true; } catch (e) { return false; } }
+  // the reader's edit of theme `id`: {token: colour} or null. Only colours: the storage is shared by every page of the site (every local file), and the
+  // values go into style attributes
+  function stored(key, id) {
+    var e = readStore(key || 'theme-editor.edits')[id], t = e && typeof e.t === 'object' && e.t, o = {};
+    if (t) Object.keys(t).forEach(function (k) { if (/^[\w-]+$/.test(k) && /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(t[k])) o[k] = t[k]; });
+    return Object.keys(o).length ? o : null;
+  }
   // before the first paint (an inline script in <head>, after this one): the stored edit of theme `id` as inline variables on el
   function applyStored(el, key, id) { var t = stored(key, id); if (t) Object.keys(t).forEach(function (k) { if (/^#[0-9a-f]{6}$/i.test(t[k])) el.style.setProperty('--' + k, t[k]); }); return t; }
 
@@ -413,7 +423,7 @@
     var el = cfg.el, L = strings(cfg.lang || 'en'), key = cfg.storageKey || 'theme-editor.edits', id = cfg.themeId || DEFAULTS[cfg.dark ? 'dark' : 'light'];
     var file = cfg.themesFile || '~/.agent-skills/tema-modulu/assets/themes.css';
     var script = cfg.script || '~/.agent-skills/tema-modulu/scripts/apply_theme.py';
-    var E = create(cfg.preset, readStore(key)[id], { profile: cfg.profile, extra: cfg.extra }), uid = 'te' + Math.random().toString(36).slice(2, 7);
+    var E = create(cfg.preset, readStore(key)[id], { profile: cfg.profile, extra: cfg.extra, extraInk: cfg.extraInk }), uid = 'te' + Math.random().toString(36).slice(2, 7);
     var RD = E.profile === 'reader', LY = LAYERS.filter(function (k) { return k !== 'box' || E.spec.box.length; });
     var L0 = L; L = Object.assign({}, L0, { layers: Object.assign({}, L0.layers) });
     if (RD) { L.cCard = L0.cPanel; L.card = L0.panel; L.cardSub = L0.panelSub; L.gap = L0.gapPanel; L.gapTip = L0.gapPanelTip; L.gapLocked = L0.gapLockedPanel; L.layers.card = L0.panel; }
@@ -434,11 +444,12 @@
       + '<div class="te-foot"><button type="button" class="te-btn te-reset" title="' + esc(L.resetTip) + '">' + L.reset + '</button><button type="button" class="te-btn te-pri te-save" title="' + esc(L.saveTip) + '">' + L.save + '</button></div>'
       + '<p class="te-hint te-stored" hidden>' + L.stored + '</p><div class="te-savebox" role="region" aria-label="' + esc(L.save) + '" hidden></div>';
     var q = function (s) { return el.querySelector(s); }, qa = function (s) { return [].slice.call(el.querySelectorAll(s)); };
+    var kept = true;   // whether the last edit reached the storage (full or blocked: the line under the buttons says so)
     function persist() {
       var o = readStore(key), st = E.state(), ch = E.changed();
       if (st.problem) return;
       if (Object.keys(ch).length) o[id] = { seeds: st.seeds, locks: st.locks, gap: st.gap, semantic: st.semantic, boxTouched: st.boxTouched, t: E.tokens() }; else delete o[id];
-      writeStore(key, o);
+      kept = writeStore(key, o);
     }
     function paint() {
       var st = E.state(), t = E.tokens(), m = E.measure();
@@ -453,13 +464,13 @@
       var li = function (lab, r, need, both) { if (!r[1]) return ''; return '<li><span>' + lab + ' <span class="te-w">(' + L.atLeast + ' ' + nf(need, need % 1 ? (need * 10 % 1 ? 2 : 1) : 0) + ':1' + esc(where(r, both)) + ')</span></span><span class="te-v ' + (r[0] < need ? 'te-bad' : 'te-ok') + '">' + nf(r[0], 2) + ':1</span></li>'; };
       q('.te-cr').innerHTML = li(L.cText, m.text, m.text[2]) + li(L.cLine, m.line, m.line[2]) + li(L.cSep, m.sep, m.sep[2], true) + li(L.cFocus, m.focus, m.focus[2])
         + '<li><span>' + L.cCard + ' <span class="te-w">(' + L.info + ')</span></span><span class="te-v">' + nf(m.cardPage, 2) + ':1</span></li>';
-      var p = st.problem, nm = function (k) { return L[k].toLowerCase(); };
+      var p = st.problem, nm = function (k) { return cfg.lang === 'de' ? L[k] : L[k].toLowerCase(); };
       q('.te-note').innerHTML = p ? '<div class="te-alert" role="alert"><b>' + L.bad.replace('{t}', nf(T.text)) + '</b> ' + (p.layer === 'text' ? L.badText : L.badLayer.replace('{l}', L[p.layer])) + ' '
         + (p.locked.length ? L.withLocked.replace('{l}', p.locked.map(nm).join(', ')) : L.withOthers) + ' ' + L.badRest.replace('{t}', nf(T.text)).replace('{r}', nf(p.r))
         + (p.sug ? '<div class="te-sug"><span class="te-chip" style="background:' + p.sug + '"></span><span>' + L.nearest + ' <code>' + p.sug + '</code></span><button type="button" class="te-btn te-pri te-apply">' + L.apply + '</button></div>' : '<div>' + (p.locked.length ? L.unlockOne : L.fixedClash) + '</div>') + '</div>' : '';
       q('.te-save').disabled = !!p; q('.te-stored').hidden = !Object.keys(E.changed()).length || !!p;
       if (!q('.te-savebox').hidden) saveBox(false);
-      persist();
+      persist(); q('.te-stored').textContent = kept ? L.stored : L.notKept;
       if (cfg.onChange) cfg.onChange(Object.keys(E.changed()).length || p ? t : null, { problem: p, measure: m });
     }
     function layerOf(n) { return n === 'paper' ? 'page' : E.spec.card.indexOf(n) >= 0 ? 'card' : E.spec.box.indexOf(n) >= 0 ? 'box' : n === 'ink' ? 'text' : 'other'; }
@@ -543,5 +554,5 @@
   }
 
   root.ThemeEditor = { DEFAULTS: DEFAULTS, SPEC: SPEC, PAIRS: PAIRS, pairsOf: pairsOf, create: create, mount: mount, swatch: swatch, parseThemes: parseThemes, measure: measure,
-    stored: stored, applyStored: applyStored, contrast: ratio, oklch: lch, fit: fit, VERSION: '1.4.0', version: '1.4.0' };
+    stored: stored, applyStored: applyStored, contrast: ratio, oklch: lch, fit: fit, VERSION: '1.5.2', version: '1.5.2' };
 })(typeof window !== 'undefined' ? window : this);

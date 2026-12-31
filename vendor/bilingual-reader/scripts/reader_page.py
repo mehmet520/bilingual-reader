@@ -58,7 +58,7 @@ def _href(url):
     """A link target for an href attribute, or None: http, https, mailto, #anchor and relative paths only (a
     javascript: link would run in the reading page); quotes are escaped, so the URL can't end the attribute
     ([l](https://x.invalid/"onpointerenter="alert(1)) put an event handler into the page)."""
-    u = html.unescape(url).strip()
+    u = re.sub(r"[\x00-\x1f\x7f]+", "", html.unescape(url)).strip()   # a browser drops these characters too: "java\nscript:" would run
     scheme = re.match(r"^([a-zA-Z][a-zA-Z0-9+.-]*):", u)
     if scheme and scheme.group(1).lower() not in ("http", "https", "mailto"):
         return None
@@ -331,6 +331,8 @@ body.one-lang :is(#pOther,.tabs,.tabs2){display:none}
 :root{--c0:#c6e6e1;--c1:#f5cba3;--c2:#d9f2df;--c3:#ffcccc;--c4:#cceeff;--c5:#e5d8bd;--c6:#cdebc6;--c7:#fce1e8;--c8:#c6dbe6;--c9:#fde3cc;--c10:#ccddaa;--c11:#fbe4f8;--hl:#f4ce14;--hlmark:#6f5d05;--err:#88281f;--spfa:30%;--bg:var(--paper);--fg:var(--ink)}
 @media (prefers-color-scheme:dark){:root:not([data-theme]){--c0:#39413f;--c1:#483e34;--c2:#3b413c;--c3:#493d3c;--c4:#394145;--c5:#423f38;--c6:#3a4238;--c7:#443e3f;--c8:#3b4043;--c9:#443f38;--c10:#3d4134;--c11:#433e42;--hlmark:var(--hl);--err:#f1c4bf;color-scheme:dark}}
 :root:is([data-theme="night"],[data-theme="quiet"],[data-theme="gray"],[data-theme="slate"],[data-theme="calm"],[data-theme="focus"],[data-theme="ocean"],[data-theme="forest"]){--c0:#39413f;--c1:#483e34;--c2:#3b413c;--c3:#493d3c;--c4:#394145;--c5:#423f38;--c6:#3a4238;--c7:#443e3f;--c8:#3b4043;--c9:#443f38;--c10:#3d4134;--c11:#433e42;--hlmark:var(--hl);--err:#f1c4bf;color-scheme:dark}
+/* the error text (and ⚑) at least 7.2:1 on the player's panel and on the page: the themes whose panel is too near to the usual red (tests/reading_look_test.mjs measures all 16) */
+:root[data-theme="parchment"]{--err:#781710}:root[data-theme="green"]{--err:#7d1d15}:root[data-theme="blue"]{--err:#812119}:root[data-theme="fresh"]{--err:#82221a}:root[data-theme="paper"]{--err:#84241c}:root[data-theme="sepia"]{--err:#85251c}:root[data-theme="calm"]{--err:#ffd4cf}
 :root[data-theme="slate"]{--spfa:29%;}
 :root[data-theme="calm"]{--gearfg:#ffffff;--spfa:13%;}
 :root[data-theme="gray"]{--spfa:20%;}
@@ -523,7 +525,7 @@ body.player #player{display:block}body.player{padding-bottom:var(--ph,64px)}body
 
 
 
-:root[data-theme="calm"] #player .tb{background:color-mix(in srgb,var(--accent) 14%,var(--bg))}:root[data-theme="calm"] #player #pSet{background:color-mix(in srgb,var(--accent) var(--gearmix,45%),var(--bg))}:root:is([data-theme="night"],[data-theme="quiet"]) body:is(.col-s,.col-p) [data-c]{color:#dfdacd}
+:root[data-theme="calm"] #player .tb{background:color-mix(in srgb,var(--accent) 14%,var(--bg))}:root[data-theme="calm"] #player #pSet{background:color-mix(in srgb,var(--accent) var(--gearmix,45%),var(--bg))}:root:is([data-theme="night"],[data-theme="quiet"]){--cink:#dfdacd}:root:is([data-theme="night"],[data-theme="quiet"]) body:is(.col-s,.col-p) [data-c]{color:var(--cink)}
 /* Buttons and selects in the menu are finger-sized (at least 48 px, 16 px text: on iPhone a tap on a box with less than 16 px zooms the page) */
 .brset :is(button,select,summary,input:not([type=checkbox])){min-height:var(--hit-l);font-size:var(--fs-ui-l)}.brset :is(button,summary){padding:10px 14px}
 
@@ -603,7 +605,7 @@ button.sw[aria-checked="true"]::after{border-color:var(--accent);background:radi
 /* H-11 the read mark is real text; .sr: for screen readers only */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 /* H-23 ✓ on the selected option (with Differentiate without color) */
-.ck{font-weight:700}
+.ck{font-weight:700;white-space:pre}   /* the space after ✓ stays in a button laid out as a flex box too */
 /* H-15, H-16 end-of-text line; ⇄ shows its target language */
 #player .pend{font-size:var(--fs-ui-m);color:var(--muted);display:inline-flex;align-items:center;gap:6px}#player .pend button{min-height:var(--ctl-m);padding:2px 10px}
 /* H-17 521–759 px: the speed group starting a row has no left divider; ⚙ ends the speed row */
@@ -683,7 +685,8 @@ article:not(.sbs)>.v.on{max-width:68ch}
 body.pmini #player :is(#pPrev,#pNext,#pStop,#pOther,#pEnd){display:none!important}
 @media (max-width:520px){body #player .rate{flex-basis:auto;order:5}#player :is(#pRate,#pRateM,#pRateP){display:none}body:not(.pmini) #player .rate>span:first-child{display:none}body #player .pr{flex-wrap:nowrap;justify-content:center}body #player #pSet{order:6}#pCount{order:0;flex:none;font-size:var(--fs-callout);line-height:1.2}}
 /* Claude C2: on a phone the player is one row idle and playing (same height; the progress strip lies over its top edge); below 400 px tighter */
-@media (max-width:400px){body #player .pr{gap:2px}body #player .rate{gap:0}body #player .rate .val{flex:none;min-width:0;width:3.8em}}
+@media (max-width:400px){body #player .pr{gap:2px}body.pmini #player .pr:not(:has(#pSel:not([hidden]))){gap:6px}body #player .rate{gap:6px;margin-inline-start:4px}body #player .rate .val{flex:none;min-width:0;width:3.8em}}
+@media (max-width:360px){#player .pr:has(#pSel:not([hidden])) .rate>span:first-child{display:none}}
 @media print{svg.hlb,svg.hlf,svg.mtf,.tall{display:none}.ilc[data-lab]::before{content:none}}
 /* Switch rows: the name on the left, on one line when it fits; the switch at the right edge (macOS and iOS settings rows) */
 .skip{position:fixed;left:8px;top:-60px;z-index:50;padding:4px 10px;background:var(--bg);color:var(--fg);border:2px solid var(--accent);border-radius:var(--r-m);font-size:var(--fs-body)}.skip:focus{top:8px}main:focus{outline:none}#player .pg[hidden]{display:none!important}#pSleep{align-items:stretch}#pSleep button{display:flex;align-items:center;justify-content:center;white-space:nowrap}
@@ -758,7 +761,7 @@ body.review main .v [data-p]{cursor:pointer}body.editing main .v .s,body.editing
 .edited::before{content:"✎\\FE0E  ";color:var(--muted);font-style:normal}
 /* the word popover (.wpop, the page core's popover) and the marks (.wm): the module's word-meanings.css */
 main{touch-action:manipulation}
-body.player{--wm-note-bottom:var(--ph,64px)}   /* the word meanings' first note stands above the player */
+body.player{--bar-bottom:var(--ph,64px)}   /* the room the player takes at the bottom: the modules' panels end above it, the word meanings' first note stands above it */
 #player #pFlag{margin-left:10px}   /* its own hit area: not within reach of ▶ (21 px around the centre, touch) */
 main .esel{outline:2px solid var(--accent);outline-offset:1px;border-radius:3px}main .esel::before{content:"☑\\FE0E ";font-style:normal}
 #edbox #edlist{display:none;max-height:40vh;overflow:auto;margin:4px 0 0;padding-left:20px;font-size:var(--ui-fs-s)}#edbox.multi #edlist{display:block}
@@ -827,13 +830,25 @@ function defSide(){const c=root.dataset.lang,w=c==='tr'?'de':'tr';return w!==c&&
 // Read marks, reading position, folded modules and flags belong to the file: in Edge all file:// pages share the same
 // storage; texts with the same id (a0-0) showed as read in another file too. Preferences (language, text size) are shared.
 // In a reader page (web/) all files open at the same address; ?f=<file name> in the address tells them apart.
-const FK=k=>'f:'+location.pathname+(new URLSearchParams(location.search).get('f')||'')+':'+k;
+// A name typed with a combined letter (macOS hands over ü as u and two dots) is the same file as the one with a single letter.
+const WEBF=(new URLSearchParams(location.search).get('f')||'').normalize('NFC');
+const FKP='f:'+location.pathname.replace(/[^%\\/](?:%CC%[89AB][0-9A-F]|%CD%[89A][0-9A-F])+/gi,m=>{try{return encodeURIComponent(decodeURIComponent(m).normalize('NFC'))}catch(e){return m}})+WEBF+':',FK=k=>FKP+k;
+{const old='f:'+location.pathname+(new URLSearchParams(location.search).get('f')||'')+':';if(old!==FKP)try{Object.keys(localStorage).filter(k=>k.startsWith(old)).forEach(k=>{const to=FKP+k.slice(old.length);
+ if(localStorage.getItem(to)===null){localStorage.setItem(to,localStorage.getItem(k));localStorage.removeItem(k);}});}catch(e){}}
 let lastPtr=0;addEventListener('pointerdown',()=>{lastPtr=Date.now();},true);addEventListener('keydown',()=>{lastPtr=0;},true);
 const pblur=el=>{if(lastPtr&&Date.now()-lastPtr<10000)el.blur();};
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+// a stored list or record; one that cannot be read counts as empty, it does not stop the page
+function savedList(k){try{const a=JSON.parse(store.get(k)||'[]');return Array.isArray(a)?a:[]}catch(e){return []}}
+function savedRecord(k){try{const o=JSON.parse(store.get(k)||'{}');return o&&typeof o==='object'&&!Array.isArray(o)?o:{}}catch(e){return {}}}
 // The shared page modules (sayfa-cekirdegi and the modules beside it, inlined in <head>): notices, dialogs, the single-key registry,
 // one panel at a time and the display language are the page core's (PageCore)
 const PC=window.PageCore;
+// The same for the modules, which know a page by its path alone: in a reader page each file has its own notes, Scratchpad, timer, fold state and choices.
+// What the files kept together until now is copied into each file once, and the shared copy stays: nobody can tell any more which file it came from
+const PAGE=PC.pagePath()+(WEBF?'?f='+WEBF:'');
+if(WEBF)try{const DONE='reading-page.webFiles',done=savedList(DONE),a='reading-page@'+PC.pagePath()+'.';if(!done.includes(PAGE)){Object.keys(localStorage).filter(k=>k.startsWith(a)&&!k.endsWith('.timer')).forEach(k=>{
+ const to='reading-page@'+PAGE+'.'+k.slice(a.length);if(localStorage.getItem(to)===null)localStorage.setItem(to,localStorage.getItem(k));});localStorage.setItem(DONE,JSON.stringify(done.concat(PAGE)));}}catch(e){}
 // ▶ ↺ ✓ in a notice are drawn with the page's icons (ÖNERİ-264); a screen reader reads the word instead
 const NICON={'▶':['play','Play'],'↺':['repeat','Repeat'],'✓':['check','Done']};
 function iconText(el,t){el.textContent='';String(t).split(/([▶↺✓])/).forEach(x=>{const i=NICON[x];if(!i){if(x)el.append(x);return;}
@@ -854,16 +869,17 @@ const I18N=(()=>{try{return JSON.parse(document.getElementById('ui18n').textCont
 let UIL='en',LANG_READY=false;   // the display language; a change before the page's first translation only sets it
 // Light · Dark · System, the theme tiles and ✎ Edit Theme are the module's theme row (its value 'reading-page.theme'; edits 'reading-page.themes').
 // The editor's part that is this page's: the language colours and --err are re-derived with the theme, the sentence colours of the palette
-// are constraints (text and language colours keep 7.2:1 on them); both read without the edit
+// are constraints (text and language colours keep 7.2:1 on them; Night and Quiet set text on them in a tone of its own, --cink); both read without the edit
 function themeEditor(id,preset){const own=['g-en','g-de','g-tr','g-es','g-nl','g-ar','err'],hx=/^#[0-9a-f]{6}$/i,st=root.getAttribute('style'),o={},x={};
  Object.keys(SET.themeEdit(id)||{}).forEach(k=>root.style.removeProperty('--'+k));const cs=getComputedStyle(root),v=k=>cs.getPropertyValue('--'+k).trim().toLowerCase();
  own.forEach(k=>{if(hx.test(v(k)))o[k]=v(k);});for(let i=0;i<12;i++)if(hx.test(v('c'+i)))x['c'+i]=v('c'+i);if(st===null)root.removeAttribute('style');else root.setAttribute('style',st);
- return {profile:'reader',preset:Object.assign({},preset,o),extra:x,fileTokens:Object.keys(preset)};}
-const SET=SettingsPanel.create({key:'reading-page',button:'#menubtn',shortcuts:true,displayLanguage:true,themes:{attr:'data-theme',editorOptions:themeEditor,swatch:{card:'side',box:'code'}},
+ return {profile:'reader',preset:Object.assign({},preset,o),extra:x,extraInk:v('cink'),fileTokens:Object.keys(preset)};}
+const SET=SettingsPanel.create({key:'reading-page',page:WEBF?PAGE:undefined,button:'#menubtn',shortcuts:true,displayLanguage:true,themes:{attr:'data-theme',editorOptions:themeEditor,swatch:{card:'side',box:'code'}},
  texts:Object.keys(I18N).map(k=>[k,I18N[k].tr||k,I18N[k].de||k]),pagePrefixes:[FK('')],
  resetNote:'Your palettes, read marks, flags, the reading position, sticky notes and the Scratchpad stay.',
  busy:()=>{const m=document.getElementById('moremenu');return !!m&&!m.hidden;},
- onReset:()=>resetRun(false),onClearPage:()=>resetRun(true),onLang:l=>{if(LANG_READY)setUIL(l);else UIL=l;},showShortcuts:()=>{if(CP)CP.show('keys');}});
+ onReset:()=>resetRun(false),onClearPage:()=>{resetRun(true);if(AI)AI.forgetFolder();},   // the folder forgotten too: its files stay, the notes in them do not come back into this page
+ onLang:l=>{if(LANG_READY)setUIL(l);else UIL=l;},showShortcuts:()=>{if(CP)CP.show('keys');}});
 // the reader's earlier choices, once: Single-key shortcuts, Notices and Display language had keys of their own
 SET.migrate({keys:raw=>({keys:raw!=='0'}),notices:raw=>(['standard','longer','closed'].includes(raw)?{notices:raw}:{}),
  uiLang:raw=>(['en','tr','de'].includes(raw)?{uiLang:raw}:{})});
@@ -878,12 +894,13 @@ const LNAME=__LNAME__,FS0=parseInt(getComputedStyle(root).getPropertyValue('--fs
 {const many=()=>document.querySelectorAll('main article:not(.empty)').length>1,row=(group,o)=>SET.row(Object.assign({group},o)),
   letters=second=>LANGS.map((l,i)=>PC.keys.shown((second?'reader.side.':'reader.lang.')+l)||(second?'':PC.keys.shown('reader.lang'+(i+1)))).filter(Boolean).join(' · '),opts=()=>LANGS.map(l=>[l,LNAME[l]||l]);
  SET.group({id:'appearance:view',tab:'appearance'});SET.group({id:'appearance:text',tab:'appearance'});SET.group({id:'appearance:color',tab:'appearance'});
- row('appearance:view',{key:'view',id:'view',type:'segmented',scope:'page',default:'seamless',options:[['seamless','Continuous Scroll'],['single','Single Page']],label:'View',showIf:many,wrap:true,
+ row('appearance:view',{key:'view',id:'view',type:'segmented',scope:'page',default:'seamless',options:[['single','Single Page'],['seamless','Continuous Scroll']],label:'View',showIf:many,wrap:true,
   tip:'Decides whether you scroll through all texts at once or read one text at a time; one at a time, the ← → buttons and keys, swiping, the contents and N / P change the text.'});
  row('appearance:view',{key:'layout',id:'lay',type:'select',default:'sbs',options:()=>[['sbs',wide()?'Side by Side':'Side by side — wide screens',null,!wide()],['p','Under Each Paragraph'],['s','Under Each Sentence']],display:()=>effLay(),label:'Layout',showIf:twoOn,
   tip:"Chooses where the second language goes; below 700 px side by side becomes 'under each paragraph' (key V)"});
  row('appearance:view',{key:'toolbar',id:'pin',type:'switch',default:false,label:'Always show toolbar',tip:'Stops the toolbar from hiding while you scroll down (H)'});
- row('appearance:text',{key:'font',id:'fontseg',type:'segmented',default:'sans',options:[['sans','System'],['serif','Serif']],label:'Font'});
+ row('appearance:text',{key:'font',id:'fontseg',type:'segmented',default:'sans',options:[['sans','System'],['serif','Serif']],label:'Font',
+  tip:'Shows the texts in the system font of the device or in a book font with serifs; choose the one you read more easily'});
  row('appearance:text',{key:'textSize',id:'fsin',type:'number',min:6,step:1,default:FS0,unit:'px',reset:l=>T('Reset text size'),label:'Text size',tip:'Makes the text larger or smaller for comfortable reading; type any size in px'});
  if('arabic' in root.dataset)row('appearance:text',{key:'arabicSize',id:'fsain',type:'number',min:6,step:1,default:()=>Math.round(SET.get('textSize')*1.3),unit:'px',reset:true,label:'Arabic text size',
   tip:'Sizes Arabic script on its own, since it reads smaller than Latin letters at the same size; type any size in px'});
@@ -901,7 +918,8 @@ const LNAME=__LNAME__,FS0=parseInt(getComputedStyle(root).getPropertyValue('--fs
  row('audio:gap',{key:'pauseLength',id:'pGapN',type:'number',min:0.3,step:0.1,default:1,unit:'s',label:'Pause length',showIf:get=>get('pause'),tip:'Leaves time to repeat or think after each sentence: the silence in seconds, at least 0.3'});
  row('audio:repeat',{key:'repeat',id:'pRepOn',type:'switch',default:false,label:'Repeat',tip:'Reads again: a clicked sentence or paragraph, a selection; with Continuous reading each sentence (or paragraph) before moving on. The number is how many extra times (1 = read twice).'});
  row('audio:repeat',{key:'repeatTimes',id:'pRepN',type:'number',min:1,step:1,default:1,unit:'×',label:'Extra times',showIf:get=>get('repeat'),tip:'Sets how many extra times (at least 1; 1 = read twice)'});
- row('audio:repeat',{key:'repeatWhat',id:'pRepU',type:'segmented',wrap:true,default:'each',options:[['each','Each Sentence','Reads each sentence again before moving on'],['whole','Start to End','Reads to the end, then starts again from the same point']],label:'What is repeated',showIf:get=>get('repeat')&&get('continuous')});
+ row('audio:repeat',{key:'repeatWhat',id:'pRepU',type:'segmented',wrap:true,default:'each',options:[['each','Each Sentence','Reads each sentence again before moving on'],['whole','Start to End','Reads to the end, then starts again from the same point']],label:'What is repeated',showIf:get=>get('repeat')&&get('continuous'),
+  tip:'Decides what is read again: each sentence before reading moves on, or everything from the starting point to the end'});
  SET.tab({id:'words',label:()=>T('Words')});SET.group({id:'words:lookup',tab:'words'});
  row('words:lookup',{key:'lookUpWords',id:'lookup',type:'switch',default:true,label:'Look up words',tip:"Shows a word's meaning in context on a double-click or double-tap; a single click still reads aloud"});
  SET.group({id:'languages:reader',tab:'languages'});
@@ -916,6 +934,8 @@ const LNAME=__LNAME__,FS0=parseInt(getComputedStyle(root).getPropertyValue('--fs
   [FK('view')]:val('view'),[FK('lang')]:val('lang'),[FK('side')]:raw=>(raw?{side:raw,two:true}:{two:false})});}
 // the shared modules' instances (made further down, once the page's own code is there): Contents, Find, Print…, sticky notes, the
 // Scratchpad, the AI bridge, the timer
+// What is no part of a text for every module (a note's quote, Ask AI, a word's sentence): the term glosses and, between the sentences, the lines of the second language
+PC.textRules({skip:'.gl,.ilc'});
 let CP=null,FIND=null,PRN=null,NOTES=null,SCR=null,AI=null,TMR=null,WLISTS=[];
 function T(s,o){let r=UIL!=='en'&&I18N[s]&&I18N[s][UIL]||s;if(o)r=r.replace(/\\{(\\w+)\\}/g,(m,k)=>k in o?o[k]:m);return r;}
 // On a Mac, iPhone or iPad the modifier is written ⌥ (Option-click), elsewhere Alt+ (H-52)
@@ -1041,9 +1061,9 @@ function sideOf(a){const rh=TTSH&&TTSH.role(a),g=root.dataset.side||'',e=effLay(
    if(!o||(x.tagName==='PRE'&&o.textContent===x.textContent))return;
    if(e==='s'&&x.classList.contains('sm')){const L=sp(x),Rr=sp(o);
     for(let g=0;g<=+L[L.length-1].dataset.g;g++){const last=L.filter(t=>+t.dataset.g===g).pop();if(!last)continue;
-     const k=document.createElement('span');k.className='s ilc';k.dataset.g=g;cSet(k,+last.dataset.cn);k.dataset.ilp=x.dataset.p;k.lang=sec.lang;
+     const k=document.createElement('span');k.className='s ilc';k.dataset.g=g;cSet(k,+last.dataset.cn);k.dataset.ilp=x.dataset.p;k.dataset.ilv=sec.dataset.v;k.lang=sec.lang;
      Rr.filter(t=>+t.dataset.g===g).forEach(t=>t.childNodes.forEach(n=>k.appendChild(n.cloneNode(true))));last.after(k);}}
-   else x.after(ilc(o,x.dataset.p,sec.lang));});}
+   else x.after(ilc(o,x.dataset.p,sec));});}
  align(a);if(rh)TTSH.move(a,rh);}
 const sp=x=>[...x.querySelectorAll(':scope>.s:not(.ilc)')];
 // Sentence alignment (like the Gale-Church method, simplified): matches left and right sentence lengths in groups of 1-1, 1-2, 2-1, 1-3, 3-1, 2-2
@@ -1055,8 +1075,13 @@ function alignS(a,b){const n=a.length,m=b.length,sum=x=>x.reduce((u,v)=>u+v,0),r
    const la=sum(a.slice(i,I))*ra,lb=sum(b.slice(j,J)),c=D[i][j]+Math.abs(la-lb)/(la+lb+1)+(di===1&&dj===1?0:0.15);
    if(c<D[I][J]){D[I][J]=c;P[I][J]=[i,j];}}}
  if(D[n][m]===Infinity)return [[n,m]];const g=[];let i=n,j=m;while(i||j){const [pi,pj]=P[i][j];g.unshift([i-pi,j-pj]);i=pi;j=pj;}return g;}
-function ilc(o,p,lang){const k=o.cloneNode(true);k.removeAttribute('data-p');k.style.minHeight='';k.classList.remove('flash');k.classList.add('ilc');
- k.dataset.ilp=p;k.lang=o.getAttribute('lang')||lang;return k;}
+function ilc(o,p,sec){const k=o.cloneNode(true);k.removeAttribute('data-p');k.style.minHeight='';k.classList.remove('flash');k.classList.add('ilc');
+ k.dataset.ilp=p;k.dataset.ilv=sec.dataset.v;k.lang=o.getAttribute('lang')||sec.lang;return k;}
+// The paragraph an element stands in, the one answer for word meanings, flags, Edit Text and Ask AI: b the nearest block, a line copy of the second language (.ilc)
+// as well as a paragraph of a column; a its text, p its number, v the language of the column it comes from (not the one chosen in the menu: a text's own
+// tab can show another one), ic the copy or null
+function blockOf(el){const b=el&&el.closest?el.closest('.ilc,[data-p]'):null,a=b&&b.closest('article');if(!a)return null;const ic=b.closest('.ilc'),p=b.classList.contains('ilc')?b.dataset.ilp:b.dataset.p;
+ return p==null?null:{b,a,p,ic,v:(ic?ic.dataset.ilv:b.closest('.v')?.dataset.v)||''};}
 // Sentences: the browser's sentence splitter (Intl.Segmenter). A paragraph is split only if it splits into the same number of sentences in every language
 // and no boundary falls inside an inner element such as a link or bold text; otherwise it stays a paragraph.
 const SEG={};const segOf=l=>SEG[l]||(SEG[l]=new Intl.Segmenter(l,{granularity:'sentence'}));
@@ -1077,11 +1102,12 @@ function segCuts(t,l){const c=[];if(!window.Intl||!Intl.Segmenter)return c;for(c
   if(k-last>=PIECE&&g.segment.slice(k).trim().length>=PIECE/2){c.push(g.index+k);last=k;}}}}return c;}
 function ayWhole(b){if(!b.dataset.ayah)return false;if(window.AYAH_WHOLE)return true;try{return !!AUD[langOf(b)]?.t?.[cleanText(b)]}catch(e){return false}}
 // If a boundary falls inside bold, italic or a link the element is split in two at the boundary: <strong>A. B</strong> ->
-// <strong>A. </strong><strong>B</strong>. Only an element with a single text node; term glosses (.gl) and nested elements are not split (the paragraph is not split).
+// <strong>A. </strong><strong>B</strong>. Only an element of plain text (a marked word, .wm, in it counts as text); term glosses (.gl) and other nested elements are not split (the paragraph is not split).
 const SPLITTABLE=/^(STRONG|EM|B|I|A)$/;
 function splitAt(e,cuts){let off=0;for(const n of [...e.childNodes]){const len=n.textContent.length;
-  if(n.nodeType===1&&SPLITTABLE.test(n.tagName)&&n.childNodes.length===1&&n.firstChild.nodeType===3)
-   cuts.filter(c=>c>off&&c<off+len).sort((a,b)=>b-a).forEach(c=>{const k=n.cloneNode(false);k.appendChild(n.firstChild.splitText(c-off));n.after(k);});
+  if(n.nodeType===1&&SPLITTABLE.test(n.tagName)&&[...n.children].every(x=>x.matches('.wm')))
+   cuts.filter(c=>c>off&&c<off+len).sort((a,b)=>b-a).forEach(c=>{let p=off,m=null;for(const x of n.childNodes){const l=x.textContent.length;if(c<=p+l){m=c===p?x:c===p+l?x.nextSibling:x.nodeType===3?x.splitText(c-p):null;break;}p+=l;}
+    if(!m)return;const k=n.cloneNode(false);while(m){const x=m.nextSibling;k.appendChild(m);m=x;}n.after(k);});
   off+=len;}}
 // Paragraph with line breaks ("\\" in md, e.g. a litany): the units are the lines; it is split only at line breaks
 function brCuts(e){const c=[],L=e.textContent.length;let off=0;for(const n of e.childNodes){if(n.nodeName==='BR'&&off>0&&off<L)c.push(off);off+=n.textContent.length;}return c;}
@@ -1096,6 +1122,7 @@ function wrapS(e,ok){const starts=new Set();const by=new Map();ok.forEach(([n,k]
   cur.dataset.s=i;cSet(cur,+e.dataset.p+i);i++;e.insertBefore(cur,kid);}cur.appendChild(kid);}
  e.classList.add('has-s');}
 let sentDone=false;
+function splitPar(e){if(ayWhole(e))return;const c=cutsOf(e,e.closest('.v').lang);if(c&&c.length)wrapS(e,c);}
 // Each paragraph is split in its own language; sentence by sentence display and sentence colours apply only when the two languages on screen
 // have the same sentence count (sm class, sideOf), else that paragraph stays a paragraph. Measured: when all languages had to match
 // only 255 of 339 multi-sentence paragraphs were split; translations split long English sentences in two.
@@ -1105,7 +1132,7 @@ let sentDone=false;
 // without groups and showed the paragraph colour in "sentences" mode (Kita file: articles 0–3 of 5). After wrapping, every
 // article is grouped again once the current step is done.
 function ensureSentences(){if(sentDone)return false;sentDone=true;
- document.querySelectorAll('.v p[data-p],.v li[data-p]').forEach(e=>{if(ayWhole(e))return;const c=cutsOf(e,e.closest('.v').lang);if(c&&c.length)wrapS(e,c);});
+ document.querySelectorAll('.v p[data-p],.v li[data-p]').forEach(splitPar);
  setTimeout(()=>keep(topAnchor(),()=>document.querySelectorAll('article').forEach(sideOf)),0);return true;}
 function layoutBody(){const v=root.dataset.side||'',e=effLay(),b=document.body.classList;
  if(v&&e==='s')ensureSentences();b.toggle('sbs',!!v&&e==='sbs');b.toggle('il',!!v&&e!=='sbs');
@@ -1238,9 +1265,6 @@ document.addEventListener('click',e=>{const b=e.target.closest('.tabs button');i
 // Language buttons of the right column: a copy of the buttons at the start of the article, visible only side by side
 // The tooltip says which button changes which column (left: main language, all texts; right: second language)
 document.querySelectorAll('article>.tabs').forEach(t=>{const k=t.cloneNode(true);k.classList.add('tabs2');t.after(k);});
-// J-26: arrow keys move in a language group and choose (radio group)
-document.addEventListener('keydown',e=>{const b=e.target.closest?.(':is(.tabs,.tabs2) [role=radio]');const d={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key];if(!b||d==null)return;
- e.preventDefault();e.stopPropagation();const bs=[...b.parentElement.querySelectorAll('[role=radio]')],n=bs[(bs.indexOf(b)+d+bs.length)%bs.length];n.focus();n.click();},true);
 function tabTitles(){document.querySelectorAll('article>.tabs:not(.tabs2)').forEach(t=>{const k=t.nextElementSibling;k.setAttribute('aria-label',T('Right column language (all texts)'));
  t.setAttribute('aria-label',T('Left column language (all texts)'));
  t.querySelectorAll('button').forEach(b=>b.title=T('Shows all texts in {l} in the left column (main language)',{l:langName(b.dataset.v)}));
@@ -1275,15 +1299,15 @@ addEventListener('resize',()=>{if(resizing)return;resizing=true;requestAnimation
 // The read mark is set by hand: a button at the end of each text (an automatic mark counted every text scrolled past as read)
 // Old marks without a file name: all ids are moved to the first file on this page that has them, then deleted
 function oldMarks(){let o=null;try{o=JSON.parse(store.get('readMarks')||'null')}catch(e){}
- if(!Array.isArray(o)||!o.length||!o.every(id=>document.getElementById(id)))return '[]';try{localStorage.removeItem('readMarks')}catch(e){}return JSON.stringify(o);}
-const read=new Set(JSON.parse(store.get(FK('readMarks'))||oldMarks()));let curText=null,saveT,ticking=false,lastY=scrollY;
+ if(!Array.isArray(o)||!o.length||!o.every(id=>document.getElementById(id)))return [];try{localStorage.removeItem('readMarks')}catch(e){}return o;}
+const read=new Set(store.get(FK('readMarks'))?savedList(FK('readMarks')):oldMarks());let curText=null,saveT,ticking=false,lastY=scrollY;
 function markRead(id,on){on?read.add(id):read.delete(id);if(CP)CP.refresh();
  // The state (✓ Read) is a separate label, the button always names the action (Mark as read / Mark as unread)
  const b=document.querySelector('#'+id+' .readbtn');if(b){b.textContent=T(on?'Mark as Unread':'Mark as Read');b.parentElement.classList.toggle('on',on);}
  store.set(FK('readMarks'),JSON.stringify([...read]));}
 document.querySelectorAll('article:not(.empty)').forEach(a=>{const row=document.createElement('div');row.className='readrow';
- row.innerHTML='<span class="readst">'+T('✓ Already read')+'</span>';const b=document.createElement('button');b.type='button';b.className='readbtn';
- row.appendChild(b);a.appendChild(row);b.addEventListener('click',()=>markRead(a.id,!read.has(a.id)));markRead(a.id,read.has(a.id));});
+ row.innerHTML='<span class="readst">'+T('✓ Read')+'</span>';const b=document.createElement('button');b.type='button';b.className='readbtn';
+ row.appendChild(b);const wl=a.querySelector(':scope>#wm-lists');if(wl)wl.before(row);else a.appendChild(row);b.addEventListener('click',()=>markRead(a.id,!read.has(a.id)));markRead(a.id,read.has(a.id));});
 // Contents is the contents module (icindekiler-modulu, made further down): one ☰ opens it in its last state, 📌 Keep Sidebar Open in
 // its head switches between Keep Open (beside the text, ⌃ ⌘ S) and Peek (over the text, C); Collapse All, the text being read, ✓ read,
 // the matches of Find per text, ↩ Back after a link inside the page. Translation Issues, Word Cards, Keyboard Shortcuts, How This Page
@@ -1301,7 +1325,7 @@ addEventListener('mousemove',e=>{if(e.clientY<24)hdrHide(false);},{passive:true}
 document.querySelector('header').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&e.detail)b.blur();});
 // If an element in the hidden bar gets focus (Tab) the bar shows at once; otherwise the browser scrolled the page to show the element
 document.querySelector('header').addEventListener('focusin',()=>{const h=document.querySelector('header');if(!document.body.classList.contains('hdr-hidden'))return;
- h.style.transition='none';document.body.classList.remove('hdr-hidden');void h.offsetHeight;requestAnimationFrame(()=>h.style.transition='');});
+ h.style.transition='none';hdrHide(false,true);void h.offsetHeight;requestAnimationFrame(()=>h.style.transition='');});
 function onScroll(){if(location.hash&&!SP.on){const h=document.getElementById(PC.safeDecode(location.hash.slice(1)));
  if(h){const r=h.getBoundingClientRect();if(r.bottom<0||r.top>innerHeight)try{history.replaceState(history.state,'',location.pathname+location.search)}catch(e){}}}
  ticking=false;const dy=scrollY-lastY;lastY=scrollY;
@@ -1332,7 +1356,7 @@ function preparePrint(){clearRows();if(document.body.classList.contains('sbs'))b
 function noAudioName(){const f=new URLSearchParams(location.search).get('f')||PC.safeDecode(location.pathname.split('/').pop())||'reader.html';
  return f.replace(/\\.html?$/i,'')+'-no-audio.html';}
 // A copy of this file: the folder choice module's window asks where, keeps a file of the same name and says what it wrote
-function saveCopy(name,html){FolderChoice.save({key:'copy@'+PC.pagePath(),title:T('Where should the copy be saved?'),file:name,lang:UIL,type:'text/html'},html)
+function saveCopy(name,html){FolderChoice.save({key:'copy@'+PAGE,title:T('Where should the copy be saved?'),file:name,lang:UIL,type:'text/html'},html)
  .then(r=>{if(r)note(r.where==='folder'?T('Saved in {folder}: {n}',{folder:r.folder,n:r.name}):T('Saved in Downloads: {n}',{n:r.name}));}).catch(e=>note(T('Not saved: {e}',{e:e&&e.message||e}),true));}
 if(PRISTINE){const b=document.getElementById('mNoAud');b.hidden=false;b.addEventListener('click',()=>{
  const n=noAudioName(),h=noAudioHtml();
@@ -1653,7 +1677,7 @@ function audGap(w){const a=AU.el,S=AUD[AU.lang]&&AUD[AU.lang].sil;if(!a||!S)retu
 // Every later play unmutes (audSay, audResume, play from outside).
 function audStop(){clearTimeout(AU.timer);AU.last=null;audPause(AU.el,true);}
 function audMeta(x){const ms=navigator.mediaSession;if(!ms||!window.MediaMetadata)return;
- const t=x.el?.closest('article')?.querySelector(':scope>:is(h2,h3)')?.textContent||document.title;
+ const a=x.el?.closest('article'),t=a&&titleOf(a)||document.title;
  if(!ms.metadata||ms.metadata.title!==t)ms.metadata=new MediaMetadata({title:t,artist:document.title,album:langName(x.lang)});}
 // Pause with recorded audio is soft: only <audio> stops, the sentence and position (TS.u) stay; resume from the same place, without seeking back.
 // The lock screen's ▶ button calls play() first (iOS allows playing only inside the gesture), the state comes after.
@@ -1798,7 +1822,7 @@ function playOn(){needS();const c=TS.st==='pause'&&ttsCur();
  let s=null;const U=b?unitsOf(b):[];if(U.length){s={b,U,k:Math.max(0,Math.min(+q.k||0,U.length-1)),lim:null};if(!onScreen(U[s.k].el)||(q.d&&!ttsStep(1,false,s)))s=null;}
  if(!s){fromHere();return;}
  TS.follow=true;TS.src=s;begin(s,true);ttsPlay();}
-function selInfo(){const s=getSelection();if(!s||s.isCollapsed||!s.rangeCount)return null;const t=String(s).replace(/\\s+/g,' ').trim(),n=s.anchorNode,e=n&&(n.nodeType===1?n:n.parentElement);
+function selInfo(){const s=getSelection();if(!s||s.isCollapsed||!s.rangeCount)return null;const t=cleanText(s.getRangeAt(0)),n=s.anchorNode,e=n&&(n.nodeType===1?n:n.parentElement);
  if(!t||!e||!e.closest('main'))return null;return {t,l:langOf(e)};}
 // A selection is repeated as a whole (N times with Repeat on)
 function readSel(){const i=selInfo()||TS.sel;if(!i){note(T('Select some text first.'));return;}TS.follow=false;
@@ -1860,7 +1884,8 @@ function vShort(v){const n=v.name,m=n.match(/^Microsoft (\\S+)(?: Online)?/)||n.
  const b=n.replace(/\\s*\\((Enhanced|Premium|Siri)\\)/i,'').replace(/\\s*\\(.*\\)$/,'');return vQ(v)===2?b+' · '+T('high quality'):b;}
 function recShort(id){const m=String(id||'').match(/^[a-z]{2,3}-[A-Z]{2}-(\\w+?)(?:Multilingual)?Neural$/);return m?m[1]+' · Microsoft':String(id||'');}
 function fillVoices(force){const s=byId('pVoice'),l=plLang(),all=hasTTS?speechSynthesis.getVoices():[],A=AUD[l],k=l+':'+all.length;if(!force&&s.dataset.k===k)return;s.dataset.k=k;
- byId('pVoiceL').textContent=T('Voice ({l})',{l:langName(l)});const o=(v,t)=>{const x=document.createElement('option');x.value=v;x.textContent=t;return x;};
+ const lb=byId('pVoiceL'),tb=lb.parentElement.querySelector(':scope>.spm-tipb');lb.textContent=T('Voice ({l})',{l:langName(l)});if(tb)tb.setAttribute('aria-label',SET.text('About {name}',{name:lb.textContent}));   // the ⓘ of the row names the same language
+ const o=(v,t)=>{const x=document.createElement('option');x.value=v;x.textContent=t;return x;};
  const grp=t=>{const g=document.createElement('optgroup');g.label=t;return g;};
  const vs=voicesOf(l).sort((a,b)=>vRank(a,l)-vRank(b,l)||a.name.localeCompare(b.name));s.replaceChildren();s.disabled=!vs.length&&!A;
  if(A){const g=grp(T('Recorded voice: reads with the screen locked too'));g.append(o('rec',recShort(A.voice)));s.append(g);}
@@ -1941,10 +1966,10 @@ document.addEventListener('click',e=>{if(e.target.closest('.cpm-panel'))manualSc
 // Wrong translation flag (⚑): F or the button in the menu flags the paragraph of the selected text or on the reading line;
 // "Copy flagged" copies every flagged paragraph with all its languages, to paste into an AI and fix. The first line names the skill,
 // "(source)" names the original language: whichever agent the list is pasted into understands what to do.
-const flags=new Set(JSON.parse(store.get(FK('flags'))||'[]'));
+const flags=new Set(savedList(FK('flags')).filter(k=>typeof k==='string'));
 // A copy saved with its flags (Save Copy with Flags…) carries them in buildinfo: they come back when this browser has none for the file
 try{const bi=JSON.parse(document.getElementById('buildinfo')?.textContent||'{}');if(Array.isArray(bi.flags)&&!store.get(FK('flags')))bi.flags.forEach(k=>flags.add(k));}catch(e){}
-function flagKey(el){const a=el?.closest('article'),p=el?.classList.contains('ilc')?el.dataset.ilp:el?.closest('[data-p]')?.dataset.p;return a&&p!=null?a.id+':'+p:null;}
+function flagKey(el){const x=blockOf(el);return x?x.a.id+':'+x.p:null;}
 // A flag clears itself when fixed: when it is set a short hash of the paragraph's text in all languages
 // (FNV-1a) is stored (FK('flagh')); when the page opens and the text has changed (the AI fixed it, the file was rebuilt) the flag silently clears.
 // Old flags without a hash get one on the first opening. Term glosses (.gl) are not part of the hash: a glossary change does not clear a flag.
@@ -1952,7 +1977,7 @@ function flagHash(k){const [id,pp]=k.split(':'),p=(pp||'').split('.')[0],a=docum
  const t=[...a.querySelectorAll(':scope>.v')].map(v=>{const e=v.querySelector('[data-p="'+p+'"]');if(!e)return '';const c=e.cloneNode(true);
   c.querySelectorAll('.gl,.ilc').forEach(g=>g.remove());return v.dataset.v+':'+c.textContent.replace(/\\s+/g,' ').trim();}).join('\\n');
  for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(36);}
-const flagH=(()=>{try{return JSON.parse(store.get(FK('flagh'))||'{}')||{}}catch(e){return {}}})();
+const flagH=savedRecord(FK('flagh'));
 function saveFlags(){for(const k in flagH)if(!flags.has(k))delete flagH[k];store.set(FK('flags'),JSON.stringify([...flags]));store.set(FK('flagh'),JSON.stringify(flagH));}
 {let ch=0;[...flags].forEach(k=>{const h=flagHash(k);if(!(k in flagH)){flagH[k]=h;ch=1;}else if(flagH[k]!==h){flags.delete(k);ch=1;}});if(ch)saveFlags();}
 // A sentence flag (Check Translations: "<article>:<block>.<sentence>") marks that sentence once the page has split it, else its paragraph
@@ -1974,7 +1999,7 @@ function showFlags(){document.getElementById('flagcopy').textContent=T('Copy Fla
  if(!flags.size){const li=document.createElement('li');li.className='muted';li.textContent=T('No translation issues flagged. F flags the paragraph at the reading line.');L.appendChild(li);}}
 function flagText(){
  const out=['Flagged translations — '+document.title+' (fix with the bilingual-reader skill)','File: '+PC.safeDecode(location.pathname+(new URLSearchParams(location.search).get('f')||'')),''];
- [...flags].forEach(k=>{const [id,pp]=k.split(':'),[p,s]=pp.split('.'),a=document.getElementById(id);if(!a)return;out.push('## '+a.querySelector(':scope>:is(h2,h3)').textContent+' · block '+(+p+1)+(s!=null?' · sentence '+(+s+1):''));
+ [...flags].forEach(k=>{const [id,pp]=k.split(':'),[p,s]=pp.split('.'),a=document.getElementById(id);if(!a)return;out.push('## '+titleOf(a)+' · block '+(+p+1)+(s!=null?' · sentence '+(+s+1):''));
   a.querySelectorAll(':scope>.v').forEach(v=>{const e=v.querySelector('[data-p="'+p+'"]');if(e)out.push(v.dataset.v.toUpperCase()+(v.dataset.v===LANGS[0]?' (source)':'')+': '+cleanText(e));});out.push('');});
  return out.join('\\n');}
 document.getElementById('flag').addEventListener('click',toggleFlag);
@@ -2000,7 +2025,7 @@ function sKey(el){const k=flagKey(el),s=el&&el.closest&&el.closest('.s[data-s]')
 function setFlag(k,on){if(!k)return;if(on){flags.add(k);flagH[k]=flagHash(k);}else flags.delete(k);flagEls(k).forEach(e=>e.classList.toggle('flagged',on));}
 function flipFlag(k){if(!k)return;const on=!flags.has(k);setFlag(k,on);saveFlags();showFlags();note(T(on?'⚑ Flagged':'Flag removed'));}
 function paraKeys(arts){const out=[];arts.forEach(a=>a&&a.querySelectorAll(':scope>.v[data-v="'+LANGS[0]+'"] [data-p]').forEach(e=>{const k=flagKey(e);if(k)out.push(k);}));return out;}
-function flagMany(ks){let n=0;ks.forEach(k=>{if(!flags.has(k)){setFlag(k,true);n++;}});saveFlags();showFlags();note(T('Flagged: {n} paragraphs',{n}));}
+function flagMany(ks){let n=0;ks.forEach(k=>{if(!flags.has(k)){setFlag(k,true);n++;}});saveFlags();showFlags();note(n===1?T('Flagged: 1 paragraph'):T('Flagged: {n} paragraphs',{n}));}
 function setReview(on){REVIEW=on;if(on&&EDITING)setEditing(false);if(on){needS();flags.forEach(k=>flagEls(k).forEach(e=>e.classList.add('flagged')));}
  document.body.classList.toggle('review',on);swSet('review',on);note(T(on?'Check translations is on: a click or tap flags a sentence.':'Check translations is off.'));}
 function setEditing(on){EDITING=on;if(on&&REVIEW)setReview(false);if(on)needS();document.body.classList.toggle('editing',on);swSet('edit',on);
@@ -2044,12 +2069,13 @@ showCheck();RELANG.push(showCheck);
 // it with the next one or split it at the cursor. The changes stay per file in this browser and go to the app (Apply in Bilingual
 // Reader, or Save Copy with Changes… opened there): only changed sentences are translated and voiced again (page_edits.py).
 // "old" is the paragraph's sentences as this page split them; "from" ties each new sentence to them.
-const EDITS=(()=>{try{return JSON.parse(store.get(FK('edits'))||'{}')||{}}catch(e){return {}}})();
+const EDITS=savedRecord(FK('edits'));Object.keys(EDITS).forEach(k=>{if(!Array.isArray(EDITS[k]?.old)||!Array.isArray(EDITS[k].new))delete EDITS[k];});
 function srcEl(k){const [id,p]=k.split(':'),a=document.getElementById(id);return a&&a.querySelector(':scope>.v[data-v="'+LANGS[0]+'"] [data-p="'+p+'"]');}
-function sentsOf(e){const s=[...e.querySelectorAll(':scope>.s')];return (s.length?s:[e]).map(x=>cleanText(x).trim()).filter(Boolean);}
+function sentsOf(e){const s=sp(e);return (s.length?s:[e]).map(x=>cleanText(x).trim()).filter(Boolean);}
 function drawEdit(k){const e=srcEl(k),d=EDITS[k];if(!e||!d)return;e.textContent='';
  d.new.forEach((n,i)=>{const s=document.createElement('span');s.className='s';s.dataset.s=i;s.textContent=n.t+(i<d.new.length-1?' ':'');e.appendChild(s);});
- if(!d.new.length){const s=document.createElement('span');s.className='muted';s.textContent=T('(paragraph deleted)');e.appendChild(s);}e.classList.add('has-s','edited');}
+ if(!d.new.length){const s=document.createElement('span');s.className='muted';s.textContent=T('(paragraph deleted)');e.appendChild(s);}e.classList.add('has-s','edited');
+ const a=e.closest('article');if(a.classList.contains('il'))sideOf(a);}   // the lines of the second language stand between these sentences, or are copies of them
 function editList(){return Object.entries(EDITS).map(([k,d])=>({k,old:d.old,new:d.new.map(n=>({t:n.t,from:n.from,changed:!!n.changed}))}));}
 // the changes sent to the app: the sentence edits, with the word lists' changes an object {edits, words} (page_edits.load)
 function editPayload(){const l=editList(),w=typeof wedPayload==='function'?wedPayload():null;return w?{edits:l,words:w}:l;}
@@ -2062,13 +2088,18 @@ let edK=null,edI=0;
 // Several sentences at once (⌘ or Ctrl click, ⇧ click for a range; on a touch screen a tap): the bar shows how many, Edit Selected…
 // opens one dialog to delete them all or merge neighbours of one paragraph
 const COARSE=matchMedia('(pointer: coarse)').matches;let SEL=[],selLast=null;
-function unitOf(el){const p=el.closest('[data-p]'),v=el.closest('.v');if(!p||!v||v.dataset.v!==LANGS[0])return null;const s=el.closest('.s[data-s]');return s||p;}
+// (a sentence of the original clicked in a line copy of the second language is the one in its own column, which is not on screen; null: a translation)
+function unitOf(el){const x=blockOf(el);if(!x||x.v!==LANGS[0])return null;const s=el.closest('.s');if(!x.ic)return s&&s.dataset.s!=null?s:x.b;const o=srcEl(x.a.id+':'+x.p);if(!o||!s)return o;
+ return o.querySelector(s.dataset.s!=null?':scope>.s[data-s="'+s.dataset.s+'"]':':scope>.s[data-g="'+s.dataset.g+'"]')||o;}
+// the line copies of a sentence or paragraph of the original on screen
+function copiesOf(u){const p=u.closest('[data-p]'),a=u.closest('article'),q=[...a.querySelectorAll('.ilc[data-ilp="'+p.dataset.p+'"]')].filter(c=>c.dataset.ilv===LANGS[0]);if(u===p)return q;
+ return q.flatMap(c=>c.classList.contains('s')?(c.dataset.g===u.dataset.g?[c]:[]):[...c.querySelectorAll(':scope>.s[data-s="'+u.dataset.s+'"]')]);}
 function units(){return [...document.querySelectorAll('main article>.v[data-v="'+LANGS[0]+'"] [data-p]')].flatMap(p=>{const s=[...p.querySelectorAll(':scope>.s[data-s]')];return s.length?s:[p];});}
 function selPick(el,range){const u=unitOf(el);if(!u){note(T('Edit the sentence in the original language; its translations follow.'));return;}
  if(range&&selLast){const all=units(),a=all.indexOf(selLast),b=all.indexOf(u);if(a>=0&&b>=0)all.slice(Math.min(a,b),Math.max(a,b)+1).forEach(x=>{if(!SEL.includes(x))SEL.push(x);});}
  else if(SEL.includes(u))SEL=SEL.filter(x=>x!==u);else SEL.push(u);
  selLast=u;showSel();}
-function showSel(){document.querySelectorAll('main .esel').forEach(x=>x.classList.remove('esel'));SEL=SEL.filter(x=>x.isConnected);SEL.forEach(x=>x.classList.add('esel'));
+function showSel(){document.querySelectorAll('main .esel').forEach(x=>x.classList.remove('esel'));SEL=SEL.filter(x=>x.isConnected);SEL.forEach(x=>[x,...copiesOf(x)].forEach(e=>e.classList.add('esel')));
  const b=byId('edsel');b.hidden=!SEL.length;byId('edseln').textContent=T('Selected: {n}',{n:SEL.length});}
 function edSelInfo(){const it=SEL.map(u=>{const p=u.closest('[data-p]');return {u,k:flagKey(p),p,i:u.classList.contains('s')?+u.dataset.s:0};});
  const one=new Set(it.map(x=>x.k)).size===1,ix=it.map(x=>x.i).sort((a,b)=>a-b),adj=one&&ix.every((x,j)=>!j||x===ix[j-1]+1);return {it,merge:it.length>1&&adj};}
@@ -2083,11 +2114,12 @@ byId('eddelall').addEventListener('click',()=>{const {it}=edSelInfo(),by={};it.f
  Object.entries(by).forEach(([k,ix])=>{ix.sort((a,b)=>b-a).forEach(i=>EDITS[k].new.splice(i,1));drawEdit(k);});multiDone();});
 byId('edmergeall').addEventListener('click',()=>{const {it,merge}=edSelInfo();if(!merge)return;const k=prepEdit(it[0].p),d=EDITS[k],ix=it.map(x=>x.i).sort((a,b)=>a-b),a=ix[0],b=ix[ix.length-1];
  const part=d.new.slice(a,b+1);d.new.splice(a,b-a+1,{t:part.map(n=>n.t).join(' '),from:part.flatMap(n=>n.from),changed:part.some(n=>n.changed)});drawEdit(k);multiDone();});
+PC.wireDialog(byId('edbox'),{kind:'typed'});
 byId('edbox').addEventListener('close',()=>{if(byId('edbox').classList.contains('multi')){byId('edbox').classList.remove('multi');byId('edT').textContent=T('Edit Sentence');}});
-function openEdit(el){const p=el.closest('[data-p]'),v=el.closest('.v');
- if(!p||!v||v.dataset.v!==LANGS[0]){note(T('Edit the sentence in the original language; its translations follow.'));return;}
+function openEdit(el){const u=unitOf(el),p=u&&u.closest('[data-p]');
+ if(!p){note(T('Edit the sentence in the original language; its translations follow.'));return;}
  const k=flagKey(p);if(!k)return;if(!EDITS[k]){const o=sentsOf(p);EDITS[k]={old:o,new:o.map((t,i)=>({t,from:[i]}))};}
- const s=el.closest('.s[data-s]'),d=EDITS[k];edK=k;edI=s&&d.new[+s.dataset.s]?+s.dataset.s:0;
+ const s=u.closest('.s[data-s]'),d=EDITS[k];edK=k;edI=s&&d.new[+s.dataset.s]?+s.dataset.s:0;
  byId('edtext').value=d.new[edI]?d.new[edI].t:'';byId('edmerge').disabled=edI>=d.new.length-1;byId('eddel').disabled=byId('edsplit').disabled=!d.new.length;
  byId('edbox').showModal();byId('edtext').focus();}
 function edClose(){const d=EDITS[edK];if(d){drawEdit(edK);if(JSON.stringify(d.new)===JSON.stringify(d.old.map((t,i)=>({t,from:[i]})))){delete EDITS[edK];srcEl(edK)?.classList.remove('edited');}}
@@ -2134,12 +2166,14 @@ SET.on('lookUpWords',on=>{if(on!==LOOKUP)setLookup(on);});document.body.classLis
 // The translation of a word's sentence comes from the column the reader sees opposite the word: the second language on screen when
 // the word is in the main one, the main language when it is in the second (an inline copy under a paragraph is the second); with
 // one language on screen the meaning language, else the next column. -> {t: the text, l: its language code}
-function pairOf(el){const s=el.closest('.s[data-s]'),ic=el.closest('.ilc'),a=el.closest('article'),v=el.closest('.v'),no={t:'',l:''};
- const pk=ic?ic.dataset.ilp:el.closest('[data-p]')?.dataset.p;if(pk==null||!a||!v)return no;
- const mine=ic?(root.dataset.side||''):v.dataset.v,main=root.dataset.lang,side=root.dataset.side||'',cols=[...a.querySelectorAll(':scope>.v')].map(x=>x.dataset.v);
+function pairOf(el){const s=el.closest('.s[data-s]'),x=blockOf(el),no={t:'',l:''};if(!x||!x.v)return no;
+ const {a,ic,p:pk,v:mine}=x,main=a.querySelector(':scope>.v.on')?.dataset.v||root.dataset.lang,side=a.querySelector(':scope>.v.side')?.dataset.v||a.querySelector('.ilc')?.dataset.ilv||'',cols=[...a.querySelectorAll(':scope>.v')].map(x=>x.dataset.v);
  const ml=typeof WORDS!=='undefined'&&WORDS&&WORDS.lang,want=mine===main&&side&&side!==mine?side:mine===side&&main!==mine?main:ml&&ml!==mine&&cols.includes(ml)?ml:cols.find(c=>c!==mine);
  const other=want&&a.querySelector(':scope>.v[data-v="'+want+'"]'),op=other&&other.querySelector('[data-p="'+pk+'"]');if(!op)return no;
- const out=t=>({t,l:want}),sk=s&&s.dataset.s;if(sk==null)return out(cleanText(op).trim());
+ const out=t=>({t,l:want}),sk=s&&s.dataset.s,cg=ic&&ic.classList.contains('s')?ic.dataset.g:null;
+ // a line under a sentence: the sentences of the other column it stands with
+ if(cg!=null){const g=sp(op).filter(x=>x.dataset.g===cg);if(g.length)return out(g.map(x=>cleanText(x).trim()).join(' '));}
+ if(sk==null)return out(cleanText(op).trim());
  const os=op.querySelector(':scope>.s[data-s="'+sk+'"]');if(os)return out(cleanText(os).trim());
  // the other paragraph is not split: its sentence at the same place when both have as many sentences, never the whole paragraph
  const host=ic||el.closest('[data-p]'),mn=[...host.querySelectorAll(':scope>.s[data-s]')],P=sents(cleanText(op),langOf(op));return out(P.length===mn.length?P[mn.indexOf(s)]||'':'');}
@@ -2154,7 +2188,7 @@ const hasWord=WordMeanings.hasWord;
 const WORDS=(()=>{try{return JSON.parse(byId('buildinfo')?.textContent||'{}').words||null}catch(e){return null}})();
 function wmEl(k){const i=k.indexOf('@');if(i<0)return srcEl(k);const [id,p]=k.slice(0,i).split(':'),a=document.getElementById(id);
  return a&&a.querySelector(':scope>.v[data-v="'+k.slice(i+1)+'"] [data-p="'+p+'"]');}
-function wmKey(el){const k=flagKey(el);if(!k)return null;const l=el.closest('.ilc')?(root.dataset.side||''):el.closest('.v')?.dataset.v;return !l||l===LANGS[0]?k:k+'@'+l;}
+function wmKey(el){const x=blockOf(el);if(!x)return null;const k=x.a.id+':'+x.p;return !x.v||x.v===LANGS[0]?k:k+'@'+x.v;}
 var WM=WordMeanings.create({   // var: Edit Text asks for the list edits before this line runs
 data:WORDS||{},requests:true,elOf:k=>wmEl(k),keyOf:wmKey,t:T,store,scope:'main .v',
  // any word opens the box (requests): a marked one with its entry, another one with its term gloss or Add Meaning; the sentences are split first, a waiting click does not read
@@ -2213,7 +2247,7 @@ function mkPager(){const d=document.createElement('div');d.className='pager';
  d.addEventListener('click',e=>{const b=e.target.closest('button');if(b)goText(+b.dataset.d);});return d;}
 const pgTop=mkPager(),pgBot=mkPager();
 const lessonOf=a=>{let n=a.previousElementSibling;while(n&&n.tagName==='ARTICLE')n=n.previousElementSibling;return n&&n.matches('h2.lesson')?n:null;};
-const titleOf=a=>{const k=a.querySelector(':scope>:is(h2,h3)').cloneNode(true);k.querySelectorAll('.src').forEach(x=>x.remove());return k.textContent.trim();};
+const titleOf=a=>PC.plainText(a.querySelector(':scope>:is(h2,h3)'),{flat:true,skip:'.src'});
 // The element's text: itself or the article in it; for a section or an element without text the next text
 function textOf(n){const a=n.closest?.('article');if(a&&TEXTS.includes(a))return a;return TEXTS.find(t=>n.compareDocumentPosition(t)&Node.DOCUMENT_POSITION_FOLLOWING)||null;}
 function textAt(){const an=topAnchor();return (an&&textOf(an.el))||SP.cur||TEXTS[0];}
@@ -2269,8 +2303,7 @@ function colCss(c){const pal=a=>a.map((x,i)=>'--c'+i+':'+x).join(';'),ds=':root:
  return ':root{'+v+'}@media (prefers-color-scheme:dark){:root:not([data-theme]){'+pal(c.dark)+'}}'+ds+'{'+pal(c.dark)+'}';}
 // Text on the highlight: a chosen colour, or Auto: the theme's text colour when it reaches 7:1 on the fill (laid over the page
 // background), else black or white, whichever is higher. Computed again on every theme and colour change.
-const hexRgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),relL=a=>{const f=v=>{v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4)};return 0.2126*f(a[0])+0.7152*f(a[1])+0.0722*f(a[2]);},
- ctr=(a,b)=>{const x=relL(a),y=relL(b);return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05);},hex2=a=>'#'+a.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
+const hexRgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),ctr=(a,b)=>ThemeEditor.contrast(hex2(a),hex2(b)),hex2=a=>'#'+a.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
 function cssRgb(s){s=s.trim();if(s[0]==='#')return hexRgb(s.length===4?'#'+[...s.slice(1)].map(x=>x+x).join(''):s);const m=s.match(/[0-9.]+/g);return m?m.slice(0,3).map(Number):[255,255,255];}
 const cv=k=>getComputedStyle(root).getPropertyValue(k);
 // the fill as #rrggbbaa: a chosen one, or the theme's (--hl at --spfa)
@@ -2309,7 +2342,7 @@ function palShow(){if(!sws||!CD)return;const k=palK||(isDark()?'dark':'light');
   s.addEventListener('dragover',e=>{e.preventDefault();s.classList.add('drop');});s.addEventListener('dragleave',()=>s.classList.remove('drop'));
   s.addEventListener('drop',e=>{e.preventDefault();s.classList.remove('drop');const a=+e.dataTransfer.getData('text/plain');if(!isNaN(a))palMove(k,a,i);});
   sws.appendChild(s);});}
-function hiShow(){if(!CD||!byId('hiFill'))return;const c=eff(),f=fillHex(c);byId('hiFill').value=f.slice(0,7);byId('hiOp').value=Math.round(parseInt(f.slice(7,9)||'ff',16)/2.55);
+function hiShow(){if(!CD||!byId('hiFill'))return;const c=eff(),f=fillHex(c);byId('hiFill').value=f.slice(0,7);byId('hiOp').value=Math.round(parseInt(f.slice(7,9)||'ff',16)/2.55);if(byId('hiOpV'))byId('hiOpV').textContent=byId('hiOp').value+' %';
  byId('hiFrame').value=c.frame==='auto'?hex2(cssRgb(cv('--hlmark')||cv('--hl'))):c.frame;byId('hiW').value=String(c.width);byId('hiS').value=c.style;
  byId('hiAn').value=animMode(c.anim);byId('hiT').value=c.text&&c.text!=='auto'?'custom':'auto';byId('hiTc').value=c.text&&c.text!=='auto'?c.text:'#000000';byId('hiTc').hidden=byId('hiT').value==='auto';}
 const hiOn={hiFill:v=>{v.fill=byId('hiFill').value+Math.round(byId('hiOp').value*2.55).toString(16).padStart(2,'0');},hiOp:v=>hiOn.hiFill(v),hiFrame:v=>{v.frame=byId('hiFrame').value;},
@@ -2355,7 +2388,6 @@ if(CD){const pm=byId('palMenu'),pb=byId('palMore');
  pb.addEventListener('click',()=>menu(pm.hidden));byId('palDup').addEventListener('click',()=>{menu(false);palDup();});byId('palRen').addEventListener('click',()=>{menu(false);palRename();});
  pm.addEventListener('keydown',e=>{const it=[...pm.querySelectorAll('button:not(:disabled)')],i=it.indexOf(document.activeElement);
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();(it[(i+(e.key==='ArrowDown'?1:-1)+it.length)%it.length]||pm).focus();}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();menu(false);pb.focus();}else if(e.key==='Tab')menu(false);});
- document.addEventListener('click',e=>{if(!pm.hidden&&!e.composedPath().some(n=>n===pm||n===pb))menu(false);});
  // another tab of this browser changed the palettes: read them again
  addEventListener('storage',e=>{if(e.key==='palettes'||e.key===null){PALS=palRead()||[];palApply();}});
  RELANG.push(palList);RESET.push(()=>{PALS=palRead()||[];palApply();});
@@ -2391,20 +2423,19 @@ function swSet(id,on){const b=document.getElementById(id);if(b){b.setAttribute('
 // H-09: on a narrow screen the Layout list shows the layout in use, Side by Side is for wide screens only: the panel is drawn again when the width crosses that
 {let w=wide();addEventListener('resize',()=>{if(wide()!==w){w=wide();SET.refresh();}});}
 // H-23: with "Differentiate without color" a selected segment, tab or tile carries ✓ besides its colour (a palette row has its filled radio dot, the theme tiles and the AI tab's choices the ✓ of their module)
-// H-38: a radio group has one tab stop (the selected option); arrow keys choose
+// H-38, J-26: a radio group has one tab stop (the selected option); arrow keys move and choose, in this page's own groups only (the modules' groups have their own)
 function selMarks(){const on=document.body.classList.contains('marks');
- document.querySelectorAll('.tabs button,.tabs2 button,[role=radio]:not(.spm-tile):not(.prow):not(.aib-seg *)').forEach(b=>{const sel=b.getAttribute('aria-pressed')==='true'||b.getAttribute('aria-checked')==='true';
+ document.querySelectorAll('.tabs button,.tabs2 button,[role=radio]:not(.spm-tile):not(.prow):not(.aib-seg *):not(.pnt-colg *)').forEach(b=>{const sel=b.getAttribute('aria-pressed')==='true'||b.getAttribute('aria-checked')==='true';
   let c=b.querySelector(':scope>.ck');if(on&&sel&&!c){c=document.createElement('span');c.className='ck';c.setAttribute('aria-hidden','true');c.textContent='✓ ';b.prepend(c);}else if((!on||!sel)&&c)c.remove();});
  document.querySelectorAll('[role=radiogroup]').forEach(g=>{const r=[...g.querySelectorAll('[role=radio]')].filter(x=>x.offsetParent!==null);if(!r.length)return;
   const s=r.find(x=>x.getAttribute('aria-checked')==='true')||r[0];r.forEach(x=>x.tabIndex=x===s?0:-1);});}
-new MutationObserver(selMarks).observe(document.body,{subtree:true,attributes:true,attributeFilter:['aria-pressed','aria-checked','class']});selMarks();
-document.addEventListener('keydown',e=>{const r=e.target.closest?.('[role=radio]'),g=r&&r.closest('[role=radiogroup]');if(!g||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
- const all=[...g.querySelectorAll('[role=radio]')].filter(x=>x.offsetParent!==null),i=all.indexOf(r),n=all[(i+(e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:1)+all.length)%all.length];
+// at most once a frame: reading aloud, scrolling and Find change classes all the time
+let selWait=0;new MutationObserver(()=>{if(!selWait)selWait=requestAnimationFrame(()=>{selWait=0;selMarks();});}).observe(document.body,{subtree:true,attributes:true,attributeFilter:['aria-pressed','aria-checked','class']});selMarks();
+document.addEventListener('keydown',e=>{const r=e.target.closest?.(':is(.tabs,.tabs2,#palList,#palmode,#pSleep) [role=radio]'),g=r&&r.closest('.tabs,.tabs2,#palList,#palmode,#pSleep');if(!g||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
+ const all=[...g.querySelectorAll('[role=radio]')].filter(x=>x.offsetParent!==null&&!x.disabled),i=all.indexOf(r),n=all[(i+(e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:1)+all.length)%all.length];
  e.preventDefault();e.stopPropagation();n.focus();n.click();},true);
-// H-37: the bar comes back when the focus reaches it (it hides by moving, so its buttons stay in the tab order)
-document.querySelector('header').addEventListener('focusin',()=>hdrHide(false,true));
 // H-28: the opacity slider shows its value
-{const o=byId('hiOp'),v=byId('hiOpV');if(o&&v){const s=()=>v.textContent=o.value+' %';o.addEventListener('input',s);s();new MutationObserver(s).observe(o,{attributes:true});setInterval(()=>{if(v.textContent!==o.value+' %')s();},1000);}}
+{const o=byId('hiOp'),v=byId('hiOpV');if(o&&v){const s=()=>v.textContent=o.value+' %';o.addEventListener('input',s);s();}}
 // H-14: a read-aloud error in words of the interface language (the code stays in the tooltip); the time in its format
 {const map={'speech interrupted':'The browser interrupted the speech. Press ▶ again.','speech did not start':'The speech engine of the browser did not start. Press ▶ again.',
  'not-allowed':'The browser blocked the sound: tap or press a key to allow it.','synthesis-failed':'This voice could not read the text. Choose another voice in Audio Settings.',
@@ -2441,8 +2472,12 @@ function lsDel(ks){ks.forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});}
 // the rows of the settings module are applied by their own listeners (SET.on); here the reading's own state: voices, the sleep timer
 RESET.push(()=>{TS.skip.clear();fillVoices(true);if(typeof SLEEP!=='undefined'){SLEEP.m='0';SLEEP.until=0;sleepUi();}ui();});
 // the file's reading data: read marks, flags
-RESET.push(()=>{const r=new Set(jget(FK('readMarks'))||[]);TEXTS.concat([...document.querySelectorAll('main article')]).forEach(a=>{if(a.id)markRead(a.id,r.has(a.id));});
- const fl=new Set(jget(FK('flags'))||[]);flags.forEach(k=>{if(!fl.has(k))flagEls(k).forEach(e=>e.classList.remove('flagged'));});flags.clear();fl.forEach(k=>{flags.add(k);flagEls(k).forEach(e=>e.classList.add('flagged'));});showFlags();});
+RESET.push(()=>{const r=new Set(savedList(FK('readMarks')));TEXTS.concat([...document.querySelectorAll('main article')]).forEach(a=>{if(a.id)markRead(a.id,r.has(a.id));});
+ const fl=new Set(savedList(FK('flags')));flags.forEach(k=>{if(!fl.has(k))flagEls(k).forEach(e=>e.classList.remove('flagged'));});flags.clear();fl.forEach(k=>{flags.add(k);flagEls(k).forEach(e=>e.classList.add('flagged'));});showFlags();});
+// the changes made with Edit Text: a paragraph whose change is gone shows its own text again
+RESET.push(()=>{const now=savedRecord(FK('edits')),gone=Object.keys(EDITS).filter(k=>!(k in now));if(!gone.length)return;const A=new Set();SEL=[];selLast=null;
+ gone.forEach(k=>{delete EDITS[k];const e=srcEl(k),[id,p]=k.split(':'),o=ORIG.querySelector('[id="'+id+'"]>.v[data-v="'+LANGS[0]+'"] [data-p="'+p+'"]');if(!e||!o)return;
+  e.innerHTML=o.innerHTML;e.classList.remove('has-s','edited');if(sentDone)splitPar(e);A.add(e.closest('article'));});markWords();A.forEach(sideOf);showSel();showEdits();});
 // Reset All Settings… (Settings > General) and Clear This File's Browser Data… (⋯ More) are the settings module's: its dialog says what
 // goes and what stays, it removes its rows' values (Clear: every key of this file, the FK prefix, and the modules' keys of this page),
 // then this page removes its own keys (Reset: TABKEYS, the speeds and voices of every language, the file's languages, palette and view)
@@ -2463,8 +2498,8 @@ function keyGroups(){const two=LANGS.length>1,many=TEXTS.length>1,W=k=>({key:k})
  if(two)G.push({title:T('Languages'),rows:[[T('Main language'),[...ids('lang'),...digits],T('shows that language in the left column of all texts')],
   [T('Second language'),[...ids('side'),...(PC.keys.shown('reader.lang1')?[W('⇧ 1'+(n>1?' – '+n:''))]:[])],T('shows that language next to or under all texts')],[T('Layout'),'reader.layout',T('side by side, under each paragraph, under each sentence in turn')]]});
  G.push({title:T('Reading'),rows:[...(many?[[T('Next / Previous Text'),['reader.next','reader.previous'],T('goes to the next or previous text')],[T('Single Page'),[W('←'),W('→')],T('previous or next text while not reading aloud')]]:[]),
-  [T('Search'),'find',T('opens the search bar; Enter and ⇧ Enter go to the next and previous match')],[T('Text size'),['reader.bigger','reader.smaller'],T('larger or smaller text')],[T('Speed'),['reader.slower','reader.faster'],T('slower or faster reading aloud')],
-  ...(WORDS&&WORDS.items?[[T('Word window'),[W(T('double-click'))],T('the meaning of a word and Add to Word Cards')+(wShow()==='hover'?'; '+T('rest the pointer on a word with a dotted underline'):wShow()==='alt'?'; '+T('⌥ + point at a word with a dotted underline'):'')]]:[]),
+  [T('Find'),'find',T('opens the search bar; Enter and ⇧ Enter go to the next and previous match')],[T('Text size'),['reader.bigger','reader.smaller'],T('larger or smaller text')],[T('Speed'),['reader.slower','reader.faster'],T('slower or faster reading aloud')],
+  ...(WORDS&&WORDS.items?[[T('Word box'),[W(T('double-click'))],T('the meaning of a word and Add to Word Cards')+(wShow()==='hover'?'; '+T('rest the pointer on a word with a dotted underline'):wShow()==='alt'?'; '+T('⌥ + point at a word with a dotted underline'):'')]]:[]),
   [T('Contents'),'contents',T('shows or hides the list of texts')],[T('Always show toolbar'),'reader.toolbar',T('shows or hides the toolbar')],[T('Flag Translation'),'reader.flag',T('marks the paragraph at the reading line as badly translated')],
   [T('Keyboard Shortcuts'),'shortcutList',T('opens this list')]]});
  G.push({title:T('Read aloud'),rows:[[T('Read aloud'),'reader.read',T('reads from the reading line to the end; with text selected, the selection')],[T('Read from here'),[W(ALTK+T('click'))],T('reads from the clicked sentence to the end')],
@@ -2481,7 +2516,7 @@ function howHtml(){const two=LANGS.length>1,H=[...(two?[T('The language buttons 
   T('Sticky notes keep a note at a place: → Sticky Note near the marked text, S, or the + beside a line; the Scratchpad (⋯ More, ⇧ S) holds notes in tabs. Both stay in this browser and, with a folder chosen in Settings > AI, in its notes folder.'),
   T('Ask AI… (A, ✦ near the marked text, or ⌥ pressed and let go with text marked) saves the place with the paragraph and its translation for an AI, with your question; Ask … (G) puts it into the input field of the AI service chosen in Settings > AI.'),
   T('Print… (⋯ More, ⌘ P) chooses what to print, the word lists too, then opens the browser\\'s print window; Save as PDF is there. The timer (⋯ More, Z) shows in the top bar while it runs.'),
-  ...(mainLine()?[mainLine().replace(/&/g,'&amp;').replace(/</g,'&lt;')]:[]),...(levelLine()?[levelLine()]:[]),
+  ...(mainLine()?[PC.esc(mainLine())]:[]),...(levelLine()?[PC.esc(levelLine())]:[]),
   ...(WORDS&&WORDS.items?[...(wShow()==='dblclick'?[]:[T(wShow()==='alt'?'Holding ⌥ while pointing at a word with a dotted underline shows its meaning.':'Resting the pointer on a word with a dotted underline shows its meaning.')]),
    T('A word with a meaning has a dotted underline everywhere in the text and opens at each of these places with the sentence it stands in; where it stands first in a section it is bold too.'),T('A double-click (a double tap on a phone) on a word shows its meaning, its sentence and Add to Word Cards; Settings > Words > Look up words switches this off.')]:[])];
  return '<ul>'+H.map(x=>'<li>'+x+'</li>').join('')+'</ul>';}
@@ -2535,9 +2570,10 @@ byId('pSleep').querySelectorAll('button').forEach(b=>b.addEventListener('click',
 // ================================================================ the shared page modules (made once the page's own code is there)
 // ---- ⚙ Settings: the page's own elements in custom rows (#brset: the palettes, the voice, the sleep timer), the Words tab's content (the word meanings module's)
 {const BS={};document.querySelectorAll('#brset>.brset').forEach(e=>{BS[e.id.slice(3)]=e;});   // kept: a panel drawn again mounts the same elements
- const put=(id,group)=>SET.row({key:'br.'+id,type:'custom',group,render:el=>{const b=BS[id];if(b)el.appendChild(b);}});
+ // on a touch screen the module puts an ⓘ next to the label of a row with a tip: drawn again, the kept element loses the one of the time before
+ const put=(id,group,o)=>SET.row(Object.assign({key:'br.'+id,type:'custom',group,render:el=>{const b=BS[id];if(!b)return;if(o)b.querySelectorAll('.spm-lw').forEach(w=>w.replaceWith(w.querySelector('.spm-l')));el.appendChild(b);}},o));
  SET.group({id:'appearance:palette',tab:'appearance',note:()=>T('The palette you choose is saved for this reading file; changing a palette\\'s colors applies to every reading file.')});put('pal','appearance:palette');
- put('voice','audio:voice');put('sleep','audio:sleep');
+ put('voice','audio:voice',{tip:'Chooses the voice that reads this language aloud; each language has its own voice, and a reading file with recorded audio keeps its own choice'});put('sleep','audio:sleep');
  if(WORDS&&WORDS.items)SET.tab({id:'words',render:el=>WM.settings(el),info:()=>WM.info()});}
 
 // ---- Contents (icindekiler-modulu): the tree is the page's list of texts (<ol id="toc">: texts, and the sections of a collection
@@ -2548,9 +2584,9 @@ function tocItems(){const it=li=>{if(li.classList.contains('wl'))return null;con
  const out=[...byId('toc').children].map(it).filter(Boolean);WLISTS.forEach(x=>out.push({id:x.id,title:T(x.name),children:[]}));return out;}
 // a word list's panel opens by its chip (the word meanings module draws a closed list when it opens)
 function openList(el){const p=el&&el.closest('.wpan');if(!p||!p.hidden)return;const b=document.querySelector('.wallbtn[aria-controls="'+p.id+'"]');if(b)b.click();}
-{const fk='reading-page@'+PC.pagePath()+'.contentsFold',old=store.get(FK('folded'));
+{const fk='reading-page@'+PAGE+'.contentsFold',old=store.get(FK('folded'));
  if(old&&store.get(fk)===null)try{store.set(fk,JSON.stringify((JSON.parse(old)||[]).map(x=>String(x).replace(/^#/,''))));}catch(e){}}
-CP=ContentsPanel.create({key:'reading-page',button:'#navbtn',bar:'header',scope:'main',items:tocItems,settings:SET,keepDefault:true,narrowAt:860,
+CP=ContentsPanel.create({key:'reading-page',page:WEBF?PAGE:undefined,button:'#navbtn',bar:'header',scope:'main',items:tocItems,settings:SET,keepDefault:true,narrowAt:860,
  // side by side the two columns together keep 900 px (about 45 letters a line each at the normal size); without that room the contents open over the text
  minText:()=>document.body.classList.contains('sbs')?900:320,
  read:id=>read.has(id),current:()=>{const a=SP.on?SP.cur:(lastAn&&lastAn.a)||null;return a?a.id:curText;},
@@ -2562,8 +2598,8 @@ CP=ContentsPanel.create({key:'reading-page',button:'#navbtn',bar:'header',scope:
 SET.migrate({navKeep:raw=>raw==='0'?{contentsKeep:false}:raw==='1'?{contentsKeep:true}:{}});
 // the panel's other views: Translation Issues is this page's own section (its buttons and counters are found by id: it goes back to its holder when the panel draws
 // something else), Keyboard Shortcuts the settings module's list, Word Cards, AI Answers and Sticky Notes the views of their modules
-{const s=byId('sv-flags'),home=byId('brviews');new MutationObserver(()=>{if(!s.isConnected){s.hidden=true;home.appendChild(s);}}).observe(document.body,{childList:true,subtree:true});
- CP.addView({id:'flags',title:()=>T('Translation Issues'),render:el=>{s.hidden=false;el.appendChild(s);showFlags();}});}
+{const s=byId('sv-flags'),home=byId('brviews'),mo=new MutationObserver(()=>{if(s.isConnected)return;s.hidden=true;home.appendChild(s);mo.disconnect();});   // the page is watched only while the panel shows the section
+ CP.addView({id:'flags',title:()=>T('Translation Issues'),render:el=>{s.hidden=false;el.appendChild(s);mo.observe(document.body,{childList:true,subtree:true});showFlags();}});}
 CP.addView({id:'keys',title:()=>T('Keyboard Shortcuts'),render:el=>{const d=document.createElement('div');d.id='keylist';el.appendChild(d);SET.shortcutsList(d,{groups:keyGroups,rest:()=>T('Notes, AI, Timer and Settings')});}});
 CP.addView({id:'how',title:()=>T('How This Page Works'),render:el=>{const d=document.createElement('div');d.id='howlist';d.innerHTML=howHtml();el.appendChild(d);}});
 CP.addView({id:'answers',title:()=>T('AI Answers'),render:el=>{const d=document.createElement('div');el.appendChild(d);AI.answerList(d);}});
@@ -2579,27 +2615,26 @@ document.addEventListener('focusin',e=>{if(!e.target.closest||!e.target.closest(
 
 // ---- Print… (yazdirma-modulu): ⋯ More and ⌘ P open its window: the range (This Text / All Texts; until the reader chooses it follows
 // View), the word lists, the sticky notes and the AI's answers are the module's rows; orientation and paper size are this page's block; then the browser's print window (Save as PDF is there)
-PRN=PagePrint.create({key:'reading-page',settings:SET,scope:'main',
+PRN=PagePrint.create({key:'reading-page',page:WEBF?PAGE:undefined,settings:SET,scope:'main',
  range:TEXTS.length>1?{tip:()=>T('Decides whether the print holds only the text you are reading, with its headings, or the whole file; until you choose it follows View, then your choice stays for this file and also applies to ⌘ P.'),
   default:()=>SP.on?'this':'all',names:{this:'This Text',all:'All Texts',some:'Selected Texts…'},sections:printSections,current:()=>(SP.on?SP.cur:textAt())?.id,with:'main>.muted'}:null});   // the light theme for print and its edit come from the theme row
 // the range chosen before it was the module's: carried over once
 {const w=store.get(FK('pdfwhat'));if(w){if(w==='this'||w==='all')PRN.setRange(w);store.del(FK('pdfwhat'));}}
-{const b=byId('brprint'),home=b.parentElement;PRN.slot(el=>{b.hidden=false;el.appendChild(b);});
- // the print window leaves the page when it closes: the block goes back to its place
- new MutationObserver(()=>{if(!b.isConnected){b.hidden=true;home.appendChild(b);}}).observe(document.body,{childList:true,subtree:true});}
+{const b=byId('brprint');PRN.slot(el=>{b.hidden=false;el.appendChild(b);});}   // it stays in the closed print window, where preparePrint reads it
 // the word lists are parts of Print…'s one "Include in print" list (the word meanings module's printWith)
 if(WORDS&&WORDS.items)WM.printWith(PRN);
-PRN.on('before',preparePrint).on('after',clearRows);   // after the range is taken: the rows built for print move the text at the reading line
+PRN.on('before',()=>{preparePrint();const f=[...document.querySelectorAll('main>p.muted:not(#src-top)')].pop();if(f)f.parentElement.append(f);}).on('after',clearRows);   // the source line stays last, under the notes and the AI's answers
+     // after the range is taken: the rows built for print move the text at the reading line
 byId('mPrint').addEventListener('click',()=>PRN.open());
 
 // ---- Ask AI (yapay-zeka-koprusu-modulu): a place is the paragraph (in the language marked) with the same paragraph in the other
 // languages; the record's extra fields name the text language and the paragraph key (bilingual-reader skill)
 function aiPar(x){const el=x&&x.el&&(x.el.nodeType===1?x.el:x.el.parentElement);return el&&el.closest('main .ilc,main .v [data-p]');}
-function aiLang(x){const p=aiPar(x);return !p?'':p.classList.contains('ilc')?(p.lang||root.dataset.side||''):(p.closest('.v')?.dataset.v||'');}
+function aiLang(x){return blockOf(aiPar(x))?.v||'';}
 function aiPlace(x){const p=aiPar(x);if(!p)return null;
- const a=p.closest('article'),k=flagKey(p),l=aiLang(x),pk=p.classList.contains('ilc')?p.dataset.ilp:p.dataset.p;
+ const a=p.closest('article'),k=flagKey(p),l=aiLang(x),pk=blockOf(p)?.p;
  const others=a?[...a.querySelectorAll(':scope>.v')].filter(v=>v.dataset.v!==l).map(v=>[v.dataset.v,v.querySelector('[data-p="'+pk+'"]')]).filter(y=>y[1]):[];
- return {place:a?titleOf(a):'',anchor:a?a.id:'',context:cleanText(p),context_label:T('the paragraph'),extra:{text_language:l,reader_level:levelOf(l)||null,paragraph:k||''},
+ return {place:a?titleOf(a):'',anchor:a?a.id:'',context:cleanText(wmEl(wmKey(p))||p),context_label:T('the paragraph'),extra:{text_language:l,reader_level:levelOf(l)||null,paragraph:k||''},
   sections:others.map(([v,e])=>({label:T('Translation ({l})',{l:langName(v)}),text:cleanText(e),fence:true}))};}
 // the reader's level in a language (Settings > Languages > Your language level); '' while it is not set
 function levelOf(l){return LANGS.includes(l)?SET.get('level.'+l):'';}
@@ -2608,7 +2643,7 @@ function levelOf(l){return LANGS.includes(l)?SET.get('level.'+l):'';}
 // kind of place (word, sentence, paragraph; a phrase counts as a word) with the language and the reader's level filled in,
 // and one for any place (Settings, a place without a language): what the reader changes there is kept for every file, so it names no language
 const AIQ=__AIQ__,aiKind=x=>x&&x.kind==='phrase'?'word':x&&x.kind||'';
-function aiText(t,x,l){const g=aiLang(x),v=g&&t[aiKind(x)]||t.any,n=levelOf(g);return (v[l]||v.en).replace(' ({level})',()=>n?' ('+n+')':'').replace(/\{lang\}/g,()=>langName(g));}
+function aiText(t,x,l){const g=aiLang(x),v=g&&t[aiKind(x)]||t.any,n=levelOf(g);return (v[l]||v.en).replace(' ({level})',()=>n?' ('+n+')':'').replace(/\\{lang\\}/g,()=>langName(g));}
 function aiAbout(l){const A=AIQ.page,s=k=>A[k][l]||A[k].en,v=LANGS.filter(levelOf).map(c=>langName(c)+' '+levelOf(c)).join(', ');
  return [s('about'),v?s('levels').replace('{levels}',()=>v):s('noLevel'),s('translation')];}
 function svcName(){return AI?AI.service().name:'ChatGPT';}
@@ -2638,14 +2673,14 @@ moreBtn.addEventListener('pointerdown',()=>AI.capture());   // the marked text, 
 
 // ---- sticky notes and the Scratchpad (notlar-modulu): their buttons near the marked text are in the AI bridge's row (above); the
 // notes file goes into the folder chosen in Settings > AI (notes/<title>_my notes.md)
-NOTES=PageNotes.create({key:'reading-page',scope:'main',title:document.title,settings:SET,contents:CP,print:PRN,ai:AI,selectionButton:false,
+NOTES=PageNotes.create({key:'reading-page',page:WEBF?PAGE:undefined,scope:'main',title:document.title,settings:SET,contents:CP,print:PRN,ai:AI,selectionButton:false,
  skip:'.tabs,.tabs2,.pager,.readrow,.wall',reveal:el=>{const a=textOf(el);if(SP.on&&a&&a!==SP.cur)showText(a,false,false);}});
-SCR=PageScratch.create({key:'reading-page',title:document.title,settings:SET,contents:CP,ai:AI});
+SCR=PageScratch.create({key:'reading-page',page:WEBF?PAGE:undefined,title:document.title,settings:SET,contents:CP,ai:AI});
 byId('mScratch').addEventListener('click',()=>SCR.open());
 
 // ---- the timer (zamanlayici-modulu): Countdown, Stopwatch and Pomodoro (Exam divides its time among tasks, a reading file has none); its chip left of 🔍 while it runs, Timer in ⋯ More
 {const mb=document.createElement('button');mb.type='button';mb.id='mTimer';mb.setAttribute('role','menuitem');byId('empty').before(mb);
- TMR=PageTimer.create({key:'reading-page',settings:SET,modes:['down','up','pomo'],mountChip:c=>byId('findbtn').before(c),
+ TMR=PageTimer.create({key:'reading-page',page:WEBF?PAGE:undefined,settings:SET,modes:['down','up','pomo'],mountChip:c=>byId('findbtn').before(c),
   menuItem:it=>{const s=()=>{mb.textContent=it.label();mb.title=it.title();};s();mb.addEventListener('click',()=>it.run());RELANG.push(s);mb.sync=s;},returnFocus:'#morebtn'});}
 // the ⋯ entries that change: the AI service's name, the timer's state, the answers' number
 window.moreSync=()=>{byId('mSend').textContent=T('Ask {name}…',{name:svcName()});byId('mSend').title=T('Puts your question, the place and the marked text into the input field of {name}; you send it ({k})',{name:svcName(),k:PC.keys.shown('reader.send')});

@@ -21,7 +21,7 @@
   --spm-shadow:var(--shadow,#0003);
   --spm-font:var(--font-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif);
 }
-.spm-panel{position:fixed;right:12px;top:56px;z-index:1000;width:min(400px,calc(100vw - 24px));max-height:calc(100vh - 68px);overflow:auto;
+.spm-panel{position:fixed;right:12px;top:56px;z-index:1000;width:min(400px,calc(100vw - 24px));max-height:calc(100vh - 68px - var(--bar-bottom,0px));overflow:auto;
   overscroll-behavior:contain;box-sizing:border-box;padding:0 14px 14px;background:var(--spm-bg);color:var(--spm-fg);border:1px solid var(--spm-line);
   border-radius:10px;box-shadow:0 8px 24px var(--spm-shadow);font:13px/1.4 var(--spm-font);text-align:left}
 .spm-panel *,.spm-panel *::before,.spm-panel *::after{box-sizing:border-box}
@@ -40,7 +40,12 @@
 .spm-ib .spm-ic{width:18px;height:18px}.spm-ib[aria-expanded="true"]{background:var(--spm-box)}
 /* tabs as wide as their names; a strip that does not fit scrolls sideways (ui-template.md §10.15). The wrapper scrolls; its 10 px padding
    above and below keeps the tabs' 44 px touch areas inside it (a scrolling box clips what sticks out; Gemini 4) */
-.spm-tabsw{flex:1 0 100%;min-width:0;overflow-x:auto;scrollbar-width:none;padding:10px 0;margin:-10px 0}
+/* ‹ › at an end behind which more tabs lie, for a pointer; the strip's end keeps clear of them (scroll-padding), so the tab that is chosen is never under one */
+.spm-tabsx{flex:1 0 100%;min-width:0;position:relative}
+.spm-more{display:none;position:absolute;z-index:1;top:50%;width:24px;height:24px;transform:translateY(-50%);align-items:center;justify-content:center;padding:0 0 2px;font-size:16px;line-height:1;font-weight:700;color:var(--spm-fg);background:var(--spm-bg);
+  border:1px solid var(--spm-outline);border-radius:12px;cursor:pointer}.spm-ml{left:0}.spm-mr{right:0}
+@media (hover:hover) and (pointer:fine){.spm-tabsx.fl .spm-ml,.spm-tabsx.fr .spm-mr{display:inline-flex}.spm-tabsw{scroll-padding-inline:32px}}
+.spm-tabsw{min-width:0;overflow-x:auto;scrollbar-width:none;padding:10px 0;margin:-10px 0}
 .spm-tabsw::-webkit-scrollbar{display:none}
 .spm-tabs{display:flex;width:max-content;min-width:100%;border:1px solid var(--spm-accent);border-radius:8px}
 .spm-tabs [role=tab]:first-child,.spm-seg [role=radio]:first-child{border-radius:7px 0 0 7px}
@@ -85,6 +90,7 @@
 .spm-sb:disabled{opacity:.45;cursor:default}
 .spm-val{display:inline-flex;align-items:center;gap:3px;height:24px;padding:0 6px;background:var(--spm-page);border:1px solid var(--spm-outline);border-radius:8px;
   font-weight:700;font-variant-numeric:tabular-nums;color:var(--spm-fg)}
+.spm-num .spm-val{min-width:86px}.spm-num .spm-val input{flex:1 1 auto}   /* px, × or min: − stands in one column in every row (web-uygulama-standartlari.md §4) */
 .spm-val:focus-within{outline:2px solid var(--spm-focus);outline-offset:2px}
 .spm-val input{width:3.4em;height:20px;padding:0;border:0;background:none;color:inherit;font-weight:700;text-align:right}
 .spm-val input:focus-visible{outline:none}.spm-val input[aria-invalid="true"]{color:var(--spm-bad)}
@@ -149,11 +155,15 @@
   .spm-panel :is(.spm-x,.spm-btn,.spm-tabs [role=tab],.spm-seg [role=radio])::before{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
   .spm-panel :is(.spm-sb,.spm-ib,.spm-tipb)::before{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}
   .spm-tabs [role=tab],.spm-seg [role=radio]{min-width:44px}
+  .spm-hd{row-gap:17px}   /* Close and the tabs under it: 28/2 + 17 + 26/2 = 44 px between their middles */
   /* a row on two lines: 28/2 + 18 + 24/2 = 44 px between the middles of its ⓘ and of the control under it, so neither area takes the other's */
   .spm-row{min-height:44px;padding-block:10px;row-gap:18px}.spm-num{gap:20px}.spm-theme{gap:12px}.spm-segrow{gap:12px}
   .spm-row>label.spm-l{align-self:stretch;display:flex;align-items:center;min-height:44px;max-width:none;cursor:pointer}
   .spm-panel :is(select,.spm-txt,.spm-val input,.te .te-hex){font-size:16px}
-  .spm-panel .te-row{grid-template-columns:1fr 44px 76px 44px}
+  /* a list and a text field: ::before does not work on them; the field itself is 44 px, 8 px of it above and below are an invisible border */
+  .spm-panel :is(select,.spm-txt){height:44px;border-width:8px 1px;border-style:solid;border-color:transparent;border-radius:9px/16px;background-clip:padding-box;box-shadow:inset 0 0 0 1px var(--spm-outline);outline-offset:-6px;margin-block:-10px}
+  .spm-val input{height:44px;margin-block:-13px}.spm-rng input[type=range]{height:44px;margin-block:-10px}   /* the fields' own areas; what is drawn stays 24 px high */
+  .spm-panel .te-row{grid-template-columns:1fr 44px 84px 34px;gap:10px}
 }
 @media print{.spm-panel,.spm-scrim{display:none!important}}
 /* a row's explanation for a screen reader (its tooltip's text, aria-describedby; Claude M9) */

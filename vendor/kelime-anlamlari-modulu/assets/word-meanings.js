@@ -66,7 +66,7 @@ var WordMeanings = (function () {
     if (cfg.settings && cfg.settings.resetKeys && !cfg.store) cfg.settings.resetKeys(['wordPos', 'wordShow', 'wordKindsOff', 'wordLangsOff', 'wordPrintOff', 'wordsPer1000:word', 'wordsPer1000:term'].map(function (k) { return 'wm.' + k; }));
     var store = cfg.store || {
       get: function (k) { try { return localStorage.getItem('wm.' + k); } catch (e) { return null; } },
-      set: function (k, v) { try { if (v === '' || v == null) localStorage.removeItem('wm.' + k); else localStorage.setItem('wm.' + k, v); } catch (e) {} }
+      set: function (k, v) { try { if (v === '' || v == null) localStorage.removeItem('wm.' + k); else localStorage.setItem('wm.' + k, v); return true; } catch (e) { return false; } }
     };
     // Hook 4: the triggers the host allows (defaults); double-click "select" leaves the browser's selection (a host that uses
     // double-click itself), "open" opens the box
@@ -847,7 +847,7 @@ var WordMeanings = (function () {
       var f = document.createDocumentFragment();
       wm.marked(kind).forEach(function (x) {
         var li = document.createElement('li'); li.dataset.k = x.k; li.dataset.w = x.e.w; li.dataset.id = x.id;
-        if (sel) { var c = document.createElement('input'); c.type = 'checkbox'; c.className = 'wselrow'; c.setAttribute('aria-label', T('Select “{w}”', {w: x.e.l || x.e.w})); li.append(c); }
+        if (sel) { var c = document.createElement('input'); c.type = 'checkbox'; c.className = 'wselrow'; c.setAttribute('aria-label', T('Select “{w}”', {w: x.e.l || x.e.w})); var ch = document.createElement('label'); ch.className = 'wselh'; ch.append(c); li.append(ch); }
         li.append(wm.row(x.e, false, segLang(x.k)));
         var s = document.createElement('span'); s.className = 'wlb';
         if (cfg.rowControls) s.innerHTML = cfg.rowControls(kind, x);
@@ -884,32 +884,75 @@ var WordMeanings = (function () {
     // The list edits ({order: {kind: [id]}, removed: [id], count: {kind: n}}, an id "<segment key>|<word>") stay where cfg.edits
     // keeps them (default: the store's "wordEdits@<this page's path>": they belong to this page; an earlier page-less "wordEdits"
     // that names this page's segments is taken over once)
-    var EDK = 'wordEdits@' + PageCore.pagePath(), oldP = PageCore.oldPath(), noLegacy = false;
-    var edits = cfg.edits || {
-      get: function () {
-        try {
-          var v = store.get(EDK); if (v == null && oldP && !noLegacy) v = store.get('wordEdits@' + oldP);   // the path as an older version wrote it
-          if (v == null) {
-            if (noLegacy) return null;   // cleared (the page core's 'clear' event): the earlier page-less edits are not taken over again
-            var old = JSON.parse(store.get('wordEdits') || 'null'), ids = old ? (old.removed || []).concat.apply(old.removed || [], Object.keys(old.order || {}).map(function (k) { return old.order[k]; })) : [];
-            if (ids.some(function (id) { return elOf(String(id).split('|')[0]); })) { store.set(EDK, JSON.stringify(old)); return old; }
-            return null;
-          }
-          return JSON.parse(v || 'null');
-        } catch (e) { return null; }
-      },
-      set: function (v) { store.set(EDK, v ? JSON.stringify(v) : ''); }
-    };
-    // the edits' storage key is one of the page's keys (the page core's register): Clear This File's Browser Data… removes it with the
-    // page's own keys and names it in the 'clear' event (a host with cfg.edits keeps them under its own keys and clears them itself)
-    if (!cfg.edits && window.PageCore && PageCore.pageKeys) PageCore.pageKeys.add(cfg.store ? EDK : 'wm.' + EDK);
-    // {order: {kind: [id]}, removed: [id], count: {kind: n}}: count, how many of the ranked candidates are shown after a move
+    // cfg.page: what tells this page from others where the address does not (as in the other modules; default: the page core's path)
+    var PAGE = cfg.page || PageCore.pagePath(), EDK = 'wordEdits@' + PAGE, REQK = 'wordReqSaved@' + PAGE, FILEK = 'wordReqFile@' + PAGE;
+    // what an earlier version kept under another key: this page's path in its older form; the path alone, where the host gives a page name now; no page at
+    // all. Copied once to the key of today (the old one may be another page's too), the last two only when it names a word of this page; "taken:<key>" keeps
+    // it from coming back after the edits were undone or this page's data cleared
+    var OLDP = !cfg.page && PageCore.oldPath() ? '@' + PageCore.oldPath() : '', BYPATH = cfg.page && cfg.page !== PageCore.pagePath() ? '@' + PageCore.pagePath() : '';
+    var olds = function (n) { return [OLDP && n + OLDP, BYPATH && n + BYPATH, n].filter(Boolean); };
+    var ours = function (ids) { return ids.some(function (id) { var i = String(id).indexOf('|'), el = i > 0 && elOf(id.slice(0, i)); return !!el && el.textContent.indexOf(id.slice(i + 1)) >= 0; }); };
+    function takeOver(name, key, ids) {   // -> the record taken over, or null
+      if (store.get(key) || store.get('taken:' + key)) return null;
+      var got = null;
+      olds(name).some(function (o) {
+        var t = store.get(o), v = null; try { v = JSON.parse(t || 'null'); } catch (e) {}
+        if (!v || typeof v !== 'object' || !((OLDP && o === name + OLDP) || ours(ids(v)))) return false;
+        store.set(key, t); if (store.get(key) === t) store.set('taken:' + key, '1');   // no room: read there again at the next opening
+        got = v; return true;
+      });
+      return got;
+    }
+    function noTakeOver(name, key) { if (olds(name).some(function (o) { return store.get(o); })) store.set('taken:' + key, '1'); }
+    var edIds = function (o) { return [].concat.apply(o.removed || [], Object.keys(o.order || {}).map(function (k) { return o.order[k]; })).concat((o.requested || []).map(function (r) { return r.k + '|' + r.w; })); };
+    // the keys are this page's (the page core's register): Clear This File's Browser Data… removes them with the page's own keys and names them in the 'clear'
+    // event (a host with cfg.edits keeps the edits under its own keys and clears them itself)
+    var pkey = function (k) { return cfg.store ? k : 'wm.' + k; };
     // The data's own "edits": the reader's edits a rebuild took from the requests file (word_meanings requests). The entries stay in the data, the lists are shown
     // with these edits; this browser's own state, once there is one, is the whole state and replaces them (an edit it has not was undone)
     var fileEd = function () { var f = (D && D.edits) || {}; return JSON.parse(JSON.stringify({order: f.order || {}, removed: f.removed || [], count: f.count || {}})); };
     var listsOf = function (e) { return JSON.stringify([['abbr', 'word', 'term'].map(function (k) { return [(e.order || {})[k] || 0, (e.count || {})[k] == null ? -1 : e.count[k]]; }), e.removed || []]); };
-    wm.ed = edits.get() || fileEd();
-    var keepEd = function () { edits.set(wm.editCount() || wrote || reqSaved() ? wm.ed : null); };   // wrote: the file may be in the page already, so an undone edit is kept as undone
+    // Another open copy of this page, and the requests file, may hold changes this copy does not know: three states are laid together (mine: here, was: as
+    // this copy last read or wrote it, theirs: as it is there now). An id only here is new and stays, one only there is taken over, one taken off on
+    // either side goes; an order and its number are theirs unless they were changed here
+    function mergeEd(mine, was, theirs) {
+      var rid = function (r) { return r.k + '|' + r.w; }, self = function (x) { return x; };
+      var ids = function (n, id) {
+        var A = theirs[n] || [], W = new Set((was[n] || []).map(id)), M = new Set((mine[n] || []).map(id)), T = new Set(A.map(id));
+        return A.filter(function (x) { return M.has(id(x)) || !W.has(id(x)); }).concat((mine[n] || []).filter(function (x) { return !W.has(id(x)) && !T.has(id(x)); }));
+      };
+      var o = Object.assign({}, mine, {order: {}, count: {}, removed: ids('removed', self), requested: ids('requested', rid), dropped: ids('dropped', self)});
+      ['abbr', 'word', 'term'].forEach(function (k) {
+        var at = function (e) { return [(e.order || {})[k], (e.count || {})[k]]; }, v = JSON.stringify(at(mine)) === JSON.stringify(at(was)) ? at(theirs) : at(mine);
+        if (v[0]) o.order[k] = v[0]; if (v[1] != null) o.count[k] = v[1];
+      });
+      return o;
+    }
+    var moved = false;   // the merge changed the lists, not only the requests: the marks are made again
+    function take(ed) { if (listsOf(ed) !== listsOf(wm.ed)) moved = true; wm.ed = ed; ver++; fresh = false; }
+    var EMPTY = function () { return Object.assign(fileEd(), {requested: [], dropped: []}); };
+    // the reader's edits in this browser (cfg.edits: where the host keeps them), as a record of the page core: read again before every write
+    var edStore = cfg.edits ? {get: function () { var v = cfg.edits.get(); return v ? JSON.stringify(v) : null; }, set: function (k, v) { return cfg.edits.set(v ? JSON.parse(v) : null); }} : store;
+    var edRec = PageCore.record(EDK, {store: edStore, valid: function (v) { return !!v && typeof v === 'object' && !Array.isArray(v); },
+      value: function () { return wm.editCount() || written() || reqSaved() ? wm.ed : null; },   // written: the file may be in the page already, so an undone edit is kept as undone
+      merge: function (theirs, was) { take(mergeEd(wm.ed, was || EMPTY(), theirs)); }, clear: function (was) { take(mergeEd(wm.ed, was || EMPTY(), EMPTY())); },
+      changed: function () { redrawEd(); if (cfg.onEdit) cfg.onEdit(); }, failed: notKept});
+    if (!cfg.edits) PageCore.pageKeys.add(function () { return edRec.keys().concat(OLDP ? 'wordEdits' + OLDP : []).map(pkey); });
+    var tookEd = cfg.edits ? null : takeOver('wordEdits', EDK, edIds);
+    wm.ed = edRec.load() || tookEd || fileEd();
+    var keepEd = function () { var ok = edRec.save(); if (moved) redrawEd(); return ok; };
+    // what another copy or the file brought: the marks and lists again only when they changed
+    function redrawEd() {
+      if (!moved) { reqDrawn(); syncActs(); return; }
+      moved = false; Object.keys(UNDO).forEach(function (k) { UNDO[k] = []; undoUi(k); });
+      wm.remark(); reqDrawn(); wm.printOptions(); if (setEl) wm.settings();
+    }
+    var keptNote = null;
+    function notKept() {
+      if (keptNote && keptNote.el.isConnected) return;
+      keptNote = PageCore.notify(T('The requested words and list changes could not be kept in this browser (its storage is full or blocked). They stay until this page is closed.'),
+        {stay: true, lang: uiLang(), action: wm.requests().length ? {label: T('Copy for an AI'), run: copyReq} : null});
+    }
     // requested / dropped: the words the reader asked a meaning for and the file's open requests taken off the list (Add Meaning, below)
     wm.editCount = function () { return (listsOf(wm.ed) === listsOf(fileEd()) ? 0 : Math.max(1, (wm.ed.removed || []).length + Object.keys(wm.ed.order || {}).length + Object.keys(wm.ed.count || {}).length)) +
       (wm.ed.requested || []).length + (wm.ed.dropped || []).length; };
@@ -925,7 +968,7 @@ var WordMeanings = (function () {
       var was = listSig();
       keepEd(); ver++; fresh = false; wm.remark();
       if (listSig() !== was) { if (listsEl) wm.buildLists(); if (cfg.onChange) cfg.onChange('lists'); }   // a list came or went
-      wm.printOptions(); if (setEl) wm.settings(); if (wrote || wm.editCount()) saveSoon(); if (cfg.onEdit) cfg.onEdit();
+      wm.printOptions(); if (setEl) wm.settings(); if (written() || wm.editCount()) saveSoon(); if (cfg.onEdit) cfg.onEdit();
     };
     // The marks and the marked lists again (after an edit of the ranked list or a new number), the open candidate lists stay
     wm.remark = function () {
@@ -984,24 +1027,41 @@ var WordMeanings = (function () {
       return JSON.stringify({v: 1, page: p.title, page_file: p.file, tool: cfg.tool || (AIB && AIB.cfg && AIB.cfg.tool) || '', written: new Date().toISOString(), requested: e.requested || [], dropped: e.dropped || [],
         order: wm.ed.order || {}, removed: wm.ed.removed || [], count: wm.ed.count || {}}, null, 1) + '\n';
     }
+    // What this browser last wrote into the file ({requested: [{k, w}], dropped, removed, order, count}; w: 1, a file was written): a request in the file that is not here
+    // and is not in it was made in another browser, or before this browser's data was cleared: it is taken over, never written away
+    var baseMem = null;
+    function edState() { var e = wm.ed; return {requested: (e.requested || []).map(function (r) { return {k: r.k, w: r.w}; }), dropped: e.dropped || [], removed: e.removed || [], order: e.order || {}, count: e.count || {}}; }
+    function fileBase() { try { return JSON.parse(store.get(FILEK) || 'null') || baseMem; } catch (e) { return baseMem; } }
+    function setBase(b) { baseMem = b; store.set(FILEK, JSON.stringify(b)); }
+    function written() { return wrote || !!(fileBase() || {}).w; }
+    function fromFile(t) {
+      var f = null; try { f = JSON.parse(t); } catch (e) {} if (!f || typeof f !== 'object') return;
+      var L = function (a) { return Array.isArray(a) ? a : []; }, O = function (o) { return o && typeof o === 'object' ? o : {}; }, was = JSON.stringify(wm.ed);
+      take(mergeEd(wm.ed, fileBase() || EMPTY(), {requested: L(f.requested).filter(function (r) { return r && r.k && r.w; }), dropped: L(f.dropped), removed: L(f.removed), order: O(f.order), count: O(f.count)}));
+      if (JSON.stringify(wm.ed) === was) return;
+      settleRequests(); keepEd(); redrawEd(); if (cfg.onEdit) cfg.onEdit();
+    }
     function writeRequests() {
       saveT = 0; if (!AIB || !AIB.saveFile) return Promise.resolve(false);
-      return AIB.saveFile({sub: 'ai', suffix: REQ_SUFFIX, text: requestsText, whose: function (t) { try { return JSON.parse(t).page_file || null; } catch (e) { return ''; } }})   // not a requests file: never written over
-        .then(function (path) { savedTo = path || ''; if (path) wrote = true; reqFoot(); return path; });
+      var now = '', b = null;   // the page's own file as it is there now (the bridge reads it to tell whose it is, just before it asks for the text)
+      return AIB.saveFile({sub: 'ai', suffix: REQ_SUFFIX, text: function () { if (now) fromFile(now); b = Object.assign(edState(), {w: 1}); return requestsText(); },
+        whose: function (t) { now = ''; try { var f = JSON.parse(t).page_file || null; if (f && String(f).normalize('NFC') === String(AIB.page ? AIB.page().file : PageCore.pagePath()).normalize('NFC')) now = t; return f; } catch (e) { return ''; } }})   // not a requests file: never written over
+        .then(function (path) { savedTo = path || ''; if (path) { wrote = true; setBase(b); } reqFoot(); return path; });
     }
     function saveSoon() { if (AIB) { clearTimeout(saveT); saveT = setTimeout(writeRequests, 400); } }
     window.addEventListener('pagehide', function () { if (saveT) { clearTimeout(saveT); writeRequests(); } });
     wm.saveWith = function (AI) {
       if (!AI || !AI.saveFile || AIB) return wm;
       if (AI.onWord) AI.onWord(function (q) { return wm.openAt(q); });   // a double-click on a word of an AI's answer
-      AIB = AI; var closed = settled === null ? (settled = settleRequests()) : settled; if (closed) reqDrawn();
+      AIB = AI; if (!fileBase() && edRec.load()) setBase(edState());   // edits of an earlier version, which kept no such record: the file is theirs
+      var closed = settled === null ? (settled = settleRequests()) : settled; if (closed) reqDrawn();
       var look = function () { if (AI.folder().state === 'live' && (closed || (!wrote && wm.editCount()))) { closed = false; writeRequests(); } else reqFoot(); };
       AI.onFolder(look); Promise.resolve(AI.ready).then(look); return wm;
     };
     // Downloads chosen, or a browser without the folder window: the page cannot write there by itself, the reader saves the file with a button. What was in
     // the last one ({f: its name, ids, sig}) is kept, so that the line under the list says what is not in it yet
-    var REQK = 'wordReqSaved@' + window.PageCore.pagePath();
-    if (reqOn && window.PageCore.pageKeys) window.PageCore.pageKeys.add(cfg.store ? REQK : 'wm.' + REQK);
+    if (reqOn) PageCore.pageKeys.add(pkey(REQK)).add(pkey(FILEK));
+    if (reqOn && cfg.page) takeOver('wordReqSaved', REQK, function (o) { return o.ids || []; });
     function reqSaved() { try { return reqOn && JSON.parse(store.get(REQK) || 'null'); } catch (e) { return null; } }
     function reqSig() { var o = JSON.parse(requestsText()); delete o.written; return JSON.stringify(o); }
     function saveDown() {
@@ -1028,11 +1088,12 @@ var WordMeanings = (function () {
         if (down) b('Save to Downloads', 'Saves the requested words as a file in Downloads, for the AI that makes the page again', saveDown);
         if (can && st === 'paused') b('Resume Saving…', 'Asks the browser again to let this page write to the folder', function () { AIB.resume(); });
         else if (can && st !== 'live') b('Choose Folder…', 'Chooses the folder where the requested words are saved for the AI', function () { AIB.chooseFolder(); });
-        b('Copy for an AI', 'Copies the requested words with their sentences, to paste into the chat with the AI', function () {
-          window.PageCore.copy(T('A reader asked for the meaning of these words on the page “{t}”. Add them to the page\'s word data and make the page again: python3 -m word_meanings requests (skill kelime-anlamlari-modulu).', {t: (AIB.page ? AIB.page().title : document.title)}) + '\n\n```json\n' + requestsText() + '```\n')
-            .then(function (ok) { window.PageCore.notify(ok ? T('Copied. Paste it into the chat with the AI.') : T('Not copied: the browser did not allow the clipboard.'), {stay: !ok, lang: uiLang()}); });
-        });
+        b('Copy for an AI', 'Copies the requested words with their sentences, to paste into the chat with the AI', copyReq);
       });
+    }
+    function copyReq() {
+      window.PageCore.copy(T('A reader asked for the meaning of these words on the page “{t}”. Add them to the page\'s word data and make the page again: python3 -m word_meanings requests (skill kelime-anlamlari-modulu).', {t: (AIB && AIB.page ? AIB.page().title : document.title)}) + '\n\n```json\n' + requestsText() + '```\n')
+        .then(function (ok) { window.PageCore.notify(ok ? T('Copied. Paste it into the chat with the AI.') : T('Not copied: the browser did not allow the clipboard.'), {stay: !ok, lang: uiLang()}); });
     }
     function reqDrawn() { if (listSig() !== builtSig) { if (listsEl) wm.buildLists(); if (cfg.onChange) cfg.onChange('lists'); } else drawReq(); wm.counts(); }
     wm.isRequested = function (k, w) { var id = k + '|' + w; return wm.requests().some(function (r) { return r.id === id; }); };
@@ -1094,15 +1155,18 @@ var WordMeanings = (function () {
     }
     var UNDO = {word: [], term: [], abbr: []}, MACZ = MAC ? '⌘Z' : 'Ctrl+Z';
     wm.reloadEdits = function () {
-      var was = JSON.stringify(wm.ed); wm.ed = edits.get() || fileEd(); ver++; fresh = false;
+      var was = JSON.stringify(wm.ed); wm.ed = edRec.load() || fileEd(); ver++; fresh = false;
       if (JSON.stringify(wm.ed) !== was) Object.keys(UNDO).forEach(function (k) { UNDO[k] = []; undoUi(k); });
       wm.counts();
     };
     // Clear This File's Browser Data… (the page core's 'clear' event): the list edits of this page go from memory too (the marks and
     // the lists as the page made them; the Undo stacks empty), so no later edit writes them back
-    if (window.PageCore && PageCore.onClear && !cfg.edits) PageCore.onClear(function (info) {
-      if (info.keys && info.keys.indexOf('wm.' + EDK) < 0 && info.keys.indexOf(EDK) < 0) return;
-      noLegacy = true; wm.reloadEdits(); wm.remark(); if (listsEl) wm.buildLists();
+    PageCore.onClear(function (info) {
+      var gone = function (k) { return !info.keys || info.keys.indexOf(pkey(k)) >= 0 || info.keys.indexOf(k) >= 0; };
+      if (gone(FILEK) || (!cfg.edits && gone(EDK))) { clearTimeout(saveT); saveT = 0; wrote = false; savedTo = ''; baseMem = null; }   // no write of what was just cleared; the file itself stays, its requests are taken over at the next write
+      if (cfg.edits) return;
+      noTakeOver('wordEdits', EDK); noTakeOver('wordReqSaved', REQK); if (!gone(EDK) && !gone(FILEK) && !gone(REQK)) return;
+      wm.reloadEdits(); wm.remark(); if (listsEl) wm.buildLists();
     });
     // Undo per kind (a list and its off-list together): a stack of the changes (a removal, a move between the lists, a new place),
     // undone one by one with the Undo button, which names the change it undoes, or ⌘Z / Ctrl+Z while the focus is in the list
@@ -1477,8 +1541,10 @@ var WordMeanings = (function () {
       nums.forEach(function (k) {
         var W = wm.wordCount(), cnt = (wm.ed.count || {})[k], mx = Math.ceil(pool(k).length * 1000 / W);
         var v = typeof cnt === 'number' ? Math.round(cnt * 1000 / W) : wm.per1000(k) == null ? perOf(k) : wm.per1000(k);   // after moves: the lists' own number
-        g += '<label class="sel" id="wper-' + k + 'row" title="' + esc(T('Marks more or fewer of the prepared words at once, without making the file again; it cannot go above what the file holds.')) + '"><span>' + esc(T(PER_NAMES[k])) +
-          '</span> <input id="wper-' + k + '" type="number" min="0" max="' + mx + '" step="1" value="' + v + '"></label>';
+        g += '<div class="sel wm-per" id="wper-' + k + 'row" title="' + esc(T('Marks more or fewer of the prepared words at once, without making the file again; it cannot go above what the file holds.')) + '"><label for="wper-' + k + '">' + esc(T(PER_NAMES[k])) +
+          // − [ value ] + as every number of the settings (web-uygulama-standartlari.md §4); the settings module's classes, the fallback in word-meanings.css
+          '</label><span class="wm-num spm-num"><button type="button" class="spm-sb" data-per="' + k + '" data-d="-1" aria-label="' + esc(T('Decrease')) + '">−</button><span class="spm-val"><input id="wper-' + k + '" type="number" min="0" max="' + mx + '" step="1" value="' + v +
+          '"></span><button type="button" class="spm-sb" data-per="' + k + '" data-d="1" aria-label="' + esc(T('Increase')) + '">+</button></span></div>';
       });
       h += grp('Show meanings of selected words in the text', g);
       var tls = wm.textLangs();
@@ -1489,6 +1555,7 @@ var WordMeanings = (function () {
       }
       h += '</div>';
       setEl.innerHTML = h;
+      setEl.querySelectorAll('[data-per]').forEach(function (b) { b.addEventListener('click', function () { var i = byId('wper-' + b.dataset.per); i.value = String((+i.value || 0) + +b.dataset.d); i.dispatchEvent(new Event('change', {bubbles: true})); }); });
       byId('wshow').addEventListener('change', function () { store.set('wordShow', this.value); tipText(); if (cfg.onChange) cfg.onChange('show'); });
       byId('wpos').addEventListener('change', function () { store.set('wordPos', this.value); if (cfg.onChange) cfg.onChange('pos'); });
       nums.forEach(function (k) {

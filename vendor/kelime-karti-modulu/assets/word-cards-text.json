@@ -13,7 +13,7 @@
  ["Word Cards ({n})", "Kelime Kartları ({n})", "Wortkarten ({n})"],
  ["Remove", "Kaldır", "Entfernen"],
  ["Remove {w}", "Kaldır: {w}", "{w} entfernen"],
- ["No words yet: open a word’s meaning and choose Add to Word Cards.", "Henüz kelime yok: bir kelimenin anlamını açıp Kelime Kartları'na Ekle'yi seçin.", "Noch keine Wörter: Öffnen Sie die Bedeutung eines Worts und wählen Sie „Zu Wortkarten hinzufügen“."],
+ ["No words yet: open a word’s meaning and choose Add to Word Cards.", "Henüz kelime yok: bir kelimenin anlamını açıp Kelime Kartları'na Ekle'yi seçin.", "Noch keine Wörter: Öffne die Bedeutung eines Worts und wähle „Zu Wortkarten hinzufügen“."],
  ["Copy for an AI", "Yapay Zekâ İçin Kopyala", "Für eine KI kopieren"],
  ["Copies the words with their sentences, to paste into an AI chat that writes the cards", "Kelimeleri cümleleriyle kopyalar; kartları yazacak bir yapay zekâ sohbetine yapıştırmak için", "Kopiert die Wörter mit ihren Sätzen, zum Einfügen in einen KI-Chat, der die Karten schreibt"],
  ["Copied: {n} words. Paste them into the chat with the AI.", "Kopyalandı: {n} kelime. Yapay zekâ ile sohbete yapıştırın.", "Kopiert: {n} Wörter. Im Chat mit der KI einfügen."],
@@ -25,5 +25,6 @@
  ["Cancel", "Vazgeç", "Abbrechen"],
  ["Copied: 1 word. Paste it into the chat with the AI.", "Kopyalandı: 1 kelime. Yapay zekâ ile sohbete yapıştırın.", "Kopiert: 1 Wort. Im Chat mit der KI einfügen."],
  ["Remove “{w}” from the list?", "“{w}” listeden kaldırılsın mı?", "„{w}“ aus der Liste entfernen?"],
+ ["The Word Cards could not be kept in this browser (its storage is full or blocked). They stay until this page is closed: copy them first.", "Kelime Kartları bu tarayıcıda tutulamadı (deposu dolu ya da engelli). Bu sayfa kapanana kadar durur: önce kopyalayın.", "Die Wortkarten konnten in diesem Browser nicht gespeichert werden (sein Speicher ist voll oder gesperrt). Bis diese Seite geschlossen wird, bleiben sie erhalten: Kopiere sie vorher."],
  ["Word Cards list cleared", "Kelime Kartları listesi temizlendi", "Wortkarten-Liste geleert"]
 ]

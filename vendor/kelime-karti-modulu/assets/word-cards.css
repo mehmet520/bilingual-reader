@@ -18,4 +18,5 @@
 .wcl-b{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .wcl-b button{min-height:28px;padding:3px 12px;border:1px solid var(--wcl-outline);border-radius:6px;background:var(--wcl-bg);color:var(--wcl-fg);font:inherit;cursor:pointer}
 .wcl-b button:disabled,.wcl-x:disabled{opacity:.5;cursor:default}
-@media (pointer:coarse){.wcl-x,.wcl-b button{min-height:44px;min-width:44px}}
+/* touch: the buttons keep their size, their areas are 44 px (pc-hit, the page core's); a row is at least 44 px high, the buttons' lines 16 px apart */
+@media (pointer:coarse){.wcl-l>li{min-height:44px;box-sizing:border-box}.wcl-b{row-gap:16px;margin-top:14px}.wcl-x{margin-right:8px}}

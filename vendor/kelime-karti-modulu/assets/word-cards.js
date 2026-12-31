@@ -6,7 +6,7 @@
 // One global: WordCards. Needs PageCore for the list (notices, dialog, copy). No network. README.md of the skill: API and embedding.
 var WordCards = (function () {
   'use strict';
-  var VERSION = '1.7.0';
+  var VERSION = '1.8.1';
   var KEY = 'cards';
   var TEXT = [];                         // [[en, tr, de]] (word-cards-text.json, pushed by head(); Gemini 33: the buttons in the page's language)
   var PC = window.PageCore || null;
@@ -23,15 +23,36 @@ var WordCards = (function () {
     var key = cfg.key || KEY + '@' + (PC ? PC.pagePath() : location.pathname || ''), old = cfg.key || !PC || !PC.oldPath() ? '' : KEY + '@' + PC.oldPath();   // old: the key as an older version wrote it, read once
     // the host's translator, else the module's own table in the page's language (the page core's), else the English text
     var T = cfg.t || function (s, o) { return PC ? PC.T(TEXT, s, o) : String(s).replace(/\{(\w+)\}/g, function (m, k) { return o && k in o ? o[k] : m; }); };
-    var items = (function () { try { return JSON.parse(store.get(key) || (old && store.get(old)) || '[]') || []; } catch (e) { return []; } })();
-    var wc = {items: items};
+    var good = function (a) { return Array.isArray(a) ? a.filter(function (x) { return x && typeof x.w === 'string' && x.w; }) : []; }, idOf = function (a) { return a.w.toLowerCase() + '|' + (a.lang || ''); };
+    var items = [], wc = {items: items}, bad = null;
+    var setItems = function (a) { items.length = 0; a.forEach(function (x) { items.push(x); }); };
+    // the list as a record of the page core: read again before every write. Another open copy of this page may have changed it: a word only here is new and
+    // stays, one only there is taken over, one taken off on either side goes
+    function merge(theirs, was) {
+      var W = new Set(good(was).map(idOf)), M = new Set(items.map(idOf)), A = good(theirs), T = new Set(A.map(idOf));
+      setItems(A.filter(function (x) { return M.has(idOf(x)) || !W.has(idOf(x)); }).concat(items.filter(function (x) { return !W.has(idOf(x)) && !T.has(idOf(x)); })));
+    }
+    var rec = PC && PC.record ? PC.record(key, {store: cfg.store, page: true, valid: Array.isArray, value: function () { return items; }, merge: merge, clear: function (was) { merge([], was); },
+      changed: function () { changed(); }, failed: notKept})
+      : {load: function () { try { return JSON.parse(store.get(key)); } catch (e) { return null; } }, save: function () { store.set(key, JSON.stringify(items)); return true; }};   // without the page core
+    (function () {
+      var a = rec.load(); if (a || !old) { setItems(good(a)); return; }
+      try { setItems(good(JSON.parse(store.get(old)))); } catch (e) {}
+      if (items.length && rec.save() && !cfg.store) try { localStorage.removeItem(old); } catch (e) {}   // moved once to the key of today; without room for it the old one stays
+    })();
     var same = function (a, w, lang) { return a.w.toLowerCase() === String(w).toLowerCase() && (a.lang || '') === (lang || ''); };
     wc.has = function (w, lang) { return items.some(function (a) { return same(a, w, lang); }); };
     var lists = [];   // the drawn Word Cards lists: drawn again on every change
-    wc.save = function () { store.set(key, JSON.stringify(items)); changed(); return wc; };
-    function changed() { if (cfg.onChange) cfg.onChange(items); lists = lists.filter(function (l) { return l.el.isConnected; }); lists.forEach(function (l) { draw(l); }); }
+    wc.save = function () { rec.save(); changed(); return wc; };
+    function changed() { if (cfg.onChange) cfg.onChange(items); live(); lists.forEach(function (l) { draw(l); }); }
+    // a list taken out of the page (a view of the Contents panel closed) is not drawn again, and its width is not watched any more
+    function live() { lists = lists.filter(function (l) { if (l.el.isConnected) return true; if (l.ro) l.ro.disconnect(); return false; }); }
+    function notKept() {
+      if (!PC.notify || (bad && bad.el && bad.el.isConnected)) return;
+      bad = PC.notify(T('The Word Cards could not be kept in this browser (its storage is full or blocked). They stay until this page is closed: copy them first.'), {stay: true, action: {label: T('Copy for an AI'), run: copyAll}});
+    }
     // Clear This File's Browser Data… (the page core's 'clear' event): the picked words of this page go from memory too
-    if (PC && PC.pageKeys) PC.pageKeys.add(key);   // removed by Clear This File's Browser Data… with the page's own keys
+    if (PC && PC.pageKeys) { PC.pageKeys.add(key); if (old) PC.pageKeys.add(old); }   // removed by Clear This File's Browser Data… with the page's own keys
     if (PC && PC.onClear) PC.onClear(function (info) { if (info.keys && info.keys.indexOf(key) < 0) return; items.length = 0; changed(); });
     // an item: {w: the word as it stands, lang, s: its sentence, t: the sentence's translation, tl: its language, l: dictionary
     // form, m: the meaning the page has, k: "term" for a term, x: the page's example}; false when it is already there
@@ -117,7 +138,7 @@ var WordCards = (function () {
       var l = null; lists.forEach(function (x) { if (x.el === el) l = x; });
       if (!l) { l = {el: el}; lists.push(l); }
       l.o = o || l.o || {};
-      draw(l); return wc;
+      draw(l); live(); return wc;
     };
     function draw(l) {
       var el = l.el, o = l.o, n = items.length;
@@ -127,7 +148,7 @@ var WordCards = (function () {
       items.forEach(function (c, i) {
         var li = document.createElement('li'), lg = (c.lang || '').toUpperCase();
         li.innerHTML = '<span class="wcl-t"><span class="wcl-w"></span>' + (lg ? ' <span class="wcl-g">(' + esc(lg) + ')</span>' : '') + (c.s ? '<span class="wcl-s"></span>' : '') + '</span>'
-          + '<button type="button" class="wcl-x">' + TRASH + '</button>';
+          + '<button type="button" class="wcl-x pc-hit">' + TRASH + '</button>';
         var w = li.querySelector('.wcl-w'); w.textContent = c.l || c.w; if (c.lang) w.setAttribute('lang', c.lang);
         var s = li.querySelector('.wcl-s'); if (s) { sentenceIn(s, c); if (c.lang) s.setAttribute('lang', c.lang); }
         var x = li.querySelector('.wcl-x'); x.title = T('Remove'); x.setAttribute('aria-label', T('Remove {w}', {w: c.w}));
@@ -139,9 +160,9 @@ var WordCards = (function () {
         var bt = button(b.label, b.title); bt.id = b.id || ''; bt.disabled = !n || (b.disabled ? !!b.disabled(items) : false);
         bt.addEventListener('click', function () { b.run(items.slice()); }); bar.appendChild(bt);
       });
-      var cp = button(T('Copy for an AI'), T('Copies the words with their sentences, to paste into an AI chat that writes the cards')); cp.className = 'wcl-copy'; cp.disabled = !n;
-      cp.addEventListener('click', function () { var k = items.length, t = wc.copyText(document.title); (PC && PC.copy ? PC.copy(t) : Promise.resolve(false)).then(function (ok) { if (ok) tell(k === 1 ? T('Copied: 1 word. Paste it into the chat with the AI.') : T('Copied: {n} words. Paste them into the chat with the AI.', {n: k})); }); });
-      var cl = button(T('Clear List…'), T('Removes every word from this list')); cl.className = 'wcl-clear'; cl.disabled = !n;
+      var cp = button(T('Copy for an AI'), T('Copies the words with their sentences, to paste into an AI chat that writes the cards')); cp.classList.add('wcl-copy'); cp.disabled = !n;
+      cp.addEventListener('click', copyAll);
+      var cl = button(T('Clear List…'), T('Removes every word from this list')); cl.classList.add('wcl-clear'); cl.disabled = !n;
       cl.addEventListener('click', function () { clearAsk(); });
       bar.appendChild(cp); bar.appendChild(cl);
       fit(el);
@@ -169,7 +190,8 @@ var WordCards = (function () {
         S.forEach(function (s) { var a = s._t.slice(0, s._i).split(/(?<=\s)/); put(s, a.slice(0, Math.max(0, a.length - n)).join('').length); });
       });
     }
-    function button(label, title) { var b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (title) b.title = title; return b; }
+    function copyAll() { var k = items.length, t = wc.copyText(document.title); (PC && PC.copy ? PC.copy(t) : Promise.resolve(false)).then(function (ok) { if (ok) tell(k === 1 ? T('Copied: 1 word. Paste it into the chat with the AI.') : T('Copied: {n} words. Paste them into the chat with the AI.', {n: k})); }); }
+    function button(label, title) { var b = document.createElement('button'); b.type = 'button'; b.className = 'pc-hit'; b.textContent = label; if (title) b.title = title; return b; }
     // Remove at once with Undo (ui-template §10.11: what can be undone is not asked); the focus stays in the list
     function removeAt(i, el) {
       var it = items[i]; if (!it) return;

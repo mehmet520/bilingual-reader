@@ -12,7 +12,7 @@
 // API: the skill's README.md. Rules: arayuz-tasarimi skill, references/ui-template.md §1, §10.2, §10.8, §10.10, §10.13, §10.16.
 var PageTimer = (function () {
   'use strict';
-  var VERSION = '1.1.3';
+  var VERSION = '1.2.0';
   var PC = window.PageCore, TEXT = [], esc = PC.esc;
   var MODES = ['down', 'up', 'pomo', 'exam'];
   var MODE_NAME = {down: 'Countdown', up: 'Stopwatch', pomo: 'Pomodoro', exam: 'Exam'};
@@ -149,19 +149,27 @@ var PageTimer = (function () {
     }
     function load() {
       var raw = null; try { raw = localStorage.getItem(K); } catch (e) {}
-      var s = parse(raw);
+      var s = parse(raw); lastRaw = raw;
       if (s && raw && JSON.parse(raw).v !== 2) { st = s; save(); }   // the older form under the same key: written in the new one
       if (!s) {
         [].concat(cfg.migrateFrom || []).some(function (old) {
           var r0 = null; try { r0 = localStorage.getItem(old); } catch (e) {} var o = parse(r0); if (!o) return false;
-          st = o; save(); if (old !== K) try { localStorage.removeItem(old); } catch (e) {}
+          st = o; if (save() && old !== K) try { localStorage.removeItem(old); } catch (e) {}   // no room for the new form: the old key stays
           s = o; return true;
         });
       }
       return s || fresh(cfg.mode);
     }
     var st = fresh(cfg.mode), lastRaw = null;
-    function save() { st.rev = (st.rev || 0) + 1; try { lastRaw = JSON.stringify(st); localStorage.setItem(K, lastRaw); } catch (e) {} }
+    // lastRaw: the record as this copy of the page last wrote or read it. A write that fails (storage full or blocked) leaves it: the older record still
+    // stored is not another tab's newer one, so the timer runs on in memory; said once
+    var keptNote = false;
+    function save() {
+      st.rev = (st.rev || 0) + 1;
+      var raw = JSON.stringify(st); try { localStorage.setItem(K, raw); lastRaw = raw; keptNote = false; return true; } catch (e) {}
+      if (started() && !keptNote) { keptNote = true; PC.notify(mt('The timer could not be kept in this browser (its storage is full or blocked). It runs on while this page stays open.'), {stay: true, lang: lang()}); }
+      return false;
+    }
     // a write the page makes by itself (the end handled): another tab's newer state wins, nothing of the reader's is overwritten
     function saveQuiet() { var cur = null; try { cur = localStorage.getItem(K); } catch (e) {} if (cur && cur !== lastRaw) { var o = parse(cur); if (o && o.rev !== st.rev) { adopt(o, cur); return false; } } save(); return true; }
     st = load();
@@ -477,8 +485,8 @@ var PageTimer = (function () {
         + '<div class="ptm-dial"><svg class="ptm-ring" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><circle class="ptm-rb" cx="60" cy="60" r="' + R + '"/>'
         + '<circle class="ptm-rf" cx="60" cy="60" r="' + R + '" stroke-dasharray="' + C.toFixed(2) + '" stroke-dashoffset="0" transform="rotate(-90 60 60)"/></svg>'
         + '<div class="ptm-dt"><div class="ptm-sub"></div><div class="ptm-big" role="timer" aria-live="off"></div></div></div><p class="ptm-st"></p>'
-        + '<div class="ptm-set"><label><input type="number" class="ptm-h" min="0" max="23" inputmode="numeric"> <span class="ptm-hu"></span></label>'
-        + '<label><input type="number" class="ptm-m" min="0" max="59" inputmode="numeric"> <span class="ptm-mu"></span></label></div>'
+        + '<div class="ptm-set"><label class="ptm-val"><input type="number" class="ptm-h" min="0" max="23" inputmode="numeric"><span class="ptm-hu"></span></label>'
+        + '<label class="ptm-val"><input type="number" class="ptm-m" min="0" max="59" inputmode="numeric"><span class="ptm-mu"></span></label></div>'
         + '<div class="ptm-pre"></div><p class="ptm-info"></p>'
         + '<div class="ptm-ctl"><button type="button" class="ptm-main" data-act="main"></button><button type="button" class="ptm-b" data-act="reset"></button></div>'
         + '<div class="ptm-ctl ptm-more"><button type="button" class="ptm-b" data-act="add1"></button><button type="button" class="ptm-b" data-act="add5"></button><button type="button" class="ptm-b" data-act="lap"></button></div>'
@@ -491,7 +499,7 @@ var PageTimer = (function () {
       if (!panel) return;
       panel.setAttribute('lang', lang());
       $('h2').textContent = mt('Timer');
-      var x = $('.ptm-x'); x.innerHTML = svg('close'); x.setAttribute('aria-label', mt('Close')); x.title = mt('Closes the timer; it keeps running');
+      var x = $('.ptm-x'); x.innerHTML = svg('close') + '<span>' + esc(mt('Close')) + '</span>'; x.title = mt('Closes the timer; it keeps running');
       $('.ptm-modes').setAttribute('aria-label', mt('Kind of timer'));
       $('.ptm-modes').innerHTML = modes.map(function (m) { return '<button type="button" role="radio" data-mode="' + m + '" title="' + esc(mt(MODE_TIP[m])) + '">' + esc(mt(MODE_NAME[m])) + '</button>'; }).join('');
       if (modes.length < 2) $('.ptm-modes').hidden = true;
@@ -611,7 +619,7 @@ var PageTimer = (function () {
       var a = chip && !chip.hidden && chip.isConnected ? chip.getBoundingClientRect() : null;
       var hd = a ? null : (typeof cfg.anchor === 'string' ? document.querySelector(cfg.anchor) : cfg.anchor) || document.querySelector('header');
       var top = a ? a.bottom + 6 : hd ? Math.max(0, hd.getBoundingClientRect().bottom) + 6 : 12;
-      panel.style.top = Math.round(top) + 'px';
+      panel.style.top = Math.round(top) + 'px'; panel.style.setProperty('--ptm-top', Math.round(top) + 'px');
       panel.style.right = a ? Math.max(8, Math.round(innerWidth - a.right)) + 'px' : '12px';
     }
     function isOpen() { return !!panel && !panel.hidden; }
