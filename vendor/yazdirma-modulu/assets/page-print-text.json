@@ -9,6 +9,12 @@
 ["nothing in this range", "bu kapsamda bir şey yok", "nichts in diesem Umfang"],
 ["This Section", "Bu Bölüm", "Dieser Abschnitt"],
 ["Whole Page", "Bütün Sayfa", "Ganze Seite"],
+["Selected Sections…", "Seçilen Bölümler…", "Ausgewählte Abschnitte …"],
+["Selected Texts…", "Seçilen Metinler…", "Ausgewählte Texte …"],
+["Select All", "Tümünü Seç", "Alle auswählen"],
+["{n} of {m}", "{n} / {m}", "{n} von {m}"],
+["Sub-sections of {name}", "Alt bölümler: {name}", "Unterabschnitte von {name}"],
+["Select at least one to print.", "Yazdırmak için en az birini seçin.", "Zum Drucken mindestens eines auswählen."],
 ["This Text", "Bu Metin", "Dieser Text"],
 ["All Texts", "Bütün Metinler", "Alle Texte"],
 ["Next, the browser’s print window opens: there you see the preview and choose the printer, or “Save as PDF” for a PDF file. It prints in the light theme at the normal text size.", "Sonra tarayıcının yazdırma penceresi açılır: önizlemeyi orada görür, yazıcıyı ya da PDF dosyası için “PDF olarak kaydet”i seçersiniz. Baskı açık temada, normal yazı boyundadır.", "Danach öffnet sich das Druckfenster des Browsers: Dort sehen Sie die Vorschau und wählen den Drucker oder „Als PDF speichern“ (Safari: „Als PDF sichern“) für eine PDF-Datei. Gedruckt wird im hellen Thema in normaler Textgröße."]

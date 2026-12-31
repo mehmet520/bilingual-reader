@@ -20,14 +20,17 @@ SEP = "\n\n<!-- next entry -->\n\n"
 END = "<!-- ai-answers:end -->"
 FENCE = re.compile(r"\n(`{3,})text\n([\s\S]*?)\n\1(?=\n|$)")
 HEAD_KEYS = ["type", "id", "kind", "asked", "tool", "page", "page_file", "place", "anchor", "link", "ui_language", "answer_language",
-             "question_source", "answer_mode", "answer_file"]
-QUOTED = {"tool", "page", "page_file", "place", "anchor", "link", "answer_file"}
+             "question_source", "question_id", "question_name", "answer_mode", "answer_file"]
+READY_KEYS = {"question_id", "question_name"}   # only with question_source ready
+QUOTED = {"tool", "page", "page_file", "place", "anchor", "link", "answer_file"} | READY_KEYS
 
 
 def prompts(lang="en"):
-    """The preamble, default question, answer styles and labels of one display language (en, tr, de; else en)"""
+    """The preamble, ready questions, answer styles and labels of one display language (en, tr, de; else en); def: the default question,
+    which is the ready question "explain\""""
     p = json.loads((ASSETS / "ai-bridge-prompts.json").read_text(encoding="utf-8"))
-    return p.get(lang) or p["en"]
+    p = p.get(lang) or p["en"]
+    return dict(p, **{"def": next(q["text"] for q in p["questions"] if q["id"] == "explain")})
 
 
 def text_rows():
@@ -91,14 +94,16 @@ def stamp(now=None):
 
 
 def build_record(r):
-    """One record (no preamble). r: the fields of HEAD_KEYS, extra {k: v}, question, style, quote, context, context_label,
+    """One record (no preamble). r: the fields of HEAD_KEYS (question_id and question_name only for a ready question), extra {k: v}, question, style, quote, context, context_label,
     sections [{label, text, fence}], labels {q, style, ctx, chatq} (default: the labels of ui_language)"""
     L = r.get("labels") or {k: prompts(r.get("ui_language", "en"))[k] for k in ("q", "style", "ctx", "chatq")}
     head = ["---", "type: " + (r.get("type") or "ai-question"), "id: " + r["id"], "kind: " + (r.get("kind") or "question"), "asked: " + r["asked"],
             "tool: " + _y(r.get("tool")), "page: " + _y(r.get("page")), "page_file: " + _y(r.get("page_file")), "place: " + _y(r.get("place")),
             "anchor: " + _y(r.get("anchor")), "link: " + _y(r.get("link")), "ui_language: " + r["ui_language"],
-            "answer_language: " + r["answer_language"], "question_source: " + r["question_source"], "answer_mode: " + r["answer_mode"],
-            "answer_file: " + _y(r.get("answer_file"))]
+            "answer_language: " + r["answer_language"], "question_source: " + r["question_source"]]
+    if r.get("question_id"):
+        head += ["question_id: " + _y(r["question_id"]), "question_name: " + _y(r.get("question_name"))]
+    head += ["answer_mode: " + r["answer_mode"], "answer_file: " + _y(r.get("answer_file"))]
     ex = r.get("extra") or {}
     keys = [k for k in ex if re.fullmatch(r"[a-z][a-z0-9_]*", k) and ex[k] is not None]
     if keys:
@@ -171,12 +176,15 @@ def parse_record(text):
         i += 1
     while i < len(body):
         bm = re.match(r"^\*\*([^*\n]+):\*\* ?(.*)$", body[i])
-        if not bm:
+        if bm:
+            bold.append(bm.group(2))
+        elif bold and body[i].strip() and not re.match(r"^(> |`{3}|\*\*|= #)", body[i]):
+            bold[-1] += "\n" + body[i]   # a question of several lines
+        else:
             break
-        bold.append(bm.group(2))
         i += 1
     src = out.get("question_source", "")
-    out["question"] = bold[0] if src == "typed" and bold else ""
+    out["question"] = bold[0] if src in ("typed", "ready") and bold else ""
     out["style"] = (bold[0] if src == "preset" else bold[1] if len(bold) > 1 else "") if bold else ""
     rest = "\n".join(body[i:])
     qm = re.search(r"(?:^|\n)((?:> .*(?:\n|$))+)", re.split(r"\n\*\*", "\n" + rest)[0])
@@ -200,7 +208,7 @@ def record_problems(text):
     except ValueError as e:
         return [str(e)]
     p, keys = [], [ln.split(":", 1)[0] for ln in r["raw_head"] if ln and not ln.startswith(" ") and ln != "extra:"]
-    missing = [k for k in HEAD_KEYS if k not in keys]
+    missing = [k for k in HEAD_KEYS if k not in keys and (k not in READY_KEYS or r.get("question_source") == "ready")]
     if missing:
         p.append("missing in the header: " + ", ".join(missing))
     if [k for k in keys if k in HEAD_KEYS] != [k for k in HEAD_KEYS if k in keys]:
@@ -222,8 +230,8 @@ def record_problems(text):
     for k in ("ui_language", "answer_language"):
         if not re.fullmatch(r"[a-z]{2,3}", str(r.get(k, ""))):
             p.append("%s is not a language code: %r" % (k, r.get(k)))
-    if r.get("question_source") not in ("typed", "preset", "chat"):
-        p.append("question_source is not typed, preset or chat: %r" % r.get("question_source"))
+    if r.get("question_source") not in ("typed", "ready", "preset", "chat"):
+        p.append("question_source is not typed, ready, preset or chat: %r" % r.get("question_source"))
     if r.get("answer_mode") not in ("chat", "html", "md"):
         p.append("answer_mode is not chat, html or md: %r" % r.get("answer_mode"))
     elif (r.get("answer_mode") == "chat") != (r.get("answer_file") in ("", None)):
@@ -231,8 +239,10 @@ def record_problems(text):
     for k in r["extra"]:
         if not re.fullmatch(r"[a-z][a-z0-9_]*", k):
             p.append("extra key is not snake_case: %r" % k)
-    if r.get("question_source") == "typed" and not r["question"]:
-        p.append("question_source typed but no question line")
+    if r.get("question_source") in ("typed", "ready") and not r["question"]:
+        p.append("question_source %s but no question line" % r["question_source"])
+    if r.get("question_id") and r.get("question_source") != "ready":
+        p.append("question_id only with question_source ready")
     if r.get("question_source") == "preset" and not r["style"]:
         p.append("question_source preset but no answer style line")
     return p
@@ -296,7 +306,7 @@ def _add_answer_locked(target, r, mode, body, again):
         _replace(target, answer_file_new(r.get("page", ""), r.get("ui_language", "en"), mode, r.get("page_file") or ""))
     text = target.read_text(encoding="utf-8")
     rid, anchor, asked, place = str(r["id"]), str(r.get("anchor", "")), str(r.get("asked", "")), str(r.get("place", ""))
-    q = " · ".join(x for x in (r["question"], _style_name(r["style"]) if r["style"] else "") if x)
+    q = " · ".join(x for x in (r.get("question_name") or r["question"], _style_name(r["style"]) if r["style"] else "") if x)
     step = place.split(" › ")[-1] if place else r.get("page", "")
     if mode == "html":
         if text.count(END) != 1:

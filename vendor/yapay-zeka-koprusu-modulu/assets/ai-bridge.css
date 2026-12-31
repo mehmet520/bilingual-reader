@@ -12,11 +12,12 @@
 .aib-dlg h2{margin:0 0 2px;font-size:1.08em}
 .aib-where{margin:0 0 10px;color:var(--muted,var(--aib-muted));font-size:.9em;overflow-wrap:anywhere}
 .aib-dlg textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;border:1px solid var(--line,var(--aib-line));border-bottom:1.5px solid var(--outline,var(--aib-line));border-radius:8px;background:var(--paper,var(--aib-bg));color:inherit;resize:vertical}
-.aib-styles{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 4px}
+.aib-dlg textarea{field-sizing:content;min-height:calc(3lh + 18px);max-height:38vh}
+.aib-styles,.aib-qs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 4px}.aib-qs{margin:0 0 10px}.aib-only{margin:4px 0 0;font-size:.88em;color:var(--muted,var(--aib-muted))}
 .aib-lbl{font-size:.88em;color:var(--muted,var(--aib-muted));margin-right:4px}
-.aib-chip{font:inherit;font-size:.9em;min-height:30px;padding:0 12px;border-radius:15px;border:1px solid var(--outline,var(--aib-line));background:transparent;color:inherit;cursor:pointer}
-.aib-chip[aria-pressed="true"]{background:var(--accent,var(--aib-accent));border-color:var(--accent,var(--aib-accent));color:var(--aib-on)}
-.aib-chip[aria-pressed="true"]::before{content:"✓ "}
+.aib-chip,.aib-q{font:inherit;font-size:.9em;min-height:30px;padding:0 12px;border-radius:15px;border:1px solid var(--outline,var(--aib-line));background:transparent;color:inherit;cursor:pointer}
+.aib-chip[aria-pressed="true"],.aib-q[aria-pressed="true"]{background:var(--accent,var(--aib-accent));border-color:var(--accent,var(--aib-accent));color:var(--aib-on)}
+.aib-chip[aria-pressed="true"]::before,.aib-q[aria-pressed="true"]::before{content:"✓ "}
 .aib-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px}
 .aib-btn{font:inherit;font-size:.95em;min-height:32px;padding:0 14px;border-radius:7px;border:1px solid var(--outline,var(--aib-line));background:var(--surface,var(--aib-bg));color:inherit;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;box-shadow:0 1px 2px rgba(0,0,0,.12)}
 .aib-btn:hover{border-color:var(--accent,var(--aib-accent))}
@@ -57,7 +58,20 @@
 .aib-surl{font-size:.82em;color:var(--muted,var(--aib-muted));overflow-wrap:anywhere;flex:1 1 200px}
 .aib-fold{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}.aib-fname{font-weight:600;overflow-wrap:anywhere}
 .aib-stext{width:100%;box-sizing:border-box;font:inherit;font-size:.92em;padding:6px 8px;border:1px solid var(--line,var(--aib-line));border-bottom:1.5px solid var(--outline,var(--aib-line));border-radius:7px;background:var(--paper,var(--aib-bg));color:inherit}
-.aib-sstack{display:grid;gap:6px;justify-items:start}
+/* a list of the reader's to change: a row each (name, ↑ ↓, shown or not), its fields under it */
+.aib-ul{list-style:none;margin:0;padding:0}.aib-li+.aib-li,.aib-lfoot{border-top:1px solid var(--line,var(--aib-line))}
+.aib-lh{display:flex;align-items:center;gap:6px;padding:4px 12px 4px 4px}
+.aib-ln{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:6px;min-height:32px;padding:2px 4px;border:0;border-radius:6px;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}
+.aib-ln .aib-ic{flex:none;transition:transform .15s}.aib-ln[aria-expanded="true"] .aib-ic{transform:rotate(90deg)}
+.aib-lt{min-width:0;display:grid}.aib-lname{font-weight:600;overflow-wrap:anywhere}.aib-lm{font-size:.82em;line-height:1.25;color:var(--muted,var(--aib-muted))}.aib-lm:empty{display:none}
+.aib-li :is(button,input,textarea),.aib-lfoot button{scroll-margin-block:120px 24px} /* a focused control never under the settings panel's fixed head */
+.aib-off .aib-lname{font-weight:400;color:var(--muted,var(--aib-muted))}
+.aib-btn.aib-lb{flex:none;justify-content:center;min-width:28px;min-height:28px;padding:0}.aib-lb .aib-ic{flex:none}.aib-lb[aria-disabled="true"]{cursor:default;border-color:transparent;background:none;box-shadow:none;color:var(--muted,var(--aib-muted))}
+.aib-le{display:grid;gap:8px;padding:2px 12px 12px 28px}.aib-le[hidden]{display:none}.aib-le label{display:grid;gap:2px;font-size:.88em}
+.aib-li-n{width:100%;box-sizing:border-box;font:inherit;font-size:1.05em;min-height:30px;padding:0 8px;border:1px solid var(--line,var(--aib-line));border-bottom:1.5px solid var(--outline,var(--aib-line));border-radius:7px;background:var(--paper,var(--aib-bg));color:inherit}
+.aib-li-t{field-sizing:content;min-height:calc(3lh + 14px);max-height:40vh;font-size:1.05em;resize:vertical}
+.aib-la,.aib-lfoot{display:flex;flex-wrap:wrap;gap:8px}.aib-la:not(:has(>:not([hidden]))){display:none}.aib-lfoot{padding:9px 12px}.aib-lfoot .aib-btn,.aib-la .aib-btn{font-size:.92em}
+.aib-settings [hidden],.aib-only[hidden]{display:none}
 .aib-settings:not(.spm-panel *) select,.aib-add input{font:inherit;min-height:30px;padding:0 8px;border:1px solid var(--outline,var(--aib-line));border-radius:7px;background:var(--paper,var(--aib-bg));color:inherit}
 .aib-add{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}.aib-add label{display:grid;gap:2px;font-size:.88em;flex:1 1 160px}.aib-add input{width:100%;box-sizing:border-box}
 .aib-err{flex-basis:100%;margin:0;color:var(--bad,var(--aib-err));font-size:.9em}
@@ -65,16 +79,16 @@
 .aib-switch .aib-knob{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--outline,var(--aib-line));transition:left .15s}
 .aib-switch[aria-checked="true"]{background:var(--accent,var(--aib-accent));border-color:var(--accent,var(--aib-accent))}
 .aib-switch[aria-checked="true"] .aib-knob{left:19px;background:var(--aib-on)}
-@media (prefers-reduced-motion:reduce){.aib-switch .aib-knob{transition:none}}
+@media (prefers-reduced-motion:reduce){.aib-switch .aib-knob,.aib-ln .aib-ic{transition:none}}
 .aib-seg{display:inline-flex;border:1px solid var(--outline,var(--aib-line));border-radius:7px;overflow:hidden}
 .aib-seg button{font:inherit;font-size:.9em;min-height:30px;padding:0 10px;border:0;background:transparent;color:inherit;cursor:pointer}
 .aib-seg button+button{border-left:1px solid var(--outline,var(--aib-line))}
 .aib-seg button[aria-checked="true"]{background:var(--accent,var(--aib-accent));color:var(--aib-on)}
 .aib-seg button[aria-checked="true"]::before{content:"✓ "}
 /* touch: 44 px targets (ui-template 10.16); the switch keeps its look with a 44 px area; text fields 16 px, iPhone zooms into smaller ones (Gemini 20) */
-@media (pointer:coarse){.aib-chip,.aib-btn,.aib-x,.aib-seg button,.aib-menu button,.aib-bar-b,.aib-settings:not(.spm-panel *) select,.aib-add input{min-height:44px}.aib-x,.aib-more{min-width:44px}
+@media (pointer:coarse){.aib-chip,.aib-q,.aib-ln,.aib-li-n,.aib-btn,.aib-btn.aib-lb,.aib-x,.aib-seg button,.aib-menu button,.aib-bar-b,.aib-settings:not(.spm-panel *) select,.aib-add input{min-height:44px}.aib-x,.aib-more,.aib-q,.aib-btn.aib-lb,.aib-btn.aib-del.aib-del{min-width:44px}
   .aib-switch::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:44px;transform:translate(-50%,-50%)}
-  .aib-dlg textarea,.aib-settings:not(.spm-panel *) select,.aib-add input,.aib-stext{font-size:16px}}
+  .aib-dlg textarea,.aib-settings:not(.spm-panel *) select,.aib-add input,.aib-stext,.aib-le .aib-li-n.aib-li-n,.aib-le .aib-li-t{font-size:16px}}
 /* the answers print with their questions; not what only works on the screen, nor the answers the reader hid. .aib-c-ans, .aib-print: only in print */
 .aib-c-ans,.aib-print{display:none}.aib-draw{position:fixed;left:-9999px;top:0;width:700px;height:400px;border:0;visibility:hidden}
 @media print{.aib-bar,.aib-dlg,.aib-view,.aib-intro,.aib-list button,.aib-c-act,.aib-hidden,.aib-draw{display:none!important}

@@ -8,7 +8,7 @@
 // arayuz-tasarimi skill, references/ui-template.md (§3 Settings, §4 Reset, §10.8 ⓘ box, §10.10 notices, §10.13 keyboard).
 var SettingsPanel = (function () {
   'use strict';
-  var VERSION = '2.6.0';
+  var VERSION = '2.6.1';
   var PC = window.PageCore;
   var TEXT = [];                           // [[en, tr, de]] (settings-panel-text.json, pushed by head() or the host)
   // the shared theme set (tema-modulu): the ids of each appearance, in the set's order
@@ -221,7 +221,7 @@ var SettingsPanel = (function () {
     if (PC.keys.count()) keysRow();
     if (cfg.notices !== false) row({key: 'notices', type: 'segmented', group: 'general:module', default: 'standard', wrap: true,
       label: function () { return mt('Notices'); },
-      tip: function () { return mt('Decides how long the short notices at the bottom stay, so that you have time to read them; the standard time grows with the notice\'s length, at most 10 seconds.'); },
+      tip: function () { return mt('Decides how long the short notices at the bottom stay, so that you have time to read them; the standard time grows with the notice\'s length, up to 10 seconds; a longer notice stays until you close it.'); },
       options: function () { return [['standard', mt('Standard')], ['longer', mt('Longer')], ['closed', mt('Until Closed')]]; }});
     var gm = find(groups, 'general:module'); if (gm) gm.pos = 1;
     if (byKey.notices) { PC.setNoticeMode(get('notices')); on('notices', function (v) { PC.setNoticeMode(v); }); }

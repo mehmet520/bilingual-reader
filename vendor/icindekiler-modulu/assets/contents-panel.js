@@ -8,7 +8,7 @@
 // API and embedding: the skill's README.md; the rules: arayuz-tasarimi skill, references/ui-template.md §2.
 var ContentsPanel = (function () {
   'use strict';
-  var VERSION = '1.6.0';
+  var VERSION = '1.6.1';
   var TEXT = [];                           // [[en, tr, de]] (contents-panel-text.json, pushed by head() or the host)
   var ICONS = {
     list: '<path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><path d="M2.5 4h.1M2.5 8h.1M2.5 12h.1" stroke-width="2"/>',
@@ -128,16 +128,21 @@ var ContentsPanel = (function () {
           + icon('pin') + '<span>' + esc(mt('Keep Sidebar Open')) + '</span></button>')
         + '<button type="button" class="cpm-btn cpm-x" title="' + esc(mt('Closes the panel (Esc)')) + '">' + icon('close') + '<span>' + esc(mt('Close')) + '</span></button></span></div></div>';
     }
+    // drawn again (the language, a list, a view, another part opened): the tree comes back at its scroll place; the row of the part being read comes into view unless
+    // the reader scrolled the panel away from it (byReader, until another part is read), as an outline that follows the cursor does (VS Code, Word's Navigation pane)
+    var tocTop = 0, drawn = '', setAt = 0, byReader = false;
+    function scrollPanel(y) { el.scrollTop = y; setAt = el.scrollTop; }
     function render() {
       if (!el) return;
-      var st = el.scrollTop;
+      if (drawn === 'toc') tocTop = el.scrollTop;
+      var inside = el.contains(document.activeElement);   // the keyboard is in the panel: it is not moved under the reader
       el.setAttribute('lang', lang());
       if (view === 'toc') build_tree();   // the tree first: the head's Collapse All depends on it (Codex 43)
       el.innerHTML = head() + '<div class="cpm-body"></div>';
       body = el.querySelector('.cpm-body');
-      if (view === 'toc') { body.innerHTML = '<ol class="cpm-list">' + rowsHtml(tree, 0) + '</ol>'; mark(true); allLabel(); }
-      else { var v = views[view]; try { if (v && v.render) v.render(body, api); } catch (e) { console.error(e); } }
-      el.scrollTop = view === 'toc' ? st : 0;
+      if (view === 'toc') { body.innerHTML = '<ol class="cpm-list">' + rowsHtml(tree, 0) + '</ol>'; scrollPanel(tocTop); mark(true, inside); allLabel(); }
+      else { var v = views[view]; try { if (v && v.render) v.render(body, api); } catch (e) { console.error(e); } scrollPanel(0); }
+      drawn = view;
     }
     function allLabel() { var b = el && el.querySelector('.cpm-all'); if (!b) return; var open = [].some.call(el.querySelectorAll('.cpm-fold'), function (f) { return f.getAttribute('aria-expanded') === 'true'; });
       b.textContent = mt(open ? 'Collapse All' : 'Expand All'); b.title = mt(open ? 'Hides the sub-headings of every part' : 'Shows the sub-headings of every part'); }
@@ -151,17 +156,17 @@ var ContentsPanel = (function () {
     }
     function cssq(s) { return String(s).replace(/["\\]/g, '\\$&'); }
     // the part being read: its row (or its folded part's row) in the accent colour; in a kept panel it stays in view
-    function mark(force) {
+    function mark(force, still) {   // still: only the mark, the panel does not move
       if (!el || view !== 'toc') return;
       var id = currentId(), path = chain(id);
-      if (!force && id === cur) return; cur = id;
+      if (!force && id === cur) return; if (id !== cur) byReader = false; cur = id;
       el.querySelectorAll('.cpm-a.cur').forEach(function (a) { a.classList.remove('cur'); a.removeAttribute('aria-current'); });
       for (var i = path.length - 1; i >= 0; i--) {
         var a = el.querySelector('.cpm-a[data-id="' + cssq(path[i]) + '"]');
-        if (a && a.offsetParent !== null) { a.classList.add('cur'); a.setAttribute('aria-current', 'location'); if (state && !el.contains(document.activeElement)) reveal(a); break; }
+        if (a && a.offsetParent !== null) { a.classList.add('cur'); a.setAttribute('aria-current', 'location'); if (state && !still && !byReader && !el.contains(document.activeElement)) reveal(a); break; }
       }
     }
-    function reveal(a) { var r = a.getBoundingClientRect(), b = el.getBoundingClientRect(); if (r.top < b.top + 60 || r.bottom > b.bottom - 30) el.scrollTop += r.top - b.top - b.height / 3; }
+    function reveal(a) { var r = a.getBoundingClientRect(), b = el.getBoundingClientRect(); if (r.top < b.top + 60 || r.bottom > b.bottom - 30) scrollPanel(el.scrollTop + r.top - b.top - b.height / 3); }
 
     // ---- states: '' (closed), 'kept' (beside the text), 'peek' (over it)
     function defWidth() { return DEF_W; }
@@ -211,9 +216,11 @@ var ContentsPanel = (function () {
       }
       split.hidden = innerWidth < PHONE;
       split.style.top = top + 'px'; split.style.left = (w - 4) + 'px'; split.style.zIndex = state === 'kept' ? '21' : '';   // kept: just above the panel, not above the page's overlays
-      split.setAttribute('aria-label', mt('Contents width')); split.title = mt('Drag to change the width of the contents; double-click: the default width (← →)');
+      splitLabel();
       split.setAttribute('aria-valuenow', String(w)); split.setAttribute('aria-valuemin', String(CLOSE_BELOW)); split.setAttribute('aria-valuemax', String(maxWidth()));
     }
+    function splitLabel() { if (split) { split.setAttribute('aria-label', mt('Contents width')); split.title = mt('Drag to change the width of the contents; double-click: the default width (← →)'); split.setAttribute('lang', lang()); } }
+    function chipLabel() { chip.textContent = mt('↩ Back'); chip.title = mt('Goes back to where you were before the link'); chip.setAttribute('lang', lang()); }
     function setWidth(w, live) { if (!live) store.set(WIDK, String(w)); else { el.style.width = w + 'px'; root.style.setProperty('--cpm-w', w + 'px'); split.style.left = (w - 4) + 'px'; split.setAttribute('aria-valuenow', String(w)); } if (!live) place(); }
     function modal(m) {   // the phone's Peek: a modal dialog, the page behind it inert (the core's helper, ÖNERİ-523)
       el.setAttribute('role', m ? 'dialog' : 'navigation'); if (m) el.setAttribute('aria-modal', 'true'); else el.removeAttribute('aria-modal');
@@ -231,7 +238,7 @@ var ContentsPanel = (function () {
       el.hidden = !s; el.classList.toggle('kept', s === 'kept'); el.classList.toggle('peek', s === 'peek');
       if (!s && split) { split.hidden = true; split.classList.remove('on'); root.classList.remove('cpm-resizing'); }
       root.classList.toggle('cpm-kept', s === 'kept'); root.classList.toggle('cpm-open', !!s);
-      if (s) { if (!was || view === 'toc' || s !== was) render(); place(); if (!was && view === 'toc') { el.scrollTop = keptTop; mark(true); } }
+      if (s) { if (!was || view === 'toc' || s !== was) render(); place(); if (!was && view === 'toc') { scrollPanel(keptTop); byReader = false; mark(true); } }
       modal(s === 'peek' && innerWidth < PHONE);
       if (btn) btn.setAttribute('aria-expanded', String(!!s));
       if (s && focus) { var a = el.querySelector('.cpm-a.cur') || el.querySelector('.cpm-a') || el.querySelector('h2'); if (a) { a.focus({preventScroll: true}); if (a.classList.contains('cpm-a')) reveal(a); } }
@@ -270,7 +277,7 @@ var ContentsPanel = (function () {
       if (id !== 'toc' && !views[id]) return api;
       view = id;
       if (!state) setState(keepPref() && !isNarrow() ? 'kept' : 'peek', false); else render();
-      var h = el.querySelector(id === 'toc' ? '.cpm-a.cur, h2' : 'h2'); if (h) h.focus();
+      var h = el.querySelector(id === 'toc' ? '.cpm-a.cur, h2' : 'h2'); if (h) h.focus(); setAt = el.scrollTop;
       return api;
     }
 
@@ -294,6 +301,7 @@ var ContentsPanel = (function () {
       closeAnimated(a);
     }
     function wire() {
+      el.addEventListener('scroll', function () { if (Math.abs(el.scrollTop - setAt) > 1) { setAt = el.scrollTop; byReader = true; } }, {passive: true});
       el.addEventListener('click', function (e) {
         var t = e.target, a;
         if (t.closest('.cpm-x')) {   // ✕: a view goes back to a kept Contents; Close also ends Keep Open
@@ -363,7 +371,7 @@ var ContentsPanel = (function () {
               if (cfg.onNavigate && f.id) cfg.onNavigate(f.id, null, true);
               window.scrollTo({top: f.y, behavior: 'instant'}); from = null;
               try { history.replaceState(history.state, '', f.hash || location.pathname + location.search); } catch (er) {} }); }
-          chip.textContent = mt('↩ Back'); chip.title = mt('Goes back to where you were before the link'); chip.setAttribute('lang', lang()); chip.hidden = false;
+          chipLabel(); chip.hidden = false;
           chip.style.top = (Math.max(r.top, barBottom() + 8) + scrollY) + 'px';
           chip.style.left = Math.max(8, Math.min(r.right + scrollX - chip.offsetWidth, scrollX + document.documentElement.clientWidth - chip.offsetWidth - 8)) + 'px';
           chipY = scrollY; clearTimeout(chipT); chipT = setTimeout(hideChip, 15000);
@@ -390,7 +398,7 @@ var ContentsPanel = (function () {
     if (SP && SP.on) SP.on('contentsKeep', function (v) { if (!selfSet) {
       if (v && !state && !isNarrow()) { openSet(true); setState('kept', false); } else if (!v && state === 'kept') setState(''); } });
     PC.onLang(function () { relabel(); });
-    function relabel() { if (state) render(); label(); if (chip && !chip.hidden) { chip.textContent = mt('↩ Back'); chip.title = mt('Goes back to where you were before the link'); } }
+    function relabel() { if (state) render(); label(); splitLabel(); if (chip) chipLabel(); }   // every text the module has on the page
 
     // ---- the host's buttons and the panel
     function label() {

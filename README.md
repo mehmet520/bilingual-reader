@@ -28,7 +28,7 @@ A reading file with German on the left and the Turkish translation on the right:
 - **50 languages** in Latin, Cyrillic, Greek and Arabic script; the source language is detected automatically.
 - **Several translation engines** in one ordered list: if the first one fails or is too slow, the next one takes over.
 - **One self-contained HTML file** that works offline in any browser: language tabs, side by side or one under the
-  other, contents, find, sticky notes and a Scratchpad, Ask AI, a timer, light and dark themes, colour palettes, Print… (Save as PDF from there).
+  other, contents, find, sticky notes and a Scratchpad, Ask AI with ready questions for a language learner, a timer, light and dark themes, colour palettes, Print… (Save as PDF from there).
 - **Read-aloud** with the browser's voices, or with recorded audio (Mac or Microsoft voices) that keeps playing with the
   screen locked.
 - **Shortcuts and Services:** make a reading file from Finder or from selected text without opening the window.

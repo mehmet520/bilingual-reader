@@ -585,8 +585,10 @@ header strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp
 #hiOpV{min-width:3.5em;text-align:right;font-variant-numeric:tabular-nums}
 /* H-29 a visible focus ring in every theme */
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-/* H-30 reduced motion: no movement, no fading; a found place gets a short fixed frame instead of the flash */
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}.flash{outline:3px solid var(--hl);outline-offset:2px}}
+/* H-30 reduced motion: no movement, no fading; a found place gets a short fixed frame instead of the flash: an animation of the
+   same name that does not change, so that its end takes the frame away as it takes the flash away */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}.flash{animation:flash 1.6s!important}
+ @keyframes flash{from,to{outline:3px solid var(--hl);outline-offset:2px}}}
 /* H-31 increased contrast and forced colours */
 @media (prefers-contrast:more){:root{--muted:var(--fg)}:is(button,select,input,.val,summary){border-width:2px!important}}
 @media (forced-colors:active){:is(.tabs,.tabs2) button[aria-pressed="true"],[role=radio][aria-checked="true"],[role=switch][aria-checked="true"]{forced-color-adjust:none;background:Highlight;color:HighlightText}}
@@ -2388,10 +2390,10 @@ macKeys();RELANG.push(macKeys);
 function swSet(id,on){const b=document.getElementById(id);if(b){b.setAttribute('aria-checked',String(!!on));b.removeAttribute('aria-pressed');}}
 // H-09: on a narrow screen the Layout list shows the layout in use, Side by Side is for wide screens only: the panel is drawn again when the width crosses that
 {let w=wide();addEventListener('resize',()=>{if(wide()!==w){w=wide();SET.refresh();}});}
-// H-23: with "Differentiate without color" a selected segment, tab or tile carries ✓ besides its colour (a palette row has its filled radio dot)
+// H-23: with "Differentiate without color" a selected segment, tab or tile carries ✓ besides its colour (a palette row has its filled radio dot, the theme tiles and the AI tab's choices the ✓ of their module)
 // H-38: a radio group has one tab stop (the selected option); arrow keys choose
 function selMarks(){const on=document.body.classList.contains('marks');
- document.querySelectorAll('.tabs button,.tabs2 button,[role=radio]:not(.spm-tile):not(.prow)').forEach(b=>{const sel=b.getAttribute('aria-pressed')==='true'||b.getAttribute('aria-checked')==='true';
+ document.querySelectorAll('.tabs button,.tabs2 button,[role=radio]:not(.spm-tile):not(.prow):not(.aib-seg *)').forEach(b=>{const sel=b.getAttribute('aria-pressed')==='true'||b.getAttribute('aria-checked')==='true';
   let c=b.querySelector(':scope>.ck');if(on&&sel&&!c){c=document.createElement('span');c.className='ck';c.setAttribute('aria-hidden','true');c.textContent='✓ ';b.prepend(c);}else if((!on||!sel)&&c)c.remove();});
  document.querySelectorAll('[role=radiogroup]').forEach(g=>{const r=[...g.querySelectorAll('[role=radio]')].filter(x=>x.offsetParent!==null);if(!r.length)return;
   const s=r.find(x=>x.getAttribute('aria-checked')==='true')||r[0];r.forEach(x=>x.tabIndex=x===s?0:-1);});}
@@ -2446,7 +2448,7 @@ RESET.push(()=>{const r=new Set(jget(FK('readMarks'))||[]);TEXTS.concat([...docu
 // then this page removes its own keys (Reset: TABKEYS, the speeds and voices of every language, the file's languages, palette and view)
 // and reads every setting again, applied in place like a change by hand (RESET). The keys are removed again afterwards: applying a
 // default stores it (the same value), the store stays as after a fresh start
-function resetKeysAll(file){return file?lsKeys().filter(k=>k.startsWith(FK(''))):[].concat(...Object.values(TABKEYS),lsKeys().filter(k=>/^ttsRate:|^ttsVoice:/.test(k)||/^reading-page@.*[.](lang|two|side|view)$/.test(k)||/^f:.*:palette$/.test(k)||/^f:.*:voice:/.test(k)));}
+function resetKeysAll(file){return file?lsKeys().filter(k=>k.startsWith(FK(''))):[].concat(...Object.values(TABKEYS),lsKeys().filter(k=>/^ttsRate:|^ttsVoice:|^reading-page[.]level[.]/.test(k)||/^reading-page@.*[.](lang|two|side|view)$/.test(k)||/^f:.*:palette$/.test(k)||/^f:.*:voice:/.test(k)));}
 function resetRun(file){lsDel(resetKeysAll(file));RESET.forEach(f=>{try{f()}catch(e){console.error(e)}});lsDel(resetKeysAll(file));}
 byId('resetfile').addEventListener('click',()=>SET.confirmClearPage());
 // its dialog names what the reader made in this file with its number (the notes, the Scratchpad and the timer name their own); the rest is counted
@@ -2578,7 +2580,7 @@ document.addEventListener('focusin',e=>{if(!e.target.closest||!e.target.closest(
 // View), the word lists, the sticky notes and the AI's answers are the module's rows; orientation and paper size are this page's block; then the browser's print window (Save as PDF is there)
 PRN=PagePrint.create({key:'reading-page',settings:SET,scope:'main',
  range:TEXTS.length>1?{tip:()=>T('Decides whether the print holds only the text you are reading, with its headings, or the whole file; until you choose it follows View, then your choice stays for this file and also applies to ⌘ P.'),
-  default:()=>SP.on?'this':'all',names:{this:'This Text',all:'All Texts'},sections:printSections,current:()=>(SP.on?SP.cur:textAt())?.id,with:'main>.muted'}:null});   // the light theme for print and its edit come from the theme row
+  default:()=>SP.on?'this':'all',names:{this:'This Text',all:'All Texts',some:'Selected Texts…'},sections:printSections,current:()=>(SP.on?SP.cur:textAt())?.id,with:'main>.muted'}:null});   // the light theme for print and its edit come from the theme row
 // the range chosen before it was the module's: carried over once
 {const w=store.get(FK('pdfwhat'));if(w){if(w==='this'||w==='all')PRN.setRange(w);store.del(FK('pdfwhat'));}}
 {const b=byId('brprint'),home=b.parentElement;PRN.slot(el=>{b.hidden=false;el.appendChild(b);});
@@ -2591,13 +2593,27 @@ byId('mPrint').addEventListener('click',()=>PRN.open());
 
 // ---- Ask AI (yapay-zeka-koprusu-modulu): a place is the paragraph (in the language marked) with the same paragraph in the other
 // languages; the record's extra fields name the text language and the paragraph key (bilingual-reader skill)
-function aiPlace(x){const el=x.el&&(x.el.nodeType===1?x.el:x.el.parentElement),p=el&&el.closest('main .ilc,main .v [data-p]');if(!p)return null;
- const a=p.closest('article'),k=flagKey(p),l=p.classList.contains('ilc')?(p.lang||root.dataset.side||''):(p.closest('.v')?.dataset.v||''),pk=p.classList.contains('ilc')?p.dataset.ilp:p.dataset.p;
+function aiPar(x){const el=x&&x.el&&(x.el.nodeType===1?x.el:x.el.parentElement);return el&&el.closest('main .ilc,main .v [data-p]');}
+function aiLang(x){const p=aiPar(x);return !p?'':p.classList.contains('ilc')?(p.lang||root.dataset.side||''):(p.closest('.v')?.dataset.v||'');}
+function aiPlace(x){const p=aiPar(x);if(!p)return null;
+ const a=p.closest('article'),k=flagKey(p),l=aiLang(x),pk=p.classList.contains('ilc')?p.dataset.ilp:p.dataset.p;
  const others=a?[...a.querySelectorAll(':scope>.v')].filter(v=>v.dataset.v!==l).map(v=>[v.dataset.v,v.querySelector('[data-p="'+pk+'"]')]).filter(y=>y[1]):[];
- return {place:a?titleOf(a):'',anchor:a?a.id:'',context:cleanText(p),context_label:T('the paragraph'),extra:{text_language:l,paragraph:k||''},
+ return {place:a?titleOf(a):'',anchor:a?a.id:'',context:cleanText(p),context_label:T('the paragraph'),extra:{text_language:l,reader_level:levelOf(l)||null,paragraph:k||''},
   sections:others.map(([v,e])=>({label:T('Translation ({l})',{l:langName(v)}),text:cleanText(e),fence:true}))};}
+// the reader's level in a language (Settings > Languages > Your language level); '' while it is not set
+function levelOf(l){return LANGS.includes(l)?SET.get('level.'+l):'';}
+// Ready questions for a language learner, the default question and what the AI is told about this page (ai_questions.json, en, tr, de). A question has a text for
+// each kind of place it is offered for (word, sentence, paragraph; a phrase counts as a word) with the language and the reader's level filled in,
+// and one for any place (Settings, a place without a language): what the reader changes there is kept for every file, so it names no language
+const AIQ=__AIQ__,aiKind=x=>x&&x.kind==='phrase'?'word':x&&x.kind||'';
+function aiText(t,x,l){const g=aiLang(x),v=g&&t[aiKind(x)]||t.any,n=levelOf(g);return (v[l]||v.en).replace(' ({level})',()=>n?' ('+n+')':'').replace(/\{lang\}/g,()=>langName(g));}
+function aiAbout(l){const A=AIQ.page,s=k=>A[k][l]||A[k].en,v=LANGS.filter(levelOf).map(c=>langName(c)+' '+levelOf(c)).join(', ');
+ return [s('about'),v?s('levels').replace('{levels}',()=>v):s('noLevel'),s('translation')];}
 function svcName(){return AI?AI.service().name:'ChatGPT';}
-AI=AiBridge.create({tool:'bilingual-reader',key:'reading-page.ai',settings:SET,print:PRN,onAnswers:()=>{if(window.moreSync)moreSync();},
+AI=AiBridge.create({tool:'bilingual-reader',key:'reading-page.ai',settings:SET,print:PRN,
+ questions:AIQ.questions.map(q=>({id:q.id,name:q.name,text:(x,l)=>aiText(q.text,x,l),when:x=>!!q.text[aiKind(x)],chatOnly:q.chatOnly})),styles:['brief','detail','example'],
+ prompts:{en:{def:(x,l)=>{const v=AIQ.default[aiKind(x)]||AIQ.default.sentence;return v[l]||v.en}}},preambleExtra:aiAbout,chatExtra:l=>aiAbout(l).join(' '),
+ onAnswers:()=>{if(window.moreSync)moreSync();},
  // the folder window says what this page keeps there (the module's title stays general)
  folder:{description:()=>T('Your questions to the AI, its answers and your notes are kept here, each in its own sub-folder (ai, output, notes).')},root:()=>document.querySelector('main'),lang:()=>UIL,subfolders:['notes'],
  current:()=>{const an=topAnchor();return an&&an.el;},placeOf:aiPlace,beforeOpen:()=>PC.panels.closeOthers(null),
@@ -2609,6 +2625,11 @@ AI=AiBridge.create({tool:'bilingual-reader',key:'reading-page.ai',settings:SET,p
  goTo:anchor=>{const a=document.getElementById(anchor);if(!a)return;if(SP.on&&TEXTS.includes(a))showText(a,true,true);else a.scrollIntoView({block:'start'});}});
 SET.tab({id:'ai',label:{en:'AI',tr:'YZ',de:'KI'},render:el=>AI.settings(el),info:()=>AI.info().map(x=>[x.title,x.text])});
 SET.row({key:'aiLanguage',type:'custom',tab:'languages',render:el=>AI.languageSetting(el)});
+// one row for each language of this file; the value belongs to the language, not to the file. Reset All Settings… clears the levels of the languages
+// this file does not have too (resetKeysAll), as it does with the voices
+SET.group({id:'languages:level',tab:'languages',title:'Your language level',note:'The AI writes its answers at this level. A level belongs to the language: it applies to every reading file in this browser that has this language.'});
+LANGS.forEach(l=>SET.row({key:'level.'+l,id:'level-'+l,group:'languages:level',type:'select',default:'',options:[['','Not set'],...['A1','A2','B1','B2','C1'].map(x=>[x,x])],label:()=>langName(l),
+ tip:()=>T('Tells the AI how difficult the {l} in its answers may be; while it is not set, the AI does not know your level',{l:langName(l)})}));
 byId('mAsk').addEventListener('click',()=>AI.ask('save'));byId('mSend').addEventListener('click',()=>AI.ask('send'));byId('mCopyAi').addEventListener('click',()=>AI.ask('copy'));
 byId('mAnswers').addEventListener('click',()=>CP.show('answers'));
 moreBtn.addEventListener('pointerdown',()=>AI.capture());   // the marked text, before the menu's click may take it away
@@ -2653,7 +2674,8 @@ onScroll();
 LOCALE = {x["code"]: x["locale"] for x in LANG_TABLE}
 # the voices a language's list shows: its locale (English: British and American); Arabic: every Arabic voice
 VLOC = {c: ([l.lower()] + (["en-us"] if c == "en" else [])) for c, l in LOCALE.items() if c != "ar"}
-JS = (JS.replace("__LNAME__", json.dumps(LANG_NAME, ensure_ascii=False)).replace("__NOVELTY__", json.dumps(sorted(NOVELTY))).replace("__KEY_OF__", json.dumps(KEY_OF))
+AI_QUESTIONS = json.loads((HERE / "ai_questions.json").read_text(encoding="utf-8"))   # the ready questions of Ask AI
+JS = (JS.replace("__LNAME__", json.dumps(LANG_NAME, ensure_ascii=False)).replace("__AIQ__", json.dumps(AI_QUESTIONS, ensure_ascii=False, separators=(",", ":"))).replace("__NOVELTY__", json.dumps(sorted(NOVELTY))).replace("__KEY_OF__", json.dumps(KEY_OF))
       .replace("__LOCALE__", json.dumps(LOCALE)).replace("__VLOC__", json.dumps(VLOC)).replace("__RTL__", json.dumps(RTL))
       .replace("__ABBR__", json.dumps({x["code"]: sorted({a.lower() for a in x.get("abbr", [])}) for x in LANG_TABLE if x.get("abbr")}, ensure_ascii=False)))
 CSS = CSS.replace('[lang="ar"]', RTL_SEL)               # Persian, Urdu and Pashto read right to left like Arabic

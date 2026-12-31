@@ -9,9 +9,9 @@
 // (klasor-secimi-modulu) for the folder; both come with its head(); no network. README.md of the skill: API and hooks.
 var AiBridge = (function () {
   'use strict';
-  var VERSION = '1.10.0';
+  var VERSION = '1.11.0';
   var TEXT = [];          // [[en, tr, de]] interface strings (ai-bridge-text.json)
-  var PROMPTS = {};       // {en: {preamble, def, styles, chatintro, ...}, tr, de} (ai-bridge-prompts.json)
+  var PROMPTS = {};       // {en: {preamble, questions, styles, chatintro, ...}, tr, de} (ai-bridge-prompts.json)
   var SERVICES = [];      // the built-in AI services (ai-services.json)
   var SEP = '\n\n<!-- next entry -->\n\n';
   var FENCE = /\n(`{3,})text\n([\s\S]*?)\n\1(?=\n|$)/;
@@ -57,12 +57,13 @@ var AiBridge = (function () {
 
   // one record (no preamble) from its parts; the Python twin is scripts/ai_bridge/record.py build_record (the tests compare them)
   // r: {type, id, kind, asked, tool, page, page_file, place, anchor, link, ui_language, answer_language, question_source, answer_mode,
-  //     answer_file, extra: {k: v}, question, style, quote, context, context_label, sections: [{label, text, fence}], labels: {q, style, ctx, chatq}}
+  //     answer_file, extra: {k: v}, question, style, quote, context, context_label, sections: [{label, text, fence}], labels: {q, style, ctx, chatq}};
+  //     question_id and question_name only with question_source ready (a question of the row Ready questions, its text unchanged)
   function buildRecord(r) {
     var L = r.labels, head = ['---', 'type: ' + (r.type || 'ai-question'), 'id: ' + r.id, 'kind: ' + (r.kind || 'question'), 'asked: ' + r.asked,
       'tool: ' + y(r.tool), 'page: ' + y(r.page), 'page_file: ' + y(r.page_file), 'place: ' + y(r.place), 'anchor: ' + y(r.anchor), 'link: ' + y(r.link),
-      'ui_language: ' + r.ui_language, 'answer_language: ' + r.answer_language, 'question_source: ' + r.question_source,
-      'answer_mode: ' + r.answer_mode, 'answer_file: ' + y(r.answer_file)];
+      'ui_language: ' + r.ui_language, 'answer_language: ' + r.answer_language, 'question_source: ' + r.question_source]
+      .concat(r.question_id ? ['question_id: ' + y(r.question_id), 'question_name: ' + y(r.question_name)] : [], ['answer_mode: ' + r.answer_mode, 'answer_file: ' + y(r.answer_file)]);
     var ex = r.extra || {}, keys = Object.keys(ex).filter(function (k) { return /^[a-z][a-z0-9_]*$/.test(k) && ex[k] != null; });
     if (keys.length) { head.push('extra:'); keys.forEach(function (k) { head.push('  ' + k + ': ' + yv(ex[k])); }); }
     head.push('---');
@@ -113,16 +114,18 @@ var AiBridge = (function () {
       .forEach(function (t) { ids[t.match(/id="([^"]+)"/)[1]] = 1; });
     return ids;
   }
-  // the entries of a list (or of ai-question.md): {id, anchor, place, asked, page, file, question, style, source, quote}
+  // the entries of a list (or of ai-question.md): {id, anchor, place, asked, page, file, question, name (of a ready question), style, source, quote}
   function parseEntries(t) {
     var parts = String(t || '').split(SEP); parts = parts.length > 1 ? parts.slice(1) : [String(t || '').replace(/^[\s\S]*?(?=---\ntype: )/, '')];
     return parts.filter(function (e) { return /\nid: /.test('\n' + e); }).map(function (e) {
       var g = function (k) { var m = ('\n' + e).match(new RegExp('\\n' + k + ': (.*)')); if (!m) return ''; var v = m[1].trim(); try { return /^"/.test(v) ? JSON.parse(v) : v; } catch (x) { return v; } };
       var body = e.split(/\n---\n/).slice(1).join('\n---\n'), bl = [];
-      body.split('\n').some(function (l) { if (/^(> |`{3})/.test(l)) return true; var m = l.match(/^\*\*[^*\n]+:\*\* ?(.*)$/); if (m) bl.push(m[1]); else if (/^\*\*/.test(l)) return true; return false; });
+      var more = false;   // a question of several lines: the lines right under its first one belong to it
+      body.split('\n').some(function (l) { if (/^(> |`{3})/.test(l)) return true; var m = l.match(/^\*\*[^*\n]+:\*\* ?(.*)$/); if (m) { bl.push(m[1]); more = true; } else if (/^\*\*/.test(l)) return true; else if (!l.trim()) more = false; else if (more) bl[bl.length - 1] += '\n' + l; return false; });
       var qt = (e.match(/\n> (.*)/) || [])[1] || '', src = g('question_source');
       return {id: g('id'), anchor: g('anchor'), place: g('place'), asked: g('asked'), page: g('page'), file: String(g('page_file') || '').normalize('NFC'),
-        question: src === 'typed' || !src ? bl[0] || '' : '', style: (src === 'preset' ? bl[0] : bl[1]) || '', source: src, quote: qt, mode: g('answer_mode')};
+        name: g('question_name'),
+        question: src === 'typed' || src === 'ready' || !src ? bl[0] || '' : '', style: (src === 'preset' ? bl[0] : bl[1]) || '', source: src, quote: qt, mode: g('answer_mode')};
     });
   }
 
@@ -141,22 +144,125 @@ var AiBridge = (function () {
     B.t = T;
     // the prompts in the display language; a host may replace parts per language (cfg.prompts.tr.styles …)
     function P() { var l = lang(), o = {}, a = PROMPTS[l] || PROMPTS.en || {}, b = (cfg.prompts && cfg.prompts[l]) || {}; Object.keys(a).forEach(function (k) { o[k] = a[k]; }); Object.keys(b).forEach(function (k) { o[k] = b[k]; }); return o; }
-    B.prompts = P;
+    B.prompts = function () { var o = P(); o.def = defText(); return o; };
 
     // ---- settings (the host may give its own store: {get(k), set(k, v)}; values are strings)
     // the tool's own prefix (cfg.key; two tools on file:// share one storage: their answer styles and service stay apart; Claude L17)
     var SK = (cfg.key || 'ai-bridge') + '.';
     var store = cfg.store || {get: function (k) { try { return localStorage.getItem(SK + k); } catch (e) { return null; } },
       set: function (k, v) { try { if (v == null) localStorage.removeItem(SK + k); else localStorage.setItem(SK + k, v); } catch (e) {} }};
-    // Reset All Settings… of the settings module resets the AI choices too; what the reader made (own services, own answer styles) and
+    // Reset All Settings… of the settings module resets the AI choices too; what the reader made (own services, questions, answer styles) and
     // the folder stay (ui-template §4; Claude L19)
     if (cfg.settings && cfg.settings.resetKeys && !cfg.store) cfg.settings.resetKeys(['askbtn', 'answer', 'service', 'ailang'].map(function (k) { return SK + k; }));
     function get(k, d) { var v = store.get(k); return v == null || v === '' ? d : v; }
     function set(k, v) { store.set(k, v); if (cfg.onSettings) cfg.onSettings(k, v); renderSettings(); }
     B.get = get; B.set = set;
     var mode = function () { var m = get('answer', cfg.answerMode || 'html'); return m === 'md' || m === 'chat' ? m : 'html'; };
-    var styles = function () { var s = get('styles', ''); return s ? s.split('\n').map(function (l) { return l.trim(); }).filter(Boolean) : P().styles || []; };
+
+    // ---- the ready questions (kind 'questions') and the answer styles (kind 'styles'): one list each, made of the tool's own (cfg.questions,
+    // cfg.styles; else the module's) and what the reader changed. Only the difference is stored (LISTS: {edit: {id: {name, text}}, hide: [id],
+    // order: [id], own: [{id, name, text}]}), so an untouched row follows the display language and the module's or the tool's later wording.
+    // An item: {id, name, text, when(x), chatOnly}; name and text: a text, {en, tr, de} or a function (x, lang), x null in Settings
+    var LISTS = {questions: 'questionlist', styles: 'stylelist'};
+    function word(v, x, l) {
+      if (typeof v === 'function') { try { v = v(x || null, l); } catch (e) { console.error(e); v = ''; } }
+      if (v && typeof v === 'object') v = v[l] || v.en || '';
+      return String(v == null ? '' : v).trim();
+    }
+    function moduleItems(k, l) { return (PROMPTS[l] || PROMPTS.en || {})[k] || []; }
+    function hostPrompt(k, l) { var p = cfg.prompts || {}; return (p[l] || {})[k] || (p.en || {})[k] || null; }
+    // the tool's list in one language, before the reader's changes. An item of the module marked "retired" is no longer offered: a tool may still name it,
+    // and a reader who had changed it keeps it (all: every item, for reading an older setting)
+    function baseItems(k, x, l, all) {
+      var mod = moduleItems(k, l), list = cfg[k];
+      if (list == null && k === 'styles' && hostPrompt('styles', l)) {   // the older option prompts.<lang>.styles: "Name: instruction", the same order in every language
+        var en = hostPrompt('styles', 'en') || [], enMod = moduleItems('styles', 'en');
+        return hostPrompt('styles', l).map(function (p, i) {
+          if (typeof p !== 'string') return {id: p.id, name: word(p.name, x, l), text: word(p.text, x, l)};
+          var n = styleName(typeof en[i] === 'string' ? en[i] : p), m = enMod.filter(function (o) { return o.name === n; })[0];
+          return {id: m ? m.id : n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 's' + i, name: styleName(p), text: styleTip(p)};
+        });
+      }
+      // a tool with its own default question (the older option prompts.<lang>.def) and no list of its own shows no row of the module's general questions
+      if (list == null) { var ed = load(k).edit; list = k === 'questions' && hostPrompt('def', l) ? [] : mod.filter(function (o) { return !o.retired || all || ed[o.id]; }).map(function (o) { return o.id; }); }
+      var seen = {};
+      return list.map(function (o) {
+        if (typeof o === 'string') o = {id: o};
+        var m = mod.filter(function (q) { return q.id === o.id; })[0] || {}, name = word(o.name, x, l) || m.name || '', text = word(o.text, x, l) || (o.text == null ? m.text || '' : '');
+        if (!o.id || seen[o.id] || !(name || text)) { console.error('AiBridge ' + k + ': no such item, or twice: ' + o.id); return null; }
+        seen[o.id] = 1;
+        return {id: o.id, name: name || styleName(text), text: text, when: o.when, chatOnly: !!o.chatOnly, was: m.was};
+      }).filter(Boolean);
+    }
+    function load(k) { var o = {}; try { o = JSON.parse(get(LISTS[k], '') || '{}') || {}; } catch (e) {} return {edit: o.edit || {}, hide: o.hide || [], order: o.order || [], own: o.own || []}; }
+    // ids in the reader's order; one the order does not know yet (new in the module) stands after the one before it in the tool's list, a new one of the reader's at the end
+    function inOrder(ids, order) {
+      var out = order.filter(function (id) { return ids.indexOf(id) >= 0; });
+      ids.forEach(function (id, i) { if (out.indexOf(id) < 0) out.splice(/^own-/.test(id) ? out.length : i ? out.indexOf(ids[i - 1]) + 1 : 0, 0, id); });
+      return out;
+    }
+    // every row, also the hidden ones: {id, name, text, base, own, hidden, changed, when, chatOnly}
+    function items(k, x) {
+      var o = load(k), by = {}, ids = [];
+      baseItems(k, x, lang()).forEach(function (b) {
+        var e = o.edit[b.id] || {}; ids.push(b.id);
+        by[b.id] = {id: b.id, name: e.name || b.name, text: e.text || b.text, base: b, own: false, changed: !!(e.name || e.text), when: b.when, chatOnly: b.chatOnly};
+      });
+      // [] of the tool: no row at all, the reader's own ones neither
+      if (ids.length) o.own.forEach(function (q) { ids.push(q.id); by[q.id] = {id: q.id, name: q.name || styleName(q.text), text: q.text, base: null, own: true, changed: false}; });
+      return inOrder(ids, o.order).map(function (id) { by[id].hidden = o.hide.indexOf(id) >= 0; return by[id]; });
+    }
+    function shown(k, x) {
+      if (x) withKind(x);
+      return items(k, x).filter(function (q) {
+        if (q.hidden || !q.text) return false;
+        if (!q.when || !x) return true;
+        try { return !!q.when(x); } catch (e) { console.error(e); return true; }
+      });
+    }
+    function keep(k, o) {   // without drawing the settings again: the list draws itself, a field being typed in stays
+      Object.keys(o.edit).forEach(function (id) { if (!o.edit[id].name && !o.edit[id].text) delete o.edit[id]; });
+      var ids = baseItems(k, null, lang()).map(function (b) { return b.id; }).concat(o.own.map(function (q) { return q.id; }));
+      if (inOrder(ids, o.order).join('\n') === ids.join('\n')) o.order = [];
+      var n = {}, any = false; Object.keys(o).forEach(function (p) { if (Object.keys(o[p]).length) { n[p] = o[p]; any = true; } });
+      // '{}': moved over from the older setting and back at the default (the older value stays for pages made with an older module)
+      var v = any ? JSON.stringify(n) : k === 'styles' && get('styles', '') ? '{}' : null;
+      store.set(LISTS[k], v); if (cfg.onSettings) cfg.onSettings(LISTS[k], v);
+    }
+    // the older setting <key>.styles (one text, a style per line, in the language of that day) read once into the list: a line as it came is
+    // untouched, one with a known name or a known text is changed, every other one is the reader's own, a missing one is hidden
+    function moveStyles() {
+      var old = get('styles', ''); if (!old || store.get(LISTS.styles)) return;
+      var o = {edit: {}, hide: [], order: [], own: []}, used = {}, res = [];
+      var all = []; Object.keys(PROMPTS).forEach(function (l) { baseItems('styles', null, l, true).forEach(function (b) { all.push(b); (b.was || []).forEach(function (t) { all.push({id: b.id, name: b.name, text: t}); }); }); });
+      var lines = old.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) { return {name: styleName(l), text: styleTip(l)}; });
+      var take = function (same, put) {
+        lines.forEach(function (n, i) { if (res[i]) return; var b = all.filter(function (a) { return !used[a.id] && same(a, n); })[0]; if (!b) return; used[b.id] = 1; res[i] = b.id; if (put) o.edit[b.id] = put(n); });
+      };
+      var low = function (t) { return t.toLocaleLowerCase(); };
+      take(function (a, n) { return a.name === n.name && a.text === n.text; });
+      take(function (a, n) { return low(a.name) === low(n.name); }, function (n) { return {text: n.text}; });
+      take(function (a, n) { return a.text === n.text; }, function (n) { return {name: n.name}; });
+      lines.forEach(function (n, i) { if (!res[i]) { res[i] = newOwn() + i; o.own.push({id: res[i], name: n.name, text: n.text}); } });
+      o.hide = baseItems('styles', null, 'en').map(function (b) { return b.id; }).filter(function (id) { return !used[id]; });
+      o.order = res; keep('styles', o);
+    }
+    function newOwn() { return 'own-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
+    moveStyles();
+    // a style as the AI is told it: "Briefly: State the core idea …"
+    function styleLine(q) { return q.text.indexOf(q.name) === 0 ? q.text : q.name + ': ' + q.text; }
+    var styles = function () { return shown('styles').map(styleLine); };
     B.styles = styles;
+    // the ready questions the reader sees for a target; AI.save, send, copyOnly, record and chatText take one in place of a text
+    B.questions = function (x) { return shown('questions', x || target()).map(function (q) { return {id: q.id, name: q.name, text: q.text, chatOnly: !!q.chatOnly}; }); };
+    // the default question (nothing typed, no style): the tool's own, else the ready question "explain" as the reader has it
+    function defText(x) {
+      var own = hostPrompt('def', lang()); if (own) return word(own, x, lang());
+      var q = items('questions', x).filter(function (i) { return i.id === 'explain' && i.text; })[0] || moduleItems('questions', lang()).filter(function (i) { return i.id === 'explain'; })[0];
+      return q ? q.text : '';
+    }
+    // a question of any form -> {text, id, name, chatOnly}: a text, or a ready question
+    function asked(q) { return q && typeof q === 'object' ? q : {text: String(q == null ? '' : q)}; }
 
     // ---- the page: its title and file; the answer file's name
     function pageInfo() {
@@ -300,9 +406,9 @@ var AiBridge = (function () {
     // one write after the other: a queue here, across open pages the Web Locks API; the job keeps the folder and mode it was asked with.
     // Resolves: the path written ("Folder/ai/ai-question.md"), false (no folder), {error: 'denied' | 'failed', partly}
     var chain = Promise.resolve();
-    function writeRecord(text, note0) {
+    function writeRecord(text, note0, m) {
       if (F.state !== 'live') return Promise.resolve(F.state === 'paused' ? {error: 'denied'} : false);
-      var to = {dir: F.dir, name: F.dir.name, m: mode()}, job = function () { return write1(text, note0, to); };
+      var to = {dir: F.dir, name: F.dir.name, m: m || mode()}, job = function () { return write1(text, note0, to); };
       var run = function () { return navigator.locks ? navigator.locks.request('ai-bridge-questions', job) : job(); };
       var p = chain.then(run, run); chain = p.catch(function () {}); return p;
     }
@@ -338,11 +444,36 @@ var AiBridge = (function () {
         el = n && (n.nodeType === 1 ? (n.childNodes[rg.startOffset] && n.childNodes[rg.startOffset].nodeType === 1 ? n.childNodes[rg.startOffset] : n) : n.parentElement);
         if (!el || !r.contains(el) || el.closest('textarea,input,select,[contenteditable="true"],.aib-dlg,.aib-bar')) { el = null; t = ''; rg = null; }
       }
-      if (!el && cfg.current) { var c = cfg.current(); if (c) return c.nodeType ? {text: '', el: c, range: null} : c; }
+      if (!el && cfg.current) { var c = cfg.current(); if (c) return withKind(c.nodeType ? {text: '', el: c, range: null} : c); }
       if (!el) return null;
-      return {text: t, el: el, range: rg ? rg.cloneRange() : null};
+      return withKind({text: t, el: el, range: rg ? rg.cloneRange() : null});
     }
     B.target = target;
+    // x.kind, what is marked: 'word', 'phrase' (a few words of a sentence), 'sentence' (a whole one, most of it or more than 8 words) or 'paragraph'
+    // (several sentences, or nothing marked: the block at the reading line). The tool's when(x), name(x), text(x) read it; a tool may set its own
+    function withKind(x) { if (x && !x.kind) { try { x.kind = kindOf(x); } catch (e) { x.kind = x.text ? 'sentence' : 'paragraph'; } } return x; }
+    function parts(t, l, by) {
+      if (!window.Intl || !Intl.Segmenter) return t.split(by === 'word' ? /[^\p{L}\p{N}'’-]+/u : /(?<=[.!?…])\s+/).filter(function (p) { return /[\p{L}\p{N}]/u.test(p); });
+      var g; try { g = new Intl.Segmenter(l, {granularity: by}); } catch (e) { g = new Intl.Segmenter('en', {granularity: by}); }
+      return Array.from(g.segment(t)).filter(function (p) { return by === 'word' ? p.isWordLike : true; }).map(function (p) { return p.segment; });
+    }
+    function sentences(t, l) {
+      return parts(t, l, 'sentence').reduce(function (o, p) {   // "z. B.", "Dr.", "Nr. 5" end no sentence
+        var last = o[o.length - 1];
+        if (last && (/(^|[\s(„“"])(\p{L}\.\s*)+$/u.test(last) || /(^|\s)(bzw|usw|ca|vgl|Nr|Abb|Kap|Dr|Prof|Mr|Mrs|Ms|vs|etc|Fig|No)\.\s*$/.test(last) || !/[\p{L}\p{N}]/u.test(p))) o[o.length - 1] += p; else o.push(p);
+        return o;
+      }, []).filter(function (p) { return /[\p{L}\p{N}]/u.test(p); });
+    }
+    function kindOf(x) {
+      var t = flat(x.text || ''); if (!t) return 'paragraph';
+      var le = x.el && x.el.closest && x.el.closest('[lang]'), l = (le && le.lang) || lang(), n = parts(t, l, 'word').length;
+      if (n <= 1) return 'word';
+      if (sentences(t, l).length > 1) return 'paragraph';
+      if (n > 8 || (n > 2 && /[.!?…]["'”“’»)\]]*$/.test(t))) return 'sentence';
+      var bl = x.el && x.el.closest && x.el.closest('p,li,dd,dt,blockquote,td,th,figcaption'), whole = bl ? sentences(flat(textOf(bl)), l).filter(function (s) { return s.indexOf(t) >= 0; })[0] : '';
+      var m = whole ? parts(whole, l, 'word').length : 0;
+      return m > 2 && n / m >= 0.7 ? 'sentence' : 'phrase';
+    }
     // a menu click may clear the selection: the host calls capture() when its menu opens, ask() then takes it (one minute)
     var CAP = null;
     B.capture = function () { var x = target(), now = Date.now(); if (x && (x.text || !CAP || now - CAP.t > 1000)) CAP = {x: x, t: now}; };
@@ -374,20 +505,22 @@ var AiBridge = (function () {
     function quoteOf(x) { return x.text ? (cfg.quoteOf ? cfg.quoteOf(x) : x.range ? flat(textOf(x.range, {tex: true})) : '') || x.text : ''; }
     function answerLang() { var a = get('ailang', 'auto'); return a && a !== 'auto' ? a : lang(); }
     // record(x, question, style, kind) -> the record text (no preamble); fixed {id, asked} only for tests
-    function record(x, q, style, kind, fixed) {
-      var p = placeInfo(x), pi = pageInfo(), m = mode(), d0 = new Date(), L = P(), ctx = String(p.context || '');
+    // q: a text or a ready question; one the AI has to answer in the chat (chatOnly) has no answer file, whatever the setting says
+    function modeOf(q) { return asked(q).chatOnly ? 'chat' : mode(); }
+    function record(x, q0, style, kind, fixed) {
+      var Q = asked(q0), q = Q.text, p = placeInfo(x), pi = pageInfo(), m = modeOf(q0), d0 = new Date(), L = P(), ctx = String(p.context || '');
       if (ctx.length > 6000) ctx = ctx.slice(0, 6000) + ' …';
       var r = {type: cfg.recordType || 'ai-question', id: (fixed && fixed.id) || newId(d0), kind: kind || 'question', asked: (fixed && fixed.asked) || stamp(d0),
         tool: cfg.tool || '', page: pi.title, page_file: pi.file, place: p.place, anchor: p.anchor, link: p.link, ui_language: lang(),
-        answer_language: answerLang(), question_source: q ? 'typed' : style ? 'preset' : 'chat', answer_mode: m,
+        answer_language: answerLang(), question_source: q ? (Q.id ? 'ready' : 'typed') : style ? 'preset' : 'chat', question_id: q && Q.id ? Q.id : '', question_name: q && Q.id ? Q.name || '' : '', answer_mode: m,
         answer_file: m === 'chat' ? '' : '../output/' + answerName(m), extra: p.extra, question: q, style: style, quote: quoteOf(x),
         context: ctx, context_label: p.context_label, sections: p.sections, labels: {q: L.q, style: L.style, ctx: L.ctx, chatq: L.chatq}};
       B.lastFields = r;
       return buildRecord(r);
     }
     B.record = record;
-    function preamble() {
-      var L = P(), out = L.preamble.join('\n').replace('{def}', L.def) + '\n';
+    function preamble(x) {
+      var L = P(), out = L.preamble.join('\n').replace('{def}', function () { return defText(x); }) + '\n';
       var ex = cfg.preambleExtra ? cfg.preambleExtra(lang()) : null;
       if (ex && !Array.isArray(ex)) ex = ex[lang()] || ex.en;
       if (ex && ex.length) out += '\n' + L.tool + '\n' + ex.join('\n') + '\n';
@@ -397,10 +530,10 @@ var AiBridge = (function () {
     // the message for a chat: a short intro, the question, where, the quote and the context; at most max characters (the context is
     // cut first, then the quote); a question longer than 2,000 characters is cut (the whole record goes to the clipboard)
     function chatText(x, question, style, max) {
-      max = max || 6000;
+      max = max || 6000; question = asked(question).text;
       var p = placeInfo(x), pi = pageInfo(), L = P(), ul = lang(), ctx = String(p.context || '').replace(/\s*\n\s*/g, ' ¶ ');
       var where = cut(pi.title + (p.place ? ' › ' + p.place : '') + (p.chat ? ' · ' + p.chat : ''), 400);
-      var qq = question || (style ? '' : L.def), cutQ = qq.length > MAXQ;
+      var qq = question || (style ? '' : defText(x)), cutQ = qq.length > MAXQ;
       var q = (qq ? L.q + ': ' + cut(qq, MAXQ) : '') + (style ? (qq ? '\n' : '') + L.style + ': ' + style : ''), quote = quoteOf(x).replace(/\s+/g, ' ');
       if (quote.replace(/^[^:]{0,40}:\s*$/, '').trim().length < 3) quote = '';
       var ex = cfg.chatExtra ? cfg.chatExtra(lang()) : '';
@@ -445,7 +578,7 @@ var AiBridge = (function () {
     // ================================================================ the three ways
     // Save for the AI: the record into ai/ in the folder (and the list) and to the clipboard at once (still inside the click)
     function save(x, q, style, kind) {
-      var text = record(x, q || '', style || '', kind), pre = preamble(); B.lastRecord = text;
+      var text = record(x, q || '', style || '', kind), pre = preamble(x), md = modeOf(q); B.lastRecord = text;
       var cp = copy(pre + '\n' + text);
       // Downloads has no output/ folder: the answer file is named beside the question there
       var toDownloads = function (c) {
@@ -459,17 +592,17 @@ var AiBridge = (function () {
         if (!ok) copied(cp, function () {});
         if (!FC) { if (ok) toast(T('Copied with its place. Paste it into any chat with {v}.')); return false; }   // the page has no folder choice module: clipboard only
         if (F.state === 'downloads' && FC) { toDownloads(c); return 'downloads'; }
-        return writeRecord(text, pre).then(function done(f) {
-          if (f && f.error === 'denied') note(c(T('Copied, but not saved: the page may no longer write to the folder “{f}”.', {f: F.dir ? F.dir.name : ''}), T('Not saved: the page may no longer write to the folder “{f}”.', {f: F.dir ? F.dir.name : ''})), [{label: T('Resume Saving…'), title: T('Asks the browser again to let this page write to the folder'), run: function () { resume().then(function (ok2) { if (ok2) writeRecord(text, pre).then(done); }); }}, {label: T('Not Now')}]);
+        return writeRecord(text, pre, md).then(function done(f) {
+          if (f && f.error === 'denied') note(c(T('Copied, but not saved: the page may no longer write to the folder “{f}”.', {f: F.dir ? F.dir.name : ''}), T('Not saved: the page may no longer write to the folder “{f}”.', {f: F.dir ? F.dir.name : ''})), [{label: T('Resume Saving…'), title: T('Asks the browser again to let this page write to the folder'), run: function () { resume().then(function (ok2) { if (ok2) writeRecord(text, pre, md).then(done); }); }}, {label: T('Not Now')}]);
           else if (f && f.error) toast(f.partly ? T('Copied; ai-question.md was written, the list ai-questions.md or the answer file was not.') : c(T('Copied, but the file could not be written.'), T('The file could not be written.')));
           else if (f) { toast(c(T('Saved in {f} and copied. Tell the AI: “read my question”.', {f: f}), T('Saved in {f}. Tell the AI: “read my question”.', {f: f}))); B.reload(); }
           else note(c(T('Copied, not saved as a file: this page has no folder for the AI yet.'), T('Not saved as a file: this page has no folder for the AI yet.')), [{label: T('Choose Folder…'), title: T('Chooses where the questions for the AI are saved'), run: function () {
-            chooseFolder().then(function (ok2) { if (!ok2) return; if (F.state === 'downloads') { toDownloads(c); } else writeRecord(text, pre).then(done); }); }}, {label: T('Not Now')}]);
+            chooseFolder().then(function (ok2) { if (!ok2) return; if (F.state === 'downloads') { toDownloads(c); } else writeRecord(text, pre, md).then(done); }); }}, {label: T('Not Now')}]);
           return f;
         });
       });
     }
-    function copyOnly(x, q, style) { var text = record(x, q || '', style || ''); B.lastRecord = text; return copied(copy(preamble() + '\n' + text), function () { toast(T('Copied with its place. Paste it into any chat with {v}.')); }); }
+    function copyOnly(x, q, style) { var text = record(x, q || '', style || ''); B.lastRecord = text; return copied(copy(preamble(x) + '\n' + text), function () { toast(T('Copied with its place. Paste it into any chat with {v}.')); }); }
     // a browser AI: the prompt address fills its input field (or sends, as the service does), else copied and the service opened.
     // chatgpt.com cuts the link to a tab it was opened in (Cross-Origin-Opener-Policy, measured 21.12.2026) and a new address starts a
     // new chat elsewhere: so while a tab of that service is probably open (2 h) the next question is copied for pasting there.
@@ -482,7 +615,7 @@ var AiBridge = (function () {
       var svc = service(id), text = record(x, q || '', style || ''), withQ = /\{q\}/.test(svc.url) && svc.fills !== 'copy';
       var c = chatText(x, q || '', style || '', withQ ? svc.max || 6000 : 20000), extra = c.cut ? ' ' + T('Your question was longer than 2,000 characters: the AI gets its beginning; the whole record with the whole question is on the clipboard ({v}).') : '';
       B.lastRecord = text; B.lastChat = c.text;
-      var cp = copy(c.cut ? preamble() + '\n' + text : c.text);
+      var cp = copy(c.cut ? preamble(x) + '\n' + text : c.text);
       var url = withQ ? svc.url.replace('{q}', encodeURIComponent(c.text)) : svc.url;
       B.lastUrl = url;
       var last = +store.get('opened:' + svc.id) || 0, recent = Date.now() - last < RECENT;
@@ -505,17 +638,18 @@ var AiBridge = (function () {
     B.copyOnly = function (x, q, s) { x = x || target(); if (!x) { toast(T('Select some text first.')); return Promise.resolve(false); } return copyOnly(x, q, s); };
     B.send = function (x, q, s, id) { x = x || target(); if (!x) { toast(T('Select some text first.')); return; } return send(x, q, s, id); };
 
-    // ================================================================ the Ask AI window: the place, an optional question, the answer
-    // styles (one at a time), Save for the AI · Ask <service> (▾ the other services) · Copy · Cancel; Enter does the action it was opened
+    // ================================================================ the Ask AI window: the place, the ready questions (one writes its text
+    // into the question box and sends nothing; pressed again it is taken back), the question, the answer styles (one at a time), Save for the AI · Ask <service> (▾ the other services) · Copy · Cancel; Enter does the action it was opened
     // for, Esc cancels. A modal <dialog>: the page behind it is inert.
     var dlg = document.createElement('dialog'); dlg.className = 'aib-dlg'; dlg.setAttribute('aria-labelledby', uid + '-h');
-    var cur = null, back = null, act = 'save';
+    var cur = null, back = null, act = 'save', rq = null;   // rq: the ready question written into the box
     function dlgHtml() {
-      var svc = service();
-      return '<div class="aib-in"><h2 id="' + uid + '-h">' + escH(T('Ask AI about this place')) + '</h2><p class="aib-where" id="' + uid + '-w"></p>' +
+      var svc = service(), st = styles();
+      return '<div class="aib-in"><h2 id="' + uid + '-h">' + escH(T('Ask AI about this place')) + '</h2><p class="aib-where" id="' + uid + '-w"></p>' + questionRow() +
         '<textarea rows="3" aria-labelledby="' + uid + '-h ' + uid + '-w" placeholder="' + escH(T('Your question (empty: you ask it in the chat) …')) + '"></textarea>' +
-        '<div class="aib-styles" role="group" aria-labelledby="' + uid + '-sl" title="' + escH(T('Adds this answer style to your question; press it again to remove it. With no question you ask it in the chat.')) + '"><span class="aib-lbl" id="' + uid + '-sl">' + escH(P().style) + '</span>' +
-        styles().map(function (p, i) { return '<button type="button" class="aib-chip" aria-pressed="false" data-i="' + i + '" title="' + escH(T('Adds to your question: “{p}”', {p: styleTip(p)})) + '">' + escH(styleName(p)) + '</button>'; }).join('') + '</div>' +
+        '<p class="aib-only" role="status" hidden></p>' +
+        (st.length ? '<div class="aib-styles" role="group" aria-labelledby="' + uid + '-sl" title="' + escH(T('Adds this answer style to your question; press it again to remove it. With no question you ask it in the chat.')) + '"><span class="aib-lbl" id="' + uid + '-sl">' + escH(P().style) + '</span>' +
+        st.map(function (p, i) { return '<button type="button" class="aib-chip" aria-pressed="false" data-i="' + i + '" title="' + escH(T('Adds to your question: “{p}”', {p: styleTip(p)})) + '">' + escH(styleName(p)) + '</button>'; }).join('') + '</div>' : '') +
         '<div class="aib-row"><button type="button" class="aib-btn aib-no">' + escH(T('Cancel')) + '</button>' +
         '<button type="button" class="aib-btn" data-act="copy" title="' + escH(T('Copies the question with its place to the clipboard only')) + '">' + escH(T('Copy')) + '</button>' +
         '<button type="button" class="aib-btn" data-act="save" title="' + escH(T('Saves the question with its place for the AI: ai-question.md in the chosen folder, and the clipboard')) + '">' + escH(T('Save for the AI')) + '</button>' +
@@ -525,7 +659,36 @@ var AiBridge = (function () {
         '<div class="aib-menu" role="menu" hidden>' + services().filter(function (s) { return s.id !== svc.id; }).map(function (s) {
           return '<button type="button" role="menuitem" tabindex="-1" data-svc="' + escH(s.id) + '">' + escH(s.name) + '</button>'; }).join('') + '</div></div>';
     }
+    function questionRow() {
+      var qs = cur ? shown('questions', cur) : []; if (!qs.length) return '';
+      return '<div class="aib-qs" role="group" aria-labelledby="' + uid + '-ql"><span class="aib-lbl" id="' + uid + '-ql">' + escH(P().ready) + '</span>' +
+        qs.map(function (q) { return '<button type="button" class="aib-q" aria-pressed="false" data-q="' + escH(q.id) + '" title="' + escH(T('Writes into the question box: “{p}”', {p: q.text})) + '">' + escH(q.name) + '</button>'; }).join('') + '</div>';
+    }
     function dq() { return dlg.querySelector('textarea'); }
+    // the box's new text as one edit the browser can take back (⌘ Z); by touch without the focus, so that no keyboard covers the window
+    function fillBox(v) {
+      var ta = dq();
+      if (window.matchMedia && matchMedia('(pointer:coarse)').matches) { ta.value = v; return; }
+      ta.focus(); ta.select();
+      var ok = false; try { ok = document.execCommand(v ? 'insertText' : 'delete', false, v); } catch (e) {}
+      if (!ok || ta.value !== v) { ta.value = v; ta.setSelectionRange(v.length, v.length); }
+    }
+    // a ready question goes above what the reader typed (nothing typed is lost); another one takes the place of the first. Pressed again it
+    // goes; one the reader changed stays as typed text
+    function pressQuestion(id) {
+      var ta = dq(), q = shown('questions', cur).filter(function (o) { return o.id === id; })[0], v = ta.value; if (!q) return;
+      var at = rq ? v.indexOf(rq.text) : -1, mine = (at < 0 ? v : v.slice(0, at) + v.slice(at + rq.text.length)).replace(/^\s+|\s+$/g, '');
+      var same = rq && rq.id === id; rq = null;
+      if (same) { if (at >= 0) fillBox(mine); }
+      else { fillBox(q.text + (mine ? '\n' + mine : '')); rq = {id: q.id, name: q.name, text: q.text, chatOnly: q.chatOnly, before: v}; }
+      markQuestion();
+    }
+    function markQuestion() {
+      dlg.querySelectorAll('.aib-q').forEach(function (b) { b.setAttribute('aria-pressed', rq && b.dataset.q === rq.id ? 'true' : 'false'); });
+      var n = dlg.querySelector('.aib-only'), on = !!(rq && rq.chatOnly && mode() !== 'chat'); n.hidden = !on; n.textContent = on ? T('The AI answers this question in the chat, not in the answer file.') : '';
+    }
+    // what is asked: a ready question as it stands in the list is 'ready'; with the reader's own words it is a typed one (its chatOnly stays)
+    function boxQuestion() { var v = dq().value.trim(); return !v ? '' : !rq ? v : rq.text === v ? rq : {text: v, chatOnly: rq.chatOnly}; }
     function chosenStyle() { var b = dlg.querySelector('.aib-chip[aria-pressed="true"]'); return b ? styles()[+b.dataset.i] || '' : ''; }
     function menu(open, keepFocus) {   // keepFocus: closed because the focus went elsewhere (Tab, a click): it stays there
       var m = dlg.querySelector('.aib-menu'), mb = dlg.querySelector('.aib-more'); m.hidden = !open; mb.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -538,6 +701,8 @@ var AiBridge = (function () {
       dlg.querySelectorAll('.aib-chip').forEach(function (b) {
         b.addEventListener('click', function () { var on = b.getAttribute('aria-pressed') !== 'true'; dlg.querySelectorAll('.aib-chip').forEach(function (o) { o.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
       });
+      dlg.querySelectorAll('.aib-q').forEach(function (b) { b.addEventListener('click', function () { pressQuestion(b.dataset.q); }); });
+      dq().addEventListener('input', function () { if (rq && (!dq().value.trim() || (dq().value === rq.before && rq.before.indexOf(rq.text) < 0))) { rq = null; markQuestion(); } });
       dq().addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); doAct(act); } });
       dlg.querySelector('.aib-more').addEventListener('click', function () { menu(dlg.querySelector('.aib-menu').hidden); });
       var m = dlg.querySelector('.aib-menu');
@@ -558,9 +723,9 @@ var AiBridge = (function () {
     // new texts keep what the reader did in the window: the typed question, the chosen answer style, the focus (Codex 20)
     function relabelDlg() {
       var open = dlg.open, q = dlg.querySelector('textarea') ? dq().value : '', chip = dlg.querySelector('.aib-chip[aria-pressed="true"]'), ci = chip ? chip.dataset.i : null;
-      var a = document.activeElement, fsel = open && dlg.contains(a) ? (a.tagName === 'TEXTAREA' ? 'textarea' : a.dataset.act ? '[data-act="' + a.dataset.act + '"]' : a.classList.contains('aib-chip') ? '.aib-chip[data-i="' + a.dataset.i + '"]' : null) : null;
+      var a = document.activeElement, fsel = open && dlg.contains(a) ? (a.tagName === 'TEXTAREA' ? 'textarea' : a.dataset.act ? '[data-act="' + a.dataset.act + '"]' : a.classList.contains('aib-chip') ? '.aib-chip[data-i="' + a.dataset.i + '"]' : a.classList.contains('aib-q') ? '.aib-q[data-q="' + a.dataset.q + '"]' : null) : null;
       dlg.innerHTML = dlgHtml(); bindDlg(); if (open && cur) fillDlg();
-      if (open) { dq().value = q; if (ci != null) { var c = dlg.querySelector('.aib-chip[data-i="' + ci + '"]'); if (c) c.setAttribute('aria-pressed', 'true'); } if (fsel) { var f = dlg.querySelector(fsel); if (f) f.focus(); } }
+      if (open) { dq().value = q; markQuestion(); if (ci != null) { var c = dlg.querySelector('.aib-chip[data-i="' + ci + '"]'); if (c) c.setAttribute('aria-pressed', 'true'); } if (fsel) { var f = dlg.querySelector(fsel); if (f) f.focus(); } }
     }
     function fillDlg() {
       dlg.querySelectorAll('[data-act]').forEach(function (b) { b.classList.toggle('aib-primary', b.dataset.act === act); });
@@ -577,7 +742,7 @@ var AiBridge = (function () {
       x = x || captured(); if (!x) { toast(T('Select some text first.')); return; }
       if (how === 'copy') { copyOnly(x); return; }
       if (cfg.beforeOpen) cfg.beforeOpen();
-      cur = x; act = how === 'send' ? 'send' : 'save';
+      cur = withKind(x); rq = null; act = how === 'send' ? 'send' : 'save';
       relabelDlg(); fillDlg();
       dlg.querySelectorAll('.aib-chip').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
       back = document.activeElement; dq().value = '';
@@ -591,7 +756,7 @@ var AiBridge = (function () {
         if (b && b.tabIndex < 0 && !b.hasAttribute('tabindex')) b.setAttribute('tabindex', '-1'); }
       if (b && b.isConnected && b.focus) b.focus({preventScroll: true});
     }
-    function doAct(a, id) { var x = cur, q = dq().value.trim(), s = chosenStyle(); close(); if (!x) return; if (a === 'send') send(x, q, s, id); else if (a === 'copy') copyOnly(x, q, s); else save(x, q, s); }
+    function doAct(a, id) { var x = cur, q = boxQuestion(), s = chosenStyle(); close(); if (!x) return; if (a === 'send') send(x, q, s, id); else if (a === 'copy') copyOnly(x, q, s); else save(x, q, s); }
     B.ask = function (how, x) { ask(how || 'save', x); };
     B.close = close;
     B.dialog = dlg;
@@ -883,7 +1048,7 @@ var AiBridge = (function () {
         li.innerHTML = '<div class="aib-c-main"><p class="aib-c-place"></p><p class="aib-c-q"></p><p class="aib-c-quote"></p></div><div class="aib-c-act"></div>' + (hiddenRows ? '' : '<div class="aib-c-ans"></div>');
         if (!hiddenRows) fillAnswer(li.querySelector('.aib-c-ans'), q.id);
         li.querySelector('.aib-c-place').textContent = plain(q.place) || pageInfo().title;
-        var qq = [q.question, q.style ? styleName(q.style) : ''].filter(Boolean); li.querySelector('.aib-c-q').textContent = qq.length ? qq.join(' · ') : P().chatq;
+        var qq = [q.name || q.question, q.style ? styleName(q.style) : ''].filter(Boolean); li.querySelector('.aib-c-q').textContent = qq.length ? qq.join(' · ') : P().chatq;
         if (q.quote) li.querySelector('.aib-c-quote').textContent = '“' + plain(q.quote).slice(0, 140) + (q.quote.length > 140 ? '…' : '') + '”'; else li.querySelector('.aib-c-quote').remove();
         var acts = li.querySelector('.aib-c-act');
         var go = document.createElement('a'); go.className = 'aib-btn'; go.href = '#' + q.anchor; go.textContent = T('Go to Passage'); go.title = T('Shows the place on the page this question is about');
@@ -900,7 +1065,7 @@ var AiBridge = (function () {
     function del(q, li) {
       var next = li.nextElementSibling || li.previousElementSibling, nextId = next && next.dataset ? next.dataset.id : null;   // taken before the list is drawn again (Gemini 24)
       pend[q.id] = 1; renderLists();
-      var what = q.question || plain(q.quote) || plain(q.place); if (what.length > 60) what = what.slice(0, 59) + '…';
+      var what = q.name || q.question || plain(q.quote) || plain(q.place); if (what.length > 60) what = what.slice(0, 59) + '…';
       var commit = function () { if (!pend[q.id]) return; hide([q.id], true).then(function () { delete pend[q.id]; B.reload(); }); };
       var btns = [{label: T('Undo'), title: T('Brings the question back into the list'), undo: true, run: function () { delete pend[q.id]; renderLists(); }}];
       btns.onClose = commit; btns.onTime = commit;
@@ -952,6 +1117,119 @@ var AiBridge = (function () {
     function folderText() {
       return F.state === 'live' ? F.dir.name : F.state === 'paused' ? T('{f} (saving paused)', {f: F.dir ? F.dir.name : ''}) : F.state === 'downloads' ? T('Downloads (only what you save with a button)') : F.state === 'wait' ? '…' : T('Not chosen');
     }
+    // ---- a list of the reader's to change (the ready questions, the answer styles): a row each, its fields under it; every change is kept at once
+    var openRow = {questions: {}, styles: {}}, draft = {};
+    var SAY = {
+      questions: {title: 'Ready questions', add: 'Add Question', note: 'The buttons above the question box of the Ask AI window. The AI is told the text; the marked place and the text around it go with it.',
+        what: 'Question to the AI', back: 'Puts back the questions this page came with; your own questions stay', del: 'Deletes your question', gone: 'Deleted question: {q}', reset: 'The questions of this page are back as they came.'},
+      styles: {title: 'Answer styles', add: 'Add Answer Style', note: 'The buttons of the Ask AI window that tell the AI how to answer.',
+        what: 'Instruction to the AI', back: 'Puts back the answer styles this page came with; your own answer styles stay', del: 'Deletes your answer style', gone: 'Deleted answer style: {q}', reset: 'The answer styles of this page are back as they came.'}};
+    var ICONS = {up: 'M8 13V3.5M4 7.5l4-4 4 4', down: 'M8 3v9.5M4 8.5l4 4 4-4', open: 'M6 3.5 10.5 8 6 12.5'};
+    function icon(n) { return '<svg class="aib-ic" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + ICONS[n] + '"/></svg>'; }
+    function listEl(k) {
+      var S = SAY[k], box = document.createElement('div'); box.className = 'aib-lbox'; box.dataset.list = k;
+      var g = group(T(S.title), [box], T(S.note)); g.classList.add('aib-lgroup');
+      drawList(k, box); return g;
+    }
+    function button(cls, key, html, name, tip, run) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'aib-btn ' + cls; b.dataset.k = key; b.innerHTML = html;
+      if (name) b.setAttribute('aria-label', name); b.title = tip; b.addEventListener('click', run); return b;
+    }
+    function drawList(k, box) {
+      var S = SAY[k], all = items(k), d = draft[k]; box.innerHTML = '';
+      var ul = document.createElement('ul'); ul.className = 'aib-ul'; ul.setAttribute('aria-label', T(S.title));
+      all.forEach(function (q) { ul.appendChild(listRow(k, box, q)); });
+      if (d) ul.appendChild(listRow(k, box, {id: d.id, name: d.name, text: d.text, own: true, draft: true}));
+      box.appendChild(ul);
+      var foot = document.createElement('div'); foot.className = 'aib-lfoot';
+      foot.appendChild(button('aib-ladd', 'li:' + k + ':add', '+ ' + escH(T(S.add)), '', T('Opens an empty row at the end of the list'), function () {
+        if (!draft[k]) draft[k] = {id: newOwn(), name: '', text: ''}; openRow[k][draft[k].id] = 1; redraw(k, box, 'li:' + k + ':' + draft[k].id + ':name-field'); }));
+      var rs = button('aib-lback', 'li:' + k + ':back', '↺ ' + escH(T('Restore Default')), '', T(S.back), function () { restoreList(k, box); }); foot.appendChild(rs);
+      var say = document.createElement('span'); say.className = 'aib-sr'; say.setAttribute('role', 'status'); foot.appendChild(say);
+      box.appendChild(foot); syncFoot(k, box); syncEnds(box);
+    }
+    // the first row does not go up, the last one not down (a new row without a text has no place yet)
+    function syncEnds(box) {
+      var r = [].filter.call(box.querySelectorAll('.aib-li'), function (l) { return !l.querySelector('[data-move]').hidden; });
+      r.forEach(function (l, i) { [['up', !i], ['down', i === r.length - 1]].forEach(function (e) { var b = l.querySelector('[data-move="' + e[0] + '"]'); if (e[1]) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled'); }); });
+    }
+    function syncFoot(k, box) { var o = load(k), base = baseItems(k, null, lang()).map(function (b) { return b.id; }); box.querySelector('.aib-lback').hidden = !(Object.keys(o.edit).length || o.order.length || o.hide.some(function (id) { return base.indexOf(id) >= 0; })); }
+    // drawn again, the focus on the control with this key (else on Add), the other copies of the settings too
+    function redraw(k, box, key, say) {
+      if (!box.isConnected) box = document.querySelector('.aib-settings [data-list="' + k + '"]') || box;   // the settings were drawn again meanwhile (Undo later)
+      mounted.settings.forEach(function (el) { var b = el.querySelector('[data-list="' + k + '"]'); if (b) drawList(k, b); });
+      relabelDlg();
+      if (say) box.querySelector('.aib-lfoot [role="status"]').textContent = say;
+      if (key) { var f = [].filter.call(box.querySelectorAll('[data-k]'), function (e) { return e.dataset.k === key; })[0] || box.querySelector('.aib-ladd'); f.focus({preventScroll: true}); if (f.scrollIntoView) f.scrollIntoView({block: 'nearest'}); }
+    }
+    function listRow(k, box, q) {
+      var S = SAY[k], id = q.id, key = 'li:' + k + ':' + id, li = document.createElement('li'), isOpen = !!openRow[k][id], eid = uid + '-e' + (++row.n); li.className = 'aib-li'; li.dataset.id = id;
+      var head = document.createElement('div'); head.className = 'aib-lh';
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'aib-ln'; b.dataset.k = key + ':name'; b.setAttribute('aria-expanded', isOpen ? 'true' : 'false'); b.setAttribute('aria-controls', eid);
+      b.title = T('Opens the row: its name and its text'); b.innerHTML = icon('open') + '<span class="aib-lt"><span class="aib-lname"></span><span class="aib-lm"></span></span>'; head.appendChild(b);
+      var tools = [];
+      var move = function (d, w) {
+        var m = button('aib-lb', key + ':' + w, icon(w), '-', T(d < 0 ? 'Move up' : 'Move down'), function () {
+          if (m.getAttribute('aria-disabled')) return;
+          var o = load(k), all = items(k), ids = all.map(function (r) { return r.id; }), j = ids.indexOf(id), nm = all[j].name; ids.splice(j, 1); ids.splice(j + d, 0, id); o.order = ids; keep(k, o);
+          redraw(k, box, key + ':' + w, T('{name}: place {i} of {n}', {name: nm, i: j + d + 1, n: ids.length})); });
+        m.dataset.move = w; tools.push(m); head.appendChild(m); };
+      move(-1, 'up'); move(1, 'down');
+      var on = sw(!q.hidden, '-', function (v) { var o = load(k); o.hide = o.hide.filter(function (h) { return h !== id; }); if (!v) o.hide.push(id); keep(k, o); redraw(k, box, key + ':show'); });
+      on.dataset.k = key + ':show'; on.title = T('Shows or hides this button in the Ask AI window'); tools.push(on); head.appendChild(on);
+      li.appendChild(head);
+      var ed = document.createElement('div'); ed.className = 'aib-le'; ed.id = eid; ed.hidden = !isOpen;
+      ed.innerHTML = '<label><span></span><input type="text" class="aib-li-n" autocomplete="off" maxlength="60"></label><label><span></span><textarea class="aib-stext aib-li-t" rows="4"></textarea></label><div class="aib-la"></div>';
+      var ls = ed.querySelectorAll('label span'), fn = ed.querySelector('input'), ft = ed.querySelector('textarea'), acts = ed.querySelector('.aib-la');
+      ls[0].textContent = T('Name on the button'); ls[1].textContent = T(S.what); fn.value = q.name; ft.value = q.text; fn.dataset.k = key + ':name-field'; ft.dataset.k = key + ':text-field';
+      if (q.base && !q.base.text) ft.placeholder = T('The page writes this text for the marked place; what you type here takes its place.');
+      var back = q.own ? null : button('aib-lundo', key + ':back', '↺ ' + escH(T('Restore Original')), '', T('Puts back the name and the text this row came with'), function () {
+        var o = load(k), was = o.edit[id]; delete o.edit[id]; keep(k, o); redraw(k, box, key + ':name');
+        toast(T('Restored: {name}', {name: q.base.name}), [{label: T('Undo'), title: T('Brings your text back'), undo: true, run: function () { var o2 = load(k); o2.edit[id] = was; keep(k, o2); redraw(k, box); }}]); });
+      if (back) acts.appendChild(back);
+      var del = q.own ? button('aib-del', key + ':del', TRASH, '-', T(S.del), function () { deleteRow(k, box, id); }) : null; if (del) acts.appendChild(del);
+      li.appendChild(ed);
+      // the row's name, its mark and its buttons after a change, without drawing the field being typed in again
+      var sync = function (c) {
+        var nm = c.name || T('New'); li.querySelector('.aib-lname').textContent = nm; li.querySelector('.aib-lm').textContent = c.own ? T('your own') : c.changed ? T('changed') : '';
+        if (back) back.hidden = !c.changed;
+        li.classList.toggle('aib-off', !!c.hidden); tools.forEach(function (b) { b.hidden = !!c.draft; });
+        tools[0].setAttribute('aria-label', T('Move up') + ': ' + nm); tools[1].setAttribute('aria-label', T('Move down') + ': ' + nm); on.setAttribute('aria-label', T('Show “{name}” in the Ask AI window', {name: nm}));
+        if (del) del.setAttribute('aria-label', T('Delete') + ': ' + nm);
+      };
+      sync(q);
+      b.addEventListener('click', function () { var v = ed.hidden; ed.hidden = !v; b.setAttribute('aria-expanded', v ? 'true' : 'false'); if (v) openRow[k][id] = 1; else delete openRow[k][id]; });
+      var clean = function (e) { return e === fn ? fn.value.replace(/\s+/g, ' ').trim() : k === 'styles' ? ft.value.replace(/\s+/g, ' ').trim() : ft.value.replace(/[ \t]*\n\s*/g, '\n').trim(); };
+      var typed = function (e) {
+        var o = load(k), f = e.target, p = f === fn ? 'name' : 'text', v = clean(f), d = draft[k] && draft[k].id === id ? draft[k] : null, c;
+        if (d) { d[p] = v; if (d.text) { o.own.push({id: id, name: d.name, text: d.text}); draft[k] = null; keep(k, o); } else { sync({name: d.name, own: true, draft: true}); return; } }
+        else if (q.own) { c = o.own.filter(function (r) { return r.id === id; })[0]; if (!c || (p === 'text' && !v)) return; c[p] = v; keep(k, o); }
+        else { c = o.edit[id] || {}; if (v && v !== q.base[p]) c[p] = v; else delete c[p]; o.edit[id] = c; keep(k, o); }
+        c = items(k).filter(function (r) { return r.id === id; })[0]; if (c) sync(c); syncFoot(k, box); syncEnds(box); relabelDlg();
+      };
+      // on leaving a field: an empty one shows what is in force again
+      var left = function (e) {
+        var c = items(k).filter(function (r) { return r.id === id; })[0]; if (!c) return;
+        if (!clean(e.target)) e.target.value = e.target === fn ? c.name : c.text;
+      };
+      [fn, ft].forEach(function (f) { f.addEventListener('input', typed); f.addEventListener('blur', left); });
+      return li;
+    }
+    function deleteRow(k, box, id) {
+      var o = load(k), ids = items(k).map(function (r) { return r.id; }), j = ids.indexOf(id), at = o.own.map(function (r) { return r.id; }).indexOf(id), was = o.own[at];
+      delete openRow[k][id];
+      if (at < 0) { draft[k] = null; redraw(k, box, 'li:' + k + ':add'); return; }   // a new row without a text
+      var hid = o.hide.indexOf(id) >= 0, next = ids[j + 1] || ids[j - 1];
+      o.own.splice(at, 1); o.hide = o.hide.filter(function (h) { return h !== id; }); o.order = o.order.filter(function (h) { return h !== id; }); keep(k, o); redraw(k, box, 'li:' + k + ':' + next + ':name');
+      toast(T(SAY[k].gone, {q: was.name || styleName(was.text)}), [{label: T('Undo'), title: T('Brings the row back'), undo: true, run: function () {
+        var o2 = load(k); o2.own.splice(Math.min(at, o2.own.length), 0, was); if (hid) o2.hide.push(id); keep(k, o2);
+        o2 = load(k); var now = items(k).map(function (r) { return r.id; }).filter(function (r) { return r !== id; }); now.splice(Math.min(j, now.length), 0, id); o2.order = now; keep(k, o2); redraw(k, box); }}]);
+    }
+    function restoreList(k, box) {
+      var was = load(k), own = was.own.map(function (r) { return r.id; });
+      keep(k, {edit: {}, hide: was.hide.filter(function (h) { return own.indexOf(h) >= 0; }), order: [], own: was.own}); redraw(k, box, 'li:' + k + ':add');
+      toast(T(SAY[k].reset), [{label: T('Undo'), title: T('Brings your changes back'), undo: true, run: function () { var o = load(k); keep(k, {edit: was.edit, hide: was.hide, order: was.order, own: o.own}); redraw(k, box); }}]);
+    }
     function settingsEl() {
       var wrap = document.createElement('div'); wrap.className = 'aib-settings';
       wrap.appendChild(group('', [row(T('Show “Ask AI” button at selected text'), T('Shows “✦ Ask AI” near the text you mark, so you can ask about it with one click; ⌥ (Option) with marked text opens the window anyway.'),
@@ -965,13 +1243,7 @@ var AiBridge = (function () {
         row(T('AI answer file'), T('Where the AI puts its answer: only in the chat, or in an answer file in output/ that this page lists under AI Answers.'),
           seg([['chat', T('In Chat (no file)')], ['html', 'HTML', T('A web page with formulas and drawings; this page shows it at its place')], ['md', 'Markdown']], mode(), T('AI answer file'), function (v) { set('answer', v); }))
       ], T('The folder is saved for this page; the other AI settings apply to every page in this browser.')));
-      var ta = document.createElement('textarea'); ta.className = 'aib-stext'; ta.rows = 5; ta.value = styles().join('\n'); ta.setAttribute('aria-label', T('Answer styles'));
-      ta.addEventListener('change', function () { var v = ta.value.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).join('\n'); set('styles', v && v !== (P().styles || []).join('\n') ? v : null); });
-      var rs = document.createElement('button'); rs.type = 'button'; rs.className = 'aib-btn'; rs.dataset.k = 'btn:restore-styles'; rs.textContent = '↺ ' + T('Restore Default'); rs.title = T('Puts back the answer styles this page came with');
-      rs.addEventListener('click', function () { set('styles', null); });
-      var sbox = document.createElement('div'); sbox.className = 'aib-sstack'; sbox.appendChild(ta); if (get('styles', '')) sbox.appendChild(rs);
-      var sr = row(T('Answer styles'), T('The buttons of the Ask AI window that tell the AI how to answer.'), sbox, T('One style per line: name, colon, instruction (Briefly: State the core idea in 2–4 sentences.). The name is the button.'));
-      sr.classList.add('aib-wide'); wrap.appendChild(group('', [sr]));
+      Object.keys(LISTS).forEach(function (k) { if (items(k).length) wrap.appendChild(listEl(k)); });
       var sel = document.createElement('select'); sel.dataset.k = 'sel:service'; sel.setAttribute('aria-label', T('Ask with'));
       services().forEach(function (s) { var o = document.createElement('option'); o.value = s.id; o.textContent = s.name; o.selected = s.id === service().id; sel.appendChild(o); });
       sel.addEventListener('change', function () { set('service', sel.value); relabelDlg(); });
@@ -1013,15 +1285,19 @@ var AiBridge = (function () {
     }
     B.settings = function (el) { if (mounted.settings.indexOf(el) < 0) mounted.settings.push(el); el.innerHTML = ''; el.appendChild(settingsEl()); return el; };
     B.languageSetting = function (el) { if (mounted.language.indexOf(el) < 0) mounted.language.push(el); el.innerHTML = ''; el.appendChild(languageEl()); return el; };
+    var later = false;
     function renderSettings() {
       mounted.settings = mounted.settings.filter(function (e) { return e.isConnected; }); mounted.language = mounted.language.filter(function (e) { return e.isConnected; });
       var a = document.activeElement, key = a && a.dataset && a.dataset.k, cls = a && a.className, inS = a && mounted.settings.concat(mounted.language).some(function (e) { return e.contains(a); });
-      if (inS && a.tagName === 'TEXTAREA') return;   // never while the reader types in it
+      if (inS && /^(TEXTAREA|INPUT)$/.test(a.tagName)) {   // never while the reader types in it: when the field is left
+        if (!later) { later = true; a.addEventListener('blur', function () { later = false; setTimeout(renderSettings, 250); }, {once: true}); }
+        return;
+      }
       mounted.settings.forEach(function (e) { e.innerHTML = ''; e.appendChild(settingsEl()); });
       mounted.language.forEach(function (e) { e.innerHTML = ''; e.appendChild(languageEl()); });
       // the focus back on the same control (a stable key each control carries; Codex 21), else on the first of its class
       // a control that is gone after its own click (Restore Default, a removed service) gives the focus to the one beside it (Gemini 24)
-      var gone = {'btn:restore-styles': '.aib-stext', 'x:service': '[data-k="sel:service"]'};
+      var gone = {'x:service': '[data-k="sel:service"]'};
       if (inS) {
         var n = key ? document.querySelector('.aib-settings [data-k="' + key.replace(/"/g, '\\"') + '"]') : cls ? document.querySelector('.aib-settings .' + String(cls).split(' ')[0]) : null;
         if (!n && key) n = document.querySelector('.aib-settings ' + (gone[key] || gone[key.split(':').slice(0, 2).join(':')] || '[data-k="sel:service"]'));
@@ -1032,6 +1308,7 @@ var AiBridge = (function () {
     B.info = function () {
       return [{title: T('Show “Ask AI” button at selected text'), text: T('Mark some text and press “✦ Ask AI”, or press ⌥ (Option) while text is marked.')},
         {title: T('Folder'), text: T('Questions go to ai/ai-question.md in the folder; tell the AI “read my question”. Its answers come back into output/ and are listed under AI Answers (Edge, Chrome). Safari saves into Downloads only.')},
+        {title: T('Ready questions'), text: T('A button of this row writes its question into the question box, where you can add to it; nothing is sent. Press it again to take it back. Change, hide, sort and add questions here.')},
         {title: T('AI answer file'), text: T('HTML shows formulas and drawings; Markdown is plain text; In Chat keeps the answer in the chat only.')},
         {title: T('AI services'), text: T('ChatGPT and Claude get the question in their input field, Perplexity and Le Chat send it at once, the others get it from the clipboard. Nothing is sent to an AI without your click.')}];
     };

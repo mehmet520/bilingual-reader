@@ -1,0 +1,199 @@
+{
+ "page": {
+  "about": {
+   "en": "This is a reading file with translations; the reader is learning the language of the text.",
+   "tr": "Bu bir çeviri okuma dosyasıdır; okur metnin dilini öğreniyor.",
+   "de": "Das ist eine Lesedatei mit Übersetzungen; die lesende Person lernt die Sprache des Textes."
+  },
+  "levels": {
+   "en": "The reader's level: {levels}. For a language not named here, keep to the level of the marked text.",
+   "tr": "Okurun seviyesi: {levels}. Burada adı geçmeyen dilde işaretli metnin seviyesinde kal.",
+   "de": "Niveau der lesenden Person: {levels}. Bleib bei einer hier nicht genannten Sprache auf dem Niveau des markierten Textes."
+  },
+  "noLevel": {
+   "en": "The reader's level is not known: keep to the level of the marked text.",
+   "tr": "Okurun seviyesi bilinmiyor: işaretli metnin seviyesinde kal.",
+   "de": "Das Niveau der lesenden Person ist nicht bekannt: Bleib auf dem Niveau des markierten Textes."
+  },
+  "translation": {
+   "en": "In translations show how the language of the text builds the expression; if the natural translation differs, add it in brackets.",
+   "tr": "Çevirilerde ifadenin metnin dilinde nasıl kurulduğunu göster; doğal karşılık farklıysa parantez içinde ekle.",
+   "de": "Zeige in Übersetzungen, wie die Sprache des Textes den Ausdruck bildet; weicht die natürliche Übersetzung ab, füge sie in Klammern hinzu."
+  }
+ },
+ "default": {
+  "word": {
+   "en": "What does the marked word mean here, and how is it formed?",
+   "tr": "İşaretli kelime burada ne anlama geliyor ve nasıl kurulmuş?",
+   "de": "Was bedeutet das markierte Wort hier, und wie ist es gebildet?"
+  },
+  "sentence": {
+   "en": "What does the marked sentence mean, and how is it built?",
+   "tr": "İşaretli cümle ne anlama geliyor ve nasıl kurulmuş?",
+   "de": "Was bedeutet der markierte Satz, und wie ist er gebaut?"
+  },
+  "paragraph": {
+   "en": "What does the marked paragraph mean, and how are its sentences built?",
+   "tr": "İşaretli paragraf ne anlama geliyor ve cümleleri nasıl kurulmuş?",
+   "de": "Was bedeutet der markierte Absatz, und wie sind seine Sätze gebaut?"
+  }
+ },
+ "questions": [
+  {
+   "id": "simpler",
+   "name": {
+    "en": "Simpler",
+    "tr": "Daha basit",
+    "de": "Einfacher"
+   },
+   "text": {
+    "sentence": {
+     "en": "Say the marked sentence again in simpler {lang} that is easy at my level ({level}): short sentences, common words, the same content. Write the translation under each sentence. Then list up to five words or expressions of the original that are worth learning, each with the simpler wording you used.",
+     "tr": "İşaretli cümleyi daha basit {lang} ile, seviyeme ({level}) göre kolay olacak biçimde yeniden söyle: kısa cümleler, yaygın kelimeler, aynı içerik. Her cümlenin altına çevirisini yaz. Sonra asıl metinden öğrenmeye değer en çok beş kelimeyi ya da ifadeyi, yerine kullandığın basit karşılıkla listele.",
+     "de": "Gib den markierten Satz in einfacherem {lang} wieder, das auf meinem Niveau ({level}) leicht ist: kurze Sätze, häufige Wörter, derselbe Inhalt. Schreibe unter jeden Satz die Übersetzung. Liste danach höchstens fünf Wörter oder Ausdrücke des Originals auf, die sich zu lernen lohnen, jeweils mit deiner einfacheren Formulierung."
+    },
+    "paragraph": {
+     "en": "Say the marked paragraph again in simpler {lang} that is easy at my level ({level}): short sentences, common words, the same content. Write the translation under each sentence. Then list up to five words or expressions of the original that are worth learning, each with the simpler wording you used.",
+     "tr": "İşaretli paragrafı daha basit {lang} ile, seviyeme ({level}) göre kolay olacak biçimde yeniden söyle: kısa cümleler, yaygın kelimeler, aynı içerik. Her cümlenin altına çevirisini yaz. Sonra asıl metinden öğrenmeye değer en çok beş kelimeyi ya da ifadeyi, yerine kullandığın basit karşılıkla listele.",
+     "de": "Gib den markierten Absatz in einfacherem {lang} wieder, das auf meinem Niveau ({level}) leicht ist: kurze Sätze, häufige Wörter, derselbe Inhalt. Schreibe unter jeden Satz die Übersetzung. Liste danach höchstens fünf Wörter oder Ausdrücke des Originals auf, die sich zu lernen lohnen, jeweils mit deiner einfacheren Formulierung."
+    },
+    "any": {
+     "en": "Say the marked sentence or paragraph again in simpler words of the same language, easy at my level: short sentences, common words, the same content. Write the translation under each sentence. Then list up to five words or expressions of the original that are worth learning, each with the simpler wording you used.",
+     "tr": "İşaretli cümleyi ya da paragrafı aynı dilde daha basit sözlerle, seviyeme göre kolay olacak biçimde yeniden söyle: kısa cümleler, yaygın kelimeler, aynı içerik. Her cümlenin altına çevirisini yaz. Sonra asıl metinden öğrenmeye değer en çok beş kelimeyi ya da ifadeyi, yerine kullandığın basit karşılıkla listele.",
+     "de": "Gib den markierten Satz oder Absatz in derselben Sprache einfacher wieder, auf meinem Niveau leicht: kurze Sätze, häufige Wörter, derselbe Inhalt. Schreibe unter jeden Satz die Übersetzung. Liste danach höchstens fünf Wörter oder Ausdrücke des Originals auf, die sich zu lernen lohnen, jeweils mit deiner einfacheren Formulierung."
+    }
+   }
+  },
+  {
+   "id": "map",
+   "name": {
+    "en": "Word map",
+    "tr": "Kelime haritası",
+    "de": "Wortnetz"
+   },
+   "text": {
+    "word": {
+     "en": "Make a word map for the marked word with the meaning it has here: 10–15 words or expressions in {lang} on four branches: its word family; words it often goes with; words from the same situation; at most two words it is easily confused with, and how they differ. Give each a short translation, nouns also their article and plural where {lang} has them. Choose words that are useful at my level ({level}) and mark the 3–5 to learn first with ★. Draw it as a mind map with the word on top and the branches one below the other, and write the same words under it as a list. End by asking me to add three words of my own.",
+     "tr": "İşaretli kelimenin buradaki anlamı için bir kelime haritası yap: dört dalda {lang} 10–15 kelime ya da ifade: kelime ailesi; sık birlikte kullanıldığı kelimeler; aynı durumda geçen kelimeler; kolayca karıştırıldığı en çok iki kelime ve farkları. Her birinin kısa çevirisini, isimlerde varsa artikelini ve çoğulunu yaz. Seviyeme ({level}) uygun, işe yarar kelimeler seç ve önce öğreneceğim 3–5 kelimeyi ★ ile işaretle. Zihin haritası olarak çiz: kelime üstte, dallar alt alta; altına aynı kelimeleri liste olarak yaz. Sonunda benden üç kelime de kendimin eklemesini iste.",
+     "de": "Erstelle ein Wortnetz zum markierten Wort in der Bedeutung, die es hier hat: 10–15 Wörter oder Ausdrücke auf {lang} in vier Zweigen: seine Wortfamilie; Wörter, mit denen es oft zusammen steht; Wörter aus derselben Situation; höchstens zwei Wörter, mit denen man es leicht verwechselt, und der Unterschied. Gib zu jedem eine kurze Übersetzung an, bei Nomen auch Artikel und Plural, wo es sie gibt. Wähle Wörter, die auf meinem Niveau ({level}) nützlich sind, und markiere die 3–5, die ich zuerst lernen soll, mit ★. Zeichne es als Mindmap mit dem Wort oben und den Zweigen untereinander und schreibe dieselben Wörter als Liste darunter. Bitte mich am Ende, drei eigene Wörter zu ergänzen."
+    },
+    "paragraph": {
+     "en": "Make a word map for the topic of the marked paragraph: 10–15 words or expressions in {lang} on four branches: the key words of the paragraph; words they often go with; more words from the same situation; at most two words that are easily confused with one of them, and how they differ. Give each a short translation, nouns also their article and plural where {lang} has them. Choose words that are useful at my level ({level}) and mark the 3–5 to learn first with ★. Draw it as a mind map with the topic on top and the branches one below the other, and write the same words under it as a list. End by asking me to add three words of my own.",
+     "tr": "İşaretli paragrafın konusu için bir kelime haritası yap: dört dalda {lang} 10–15 kelime ya da ifade: paragrafın anahtar kelimeleri; bunlarla sık birlikte kullanılan kelimeler; aynı durumda geçen başka kelimeler; bunlardan biriyle kolayca karıştırılan en çok iki kelime ve farkları. Her birinin kısa çevirisini, isimlerde varsa artikelini ve çoğulunu yaz. Seviyeme ({level}) uygun, işe yarar kelimeler seç ve önce öğreneceğim 3–5 kelimeyi ★ ile işaretle. Zihin haritası olarak çiz: konu üstte, dallar alt alta; altına aynı kelimeleri liste olarak yaz. Sonunda benden üç kelime de kendimin eklemesini iste.",
+     "de": "Erstelle ein Wortnetz zum Thema des markierten Absatzes: 10–15 Wörter oder Ausdrücke auf {lang} in vier Zweigen: die Schlüsselwörter des Absatzes; Wörter, mit denen sie oft zusammen stehen; weitere Wörter aus derselben Situation; höchstens zwei Wörter, die man leicht mit einem davon verwechselt, und der Unterschied. Gib zu jedem eine kurze Übersetzung an, bei Nomen auch Artikel und Plural, wo es sie gibt. Wähle Wörter, die auf meinem Niveau ({level}) nützlich sind, und markiere die 3–5, die ich zuerst lernen soll, mit ★. Zeichne es als Mindmap mit dem Thema oben und den Zweigen untereinander und schreibe dieselben Wörter als Liste darunter. Bitte mich am Ende, drei eigene Wörter zu ergänzen."
+    },
+    "any": {
+     "en": "Make a word map for the marked word with the meaning it has here, or for the topic of the marked paragraph: 10–15 words or expressions in the language of the text on four branches: the word family or the key words of the paragraph; words they often go with; words from the same situation; at most two words that are easily confused, and how they differ. Give each a short translation, nouns also their article and plural where the language has them. Choose words that are useful at my level and mark the 3–5 to learn first with ★. Draw it as a mind map with the word or topic on top and the branches one below the other, and write the same words under it as a list. End by asking me to add three words of my own.",
+     "tr": "İşaretli kelimenin buradaki anlamı ya da işaretli paragrafın konusu için bir kelime haritası yap: dört dalda, metnin dilinde 10–15 kelime ya da ifade: kelime ailesi ya da paragrafın anahtar kelimeleri; sık birlikte kullanılan kelimeler; aynı durumda geçen kelimeler; kolayca karıştırılan en çok iki kelime ve farkları. Her birinin kısa çevirisini, isimlerde varsa artikelini ve çoğulunu yaz. Seviyeme uygun, işe yarar kelimeler seç ve önce öğreneceğim 3–5 kelimeyi ★ ile işaretle. Zihin haritası olarak çiz: kelime ya da konu üstte, dallar alt alta; altına aynı kelimeleri liste olarak yaz. Sonunda benden üç kelime de kendimin eklemesini iste.",
+     "de": "Erstelle ein Wortnetz zum markierten Wort in der Bedeutung, die es hier hat, oder zum Thema des markierten Absatzes: 10–15 Wörter oder Ausdrücke in der Sprache des Textes in vier Zweigen: die Wortfamilie oder die Schlüsselwörter des Absatzes; Wörter, die oft damit zusammen stehen; Wörter aus derselben Situation; höchstens zwei Wörter, die man leicht verwechselt, und der Unterschied. Gib zu jedem eine kurze Übersetzung an, bei Nomen auch Artikel und Plural, wo es sie gibt. Wähle Wörter, die auf meinem Niveau nützlich sind, und markiere die 3–5, die ich zuerst lernen soll, mit ★. Zeichne es als Mindmap mit dem Wort oder Thema oben und den Zweigen untereinander und schreibe dieselben Wörter als Liste darunter. Bitte mich am Ende, drei eigene Wörter zu ergänzen."
+    }
+   }
+  },
+  {
+   "id": "story",
+   "name": {
+    "en": "Short story",
+    "tr": "Kısa hikâye",
+    "de": "Kurze Geschichte"
+   },
+   "text": {
+    "word": {
+     "en": "Write a short everyday story in {lang}, 5–7 sentences, in the first person. Use the marked word three times with the meaning it has here, each time in another form or with another word it often goes with, and put it in bold. All other words should be easy at my level ({level}). Write the translation under each sentence. End with one question about the story that I can answer with this word.",
+     "tr": "Günlük hayattan, {lang} 5–7 cümlelik, “ben” ağzından kısa bir hikâye yaz. İşaretli kelimeyi buradaki anlamıyla üç kez kullan; her seferinde başka bir biçimde ya da sık birlikte kullanıldığı başka bir kelimeyle; kalın yaz. Öteki kelimeler seviyeme ({level}) göre kolay olsun. Her cümlenin altına çevirisini yaz. Sonunda hikâyeyle ilgili, bu kelimeyle cevaplayabileceğim bir soru sor.",
+     "de": "Schreibe eine kurze Alltagsgeschichte auf {lang}, 5–7 Sätze, in der Ich-Form. Verwende das markierte Wort dreimal in der Bedeutung, die es hier hat, jedes Mal in einer anderen Form oder mit einem anderen Wort, mit dem es oft zusammen steht, und schreibe es fett. Alle anderen Wörter sollen auf meinem Niveau ({level}) leicht sein. Schreibe unter jeden Satz die Übersetzung. Stelle am Ende eine Frage zur Geschichte, die ich mit diesem Wort beantworten kann."
+    },
+    "any": {
+     "en": "Write a short everyday story in the language of the text, 5–7 sentences, in the first person. Use the marked word three times with the meaning it has here, each time in another form or with another word it often goes with, and put it in bold. All other words should be easy at my level. Write the translation under each sentence. End with one question about the story that I can answer with this word.",
+     "tr": "Günlük hayattan, metnin dilinde 5–7 cümlelik, “ben” ağzından kısa bir hikâye yaz. İşaretli kelimeyi buradaki anlamıyla üç kez kullan; her seferinde başka bir biçimde ya da sık birlikte kullanıldığı başka bir kelimeyle; kalın yaz. Öteki kelimeler seviyeme göre kolay olsun. Her cümlenin altına çevirisini yaz. Sonunda hikâyeyle ilgili, bu kelimeyle cevaplayabileceğim bir soru sor.",
+     "de": "Schreibe eine kurze Alltagsgeschichte in der Sprache des Textes, 5–7 Sätze, in der Ich-Form. Verwende das markierte Wort dreimal in der Bedeutung, die es hier hat, jedes Mal in einer anderen Form oder mit einem anderen Wort, mit dem es oft zusammen steht, und schreibe es fett. Alle anderen Wörter sollen auf meinem Niveau leicht sein. Schreibe unter jeden Satz die Übersetzung. Stelle am Ende eine Frage zur Geschichte, die ich mit diesem Wort beantworten kann."
+    }
+   }
+  },
+  {
+   "id": "five",
+   "name": {
+    "en": "Five sentences",
+    "tr": "Beş cümle",
+    "de": "Fünf Sätze"
+   },
+   "text": {
+    "word": {
+     "en": "Write five sentences in {lang} with the marked word in the meaning it has here, from easy to harder, at my level ({level}). Each shows another common combination or form. They should be things I could say myself, at least three in the first person. Put the word in bold and write the translation under each sentence. Then show one mistake learners often make with this word, and the correct form.",
+     "tr": "İşaretli kelimeyi buradaki anlamıyla kullanan {lang} beş cümle yaz; kolaydan zora, seviyeme ({level}) uygun. Her cümle başka bir yaygın kullanımı ya da biçimi göstersin. Kendimin söyleyebileceği cümleler olsun, en az üçü “ben” ağzından. Kelimeyi kalın yaz, her cümlenin altına çevirisini koy. Sonra bu kelimede öğrenenlerin sık yaptığı bir hatayı ve doğrusunu göster.",
+     "de": "Schreibe fünf Sätze auf {lang} mit dem markierten Wort in der Bedeutung, die es hier hat, vom leichten zum schwereren, auf meinem Niveau ({level}). Jeder zeigt eine andere übliche Verbindung oder Form. Es sollen Sätze sein, die ich selbst sagen könnte, mindestens drei in der Ich-Form. Schreibe das Wort fett und unter jeden Satz die Übersetzung. Zeige danach einen Fehler, den Lernende bei diesem Wort oft machen, und die richtige Form."
+    },
+    "sentence": {
+     "en": "Write five new sentences in {lang} built like the marked sentence, from easy to harder, at my level ({level}). Change the person, the time or the situation each time. They should be things I could say myself, at least three in the first person. Put what stays the same in bold and write the translation under each sentence. Then show one mistake learners often make with this pattern, and the correct form.",
+     "tr": "İşaretli cümlenin kalıbıyla {lang} beş yeni cümle yaz; kolaydan zora, seviyeme ({level}) uygun. Her seferinde kişiyi, zamanı ya da durumu değiştir. Kendimin söyleyebileceği cümleler olsun, en az üçü “ben” ağzından. Değişmeyen kısmı kalın yaz, her cümlenin altına çevirisini koy. Sonra bu kalıpta öğrenenlerin sık yaptığı bir hatayı ve doğrusunu göster.",
+     "de": "Schreibe fünf neue Sätze auf {lang} nach dem Muster des markierten Satzes, vom leichten zum schwereren, auf meinem Niveau ({level}). Ändere jedes Mal Person, Zeit oder Situation. Es sollen Sätze sein, die ich selbst sagen könnte, mindestens drei in der Ich-Form. Schreibe das Gleichbleibende fett und unter jeden Satz die Übersetzung. Zeige danach einen Fehler, den Lernende bei diesem Muster oft machen, und die richtige Form."
+    },
+    "any": {
+     "en": "Write five sentences in the language of the text, from easy to harder, at my level: with the marked word in the meaning it has here, or built like the marked sentence. Each shows another common combination, form or situation. They should be things I could say myself, at least three in the first person. Put the word or the pattern in bold and write the translation under each sentence. Then show one mistake learners often make with it, and the correct form.",
+     "tr": "Metnin dilinde beş cümle yaz; kolaydan zora, seviyeme uygun: işaretli kelimeyi buradaki anlamıyla kullan ya da işaretli cümlenin kalıbını izle. Her cümle başka bir yaygın kullanımı, biçimi ya da durumu göstersin. Kendimin söyleyebileceği cümleler olsun, en az üçü “ben” ağzından. Kelimeyi ya da kalıbı kalın yaz, her cümlenin altına çevirisini koy. Sonra bunda öğrenenlerin sık yaptığı bir hatayı ve doğrusunu göster.",
+     "de": "Schreibe fünf Sätze in der Sprache des Textes, vom leichten zum schwereren, auf meinem Niveau: mit dem markierten Wort in der Bedeutung, die es hier hat, oder nach dem Muster des markierten Satzes. Jeder zeigt eine andere übliche Verbindung, Form oder Situation. Es sollen Sätze sein, die ich selbst sagen könnte, mindestens drei in der Ich-Form. Schreibe das Wort oder das Muster fett und unter jeden Satz die Übersetzung. Zeige danach einen Fehler, den Lernende dabei oft machen, und die richtige Form."
+    }
+   }
+  },
+  {
+   "id": "grammar",
+   "name": {
+    "en": "Grammar",
+    "tr": "Dil bilgisi",
+    "de": "Grammatik"
+   },
+   "text": {
+    "word": {
+     "en": "Explain the grammar of the marked word: which form or pattern is used here, why here, and how the parts belong together. Start from this text, give the rule in one or two sentences, then one correct and one wrong example in {lang}. Explain only what I need to understand this place and to build a sentence like it.",
+     "tr": "İşaretli kelimenin dil bilgisini açıkla: burada hangi biçim ya da kalıp kullanılmış, neden burada bu, parçalar birbirine nasıl bağlanıyor. Bu metinden başla, kuralı bir iki cümleyle söyle, sonra {lang} bir doğru ve bir yanlış örnek ver. Yalnız burayı anlamak ve benzer bir cümle kurmak için gerekeni açıkla.",
+     "de": "Erkläre die Grammatik des markierten Wortes: welche Form oder welches Muster hier steht, warum gerade hier und wie die Teile zusammengehören. Geh von diesem Text aus, nenne die Regel in ein oder zwei Sätzen und gib dann ein richtiges und ein falsches Beispiel auf {lang}. Erkläre nur, was ich brauche, um diese Stelle zu verstehen und einen ähnlichen Satz zu bilden."
+    },
+    "sentence": {
+     "en": "Explain the grammar of the marked sentence: which form or pattern is used here, why here, and how the parts belong together. Start from this text, give the rule in one or two sentences, then one correct and one wrong example in {lang}. Explain only what I need to understand this place and to build a sentence like it.",
+     "tr": "İşaretli cümlenin dil bilgisini açıkla: burada hangi biçim ya da kalıp kullanılmış, neden burada bu, parçalar birbirine nasıl bağlanıyor. Bu metinden başla, kuralı bir iki cümleyle söyle, sonra {lang} bir doğru ve bir yanlış örnek ver. Yalnız burayı anlamak ve benzer bir cümle kurmak için gerekeni açıkla.",
+     "de": "Erkläre die Grammatik des markierten Satzes: welche Form oder welches Muster hier steht, warum gerade hier und wie die Teile zusammengehören. Geh von diesem Text aus, nenne die Regel in ein oder zwei Sätzen und gib dann ein richtiges und ein falsches Beispiel auf {lang}. Erkläre nur, was ich brauche, um diese Stelle zu verstehen und einen ähnlichen Satz zu bilden."
+    },
+    "paragraph": {
+     "en": "Explain the grammar of the marked paragraph: which form or pattern is used here, why here, and how the parts belong together. Start from this text, give the rule in one or two sentences, then one correct and one wrong example in {lang}. Explain only what I need to understand this place and to build a sentence like it.",
+     "tr": "İşaretli paragrafın dil bilgisini açıkla: burada hangi biçim ya da kalıp kullanılmış, neden burada bu, parçalar birbirine nasıl bağlanıyor. Bu metinden başla, kuralı bir iki cümleyle söyle, sonra {lang} bir doğru ve bir yanlış örnek ver. Yalnız burayı anlamak ve benzer bir cümle kurmak için gerekeni açıkla.",
+     "de": "Erkläre die Grammatik des markierten Absatzes: welche Form oder welches Muster hier steht, warum gerade hier und wie die Teile zusammengehören. Geh von diesem Text aus, nenne die Regel in ein oder zwei Sätzen und gib dann ein richtiges und ein falsches Beispiel auf {lang}. Erkläre nur, was ich brauche, um diese Stelle zu verstehen und einen ähnlichen Satz zu bilden."
+    },
+    "any": {
+     "en": "Explain the grammar of the marked place: which form or pattern is used here, why here, and how the parts belong together. Start from this text, give the rule in one or two sentences, then one correct and one wrong example in the language of the text. Explain only what I need to understand this place and to build a sentence like it.",
+     "tr": "İşaretli yerin dil bilgisini açıkla: burada hangi biçim ya da kalıp kullanılmış, neden burada bu, parçalar birbirine nasıl bağlanıyor. Bu metinden başla, kuralı bir iki cümleyle söyle, sonra metnin dilinde bir doğru ve bir yanlış örnek ver. Yalnız burayı anlamak ve benzer bir cümle kurmak için gerekeni açıkla.",
+     "de": "Erkläre die Grammatik der markierten Stelle: welche Form oder welches Muster hier steht, warum gerade hier und wie die Teile zusammengehören. Geh von diesem Text aus, nenne die Regel in ein oder zwei Sätzen und gib dann ein richtiges und ein falsches Beispiel in der Sprache des Textes. Erkläre nur, was ich brauche, um diese Stelle zu verstehen und einen ähnlichen Satz zu bilden."
+    }
+   }
+  },
+  {
+   "id": "turn",
+   "name": {
+    "en": "My turn",
+    "tr": "Sıra bende",
+    "de": "Ich bin dran"
+   },
+   "chatOnly": true,
+   "text": {
+    "word": {
+     "en": "Practise the marked word with me at my level ({level}). Describe an everyday situation in one or two sentences without giving me the sentence in {lang}, and ask me what I would say in {lang}. One situation at a time; wait for my answer. If I am stuck, give a small hint first, then the beginning of the sentence, then the answer. Correct what matters most and say why in one sentence. After three situations, sum up what I can already do.",
+     "tr": "İşaretli kelimeyi benimle, seviyeme ({level}) uygun çalış. Günlük bir durumu bir iki cümleyle anlat, {lang} cümleyi verme ve {lang} ne diyeceğimi sor. Her seferinde bir durum ver ve cevabımı bekle. Takılırsam önce küçük bir ipucu, sonra cümlenin başını, sonra cevabı ver. En önemli hatayı düzelt ve nedenini bir cümleyle söyle. Üç durumdan sonra neleri artık yapabildiğimi özetle.",
+     "de": "Übe das markierte Wort mit mir auf meinem Niveau ({level}). Beschreibe eine Alltagssituation in ein oder zwei Sätzen, ohne mir den Satz auf {lang} zu geben, und frage mich, was ich auf {lang} sagen würde. Immer nur eine Situation; warte auf meine Antwort. Wenn ich nicht weiterkomme, gib zuerst einen kleinen Hinweis, dann den Satzanfang, dann die Lösung. Korrigiere das Wichtigste und sage in einem Satz, warum. Fasse nach drei Situationen zusammen, was ich schon kann."
+    },
+    "sentence": {
+     "en": "Practise the pattern of the marked sentence with me at my level ({level}). Describe an everyday situation in one or two sentences without giving me the sentence in {lang}, and ask me what I would say in {lang}. One situation at a time; wait for my answer. If I am stuck, give a small hint first, then the beginning of the sentence, then the answer. Correct what matters most and say why in one sentence. After three situations, sum up what I can already do.",
+     "tr": "İşaretli cümlenin kalıbını benimle, seviyeme ({level}) uygun çalış. Günlük bir durumu bir iki cümleyle anlat, {lang} cümleyi verme ve {lang} ne diyeceğimi sor. Her seferinde bir durum ver ve cevabımı bekle. Takılırsam önce küçük bir ipucu, sonra cümlenin başını, sonra cevabı ver. En önemli hatayı düzelt ve nedenini bir cümleyle söyle. Üç durumdan sonra neleri artık yapabildiğimi özetle.",
+     "de": "Übe das Muster des markierten Satzes mit mir auf meinem Niveau ({level}). Beschreibe eine Alltagssituation in ein oder zwei Sätzen, ohne mir den Satz auf {lang} zu geben, und frage mich, was ich auf {lang} sagen würde. Immer nur eine Situation; warte auf meine Antwort. Wenn ich nicht weiterkomme, gib zuerst einen kleinen Hinweis, dann den Satzanfang, dann die Lösung. Korrigiere das Wichtigste und sage in einem Satz, warum. Fasse nach drei Situationen zusammen, was ich schon kann."
+    },
+    "paragraph": {
+     "en": "Ask me to retell the marked paragraph in {lang} in my own words, in 3–4 sentences at my level ({level}), and wait for my answer. If I am stuck, give a small hint first, then the beginning of the sentence, then the answer. Correct what matters most and say why in one sentence.",
+     "tr": "İşaretli paragrafı {lang} kendi sözlerimle, seviyeme ({level}) uygun 3–4 cümleyle anlatmamı iste ve cevabımı bekle. Takılırsam önce küçük bir ipucu, sonra cümlenin başını, sonra cevabı ver. En önemli hatayı düzelt ve nedenini bir cümleyle söyle.",
+     "de": "Bitte mich, den markierten Absatz auf {lang} mit eigenen Worten in 3–4 Sätzen auf meinem Niveau ({level}) nachzuerzählen, und warte auf meine Antwort. Wenn ich nicht weiterkomme, gib zuerst einen kleinen Hinweis, dann den Satzanfang, dann die Lösung. Korrigiere das Wichtigste und sage in einem Satz, warum."
+    },
+    "any": {
+     "en": "Practise the marked word or the pattern of the marked sentence with me at my level. Describe an everyday situation in one or two sentences without giving me the sentence, and ask me what I would say in the language of the text. For a paragraph, ask me instead to retell it in 3–4 sentences of my own. One task at a time; wait for my answer. If I am stuck, give a small hint first, then the beginning of the sentence, then the answer. Correct what matters most and say why in one sentence. After three tasks, sum up what I can already do.",
+     "tr": "İşaretli kelimeyi ya da işaretli cümlenin kalıbını benimle, seviyeme uygun çalış. Günlük bir durumu bir iki cümleyle anlat, cümleyi verme ve metnin dilinde ne diyeceğimi sor. Paragrafta bunun yerine onu kendi sözlerimle 3–4 cümlede anlatmamı iste. Her seferinde tek görev ver ve cevabımı bekle. Takılırsam önce küçük bir ipucu, sonra cümlenin başını, sonra cevabı ver. En önemli hatayı düzelt ve nedenini bir cümleyle söyle. Üç görevden sonra neleri artık yapabildiğimi özetle.",
+     "de": "Übe das markierte Wort oder das Muster des markierten Satzes mit mir auf meinem Niveau. Beschreibe eine Alltagssituation in ein oder zwei Sätzen, ohne mir den Satz zu geben, und frage mich, was ich in der Sprache des Textes sagen würde. Bitte mich bei einem Absatz stattdessen, ihn in 3–4 eigenen Sätzen nachzuerzählen. Immer nur eine Aufgabe; warte auf meine Antwort. Wenn ich nicht weiterkomme, gib zuerst einen kleinen Hinweis, dann den Satzanfang, dann die Lösung. Korrigiere das Wichtigste und sage in einem Satz, warum. Fasse nach drei Aufgaben zusammen, was ich schon kann."
+    }
+   }
+  }
+ ]
+}
