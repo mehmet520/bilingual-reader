@@ -91,4 +91,8 @@ old_workflows
 /System/Library/CoreServices/pbs -dump 2>/dev/null | grep -c "NSBundlePath = \"$DEST\"" | sed 's/^/  ✓ services registered: /' || true
 # the temporary build goes; Launch Services forgets it, so Spotlight lists only /Applications
 if [ -n "$BUILT" ]; then "$LSREG" -u "$SRC" 2>/dev/null || true; /usr/bin/trash "$BUILT" && ok "temporary build to the Trash"; fi
-echo "Open the app once: it writes the default keys (⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T, ⌃ ⌥ ⌘ R) and shows the Components sheet."
+# an app that is open keeps running the version it was started with, however often a new one is installed
+if pgrep -x Bilingual-Reader >/dev/null; then echo "Bilingual Reader is open and still runs the version from before: quit it (⌘ Q) and open it again."
+else
+  echo "Open the app once: it writes the default keys (⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T, ⌃ ⌥ ⌘ R) and shows the Components sheet."
+fi
