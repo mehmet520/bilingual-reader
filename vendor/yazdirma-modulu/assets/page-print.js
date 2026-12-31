@@ -9,7 +9,7 @@
 // PageCore (its head() brings it). No network. API: the skill's README.md; rules: arayuz-tasarimi ui-template.md §2, §10.9.
 var PagePrint = (function () {
   'use strict';
-  var VERSION = '1.9.0';
+  var VERSION = '1.9.1';
   var TEXT = [];                           // [[en, tr, de]] (page-print-text.json, pushed by head() or the host)
   var PC = window.PageCore, esc = PC.esc, fillv = PC.fill, MAC = PC.MAC;   // the page core's (no copies; Gemini 34)
   var DARK = PC.THEMES.dark;               // the theme set's dark ids: the core's list (ÖNERİ-523)
@@ -90,7 +90,7 @@ var PagePrint = (function () {
       l.forEach(function (x) {   // over a chosen sub-section: its own elements, of one that holds the sub-section only the heading
         if (!heads[x.id]) return;
         secEls(x).forEach(function (e) { if (out.indexOf(e) >= 0) return; if (!out.some(function (o) { return e.contains(o); })) out.push(e);
-          else { var h = [].filter.call(e.children, function (c) { return /^H[1-6]$/.test(c.tagName); })[0]; if (h) out.push(h); } });
+          else { var h = [].filter.call(e.children, function (c) { return /^H[1-6]$/.test(c.tagName); })[0]; if (h && !l.some(function (y) { return y !== x && secEls(y).indexOf(h) >= 0; })) out.push(h); } });   // not the heading of a sub-section
       });
       if (RNG.with) out = out.concat(elsOf({elements: RNG.with}));
       out = out.filter(function (e) { return e && e.isConnected; }); return out.length ? out : null;
@@ -118,6 +118,8 @@ var PagePrint = (function () {
     }
     // the part is the range itself (the reader stands in the section AI Answers): it prints whole, whatever its checkbox says
     function isRange(E, els) { return !!els.length && E.some(function (x) { return only(x, els); }); }
+    // the range is a piece of the part (one sub-section of Solutions): that piece prints, whatever the checkbox says, the rest of the part goes
+    function isPiece(E, els) { return E.some(function (x) { return els.some(function (e) { return e !== x && e.contains(x); }); }); }
 
     function part(p) {
       var old = find(p.id); if (old) parts.splice(parts.indexOf(old), 1);
@@ -137,11 +139,15 @@ var PagePrint = (function () {
       var off = function (e) { if (!e.classList.contains('prn-off')) { e.classList.add('prn-off'); undo.push(function () { e.classList.remove('prn-off'); }); } };
       // excluded parts and their headings, parts not on offer now
       parts.forEach(function (p) {
-        var els = elsOf(p), self = !!E && isRange(E, els), on = offered(p) && (isOn(p.id) || self);
+        var els = elsOf(p), self = !!E && isRange(E, els), piece = !!E && !self && isPiece(E, els), on = offered(p) && (isOn(p.id) || self || piece);
         if (on && p.before) try { p.before(); } catch (e) { console.error(e); }
         if (on && p.after) undo.push(function () { try { p.after(); } catch (e) { console.error(e); } });
         // with a range: of a part's rows only those that belong to a place in it; a part that cannot say where its rows belong prints with the
         // whole page only (or when it stands in the range)
+        if (on && piece) {   // beside the piece only the rows that belong to a chosen section, by the checkbox; keep() below takes the rest away
+          if (p.rows && isOn(p.id)) p.rows().forEach(function (r) { if (here(E, r)) stay.push(r[0]); });
+          stay = stay.concat(headingOf(p, els)); live[p.id] = true; return;
+        }
         if (on && E && !self) {
           var rows = p.rows ? p.rows() : null, mine = (rows || []).filter(function (r) { return here(E, r); });
           if (rows) rows.forEach(function (r) { if (mine.indexOf(r) < 0) off(r[0]); });
@@ -235,7 +241,7 @@ var PagePrint = (function () {
         if (pick) pick.show(many);
         var empty = many && !v.length, E = empty ? [] : rangeEls(v);
         go.disabled = empty; none.textContent = empty ? mt('Select at least one to print.') : ''; if (empty) go.setAttribute('aria-describedby', none.id); else go.removeAttribute('aria-describedby');
-        list.forEach(function (p) { var c = dlg.querySelector('input[data-id="' + CSS.escape(p.id) + '"]'), els = E ? elsOf(p) : [], out = !!E && !isRange(E, els), rows = out && p.rows ? p.rows() : null,
+        list.forEach(function (p) { var c = dlg.querySelector('input[data-id="' + CSS.escape(p.id) + '"]'), els = E ? elsOf(p) : [], out = !!E && !isRange(E, els) && !isPiece(E, els), rows = out && p.rows ? p.rows() : null,
           nil = !!rows && !rows.some(function (r) { return here(E, r); }), no = nil || (out && !p.rows && !els.some(function (e) { return within(E, e); }));
           c.disabled = no; c.parentNode.classList.toggle('prn-dim', no);
           var why = c.parentNode.querySelector('.prn-why'); if (why) why.remove();   // said in the row (a tooltip is not seen on touch)

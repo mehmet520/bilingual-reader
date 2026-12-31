@@ -147,23 +147,28 @@ def _index(data, segments):
 
 
 def needed(data, segments):
-    """The sentences a listed word stands in (marked or a candidate; the first in its segment, as the box takes it), each once, with the explanation languages it
-    is wanted in: every one but its own. Not a sentence that is only the word, nor an entry with a sentence of its own ("s")"""
-    seg, langs, out, seen = _index(data, segments), langs_of(data), [], set()
-    words = {}
+    """The sentences a listed word stands in (marked or a candidate), at every place of it on the page: the word as it stands or another form of it (forms.py), a
+    whole word of its language, wherever the entry is recorded. Each sentence once, under the first segment that has it (the page finds it from there for
+    the others too), with the explanation languages it is wanted in: every one but its own. Not a sentence that is only the word"""
+    from .forms import add_forms                                # (forms.py takes the sentences from here)
+    seg, langs = _index(data, segments), langs_of(data)
+    d = {"src": data.get("src"), **{g: {k: [dict(e) for e in v if isinstance(e, dict) and _str(e.get("w"))] for k, v in (data.get(g) or {}).items()} for g in ("items", "more")}}
+    add_forms(d, segments)
+    by = {}                                                     # language -> the spellings of its entries
     for g in ("items", "more"):
-        for k, v in (data.get(g) or {}).items():
-            words.setdefault(k, []).extend(e["w"] for e in v if isinstance(e, dict) and _str(e.get("w")) and not e.get("s"))
-    for k in seg:
-        if k not in words:
-            continue
-        text, lang = seg[k]
+        for k, v in d[g].items():
+            for e in v:
+                lang = e.get("sl") or (seg[k][1] if k in seg else k.rsplit("@", 1)[1] if "@" in k else data.get("src") or "")
+                by.setdefault(lang[:2], set()).update([e["w"]] + (e.get("f") or []))
+    rx = {l: re.compile(r"(?<!\w)(?<!\w[-‑])(?:%s)(?!\w|[-‑][^\W\d_])" % "|".join(re.escape(w).replace("\\ ", r"\s+") for w in sorted(ws, key=len, reverse=True))) for l, ws in by.items()}
+    out, seen = [], set()
+    for k, (text, lang) in seg.items():
         to = [l for l in langs if l[:2] != lang[:2]]
-        sents = split_sentences([text], lang)[0] if to else []
-        for w in words[k]:
-            s = next((x for x in sents if stands_in(w, FORMULA.sub(" ", x))), None)
-            if s and (k, s) not in seen and bare(s) != bare(w):
-                seen.add((k, s)); out.append({"k": k, "s": s, "lang": lang, "to": to})
+        if not to or lang[:2] not in rx:
+            continue
+        for s in split_sentences([text], lang)[0]:
+            if (lang, s) not in seen and any(bare(s) != bare(m.group(0)) for m in rx[lang[:2]].finditer(FORMULA.sub(" ", s))):
+                seen.add((lang, s)); out.append({"k": k, "s": s, "lang": lang, "to": to})
     return out
 
 
@@ -182,8 +187,9 @@ def problems(x, sents):
     return out
 
 
-def check(data, segments):
-    """-> [(key, sentence, problem)] of the data's "sents" """
+def check(data, segments, whole=False):
+    """-> [(key, sentence, problem)] of the data's "sents". whole: segments are all of the page (the command check), so that a key that is not among them is a problem;
+    a page builder may give only the segments with entries (filter_levels, with all of them, has dropped what belongs to none)"""
     v = data.get("sents")
     if v is None:
         return []
@@ -191,8 +197,12 @@ def check(data, segments):
         return [("", "", '"sents" is an object {segment key: [{"s", "t"}]}')]
     seg, langs, out = _index(data, segments), langs_of(data), []
     for k, L in v.items():
-        if k not in seg or not isinstance(L, list):
-            out.append((k, "", "no segment has this key" if k not in seg else 'the entries of "sents" are a list')); continue
+        if not isinstance(L, list):
+            out.append((k, "", 'the entries of "sents" are a list')); continue
+        if k not in seg:
+            if whole:
+                out.append((k, "", "no segment has this key"))
+            continue
         have = split_sentences([seg[k][0]], seg[k][1])[0]
         for x in L:
             s = x.get("s", "") if isinstance(x, dict) else ""

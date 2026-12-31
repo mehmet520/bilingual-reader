@@ -11,6 +11,7 @@ import datetime, hashlib, html, json, os, pathlib, re, shutil, subprocess, sys, 
 from word_entry import ARTICLES, forms, lemmatize  # noqa: F401  (dictionary forms: kelime-verisi)
 
 from .sentences import kept as kept_sentences
+from .forms import add_forms
 from .rules import kind_of, level_of
 
 LEVELS = ("A1", "A2", "B1", "B2", "C1", "C2")
@@ -154,6 +155,8 @@ def filter_levels(data, level=None, segments=None):
         data["items"] = srt(items)
     if "more" in data or more:
         data["more"] = srt(more)
+    if segments and all(isinstance(s, dict) and s.get("text") is not None for s in segments):   # the other spellings of the words on this page, for the marks of every occurrence
+        report["forms"] = add_forms(data, segments)
     if data.get("sents") and segments and all(isinstance(s, dict) and s.get("text") is not None for s in segments):   # a dropped word's sentence, a sentence that changed: not into the page
         data["sents"] = kept_sentences(data, segments)[0]
         if not data["sents"]:

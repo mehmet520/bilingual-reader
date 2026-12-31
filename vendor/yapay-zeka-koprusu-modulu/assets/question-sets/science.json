@@ -11,21 +11,13 @@
  "questions": [
   {
    "id": "brief",
-   "add": {
-    "en": "Use at most one formula and no derivation.",
-    "tr": "En çok bir formül kullan, türetme yapma.",
-    "de": "Nutze höchstens eine Formel und keine Herleitung."
-   }
+   "retired": true
   },
   "explain",
   "points",
   {
    "id": "steps",
-   "add": {
-    "en": "Keep to the way the page takes; if there is a shorter one, name it in one sentence at the very end.",
-    "tr": "Sayfanın izlediği yoldan ayrılma; daha kısa bir yol varsa en sonda tek cümleyle söyle.",
-    "de": "Bleib beim Weg der Seite; gibt es einen kürzeren, nenne ihn ganz am Ende in einem Satz."
-   }
+   "retired": true
   },
   {
    "id": "between",
@@ -56,6 +48,22 @@
  ],
  "styles": [
   {
+   "id": "brief",
+   "add": {
+    "en": "Use at most one formula and no derivation.",
+    "tr": "En çok bir formül kullan, türetme yapma.",
+    "de": "Nutze höchstens eine Formel und keine Herleitung."
+   }
+  },
+  {
+   "id": "steps",
+   "add": {
+    "en": "Keep to the way the page takes; if there is a shorter one, name it in one sentence at the very end.",
+    "tr": "Sayfanın izlediği yoldan ayrılma; daha kısa bir yol varsa en sonda tek cümleyle söyle.",
+    "de": "Bleib beim Weg der Seite; gibt es einen kürzeren, nenne ihn ganz am Ende in einem Satz."
+   }
+  },
+  {
    "id": "detail",
    "text": {
     "en": "Explain this place in depth: the idea behind it, the intermediate steps the page skips, the assumptions it needs, one typical mistake, and how it could be asked in the exam.",
@@ -63,7 +71,8 @@
     "de": "Erkläre diese Stelle gründlich: die Idee dahinter, die Zwischenschritte, die die Seite auslässt, die nötigen Annahmen, einen typischen Fehler und wie es in der Klausur gefragt werden könnte."
    }
   },
-  "example"
+  "example",
+  "drawing"
  ],
  "note": [
   {

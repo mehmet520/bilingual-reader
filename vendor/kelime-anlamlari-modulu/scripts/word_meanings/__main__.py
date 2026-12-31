@@ -34,7 +34,7 @@ import argparse, json, os, re, sys, unicodedata
 from . import levels as L
 from . import (KINDS, POSITIONS, TEXT_TYPES, TRIGGERS, WORD_LEVELS, cands_of, command_engine, drop_invalid, format_problems, hashes,
                level_ok, norm_ranges, rebuild_plan, renews,
-               edits_kept, list_edits, meanings, normalize, own_entries, rejected, requested_meanings, sentences_kept, split_sentences, still_valid, translate_sentences, validate, word_changes)
+               edits_kept, list_edits, meanings, normalize, own_entries, rejected, requested_meanings, check_sentences, sentences_kept, split_sentences, still_valid, translate_sentences, validate, word_changes)
 
 
 def load(path):
@@ -344,7 +344,9 @@ def main(argv=None):
             return levels_cmd(a)
         if a.cmd == "check":
             d = load(a.data)
-            probs = validate(d.get("words", d) if isinstance(d, dict) and "items" not in d else d, load(a.segments), split_sentences)
+            d, segs = d.get("words", d) if isinstance(d, dict) and "items" not in d else d, load(a.segments)
+            probs = validate(d, segs, split_sentences)
+            probs += [{"key": k, "w": s, "problem": p} for k, s, p in (check_sentences(d, segs, True) if isinstance(d, dict) else []) if p == "no segment has this key"]
             if probs:
                 print(format_problems(probs, limit=1000))
                 return 1

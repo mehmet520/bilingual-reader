@@ -9,7 +9,7 @@
 // (klasor-secimi-modulu) for the folder; both come with its head(); no network. README.md of the skill: API and hooks.
 var AiBridge = (function () {
   'use strict';
-  var VERSION = '1.12.0';
+  var VERSION = '1.13.1';
   var TEXT = [];          // [[en, tr, de]] interface strings (ai-bridge-text.json)
   var PROMPTS = {};       // {en: {preamble, chatintro, ...}, tr, de} (ai-bridge-prompts.json)
   var SETS = {};          // the question sets of the page: {general, shared, science …} (question-sets/*.json; head() puts in general and the ones the page asks for)
@@ -196,6 +196,11 @@ var AiBridge = (function () {
       });
     }
     function hostPrompt(k, l) { var p = cfg.prompts || {}; return (p[l] || {})[k] || (p.en || {})[k] || null; }
+    // the id of a style written as "Name: instruction": the known style with this English name, else made of the name
+    function lineId(p, known, i) {
+      var n = styleName(p), m = known.filter(function (o) { return o.name && o.name.en === n; })[0];
+      return m ? m.id : n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 's' + i;
+    }
     // the tool's list in one language, before the reader's changes. An item of the set marked "retired" is no longer offered: a tool may still name it,
     // and a reader who had changed it keeps it (all: every item, for reading an older setting)
     function baseItems(k, x, l, all) {
@@ -204,8 +209,7 @@ var AiBridge = (function () {
         var en = hostPrompt('styles', 'en') || [];
         return hostPrompt('styles', l).map(function (p, i) {
           if (typeof p !== 'string') return {id: p.id, name: word(p.name, x, l), text: word(p.text, x, l)};
-          var n = styleName(typeof en[i] === 'string' ? en[i] : p), m = mod.filter(function (o) { return o.name.en === n; })[0];
-          return {id: m ? m.id : n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 's' + i, name: styleName(p), text: styleTip(p)};
+          return {id: lineId(typeof en[i] === 'string' ? en[i] : p, mod, i), name: styleName(p), text: styleTip(p)};
         });
       }
       // a tool with its own default question (the older option prompts.<lang>.def) and neither a list nor a set shows no row of general questions
@@ -223,12 +227,22 @@ var AiBridge = (function () {
         return {id: o.id, name: name || styleName(text), text: text, suits: o.suits !== undefined ? o.suits : m.suits, note: m.note, chatOnly: !!(o.chatOnly !== undefined ? o.chatOnly : m.chatOnly), was: m.was};
       }).filter(Boolean);
     }
-    // what a question suits: one of 'word', 'phrase', 'sentence', 'paragraph' (x.kind; a phrase counts as a word too), 'formula' (one in the marked text or the
-    // text around it), 'answer' (the tool gives a section {kind: 'answer'}), a list of them, or a function (x) -> true, or the reason as a text
+    // what a question suits: one of 'word', 'phrase', 'sentence', 'paragraph' (x.kind; a phrase counts as a word too), 'formula' (one in the marked text; with
+    // nothing marked, in the block asked about), 'answer' (the tool gives a section {kind: 'answer'}), a list of them, or a function (x) -> true, or the reason as a text
     var MATH = 'math,.katex,mjx-container,.MathJax';
-    function hasFormula(x, p) {
-      var t = quoteOf(x) + '\n' + (p.context || ''), bl = x.el && x.el.closest && (x.el.closest('p,li,dd,dt,blockquote,td,th,figure') || x.el);
-      return /\$\$|\$(?=[^\s$])[^$\n]*[^\s$]\$(?!\d)|\\\(|\\\[|\s[=≈≤≥∝]\s/.test(t) || !!(bl && (bl.closest(MATH) || bl.querySelector(MATH)));
+    // the marked text decides, not the text around it: on a page with many formulas nearly every place would be marked. Nothing marked: the block; a
+    // heading stands for what is under it (the place's context)
+    function hasFormula(x, place) {
+      var R = /\$\$|\$(?=[^\s$])[^$\n]*[^\s$]\$(?!\d)|\\\(|\\\[|\s[=≈≤≥∝]\s/;
+      if (x.text) {
+        if (R.test(quoteOf(x))) return true;
+        var c = x.range && x.range.commonAncestorContainer; if (c && c.nodeType !== 1) c = c.parentElement;
+        return !!(c && (c.closest(MATH) || [].some.call(x.range.cloneContents().querySelectorAll(MATH), function (e) { return e.textContent.trim(); })));   // not a formula the marking only touches
+      }
+      var el = x.el; if (!el || !el.closest) return R.test(place().context || '');
+      if (el.closest('h1,h2,h3,h4,h5,h6')) return R.test(place().context || '') || !!el.closest('h1,h2,h3,h4,h5,h6').querySelector(MATH);
+      var bl = el.closest('p,li,dd,dt,blockquote,td,th,figure') || el;
+      return !!(bl.closest(MATH) || bl.querySelector(MATH)) || R.test(textOf(bl, {tex: true}));
     }
     var SUITS = {word: 'Suits a marked word', phrase: 'Suits a few marked words', sentence: 'Suits a marked sentence', paragraph: 'Suits a marked paragraph', here: 'Suits this paragraph',
       formula: 'Suits a place with a formula', answer: 'Suits a place with your answer'};
@@ -242,7 +256,7 @@ var AiBridge = (function () {
         if (typeof s === 'function') { try { s = s(x); } catch (e) { console.error(e); s = false; } why = s === true ? kindReason(x) : word(s || '', x, lang()); }
         else [].concat(s).some(function (w) {
           if (w === 'answer') { if ((place().sections || []).some(function (c) { return c && c.kind === 'answer' && String(c.text || '').trim(); })) why = T(SUITS.answer); }
-          else if (w === 'formula') { if (hasFormula(x, place())) why = T(SUITS.formula); }
+          else if (w === 'formula') { if (hasFormula(x, place)) why = T(SUITS.formula); }
           else if (w === x.kind || (w === 'word' && x.kind === 'phrase')) why = kindReason(x);
           return why;
         });
@@ -294,27 +308,59 @@ var AiBridge = (function () {
       store.set(LISTS[k], v); if (cfg.onSettings) cfg.onSettings(LISTS[k], v);
     }
     // the older setting <key>.styles (one text, a style per line, in the language of that day) read once into the list: a line as it came is
-    // untouched, one with a known name or a known text is changed, every other one is the reader's own, a missing one is hidden
-    function moveStyles() {
-      var old = get('styles', ''); if (!old || store.get(LISTS.styles)) return;
-      var o = {edit: {}, hide: [], order: [], own: []}, used = {}, res = [];
-      var all = [], here = {};
+    // untouched, one with a known name or a known text is changed, every other one is the reader's own. One that is missing is hidden only when the
+    // reader's older list had it: the tool's own older styles (cfg.oldStyles: {en: ['Name: instruction', …], tr, de}), else the module's five; a style
+    // that came later is shown
+    var OLDFIVE = ['brief', 'steps', 'detail', 'example', 'drawing'];
+    function oldText(old) {
+      var gen = (SETS.general || {}).styles || [], O = {all: [], here: {}, host: [], had: []};
+      var same = function (a, n) { return a.name === n.name && a.text === n.text; };
+      O.lines = old.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) { return {name: styleName(l), text: styleTip(l)}; });
       Object.keys(PROMPTS).forEach(function (l) {
-        var put = function (b, t) { all.push({id: b.id, name: b.name, text: t}); };
-        baseItems('styles', null, l, true).forEach(function (b) { here[b.id] = 1; put(b, b.text); (b.was || []).forEach(function (t) { put(b, word(t, null, l)); }); });
-        ((SETS.general || {}).styles || []).forEach(function (o) { [o.text].concat(o.was || []).forEach(function (t) { put({id: o.id, name: word(o.name, null, l)}, word(t, null, l)); }); });
+        baseItems('styles', null, l, true).forEach(function (b) { O.here[b.id] = 1; [b.text].concat((b.was || []).map(function (t) { return word(t, null, l); })).forEach(function (t) { O.all.push({id: b.id, name: b.name, text: t}); }); });
+        gen.forEach(function (o) { [o.text].concat(o.was || []).forEach(function (t) { O.all.push({id: o.id, name: word(o.name, null, l), text: word(t, null, l), gen: true}); }); });
+        ((cfg.oldStyles || {})[l] || []).forEach(function (p, i) { O.host.push({id: lineId((cfg.oldStyles.en || [])[i] || p, gen, i), name: styleName(p), text: styleTip(p)}); });
       });
-      var lines = old.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) { return {name: styleName(l), text: styleTip(l)}; });
+      O.all = O.all.concat(O.host);
+      O.known = function (n) { return O.all.some(function (a) { return same(a, n); }); };
+      O.fromHost = function (n) { return O.host.some(function (a) { return same(a, n); }); };
+      if (cfg.oldStyles) O.had = O.host.map(function (b) { return b.id; });
+      else if (!cfg.questionSet && hostPrompt('styles', 'en')) O.had = Object.keys(O.here);
+      // a text without one line of the module's as it came is from a list the module does not know: nothing in it says what the reader took out
+      else if (O.lines.some(function (n) { return O.all.some(function (a) { return a.gen && same(a, n); }); })) O.had = OLDFIVE;
+      O.had = O.had.filter(function (id, i) { return O.had.indexOf(id) === i; });
+      return O;
+    }
+    function readOld(O) {
+      var o = {edit: {}, hide: [], order: [], own: []}, used = {}, res = [];
       var take = function (same, put) {
-        lines.forEach(function (n, i) { if (res[i]) return; var b = all.filter(function (a) { return !used[a.id] && same(a, n); })[0]; if (!b) return; used[b.id] = 1; res[i] = b.id; if (put) o.edit[b.id] = put(n); });
+        O.lines.forEach(function (n, i) { if (res[i]) return; var b = O.all.filter(function (a) { return !used[a.id] && same(a, n); })[0]; if (!b) return; used[b.id] = 1; res[i] = b.id; if (put) o.edit[b.id] = put(n); });
       };
       var low = function (t) { return t.toLocaleLowerCase(); };
       take(function (a, n) { return a.name === n.name && a.text === n.text; });
-      take(function (a, n) { return here[a.id] && low(a.name) === low(n.name); }, function (n) { return {text: n.text}; });
-      take(function (a, n) { return here[a.id] && a.text === n.text; }, function (n) { return {name: n.name}; });
-      lines.forEach(function (n, i) { if (!res[i]) { res[i] = newOwn() + i; o.own.push({id: res[i], name: n.name, text: n.text}); } });
-      o.hide = baseItems('styles', null, 'en').map(function (b) { return b.id; }).filter(function (id) { return !used[id]; });
-      o.order = res; keep('styles', o);
+      take(function (a, n) { return O.here[a.id] && low(a.name) === low(n.name); }, function (n) { return {text: n.text}; });
+      take(function (a, n) { return O.here[a.id] && a.text === n.text; }, function (n) { return {name: n.name}; });
+      O.lines.forEach(function (n, i) { if (!res[i]) { res[i] = newOwn() + i; o.own.push({id: res[i], name: n.name, text: n.text}); } });
+      o.hide = O.had.filter(function (id) { return !used[id]; }); o.order = res;
+      return o;
+    }
+    // a list moved over before the module knew the tool's older styles: they were taken for the reader's changes, and a style that came later was
+    // hidden. Read again once, only when that shows and the reader has not touched the list since; nothing is hidden that is not hidden now
+    function mend(O) {
+      var o = load('styles'), at = {}, bad = false, wrong = false;
+      var line = function (id, fits) { var i = -1; O.lines.some(function (n, k) { if (at[k] || !fits(n)) return false; i = k; return true; }); if (i < 0) bad = true; else { at[i] = id; if (O.fromHost(O.lines[i])) wrong = true; } };
+      o.own.forEach(function (q) { line(q.id, function (n) { return n.name === q.name && n.text === q.text; }); });
+      Object.keys(o.edit).forEach(function (id) { var e = o.edit[id]; line(id, function (n) { return (!e.text || n.text === e.text) && (!e.name || n.name === e.name); }); });
+      O.lines.forEach(function (n, i) { if (at[i]) return; var b = O.all.filter(function (a) { return a.name === n.name && a.text === n.text; })[0]; if (b) at[i] = b.id; else bad = true; });
+      var ids = O.lines.map(function (n, i) { return at[i]; }), now = inOrder(hereIds('styles', o), o.order).filter(function (id) { return ids.indexOf(id) >= 0; });
+      if (bad || !wrong || o.hide.some(function (id) { return ids.indexOf(id) >= 0; }) || now.join('\n') !== ids.filter(function (id) { return now.indexOf(id) >= 0; }).join('\n')) return;
+      var n = readOld(O); n.hide = n.hide.filter(function (id) { return o.hide.indexOf(id) >= 0; }); keep('styles', n);
+    }
+    function moveStyles() {
+      var old = get('styles', ''); if (!old) return;
+      if (!store.get(LISTS.styles)) keep('styles', readOld(oldText(old)));
+      else if (cfg.oldStyles && !store.get('stylesmoved')) mend(oldText(old));
+      if (cfg.oldStyles) store.set('stylesmoved', '1');
     }
     function newOwn() { return 'own-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
     moveStyles();
@@ -718,10 +764,10 @@ var AiBridge = (function () {
     function dlgHtml() {
       var svc = service(), st = styles();
       return '<div class="aib-in"><h2 id="' + uid + '-h">' + escH(T('Ask AI about this place')) + '</h2><p class="aib-where" id="' + uid + '-w"></p>' + questionRow() +
-        '<textarea rows="3" aria-labelledby="' + uid + '-h ' + uid + '-w" placeholder="' + escH(T('Your question (empty: you ask it in the chat) …')) + '"></textarea>' +
+        '<textarea rows="3" aria-labelledby="' + uid + '-h ' + uid + '-w"></textarea>' +
         '<p class="aib-only" role="status" hidden></p>' +
-        (st.length ? '<div class="aib-styles" role="group" aria-labelledby="' + uid + '-sl" title="' + escH(T('Adds this answer style to your question; press it again to remove it. With no question you ask it in the chat.')) + '"><span class="aib-lbl" id="' + uid + '-sl">' + escH(P().style) + '</span>' +
-        st.map(function (p, i) { return '<button type="button" class="aib-chip" aria-pressed="false" data-i="' + i + '" title="' + escH(T('Adds to your question: “{p}”', {p: styleTip(p)})) + '">' + escH(styleName(p)) + '</button>'; }).join('') + '</div>' : '') +
+        (st.length ? '<div class="aib-styles" role="group" aria-labelledby="' + uid + '-sl" title="' + escH(T('Adds this answer style to your question; press it again to remove it. Without a question the AI explains the marked place in this style.')) + '"><span class="aib-lbl" id="' + uid + '-sl">' + escH(P().style) + '</span>' +
+        st.map(function (p, i) { return '<button type="button" class="aib-chip" aria-pressed="false" data-i="' + i + '" title="' + escH(T('Adds to your question: “{p}” Without a question the AI explains the marked place this way.', {p: styleTip(p)})) + '">' + escH(styleName(p)) + '</button>'; }).join('') + '</div>' : '') +
         '<div class="aib-row"><button type="button" class="aib-btn aib-no">' + escH(T('Cancel')) + '</button>' +
         '<button type="button" class="aib-btn" data-act="copy" title="' + escH(T('Copies the question with its place to the clipboard only')) + '">' + escH(T('Copy')) + '</button>' +
         '<button type="button" class="aib-btn" data-act="save" title="' + escH(T('Saves the question with its place for the AI: ai-question.md in the chosen folder, and the clipboard')) + '">' + escH(T('Save for the AI')) + '</button>' +
@@ -740,6 +786,8 @@ var AiBridge = (function () {
         all.map(function (w, i) { return '<span class="aib-why" id="' + uid + '-y' + i + '">' + escH(w) + '</span>'; }).join('') + '</div>';
     }
     function dq() { return dlg.querySelector('textarea'); }
+    // what an empty box means: with an answer style alone the AI explains the place in that style (question_source preset)
+    function hint() { dq().placeholder = chosenStyle() ? T('Your question (empty: the AI explains the place in this style) …') : T('Your question (empty: the AI explains the place) …'); }
     // the box's new text as one edit the browser can take back (⌘ Z); by touch without the focus, so that no keyboard covers the window
     function fillBox(v) {
       var ta = dq();
@@ -774,7 +822,7 @@ var AiBridge = (function () {
       dlg.querySelectorAll('[data-act]').forEach(function (b) { b.addEventListener('click', function () { doAct(b.dataset.act); }); });
       dlg.querySelector('.aib-no').addEventListener('click', close);
       dlg.querySelectorAll('.aib-chip').forEach(function (b) {
-        b.addEventListener('click', function () { var on = b.getAttribute('aria-pressed') !== 'true'; dlg.querySelectorAll('.aib-chip').forEach(function (o) { o.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+        b.addEventListener('click', function () { var on = b.getAttribute('aria-pressed') !== 'true'; dlg.querySelectorAll('.aib-chip').forEach(function (o) { o.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-pressed', on ? 'true' : 'false'); hint(); });
       });
       dlg.querySelectorAll('.aib-q').forEach(function (b) { b.addEventListener('click', function () { pressQuestion(b.dataset.q); }); });
       dq().addEventListener('input', function () { if (rq && (!dq().value.trim() || (dq().value === rq.before && rq.before.indexOf(rq.text) < 0))) { rq = null; markQuestion(); } });
@@ -800,7 +848,7 @@ var AiBridge = (function () {
       var open = dlg.open, q = dlg.querySelector('textarea') ? dq().value : '', chip = dlg.querySelector('.aib-chip[aria-pressed="true"]'), ci = chip ? chip.dataset.i : null;
       var a = document.activeElement, fsel = open && dlg.contains(a) ? (a.tagName === 'TEXTAREA' ? 'textarea' : a.dataset.act ? '[data-act="' + a.dataset.act + '"]' : a.classList.contains('aib-chip') ? '.aib-chip[data-i="' + a.dataset.i + '"]' : a.classList.contains('aib-q') ? '.aib-q[data-q="' + a.dataset.q + '"]' : null) : null;
       dlg.innerHTML = dlgHtml(); bindDlg(); if (open && cur) fillDlg();
-      if (open) { dq().value = q; markQuestion(); if (ci != null) { var c = dlg.querySelector('.aib-chip[data-i="' + ci + '"]'); if (c) c.setAttribute('aria-pressed', 'true'); } if (fsel) { var f = dlg.querySelector(fsel); if (f) f.focus(); } }
+      if (open) { dq().value = q; markQuestion(); if (ci != null) { var c = dlg.querySelector('.aib-chip[data-i="' + ci + '"]'); if (c) c.setAttribute('aria-pressed', 'true'); } hint(); if (fsel) { var f = dlg.querySelector(fsel); if (f) f.focus(); } }
     }
     function fillDlg() {
       dlg.querySelectorAll('[data-act]').forEach(function (b) { b.classList.toggle('aib-primary', b.dataset.act === act); });
@@ -819,7 +867,7 @@ var AiBridge = (function () {
       if (cfg.beforeOpen) cfg.beforeOpen();
       cur = withKind(x); rq = null; act = how === 'send' ? 'send' : 'save';
       relabelDlg(); fillDlg();
-      dlg.querySelectorAll('.aib-chip').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
+      dlg.querySelectorAll('.aib-chip').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); }); hint();
       back = document.activeElement; dq().value = '';
       if (!dlg.isConnected) document.body.appendChild(dlg);
       dlg.showModal(); dq().focus();

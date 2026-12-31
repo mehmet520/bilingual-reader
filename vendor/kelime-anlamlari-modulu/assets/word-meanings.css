@@ -18,7 +18,9 @@
 /* marked words, the same in every tool: bold, one tone further from the background than the text and a dotted line in the text
    colour, so the mark never rests on colour alone; no language colour in the text (the sentence colours and a page's own colours
    stay) */
-.wm{font-weight:700;color:light-dark(color-mix(in srgb,currentColor 75%,#000),color-mix(in srgb,currentColor 75%,#fff));text-decoration:underline dotted 1.5px currentColor;text-underline-offset:3px}
+/* a word with a meaning: a dotted line at every occurrence, bold and one tone further from the background at the first one of a section.
+   The bold is a stroke around the letters, not a heavier font: it takes no more width, so the text does not move when the marks come, go or change */
+.wm{text-decoration:underline dotted 1.5px currentColor;text-underline-offset:3px}.wm.wm1{-webkit-text-stroke:.04em currentColor;color:light-dark(color-mix(in srgb,currentColor 75%,#000),color-mix(in srgb,currentColor 75%,#fff))}
 .wm:focus-visible{outline:2px solid var(--wm-accent);outline-offset:2px;border-radius:2px}
 /* the word box */
 .wpop{position:fixed;z-index:70;max-width:min(420px,92vw);overflow:visible;padding:10px 12px;border:1px solid var(--wm-outline);border-radius:var(--wm-r-l);background:var(--wm-box);color:var(--wm-fg);font-size:var(--wm-fs);box-shadow:0 4px 16px rgba(0,0,0,.25)}

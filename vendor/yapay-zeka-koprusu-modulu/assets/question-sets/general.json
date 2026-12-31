@@ -17,7 +17,8 @@
     "en": "Explain this place briefly: its core idea in 2–4 sentences.",
     "tr": "Bu yeri kısaca açıkla: ana fikrini 2–4 cümleyle söyle.",
     "de": "Erkläre diese Stelle kurz: ihren Kern in 2–4 Sätzen."
-   }
+   },
+   "retired": true
   },
   {
    "id": "explain",
@@ -56,7 +57,8 @@
     "en": "Go through this place in order; for each step say what happens and why. Show the order of the steps as a flow chart, and put a drawing, a graph or a small table beside a step where it makes the step clearer. If several ideas come together, end with a mind map of how they are connected.",
     "tr": "Bu yeri sırayla geç; her adımda ne olduğunu ve nedenini söyle. Adımların sırasını bir akış şemasıyla (flow chart) göster; bir adımı daha açık yapıyorsa yanına çizim, grafik ya da küçük bir tablo koy. Birkaç fikir bir araya geliyorsa sonunda bağlarını bir zihin haritasında (mind map) göster.",
     "de": "Geh diese Stelle der Reihe nach durch; sag bei jedem Schritt, was geschieht und warum. Zeig die Reihenfolge der Schritte als Flussdiagramm und stell eine Zeichnung, ein Diagramm oder eine kleine Tabelle neben einen Schritt, wo sie ihn klarer macht. Kommen mehrere Ideen zusammen, zeig am Ende ihren Zusammenhang als Mindmap."
-   }
+   },
+   "retired": true
   },
   {
    "id": "background",
@@ -107,10 +109,17 @@
     "de": "Kurz"
    },
    "text": {
-    "en": "State the core idea of this place in 2–4 sentences.",
-    "tr": "Bu yerin ana fikrini 2–4 cümleyle söyle.",
-    "de": "Sag den Kern dieser Stelle in 2–4 Sätzen."
-   }
+    "en": "Answer in 2–4 sentences, without a visual even if the question asks for one.",
+    "tr": "2–4 cümleyle cevap ver; soru istese de görsel ekleme.",
+    "de": "Antworte in 2–4 Sätzen, ohne Darstellung, auch wenn die Frage eine verlangt."
+   },
+   "was": [
+    {
+     "en": "State the core idea of this place in 2–4 sentences.",
+     "tr": "Bu yerin ana fikrini 2–4 cümleyle söyle.",
+     "de": "Sag den Kern dieser Stelle in 2–4 Sätzen."
+    }
+   ]
   },
   {
    "id": "steps",
@@ -120,10 +129,17 @@
     "de": "Schritt für Schritt"
    },
    "text": {
-    "en": "Go through this place in order; for each step say what happens and why.",
-    "tr": "Bu yeri sırayla aç; her adımda ne olduğunu ve nedenini söyle.",
-    "de": "Geh diese Stelle der Reihe nach durch; sag bei jedem Schritt, was passiert und warum."
-   }
+    "en": "Answer in order, one step after the other; for each step say what happens and why. Show the order of the steps as a flow chart, and put a drawing, a graph or a small table beside a step where it makes the step clearer. If several ideas come together, end with a mind map of how they are connected.",
+    "tr": "Sırayla, adım adım cevap ver; her adımda ne olduğunu ve nedenini söyle. Adımların sırasını bir akış şemasıyla (flow chart) göster; bir adımı daha açık yapıyorsa yanına çizim, grafik ya da küçük bir tablo koy. Birkaç fikir bir araya geliyorsa sonunda bağlarını bir zihin haritasında (mind map) göster.",
+    "de": "Antworte der Reihe nach, Schritt für Schritt; sag bei jedem Schritt, was geschieht und warum. Zeig die Reihenfolge der Schritte als Flussdiagramm und stell eine Zeichnung, ein Diagramm oder eine kleine Tabelle neben einen Schritt, wo sie ihn klarer macht. Kommen mehrere Ideen zusammen, zeig am Ende ihren Zusammenhang als Mindmap."
+   },
+   "was": [
+    {
+     "en": "Go through this place in order; for each step say what happens and why.",
+     "tr": "Bu yeri sırayla aç; her adımda ne olduğunu ve nedenini söyle.",
+     "de": "Geh diese Stelle der Reihe nach durch; sag bei jedem Schritt, was passiert und warum."
+    }
+   ]
   },
   {
    "id": "detail",
@@ -133,10 +149,17 @@
     "de": "Ausführlich"
    },
    "text": {
-    "en": "Explain this place in depth: the idea behind it, what the text leaves out, the assumptions it needs and one typical misunderstanding.",
-    "tr": "Bu yeri derinlemesine açıkla: arkasındaki fikir, metnin atladıkları, gereken varsayımlar ve sık yapılan bir yanlış anlama.",
-    "de": "Erkläre diese Stelle gründlich: die Idee dahinter, was der Text auslässt, die nötigen Annahmen und ein typisches Missverständnis."
-   }
+    "en": "Answer in depth: the idea behind it, what the text leaves out, the assumptions it needs and one typical misunderstanding.",
+    "tr": "Derinlemesine cevap ver: arkasındaki fikir, metnin atladıkları, gereken varsayımlar ve sık yapılan bir yanlış anlama.",
+    "de": "Antworte gründlich: die Idee dahinter, was der Text auslässt, die nötigen Annahmen und ein typisches Missverständnis."
+   },
+   "was": [
+    {
+     "en": "Explain this place in depth: the idea behind it, what the text leaves out, the assumptions it needs and one typical misunderstanding.",
+     "tr": "Bu yeri derinlemesine açıkla: arkasındaki fikir, metnin atladıkları, gereken varsayımlar ve sık yapılan bir yanlış anlama.",
+     "de": "Erkläre diese Stelle gründlich: die Idee dahinter, was der Text auslässt, die nötigen Annahmen und ein typisches Missverständnis."
+    }
+   ]
   },
   {
    "id": "example",
@@ -146,10 +169,17 @@
     "de": "Mit Beispiel"
    },
    "text": {
-    "en": "Explain this place with one concrete example, then connect the example back to the text.",
-    "tr": "Bu yeri somut bir örnekle açıkla, sonra örneği metne bağla.",
-    "de": "Erkläre diese Stelle mit einem konkreten Beispiel und verbinde das Beispiel dann mit dem Text."
-   }
+    "en": "Answer with one concrete example, then connect the example back to the text.",
+    "tr": "Somut bir örnek üzerinden cevap ver, sonra örneği metne bağla.",
+    "de": "Antworte an einem konkreten Beispiel und verbinde es dann mit dem Text."
+   },
+   "was": [
+    {
+     "en": "Explain this place with one concrete example, then connect the example back to the text.",
+     "tr": "Bu yeri somut bir örnekle açıkla, sonra örneği metne bağla.",
+     "de": "Erkläre diese Stelle mit einem konkreten Beispiel und verbinde das Beispiel dann mit dem Text."
+    }
+   ]
   },
   {
    "id": "drawing",
@@ -159,15 +189,20 @@
     "de": "Mit Zeichnung"
    },
    "text": {
-    "en": "Explain this place with a labelled drawing, then explain it with reference to the drawing.",
-    "tr": "Bu yeri etiketli bir çizimle açıkla, sonra çizim üzerinden anlat.",
-    "de": "Erkläre diese Stelle mit einer beschrifteten Zeichnung und dann anhand der Zeichnung."
+    "en": "Start with a labelled drawing and give the answer with reference to it.",
+    "tr": "Önce etiketli bir çizim yap, cevabı o çizim üzerinden anlat.",
+    "de": "Beginne mit einer beschrifteten Zeichnung und gib die Antwort anhand der Zeichnung."
    },
    "was": [
     {
      "en": "Explain this place with a labelled drawing, then explain it with reference to the drawing. In the answer file an inline SVG; in a chat an image if you can draw one, otherwise a text sketch.",
      "tr": "Bu yeri etiketli bir çizimle açıkla, sonra çizim üzerinden anlat. Cevap dosyasında satır içi SVG; sohbette resim çizebiliyorsan resim, çizemiyorsan metinle çizilmiş bir taslak.",
      "de": "Erkläre diese Stelle mit einer beschrifteten Zeichnung und dann anhand der Zeichnung. In der Antwortdatei ein SVG; im Chat ein Bild, wenn du zeichnen kannst, sonst eine Textskizze."
+    },
+    {
+     "en": "Explain this place with a labelled drawing, then explain it with reference to the drawing.",
+     "tr": "Bu yeri etiketli bir çizimle açıkla, sonra çizim üzerinden anlat.",
+     "de": "Erkläre diese Stelle mit einer beschrifteten Zeichnung und dann anhand der Zeichnung."
     }
    ]
   }

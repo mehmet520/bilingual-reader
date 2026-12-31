@@ -102,6 +102,8 @@ def validate(data, segments, sentences=None):
                 lang = own or (s or {}).get("lang") or data.get("src") or ""
                 for p in entry_problems(e, text, lang, langs, sents, expl_langs):
                     add(key, e.get("w", "") if isinstance(e, dict) else "", p)
+                if isinstance(e, dict) and e.get("f") is not None and not (isinstance(e["f"], list) and all(_str(x) for x in e["f"])):
+                    add(key, e.get("w", ""), '"f" is the list of its other spellings on the page (forms.add_forms)')
                 if isinstance(e, dict) and _str(e.get("w")) and (e.get("l") is None or isinstance(e.get("l"), str)):
                     lm = (lang, lemma(e))
                     if lm in seen and seen[lm] != (key, g, id(e)):

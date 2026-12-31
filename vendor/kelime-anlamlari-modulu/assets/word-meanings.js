@@ -161,13 +161,17 @@ var WordMeanings = (function () {
     wm.entry = function (w, el) {
       if (!D || !D.items) return null;
       var k = keyOf(el);
-      if (!k) return ownEntry(w, el && window.PageCore.readText(el));
+      if (!k) return ownEntry(w, el && window.PageCore.readText(el)) || generalEntry(w, langAt(el));
       if (!langShown(segLang(k))) return null;
       var ids = shownIds(), x = w.toLowerCase(), l = ((D.items || {})[k] || []).concat((D.more || {})[k] || []).filter(function (e) { return e && e.w && ids.has(k + '|' + e.w); });
       return l.find(function (e) { return e.w.toLowerCase() === x; }) ||
         l.find(function (e) { return (e.l || '').toLowerCase().replace(/^(der|die|das) /, '') === x; }) ||
-        l.find(function (e) { return e.w.toLowerCase().indexOf(x) === 0 || x.indexOf(e.w.toLowerCase()) === 0; }) || null;
+        l.find(function (e) { return e.w.toLowerCase().indexOf(x) === 0 || x.indexOf(e.w.toLowerCase()) === 0; }) || generalEntry(w, segLang(k) || langAt(el));
     };
+    // the entry of a word recorded somewhere else on the page: the word as it stands or one of its spellings, in the same language
+    function generalEntry(w, lang) { var m = known()[short(lang)], x = m && m.of(flat1(w)); return x ? x.e : null; }
+    // the entry a mark belongs to
+    function markEntry(m) { var id = m.dataset.id || '', k = id.split('|')[0]; return ((D.items || {})[k] || []).concat((D.more || {})[k] || []).filter(function (e) { return e && k + '|' + e.w === id; })[0] || null; }
     // the entry with a sentence of its own that a word of this text belongs to: the same word in the same sentence
     function ownEntry(w, text) {
       var t = letters(text || ''), x = w.toLowerCase(), hit = null; if (!t) return null;
@@ -221,20 +225,61 @@ var WordMeanings = (function () {
     };
 
     // ---- marking ----------------------------------------------------------------------------------------------------------
-    // Every entry of a shown kind, in a shown text language, is wrapped in its segment as .wm: the first whole-word match outside
-    // the SKIP places. The mark is bold, one tone further from the background than the text, with a dotted line (CSS)
+    // A shown entry is marked (.wm) at every place its word stands in: first as recorded, the first whole-word match in its own segment, then everywhere else in
+    // the segments of its language, the word as it stands or one of its other spellings on the page ("f", found when the page is made; an abbreviation as it is
+    // written). What is recorded in a segment comes before the match of an entry recorded elsewhere. Every mark has a dotted line; the first one of an entry in a
+    // section is bold too (.wm1; ui-template.md §10.8). Never in the SKIP places, nor (elsewhere than recorded) in a link or a control
+    var NEAR = /[\p{L}\p{M}\p{N}]/u;
+    var RX = function (t) { return t.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&').replace(/\s+/g, '\\s+'); }, flat1 = function (t) { return t.replace(/\s+/g, ' '); };
+    function spellings(e) { return [e.w].concat(kindOf(e) !== 'abbr' && Array.isArray(e.f) ? e.f : []); }
+    // the one matcher of words in a text (the marks, wm.entry, the places of a list's row in print): of a list [{id, e}] in one language; find(text) -> [[index,
+    // spelling, x]], the longest first; a spelling of two entries belongs to the one written so, else to none
+    function matcher(L) {
+      var own = new Map(), by = new Map();
+      L.forEach(function (x) { own.set(x.e.w, own.has(x.e.w) ? null : x); });
+      L.forEach(function (x) { spellings(x.e).slice(1).forEach(function (f) { by.set(f, by.has(f) ? null : x); }); });
+      own.forEach(function (x, w) { by.set(w, x); });
+      var ws = Array.from(by.keys()).filter(function (w) { return by.get(w); }).sort(function (a, b) { return b.length - a.length; });
+      if (!ws.length) return null;
+      // the word's edges are looked at outside the expression: one with \p{L} takes long to compile, and there is one a segment (174 ms at the first opening of a page with 1000 marks, without it 10)
+      var re = new RegExp(ws.map(RX).join('|'), 'g'), edge = function (t, a, z) {
+        return !NEAR.test(t[a - 1] || '') && !NEAR.test(t[z] || '') && !(/[-‑]/.test(t[a - 1] || '') && LETTER.test(t[a - 2] || '')) && !(/[-‑]/.test(t[z] || '') && LETTER.test(t[z + 1] || '')); };
+      return {find: function (t) {
+        var out = [], m; re.lastIndex = 0;
+        while ((m = re.exec(t))) {
+          var a = m.index, w = m[0]; if (!edge(t, a, a + w.length)) w = ws.filter(function (x) { return x.length < w.length && t.startsWith(x, a) && edge(t, a, a + x.length); })[0];
+          if (w) { out.push([a, w, by.get(flat1(w))]); re.lastIndex = a + w.length; } else re.lastIndex = a + 1;
+        }
+        return out;
+      }, of: function (w) { return by.get(w) || null; }};
+    }
+    // the segments of the page: {el, k: its key, lang}, in document order, not those in the module's own lists
+    function segments() {
+      return [].filter.call(document.querySelectorAll(segment), function (el) { return el.closest(scope) && !el.closest('.wpan'); }).map(function (el) { return {el: el, k: keyOf(el), lang: langAt(el)}; });
+    }
+    var short = function (l) { return String(l || '').slice(0, 2); };
+    function byLang(L) { var o = {}; L.forEach(function (x) { var l = short(segLang(x.k) || D.src); (o[l] = o[l] || []).push(x); }); Object.keys(o).forEach(function (l) { o[l] = matcher(o[l]); }); return o; }
+    function shownAll() { var L = []; wm.kinds().forEach(function (kd) { L = L.concat(shown(kd)); }); return L; }
+    // the matchers of the shown entries, one a language
+    function known() { var c = cache(); return c.known || (c.known = byLang(shownAll().filter(function (x) { return langShown(segLang(x.k)); }))); }
+    var BLANK = document.createElement('span'); BLANK.className = 'wm'; BLANK.tabIndex = -1; BLANK.setAttribute('role', 'button'); BLANK.setAttribute('aria-haspopup', 'dialog');
+    function wrap(t, i, w, id, e) {   // the text node cut in three, the middle in a mark
+      var n = i ? t.splitText(i) : t; if (n.length > w.length) n.splitText(w.length);
+      var sp = BLANK.cloneNode(false); sp.setAttribute('data-w', flat1(w)); sp.setAttribute('data-k', kindOf(e)); sp.setAttribute('data-id', id);
+      n.parentNode.replaceChild(sp, n); sp.appendChild(n); return sp;
+    }
     wm.mark = function () {
       if (settled === null) { settled = false; settled = settleRequests(); }   // requests the new page has filled
       fresh = false;
       if (!D || !D.items) return 0;
-      var n = 0, by = {};
-      wm.kinds().forEach(function (kd) { shown(kd).forEach(function (x) { (by[x.k] = by[x.k] || []).push(x.e); }); });
+      var n = 0, by = {}, local = {};
+      shownAll().forEach(function (x) { (by[x.k] = by[x.k] || []).push(x); });
       Object.keys(by).forEach(function (k) {
         var p = elOf(k);
         if (!p || !langShown(langAt(p))) return;
         var sl = langAt(p);
-        by[k].forEach(function (e) {
-          if (e.s) return;   // it stands in a text a script writes (its own sentence): a mark there would be written over, or break that script's text
+        by[k].forEach(function (y) {
+          var e = y.e; if (e.s) return;   // it stands in a text a script writes (its own sentence): a mark there would be written over, or break that script's text
           var tw = document.createTreeWalker(p, NodeFilter.SHOW_TEXT), t;
           while ((t = tw.nextNode())) {
             if (t.parentElement.closest(skip)) continue;
@@ -242,28 +287,53 @@ var WordMeanings = (function () {
             var x = t.textContent, i = x.indexOf(e.w);
             while (i >= 0 && (LETTER.test(x[i - 1] || '') || LETTER.test(x[i + e.w.length] || ''))) i = x.indexOf(e.w, i + 1);
             if (i < 0) continue;
-            var r = document.createRange(); r.setStart(t, i); r.setEnd(t, i + e.w.length);
-            var sp = document.createElement('span'); sp.className = 'wm'; sp.dataset.w = e.w; sp.dataset.k = kindOf(e); sp.tabIndex = -1;
-            sp.setAttribute('role', 'button'); sp.setAttribute('aria-haspopup', 'dialog'); r.surroundContents(sp); n++;
-            break;
+            wrap(t, i, e.w, y.id, e); n++; break;
           }
         });
-        roving(p);
+        local[k] = matcher(by[k].filter(function (y) { return !y.e.s; }));
       });
+      var M = known();
+      segments().forEach(function (g) {
+        // a text a script writes is left alone: a read-out (output, aria-live), a segment with a request of its own sentence
+        if (g.el.closest('output,[aria-live]') || ((D.items || {})[g.k] || []).some(function (e) { return e && e.s; })) return;
+        var here = local[g.k], all = M[short(g.lang)]; if ((!here && !all) || !langShown(g.lang)) return;
+        var tw = document.createTreeWalker(g.el, NodeFilter.SHOW_TEXT), t, T_ = [];
+        while ((t = tw.nextNode())) if (t.length > 1) T_.push(t);
+        T_.forEach(function (t) {
+          var hit = here ? here.find(t.nodeValue) : [];
+          if (all) all.find(t.nodeValue).forEach(function (h) { if (!hit.some(function (o) { return h[0] < o[0] + o[1].length && o[0] < h[0] + h[1].length; })) hit.push(h); });
+          if (!hit.length) return;
+          var q = t.parentElement; if (q.closest(segment) !== g.el || q.closest(NOMARK) || langAt(q) !== g.lang) return;
+          hit.sort(function (a, b) { return b[0] - a[0]; }).forEach(function (h) { wrap(t, h[0], h[1], h[2].id, h[2].e); n++; });   // from the end: the node before keeps its place
+        });
+      });
+      firsts();
       return n;
     };
-    // one Tab stop per segment (its first marked word; the review's L10, WAI-ARIA APG roving tabindex): a long reading file is not a
-    // Tab path through hundreds of words; ← → move between the marked words of the segment
-    function roving(p) { [].forEach.call(p.querySelectorAll('.wm'), function (m, i) { m.tabIndex = i ? -1 : 0; m._seg = p; }); }
+    // the section a place is in, for the bold mark: cfg.section (a selector, or a function: element -> anything that names it), else what stands under one heading
+    // of the page's main level (h2, else h1)
+    function firsts() {
+      var A = [].slice.call(document.querySelectorAll(scope + ' .wm')).filter(function (m) { return !m.closest('.wpan'); }), H = [], sec = 0, seen = null, last = null, segs = new Set(), stop = null;
+      if (!cfg.section) { H = [].slice.call(document.querySelectorAll(scope + ' h2')); if (!H.length) H = [].slice.call(document.querySelectorAll(scope + ' h1')); }
+      A.forEach(function (m) {
+        var s;
+        if (cfg.section) s = typeof cfg.section === 'function' ? cfg.section(m) : m.closest(cfg.section);
+        else { while (sec < H.length && (H[sec].contains(m) || H[sec].compareDocumentPosition(m) & 4)) sec++; s = sec; }
+        if (!seen || s !== last) { seen = new Set(); last = s; stop = {}; }
+        var first = !seen.has(m.dataset.id); seen.add(m.dataset.id); m.classList.toggle('wm1', first); m._sec = stop;
+        // one Tab stop per segment with a bold mark; ← → go on through the marks of the section (roving tabindex): a page is not a Tab path through every occurrence
+        var g = m.closest(segment); m.tabIndex = first && !segs.has(g) ? (segs.add(g), 0) : -1;
+      });
+    }
     document.addEventListener('keydown', function (e) {
       if ((e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
-      var m = e.target && e.target.closest && e.target.closest(scope + ' .wm'); if (!m) return;
-      var seg = m._seg && m._seg.isConnected ? m._seg : m.parentElement; if (!seg) return;
-      var all = [].slice.call(seg.querySelectorAll('.wm')), nx = all[all.indexOf(m) + (e.key === 'ArrowRight' ? 1 : -1)]; if (!nx) return;
-      e.preventDefault(); e.stopPropagation(); m.tabIndex = -1; nx.tabIndex = 0; nx.focus();
+      var m = e.target && e.target.closest && e.target.closest(scope + ' .wm'); if (!m || !m._sec) return;
+      var all = [].filter.call(document.querySelectorAll(scope + ' .wm'), function (x) { return x._sec === m._sec && x.offsetParent !== null; }), nx = all[all.indexOf(m) + (e.key === 'ArrowRight' ? 1 : -1)]; if (!nx) return;
+      var g = m.closest(segment); if (nx.closest(segment) === g) { m.tabIndex = -1; nx.tabIndex = 0; }   // Tab comes back to the word the reader left
+      e.preventDefault(); e.stopPropagation(); nx.focus();
     }, true);
     wm.unmark = function () {
-      document.querySelectorAll(scope + ' .wm').forEach(function (m) { var p = m.parentNode; while (m.firstChild) p.insertBefore(m.firstChild, m); p.removeChild(m); p.normalize(); });
+      var P = new Set(); document.querySelectorAll(scope + ' .wm').forEach(function (m) { var p = m.parentNode; while (m.firstChild) p.insertBefore(m.firstChild, m); p.removeChild(m); P.add(p); }); P.forEach(function (p) { p.normalize(); });
     };
     // A marked word (.wm) opens with its own entry: the whole term, also when it has several words or breaks over two lines
     wm.wordOf = function (m) {
@@ -457,24 +527,32 @@ var WordMeanings = (function () {
     // language that has one: compared by its words, in any order (a page may show a term and its equivalent the other way round), and by the number of formulas; each formula of the translation as the page writes it, or no translation
     var FORM = /\$\$(?:\\[\s\S]|[^$\\])+\$\$|\$(?:\\[\s\S]|[^$\\])+\$/g;
     function transOf(k, s, F) {
-      var L = D && D.sents && D.sents[k]; if (!Array.isArray(L)) return null;
+      if (!D || !D.sents) return null;
+      var L = Array.isArray(D.sents[k]) ? D.sents[k] : [];
       var tight = function (x) { return String(x || '').replace(/[\s$]+/g, ''); }, words = function (x) { return (clean(x).toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).sort().join(' '); }, b = letters(s), bw = words(s);
-      var x = L.filter(function (x) { return x && x.s && x.t && (x.s.match(FORM) || []).length === F.length && (letters(x.s.replace(FORM, ' ')) === b || words(x.s.replace(FORM, ' ')) === bw); })[0]; if (!x) return null;
+      var same = function (x) { return x && x.s && x.t && (x.s.match(FORM) || []).length === F.length && (letters(x.s.replace(FORM, ' ')) === b || words(x.s.replace(FORM, ' ')) === bw); };
+      var x = L.filter(same)[0]; if (!x) Object.keys(D.sents).some(function (o) { return (x = [].concat(D.sents[o] || []).filter(same)[0]); });   // a sentence is kept once: the same one in another text
+      if (!x) return null;
       var l = wm.order().filter(function (l) { return x.t[l]; })[0]; if (!l) return null;
       var left = F.slice(), ok = true;
       var t = x.t[l].replace(FORM, function (m) { var i = left.findIndex(function (f) { return tight(f[1]) === tight(m); }); if (i < 0) { ok = false; return m; } return left.splice(i, 1)[0][0]; });
       return ok && !left.length ? [t, l] : null;
     }
-    var sentence = cfg.sentence || function (unit, w) {
-      var F = [], n = 0, L = cutText(window.PageCore.readText(unit, {formula: function (line, tex) { F.push([line, tex]); return '\ue100'; }}));
+    // at: the word that was opened {node, i}: the sentence it stands in; without it the first sentence with the word
+    function countWord(t, w) { var n = 0, i = t.indexOf(w); while (i >= 0) { if (!LETTER.test(t[i - 1] || '') && !LETTER.test(t[i + w.length] || '')) n++; i = t.indexOf(w, i + 1); } return n; }
+    var sentence = cfg.sentence || function (unit, w, at) {
+      var F = [], n = 0, before = 0;
+      if (at && at.node && unit.contains(at.node)) { var R = document.createRange(); R.setStart(unit, 0); R.setEnd(at.node, at.i || 0); before = countWord(window.PageCore.readText(R, {formula: function () { return '\ue100'; }}).replace(/\s+/g, ' '), w); }
+      var L = cutText(window.PageCore.readText(unit, {formula: function (line, tex) { F.push([line, tex]); return '\ue100'; }}));
       for (var i = 0; i < L.length; i++) {
         var c = L[i].split('\ue100').length - 1, f = F.slice(n, n + c), q = 0, tr; n += c;
-        if (hasWord(L[i], w)) { tr = transOf(keyOf(unit), L[i], f) || ['', '']; return [L[i].replace(/\ue100/g, function () { return f[q++][0]; }), tr[0], tr[1]]; }
+        var has = countWord(L[i], w); if (has && before >= has) { before -= has; continue; }
+        if (has) { tr = transOf(keyOf(unit), L[i], f) || ['', '']; return [L[i].replace(/\ue100/g, function () { return f[q++][0]; }), tr[0], tr[1]]; }
       }
       return ['', '', ''];
     };
     // a word in a part the page leaves out of its text (a result mark: PageCore.textRules) stands in that part's own text
-    var sentAt = function (unit, w, el) { var st = sentence(unit, w); return st[0] || !el ? st : [window.PageCore.plainText(el, {flat: true}).slice(0, 300), st[1], st[2]]; };
+    var sentAt = function (unit, w, el, at) { var st = sentence(unit, w, at); if (!st[0] && at) st = sentence(unit, w); return st[0] || !el ? st : [window.PageCore.plainText(el, {flat: true}).slice(0, 300), st[1], st[2]]; };
     Object.defineProperty(wm, 'unit', {get: function () { return PP ? PP.trigger() : null; }, set: function () {}});
     Object.defineProperty(wm, 'hovered', {get: function () { return !!PP && PP.isOpen() && PP.hovered(); }, set: function () {}});
     Object.defineProperty(wm, 'kb', {get: function () { return !!PP && PP.how() === 'key'; }, set: function () {}});
@@ -511,6 +589,7 @@ var WordMeanings = (function () {
     }
     // the segment element a word at this place belongs to, or null: not in a control, the page's furniture, a formula or code
     var segment = cfg.segment || '[data-wm-key]', CAPTION = 'figcaption,.fig-label', NOWORD = 'a,label,summary,[contenteditable="true"],.wpop,.wpan,' + (window.PageCore.FURNITURE || 'button') + ',' + cskip.split(',').filter(function (s) { return CAPTION.split(',').indexOf(s) < 0; }).join(',');
+    var NOMARK = NOWORD + ',' + skip;
     // a caption is no segment (nothing is marked in it), but its words are read: a double-click opens them too
     function wordHost(t) { var h = t && t.closest && !t.closest(NOWORD) ? t.closest(segment) || t.closest(CAPTION) : null; return h && h.closest(scope) ? h : null; }
     // the key of a place that is no segment: ~ and the nearest id around it
@@ -522,7 +601,7 @@ var WordMeanings = (function () {
       var host = reqOn && !hov ? wordHost(target) : null; if (!host || (cfg.canOpen && !cfg.canOpen(target))) return false;
       var w = wd || wm.wordAt(x, y); if (!w) return false;
       var p = w.node.parentElement, m = p.closest('.wm'); if (m) return wm.openMarked(x, y, m, hov);
-      var unit = p.closest('.s[data-s]') || host, st = sentAt(unit, w.w, p);
+      var unit = p.closest('.s[data-s]') || host, st = sentAt(unit, w.w, p, w);
       wm.fill({word: w.w, wordLang: w.lang, entry: wm.entry(w.w, host), plain: cfg.gloss ? cfg.gloss(w, unit) || '' : '', sentence: st[0], translation: clean(st[1]), translationLang: st[2]});
       return wm.present(x, y, unit, w, hov, unit);
     };
@@ -532,8 +611,8 @@ var WordMeanings = (function () {
       var m = target.closest && target.closest('.wm');
       if (!m || !m.closest(scope)) return false;
       var w = wd || wm.wordOf(m); if (!w) return false;
-      var e = wm.entry(w.w, m), unit = m.closest('.s[data-s]') || m.closest(segment) || m.parentElement;
-      var st = sentAt(unit, w.w, m.parentElement);
+      var e = markEntry(m) || wm.entry(w.w, m), unit = m.closest('.s[data-s]') || m.closest(segment) || m.parentElement;
+      var st = sentAt(unit, w.w, m.parentElement, w);
       wm.fill({word: w.w, wordLang: w.lang, entry: e, sentence: st[0], translation: clean(st[1]), translationLang: st[2]});
       return wm.present(x, y, unit, w, hov, m);
     };
@@ -558,10 +637,10 @@ var WordMeanings = (function () {
     function listen() { wm.box(); }
     // The first-use note: how a meaning opens on this device with the reader's choice
     wm.hint = function () {
-      return COARSE ? T('Words in bold with a dotted underline have a meaning: double-tap one.')
-        : wm.show() === 'dblclick' ? T('Words in bold with a dotted underline have a meaning: double-click one.')
-        : wm.show() === 'alt' ? T('Words in bold with a dotted underline have a meaning: hold {k} and point at one.', {k: MAC ? '⌥' : 'Alt'})
-        : T('Words in bold with a dotted underline have a meaning: rest the pointer on one.');
+      return COARSE ? T('Words with a dotted underline have a meaning: double-tap one.')
+        : wm.show() === 'dblclick' ? T('Words with a dotted underline have a meaning: double-click one.')
+        : wm.show() === 'alt' ? T('Words with a dotted underline have a meaning: hold {k} and point at one.', {k: MAC ? '⌥' : 'Alt'})
+        : T('Words with a dotted underline have a meaning: rest the pointer on one.');
     };
 
     // cfg.firstNote: the first page with word meanings in this browser shows that sentence once in a line at the bottom of the page, until its ×
@@ -795,7 +874,7 @@ var WordMeanings = (function () {
     wm.goTo = function (k, w, kb) {
       var p = placeOf(k, w); if (!p) return false;
       if (cfg.reveal) cfg.reveal(p, w);
-      var el = (cfg.place && cfg.place(p, w)) || [].filter.call(p.querySelectorAll('.wm'), function (m) { return m.textContent === w; })[0] || p, cl = cfg.foundClass || 'wm-found';
+      var el = (cfg.place && cfg.place(p, w)) || [].filter.call(p.querySelectorAll('.wm'), function (m) { return m.dataset.id === k + '|' + w; })[0] || p, cl = cfg.foundClass || 'wm-found';
       el.scrollIntoView({block: 'center'}); el.classList.remove(cl); void el.offsetWidth; el.classList.add(cl);
       var off = function () { el.classList.remove(cl); clearTimeout(t); }, t = setTimeout(off, 2000); el.addEventListener('animationend', off, {once: true});
       if (kb) { if (!p.hasAttribute('tabindex')) p.tabIndex = -1; p.focus({preventScroll: true}); }   // from the keyboard the reading goes on there
@@ -1318,16 +1397,16 @@ var WordMeanings = (function () {
     // this module (wordPrintOff) is carried over once
     var PRW = null;
     // the rows of a list for a print of some sections only (the print module's part.rows): [row, place, further places …], the entry's own place first, then every
-    // text of the page its word stands in: whole words of its language, a capital or not (an abbreviation as it is written). A list not drawn yet is drawn
+    // text of the page its word stands in, by the matcher of the marks (a list that is not marked too). A list not drawn yet is drawn
     function rowsOf(P, x) {
       if (!x) return [];
-      var segs = [].filter.call(document.querySelectorAll(segment), function (el) { return el.closest(scope) && !el.closest('.wpan'); }).map(function (el) { var k = keyOf(el); return {el: el, lang: segLang(k), t: textOf(k)}; }), out = [];
-      segs.forEach(function (g) { g.low = g.t.toLowerCase(); });
+      var out = [], L = x.req ? wm.requests().map(function (q) { return {id: q.id, k: q.k, e: {w: q.w}}; }) : pool(x.kind), M = byLang(L), at = {};
+      segments().forEach(function (g) { var m = M[short(g.lang)]; if (m) m.find(textOf(g.k)).forEach(function (h) { var a = at[h[2].id] = at[h[2].id] || []; if (a.indexOf(g.el) < 0) a.push(g.el); }); });
       P.forEach(function (p) {
         wm.open_(p); if (x.all && !p.querySelector('li')) wm.draw(x.kind);
         p.querySelectorAll('li[data-id]').forEach(function (li) {
-          var id = li.dataset.id, k = id.split('|')[0], w = id.slice(k.length + 1), own = placeOf(k, w), l = segLang(k), ab = x.kind === 'abbr', q = ab ? w : w.toLowerCase();
-          out.push([li, own || null].concat(segs.filter(function (g) { return g.el !== own && (!l || !g.lang || g.lang === l) && hasWord(ab ? g.t : g.low, q); }).map(function (g) { return g.el; })));
+          var id = li.dataset.id, k = id.split('|')[0], own = placeOf(k, id.slice(k.length + 1));
+          out.push([li, own || null].concat((at[id] || []).filter(function (el) { return el !== own; })));
         });
       });
       return out;
@@ -1437,7 +1516,7 @@ var WordMeanings = (function () {
     // The ⓘ topics of the Words tab (ui-template.md 10.8): [name, text] in the order of the rows; the host's ⓘ box shows them
     // (Bilingual Reader: the ⓘ in the Settings title bar), or wm.infoHTML() for a host that has none
     wm.info = function () {
-      var t = [['Show meaning', T('[[Hover]]: rest the pointer on a marked word (bold, one tone darker, dotted underline); [[Hover with ⌥]]: only while Option is held; [[Double-Click]]: only on a double-click. On a phone: double-tap.')],
+      var t = [['Show meaning', T('[[Hover]]: rest the pointer on a marked word (dotted underline; bold where it stands first in a section); [[Hover with ⌥]]: only while Option is held; [[Double-Click]]: only on a double-click. On a phone: double-tap.')],
         ['Word box position', T('[[Auto]]: under or above the whole sentence, so the sentence stays readable.') + ' ' + T('[[Right of the Word]]: in the free space right of the text (of its column when two languages stand side by side), at the word\'s line; without that space as Auto.')],
         ['Show meanings of selected words in the text', T('Switched off, a kind is neither marked nor listed; the file keeps it.')],
         ['Words per 1000 words', T('Takes more or fewer words from the ones the file prepared, at once; more than those needs the file made again.')]];

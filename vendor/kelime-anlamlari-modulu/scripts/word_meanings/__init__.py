@@ -14,7 +14,8 @@ from .data import (LANG_FIELDS, VERSION, drop_invalid, edits_kept, entry_problem
                    still_valid, validate)
 from .engine import (BATCH, LANG_NAME, NEVER, REFERENCE, REQ_WHY, check_abbr, check_complete, check_terms, command_engine, is_technical, meanings, mock,
                      parse, prompt, request_prompt, requested_meanings, split_sentences, technical_prompt)
-from .sentences import kept as sentences_kept, needed as sentences_needed, read_texts, translate as translate_sentences
+from .forms import add_forms
+from .sentences import check as check_sentences, kept as sentences_kept, needed as sentences_needed, read_texts, translate as translate_sentences
 from . import page  # noqa: E402,F401  (the page part: page.head(), page.lists_of())
 from . import levels  # noqa: E402,F401  (the level lists and their filter)
 import word_entry  # noqa: E402,F401  (the entry: kelime-verisi)
