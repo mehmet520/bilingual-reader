@@ -110,6 +110,8 @@ def validate(data, segments, sentences=None):
     for (lang, lm), (key, _, _) in seen.items():
         if lm in removed:
             add(key, lm, "removed by the reader but listed")
+    if data.get("edits") is not None and data["edits"] != list_edits(data["edits"]):
+        add("", "", '"edits" is {"order": {kind: [ids]}, "removed": [ids], "count": {kind: number}} (list_edits)')
     # the reader's requests a rebuild could not fill (Add Meaning; engine.requested_meanings): {k, w, why[, lang, s, detail]}
     rq = data.get("requested")
     if rq is not None:
@@ -125,25 +127,63 @@ def validate(data, segments, sentences=None):
     return probs
 
 
+def rejected(groups, segments, langs, src="", sentences=None, expl_langs=()):
+    """The entries a rule rejects. -> [(segment key, entry, [problems])]"""
+    seg, out = {s["key"]: s for s in segments}, []
+    sents = text_sentences(segments, sentences, src)
+    for k, v in (groups or {}).items():
+        s = seg.get(k)
+        for e in v:
+            text, own = own_text(e, s)
+            p = ["no segment has this key"] if text is None else entry_problems(e, text, own or (s or {}).get("lang") or src, langs, sents, expl_langs)
+            if p:
+                out.append((k, e, p))
+    return out
+
+
 def drop_invalid(groups, segments, langs, src="", sentences=None, gone=None, expl_langs=()):
     """Entries a rule rejects are dropped (a page made under an older rule, rebuilt). -> (the groups, how many were dropped);
     gone (a set): the keys of the segments that lost an entry are added, so that a producer asks them again"""
-    seg, n = {s["key"]: s for s in segments}, 0
-    sents = text_sentences(segments, sentences, src)
-    out = {}
-    for k, v in (groups or {}).items():
-        s = seg.get(k)
-        keep = []
-        for e in v:
-            text, own = own_text(e, s)
-            if text is not None and not entry_problems(e, text, own or (s or {}).get("lang") or src, langs, sents, expl_langs):
-                keep.append(e)
-        n += len(v) - len(keep)
-        if gone is not None and len(keep) < len(v):
-            gone.add(k)
-        if keep:
-            out[k] = keep
-    return out, n
+    bad = rejected(groups, segments, langs, src, sentences, expl_langs)
+    ids = {id(e) for _, e, _ in bad}
+    if gone is not None:
+        gone.update(k for k, _, _ in bad)
+    out = {k: [e for e in v if id(e) not in ids] for k, v in (groups or {}).items()}
+    return {k: v for k, v in out.items() if v}, len(bad)
+
+
+def word_changes(w):
+    """The reader's changes to a page's word lists, as the page writes them (WM.editPayload; in the requests file or with Apply in Bilingual
+    Reader), checked: {"order": {"word": [ids], "term": [ids]}, "removed": [ids], "count": {"word": n, "term": n}[, "requested": [{"k", "w",
+    "lang", "s"}], "dropped": [ids]]}, an id "<segment key>|<word>"; count: how many of the ordered ones the lists show after moves between
+    a list and its off-list; requested: the words asked for (Add Meaning), dropped: the data's open requests taken off. None: no change"""
+    if not isinstance(w, dict):
+        return None
+    ids = lambda v: [i for i in v if isinstance(i, str)] if isinstance(v, list) else []
+    sub = lambda f: w[f].items() if isinstance(w.get(f), dict) else ()
+    out = {"order": {k: ids(v) for k, v in sub("order") if k in ("word", "term") and isinstance(v, list)}, "removed": ids(w.get("removed")),
+           "count": {k: v for k, v in sub("count") if k in ("word", "term") and isinstance(v, int) and not isinstance(v, bool) and v >= 0}}
+    req = [{f: str(r[f])[:500] for f in ("k", "w", "lang", "s") if isinstance(r.get(f), str)} for r in (w.get("requested") if isinstance(w.get("requested"), list) else [])
+           if isinstance(r, dict) and isinstance(r.get("k"), str) and isinstance(r.get("w"), str) and r["w"].strip()]
+    out |= ({"requested": req} if req else {}) | ({"dropped": ids(w.get("dropped"))} if ids(w.get("dropped")) else {})
+    return out if any(out.values()) else None
+
+
+def list_edits(w):
+    """The part of word_changes that stays in the data as "edits" ({"order", "removed", "count"}), or None. The entries themselves stay as they are: the
+    page part shows the lists with these edits, so that a later file without one of them (the reader's Undo) takes it back"""
+    c = word_changes(w) or {}
+    e = {k: c[k] for k in ("order", "removed", "count") if c.get(k)}
+    return e or None
+
+
+def edits_kept(edits, before, after):
+    """A rebuild's part of "edits": a removed word whose entry the rebuild does not keep goes to "removed" (its lemma is never asked again).
+    before, after: {segment key: [entry]}. -> (the edits left or None, {lemmas})"""
+    has = lambda g, i: next((e for e in g.get(i.split("|", 1)[0], []) if e.get("w") == i.split("|", 1)[-1]), None)
+    lost = {i: has(before, i) for i in (edits or {}).get("removed") or [] if not has(after, i)}
+    left = dict(edits or {}, removed=[i for i in (edits or {}).get("removed") or [] if i not in lost])
+    return list_edits(left), {lemma(e) for e in lost.values() if e}
 
 
 def rebuild_plan(prev, langs=None, level=None, text_type="auto", kinds=None, cands=None):

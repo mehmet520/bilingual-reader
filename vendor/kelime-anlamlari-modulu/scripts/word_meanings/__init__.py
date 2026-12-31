@@ -10,7 +10,7 @@ if _os.path.isdir(_CORE) and _CORE not in _sys.path:
 from .rules import (ABBR_KNOWN, ABBR_RULE, ALL_FUNCTION_WORDS, EXAMPLE_WORDS, EXPLAIN_WORDS, FUNCTION_WORDS, KINDS, MARK, MEANING_WORDS, PER_SENTENCE, POSITIONS, RANGES,
                     TEXT_TYPES, TRIGGERS, WORD_LEVELS, abbr_entry_ok, abbr_ok, abbr_rule, cands_of, clean, kind_of, lemma, level_of, level_ok, limits, meaning_words,
                     norm, norm_ranges, select, stands_in)
-from .data import (LANG_FIELDS, VERSION, drop_invalid, entry_problems, format_problems, hashes, kinds_on, langs_of, normalize, own_entries, own_text, rebuild_plan, renews,
+from .data import (LANG_FIELDS, VERSION, drop_invalid, edits_kept, entry_problems, format_problems, hashes, kinds_on, langs_of, list_edits, normalize, own_entries, own_text, rebuild_plan, rejected, renews, word_changes,
                    still_valid, validate)
 from .engine import (BATCH, LANG_NAME, NEVER, REFERENCE, REQ_WHY, check_abbr, check_complete, check_terms, command_engine, is_technical, meanings, mock,
                      parse, prompt, request_prompt, requested_meanings, split_sentences, technical_prompt)

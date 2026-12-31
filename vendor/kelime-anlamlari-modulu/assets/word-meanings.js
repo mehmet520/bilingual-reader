@@ -452,20 +452,35 @@ var WordMeanings = (function () {
     Object.defineProperty(wm, 'kb', {get: function () { return !!PP && PP.how() === 'key'; }, set: function () {}});
     // Any word of a segment (cfg.requests): the word at a point, for a word that is not marked. -> {w, node, i, lang} or null: the text's caret there
     // widened to the word (Intl.Segmenter in the text's language), and the point on the word (a caret beside a line snaps to its last word)
+    // Under an invisible part of a formula (KaTeX's struts reach over the lines beside it and take the pointer) it is the word drawn at the point
     wm.wordAt = function (x, y) {
-      var n = null, o = 0, c;
+      var n = null, o = 0, c, w = null;
       if (document.caretPositionFromPoint) { c = document.caretPositionFromPoint(x, y); if (c) { n = c.offsetNode; o = c.offset; } }
       else if (document.caretRangeFromPoint) { c = document.caretRangeFromPoint(x, y); if (c) { n = c.startContainer; o = c.startOffset; } }
-      if (!n || n.nodeType !== 3 || !n.parentElement) return null;
-      var t = n.nodeValue, lang = langAt(n.parentElement), w = null, segs = null;
-      try { if (window.Intl && Intl.Segmenter) segs = new Intl.Segmenter(lang || undefined, {granularity: 'word'}).segment(t); } catch (e) {}
-      if (segs) for (var g of segs) { if (g.isWordLike && o >= g.index && o <= g.index + g.segment.length) { w = {w: g.segment, i: g.index}; break; } }
-      else { var b = o, z = o, L = /[\p{L}\p{M}\p{N}'’-]/u; while (b > 0 && L.test(t[b - 1])) b--; while (z < t.length && L.test(t[z])) z++; if (z > b) w = {w: t.slice(b, z), i: b}; }
-      if (!w || !/\p{L}/u.test(w.w)) return null;
-      var r = document.createRange(); r.setStart(n, w.i); r.setEnd(n, w.i + w.w.length);
-      var on = [].some.call(r.getClientRects(), function (q) { return x >= q.left - 6 && x <= q.right + 6 && y >= q.top - 6 && y <= q.bottom + 6; });
-      return on ? {w: w.w, node: n, i: w.i, lang: lang} : null;
+      if (n && n.nodeType === 3 && n.parentElement) w = wordsIn(n).filter(function (g) { return o >= g.i && o <= g.i + g.w.length; })[0];
+      if (w && drawnAt(n, w.i, w.i + w.w.length, x, y, 6)) return Object.assign(w, {node: n, lang: langAt(n.parentElement)});
+      return wordUnder(x, y);
     };
+    function wordsIn(n) {   // the words of a text node: [{w, i}] (Intl.Segmenter in the text's language)
+      var t = n.nodeValue, out = [], m, L = /[\p{L}\p{M}\p{N}'’-]+/gu;
+      try { if (window.Intl && Intl.Segmenter) { for (var g of new Intl.Segmenter(langAt(n.parentElement) || undefined, {granularity: 'word'}).segment(t)) if (g.isWordLike) out.push({w: g.segment, i: g.index}); return out.filter(letter); } } catch (e) { out = []; }
+      while ((m = L.exec(t))) out.push({w: m[0], i: m.index}); return out.filter(letter);
+    }
+    function letter(g) { return /\p{L}/u.test(g.w); }
+    function drawnAt(n, a, z, x, y, d) {
+      var r = document.createRange(); r.setStart(n, a); r.setEnd(n, z);
+      return [].some.call(r.getClientRects(), function (q) { return q.width > 0 && x >= q.left - d && x <= q.right + d && y >= q.top - d && y <= q.bottom + d; });
+    }
+    function wordUnder(x, y) {
+      var L = document.elementsFromPoint ? document.elementsFromPoint(x, y) : [], k = L[0] && L[0].closest('.katex'), t; if (!k) return null;
+      var tw = document.createTreeWalker(k.querySelector('.katex-html') || k, NodeFilter.SHOW_TEXT);
+      while ((t = tw.nextNode())) if (/[^\s\u200b]/.test(t.nodeValue) && drawnAt(t, 0, t.nodeValue.length, x, y, 0)) return null;   // the formula itself is drawn here
+      for (var i = 0; i < L.length; i++) if (!L[i].closest('.katex')) for (t = L[i].firstChild; t; t = t.nextSibling) {
+        if (t.nodeType !== 3 || !t.nodeValue.trim() || !drawnAt(t, 0, t.nodeValue.length, x, y, 0)) continue;
+        var w = wordsIn(t).filter(function (g) { return drawnAt(t, g.i, g.i + g.w.length, x, y, 0); })[0]; if (w) return Object.assign(w, {node: t, lang: langAt(L[i])});
+      }
+      return null;
+    }
     // the segment element a word at this place belongs to, or null: not in a control, the page's furniture, a formula or code
     var segment = cfg.segment || '[data-wm-key]', CAPTION = 'figcaption,.fig-label', NOWORD = 'a,label,summary,[contenteditable="true"],.wpop,.wpan,' + (window.PageCore.FURNITURE || 'button') + ',' + cskip.split(',').filter(function (s) { return CAPTION.split(',').indexOf(s) < 0; }).join(',');
     // a caption is no segment (nothing is marked in it), but its words are read: a double-click opens them too
@@ -503,7 +518,10 @@ var WordMeanings = (function () {
       wm.current.unit = q.el; wm.current.key = q.key; syncActs(); PP.el.setAttribute('lang', uiLang());
       var L = q.line || q.el.getBoundingClientRect(); PP.show(q.el, {x: (L.left + L.right) / 2, line: L, block: L}, 'dblclick'); return true;
     };
-    wm.open = function (x, y, target, hov, wd) { return (cfg.open || wm.openWord)(x, y, target, hov, wd); };
+    wm.open = function (x, y, target, hov, wd) {
+      if (!hov && !wd && target && target.closest && target.closest('.katex')) { var u = wordUnder(x, y); if (u) target = u.node.parentElement; }   // the word seen there, not the formula's invisible part above it
+      return (cfg.open || wm.openWord)(x, y, target, hov, wd);
+    };
     // closes with Esc, a click or tap outside it, or × (Space stays the host's); the focus goes back to the word (the page core's popover)
     wm.close = function (why) { if (PP) PP.close(why || 'host'); };
     wm.isOpen = function () { return !!PP && PP.isOpen(); };
@@ -600,6 +618,8 @@ var WordMeanings = (function () {
       if (kind === 'abbr' || (cnt == null && wm.per1000(kind) == null && !(wm.ed.order || {})[kind] && !(wm.ed.removed || []).length)) return b;
       // the reader's moves set how many are shown (count); else the number per 1000 words, else the file's own
       var v = wm.per1000(kind), n = typeof cnt === 'number' ? cnt : v == null ? base(kind).length : countAt(kind, v);
+      // an entry the file marks and the edited order has not (a requested word filled since) is shown too: it was added after the reader's count
+      var ord = (wm.ed.order || {})[kind]; if (typeof cnt === 'number' && ord) { var known = new Set(ord); n += pool(kind).filter(function (x) { return x.on && !known.has(x.id); }).length; }
       return pool(kind).slice(0, Math.max(0, n));
     };
     // The file's own number per 1000 words of a kind: what the Words tab shows before the reader changes it
@@ -642,7 +662,7 @@ var WordMeanings = (function () {
         });
       });
       var L = out.filter(function (x) { return !rm.has(x.id); });
-      if (ord) { var ix = new Map(ord.map(function (id, i) { return [id, i]; })); L.sort(function (a, b) { return (ix.has(a.id) ? ix.get(a.id) : 1e9) - (ix.has(b.id) ? ix.get(b.id) : 1e9); }); }
+      if (ord) { var ix = new Map(ord.map(function (id, i) { return [id, i]; })), at = function (x) { return ix.has(x.id) ? ix.get(x.id) : x.on ? -1 : 1e9; }; L.sort(function (a, b) { return at(a) - at(b); }); }
       else L.sort(function (a, b) { return (b.on - a.on) || ((b.e.r || 5) - (a.e.r || 5)) || (a.o - b.o) || (a.at - b.at); });
       return (c.pool[kind] = L);
     };
@@ -777,9 +797,14 @@ var WordMeanings = (function () {
     // page's own keys and names it in the 'clear' event (a host with cfg.edits keeps them under its own keys and clears them itself)
     if (!cfg.edits && window.PageCore && PageCore.pageKeys) PageCore.pageKeys.add(cfg.store ? EDK : 'wm.' + EDK);
     // {order: {kind: [id]}, removed: [id], count: {kind: n}}: count, how many of the ranked candidates are shown after a move
-    wm.ed = edits.get() || {order: {}, removed: [], count: {}};
+    // The data's own "edits": the reader's edits a rebuild took from the requests file (word_meanings requests). The entries stay in the data, the lists are shown
+    // with these edits; this browser's own state, once there is one, is the whole state and replaces them (an edit it has not was undone)
+    var fileEd = function () { var f = (D && D.edits) || {}; return JSON.parse(JSON.stringify({order: f.order || {}, removed: f.removed || [], count: f.count || {}})); };
+    var listsOf = function (e) { return JSON.stringify([['abbr', 'word', 'term'].map(function (k) { return [(e.order || {})[k] || 0, (e.count || {})[k] == null ? -1 : e.count[k]]; }), e.removed || []]); };
+    wm.ed = edits.get() || fileEd();
+    var keepEd = function () { edits.set(wm.editCount() || wrote ? wm.ed : null); };   // wrote: the file may be in the page already, so an undone edit is kept as undone
     // requested / dropped: the words the reader asked a meaning for and the file's open requests taken off the list (Add Meaning, below)
-    wm.editCount = function () { return (wm.ed.removed || []).length + Object.keys(wm.ed.order || {}).length + Object.keys(wm.ed.count || {}).length +
+    wm.editCount = function () { return (listsOf(wm.ed) === listsOf(fileEd()) ? 0 : Math.max(1, (wm.ed.removed || []).length + Object.keys(wm.ed.order || {}).length + Object.keys(wm.ed.count || {}).length)) +
       (wm.ed.requested || []).length + (wm.ed.dropped || []).length; };
     wm.editPayload = function () {
       if (!wm.editCount()) return null;
@@ -791,9 +816,9 @@ var WordMeanings = (function () {
     var listSig = function () { return wm.lists().map(function (x) { return x.id; }).join(); };
     var saveEd = function () {
       var was = listSig();
-      edits.set(wm.editCount() ? wm.ed : null); ver++; fresh = false; wm.remark();
+      keepEd(); ver++; fresh = false; wm.remark();
       if (listSig() !== was) { if (listsEl) wm.buildLists(); if (cfg.onChange) cfg.onChange('lists'); }   // a list came or went
-      wm.printOptions(); if (setEl) wm.settings(); if (wrote || (wm.ed.requested || []).length) saveSoon(); if (cfg.onEdit) cfg.onEdit();
+      wm.printOptions(); if (setEl) wm.settings(); if (wrote || wm.editCount()) saveSoon(); if (cfg.onEdit) cfg.onEdit();
     };
     // The marks and the marked lists again (after an edit of the ranked list or a new number), the open candidate lists stay
     wm.remark = function () {
@@ -837,7 +862,10 @@ var WordMeanings = (function () {
       var left = own.filter(function (r) { return !filled(r) && !file.some(function (f) { return f && f.w === r.w && (f.k === r.k || letters(f.s || '') === letters(r.s || '-')); }); });
       var ids = file.map(reqId), dl = dr.filter(function (id) { return ids.indexOf(id) >= 0; });
       if (left.length === own.length && dl.length === dr.length) return false;
-      wm.ed.requested = left; wm.ed.dropped = dl; edits.set(wm.editCount() ? wm.ed : null); return true;
+      // a filled request's word is no longer removed, nor at its former place in the off-list
+      own.forEach(function (r) { if (left.indexOf(r) >= 0 || !has(r.k, r.w)) return; var id = reqId(r), o = wm.ed.order || {}; wm.ed.removed = (wm.ed.removed || []).filter(function (v) { return v !== id; });
+        Object.keys(o).forEach(function (k) { if (wm.ed.count && wm.ed.count[k] != null && o[k].indexOf(id) >= wm.ed.count[k]) o[k] = o[k].filter(function (v) { return v !== id; }); }); });
+      wm.ed.requested = left; wm.ed.dropped = dl; keepEd(); return true;
     }
     // WM.saveWith(AI): the requests also as a file for the agent or the script that makes the page again: <folder>/ai/<page title>_word requests.json in the
     // folder of the AI bridge (yapay-zeka-koprusu-modulu), written at every change ({v, page, page_file, tool, written} with editPayload()'s fields). It is
@@ -847,7 +875,7 @@ var WordMeanings = (function () {
     function requestsText() {
       var p = AIB && AIB.page ? AIB.page() : {title: document.title, file: window.PageCore.pagePath()}, e = wm.editPayload() || {};
       return JSON.stringify({v: 1, page: p.title, page_file: p.file, tool: cfg.tool || (AIB && AIB.cfg && AIB.cfg.tool) || '', written: new Date().toISOString(), requested: e.requested || [], dropped: e.dropped || [],
-        order: e.order || {}, removed: e.removed || [], count: e.count || {}}, null, 1) + '\n';
+        order: wm.ed.order || {}, removed: wm.ed.removed || [], count: wm.ed.count || {}}, null, 1) + '\n';
     }
     function writeRequests() {
       saveT = 0; if (!AIB || !AIB.saveFile) return Promise.resolve(false);
@@ -860,7 +888,7 @@ var WordMeanings = (function () {
       if (!AI || !AI.saveFile || AIB) return wm;
       if (AI.onWord) AI.onWord(function (q) { return wm.openAt(q); });   // a double-click on a word of an AI's answer
       AIB = AI; var closed = settled === null ? (settled = settleRequests()) : settled; if (closed) reqDrawn();
-      var look = function () { if (AI.folder().state === 'live' && (closed || (!wrote && ((wm.ed.requested || []).length || (wm.ed.dropped || []).length)))) { closed = false; writeRequests(); } else reqFoot(); };
+      var look = function () { if (AI.folder().state === 'live' && (closed || (!wrote && wm.editCount()))) { closed = false; writeRequests(); } else reqFoot(); };
       AI.onFolder(look); Promise.resolve(AI.ready).then(look); return wm;
     };
     // under the list Requested: where the requests are saved, or the two ways to bring them to the AI
@@ -892,7 +920,7 @@ var WordMeanings = (function () {
       return !tl.length || tl.some(function (x) { return x.slice(0, 2) === l; });
     };
     var saveReq = function () {
-      edits.set(wm.editCount() ? wm.ed : null);
+      keepEd();
       if (listSig() !== builtSig) { if (listsEl) wm.buildLists(); if (cfg.onChange) cfg.onChange('lists'); } else drawReq();
       wm.counts(); syncActs(); saveSoon(); if (cfg.onEdit) cfg.onEdit();
     };
@@ -900,6 +928,7 @@ var WordMeanings = (function () {
       if (!r || !r.k || !r.w) return false;
       r = {k: String(r.k), w: String(r.w).trim(), lang: String(r.lang || '').slice(0, 8), s: String(r.s || '').trim().slice(0, 500)};
       if (wm.isRequested(r.k, r.w)) { note(T('Already requested: {w}', {w: r.w})); return false; }
+      if (wm.restore(r.k + '|' + r.w)) return true;   // its meaning is in the page: the reader had removed it
       wm.ed.requested = (wm.ed.requested || []).concat([r]); saveReq();
       tell(T('Meaning requested: {w}. It is added when the page is made again.', {w: r.w}), function () {
         wm.ed.requested = (wm.ed.requested || []).filter(function (x) { return reqId(x) !== reqId(r); }); saveReq();
@@ -941,7 +970,7 @@ var WordMeanings = (function () {
     }
     var UNDO = {word: [], term: [], abbr: []}, MACZ = MAC ? '⌘Z' : 'Ctrl+Z';
     wm.reloadEdits = function () {
-      var was = JSON.stringify(wm.ed); wm.ed = edits.get() || {order: {}, removed: [], count: {}}; ver++; fresh = false;
+      var was = JSON.stringify(wm.ed); wm.ed = edits.get() || fileEd(); ver++; fresh = false;
       if (JSON.stringify(wm.ed) !== was) Object.keys(UNDO).forEach(function (k) { UNDO[k] = []; undoUi(k); });
       wm.counts();
     };
@@ -969,11 +998,19 @@ var WordMeanings = (function () {
       });
     }
     var push = function (kind, t, id) { var s = UNDO[kind] = UNDO[kind] || []; s.push({t: t, id: id, w: nameOf(id), ed: snap(kind)}); if (s.length > 100) s.shift(); };
+    // a word the reader removed, back into its list with its meaning (Add Meaning on it)
+    wm.restore = function (id) {
+      var i = (wm.ed.removed || []).indexOf(id), k = id.split('|')[0], e = i < 0 ? null : ((D.items || {})[k] || []).concat((D.more || {})[k] || []).filter(function (x) { return x && k + '|' + x.w === id; })[0]; if (!e) return false;
+      var kind = kindOf(e), n = shown(kind).length; push(kind, 'un', id); wm.ed.removed = wm.ed.removed.filter(function (v) { return v !== id; }); ver++;
+      if (kind === 'abbr') { saveEd(); undoUi(kind); } else { var L = ranked(kind).filter(function (v) { return v !== id; }); L.splice(n, 0, id); commit(kind, L, n + 1); }
+      note(T('Moved to the list: {w}', {w: nameOf(id)})); return true;
+    };
     wm.undo = function (kind) {
       var s = UNDO[kind] || [], u = s.pop(); if (!u) return;
       wm.ed.order = wm.ed.order || {}; wm.ed.count = wm.ed.count || {};
       if (u.ed.order) wm.ed.order[kind] = u.ed.order; else delete wm.ed.order[kind];
       if (u.ed.count != null) wm.ed.count[kind] = u.ed.count; else delete wm.ed.count[kind];
+      if (u.t === 'un') wm.ed.removed = (wm.ed.removed || []).concat(u.id);
       if (u.t === 'rm') wm.ed.removed = (wm.ed.removed || []).filter(function (v) { return v !== u.id; });
       saveEd(); wm.draw(kind); undoUi(kind);
       var off = wm.all(kind).some(function (x) { return x.id === u.id; }), l = off ? byId('wall-' + kind + '-l') : document.querySelector('.wrows[data-list="' + kind + '"]');
@@ -1309,7 +1346,7 @@ var WordMeanings = (function () {
         byId('wper-' + k).addEventListener('change', function () {
           var v = Math.max(0, Math.min(+this.max, Math.round(+this.value || 0))); this.value = v;
           store.set('wordsPer1000:' + k, String(v));
-          if (wm.ed.count && k in wm.ed.count) { delete wm.ed.count[k]; edits.set(wm.editCount() ? wm.ed : null); ver++; }   // the number rules again
+          if (wm.ed.count && k in wm.ed.count) { delete wm.ed.count[k]; keepEd(); ver++; }   // the number rules again
           wm.remark(); wm.printOptions(); if (cfg.onChange) cfg.onChange('count');
         });
       });

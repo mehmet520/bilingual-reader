@@ -34,7 +34,7 @@ import argparse, glob, json, os, re, sys, unicodedata
 from . import levels as L
 from . import (KINDS, POSITIONS, TEXT_TYPES, TRIGGERS, WORD_LEVELS, cands_of, command_engine, drop_invalid, format_problems, hashes,
                level_ok, norm_ranges, rebuild_plan, renews,
-               meanings, normalize, own_entries, requested_meanings, split_sentences, still_valid, validate)
+               edits_kept, list_edits, meanings, normalize, own_entries, rejected, requested_meanings, split_sentences, still_valid, validate, word_changes)
 
 
 def load(path):
@@ -85,7 +85,10 @@ def fill(a):
         data["text_langs"] = text_langs
     if a.term_expl:
         data["term_expl_langs"] = list(langs)
-    reports = {}
+    seg_keys = {s["key"] for s in segs}
+    reports, removed = {}, set(prev.get("removed") or [])
+    if prev.get("edits"):
+        data["edits"] = prev["edits"]
     for lang in dict.fromkeys(s.get("lang") or data["src"] for s in segs):
         if text_langs and lang not in text_langs:
             continue
@@ -99,10 +102,17 @@ def fill(a):
             have = {}
         invalid = set()                              # segments whose kept entries a rule now rejects: asked again
         have, n = drop_invalid(have, group, langs, lang, split_sentences, gone=invalid, expl_langs=data.get("term_expl_langs") or ())
+        if data.get("edits"):                        # a word the reader removed whose entry is not kept: never asked again
+            keys_ = {s["key"] for s in group}
+            mine = lambda g: {k: v for k, v in g.items() if k in keys_}
+            was = {k: (prev.get("items") or {}).get(k, []) + (prev.get("more") or {}).get(k, []) for k in set(prev.get("items") or {}) | set(prev.get("more") or {})}
+            here = [i for i in data["edits"].get("removed") or [] if i.split("|", 1)[0] in keys_ or i.split("|", 1)[0] not in seg_keys]
+            _, lost = edits_kept({"removed": here}, was, mine(have))
+            removed |= lost
         asked_before = prev and not plan["full"] and not renew and (prev_tls is None or lang in prev_tls)
         marked, more, rep = meanings(blocks, lang, langs, ask, names, keys=set(gone) | invalid if asked_before else None, level=a.level, strict_level=strict, term_expl=a.term_expl,
                                      text_type=a.text_type, ranges=ranges, have=have, kinds=kinds, candidates=candidates,
-                                     exclude=set(prev.get("removed") or []), technical=plan["technical"],
+                                     exclude=removed, technical=plan["technical"],
                                      emit=lambda e: print(json.dumps(e), file=sys.stderr) if e.get("event") == "warning" else None)
         rep["dropped_kept"] = n
         reports[lang] = rep
@@ -112,8 +122,13 @@ def fill(a):
     if not plan["renew"]:
         for k, v in drop_invalid(own_entries(prev.get("items")), segs, langs, data["src"])[0].items():
             data["items"].setdefault(k, []).extend(e for e in v if not any(x["w"] == e["w"] for x in data["items"].get(k, [])))
-    if prev.get("removed"):
-        data["removed"] = prev["removed"]
+    if data.get("edits"):
+        now = {k: data["items"].get(k, []) + data["more"].get(k, []) for k in set(data["items"]) | set(data["more"])}
+        data["edits"] = edits_kept(data["edits"], {}, now)[0]
+        if not data["edits"]:
+            del data["edits"]
+    if removed:
+        data["removed"] = sorted(removed)
     probs = validate(data, segs, split_sentences)
     if probs:
         print(format_problems(probs), file=sys.stderr)
@@ -170,36 +185,72 @@ def requests_file(folder, page_file, title=None):
 def requests_cmd(a):
     data, segs = normalize(load(a.data)), load(a.segments)
     path, req = requests_file(a.folder, a.page_file, a.page_title)
-    dropped = set(req.get("dropped") or [])
+    ch, edits = word_changes(req) or {}, list_edits(req)       # the file is the reader's whole state: an edit it no longer has was undone
+    write = lambda d: open(a.out or a.data, "w", encoding="utf-8").write(json.dumps(d, ensure_ascii=False, indent=1) + "\n")
+    dropped = set(ch.get("dropped") or [])
     rid = lambda r: "%s|%s" % (r.get("k"), r.get("w"))
-    todo = [r for r in data.get("requested") or [] if rid(r) not in dropped] + list(req["requested"])
+    done = {"%s|%s" % (k, e["w"]) for k, v in (data.get("items") or {}).items() for e in v if isinstance(e, dict) and e.get("q") and e.get("w")}   # filled by an earlier run
+    todo = [r for r in data.get("requested") or [] if rid(r) not in dropped] + [r for r in ch.get("requested") or [] if rid(r) not in done]
     src = data.get("src") or (segs[0].get("lang", "") if segs else "")
     tls = data.get("text_langs")
     marked = [s for s in segs if not tls or (s.get("lang") or src) in tls]
+    # an entry a rule rejects now (its example is a sentence of a text that became a segment since) does not stop the requests: it is asked
+    # again, as every rebuild does (drop_invalid). One whose segment is unknown stays: validate stops below, the segments are of another page
+    lang_of, bad = {s["key"]: s.get("lang") or src for s in segs}, []
+    for g in ("items", "more"):
+        for k, e, p in rejected(data.get(g), segs, data["langs"], src, split_sentences, data.get("term_expl_langs") or ()):
+            if isinstance(e, dict) and e.get("w") and (k in lang_of or e.get("s")):
+                bad.append((g, k, e, "; ".join(p)))
+    again = [dict({"k": k, "w": e["w"], "lang": e.get("sl") or lang_of.get(k, src)}, **({"s": e["s"]} if e.get("s") else {})) for _, k, e, _ in bad]
     ask = None if a.engine in (None, "mock") else command_engine(a.engine)
     names = ["mock"] if a.engine in (None, "mock") else ["engine"]
     removed = set(data.get("removed") or [])
-    items, more, failed, rep = requested_meanings(todo, marked, data["langs"], ask, names, items=data.get("items"), more=data.get("more"), removed=removed,
-                                                  kinds=data.get("kinds") or KINDS, src=src, sentences=split_sentences, term_expl=bool(data.get("term_expl_langs")), own_sentence=True)
+    ids = {id(e) for _, _, e, _ in bad}
+    items, more = ({k: [e for e in v if id(e) not in ids] for k, v in (data.get(g) or {}).items()} for g in ("items", "more"))
+    fill_ = lambda todo, items, more: requested_meanings(todo, marked, data["langs"], ask, names, items=items, more=more, removed=removed, kinds=data.get("kinds") or KINDS, src=src,
+                                                         sentences=split_sentences, term_expl=bool(data.get("term_expl_langs")), own_sentence=True)
+    items, more, failed, rep = fill_(todo, items, more)
     if a.engine is None:                          # an agent writes them itself: where each stands, which cannot be done and why
         why = {rid(r): r for r in failed}
         seg = {e["w"].lower(): k for k, v in items.items() for e in v if isinstance(e, dict) and e.get("q")}
-        print(json.dumps({"file": path, "requests": [dict({k: r[k] for k in ("k", "w", "lang", "s") if r.get(k)},
-              **({"why": why[rid(r)]["why"]} if rid(r) in why else {"segment": seg.get(r["w"].lower(), r["k"])}), **({"own_sentence": True} if any(e.get("s") and e["w"].lower() == r["w"].lower() for v in items.values() for e in v if isinstance(e, dict)) else {})) for r in todo]}, ensure_ascii=False, indent=1))
+        if edits != data.get("edits"):            # the list edits need no engine
+            data.pop("edits", None)
+            write(data | ({"edits": edits} if edits else {}))
+        print(json.dumps({"file": path, "edits": edits or {}, "requests": [dict({k: r[k] for k in ("k", "w", "lang", "s") if r.get(k)},
+              **({"why": why[rid(r)]["why"]} if rid(r) in why else {"segment": seg.get(r["w"].lower(), r["k"])}), **({"own_sentence": True} if any(e.get("s") and e["w"].lower() == r["w"].lower() for v in items.values() for e in v if isinstance(e, dict)) else {})) for r in todo],
+              "rewrite": [{"k": k, "w": e["w"], "problem": p} for _, k, e, p in bad]}, ensure_ascii=False, indent=1))
         return 0
-    data["items"], data["more"] = items, more
-    data.pop("requested", None)
+    old = {rid(r): (g, e, p) for r, (g, _, e, p) in zip(again, bad)}
+    have = lambda: {"%s|%s" % (k, e.get("w")) for g in (items, more) for k, v in g.items() for e in v}
+    items, more, failed2, _ = fill_([r for r in again if rid(r) not in have()], items, more)
+    for r in again:                               # the new entry takes the old one's place: its list, its rank, asked for or not
+        g, e0, _ = old[rid(r)]
+        e = next((x for x in items.get(r["k"], []) if x["w"] == r["w"]), None)
+        if e is None:
+            continue
+        if e0.get("r") is not None and e.get("r") is not None:
+            e["r"] = e0["r"]
+        if not e0.get("q") and rid(r) not in {rid(x) for x in todo}:
+            e.pop("q", None)
+            if g == "more":
+                items[r["k"]] = [x for x in items[r["k"]] if x is not e]
+                more.setdefault(r["k"], []).append(e)
+    failed += [dict(r, detail=(old[rid(r)][2] + ("; " + r["detail"] if r.get("detail") else ""))[:300]) for r in failed2 if r["why"] != "listed"]   # still wanted: on the list Requested, asked again next time
+    data["items"], data["more"] = {k: v for k, v in items.items() if v}, {k: v for k, v in more.items() if v}
+    data.pop("requested", None); data.pop("edits", None)
     if failed:
         data["requested"] = failed
+    if edits:
+        data["edits"] = edits
     if "removed" in data:
         data["removed"] = sorted(removed)
     probs = validate(data, segs, split_sentences)
     if probs:
         print(format_problems(probs), file=sys.stderr)
         return 1
-    with open(a.out or a.data, "w", encoding="utf-8") as f:
-        f.write(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
-    print(json.dumps({"file": path, "added": rep["added"], "moved": rep["moved"], "failed": rep["failed"]}, ensure_ascii=False))
+    write(data)
+    print(json.dumps({"file": path, "added": rep["added"], "moved": rep["moved"], "failed": rep["failed"], "edits": edits or {},
+                      "rewritten": [{"k": k, "w": e["w"], "problem": p, "ok": "%s|%s" % (k, e["w"]) in have()} for _, k, e, p in bad]}, ensure_ascii=False))
     return 0
 
 
