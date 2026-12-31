@@ -73,12 +73,17 @@ final class Model: ObservableObject {
   @Published var punctuate = true { didSet { choicesChanged() } }
   @Published var pictureText = true { didSet { choicesChanged() } }   // PDF: also read text in pictures on pages that have text
   @Published var clipImage: URL?               // image in the clipboard, saved as a temporary PNG
-  @Published var ocrLoading = false
+  @Published var ocrBusy: Set<String> = []     // images being read for the preview
+  @Published var ocrSlow: Set<String> = []     // of these, the ones that take longer than ocrSlowAfter: the preview says why
+  static let ocrSlowAfter = Double(ProcessInfo.processInfo.environment["OKUMA_OCR_SLOW"] ?? "") ?? 10   // seconds; the tests take less
   var clipChange = -1
   var ocrCache: [String: String] = [:]
-  var ocrBusy: Set<String> = []
   var ocrUnread: Set<String> = []             // images the text recognition gave no answer for (not "no text")
-  var imageUnread: Bool { (kind == .clipboard ? clipImage : files.first).map { ocrUnread.contains($0.path) } ?? false }
+  /// About the image in the preview, not about another one that is still being read
+  private func previewed(_ s: Set<String>) -> Bool { (kind == .clipboard ? clipImage : files.first).map { s.contains($0.path) } ?? false }
+  var ocrLoading: Bool { previewed(ocrBusy) }
+  var imageSlow: Bool { previewed(ocrSlow) }
+  var imageUnread: Bool { previewed(ocrUnread) }
   @Published var audioOff: Set<String> = [] { didSet { choicesChanged() } }   // languages of the job without recorded audio
   @Published var page: PageInfo?                      // a reading file given again (one .html): how it was made
   private var pageApplied: URL?                       // its settings went into the window once; then the user's choice counts
@@ -131,6 +136,8 @@ final class Model: ObservableObject {
   /// A file whose language the preview could not find (a scanned PDF without a text layer) can start too: the worker
   /// reads it with OCR and detects the language itself
   var canStart: Bool { hasInput && (!source.isEmpty || kind == .file || !webURL.isEmpty) && startBlocker == nil }
+  /// Under the form: why the button is off. A file or a web page without a known language can start, so nothing asks for the language then
+  var startNote: String { startBlocker ?? (hasInput && !canStart ? L("Choose the text language.") : "") }
   var hasPDF: Bool { kind == .file && files.contains { $0.pathExtension.lowercased() == "pdf" } }
   var hasSourceFolder: Bool { kind == .file && !files.isEmpty }
 

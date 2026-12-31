@@ -387,6 +387,7 @@ sys.exit(0 if ok else 1)
 PY
 r=$("$PY" "$K/youtube_source.py" info "https://youtu.be/jNQXAC9IVRw" 2>/dev/null)
 if [[ "$r" == *'"captions": "manual"'* && "$r" == *'"title": "Me at the zoo"'* ]]; then pass "YouTube info read (title, caption type)"; else info "YouTube info not read (internet?): ${r:0:120}"; fi
+r=$("$PY" "$K/tests/ocr_wait_test.py" "$K" 2>&1) && pass "a picture that takes long to read: one line while macOS prepares its text recognition, gone with the next step; Stop ends the job and the reading program ($r)" || fail "line and Stop while a picture is read: $r"
 echo "9d) image source (Apple Vision; images drawn by tests/make_ocr_image.swift)"
 if need_ocr "image sources: PNG, Arabic/HEIC, clipboard image, PDF picture text"; then
 T9="$(mktemp -d)"; export OKUMA_CACHE=off   # this block only
@@ -732,6 +733,11 @@ PY
 mkdir "$T11/c"; for f in "$K"/src/app/*.swift; do sed 's/^@main$//' "$f" > "$T11/c/$(basename "$f")"; done; cp "$K/tests/command_test.swift" "$T11/c/main.swift"
 /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/ct" "$T11"/c/*.swift 2>/dev/null
 r=$(OKUMA_DEV_SCRIPTS="$K" OKUMA_PYTHON="$PY" OKUMA_SETTINGS="$T11/s.json" OKUMA_BR_FOLDER="$T11/br" "$T11/ct" 2>/dev/null); [ "$r" = "de tr ui skip defaults keep notify migrate api hotkey sourceonly settingssize chain handoff shortcuts automodel languages recent round1 rebuild handtest chips colors audiolangs outweb" ] && pass "the window passes the source language (detected de, chosen tr) and its interface language; a skipped component is remembered; a service uses the saved defaults; \"Use these settings for the shortcuts\" saves them without a job and its line goes with the next change; the notification payload (Open, Show in Finder, Open Log); the first version's folders move to the new bundle id; the API engine passes preset, URL and model, an older \"groq\" choice becomes it; the ⌃⌥⇧T option restores the pasteboard and takes the Services key away and back; no target means source only; Settings opens each tab at its measured content height, clamped to the screen's visible frame; the fallback chain follows the dragged order and switches, the result names the engines (Groq 40 · Claude 5 · Apple 1); a command-line result becomes a Ready row; each shortcut's state and a service on the same key; Auto's model order and names; audio languages: every language recorded unless switched off, source only records its language" || fail "source language command: $r"
+# the preview of an image that takes long to read, with a stand-in for ocr where the app has its own (<resources>/scripts/bin/ocr)
+mkdir -p "$T11/scripts/bin" "$T11/pics"; touch "$T11/pics/slow.png" "$T11/pics/quick.png"
+printf '#!/bin/bash\ncase "$2" in *slow.png) sleep 4;; esac\necho %s\n' "'{\"pages\":[{\"lines\":[{\"t\":\"Ein kurzer Satz.\"}]}]}'" > "$T11/scripts/bin/ocr"; chmod +x "$T11/scripts/bin/ocr"
+r=$(OKUMA_OCR_SLOW=1.5 OKUMA_DEV_SCRIPTS="$K" OKUMA_PYTHON="$PY" OKUMA_SETTINGS="$T11/s2.json" "$T11/ct" --ocr "$T11/pics" 2>/dev/null); [ "$r" = "preview ok" ] && pass "preview of an image that takes long to read: the line after the limit, only for that image, gone when it is read" || fail "preview of a slow image: $r"
+/usr/bin/trash "$T11/scripts"
 # Developer mode: devScripts (here OKUMA_DEV_SCRIPTS, the test override) points to a copy of the repository
 D11="$T11/devcopy"; mkdir -p "$D11"; cp "$K"/*.py "$K/messages.json" "$K/api_presets.json" "$D11/"; cp -R "$K/bin" "$D11/"
 s_dev=$(OKUMA_DEV_SCRIPTS="$D11" OKUMA_SETTINGS="$T11/s.json" "$T11/ct" --script 2>/dev/null)
@@ -749,6 +755,7 @@ r=$(OKUMA_MOCK_DELAY=1.5 OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_r
 r=$(OKUMA_MOCK_DELAY=1.5 OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o3" stop-next) && pass "Stop, then a new job on the same worker: its own result, one end per job ($r)" || fail "stop then next: $r"
 r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o4" multi) && pass "two sources, one missing: done with one file and the error listed, one end ($r)" || fail "multi: $r"
 r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o6" skipwait) && pass "a limit wait shows Continue with the next engines; the choice reaches the worker ($r)" || fail "continue while waiting: $r"
+r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o7" ocrwait) && pass "text recognition that takes long: the line without buttons, gone with the next progress ($r)" || fail "line while macOS prepares its text recognition: $r"
 r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o5" runfail) && pass "a worker that can't start: failed with the reason, one end ($r)" || fail "run failure: $r"
 # The command line (~/.local/bin, agents) ends like a job of the app: the result goes to the app's job list, nothing opens
 TH="$(mktemp -d)"; printf 'Erster Satz hier ist lang genug. Zweiter Satz ist auch lang genug.\n' > "$TH/h.md"

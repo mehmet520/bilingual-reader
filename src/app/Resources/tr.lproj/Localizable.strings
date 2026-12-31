@@ -872,3 +872,4 @@
 "Some lines of the image may be missing. Compare the reading file with the original." = "Resmin bazı satırları eksik olabilir. Okuma dosyasını özgün resimle karşılaştırın.";
 "The text in the pictures of page %@ could not be read; the page's own text is complete." = "Sayfadaki resimlerin yazısı okunamadı (sayfa %@); sayfanın kendi metni tamdır.";
 "The image could not be read for the preview: macOS text recognition gave no answer. It is read again when you make the reading file." = "Resim önizleme için okunamadı: macOS'un metin tanıması yanıt vermedi. Okuma dosyasını oluşturunca yeniden okunur.";
+"macOS is preparing its text recognition; this can take a few minutes." = "macOS metin tanımayı hazırlıyor; birkaç dakika sürebilir.";

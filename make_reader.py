@@ -32,8 +32,9 @@ import datetime, html, json, os, re, shutil, subprocess, sys, tempfile, time, un
 T_IMPORT = time.time()                             # the log's step times start here (and at OKUMA_T0, the app's start)
 
 
-class Stopped(Exception):
-    """Stop in the window (SIGTERM): the empty output folder and temporary files are removed by make_reading_file's cleanup."""
+class Stopped(BaseException):
+    """Stop in the window (SIGTERM). Like KeyboardInterrupt no Exception: a step that goes on after an error ("except Exception") does not go on after Stop.
+    The empty output folder and temporary files are removed by make_reading_file's cleanup."""
 
 
 class MissingComponent(RuntimeError):
@@ -640,6 +641,34 @@ def tell_gaps(name, emit):
                 notify(text)
 
 
+OCR_SLOW = float(os.environ.get("OKUMA_OCR_SLOW") or 10)    # seconds one picture may take before the window says why it takes long
+OCR_LINE = {"emit": None, "shown": False}                   # the event writer (main) and whether the window shows that line now
+
+
+def read_picture(path, wait):
+    """`ocr --json` on one picture -> (exit code, stdout, stderr). Longer than OCR_SLOW: a "waiting" event, once; the next picture that is read quickly takes the
+    line away (a "progress" event), so it stays through slow pages in a row, and every later step does. Stop ends the program."""
+    p = subprocess.Popen([OCR, "--json", "--sure", str(wait), path], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    emit = OCR_LINE["emit"] or (lambda e: None)
+    try:
+        try:
+            out, err = p.communicate(timeout=OCR_SLOW)
+        except subprocess.TimeoutExpired:
+            if not OCR_LINE["shown"]:
+                OCR_LINE["shown"] = True
+                emit({"event": "waiting", "reason": "ocr"})
+            out, err = p.communicate(timeout=wait + 60 - OCR_SLOW)
+        else:
+            if OCR_LINE["shown"]:
+                OCR_LINE["shown"] = False
+                emit({"event": "progress", "stage": "read"})
+    finally:
+        if p.poll() is None:                               # Stop, or no answer in time
+            p.kill()
+            p.wait()
+    return p.returncode, out, err
+
+
 def image_ocr(path, page=0):
     """Lines of an image (icerik-cikarma `ocr --json`): {"t","x","y","w","h","c","arabic"}, boxes in pixels, top left.
     Unread when the text recognition gave no answer; after one such picture the next ones wait a minute at most."""
@@ -647,16 +676,16 @@ def image_ocr(path, page=0):
         raise RuntimeError(_("image reader not found (%s)") % OCR)
     wait = 60 if (OCR_GAPS["pages"] or OCR_GAPS["pictures"]) and "OCR_TEST" not in os.environ else OCR_WAIT
     try:
-        r = subprocess.run([OCR, "--json", "--sure", str(wait), path], capture_output=True, text=True, timeout=wait + 60)
+        code, out, err = read_picture(path, wait)
     except subprocess.TimeoutExpired:
         raise Unread(_(UNREAD))
-    if r.returncode == 3:
-        log("ocr", os.path.basename(path), r.stderr.strip()[-200:])
+    if code == 3:
+        log("ocr", os.path.basename(path), err.strip()[-200:])
         raise Unread(_(UNREAD))
     try:
-        d = json.loads(r.stdout)
+        d = json.loads(out)
     except ValueError:
-        raise RuntimeError(_("the image could not be read: %s") % (r.stderr or r.stdout)[-200:])
+        raise RuntimeError(_("the image could not be read: %s") % (err or out)[-200:])
     one = (d.get("pages") or [{}])[0]
     if one.get("missing") and page is not None:
         OCR_GAPS["partial"].append(page)
@@ -1300,7 +1329,7 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
         else:
             for f in ["meta.json"] + [l + ".md" for l in [lang] + targets]:
                 shutil.copy2(os.path.join(tmp, f), os.path.join(od, f))
-    except Exception:
+    except BaseException:                                  # Stopped too
         # If the build failed, the new folder is removed when empty: otherwise the next try wrote to <name>-2
         if not work and os.path.isdir(od) and not os.listdir(od):
             subprocess.run(["/usr/bin/trash", od], capture_output=True)
@@ -1825,6 +1854,7 @@ def main(argv):
             print(json.dumps(e, ensure_ascii=False), flush=True)
     import translate_engines as _engines
     _engines.NOTIFY = emit                        # a provider's limit (429): the window shows the wait
+    OCR_LINE["emit"] = emit                       # text recognition that takes long: the same line
 
     def steps(end):
         """'start 0.3 · read 0.1 · page 1.2': the app's start of the worker to Python ready, then each stage"""
@@ -1855,6 +1885,7 @@ def main(argv):
         t0 = time.time()
         for left_out in OCR_GAPS.values():
             left_out.clear()
+        OCR_LINE["shown"] = False
         try:
             if link:
                 r = from_youtube(k, target, translation, emit, punctuation)
@@ -1888,6 +1919,8 @@ def main(argv):
                 print(json.dumps(r, ensure_ascii=False) if as_json else _("%s  lang=%s (%s) blocks=%d ocr_pages=%d langs=%s") % (
                     r["html"], r["dil"], r["dil_yontemi"], r["blok"], r["ocr_sayfa"], ",".join(r["diller"])))
         except Stopped:
+            # the cleanup is done; a second SIGTERM that comes while Python ends would find no handler and change the exit code to -15
+            signal.signal(signal.SIGTERM, signal.SIG_IGN)
             log("stopped", k)
             emit({"event": "stopped", "source": k})
             return 143

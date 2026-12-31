@@ -16,8 +16,9 @@ extension Model {
   func ocrText(_ u: URL) -> String {
     if let t = ocrCache[u.path] { return t }
     if ocrBusy.contains(u.path) || ocrUnread.contains(u.path) { return "" }
-    ocrBusy.insert(u.path); ocrLoading = true
     let tool = ocrTool, path = u.path
+    ocrBusy.insert(path)
+    DispatchQueue.main.asyncAfter(deadline: .now() + Model.ocrSlowAfter) { if self.ocrBusy.contains(path) { self.ocrSlow.insert(path) } }   // an image is read once
     DispatchQueue.global().async {
       let p = Process(); let o = Pipe(); p.standardOutput = o; p.standardError = Pipe()
       p.executableURL = URL(fileURLWithPath: tool); p.arguments = ["--json", path]
@@ -31,7 +32,7 @@ extension Model {
       }
       DispatchQueue.main.async {
         if unread { self.ocrUnread.insert(path) } else { self.ocrCache[path] = text }
-        self.ocrBusy.remove(path); self.ocrLoading = !self.ocrBusy.isEmpty
+        self.ocrBusy.remove(path); self.ocrSlow.remove(path)
         self.analyse()
       }
     }

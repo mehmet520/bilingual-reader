@@ -872,3 +872,4 @@
 "Some lines of the image may be missing. Compare the reading file with the original." = "Einige Zeilen des Bildes fehlen möglicherweise. Vergleiche die Lesedatei mit dem Original.";
 "The text in the pictures of page %@ could not be read; the page's own text is complete." = "Der Text in den Bildern von Seite %@ konnte nicht gelesen werden; der eigene Text der Seite ist vollständig.";
 "The image could not be read for the preview: macOS text recognition gave no answer. It is read again when you make the reading file." = "Das Bild konnte für die Vorschau nicht gelesen werden: Die Texterkennung von macOS hat nicht geantwortet. Es wird beim Erstellen der Lesedatei erneut gelesen.";
+"macOS is preparing its text recognition; this can take a few minutes." = "macOS bereitet die Texterkennung vor; das kann einige Minuten dauern.";

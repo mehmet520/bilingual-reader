@@ -244,8 +244,7 @@ struct FormView: View {
     }
     Divider()
     HStack {
-      let blocker = m.startBlocker ?? (m.hasInput && m.source.isEmpty ? L("Choose the text language.") : "")
-      if !blocker.isEmpty { Banner(.warn, blocker).font(.callout) }
+      if !m.startNote.isEmpty { Banner(.warn, m.startNote).font(.callout) }
       Spacer()
       Button(m.targets.isEmpty ? L("Make Source-Only Reading File") : L("Make Reading File")) { start() }
         .keyboardShortcut(.return, modifiers: .command)
@@ -338,6 +337,17 @@ struct Note: View {
   var body: some View { Text(text).font(.callout).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true) }
 }
 
+/// The preview's image is being read; after 10 s the reason stands next to the spinner
+struct ImageReading: View {
+  @ObservedObject var m: Model
+  var body: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 8) {
+      ProgressView().controlSize(.small)
+      if m.imageSlow { Note(L("macOS is preparing its text recognition; this can take a few minutes.")) }
+    }
+  }
+}
+
 struct SourceBox: View {
   @ObservedObject var m: Model
   @State private var editError = ""
@@ -359,7 +369,7 @@ struct SourceBox: View {
           if m.clipImage != nil {
             VStack(alignment: .leading, spacing: 4) {
               Label(L("Image in the clipboard; its text is read on this Mac"), systemImage: "photo").font(.callout).foregroundStyle(Color.subtle)
-              if m.ocrLoading { ProgressView().controlSize(.small) }
+              if m.ocrLoading { ImageReading(m: m) }
               else if m.sample.isEmpty { Banner(.warn, noImageText) }
               else { Text(m.sample).lineLimit(2) }
             }
@@ -406,7 +416,7 @@ struct SourceBox: View {
                 }
                 if !editError.isEmpty { Warn(editError) }
               }
-              if m.ocrLoading { ProgressView().controlSize(.small).padding(.top, 4) }
+              if m.ocrLoading { ImageReading(m: m).padding(.top, 4) }
               else if !m.sample.isEmpty { Text(m.sample).lineLimit(2).foregroundStyle(Color.subtle).padding(.top, 4) }
               else if m.files.first.map(isImage) == true { Banner(.warn, noImageText).padding(.top, 4) }
             }
@@ -767,7 +777,8 @@ struct ProgressPane: View {
         }
       }
       if !w.source.isEmpty { Text(w.source).foregroundStyle(Color.subtle).lineLimit(1).truncationMode(.middle) }
-      if !w.waiting.isEmpty { WaitBanner(w: w) }
+      let reading = ["", "split"].contains(w.stage)     // a wait of the reading step (text recognition) stands under that step
+      if !w.waiting.isEmpty && !reading { WaitBanner(w: w) }
       if !m.ytURL.isEmpty {
         StepRow(title: L("Getting the captions from YouTube"), state: w.stage.isEmpty || w.stage == "captions" ? .active : .done)
         if m.yt?.captions == "auto" && m.punctuate, let e = m.punctuationEngine {
@@ -778,6 +789,7 @@ struct ProgressPane: View {
       }
       StepRow(title: L("Reading the text and finding sentences"),
               state: w.stage == "split" ? .active : (["", "captions", "punctuate"].contains(w.stage) ? (m.ytURL.isEmpty ? .active : .waiting) : .done))
+      if !w.waiting.isEmpty && reading { WaitBanner(w: w).padding(.leading, 26) }
       ForEach(w.langOrder, id: \.self) { l in
         let p = w.langs[l] ?? LangProgress(id: l)
         VStack(alignment: .leading, spacing: 4) {

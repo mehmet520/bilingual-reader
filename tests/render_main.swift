@@ -131,6 +131,33 @@ RunLoop.main.run(until: Date(timeIntervalSinceNow: 1))
 m.clipImage = imgURL; m.clip = ""; m.analyse()   // then the clipboard image, without touching the user's clipboard
 for dark in [false, true] { shot(MainView(m: m, w: w), "11-form-clipboard-image", dark: dark, size: NSSize(width: 720, height: 640)) }
 try? FileManager.default.removeItem(at: imgURL)
+// macOS's text recognition: the preview's image takes longer than 10 s, then it could not be read; the job waits; what was left out of the reading file
+do {
+  let rm = Model(), jw = Worker(), letter = URL(fileURLWithPath: "/Users/sample/Documents/Brief der Hausverwaltung.png")
+  rm.manualLang = "auto"; rm.targets = ["en"]; rm.store.defaults.targets = []
+  func reading(_ on: Bool, _ slow: Bool) { if on { rm.ocrBusy.insert(letter.path) } else { rm.ocrBusy.removeAll() }; rm.ocrSlow = slow ? [letter.path] : [] }
+  func views(_ name: String) {
+    rm.kind = .file; rm.files = [letter]; rm.analyse()
+    for dark in [false, true] { shot(MainView(m: rm, w: jw), "34-\(name)-file", dark: dark, size: NSSize(width: 720, height: 640)) }
+    rm.kind = .clipboard; RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.5)); rm.clipImage = letter; rm.clip = ""; rm.analyse()
+    for dark in [false, true] { shot(MainView(m: rm, w: jw), "34-\(name)-clipboard", dark: dark, size: NSSize(width: 720, height: 640)) }
+  }
+  reading(true, true); views("preview-wait")
+  reading(false, false); rm.ocrUnread.insert(letter.path); views("preview-unread")
+  rm.kind = .file; rm.files = [URL(fileURLWithPath: "/Users/sample/Documents/Mietvertrag gescannt.pdf")]; rm.targets = ["en"]; rm.audio = "none"
+  jw.phase = .running; jw.source = "Mietvertrag gescannt.pdf"; jw.stage = "split"; jw.step = "read"; jw.steps = ["read"]; jw.langOrder = ["en"]; jw.langs = ["en": LangProgress(id: "en")]
+  jw.waiting = L("macOS is preparing its text recognition; this can take a few minutes.")
+  for dark in [false, true] { shot(MainView(m: rm, w: jw), "35-job-wait", dark: dark, size: NSSize(width: 720, height: 460)) }
+  let wq = JobQueue(); wq.launch = { _ in }
+  let wj = wq.add(label: "Mietvertrag gescannt.pdf", command: { nil }); wq.pump()
+  wj.worker.phase = .running; wj.worker.steps = ["read"]; wj.worker.stage = "split"; wj.worker.waiting = jw.waiting; wq.progressed(wj)
+  for dark in [false, true] { shot(JobPanelView(q: wq, close: {}), "36-panel-wait", dark: dark, size: NSSize(width: 400, height: 190)) }
+  jw.waiting = ""; jw.phase = .done; jw.seconds = 74; jw.resultFolder = "/Users/sample/Documents"; jw.resultHTML = "/Users/sample/Documents/Mietvertrag gescannt.html"
+  jw.warnings = [LF("Missing from the reading file: page %@. macOS text recognition gave no answer; make the file again in a few minutes.", "2, 5"),
+                 LF("Some lines may be missing (page %@). Compare the reading file with the original.", "3"),
+                 LF("The text in the pictures of page %@ could not be read; the page's own text is complete.", "7")]
+  for dark in [false, true] { shot(MainView(m: rm, w: jw), "37-result-gaps", dark: dark, size: NSSize(width: 720, height: 460)) }
+}
 // Components window: Poppler (and Homebrew) and the browser missing, edge-tts skipped
 comps.paths = found.filter { !["poppler", "browser", "edge-tts"].contains($0.key) }; comps.homebrew = ""
 Store.shared.skippedComponents = ["edge-tts"]

@@ -11,7 +11,7 @@ final class Worker: ObservableObject {
   @Published var phase: Phase = .idle
   @Published var stopping = false               // Stop was pressed; the process has not ended yet
   @Published var startedAt = Date()             // the progress shows the time since
-  @Published var waiting = ""                   // why the job waits (a provider's limit), until the next progress
+  @Published var waiting = ""                   // why the job waits (a provider's limit, macOS's text recognition), until the next progress
   /// ÖNERİ-275: while a limit makes the job wait, the engines after the waiting one (name, label): "Continue with …" sends
   /// the rest to one of them at once (a "skip" line in the control file the worker reads); "Wait" hides the choice
   struct WaitEngine: Identifiable { let name: String; let label: String; var id: String { name } }
@@ -156,6 +156,8 @@ final class Worker: ObservableObject {
 
   private func handle(_ e: [String: Any]) {
     switch e["event"] as? String {
+    case "waiting" where e["reason"] as? String == "ocr":   // one picture takes longer than 10 s to read (make_reader.py read_picture)
+      waiting = L("macOS is preparing its text recognition; this can take a few minutes."); waitNext = []
     case "waiting":                               // a provider's limit: the job waits as long as the provider says
       waiting = LF("%@ limit: waiting %d s", e["engine"] as? String ?? "", Int(e["seconds"] as? Double ?? 0))
       waitNext = (e["next"] as? [[String: Any]] ?? []).compactMap { x in (x["name"] as? String).map { WaitEngine(name: $0, label: x["label"] as? String ?? $0) } }

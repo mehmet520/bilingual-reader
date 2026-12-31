@@ -1,5 +1,6 @@
 // worker_test.swift - runs the real worker through Worker.swift with the mock engine and checks the final state.
-// Modes: (none) one job; stop; stop-next (Stop, then a new job runs); multi (two sources, one fails); runfail (no python)
+// Modes: (none) one job; stop; stop-next (Stop, then a new job runs); multi (two sources, one fails); runfail (no python);
+// skipwait (a provider's limit); ocrwait (text recognition that takes long)
 import Foundation
 let a = CommandLine.arguments            // <python> <script> <input.md> <out dir> [mode]
 let mode = a.count > 5 ? a[5] : ""
@@ -43,6 +44,22 @@ case "skipwait":
   let got = (try? String(contentsOfFile: a[4] + "/control.txt", encoding: .utf8)) ?? ""
   print("shown=\(shown) control=\(got) waiting=\(w.waiting.isEmpty ? "cleared" : w.waiting)")
   exit(shown && got == "skip apple" && w.waiting.isEmpty ? 0 : 1)
+case "ocrwait":
+  // text recognition that takes long: the line without buttons, gone with the next progress
+  let fake = a[4] + "/fake.py"
+  try? FileManager.default.createDirectory(atPath: a[4], withIntermediateDirectories: true)
+  try! """
+  import json, time
+  for e in ({"event": "progress", "stage": "read"}, {"event": "waiting", "reason": "ocr"}, {"event": "progress", "stage": "read"}):
+      print(json.dumps(e), flush=True); time.sleep(1)
+  """.write(toFile: fake, atomically: true, encoding: .utf8)
+  w.onFinish = { _ in ends += 1 }
+  w.start(python: a[1], arguments: [fake], targets: [])
+  var seen: [String] = []
+  let until = Date(timeIntervalSinceNow: 15)
+  while ends == 0 && Date() < until { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1)); if seen.last != w.waiting && ends == 0 { seen.append(w.waiting) } }
+  print("line=\(seen) buttons=\(w.waitNext.count) steps=\(w.steps)")
+  exit(seen == ["", L("macOS is preparing its text recognition; this can take a few minutes."), ""] && w.waitNext.isEmpty && w.steps == ["read"] ? 0 : 1)
 case "stop", "stop-next":
   job(w, inputs: [a[3]], out: a[4])
   RunLoop.main.run(until: Date(timeIntervalSinceNow: 2.0))

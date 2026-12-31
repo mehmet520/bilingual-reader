@@ -9,6 +9,23 @@ import Carbon.HIToolbox
 import Foundation
 import AppKit
 import SwiftUI
+// --ocr <folder>: the preview of an image that takes long to read (the test puts a stand-in for ocr beside this program: slow.png 4 s, else at once;
+// OKUMA_OCR_SLOW=1.5): the line comes, stays with its own image and goes when the image is read
+if let i = CommandLine.arguments.firstIndex(of: "--ocr") {
+  let dir = URL(fileURLWithPath: CommandLine.arguments[i + 1]), slow = dir.appendingPathComponent("slow.png"), quick = dir.appendingPathComponent("quick.png")
+  let m = Model(), run = { (s: Double) in RunLoop.main.run(until: Date(timeIntervalSinceNow: s)) }
+  m.kind = .file; m.files = [quick]; m.analyse(); run(1)
+  var seen = [m.imageSlow, m.ocrLoading, m.sample.isEmpty]                              // read at once: no line
+  m.files = [slow]; m.analyse(); run(0.8); seen += [m.imageSlow, m.ocrLoading]          // 0.8 s: the spinner alone
+  run(1.7); seen += [m.imageSlow, m.ocrLoading]                                         // 2.5 s: the line
+  m.files = [quick]; m.analyse(); seen += [m.imageSlow, m.ocrLoading, m.sample.isEmpty]   // another image meanwhile: its own text
+  m.files = [slow]; m.analyse(); run(3); seen += [m.imageSlow, m.ocrLoading, m.sample.isEmpty]   // read: gone
+  // no language found (an image without text): a file can start and nothing asks for the language; a typed text can not, and it is asked for
+  let none = Model(); none.kind = .file; none.files = [slow]; seen += [none.source.isEmpty, none.canStart, none.startNote.isEmpty]
+  none.kind = .text; none.typed = "1 2 3"; none.analyse(); none.detected = ""; seen += [none.canStart, none.startNote.isEmpty]
+  let want = [false, false, false, false, true, true, true, false, false, false, false, false, false, true, true, true, false, false]
+  print(seen == want ? "preview ok" : "preview \(seen)"); exit(0)
+}
 // --script: the worker script the app's command path chooses (developer mode test), then nothing else
 if CommandLine.arguments.contains("--script") { print(Model().command()?.1.first ?? "-"); exit(0) }
 let m = Model()
