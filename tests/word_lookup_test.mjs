@@ -35,7 +35,7 @@ out.trB1 = await js(`document.querySelector('main .v[data-v="tr"] p[data-p="0"]'
 out.defaultOn = await js(`LOOKUP===true&&byId('lookup').getAttribute('aria-checked')==='true'`)   // on by default
 // the one-time note at the bottom: shown on the first page with meanings, closed once and remembered
 await shot('word-meanings-note')
-out.tip = await js(`(()=>{const b=byId('wtip'),r=[!b.hidden,b.textContent.includes('bold with a dotted underline')];byId('wtipx').click();return r.concat([b.hidden,store.get('wordsTip')])})()`)
+out.tip = await js(`(()=>{const b=document.querySelector('.wm-tip'),r=[!!b,b.textContent.includes('bold with a dotted underline')];document.querySelector('.wm-tip button').click();return r.concat([!b.isConnected,store.get('wordsTip')])})()`)
 out.help = await js(`byId('howlist').textContent.includes('A double-click')&&byId('keylist').textContent.includes('Word window')`)
 await js(`setTts(true);1`)
 await js(`CP.close();1`); await sleep(400)   // the panel would cover the text
@@ -199,7 +199,7 @@ out.wlist = await js(`(()=>{const d=byId('wl-word-p');return [!d.hidden,[...d.qu
 out.wlex = await js(`document.querySelector('.wrows .wex')?.textContent`)
 out.wgo = await js(`(()=>{document.querySelectorAll('#wl-word-p .wgo')[1].click();const p=srcEl('a0-0:1');return !!(p.classList.contains('flash')||p.querySelector('.flash'))})()`)
 await js(`CP.close();byId('wm-lists').scrollIntoView({block:'center'});1`); await sleep(400); await shot('words-and-terms')
-out.wplus = await js(`(()=>{document.querySelectorAll('#wl-word-p .wplus')[0].click();const c=CARDS.find(x=>x.w==='schwierige');return c?[c.m,c.s]:null})()`)
+out.wplus = await js(`(()=>{document.querySelectorAll('#wl-word-p .wract')[0].click();const c=CARDS.find(x=>x.w==='schwierige');return c?[c.m,c.s]:null})()`)
 out.wlang = await js(`(async()=>{SET.set('uiLang','de');CP.open('peek');await new Promise(r=>setTimeout(r,200));const r=[document.querySelector('.wallbtn[data-list="word"]').textContent,document.querySelector('#wl-word-p .whw').textContent,document.querySelector('.cpm-panel [data-id="wl-word"] .cpm-t').textContent];SET.set('uiLang','en');CP.close();return r})()`)
 // the list left out in Print… (kept with Print…, the print window itself not opened here) is hidden in print; Cancel would keep the stored choice;
 // the word lists are parts of Print…'s one Include in print list (the word meanings module's printWith)

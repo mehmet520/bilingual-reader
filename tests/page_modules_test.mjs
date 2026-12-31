@@ -6,7 +6,7 @@
 // the opened occurrence's card, the Word Cards list, the word hint strip). Usage: node page_modules_test.mjs <repo> [folder for screenshots]
 //   -> last line JSON {"ok": bool, "failed": [...]}
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, readdirSync, readFileSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, readdirSync, readFileSync, copyFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -120,6 +120,7 @@ const seg = () => js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),ba
    const id=g.id||g.getAttribute('aria-label');n++;const rad=(b,k)=>parseFloat(getComputedStyle(b)['border'+k+'Radius']),need=parseFloat(c.borderTopLeftRadius)-parseFloat(c.borderTopWidth)-.5;
    if(c.overflow==='visible'&&Math.min(rad(bs[0],'TopLeft'),rad(bs[0],'BottomLeft'),rad(z,'TopRight'),rad(z,'BottomRight'))<need)bad.push(id+' square end');
    if(bs.some((b,i)=>(i&&rad(b,'TopLeft'))||(b!==z&&rad(b,'TopRight'))))bad.push(id+' round joint');g.scrollIntoView({block:'center'});await w(50);
+   for(const e of document.querySelectorAll('.spm-panel .brset *')){const s=getComputedStyle(e);if(e.offsetWidth&&parseFloat(s.borderTopWidth)>0&&!(parseFloat(s.borderLeftWidth)>0)&&parseFloat(s.borderTopLeftRadius)>0)bad.push('separator with round ends '+(e.id||e.className||e.textContent.slice(0,20)))}
    for(const b of bs){const r=b.getBoundingClientRect(),q=document.createRange();q.selectNodeContents(b);const k=q.getBoundingClientRect();if(k.left<r.left||k.right>r.right||k.top<r.top||k.bottom>r.bottom||r.width+r.left>innerWidth)bad.push(id+' cut '+b.textContent);
     if(touch&&[-21,21].some(d=>document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2+d)?.closest('[role=radio]')!==b))bad.push(id+' touch area '+b.textContent)}}
   byId('palbox').open=false;SET.close();return [n,touch,bad]})()`)
@@ -129,7 +130,7 @@ out.seg.push(await seg()); await js(`SET.set('uiLang','de');1`); await sleep(500
 await cdp('Emulation.setTouchEmulationEnabled', { enabled: false })
 await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false })
 await js(`(()=>{Object.keys(localStorage).filter(k=>/wordsTip/.test(k)).forEach(k=>localStorage.removeItem(k));location.reload();return 1})()`); await sleep(2000)
-out.tip = await js(`(()=>{const b=byId('wtip');if(!b||b.hidden)return null;const r=b.getBoundingClientRect(),x=byId('wtipx');return [Math.round(r.left),Math.round(document.documentElement.clientWidth-r.right),Math.round(r.height)<=56,x.textContent,x.getAttribute('aria-label')]})()`)
+out.tip = await js(`(()=>{const b=document.querySelector('.wm-tip');if(!b)return null;const r=b.getBoundingClientRect(),x=b.querySelector('button');return [Math.round(r.left),Math.round(document.documentElement.clientWidth-r.right),Math.round(r.height)<=56,x.textContent,x.getAttribute('aria-label')]})()`)
 await shot('word-hint-390')
 await cdp('Emulation.clearDeviceMetricsOverride')
 // ⌥ with text marked (Note Preview and Show meaning on "Hover with ⌥"): over a sticky note only its preview, over a word with a meaning only its box,
@@ -168,10 +169,26 @@ await js(`(()=>{Object.keys(localStorage).filter(k=>/wordsTip/.test(k)).forEach(
   localStorage.setItem('reading-page.themes',JSON.stringify({night:{t:{paper:'#101418',ink:'#f0e0d0','g-de':'#99e6a7'}},sepia:{t:{paper:'#fff6e0'}}}));location.reload();return 1})()`); await sleep(2000)
 const TH = `(()=>{const r=document.documentElement,c=getComputedStyle(r);return [r.dataset.theme,c.getPropertyValue('--paper').trim(),r.style.getPropertyValue('--ink'),r.style.getPropertyValue('--g-de'),r.style.length]})()`
 out.printDark = [await js(TH)]
-await js(`(()=>{byId('wtip').hidden=false;PC.notify('x',{stay:true});byId('edsel').hidden=false;TMR.start({mode:'down',min:5});dispatchEvent(new Event('beforeprint'))})()`); await cdp('Emulation.setEmulatedMedia', { media: 'print' }); await sleep(300)
+await js(`(()=>{WM.firstNote();PC.notify('x',{stay:true});byId('edsel').hidden=false;TMR.start({mode:'down',min:5});dispatchEvent(new Event('beforeprint'))})()`); await cdp('Emulation.setEmulatedMedia', { media: 'print' }); await sleep(300)
 out.printDark.push(await js(TH)); out.printOrder = await js(`(()=>{const a=document.querySelector('.rows'),b=document.querySelector('#wm-lists');return !!a&&!!b&&a.getBoundingClientRect().bottom<=b.getBoundingClientRect().top+1})()`); await shot('print-from-night')
 out.printFixed = await js(`[...document.querySelectorAll('body *')].filter(e=>{if(!e.getClientRects().length)return false;const c=getComputedStyle(e);return c.visibility!=='hidden'&&(c.position==='fixed'||c.position==='sticky'||(e.localName==='button'&&!e.closest('.wm')))}).map(e=>e.id||e.className||e.localName)`)
-await cdp('Emulation.setEmulatedMedia', { media: '' }); await js(`dispatchEvent(new Event('afterprint'))`); await sleep(200); out.printDark.push(await js(TH)); out.printFixed.push(await js(`!byId('wtip').hidden`))
+await cdp('Emulation.setEmulatedMedia', { media: '' }); await js(`dispatchEvent(new Event('afterprint'))`); await sleep(200); out.printDark.push(await js(TH)); out.printFixed.push(await js(`!!document.querySelector('.wm-tip')`))
+// the mark that shows where a language change or a link has led (.flash): the text at 7.2:1 the whole time it fades, in the dark themes too
+await js(`localStorage.clear()`)
+out.flash = []
+for (const t of ['ivory', 'sepia', 'night', 'slate', 'calm', 'forest']) { const dk = !/ivory|sepia/.test(t)
+  await js(`(()=>{localStorage.setItem('reading-page.theme',JSON.stringify({mode:'${dk ? 'dark' : 'light'}',light:'${dk ? 'ivory' : t}',dark:'${dk ? t : 'night'}'}));location.reload();return 1})()`); await sleep(1300)
+  out.flash.push(await js(`(()=>{const v=document.createElement('canvas').getContext('2d',{willReadFrequently:true}),rgb=c=>{v.clearRect(0,0,1,1);v.fillStyle=c;v.fillRect(0,0,1,1);const d=v.getImageData(0,0,1,1).data;return [d[0],d[1],d[2],d[3]/255]},L=a=>{const f=x=>{x/=255;return x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4)};return .2126*f(a[0])+.7152*f(a[1])+.0722*f(a[2])};
+   const cr=(a,b)=>{const x=L(a),y=L(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)},under=e=>{let o=[255,255,255];const st=[];for(let x=e;x;x=x.parentElement)st.unshift(rgb(getComputedStyle(x).backgroundColor));st.forEach(c=>{o=o.map((p,i)=>c[i]*c[3]+p*(1-c[3]))});return o};
+   let m=99;document.querySelectorAll('.v.on [data-p="1"],.v.side [data-p="1"]').forEach(e=>{e.classList.add('flash');const s=e.querySelector('.s')||e,a=e.getAnimations()[0];a.pause();for(let i=0;i<1600;i+=100){a.currentTime=i;m=Math.min(m,cr(rgb(getComputedStyle(s).color),under(s)))}e.classList.remove('flash')});return m.toFixed(1)>=7.2?0:'${t} '+m.toFixed(2)})()`)) }
+// the contents beside the text only while the text has room: side by side at 1100 px they open over it, one column or 1280 px beside it
+out.side = []; await js(`(()=>{localStorage.clear();location.reload();return 1})()`)
+for (const w of [1280, 1100]) { await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: 860, deviceScaleFactor: 1, mobile: false }); await sleep(1200); out.side.push(await js(`CP.state()`)) }
+out.side.push(await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));setLay('p');await w(200);const a=[CP.state()];setLay('sbs');await w(200);a.push(CP.state());byId('navbtn').click();await w(200);a.push(CP.state());CP.close();return a.join()})()`))
+await cdp('Emulation.clearDeviceMetricsOverride')
+// a file name with a % that is no code: the page starts, its files and links have the real name
+{ const F2 = join(T, 'o', '100% Physik.html'); copyFileSync(FILE, F2); const n0 = errors.length; await cdp('Page.navigate', { url: 'file://' + join(T, 'o') + '/100%%20Physik.html' }); await sleep(1500)
+  out.percent = await js(`[location.pathname.endsWith('/100%%20Physik.html'),!!CP&&!!AI&&!!NOTES&&!!TMR,noAudioName(),PC.pagePath().endsWith('/100% Physik.html')]`); out.percent.push(errors.length - n0) }
 out.errors = errors.slice(0, 3)
 const checks = {
   oneButton: JSON.stringify(out.oneButton) === JSON.stringify([true, true, true]),
@@ -199,6 +216,9 @@ const checks = {
   rows: JSON.stringify(out.rows) === '[[0,1],[0],false]',
   printOrder: out.printOrder === true,   // side by side: the text, then the word lists
   printFixed: JSON.stringify(out.printFixed) === '[true]',
+  flash: JSON.stringify(out.flash) === '[0,0,0,0,0,0]',
+  side: JSON.stringify(out.side) === '["kept","","kept,,peek"]',
+  percent: JSON.stringify(out.percent) === '[true,true,"100% Physik-no-audio.html",true,0]',
   errors: out.errors.length === 0 }
 out.failed = Object.keys(checks).filter((k) => !checks[k]); out.ok = !out.failed.length
 console.log(JSON.stringify(out)); process.exit(0)
