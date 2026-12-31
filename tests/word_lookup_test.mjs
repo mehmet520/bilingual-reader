@@ -25,7 +25,7 @@ out.trB1 = await js(`document.querySelector('main .v[data-v="tr"] p[data-p="0"]'
 out.defaultOn = await js(`LOOKUP===true&&byId('lookup').checked`)   // on by default
 // the one-time note at the bottom: shown on the first page with meanings, closed once and remembered
 await shot('word-meanings-note')
-out.tip = await js(`(()=>{const b=document.querySelector('.wm-tip'),r=[!!b,b.textContent.includes('bold with a dotted underline')];document.querySelector('.wm-tip button').click();return r.concat([!b.isConnected,store.get('wordsTip')])})()`)
+out.tip = await js(`(()=>{const b=document.querySelector('.wm-tip'),r=[!!b,b.textContent.includes('Words with a dotted underline')];document.querySelector('.wm-tip button').click();return r.concat([!b.isConnected,store.get('wordsTip')])})()`)
 out.help = await js(`howHtml().includes('A double-click')&&keyGroups().some(g=>g.rows.some(r=>r[0]==='Word window'))`)
 await js(`setTts(true);1`)
 await js(`CP.close();1`); await sleep(400)   // the panel would cover the text
@@ -55,11 +55,11 @@ await shot('word-lookup-window')
 out.close = await js(`(async()=>{const r=[];document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));r.push(!WM.isOpen(),!!document.activeElement?.closest('main [data-p]'));
   const w=document.querySelector('main .v[data-v="de"] .wm'),b=w.getBoundingClientRect();WM.open(b.left+b.width/2,b.top+b.height/2,w);const h=document.querySelector('header');
   h.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,isPrimary:true,button:0}));h.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,isPrimary:true,button:0}));r.push(!WM.isOpen(),!!WM.part('close'));return r})()`)
-// the marked words: bold, one tone further from the background than the text, a dotted underline; contrast stays >= 7:1
-out.mark = await js(`(()=>{const w=document.querySelector('main .wm');if(!w)return null;const c=s=>{const v=s.match(/[\\d.]+/g).slice(0,3).map(Number);return s.startsWith('color(')?v.map(x=>x*255):v},L=([r,g,b])=>{const f=v=>{v/=255;return v<=0.03928?v/12.92:((v+0.055)/1.055)**2.4};return 0.2126*f(r)+0.7152*f(g)+0.0722*f(b)};
+// a marked word that stands first in its section: bold by a stroke (it takes no room), one tone further from the background than the text, a dotted underline; contrast stays >= 7:1
+out.mark = await js(`(()=>{const w=document.querySelector('main .wm.wm1');if(!w)return null;const c=s=>{const v=s.match(/[\\d.]+/g).slice(0,3).map(Number);return s.startsWith('color(')?v.map(x=>x*255):v},L=([r,g,b])=>{const f=v=>{v/=255;return v<=0.03928?v/12.92:((v+0.055)/1.055)**2.4};return 0.2126*f(r)+0.7152*f(g)+0.0722*f(b)};
   const cs=getComputedStyle(w),bgEl=w.closest('[data-p]');let bg=getComputedStyle(bgEl).backgroundColor;if(/rgba\\(0, 0, 0, 0\\)|transparent/.test(bg))bg=getComputedStyle(document.body).backgroundColor;
   const a=L(c(cs.color)),b=L(c(bg)),ct=(Math.max(a,b)+0.05)/(Math.min(a,b)+0.05),pc=getComputedStyle(bgEl).color;const a2=L(c(pc)),ct2=(Math.max(a2,b)+0.05)/(Math.min(a2,b)+0.05);
-  return [document.querySelectorAll('main .wm').length,cs.fontWeight,Math.round(ct*10)/10,Math.round(ct2*10)/10,w.textContent]})()`)
+  return [document.querySelectorAll('main .wm').length,parseFloat(cs.webkitTextStrokeWidth),Math.round(ct*10)/10,Math.round(ct2*10)/10,w.textContent]})()`)
 // a double tap (touch) opens it too
 await js(`WM.close();1`)
 // (the two taps are sent together: waiting for the answer in between made them two single taps on a slow machine)
@@ -232,7 +232,21 @@ await clickAt('main .v[data-v="de"] [data-p]'); out.dismiss.push(await js(`[SET.
 await js(`(()=>{const m=document.querySelector('main .wm');const r=m.getBoundingClientRect();WM.open(r.left+2,r.top+2,m,false);return 1})()`)
 await clickAt('h1, header .ttl, main article h2'); out.dismiss.push(await js(`[!WM.isOpen(),window.__pc]`))
 await clickAt('main .v[data-v="de"] [data-p]'); out.dismiss.push(await js(`window.__pc`))
+// a word that stands in the text three times (twice in one paragraph): every place is marked and opens with its own sentence, bold only the first in the
+// section; the lists, Words (n) and "Words per 1000 words" count the word once
+{ writeFileSync(join(T, 'b.txt'), 'Heute lernen wir eine schwierige Sprache. Wir spielen gemeinsam im Garten.\n\nDie schwierige Prüfung kommt morgen. Danach fragt niemand nach der schwierige Sache.\n')
+  spawnSync(PY, [join(K, 'make_reader.py'), join(T, 'b.txt'), '--hedef', join(T, 'o2'), '--langs', 'tr', '--engine', 'mock', '--fallback', 'none', '--word-meanings', '--word-range', '100-150'], { env, encoding: 'utf8', timeout: 300000 })
+  await go(join(T, 'o2', readdirSync(join(T, 'o2')).find((f) => f.endsWith('.html')))); await sleep(300)
+  out.every = await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),M=[...document.querySelectorAll('main .v[data-v="de"] .wm')].filter(x=>x.textContent==='schwierige'),r=[M.length,M.map(x=>+x.matches('.wm1')).join('')];
+    for(const m of M){m.scrollIntoView({block:'center'});await w(100);const b=m.getBoundingClientRect();WM.open(b.left+b.width/2,b.top+b.height/2,m);await w(200);byId('wadd').hidden||byId('wadd').click();await w(100);r.push([WM.part('w').textContent,(WC.items[0]||{}).s]);WM.close();WC.clear()}return r})()`)
+  out.once = await js(`(()=>{const b=document.querySelector('.wallbtn[data-list="word"]');if(b.getAttribute('aria-expanded')!=='true')b.click();const L=[...document.querySelectorAll('#wl-word-p li .whw')].map(x=>x.textContent);return [L.filter(x=>x==='schwierige').length,L.length,+b.textContent.replace(/\\D/g,''),WM.marked('word').length,howHtml().includes('opens at each of these places')]})()`)
+  // "Words per 1000 words" shows the entries, not the marks, and a smaller number takes a word away with all its marks
+  out.per = await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),D=()=>[...new Set([...document.querySelectorAll('main .wm')].map(x=>x.dataset.id))].length;SET.open('words');await w(300);const i=byId('wper-word'),W=WM.wordCount(),r=[+i.value===Math.round(2000/W),WM.marked('word').length,D()];
+    i.value=Math.round(1000/W);i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));await w(300);r.push(WM.marked('word').length,D());SET.close();return r})()`) }
 const checks = {
+  every: JSON.stringify(out.every) === JSON.stringify([3, '100', ['schwierige', 'Heute lernen wir eine schwierige Sprache.'], ['schwierige', 'Die schwierige Prüfung kommt morgen.'], ['schwierige', 'Danach fragt niemand nach der schwierige Sache.']]),
+  per: JSON.stringify(out.per) === '[true,2,2,1,1]',
+  once: Array.isArray(out.once) && out.once[0] === 1 && out.once[1] === out.once[2] && out.once[2] === out.once[3] && out.once[4] === true,
   langOrder: JSON.stringify(out.langOrder) === JSON.stringify(['en,tr', 'tr,en', 'tr']),
   abbrBox: JSON.stringify(out.abbrBox) === JSON.stringify(['Dynamic Random-Access Memory · Dynamischer Speicher · dinamik bellek', 'Kraftfahrzeug · motorlu taşıt', 'Kraftfahrzeug']),
   hlMarked: out.hlMarked === true,
@@ -269,7 +283,7 @@ const checks = {
   term: out.term === 'bahçe|Ort mit Pflanzen',
   dismiss: JSON.stringify(out.dismiss) === '[true,[false,0],true,[false,0],[true,0],1]',
   close: JSON.stringify(out.close) === '[true,true,true,true]',
-  mark: Array.isArray(out.mark) && out.mark[0] >= 1 && +out.mark[1] >= 600 && out.mark[2] >= 7 && out.mark[2] >= out.mark[3],
+  mark: Array.isArray(out.mark) && out.mark[0] >= 1 && out.mark[1] > 0 && out.mark[2] >= 7 && out.mark[2] >= out.mark[3],
   tip: JSON.stringify(out.tip) === '[true,true,true,"1"]', help: out.help === true, singleReads: out.singleReads === true, dblNoRead: out.dblNoRead === true,
   defaultOn: out.defaultOn === true, singleClosed: out.singleClosed === true, tap: JSON.stringify(out.tap) === '[false,"Geduld"]',
   added: JSON.stringify(out.added) === JSON.stringify([1, 'schwierige', 'de', '1']), noMeaning: JSON.stringify(out.noMeaning) === '[true,true]',
