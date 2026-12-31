@@ -10,14 +10,16 @@
 #   Contents/Resources/scripts  make_reader.py and its modules, bin/apple-text, bin/ocr (icerik-cikarma skill),
 #                               bilingual-reader/scripts (the skill's page scripts and the Amiri font)
 # The skills (bilingual-reader, icerik-cikarma, the tema-modulu theme module, the kelime-anlamlari-modulu word meanings module, the kelime-karti-modulu word cards module and their core kelime-verisi, the page core sayfa-cekirdegi and the reading page's shared page modules) come from vendor/ (part of the repository, so it builds anywhere). --sync-vendor first refreshes vendor/
-# from ~/.agent-skills (the development Mac: install.sh and scripts/make_release.sh pass it when that folder exists).
-# Usage: bash build_app.sh [--sync-vendor] [output dir]
+# from ~/.agent-skills (the development Mac: install.sh and scripts/make_release.sh pass it when that folder exists), as committed there: an edit
+# that is not finished never gets into the app. --sync-vendor-worktree takes the folder as it is, to try uncommitted edits.
+# Usage: bash build_app.sh [--sync-vendor | --sync-vendor-worktree] [output dir]
 # pandoc, Poppler, yt-dlp, edge-tts, Node.js and the browser stay outside: components.py finds them or installs them into
 # ~/Library/Application Support/io.github.mehmet520.bilingual-reader/tools when the user agrees (Components).
 set -euo pipefail
 # APP_VERSION and APP_BUILD: the version and build number (scripts/make_release.sh sets them; a development build is 1.0 (0))
 VERSION="${APP_VERSION:-1.0}"; BUILD="${APP_BUILD:-0}"
-SYNC=0; [ "${1:-}" = "--sync-vendor" ] && { SYNC=1; shift; }
+SYNC=0; WORKTREE=0
+case "${1:-}" in --sync-vendor) SYNC=1; shift;; --sync-vendor-worktree) SYNC=1; WORKTREE=1; shift;; esac
 K="$(cd "$(dirname "$0")" && pwd)"; OUT="${1:-$(mktemp -d -t bilingual-reader-build)}"; SRC="$K/src/app"
 # SDK 27 (CLT 27.2): SwiftUI @State is a macro whose plugin ships only with Xcode; the 26.x SDK has the property wrapper
 # (Xcode brings that plugin: without a 26.x SDK the build uses Xcode's SDK)
@@ -36,7 +38,13 @@ for l in "$SRC"/Resources/*.lproj; do cp -R "$l" "$T/Contents/Resources/"; done
 cp "$SRC"/Resources/MenuBarIcon*.png "$T/Contents/Resources/"     # the menu-bar icon (make_menubar_icon.swift draws it)
 
 # Shared build parts (arac-gelistirme skill): refreshed into vendor/ on the development Mac, used from vendor/ elsewhere
-V="$K/vendor"; SKT="$HOME/.agent-skills/arac-gelistirme/scripts"
+V="$K/vendor"; SKLIVE="$HOME/.agent-skills"; SK="$SKLIVE"
+if [ $SYNC = 1 ] && [ $WORKTREE = 0 ]; then   # the skills as committed, in a temporary folder
+  git -C "$SKLIVE" rev-parse -q --verify HEAD >/dev/null 2>&1 || { echo "--sync-vendor: ~/.agent-skills is no git repository with a commit; use --sync-vendor-worktree" >&2; exit 1; }
+  SK="$(mktemp -d -t bilingual-reader-skills)"; trap 'rm -rf "$SK"' EXIT
+  git -C "$SKLIVE" archive HEAD | /usr/bin/tar -x -C "$SK"
+fi
+SKT="$SK/arac-gelistirme/scripts"
 if [ $SYNC = 1 ]; then
   [ -f "$SKT/bundle_python.sh" ] || { echo "--sync-vendor: no ~/.agent-skills/arac-gelistirme/scripts" >&2; exit 1; }
   mkdir -p "$V/arac-gelistirme"; cp "$SKT/bundle_python.sh" "$SKT/make_dmg.sh" "$SKT/dmg-background.tiff" "$V/arac-gelistirme/"
@@ -48,7 +56,7 @@ R="$T/Contents/Resources"
 bash "$V/arac-gelistirme/bundle_python.sh" "$R" "$HOME/Library/Caches/io.github.mehmet520.bilingual-reader" "$PY_REL" "$PY_VER"
 
 # Worker scripts, helpers and the bilingual-reader skill
-S="$R/scripts"; SK="$HOME/.agent-skills"; mkdir -p "$S/bin" "$K/bin"
+S="$R/scripts"; mkdir -p "$S/bin" "$K/bin"
 # What the app takes from the bilingual-reader skill: not the term tools, tests or the
 # Shaikh Hamdullah Mushaf font (its license allows no redistribution; the user adds it in Components)
 if [ $SYNC = 1 ]; then
@@ -86,10 +94,10 @@ if [ $SYNC = 1 ]; then
   /usr/bin/rsync -a --delete --exclude __pycache__ "$SK/$m/scripts/ai_bridge/" "$V/$m/scripts/ai_bridge/"
   /usr/bin/rsync -a --delete --exclude katex "$SK/$m/assets/" "$V/$m/assets/"
   /usr/bin/rsync -a --delete "$SK/$m/templates/" "$V/$m/templates/"
-  # which commit of the skills vendor/ comes from; "with changes" when those folders had uncommitted edits (a release stops)
+  # which commit of the skills vendor/ comes from; "with changes" when those folders had uncommitted edits (--sync-vendor-worktree; a release stops)
   P=(bilingual-reader/scripts tema-modulu/assets tema-modulu/scripts/theme_head.py tema-modulu/VERSION kelime-anlamlari-modulu/scripts/word_meanings kelime-anlamlari-modulu/assets kelime-anlamlari-modulu/VERSION kelime-verisi/scripts/word_entry kelime-verisi/VERSION kelime-karti-modulu/scripts/word_cards kelime-karti-modulu/assets kelime-karti-modulu/VERSION sayfa-cekirdegi/assets sayfa-cekirdegi/scripts/page_core.py sayfa-cekirdegi/VERSION ayarlar-modulu/scripts/settings_panel.py ayarlar-modulu/assets ayarlar-modulu/VERSION icindekiler-modulu/scripts/contents_panel.py icindekiler-modulu/assets icindekiler-modulu/VERSION bul-modulu/scripts/page_find.py bul-modulu/assets bul-modulu/VERSION yazdirma-modulu/scripts/page_print.py yazdirma-modulu/assets yazdirma-modulu/VERSION notlar-modulu/scripts/page_notes.py notlar-modulu/assets notlar-modulu/VERSION zamanlayici-modulu/scripts/page_timer.py zamanlayici-modulu/assets zamanlayici-modulu/VERSION klasor-secimi-modulu/scripts/folder_choice.py klasor-secimi-modulu/assets klasor-secimi-modulu/VERSION yapay-zeka-koprusu-modulu/scripts/ai_bridge yapay-zeka-koprusu-modulu/assets yapay-zeka-koprusu-modulu/templates yapay-zeka-koprusu-modulu/VERSION icerik-cikarma/scripts/ocr.swift arac-gelistirme/scripts/bundle_python.sh arac-gelistirme/scripts/make_dmg.sh arac-gelistirme/scripts/dmg-background.tiff)
-  st="$(git -C "$SK" status --porcelain -- "${P[@]}" 2>/dev/null)"
-  printf '%s\n' "agent-skills $(git -C "$SK" rev-parse --short HEAD 2>/dev/null || echo unknown) $([ -z "$st" ] && echo committed || echo "with changes")" \
+  st=""; [ $WORKTREE = 0 ] || st="$(git -C "$SKLIVE" status --porcelain -- "${P[@]}" 2>/dev/null)"
+  printf '%s\n' "agent-skills $(git -C "$SKLIVE" rev-parse --short HEAD 2>/dev/null || echo unknown) $([ -z "$st" ] && echo committed || echo "with changes")" \
     "${P[@]}" > "$V/SOURCES.txt"
 fi
 cp "$K"/{make_reader,app_paths,components,translate_doc,translate_engines,punctuate,boundaries,retranslate,translation_check,page_edits,level_source,reader_cards,reader_words,web_source,browser_page,youtube_source,voice_catalog}.py \
