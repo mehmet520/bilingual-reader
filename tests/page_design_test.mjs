@@ -20,8 +20,6 @@ async function pixel(x, y) {
 }
 async function shot(name) { mkdirSync(SHOTS, { recursive: true }); writeFileSync(join(SHOTS, name + '.png'), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
 const out = {}, TH = process.env.THEME || 'light'
-// the animations are checked with motion allowed: a machine set to Reduce Motion (the GitHub macOS runner) plays none of them
-await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: process.env.MOTION || 'no-preference' }] })
 await js(`document.querySelector('.spm-theme [data-mode="${TH}"]').click(); 1`)
 const key = (k, o = {}) => js(`(()=>{const e=new KeyboardEvent('keydown',Object.assign({key:${JSON.stringify(k)},bubbles:true,cancelable:true},${JSON.stringify(o)}));(document.activeElement||document.body).dispatchEvent(e);return 1})()`)
 const noteText = () => js(`[...document.querySelectorAll('.pc-n .pc-nt')].map(x=>x.textContent).pop()||''`)   // the page core's newest notice

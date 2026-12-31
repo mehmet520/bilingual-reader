@@ -597,6 +597,9 @@ if [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ]; then
   # Check Translations, the second engine's check (no mark on the text) and Edit Text, through make_reader --edits
   ce=$(OKUMA_LAYOUT=file OKUMA_PYTHON="$PY" node "$K/tests/page_check_edit_test.mjs" "$K" 2>&1 | tail -1)
   grep -q '"ok":true' <<<"$ce" && pass "page review mode, check info and Edit Text applied by the app's worker" || fail "page check/edit: $ce"
+  # Ask AI on the reading page: the six ready questions for a language learner, their texts, what the AI is told on each of the three ways, the default question
+  aq=$(OKUMA_PYTHON="$PY" node "$K/tests/ai_questions_test.mjs" "$K" 2>&1 | tail -1)
+  grep -q '"ok":true' <<<"$aq" && pass "Ask AI on the reading page: six ready questions by what is marked, texts in five languages with and without a level, the page and the level told on every way, My turn in the chat" || fail "Ask AI ready questions: $aq"
   # Reading-page review, group a (docs/page-review): search both languages, Esc order, single-key shortcuts, history,
   # switches, interface language; on a phone the read-aloud options fit on the screen
   for wh in 1280,900 390,844; do

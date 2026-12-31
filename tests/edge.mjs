@@ -4,8 +4,9 @@
 //    is kept inside the screen (small on a CI runner) and is at least 500 px wide, so --window-size=390 gave a page of 492 px;
 //  - loaded() waits for the page itself (the scripts have run, the contents module has started, fonts, two frames), not for a fixed time;
 //  - sleep(ms) runs in the page: a timer of the page that was due earlier has fired and two frames are drawn when it returns, on a slow
-//    machine too; until(expression) waits for a state.
-// EDGE_BIN: another program to start in place of Edge; EDGE_RATE=4: the page's processor four times slower (to try a slow machine here).
+//    machine too; until(expression) waits for a state;
+//  - animations run, whatever the machine's Reduce Motion says (on a GitHub runner it is on); a test of Reduce Motion asks for it itself.
+// EDGE_MOTION=reduce: every test with Reduce Motion on. EDGE_BIN: another program to start in place of Edge; EDGE_RATE=4: the page's processor four times slower (to try a slow machine here).
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir, userInfo } from 'node:os'
@@ -30,9 +31,14 @@ export async function openEdge({ width = 1280, height = 900, scale = 1, args = [
   if (!ws) { console.log('{"ok": false, "failed": ["the browser did not start in 30 s"]}'); process.exit(1) }
   if (ws.readyState !== 1) await new Promise((r) => (ws.onopen = r))
   ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id) } else if (d.method) onEvent(d) }
-  const cdp = (method, params = {}, sessionId) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params, sessionId })) })
+  const send = (method, params = {}, sessionId) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params, sessionId })) })
+  // each Emulation.setEmulatedMedia replaces the one before it whole: the motion setting is put into every one that names none
+  const motion = { name: 'prefers-reduced-motion', value: process.env.EDGE_MOTION || 'no-preference' }
+  const cdp = (method, params = {}, sessionId) => send(method, method !== 'Emulation.setEmulatedMedia' ? params
+    : { ...params, features: [...((params.features || []).some((f) => f.name === motion.name) ? [] : [motion]), ...(params.features || [])] }, sessionId)
   const js = async (expression, session) => { const r = await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, session)
-    return r.result?.exceptionDetails ? 'EXC ' + JSON.stringify(r.result.exceptionDetails).slice(0, 300) : r.result?.result?.value }
+    const x = r.result?.exceptionDetails   // the error's own text first ("TypeError: … at <anonymous>:3:177"), then the expression's beginning: which check it was
+    return x ? ('EXC ' + (x.exception?.description || x.exception?.value || x.text)).replace(/\s+/g, ' ').slice(0, 300) + ' in: ' + expression.slice(0, 80) : r.result?.result?.value }
   // the page's size; without arguments the test's own again
   const view = (w = width, h = height, mobile = false, dpr = scale) => cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: dpr, mobile })
   const FRAMES = `new Promise(r=>{setTimeout(r,1000);requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(r)))})`   // a hidden page draws none: 1 s
@@ -47,7 +53,7 @@ export async function openEdge({ width = 1280, height = 900, scale = 1, args = [
     await until(`performance.timeOrigin!==${doc}&&location.protocol==='file:'&&document.readyState==='complete'&&typeof SET!=='undefined'&&typeof PC!=='undefined'&&(typeof CP==='undefined'||!CP||!!document.querySelector('.cpm-panel'))`, 60000)
     await js(`document.fonts.ready.then(()=>${FRAMES}).then(()=>1)`); doc = await js('performance.timeOrigin') }
   const go = async (file) => { await cdp('Page.navigate', { url: file.startsWith('file:') ? file : 'file://' + file }); await loaded() }
-  await cdp('Runtime.enable'); await cdp('Page.enable'); await view()
+  await cdp('Runtime.enable'); await cdp('Page.enable'); await cdp('Emulation.setEmulatedMedia'); await view()
   if (process.env.EDGE_RATE) await cdp('Emulation.setCPUThrottlingRate', { rate: +process.env.EDGE_RATE })
   return { cdp, js, view, sleep, until, loaded, go, edge, ws }
 }

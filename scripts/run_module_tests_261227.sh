@@ -29,6 +29,7 @@ done
 printf '%s\t%s\t%s\n' klasor-secimi "$S/klasor-secimi-modulu" "\"$P\" tests/test_folder_choice.py"
 printf '%s\t%s\t%s\n' kopru-test_ai_bridge "$S/yapay-zeka-koprusu-modulu" "\"$P\" tests/test_ai_bridge.py"
 printf '%s\t%s\t%s\n' kopru-test_ai_bridge_page "$S/yapay-zeka-koprusu-modulu" "\"$P\" tests/test_ai_bridge_page.py"
+printf '%s\t%s\t%s\n' kopru-questions "$S/yapay-zeka-koprusu-modulu" "\"$N\" tests/test_questions.mjs"
 printf '%s\t%s\t%s\n' kelime-verisi "$S/kelime-verisi" "\"$P\" tests/test_word_entry.py"
 printf '%s\t%s\t%s\n' kelime-karti "$S/kelime-karti-modulu" "\"$P\" tests/test_word_cards.py"
 printf '%s\t%s\t%s\n' kelime-karti-list "$S/kelime-karti-modulu" "\"$N\" tests/test_word_cards_list.mjs"

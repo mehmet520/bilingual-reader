@@ -188,6 +188,11 @@ for (const t of ['ivory', 'sepia', 'night', 'slate', 'calm', 'forest']) { const 
   out.flash.push(await js(`(()=>{const v=document.createElement('canvas').getContext('2d',{willReadFrequently:true}),rgb=c=>{v.clearRect(0,0,1,1);v.fillStyle=c;v.fillRect(0,0,1,1);const d=v.getImageData(0,0,1,1).data;return [d[0],d[1],d[2],d[3]/255]},L=a=>{const f=x=>{x/=255;return x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4)};return .2126*f(a[0])+.7152*f(a[1])+.0722*f(a[2])};
    const cr=(a,b)=>{const x=L(a),y=L(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)},under=e=>{let o=[255,255,255];const st=[];for(let x=e;x;x=x.parentElement)st.unshift(rgb(getComputedStyle(x).backgroundColor));st.forEach(c=>{o=o.map((p,i)=>c[i]*c[3]+p*(1-c[3]))});return o};
    let m=99;document.querySelectorAll('.v.on [data-p="1"],.v.side [data-p="1"]').forEach(e=>{e.classList.add('flash');const s=e.querySelector('.s')||e,a=e.getAnimations()[0];a.pause();for(let i=0;i<1600;i+=100){a.currentTime=i;m=Math.min(m,cr(rgb(getComputedStyle(s).color),under(s)))}e.classList.remove('flash')});return m.toFixed(1)>=7.2?0:'${t} '+m.toFixed(2)})()`)) }
+// with Reduce Motion the mark is a frame that stands still, in both languages, and it goes away too
+await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
+const MARKED = `[...document.querySelectorAll('.flash')].map(e=>{const a=getComputedStyle(e),x=e.getAnimations()[0],r=()=>{const c=getComputedStyle(e);return [c.outlineStyle,c.outlineWidth,c.outlineColor,c.backgroundColor].join()};if(!x)return 'no end: '+r();const o=[];x.pause();for(const t of [0,800,1500]){x.currentTime=t;o.push(r())}x.play();return new Set(o).size===1&&/^solid,3px/.test(o[0])||o})`
+out.flashStill = [await js(`(()=>{flashPair(document.querySelector('main article'),1);return ${MARKED}})()`)]
+await until(`!document.querySelector('.flash')`, 6000); out.flashStill.push(await js(`document.querySelectorAll('.flash').length`)); await cdp('Emulation.setEmulatedMedia')
 // the contents beside the text only while the text has room: side by side at 1100 px they open over it, one column or 1280 px beside it
 out.side = []; await js(`(()=>{localStorage.clear();location.reload();return 1})()`)
 for (const w of [1280, 1100]) { await view(w, 860); await sleep(300); out.side.push(await js(`CP.state()`)) }
@@ -214,21 +219,38 @@ await view()
   out.exam = await js(`(()=>{const k=TMR.storageKey,m=TMR.state();localStorage.setItem(k,JSON.stringify({v:2,mode:'exam',dur:2700,acc:0,start:Date.now()-60000,startedAt:Date.now()-60000,setDur:2700,examDur:2700,fixedDur:true}));location.reload();return 1})()`); await sleep(1800)
   out.exam = await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),s=TMR.state(),o=[s.mode,s.status,Math.round(s.remaining/60)];TMR.open();await w(150);const m=()=>[...document.querySelectorAll('.ptm-modes [role=radio]')].map(b=>b.dataset.mode+(b.getAttribute('aria-checked')==='true'?'*':'')).join();o.push(m());TMR.reset();await w(100);o.push(m(),TMR.state().dur);TMR.close();return o})()`) }
 // a file with several texts: Print…'s range This Text / All Texts is the print module's: the choice of an earlier version carried over once, until a choice it follows View; This Text
-// prints the text being read with the sticky note that stands in it, not the note of another text; one text: no row
+// prints the text being read with the sticky note that stands in it, not the note of another text; one text: no row. Selected Texts…: the texts in a list under their module and lesson
+// titles, the one being read checked; two texts chosen print with the titles they stand under, their notes and their words
 { writeFileSync(join(T, 'm.md'), '# Eins\n\nHeute lernen wir eine neue Sprache.\n\nWir spielen im Garten.\n\n# Zwei\n\nDie Kinder malen Bilder.\n\n# Drei\n\nMorgen fahren wir ans Meer.\n')
   spawnSync(PY, [join(K, 'make_reader.py'), join(T, 'm.md'), '--hedef', join(T, 'm'), '--langs', 'tr', '--engine', 'mock', '--fallback', 'none', '--word-meanings', '--word-range', '100-150'], { env, encoding: 'utf8', timeout: 300000 })
-  out.range = [await js(`PRN.rangeValue()`)]; await go('file://' + join(T, 'm', readdirSync(join(T, 'm')).find((f) => f.endsWith('.html'))))
+  const MF = join(T, 'm', readdirSync(join(T, 'm')).find((f) => f.endsWith('.html'))), at = (n) => `<article class="item" id="a0-${n}">`, mod = (i, t) => `<section class="module" id="s${i}"><h2 class="modh">${t}</h2>`   // a collection's page: two modules, a lesson in the first
+  writeFileSync(MF, readFileSync(MF, 'utf8').replace(at(0), () => mod(0, 'Block A') + at(0)).replace(at(1), () => '<h2 class="lesson">Lektion 2</h2>' + at(1)).replace(at(2), () => '</section>' + mod(1, 'Block B') + at(2)).replace(/(<article class="item" id="a0-2">[^]*?<\/article>)/, '$1</section>'))
+  out.range = [await js(`PRN.rangeValue()`)]; await go('file://' + MF)
   out.range.push(await js(`(()=>{const o=[PRN.rangeValue()];setView('single');o.push(PRN.rangeValue());setView('seamless');localStorage.setItem(FK('pdfwhat'),'this');return o})()`)); await js(`location.reload()`); await sleep(2000)
   out.range.push(await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),o=[PRN.rangeValue(),localStorage.getItem(FK('pdfwhat'))];for(const i of [0,1]){NOTES.addAt(TEXTS[i].querySelector('.v.on [data-p]'));await w(250);const t=document.querySelector('dialog.pnt-dlg textarea');t.value='Notiz '+i;t.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('.pnt-done').click();await w(600)}
     PRN.open();await w(150);o.push([...document.querySelectorAll('.prn-dlg [data-range]')].map(b=>b.textContent.replace('✓ ','')+(b.getAttribute('aria-checked')==='true'?'*':'')).join(),document.querySelectorAll('.prn-dlg select').length);PRN.close();setView('single');showText(TEXTS[1],true,true);await w(200);return o})()`))
   const inPrint = async () => { await js(`PRN.prepare()`); await cdp('Emulation.setEmulatedMedia', { media: 'print' }); await sleep(200); const r = await js(`(()=>{const t=document.querySelector('main').innerText;return ['Sprache.','malen','Meer','Notiz 0','Notiz 1'].map(x=>+t.includes(x)).join('')})()`); await cdp('Emulation.setEmulatedMedia', { media: '' }); await js(`PRN.restore()`); return r }
   out.range.push(await inPrint()); const lists = async () => { await js(`PRN.prepare()`); await cdp('Emulation.setEmulatedMedia', { media: 'print' }); await sleep(150); const r = await js(`!!byId('wm-lists')&&byId('wm-lists').checkVisibility()&&/Meer/.test(document.querySelector('main').innerText)`); await cdp('Emulation.setEmulatedMedia', { media: '' }); await js(`PRN.restore()`); return r }
-  await js(`showText(TEXTS[2],true,true)`); await sleep(150); out.range.push([await js(`!!byId('wm-lists').querySelector('.wpan')`), await lists()]); await js(`PRN.setRange('all')`); out.range.at(-1).push(await lists()); await js(`showText(TEXTS[1],true,true)`); await sleep(150); out.range.push(await inPrint(), await js(`[SP.cur===TEXTS[1],document.querySelectorAll('.prn-off').length]`)) }
+  await js(`showText(TEXTS[2],true,true)`); await sleep(150); out.range.push([await js(`!!byId('wm-lists').querySelector('.wpan')`), await lists()]); await js(`PRN.setRange('all')`); out.range.at(-1).push(await lists()); await js(`showText(TEXTS[1],true,true)`); await sleep(150); out.range.push(await inPrint(), await js(`[SP.cur===TEXTS[1],document.querySelectorAll('.prn-off').length]`))
+  const inList = `[...document.querySelectorAll('.prn-list input')].map(c=>c.closest('label').textContent.trim()+(c.indeterminate?'~':c.checked?'*':'')).join()`
+  out.texts = [await js(`(async()=>{window.print=()=>{};const w=ms=>new Promise(r=>setTimeout(r,ms));await PRN.open();document.querySelector('[data-range=some]').click();await w(100);const o=[${inList}],I=t=>[...document.querySelectorAll('.prn-list label')].find(l=>l.textContent.trim()===t).click();I('Zwei');I('Eins');I('Drei');o.push(${inList});document.querySelector('.prn-go').click();await w(200);o.push(localStorage.getItem(PRN.rangeKey));return o})()`), await inPrint()]
+  await js(`PRN.prepare()`); await cdp('Emulation.setEmulatedMedia', { media: 'print' }); await sleep(150); out.texts.push(await js(`(()=>{const t=document.querySelector('main').innerText;return ['Block A','Eins','Lektion 2','Zwei','Block B','Drei'].map(x=>+t.includes(x)).join('')})()`)); await cdp('Emulation.setEmulatedMedia', { media: '' }); await js(`PRN.restore()`) }
 { const F2 = join(T, 'o', '100% Physik.html'); copyFileSync(FILE, F2); const n0 = errors.length; await go('file://' + join(T, 'o') + '/100%%20Physik.html')
   out.percent = await js(`[location.pathname.endsWith('/100%%20Physik.html'),!!CP&&!!AI&&!!NOTES&&!!TMR,noAudioName(),PC.pagePath().endsWith('/100% Physik.html')]`); out.percent.push(errors.length - n0) }
+// Settings > Languages > Your language level: one row for each language of this file, Not set until chosen; kept for the language, not for the file (another file has it),
+// written into the record for the AI; Reset All Settings… clears it, also of a language this file does not have
+{ const rows = `LANGS.map(l=>{const s=byId('level-'+l);return s?[s.closest('.spm-row').querySelector('label,.spm-l,span').textContent.trim(),s.selectedOptions[0].textContent,[...s.options].map(o=>o.textContent).join()]:null})`
+  await go('file://' + FILE); await js(`(()=>{SET.set('uiLang','en');SET.open('languages');return 1})()`); await sleep(300)
+  out.level = [await js(rows), await js(`byId('level-de')?.checkVisibility()`)]; await js(`SET.open('ai');1`); await sleep(300); out.oneTick = await js(`[...document.querySelectorAll('.aib-seg [aria-checked="true"]')].map(b=>b.querySelectorAll('.ck').length+(getComputedStyle(b,'::before').content.includes('✓')?1:0)).join()`)
+  await js(`(()=>{const s=byId('level-de');s.selectedIndex=3;s.dispatchEvent(new Event('change',{bubbles:true}));localStorage.setItem('reading-page.level.es',JSON.stringify('A2'));return 1})()`)
+  const rec = `(()=>{const p=document.querySelector('main .v[data-v="de"] [data-p]');return (AI.record({el:p,text:p.textContent},'Q','','ask').match(/reader_level: .*/)||[''])[0].replace(/"/g,'')})()`
+  out.level.push(await js(`localStorage.getItem('reading-page.level.de')`), await js(rec))
+  await go('file://' + join(T, 'm', readdirSync(join(T, 'm')).find((f) => f.endsWith('.html')))); out.level.push(await js(`[SET.get('level.de'),SET.get('level.tr')]`))
+  out.level.push(await js(`(()=>{SET.reset();return [SET.get('level.de'),localStorage.getItem('reading-page.level.de'),localStorage.getItem('reading-page.level.es')]})()`), await js(rec)) }
 out.errors = errors.slice(0, 3)
 const checks = {
-  range: JSON.stringify(out.range) === JSON.stringify([null, ['all', 'this'], ['this', null, 'This Text*,All Texts', 2], '01001', [true, false, true], '11111', [true, 0]]),
+  texts: JSON.stringify(out.texts) === JSON.stringify([['Block A~,Eins,Lektion 2*,Zwei*,Block B,Drei', 'Block A~,Eins*,Lektion 2,Zwei,Block B*,Drei*', '["a0-0","s1"]'], '10110', '110011']),
+  range: JSON.stringify(out.range) === JSON.stringify([null, ['all', 'this'], ['this', null, 'This Text*,All Texts,Selected Texts…', 2], '01001', [true, false, true], '11111', [true, 0]]),
   copies: JSON.stringify(out.copies) === JSON.stringify([...[['no-audio', 'page,downloads,other', 'page,downloads,other'], ['flags', 'prev,page,downloads,other', 'prev,page,downloads,other'], ['changes', 'prev,page,downloads,other', 'prev,page,downloads,other']]
     .map(([n, a, b]) => ['Where should the copy be saved?', `File: mit Ton-${n}.html`, a, true, true, true, true, true, b]), ['old', 'mit Ton-flags (1).html', 'Saved in Kurs: mit Ton-flags (1).html'], [1, null, ''], true]),
   exam: JSON.stringify(out.exam) === JSON.stringify(['down', 'running', 44, 'down*,up,pomo', 'down*,up,pomo', 2700]),
@@ -262,8 +284,10 @@ const checks = {
   reset: out.reset === 'sbs   true false true false true true 0 1 true de tr',
   bound: JSON.stringify(out.bound) === JSON.stringify(['trde', 'Türkçe/Deutsch', '-', false, 'trde', false, true, 'p', 19, '19']),
   views: JSON.stringify(out.views) === JSON.stringify(['keys', true, true, true, 'Word Cards (1)', 3, '', 'notes', true]),
-  flash: JSON.stringify(out.flash) === '[0,0,0,0,0,0]',
+  flash: JSON.stringify(out.flash) === '[0,0,0,0,0,0]', flashStill: JSON.stringify(out.flashStill) === '[[true,true],0]',
   side: JSON.stringify(out.side) === '["kept","","kept,,peek"]',
   percent: JSON.stringify(out.percent) === '[true,true,"100% Physik-no-audio.html",true,0]',
+  level: JSON.stringify(out.level) === JSON.stringify([[['German', 'Not set', 'Not set,A1,A2,B1,B2,C1'], ['Turkish', 'Not set', 'Not set,A1,A2,B1,B2,C1']], true, '"B1"', 'reader_level: B1', ['B1', ''], ['', null, null], '']),
+  oneTick: out.oneTick === '1',   // the chosen AI answer file carries one ✓, the module's
   errors: out.errors.length === 0 }
 report(out, Object.keys(checks).filter((k) => !checks[k]))
