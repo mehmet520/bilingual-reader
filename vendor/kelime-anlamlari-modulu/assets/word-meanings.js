@@ -374,9 +374,17 @@ var WordMeanings = (function () {
         var e = b.querySelector('[data-act="' + a.id + '"]'); if (!e) return;
         var on = !a.when || !!a.when(wm.current), st = on && a.state ? a.state(wm.current) || {} : {};
         e.hidden = !on; e.disabled = !!st.disabled; e.textContent = T(st.label || a.label); if (on) any = true;
+        noteOf(a, e, on && !st.disabled);
       });
       var lv = b.querySelector('.wpin > .lv'); if (lv) lv.hidden = !any;
     };
+    // an action's note: what the button does, small under it and always seen (a tooltip is not, on touch), its description for a screen reader; not while the button is off
+    function noteOf(a, e, on) {
+      if (!a.note) return;
+      var id = a.id + '-n', n = e.parentNode.querySelector('[data-note="' + a.id + '"]');
+      if (!n) { n = document.createElement('p'); n.className = 'wact-n'; n.id = id; n.dataset.note = a.id; e.after(n); }
+      n.textContent = T(a.note); n.hidden = !on; if (on) e.setAttribute('aria-describedby', id); else e.removeAttribute('aria-describedby');
+    }
     // whether the word shown has a meaning: its entry, or meanings the host gave without one (a gloss)
     wm.hasMeaning = function (c) { c = c || wm.current; return !!(c && (c.entry || c.meaning)); };
     // wm.addAction({id, label, title?, onClick(current), when(current)?, state(current)?}): another module adds its button to the box (the actions hook; the word
@@ -470,13 +478,14 @@ var WordMeanings = (function () {
     // room), 8 px away, so the sentence stays readable; a sentence taller than a third of the window, Below the Word and Above the
     // Word use the word's line. No room on the chosen side: the other side. The notch points at the word; a phone: bottom sheet
     var anchor = function (x, y, unit, wd) {
-      var L = null;
+      var L = null, W = null;
       try {
         var t = wd.node.textContent, i = wd.i != null && t.substr(wd.i, wd.w.length) === wd.w ? wd.i : t.indexOf(wd.w);
         if (i >= 0) {
           var r = document.createRange(); r.setStart(wd.node, i); r.setEnd(wd.node, i + wd.w.length);
           var rs = [].slice.call(r.getClientRects());
           L = rs.find(function (b) { return y >= b.top - 2 && y <= b.bottom + 2; }) || rs[0] || null;
+          W = L && r.getBoundingClientRect();   // the whole word, also when it breaks over two lines
         }
       } catch (e) {}
       if (!L) { var lh = parseFloat(getComputedStyle(unit).lineHeight) || 24; L = {top: y - lh / 2, bottom: y + lh / 2}; }
@@ -487,7 +496,7 @@ var WordMeanings = (function () {
       var lim = 0;
       var kind = function (e) { return e.tagName + '.' + (e.classList[0] || ''); };   // a column of the same kind (side by side: the other language's .v)
       if (col.parentElement) [].forEach.call(col.parentElement.children, function (sb) { var cs = getComputedStyle(sb); if (sb === col || kind(sb) !== kind(col) || /^(fixed|absolute|sticky)$/.test(cs.position) || cs.visibility === 'hidden') return; var b = sb.getBoundingClientRect(); if (b.width && b.height && b.left >= cr.right - 1 && b.top < L.bottom && b.bottom > L.top && (!lim || b.left < lim)) lim = b.left; });
-      return {x: x, y: y, line: L, block: unit.getBoundingClientRect(), right: {left: cx, right: cx, top: L.top, bottom: L.bottom, limit: lim || undefined}};
+      return {x: x, y: y, line: L, word: W, block: unit.getBoundingClientRect(), right: {left: cx, right: cx, top: L.top, bottom: L.bottom, limit: lim || undefined}};
     };
     // the anchor as a function: the page core places the box again when the window is resized, then at the word's line as it is now
     // (centred on the word; the pointer's x was where the word stood before)
@@ -1133,7 +1142,7 @@ var WordMeanings = (function () {
       return true;
     };
     if (reqOn) (cfg.actions = cfg.actions || []).push({id: 'wreqadd', label: 'Add Meaning',
-      title: 'Asks for this word\'s meaning: it goes to the Requested list and gets its meaning when the page is made again',
+      note: 'Goes to the list Requested; the meaning comes when the page is made again.',
       when: requestable, state: function (c) { return wm.isRequested(c.key, c.word) ? {disabled: true, label: 'Meaning Requested'} : null; },
       onClick: function (c) { if (!requestable(c) || wm.isRequested(c.key, c.word)) return; wm.request({k: c.key, w: c.word, lang: reqLang(c), s: c.info && c.info.sentence}); wm.close(); }});
     // the Requested list: one card a word (the word in its language's colour, its sentence, the reason a rebuild gave), 🗑 Remove

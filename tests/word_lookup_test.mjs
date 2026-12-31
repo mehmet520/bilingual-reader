@@ -199,7 +199,9 @@ out.wprint = await js(`(async()=>{const w=ms=>new Promise(f=>setTimeout(f,ms)),g
 // a window up to 600 px wide (mouse, no touch): the word box is a bottom sheet, 8 px from the sides and above the player, without the notch
 await view(600, 800); await sleep(400)
 out.sheet = await js(`(()=>{WM.close();scrollTo(0,0);const w=document.querySelector('main .v[data-v="de"] .wm');if(!w)return null;w.scrollIntoView({block:'center'});const b=w.getBoundingClientRect();WM.open(b.left+2,b.top+b.height/2,w);
-  const P=WM.box().getBoundingClientRect(),r=[Math.abs(innerHeight-8-(document.body.classList.contains('player')?byId('player').offsetHeight:0)-P.bottom)<2,Math.round(P.left),!!WM.box().dataset.side];WM.close();return r})()`)
+  const P=WM.box().getBoundingClientRect(),r=[Math.abs(innerHeight-8-(document.body.classList.contains('player')?byId('player').offsetHeight:0)-P.bottom)<2,Math.round(P.left),!!WM.box().dataset.side];WM.close();
+  // a word low in the window: the box stands at the top, not over the word
+  const pad=document.createElement('div');pad.style.height='900px';document.querySelector('main').prepend(pad);scrollBy({top:w.getBoundingClientRect().top-innerHeight*.8,behavior:'instant'});const c=w.getBoundingClientRect();WM.open(c.left+2,c.top+c.height/2,w);const Q=WM.box().getBoundingClientRect();r.push(WM.box().dataset.sheet,Q.bottom<c.top&&Q.top>=8);WM.close();pad.remove();return r})()`)
 await view(390, 800, true); await sleep(500)
 await js(`byId('wl-word-p').hidden=false;byId('wm-lists').scrollIntoView({block:'center'});1`); await sleep(300); await shot('words-and-terms-phone')
 out.wphone = await js(`(()=>{const l=document.querySelector('.wrows li'),t=l.querySelector('.wlt').getBoundingClientRect(),b=l.querySelector('.wlb').getBoundingClientRect();return b.top>=t.bottom-1})()`)
@@ -257,7 +259,7 @@ const checks = {
   undo: JSON.stringify(out.undo) === JSON.stringify(['Undo Removal of “gemeinsam”', true, 1, true, 0]),
   reset: JSON.stringify(out.reset) === JSON.stringify([true, true, 2]),
   relang: out.relang === '„schwierige“ aus der Liste nehmen', addedNote: out.addedNote === true, noteInert: out.noteInert === true,
-  sheet: JSON.stringify(out.sheet) === JSON.stringify([true, 8, false]),
+  sheet: JSON.stringify(out.sheet) === JSON.stringify([true, 8, false, 'top', true]),
   keysBtn: JSON.stringify(out.keysBtn) === '["keys","toc"]',
   pos: Array.isArray(out.pos) && out.pos[0] >= 7 && out.pos[0] <= 9 && out.pos[1].startsWith('Beispiel mit schwierige hier.') && out.pos[2] >= 6 && out.pos[2] <= 10 && out.pos[3] === 'above' && out.pos[4] === true && out.pos[5] === 'above' && out.pos[6] === 'block',
   swap: JSON.stringify(out.swap) === JSON.stringify(['gemeinsam', [false, 'schwierige']]),

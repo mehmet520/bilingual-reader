@@ -22,7 +22,7 @@
 .pc-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .pc-ic{width:16px;height:16px;flex:none}
 /* notices: at the bottom, in the text colour on its background (inverted), ✕ at the right; Undo outlined */
-.pc-ns{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:1002;display:flex;flex-direction:column;
+.pc-ns{position:fixed;left:50%;bottom:calc(max(24px,12px + var(--bar-bottom,0px)) + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:1002;display:flex;flex-direction:column;
   align-items:center;gap:6px;width:max-content;max-width:calc(100vw - 32px);pointer-events:none}
 .pc-n{pointer-events:auto;display:flex;align-items:center;gap:10px;max-width:100%;padding:6px 6px 6px 14px;border-radius:10px;background:var(--pc-fg);
   color:var(--pc-bg);box-shadow:0 8px 24px var(--pc-shadow);font:13px/1.4 var(--pc-font)}
@@ -64,6 +64,8 @@
    is the module's (the word box, the sticky-note preview); without the popover attribute a fixed element above the page */
 .pc-pop{position:fixed;inset:auto;margin:0;box-sizing:border-box;overflow:visible;z-index:960}
 .pc-pop[hidden],.pc-pop[popover]:not(:popover-open){display:none}
+/* a phone's sheet (page-core.js placeSheet): at the bottom by the tool's CSS, or at the top under the page's bars, never over its word */
+.pc-pop[data-sheet]{max-height:var(--pc-sheet-h)!important}.pc-pop[data-sheet="top"]{top:var(--pc-sheet-top)!important;bottom:auto!important}
 /* the page scrolled and the trigger moved away from the box: its notch would point at other text */
 .pc-pop[data-detached]::before{display:none!important}
 @media print{.pc-pop{display:none!important}}

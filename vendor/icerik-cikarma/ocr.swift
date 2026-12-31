@@ -1,5 +1,5 @@
 // ocr.swift - bir resmin ya da PDF'in metnini Apple Vision ile okur, ekrana basar (icerik-cikarma skill'i). macOS 26+.
-//   ocr [--json] [--paragraf] <dosya> [maxsayfa]      maxsayfa: PDF'te okunacak ilk sayfa sayisi (varsayilan 3)
+//   ocr [--json] [--paragraf] [--sure SN] <dosya> [maxsayfa]      maxsayfa: PDF'te okunacak ilk sayfa sayisi (varsayilan 3)
 //   Duz metin: "[OCR gorsel]" ya da "[OCR pdf, N sayfadan ilk n]", PDF'te "--- sayfa N ---", satir satir
 //   (--paragraf ile paragraflar, aralarinda bos satir).
 //   --json: {"pages":[{"page","width","height","lines":[{"t","x","y","w","h","c","arabic"}],
@@ -15,6 +15,19 @@
 //   --ekran: ekran goruntusu kipi (kucuk yazi). Vision kucuk yazida i/ı ve İ/I karistiriyor; dil ayari bunu degistirmiyor.
 //   Goruntu 3 kat buyutulur, dil duzeltmesi kapanir, Turkce satirlarda i/ı kelimeleri macOS sozluguyle, sozlugun
 //   cozemedigi Tesseract (tur+deu+eng) okumasiyla duzeltilir. Olcum: 66_Screen-Text/README.md.
+// Okunamayan sayfa bos sayfa sayilmaz. Vision gecici olarak okuyamayabiliyor: macOS, metin okuma modelini Neural Engine icin
+//   derlerken (yeni derlenmis programin ilk cagrisi, macOS'un derlenmis modeli atmasindan sonra) okuma dakikalarca bekliyor ya da
+//   TextRecognition.CRImageReaderError 1 veriyor. Olcum 31.12.2026: tek okuma 199 sn'ye kadar bekledi; calisan iki programda hata
+//   ayni anda basladi, 108 sn surdu. Hata alan surec 538 sn boyunca yeniden denedi, okuyamadi; ardindan baslayan surec 43 sn'de okudu.
+//   Bu yuzden okumayi alt surec yapar (programin kendisi, OCR_CHILD): hata verirse ya da 240 sn (en cok surenin yarisi) yanit vermezse
+//   (19 saat asili kalan surec goruldu) bitirilir, okunamayan sayfadan yeni bir surec baslar; sayfa basina --sure kadar (varsayilan 540 sn, --ekran'da 120).
+//   Cikis kodu: 0 okundu (bos sayfa dahil), 1 dosya acilamadi, 3 en az bir sayfa okunamadi. 3'te neden stderr'e yazilir; okunan sayfalar
+//   yine basilir, okunamayan sayfa JSON'da "error" tasir, duz metinde "[OKUNAMADI: neden]" olur; hicbir sayfa okunamadiysa stdout bostur.
+//   "missing": n (JSON) ve stderr: sayfada satira benzeyen n yazi kutusu var ama okunamadi. Vision ayni donemde hata vermeden satir
+//   atlayabiliyor (olcum: 8 satirdan 4'u, 141 sn bekledikten sonra); 308 saglam resimde 1 yanlis alarm. Once 30 sn'ye kadar yeniden okunur.
+//   Test: OCR_TEST=error | error:N (sayfanin ilk N denemesi hata verir) | lines | lines:N (ilk N deneme genis satirlari atlar) | hang | hang:N;
+//   N'siz error ve lines yeniden denenmeden sonuclanir, hang'de deneme 5 sn'de biter: test, gercek okumaya tam suresini birakir.
+//   OCR_TEST_ONLY=metin: yalniz "<dosya adi>#<sayfa>" bu metni iceriyorsa.
 // Derleme: swiftc -O -parse-as-library -target arm64-apple-macos26.0 -o scripts/ocr scripts/ocr.swift
 import Foundation
 import Vision
@@ -24,7 +37,30 @@ import AppKit
 
 struct Line: Codable { let t: String; let x: Double; let y: Double; let w: Double; let h: Double; let c: Float; let arabic: Bool }
 struct Para: Codable { let t: String; let x: Double; let y: Double; let w: Double; let h: Double }
-struct Page: Codable { let page: Int; let width: Double; let height: Double; let lines: [Line]; let paragraphs: [Para]? }
+struct Page: Codable { let page: Int; let width: Double; let height: Double; let lines: [Line]; let paragraphs: [Para]?; var error: String? = nil; var missing: Int? = nil }
+
+func say(_ s: String) { FileHandle.standardError.write((s + "\n").data(using: .utf8)!) }
+func now() -> Double { ProcessInfo.processInfo.systemUptime }
+
+/// OCR_TEST (dosya basindaki aciklama); OCR_ATTEMPT: bu sayfanin kacinci denemesi (ana surec verir)
+enum Fault {
+  static let env = ProcessInfo.processInfo.environment
+  static let parts = (env["OCR_TEST"] ?? "").split(separator: ":").map(String.init), only = env["OCR_TEST_ONLY"] ?? ""
+  static let first = Int(env["OCR_CHILD"] ?? "") ?? 1, attempt = Int(env["OCR_ATTEMPT"] ?? "") ?? 1
+  nonisolated(unsafe) static var name = "", page = 1
+  static let forever = parts.count == 1
+  static func on(_ kind: String) -> Bool {
+    parts.first == kind && (only.isEmpty || "\(name)#\(page)".contains(only)) && (page == first ? attempt : 1) <= (parts.count > 1 ? Int(parts[1]) ?? 0 : Int.max)
+  }
+}
+
+/// Vision hatasi yutulmaz: alt surec nedeni soyleyip biter, ana surec yeniden dener (gecersiz resimde denemez).
+func perform<R: VNRequest>(_ img: CGImage, _ r: R) throws -> R {
+  if Fault.on("hang") { while true { Thread.sleep(forTimeInterval: 60) } }
+  if Fault.on("error") { throw NSError(domain: "OCR_TEST", code: 1) }
+  try VNImageRequestHandler(cgImage: img).perform([r])
+  return r
+}
 
 func isArabic(_ s: String) -> Bool {
   let letters = s.unicodeScalars.filter { CharacterSet.letters.contains($0) }
@@ -39,38 +75,44 @@ func overlaps(_ a: (Double, Double, Double, Double), _ b: (Double, Double, Doubl
 func rect(_ l: Line) -> (Double, Double, Double, Double) { (l.x, l.y, l.w, l.h) }
 
 /// Satir okuma: Latin dilleri, gerekirse Arapca ikinci gecis. Satirlar Vision'in okuma sirasinda (Arapca eklenince yukseklige gore).
-func readLines(_ img: CGImage, correction: Bool = true) -> [Line] {
+/// missing: satira benzeyen (sayfanin en az 0,3'u genislikte, en az 6:1) ama guvenli hicbir satirin dusmedigi yazi kutusu sayisi.
+func readLines(_ img: CGImage, correction: Bool = true) throws -> (lines: [Line], missing: Int) {
+  if img.width <= 2 || img.height <= 2 { return ([], 0) }      // Vision bu boyu reddeder; icinde yazi olamaz
   let W = Double(img.width), H = Double(img.height)
-  func pass(_ langs: [String]) -> [Line] {
+  func pass(_ langs: [String]) throws -> [Line] {
     let r = VNRecognizeTextRequest(); r.recognitionLevel = .accurate; r.recognitionLanguages = langs; r.usesLanguageCorrection = correction
-    try? VNImageRequestHandler(cgImage: img).perform([r])
+    _ = try perform(img, r)
     return (r.results ?? []).compactMap { o in
       guard let top = o.topCandidates(1).first, !top.string.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
       let b = o.boundingBox
       return Line(t: top.string, x: b.minX * W, y: (1 - b.maxY) * H, w: b.width * W, h: b.height * H, c: top.confidence, arabic: isArabic(top.string))
     }
   }
-  let latinAll = pass(["tr-TR", "de-DE", "en-US", "es-ES", "nl-NL"])
-  func uncoveredText() -> Bool {
-    let r = VNDetectTextRectanglesRequest()
-    try? VNImageRequestHandler(cgImage: img).perform([r])
-    let good = latinAll.filter { $0.c >= 0.5 }
-    return (r.results ?? []).contains { o in
-      let b = o.boundingBox
-      let box = (b.minX * W, (1 - b.maxY) * H, b.width * W, b.height * H)
-      return box.2 * box.3 > 0.0005 * W * H && !good.contains { overlaps(rect($0), box) }
-    }
+  let boxes: [(Double, Double, Double, Double)] = try (perform(img, VNDetectTextRectanglesRequest()).results ?? []).map { o in
+    let b = o.boundingBox
+    return (b.minX * W, (1 - b.maxY) * H, b.width * W, b.height * H)
   }
-  let arabic = latinAll.contains { $0.c < 0.5 } || uncoveredText() ? pass(["ar-SA"]).filter { $0.arabic } : []
+  func uncovered(_ ls: [Line]) -> [(Double, Double, Double, Double)] {
+    boxes.filter { box in box.2 * box.3 > 0.0005 * W * H && !ls.contains { $0.c >= 0.5 && overlaps(rect($0), box) } }
+  }
+  var latinAll = try pass(["tr-TR", "de-DE", "en-US", "es-ES", "nl-NL"])
+  if Fault.on("lines") { latinAll.removeAll { $0.w > 0.3 * W } }
+  let arabic = latinAll.contains { $0.c < 0.5 } || !uncovered(latinAll).isEmpty ? try pass(["ar-SA"]).filter { $0.arabic } : []
   let latin = latinAll.filter { l in !l.arabic && !arabic.contains { overlaps(rect($0), rect(l)) } }
-  return arabic.isEmpty ? latin : (arabic + latin).sorted { ($0.y, $0.x) < ($1.y, $1.x) }
+  return (arabic.isEmpty ? latin : (arabic + latin).sorted { ($0.y, $0.x) < ($1.y, $1.x) },
+          uncovered(latin + arabic).filter { $0.2 >= 0.3 * W && $0.2 >= 6 * $0.3 }.count)
 }
 
 /// --paragraf: belge okumanin paragraflari, metni satir okumadan. Bir paragrafa dusmeyen satir kendi paragrafi olur ve
 /// yuksekligine gore araya girer.
 func paragraphs(_ img: CGImage, _ lines: [Line]) async -> [Para] {
   let W = Double(img.width), H = Double(img.height)
-  let doc = try? await RecognizeDocumentsRequest().perform(on: img).first?.document
+  // yalniz duzen icin: okunamazsa her satir kendi paragrafi olur, metin eksilmez
+  var doc: DocumentObservation.Container?
+  if !lines.isEmpty {
+    do { doc = try await RecognizeDocumentsRequest().perform(on: img).first?.document }
+    catch { say("sayfa duzeni okunamadi, her satir ayri paragraf: \((error as NSError).domain) \((error as NSError).code)") }
+  }
   let boxes: [(Double, Double, Double, Double)] = (doc?.paragraphs ?? []).map { p in
     let b = p.boundingRegion.boundingBox.cgRect
     return (b.minX * W, (1 - b.maxY) * H, b.width * W, b.height * H)
@@ -230,48 +272,150 @@ final class DotFixer {
   }
 }
 
+// MARK: alt surec okur, ana surec yonetir
+
+/// Alt surecin her sayfa icin bastigi tek satir JSON
+struct Reading: Codable { let page: Page; let text: String }
+struct Options { var json = false, para = false, screen = false, limit = 540.0, path = "", maxPages = 3 }
+
+/// Alt surec: `from` numarali sayfadan baslar, her sayfayi okudukca basar. Cikis: 0 bitti, 1 dosya acilamadi, 4 sayfa okunamadi (neden
+/// stderr'de; yeniden denenir), 5 okunamadi ve denemek bosuna. Ana surec olurse kendisi de biter.
+func child(_ o: Options, from: Int) async -> Never {
+  let parent = getppid(), guardian = DispatchSource.makeTimerSource(queue: .global())
+  guardian.schedule(deadline: .now() + 1, repeating: 1)
+  guardian.setEventHandler { if getppid() != parent { exit(6) } }
+  guardian.resume()
+  let url = URL(fileURLWithPath: o.path), isPDF = o.path.lowercased().hasSuffix(".pdf")
+  var doc: PDFDocument?, image: CGImage?
+  if isPDF { doc = PDFDocument(url: url); if doc == nil { print("ERR: pdf acilamadi"); exit(1) } }
+  else {
+    image = CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
+    if image == nil { print("ERR: gorsel acilamadi"); exit(1) }
+  }
+  let n = min(doc?.pageCount ?? 1, o.maxPages)
+  print("PAGES \(n) \(doc?.pageCount ?? 1)"); fflush(stdout)
+  Fault.name = url.lastPathComponent
+  for i in stride(from: from, through: n, by: 1) {
+    Fault.page = i
+    guard let img = image ?? doc?.page(at: i - 1).flatMap({ render($0) }) else { say("sayfa cizilemedi"); exit(5) }
+    do {
+      let (lines, missing) = try readLines(o.screen ? enlarged(img) : img, correction: !o.screen)
+      let paras = o.para && !o.screen ? await paragraphs(img, lines) : nil
+      let fixer = o.screen ? DotFixer(img) : nil
+      let p = Page(page: i, width: Double(img.width), height: Double(img.height), lines: lines, paragraphs: paras, missing: missing > 0 ? missing : nil)
+      let text = paras.map { $0.map(\.t).joined(separator: "\n\n") } ?? lines.map { fixer?.fix($0.t) ?? $0.t }.joined(separator: "\n")
+      print(String(data: try JSONEncoder().encode(Reading(page: p, text: text)), encoding: .utf8)!); fflush(stdout)
+    } catch {
+      let e = error as NSError
+      say("Apple Vision: \(e.domain) \(e.code)"); exit(e.domain == VNErrorDomain && [13, 14].contains(e.code) || e.domain == "OCR_TEST" && Fault.forever ? 5 : 4)   // gecersiz resim, gecersiz istek
+    }
+  }
+  exit(0)
+}
+
+/// Bir alt surec: satirlari sirayla verir. `line(within:)` nil: surec bitti; .timeout: sure doldu.
+final class Reader {
+  enum Next { case line(String), end, timeout }
+  private let p = Process(), out = Pipe(), err = Pipe(), lock = NSLock(), ready = DispatchSemaphore(value: 0)
+  private nonisolated(unsafe) var lines: [String] = [], errText = ""
+  init(from: Int, attempt: Int) throws {
+    p.executableURL = Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0]); p.arguments = Array(CommandLine.arguments.dropFirst())
+    p.environment = ProcessInfo.processInfo.environment.merging(["OCR_CHILD": "\(from)", "OCR_ATTEMPT": "\(attempt)"]) { $1 }
+    p.standardOutput = out; p.standardError = err; p.standardInput = FileHandle.nullDevice
+    try p.run()
+    let e = err.fileHandleForReading, o = out.fileHandleForReading, errDone = DispatchSemaphore(value: 0)
+    DispatchQueue.global().async { [self] in let d = e.readDataToEndOfFile(); lock.withLock { errText = String(decoding: d, as: UTF8.self) }; errDone.signal() }
+    DispatchQueue.global().async { [self] in
+      var rest = Data()
+      while case let d = o.availableData, !d.isEmpty {
+        rest.append(d)
+        while let i = rest.firstIndex(of: 10) { let s = String(decoding: rest[rest.startIndex..<i], as: UTF8.self); rest = Data(rest[(i + 1)...]); lock.withLock { lines.append(s) }; ready.signal() }
+      }
+      errDone.wait(); p.waitUntilExit(); ready.signal()
+    }
+  }
+  func next(within s: Double) -> Next {
+    guard ready.wait(timeout: .now() + max(0.1, s)) == .success else { return .timeout }
+    return lock.withLock { lines.isEmpty ? .end : .line(lines.removeFirst()) }
+  }
+  var code: Int32 { p.terminationReason == .exit ? p.terminationStatus : 4 }
+  /// Alt surecin kendi satirlari; sistem kitapliklarinin stderr'e yazdiklari (CoreGraphics PDF …) degil
+  var notes: [String] { lock.withLock { errText.split(separator: "\n").map(String.init).filter { $0.hasPrefix("Apple Vision: ") || $0.hasPrefix("sayfa ") } } }
+  var why: String { notes.last ?? "okuma sureci kendiliginden kapandi" }
+  func kill() { Darwin.kill(p.processIdentifier, SIGKILL) }
+}
+
+func run(_ o: Options) -> Never {
+  let isPDF = o.path.lowercased().hasSuffix(".pdf")
+  var done: [Reading] = [], count = 1, total = 1, limit = o.limit, attempt = 1, wait = 1.0, began = now(), best: Reading?, reread = 0.0
+  func at(_ n: Int) -> String { isPDF ? "sayfa \(n)" : "gorsel" }
+  func add(_ r: Reading) {
+    if let e = r.page.error { say("\(at(r.page.page)) okunamadi: \(e)"); if Fault.parts.isEmpty { limit = min(limit, 60) } }     // sonraki sayfalar ayni nedenle uzun uzun beklemesin
+    else if let m = r.page.missing { say("\(at(r.page.page)): \(m) satir okunamamis olabilir") }
+    done.append(r); attempt = 1; wait = 1; began = now(); best = nil; reread = 0
+  }
+  func unread(_ why: String) { add(Reading(page: Page(page: done.count + 1, width: 0, height: 0, lines: [], paragraphs: nil, error: why), text: "")) }
+  reading: while done.count < count {
+    let n = done.count + 1
+    guard let r = try? Reader(from: n, attempt: attempt) else { unread("okuma sureci baslatilamadi"); continue }
+    var why = ""
+    lines: while true {
+      switch r.next(within: min(Fault.parts.first == "hang" ? 5 : 240, limit / 2, limit - (now() - began))) {
+      case .timeout: r.kill(); why = "Apple Vision yanit vermedi"; break lines
+      case .end:
+        if r.code == 1 { print(done.isEmpty ? "ERR: dosya acilamadi" : ""); exit(1) }
+        if r.code == 0, done.count >= count { r.notes.forEach(say); continue reading }
+        why = r.why; if r.code == 5 { unread(why); continue reading }
+        break lines
+      case .line(let s):
+        if s.hasPrefix("ERR") { print(s); exit(1) }
+        if s.hasPrefix("PAGES ") { let a = s.split(separator: " ").compactMap { Int($0) }; count = a[0]; total = a[1]; continue }
+        guard let x = try? JSONDecoder().decode(Reading.self, from: Data(s.utf8)) else { continue }
+        // eksik gorunen sayfa 30 sn'ye kadar yeniden okunur, en az eksigi olan alinir (hata veren denemeler bu sureden sayilmaz)
+        if x.page.missing != nil {
+          if best == nil || x.page.missing! < best!.page.missing! { best = x }
+          if reread + wait <= (Fault.parts.first == "lines" && Fault.forever ? 0 : min(30, o.limit / 10)) { reread += wait; r.kill(); break lines }
+          add(best!)
+        } else { add(x) }                            // ayni surec sonraki sayfayla surer
+      }
+    }
+    if now() - began + wait > limit { if let b = best { add(b) } else { unread(why) }; continue }
+    Thread.sleep(forTimeInterval: wait); wait = min(wait * 2, 5); attempt += 1
+  }
+  let bad = done.filter { $0.page.error != nil }.count
+  if done.isEmpty || bad < done.count {
+    if o.json && !o.screen {
+      let e = JSONEncoder(); e.outputFormatting = [.withoutEscapingSlashes]
+      print(String(data: try! e.encode(["pages": done.map(\.page)]), encoding: .utf8)!)
+    } else {
+      print(isPDF ? "[OCR pdf, \(total) sayfadan ilk \(count)]" : "[OCR gorsel]")
+      for x in done {
+        if isPDF && !o.screen { print("--- sayfa \(x.page.page) ---") }
+        print(x.page.error.map { "[OKUNAMADI: \($0)]" } ?? x.text)
+      }
+    }
+  }
+  exit(bad > 0 ? 3 : 0)
+}
+
 @main struct OCR {
   static func main() async {
-    var args = Array(CommandLine.arguments.dropFirst())
-    let json = args.contains("--json"), para = args.contains("--paragraf"), screen = args.contains("--ekran")
-    args.removeAll { $0 == "--json" || $0 == "--paragraf" || $0 == "--ekran" }
-    guard let path = args.first else { print("kullanim: ocr [--json] [--paragraf] | [--ekran] <dosya> [maxsayfa]"); exit(1) }
-    let maxPages = args.count > 1 ? Int(args[1]) ?? 3 : 3
-    let url = URL(fileURLWithPath: path), isPDF = path.lowercased().hasSuffix(".pdf")
-    var images: [CGImage] = [], head = "[OCR gorsel]"
-    if isPDF {
-      guard let doc = PDFDocument(url: url) else { print("ERR: pdf acilamadi"); exit(1) }
-      let n = min(doc.pageCount, maxPages)
-      head = "[OCR pdf, \(doc.pageCount) sayfadan ilk \(n)]"
-      for i in 0..<n { if let p = doc.page(at: i), let cg = render(p) { images.append(cg) } }
-    } else {
-      guard let src = CGImageSourceCreateWithURL(url as CFURL, nil), let cg = CGImageSourceCreateImageAtIndex(src, 0, nil)
-      else { print("ERR: gorsel acilamadi"); exit(1) }
-      images = [cg]
-    }
-    if screen {
-      print(head)
-      for img in images {
-        let fixer = DotFixer(img)
-        print(readLines(enlarged(img), correction: false).map { fixer.fix($0.t) }.joined(separator: "\n"))
+    var o = Options(), rest: [String] = [], sure: Double?
+    var it = CommandLine.arguments.dropFirst().makeIterator()
+    while let a = it.next() {
+      switch a {
+      case "--json": o.json = true
+      case "--paragraf": o.para = true
+      case "--ekran": o.screen = true
+      case "--sure":
+        guard let n = it.next().flatMap(Double.init), n > 0 else { print("ERR: --sure bir saniye sayisi ister"); exit(1) }
+        sure = n
+      default: rest.append(a)
       }
-      return
     }
-    var pages: [Page] = []
-    for (i, img) in images.enumerated() {
-      let lines = readLines(img)
-      pages.append(Page(page: i + 1, width: Double(img.width), height: Double(img.height), lines: lines,
-                        paragraphs: para ? await paragraphs(img, lines) : nil))
-    }
-    if json {
-      let e = JSONEncoder(); e.outputFormatting = [.withoutEscapingSlashes]
-      print(String(data: try! e.encode(["pages": pages]), encoding: .utf8)!)
-      return
-    }
-    print(head)
-    for p in pages {
-      if isPDF { print("--- sayfa \(p.page) ---") }
-      print(p.paragraphs.map { $0.map(\.t).joined(separator: "\n\n") } ?? p.lines.map(\.t).joined(separator: "\n"))
-    }
+    guard let path = rest.first else { print("kullanim: ocr [--json] [--paragraf] | [--ekran] [--sure SN] <dosya> [maxsayfa]"); exit(1) }
+    o.path = path; o.maxPages = rest.count > 1 ? Int(rest[1]) ?? 3 : 3; o.limit = sure ?? (o.screen ? 120 : 540)
+    if let n = ProcessInfo.processInfo.environment["OCR_CHILD"].flatMap(Int.init) { await child(o, from: n) }
+    run(o)
   }
 }

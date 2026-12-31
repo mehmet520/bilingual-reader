@@ -70,7 +70,7 @@
 ["Requested", "İstenenler", "Angefragt"],
 ["Add Meaning", "Anlam Ekle", "Bedeutung hinzufügen"],
 ["Meaning Requested", "Anlam İstendi", "Bedeutung angefragt"],
-["Asks for this word's meaning: it goes to the Requested list and gets its meaning when the page is made again", "Bu kelimenin anlamını ister: kelime İstenenler listesine girer, sayfa yeniden yapılınca anlamını alır", "Fragt die Bedeutung dieses Worts an: Es kommt in die Liste „Angefragt“ und bekommt seine Bedeutung, wenn die Seite neu erstellt wird"],
+["Goes to the list Requested; the meaning comes when the page is made again.", "İstenenler listesine girer; anlamı, sayfa yeniden yapılınca gelir.", "Kommt in die Liste „Angefragt“; die Bedeutung kommt, wenn die Seite neu erstellt wird."],
 ["Meaning requested: {w}. It is added when the page is made again.", "Anlam istendi: {w}. Sayfa yeniden yapılınca eklenir.", "Bedeutung angefragt: {w}. Hinzugefügt wird sie, wenn die Seite neu erstellt wird."],
 ["Already requested: {w}", "Zaten istendi: {w}", "Schon angefragt: {w}"],
 ["Removed from Requested: {w}", "İstenenlerden kaldırıldı: {w}", "Aus „Angefragt“ entfernt: {w}"],

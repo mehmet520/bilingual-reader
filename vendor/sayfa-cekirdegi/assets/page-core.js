@@ -9,7 +9,7 @@
 // API: the skill's README.md; the rules: arayuz-tasarimi skill, references/ui-template.md (§10.8, §10.9, §10.10, §10.13).
 var PageCore = window.PageCore || (function () {
   'use strict';
-  var VERSION = '1.14.0';
+  var VERSION = '1.15.0';
   var TEXT = [];                           // the core's own strings [[en, tr, de]] (page-core-text.json, pushed by head())
   var MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   var ICONS = {close: '<path d="M4 4l8 8M12 4l-8 8"/>'};
@@ -703,7 +703,7 @@ var PageCore = window.PageCore || (function () {
     el.style.maxWidth = 'none'; el.style.width = w + 'px';
   }
   // the lower edge of the bars that stand at the window's top (a sticky or fixed toolbar, a second row under it): a box over the text keeps clear of them
-  function barBottom(el) {
+  function barBottom(el, always) {
     var y = 0, W = document.documentElement.clientWidth, H = innerHeight;
     for (var i = 0; i < 4; i++) {
       var hit = document.elementsFromPoint(W / 2, y + 1).filter(function (e) { return !el.contains(e) && !e.closest('.pc-pop,.pc-ns,dialog'); })[0], b = null;
@@ -711,7 +711,18 @@ var PageCore = window.PageCore || (function () {
       var r = b && b.getBoundingClientRect(); if (!r || r.top > y + 2 || r.width < W * 0.4 || r.bottom <= y) break;
       y = r.bottom;
     }
-    return H - y < 300 ? 0 : Math.max(0, y);   // a low window: the box needs the room
+    return !always && H - y < 300 ? 0 : Math.max(0, y);   // a low window: the box needs the room
+  }
+  // a phone's sheet (o.sheet): the tool's CSS puts it at the bottom; it never lies over the word it was opened from (a.word: the word's rectangle, else its line).
+  // It stays at the bottom while it fits under the word, else it stands at the top, under the page's bars; where it fits on neither side it takes the one with more
+  // room, no higher than that, and scrolls. side: the side it has already (it does not change while the box is open and the window's width stays) -> the side
+  function placeSheet(el, a, side) {
+    el.removeAttribute('data-sheet'); el.style.removeProperty('--pc-sheet-h');
+    var K = a && (a.word || a.line || a.block); if (!K || K.top == null) return null;
+    var r = el.getBoundingClientRect(), top = barBottom(el, true) + G, up = K.top - G - top, down = r.bottom - G - K.bottom;
+    if (!side) side = r.height <= down ? 'bottom' : r.height <= up ? 'top' : up > down ? 'top' : 'bottom';
+    el.style.setProperty('--pc-sheet-h', Math.max(80, Math.floor(side === 'top' ? up : down)) + 'px'); el.style.setProperty('--pc-sheet-top', Math.round(top) + 'px');
+    el.dataset.sheet = side; return side;
   }
   function placePop(el, a, mode, live) {
     var F = FUI(), H = innerHeight, W = document.documentElement.clientWidth || innerWidth, L = a.line || {top: a.y || 0, bottom: a.y || 0};
@@ -792,7 +803,7 @@ var PageCore = window.PageCore || (function () {
         var other = popOpen(); if (other && other !== P) other.close('other');
         if (!el.isConnected) document.body.appendChild(el);
         if (st.open && st.trig && st.trig !== trigger && o.role === 'tooltip') st.trig.removeAttribute('aria-describedby');
-        st.trig = trigger || null; st.how = how || 'click'; st.anchor = a || st.anchor; hold(st.trig); clearTimeout(cT);
+        st.trig = trigger || null; st.how = how || 'click'; st.anchor = a || st.anchor; st.side = null; hold(st.trig); clearTimeout(cT);
         if (!st.open) { st.open = true; if (POPSUP) { try { el.showPopover(); } catch (e) {} } else el.hidden = false; }
         P.place();
         // a resized window places it again (Floating UI's autoUpdate; the page's scroll does not move it: the text under it comes out)
@@ -805,8 +816,9 @@ var PageCore = window.PageCore || (function () {
       // measure the box)
       place: function (a) {
         if (a) st.anchor = a; if (!st.open || !st.anchor) return P;
-        if (o.sheet && o.sheet()) { sized(el, null); delete el.dataset.side; done = Promise.resolve(); return P; }
         var n = ++seq, an = typeof st.anchor === 'function' ? st.anchor() : st.anchor;
+        if (o.sheet && o.sheet()) { sized(el, null); delete el.dataset.side; if (st.sideW !== innerWidth) { st.side = null; st.sideW = innerWidth; } st.side = placeSheet(el, an, st.side); done = Promise.resolve(); return P; }
+        delete el.dataset.sheet;
         if (an && !an.ctx && st.trig && st.trig.nodeType === 1) an.ctx = st.trig;
         st.line = lineOf(an); delete el.dataset.detached;
         // the last call wins: an earlier placing that ends later is not applied over it

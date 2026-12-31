@@ -36,7 +36,9 @@
 /* the buttons stay in view while a long box scrolls */
 .wpop .lv{display:flex;gap:6px;flex-wrap:wrap;position:sticky;bottom:0;padding-bottom:1px;background:var(--wm-box)}
 /* a button an action's when() hides (Add to Word Cards without a meaning, Add Meaning with one), and the row when none is left */
-.wpop .lv[hidden],.wpop .lv button[hidden]{display:none}
+.wpop .lv[hidden],.wpop .lv button[hidden],.wact-n[hidden]{display:none}
+/* a button's note, small under it; the box grows no wider for it than two lines need */
+.wpop:has(.wact-n:not([hidden])){min-width:min(17.5rem,92vw)}.wpop .wact-n{flex:0 0 auto;width:0;min-width:100%;margin:-2px 0 0;font-size:var(--wm-fs-s);line-height:1.35;color:var(--wm-muted)}
 .wpop button{min-height:var(--wm-ctl);padding:3px 10px;border:1px solid var(--wm-outline);border-radius:var(--wm-r-m);background:var(--wm-bg);color:var(--wm-fg);font:inherit;cursor:pointer}.wpop button:disabled{color:var(--wm-muted)}
 .wpop .wx{position:absolute;top:4px;right:4px;min-height:28px;min-width:28px;padding:0;border:0;background:none;font-size:calc(var(--wm-fs) + 5px);color:var(--wm-muted)}
 @media (pointer:coarse),(max-width:600px){.wpop{left:8px!important;right:8px;bottom:calc(8px + max(var(--wm-note-bottom,var(--bar-bottom,0px)),env(safe-area-inset-bottom)));top:auto!important;max-width:none;max-height:calc(100dvh - 24px - var(--wm-note-bottom,var(--bar-bottom,0px)))}}
@@ -75,7 +77,7 @@
 @media (pointer:coarse){.wpan .wselrow,.wpan .wsel input{width:24px;height:24px}.wpan .wsela,.wm-print label{min-height:44px;min-width:44px}.wpan .wselh{align-items:center;justify-content:center;width:44px;height:44px;margin:0 0 0 -10px}
   :is(.wpan :is(.wlb button,.wdel,.wselact,.wundo),.wall .wallbtn,.wpop .lv button){position:relative}
   :is(.wpan :is(.wlb button,.wdel,.wselact,.wundo),.wall .wallbtn,.wpop button,.wm-tip button)::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:44px;transform:translate(-50%,-50%)}
-  .wall .wallb,.wpan .wsel,.wpop .lv{row-gap:16px}.wpan .wlb{gap:16px;margin-right:8px}.wpop .wpin{padding-bottom:8px;margin-bottom:-8px}.wpan ul.wrows li,.wpan ol.wcand li{min-height:44px}.wpan .wundo,.wpan .wreq-foot button{margin-bottom:16px}
+  .wall .wallb,.wpan .wsel,.wpop .lv{row-gap:16px}.wpop .wact-n{margin-top:-10px}.wpan .wlb{gap:16px;margin-right:8px}.wpop .wpin{padding-bottom:8px;margin-bottom:-8px}.wpan ul.wrows li,.wpan ol.wcand li{min-height:44px}.wpan .wundo,.wpan .wreq-foot button{margin-bottom:16px}
   :where(.wm-settings) input[type=checkbox][role=switch]{position:relative}
   .wm-settings :is(input[type=text],input[type=number],select),#wper-word{font-size:16px}}
 .wpan .wlb button{min-width:28px;min-height:28px;padding:0 4px;border:1px solid var(--wm-outline);border-radius:var(--wm-r-m);background:transparent;color:var(--wm-fg);font-size:1em;line-height:1;cursor:pointer}
