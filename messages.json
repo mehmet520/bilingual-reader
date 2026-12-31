@@ -1,10 +1,10 @@
 {
  "%s is a folder; choose a file in it, or a reading file (.html)": {
-  "de": "%s ist ein Ordner; wählen Sie eine Datei darin oder eine Lesedatei (.html)",
+  "de": "%s ist ein Ordner; wähle eine Datei darin oder eine Lesedatei (.html)",
   "tr": "%s bir klasör; içindeki bir dosyayı ya da bir okuma dosyasını (.html) seçin"
  },
  "file not found: it was moved or deleted; choose it again": {
-  "de": "Datei nicht gefunden: Sie wurde verschoben oder gelöscht; wählen Sie sie erneut",
+  "de": "Datei nicht gefunden: Sie wurde verschoben oder gelöscht; wähle sie erneut",
   "tr": "dosya bulunamadı: taşınmış ya da silinmiş; yeniden seçin"
  },
  "The source text changed; translated again: %s": {
@@ -188,7 +188,7 @@
   "tr": "Web sayfası okunamadı: %s"
  },
  "%s is missing (%s). Install it in Settings > Components.": {
-  "de": "%s fehlt (%s). Installieren Sie es unter Einstellungen > Komponenten.",
+  "de": "%s fehlt (%s). Installiere es unter Einstellungen > Komponenten.",
   "tr": "%s eksik (%s). Ayarlar > Bileşenler'den kurun."
  },
  "needed for web pages": {
@@ -196,15 +196,15 @@
   "tr": "web sayfaları için gerekli"
  },
  "the page in the browser has only %d words of main text. Select the text you want in the browser and press ⌃ ⌥ ⇧ T.": {
-  "de": "Die Seite im Browser hat nur %d Wörter Haupttext. Wählen Sie den gewünschten Text im Browser aus und drücken Sie ⌃ ⌥ ⇧ T.",
+  "de": "Die Seite im Browser hat nur %d Wörter Haupttext. Wähle den gewünschten Text im Browser aus und drücke ⌃ ⌥ ⇧ T.",
   "tr": "Tarayıcıdaki sayfanın ana metni yalnız %d kelime. İstediğiniz metni tarayıcıda seçip ⌃ ⌥ ⇧ T'ye basın."
  },
  "the web page gave only %d words: the site shows apps and readers without a subscription only a teaser, or builds its text with JavaScript. Open the page in Safari, Edge or Chrome, where your tab has your login and the whole text, and press ⌃ ⌥ ⇧ T there with nothing selected.": {
-  "de": "die Webseite lieferte nur %d Wörter: Die Site zeigt Apps und Lesern ohne Abo nur einen Anriss oder baut ihren Text mit JavaScript auf. Öffnen Sie die Seite in Safari, Edge oder Chrome, wo Ihr Tab Ihre Anmeldung und den ganzen Text hat, und drücken Sie dort ⌃ ⌥ ⇧ T, ohne etwas auszuwählen.",
+  "de": "die Webseite lieferte nur %d Wörter: Die Site zeigt Apps und Lesern ohne Abo nur einen Anriss oder baut ihren Text mit JavaScript auf. Öffne die Seite in Safari, Edge oder Chrome, wo dein Tab deine Anmeldung und den ganzen Text hat, und drücke dort ⌃ ⌥ ⇧ T, ohne etwas auszuwählen.",
   "tr": "web sayfası yalnız %d kelime verdi: site uygulamalara ve abonesiz okurlara yalnız bir giriş gösteriyor ya da metnini JavaScript ile kuruyor. Sayfayı Safari, Edge ya da Chrome'da açın (sekmede oturumunuz ve metnin tamamı var) ve orada hiçbir şey seçmeden ⌃ ⌥ ⇧ T'ye basın."
  },
  "the website refuses apps and lets only browsers in (HTTP %d). Open the page in Safari, Edge or Chrome, where your tab is let in and has your login, and press ⌃ ⌥ ⇧ T there with nothing selected.": {
-  "de": "die Website weist Apps ab und lässt nur Browser herein (HTTP %d). Öffnen Sie die Seite in Safari, Edge oder Chrome, wo Ihr Tab hereingelassen wird und Ihre Anmeldung hat, und drücken Sie dort ⌃ ⌥ ⇧ T, ohne etwas auszuwählen.",
+  "de": "die Website weist Apps ab und lässt nur Browser herein (HTTP %d). Öffne die Seite in Safari, Edge oder Chrome, wo dein Tab hereingelassen wird und deine Anmeldung hat, und drücke dort ⌃ ⌥ ⇧ T, ohne etwas auszuwählen.",
   "tr": "site uygulamaları reddediyor, yalnız tarayıcıları içeri alıyor (HTTP %d). Sayfayı Safari, Edge ya da Chrome'da açın (sekmeniz içeri alınır ve oturumunuz oradadır) ve orada hiçbir şey seçmeden ⌃ ⌥ ⇧ T'ye basın."
  },
  "Source file: %s": {
@@ -212,7 +212,7 @@
   "tr": "Kaynak dosya: %s"
  },
  "the site is not answering for now because it got too many requests in a short time (HTTP 429). Try again in a few minutes, or open the page in the browser and press ⌃ ⌥ ⇧ T.": {
-  "de": "die Website antwortet vorerst nicht, weil sie in kurzer Zeit zu viele Anfragen bekommen hat (HTTP 429). Versuchen Sie es in einigen Minuten erneut, oder öffnen Sie die Seite im Browser und drücken Sie ⌃ ⌥ ⇧ T.",
+  "de": "die Website antwortet vorerst nicht, weil sie in kurzer Zeit zu viele Anfragen bekommen hat (HTTP 429). Versuche es in einigen Minuten erneut, oder öffne die Seite im Browser und drücke ⌃ ⌥ ⇧ T.",
   "tr": "Site kısa sürede çok fazla istek aldığı için şimdilik yanıt vermiyor (HTTP 429). Birkaç dakika sonra yeniden deneyin ya da sayfayı tarayıcıda açıp ⌃ ⌥ ⇧ T'ye basın."
  },
  "the word meanings break the module's rules: %s": {

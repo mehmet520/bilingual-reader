@@ -2,4 +2,4 @@
 "CFBundleDisplayName" = "Bilingual Reader";
 "CFBundleName" = "Bilingual Reader";
 /* Asked when ⌃⌥⌘R reads Finder's selection */
-"NSAppleEventsUsageDescription" = "Ruft die im Finder ausgewählten Dateien oder die Seite im vorderen Tab von Safari, Edge oder Chrome ab, wenn Sie einen Kurzbefehl von Bilingual Reader drücken, um daraus zweisprachige Leseseiten zu erstellen. Nur der vordere Tab wird gelesen; nichts wird verändert.";
+"NSAppleEventsUsageDescription" = "Ruft die im Finder ausgewählten Dateien oder die Seite im vorderen Tab von Safari, Edge oder Chrome ab, wenn du einen Kurzbefehl von Bilingual Reader drückst, um daraus zweisprachige Leseseiten zu erstellen. Nur der vordere Tab wird gelesen; nichts wird verändert.";

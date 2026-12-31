@@ -218,7 +218,7 @@
 "The Claude translation engine: translates with your Claude login, no API key." = "Claude çeviri motoru: Claude oturumunuzla çevirir, API anahtarı gerekmez.";
 "The Codex translation engine: translates with your ChatGPT login, no API key." = "Codex çeviri motoru: ChatGPT oturumunuzla çevirir, API anahtarı gerekmez.";
 "The computer can't be reached over SSH" = "Bilgisayara SSH ile ulaşılamıyor";
-"The text is sent to %@. About %d s." = "Metin %@'a gönderilir. Yaklaşık %d sn.";
+"The text is sent to %@. About %d s." = "Metin şuraya gönderilir: %@. Yaklaşık %d sn.";
 "The text is sent to OpenAI with your ChatGPT login (Codex runs on %@). About %d s." = "Metin ChatGPT oturumunuzla OpenAI'a gönderilir (Codex %@ üzerinde çalışır). Yaklaşık %d sn.";
 "The text is sent to this provider. The key stays in the Keychain." = "Metin bu sağlayıcıya gönderilir. Anahtar Anahtar Zinciri'nde kalır.";
 "The text stays on this computer (%@). About %d s." = "Metin bu bilgisayarda kalır (%@). Yaklaşık %d sn.";
@@ -497,7 +497,7 @@
 "Read-Aloud Highlight" = "Sesli Okuma Vurgusu";
 "New reading files and rebuilt ones start with these colors; reading files made earlier keep theirs. In a reading file they can be changed again (⚙ > Edit Colors…, the player's ⚙ > Read-aloud highlight)." = "Yeni ve yeniden kurulan okuma dosyaları bu renklerle başlar; daha önce yapılanlar kendi renklerini korur. Okuma dosyasında yeniden değiştirilebilir (⚙ > Renkleri Düzenle, oynatıcının ⚙ > Sesli Okuma Vurgusu).";
 "Save as Default" = "Varsayılan Olarak Kaydet";
-"Restore Default" = "Varsayılana Dön";
+"Restore Default" = "Varsayılana Döndür";
 "Restore Factory Defaults" = "Fabrika Ayarlarına Sıfırla";
 "The colors built into the app" = "Uygulamanın kendi renkleri";
 "These colors become your default" = "Bu renkler varsayılanınız olur";
@@ -527,7 +527,7 @@
 "Reset to Default" = "Varsayılana Sıfırla";
 "Back to the default: the colors you set as default, else the standard colors" = "Varsayılana döner: varsayılan olarak ayarladığınız renkler, yoksa standart renkler";
 "Color Palettes" = "Renk Paletleri";
-"Original" = "Orijinal";
+"Original" = "Özgün";
 "Pastel" = "Pastel";
 "High Contrast" = "Yüksek Karşıtlık";
 "Warm" = "Sıcak";
@@ -551,7 +551,7 @@
 "A color palette with that name already exists." = "O ada sahip bir renk paleti zaten var.";
 "Sentence and Paragraph Colors: %@" = "Cümle ve Paragraf Renkleri: %@";
 "Read-Aloud Highlight: %@" = "Sesli Okuma Vurgusu: %@";
-"New reading files and rebuilt ones get the selected palette; the others go into the file too, so the reading page can switch to them. A change is saved at once; Original stays as it is: a change goes into a copy." = "Yeni ve yeniden kurulan okuma dosyaları seçili paleti alır; ötekiler de dosyaya girer, okuma sayfası onlara geçebilsin diye. Değişiklik hemen kaydedilir; Orijinal olduğu gibi kalır: değişiklik bir kopyaya gider.";
+"New reading files and rebuilt ones get the selected palette; the others go into the file too, so the reading page can switch to them. A change is saved at once; Original stays as it is: a change goes into a copy." = "Yeni ve yeniden kurulan okuma dosyaları seçili paleti alır; ötekiler de dosyaya girer, okuma sayfası onlara geçebilsin diye. Değişiklik hemen kaydedilir; Özgün olduğu gibi kalır: değişiklik bir kopyaya gider.";
 "Records %@ audio into the file (the only language of this file); choose None above for no audio" = "%@ sesi dosyaya kaydedilir (bu dosyanın tek dili); ses istemiyorsanız yukarıda Yok'u seçin";
 "The recorded audio in this file (%@ · %@) will not be in the new version." = "Bu dosyadaki kayıtlı ses (%@ · %@) yeni sürümde olmayacak.";
 "1 translates; the next ones take over what it can't. Click to switch on or off, drag to change the order." = "1 çevirir; sonrakiler onun çeviremediğini üstlenir. Tıklayınca açılır ya da kapanır, sürükleyince sıra değişir.";
@@ -616,7 +616,7 @@
 "Web page (%@): its main text becomes the reading file; menus and adverts are left out." = "Web sayfası (%@): ana metni okuma dosyası olur; menüler ve reklamlar alınmaz.";
 "Files, the clipboard, typed text, YouTube and web page links." = "Dosyalar, pano, yazılan metin, YouTube ve web sayfası bağlantıları.";
 "Bilingual Reader may not read the page in %@" = "Bilingual Reader, %@ içindeki sayfayı okuyamıyor";
-"Allow it in System Settings > Privacy & Security > Automation: under Bilingual Reader, switch on %@. Then press the shortcut again." = "Sistem Ayarları > Gizlilik ve Güvenlik > Otomasyon'da Bilingual Reader altında %@'i açın. Sonra kısayola yeniden basın.";
+"Allow it in System Settings > Privacy & Security > Automation: under Bilingual Reader, switch on %@. Then press the shortcut again." = "Sistem Ayarları > Gizlilik ve Güvenlik > Otomasyon'da Bilingual Reader altında %@ seçeneğini açın. Sonra kısayola yeniden basın.";
 "%@ does not let apps read its pages yet" = "%@ henüz uygulamaların sayfalarını okumasına izin vermiyor";
 "In %@, choose View > Developer > Allow JavaScript from Apple Events. Then press the shortcut again. Only the front tab is read." = "%@ içinde View > Developer > Allow JavaScript from Apple Events'i seçin (menü adları tarayıcının dilindedir). Sonra kısayola yeniden basın. Yalnız öndeki sekme okunur.";
 "The page in %@ could not be read" = "%@ içindeki sayfa okunamadı";
@@ -630,8 +630,8 @@
 "To change a reading file (languages, engines, audio): on the page choose [[⋯ More]] > [[Open in Bilingual Reader]]; the browser asks once whether it may. The file opens here as the source; click [[Make Reading File]]." = "Bir okuma dosyasını değiştirmek için (diller, motorlar, ses): sayfada [[⋯ Diğer]] > [[Bilingual Reader'da Aç]]'ı seçin; tarayıcı buna bir kez izin ister. Dosya burada kaynak olarak açılır; [[Okuma Dosyası Yap]]'a tıklayın.";
 "At the Beginning" = "Başta";
 "At the End" = "Sonda";
-"Nothing was selected in %@." = "%@'da bir şey seçili değildi.";
-"Text selected in %@ can't be read: allow Bilingual Reader in System Settings > Privacy & Security > Accessibility." = "%@'da seçili metin okunamıyor: Sistem Ayarları > Gizlilik ve Güvenlik > Erişilebilirlik'te Bilingual Reader'a izin verin.";
+"Nothing was selected in %@." = "%@ uygulamasında bir şey seçili değildi.";
+"Text selected in %@ can't be read: allow Bilingual Reader in System Settings > Privacy & Security > Accessibility." = "%@ uygulamasında seçili metin okunamıyor: Sistem Ayarları > Gizlilik ve Güvenlik > Erişilebilirlik'te Bilingual Reader'a izin verin.";
 "Source details" = "Kaynak bilgisi";
 "Where the reading file names its source: a file's name; YouTube: channel, date and address; a web page: author, date and address. Text and the clipboard have none. None: the page doesn't name its source." = "Okuma dosyasının kaynağını nerede yazdığı: dosyada dosya adı; YouTube'da kanal, tarih ve adres; web sayfasında yazar, tarih ve adres. Metin ve panonun kaynak bilgisi yoktur. Yok: sayfa kaynağını yazmaz.";
 "[[Settings]] > [[General]] > [[Source details]]: the file name, or for YouTube and web pages the author or channel, date and address, at the beginning or the end of the page. [[None]] (the default): the page doesn't name its source, so it can be shared as it is. A rebuilt reading file keeps its own." = "[[Ayarlar]] > [[Genel]] > [[Kaynak bilgisi]]: dosya adı, YouTube ve web sayfalarında yazar ya da kanal, tarih ve adres; sayfanın başında ya da sonunda. [[Yok]] (varsayılan): sayfa kaynağını yazmaz, olduğu gibi paylaşılabilir. Yeniden kurulan okuma dosyası kendi bilgisini korur.";
