@@ -58,7 +58,7 @@ out.tr_untouched = await js(`document.querySelector('main .v[data-v="tr"] p[data
 out.edits = await js(`editList()`)
 await sleep(200); await shot('edit-mode-changed')
 // Save Copy with Changes…: buildinfo carries them
-out.copy = await js(`(async()=>{let got;FolderChoice.download=(n,b)=>{got=[b,n]};byId('edsave').click();await new Promise(r=>setTimeout(r,250));const d=document.querySelector('dialog.fc[open]');d.querySelector('input[value=downloads]').click();d.querySelector('.fc-ok').click();await new Promise(r=>setTimeout(r,250));const t=await got[0].text();
+out.copy = await js(`(async()=>{let got;FolderChoice.download=(n,b)=>{got=[b,n]};const come=async(f,ms=20000)=>{const e=performance.now()+ms;while(!f()&&performance.now()<e)await new Promise(r=>setTimeout(r,20))};byId('edsave').click();await come(()=>document.querySelector('dialog.fc[open]'));const d=document.querySelector('dialog.fc[open]');d.querySelector('input[value=downloads]').click();d.querySelector('.fc-ok').click();await come(()=>got);const t=await got[0].text();
   const bi=JSON.parse(new DOMParser().parseFromString(t,'text/html').getElementById('buildinfo').textContent);return [got[1],bi.edits.length]})()`)
 // the app's side: make_reader --edits with the page's list
 const ef = join(T, 'edits.json'); writeFileSync(ef, JSON.stringify(out.edits || []))

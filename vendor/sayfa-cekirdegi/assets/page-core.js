@@ -9,7 +9,7 @@
 // API: the skill's README.md; the rules: arayuz-tasarimi skill, references/ui-template.md (§10.8, §10.9, §10.10, §10.13).
 var PageCore = window.PageCore || (function () {
   'use strict';
-  var VERSION = '1.15.0';
+  var VERSION = '1.15.1';
   var TEXT = [];                           // the core's own strings [[en, tr, de]] (page-core-text.json, pushed by head())
   var MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   var ICONS = {close: '<path d="M4 4l8 8M12 4l-8 8"/>'};
@@ -891,8 +891,11 @@ var PageCore = window.PageCore || (function () {
         var rs = s.getRangeAt(0).getClientRects(); for (var i = 0; i < rs.length; i++) if (px >= rs[i].left && px <= rs[i].right && py >= rs[i].top && py <= rs[i].bottom) return true; return false; };
       var quiet = function () { return Date.now() - lastScroll > 300 && !overSel(); };
       var how = function () { return M() === 'alt' ? 'alt' : 'hover'; };
+      // the host may draw a trigger anew under the resting pointer (the sticky notes redraw their icons when the page's size changes): the
+      // element now under the pointer takes its place; no pointermove tells it, so ⌥ or the rest of 500 ms would open nothing
+      var fresh = function () { if (!hw || hw.isConnected) return; var u = px || py ? document.elementFromPoint(px, py) : null; hw = hovering = (u && !el.contains(u) && o.hoverTarget(u)) || null; };
       // a press of ⌥ is on purpose: it opens also right after the page scrolled (a hover waits until the page is still)
-      var openNow = function (key) { if (hw && hw.isConnected && (key ? !overSel() : quiet()) && (M() !== 'alt' || alt) && !st.open) o.open(how(), hw, px, py); };
+      var openNow = function (key) { fresh(); if (hw && (key ? !overSel() : quiet()) && (M() !== 'alt' || alt) && !st.open) o.open(how(), hw, px, py); };
       document.addEventListener('pointermove', function (e) {
         if (e.pointerType === 'touch' || (M() !== 'hover' && M() !== 'alt') || (o.canHover && !o.canHover())) return;
         px = e.clientX; py = e.clientY; alt = e.altKey;
@@ -912,7 +915,7 @@ var PageCore = window.PageCore || (function () {
         if ((M() === 'alt' || M() === 'hover') && (!o.canHover || o.canHover())) {   // the pointer over a trigger, or over the box a trigger opened
           var u = px || py ? document.elementFromPoint(px, py) : null; if (u && ((o.hoverTarget(u) && !overSel()) || (st.open && hoverHow() && el.contains(u)))) OPTION = true;
         }
-        if (!hw || !hw.isConnected) return;
+        fresh(); if (!hw) return;
         hold(hw);   // ⌥ over a trigger: its tooltip goes, only the box shows (the user's request, 28.12.2026)
         if (M() === 'alt' && !e.repeat) { alt = tap = true; clearTimeout(hT); hT = setTimeout(function () { tap = false; openNow(true); }, 60); }
       });
