@@ -1,5 +1,5 @@
 // ai_questions_test.mjs - Ask AI on the reading page (headless Edge, network blocked, mock engine; a German text with Turkish, English, Spanish and
-// Dutch): the six ready questions for a language learner, offered by what is marked; their texts in every language of the page and of the
+// Dutch): the six ready questions for a language learner, all of them at every place in one order, the ones that suit what is marked recommended; their texts in every language of the page and of the
 // interface, with and without the reader's level; what the three ways (Save for the AI, Ask ChatGPT, Copy) tell the AI about the page and the
 // level; the default question; the answer styles; the list in Settings > AI. Usage: node ai_questions_test.mjs <repo> [folder for screenshots]
 //   -> last line JSON {"ok": bool, "failed": [...]}
@@ -29,9 +29,9 @@ const close = async () => { await js(`(()=>{dlg()?.querySelector('.aib-no')?.cli
 const shot = async (n) => { if (SHOTS) writeFileSync(join(SHOTS, n + '.png'), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
 const out = {}
 await js(`SET.set('uiLang','en');1`); await sleep(200)
-// the row for each kind of place, and the styles
+// the row for each kind of place, * a recommended question, and the styles
 out.row = {}
-for (const k of Object.keys(WHAT)) { await ask(WHAT[k]); out.row[k] = await js(`[...dlg().querySelectorAll('.aib-q')].map(b=>b.textContent).join()`); if (k === 'word') out.styles = await js(`[...dlg().querySelectorAll('.aib-chip')].map(b=>b.textContent.replace('✓ ','')).join()`); await close() }
+for (const k of Object.keys(WHAT)) { await ask(WHAT[k]); out.row[k] = await js(`[...dlg().querySelectorAll('.aib-q')].map(b=>b.textContent+(b.matches('.aib-suits')?'*':'')).join()`); if (k === 'word') out.styles = await js(`[...dlg().querySelectorAll('.aib-chip')].map(b=>b.textContent.replace('✓ ','')).join()`); await close() }
 // every text: the language named, the level only when it is set, nothing left unfilled
 out.texts = await js(`(()=>{const bad=[],seen=new Set();let n=0;for(const u of ['en','tr','de']){SET.set('uiLang',u);for(const l of LANGS)for(const lv of ['','B1']){SET.set('level.'+l,lv);const p=document.querySelector('main .v[data-v="'+l+'"] [data-p]');
   for(const kind of ['word','phrase','sentence','paragraph'])for(const q of AI.questions({el:p,text:'x',kind})){n++;seen.add(q.text);const t=q.text;if(/[{}]|  | [.,;:)]|undefined/.test(t)||!t.includes(langName(l))||t.includes('(B1)')!==(lv==='B1'&&/level|seviye|Niveau/i.test(t))||(q.id!=='grammar'&&!/level|seviye|Niveau/i.test(t)))bad.push([u,l,lv,kind,q.id,t.slice(0,90)])}SET.set('level.'+l,'')}}SET.set('uiLang','en');return [n,seen.size,bad.slice(0,3)]})()`)
@@ -61,10 +61,10 @@ if (SHOTS) { await js(`(()=>{SET.set('level.de','B1');return 1})()`)
     for (const k of ['word', 'sentence', 'paragraph']) { await ask(WHAT[k]); if (k === 'word') await press('.aib-q[data-q="map"]'); await sleep(200); await shot(`ask-${k}-${w}-${mode}`); await close() } } }
 out.errors = errors.slice(0, 3)
 const checks = {
-  row: JSON.stringify(out.row) === JSON.stringify({ word: 'Word map,Short story,Five sentences,Grammar,My turn', phrase: 'Word map,Short story,Five sentences,Grammar,My turn', sentence: 'Simpler,Five sentences,Grammar,My turn', paragraph: 'Simpler,Word map,Grammar,My turn', nothing: 'Simpler,Word map,Grammar,My turn' }),
+  row: JSON.stringify(out.row) === JSON.stringify({ word: 'Simpler,Grammar,Word map*,Five sentences*,Short story*,My turn', phrase: 'Simpler,Grammar,Word map*,Five sentences*,Short story*,My turn', sentence: 'Simpler*,Grammar*,Word map,Five sentences,Short story,My turn', paragraph: 'Simpler*,Grammar,Word map*,Five sentences,Short story,My turn', nothing: 'Simpler*,Grammar,Word map*,Five sentences,Short story,My turn' }),
   styles: out.styles === 'Briefly,In detail,With an example',
-  texts: Array.isArray(out.texts) && out.texts[0] === 540 && out.texts[2].length === 0,   // 18 rows x 5 languages x 2 levels x 3 display languages
-  list: JSON.stringify(out.list) === JSON.stringify(['Simpler,Word map,Short story,Five sentences,Grammar,My turn', 0, 'Briefly,In detail,With an example']),
+  texts: Array.isArray(out.texts) && out.texts[0] === 720 && out.texts[2].length === 0,   // 6 questions x 4 kinds x 5 languages x 2 levels x 3 display languages
+  list: JSON.stringify(out.list) === JSON.stringify(['Simpler,Grammar,Word map,Five sentences,Short story,My turn', 0, 'Briefly,In detail,With an example']),
   ways: out.ways.length === 6 && out.ways.every(Boolean) && out.url === true, asked: out.asked.every(Boolean),
   def: JSON.stringify(out.def) === JSON.stringify(['What does the marked word mean here, and how is it formed?', 'What does the marked sentence mean, and how is it built?', 'What does the marked paragraph mean, and how are its sentences built?', 'What does the marked paragraph mean, and how are its sentences built?']) && out.defFile === true,
   turn: JSON.stringify(out.turn) === JSON.stringify([true, 'answer_mode: chat', false, 'answer_mode: html']),
