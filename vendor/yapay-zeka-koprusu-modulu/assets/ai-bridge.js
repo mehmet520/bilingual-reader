@@ -9,7 +9,7 @@
 // (klasor-secimi-modulu) for the folder; both come with its head(); no network. README.md of the skill: API and hooks.
 var AiBridge = (function () {
   'use strict';
-  var VERSION = '1.6.0';
+  var VERSION = '1.7.0';
   var TEXT = [];          // [[en, tr, de]] interface strings (ai-bridge-text.json)
   var PROMPTS = {};       // {en: {preamble, def, styles, chatintro, ...}, tr, de} (ai-bridge-prompts.json)
   var SERVICES = [];      // the built-in AI services (ai-services.json)
@@ -160,16 +160,41 @@ var AiBridge = (function () {
 
     // ---- the page: its title and file; the answer file's name
     function pageInfo() {
-      var p = cfg.page ? cfg.page() : {}, file = p.file || decodeURIComponent(location.protocol === 'file:' ? location.pathname : location.href.split('#')[0]);
+      var p = cfg.page ? cfg.page() : {}, file = p.file || PageCore.safeDecode(location.protocol === 'file:' ? location.pathname : location.href.split('#')[0]);
       return {title: p.title || document.title, file: String(file).normalize('NFC')};
     }
     function base() { return pageInfo().title.normalize('NFC').replace(/\s+[–-]\s+/, '_').replace(/[\/\\:*?"<>|]+/g, '-').trim().slice(0, 120) || 'page'; }
-    function answerName(m) {
+    // the file's usual name comes from the title (cfg.answerFile: the host's); two pages with one title in one folder do not share it: the
+    // second takes a name of its own (the page core's ownName), kept for the page
+    function answerName(m) { m = m === 'md' ? 'md' : 'html'; return own2[m] || store.get('answerfile:' + m + ':' + pageInfo().file) || usualName(m); }
+    var own2 = {};
+    function usualName(m) {
       if (cfg.answerFile) return cfg.answerFile(m);
       var de = String(cfg.pageLang || document.documentElement.lang || '').slice(0, 2) === 'de';
       return base() + '_' + (de ? 'KI-Antworten' : 'AI answers') + (m === 'md' ? '.md' : '.html');
     }
     B.answerName = answerName;
+    // whose an answer file is: the page written into it when it was made (PAGEMARK), else (a file made before that) the page whose questions it
+    // answers; a file with neither belongs to whoever writes next
+    function pageMark(m) { return m === 'md' ? '<!-- ai-answers-page ' + JSON.stringify(pageInfo().file).replace(/--/g, '-\\u002d') + ' -->' : '<meta name="ai-answers-page" content="' + escH(pageInfo().file) + '">'; }
+    function others(t, m, qs) {
+      if (!t) return false;
+      var mine = pageInfo().file, k = m === 'md' ? t.match(/<!-- ai-answers-page ("(?:[^"\\]|\\.)*") -->/) : t.match(/<meta name="ai-answers-page" content="([^"]*)">/), page = null;
+      if (k && m === 'md') { try { page = JSON.parse(k[1]); } catch (e) {} } else if (k) page = k[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+      if (page != null) return String(page).normalize('NFC') !== mine;
+      var ids = answeredIds(t, t), of = {}; qs.forEach(function (q) { if (ids[q.id]) of[q.file === mine ? 'mine' : 'other'] = 1; });
+      return !!of.other && !of.mine;
+    }
+    // before a write and at each reading: this page's own names in a folder (dir), for both kinds of answer file
+    function ownNames(dir) {
+      var qs = null, out = null, file = pageInfo().file;
+      var read = function (n) { return out ? readIn(out, n) : Promise.resolve(''); };
+      return dir.getDirectoryHandle('ai').then(function (d) { return readIn(d, 'ai-questions.md'); }).catch(function () { return ''; }).then(function (t) { qs = parseEntries(t); return dir.getDirectoryHandle('output').then(function (o) { out = o; }, function () {}); })
+        .then(function () { return Promise.all(['html', 'md'].map(function (m) {
+          return PageCore.ownName({name: usualName(m), now: answerName(m), page: file, taken: function (n) { return read(n).then(function (t) { return others(t, m, qs); }); },
+            renamed: function (n) { own2[m] = n; store.set('answerfile:' + m + ':' + file, n); }});
+        })); });
+    }
 
     // ---- services: the built-in list and the reader's own (Settings > AI > AI services)
     function own() { try { return JSON.parse(get('services', '[]')) || []; } catch (e) { return []; } }
@@ -184,7 +209,30 @@ var AiBridge = (function () {
     var FC = window.FolderChoice, SUBS = ['ai', 'output'].concat(cfg.subfolders || []);
     var key = cfg.folderKey || 'ai:' + pageInfo().file;
     var F = {state: 'wait', dir: null};
-    function emit() { renderSettings(); B.reload(); if (cfg.onFolder) cfg.onFolder(B.folder()); }
+    var folderHooks = [];
+    function emit() { renderSettings(); B.reload(); if (cfg.onFolder) cfg.onFolder(B.folder()); folderHooks.forEach(function (f) { try { f(B.folder()); } catch (e) { console.error(e); } }); }
+    // for another module that keeps a file of the page in the same folder (the word meanings module's word requests):
+    // B.onFolder(f): told when the folder or its state changes. B.saveFile({sub, suffix, whose(text), text(name)}) -> Promise of the path written, or
+    // false (no folder, or it cannot be written): <folder>/<sub>/<page title><suffix>; whose(text) gives the page a file that is there belongs to (null: nobody's),
+    // another page's is left alone and this page takes a name of its own (the page core's ownName). One write after the other with the questions' writes
+    B.onFolder = function (f) { if (folderHooks.indexOf(f) < 0) folderHooks.push(f); return B; };
+    B.fileName = function (suffix) { return store.get('file:' + suffix + ':' + pageInfo().file) || base() + suffix; };
+    B.page = function () { return pageInfo(); };
+    B.saveFile = function (o) {
+      if (F.state !== 'live') return Promise.resolve(false);
+      var dir = F.dir, name0 = F.dir.name, mine = pageInfo().file, d = null;
+      var job = function () {
+        return dir.getDirectoryHandle(o.sub, {create: true}).then(function (x) {
+          d = x;
+          return PageCore.ownName({name: base() + o.suffix, now: B.fileName(o.suffix), page: mine, suffix: new RegExp(o.suffix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$'),
+            taken: function (n) { return readIn(d, n).then(function (t) { if (!t) return false; var w = o.whose ? o.whose(t) : null; return w != null && String(w).normalize('NFC') !== mine; }); },
+            renamed: function (n) { store.set('file:' + o.suffix + ':' + mine, n); }});
+        }).then(function (n) { return putIn(d, n, o.text(n)).then(function () { return name0 + '/' + o.sub + '/' + n; }); });
+      };
+      var run = function () { return navigator.locks ? navigator.locks.request('ai-bridge-questions', job) : job(); };
+      var p = chain.then(run, run); chain = p.catch(function () {});
+      return p.catch(function (e) { if (e && /NotAllowed|Security/.test(e.name || '') && dir === F.dir) { F.state = 'paused'; emit(); } return false; });
+    };
     // Clear This File's Browser Data… (the page core's 'clear' event): the page's choice "save in Downloads" goes from memory too; the
     // questions and answers live in the chosen folder's files (ai/, output/) and stay
     if (window.PageCore && PageCore.onClear) PageCore.onClear(function (info) { if (info.keys && info.keys.indexOf(SK + 'downloads:' + key) < 0) return; if (F.state === 'downloads') { F.state = 'none'; F.dir = null; } emit(); });
@@ -225,6 +273,8 @@ var AiBridge = (function () {
       if (!F.dir) return chooseFolder();
       return F.dir.requestPermission({mode: 'readwrite'}).then(function (r) { if (r === 'granted') { F.state = 'live'; emit(); return true; } return false; }, function () { return false; });
     }
+    // the page no longer uses the folder (a host's "Clear …" that keeps the files in it: nothing empty is written over them afterwards)
+    B.forgetFolder = function () { store.set('downloads:' + key, null); F.state = 'none'; F.dir = null; emit(); return FC ? Promise.resolve(FC.db.set(key, null)).then(function () { return true; }, function () { return false; }) : Promise.resolve(false); };
     B.chooseFolder = chooseFolder; B.resume = resume;
 
     function putIn(d, name, text) {
@@ -236,11 +286,13 @@ var AiBridge = (function () {
     function sub(n, make) { return F.dir.getDirectoryHandle(n, {create: !!make}); }
     function newAnswerFile(m) {
       var t = pageInfo().title, ul = lang(), h = T('AI answers'), lead = T('Answers of an AI to questions asked on the page “{t}”. The newest is at the end.', {t: t});
-      if (m === 'md') return '# ' + t + ' – ' + h + '\n\n' + lead + '\n\n_' + T('For the AI: append each answer at the end: first a line <!-- ai-answer id="ID" anchor="ANCHOR" asked="ASKED" --> with the values id, anchor and asked of the question record, then a heading ## with the place, the question as a quote (>), then the answer; formulas $…$; never change earlier answers.') + '_\n';
+      if (m === 'md') return '# ' + t + ' – ' + h + '\n' + pageMark('md') + '\n\n' + lead + '\n\n_' + T('For the AI: append each answer at the end: first a line <!-- ai-answer id="ID" anchor="ANCHOR" asked="ASKED" --> with the values id, anchor and asked of the question record, then a heading ## with the place, the question as a quote (>), then the answer; formulas $…$; never change earlier answers.') + '_\n';
       return (AiBridge.TEMPLATE || '<!DOCTYPE html>\n<html lang="{{LANG}}"><head><meta charset="utf-8"><title>{{TITLE}}<\/title><\/head><body><main><h1>{{HEADING}}<\/h1><p class="lead">{{LEAD}}<\/p>\n' + END + '\n<\/main><\/body><\/html>\n')
         .replace('{{KATEX}}', function () { return '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"><script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"><\/script><script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:\'$$\',right:\'$$\',display:true},{left:\'$\',right:\'$\',display:false}],throwOnError:false})"><\/script>'; }).replace('{{LANG}}', function () { return ul; }).replace('{{TITLE}}', function () { return escH(t + ' – ' + h); }).replace('{{HEADING}}', function () { return escH(t + ' – ' + h); }).replace('{{LEAD}}', function () { return escH(lead); });   // a function: "$&" or "$$" in a title stays as it is (Gemini 25)
     }
-    B.newAnswerFile = newAnswerFile;
+    // the page's name goes into the file's head: another page with the same title then leaves this file alone
+    var newAnswerText = function (m) { var t = newAnswerFile(m); return m === 'md' ? t : t.replace(/<title>/, function (x) { return pageMark('html') + '\n' + x; }); };
+    B.newAnswerFile = newAnswerText;
 
     // one write after the other: a queue here, across open pages the Web Locks API; the job keeps the folder and mode it was asked with.
     // Resolves: the path written ("Folder/ai/ai-question.md"), false (no folder), {error: 'denied' | 'failed', partly}
@@ -254,13 +306,14 @@ var AiBridge = (function () {
     function write1(text, note0, to) {
       var first = false, ai, out, mine = pageInfo().file;
       var fail = function (e) { var denied = e && /NotAllowed|Security/.test(e.name || ''); if (denied && to.dir === F.dir) { F.state = 'paused'; emit(); } return {error: denied ? 'denied' : 'failed', partly: first}; };
-      return to.dir.getDirectoryHandle('ai', {create: true}).then(function (d) { ai = d; return putIn(ai, 'ai-question.md', note0 + '\n' + text); }).then(function () {
+      // the record names the answer file: when the page has just taken a name of its own, the record says that one
+      return ownNames(to.dir).then(function () { if (to.m !== 'chat') text = text.replace(/\nanswer_file: .*/, function () { return '\nanswer_file: ' + y('../output/' + answerName(to.m)); }); return to.dir.getDirectoryHandle('ai', {create: true}); }).then(function (d) { ai = d; return putIn(ai, 'ai-question.md', note0 + '\n' + text); }).then(function () {
         first = true;
         // In Chat (no file): only ai-question.md, for an AI that reads the folder; no entry in the list, so it is not listed as answered
         if (to.m === 'chat') return;
-        return to.dir.getDirectoryHandle('output', {create: true}).then(function (o) { out = o; return Promise.all([readIn(out, answerName('html')), readIn(out, answerName('md')), readIn(ai, 'ai-questions.md')]); })
-          .then(function (r) { var es = r[2].split(SEP).slice(1); return putIn(ai, 'ai-questions.md', note0 + SEP + prune(es.concat([shorter(text, es)]), answeredIds(r[0], r[1]), mine).join(SEP)); })
-          .then(function () { var n = answerName(to.m); return out.getFileHandle(n).then(function () {}, function () { return putIn(out, n, newAnswerFile(to.m)); }); });
+        return to.dir.getDirectoryHandle('output', {create: true}).then(function (o) { out = o; return Promise.all([readIn(ai, 'ai-questions.md')].concat(readNames('html').concat(readNames('md')).map(function (n) { return readIn(out, n); }))); })
+          .then(function (r) { var es = r[0].split(SEP).slice(1), t = r.slice(1).join('\n'); return putIn(ai, 'ai-questions.md', note0 + SEP + prune(es.concat([shorter(text, es)]), answeredIds(t, t), mine).join(SEP)); })
+          .then(function () { var n = answerName(to.m); return out.getFileHandle(n).then(function () {}, function () { return putIn(out, n, newAnswerText(to.m)); }); });
       }).then(function () { return to.name + '/ai/ai-question.md'; }, fail);
     }
 
@@ -614,41 +667,101 @@ var AiBridge = (function () {
     // byAnchor: {anchor: {items: [asked …], ids: [...], doc: '<!DOCTYPE html>…' (only that anchor's articles, for a sandboxed frame)}}
     var ANS = {}, QS = [], answered = {}, pend = {};
     function readOut(n) { return sub('output').then(function (o) { return readIn(o, n); }).catch(function () { return ''; }); }
+    // the files read for a kind: this page's own, and the usual one when this page has taken a name of its own (answers written before that)
+    function readNames(m) { var a = answerName(m), u = usualName(m); return a === u ? [a] : [a, u]; }
     // mine: the ids of this page's questions: in an answer file that pages with the same title share, another page's answers are left
-    // out (Codex 16); an answer without an id stays
+    // out (Codex 16); an answer without an id stays, in this page's own file. ONE: {id: the answer itself} for print
     function readAnswers(mine) {
       if (F.state !== 'live') return Promise.resolve({});
-      var ours = function (id) { return !mine || !id || mine[id]; };
-      return Promise.all([readOut(answerName('html')), readOut(answerName('md'))]).then(function (r) {
-        var out = {}; answered = {};
-        if (r[0]) {
-          var d = new DOMParser().parseFromString(r[0], 'text/html');
-          [].forEach.call(d.querySelectorAll('article.ai-answer[data-anchor]'), function (a) {
-            var id = a.getAttribute('data-id'); if (!ours(id)) { a.setAttribute('data-other', ''); return; } if (id) answered[id] = a.hasAttribute('hidden') ? 'hidden' : 'shown'; if (a.hasAttribute('hidden')) return;
-            var k = a.getAttribute('data-anchor'); (out[k] = out[k] || {items: [], ids: []}).items.push(a.getAttribute('data-asked') || ''); if (id) out[k].ids.push(id);
-          });
-          Object.keys(out).forEach(function (k) {
-            var c = d.cloneNode(true); [].forEach.call(c.querySelectorAll('article.ai-answer'), function (a) { if (a.getAttribute('data-anchor') !== k || a.hasAttribute('hidden') || a.hasAttribute('data-other')) a.remove(); });
-            out[k].doc = '<!DOCTYPE html>\n' + c.documentElement.outerHTML;
-          });
+      var out = {}, one = {}, seen = {}; answered = {};
+      var readHtml = function (t, own) {
+        if (!t) return;
+        var ours = function (id) { return id ? (!mine || mine[id]) && !seen[id] : own; };
+        var d = new DOMParser().parseFromString(t, 'text/html'), got = {};
+        [].forEach.call(d.querySelectorAll('article.ai-answer[data-anchor]'), function (a) {
+          var id = a.getAttribute('data-id'); if (!ours(id)) { a.setAttribute('data-other', ''); return; } if (id) { answered[id] = a.hasAttribute('hidden') ? 'hidden' : 'shown'; seen[id] = 1; } if (a.hasAttribute('hidden')) return;
+          var k = a.getAttribute('data-anchor'); (out[k] = out[k] || {items: [], ids: []}).items.push(a.getAttribute('data-asked') || ''); if (id) { out[k].ids.push(id); one[id] = {html: a.innerHTML}; } got[k] = 1;
+        });
+        var vars = [].map.call(d.querySelectorAll('style'), function (x) { return x.textContent; }).filter(function (x) { return x.indexOf('@font-face') < 0; }).join('\n').match(/:root\s*\{([^}]*)\}/);
+        Object.keys(one).forEach(function (id) { if (one[id].vars == null) one[id].vars = vars ? vars[1] : ''; });
+        Object.keys(got).forEach(function (k) {
+          var c = d.cloneNode(true); [].forEach.call(c.querySelectorAll('article.ai-answer'), function (a) { if (a.getAttribute('data-anchor') !== k || a.hasAttribute('hidden') || a.hasAttribute('data-other')) a.remove(); });
+          if (!out[k].doc) out[k].doc = '<!DOCTYPE html>\n' + c.documentElement.outerHTML;   // a second file's answers go into the first one's page
+          else out[k].doc = out[k].doc.replace('<\/main>', function (x) { return [].map.call(c.querySelectorAll('article.ai-answer'), function (a) { return a.outerHTML; }).join('\n') + x; });
+        });
+      };
+      var readMd = function (t, own) {
+        if (!t) return;
+        var parts = t.split(/(<!-- ai-answer\b[^>]*-->)/);
+        for (var i = 1; i < parts.length; i += 2) {
+          var cm = parts[i], k = (cm.match(/anchor="([^"]*)"/) || [])[1] || '', mi = (cm.match(/\bid="([^"]*)"/) || [])[1], hid = /hidden="1"/.test(cm);
+          if (mi ? (mine && !mine[mi]) || seen[mi] : !own) continue;
+          if (mi) { answered[mi] = hid ? 'hidden' : 'shown'; seen[mi] = 1; } if (hid) continue;
+          var o = out[k] = out[k] || {items: [], ids: []}; o.items.push((cm.match(/asked="([^"]*)"/) || [])[1] || ''); (o.md = o.md || []).push(parts[i + 1].trim()); if (mi) { o.ids.push(mi); one[mi] = {md: parts[i + 1].trim()}; }
         }
-        if (r[1]) {
-          var parts = r[1].split(/(<!-- ai-answer[^>]*-->)/);
-          for (var i = 1; i < parts.length; i += 2) {
-            var cm = parts[i], k = (cm.match(/anchor="([^"]*)"/) || [])[1] || '', mi = (cm.match(/\bid="([^"]*)"/) || [])[1], hid = /hidden="1"/.test(cm);
-            if (!ours(mi)) continue;
-            if (mi) answered[mi] = hid ? 'hidden' : 'shown'; if (hid) continue;
-            var o = out[k] = out[k] || {items: [], ids: []}; o.items.push((cm.match(/asked="([^"]*)"/) || [])[1] || ''); (o.md = o.md || []).push(parts[i + 1].trim()); if (mi) o.ids.push(mi);
-          }
-          Object.keys(out).forEach(function (k) {
-            if (!out[k].md) return;
-            out[k].doc = (out[k].doc || '<!DOCTYPE html>\n<html lang="' + lang() + '"><head><meta charset="utf-8"><style>body{font:16px/1.55 -apple-system,system-ui,sans-serif;margin:16px;color-scheme:light dark}pre{white-space:pre-wrap;font:inherit}hr{border:0;border-top:1px solid #8888}<\/style><\/head><body><\/body><\/html>')
-              .replace('<\/body>', out[k].md.map(function (t) { return '<pre>' + escH(t) + '<\/pre>'; }).join('<hr>') + '<\/body>');
-          });
-        }
-        return out;
+      };
+      return Promise.all(['html', 'md'].map(function (m) { return Promise.all(readNames(m).map(readOut)); })).then(function (r) {
+        r[0].forEach(function (t, i) { readHtml(t, !i); }); r[1].forEach(function (t, i) { readMd(t, !i); });
+        Object.keys(out).forEach(function (k) {
+          if (!out[k].md) return;
+          out[k].doc = (out[k].doc || '<!DOCTYPE html>\n<html lang="' + lang() + '"><head><meta charset="utf-8"><style>body{font:16px/1.55 -apple-system,system-ui,sans-serif;margin:16px;color-scheme:light dark}pre{white-space:pre-wrap;font:inherit}hr{border:0;border-top:1px solid #8888}<\/style><\/head><body><\/body><\/html>')
+            .replace('<\/body>', function (x) { return out[k].md.map(function (t) { return '<pre>' + escH(t) + '<\/pre>'; }).join('<hr>') + x; });
+        });
+        ONE = one; return out;
       });
     }
+
+    // ---- the answers in print. On the screen an answer opens in a sandboxed frame with the answer file's own styles and scripts; a frame does
+    // not break over printed pages. For print each card of the list carries its answer as plain content in a shadow root (its styles and
+    // ids stay inside), cleaned of scripts and everything that acts. The formulas are drawn by the answer file's own KaTeX in a hidden sandboxed
+    // frame once and go into the card as MathML, which the browser prints itself
+    var ONE = {}, DRAWN = {}, drawF = null;
+    var ACTS = 'script,style[data-katex],iframe,frame,object,embed,link,meta,base,form,input,button,select,textarea,template,animate,set,animateTransform,animateMotion,video,audio';
+    function cleanAnswer(html) {
+      var d = new DOMParser().parseFromString('<body>' + html, 'text/html');
+      [].forEach.call(d.querySelectorAll('.katex'), function (k) { var m = k.querySelector('math'); if (!m) return; [].forEach.call(m.querySelectorAll('annotation'), function (a) { a.remove(); }); if (k.closest('.katex-display')) m.setAttribute('display', 'block'); k.replaceWith(m); });
+      [].forEach.call(d.querySelectorAll(ACTS), function (e) { e.remove(); });
+      [].forEach.call(d.querySelectorAll('*'), function (e) { [].slice.call(e.attributes).forEach(function (a) {
+        if (/^on/i.test(a.name) || a.name === 'srcdoc' || (/^(xlink:)?href$|^src$|^action$|^formaction$/i.test(a.name) && /^\s*(javascript|data:text|vbscript)/i.test(a.value.replace(/[\s\u0000-\u001f]/g, '')))) e.removeAttribute(a.name); });
+        if (e.localName === 'details') e.setAttribute('open', ''); });
+      return d.body.innerHTML;
+    }
+    var PRINTCSS = 'h2:first-child,.q,.where{display:none}pre{white-space:pre-wrap;font:inherit;margin:0}svg,img{max-width:100%;height:auto;break-inside:avoid}svg text{fill:currentColor;font-family:inherit}table{border-collapse:collapse}td,th{border:1px solid #6b6b70;padding:3px 7px}math[display=block]{margin:.5em 0}summary{font-weight:700}';
+    function fillAnswer(el, id) {
+      var o = ONE[id]; if (!o) { el.remove(); return; }
+      var r = el.shadowRoot || el.attachShadow({mode: 'open'}), h = DRAWN[id] && DRAWN[id].src === o.html ? DRAWN[id].html : o.html;
+      r.innerHTML = '<style>:host{' + String(o.vars || '').replace(/[<>]/g, '').replace(/color-scheme:[^;}]*;?/, '') + ';color-scheme:light}' + PRINTCSS + '<\/style>' + (o.md != null ? '<pre>' + escH(o.md) + '<\/pre>' : cleanAnswer(h));
+    }
+    function drawAnswers() {   // only answers with formulas not drawn yet
+      var ids = Object.keys(ONE).filter(function (id) { var o = ONE[id]; return o.html && /\$/.test(o.html) && !(DRAWN[id] && DRAWN[id].src === o.html) && answered[id] === 'shown'; });
+      if (!ids.length || drawF) return;
+      var src = {}; ids.forEach(function (id) { src[id] = ONE[id].html; });
+      var head = newAnswerFile('html').replace(/<body>[\s\S]*$/, ''), f = document.createElement('iframe');
+      f.setAttribute('sandbox', 'allow-scripts'); f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1; f.className = 'aib-draw';
+      f.srcdoc = head + '<body>' + ids.map(function (id) { return '<article class="ai-answer" data-id="' + escH(id) + '">' + src[id].replace(/<script[\s\S]*?<\/script>/gi, '') + '<\/article>'; }).join('')
+        + '<script>addEventListener("load",function(){setTimeout(function(){parent.postMessage({aibDrawn:[].map.call(document.querySelectorAll("article"),function(a){return [a.dataset.id,a.innerHTML]})},"*")},60)})<\/script><\/body><\/html>';
+      var end = function () { removeEventListener('message', got); clearTimeout(t); f.remove(); drawF = null; };
+      var got = function (e) { if (e.source !== f.contentWindow || !e.data || !Array.isArray(e.data.aibDrawn)) return;
+        e.data.aibDrawn.forEach(function (x) { if (src[x[0]] != null) DRAWN[x[0]] = {src: src[x[0]], html: String(x[1])}; }); end(); renderLists(); };
+      addEventListener('message', got); var t = setTimeout(end, 20000);
+      drawF = f; document.body.appendChild(f);
+    }
+    // Print… of the print module (yazdirma-modulu; cfg.print): "AI Answers" is a part of its list while the page has answers. The list the host
+    // puts on the page (answerList) prints where it stands; without one the module prints its own list after the text (never on the screen)
+    B.printWith = function (PR) {
+      if (!PR || !PR.part) return B;
+      var box = null;
+      var els = function () {
+        var on = mounted.list.filter(function (e) { return e.isConnected && !e.closest('.cpm-panel, .aib-print'); }); if (on.length) return on;
+        if (!box) { box = document.createElement('section'); box.className = 'aib-print'; box.innerHTML = '<h2></h2><div></div>'; }
+        if (!box.isConnected) { rootEl().appendChild(box); B.answerList(box.lastChild); }
+        box.firstChild.textContent = T('AI Answers'); return [box];
+      };
+      PR.part({id: 'ai-answers', order: 60, default: true, label: function () { return T('AI Answers'); }, tip: function () { return T('Prints the questions about this page with the answers of the AI'); },
+        when: function () { return QS.some(function (q) { return answered[q.id] === 'shown' && !pend[q.id]; }); }, elements: els});
+      return B;
+    };
+
     // this page's entries of ai/ai-questions.md, newest first
     function readQuestions() {
       if (F.state !== 'live') return Promise.resolve([]);
@@ -663,7 +776,7 @@ var AiBridge = (function () {
       var want = {}; ids.forEach(function (i) { want[i] = 1; });
       // one write after the other with the question writes (the queue here, Web Locks across pages; Codex 17): read just before writing
       var job = function () { return sub('output').then(function (o) {
-        return Promise.all([answerName('html'), answerName('md')].map(function (n) {
+        return Promise.all(readNames('html').concat(readNames('md')).map(function (n) {
           return readIn(o, n).then(function (t) {
             if (!t) return; var t2 = t;
             if (/\.html$/.test(n)) t2 = t.replace(/<article\b[^>]*>/g, function (tag) { var id = (tag.match(/\bdata-id="([^"]+)"/) || [])[1]; if (!id || !want[id]) return tag; var bare = tag.replace(/\s+hidden(="[^"]*")?(?=[\s>])/, ''); return on ? bare.replace(/^<article\b/, '<article hidden') : bare; });
@@ -682,11 +795,11 @@ var AiBridge = (function () {
     var loading = null;
     B.reload = function () {
       if (loading) return loading;
-      loading = readQuestions().then(function (qs) {
+      loading = (F.state === 'live' ? ownNames(F.dir).catch(function () {}) : Promise.resolve()).then(readQuestions).then(function (qs) {
         var mine = {}; qs.forEach(function (q) { if (q.id) mine[q.id] = 1; });
         return readAnswers(mine).then(function (a) { return [a, qs]; });
       }).then(function (r) {
-        ANS = r[0] || {}; QS = r[1] || []; renderLists(); if (cfg.onAnswers) cfg.onAnswers(ANS);
+        ANS = r[0] || {}; QS = r[1] || []; renderLists(); drawAnswers(); if (cfg.onAnswers) cfg.onAnswers(ANS);
       }).catch(function () {}).then(function () { loading = null; });
       return loading;
     };
@@ -740,7 +853,8 @@ var AiBridge = (function () {
       var ul = document.createElement('ul'); ul.className = 'aib-cards';
       rows.forEach(function (q) {
         var li = document.createElement('li'); li.className = 'aib-card'; li.dataset.id = q.id;
-        li.innerHTML = '<div class="aib-c-main"><p class="aib-c-place"></p><p class="aib-c-q"></p><p class="aib-c-quote"></p></div><div class="aib-c-act"></div>';
+        li.innerHTML = '<div class="aib-c-main"><p class="aib-c-place"></p><p class="aib-c-q"></p><p class="aib-c-quote"></p></div><div class="aib-c-act"></div>' + (hiddenRows ? '' : '<div class="aib-c-ans"></div>');
+        if (!hiddenRows) fillAnswer(li.querySelector('.aib-c-ans'), q.id);
         li.querySelector('.aib-c-place').textContent = plain(q.place) || pageInfo().title;
         var qq = [q.question, q.style ? styleName(q.style) : ''].filter(Boolean); li.querySelector('.aib-c-q').textContent = qq.length ? qq.join(' · ') : P().chatq;
         if (q.quote) li.querySelector('.aib-c-quote').textContent = '“' + plain(q.quote).slice(0, 140) + (q.quote.length > 140 ? '…' : '') + '”'; else li.querySelector('.aib-c-quote').remove();
@@ -894,6 +1008,7 @@ var AiBridge = (function () {
     };
     // the display language changed: every part of the module is written again in place (the page is never reloaded)
     B.relabel = function () { relabelDlg(); hideBar(); renderSettings(); renderLists(); };
+    if (cfg.print) B.printWith(cfg.print);
     if (PageCore.onLang) PageCore.onLang(function () { B.relabel(); });   // the display language changed (Settings): redrawn by itself like every module (Gemini 34)
     return B;
   }

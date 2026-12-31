@@ -102,18 +102,19 @@
 .spm-btn.wide{display:block;width:100%;height:28px;margin:4px 0}
 .spm-reset{display:block;width:100%;height:28px;margin:14px 0 0}
 .spm-custom{flex:1 0 100%;min-width:0}
-/* themes: Light · Dark · System, the tiles of the shown appearance, ✎ beside them, the editor under them */
+/* themes: Light · Dark · System with ✎ in one row, under it the tiles of the shown appearance over the whole width (four in a row, 48 px
+   high), then the editor (the user's decision 31.12.2026: no larger than needed) */
 .spm-theme{display:grid;gap:8px;padding:8px 0}
-.spm-themerow{display:flex;gap:6px;align-items:flex-start}
-.spm-tiles{flex:1 1 auto;min-width:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.spm-tile{display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:3px;border:1px solid var(--spm-line);border-radius:8px;cursor:pointer;
+.spm-segrow{display:flex;gap:8px;align-items:center}.spm-segrow .spm-seg{flex:1 1 auto;min-width:0}
+.spm-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.spm-tile{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:2px;min-height:48px;padding:3px 6px;border:1px solid var(--spm-line);border-radius:8px;cursor:pointer;
   position:relative;background:var(--spm-bg);color:var(--spm-fg)}
-.spm-tile .te-sw{height:40px}.spm-tile .te-sw-c{left:6px;right:6px;top:6px;bottom:6px;font-size:13px;padding:0 4px}.spm-tile .te-sw-b{flex-basis:10px;height:14px}
-.spm-tn{font-size:12px;font-weight:600;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spm-tile .te-sw{height:22px}.spm-tile .te-sw-c{inset:3px 5px;padding:0 4px;font-size:15px;font-weight:700;line-height:1}.spm-tile .te-sw-b{flex-basis:8px;height:10px}
+.spm-tn{font-size:12px;line-height:1.2;font-weight:400;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .spm-tile[aria-checked="true"]{outline:2px solid var(--spm-accent);outline-offset:1px}
-.spm-tile[aria-checked="true"]::after{content:"✓";position:absolute;z-index:1;top:3px;right:3px;padding:2px 3px;border-radius:6px;background:var(--spm-bg);
+.spm-tile[aria-checked="true"]::after{content:"✓";position:absolute;z-index:1;top:2px;right:2px;padding:2px 3px;border-radius:6px;background:var(--spm-bg);
   color:var(--spm-fg);font:700 11px/1 var(--spm-font)}
-.spm-tile.edited::before{content:"";position:absolute;z-index:1;top:5px;left:6px;width:8px;height:8px;border-radius:50%;background:var(--spm-accent);
+.spm-tile.edited::before{content:"";position:absolute;z-index:1;top:3px;left:3px;width:7px;height:7px;border-radius:50%;background:var(--spm-accent);
   box-shadow:0 0 0 2px var(--spm-bg)}
 .spm-tedit{flex:none}.spm-tedit[aria-expanded="true"]{background:var(--spm-accent);color:var(--spm-on)}
 .spm-teditor{border-top:1px solid var(--spm-line);padding-top:4px}
@@ -149,7 +150,7 @@
   .spm-panel :is(.spm-sb,.spm-ib,.spm-tipb)::before{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}
   .spm-tabs [role=tab],.spm-seg [role=radio]{min-width:44px}
   /* a row on two lines: 28/2 + 18 + 24/2 = 44 px between the middles of its ⓘ and of the control under it, so neither area takes the other's */
-  .spm-row{min-height:44px;padding-block:10px;row-gap:18px}.spm-num{gap:20px}.spm-themerow{gap:12px}
+  .spm-row{min-height:44px;padding-block:10px;row-gap:18px}.spm-num{gap:20px}.spm-theme{gap:12px}.spm-segrow{gap:12px}
   .spm-row>label.spm-l{align-self:stretch;display:flex;align-items:center;min-height:44px;max-width:none;cursor:pointer}
   .spm-panel :is(select,.spm-txt,.spm-val input,.te .te-hex){font-size:16px}
   .spm-panel .te-row{grid-template-columns:1fr 44px 76px 44px}

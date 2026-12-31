@@ -446,7 +446,7 @@ main::after{content:'';display:block;height:100vh;height:100dvh}
 /* Line height factor (--ls): line height, paragraph and list gaps grow together */
 main p{margin-block:calc(1em*var(--ls,1))}main li{margin-block:calc(.2em*var(--ls,1))}
 .keys{font-size:var(--fs-body);letter-spacing:.05em;cursor:help}
-@keyframes flash{from{background:var(--hl);color:#000}to{background:transparent}}.flash{animation:flash 1.6s ease-out}
+/* the text keeps its own colour while the mark fades: on a dark theme the mark is the theme's own highlight (--spfa), so the text stays at 7.2:1 */@keyframes flash{from{background:light-dark(var(--hl),color-mix(in srgb,var(--hl) calc(var(--spfa,30%)*.9),var(--bg)))}to{background:transparent}}.flash{animation:flash 1.6s ease-out}
 mark{background:var(--hl);color:#000}
 .hidden{display:none!important}
 /* View Single page: only the text being read is on screen (with module and lesson title); hidden on screen only. Follows the
@@ -535,7 +535,7 @@ body.player #player{display:block}body.player{padding-bottom:var(--ph,64px)}body
  }
 /* Print ("Save as PDF") looks like the screen: colours, theme, text size and line height are kept. */
 @media print{*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
- header,#prog,.skip,.tabs,.src,.readrow,.pager,main::after,#player,#wtip,#edsel,#edbox{display:none!important}body.player{padding-bottom:0!important}.wrap{display:block}main{max-width:none;padding:0}
+ header,#prog,.skip,.tabs,.src,.readrow,.pager,main::after,#player,#edsel,#edbox{display:none!important}body.player{padding-bottom:0!important}.wrap{display:block}main{max-width:none;padding:0}
  .v{display:none!important}.v.on{display:block!important}article.sbs{display:block}
  .v [data-p]{min-height:0!important}article.printing>.v{display:none!important}
  .rows .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:5mm;break-inside:avoid}
@@ -759,8 +759,7 @@ body.review main .v [data-p]{cursor:pointer}body.editing main .v .s,body.editing
 .edited::before{content:"✎\\FE0E  ";color:var(--muted);font-style:normal}
 /* the word popover (.wpop, the page core's popover) and the marks (.wm): the module's word-meanings.css */
 main{touch-action:manipulation}
-#wtip{position:fixed;left:0;right:0;bottom:0;z-index:55;display:flex;gap:8px;align-items:center;padding:4px 4px 4px 14px;padding-bottom:calc(4px + env(safe-area-inset-bottom));border-top:1px solid var(--outline);background:var(--side);color:var(--fg);font-size:var(--ui-fs);line-height:1.35;box-shadow:0 -2px 10px rgba(0,0,0,.12)}#wtip>span{flex:1;min-width:0}body.player #wtip{bottom:var(--ph,64px)}#wtip[hidden]{display:none}
-#wtip button{flex:none;display:inline-flex;align-items:center;justify-content:center;width:var(--ctl-h);height:var(--ctl-h);padding:0;border:0;border-radius:var(--r-m);background:none;color:var(--muted);font:inherit;font-size:1.25em;line-height:1;cursor:pointer}#wtip button:hover{color:var(--fg)}@media (pointer:coarse){#wtip button{width:44px;height:44px}}
+body.player{--wm-note-bottom:var(--ph,64px)}   /* the word meanings' first note stands above the player */
 #player #pFlag{margin-left:10px}   /* its own hit area: not within reach of ▶ (21 px around the centre, touch) */
 main .esel{outline:2px solid var(--accent);outline-offset:1px;border-radius:3px}main .esel::before{content:"☑\\FE0E ";font-style:normal}
 #edbox #edlist{display:none;max-height:40vh;overflow:auto;margin:4px 0 0;padding-left:20px;font-size:var(--ui-fs-s)}#edbox.multi #edlist{display:block}
@@ -1064,7 +1063,7 @@ function ensureSentences(){if(sentDone)return false;sentDone=true;
  setTimeout(()=>keep(topAnchor(),()=>document.querySelectorAll('article').forEach(sideOf)),0);return true;}
 function layoutBody(){const v=root.dataset.side||'',e=effLay(),b=document.body.classList;
  if(v&&e==='s')ensureSentences();b.toggle('sbs',!!v&&e==='sbs');b.toggle('il',!!v&&e!=='sbs');
- langLabels();laySync();}
+ langLabels();laySync();if(CP)CP.fit();}   // two columns need more room than one: the contents beside the text go or come back
 function setLay(v){keep(topAnchor(),()=>{lay=v;layoutBody();document.querySelectorAll('article').forEach(sideOf);});
  store.set('lay',v);document.getElementById('lay').value=v;if(v!=='sbs')store.set('layLast',v);}
 function setCol(v){const fresh=v==='s'&&ensureSentences();col=v;const b=document.body.classList;
@@ -1277,7 +1276,7 @@ document.querySelector('header').addEventListener('click',e=>{const b=e.target.c
 // If an element in the hidden bar gets focus (Tab) the bar shows at once; otherwise the browser scrolled the page to show the element
 document.querySelector('header').addEventListener('focusin',()=>{const h=document.querySelector('header');if(!document.body.classList.contains('hdr-hidden'))return;
  h.style.transition='none';document.body.classList.remove('hdr-hidden');void h.offsetHeight;requestAnimationFrame(()=>h.style.transition='');});
-function onScroll(){if(location.hash&&!SP.on){const h=document.getElementById(decodeURIComponent(location.hash.slice(1)));
+function onScroll(){if(location.hash&&!SP.on){const h=document.getElementById(PC.safeDecode(location.hash.slice(1)));
  if(h){const r=h.getBoundingClientRect();if(r.bottom<0||r.top>innerHeight)try{history.replaceState(history.state,'',location.pathname+location.search)}catch(e){}}}
  ticking=false;const dy=scrollY-lastY;lastY=scrollY;
  const busy=(!!FIND&&FIND.isOpen())||(!!PRN&&PRN.isOpen())||SET.isOpen()||Date.now()<quietUntil;
@@ -1305,7 +1304,7 @@ function preparePrint(){prMark(null,true);clearRows();if(document.body.classList
 addEventListener('beforeprint',preparePrint);addEventListener('afterprint',()=>{clearRows();prDefault();});
 // Name: file name + -no-audio.html (?f=<name> on a reader page). Mac: download (Blob + <a download>). iPad/iPhone: share sheet
 // (Web Share, "Save to Files"); <a download> is not reliable in a home screen web app. Without sharing, download.
-function noAudioName(){const f=new URLSearchParams(location.search).get('f')||decodeURIComponent(location.pathname.split('/').pop())||'reader.html';
+function noAudioName(){const f=new URLSearchParams(location.search).get('f')||PC.safeDecode(location.pathname.split('/').pop())||'reader.html';
  return f.replace(/\\.html?$/i,'')+'-no-audio.html';}
 function dlBlob(b,n){PC.download(n,b);note(T('Saved: {n}',{n}));}
 if(PRISTINE){const b=document.getElementById('mNoAud');b.hidden=false;b.addEventListener('click',()=>{
@@ -1332,7 +1331,7 @@ moreM.addEventListener('click',e=>{if(e.target.closest('[role=menuitem]'))moreOp
 // Open in Bilingual Reader: the app on this Mac takes this file as its source (bilingual-reader://; the browser asks once);
 // only for a file opened from disk
 if(location.protocol==='file:'){const b=document.getElementById('mApp');b.hidden=false;
- b.addEventListener('click',()=>{location.href='bilingual-reader://open?file='+encodeURIComponent(decodeURIComponent(location.pathname));});}
+ b.addEventListener('click',()=>{location.href='bilingual-reader://open?file='+encodeURIComponent(PC.safeDecode(location.pathname));});}
 document.getElementById('mFlags').addEventListener('click',()=>sideView('flags'));document.getElementById('mCards').addEventListener('click',()=>sideView('cards'));
 document.getElementById('mKeys').addEventListener('click',()=>showKeys());document.getElementById('mHow').addEventListener('click',()=>sideView('how'));
 // The Contents panel also shows Translation Issues, Word Cards, Keyboard Shortcuts, How This Page Works and AI Answers (ÖNERİ-288,
@@ -1976,7 +1975,7 @@ function showFlags(){document.getElementById('flagcopy').textContent=T('Copy Fla
   b.addEventListener('click',ev=>{ev.preventDefault();if(SP.on&&SP.cur!==a)showText(a,true);e.scrollIntoView({block:'center'});e.classList.add('flash');});li.appendChild(b);L.appendChild(li);});
  if(!flags.size){const li=document.createElement('li');li.className='muted';li.textContent=T('No translation issues flagged. F flags the paragraph at the reading line.');L.appendChild(li);}}
 function flagText(){
- const out=['Flagged translations — '+document.title+' (fix with the bilingual-reader skill)','File: '+decodeURIComponent(location.pathname+(new URLSearchParams(location.search).get('f')||'')),''];
+ const out=['Flagged translations — '+document.title+' (fix with the bilingual-reader skill)','File: '+PC.safeDecode(location.pathname+(new URLSearchParams(location.search).get('f')||'')),''];
  [...flags].forEach(k=>{const [id,pp]=k.split(':'),[p,s]=pp.split('.'),a=document.getElementById(id);if(!a)return;out.push('## '+a.querySelector(':scope>:is(h2,h3)').textContent+' · block '+(+p+1)+(s!=null?' · sentence '+(+s+1):''));
   a.querySelectorAll(':scope>.v').forEach(v=>{const e=v.querySelector('[data-p="'+p+'"]');if(e)out.push(v.dataset.v.toUpperCase()+(v.dataset.v===LANGS[0]?' (source)':'')+': '+cleanText(e));});out.push('');});
  return out.join('\\n');}
@@ -1985,12 +1984,12 @@ document.getElementById('flagcopy').addEventListener('click',()=>{PC.copy(flagTe
 // Retranslate in Bilingual Reader: the app on this Mac opens with these paragraphs (bilingual-reader://; the browser asks once)
 document.getElementById('flagapp').addEventListener('click',()=>{if(!flags.size)return;
  const ed=typeof editList==='function'?editList():[];
- location.href='bilingual-reader://retranslate?file='+encodeURIComponent(decodeURIComponent(location.pathname))+'&paras='+encodeURIComponent([...flags].join(','))+(ed.length?'&edits='+encodeURIComponent(JSON.stringify(ed)):'');});
+ location.href='bilingual-reader://retranslate?file='+encodeURIComponent(PC.safeDecode(location.pathname))+'&paras='+encodeURIComponent([...flags].join(','))+(ed.length?'&edits='+encodeURIComponent(JSON.stringify(ed)):'');});
 // Save Copy with Flags…: the file with its flags written inside; opened in Bilingual Reader on any Mac, it offers to retranslate them
 document.getElementById('flagsave').addEventListener('click',()=>{if(!flags.size)return;const c=ORIG.cloneNode(true);
  let bi=c.querySelector('script#buildinfo');if(!bi){bi=document.createElement('script');bi.type='application/json';bi.id='buildinfo';bi.textContent='{}';c.querySelector('body').appendChild(bi);}
  let d={};try{d=JSON.parse(bi.textContent)||{}}catch(e){}d.flags=[...flags];bi.textContent=JSON.stringify(d).replace(/<\\//g,'<\\\\/');
- const f=new URLSearchParams(location.search).get('f')||decodeURIComponent(location.pathname.split('/').pop())||'reader.html',n=f.replace(/\\.html?$/i,'')+'-flags.html';
+ const f=new URLSearchParams(location.search).get('f')||PC.safeDecode(location.pathname.split('/').pop())||'reader.html',n=f.replace(/\\.html?$/i,'')+'-flags.html';
  const dt=document.doctype;dlBlob(new Blob([(dt?'<!doctype '+dt.name+'>\\n':'')+c.outerHTML],{type:'text/html'}),n);});
 document.getElementById('flagclear').addEventListener('click',()=>{if(!flags.size)return;const one=flags.size===1;
  ask(one?T('Remove the flag?'):T('Remove all {n} flags?',{n:flags.size}),one?T('Remove Flag'):T('Remove Flags'),()=>{
@@ -2019,7 +2018,7 @@ document.addEventListener('click',e=>{if(!REVIEW&&!EDITING)return;if(e.target.cl
  if(EDITING){if(e.metaKey||e.ctrlKey||e.shiftKey||COARSE)selPick(el,e.shiftKey);else openEdit(el);}else flipFlag(sKey(el));},true);
 // Check in Bilingual Reader: a second engine checks the flagged paragraphs (none flagged: the whole file) in the app
 byId('checkapp').disabled=location.protocol!=='file:';
-byId('checkapp').addEventListener('click',()=>{location.href='bilingual-reader://check?file='+encodeURIComponent(decodeURIComponent(location.pathname))+'&keys='+encodeURIComponent([...flags].join(','));});
+byId('checkapp').addEventListener('click',()=>{location.href='bilingual-reader://check?file='+encodeURIComponent(PC.safeDecode(location.pathname))+'&keys='+encodeURIComponent([...flags].join(','));});
 // The second engine's check is a step of making the file: nothing marks the text; How This Page Works says who translated and
 // checked it, and Translation Issues lists each correction (closed until opened)
 const CK=(()=>{try{return JSON.parse(byId('buildinfo')?.textContent||'{}').check||null}catch(e){return null}})();
@@ -2108,11 +2107,11 @@ byId('edsplit').addEventListener('click',()=>{const x=byId('edtext'),v=x.value,i
 byId('edcancel').addEventListener('click',()=>{if(byId('edbox').classList.contains('multi')){byId('edbox').close();return;}const d=EDITS[edK];if(d&&JSON.stringify(d.new)===JSON.stringify(d.old.map((t,i)=>({t,from:[i]}))))delete EDITS[edK];byId('edbox').close();});
 // Apply and Retranslate carry each other's part: flagged paragraphs and sentence edits go to the app in one job
 byId('edapp').addEventListener('click',()=>{if(!editAny())return;const l=editPayload();
- location.href='bilingual-reader://edit?file='+encodeURIComponent(decodeURIComponent(location.pathname))+'&edits='+encodeURIComponent(JSON.stringify(l))+(flags.size?'&paras='+encodeURIComponent([...flags].join(',')):'');});
+ location.href='bilingual-reader://edit?file='+encodeURIComponent(PC.safeDecode(location.pathname))+'&edits='+encodeURIComponent(JSON.stringify(l))+(flags.size?'&paras='+encodeURIComponent([...flags].join(',')):'');});
 byId('edsave').addEventListener('click',()=>{if(!editAny())return;const l=editPayload();const c=ORIG.cloneNode(true);
  let bi=c.querySelector('script#buildinfo');if(!bi){bi=document.createElement('script');bi.type='application/json';bi.id='buildinfo';bi.textContent='{}';c.querySelector('body').appendChild(bi);}
  let d={};try{d=JSON.parse(bi.textContent)||{}}catch(e){}d.edits=l;bi.textContent=JSON.stringify(d).replace(/<\\//g,'<\\\\/');
- const f=new URLSearchParams(location.search).get('f')||decodeURIComponent(location.pathname.split('/').pop())||'reader.html',n=f.replace(/\\.html?$/i,'')+'-changes.html';
+ const f=new URLSearchParams(location.search).get('f')||PC.safeDecode(location.pathname.split('/').pop())||'reader.html',n=f.replace(/\\.html?$/i,'')+'-changes.html';
  const dt=document.doctype;dlBlob(new Blob([(dt?'<!doctype '+dt.name+'>\\n':'')+c.outerHTML],{type:'text/html'}),n);});
 byId('edclear').addEventListener('click',()=>{const n=Object.keys(EDITS).length;if(!n)return;ask(n===1?T('Discard the changes in this paragraph?'):T('Discard the changes in {n} paragraphs?',{n}),T('Discard Changes'),()=>{
  Object.keys(EDITS).forEach(k=>delete EDITS[k]);saveEdits();location.reload();});});
@@ -2130,7 +2129,7 @@ const CARDS=WC?WC.items:[];
 // own button, Add to Word Cards in Bilingual Reader (the app writes the cards; only from a file on this Mac)
 function showCards(){byId('cardn').textContent=CARDS.length;const b=byId('cardbox');if(!b||!WC)return;
  WC.list(b,{buttons:[{id:'cardapp',label:T('Add to Word Cards in Bilingual Reader'),title:T("Opens Bilingual Reader on this Mac: an AI engine writes a card for each word into this page's card file beside the reading file"),
-  disabled:()=>location.protocol!=='file:',run:items=>{location.href='bilingual-reader://cards?file='+encodeURIComponent(decodeURIComponent(location.pathname))+'&words='+encodeURIComponent(JSON.stringify(items));}}]});}
+  disabled:()=>location.protocol!=='file:',run:items=>{location.href='bilingual-reader://cards?file='+encodeURIComponent(PC.safeDecode(location.pathname))+'&words='+encodeURIComponent(JSON.stringify(items));}}]});}
 function setLookup(on){LOOKUP=on;store.set('lookup',on?'1':'0');if(on){if(REVIEW)setReview(false);if(EDITING)setEditing(false);}document.body.classList.toggle('lookup',on);swSet('lookup',on);
  if(!on&&window.WM)WM.close();note(T(on?'Look up words is on: double-click or double-tap a word.':'Look up words is off.'));}
 byId('lookup').addEventListener('click',()=>setLookup(!LOOKUP));swSet('lookup',LOOKUP);document.body.classList.toggle('lookup',LOOKUP);
@@ -2159,14 +2158,16 @@ function wmEl(k){const i=k.indexOf('@');if(i<0)return srcEl(k);const [id,p]=k.sl
  return a&&a.querySelector(':scope>.v[data-v="'+k.slice(i+1)+'"] [data-p="'+p+'"]');}
 function wmKey(el){const k=flagKey(el);if(!k)return null;const l=el.closest('.ilc')?(root.dataset.side||''):el.closest('.v')?.dataset.v;return !l||l===LANGS[0]?k:k+'@'+l;}
 var WM=WordMeanings.create({   // var: Edit Text asks for the list edits before this line runs
-data:WORDS||{},requests:true,elOf:k=>wmEl(k),keyOf:wmKey,t:T,store,scope:'main .v',note,
+data:WORDS||{},requests:true,elOf:k=>wmEl(k),keyOf:wmKey,t:T,store,scope:'main .v',
  // any word opens the box (requests): a marked one with its entry, another one with its term gloss or Add Meaning; the sentences are split first, a waiting click does not read
  segment:'main .v [data-p],main .ilc',canOpen:()=>{if(!LOOKUP||REVIEW||EDITING)return false;needS();clearTimeout(clickT);return true;},canHover:()=>LOOKUP,gloss:w=>glossOf(w),sentence:(u,w)=>sentOf(u,w),
  langsOrder:'ui-first',uiLang:()=>UIL,   // several explanation languages: the display language's first
  edits:{get:()=>{try{return JSON.parse(store.get(FK('wordEdits'))||'null')}catch(e){return null}},
   set:v=>{if(v)store.set(FK('wordEdits'),JSON.stringify(v));else if(store.del)store.del(FK('wordEdits'));else store.set(FK('wordEdits'),'');}},
  onEdit:()=>{if(typeof showEdits==='function')showEdits();},
- rowControls:()=>'<button type="button" class="wgo" aria-label="'+T('Go to the sentence')+'" title="'+T('Scrolls to the sentence this word comes from')+'">↩</button>'+(WC?'<button type="button" class="wplus" aria-label="'+T('Add to word cards')+'" title="'+T('Adds this word with its meaning and example to Word Cards')+'">+</button>':''),
+ firstNote:true,   // the first page with word meanings in this browser: how to open them, a line at the bottom until its ×
+ // ↩ Go to the Sentence in the lists: a text hidden by Single Page shows first, the sentence is marked as after a language change
+ reveal:el=>{const a=textOf(el);if(SP.on&&a&&a!==SP.cur)showText(a,true);},place:(p,w)=>[...p.querySelectorAll('.s[data-s]')].find(x=>hasWord(cleanText(x),w))||p,foundClass:'flash',
  // one Apply in Bilingual Reader for every list edit together (removals, moves between a list and its off-list, new places)
  listActions:()=>'<button type="button" class="wallapp" onclick="document.getElementById(\\'edapp\\').click()" title="'+T('Opens Bilingual Reader on this Mac with every change to the word lists; it makes a new reading file')+'">'+T('Apply in Bilingual Reader')+'</button>',
  contents:L=>{WLISTS=L;if(CP)CP.refresh();if(typeof showEdits==='function')showEdits();}});
@@ -2189,15 +2190,7 @@ function glossOf(w){const n=w.node,gl=n.parentElement.closest('.gt')?.querySelec
 PC.lightDismiss(()=>byId('palMenu'),()=>{byId('palMenu').hidden=true;byId('palMore').setAttribute('aria-expanded','false');},{inside:()=>[byId('palMore')],eat:true});
 // Add to Word Cards in the word box: the module adds it through the word meanings module's actions hook (WM.addAction)
 // (its default pick: the opened occurrence's sentence and translation from the box; its notice; the box closes)
-if(WC){WC.attach(WM);showCards();}
-// The marked lists' rows (Abbreviations, Terms, Words): ↩ goes to the word's sentence and marks it, + adds the word to Word Cards
-// as the word window does (its sentence and the sentence's translation)
-document.addEventListener('click',e=>{const b=e.target.closest('.wrows button');if(!b)return;const li=b.closest('li'),p=wmEl(li.dataset.k),w=li.dataset.w;if(!p)return;
- const unit=[...p.querySelectorAll('.s[data-s]')].find(x=>hasWord(cleanText(x),w))||p;
- if(b.classList.contains('wgo')){const a=unit.closest('article');if(SP.on&&SP.cur!==a)showText(a,true);unit.scrollIntoView({block:'center'});unit.classList.remove('flash');void unit.offsetWidth;unit.classList.add('flash');return;}
- if(!WC)return;const mean=meaningOf(w,p),lang=langOf(p).slice(0,2);if(WC.has(w,lang)){note(T('Already in Word Cards: {w}',{w}));return;}
- const [cs,ct,cl]=sentOf(unit,w),c={w,lang,s:cs,t:(ct||'').trim()};if(c.t&&cl)c.tl=cl.slice(0,2);if(mean){c.l=mean.l||mean.w;c.m=WM.meaningText(mean,langOf(p));}
- if(mean&&mean.k==='term')c.k='term';WC.add(c);note(T('Added to Word Cards: {w}',{w}));});
+if(WC){WC.attach(WM,{rowButton:true});showCards();}   // + on each row of Words and Terms too
 window.wordHoverNote=()=>WM.hint();
 // The word lists' edits (the module keeps them per file in this browser: removals, moves between a list and its off-list, new
 // places): the lists' one Apply in Bilingual Reader, Edit Text's and Save Copy with Changes… send them; a rebuild marks exactly
@@ -2212,9 +2205,6 @@ if(WORDS&&WORDS.items)WM.buildLists(byId('wm-lists'));   // the Words tab and th
 // the marks, the lists, their counts and Undo follow at once; a new display language draws the module's texts again
 RESET.push(()=>{WM.reloadEdits();if(WORDS&&WORDS.items){WM.refresh();WM.settings();}});
 RELANG.push(()=>{if(WORDS&&WORDS.items)WM.relabel();});
-// The first page with word meanings in this browser: a note at the bottom says how to open them, once (closed: remembered)
-if(WORDS&&WORDS.items&&store.get('wordsTip')!=='1'){const b=byId('wtip');b.querySelector('span').textContent=WM.hint();
- b.hidden=false;byId('wtipx').addEventListener('click',()=>{b.hidden=true;store.set('wordsTip','1');});}
 // View: Seamless all texts on one page; Single page one text at a time (article; elements without text
 // hidden). Changing text: ← → buttons and keys, contents, N / P; read aloud moves on to the next text when one ends (spFollow).
 // Only in a file with several texts. The mode and the text being read are per file. Hidden on screen only (@media screen);
@@ -2262,7 +2252,7 @@ function prSync(){if(PR)document.body.classList.toggle('pr-one',byId('pdfwhat').
 function prDefault(){if(!PR)return;const w=store.get(FK('pdfwhat'));byId('pdfwhat').value=w==='this'||w==='all'?w:SP.on?'this':'all';prSync();}
 byId('pdfwhat').addEventListener('change',e=>{store.set(FK('pdfwhat'),e.target.value);prSync();pblur(e.target);});
 // Contents and in-page links: the target's text is shown first, then the browser scrolls to it
-addEventListener('hashchange',()=>{if(!SP.on)return;const t=document.getElementById(decodeURIComponent(location.hash.slice(1))),a=t&&textOf(t);
+addEventListener('hashchange',()=>{if(!SP.on)return;const t=document.getElementById(PC.safeDecode(location.hash.slice(1))),a=t&&textOf(t);
  if(a&&a!==SP.cur){showText(a,false,true);t.scrollIntoView();}});
 document.querySelectorAll('.v p[data-p],.v li[data-p]').forEach(e=>cSet(e,+e.dataset.p));
 if(!['sbs','p','s'].includes(lay))lay='sbs';document.getElementById('lay').value=lay;
@@ -2271,7 +2261,7 @@ if(!['sbs','p','s'].includes(lay))lay='sbs';document.getElementById('lay').value
 {const l=store.get(FK('lang'));setLang(LANGS.includes(l)?l:LANGS[0],true);const s=store.get(FK('side'));
  setSide(s===null?defSide():LANGS.includes(s)&&s!==root.dataset.lang?s:'',true);if(['p','s'].includes(col))setCol(col);}
 setTts(ttsOn);flags.forEach(k=>flagEls(k).forEach(e=>e.classList.add('flagged')));showFlags();
-if(TEXTS.length>1){PR={cur:null};document.querySelector('main').prepend(pgTop);const h=location.hash&&document.getElementById(decodeURIComponent(location.hash.slice(1)));
+if(TEXTS.length>1){PR={cur:null};document.querySelector('main').prepend(pgTop);const h=location.hash&&document.getElementById(PC.safeDecode(location.hash.slice(1)));
  const s=document.getElementById(store.get(FK('spText'))||'');SP.cur=(h&&textOf(h))||(TEXTS.includes(s)?s:TEXTS[0]);
  if(store.get(FK('view'))==='single')setView('single',true);prDefault();prMark(null,true);}
 else ['viewrow','pdfwhatrow'].forEach(id=>{const e=byId(id);if(e)e.hidden=true;});
@@ -2408,7 +2398,7 @@ function macKeys(){document.querySelectorAll('[title]').forEach(e=>{const v=e.ge
 macKeys();RELANG.push(macKeys);
 // H-32, H-36: the interface is marked with the interface language; language buttons and options with their own language,
 // Arabic script right to left (dir) as well as by CSS
-{const ui=['header','#brset','#brprint','#sv-flags','#sv-cards','#sv-keys','#sv-how','#sv-answers','#player','.tabs','.tabs2','.readbtn','.pager','#edbox','#edsel','.wpop','#wtip'],mark=()=>document.querySelectorAll(ui.join(',')).forEach(e=>e.setAttribute('lang',UIL));
+{const ui=['header','#brset','#brprint','#sv-flags','#sv-cards','#sv-keys','#sv-how','#sv-answers','#player','.tabs','.tabs2','.readbtn','.pager','#edbox','#edsel','.wpop'],mark=()=>document.querySelectorAll(ui.join(',')).forEach(e=>e.setAttribute('lang',UIL));
  mark();RELANG.push(mark);
  document.querySelectorAll('.tabs button[data-v],.tabs2 button[data-v],#lang option,#side option').forEach(b=>{const l=b.dataset.v||b.value;if(!l)return;b.lang=l;if(RTL.has(l))b.dir='rtl';});
  document.querySelectorAll('.v[lang],.ilc[lang]').forEach(v=>{if(RTL.has(v.lang))v.dir='rtl';});}
@@ -2599,9 +2589,11 @@ function tocItems(){const it=li=>{if(li.classList.contains('wl'))return null;con
  const out=[...byId('toc').children].map(it).filter(Boolean);WLISTS.forEach(x=>out.push({id:x.id,title:T(x.name),children:[]}));return out;}
 // a word list's panel opens by its chip (the word meanings module draws a closed list when it opens)
 function openList(el){const p=el&&el.closest('.wpan');if(!p||!p.hidden)return;const b=document.querySelector('.wallbtn[aria-controls="'+p.id+'"]');if(b)b.click();}
-{const fk='reading-page@'+decodeURIComponent(location.pathname||'')+'.contentsFold',old=store.get(FK('folded'));
+{const fk='reading-page@'+PC.pagePath()+'.contentsFold',old=store.get(FK('folded'));
  if(old&&store.get(fk)===null)try{store.set(fk,JSON.stringify((JSON.parse(old)||[]).map(x=>String(x).replace(/^#/,''))));}catch(e){}}
 CP=ContentsPanel.create({key:'reading-page',button:'#navbtn',bar:'header',scope:'main',items:tocItems,settings:SET,keepDefault:true,narrowAt:860,
+ // side by side the two columns together keep 900 px (about 45 letters a line each at the normal size); without that room the contents open over the text
+ minText:()=>document.body.classList.contains('sbs')?900:320,
  read:id=>read.has(id),current:()=>{const a=SP.on?SP.cur:(lastAn&&lastAn.a)||null;return a?a.id:curText;},
  count:id=>FIND?FIND.count(id):0,countLabel:{en:'{n} found',tr:'{n} bulundu',de:'{n} gefunden'},
  // Single Page: a text is shown first, a closed word list opens; the module then brings it under the bar (the bar does not hide)
@@ -2796,45 +2788,18 @@ SPRITE = ('<svg width="0" height="0" style="position:absolute" aria-hidden="true
 def ic(name):
     return f'<svg class="ic" aria-hidden="true"><use href="#i-{name}"/></svg>'
 
-# The theme module (tema-modulu skill, its assets/): beside this folder as in ~/.agent-skills, in vendor/ and in the app
-THEME_DIR = HERE.parent.parent / "tema-modulu" / "assets"
-
-
-def theme_files():
-    """themes.css, theme-editor.js, theme-editor.css and language-colors.css of the shared theme module."""
-    try:
-        return {n: (THEME_DIR / n).read_text(encoding="utf-8") for n in ("themes.css", "theme-editor.js", "theme-editor.css", "language-colors.css")}
-    except OSError as e:
-        raise SystemExit(f"The theme module is missing: {THEME_DIR} ({e.strerror}). It comes from the tema-modulu skill.")
-
-
 def theme_head():
-    """The module inlined: its CSS, themes.css with this page's selector (:root[data-theme="id"]; Ivory and, on a dark device, Night
-    when no theme is chosen yet) and the editor script."""
-    f = theme_files()
-    blocks = re.findall(r'\[data-theme-name="([\w-]+)"\]\s*\{([^}]*)\}', f["themes.css"])
-    body = {k: re.sub(r"/\*.*?\*/", "", b, flags=re.S).strip() for k, b in blocks}
-    css = ("".join(':root[data-theme="%s"]{%s}' % (k, body[k]) for k, _ in blocks)
-           + ":root:not([data-theme]){%s}@media (prefers-color-scheme:dark){:root:not([data-theme]){%s}}" % (body["ivory"], body["night"]))
-    js = re.sub(r"</(script)", r"<\\/\1", f["theme-editor.js"], flags=re.I)
-    js = "\n".join(l for l in js.split("\n") if not l.lstrip().startswith("//"))     # no code comments in a page (as JS below)
-    # the module's CSS in the last layer (te, after base, sizes and touch): the page's control rules do not reach into the editor
-    # before the first paint: the stored theme and its edit (the settings module's paintTheme). The choice of an earlier version of this page
-    # (rmode, rlight, rdark) is carried over once; the old keys stay for files made before
+    """The theme module (tema-modulu, beside this folder as in ~/.agent-skills, in vendor/ and in the app) through its head(): this page's
+    attribute data-theme (Ivory and, on a dark device, Night while no theme is chosen), its CSS in the last layer (te, after base, sizes and
+    touch: the page's control rules do not reach into the editor), then the stored theme before the first paint"""
+    # the settings module's paintTheme; the choice of an earlier version of this page (rmode, rlight, rdark) is carried over once; the old keys
+    # stay for files made before
     first = ("<script>(function(){try{var g=function(k){return localStorage.getItem(k)},s=function(k,v){localStorage.setItem(k,v)},T=PageCore.THEMES,f='reading-page.migrated:rmode';"
              "if(g(f)==null){s(f,'1');if(g('rmode')!=null&&g('reading-page.theme')==null){"
              "var l={classic:'ivory',light:'fresh'}[g('rlight')]||g('rlight'),d={dark:'slate',paper:'gray'}[g('rdark')]||g('rdark');"
              "s('reading-page.theme',JSON.stringify({mode:g('rmode'),light:T.light.indexOf(l)<0?'ivory':l,dark:T.dark.indexOf(d)<0?'night':d}));}}}catch(e){}"
              "SettingsPanel.paintTheme({key:'reading-page',attr:'data-theme'});})();</script>")
-    # the language colours (--g-en … --g-ar) as plain values per appearance: the editor reads them from the computed style as #rrggbb
-    pairs = re.findall(r"--(g-[a-z]{2,3}):light-dark\((#[0-9a-fA-F]{6}),(#[0-9a-fA-F]{6})\)", f["language-colors.css"])
-    if not pairs:
-        raise SystemExit("The theme module's language-colors.css has no language colours: %s" % (THEME_DIR / "language-colors.css"))
-    lt, dk = (";".join("--%s:%s" % (k, v[i]) for k, *v in pairs) for i in (0, 1))
-    darks = ",".join('[data-theme="%s"]' % k for k, _ in blocks if "color-scheme:dark" in body[k].replace(" ", ""))
-    langs = ":root{%s}@media (prefers-color-scheme:dark){:root:not([data-theme]){%s}}:root:is(%s){%s}" % (lt, dk, darks, dk)
-    return ("<style>@layer te{" + f["theme-editor.css"] + '}</style><style id="te-themes">' + css + '</style><style id="te-langs">'
-            + langs + "</style><script>" + js + "</script>" + first)
+    return _module("tema-modulu", "theme_head").head(attr="data-theme", fallback=("ivory", "night"), layer="te", plain_langs=True) + first
 
 
 ARTWORK = HERE / "artwork-256.png"            # the app icon, 256 px, on the lock screen while recorded audio plays
@@ -3072,6 +3037,5 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
             '<div class="lv edone"><button id="edok" type="button">Save</button>'
             '<button id="edsplit" type="button">Split at Cursor</button><button id="edmerge" type="button">Merge with Next</button><button id="eddel" type="button">Delete Sentence</button>'
             '<button id="edcancel" type="button">Cancel</button></div></dialog>'
-            '<div id="wtip" role="status" hidden><span></span><button id="wtipx" type="button" title="Close" aria-label="Close">×</button></div>'
             '<div id="edsel" hidden role="status"><span id="edseln"></span><button id="edselgo" type="button">Edit Selected…</button><button id="edselx" type="button">Clear Selection</button></div>')
     return head + bar + tools + body + player + audio + art + '<script>' + JS + '</script></body></html>'

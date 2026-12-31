@@ -108,7 +108,7 @@ var WordMeanings = (function () {
       segWords.set(k, n); return n;
     };
     var scope = cfg.scope || 'main';
-    var note = cfg.note || function () {};
+    var note = cfg.note || function (t) { window.PageCore.notify(t, {lang: uiLang()}); };   // the page core's notice, or the host's own
     var wm = {data: D, T: T, store: store, langs: function () { return langsOf(D); }};
 
     // ---- the reader's choices (the Words tab) ---------------------------------------------------------------------------------
@@ -214,6 +214,7 @@ var WordMeanings = (function () {
     // Every entry of a shown kind, in a shown text language, is wrapped in its segment as .wm: the first whole-word match outside
     // the SKIP places. The mark is bold, one tone further from the background than the text, with a dotted line (CSS)
     wm.mark = function () {
+      if (settled === null) { settled = false; settled = settleRequests(); }   // requests the new page has filled
       fresh = false;
       if (!D || !D.items) return 0;
       var n = 0, by = {};
@@ -489,6 +490,17 @@ var WordMeanings = (function () {
         : T('Words in bold with a dotted underline have a meaning: rest the pointer on one.');
     };
 
+    // cfg.firstNote: the first page with word meanings in this browser shows that sentence once in a line at the bottom of the page, until its ×
+    // (ui-template §10.12; kept as "wordsTip" in the store). --wm-note-bottom: the room a host's own bar at the bottom takes
+    var tip = null;
+    function tipText() { if (tip) { tip.setAttribute('lang', uiLang()); tip.firstChild.textContent = wm.hint(); var x = tip.lastChild; x.title = T('Close'); x.setAttribute('aria-label', T('Close')); } }
+    wm.firstNote = function () {
+      if (tip || !D.items || !Object.keys(D.items).length || store.get('wordsTip') === '1' || !document.body) return wm;
+      tip = document.createElement('div'); tip.className = 'wm-tip'; tip.setAttribute('role', 'status'); tip.innerHTML = '<span></span><button type="button">×</button>';
+      tip.lastChild.addEventListener('click', function () { store.set('wordsTip', '1'); tip.remove(); tip = null; });
+      document.body.appendChild(tip); tipText(); return wm;
+    };
+
     // ---- the lists ------------------------------------------------------------------------------------------------------------
     // One card of every list (ui-template.md 10.5), the word box's format: the dictionary form in bold (left on a computer or tablet,
     // above on a phone); its meanings or equivalents, a term's explanation, the example box
@@ -623,14 +635,19 @@ var WordMeanings = (function () {
       LACT.push(a); if (listsEl) wm.buildLists();
       return wm;
     };
+    // An action on one row of a marked list, a small button at its right (the word cards module's +): a: {id, kinds (default word, term), text (the sign on
+    // the button), label (its name), title, run(item, row), item(row) (default wm.rowItem)}
+    var RACT = [];
+    wm.addRowAction = function (a) { if (!a || !a.id || RACT.some(function (x) { return x.id === a.id; })) return wm; RACT.push(a); if (listsEl) wm.buildLists(); return wm; };
     var actsFor = function (kind) { return LACT.filter(function (a) { return (a.kinds || ['word', 'term']).indexOf(kind) >= 0; }); };
     var selOf = function (kind) { return (SEL[kind] = SEL[kind] || new Set()); };
     wm.selected = function (kind) { var S = selOf(kind); return wm.marked(kind).filter(function (x) { return S.has(x.id); }); };
     // a row as an item for another module: the word, its language, dictionary form, meaning, kind, example and the sentence of the
     // text it stands in
     wm.rowItem = function (x) {
-      var e = x.e, lang = (segLang(x.k) || D.src || '').slice(0, 2), t = textOf(x.k), w = e.w;
-      var it = {w: w, lang: lang, s: sentIn(t, w) || clean(t).replace(/\s+/g, ' ').slice(0, 300)};
+      var e = x.e, lang = (segLang(x.k) || D.src || '').slice(0, 2), t = textOf(x.k), w = e.w, p = elOf(x.k), S = p && cfg.sentence ? cfg.sentence(p, w) || [] : [];
+      var it = {w: w, lang: lang, s: clean(S[0]) || sentIn(t, w) || clean(t).replace(/\s+/g, ' ').slice(0, 300)};
+      if (S[1]) { it.t = clean(S[1]); if (S[2]) it.tl = String(S[2]).slice(0, 2); }   // the host knows the sentence's translation (cfg.sentence)
       if (e.l) it.l = e.l; if (e.k === 'term') it.k = 'term'; if (e.x) it.x = clean(e.x);
       var m = wm.meaningText(e, lang); if (m) it.m = m;
       return it;
@@ -667,7 +684,7 @@ var WordMeanings = (function () {
       selOf(kind).clear(); syncSel(kind);
     }
     // A marked list into ul: one li per entry (data-k: its segment, data-w: the word), the host's controls on the right
-    // (cfg.rowControls(kind, {k, e}) -> HTML; Bilingual Reader: ↩ go to the sentence, + add to word cards)
+    // (cfg.rowControls(kind, {k, e}) -> HTML), then the module's own: ↩ Go to the Sentence, the row actions, ↓, 🗑
     // A panel shown (a chip, a host's tab, printing): its marked list drawn if it was left for later
     wm.open_ = function (p) { var u = p && p.querySelector('ul.wrows[data-lazy]'); if (u) { delete u.dataset.lazy; wm.renderList(u, u.dataset.list); } };
     wm.renderList = function (ul, kind) {
@@ -679,6 +696,8 @@ var WordMeanings = (function () {
         li.append(wm.row(x.e, false, segLang(x.k)));
         var s = document.createElement('span'); s.className = 'wlb';
         if (cfg.rowControls) s.innerHTML = cfg.rowControls(kind, x);
+        var go = document.createElement('button'); go.type = 'button'; go.className = 'wgo'; go.textContent = '↩'; go.title = T('Goes to the sentence of the text this word comes from'); go.setAttribute('aria-label', T('Go to the Sentence') + ': ' + (x.e.l || x.e.w)); s.append(go);
+        RACT.forEach(function (a) { if ((a.kinds || ['word', 'term']).indexOf(kind) < 0) return; var b = document.createElement('button'); b.type = 'button'; b.className = 'wract'; b.dataset.act = a.id; b.textContent = a.text; if (a.title) b.title = T(a.title); b.setAttribute('aria-label', T(a.label) + ': ' + (x.e.l || x.e.w)); s.append(b); });
         if (kind !== 'abbr') s.append(moveBtn(x, true));
         s.append(delBtn(x)); li.append(s);
         f.append(li);
@@ -688,14 +707,27 @@ var WordMeanings = (function () {
       return ul.children.length;
     };
 
+    // ↩ Go to the Sentence of a list row: the place in the text comes into view and is marked for a moment. The host shows a text that is hidden first
+    // (cfg.reveal(segment element, word)), may name the sentence's own element (cfg.place(segment element, word)) and its own class for the
+    // mark (cfg.foundClass; the class is taken away again when its animation ends, else after 2 s)
+    wm.goTo = function (k, w, kb) {
+      var p = elOf(k); if (!p) return false;
+      if (cfg.reveal) cfg.reveal(p, w);
+      var el = (cfg.place && cfg.place(p, w)) || [].filter.call(p.querySelectorAll('.wm'), function (m) { return m.textContent === w; })[0] || p, cl = cfg.foundClass || 'wm-found';
+      el.scrollIntoView({block: 'center'}); el.classList.remove(cl); void el.offsetWidth; el.classList.add(cl);
+      var off = function () { el.classList.remove(cl); clearTimeout(t); }, t = setTimeout(off, 2000); el.addEventListener('animationend', off, {once: true});
+      if (kb) { if (!p.hasAttribute('tabindex')) p.tabIndex = -1; p.focus({preventScroll: true}); }   // from the keyboard the reading goes on there
+      return true;
+    };
+
     // The list edits ({order: {kind: [id]}, removed: [id], count: {kind: n}}, an id "<segment key>|<word>") stay where cfg.edits
     // keeps them (default: the store's "wordEdits@<this page's path>": they belong to this page; an earlier page-less "wordEdits"
     // that names this page's segments is taken over once)
-    var EDK = 'wordEdits@' + decodeURIComponent(location.pathname || ''), noLegacy = false;
+    var EDK = 'wordEdits@' + PageCore.pagePath(), oldP = PageCore.oldPath(), noLegacy = false;
     var edits = cfg.edits || {
       get: function () {
         try {
-          var v = store.get(EDK);
+          var v = store.get(EDK); if (v == null && oldP && !noLegacy) v = store.get('wordEdits@' + oldP);   // the path as an older version wrote it
           if (v == null) {
             if (noLegacy) return null;   // cleared (the page core's 'clear' event): the earlier page-less edits are not taken over again
             var old = JSON.parse(store.get('wordEdits') || 'null'), ids = old ? (old.removed || []).concat.apply(old.removed || [], Object.keys(old.order || {}).map(function (k) { return old.order[k]; })) : [];
@@ -727,7 +759,7 @@ var WordMeanings = (function () {
       var was = listSig();
       edits.set(wm.editCount() ? wm.ed : null); ver++; fresh = false; wm.remark();
       if (listSig() !== was) { if (listsEl) wm.buildLists(); if (cfg.onChange) cfg.onChange('lists'); }   // a list came or went
-      wm.printOptions(); if (setEl) wm.settings(); if (cfg.onEdit) cfg.onEdit();
+      wm.printOptions(); if (setEl) wm.settings(); if (wrote || (wm.ed.requested || []).length) saveSoon(); if (cfg.onEdit) cfg.onEdit();
     };
     // The marks and the marked lists again (after an edit of the ranked list or a new number), the open candidate lists stay
     wm.remark = function () {
@@ -754,6 +786,68 @@ var WordMeanings = (function () {
         .map(function (r) { return Object.assign({}, r, {id: reqId(r), file: true}); });
       return file.concat(own.map(function (r) { return Object.assign({}, r, {id: reqId(r)}); }));
     };
+    // A new page made with the requests: the reader's own request is closed when the page has the word's meaning now (in the same segment; when the
+    // segments' keys moved, in the segment with the request's sentence) or when the page's data lists it with the reason it could not be
+    // filled; an id taken off the data's list goes once the data no longer has it. Looked at once, when the page's marks are made
+    var letters = function (s) { return clean(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''); };
+    var settled = null;
+    function settleRequests() {
+      var own = wm.ed.requested || [], file = Array.isArray(D.requested) ? D.requested : [], dr = wm.ed.dropped || [];
+      if (!own.length && !dr.length) return false;
+      var has = function (k, w) { return ((D.items || {})[k] || []).some(function (e) { return e && e.w && (e.w === w || e.w.toLowerCase() === w.toLowerCase()); }); };
+      var filled = function (r) {
+        if (has(r.k, r.w)) return true;
+        var s = letters(r.s || ''); if (!s) return false;
+        return Object.keys(D.items || {}).some(function (k) { return has(k, r.w) && letters(textOf(k)).indexOf(s) >= 0; });
+      };
+      var left = own.filter(function (r) { return !filled(r) && !file.some(function (f) { return f && f.w === r.w && (f.k === r.k || letters(f.s || '') === letters(r.s || '-')); }); });
+      var ids = file.map(reqId), dl = dr.filter(function (id) { return ids.indexOf(id) >= 0; });
+      if (left.length === own.length && dl.length === dr.length) return false;
+      wm.ed.requested = left; wm.ed.dropped = dl; edits.set(wm.editCount() ? wm.ed : null); return true;
+    }
+    // WM.saveWith(AI): the requests also as a file for the agent or the script that makes the page again: <folder>/ai/<page title>_word requests.json in the
+    // folder of the AI bridge (yapay-zeka-koprusu-modulu), written at every change ({v, page, page_file, tool, written} with editPayload()'s fields). It is
+    // read by `python3 -m word_meanings requests`. Without a folder the list Requested offers Choose Folder… and Copy for an AI
+    var AIB = null, saveT = 0, savedTo = '', wrote = false;
+    var REQ_SUFFIX = '_word requests.json';
+    function requestsText() {
+      var p = AIB && AIB.page ? AIB.page() : {title: document.title, file: window.PageCore.pagePath()}, e = wm.editPayload() || {};
+      return JSON.stringify({v: 1, page: p.title, page_file: p.file, tool: cfg.tool || (AIB && AIB.cfg && AIB.cfg.tool) || '', written: new Date().toISOString(), requested: e.requested || [], dropped: e.dropped || [],
+        order: e.order || {}, removed: e.removed || [], count: e.count || {}}, null, 1) + '\n';
+    }
+    function writeRequests() {
+      saveT = 0; if (!AIB || !AIB.saveFile) return Promise.resolve(false);
+      return AIB.saveFile({sub: 'ai', suffix: REQ_SUFFIX, text: requestsText, whose: function (t) { try { return JSON.parse(t).page_file || null; } catch (e) { return ''; } }})   // not a requests file: never written over
+        .then(function (path) { savedTo = path || ''; if (path) wrote = true; reqFoot(); return path; });
+    }
+    function saveSoon() { if (AIB) { clearTimeout(saveT); saveT = setTimeout(writeRequests, 400); } }
+    window.addEventListener('pagehide', function () { if (saveT) { clearTimeout(saveT); writeRequests(); } });
+    wm.saveWith = function (AI) {
+      if (!AI || !AI.saveFile || AIB) return wm;
+      AIB = AI; var closed = settled === null ? (settled = settleRequests()) : settled; if (closed) reqDrawn();
+      var look = function () { if (AI.folder().state === 'live' && (closed || (!wrote && ((wm.ed.requested || []).length || (wm.ed.dropped || []).length)))) { closed = false; writeRequests(); } else reqFoot(); };
+      AI.onFolder(look); Promise.resolve(AI.ready).then(look); return wm;
+    };
+    // under the list Requested: where the requests are saved, or the two ways to bring them to the AI
+    function reqFoot() {
+      if (!AIB) return; var st = AIB.folder().state, FC = window.FolderChoice, can = !!(FC && FC.supported && FC.supported());
+      [].forEach.call(document.querySelectorAll('.wpan[data-req]'), function (p) {
+        if (!mine.has(p)) return; var f = p.querySelector('.wreq-foot'); if (!f) { f = document.createElement('div'); f.className = 'wreq-foot'; p.append(f); }
+        f.textContent = ''; if (!wm.requests().length) return;
+        var t = document.createElement('p'); f.append(t);
+        t.textContent = st === 'live' && savedTo ? T('Saved for the AI in {f}. Tell the AI: “add the requested words”.', {f: savedTo})
+          : can ? T('The AI adds these meanings when it makes the page again. Choose the folder the AI works in, or copy the list and paste it into its chat.') : T('The AI adds these meanings when it makes the page again. Copy the list and paste it into its chat.');
+        if (st === 'live' && savedTo) return;
+        var b = function (label, title, run) { var x = document.createElement('button'); x.type = 'button'; x.className = 'wselact'; x.textContent = T(label); x.title = T(title); x.addEventListener('click', run); f.append(x); };
+        if (can && st === 'paused') b('Resume Saving…', 'Asks the browser again to let this page write to the folder', function () { AIB.resume(); });
+        else if (can && st !== 'live') b('Choose Folder…', 'Chooses the folder where the requested words are saved for the AI', function () { AIB.chooseFolder(); });
+        b('Copy for an AI', 'Copies the requested words with their sentences, to paste into the chat with the AI', function () {
+          window.PageCore.copy(T('A reader asked for the meaning of these words on the page “{t}”. Add them to the page\'s word data and make the page again: python3 -m word_meanings requests (skill kelime-anlamlari-modulu).', {t: (AIB.page ? AIB.page().title : document.title)}) + '\n\n```json\n' + requestsText() + '```\n')
+            .then(function (ok) { window.PageCore.notify(ok ? T('Copied. Paste it into the chat with the AI.') : T('Not copied: the browser did not allow the clipboard.'), {stay: !ok, lang: uiLang()}); });
+        });
+      });
+    }
+    function reqDrawn() { if (listSig() !== builtSig) { if (listsEl) wm.buildLists(); if (cfg.onChange) cfg.onChange('lists'); } else drawReq(); wm.counts(); }
     wm.isRequested = function (k, w) { var id = k + '|' + w; return wm.requests().some(function (r) { return r.id === id; }); };
     // the word box offers Add Meaning for a word without a meaning, in a segment of a text language the data marks
     var reqLang = function (c) { return (c.key && segLang(c.key)) || (c.info && c.info.wordLang) || D.src || ''; };
@@ -765,7 +859,7 @@ var WordMeanings = (function () {
     var saveReq = function () {
       edits.set(wm.editCount() ? wm.ed : null);
       if (listSig() !== builtSig) { if (listsEl) wm.buildLists(); if (cfg.onChange) cfg.onChange('lists'); } else drawReq();
-      wm.counts(); syncActs(); if (cfg.onEdit) cfg.onEdit();
+      wm.counts(); syncActs(); saveSoon(); if (cfg.onEdit) cfg.onEdit();
     };
     wm.request = function (r) {
       if (!r || !r.k || !r.w) return false;
@@ -808,6 +902,7 @@ var WordMeanings = (function () {
           var s = document.createElement('span'); s.className = 'wlb'; s.append(delBtn({e: {w: r.w}})); li.append(t, s); u.append(li);
         });
       });
+      reqFoot();
     }
     var UNDO = {word: [], term: [], abbr: []}, MACZ = MAC ? '⌘Z' : 'Ctrl+Z';
     wm.reloadEdits = function () {
@@ -939,6 +1034,14 @@ var WordMeanings = (function () {
           var nx = list.children[Math.min(at, list.children.length - 1)];   // the row now at that place (the same button), else Undo
           var f = nx ? (nx.querySelector('.' + cls.split(' ')[0]) || nx) : byId((list.dataset.kind ? 'wall-' : 'wl-') + kind + '-u');
           if (f) f.focus();
+          return;
+        }
+        var gb = e.target.closest('.wpan .wgo, .wpan .wract');
+        if (gb && own(gb)) {
+          var gl = gb.closest('li');
+          if (gb.classList.contains('wgo')) { wm.goTo(gl.dataset.k, gl.dataset.w, e.detail === 0); return; }
+          var ra = RACT.filter(function (a) { return a.id === gb.dataset.act; })[0], rx = ra && wm.marked(gl.parentElement.dataset.list).filter(function (q) { return q.id === gl.dataset.id; })[0];
+          if (rx) try { ra.run(ra.item ? ra.item(rx) : wm.rowItem(rx), rx); } catch (er) { console.error(er); }
           return;
         }
         var o2 = e.target.closest('.wpan .word-ord');
@@ -1165,7 +1268,7 @@ var WordMeanings = (function () {
       }
       h += '</div>';
       setEl.innerHTML = h;
-      byId('wshow').addEventListener('change', function () { store.set('wordShow', this.value); if (cfg.onChange) cfg.onChange('show'); });
+      byId('wshow').addEventListener('change', function () { store.set('wordShow', this.value); tipText(); if (cfg.onChange) cfg.onChange('show'); });
       byId('wpos').addEventListener('change', function () { store.set('wordPos', this.value); if (cfg.onChange) cfg.onChange('pos'); });
       nums.forEach(function (k) {
         byId('wper-' + k).addEventListener('change', function () {
@@ -1237,7 +1340,7 @@ var WordMeanings = (function () {
     };
     // A new interface language: the texts the module made, again
     wm.relabel = function () {
-      wm.buildLists(); wm.printOptions(); wm.settings(); Object.keys(UNDO).forEach(undoUi);
+      wm.buildLists(); wm.printOptions(); wm.settings(); Object.keys(UNDO).forEach(undoUi); tipText();
       var b = PP && PP.el;   // the word popover: its Close and the host's buttons in the new language (Codex 39)
       if (b) {
         var x = b.querySelector('.wpop-close'); if (x) x.setAttribute('aria-label', T('Close'));
@@ -1249,6 +1352,7 @@ var WordMeanings = (function () {
 
     listen();
     listenLists();
+    if (cfg.firstNote) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wm.firstNote); else wm.firstNote(); }
     if (!cfg.t && !cfg.uiLang && !cfg.lang && window.MutationObserver) {
       new MutationObserver(function () { wm.relabel(); }).observe(document.documentElement, {attributes: true, attributeFilter: ['lang']});
     }

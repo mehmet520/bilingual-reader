@@ -54,6 +54,12 @@
 @media (min-width:601px){.wpan .wlt{display:grid;grid-template-columns:minmax(6em,10em) 1fr;column-gap:14px;align-items:start}}
 @media (max-width:600px){.wpan .wbd{margin-top:2px}}
 .wpan ul.wrows{list-style:none;margin:0;padding:0;max-width:72ch}.wpan ul.wrows li{display:flex;align-items:flex-start;gap:8px;margin:0 0 10px;break-inside:avoid}
+/* the place ↩ Go to the Sentence went to, marked for a moment (a host may use its own class) */
+.wm-found{animation:wm-found 2s ease-out;border-radius:3px}@keyframes wm-found{0%,60%{outline:3px solid var(--wm-accent,var(--accent,#0a58ca));outline-offset:2px}100%{outline:3px solid transparent;outline-offset:2px}}
+/* the first-use note: one line at the bottom of the page (ui-template §10.12) */
+.wm-tip{position:fixed;left:0;right:0;bottom:var(--wm-note-bottom,0px);z-index:55;display:flex;gap:8px;align-items:center;padding:4px 4px calc(4px + env(safe-area-inset-bottom)) 14px;border-top:1px solid var(--outline,#646466);background:var(--side,var(--surface,light-dark(#fff,#1c1c1e)));color:var(--fg,var(--ink,light-dark(#1d1d1f,#ececf1)));font:13px/1.35 var(--font-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif);box-shadow:0 -2px 10px rgba(0,0,0,.12)}
+.wm-tip>span{flex:1;min-width:0}.wm-tip button{flex:none;width:28px;height:28px;padding:0;border:0;border-radius:8px;background:none;color:var(--muted,inherit);font:inherit;font-size:1.25em;line-height:1;cursor:pointer}.wm-tip button:hover{color:inherit}
+@media (pointer:coarse){.wm-tip button{width:44px;height:44px}}@media print{.wm-tip{display:none!important}}
 .wpan .wlb{display:flex;gap:6px}
 .wpan .wsel{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 10px}.wpan .wsela{display:inline-flex;align-items:center;gap:8px;min-height:var(--wm-hit);cursor:pointer}
 .wpan .wsel input,.wpan .wselrow{width:18px;height:18px;margin:0;accent-color:var(--wm-accent,var(--accent));flex:none}.wpan ul.wrows li .wselrow{margin-top:4px}
@@ -82,6 +88,7 @@
 .wpan .wdel:is(:hover,:focus-visible){color:var(--wm-fg);background:var(--wm-hover);border-color:var(--wm-fg)}
 .wpan .wundo{min-height:var(--wm-ctl);padding:4px 12px;border:1px solid var(--wm-outline);border-radius:var(--wm-r-m);background:transparent;color:var(--wm-fg);font:inherit;cursor:pointer;margin:0 8px 8px 0}
 /* the Requested list (Add Meaning): the word's sentence small under it, the reason a rebuild gave muted */
+.wpan .wreq-foot{margin:10px 0}.wpan .wreq-foot p{margin:0 0 8px}.wpan .wreq-foot button{margin:0 8px 8px 0}@media print{.wpan .wreq-foot{display:none}}
 .wpan .wreq-s{font-size:.92em}.wpan .wreq-why{margin-top:4px;color:var(--wm-muted);font-size:.88em}
 @media print{.wpan .wsel,.wpan .wselrow,.wall .wallb,.wpan .wdel,.wpan .wgrip,.wpan .wundo,.wpan .wlb,.wpan .whelp{display:none}.wall{border-top:0}}
 /* the Words settings tab and the print options: the host's rows (label.sel, .swrow) look the same; these are only the fallback */

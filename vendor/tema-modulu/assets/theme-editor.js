@@ -543,5 +543,5 @@
   }
 
   root.ThemeEditor = { DEFAULTS: DEFAULTS, SPEC: SPEC, PAIRS: PAIRS, pairsOf: pairsOf, create: create, mount: mount, swatch: swatch, parseThemes: parseThemes, measure: measure,
-    stored: stored, applyStored: applyStored, contrast: ratio, oklch: lch, fit: fit, VERSION: '1.3.0', version: '1.3.0' };
+    stored: stored, applyStored: applyStored, contrast: ratio, oklch: lch, fit: fit, VERSION: '1.4.0', version: '1.4.0' };
 })(typeof window !== 'undefined' ? window : this);

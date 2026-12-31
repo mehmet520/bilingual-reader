@@ -1,6 +1,7 @@
-agent-skills 8533ce4 committed
+agent-skills e058234 committed
 bilingual-reader/scripts
 tema-modulu/assets
+tema-modulu/scripts/theme_head.py
 tema-modulu/VERSION
 kelime-anlamlari-modulu/scripts/word_meanings
 kelime-anlamlari-modulu/assets

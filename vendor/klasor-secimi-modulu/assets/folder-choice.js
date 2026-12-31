@@ -38,7 +38,7 @@ var FolderChoice = (function () {
 
   // The page's own folder and file, from its address (file:///…/Folder/page.html)
   function pageOf() {
-    var p = (PC.safeDecode || decodeURIComponent)(location.pathname || ''), parts = p.split('/');
+    var p = PC.pagePath(), parts = p.split('/');
     return {file: parts.pop() || '', folder: parts.pop() || ''};
   }
 
@@ -56,7 +56,7 @@ var FolderChoice = (function () {
     o = o || {};
     // without a purpose of its own, the page's address: file:// pages share one browser storage, and a folder chosen on another page is
     // never offered here (ui-template §7; Gemini 36)
-    var T = tr(o), key = o.key || 'folder@' + (PC.safeDecode || decodeURIComponent)(location.pathname || ''), pg = o.page || pageOf();
+    var T = tr(o), key = o.key || 'folder@' + PC.pagePath(), pg = o.page || pageOf();
     return (picker() ? FolderChoice.db.get(key) : Promise.resolve(null)).then(function (prev) {
       return new Promise(function (done) {
         var opts = [];

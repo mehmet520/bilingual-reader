@@ -75,6 +75,10 @@
 @media (pointer:coarse){.aib-chip,.aib-btn,.aib-x,.aib-seg button,.aib-menu button,.aib-bar-b,.aib-settings select,.aib-add input{min-height:44px}.aib-x,.aib-more{min-width:44px}
   .aib-switch::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:44px;transform:translate(-50%,-50%)}
   .aib-dlg textarea,.aib-settings select,.aib-add input,.aib-stext{font-size:16px}}
-@media print{.aib-bar,.aib-dlg,.aib-view,.aib-intro,.aib-list button{display:none!important}}   /* the answers print, not what only works on the screen */
+/* the answers print with their questions; not what only works on the screen, nor the answers the reader hid. .aib-c-ans, .aib-print: only in print */
+.aib-c-ans,.aib-print{display:none}.aib-draw{position:fixed;left:-9999px;top:0;width:700px;height:400px;border:0;visibility:hidden}
+@media print{.aib-bar,.aib-dlg,.aib-view,.aib-intro,.aib-list button,.aib-c-act,.aib-hidden,.aib-draw{display:none!important}
+  .aib-print{display:block}.aib-cards,.aib-card{display:block}.aib-card{margin:0 0 10px;background:none}
+  .aib-c-ans{display:block;grid-column:1/-1;margin-top:6px;padding-top:6px;border-top:1px solid var(--line,var(--aib-line))}.aib-c-main{break-after:avoid}}
 .aib-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .aib-btn.aib-del{justify-content:center;min-width:32px;padding:0}.aib-del .aib-ic{flex:none}

@@ -3,7 +3,7 @@
    (--side, --bg, --fg, --rule), else its own light and dark values (light-dark(): the page's declared color-scheme decides, like
    every module's windows; a page that declares none is light, a page that can be dark declares color-scheme: light dark; Gemini 11 A).
    Sizes: web-uygulama-standartlari.md §2. */
-.pc-ns,.pc-dlg{
+.pc-ns,.pc-dlg,.pc-keylist{
   --pc-bg:var(--surface,var(--side,light-dark(#fff,#1c1c1e)));
   --pc-page:var(--paper,var(--bg,light-dark(#fbfaf7,#000)));
   --pc-fg:var(--ink,var(--fg,light-dark(#1d1d1f,#ececf1)));
@@ -47,7 +47,9 @@
 .pc-dlgb .pc-danger{color:var(--pc-bad);border-color:var(--pc-bad)}
 .pc-dlg ul.pc-list{margin:0 0 8px;padding-left:20px}.pc-dlg ul.pc-list li{margin:2px 0}
 .pc-dlg .pc-hint{margin:8px 0 0;font-size:12px;color:var(--pc-muted)}
+.pc-keylist .pc-keys{min-width:0!important}.pc-keylist .pc-hint{margin:0 0 8px;font-size:12px;color:var(--pc-muted)}
 .pc-keys{list-style:none;margin:0;padding:0;min-width:min(300px,80vw)}.pc-keys li{display:flex;justify-content:space-between;gap:16px;padding:5px 0;border-bottom:1px solid var(--pc-line)}
+.pc-keys li>span:first-child{min-width:0}.pc-keys small{display:block;font-size:12px;color:var(--pc-muted,var(--muted))}.pc-kbs{flex:none;max-width:55%;text-align:right}.pc-keysh{margin:14px 0 2px;padding:0;border:0;font-size:1em;font-weight:700}
 .pc-keys kbd{min-width:1.6em;text-align:center;border:1px solid var(--pc-line);border-bottom-width:2px;border-radius:5px;padding:0 6px;font:700 12px/1.5 var(--pc-font);background:var(--pc-page);color:var(--pc-fg)}
 @media (pointer:coarse){.pc-dlgb button{min-height:44px}}
 @media print{.pc-ns,.pc-dlg{display:none!important}}

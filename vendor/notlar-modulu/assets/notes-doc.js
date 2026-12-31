@@ -9,7 +9,6 @@ var NotesDoc = window.NotesDoc || (function () {
   'use strict';
   var DOCS = {};
   var DATA = /<!-- page-notes v(\d) ([\s\S]*?) -->/;
-  function hash(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36).slice(0, 4); }
   function kindOf(e) { var n = e && e.name || ''; return /NotAllowed|Security/.test(n) ? 'paused' : /NotFound/.test(n) ? 'missing' : 'failed'; }
   // the data of a notes file: {page, sections: {id: data}} (a file of version 1 held only the place notes)
   function parse(text) {
@@ -23,7 +22,7 @@ var NotesDoc = window.NotesDoc || (function () {
 
   function of(cfg) {
     cfg = cfg || {};
-    var page = cfg.page || (PageCore.safeDecode || decodeURIComponent)(location.pathname || '');
+    var page = cfg.page || PageCore.pagePath();
     var d = DOCS[page]; if (d) { d.use(cfg); return d; }
     return (DOCS[page] = make(page, cfg));
   }
@@ -61,23 +60,17 @@ var NotesDoc = window.NotesDoc || (function () {
         .then(function (t) { return !String(t).trim() ? null : parse(t) || {page: null, sections: {}, raw: true}; }, function (e) { if (kindOf(e) === 'missing') return null; throw e; });   // an empty file is no file
     }
     // the file in a folder before the first write there: this page's notes merged in; another page's file, or a file that is not a notes
-    // file (written by hand, no data block): this page takes a name of its own beside it, never writes over it (Codex 4, Gemini 2). The
-    // new name is tried at most three times and lives in this session (a fixed name, or a storage that cannot be written, looped for
-    // ever); a shared file (the folder's scratch pad) is merged whatever page wrote it
-    function check(h, n) {
-      n = n || 0;
-      return readFrom(h).then(function (o) {
-        if (!o) return;
-        if (o.raw || (!opt('shared') && o.page && o.page !== PAGE)) {
-          if (n >= 3) throw new Error('no free name for the notes file');
-          var was = fileName(), base = opt('fileName') || title() + '_my notes.md', tag = ' (' + hash(PAGE) + (n ? '-' + (n + 1) : '') + ')';
-          override = /\.md$/.test(base) ? base.replace(/(_my notes)?\.md$/, function (m) { return tag + m; }) : base + tag;
-          if (!opt('fileName')) store.set(NAMEK, override);
-          if (o.raw) PageCore.notify(PageCore.T(TEXT, '{name} in the folder is not a notes file of a page; the notes are saved as {other}.', {name: was, other: override}, lang()), {stay: true, lang: lang()});
-          return check(h, n + 1);
-        }
-        merge(o.sections || {});
-      });
+    // file (written by hand, no data block): this page takes a name of its own beside it (the page core's ownName), never writes over it
+    // (Codex 4, Gemini 2). The new name lives in this session too (a fixed name, or a storage that cannot be written, looped for ever); a
+    // shared file (the folder's scratch pad) is merged whatever page wrote it
+    function check(h) {
+      var got = null;
+      return PageCore.ownName({name: opt('fileName') || title() + '_my notes.md', now: fileName(), page: PAGE, suffix: /(_my notes)?\.md$/,
+        taken: function (name) { return readFrom(h, name).then(function (o) { got = o; return !!o && (o.raw || (!opt('shared') && !!o.page && o.page !== PAGE)); }); },
+        renamed: function (name, was) {
+          override = name; if (!opt('fileName')) store.set(NAMEK, name);
+          if (got.raw) PageCore.notify(PageCore.T(TEXT, '{name} in the folder is not a notes file of a page; the notes are saved as {other}.', {name: was, other: name}, lang()), {stay: true, lang: lang()});
+        }}).then(function () { if (got) merge(got.sections || {}); });
     }
     function merge(secs) {
       var res = {added: 0, skipped: 0};

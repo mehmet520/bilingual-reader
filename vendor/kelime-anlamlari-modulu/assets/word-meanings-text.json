@@ -79,5 +79,19 @@
 ["Its kind is switched off for this file.", "Türü bu dosya için kapalı.", "Seine Art ist für diese Datei ausgeschaltet."],
 ["No AI engine gave a meaning.", "Hiçbir yapay zekâ motoru anlam vermedi.", "Keine KI-Engine hat eine Bedeutung geliefert."],
 ["The meaning did not pass the check.", "Anlam denetimden geçmedi.", "Die Bedeutung hat die Prüfung nicht bestanden."],
-["Words of this text language are not marked in this file.", "Bu dosyada bu metin dilinin kelimeleri işaretlenmiyor.", "In dieser Datei werden Wörter dieser Textsprache nicht markiert."]
+["Words of this text language are not marked in this file.", "Bu dosyada bu metin dilinin kelimeleri işaretlenmiyor.", "In dieser Datei werden Wörter dieser Textsprache nicht markiert."],
+["Go to the Sentence", "Cümleye Git", "Zum Satz gehen"],
+["Goes to the sentence of the text this word comes from", "Bu kelimenin metinde geçtiği cümleye gider", "Geht zu dem Satz im Text, aus dem dieses Wort stammt"],
+["Saved for the AI in {f}. Tell the AI: “add the requested words”.", "Yapay zekâ için kaydedildi: {f}. Yapay zekâya “istenen kelimeleri ekle” deyin.", "Für die KI gespeichert in {f}. Sagen Sie der KI: „Füge die angefragten Wörter hinzu“."],
+["The AI adds these meanings when it makes the page again. Choose the folder the AI works in, or copy the list and paste it into its chat.", "Yapay zekâ bu anlamları sayfayı yeniden yaparken ekler. Yapay zekânın çalıştığı klasörü seçin ya da listeyi kopyalayıp sohbetine yapıştırın.", "Die KI fügt diese Bedeutungen hinzu, wenn sie die Seite neu erstellt. Wählen Sie den Ordner, in dem die KI arbeitet, oder kopieren Sie die Liste in ihren Chat."],
+["The AI adds these meanings when it makes the page again. Copy the list and paste it into its chat.", "Yapay zekâ bu anlamları sayfayı yeniden yaparken ekler. Listeyi kopyalayıp sohbetine yapıştırın.", "Die KI fügt diese Bedeutungen hinzu, wenn sie die Seite neu erstellt. Kopieren Sie die Liste in ihren Chat."],
+["Choose Folder…", "Klasör Seç…", "Ordner wählen …"],
+["Resume Saving…", "Kaydetmeye Devam Et…", "Speichern fortsetzen …"],
+["Copy for an AI", "Yapay Zekâ İçin Kopyala", "Für eine KI kopieren"],
+["Asks the browser again to let this page write to the folder", "Tarayıcıdan bu sayfanın klasöre yazmasına yeniden izin ister", "Bittet den Browser erneut, dass diese Seite in den Ordner schreiben darf"],
+["Chooses the folder where the requested words are saved for the AI", "İstenen kelimelerin yapay zekâ için kaydedileceği klasörü seçer", "Wählt den Ordner, in dem die angefragten Wörter für die KI gespeichert werden"],
+["Copies the requested words with their sentences, to paste into the chat with the AI", "İstenen kelimeleri cümleleriyle kopyalar; yapay zekâ sohbetine yapıştırılır", "Kopiert die angefragten Wörter mit ihren Sätzen, zum Einfügen in den Chat mit der KI"],
+["A reader asked for the meaning of these words on the page “{t}”. Add them to the page's word data and make the page again: python3 -m word_meanings requests (skill kelime-anlamlari-modulu).", "“{t}” sayfasında okur bu kelimelerin anlamını istedi. Onları sayfanın kelime verisine ekle ve sayfayı yeniden yap: python3 -m word_meanings requests (kelime-anlamlari-modulu skill'i).", "Auf der Seite „{t}“ wurde nach der Bedeutung dieser Wörter gefragt. Füge sie den Wortdaten der Seite hinzu und erstelle die Seite neu: python3 -m word_meanings requests (Skill kelime-anlamlari-modulu)."],
+["Copied. Paste it into the chat with the AI.", "Kopyalandı. Yapay zekâ sohbetine yapıştırın.", "Kopiert. Fügen Sie es in den Chat mit der KI ein."],
+["Not copied: the browser did not allow the clipboard.", "Kopyalanmadı: tarayıcı panoya izin vermedi.", "Nicht kopiert: Der Browser hat die Zwischenablage nicht erlaubt."]
 ]

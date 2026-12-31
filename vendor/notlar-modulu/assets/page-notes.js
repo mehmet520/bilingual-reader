@@ -15,7 +15,7 @@
 // a time are the page core's (sayfa-cekirdegi). One global: PageNotes; needs PageCore and NotesDoc (head() brings both). No network.
 var PageNotes = (function () {
   'use strict';
-  var VERSION = '2.9.0';
+  var VERSION = '2.10.0';
   var PC = window.PageCore, TEXT = NotesDoc.TEXT;
   // the sticky note of note apps: a square with a folded corner and lines; the same picture in light and dark. The note colours (Apple
   // Notes, Acrobat's note colours): [fill, fold, outline]; the outline keeps 3:1 on every light page, the fill on every dark one (the
@@ -955,7 +955,8 @@ var PageNotes = (function () {
     function start() {
       resolveAll(); drawLists(); doc.restore().then(function () { resolveAll(); drawLists(); });
       if (cfg.list) list(typeof cfg.list === 'string' ? document.querySelector(cfg.list) : cfg.list);
-      if (PR && PR.part && cfg.list) PR.part({id: 'notes', label: function () { return mt('Sticky Notes'); }, elements: function () { return lists.filter(function (el) { return !el.closest('.cpm-panel'); }); }, default: true, order: 40});
+      if (PR && PR.part && cfg.list) PR.part({id: 'notes', label: function () { return mt('Sticky Notes'); }, elements: function () { return lists.filter(function (el) { return !el.closest('.cpm-panel'); }); }, default: true, order: 40,
+        when: function () { return notes.length > 0; }});
       if (window.MutationObserver) new MutationObserver(function (ms) {
         if (ms.every(function (m) { var t = m.target.nodeType === 1 ? m.target : m.target.parentElement; return t && t.closest && t.closest('.pnt-layer, .pnt-list, .pnt-fly, .pnt-plus, .fnd-bar, .pnt-dlg'); })) return;
         later();
@@ -971,6 +972,13 @@ var PageNotes = (function () {
       resetIcon: resetIcon, resetIcons: resetIcons, number: numOf, colors: COLOR_IDS.slice(),
       chooseFolder: doc.choose, resume: doc.resume, folderState: doc.state, write: doc.write, load: doc.load, doc: doc, toScratch: toScratch,
       refresh: function () { resolveAll(); drawLists(); return api; }, redraw: drawMarks, selection: selRange,
+      // both buttons for another module's row at the marked text (the AI bridge's barExtras), each with its switch (Settings > General)
+      barExtras: function () {
+        var on = function (k) { return !(SP && SP.get && SP.get(k) === false); }, out = [];
+        if (on('noteButton')) out.push(api.barExtra());
+        if (doc.parts.scratch && on('scratchButton')) out.push({label: '→ ' + mt('Scratchpad'), title: mt('Adds the marked text with its place to the Scratchpad ({k})', {k: PC.keys.shown('scratchpad')}), run: function (x) { toScratch(x && x.range); }});
+        return out;
+      },
       barExtra: function () { return {label: '→ ' + mt('Sticky Note'), title: mt('Keeps a note at the marked place ({key:stickyNote})'), show: function () { return true; }, run: function (x) { add(x && x.range ? x.range : null); }}; },
       text: mt, lang: lang, storageKey: KEY
     };

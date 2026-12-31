@@ -8,7 +8,7 @@
 // arayuz-tasarimi skill, references/ui-template.md (§3 Settings, §4 Reset, §10.8 ⓘ box, §10.10 notices, §10.13 keyboard).
 var SettingsPanel = (function () {
   'use strict';
-  var VERSION = '2.5.0';
+  var VERSION = '2.6.0';
   var PC = window.PageCore;
   var TEXT = [];                           // [[en, tr, de]] (settings-panel-text.json, pushed by head() or the host)
   // the shared theme set (tema-modulu): the ids of each appearance, in the set's order
@@ -301,13 +301,12 @@ var SettingsPanel = (function () {
         case 'custom': return (r.label ? '<span class="spm-l spm-cl">' + lab + '</span>' : '') + '<div class="spm-custom" id="' + id + '"></div>';
         case 'theme':
           var tiles = tilesHtml(r), TE = window.ThemeEditor;
-          return '<div class="spm-theme"><span class="spm-seg spm-seg3" role="radiogroup" aria-label="' + esc(mt('Appearance')) + '" id="' + id + '">'
+          return '<div class="spm-theme"><div class="spm-segrow"><span class="spm-seg spm-seg3" role="radiogroup" aria-label="' + esc(mt('Appearance')) + '" id="' + id + '">'
             + [['light', 'Light'], ['dark', 'Dark'], ['system', 'System', 'Follows the light or dark setting of your device']].map(function (x) {
               return '<button type="button" role="radio" aria-checked="false" tabindex="-1" data-mode="' + x[0] + '"' + (x[2] ? ' title="' + esc(mt(x[2])) + '"' : '') + '>' + esc(mt(x[1])) + '</button>'; }).join('')
-            + '</span>' + (tiles ? '<div class="spm-themerow"><div class="spm-tiles" role="radiogroup" aria-label="' + esc(mt('Theme')) + '">' + tiles + '</div>'
-              + (r.editor && TE && TE.mount ? '<button type="button" class="spm-sb spm-tedit" aria-label="' + esc(mt('Edit Theme')) + '" title="'
+            + '</span>' + (tiles && r.editor && TE && TE.mount ? '<button type="button" class="spm-sb spm-tedit" aria-label="' + esc(mt('Edit Theme')) + '" title="'
                 + esc(mt('Opens the colours of the selected theme for changing; the other themes stay as they are')) + '" aria-expanded="false" aria-controls="' + id + '-ed">' + icon('pencil') + '</button>' : '')
-              + '</div><div class="spm-teditor" id="' + id + '-ed" role="group" aria-label="' + esc(mt('Edit Theme')) + '" hidden></div>' : '') + '</div>';
+            + '</div>' + (tiles ? '<div class="spm-tiles" role="radiogroup" aria-label="' + esc(mt('Theme')) + '">' + tiles + '</div><div class="spm-teditor" id="' + id + '-ed" role="group" aria-label="' + esc(mt('Edit Theme')) + '" hidden></div>' : '') + '</div>';
       }
       return '';
     }
@@ -403,7 +402,7 @@ var SettingsPanel = (function () {
         case 'text': if (document.activeElement !== c) c.value = v; break;
         case 'theme':
           radios(c, function (b) { return b.dataset.mode === v.mode; });
-          var tl = c.parentNode.querySelector('.spm-tiles'); if (!tl) break;
+          var tl = c.closest('.spm-theme').querySelector('.spm-tiles'); if (!tl) break;
           var dk = darkNow(v), want = THEMES[dk ? 'dark' : 'light'];
           if (want.indexOf(tl.querySelector('.spm-tile') && tl.querySelector('.spm-tile').dataset.v) < 0 || tl.dataset.paint !== String(paintN)) { tl.innerHTML = tilesHtml(r); tl.dataset.paint = String(paintN); }
           radios(tl, function (b) { return b.dataset.v === (dk ? v.dark : v.light); });
@@ -731,13 +730,29 @@ var SettingsPanel = (function () {
     // Keyboard Shortcuts (?): the single keys of the page core's registry and the ⌘ / ⌃ shortcuts the modules list (Gemini 22); "?" last
     function showShortcuts() {
       if (cfg.showShortcuts) { cfg.showShortcuts(shortcuts()); return api; }
-      var off = byKey.keys && get('keys') === false, all = PC.keys.all(), info = PC.keys.infos ? PC.keys.infos() : [];
-      dialog(mt('Keyboard Shortcuts'), '<ul class="pc-keys">' + all.filter(function (x) { return x.key !== '?' && x.label; }).concat(info, all.filter(function (x) { return x.key === '?'; })).map(function (x) {
-          return '<li><span>' + esc(ht(x.label)) + '</span> <kbd>' + esc(keyShown(x)) + '</kbd></li>'; }).join('')
-        + '<li><span>' + esc(mt('Close a panel or box')) + '</span> <kbd>Esc</kbd></li></ul>'
-        + (off ? '<p class="pc-hint">' + esc(mt('Single-key shortcuts are off (Settings > General).')) + '</p>' : ''), [['close', mt('Close')]]);
+      dialog(mt('Keyboard Shortcuts'), keysHtml({}), [['close', mt('Close')]]);
       return api;
     }
+    // the list itself, for the window above and for a host's own place (a view of the side panel, ui-template §2): SP.shortcutsList(el, {groups, rest}).
+    // groups: [{title, rows: [[label, keys, text]]}], what the host sorts and explains itself: keys is a list of key names of the registry ('find',
+    // 'reader.next': shown as they are now, a key turned off goes) and of keys written out ({key: 'Space'}); a row without a key left goes. Every other key of the
+    // page follows under rest (a title). Drawn again when a key or the display language changes, while el is in the page
+    var KL = [];
+    function keysHtml(o) {
+      var off = byKey.keys && get('keys') === false, all = PC.keys.all().filter(function (x) { return !x.scope || !o.groups; }), info = PC.keys.infos ? PC.keys.infos() : [], used = {}, h = '';
+      var kb = function (s) { return '<kbd>' + esc(s) + '</kbd>'; }, li = function (l, k, t) { return '<li><span>' + esc(l) + (t ? '<small>' + esc(t) + '</small>' : '') + '</span> <span class="pc-kbs">' + k + '</span></li>'; };
+      (typeof o.groups === 'function' ? o.groups() : o.groups || []).forEach(function (g) {
+        var rows = g.rows.map(function (r) {
+          var ks = [].concat(r[1] || []).map(function (k) { if (k && typeof k === 'object') return kb(k.key); used[k] = 1; var s = PC.keys.shown(k); return s ? kb(s) : ''; }).filter(Boolean);
+          return ks.length ? li(ht(r[0]), ks.join(' '), r[2] ? ht(r[2]) : '') : ''; }).join('');
+        if (rows) h += '<h3 class="pc-keysh">' + esc(ht(g.title)) + '</h3><ul class="pc-keys">' + rows + '</ul>';
+      });
+      var rest = all.filter(function (x) { return x.key !== '?' && x.label && !used[x.id]; }).concat(info, all.filter(function (x) { return x.key === '?' && !used[x.id]; })).map(function (x) { return li(ht(x.label), kb(keyShown(x))); }).join('') + li(mt('Close a panel or box'), kb('Esc'));
+      return (off && o.groups ? '<p class="pc-hint">' + esc(mt('Single-key shortcuts are off (Settings > General).')) + '</p>' : '') + h + (o.rest ? '<h3 class="pc-keysh">' + esc(ht(o.rest)) + '</h3>' : '') + '<ul class="pc-keys">' + rest + '</ul>'
+        + (off && !o.groups ? '<p class="pc-hint">' + esc(mt('Single-key shortcuts are off (Settings > General).')) + '</p>' : '');
+    }
+    function shortcutsList(e, o) { if (!e) return api; KL = KL.filter(function (x) { return x[0] !== e; }); KL.push([e, o || {}]); e.classList.add('pc-keylist'); e.innerHTML = keysHtml(o || {}); return api; }
+    function redrawKeys() { KL.forEach(function (x) { if (x[0].isConnected) x[0].innerHTML = keysHtml(x[1]); }); }
     // renamed storage keys: an old key's value is carried over once into a row (the old key stays; a flag keeps it from coming back
     // after a reset). map: {'old-key': 'rowKey'} or {'old-key': function (raw) { return {rowKey: value, …}; }}
     function migrate(map) {
@@ -795,7 +810,8 @@ var SettingsPanel = (function () {
     // ---- single-key shortcuts (§10.13): the page core's registry; the Single-key shortcuts row is its switch
     // a host's own single key; o.id names it (the host's keys map can then change or turn it off, keys.configure)
     function key(k, fn, o) { var lb = o && o.label; PC.keys.add(k, fn, {id: o && o.id, label: lb ? function () { return ht(lb); } : '', tip: o && o.tip, owner: o && o.owner, scope: o && o.scope}); return api; }
-    function shortcuts() { return PC.keys.list().map(function (x) { return [x[0], x[1]]; }); }
+    // [[key, name]]: the single keys that run now, then the ⌘ / ⌃ shortcuts the modules handle themselves
+    function shortcuts() { return PC.keys.list().map(function (x) { return [x[0], x[1]]; }).concat((PC.keys.infos ? PC.keys.infos() : []).map(function (x) { return [x.key, ht(x.label)]; })); }
     PC.keys.pause(function () { return isOpen || !!(cfg.busy && cfg.busy()); });
     if (cfg.undoKey === false) PC.undoKey(false);
     PC.setLang(lang());
@@ -822,7 +838,7 @@ var SettingsPanel = (function () {
     }
     // "," opens the settings (as ⌘ , in a Mac app; the user's decision 28.12.2026); the host's keys map may change or turn it off
     if (cfg.keySettings !== false) PC.keys.add(',', function () { if (isOpen) close(false); else open(); }, {id: 'settings', label: function () { return mt('Settings'); }, owner: 'ayarlar-modulu'});
-    PC.keys.onChange(function () { if (btn) label(); });
+    PC.keys.onChange(function () { if (btn) label(); redrawKeys(); });
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { wireButton(); build(); });
     else { wireButton(); build(); }
 
@@ -836,7 +852,7 @@ var SettingsPanel = (function () {
       themeAttr: function () { var r = themeRow(); return r ? r.attr || 'data-theme-name' : ''; }, themeEdit: function (id) { var r = themeRow(); return r ? storedEdit(themeKey(r), id) : null; },
       storageKey: function (k) { return byKey[k] ? skey(byKey[k]) : null; }, button: function (b) { cfg.button = b; wireButton(); return api; },
       resetKeys: function (ks) { cfg.resetKeys = (cfg.resetKeys || []).concat(ks || []); return api; },   // another module's keys for Reset All Settings…
-      panels: panels, clearPage: clearPage, confirmClearPage: confirmClearPage, pageKeys: pageKeys, pageData: pageDataAdd, showShortcuts: showShortcuts, migrate: migrate
+      panels: panels, clearPage: clearPage, confirmClearPage: confirmClearPage, pageKeys: pageKeys, pageData: pageDataAdd, showShortcuts: showShortcuts, shortcutsList: shortcutsList, migrate: migrate
     };
     return api;
   }

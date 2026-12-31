@@ -238,15 +238,18 @@ def record_problems(text):
     return p
 
 
-def answer_file_new(title, lang="en", mode="html"):
-    """A new answer file (the page's first question starts it; the twin of newAnswerFile in ai-bridge.js)"""
+def answer_file_new(title, lang="en", mode="html", page_file=""):
+    """A new answer file (the page's first question starts it; the twin of newAnswerFile in ai-bridge.js). page_file: the page it belongs to,
+    written into its head: another page with the same title then takes a file of its own"""
     h = _t("AI answers", lang)
     lead = _t("Answers of an AI to questions asked on the page “{t}”. The newest is at the end.", lang, t=title)
     if mode == "md":
-        return "# " + title + " – " + h + "\n\n" + lead + "\n\n_" + _t("For the AI: append each answer at the end: first a line <!-- ai-answer id=\"ID\" anchor=\"ANCHOR\" asked=\"ASKED\" --> with the values id, anchor and asked of the question record, then a heading ## with the place, the question as a quote (>), then the answer; formulas $…$; never change earlier answers.", lang) + "_\n"
+        mark = "<!-- ai-answers-page " + json.dumps(page_file, ensure_ascii=False).replace("--", "-\\u002d") + " -->\n" if page_file else ""
+        return "# " + title + " – " + h + "\n" + mark + "\n" + lead + "\n\n_" + _t("For the AI: append each answer at the end: first a line <!-- ai-answer id=\"ID\" anchor=\"ANCHOR\" asked=\"ASKED\" --> with the values id, anchor and asked of the question record, then a heading ## with the place, the question as a quote (>), then the answer; formulas $…$; never change earlier answers.", lang) + "_\n"
     esc = lambda s: html.escape(s, quote=True).replace("&#x27;", "'")
     from .katex import fill   # the formulas show without a network: KaTeX inlined into the new file (Codex 50)
-    return (fill(TEMPLATE.read_text(encoding="utf-8")).replace("{{LANG}}", lang, 1).replace("{{TITLE}}", esc(title + " – " + h), 1)
+    mark = '<meta name="ai-answers-page" content="%s">\n' % esc(page_file) if page_file else ""
+    return (fill(TEMPLATE.read_text(encoding="utf-8")).replace("<title>", mark + "<title>", 1).replace("{{LANG}}", lang, 1).replace("{{TITLE}}", esc(title + " – " + h), 1)
             .replace("{{HEADING}}", esc(title + " – " + h), 1).replace("{{LEAD}}", esc(lead), 1))
 
 
@@ -290,7 +293,7 @@ def add_answer(record_file, body, entry_id=None, again=False):
 
 def _add_answer_locked(target, r, mode, body, again):
     if not target.exists():
-        _replace(target, answer_file_new(r.get("page", ""), r.get("ui_language", "en"), mode))
+        _replace(target, answer_file_new(r.get("page", ""), r.get("ui_language", "en"), mode, r.get("page_file") or ""))
     text = target.read_text(encoding="utf-8")
     rid, anchor, asked, place = str(r["id"]), str(r.get("anchor", "")), str(r.get("asked", "")), str(r.get("place", ""))
     q = " · ".join(x for x in (r["question"], _style_name(r["style"]) if r["style"] else "") if x)

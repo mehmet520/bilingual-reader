@@ -423,7 +423,10 @@ def requested_meanings(reqs, segments, langs, ask=None, names=("mock",), *, item
             fail(r, "lang"); continue
         s = seg.get(r["k"])
         if not (s and stands_in(r["w"], s["text"])):      # the paragraph's key moved (an edit removed one before it): by its sentence
-            s = next((x for x in same if r.get("s") and r["s"] in x["text"] and stands_in(r["w"], x["text"])), None)
+            # the page gives the sentence as the reader sees it (white space, a formula as one line): compared by its letters and digits
+            plain = lambda t: re.sub(r"[\W_]+", "", t or "").casefold()
+            q = plain(r.get("s"))
+            s = next((x for x in same if q and q in plain(x["text"]) and stands_in(r["w"], x["text"])), None)
         if not s:
             fail(r, "gone"); continue
         lang = lang_of(s)

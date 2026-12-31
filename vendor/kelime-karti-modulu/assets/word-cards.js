@@ -6,7 +6,7 @@
 // One global: WordCards. Needs PageCore for the list (notices, dialog, copy). No network. README.md of the skill: API and embedding.
 var WordCards = (function () {
   'use strict';
-  var VERSION = '1.6.0';
+  var VERSION = '1.7.0';
   var KEY = 'cards';
   var TEXT = [];                         // [[en, tr, de]] (word-cards-text.json, pushed by head(); Gemini 33: the buttons in the page's language)
   var PC = window.PageCore || null;
@@ -20,10 +20,10 @@ var WordCards = (function () {
     cfg = cfg || {};
     var store = cfg.store || {get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
       set: function (k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }};
-    var key = cfg.key || KEY + '@' + (PC && PC.safeDecode ? PC.safeDecode(location.pathname || '') : decodeURIComponent(location.pathname || ''));
+    var key = cfg.key || KEY + '@' + (PC ? PC.pagePath() : location.pathname || ''), old = cfg.key || !PC || !PC.oldPath() ? '' : KEY + '@' + PC.oldPath();   // old: the key as an older version wrote it, read once
     // the host's translator, else the module's own table in the page's language (the page core's), else the English text
     var T = cfg.t || function (s, o) { return PC ? PC.T(TEXT, s, o) : String(s).replace(/\{(\w+)\}/g, function (m, k) { return o && k in o ? o[k] : m; }); };
-    var items = (function () { try { return JSON.parse(store.get(key) || '[]') || []; } catch (e) { return []; } })();
+    var items = (function () { try { return JSON.parse(store.get(key) || (old && store.get(old)) || '[]') || []; } catch (e) { return []; } })();
     var wc = {items: items};
     var same = function (a, w, lang) { return a.w.toLowerCase() === String(w).toLowerCase() && (a.lang || '') === (lang || ''); };
     wc.has = function (w, lang) { return items.some(function (a) { return same(a, w, lang); }); };
@@ -97,8 +97,12 @@ var WordCards = (function () {
           if (afterMany) afterMany(added, already); else added.forEach(function (it) { after(it, true); });
         }};
       if (WM.addListAction) WM.addListAction(many);
+      // o.rowButton: + at the right of each row of Words and Terms too: this one word (ui-template §10.5)
+      var row = {id: (o.id || 'wadd') + '-row', kinds: ['word', 'term'], text: '+', label: T('Add to Word Cards'), title: T('Adds this word with its sentence to Word Cards'),
+        item: many.item, run: function (it) { if (it && it.w) after(it, wc.add(it)); }};
+      if (o.rowButton && WM.addRowAction) WM.addRowAction(row);
       if (PC && PC.onLang && !cfg.t) PC.onLang(function () {
-        one.label = T('Add to Word Cards'); one.title = T('Adds this word with its sentence to Word Cards');
+        row.label = T('Add to Word Cards'); row.title = T('Adds this word with its sentence to Word Cards'); one.label = T('Add to Word Cards'); one.title = T('Adds this word with its sentence to Word Cards');
         many.empty = T('Add Selected to Word Cards'); many.label = T('Add {n} to Word Cards'); many.title = T('Adds the chosen words with their sentences to Word Cards; one already there is skipped');
         var b = document.getElementById(one.id); if (b) { b.textContent = one.label; b.title = one.title; }
       });

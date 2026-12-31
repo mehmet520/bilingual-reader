@@ -8,7 +8,7 @@
 // API and embedding: the skill's README.md; the rules: arayuz-tasarimi skill, references/ui-template.md §2.
 var ContentsPanel = (function () {
   'use strict';
-  var VERSION = '1.5.0';
+  var VERSION = '1.6.0';
   var TEXT = [];                           // [[en, tr, de]] (contents-panel-text.json, pushed by head() or the host)
   var ICONS = {
     list: '<path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><path d="M2.5 4h.1M2.5 8h.1M2.5 12h.1" stroke-width="2"/>',
@@ -27,7 +27,7 @@ var ContentsPanel = (function () {
   function create(cfg) {
     cfg = cfg || {};
     var root = document.documentElement, P = cfg.key || 'contents', uid = 'cpm' + (++N);
-    var PAGE = cfg.page || decodeURIComponent(location.pathname || '');
+    var PAGE = cfg.page || PC.pagePath(); if (!cfg.page) PC.carryPageKeys(P);
     var SP = cfg.settings || null;          // a SettingsPanel instance (ayarlar-modulu), when the page has one
     var store = cfg.store || {
       get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -41,8 +41,12 @@ var ContentsPanel = (function () {
     var FOLDK = P + '@' + PAGE + '.contentsFold', KEEPK = P + '.contentsKeep', OPENK = P + '.contentsOpen', WIDK = P + '.contentsWidth', autoN = 0;
     // the panel's width, set by dragging its edge (WAI-ARIA window splitter; ÖNERİ-498): remembered for every page of the tool; below
     // CLOSE_BELOW px the drag closes the panel (Finder's sidebar) and it opens again at the default width; the text keeps at least MIN_TEXT
-    // px; double-click: the default width (DEF_W)
-    var CLOSE_BELOW = cfg.closeBelow || 160, MIN_TEXT = cfg.minText || 320, DEF_W = cfg.defaultWidth || 300, split = null;   // ÖNERİ-507
+    // px (cfg.minText, a number or a function: e.g. two languages side by side need more than one column); double-click: the default width (DEF_W)
+    var CLOSE_BELOW = cfg.closeBelow || 160, DEF_W = cfg.defaultWidth || 300, split = null;   // ÖNERİ-507
+    function minText() { return +(typeof cfg.minText === 'function' ? cfg.minText() : cfg.minText) || 320; }
+    // no kept panel in a narrow window, nor where the text beside it would get less than minText: the panel goes away by itself and comes back
+    // when there is room (Apple HIG, Sidebars: "automatically hiding and revealing a sidebar when its container window resizes", as Mail does)
+    function isNarrow() { return innerWidth < NARROW || innerWidth - DEF_W < minText(); }
     if (SP && SP.resetKeys) SP.resetKeys([WIDK]);
     var folded = {}; try { (JSON.parse(store.get(FOLDK) || '[]') || []).forEach(function (id) { folded[id] = 1; }); } catch (e) {}
 
@@ -116,7 +120,7 @@ var ContentsPanel = (function () {
     function foldable() { var out = []; (function walk(list) { list.forEach(function (x) { if (x.children && x.children.length) { out.push(x); walk(x.children); } }); })(tree); return out; }
     function topFoldable() { return tree.filter(function (x) { return x.children && x.children.length; }); }
     function head() {
-      var v = views[view], toc = view === 'toc', narrow = innerWidth < NARROW;
+      var v = views[view], toc = view === 'toc', narrow = isNarrow();
       return '<div class="cpm-hd">' + (toc ? '' : '<button type="button" class="cpm-back" title="' + esc(mt('Goes back to the contents')) + '">‹ ' + esc(mt('Contents')) + '</button>')
         + '<div class="cpm-hrow"><h2 id="' + uid + '-h" tabindex="-1">' + esc(toc ? mt('Contents') : ht(v && v.title)) + '</h2>'
         + (toc && topFoldable().length >= 2 ? '<button type="button" class="cpm-btn cpm-all"></button>' : '')
@@ -161,7 +165,7 @@ var ContentsPanel = (function () {
 
     // ---- states: '' (closed), 'kept' (beside the text), 'peek' (over it)
     function defWidth() { return DEF_W; }
-    function maxWidth() { return Math.max(CLOSE_BELOW, innerWidth - MIN_TEXT); }
+    function maxWidth() { return Math.max(CLOSE_BELOW, innerWidth - minText()); }
     function width() {
       if (innerWidth < PHONE) return innerWidth;
       var s = +store.get(WIDK); return s ? Math.round(Math.min(maxWidth(), Math.max(CLOSE_BELOW, s))) : Math.min(defWidth(), maxWidth());
@@ -218,7 +222,7 @@ var ContentsPanel = (function () {
     function setState(s, focus) {
       if (!build()) return;
       var was = state;
-      if (s === 'kept' && innerWidth < NARROW) s = 'peek';
+      if (s === 'kept' && isNarrow()) s = 'peek';
       if (was && view === 'toc') keptTop = el.scrollTop;   // opened again, the panel comes back at the same place (§2)
       if (s === 'peek' && was !== 'peek') { PC.panels.closeOthers(closePeek); if (!el.contains(document.activeElement)) back = document.activeElement; }
       state = s; if (!s) view = 'toc';   // a closed panel opens on Contents again, whatever it showed last: ☰ is named Contents (WCAG 2.4.6, 4.1.2)
@@ -246,13 +250,13 @@ var ContentsPanel = (function () {
     function closePeek() { if (state === 'peek') setState(''); }
     PC.panels.add(closePeek);
     function toggleKeep() {   // ⌃ ⌘ S (Finder's Show Sidebar): kept open ↔ closed; a narrow window: peek
-      if (innerWidth < NARROW) { setState(state ? '' : 'peek', true); return; }
+      if (isNarrow()) { setState(state ? '' : 'peek', true); return; }
       if (state === 'kept') { openSet(false); setState('', false); } else { keepSet(true); openSet(true); setState('kept', state !== 'peek'); }
     }
     // ☰: open in the last mode (📌 pressed: beside the text, else over it), or close; the mode does not change (ÖNERİ-522 A)
     function toggleOpen(kb) {
       if (state) { if (state === 'kept') openSet(false); setState(''); return; }
-      if (keepPref() && innerWidth >= NARROW) { openSet(true); setState('kept', !!kb); } else setState('peek', true);
+      if (keepPref() && !isNarrow()) { openSet(true); setState('kept', !!kb); } else setState('peek', true);
     }
     function togglePeek(kb) {   // C: for a moment; with the panel kept open it takes the focus there
       if (state === 'kept') { if (view !== 'toc') show('toc'); var a = el.querySelector('.cpm-a.cur') || el.querySelector('h2'); if (a) a.focus(); return; }
@@ -265,7 +269,7 @@ var ContentsPanel = (function () {
     function show(id) {
       if (id !== 'toc' && !views[id]) return api;
       view = id;
-      if (!state) setState(keepPref() && innerWidth >= NARROW ? 'kept' : 'peek', false); else render();
+      if (!state) setState(keepPref() && !isNarrow() ? 'kept' : 'peek', false); else render();
       var h = el.querySelector(id === 'toc' ? '.cpm-a.cur, h2' : 'h2'); if (h) h.focus();
       return api;
     }
@@ -350,7 +354,7 @@ var ContentsPanel = (function () {
       document.addEventListener('click', function (e) {
         var a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a || a.getAttribute('href').length < 2 || e.defaultPrevented) return;
         if (a.closest('.cpm-panel, header, nav, [data-no-back]' + (cfg.backChipSkip ? ', ' + cfg.backChipSkip : ''))) return;
-        var t = document.getElementById((PC.safeDecode || decodeURIComponent)(a.getAttribute('href').slice(1))); if (!t) return;
+        var t = document.getElementById(PC.safeDecode(a.getAttribute('href').slice(1))); if (!t) return;
         from = {y: scrollY, hash: location.hash, id: currentId()};
         setTimeout(function () {
           var r = t.getBoundingClientRect(); if (!r.height && !r.width) return;
@@ -371,19 +375,20 @@ var ContentsPanel = (function () {
     // ---- page events
     var raf = 0;
     addEventListener('scroll', function () { if (!state || raf) return; raf = requestAnimationFrame(function () { raf = 0; mark(false); place(); }); }, {passive: true});
-    var lastW = innerWidth;
-    addEventListener('resize', function () {
+    var lastN = null;
+    function fit() {   // after a resize, and by the host when the text needs more or less room than before (a second column came or went)
       if (!el) return;
-      var w = innerWidth, cross = (lastW < NARROW) !== (w < NARROW); lastW = w;
+      var n = isNarrow(), cross = lastN !== null && lastN !== n; lastN = n;
       if (cross) {   // a narrow window has no kept panel; back to wide, the remembered choice comes back
-        if (w < NARROW && state === 'kept') setState('');
-        else if (w >= NARROW && !state && keepPref() && openPref()) setState('kept', false);
+        if (n && state === 'kept') setState('');
+        else if (!n && !state && keepPref() && openPref()) setState('kept', false);
         else if (state) render();
       }
-      if (state) { place(); modal(state === 'peek' && w < PHONE); }
-    });
+      if (state) { place(); modal(state === 'peek' && innerWidth < PHONE); }
+    }
+    addEventListener('resize', fit);
     if (SP && SP.on) SP.on('contentsKeep', function (v) { if (!selfSet) {
-      if (v && !state && innerWidth >= NARROW) { openSet(true); setState('kept', false); } else if (!v && state === 'kept') setState(''); } });
+      if (v && !state && !isNarrow()) { openSet(true); setState('kept', false); } else if (!v && state === 'kept') setState(''); } });
     PC.onLang(function () { relabel(); });
     function relabel() { if (state) render(); label(); if (chip && !chip.hidden) { chip.textContent = mt('↩ Back'); chip.title = mt('Goes back to where you were before the link'); } }
 
@@ -408,8 +413,8 @@ var ContentsPanel = (function () {
       return true;
     }
     function start() {
-      wireButtons(); build();
-      if (keepPref() && openPref() && innerWidth >= NARROW) setState('kept', false);
+      wireButtons(); build(); lastN = isNarrow();
+      if (keepPref() && openPref() && !isNarrow()) setState('kept', false);
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else setTimeout(start, 0);
 
@@ -417,6 +422,7 @@ var ContentsPanel = (function () {
       open: function (how) { setState(how === 'peek' ? 'peek' : 'kept', true); return api; },
       close: function () { setState(''); return api; },
       toggleKeep: function () { toggleKeep(); return api; }, togglePeek: function () { togglePeek(false); return api; }, toggle: function () { toggleOpen(false); return api; },
+      fit: function () { fit(); return api; },
       state: function () { return state; }, view: function () { return view; },
       refresh: function () { if (state && view === 'toc') render(); return api; },
       marks: function () { mark(true); return api; }, current: currentId,
