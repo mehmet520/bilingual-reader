@@ -69,9 +69,13 @@ mkdir -p "$K/bin"
 [ -x "$K/bin/apple-text" ] && [ -x "$K/bin/ocr" ] && pass "helpers built from the repository (bin/apple-text, bin/ocr)" || fail "helpers could not be built (swiftc, SDK $SDK0)"
 # Apple Vision on this machine: a drawn line must come back (a virtual Mac may have no text recognition)
 swift "$K/tests/make_ocr_image.swift" "$T/ocr-probe.png" "Probe" "Der Hund läuft schnell über die Wiese." "Die Katze schläft." >/dev/null 2>&1
-OCR_OK=0; "$K/bin/ocr" "$T/ocr-probe.png" 2>/dev/null | grep -q "Wiese" && OCR_OK=1
+# A freshly built program waits here while macOS prepares its recognition model (44 to 400 s measured): the groups start when it answers. Only GitHub's
+# virtual Mac may have no text recognition at all; elsewhere no answer is a failure, never a quiet skip
+OCR_OK=0; OCR_T0=$SECONDS; "$K/bin/ocr" --sure "$([ -n "${GITHUB_ACTIONS:-}" ] && echo 120 || echo 540)" "$T/ocr-probe.png" > "$T/ocr-probe.txt" 2> "$T/ocr-probe.err"
+grep -q "Wiese" "$T/ocr-probe.txt" && OCR_OK=1; [ $((SECONDS - OCR_T0)) -lt 20 ] || info "text recognition: macOS prepared its model for $((SECONDS - OCR_T0)) s"
 if [ ! -s "$T/ocr-probe.png" ]; then fail "the OCR probe image could not be drawn (tests/make_ocr_image.swift): the OCR tests are skipped"
-elif [ $OCR_OK = 0 ]; then info "Apple Vision gave no text on this machine: the OCR tests are skipped"; fi
+elif [ $OCR_OK = 0 ] && [ -n "${GITHUB_ACTIONS:-}" ]; then info "Apple Vision gave no text on this machine: the OCR tests are skipped"
+elif [ $OCR_OK = 0 ]; then fail "Apple Vision gave no text on this Mac, the OCR tests are skipped: $(cat "$T/ocr-probe.err")"; fi
 # every page script of the skill parses (a syntax error stopped recorded audio without a clear message)
 bad=""; for f in "$OKUMA_READER"/*.mjs; do node --check "$f" 2>/dev/null || bad="$bad $(basename "$f")"; done
 [ -z "$bad" ] && pass "the skill's .mjs scripts parse (node --check)" || fail "syntax error in:$bad"
@@ -158,6 +162,7 @@ if need_ocr "scanned pdf: word count, blocks, pages"; then
 w1=$(wc -w < "$O/metin/nl.md"); w2=$(wc -w < "$O/taranmis/nl.md")
 [ "$w1" -gt 50 ] && [ $((w2 * 100 / w1)) -ge 95 ] && [ $((w2 * 100 / w1)) -le 105 ] && pass "scanned pdf (OCR): word count 95–105% of the text PDF ($w2 / $w1)" || fail "OCR word count $w2 / $w1"
 [ "$(grep -c . "$O/taranmis/nl.md")" = 6 ] && pass "scanned pdf: 6 blocks (OCR lines joined into paragraphs)" || fail "scanned pdf blocks: $(grep -c . "$O/taranmis/nl.md")"
+r=$("$PY" "$K/tests/ocr_failure_test.py" "$K" "$T/o/taranmis.pdf" 2>&1) && pass "text recognition without an answer: tried again in a new process; a page it cannot read, incomplete lines and a whole file are told, an empty page is not ($r)" || fail "text recognition without an answer: $r"
 out=$(B --json "$T/o/taranmis.pdf"); [ "$(J "$out" ocr_sayfa)" = 2 ] && pass "scanned pdf: 2 pages by OCR" || fail "OCR page count: $out"
 fi; fi
 grep -Eq '(<span>)?Source file:(</span>)? notlar\.md' "$O/notlar/notlar.html" && pass "source file name in the footer" || fail "footer"

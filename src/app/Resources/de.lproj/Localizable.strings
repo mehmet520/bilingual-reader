@@ -867,3 +867,8 @@
 "Open Card File" = "Kartendatei öffnen";
 "Opens the page's card file in the app that opens Markdown files" = "Öffnet die Kartendatei der Seite in der App, die Markdown-Dateien öffnet";
 "Already in the card file: %@" = "Schon in der Kartendatei: %@";
+"Missing from the reading file: page %@. macOS text recognition gave no answer; make the file again in a few minutes." = "In der Lesedatei fehlt: Seite %@. Die Texterkennung von macOS hat nicht geantwortet; erstelle die Datei in einigen Minuten erneut.";
+"Some lines may be missing (page %@). Compare the reading file with the original." = "Einige Zeilen fehlen möglicherweise (Seite %@). Vergleiche die Lesedatei mit dem Original.";
+"Some lines of the image may be missing. Compare the reading file with the original." = "Einige Zeilen des Bildes fehlen möglicherweise. Vergleiche die Lesedatei mit dem Original.";
+"The text in the pictures of page %@ could not be read; the page's own text is complete." = "Der Text in den Bildern von Seite %@ konnte nicht gelesen werden; der eigene Text der Seite ist vollständig.";
+"The image could not be read for the preview: macOS text recognition gave no answer. It is read again when you make the reading file." = "Das Bild konnte für die Vorschau nicht gelesen werden: Die Texterkennung von macOS hat nicht geantwortet. Es wird beim Erstellen der Lesedatei erneut gelesen.";

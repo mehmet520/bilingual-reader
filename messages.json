@@ -218,5 +218,21 @@
  "the word meanings break the module's rules: %s": {
   "de": "die Wortbedeutungen verletzen die Regeln des Moduls: %s",
   "tr": "kelime anlamları modülün kurallarına uymuyor: %s"
+ },
+ "macOS text recognition gave no answer for this file. Try again in a few minutes.": {
+  "de": "Die Texterkennung von macOS hat für diese Datei nicht geantwortet. Versuche es in einigen Minuten erneut.",
+  "tr": "macOS'un metin tanıması bu dosya için yanıt vermedi. Birkaç dakika sonra yeniden deneyin."
+ },
+ "Missing from the reading file: page %s. macOS text recognition gave no answer; make the file again in a few minutes.": {
+  "de": "In der Lesedatei fehlt: Seite %s. Die Texterkennung von macOS hat nicht geantwortet; erstelle die Datei in einigen Minuten erneut.",
+  "tr": "Okuma dosyasında eksik sayfa: %s. macOS'un metin tanıması yanıt vermedi; dosyayı birkaç dakika sonra yeniden oluşturun."
+ },
+ "Some lines may be missing (page %s). Compare the reading file with the original.": {
+  "de": "Einige Zeilen fehlen möglicherweise (Seite %s). Vergleiche die Lesedatei mit dem Original.",
+  "tr": "Bazı satırlar eksik olabilir (sayfa %s). Okuma dosyasını özgün belgeyle karşılaştırın."
+ },
+ "The text in the pictures of page %s could not be read; the page's own text is complete.": {
+  "de": "Der Text in den Bildern von Seite %s konnte nicht gelesen werden; der eigene Text der Seite ist vollständig.",
+  "tr": "Sayfadaki resimlerin yazısı okunamadı (sayfa %s); sayfanın kendi metni tamdır."
  }
 }

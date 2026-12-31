@@ -15,22 +15,23 @@ extension Model {
   /// Text of an image for the preview; "" while it is being read (analyse() runs again when it is ready).
   func ocrText(_ u: URL) -> String {
     if let t = ocrCache[u.path] { return t }
-    if ocrBusy.contains(u.path) { return "" }
+    if ocrBusy.contains(u.path) || ocrUnread.contains(u.path) { return "" }
     ocrBusy.insert(u.path); ocrLoading = true
     let tool = ocrTool, path = u.path
     DispatchQueue.global().async {
       let p = Process(); let o = Pipe(); p.standardOutput = o; p.standardError = Pipe()
       p.executableURL = URL(fileURLWithPath: tool); p.arguments = ["--json", path]
-      var text = ""
+      var text = "", unread = false
       if (try? p.run()) != nil {
-        let d = o.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
+        let d = o.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit(); unread = p.terminationStatus == 3   // 3: no answer, after minutes of trying
         if let j = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any], let pages = j["pages"] as? [[String: Any]],
            let lines = pages.first?["lines"] as? [[String: Any]] {
           text = lines.compactMap { $0["t"] as? String }.joined(separator: "\n")
         }
       }
       DispatchQueue.main.async {
-        self.ocrCache[path] = text; self.ocrBusy.remove(path); self.ocrLoading = !self.ocrBusy.isEmpty
+        if unread { self.ocrUnread.insert(path) } else { self.ocrCache[path] = text }
+        self.ocrBusy.remove(path); self.ocrLoading = !self.ocrBusy.isEmpty
         self.analyse()
       }
     }

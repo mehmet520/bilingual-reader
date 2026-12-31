@@ -341,6 +341,9 @@ struct Note: View {
 struct SourceBox: View {
   @ObservedObject var m: Model
   @State private var editError = ""
+  private var noImageText: String {
+    m.imageUnread ? L("The image could not be read for the preview: macOS text recognition gave no answer. It is read again when you make the reading file.") : L("No text found in the image.")
+  }
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
       switch m.kind {
@@ -357,7 +360,7 @@ struct SourceBox: View {
             VStack(alignment: .leading, spacing: 4) {
               Label(L("Image in the clipboard; its text is read on this Mac"), systemImage: "photo").font(.callout).foregroundStyle(Color.subtle)
               if m.ocrLoading { ProgressView().controlSize(.small) }
-              else if m.sample.isEmpty { Banner(.warn, L("No text found in the image.")) }
+              else if m.sample.isEmpty { Banner(.warn, noImageText) }
               else { Text(m.sample).lineLimit(2) }
             }
           }
@@ -405,7 +408,7 @@ struct SourceBox: View {
               }
               if m.ocrLoading { ProgressView().controlSize(.small).padding(.top, 4) }
               else if !m.sample.isEmpty { Text(m.sample).lineLimit(2).foregroundStyle(Color.subtle).padding(.top, 4) }
-              else if m.files.first.map(isImage) == true { Banner(.warn, L("No text found in the image.")).padding(.top, 4) }
+              else if m.files.first.map(isImage) == true { Banner(.warn, noImageText).padding(.top, 4) }
             }
           }
         }

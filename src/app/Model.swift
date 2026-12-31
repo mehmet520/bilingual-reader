@@ -77,6 +77,8 @@ final class Model: ObservableObject {
   var clipChange = -1
   var ocrCache: [String: String] = [:]
   var ocrBusy: Set<String> = []
+  var ocrUnread: Set<String> = []             // images the text recognition gave no answer for (not "no text")
+  var imageUnread: Bool { (kind == .clipboard ? clipImage : files.first).map { ocrUnread.contains($0.path) } ?? false }
   @Published var audioOff: Set<String> = [] { didSet { choicesChanged() } }   // languages of the job without recorded audio
   @Published var page: PageInfo?                      // a reading file given again (one .html): how it was made
   private var pageApplied: URL?                       // its settings went into the window once; then the user's choice counts

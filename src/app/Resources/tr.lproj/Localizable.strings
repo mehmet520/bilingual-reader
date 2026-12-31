@@ -867,3 +867,8 @@
 "Open Card File" = "Kart Dosyasını Aç";
 "Opens the page's card file in the app that opens Markdown files" = "Sayfanın kart dosyasını Markdown dosyalarını açan uygulamada açar";
 "Already in the card file: %@" = "Kart dosyasında zaten var: %@";
+"Missing from the reading file: page %@. macOS text recognition gave no answer; make the file again in a few minutes." = "Okuma dosyasında eksik sayfa: %@. macOS'un metin tanıması yanıt vermedi; dosyayı birkaç dakika sonra yeniden oluşturun.";
+"Some lines may be missing (page %@). Compare the reading file with the original." = "Bazı satırlar eksik olabilir (sayfa %@). Okuma dosyasını özgün belgeyle karşılaştırın.";
+"Some lines of the image may be missing. Compare the reading file with the original." = "Resmin bazı satırları eksik olabilir. Okuma dosyasını özgün resimle karşılaştırın.";
+"The text in the pictures of page %@ could not be read; the page's own text is complete." = "Sayfadaki resimlerin yazısı okunamadı (sayfa %@); sayfanın kendi metni tamdır.";
+"The image could not be read for the preview: macOS text recognition gave no answer. It is read again when you make the reading file." = "Resim önizleme için okunamadı: macOS'un metin tanıması yanıt vermedi. Okuma dosyasını oluşturunca yeniden okunur.";

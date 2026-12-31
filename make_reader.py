@@ -404,13 +404,36 @@ def pdf_pages(pdf):
         if len(missing) >= 3:
             notify(_("%s: reading %d pages with OCR") % (os.path.basename(pdf), len(missing)))
         tmp = tempfile.mkdtemp(prefix="okuma-tarama-")
+        def scan(k):
+            """one scanned page into pages; False when the text recognition gave no answer (never taken for an empty page)"""
+            no = str(k + 1)
+            run([pdftoppm, "-r", "300", "-f", no, "-l", no] + JPEG + [pdf, os.path.join(tmp, "s%s" % no)], timeout=300)
+            png = next((os.path.join(tmp, f) for f in os.listdir(tmp) if f.startswith("s%s-" % no)), None)
+            try:
+                if not png:
+                    raise Unread("no picture of the page")
+                pages[k] = image_lines(png, k + 1); laid.discard(k)
+                return True
+            except Unread as e:
+                log("ocr", os.path.basename(pdf), "page %s" % no, repr(e))
+                OCR_GAPS["pages"] = sorted({*OCR_GAPS["pages"], k + 1})
+                return False
         try:
+            # three pages in a row without an answer: the rest is not tried (each would wait a minute)
+            silent, answered = 0, False
             for k in missing:
-                no = str(k + 1)
-                run([pdftoppm, "-r", "300", "-f", no, "-l", no] + JPEG + [pdf, os.path.join(tmp, "s%s" % no)], timeout=300)
-                png = next((os.path.join(tmp, f) for f in os.listdir(tmp) if f.startswith("s%s-" % no)), None)
-                if png:
-                    pages[k] = image_lines(png); laid.discard(k)
+                if silent >= 3:
+                    OCR_GAPS["pages"].append(k + 1)
+                elif scan(k):
+                    silent, answered = 0, True
+                else:
+                    silent += 1
+            if answered:                                   # it answers (again): the pages it did not read, once more
+                for k in [p - 1 for p in OCR_GAPS["pages"]]:
+                    if scan(k):
+                        OCR_GAPS["pages"].remove(k + 1)
+            if len(OCR_GAPS["pages"]) == len(pages):
+                raise Unread(_(UNREAD))
         finally:
             subprocess.run(["/usr/bin/trash", tmp], capture_output=True)
     with_pictures = 0
@@ -418,11 +441,13 @@ def pdf_pages(pdf):
         if k not in missing:
             try:
                 new = page_picture_lines(pdf, k, pages[k])
-            except Exception:                              # if the picture cannot be read the page keeps its text layer
+            except Exception as e:                         # if the picture cannot be read the page keeps its text layer
                 new = None
+                if isinstance(e, Unread):
+                    OCR_GAPS["pictures"].append(k + 1)
             if new:
                 pages[k] = new; with_pictures += 1; laid.discard(k)
-    return pages, len(missing) + with_pictures, laid
+    return pages, len(missing) - len(OCR_GAPS["pages"]) + with_pictures, laid
 
 
 LINE = re.compile(r'<line xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">(.*?)</line>', re.S)
@@ -554,7 +579,7 @@ def page_picture_lines(pdf, k, lines):
         png = next((os.path.join(tmp, f) for f in os.listdir(tmp) if f.endswith(".jpg")), None)
         if not png:
             return None
-        read = image_ocr(png)
+        read = image_ocr(png, None)                        # None: incomplete lines are not told, a picture may hold anything
     finally:
         subprocess.run(["/usr/bin/trash", tmp], capture_output=True)
     o = 72 / 300                                           # pixel -> point
@@ -590,21 +615,57 @@ def page_picture_lines(pdf, k, lines):
     return out
 
 
-def image_ocr(path):
-    """Lines of an image (icerik-cikarma `ocr --json`): {"t","x","y","w","h","c","arabic"}, boxes in pixels, top left."""
+class Unread(RuntimeError):
+    """macOS's text recognition gave no answer for a picture. It happens while macOS prepares its recognition model, for minutes and in every
+    program at once (measured 31.12.2026); `ocr` tries again for as long as it is told, then ends with code 3."""
+
+
+OCR_WAIT = 540                                              # seconds `ocr` tries one picture (measured: up to 400 s until it answered)
+UNREAD = "macOS text recognition gave no answer for this file. Try again in a few minutes."
+# what the text recognition left out of the file being read (page numbers; 0: an image): pages, incomplete pages, pictures on pages with text
+OCR_GAPS = {"pages": [], "partial": [], "pictures": []}
+GAP_TEXTS = {"pages": "Missing from the reading file: page %s. macOS text recognition gave no answer; make the file again in a few minutes.",
+             "partial": "Some lines may be missing (page %s). Compare the reading file with the original.",
+             "pictures": "The text in the pictures of page %s could not be read; the page's own text is complete."}
+
+
+def tell_gaps(name, emit):
+    """what is missing is told: to the app (a warning of the job), on the command line and as a notification"""
+    for kind, pages in OCR_GAPS.items():
+        if pages:
+            emit({"event": "warning", "code": "ocr_" + kind, "pages": [p for p in pages if p]})
+            text = name + ": " + (_(GAP_TEXTS[kind]) % ", ".join(str(p or 1) for p in pages))
+            print(text, file=sys.stderr)
+            if "--events" not in sys.argv:
+                notify(text)
+
+
+def image_ocr(path, page=0):
+    """Lines of an image (icerik-cikarma `ocr --json`): {"t","x","y","w","h","c","arabic"}, boxes in pixels, top left.
+    Unread when the text recognition gave no answer; after one such picture the next ones wait a minute at most."""
     if not os.access(OCR, os.X_OK):
         raise RuntimeError(_("image reader not found (%s)") % OCR)
-    r = subprocess.run([OCR, "--json", path], capture_output=True, text=True, timeout=600)
+    wait = 60 if (OCR_GAPS["pages"] or OCR_GAPS["pictures"]) and "OCR_TEST" not in os.environ else OCR_WAIT
+    try:
+        r = subprocess.run([OCR, "--json", "--sure", str(wait), path], capture_output=True, text=True, timeout=wait + 60)
+    except subprocess.TimeoutExpired:
+        raise Unread(_(UNREAD))
+    if r.returncode == 3:
+        log("ocr", os.path.basename(path), r.stderr.strip()[-200:])
+        raise Unread(_(UNREAD))
     try:
         d = json.loads(r.stdout)
     except ValueError:
         raise RuntimeError(_("the image could not be read: %s") % (r.stderr or r.stdout)[-200:])
-    return (d.get("pages") or [{}])[0].get("lines", [])
+    one = (d.get("pages") or [{}])[0]
+    if one.get("missing") and page is not None:
+        OCR_GAPS["partial"].append(page)
+    return one.get("lines", [])
 
 
-def image_lines(path):
+def image_lines(path, page=0):
     """Lines of a scanned page, top to bottom (a low-confidence Latin line is dropped: signature, stamp)."""
-    return [s["t"].strip() for s in image_ocr(path) if s["arabic"] or s.get("c", 1) >= 0.5]
+    return [s["t"].strip() for s in image_ocr(path, page) if s["arabic"] or s.get("c", 1) >= 0.5]
 
 
 def image_paragraphs(path):
@@ -895,8 +956,10 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
         md, title = image_md(source); ocr_n = 1
     else:
         md, title, ocr_n = pdf_md(source)
+    gaps = {k: list(v) for k, v in OCR_GAPS.items() if v}
     if word_count(md) == 0:
-        raise RuntimeError(_("no text to read in the file"))
+        raise RuntimeError(_(UNREAD) if gaps.get("pages") else _("no text to read in the file"))
+    tell_gaps(os.path.basename(source), emit)
     base = slug(stem)
     if parent is not None:
         title = title or parent.get("title")
@@ -1248,7 +1311,7 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
     # result keys are the --json output read by tests and callers
     return {"kaynak": source, "html": html_path, "klasor": od, "dil": lang, "dil_yontemi": method, "baslik": title,
             "blok": blocks, "kelime": word_count(md), "ocr_sayfa": ocr_n, "diller": [lang] + targets,
-            "ceviri": report}
+            "ceviri": report, **({"ocr_gaps": gaps} if gaps else {})}
 
 
 def is_reading_page(path):
@@ -1790,6 +1853,8 @@ def main(argv):
         web = None if link or os.path.exists(k) else web_source.is_web(k)
         k = k.strip() if link or web else os.path.abspath(k)
         t0 = time.time()
+        for left_out in OCR_GAPS.values():
+            left_out.clear()
         try:
             if link:
                 r = from_youtube(k, target, translation, emit, punctuation)

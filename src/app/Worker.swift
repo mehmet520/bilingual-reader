@@ -205,6 +205,12 @@ final class Worker: ObservableObject {
         warnings.append(L("The language level needs an AI engine; the text was translated without the level."))
       case "words_type":
         warnings.append(L("The AI did not say whether the text is technical, so only words got meanings. Settings > Words > Text type can set it."))
+      case "ocr_pages", "ocr_partial", "ocr_pictures":   // what the text recognition of macOS left out (make_reader.py OCR_GAPS)
+        let ps = (e["pages"] as? [Int] ?? []).map(String.init).joined(separator: ", ")
+        warnings.append(ps.isEmpty ? L("Some lines of the image may be missing. Compare the reading file with the original.")
+          : e["code"] as? String == "ocr_pages" ? LF("Missing from the reading file: page %@. macOS text recognition gave no answer; make the file again in a few minutes.", ps)
+          : e["code"] as? String == "ocr_partial" ? LF("Some lines may be missing (page %@). Compare the reading file with the original.", ps)
+          : LF("The text in the pictures of page %@ could not be read; the page's own text is complete.", ps))
       case "engine_slow":
         warnings.append(LF("%@: %@ was slow; %@ took over the rest.", lang, e["engine"] as? String ?? "", e["next"] as? String ?? ""))
       default:
