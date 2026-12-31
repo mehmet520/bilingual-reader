@@ -26,7 +26,7 @@ out.defaultOn = await js(`LOOKUP===true&&byId('lookup').checked`)   // on by def
 // the one-time note at the bottom: shown on the first page with meanings, closed once and remembered
 await shot('word-meanings-note')
 out.tip = await js(`(()=>{const b=document.querySelector('.wm-tip'),r=[!!b,b.textContent.includes('Words with a dotted underline')];document.querySelector('.wm-tip button').click();return r.concat([!b.isConnected,store.get('wordsTip')])})()`)
-out.help = await js(`howHtml().includes('A double-click')&&keyGroups().some(g=>g.rows.some(r=>r[0]==='Word window'))`)
+out.help = await js(`howHtml().includes('A double-click')&&keyGroups().some(g=>g.rows.some(r=>r[0]==='Word box'))`)
 await js(`setTts(true);1`)
 await js(`CP.close();1`); await sleep(400)   // the panel would cover the text
 // a real pointer click on the word "Geduld": its position from a text range
@@ -112,9 +112,9 @@ out.sentNone = await js(`(()=>{const d=document.createElement('p');d.textContent
 // the sentence's translation comes from the column shown opposite the word: a third column "en" on screen gives the English sentence
 out.pairVis = await js(`(()=>{const a=document.querySelector('main article'),tr=a.querySelector(':scope>.v[data-v="tr"]'),en=tr.cloneNode(true);en.dataset.v='en';en.setAttribute('lang','en');en.classList.remove('side');
   en.querySelectorAll('[data-p]').forEach(p=>{p.textContent='EN eins. EN zwei.';p.removeAttribute('lang');});a.appendChild(en);const s0=root.dataset.side;
-  const el=a.querySelector(':scope>.v[data-v="de"] p[data-p="0"]'),r=[];root.dataset.side='';let x=pairOf(el);r.push([x.l,x.t.length>0]);
-  root.dataset.side='en';const s=document.createElement('span');x=sentOf(el,'Geduld');r.push([x[2],x[1]]);root.dataset.side='tr';x=pairOf(el);r.push([x.l,x.t.length>0]);
-  en.remove();root.dataset.side=s0;return r})()`)
+  const el=a.querySelector(':scope>.v[data-v="de"] p[data-p="0"]'),r=[],side=l=>{root.dataset.side=l;sideOf(a)};side('');let x=pairOf(el);r.push([x.l,x.t.length>0]);
+  side('en');x=sentOf(el,'Geduld');r.push([x[2],x[1]]);side('tr');x=pairOf(el);r.push([x.l,x.t.length>0]);
+  en.remove();side(s0);return r})()`)
 // a marked word: the first whole-word match in a text part, also after a part-word match ("Krankenhaus … Haus"); Enter opens it with its entry
 out.wmMulti = await js(`(()=>{const p=document.createElement('p');p.textContent='Hausboot Haus';const k='zz-0:0';document.querySelector('main').append(p);
   const save=srcEl;window.srcEl=x=>x===k?p:save(x);WORDS.items[k]=[{w:'Haus',m:'x'}];markWords();const m=p.querySelector('.wm'),r=[m&&m.textContent,p.querySelectorAll('.wm').length,m&&WM.wordOf(m).w];
@@ -124,8 +124,9 @@ out.wmMulti = await js(`(()=>{const p=document.createElement('p');p.textContent=
 // the word popover is placed asynchronously (Floating UI, before the next frame): WM.placed() waits for the last placing
 out.pos = await js(`(async()=>{WM.close();const w=document.querySelector('main .v[data-v="de"] p[data-p="0"] .wm'),u=w.closest('.s[data-s]')||w.closest('[data-p]'),b=w.getBoundingClientRect();
   WM.open(b.left+b.width/2,b.top+b.height/2,w,true);await WM.placed?.();const P=WM.box().getBoundingClientRect(),U=u.getBoundingClientRect(),r=[Math.round(P.top-U.bottom),WM.part('x').textContent];WM.close();
-  const sel=byId('wpos');sel.value='above';sel.dispatchEvent(new Event('change'));WM.open(b.left+b.width/2,b.top+b.height/2,w,true);await WM.placed?.();const Q=WM.box().getBoundingClientRect();
-  r.push(Math.round(b.top-Q.bottom),store.get('wordPos'),!byId('wposrow').hidden,WM.box().dataset.side,getComputedStyle(WM.box(),'::before').display);WM.close();store.set('wordPos','');return r})()`)
+  const sel=byId('wpos');sel.value='above';sel.dispatchEvent(new Event('change'));const y0=scrollY;scrollTo(0,0);await new Promise(r=>setTimeout(r,60));const pad=document.createElement('div');pad.style.height='400px';document.querySelector('main').prepend(pad);   // room above the word: the box keeps clear of the toolbar
+  const c=w.getBoundingClientRect();WM.open(c.left+c.width/2,c.top+c.height/2,w,true);await WM.placed?.();const Q=WM.box().getBoundingClientRect();
+  r.push(Math.round(c.top-Q.bottom),store.get('wordPos'),!byId('wposrow').hidden,WM.box().dataset.side,getComputedStyle(WM.box(),'::before').display);WM.close();pad.remove();scrollTo(0,y0);store.set('wordPos','');return r})()`)
 // Show meaning in ⚙ Settings > General: the reader's choice, kept in this browser, before the file's
 out.wshow = await js(`(()=>{SET.open('words');SET.close();const r=[!byId('wshowrow').hidden,byId('wshow').value===wShow()];const s=byId('wshow');s.value='alt';s.dispatchEvent(new Event('change'));r.push(store.get('wordShow'),wShow());store.set('wordShow','');r.push(wShow());return r})()`)
 await js(`WM.close();WORDS.show='dblclick';1`); await move(5, 700)
@@ -195,10 +196,10 @@ out.wlang = await js(`(async()=>{SET.set('uiLang','de');CP.open('peek');await ne
 out.wprint = await js(`(async()=>{const w=ms=>new Promise(f=>setTimeout(f,ms)),go=async()=>{document.querySelector('dialog[open] .prn-go').click();await w(250);};window.print=()=>{};
   const d=byId('wl-word-p');d.hidden=true;dispatchEvent(new Event('beforeprint'));const a=!d.hidden;dispatchEvent(new Event('afterprint'));const r=[a,!d.hidden];
   const cb=()=>document.querySelector('dialog[open] input[data-id="words-wl-word"]');PRN.open();cb().click();await go();dispatchEvent(new Event('beforeprint'));r.push(!d.hidden);dispatchEvent(new Event('afterprint'));PRN.open();cb().click();await go();return r})()`)
-// a window up to 600 px wide (mouse, no touch): the word box is a bottom sheet, 8 px from the sides, without the notch
+// a window up to 600 px wide (mouse, no touch): the word box is a bottom sheet, 8 px from the sides and above the player, without the notch
 await view(600, 800); await sleep(400)
 out.sheet = await js(`(()=>{WM.close();scrollTo(0,0);const w=document.querySelector('main .v[data-v="de"] .wm');if(!w)return null;w.scrollIntoView({block:'center'});const b=w.getBoundingClientRect();WM.open(b.left+2,b.top+b.height/2,w);
-  const P=WM.box().getBoundingClientRect(),r=[Math.abs(innerHeight-84-P.bottom)<2,Math.round(P.left),!!WM.box().dataset.side];WM.close();return r})()`)
+  const P=WM.box().getBoundingClientRect(),r=[Math.abs(innerHeight-8-(document.body.classList.contains('player')?byId('player').offsetHeight:0)-P.bottom)<2,Math.round(P.left),!!WM.box().dataset.side];WM.close();return r})()`)
 await view(390, 800, true); await sleep(500)
 await js(`byId('wl-word-p').hidden=false;byId('wm-lists').scrollIntoView({block:'center'});1`); await sleep(300); await shot('words-and-terms-phone')
 out.wphone = await js(`(()=>{const l=document.querySelector('.wrows li'),t=l.querySelector('.wlt').getBoundingClientRect(),b=l.querySelector('.wlb').getBoundingClientRect();return b.top>=t.bottom-1})()`)

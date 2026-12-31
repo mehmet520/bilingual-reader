@@ -37,9 +37,8 @@ def themes(css):
         dark = t in DARK
         if dark:
             v.update(re.findall(r"--([\w-]+):([^;}]+)", re.search(DARK_RX, css).group(1)))
-        blk = re.search(r':root\[data-theme="%s"\]\{([^}]*)\}' % t, css)    # the page's own per-theme values (--spfa)
-        if blk:
-            v.update(re.findall(r"--([\w-]+):([^;}]+)", blk.group(1)))
+        for blk in re.findall(r':root\[data-theme="%s"\]\{([^}]*)\}' % t, css):    # the page's own per-theme values (--spfa, --err), in every rule of the theme
+            v.update(re.findall(r"--([\w-]+):([^;}]+)", blk))
         if t in TE:
             v.update(bg=TE[t]["paper"], fg=TE[t]["ink"])
         hl = v["hl"]; mark = hl if v["hlmark"].startswith("var(") else v["hlmark"]

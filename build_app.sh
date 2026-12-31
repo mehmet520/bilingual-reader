@@ -70,7 +70,7 @@ if [ $SYNC = 1 ]; then
   # kelime-verisi (the word entry, simplemma); the page core sayfa-cekirdegi (the word popover is its popover; word_meanings/page.py
   # finds page_core.py beside the module)
   for m in tema-modulu kelime-anlamlari-modulu kelime-karti-modulu kelime-verisi sayfa-cekirdegi; do mkdir -p "$V/$m"; cp "$SK/$m/VERSION" "$V/$m/VERSION"; done
-  mkdir -p "$V/sayfa-cekirdegi/scripts"; cp "$SK/sayfa-cekirdegi/scripts/page_core.py" "$V/sayfa-cekirdegi/scripts/page_core.py"
+  mkdir -p "$V/sayfa-cekirdegi/scripts"; cp "$SK/sayfa-cekirdegi/scripts/page_core.py" "$SK/sayfa-cekirdegi/scripts/address_check.py" "$V/sayfa-cekirdegi/scripts/"   # address_check.py: for tests/ui_text_test.py
   /usr/bin/rsync -a --delete "$SK/sayfa-cekirdegi/assets/" "$V/sayfa-cekirdegi/assets/"
   /usr/bin/rsync -a --delete --exclude backups --exclude .gitignore "$SK/tema-modulu/assets/" "$V/tema-modulu/assets/"
   mkdir -p "$V/tema-modulu/scripts"; cp "$SK/tema-modulu/scripts/theme_head.py" "$V/tema-modulu/scripts/theme_head.py"
@@ -95,7 +95,7 @@ if [ $SYNC = 1 ]; then
   /usr/bin/rsync -a --delete --exclude katex "$SK/$m/assets/" "$V/$m/assets/"
   /usr/bin/rsync -a --delete "$SK/$m/templates/" "$V/$m/templates/"
   # which commit of the skills vendor/ comes from; "with changes" when those folders had uncommitted edits (--sync-vendor-worktree; a release stops)
-  P=(bilingual-reader/scripts tema-modulu/assets tema-modulu/scripts/theme_head.py tema-modulu/VERSION kelime-anlamlari-modulu/scripts/word_meanings kelime-anlamlari-modulu/assets kelime-anlamlari-modulu/VERSION kelime-verisi/scripts/word_entry kelime-verisi/VERSION kelime-karti-modulu/scripts/word_cards kelime-karti-modulu/assets kelime-karti-modulu/VERSION sayfa-cekirdegi/assets sayfa-cekirdegi/scripts/page_core.py sayfa-cekirdegi/VERSION ayarlar-modulu/scripts/settings_panel.py ayarlar-modulu/assets ayarlar-modulu/VERSION icindekiler-modulu/scripts/contents_panel.py icindekiler-modulu/assets icindekiler-modulu/VERSION bul-modulu/scripts/page_find.py bul-modulu/assets bul-modulu/VERSION yazdirma-modulu/scripts/page_print.py yazdirma-modulu/assets yazdirma-modulu/VERSION notlar-modulu/scripts/page_notes.py notlar-modulu/assets notlar-modulu/VERSION zamanlayici-modulu/scripts/page_timer.py zamanlayici-modulu/assets zamanlayici-modulu/VERSION klasor-secimi-modulu/scripts/folder_choice.py klasor-secimi-modulu/assets klasor-secimi-modulu/VERSION yapay-zeka-koprusu-modulu/scripts/ai_bridge yapay-zeka-koprusu-modulu/assets yapay-zeka-koprusu-modulu/templates yapay-zeka-koprusu-modulu/VERSION icerik-cikarma/scripts/ocr.swift arac-gelistirme/scripts/bundle_python.sh arac-gelistirme/scripts/make_dmg.sh arac-gelistirme/scripts/dmg-background.tiff)
+  P=(bilingual-reader/scripts tema-modulu/assets tema-modulu/scripts/theme_head.py tema-modulu/VERSION kelime-anlamlari-modulu/scripts/word_meanings kelime-anlamlari-modulu/assets kelime-anlamlari-modulu/VERSION kelime-verisi/scripts/word_entry kelime-verisi/VERSION kelime-karti-modulu/scripts/word_cards kelime-karti-modulu/assets kelime-karti-modulu/VERSION sayfa-cekirdegi/assets sayfa-cekirdegi/scripts/page_core.py sayfa-cekirdegi/scripts/address_check.py sayfa-cekirdegi/VERSION ayarlar-modulu/scripts/settings_panel.py ayarlar-modulu/assets ayarlar-modulu/VERSION icindekiler-modulu/scripts/contents_panel.py icindekiler-modulu/assets icindekiler-modulu/VERSION bul-modulu/scripts/page_find.py bul-modulu/assets bul-modulu/VERSION yazdirma-modulu/scripts/page_print.py yazdirma-modulu/assets yazdirma-modulu/VERSION notlar-modulu/scripts/page_notes.py notlar-modulu/assets notlar-modulu/VERSION zamanlayici-modulu/scripts/page_timer.py zamanlayici-modulu/assets zamanlayici-modulu/VERSION klasor-secimi-modulu/scripts/folder_choice.py klasor-secimi-modulu/assets klasor-secimi-modulu/VERSION yapay-zeka-koprusu-modulu/scripts/ai_bridge yapay-zeka-koprusu-modulu/assets yapay-zeka-koprusu-modulu/templates yapay-zeka-koprusu-modulu/VERSION icerik-cikarma/scripts/ocr.swift arac-gelistirme/scripts/bundle_python.sh arac-gelistirme/scripts/make_dmg.sh arac-gelistirme/scripts/dmg-background.tiff)
   st=""; [ $WORKTREE = 0 ] || st="$(git -C "$SKLIVE" status --porcelain -- "${P[@]}" 2>/dev/null)"
   printf '%s\n' "agent-skills $(git -C "$SKLIVE" rev-parse --short HEAD 2>/dev/null || echo unknown) $([ -z "$st" ] && echo committed || echo "with changes")" \
     "${P[@]}" > "$V/SOURCES.txt"
@@ -108,7 +108,7 @@ cp "$K/bin/apple-text" "$K/bin/ocr" "$S/bin/"
 cp "$K/LICENSE" "$K/THIRD_PARTY_LICENSES" "$R/"
 /usr/bin/rsync -a --exclude __pycache__ "$V/bilingual-reader/scripts/" "$S/bilingual-reader/scripts/"
 for m in tema-modulu kelime-anlamlari-modulu kelime-karti-modulu kelime-verisi sayfa-cekirdegi ayarlar-modulu icindekiler-modulu bul-modulu yazdirma-modulu notlar-modulu \
-         zamanlayici-modulu klasor-secimi-modulu yapay-zeka-koprusu-modulu; do /usr/bin/rsync -a --exclude __pycache__ "$V/$m/" "$S/$m/"; done
+         zamanlayici-modulu klasor-secimi-modulu yapay-zeka-koprusu-modulu; do /usr/bin/rsync -a --exclude __pycache__ --exclude address_check.py "$V/$m/" "$S/$m/"; done
 # .pyc made now: the app never writes __pycache__ into itself (that would break its signature)
 "$R/python/bin/python3" -m compileall -q "$S" >/dev/null
 cat > "$T/Contents/Info.plist" <<PL

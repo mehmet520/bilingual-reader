@@ -241,12 +241,15 @@ await view()
 // written into the record for the AI; Reset All Settings… clears it, also of a language this file does not have
 { const rows = `LANGS.map(l=>{const s=byId('level-'+l);return s?[s.closest('.spm-row').querySelector('label,.spm-l,span').textContent.trim(),s.selectedOptions[0].textContent,[...s.options].map(o=>o.textContent).join()]:null})`
   await go('file://' + FILE); await js(`(()=>{SET.set('uiLang','en');SET.open('languages');return 1})()`); await sleep(300)
-  out.level = [await js(rows), await js(`byId('level-de')?.checkVisibility()`)]; await js(`SET.open('ai');1`); await sleep(300); out.oneTick = await js(`[...document.querySelectorAll('.aib-seg [aria-checked="true"]')].map(b=>b.querySelectorAll('.ck').length+(getComputedStyle(b,'::before').content.includes('✓')?1:0)).join()`)
+  out.level = [await js(rows), await js(`byId('level-de')?.checkVisibility()`)]; await js(`SET.open('ai');1`); await sleep(300); out.oneTick = await js(`[...document.querySelectorAll('.aib-seg [aria-checked="true"]')].map(b=>b.querySelectorAll('.ck').length+['::before','::after'].filter(p=>getComputedStyle(b,p).content.includes('✓')).length).join()`)
   await js(`(()=>{const s=byId('level-de');s.selectedIndex=3;s.dispatchEvent(new Event('change',{bubbles:true}));localStorage.setItem('reading-page.level.es',JSON.stringify('A2'));return 1})()`)
   const rec = `(()=>{const p=document.querySelector('main .v[data-v="de"] [data-p]');return (AI.record({el:p,text:p.textContent},'Q','','ask').match(/reader_level: .*/)||[''])[0].replace(/"/g,'')})()`
   out.level.push(await js(`localStorage.getItem('reading-page.level.de')`), await js(rec))
   await go('file://' + join(T, 'm', readdirSync(join(T, 'm')).find((f) => f.endsWith('.html')))); out.level.push(await js(`[SET.get('level.de'),SET.get('level.tr')]`))
   out.level.push(await js(`(()=>{SET.reset();return [SET.get('level.de'),localStorage.getItem('reading-page.level.de'),localStorage.getItem('reading-page.level.es')]})()`), await js(rec)) }
+// ✎ Edit Theme in Night and Quiet measures the text on the sentence colours in the tone it has on screen (not the theme's text colour, which never stands there)
+out.themeInk = await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),o=[],hex=c=>'#'+c.match(/\\d+/g).slice(0,3).map(v=>(+v).toString(16).padStart(2,'0')).join('');SET.set('coloring','p');for(const id of ['night','quiet','gray']){SET.set('theme',Object.assign({},SET.get('theme'),{mode:'dark',dark:id}));await w(500);SET.open('appearance');
+  document.querySelector('.spm-tedit').click();await w(150);const t=document.querySelector('.te-cr li .te-v'),x=themeEditor(id,{});o.push([id,t.classList.contains('te-ok'),(x.extraInk||getComputedStyle(root).getPropertyValue('--ink').trim())===hex(getComputedStyle(document.querySelector('main .v.on [data-c]')).color)]);document.querySelector('.spm-tedit').click();SET.close()}return o})()`)
 out.errors = errors.slice(0, 3)
 const checks = {
   texts: JSON.stringify(out.texts) === JSON.stringify([['Block A~,Eins,Lektion 2*,Zwei*,Block B,Drei', 'Block A~,Eins*,Lektion 2,Zwei,Block B*,Drei*', '["a0-0","s1"]'], '10110', '110011']),
@@ -289,5 +292,6 @@ const checks = {
   percent: JSON.stringify(out.percent) === '[true,true,"100% Physik-no-audio.html",true,0]',
   level: JSON.stringify(out.level) === JSON.stringify([[['German', 'Not set', 'Not set,A1,A2,B1,B2,C1'], ['Turkish', 'Not set', 'Not set,A1,A2,B1,B2,C1']], true, '"B1"', 'reader_level: B1', ['B1', ''], ['', null, null], '']),
   oneTick: out.oneTick === '1',   // the chosen AI answer file carries one ✓, the module's
+  themeInk: JSON.stringify(out.themeInk) === '[["night",true,true],["quiet",true,true],["gray",true,true]]',
   errors: out.errors.length === 0 }
 report(out, Object.keys(checks).filter((k) => !checks[k]))

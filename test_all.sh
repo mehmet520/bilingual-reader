@@ -160,7 +160,7 @@ w1=$(wc -w < "$O/metin/nl.md"); w2=$(wc -w < "$O/taranmis/nl.md")
 [ "$(grep -c . "$O/taranmis/nl.md")" = 6 ] && pass "scanned pdf: 6 blocks (OCR lines joined into paragraphs)" || fail "scanned pdf blocks: $(grep -c . "$O/taranmis/nl.md")"
 out=$(B --json "$T/o/taranmis.pdf"); [ "$(J "$out" ocr_sayfa)" = 2 ] && pass "scanned pdf: 2 pages by OCR" || fail "OCR page count: $out"
 fi; fi
-grep -q 'Source file: notlar.md' "$O/notlar/notlar.html" && pass "source file name in the footer" || fail "footer"
+grep -Eq '(<span>)?Source file:(</span>)? notlar\.md' "$O/notlar/notlar.html" && pass "source file name in the footer" || fail "footer"
 # in the text only: the page's scripts hold {{…}} placeholders of their own (the AI bridge's answer file template)
 ! sed -n '/<main /,/<\/main>/p' "$O/kaynak/kaynak.html" | grep -q '{{' && ! grep -q 'class="gl"' "$O/kaynak/kaynak.html" && pass "no term equivalents added (text as is)" || fail "term equivalents added"
 
@@ -637,6 +637,15 @@ print(json.dumps(a))' "$K/src/app/PageColors.swift")
 PALC=$("$PY" -c 'import json,sys; p=json.loads(sys.argv[1])[0]; p.pop("id"); p.pop("name"); print(json.dumps(p))' "$PALJ")
 C "$T10/ses.txt" --hedef "$T10/palf" --langs de --engine mock --fallback none --colors "$PALC" --palettes "$PALJ" >/dev/null
 hpal=$(find "$T10/palf" -name '*.html' | head -1)
+  # The second language in its three layouts and both orders: word box, sentence, card, request, Ask AI, flag and Edit Text give the same everywhere
+  sl=$(node "$K/tests/second_language_test.mjs" "$K" 2>&1 | tail -1)
+  grep -q '"ok":true' <<<"$sl" && pass "second language: a word, its sentence and translation, card, request, Ask AI, flag and Edit Text are the same side by side, under each paragraph and under each sentence, in both orders" || fail "second language: $sl"
+  # What the reader keeps in the browser: a reader page's files apart, damaged data, Clear, arrow keys, bold text over a sentence end, no HTML from data, quotes
+  rd=$(node "$K/tests/reading_data_test.mjs" "$K" 2>&1 | tail -1)
+  grep -q '"ok":true' <<<"$rd" && pass "reading data: each file of a reader page on its own, damaged data does not stop the page, Clear puts edited text back, arrow keys choose once, quotes without the second language" || fail "reading data: $rd"
+  # Small things of the look and housekeeping: ✓ and its space, the player's row on a phone, Mark as Read, the source line in print, names, no timer or watcher that runs all the time
+  rl=$(node "$K/tests/reading_look_test.mjs" "$K" 2>&1 | tail -1)
+  grep -q '"ok":true' <<<"$rl" && pass "reading look: ✓ and its space, the player's row on a phone, Mark as Read under the text, the source line last in print, template names and order, nothing runs or watches all the time" || fail "reading look: $rl"
   # Design decisions of the review, group b (ÖNERİ-243…273): Settings tabs, find bar, keys, colours on/off and their precedence,
   # player counter, sleep timer, swipe; the read-aloud frame is one shape and never on other text (1, 2, 4 px, both layouts)
   for c in "1280,900 light" "1280,900 dark" "390,844 light"; do set -- $c
@@ -798,6 +807,8 @@ r=$("$PY" "$K/tests/word_meanings_test.py" "$K" 2>&1) && pass "word meanings wit
 r=$("$PY" "$K/tests/word_cards_test.py" "$K" 2>&1) && pass "word cards from the page with the mock engine into the card file beside the reading file: entries in the Kelime Kartı format, appended under a dated heading, duplicates skipped, malformed answers change nothing ($r)" || fail "word cards: $r"
 r=$("$PY" "$K/tests/check_edit_test.py" "$K" 2>&1) && pass "second-engine check and page edits with the mock engine: reported translations fixed, bad replies change nothing, only changed sentences translated ($r)" || fail "check/edit: $r"
 r=$("$PY" "$K/tests/sentence_split_test.py" "$K" 2>&1) && pass "abbreviations: the page and the translation split sentences alike ($r: z. B., Fr., d. h., usw., S. 12, no-break space, Arabic د. ص. ؟ ، ؛; so., us., م. stay ends)" || fail "abbreviations: $r"
+# The interface texts of the page and of the app: every text the page asks for has its row, three languages, the same placeholders; German says du
+r=$("$PY" "$K/tests/ui_text_test.py" "$K" 2>&1) && pass "interface texts: every key of the page translated, German says du to the reader, no Turkish ending on a placeholder ($r)" || fail "interface texts: $r"
 r=$("$PY" "$K/tests/page_review_py_test.py" "$OKUMA_READER" 2>&1) && pass "reading page review (Python): a fresh audio cache without its page is kept, German Tag (day) is not glossed" || fail "reading page review (Python): $r"
 r=$("$PY" "$K/tests/stop_test.py" "$K/make_reader.py" 2>&1) && pass "Stop at each of the first steps (read, language, split): a stopped event, nothing left" || fail "Stop at each step: $r"
 r=$("$PY" "$K/voice_catalog.py" list | "$PY" -c 'import json,sys; d=json.load(sys.stdin); L=[x["code"] for x in json.load(open(sys.argv[1]))]; ok=set(d)==set(L) and len(L)>=40 and all(v["auto_microsoft"] for v in d.values()) and all((v["auto_mac"] is None) == (not v["mac_good"]) for v in d.values()); print(sum(len(v["mac"]) for v in d.values()), sum(len(v["microsoft"]) for v in d.values()), len(L)) if ok else sys.exit(1)' "$OKUMA_READER/languages.json") && pass "voice list: $(cut -d" " -f3 <<<"$r") languages of languages.json, Mac $(cut -d" " -f1 <<<"$r"), Microsoft $(cut -d" " -f2 <<<"$r") voices; Auto set in every language" || fail "voice list"
