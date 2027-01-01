@@ -9,7 +9,6 @@ import json, os, re
 
 import translate_engines as E
 import translate_doc as TD
-from translation_check import _ask
 
 BATCH = 40
 
@@ -64,7 +63,7 @@ def simplify_markdown(md, lang, level, engines, emit=lambda e: None, claude_host
         part = items[b0:b0 + BATCH]
         for name in names:
             try:
-                got = E.parse_reply(mock(prompt(lang, level, part)) if name == "mock" else _ask(name, prompt(lang, level, part), claude_host),
+                got = E.parse_reply(E.ask(name, prompt(lang, level, part), claude_host, mock),
                                     [x["id"] for x in part])
                 if set(got) != {x["id"] for x in part} or any(not v.strip() for v in got.values()):
                     raise ValueError("%d of %d ids answered" % (len(got), len(part)))

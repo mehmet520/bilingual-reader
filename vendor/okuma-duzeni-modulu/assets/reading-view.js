@@ -7,7 +7,7 @@ var ReadingView =
   window.ReadingView ||
   (function () {
     'use strict';
-    var VERSION = '1.1.2';
+    var VERSION = '1.1.3';
     var TEXT = []; // [[en, tr, de]], from reading-view-text.json
     var PC = window.PageCore;
     var P = PC.places;
@@ -539,6 +539,7 @@ var ReadingView =
       function without(a, b) {
         return a.filter((x) => b.indexOf(x) < 0);
       }
+      PC.pageKeys.add(() => [].concat((cfg.former && cfg.former.view) || []));
       var MARKS = PC.kept(cfg.key + '@' + page + '.read', {
         page: true,
         store: store,
@@ -554,16 +555,16 @@ var ReadingView =
         },
         changed: drawMarks,
       });
-      // the records of the tool before it used this module: taken over, and gone once the new record has been read back. A page of the former
-      // version that is still open writes its marks again: taken over again. former: {read: [key or {key, when(ids)}], view: [key],
-      // toView(text), place: [key], toPlace({key: text})}; a text is what the storage holds
+      // the records of the tool before it used this module: each state taken over once (PageCore.former). They stay: a page of the former version in the same browser lives from them, and what its
+      // reader marks there later comes over too. former: {read: [key or {key, when(ids)}], view: [key], toView(text), place: [key],
+      // toPlace({key: text})}; a text is what the storage holds
       function former() {
         var L = cfg.former || {};
         var S = store || {
           get: (k) => localStorage.getItem(k),
           set: (k, v) => localStorage.setItem(k, v),
-          remove: (k) => localStorage.removeItem(k),
         };
+        var by = cfg.key + '@' + page;
         function text(k) {
           try {
             return S.get(k);
@@ -571,47 +572,44 @@ var ReadingView =
             return null;
           }
         }
-        function gone(keys) {
-          keys.forEach(function (k) {
-            try {
-              S.remove(k);
-            } catch (e) {}
-          });
+        function ids(t) {
+          var v = null;
+          try {
+            v = JSON.parse(t);
+          } catch (e) {}
+          return Array.isArray(v) ? v.filter((id) => typeof id === 'string') : null;
         }
         [].concat(L.read || []).forEach(function (x) {
           var k = x.key || x;
-          var v = null;
-          try {
-            v = JSON.parse(text(k));
-          } catch (e) {}
-          if (!Array.isArray(v)) return;
-          v = v.filter((id) => typeof id === 'string');
-          if (x.when && !x.when(v)) return;
-          read = read.concat(without(v, read));
-          if (MARKS.save(true)) gone([k]);
+          var ours = function (t) {
+            var v = ids(t);
+            return !!v && (!x.when || !!x.when(v));
+          };
+          var f = PC.former(k, { by: by, whole: true, page: ours, store: store });
+          if (!f || !ours(f.text)) return;
+          // only what is new since the last time: a mark the reader took off here does not come back
+          read = read.concat(without(without(ids(f.text), ids(f.was) || []), read));
+          if (MARKS.save(true)) f.took();
         });
-        // the view was kept for each page: the first page with a choice gives the one of the tool, and only once; then the old ones only go
-        var views = [].concat(L.view || []).filter((k) => text(k) !== null);
+        // the view was kept for each page: the first page with a choice gives the one of the tool, and only once
         var once = cfg.key + '.viewTaken';
-        if (SP && views.length) {
-          var v = L.toView(text(views[0]));
-          if (text(once) === null && v) {
-            SP.set('view', v);
-            if (SP.get('view') === v)
-              try {
-                S.set(once, '1');
-              } catch (e) {}
-          }
-          if (text(once) !== null || !v) gone(views);
+        var old = [].concat(L.view || []).filter((k) => text(k) !== null)[0];
+        var v = SP && old && text(once) === null && L.toView(text(old));
+        if (v) {
+          SP.set('view', v);
+          if (SP.get('view') === v)
+            try {
+              S.set(once, '1');
+            } catch (e) {}
         }
-        var places = [].concat(L.place || []).filter((k) => text(k) !== null);
-        if (places.length) {
+        var fs = [].concat(L.place || []).map((k) => PC.former(k, { by: by, page: true, store: store }));
+        if (fs.some(Boolean)) {
           var at = {};
-          places.forEach((k) => (at[k] = text(k)));
+          [].concat(L.place).forEach((k) => text(k) !== null && (at[k] = text(k)));
           try {
             if (!place && L.toPlace) place = L.toPlace(at) || null;
           } catch (e) {}
-          if (!place || REC.save()) gone(places);
+          if (!place || REC.save()) fs.forEach((f) => f && f.took());
         }
       }
       function isRead(id) {

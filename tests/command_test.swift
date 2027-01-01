@@ -195,7 +195,9 @@ let mq = JobQueue(); let mj = mq.addFinished(label: "x", worker: { mw.phase = .d
 let rep = mw.untranslated == 2 && engineSummary(mw.report) == "Translated by: Groq 5 · Apple 1" && mq.stateText(mj) == "Ready, 2 sentences untranslated"
 let st1 = Store.shared; st1.apiPreset = "ollama"; st1.apiURLs["ollama"] = "http://192.168.1.20:11434/v1"
 let dest1 = st1.destination("api:ollama"); st1.apiURLs["ollama"] = nil
-let where1 = dest1 != nil && st1.destination("api:ollama") == nil && st1.destination("apple") == nil && st1.destination("claude") == "Anthropic"
+let model1 = st1.apiModels["ollama"]; st1.apiModels["ollama"] = "gpt-oss:120b-cloud"       // a model Ollama runs on its own servers, though the address is this Mac
+let cloud1 = st1.destination("api:ollama") == "Ollama" && !st1.apiIsLocal; st1.apiModels["ollama"] = model1
+let where1 = cloud1 && dest1 != nil && st1.destination("api:ollama") == nil && st1.destination("apple") == nil && st1.destination("claude") == "Anthropic"
 st1.apiPreset = "groq"
 let im = Model(); im.kind = .text; im.typed = "Ein Satz."; im.targets = ["tr"]; let id1 = JobPanel.identity(im); im.targets = ["en"]
 let same1 = id1 != JobPanel.identity(im)

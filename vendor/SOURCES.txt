@@ -1,4 +1,7 @@
-agent-skills caa01c7 committed
+agent-skills 0e1bcf1 committed
+yapay-zeka-motorlari-modulu/scripts/ai_engines
+yapay-zeka-motorlari-modulu/scripts/apple_model.swift
+yapay-zeka-motorlari-modulu/VERSION
 bilingual-reader/scripts
 bilingual-reader/assets
 bilingual-reader/tests

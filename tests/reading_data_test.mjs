@@ -101,7 +101,7 @@ await web('U%CC%88bung.html')
 const marked = () => TEXTS.filter((a) => RV.isRead(a.id)).length
 const combined = await t.run(marked)
 await web('%C3%9Cbung.html')
-const typed = [await t.run(marked), await t.run(() => Object.keys(localStorage).filter((k) => /readMarks|[.]read$/.test(k)))]
+const typed = [await t.run(marked), await t.run(() => Object.keys(localStorage).filter((k) => /[.]read$/.test(k)))]
 check('nfc', 'a file name with a combined letter and the same name typed are one file', [combined, typed], [1, [1, ['reading-page@/web/Übung.html.read']]])
 
 // -- damaged data: the page starts, each text is kept aside and said, a read mark set by its button is there in a new document
@@ -418,6 +418,6 @@ colors.push(
       .join()
   ])
 )
-check('oldColors', 'colours of an earlier version stay until the palette made of them is kept, without a notice', colors, [true, 0, [false, '#123456']])
+check('oldColors', 'colours of an earlier version become a palette once there is room, without a notice, and stay there', colors, [true, 0, [true, '#123456']])
 server.close()
 done()

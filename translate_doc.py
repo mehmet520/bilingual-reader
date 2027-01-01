@@ -245,8 +245,8 @@ def translate_items(items, src, tgt, engines, cache, emit, label, detected=None)
                             emit({"event": "warning", "code": "engine_skipped", "engine": eng.name, "lang": tgt, "next": jump or ""})
                             failed.update(own.values())
                             break
-                        if getattr(e, "code", "") == "bad_json":
-                            # one malformed answer (JSON not matching the schema): this part is asked again in two
+                        if getattr(e, "code", "") in E.AI.BAD_REPLY:
+                            # one malformed answer (JSON not matching the schema, cut off, empty): this part is asked again in two
                             # halves; what still fails is retried below and only then goes to the next engine, the
                             # engine itself stays for the rest of the job
                             got = {}

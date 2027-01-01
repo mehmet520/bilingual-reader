@@ -8,7 +8,7 @@ and the provider's own message. The key is read from the Keychain like the app d
       --effort: reasoning_effort values to compare ("" = not sent; "budget0" = Google's thinking_budget 0 through
       extra_body); a value the provider does not take shows as its HTTP 400 message
 Run it in Terminal (the Keychain can't be read over SSH)."""
-import json, os, re, sys, threading, time, urllib.error, urllib.request
+import os, re, sys, threading, time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import translate_engines as E  # noqa: E402
@@ -20,31 +20,16 @@ NOT_CHAT = re.compile(r"embed|image|imagen|banana|tts|audio|native|live|robotics
 LIMIT = 30
 
 
-def ask(e, model, effort, out):
-    body = {"model": model, "messages": [{"role": "user", "content":
-            "Translate into Turkish. Answer with the translation only: Guten Morgen, wie geht es dir?"}]}
-    if effort == "budget0":
-        body["extra_body"] = {"google": {"thinking_config": {"thinking_budget": 0}}}
-    elif effort:
-        body["reasoning_effort"] = effort
-    req = urllib.request.Request(e.url + "/chat/completions", data=json.dumps(body).encode(),
-                                 headers={"Content-Type": "application/json", "User-Agent": "bilingual-reader/1.0",
-                                          "Authorization": "Bearer " + e.key()})
+def ask(preset, model, effort, out):
+    extra = {"extra_body": {"google": {"thinking_config": {"thinking_budget": 0}}}, "reasoning_effort": None} if effort == "budget0" else {"reasoning_effort": effort or None}
     t0 = time.time()
     try:
-        with E.API_OPENER.open(req, timeout=LIMIT) as f:
-            d = json.load(f)
-        out[:] = ["ok", time.time() - t0, (d["choices"][0]["message"]["content"] or "").strip()]
-    except urllib.error.HTTPError as x:
-        text = x.read().decode("utf-8", "replace")
-        try:
-            msg = json.loads(text)
-            msg = (msg[0] if isinstance(msg, list) else msg).get("error", {}).get("message") or text
-        except (ValueError, AttributeError):
-            msg = text
-        out[:] = ["HTTP %d" % x.code, time.time() - t0, msg]
-    except Exception as x:                      # timeout, network
-        out[:] = [type(x).__name__, time.time() - t0, str(x)]
+        e = E.job().make(preset, model=model, extra=extra)
+        e.no_wait = True
+        out[:] = ["ok", time.time() - t0, e.ask("Translate into Turkish. Answer with the translation only: Guten Morgen, wie geht es dir?", deadline=LIMIT).text.strip()]
+    except E.EngineError as x:
+        out[:] = ["HTTP %d" % x.status if x.status else x.code, 0, x.provider_message or str(x)]
+    out[1] = time.time() - t0
 
 
 def main(argv):
@@ -52,7 +37,7 @@ def main(argv):
     if "--effort" in argv:
         i = argv.index("--effort"); efforts = argv[i + 1].split(","); argv = argv[:i] + argv[i + 2:]
     preset = argv[0] if argv else "gemini"
-    e = E.OpenAICompatible(preset, timeout=LIMIT)
+    e = E.job().make(preset)
     e.key()                                     # a missing key is said here, before any request
     try:
         ids = e.models()
@@ -66,7 +51,7 @@ def main(argv):
     for m in models:
         for eff in efforts:
             out = []
-            t = threading.Thread(target=ask, args=(e, m, eff, out), daemon=True)
+            t = threading.Thread(target=ask, args=(preset, m, eff, out), daemon=True)
             t0 = time.time(); t.start(); t.join(LIMIT)
             if not out:
                 out = ["no answer", time.time() - t0, "nothing within %d s" % LIMIT]

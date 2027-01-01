@@ -22,7 +22,7 @@ PC.onLang((l) => {
 function T(s, o) {
   let r = (UIL !== 'en' && I18N[s] && I18N[s][UIL]) || s;
   if (o) r = r.replace(/\{(\w+)\}/g, (m, k) => (k in o ? o[k] : m));
-  return r;
+  return PC.said(r, (l, v) => T(s, v), o); // a notice or dialog still open when the language changes
 }
 // On a Mac, iPhone or iPad the modifier is written ⌥ (Option-click), elsewhere Alt+ (H-52)
 const MACK = PC.MAC ? (s) => s.replace(/Alt\+(?=[←→])/g, '⌥').replace(/Alt\+/g, '⌥-') : (s) => s;

@@ -18,7 +18,8 @@ from word_meanings import (KINDS, WORD_LEVELS, abbr_ok, cands_of, check_abbr, ch
                            rebuild_plan, stands_in, validate)
 
 import translate_engines as E                                      # noqa: E402
-from translation_check import _ask, _blocks, _sentences            # noqa: E402
+from translate_engines import ask as _ask                          # noqa: E402
+from translation_check import _blocks, _sentences                  # noqa: E402
 
 
 def key_of(key, text_lang, src):

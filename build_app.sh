@@ -7,7 +7,7 @@
 # The deployment target is explicit: an old swiftc computed macOS 28 on macOS 27 and the app did not open (03.12.2026).
 # The app carries its worker, so it runs on a Mac without ~/Agent-Works, ~/.agent-skills or Homebrew Python:
 #   Contents/Resources/python   Python from python-build-standalone (no IDLE, Tk, ensurepip; pip stays for edge-tts, yt-dlp)
-#   Contents/Resources/scripts  make_reader.py and its modules, bin/apple-text, bin/ocr (icerik-cikarma skill),
+#   Contents/Resources/scripts  make_reader.py and its modules, bin/apple-text, bin/apple-model, bin/ocr (icerik-cikarma skill),
 #                               bilingual-reader/scripts (the skill's page scripts and the Amiri font), bilingual-reader/assets (the page's style and JavaScript)
 # The skills come from vendor/ (part of the repository, so it builds anywhere). --sync-vendor first refreshes vendor/ (scripts/sync_vendor.sh: which skills and
 # what of each) from ~/.agent-skills (the development Mac: install.sh and scripts/make_release.sh pass it when that folder exists), as committed there: an edit
@@ -52,14 +52,16 @@ S="$R/scripts"; mkdir -p "$S/bin" "$K/bin"
 # the worker: make_reader.py and its parts (docs: each file's first lines), then the engines, sources and lists they use
 cp "$K"/{make_reader,job_options,job_sources,reading_file,rebuild_file,word_lists,page_history,output_place,source_language,pdf_source,image_source,text_source,worker_base}.py \
   "$K"/{app_paths,components,translate_doc,translate_engines,punctuate,boundaries,retranslate,translation_check,page_edits,text_patch,level_source,reader_cards,reader_words,web_source,browser_page,youtube_source,voice_catalog}.py \
-  "$K/messages.json" "$K/api_presets.json" "$K/downloads.json" "$S/"
+  "$K/messages.json" "$K/downloads.json" "$S/"
 [ "$K/bin/apple-text" -nt "$K/apple_text.swift" ] || /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK" -o "$K/bin/apple-text" "$K/apple_text.swift"
 [ "$K/bin/ocr" -nt "$V/icerik-cikarma/ocr.swift" ] || /usr/bin/swiftc -O -parse-as-library -target arm64-apple-macos26.0 -sdk "$SDK" -o "$K/bin/ocr" "$V/icerik-cikarma/ocr.swift"
-cp "$K/bin/apple-text" "$K/bin/ocr" "$S/bin/"
+AM="$V/yapay-zeka-motorlari-modulu/scripts/apple_model.swift"     # Apple's model on this Mac (ai_engines)
+[ "$K/bin/apple-model" -nt "$AM" ] || /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK" -o "$K/bin/apple-model" "$AM"
+cp "$K/bin/apple-text" "$K/bin/apple-model" "$K/bin/ocr" "$S/bin/"
 cp "$K/LICENSE" "$K/THIRD_PARTY_LICENSES" "$R/"
 # the skills beside one another as in ~/.agent-skills; not what only the tests and the build use
 for m in "$V"/*/; do m="$(basename "$m")"; case "$m" in icerik-cikarma|arac-gelistirme) continue;; esac
-  /usr/bin/rsync -a --exclude __pycache__ --exclude tests --exclude address_check.py "$V/$m/" "$S/$m/"; done
+  /usr/bin/rsync -a --exclude __pycache__ --exclude tests --exclude address_check.py --exclude apple_model.swift --exclude testing.py "$V/$m/" "$S/$m/"; done
 # .pyc made now: the app never writes __pycache__ into itself (that would break its signature)
 "$R/python/bin/python3" -m compileall -q "$S" >/dev/null
 cat > "$T/Contents/Info.plist" <<PL

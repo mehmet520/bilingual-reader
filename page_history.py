@@ -3,8 +3,8 @@ import datetime
 
 
 def _engine_names(es):
-    import translation_check
-    return {e: translation_check.name_of(e) for e in es if e}
+    import translate_engines
+    return {e: translate_engines.label(e) for e in es if e}
 
 
 def history_of(settings):

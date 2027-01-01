@@ -9,7 +9,7 @@
 # inside a paragraph is not asked.
 #   check(md, lang, engines, emit, claude_host=None) -> (md, joined block indexes, report)
 #   join(md, indexes) -> md with block i and i + 1 joined for each index (also for the translations of a rebuilt file)
-import json, re
+import json, os, re
 
 import translate_engines as E
 
@@ -62,35 +62,10 @@ def parse(reply, n):
 
 
 def mock_answer(cands):
-    """The test engine: a break before a lower-case letter or "(" is inside a sentence (OKUMA_MOCK_FAULT=badjson: no JSON)"""
-    import os
+    """What the test engine answers: a break before a lower-case letter or "(" is inside a sentence (OKUMA_MOCK_FAULT=badjson: no JSON)"""
     if os.environ.get("OKUMA_MOCK_FAULT") == "badjson":
         return "no json here"
     return json.dumps({"join": [str(n + 1) for n, (_, _, c) in enumerate(cands) if re.match(r"[a-zçğıöşüäß(]", c)]})
-
-
-def ask(name, text, cands, claude_host=None):
-    if name == "mock":
-        return mock_answer(cands)
-    if name == "apple":
-        raise E.EngineError("Apple has no free prompt", "unsupported")
-    if name == "claude":
-        e = E.Claude(host=claude_host)
-        try:
-            return e._ask(text)
-        finally:
-            e.close()
-    if name == "codex":
-        e = E.Codex()
-        try:
-            return e._ask(text)
-        finally:
-            e.close()
-    e = E.make(name)
-    try:
-        return e.chat([{"role": "user", "content": text}])
-    finally:
-        e.close()
 
 
 def check(md, lang, engines, emit=lambda e: None, claude_host=None):
@@ -103,7 +78,7 @@ def check(md, lang, engines, emit=lambda e: None, claude_host=None):
     text = prompt(lang, cands)
     for name in engines:
         try:
-            picked = parse(ask(name, text, cands, claude_host), len(cands))
+            picked = parse(E.ask(name, text, claude_host, lambda _: mock_answer(cands)), len(cands))
         except (E.EngineError, ValueError, OSError) as e:
             report["failed"].append(f"{name}: {e}"[:200])
             continue

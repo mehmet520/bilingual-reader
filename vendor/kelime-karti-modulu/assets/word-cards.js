@@ -6,7 +6,7 @@
 // One global: WordCards. Needs PageCore for the list (notices, dialog, copy). No network. README.md of the skill: API and embedding.
 var WordCards = (function () {
   'use strict';
-  var VERSION = '1.9.1';
+  var VERSION = '1.9.2';
   var KEY = 'cards';
   var TEXT = []; // [[en, tr, de]] (word-cards-text.json, pushed by head(); Gemini 33: the buttons in the page's language)
   var PC = window.PageCore || null;
@@ -158,13 +158,13 @@ var WordCards = (function () {
         setItems(good(a));
         return;
       }
+      // taken over once into the key of today; the old one stays: a page of that version in this browser goes on with it
+      var f = PC.former(old, { by: key, page: true, store: cfg.store });
+      if (!f) return;
       try {
-        setItems(good(JSON.parse(store.get(old))));
+        setItems(good(JSON.parse(f.text)));
       } catch (e) {}
-      if (items.length && !broken && rec.save() && !cfg.store)
-        try {
-          localStorage.removeItem(old);
-        } catch (e) {} // moved once to the key of today; without room for it, or with a broken word in it, the old one stays
+      if (!items.length || rec.save()) f.took(); // without room for it it is read again at the next opening
     })();
     var same = function (a, w, lang) {
       return a.w.toLowerCase() === String(w).toLowerCase() && (a.lang || '') === (lang || '');

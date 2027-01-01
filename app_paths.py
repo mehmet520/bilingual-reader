@@ -24,6 +24,9 @@ READER = os.environ.get("OKUMA_READER") or _first(os.path.join(HERE, "bilingual-
                 os.path.join(HERE, "vendor", "bilingual-reader", "scripts"))
 # The page core beside it: its rule where a sentence ends (page_sentences.py), a file written whole or not at all (whole_file.py)
 CORE = os.path.normpath(os.path.join(READER, "..", "..", "sayfa-cekirdegi", "scripts"))
+# How an AI engine is asked: the module ai_engines beside it (translate_engines.py), and its program for Apple's model on this Mac
+ENGINES = _first(os.path.normpath(os.path.join(READER, "..", "..", "yapay-zeka-motorlari-modulu", "scripts")), os.path.join(HERE, "vendor", "yapay-zeka-motorlari-modulu", "scripts"))
+APPLE_MODEL = _first(os.path.join(HERE, "bin", "apple-model"), os.path.join(ENGINES, "apple-model"))
 OCR = _first(os.path.join(HERE, "bin", "ocr"), os.path.join(HOME, ".agent-skills", "icerik-cikarma", "scripts", "ocr"))
 APPLE_TEXT = os.path.join(HERE, "bin", "apple-text")
 # The log stays outside the app: writing into the bundle would break its signature

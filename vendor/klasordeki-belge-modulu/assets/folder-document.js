@@ -154,6 +154,7 @@ var FolderDocument = (function () {
     let running = null;
     let queued = null;
     let foreign = {}; // {part: {unit: value}}: units the file has and this version of the page has no place for
+    let former = null; // the hash an earlier engine gave a text, for what it remembered of the file (adopt)
     const told = {}; // {part: units of the file that could not be read}: said once
     let first = 0; // when the oldest change that waits was made
     let written = false; // the reader wrote on this page since it was opened
@@ -214,6 +215,7 @@ var FolderDocument = (function () {
         st.ask ||
         st.down ||
         st.used ||
+        st.old ||
         st.clash.length
           ? Object.assign({}, st, common)
           : null,
@@ -316,12 +318,32 @@ var FolderDocument = (function () {
       return out;
     }
     const isEmpty = (units) => Object.values(units).every((u) => !Object.keys(u).length);
+    // What an earlier engine remembered of a unit in the file is a hash of its own kind, st.old: {part: {unit: hash}}. The text it stands for is the file's, or
+    // the page's, or none that is left: then both were changed since. -> base with these units in it, as far as they are known
+    function withFormer(p, mine, file) {
+      const base = obj(st.base[p.id]);
+      const old = obj(obj(st.old)[p.id]);
+      const names = former ? Object.keys(old).filter((u) => !base[u]) : [];
+      if (!names.length) return base;
+      const out = Object.assign({}, base);
+      names.forEach((u) => {
+        const text = [obj(file)[u], mine[u]].find((x) => x !== undefined && former(x) === old[u]);
+        const value = text !== undefined && p.sound ? p.sound(u, text) : text;
+        if (value !== undefined) out[u] = { h: DM.print(value) };
+      });
+      return out;
+    }
     // ({part: the names of the units that are not in the file yet})
     function missing() {
       const now = collect();
       const out = {};
       parts.forEach((p) => {
-        const l = DM.waiting(now[p.id], obj(st.base[p.id]), p);
+        const base = withFormer(p, now[p.id]);
+        const l = DM.waiting(now[p.id], base, p);
+        // deleted here since the earlier engine last knew the file
+        Object.keys(obj(obj(st.old)[p.id])).forEach((u) => {
+          if (!base[u] && now[p.id][u] === undefined && (!p.has || p.has(u))) l.push(u);
+        });
         if (l.length) out[p.id] = l;
       });
       return out;
@@ -372,7 +394,7 @@ var FolderDocument = (function () {
     }
     async function ownFile(dir) {
       if (st.file && st.folder && st.folder !== place.name()) {
-        Object.assign(st, { file: undefined, base: {}, known: {} }); // another folder
+        Object.assign(st, { file: undefined, base: {}, known: {}, old: undefined }); // another folder
         seenNow();
       }
       let others = [];
@@ -442,7 +464,7 @@ var FolderDocument = (function () {
           file: inFile,
           versions: D && D.versions[p.id],
           deleted: D && D.deleted[p.id],
-          base: st.base[p.id],
+          base: withFormer(p, mineNow[p.id], inFile),
           known: st.known[p.id],
           fresh: fresh[p.id],
           behind: wrote === null && !written,
@@ -604,7 +626,7 @@ var FolderDocument = (function () {
       });
       ['base', 'known'].forEach((k) => (st[k] = nonEmpty(st[k])));
       const emptied = st.empty;
-      Object.assign(st, { at: now, empty: undefined });
+      Object.assign(st, { at: now, empty: undefined, old: undefined });
       tidyClash();
       seenNow();
       settling = true;
@@ -728,8 +750,8 @@ var FolderDocument = (function () {
         const text = ((await FC.read(dir, n)) || {}).text;
         const D = parse(text);
         if (!D || D.other || D.newer) continue;
-        const was = { base: st.base, known: st.known };
-        Object.assign(st, { base: {}, known: {} });
+        const was = { base: st.base, known: st.known, old: st.old };
+        Object.assign(st, { base: {}, known: {}, old: undefined });
         const plan = lay(D, now);
         Object.assign(st, was);
         const c = await copy(dir, n, text);
@@ -1040,9 +1062,20 @@ var FolderDocument = (function () {
         changed();
       },
       // what an earlier version of the tool remembered of its file, taken over once: {file, folder, at, base: {part: {unit: {h}}}, known: {part: {deleted
-      // unit: {at, v, h, w}}}}. Without folder: the first folder the page works with
+      // unit: {at, v, h, w}}}}. Without folder: the first folder the page works with. base may hold the earlier tool's own hashes, {part: {unit: {old}}}, with
+      // hash(value), which makes them: they are kept until the file is read, so a tool that still has a page of that time gives hash at every visit
       adopt: (o) => {
         read();
+        if (o.hash) former = o.hash;
+        const base = {};
+        const old = {};
+        Object.keys(obj(o.base)).forEach((p) =>
+          Object.keys(obj(o.base[p])).forEach((u) => {
+            const e = obj(o.base[p][u]);
+            if (typeof e.h === 'string') (base[p] = base[p] || {})[u] = e;
+            else if (e.old !== undefined) (old[p] = old[p] || {})[u] = e.old;
+          })
+        );
         const first = (p) => !Object.keys(obj(st.base[p])).length && !Object.keys(obj(st.known[p])).length;
         const known = Object.keys(obj(o.known)).filter(first); // each part may bring its own
         known.forEach((p) => (st.known[p] = o.known[p]));
@@ -1051,7 +1084,8 @@ var FolderDocument = (function () {
             file: o.file,
             folder: o.folder || place.name() || undefined,
             at: o.at,
-            base: obj(o.base),
+            base: base,
+            old: Object.keys(old).length ? old : st.old,
           });
         }
         seenNow();
@@ -1073,7 +1107,7 @@ var FolderDocument = (function () {
         }
         if (why === 'chosen' && !info.same) {
           read();
-          Object.assign(st, { file: undefined, folder: undefined, base: {}, known: {}, ask: true });
+          Object.assign(st, { file: undefined, folder: undefined, base: {}, known: {}, old: undefined, ask: true });
           seenNow();
           keep();
           wrote = null;
@@ -1094,9 +1128,12 @@ var FolderDocument = (function () {
           const f = await FC.read(dir, st.file);
           const D = f && parse(f.text);
           if (!D || D.other || D.newer || isEmpty(D.parts)) return null;
+          // what the page can take of it: what has no place here or is unsound stays in the file
+          const takes = (p, [u, x]) => (!p.has || p.has(u)) && (!p.sound || p.sound(u, x) !== undefined);
           const list = Object.keys(D.parts)
-            .filter((id) => P(id) && Object.keys(D.parts[id]).length)
-            .map((id) => named(P(id), Object.keys(D.parts[id]).length));
+            .map((id) => [P(id), P(id) ? Object.entries(obj(D.parts[id])).filter((e) => takes(P(id), e)).length : 0])
+            .filter((x) => x[1])
+            .map((x) => named(...x));
           return list.length ? { list: list, saved: D.saved } : null;
         } catch (e) {
           return null; // the step that follows says what is wrong

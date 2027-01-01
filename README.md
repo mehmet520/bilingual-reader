@@ -126,7 +126,7 @@ General can save a folder with each language's text as Markdown instead.
 | Engine | Where the text goes |
 |---|---|
 | API: Groq, OpenAI, OpenRouter, Mistral, Gemini | to that provider's API |
-| API: Ollama, LM Studio | stays on this computer (local server) |
+| API: Ollama, LM Studio | stays on this computer (local server); a model of Ollama with "cloud" in its name runs on Ollama's servers |
 | API: Custom (any OpenAI-compatible server) | to the server whose address you enter |
 | Claude | to Anthropic, through the Claude Code command-line tool (`claude -p`) |
 | Codex | to OpenAI, through the Codex command-line tool (`codex exec`) |

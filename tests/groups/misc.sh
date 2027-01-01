@@ -63,11 +63,12 @@ bağışlanma dileriz." 2>/dev/null
 
 misc_engines() {
   echo "10a) engines: OpenAI-compatible against a mock server, Claude and Codex with fake programs (no internet, no quota)"
-  eo=$("$PY" "$K/tests/engines_test.py" 2>/dev/null); erc=$?
+  local eo erc l
+  eo=$("$PY" "$K/tests/$1.py" "$K" 2>/dev/null); erc=$?
   while IFS= read -r l; do case "$l" in "ok "*) pass "${l#ok }";; "FAIL "*) fail "${l#FAIL }";; esac; done <<<"$eo"
   # a checker that ended early (crash, exception) is a failure, not fewer passes
   [ $erc = 0 ] && grep -q '^ok ' <<<"$eo" \
-    && pass "engines_test.py ran to its end ($(grep -c '^ok ' <<<"$eo") checks)" || fail "engines_test.py ended early (exit $erc): $(tail -3 <<<"$eo")"
+    && pass "$1.py ran to its end ($(grep -c '^ok ' <<<"$eo") checks)" || fail "$1.py ended early (exit $erc): $(tail -3 <<<"$eo")"
 }
 
 misc_audio_report() {
@@ -110,6 +111,7 @@ piece misc transcript 1 - misc_transcript
 piece misc youtube 4 - misc_youtube
 piece misc slow_picture 25 - misc_slow_picture
 piece misc pictures 15 probe_ocr misc_pictures
-piece misc engines 15 - misc_engines
+piece misc engines 15 - misc_engines engines_test
+piece misc engine_faults 15 - misc_engines engine_faults_test
 piece misc audio_report 8 - misc_audio_report
 piece misc arabic_font 8 - misc_arabic_font

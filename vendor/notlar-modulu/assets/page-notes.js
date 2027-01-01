@@ -3124,7 +3124,7 @@ var PageNotes = (function () {
       folderState: doc.state,
       write: doc.sync,
       load: file.load,
-      doc: doc, // the document of the Saving and Backup module: for the tool's window Saving and Backup…
+      doc: doc, // the document of klasordeki-belge-modulu: for the tool's window Saving and Backup…
       openFiles: file.open,
       toScratch: toScratch,
       refresh: function () {
