@@ -6,23 +6,23 @@
 // breaks the line inside it (Word, Pages, Google Docs); the caret keeps about three lines below it while typing (ÖNERİ-526 f, g, h). A
 // tab is renamed where it is (double-click or Return, as in Finder); 🗑 Delete Note in the toolbar, with Undo (ÖNERİ-529, 530). Marked text comes in with its place (⇧ S, or ▾ Add to Scratchpad
 // beside the selection): the pad opens at the added line. Copy All, Download; with a folder the notes file of the page holds a
-// "Scratchpad" section (NotesDoc). Scope: this page (default) or every page in this folder (<folder>/notes/_folder notes.md); the two pads
+// "Scratchpad" section (NotesFile). Scope: this page (default) or every page in this folder (<folder>/notes/_folder notes.md); the two pads
 // are kept side by side, each with its own storage key and file. Two open copies, and the file another browser wrote, merge their notes;
 // when both changed the same note, the other text becomes a note of its own. A floating window that
 // moves by its title bar and resizes from its edges; on a narrow screen a view of the Contents panel. The texts, notices, dialogs and the
-// helpers (move, download, copy) are the page core's (sayfa-cekirdegi). One global: PageScratch; needs PageCore and NotesDoc (head()
-// brings both). No network.
+// helpers (move, download, copy) are the page core's (sayfa-cekirdegi). One global: PageScratch; needs PageCore and NotesFile (head()
+// brings them). No network.
 var PageScratch = (function () {
   'use strict';
-  var VERSION = '1.7.0';
+  var VERSION = '2.0.0';
   var PC = window.PageCore,
-    TEXT = NotesDoc.TEXT,
+    TEXT = NotesFile.TEXT,
     esc = PC.esc;
   var NARROW = 720;
   // 🗑 of Delete Note: a boxed icon button, its name in the tooltip and the aria-label (ui-template §10.2), drawn like the page core's icons
   var TRASH =
     '<svg class="pc-ic" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' +
-    NotesDoc.TRASH +
+    NotesFile.TRASH +
     '</svg>';
   // ---- Markdown ↔ the formatted view (a small Markdown: ## headings, - lists, 1. numbered lists, - [ ] to-dos, > quotes, **bold**,
   // *italic*, ~~strike~~, `code`; a code span keeps its stars as they are, Gemini 18). Emphasis needs flanking delimiters (CommonMark: a
@@ -334,36 +334,20 @@ var PageScratch = (function () {
       }
       return v === 'folder' ? 'folder' : 'page';
     }
-    var pageDoc = NotesDoc.of({
+    var file = NotesFile.of({
       key: P,
       page: PAGE,
+      id: cfg.id,
       title: cfg.title,
       fileName: cfg.fileName,
       folder: cfg.folder,
       ai: cfg.ai,
+      settings: SP,
+      files: cfg.files,
       lang: cfg.lang,
-    });
-    // the folder's Scratchpad: its file is shared by every page of the folder, also after the folder moved (shared: no other-page check);
-    // the path is decoded once ("100% Physics" made a second decoding throw, Gemini 36)
-    var folderDoc = NotesDoc.of({
-      key: P,
-      page: FOLDER,
-      title: FOLDER.split('/').filter(Boolean).pop() || 'folder',
-      fileName: '_folder notes.md',
-      folder: cfg.folder,
-      ai: cfg.ai,
-      lang: cfg.lang,
-      folderKey: 'notes-folder:' + FOLDER,
-      shared: true,
-      active: function () {
-        return at === pads.folder;
-      },
     });
     function doc() {
-      return at.doc;
-    }
-    function shown() {
-      return at;
+      return at.doc();
     }
     function K() {
       return at.rec.key;
@@ -377,13 +361,12 @@ var PageScratch = (function () {
       view = null,
       back = null;
     // ---- a note's version, for the file that several browsers may write: uid names the note everywhere (a note of an earlier version: '~' and
-    // its number), v says which browser changed it last and when, {browser: time}. One version covers another when it knows every change of
+    // its number), v says which open copy of the page changed it last and when, {copy: time}. One version covers another when it knows every change of
     // it: the newer text of one line takes the older's place; two texts changed apart from each other are both kept (Gemini 36). was: the
     // text an earlier version had (a hash), until every file is written by this one
-    var hash = NotesDoc.hash,
-      V = NotesDoc.version,
-      join = V.join,
-      ME = V.who(P);
+    var hash = NotesFile.hash,
+      V = NotesFile.version,
+      join = V.join;
     function newUid() {
       return Math.random().toString(36).slice(2, 10);
     }
@@ -391,7 +374,7 @@ var PageScratch = (function () {
       return n.uid || '~' + n.id;
     }
     function touch(n) {
-      V.touch(n, ME);
+      V.touch(n, doc().me());
     }
     function change(n, md) {
       if (md === n.md) return;
@@ -399,12 +382,6 @@ var PageScratch = (function () {
       n.md = md;
       touch(n);
     }
-    function kind(n) {
-      return { v: n.v, was: n.was, h: hash(String(n.md || '')) };
-    }
-    function later(n, f) {
-      return V.later(kind(n), kind(f));
-    } // 'mine', 'theirs' or 'both' (changed apart from each other)
     function trimmed(n) {
       return String(n.md || '').trim();
     }
@@ -459,7 +436,7 @@ var PageScratch = (function () {
           var t = k === 'gone' ? o.gone[id].at : o.deleted[id];
           if (!(t > Date.now() - 365 * 864e5)) delete o[k][id];
         });
-      }); // a year, as in the file (NotesDoc)
+      }); // a year, as in the file
       if (
         o.box != null &&
         !(
@@ -480,12 +457,13 @@ var PageScratch = (function () {
       return o;
     }
 
-    // ---- the two pads, this page's and the folder's: each its notes (st), what the storage last had (base, for two open copies) and its file
-    var pads = { page: pad(PK, pageDoc, true), folder: pad(P + '@' + FOLDER + '.scratch', folderDoc, false) },
+    // ---- the two pads, this page's and the folder's: each its notes (st), what the storage last had (base, for two open copies) and its
+    // file's document (doc(): the folder's is made when that pad is first shown)
+    var pads = { page: pad(PK, file.doc, true), folder: pad(P + '@' + FOLDER + '.scratch', file.folderDoc, false) },
       at = pads[scope()],
       st = at.st;
     function pad(key, d, own) {
-      var p = { doc: d, st: null, base: {}, last: {}, held: false }; // last: the hashes of the texts the notes file last had
+      var p = { doc: d, st: null, base: {}, held: false, gone: null };
       var told = function (t, dl) {
         setTimeout(function () {
           PC.notify(
@@ -497,7 +475,7 @@ var PageScratch = (function () {
                   action: {
                     label: mt('Download'),
                     run: function () {
-                      PC.download(d.fileName(), d.markdown());
+                      d().download();
                     },
                   },
                 }
@@ -520,7 +498,6 @@ var PageScratch = (function () {
           return !p.held;
         }, // a text held back is merged again at the next save: both kept
         clear: function () {
-          p.doc.recheck();
           empty1(p, true);
         },
         changed: function (why) {
@@ -545,6 +522,10 @@ var PageScratch = (function () {
         },
       });
       var o = p.rec.load();
+      if (o) {
+        p.gone = o.gone; // version 1.7 kept the deleted notes here: the document takes them over (section)
+        delete o.gone;
+      }
       p.st = o && o.notes.length ? o : Object.assign(o || {}, fresh());
       setBase(p);
       return p;
@@ -589,11 +570,9 @@ var PageScratch = (function () {
             })
             .concat([0])
         );
-      ['deleted', 'gone'].forEach(function (k) {
-        Object.keys(o[k] || {}).forEach(function (id) {
-          st[k] = st[k] || {};
-          if (!st[k][id] || (k === 'gone' ? o[k][id].at > st[k][id].at : o[k][id] > st[k][id])) st[k][id] = o[k][id];
-        });
+      Object.keys(o.deleted || {}).forEach(function (id) {
+        st.deleted = st.deleted || {};
+        if (!(st.deleted[id] > o.deleted[id])) st.deleted[id] = o.deleted[id];
       });
       st.notes.forEach(function (n) {
         mine[n.id] = n;
@@ -605,7 +584,6 @@ var PageScratch = (function () {
           // not here: deleted here (it was in the storage when this page last read it), else new there or brought back there with Undo
           if (b || (o.deleted || {})[s.id]) return;
           if (st.deleted) delete st.deleted[s.id];
-          if (st.gone) delete st.gone[uidOf(s)];
           st.notes.push(Object.assign({}, s));
           return;
         }
@@ -645,7 +623,7 @@ var PageScratch = (function () {
       }); // deleted there, unchanged here
       if (both.length) {
         st.notes = st.notes.concat(both);
-        V.bothKept(
+        NotesFile.bothKept(
           both.map(function (n) {
             return n.name;
           }),
@@ -675,150 +653,73 @@ var PageScratch = (function () {
       )
         st.cur = st.notes[0].id;
     }
-    // a note emptied here is not in the file: it is named there as a deleted one, so that its old text does not come back; written again, its name goes
-    function nameEmpty(p) {
-      var g = (p.st.gone = p.st.gone || {});
-      p.st.notes.forEach(function (n) {
-        var u = uidOf(n);
-        if (trimmed(n)) delete g[u];
-        else if (n.v && !(g[u] && g[u].v && V.covers(g[u].v, n.v)))
-          g[u] = { at: Date.now(), v: n.v, h: p.last[u] || (g[u] || {}).h || n.was, w: n.was };
-      });
-      if (!Object.keys(g).length) delete p.st.gone;
-    }
     function keep(p) {
-      nameEmpty(p);
       if (p.rec.save()) setBase(p);
     }
     function save() {
       keep(at);
-      at.doc.schedule();
+      at.doc().changed();
       if (CP && CP.refresh) CP.refresh();
     }
-    // the notes of a notes file (another browser's, an older one) into a pad, by uid and version; load: the reader chose the file, everything in
-    // it that is not here comes in, a deleted note too
-    function mergeFile(p, data, load, names) {
-      var st = p.st,
-        r = { added: 0, skipped: 0 },
-        both = [],
-        max = Math.max.apply(
+    // ---- a pad and its file: a unit is a note with a text, its name the uid ("~" and the number for a note of an earlier version). The number is this
+    // browser's own (its tab), so the file has it only where there is no uid. A note emptied here leaves the file like a deleted one
+    function bare(n) {
+      var c = { name: String(n.name || ''), md: String(n.md) };
+      if (n.uid) c.uid = String(n.uid);
+      else c.id = n.id;
+      if (n.v && typeof n.v === 'object') c.v = join(n.v);
+      if (typeof n.was === 'string') c.was = n.was;
+      return c;
+    }
+    function byUid(p, u) {
+      return p.st.notes.filter(function (n) {
+        return uidOf(n) === u;
+      })[0];
+    }
+    function newId(p) {
+      return (
+        Math.max.apply(
           null,
-          st.notes
+          p.st.notes
             .map(function (n) {
               return n.id;
             })
+            .concat(Object.keys(p.st.deleted || {}).map(Number))
             .concat([0])
-        );
-      // the notes deleted elsewhere go here too, unless the text here is one the deletion did not know
-      if (!load)
-        Object.keys(names || {}).forEach(function (u) {
-          var n = st.notes.filter(function (x) {
-            return uidOf(x) === u;
-          })[0];
-          if (n && trimmed(n)) {
-            if (!V.knew(names[u], kind(n))) return;
-            st.notes = st.notes.filter(function (x) {
-              return x !== n;
-            });
-            (st.deleted = st.deleted || {})[n.id] = Date.now();
-          }
-          (st.gone = st.gone || {})[u] = V.joinNames(st.gone[u], names[u]);
-        });
-      (data && Array.isArray(data.notes) ? data.notes : []).forEach(function (f) {
-        if (!f || typeof f !== 'object' || !trimmed(f)) return;
-        f = {
-          id: f.id,
-          uid: String(uidOf(f)),
-          name: String(f.name || ''),
-          md: String(f.md),
-          v: f.v && typeof f.v === 'object' ? join(f.v) : undefined,
-          was: f.was,
-        };
-        if (!load) p.last[f.uid] = hash(f.md);
-        var n = st.notes.filter(function (x) {
-            return uidOf(x) === f.uid;
-          })[0],
-          g = (st.gone || {})[f.uid],
-          put = function (x) {
-            x.uid = f.uid;
-            x.name = f.name || x.name;
-            x.md = f.md;
-            x.v = f.v;
-            x.was = f.was;
-            r.added++;
-          };
-        var same = st.notes.filter(function (x) {
-          return trimmed(x) === trimmed(f);
-        })[0];
-        if (same) {
-          if (same === n) {
-            if (f.v && (!n.v || later(n, f) === 'theirs')) n.name = f.name || n.name;
-            if (n.v || f.v) n.v = join(n.v, f.v);
-          }
-          r.skipped++;
-          return;
-        }
-        if (n && !trimmed(n) && !n.v) {
-          put(n);
-          return;
-        }
-        if (n && !load) {
-          var w = later(n, f);
-          if (w === 'mine') {
-            r.skipped++;
-            return;
-          }
-          if (w === 'theirs') {
-            put(n);
-            return;
-          }
-          if (!trimmed(n)) {
-            var nv = n.v;
-            put(n);
-            n.v = join(nv, f.v);
-            return;
-          } // an empty text is no second note
-          var c = copyOf({ name: f.name || n.name, md: f.md }, ++max, 'from the notes file');
-          st.notes.push(c);
-          both.push(c.name);
-          n.v = join(n.v, f.v);
-          touch(n);
-          r.added++;
-          return;
-        }
-        if (g && !load && V.knew(g, kind(f))) {
-          r.skipped++;
-          return;
-        } // deleted here, not changed since
-        if (st.gone) delete st.gone[f.uid];
-        var first =
-          st.notes.length === 1 && st.notes[0].id === f.id && !trimmed(st.notes[0]) && !st.notes[0].v
-            ? st.notes[0]
-            : null; // the empty note a pad starts with
-        if (first) {
-          put(first);
-          return;
-        }
-        var x = { id: ++max, name: mt('Note {n}', { n: max }), md: '' },
-          uid = n ? newUid() : f.uid;
-        put(x);
-        x.uid = uid;
-        if (load) touch(x);
-        st.notes.push(x);
-      });
+        ) + 1
+      );
+    }
+    // a note from outside into the pad: into the one of its name, into the empty one a pad starts with, or as a further one
+    function put(p, u, x) {
+      var st = p.st,
+        f = bare(x),
+        only = st.notes.length === 1 && !trimmed(st.notes[0]) && !st.notes[0].v ? st.notes[0] : null,
+        n = byUid(p, u) || (only && (f.uid || f.id === only.id) ? only : null);
+      if (!n) st.notes.push((n = { id: newId(p) }));
+      delete n.v;
+      delete n.was;
+      delete n.uid;
+      if (!f.uid && u !== '~' + n.id) f.uid = u; // its number is taken here: the name it has in the file becomes its own
+      Object.assign(n, f, { id: n.id, name: f.name || mt('Note {n}', { n: n.id }) });
+      return n;
+    }
+    function came(p, was) {
+      var st = p.st;
       if (!st.notes.length) {
-        var id =
-          Math.max.apply(
-            null,
-            Object.keys(st.deleted || {})
-              .map(Number)
-              .concat([max])
-          ) + 1;
+        var id = newId(p);
         st.notes.push({ id: id, uid: newUid(), name: mt('Note {n}', { n: id }), md: '' });
       }
       tidyPad(st);
-      if (both.length) V.bothKept(both, lang());
-      return r;
+      keep(p);
+      if (p !== at) return;
+      render(writing() && was === st.cur + ':' + cur().md); // the text being written stays, with its caret
+      if (CP && CP.refresh) CP.refresh();
+    }
+    function state1(p) {
+      var n = p.st.notes.filter(function (x) {
+        return x.id === p.st.cur;
+      })[0];
+      return n ? n.id + ':' + n.md : '';
     }
     function cur() {
       return (
@@ -840,43 +741,103 @@ var PageScratch = (function () {
     }
     // each pad writes its own notes into its own file, whichever of the two is shown (the other one was written empty, Gemini 27)
     function section(p) {
-      p.doc.section({
+      var d = p.doc();
+      if (p.gone && file.adopt(d, 'scratch', p.gone)) {
+        p.gone = null;
+        keep(p);
+      }
+      if (p.joined) return;
+      p.joined = true;
+      d.on('state', function () {
+        if (p === at) place();
+      });
+      d.part({
         id: 'scratch',
         order: 2,
         title: function (l) {
           return PC.T(TEXT, 'Scratchpad', null, l);
         },
+        named: function (n, l) {
+          return n === 1 ? PC.T(TEXT, '1 Scratchpad note', null, l) : PC.T(TEXT, '{n} Scratchpad notes', { n: n }, l);
+        },
+        label: function (u, l) {
+          var n = byUid(p, u);
+          return PC.T(TEXT, 'Scratchpad', null, l) + (n ? ': ' + n.name : '');
+        },
+        show: function (x) {
+          return x.md;
+        },
         md: function () {
           return mdOf(p);
         },
-        data: function () {
-          return { notes: p.st.notes.filter(trimmed) };
-        },
-        names: function () {
-          return p.st.gone || {};
-        },
-        wrote: function (data) {
-          data.notes.forEach(function (n) {
-            p.last[uidOf(n)] = hash(n.md);
+        units: function () {
+          var o = {};
+          p.st.notes.filter(trimmed).forEach(function (n) {
+            o[uidOf(n)] = bare(n);
           });
+          return o;
         },
-        merge: function (data, load, names) {
-          var all = function () {
-              return JSON.stringify([p.st.notes, p.st.gone]);
-            },
-            was = all(),
-            r = mergeFile(p, data, load, names);
-          if (all() !== was) {
-            keep(p);
-            if (p === at) {
-              render();
-              if (CP && CP.refresh) CP.refresh();
+        sound: function (u, x) {
+          return x && typeof x === 'object' && typeof x.md === 'string' ? bare(x) : undefined;
+        },
+        kind: function (u, x) {
+          return { v: (x.v && typeof x.v === 'object' && x.v) || null, was: x.was, h: hash(String(x.md)) };
+        },
+        stamp: function (u, x, v) {
+          return Object.assign({}, x, { v: v });
+        },
+        // the note being written here waits until the reader leaves it (as from another tab, Claude H3)
+        busy: function (u) {
+          return p === at && writing() && document.hasFocus() && uidOf(cur()) === u;
+        },
+        second: function (u, x) {
+          var was = state1(p),
+            c = copyOf(x, newId(p), 'from the notes file');
+          p.st.notes.push(c);
+          came(p, was);
+          return c.uid;
+        },
+        apply: function (changes) {
+          var was = state1(p);
+          Object.keys(changes).forEach(function (u) {
+            if (changes[u] !== null) {
+              put(p, u, changes[u]);
+              return;
             }
-          }
+            var n = byUid(p, u);
+            if (!n) return;
+            p.st.notes.splice(p.st.notes.indexOf(n), 1);
+            (p.st.deleted = p.st.deleted || {})[n.id] = Date.now();
+          });
+          came(p, was);
+        },
+        // a notes file the reader chose: everything in it that is not here comes in, a deleted note too
+        load: function (units) {
+          var r = { added: [], skipped: 0 },
+            was = state1(p);
+          Object.keys(units).forEach(function (u) {
+            var x = units[u],
+              n = byUid(p, u);
+            if (!x || typeof x.md !== 'string' || !x.md.trim()) return;
+            if (
+              p.st.notes.some(function (o) {
+                return trimmed(o) === x.md.trim();
+              })
+            ) {
+              r.skipped++;
+              return;
+            }
+            if (n && trimmed(n)) {
+              n = Object.assign(put(p, newUid(), { md: x.md, name: x.name }));
+            } else n = put(p, u, x);
+            touch(n);
+            r.added.push(uidOf(n));
+          });
+          if (r.added.length) came(p, was);
           return r;
         },
       });
-      p.doc.parts.scratch = api;
+      if (p === pads.page) file.parts.scratch = api;
     }
 
     // ---- the window (wide) or the Contents view (narrow)
@@ -973,41 +934,7 @@ var PageScratch = (function () {
     }
     // where the pad is kept: the folder (live), or why the folder cannot be written now, with what to do (the notes' rule, Codex 6; Gemini 6)
     function where() {
-      var d = doc(),
-        s = d.state(),
-        n = d.folderName(),
-        f = at === pads.folder,
-        FC = window.FolderChoice && FolderChoice.supported();
-      if (s === 'live') return esc(mt('Saved in {name}', { name: n + '/notes/' + d.fileName() }));
-      if (s === 'paused')
-        return (
-          esc(mt('Saving to {name} paused: the browser asks again for access.', { name: n })) +
-          ' <button type="button" class="psc-b pc-hit psc-resume">' +
-          esc(mt('Resume Saving…')) +
-          '</button>'
-        );
-      if (s === 'missing')
-        return (
-          esc(mt('The folder {name} is no longer there; the notes are kept in this browser.', { name: n })) +
-          (FC
-            ? ' <button type="button" class="psc-b pc-hit psc-choose">' + esc(mt('Choose Folder…')) + '</button>'
-            : '')
-        );
-      if (s === 'failed')
-        return (
-          esc(
-            mt('The notes file could not be written ({why}); the notes are kept in this browser.', {
-              why: d.error() || '?',
-            })
-          ) +
-          ' <button type="button" class="psc-b pc-hit psc-resume">' +
-          esc(mt('Try Again')) +
-          '</button>'
-        );
-      return (
-        esc(f ? mt('Kept in this browser for every page in this folder.') : mt('Kept in this browser only.')) +
-        (FC ? ' <button type="button" class="psc-b pc-hit psc-choose">' + esc(mt('Save to Folder…')) + '</button>' : '')
-      );
+      return file.line(doc(), 'psc-b', at === pads.folder);
     }
     function host() {
       return view && view.isConnected ? view : panel;
@@ -1071,10 +998,11 @@ var PageScratch = (function () {
       if (!w || (h === panel && panel.hidden)) return;
       var t = where();
       if (w._t === t) return;
-      var had = w.contains(document.activeElement);
+      var had = w.contains(document.activeElement) && (document.activeElement.dataset.file || ' ');
       w.innerHTML = t;
       w._t = t;
-      if (had) (w.querySelector('button') || h.querySelector('.psc-ed')).focus({ preventScroll: true });
+      if (had)
+        (w.querySelector('[data-file="' + had + '"]') || h.querySelector('.psc-ed')).focus({ preventScroll: true }); // its button is gone: back to the text
     }
     function empty() {
       if (ed) ed.classList.toggle('psc-empty', !ed.textContent.trim() && !ed.querySelector('li'));
@@ -1487,7 +1415,7 @@ var PageScratch = (function () {
         var b = e.target.closest('button');
         if (!b) return;
         if (b.classList.contains('psc-x')) close();
-        else if (b.classList.contains('psc-resume')) doc().resume().then(render);
+        else if (file.click(doc(), b)) return;
         else if (b.classList.contains('psc-tab')) {
           if (+b.dataset.id !== st.cur) {
             st.cur = +b.dataset.id;
@@ -1505,7 +1433,6 @@ var PageScratch = (function () {
         else if (b.classList.contains('psc-f')) format(b.dataset.f);
         else if (b.classList.contains('psc-copy')) copyAll();
         else if (b.classList.contains('psc-dl')) download();
-        else if (b.classList.contains('psc-choose')) doc().choose().then(render);
       });
       h.addEventListener('dblclick', function (e) {
         var b = e.target.closest('.psc-tab');
@@ -1697,17 +1624,12 @@ var PageScratch = (function () {
     // 🗑 Delete Note (ÖNERİ-530): the open note goes at once, Undo brings it back (ui-template §10.11); the last note leaves an empty one
     function delNote() {
       var n = cur(),
-        pad = shown(),
         at = st.notes.indexOf(n),
         added = null;
       if (!n) return;
       if (ed && host() && host().contains(ed)) change(n, toMd(ed));
       st.deleted = st.deleted || {};
       st.deleted[n.id] = Date.now();
-      st.gone = st.gone || {};
-      if (!n.v) n.was = hash(n.md);
-      touch(n);
-      st.gone[uidOf(n)] = { at: Date.now(), v: n.v, h: pad.last[uidOf(n)] || hash(n.md), w: n.was };
       st.notes.splice(at, 1);
       if (!st.notes.length) {
         added = { id: nextId(), uid: newUid(), name: '', md: '' };
@@ -1724,7 +1646,7 @@ var PageScratch = (function () {
         lang: lang(),
         undo: function () {
           delete (st.deleted || {})[n.id];
-          delete (st.gone || {})[uidOf(n)];
+          if (!n.v && n.md) n.was = hash(n.md);
           touch(n);
           if (added && !added.md.trim()) {
             st.notes = st.notes.filter(function (x) {
@@ -1770,8 +1692,7 @@ var PageScratch = (function () {
       });
     }
     function download() {
-      var d = doc();
-      PC.download(d.fileName(), d.markdown());
+      doc().download();
     }
     function narrow() {
       return innerWidth < NARROW && CP && CP.show;
@@ -1842,10 +1763,8 @@ var PageScratch = (function () {
       SP.on('scratchScope', function () {
         at = pads[scope()];
         st = at.st;
+        section(at);
         render();
-        at.doc.restore().then(function () {
-          render(writing());
-        });
       });
     // the dialog of Clear This File's Browser Data… names the pad's notes (Claude H2)
     if (SP && SP.pageData)
@@ -1960,8 +1879,8 @@ var PageScratch = (function () {
           else if (ed) ed.focus();
           return;
         }
-        if (pageDoc.parts.toScratch) {
-          pageDoc.parts.toScratch(r);
+        if (file.parts.toScratch) {
+          file.parts.toScratch(r);
           return;
         }
         var q = PC.readText(r, { flat: true }).slice(0, 600);
@@ -2023,13 +1942,7 @@ var PageScratch = (function () {
       version: VERSION,
     };
     section(pads.page);
-    section(pads.folder);
-    [pads.page, pads.folder].forEach(function (p) {
-      p.doc.onState(function () {
-        if (p === at) place();
-      });
-    });
-    doc().restore().then(render); // a folder chosen before: its notes file is read and merged
+    if (at !== pads.page) section(at);
     return api;
   }
   return { create: create, toHtml: toHtml, toMd: toMd, version: VERSION };

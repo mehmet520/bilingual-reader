@@ -1,4 +1,4 @@
-agent-skills b291c9a committed
+agent-skills cd28061 committed
 bilingual-reader/scripts
 bilingual-reader/assets
 bilingual-reader/tests
@@ -49,6 +49,9 @@ okuma-duzeni-modulu/VERSION
 klasor-secimi-modulu/assets
 klasor-secimi-modulu/scripts/folder_choice.py
 klasor-secimi-modulu/VERSION
+klasordeki-belge-modulu/assets
+klasordeki-belge-modulu/scripts/folder_document.py
+klasordeki-belge-modulu/VERSION
 yapay-zeka-koprusu-modulu/assets
 yapay-zeka-koprusu-modulu/scripts/ai_bridge
 yapay-zeka-koprusu-modulu/templates

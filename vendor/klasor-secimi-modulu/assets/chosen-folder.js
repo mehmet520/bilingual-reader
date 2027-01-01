@@ -1,12 +1,13 @@
 // chosen-folder.js - the folder a page keeps writing into (klasor-secimi-modulu): chosen once in the window of folder-choice.js, used again at the next
 // visit, paused when the browser asks for the access again, gone, left. Every module of the page that writes into this folder (the AI bridge, notes,
 // answers) takes the same object, so they all go on, pause and leave together.
-//   FolderChoice.folder({key, subfolders, title, description, lang, page, kept, inside}) -> the object of this key (one per page and key):
+//   FolderChoice.folder({key, subfolders, title, description, lang, page, kept, inside, earlier}) -> the object of this key (one per page and key):
 //   state()  'wait' (still looked for) | 'none' | 'live' | 'paused' | 'missing' (the folder is no longer there) | 'downloads' (the reader saves himself)
 //   name(), dir() (the handle, also while paused), handle() (only while live), ready (a Promise), keys() (its storage keys)
 //   sub(name, make)  a sub-folder's handle; an access that has ended or a folder that is gone changes the state
 //   choose({title, description}), resume(), forget() -> Promises; trouble(error) -> true when the access has ended
 //   on(fn(why, info)) -> off; why: 'restored' | 'chosen' (info.same: the folder used before) | 'downloads' | 'resumed' | 'paused' | 'missing' | 'back' | 'left'
+// earlier: keys under which an earlier version of a module kept a folder of its own: used when this key has none, until the reader leaves the folder
 // Needs PageCore and folder-choice.js
 (function () {
   'use strict';
@@ -24,8 +25,9 @@
   };
 
   function make(key) {
-    const cfg = { subfolders: [] };
+    const cfg = { subfolders: [], earlier: [] };
     const DOWN = 'folder-choice.downloads:' + key; // the reader chose Downloads
+    const LEFT = 'folder-choice.left:' + key; // the reader left the folder: one of an earlier key does not come back
     const hooks = [];
     let state = 'wait';
     let dir = null;
@@ -71,9 +73,11 @@
       use: (o) => {
         Object.keys(o).forEach((k) => {
           if (k === 'subfolders') cfg.subfolders = [...new Set(cfg.subfolders.concat(o.subfolders || []))];
+          else if (k === 'earlier') cfg.earlier = [...new Set(cfg.earlier.concat(o.earlier || []))];
           else if (o[k] != null && cfg[k] == null) cfg[k] = o[k];
         });
         if (!api.ready) api.ready = restore();
+        else if (o.earlier) api.ready = api.ready.then(() => (state === 'none' && !kept().get() ? restore('back') : 0)); // named after the first look
         return api;
       },
       state: () => state,
@@ -112,26 +116,47 @@
       // the page no longer uses the folder; the files in it stay
       forget: async () => {
         kept().set(false);
+        try {
+          if (cfg.earlier.length) localStorage.setItem(LEFT, '1');
+        } catch (e) {
+          // a full storage: the folder of an earlier version may come back
+        }
         dir = null;
         set('none', 'left');
         return (await FC.db.set(key, null)) !== false;
       },
     };
 
-    async function restore() {
+    async function restore(why) {
       await null; // the modules of the page register first
+      const was = state;
       if (kept().get()) return set('downloads', 'restored');
       if (!FC.supported()) return set('none', 'restored');
       try {
-        const h = await FC.db.get(key);
-        if (state !== 'wait') return; // chosen meanwhile
-        if (!h) return set('none', 'restored');
+        const h = (await FC.db.get(key)) || (await before());
+        if (state !== was || dir) return; // chosen meanwhile
+        if (!h) return why ? undefined : set('none', 'restored');
         dir = h;
         const p = h.queryPermission ? await h.queryPermission({ mode: 'readwrite' }) : 'granted';
-        if (dir === h && state === 'wait') set(p === 'granted' ? 'live' : 'paused', 'restored');
+        if (dir === h && state === was) set(p === 'granted' ? 'live' : 'paused', why || 'restored');
       } catch (e) {
         if (state === 'wait') set('none', 'restored');
       }
+    }
+    async function before() {
+      try {
+        if (localStorage.getItem(LEFT)) return null;
+      } catch (e) {
+        // no storage: nothing was left
+      }
+      for (const k of cfg.earlier) {
+        const h = await FC.db.get(k);
+        if (h) {
+          await FC.db.set(key, h);
+          return h;
+        }
+      }
+      return null;
     }
 
     // {title, description} of this call, else of the folder: a text, or a function, which follows the display language while the window is open

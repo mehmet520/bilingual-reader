@@ -334,6 +334,17 @@
   font-size: 12px;
   color: var(--pnt-muted);
 }
+/* where the notes are: a sentence and its buttons, in rows that do not touch */
+.pnt-where,
+.psc-where {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.pnt-where {
+  overflow-wrap: anywhere;
+}
 .pnt-q {
   margin: 6px 0 10px;
   padding: 4px 10px;

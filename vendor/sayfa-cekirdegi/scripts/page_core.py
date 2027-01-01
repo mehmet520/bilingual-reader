@@ -47,16 +47,22 @@ def head():
 
 
 def dedupe(html):
-    """A page with several core blocks (each module's head() brings one): the first stays, the others go"""
-    pat = re.compile(r"<!--%s v[^>]*-->.*?<!--/%s-->" % (MARK, MARK), re.S)
-    seen = [False]
+    """A page with several blocks of one shared module (each module's head() brings the core, and the modules it is built on, once more): the first of
+    each stays, the others go. A block stands between <!--name v…--> and <!--/name--> (marked())"""
+    pat = re.compile(r"<!--([a-z][a-z-]*) v[^>]*-->.*?<!--/\1-->", re.S)
+    seen = set()
 
     def keep(m):
-        if seen[0]:
+        if m.group(1) in seen:
             return ""
-        seen[0] = True
+        seen.add(m.group(1))
         return m.group(0)
     return pat.sub(keep, html)
+
+
+def marked(name, version, own):
+    """A module's own block with the marks dedupe() looks for: for a module that other modules bring into the page"""
+    return "<!--%s v%s-->%s<!--/%s-->" % (name, version, own, name)
 
 
 def module_head(own):

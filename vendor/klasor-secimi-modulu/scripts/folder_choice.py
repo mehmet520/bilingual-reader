@@ -25,4 +25,4 @@ def head():
     js += "\nFolderChoice.TEXT.push.apply(FolderChoice.TEXT," + json.dumps(text_rows(), ensure_ascii=False, separators=(",", ":")) + ");"
     js = re.sub(r"</(script)", r"<\\/\1", js, flags=re.I)
     css = page_core.tight_css((ASSETS / "folder-choice.css").read_text(encoding="utf-8"))
-    return page_core.head() + "<style>" + css + "</style><script>" + js + "</script>"
+    return page_core.head() + page_core.marked("folder-choice", version(), "<style>" + css + "</style><script>" + js + "</script>")
