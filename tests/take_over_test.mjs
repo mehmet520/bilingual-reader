@@ -1,13 +1,13 @@
 // take_over_test.mjs - a file made again goes on with what the reader made in the one it was made from. The app saves it beside the old one under a name of its own, and the browser keeps
 // everything under the file's path. From a file of this version and from one of version 1.2 (tests/data/page-1.2.html.br), made again by the app's worker with corrections, a flag, a
 // paragraph taken out and a further language: notes, Scratchpad, read marks, words, cards, the palette, the layout and the place read last are there, each at its own text; a notice says from which
-// file and has Undo; the earlier file keeps its own. Also through a file nobody opened, an earlier file renamed since, and a new one moved to another folder. With a folder chosen both files
+// file and has Undo, which leaves what the reader has made here since; the earlier file keeps its own. Also through a file nobody opened, an earlier file renamed since, a new one moved to another folder, and a file that was never made again and got another name. With a folder chosen both files
 // go on with the same files there, and a note written in one comes to the other. Usage: node take_over_test.mjs <repo> [folder for screenshots]   -> page_test.mjs
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { dirname, join } from 'node:path'
 import { brotliDecompressSync } from 'node:zlib'
-import { ENV, FOLDER, REPO, addNote, check, checkSoon, done, editText, emptyStorage, fillStorage, openPage, python, saveEdit } from './page_test.mjs'
+import { ENV, FOLDER, REPO, addNote, check, checkSoon, done, editText, emptyStorage, fillStorage, makePage, openPage, python, saveEdit } from './page_test.mjs'
 
 const lines = (n) => Array.from({ length: n }, (_, i) => `Im Garten ${i + 1} wächst ein Baum. Er trägt im Herbst viele Äpfel.`).join('\n\n')
 const SOURCE = `# Lesetexte\n\n## Erster Text\n\nHeute lernen wir eine schwierige Sprache. Das braucht vor allem Geduld.\n\nDieser Absatz geht weg.\n\nWir spielen gemeinsam im Garten. Danach essen wir.\n\n## Zweiter Text\n\n${lines(14)}\n\nAm Abend ist es still. Alle sind müde.\n`
@@ -87,6 +87,9 @@ check('made', 'what the reader makes in the first file', [first.notes, first.pad
   2,
   ['a0-1:13']
 ])
+// the page's time moves with the test's steps and may be ahead: the new file is to be made after the last change, as in life
+const ahead = (await t.run(() => Date.now())) - Date.now()
+if (ahead > -1000) await new Promise((r) => setTimeout(r, ahead + 1100))
 const edits = join(FOLDER, 'edits.json')
 writeFileSync(edits, JSON.stringify(sent.payload))
 const second = again(t.file, '--langs', 'tr,en', '--edits', edits, '--retranslate', 'a0-1:13')
@@ -123,6 +126,75 @@ await t.run(() => void SET.clearPage())
 await t.anew(second)
 check('cleared', 'cleared, the file stays empty when it is opened again', [(await t.run(mine)).read, (await t.run(said)).length], [[], 0])
 await t.run(() => RV.markRead(TEXTS[1].id, true))
+
+// Undo after the reader went on here: what was taken over and is as it was goes, what he wrote, changed or chose stays (Codex 5)
+const fourth = again(second, '--langs', 'tr')
+await t.run(() => {
+  RV.markRead(TEXTS[0].id, true)
+  RV.markRead(TEXTS[1].id, false)
+  WC.add({ w: 'Geduld', lang: 'de', s: 'Das braucht vor allem Geduld.' })
+  SCR.addQuote('pad of the earlier file', '')
+})
+await addNote(t, 'taken as it is')
+await addNote(t, 'taken and changed', 'main [data-tl=main] [data-p]', 2)
+await t.go(fourth)
+await t.run(async () => {
+  await waitFor(() => !!document.querySelector('.pc-na'))
+  const n = NOTES.notes().find((n) => n.text === 'taken and changed')
+  NOTES.edit(n.id)
+  await waitFor(() => !!document.querySelector('dialog.pnt-dlg[open] textarea'))
+  const box = document.querySelector('dialog.pnt-dlg textarea')
+  box.value = 'changed here'
+  box.dispatchEvent(new Event('input', { bubbles: true }))
+  document.querySelector('.pnt-done').click()
+  RV.markRead(TEXTS[1].id, true)
+  WC.add({ w: 'Garten', lang: 'de', s: 'Wir spielen im Garten.' })
+  TC.flag(paraOf('a0-1:3', 'de'))
+  PAL.select('bright')
+  TL.set({ main: 'tr' })
+})
+await addNote(t, 'written here', 'main [data-tl=main] [data-p]', 3)
+await t.shot('undo-before')
+await t.run(() => [...document.querySelectorAll('.pc-n')].find((n) => n.textContent.includes('taken over from the earlier file')).querySelector('.pc-na').click())
+const left = () => [
+  NOTES.notes().map((n) => n.text).sort(),
+  SCR.markdown().includes('pad of the earlier file'),
+  TEXTS.filter((a) => RV.isRead(a.id)).map(titleOf),
+  WC.items.map((x) => x.w),
+  TC.items().map((x) => x.key),
+  PAL.current().id,
+  TL.get().main
+]
+const STAYS = [['changed here', 'written here'], false, ['Zweiter Text'], ['Garten'], ['a0-1:3'], 'bright', 'tr']
+await checkSoon(t, 'undoSince', 'Undo after the reader went on: only what was taken over and not touched since goes', left, STAYS)
+check('undoSaid', 'the notice names what stays', (await t.run(said)).find((x) => x.startsWith('What was taken over')), (v) => /Sticky Notes \(2\)/.test(v) && v.includes('What you made here since stays:'))
+await t.run(() => settled())
+await t.shot('undo-after')
+await t.anew(fourth)
+check('undoSinceKept', 'and it stands there after the file was opened again', await t.run(left), STAYS)
+await t.go(second)
+check('undoSinceOther', 'the earlier file has what it had', await t.run(() => [NOTES.notes().map((n) => n.text).sort(), WC.items.map((x) => x.w)]), [['taken and changed', 'taken as it is'], ['Geduld']])
+await t.run(() => {
+  RV.markRead(TEXTS[0].id, false)
+  RV.markRead(TEXTS[1].id, true)
+})
+
+// -- a file that was never made again gets another name: found by its lasting id alone (Codex 16)
+const plain = makePage({ source: SOURCE, name: 'nur einmal.md' })
+await t.go(plain)
+await t.run(() => RV.markRead(TEXTS[1].id, true))
+await addNote(t, 'under the first name')
+const other = join(dirname(plain), 'Anderer Name.html')
+renameSync(plain, other)
+await t.go(other)
+await checkSoon(t, 'name', 'a file that got another name has what the reader made under the one before, and says so', () => [NOTES.notes().map((n) => n.text), TEXTS.filter((a) => RV.isRead(a.id)).length, [...document.querySelectorAll('.pc-n .pc-nt')].filter((n) => n.textContent.includes('taken over')).length], [['under the first name'], 1, 1])
+await t.run(() => [...document.querySelectorAll('.pc-na')].pop().click())
+const again3 = join(dirname(plain), 'Dritter Name.html')
+renameSync(other, again3)
+await t.go(second)
+await t.run(() => Object.keys(localStorage).filter((k) => PC.safeDecode(k).includes('/Anderer Name.html')).forEach((k) => localStorage.removeItem(k))) // not even a place was kept
+await t.go(again3)
+check('nameEmpty', 'the reader wanted it empty: under a further name it is empty too, and nothing is said', [await t.run(() => [NOTES.notes().length, TEXTS.filter((a) => RV.isRead(a.id)).length]), (await t.run(said)).length], [[0, 0], 0])
 
 // -- the earlier file renamed since it was read, and the new one moved before it is opened
 const renamed = join(dirname(second), 'Neuer Name.html')
@@ -244,6 +316,33 @@ if (await t.run(() => !!window.showDirectoryPicker)) {
     await addNote(t, 'first')
   })
   await checkSoon(t, 'folderBack', 'the earlier file, opened again, has the note written in the new one', () => NOTES.notes().map((n) => n.text).sort(), ['first', 'made in the new file'])
+  // Undo with the folder: the page leaves it, the files and the earlier file keep everything; what was written here stays here too
+  const fifth = again(renamed, '--langs', 'tr')
+  await t.go(web(fifth))
+  await t.when(() => AI.folder().state === 'live')
+  await saved()
+  await addNote(t, 'since then')
+  await saved()
+  const inFiles = await t.run(files)
+  await t.run(() => [...document.querySelectorAll('.pc-n')].find((n) => n.textContent.includes('taken over from the earlier file')).querySelector('.pc-na').click())
+  await t.sleep(3000)
+  check('folderUndo', 'with a folder: Undo keeps what was written here, leaves the folder and deletes nothing in it', [await t.run(() => NOTES.notes().map((n) => n.text)), await t.run(() => AI.folder().state), await t.run(files)], [['since then'], 'none', inFiles])
+  await t.go(web(renamed))
+  await checkSoon(t, 'folderUndoBack', 'the earlier file still has all of them', () => NOTES.notes().map((n) => n.text).sort(), ['first', 'made in the new file', 'since then'])
+  // another name for a file that was never made again, with the folder
+  const once = makePage({ source: SOURCE.replace('# Lesetexte', '# Einmal'), name: 'einmal.md' })
+  await choose('ai:' + decodeURIComponent(web(once)))
+  await t.go(web(once))
+  await t.when(() => AI.folder().state === 'live')
+  await addNote(t, 'before the new name')
+  await saved()
+  const had = await t.run(files)
+  const named = join(dirname(once), 'umbenannt.html')
+  renameSync(once, named)
+  await t.go(web(named))
+  await checkSoon(t, 'folderName', 'a file that got another name goes on in the folder with its files', () => [NOTES.notes().map((n) => n.text), AI.folder().state], [['before the new name'], 'live'])
+  await saved()
+  check('folderNameFiles', 'and makes no second ones', await t.run(files), had)
   await inFolder('folder12', old, new12, ['made in 1.2'], in12, /^notes/) // version 1.2 writes nothing else there
 }
 server.close()
