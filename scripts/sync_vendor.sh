@@ -8,6 +8,7 @@ K="$(cd "$(dirname "$0")/.." && pwd)"; V="$K/vendor"; SKLIVE="${AGENT_SKILLS:-$H
 # What is taken, one skill a line: its folder, then the folders and files of it; VERSION comes along by itself. A new module of the reading page: one line here
 # and one in reader_page.py (_PAGE_MODULES); build_app.sh puts every one of them into the app, except the two marked there.
 TAKE=(
+  "yapay-zeka-motorlari-modulu scripts/ai_engines scripts/apple_model.swift" # how an AI engine is asked; Apple's model is built from its source by build_app.sh
   "bilingual-reader scripts assets tests"                                    # the page builder, the page's own style and JavaScript, its own tests
   "icerik-cikarma scripts/ocr.swift"
   "arac-gelistirme scripts/bundle_python.sh scripts/make_dmg.sh scripts/dmg-background.tiff"

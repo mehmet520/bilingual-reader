@@ -1,5 +1,5 @@
 // EngineSettings.swift - the translation engines' settings: the providers of the OpenAI-compatible engine
-// (api_presets.json, shared with translate_engines.py), the status of the CLI engines (Claude Code, Codex) and the
+// (providers.json of the shared module ai_engines), the status of the CLI engines (Claude Code, Codex) and the
 // Test buttons. The checks run translate_engines.py with the worker's Python: one answer for the window and the worker.
 import SwiftUI
 
@@ -12,6 +12,7 @@ struct APIPreset: Decodable, Identifiable, Equatable {
   let key: Bool                  // a key is required
   var local: Bool? = nil         // runs on this computer (Ollama, LM Studio): the text stays here
   var keyPage: String? = nil     // where to get a key, or the download page of a local server
+  var api: String? = nil         // another API than OpenAI's: "ollama", "anthropic" (not offered here: Claude works with the subscription)
   var candidates: [String]? = nil   // Auto: the rules of the short list (regexes in order of preference)
   /// Auto ("the fastest that answers") for a preset with a candidate list, else its model
   var defaultModel: String { candidates != nil ? "auto" : model }
@@ -29,8 +30,9 @@ struct APIPreset: Decodable, Identifiable, Equatable {
 
   static let all: [APIPreset] = {
     let dir = (Store.shared.workerScript as NSString).deletingLastPathComponent
-    for p in [dir + "/api_presets.json", Bundle.main.resourcePath.map { $0 + "/scripts/api_presets.json" } ?? ""] {
-      if let d = FileManager.default.contents(atPath: p), let a = try? JSONDecoder().decode([APIPreset].self, from: d), !a.isEmpty { return a }
+    let file = "/yapay-zeka-motorlari-modulu/scripts/ai_engines/providers.json"     // beside the scripts in the app, in vendor/ of the repository
+    for p in [dir + file, dir + "/vendor" + file, Bundle.main.resourcePath.map { $0 + "/scripts" + file } ?? ""] {
+      if let d = FileManager.default.contents(atPath: p), let a = try? JSONDecoder().decode([APIPreset].self, from: d), !a.isEmpty { return a.filter { $0.api != "anthropic" } }
     }
     return [APIPreset(id: "groq", name: "Groq", url: "https://api.groq.com/openai/v1", model: "openai/gpt-oss-120b", key: true)]
   }()
@@ -76,7 +78,11 @@ extension Store {
   }
   func apiURL(for id: String) -> String { let u = apiURLs[id] ?? ""; return u.isEmpty ? APIPreset.get(id).url : u }
   func apiModel(for id: String) -> String { let m = apiModels[id] ?? ""; return m.isEmpty ? APIPreset.get(id).defaultModel : m }
-  func apiIsLocal(for id: String) -> Bool { ["localhost", "127.0.0.1", "::1"].contains(URL(string: apiURL(for: id))?.host?.lowercased() ?? "") }
+  /// The text stays on this computer: a server at this address, and not a model that Ollama runs on its own servers ("gpt-oss:120b-cloud")
+  func apiIsLocal(for id: String) -> Bool {
+    ["localhost", "127.0.0.1", "::1"].contains(URL(string: apiURL(for: id))?.host?.lowercased() ?? "")
+      && apiModel(for: id).range(of: "[:-]cloud$", options: .regularExpression) == nil
+  }
   func apiReady(for id: String) -> Bool {
     let p = APIPreset.get(id)
     return (!p.key || Keychain.hasKey(service: p.service)) && !apiURL(for: id).isEmpty && !apiModel(for: id).isEmpty
@@ -89,7 +95,7 @@ extension Store {
   }
   var apiURL: String { let u = apiURLs[apiPreset] ?? ""; return u.isEmpty ? preset.url : u }
   /// The API engine's server is on this computer (its address, not only the preset: a changed URL may point elsewhere)
-  var apiIsLocal: Bool { ["localhost", "127.0.0.1", "::1"].contains(URL(string: apiURL)?.host?.lowercased() ?? "") }
+  var apiIsLocal: Bool { apiIsLocal(for: apiPreset) }
   /// Where an engine sends the text, nil when it stays on this computer
   func destination(_ e: String) -> String? {
     if let p = provider(e) { return apiIsLocal(for: p.id) ? nil : (p.id == "custom" ? (URL(string: apiURL(for: p.id))?.host ?? "custom") : p.name) }

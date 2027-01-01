@@ -12,7 +12,7 @@ import app_paths
 sys.path.insert(0, os.path.normpath(os.path.join(app_paths.READER, "..", "..", "kelime-karti-modulu", "scripts")))
 import word_cards as C                                             # noqa: E402
 
-from translation_check import _ask                                 # noqa: E402
+from translate_engines import ask as _ask                          # noqa: E402
 
 
 def card_file(page, title):

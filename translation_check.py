@@ -15,25 +15,10 @@ import retranslate as R
 import text_patch as P
 
 BATCH = 30
-NOT_PROMPT = {"apple"}                              # no free prompt: can't check, and fixes with the checker's suggestion
 
 
 def _ask(name, text, claude_host=None):
-    if name == "mock":
-        return _mock(text)
-    if name in NOT_PROMPT:
-        raise E.EngineError("%s has no free prompt" % name, "unsupported")
-    if name in ("claude", "codex"):
-        e = E.Claude(host=claude_host) if name == "claude" else E.Codex()
-        try:
-            return e._ask(text)
-        finally:
-            e.close()
-    e = E.make(name)
-    try:
-        return e.chat([{"role": "user", "content": text}])
-    finally:
-        e.close()
+    return E.ask(name, text, claude_host, _mock)
 
 
 def _mock(text):
@@ -50,17 +35,6 @@ def _mock(text):
     if fault == "unknown":
         out.append({"id": "999", "ok": True})
     return json.dumps({"r": out})
-
-
-def name_of(e):
-    """The engine's name for the page ("api:groq" -> "Groq", the provider's name in api_presets.json)"""
-    if e.startswith("api:"):
-        try:
-            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "api_presets.json"), encoding="utf-8") as f:
-                return next((p["name"] for p in json.load(f) if p.get("id") == e[4:]), e[4:])
-        except (OSError, ValueError):
-            return e[4:]
-    return {"claude": "Claude", "codex": "Codex", "apple": "Apple", "mock": "Mock"}.get(e, e)
 
 
 def check_prompt(src, tgt, items):
@@ -134,10 +108,10 @@ def check(folder, src, langs, translators, checker, keys=None, emit=lambda e: No
         smd = f.read()
     sblocks = [(k, t) for k, t in _blocks(smd, True) if want is None or k in want]
     langs = [l for l in langs if l != src and os.path.isfile(os.path.join(folder, l + ".md"))]
-    fixer = next((e for e in translators if e not in NOT_PROMPT), None)
+    fixer = next((e for e in translators if e != "apple"), None)
     info = {"translator": translators[0] if translators else "", "checker": checker, "date": datetime.date.today().isoformat(),
             "langs": langs, "checked": 0, "corrected": 0, "open": 0, "failed": [], "items": []}
-    info["names"] = {e: name_of(e) for e in (info["translator"], checker) if e}
+    info["names"] = {e: E.label(e) for e in (info["translator"], checker) if e}
     if not sblocks or not langs:
         return None
     ssent = _sentences([t for _, t in sblocks], src)

@@ -4,7 +4,7 @@
 pipeline_source_only() {
   echo "10) translation pipeline (mock engine; no internet, no quota)"
   T10s="$(tmp_folder)"; printf 'Mitarbeiter gesucht\n' > "$T10s/w.txt"
-  r=$(OKUMA_GROQ_KEYCHAIN=bilingual-reader-test-none OKUMA_API_KEY= "$PY" "$K/make_reader.py" --metin "$T10s/w.txt" --hedef "$T10s/o" --langs "" --engine \
+  r=$(AI_ENGINES_TEST=1 OKUMA_API_KEY= "$PY" "$K/make_reader.py" --metin "$T10s/w.txt" --hedef "$T10s/o" --langs "" --engine \
       openai --fallback none --audio none --events 2>/dev/null)
   h=$(html_of "$r")
   [ -s "$h" ] && ! echo "$r" | grep -q '"stage": "translate"' && ! grep -qE '^[[:space:]]*// ' "$h" \
