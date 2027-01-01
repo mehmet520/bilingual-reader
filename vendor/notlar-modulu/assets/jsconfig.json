@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "lib": [
+      "ESNext",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "checkJs": false
+  },
+  "include": [
+    "notes-file.js",
+    "page-notes.js",
+    "page-notes",
+    "page-scratch.js",
+    "page-scratch"
+  ]
+}
