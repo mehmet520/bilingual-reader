@@ -31,6 +31,12 @@ ENGINES = _first(os.path.normpath(os.path.join(READER, "..", "..", "yapay-zeka-m
 APPLE_MODEL = _first(os.path.join(HERE, "bin", "apple-model"), os.path.join(ENGINES, "apple-model"))
 OCR = _first(os.path.join(HERE, "bin", "ocr"), os.path.join(HOME, ".agent-skills", "icerik-cikarma", "scripts", "ocr"))
 APPLE_TEXT = os.path.join(HERE, "bin", "apple-text")
+# The folder of document_text, the package that reads PDF, pictures and Word files (icerik-cikarma skill): beside the page builder as CORE, in the app and in vendor/
+# without scripts/, in the skill with it. Every part of the worker imports this file first, so the package can be imported everywhere
+DOCUMENTS = os.path.dirname(_first(*(os.path.normpath(os.path.join(d, "icerik-cikarma", s, "document_text"))
+                                     for d in (os.path.join(READER, "..", ".."), os.path.join(HERE, "vendor")) for s in ("", "scripts"))))
+if DOCUMENTS not in sys.path:
+    sys.path.append(DOCUMENTS)
 # The log stays outside the app: writing into the bundle would break its signature
 LOG = (os.path.join(HOME, "Library", "Logs", APP_ID, "gunluk.tsv") if BUNDLED
        else os.path.join(HERE, "gunluk.tsv"))

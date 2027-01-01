@@ -3,7 +3,7 @@ temporary file with the name of its title and built like any other source (readi
 import contextlib, os, re, sys, time
 
 import app_paths
-from image_source import image_paragraphs
+from document_source import image_paragraphs
 from reading_file import make_reading_file
 from text_source import read_text
 from worker_base import LANGS, OPTIONS, MissingComponent, Stopped, _, log, own_folder, remove_handed, remove_own, trash

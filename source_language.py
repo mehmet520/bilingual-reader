@@ -2,7 +2,7 @@
 import json, re, subprocess, sys
 
 import app_paths
-from image_source import is_arabic
+from document_source import is_arabic
 from worker_base import LANGS, _
 
 

@@ -61,6 +61,15 @@ bağışlanma dileriz." 2>/dev/null
   fi
 }
 
+misc_documents() {
+  echo "9e) documents that became a wrong reading file without a word"
+  need_ocr "two columns with Arabic, wrong letters, a scanned page between others, Turkish from Windows, a password" || return 0
+  r=$("$PY" "$K/tests/document_source_test.py" "$K" 2>&1); c=$?
+  could_not_run $c "$r" "two columns with Arabic, wrong letters, a scanned page between others, Turkish from Windows, a password" && return 0
+  [ $c = 0 ] && pass "two columns with an Arabic line stay apart; a PDF with wrong letters and a scanned page between others are read from their pictures; \
+Turkish from Windows is right; a password is called so ($r)" || fail "documents that went wrong without a word: $r"
+}
+
 misc_engines() {
   echo "10a) engines: OpenAI-compatible against a mock server, Claude and Codex with fake programs (no internet, no quota)"
   local eo erc l
@@ -111,6 +120,7 @@ piece misc transcript 1 - misc_transcript
 piece misc youtube 4 - misc_youtube
 piece misc slow_picture 25 - misc_slow_picture
 piece misc pictures 15 probe_ocr misc_pictures
+piece misc documents 10 probe_ocr misc_documents
 piece misc engines 15 - misc_engines engines_test
 piece misc engine_faults 15 - misc_engines engine_faults_test
 piece misc audio_report 8 - misc_audio_report

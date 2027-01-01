@@ -10,7 +10,7 @@ K="$(cd "$(dirname "$0")/.." && pwd)"; V="$K/vendor"; SKLIVE="${AGENT_SKILLS:-$H
 TAKE=(
   "yapay-zeka-motorlari-modulu scripts/ai_engines scripts/apple_model.swift" # how an AI engine is asked; Apple's model is built from its source by build_app.sh
   "bilingual-reader scripts assets tests"                                    # the page builder, the page's own style and JavaScript, its own tests
-  "icerik-cikarma scripts/ocr.swift"
+  "icerik-cikarma scripts/ocr.swift scripts/document_text"                   # reading documents: the package and its text recognition
   "arac-gelistirme scripts/bundle_python.sh scripts/make_dmg.sh scripts/dmg-background.tiff"
   "sayfa-cekirdegi assets scripts/page_core.py scripts/page_sentences.py scripts/whole_file.py scripts/address_check.py tests/browser.mjs"     # the page core, where a sentence ends; address_check.py is for tests/ui_text_test.py, browser.mjs for the page tests
   "tema-modulu assets scripts/theme_head.py scripts/palettes.py"             # themes, theme editor, language colours, palettes
