@@ -13,14 +13,32 @@ check(
   await t.run(() => [!!byId('navbtn')?.querySelector('svg'), !byId('navpeek'), [CP, FIND, PRN, NOTES, SCR, AI, TMR].every(Boolean)]),
   [true, true, true]
 )
+// every single key of a page with one text in two languages
+const KEYS = [
+  'ai.ask a',
+  'ai.save G',
+  'ai.send g',
+  'contents c',
+  'corrections.flag f',
+  'find /',
+  'languages.layout v',
+  'languages.main1 1',
+  'languages.main2 2',
+  'readAloud r',
+  'readAloud.faster >',
+  'readAloud.slower <',
+  'scratchpad S',
+  'shortcutList ?',
+  'stickyNote s'
+]
 check(
   'keys',
-  'no key does two things, no key of a fixed meaning is used otherwise, and the tools have their keys',
+  'no key does two things, no key of a fixed meaning is used otherwise, and there is no other key',
   await t.run(() => {
-    const tools = ['languages.layout', 'stickyNote', 'scratchpad', 'find', 'contents', 'timer', 'readAloud']
-    return [PC.keys.conflicts(), PC.keys.misused(), ...tools.map((id) => PC.keys.key(id))]
+    const own = PC.keys.all().filter((x) => !x.scope && x.label)
+    return [PC.keys.conflicts(), PC.keys.misused(), own.map((x) => x.id + ' ' + x.key).sort()]
   }),
-  [[], [], 'v', 's', 'S', '/', 'c', 'z', 'r']
+  (v) => !v[0].length && !v[1].length && JSON.stringify(v[2]) === JSON.stringify(KEYS)
 )
 
 // Find: a match inside a closed word list (Words)
@@ -71,28 +89,16 @@ await checkSoon(t, 'scratch', '⇧ S opens the Scratchpad', () => SCR.isOpen(), 
 await t.run(() => void SCR.close())
 await t.when(() => !SCR.isOpen())
 
-// the timer's + inside its panel is the timer's key, outside it is larger text
-const textSize = () => getComputedStyle(document.documentElement).getPropertyValue('--fs')
-const plus = await t.run(() => {
-  TMR.open()
-  document.querySelector('.ptm-panel button').focus()
-  return [document.activeElement.closest('.ptm-panel') !== null]
-})
-plus.push(await t.run(textSize))
-await t.key('+')
-plus.push(await t.run(textSize))
-await t.run(() => {
-  TMR.close()
-  document.activeElement?.blur()
-})
+// what has no key: the menu, a button or the settings do it
+const untouched = await t.run(() => [SET.get('textSize'), SET.get('toolbar'), TL.get().main])
+for (const k of ['+', '-', 'h', 'z', 't', 'e', 'o', ',']) await t.key(k)
+await t.key('Z', 8)
 await t.frames()
-await t.key('+')
-plus.push(await t.soon(textSize, '18px'))
 check(
-  'timerPlus',
-  '+ in the timer panel leaves the text size (18px is the next one), + on the page makes the text larger',
-  plus,
-  (v) => v[0] === true && v[1] === v[2] && v[3] === '18px'
+  'noKeys',
+  '+, −, H, Z, a language’s letter and the comma do nothing',
+  await t.run(() => [[SET.get('textSize'), SET.get('toolbar'), TL.get().main], TMR.isOpen(), TMR.state().status, SET.isOpen()]),
+  [untouched, false, 'idle', false]
 )
 
 // the views of the side panel and the timer come from their modules; Print… offers the sticky notes only when there are any

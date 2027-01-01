@@ -141,15 +141,16 @@ await t.run(() => {
 await blur()
 const langs = () => TL.get().main + '/' + TL.get().second
 const lastNotice = () => [...document.querySelectorAll('.pc-n .pc-nt')].map((x) => x.textContent).pop() || ''
-await t.key('t')
+const number = async (l, mods) => t.key(await t.run((l) => String(TL.languages().indexOf(l) + 1), l), mods)
+await number('tr')
 const letters = [await t.soon(langs, 'tr/de'), await t.soon(lastNotice, (v) => /Main language/.test(v))]
-await t.key('D', 8)
+await number('de', 8)
 letters.push(await t.run(langs))
-await t.key('d')
+await number('de')
 letters.push(await t.soon(langs, 'de/tr'))
 check(
   'langKeys',
-  'a letter chooses the main language and a notice says so; with ⇧ it chooses the second',
+  'the number of a language chooses the main one and a notice says so; with ⇧ it chooses the second',
   letters,
   ([t_, said, D, d]) => t_ === 'tr/de' && /Main language/.test(said) && D === 'tr/de' && d === 'de/tr'
 )

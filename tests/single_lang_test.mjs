@@ -32,8 +32,8 @@ const whole = (v) => {
 check('page', 'the page has one language and every text is shown', first, whole)
 check('no errors on load', 'no error while the page starts', errors.slice(), [])
 
-// V and X are the second language's keys, 1 to 3 and the letters choose a language (S and A are the sticky note's and Ask AI's: left out)
-for (const k of ['v', 'x', '2', '3', 't', 'd', 'e', 'i', 'l', '1']) await t.key(k)
+// V and the numbers are keys of a page in two languages
+for (const k of ['v', '1', '2', '3']) await t.key(k)
 await t.run(() => byId('two').click())
 for (const layout of ['sentence', 'paragraph', 'side']) {
   await t.run((layout) => void TL.set({ layout }), layout)
@@ -91,9 +91,9 @@ check('read aloud', 'a click reads the sentence in the page’s language, then t
 
 const textSize = () => parseFloat(getComputedStyle(document.querySelector('main [data-tl=main] p[data-p]')).fontSize)
 const size = [await t.run(textSize)]
-await t.run(() => void fontStep(1))
+await t.run(() => void SET.set('textSize', SET.get('textSize') + 1))
 size.push(await t.soon(textSize, (v) => v > size[0]))
-await t.run(() => void fontStep(-1))
+await t.run(() => void SET.set('textSize', SET.get('textSize') - 1))
 check('text size', 'A+ makes the text larger', size, ([before, now]) => now > before)
 const word = await t.run(() => document.querySelector('main [data-tl=main] p[data-p]').innerText.match(/\p{L}{5,}/u)[0])
 await t.run((word) => void FIND.search(word), word)

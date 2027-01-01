@@ -135,12 +135,12 @@ await t.run(() => {
   TL.cycle()
 })
 bound.push(await t.soon(() => SET.get('layout'), 'paragraph'))
-await t.run(() => void fontStep(2))
+await t.run(() => void SET.set('textSize', 19))
 bound.push(await t.soon(() => [SET.get('textSize'), byId('fsin').value], [19, '19']))
 await t.run(() => void SET.reset())
 check(
   'bound',
-  'a language chosen twice swaps the two; Second language and Pause length are there only when they have an effect; V and ⌘ + change their rows',
+  'a language chosen twice swaps the two; Second language and Pause length are there only when they have an effect; the next layout and the text size change their rows',
   bound,
   ['trde', 'Türkçe/Deutsch', 'tr-', false, 'trde', false, true, 'paragraph', [19, '19']]
 )

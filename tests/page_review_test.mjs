@@ -77,7 +77,7 @@ async function desktop() {
     [cycle, owners, clashes],
     [
       ['side', 'paragraph', 'sentence', 'side'],
-      ['reader.ask', 'stickyNote', 'languages.layout'],
+      ['ai.ask', 'stickyNote', 'languages.layout'],
       [[], []]
     ]
   )

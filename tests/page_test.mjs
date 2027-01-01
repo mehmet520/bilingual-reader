@@ -274,7 +274,8 @@ export async function openPage({ file, source, name, langs, words, args, transla
     },
     // a key of the keyboard; mods: 1 ⌥, 2 ⌃, 4 ⌘, 8 ⇧
     async key(k, mods = 0) {
-      const code = KEYS[k]?.[0] || (/^[a-z]$/i.test(k) ? 'Key' + k.toUpperCase() : k)
+      const code = KEYS[k]?.[0] || (/^[a-z]$/i.test(k) ? 'Key' + k.toUpperCase() : /^\d$/.test(k) ? 'Digit' + k : k)
+      if (mods & 8 && /^[1-9]$/.test(k)) k = '!"§$%&/()'[k - 1] // ⇧ and a number on a German keyboard
       const windowsVirtualKeyCode = KEYS[k]?.[1] || k.toUpperCase().charCodeAt(0)
       const types = !(mods & 6) && k.length === 1
       for (const type of ['keyDown', 'keyUp'])

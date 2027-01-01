@@ -77,15 +77,16 @@ check('contents', 'the contents list the modules and the texts in the order of m
 check('headings', 'modules and lessons are headings on the page', made.headings, ['Bread', 'The start', 'The dough', 'Cake', 'The cream'])
 check('cut', 'a transcript is cut at the same sentence in every language', made.cut, [['Dr. Bell', 'He likes'], ['Dr. Bell', 'Es schmeckt'], ['Dr. Bell', 'Beğenir. Dilim']])
 
-// -- the language: T, D, E change every text that has it, and the line being read stays where it is
+// -- the language: its number changes every text that has it, and the line being read stays where it is
 const headingAt = () => Math.round(text('A visit').querySelector('h3').getBoundingClientRect().top)
+const number = async (l) => t.key(await t.run((l) => String(TL.languages().indexOf(l) + 1), l))
 await t.run(() => read('A visit'))
 const place = await t.still(headingAt)
-await t.key('t')
+await number('tr')
 const moved = Math.abs((await t.still(headingAt)) - place)
-check('language', 'T shows Turkish in every text that has it', await t.run(() => shown()), ['tr', 'tr', 'en', 'tr'])
+check('language', 'the number of Turkish shows it in every text that has it', await t.run(() => shown()), ['tr', 'tr', 'en', 'tr'])
 check('place', 'the text at the reading line stays there, although the one above it is shorter or longer now', moved, (px) => px <= 3)
-await t.key('e')
+await number('en')
 
 // a click in the contents, then on a tab of that text
 const press = async (find, ...values) => {
@@ -108,8 +109,8 @@ check('jump', 'a click in the contents brings the text, its heading below the to
 await press(() => text('Farewell').querySelector('.tl-m button[data-l="tr-sub"]'))
 const subtitles = await t.run(() => [shown(), words(text('Farewell').querySelector('[data-tl=main] p'))])
 check('subtitles', 'a click on a tab changes this text only', subtitles, [['en', 'en', 'en', 'tr-sub'], 'Hoşça kalın diyoruz.'])
-await t.key('d')
-await t.key('e')
+await number('de')
+await number('en')
 check('together again', 'a language chosen for all changes this text too', await t.run(() => shown()), ['en', 'en', 'en', 'en'])
 
 // -- Find: the language shown, in every text
@@ -153,7 +154,7 @@ await t.run(() => {
   FIND.close()
   document.activeElement.blur()
 })
-await t.key('d')
+await number('de')
 await type('brot')
 check('find German', 'the same with another language shown, capitals do not matter', await found(1), [['A visit', 'de', 'Brot', true]])
 await type('ist w')
