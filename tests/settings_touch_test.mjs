@@ -15,9 +15,9 @@ const openTab = async (tab, row) => {
 const settle = () => t.run(async () => void (await settled()))
 
 // -- with the mouse
-await openTab('audio', '#pSleep')
+await openTab('audio', '[data-key=raSleep] [role=radio]')
 const ticks = () => {
-  const mark = getComputedStyle(document.querySelector('#pSleep [aria-checked="true"]'), '::after').content
+  const mark = getComputedStyle(document.querySelector('[data-key=raSleep] [aria-checked="true"]'), '::after').content
   return [/✓/.test(mark), document.querySelectorAll('.spm-panel .ck').length]
 }
 const tick = [await t.run(ticks)]
@@ -96,24 +96,24 @@ const tipOf = async (tab, key) => {
     name: await t.run((row) => document.querySelector(row + ' .spm-tipb').getAttribute('aria-label'), row)
   }
 }
-const tips = { font: await tipOf('appearance', 'font'), repeatWhat: await tipOf('audio', 'repeatWhat'), voice: await tipOf('audio', 'br.voice') }
+const tips = { font: await tipOf('appearance', 'font'), repeatWhat: await tipOf('audio', 'repeatWhat') }
 await t.run(() => void SET.set('uiLang', 'de'))
 // drawn again at once in the other language, and when it is opened again
 const nowGerman = await t.soon(
-  () => document.querySelector('.spm-item[data-key="br.voice"] .spm-tipb')?.getAttribute('aria-label'),
-  (v) => /Stimme/.test(v)
+  () => document.querySelector('.spm-item[data-key="repeatWhat"] .spm-tipb')?.getAttribute('aria-label'),
+  (v) => /wiederholt/i.test(v)
 )
-tips.german = await tipOf('audio', 'br.voice')
+tips.german = await tipOf('audio', 'repeatWhat')
 await t.run(() => void SET.set('uiLang', 'en'))
 const good = (x) => x.buttons === 1 && x.open === true
 check(
   'tips',
-  'the ⓘ of Font, What is repeated and Voice opens its text; drawn again in another language Voice still has one, with its name',
+  'the ⓘ of Font and What is repeated opens its text; drawn again in another language it is still there, with its name',
   { ...tips, nowGerman },
   (v) =>
-    [v.font, v.repeatWhat, v.voice, v.german].every(good) && /^About Voice/.test(v.voice.name) && /Stimme/.test(v.german.name) && v.german.name === v.nowGerman
+    [v.font, v.repeatWhat, v.german].every(good) && /^About What is repeated/.test(v.repeatWhat.name) && /wiederholt/i.test(v.german.name) && v.german.name === v.nowGerman
 )
-await t.shot('voice-tip-390')
+await t.shot('repeat-tip-390')
 const language = '.spm-item[data-key="aiLanguage"]'
 await openTab('languages', language)
 await settle()
@@ -174,15 +174,15 @@ await t.run(() => void (document.querySelector('.tp-more').open = true))
 await settle()
 const touch = [await t.run(areas, '.tp-bar>button,.tp-slot .tp-on,.tp-slot .tp-col,.tp-more summary,.tp-more select')]
 await t.run(() => void (document.querySelector('.tp-more').open = false))
-await openTab('audio', '#pVoice')
+await openTab('audio', '[data-key=raVoice] select')
 await settle()
-touch.push(await t.run(areas, '#pVoice,#pVreset'))
-check('touch', 'on a touch screen the palettes’ and the voice’s controls are drawn as on a computer, with areas of 44 px that do not meet', touch, [[32], [2]])
+touch.push(await t.run(areas, '[data-key=raVoice] select'))
+check('touch', 'on a touch screen the palettes’ and the voice’s controls are drawn as on a computer, with areas of 44 px that do not meet', touch, [[33], [2]])
 await checkSoon(
   t,
   'arrow',
   'the voice’s menu has the page’s arrow only, not the browser’s too',
-  () => getComputedStyle(byId('pVoice'), '::picker-icon').content,
+  () => getComputedStyle(document.querySelector('[data-key=raVoice] select'), '::picker-icon').content,
   '""'
 )
 

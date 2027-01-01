@@ -79,7 +79,7 @@ pipeline_colors() {
   C "$T10/ses.txt" --hedef "$T10/col" --langs de --engine mock --fallback none --colors '{"light": ["#123456"], "style": "dotted", "width": 3}' >/dev/null
   h=$(find "$T10/col" -name '*.html' | head -1); h0=$(find "$T10/s1" -name '*.html' | head -1)
   pal=$("$PY" "$K/tests/page_colors_test.py" "$OKUMA_READER" "$K/src/app/PageColors.swift")
-  grep -q '<style id="reader-colors">@layer base{:root{--c0:#123456}' "$h" && grep -q -- '--spw:3px' "$h" && grep -q -- '--sps:dotted' "$h" \
+  grep -q '<style id="reader-colors">@layer base{:root{--c0:#123456}' "$h" && grep -q -- '--ra-frame-width:3px' "$h" && grep -q -- '--ra-frame-style:dotted' "$h" \
     && ! grep -q 'id="reader-colors"' "$h0" && [ "$pal" = same ] \
     && grep -q '<script id="colorDefaults" type="application/json">{"light": \["#123456", "#f5cba3"' "$h" \
     && pass "reading page colours: --colors goes into the page and is its default for the page's own colour settings, a page without it keeps its own; the \

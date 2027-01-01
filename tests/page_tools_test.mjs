@@ -17,7 +17,7 @@ check(
   'keys',
   'no key does two things, no key of a fixed meaning is used otherwise, and the tools have their keys',
   await t.run(() => {
-    const tools = ['languages.layout', 'stickyNote', 'scratchpad', 'find', 'contents', 'timer', 'reader.read']
+    const tools = ['languages.layout', 'stickyNote', 'scratchpad', 'find', 'contents', 'timer', 'readAloud']
     return [PC.keys.conflicts(), PC.keys.misused(), ...tools.map((id) => PC.keys.key(id))]
   }),
   [[], [], 'v', 's', 'S', '/', 'c', 'z', 'r']

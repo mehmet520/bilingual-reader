@@ -4,7 +4,8 @@
 //   check('scratch', '⇧ S opens the Scratchpad', await t.run(() => SCR.isOpen()), true)
 //   done()
 // run(f, …values) runs the function f in the page: it sees the page's own names, and only the values passed to it. In the page there are also drawn()
-// (what was due has run, two frames are drawn), settled() (then no animation or transition runs any more) and waitFor(f) (until f() is true).
+// (what was due has run, two frames are drawn), settled() (then no animation or transition runs any more), waitFor(f) (until f() is true) and readOn(element)
+// (its sentence is read and stays the one that is read; no sound).
 // The page's time stands still and moves only when the test lets it (browser.mjs): sleep(700) is 700 ms on the page, to the millisecond, and a few here. realNow()
 // in the page is the real time, for what measures how fast something is.
 // Waiting: for a state when(f), soon(f, want) or checkSoon(…); sleep(ms) only where the time itself counts or nothing may have happened after it.
@@ -142,6 +143,15 @@ const IN_PAGE = () => {
     if (there) PAL.select(there.id)
     else PAL.rename(PAL.duplicate(), 'Test')
     PAL.edit((p) => Object.assign(p, original, values))
+  }
+  // the browser's voice is a stand-in that begins a sentence and never ends it: what is being read stays; readOn(element): reading begins at its sentence
+  window.quietVoice = () => {
+    speechSynthesis.speak = (u) => void setTimeout(() => u.onstart?.({}))
+    speechSynthesis.cancel = () => {}
+  }
+  window.readOn = (e) => {
+    quietVoice()
+    return RA.read(e, { on: true })
   }
   // ⋯ More opened -> its command with this id, null when this file has none: more('print').click()
   window.more = (id) => {

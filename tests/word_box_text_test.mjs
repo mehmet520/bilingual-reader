@@ -181,18 +181,20 @@ const highlighted = await t.run(() => {
     for (const fill of ['auto', '#1b2433', '#fff3b0']) {
       root.dataset.theme = theme
       choosePalette({ fill })
-      ttsHi({ el: s })
-      const text = rgb(getComputedStyle(s).color)
+      readOn(s)
+      const text = rgb(getComputedStyle(s, '::highlight(ra-sentence)').color)
       const page = getComputedStyle(root).getPropertyValue('--bg').trim()
       const ground = ThemeEditor.palettes.over(PAL.shown().values.fill, page)
       for (const e of s.querySelectorAll('*')) {
         if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue
-        const c = rgb(getComputedStyle(e).color)
+        const look = getComputedStyle(e, '::highlight(ra-sentence)') // the mark of the sentence, also over an element with a colour of its own
+        const c = rgb(look.color)
+        if (rgb(look.webkitTextStrokeColor).join() !== text.join()) bad.push(`${theme} ${fill} ${e.className} stroke`)
         const ratio = contrastOf(`rgb(${c})`, ground)
         if (c.join() !== text.join() || ratio < 7) bad.push(`${theme} ${fill} ${e.className} ${ratio.toFixed(2)}`)
       }
     }
-  ttsHi(null)
+  RA.close()
   gloss.remove()
   PAL.select('original')
   delete root.dataset.theme

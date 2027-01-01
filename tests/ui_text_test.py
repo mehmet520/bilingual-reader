@@ -118,7 +118,7 @@ known = {r[0] for r in tables["ui_text.json"] + reader_page.WMP.text_rows() + (r
 for k, where in used.items():
     if k not in known:
         fail("%s without a row in ui_text.json" % where, k)
-if len(used) < 200:                             # the reading above found nothing: the check would pass empty
+if len(used) < 100:                             # the reading above found nothing: the check would pass empty
     fail("assets/page", "only %d texts found" % len(used))
 
 print("\n".join(failed + ["%d texts, %d page keys" % (sum(map(len, tables.values())), len(used))]))

@@ -87,7 +87,9 @@ for (const [from, to, C, name] of [
     const after = await from.run(now, Object.keys(made))
     for (const k in made) {
       asked++
-      if (same(k, there[k]) !== same(k, made[k]) || after[k] !== made[k]) wrong.push(`${name} ${k}=${made[k]}: ${there[k]}, then ${after[k]}`)
+      // a choice version 1.2 does not have (Repeat: Paragraph): it shows its own first one, and the choice stays
+      const known = to !== OLD || typeof made[k] !== 'string' || ofOld[k].some((c) => same(k, c) === made[k])
+      if ((known && same(k, there[k]) !== same(k, made[k])) || after[k] !== made[k]) wrong.push(`${name} ${k}=${made[k]}: ${there[k]}, then ${after[k]}`)
     }
   }
 check('choices', 'every setting kept for all files is the same in a file of version 1.2 and in a new one, and stays', [wrong, asked > 60], [[], true])

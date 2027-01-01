@@ -21,17 +21,16 @@ check('help', 'How This Page Works names the double-click, Keyboard Shortcuts th
 
 // -- a click reads, a double-click opens
 await t.run(() => {
-  setTts(true)
+  quietVoice()
   CP.close() // the panel would cover the text
 })
 await t.when(() => CP.state() === '')
 const word = await t.still(wordAt, 'Geduld')
 await t.press(...word)
-await checkSoon(t, 'singleReads', 'one click on a word reads the sentence aloud', () => !!speakingEl, true)
+await checkSoon(t, 'singleReads', 'one click on a word reads the sentence aloud', () => !!readingEl(), true)
 check('singleClosed', 'one click does not open the box', await t.run(isOpen), false)
 await t.run(() => {
-  stopSpeak()
-  ttsHi(null)
+  RA.close()
 })
 await t.frames()
 await t.doubleClick(...word)
@@ -50,7 +49,7 @@ await checkSoon(
   [true, 'Geduld', '', '', true, 'schwierige']
 )
 await t.sleep(400) // a click would have begun to read by now
-check('dblNoRead', 'a double-click does not read aloud', await t.run(() => !speakingEl), true)
+check('dblNoRead', 'a double-click does not read aloud', await t.run(() => !readingEl()), true)
 
 // -- closing
 await t.key('Escape')
@@ -239,7 +238,7 @@ const sheet = await t.run(async () => {
   }
   word.scrollIntoView({ block: 'center', behavior: 'instant' })
   const [low] = await open()
-  const player = document.body.classList.contains('player') ? byId('player').offsetHeight : 0
+  const player = RA.isOpen() ? RA.element().offsetHeight : 0
   const bottom = [Math.abs(innerHeight - 8 - player - low.bottom) < 2, Math.round(low.left), !!WM.box().dataset.side]
   WM.close()
   // a word low in the window: the box stands at the top, not over the word
