@@ -64,8 +64,6 @@
 }
 .pc-menu .pc-mname {
   flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 .pc-menu .pc-mck {
   flex: none;

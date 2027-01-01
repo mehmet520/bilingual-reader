@@ -90,11 +90,12 @@
   display: inline-flex;
   align-items: center;
   min-height: 28px;
-  max-width: 45%;
+  /* side by side; where less than 11 letters' width is left for each (a phone with a large text), one under the other */
+  max-width: min(100%, max(45%, 11em));
   color: var(--link, var(--rv-accent));
   font-weight: 600;
   text-decoration: none;
-  overflow-wrap: anywhere;
+  gap: 0.3em;
 }
 .rv-pager a:hover {
   text-decoration: underline;

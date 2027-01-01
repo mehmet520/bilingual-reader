@@ -18,6 +18,17 @@
   --pc-shadow: var(--shadow, #0003);
   --pc-font: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif);
 }
+/* a name in a narrow place (a link to a section, a row of a list): it breaks between words; a word longer than the place with a hyphen, where its
+   language does (its lang: PageCore.nameLang); anywhere only where the browser knows no hyphens of that language. Short words stay whole */
+.pc-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  -webkit-hyphens: auto;
+  hyphens: auto;
+  hyphenate-limit-chars: 8 3 3;
+  -webkit-hyphenate-limit-before: 4; /* Safari knows no least length of a word */
+  -webkit-hyphenate-limit-after: 3;
+}
 .pc-ns *,
 .pc-dlg * {
   box-sizing: border-box;

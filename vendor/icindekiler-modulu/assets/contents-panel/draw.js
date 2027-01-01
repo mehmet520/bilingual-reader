@@ -1,5 +1,10 @@
 // draw.js - the panel drawn
 
+// the language of a row's name: the host's (lang), its heading's; a name the host gives in every language, or one of no place in the page, is in the panel's own
+function langOf(x) {
+  var l = x.lang || (typeof x.title === 'string' ? PC.nameLang(x.id) : '');
+  return l ? ' lang="' + esc(l) + '"' : '';
+}
 function countHtml(x) {
   var own = x.count != null,
     n = own ? (typeof x.count === 'function' ? x.count() : x.count) : cfg.count ? cfg.count(x.id, x) : null,
@@ -31,7 +36,9 @@ function rowsHtml(list, depth) {
         esc(x.id) +
         '" data-id="' +
         esc(x.id) +
-        '"><span class="cpm-t">' +
+        '"><span class="cpm-t pc-name"' +
+        langOf(x) +
+        '>' +
         esc(ht(x.title)) +
         '</span>' +
         (read

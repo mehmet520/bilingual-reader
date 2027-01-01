@@ -20,6 +20,10 @@
     line-height: 1.2;
     overflow: hidden;
     overflow-wrap: anywhere;
+    /* the title is in the page's own language */
+    -webkit-hyphens: auto;
+    hyphens: auto;
+    hyphenate-limit-chars: 8 3 3;
   }
   header.multi {
     padding-top: 4px;
