@@ -7,7 +7,7 @@ var ReadingView =
   window.ReadingView ||
   (function () {
     'use strict';
-    var VERSION = '1.1.1';
+    var VERSION = '1.1.2';
     var TEXT = []; // [[en, tr, de]], from reading-view-text.json
     var PC = window.PageCore;
     var P = PC.places;
@@ -124,6 +124,7 @@ var ReadingView =
         pagers();
         stepNow = -1;
         fire('section', { section: s, was: was, by: by || 'scroll' });
+        if (single()) flowHeight(true); // a row of the bar the tool draws for this section
         progress();
       }
 
@@ -464,13 +465,22 @@ var ReadingView =
       function hold(put) {
         put();
         var ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(put);
-        var timer = setTimeout(unpin, 4000);
+        var mine;
+        var timer = setTimeout(done, 4000);
+        // a font that is still on its way changes every line: the place is held until it is there
+        function done() {
+          var F = document.fonts;
+          if (!F || F.status !== 'loading') return unpin();
+          F.ready.then(function () {
+            if (pin === mine) timer = setTimeout(done, 300);
+          });
+        }
         // the browser goes to the address's #… by itself, more than once while the page loads, and puts it under the bar
         function back() {
           if (Math.abs(scrollY - lastY) > 1) put();
         }
         addEventListener('scroll', back);
-        pin = {
+        pin = mine = {
           off: function () {
             clearTimeout(timer);
             removeEventListener('scroll', back);
@@ -695,6 +705,8 @@ var ReadingView =
           return;
         }
         at = P.atLine();
+        // at the top of the page Continuous Scroll opens at its top; a later section of Single Page stands there too, and that is where the reader is
+        var there = scrollY > 1 || (single() && cur !== shown()[0]);
         P.keep(
           function () {
             var s = at && sectionOf(at.el);
@@ -705,7 +717,7 @@ var ReadingView =
             pagers(); // the links above the text have a height
             fire('view', v); // the tool lays out what is shown now, before the line is brought back
           },
-          { at: at && scrollY > 1 ? at : null }
+          { at: there ? at || (cur && cur.el) : null }
         );
         holdBar();
         if (!single()) spy();
@@ -713,6 +725,7 @@ var ReadingView =
         stepNow = -1;
         stepMark();
         fire('section', { section: cur, was: cur, by: 'view' });
+        if (single() && bar && bar.offsetHeight !== flow) P.keep(() => flowHeight(true)); // the tool's row, as in setCur()
         moved = true;
         soon();
       }
@@ -1120,7 +1133,7 @@ var ReadingView =
         reveal: function (sel, open) {
           REV.push([sel, open]);
         },
-        revealable: () => REV.map((r) => r[0]).join(', '),
+        revealable: () => ['.rv-off'].concat(REV.map((r) => r[0])).join(', '),
         holdBar: function (ms) {
           unpin(); // the tool takes over the scrolling
           holdBar(ms);

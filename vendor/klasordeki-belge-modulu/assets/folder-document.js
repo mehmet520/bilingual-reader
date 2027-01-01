@@ -916,6 +916,7 @@ var FolderDocument = (function () {
       page: PAGE,
       id: ID,
       name: cfg.name,
+      shared: !!cfg.shared,
       // for values with a version of their own. The name is kept from the first time on, also without a folder: else every visit would add one to the versions
       me: () => {
         if (!st.used) {

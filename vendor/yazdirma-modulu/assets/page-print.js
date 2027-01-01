@@ -9,7 +9,7 @@
 // PageCore (its head() brings it). No network. API: the skill's README.md; rules: arayuz-tasarimi ui-template.md §2, §10.9.
 var PagePrint = (function () {
   'use strict';
-  var VERSION = '1.10.0';
+  var VERSION = '1.10.1';
   var TEXT = []; // [[en, tr, de]] (page-print-text.json, pushed by head() or the host)
   var PC = window.PageCore,
     esc = PC.esc,
@@ -321,7 +321,7 @@ var PagePrint = (function () {
           Array.prototype.every.call(sec.children, function (c) {
             return (
               /^(H[1-6]|P|SCRIPT|STYLE|TEMPLATE)$/.test(c.tagName) ||
-              c.matches('.noprint, .pager') ||
+              c.matches('.noprint, .pager, [data-rv]') || // [data-rv]: the reading module's rows at a section's end
               els.some(function (e) {
                 return c.contains(e) || e.contains(c);
               })

@@ -758,6 +758,10 @@ var PageScratch = (function () {
           return PC.T(TEXT, 'Scratchpad', null, l);
         },
         named: function (n, l) {
+          if (p === pads.folder)
+            return n === 1
+              ? PC.T(TEXT, '1 Scratchpad note for all pages in this folder', null, l)
+              : PC.T(TEXT, '{n} Scratchpad notes for all pages in this folder', { n: n }, l);
           return n === 1 ? PC.T(TEXT, '1 Scratchpad note', null, l) : PC.T(TEXT, '{n} Scratchpad notes', { n: n }, l);
         },
         label: function (u, l) {
