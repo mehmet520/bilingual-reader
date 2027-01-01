@@ -651,7 +651,6 @@
     const ICON = {
       plus: '<path d="M8 3v10M3 8h10"/>',
       minus: '<path d="M3 8h10"/>',
-      more: '<circle cx="3.5" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="12.5" cy="8" r="1"/>',
       lock: '<rect x="3.5" y="7" width="9" height="6.5" rx="1.2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>',
     };
     const icon = (n) =>
@@ -690,6 +689,7 @@
       let k = (from && from.k) || null; // the colours shown in the editor: 'light' or 'dark', null: those of the theme shown
       let darkWas = from ? from.dark : null;
       let ren = null; // {id, input, end}
+      let M = null; // the menu of ⋯ (the page core's)
       let at = {};
       const rows = new Map();
       const slotName = (i) => (names ? ht(names[i].name) : mt('Color {n}', { n: i + 1 }));
@@ -740,51 +740,18 @@
           title: mt('Removes the selected palette after asking'),
           onclick: ask,
         });
-        at.menu = h(
-          'div',
-          { class: 'tp-menu', id: U + '-m', role: 'menu', 'aria-label': mt('More'), hidden: true, onkeydown: menuKey },
-          h(
-            'button',
-            {
-              type: 'button',
-              role: 'menuitem',
-              tabindex: '-1',
-              'data-act': 'duplicate',
-              onclick: () => {
-                menu(false);
-                addCopy();
-              },
-            },
-            mt('Duplicate Palette')
-          ),
-          (at.rename = h(
-            'button',
-            {
-              type: 'button',
-              role: 'menuitem',
-              tabindex: '-1',
-              'data-act': 'rename',
-              onclick: () => {
-                menu(false);
-                startRename();
-              },
-            },
-            mt('Rename…')
-          ))
-        );
-        at.dots = h('button', {
-          type: 'button',
-          class: 'tp-b pc-hit',
-          'data-act': 'more',
-          html: icon('more'),
-          'aria-label': mt('More'),
-          'aria-haspopup': 'menu',
-          'aria-expanded': 'false',
-          'aria-controls': U + '-m',
-          title: mt('Duplicates or renames the selected palette'),
-          onclick: () => menu(at.menu.hidden),
+        if (M) M.destroy();
+        at.dots = h('button', { type: 'button', class: 'tp-b pc-hit', 'data-act': 'more' });
+        M = PC.menu(at.dots, {
+          className: 'tp-menu',
+          label: () => mt('More'),
+          title: () => mt('Duplicates or renames the selected palette'),
+          items: [
+            { id: 'duplicate', label: () => mt('Duplicate Palette'), run: addCopy },
+            { id: 'rename', label: () => mt('Rename…'), disabled: () => !!byId(cur).locked, run: () => startRename() },
+          ],
         });
-        el.append(h('div', { class: 'tp-bar' }, at.add, at.del, at.dots, at.menu));
+        el.append(h('div', { class: 'tp-bar' }, at.add, at.del, at.dots));
         const seg = (v, t) => h('button', { type: 'button', role: 'radio', 'data-k': v, onclick: () => show(v) }, t);
         at.mode = h(
           'div',
@@ -889,7 +856,7 @@
         if (o.edit === false) return;
         const lk = !!byId(cur).locked;
         at.del.disabled = lk;
-        at.rename.disabled = lk;
+        M.refresh();
       }
       const focusRow = () => {
         const r = at.list.querySelector('[aria-checked="true"]');
@@ -999,42 +966,6 @@
             focusRow();
           },
         });
-      }
-
-      // ---- ⋯ (menu button, WAI-ARIA APG)
-      const items = () => [...at.menu.querySelectorAll('button:not(:disabled)')];
-      // once for the life of the list: it also takes away the click that closed the menu
-      const offDismiss =
-        o.edit !== false &&
-        PC.lightDismiss(
-          () => at.menu,
-          () => menu(false),
-          { inside: () => [at.dots], eat: true }
-        );
-      const menuEsc = (e) => {
-        if (e.key !== 'Escape') return;
-        e.preventDefault();
-        e.stopImmediatePropagation(); // Esc closes the menu, not the settings panel around it
-        menu(false);
-        at.dots.focus();
-      };
-      function menu(open) {
-        at.menu.hidden = !open;
-        attr(at.dots, 'aria-expanded', open);
-        removeEventListener('keydown', menuEsc, true);
-        if (!open) return;
-        addEventListener('keydown', menuEsc, true);
-        items()[0].focus();
-      }
-      function menuKey(e) {
-        const a = items();
-        const i = a.indexOf(document.activeElement);
-        const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: a.length - 1 }[e.key];
-        if (e.key === 'Tab') menu(false);
-        if (to == null) return;
-        e.preventDefault();
-        e.stopPropagation();
-        a[(to + a.length) % a.length].focus();
       }
 
       // ---- the numbered colours
@@ -1275,9 +1206,8 @@
         ren: ren ? { id: ren.id, v: ren.input.value } : later,
       });
       V.destroy = () => {
-        if (at.menu && !at.menu.hidden) menu(false);
+        if (M) M.destroy();
         if (ren) ren.end(false, true);
-        if (offDismiss) offDismiss();
         el.textContent = '';
         el.classList.remove('tp-palettes');
       };
