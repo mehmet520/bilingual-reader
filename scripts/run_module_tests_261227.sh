@@ -47,6 +47,7 @@ printf '%s\t%s\t%s\n' quiz-print "$S/quiz-modulu" "\"$N\" tests/test_quiz_print.
 printf '%s\t%s\t%s\n' quiz-judging "$S/quiz-modulu" "\"$N\" tests/test_judging.mjs"   # no browser
 printf '%s\t%s\t%s\n' quiz-py "$S/quiz-modulu" "\"$P\" tests/test_page_quiz.py"
 printf '%s\t%s\t%s\n' quiz-document "$S/quiz-modulu" "\"$N\" tests/test_quiz_document.mjs"
+printf '%s\t%s\t%s\n' ayarlar-look "$S/ayarlar-modulu" "\"$N\" tests/test_look.mjs"
 printf '%s\t%s\t%s\n' tema-palettes "$S/tema-modulu" "\"$N\" tests/test_palettes.mjs"
 printf '%s\t%s\t%s\n' basics-edge "$S/sayfa-cekirdegi" "\"$N\" tests/test_basics.mjs"   # a few checks of every module, the same in two engines
 printf '%s\t%s\t%s\n' basics-webkit "$S/sayfa-cekirdegi" "ENGINE=webkit \"$N\" tests/test_basics.mjs"   # the engine of Safari: what fails there and is known stands in its last line
