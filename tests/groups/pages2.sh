@@ -13,6 +13,8 @@ quotes without the second language"
 full storage is said and loses nothing"
   page sentence_flags "flags on sentences: found by the sentence's words when its number changed, an earlier version's flag goes to the paragraph; copies and \
 Translation Issues too"
+  page collection "a reading file of many pages (build_collection.py): contents, a transcript cut alike in every language, one text's language and all, Find \
+in every text, items without text"
   page window_language "display language: ten open windows show after a change what they show when they are opened in that language"
   page reading_look "reading look: the player's row on a phone, Mark as Read under the text, the source line last in print, template names, the error text in 16 \
 themes, nothing runs or watches all the time"
