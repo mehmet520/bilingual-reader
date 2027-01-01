@@ -16,6 +16,7 @@ with a folder and without; Undo, Clear, a full storage, a reader page; the earli
 piece pages2 collection 12 - page collection "a reading file of many pages (build_collection.py): contents, a transcript cut alike in every language, one text's language and all, Find \
 in every text, items without text"
 piece pages2 window_language 11 - page window_language "display language: ten open windows show after a change what they show when they are opened in that language"
+piece pages2 source_line 6 - page source_line "source line: the file and the parts of a book that were left out stand in the display language, after a change and when the page is opened"
 piece pages2 reading_look 7 - page reading_look "reading look: the player's row on a phone, Mark as Read under the text, the source line last in print, template names, the error text in 16 \
 themes, nothing runs or watches all the time"
 piece pages2 settings_touch 8 - page settings_touch "settings on a touch screen: ✓ and its space, ⓘ of the rows, areas of 44 px that do not meet, On / Off in its button"
