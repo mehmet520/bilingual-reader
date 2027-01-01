@@ -120,10 +120,11 @@
   }
   function hexLab(L, a, b) { return hexL(L, Math.hypot(a, b), Math.atan2(b, a)); }
   function dark(h) { return ratio(h, '#000000') < ratio(h, '#ffffff'); }
-  // the tone of `base` (hue and chroma kept) whose lightness is nearest to Ldes and that meets every [background, target]
-  function fit(base, cons, Ldes) {
+  // the tone of `base` (hue and chroma kept) whose lightness is nearest to Ldes and that meets every [background, target]; score: another
+  // measure than cons, 1 or more when a tone will do (palettes.js: a colour with opacity, measured as it lies over the page)
+  function fit(base, cons, Ldes, score) {
     var o = lch(base), L0 = o[0], C = o[1], H = o[2]; if (Ldes == null) Ldes = L0;
-    var sc = function (x) { return Math.min.apply(null, cons.map(function (c) { return ratio(x, c[0]) / c[1]; })); };
+    var sc = score || function (x) { return Math.min.apply(null, cons.map(function (c) { return ratio(x, c[0]) / c[1]; })); };
     var first = Math.abs(Ldes - L0) < 1e-4 ? base : hexL(Ldes, C, H);
     if (sc(first) >= 1) return { hex: first, ok: true };
     var best = null, bd = 9, any = first, as = sc(first);
@@ -554,5 +555,5 @@
   }
 
   root.ThemeEditor = { DEFAULTS: DEFAULTS, SPEC: SPEC, PAIRS: PAIRS, pairsOf: pairsOf, create: create, mount: mount, swatch: swatch, parseThemes: parseThemes, measure: measure,
-    stored: stored, applyStored: applyStored, contrast: ratio, oklch: lch, fit: fit, VERSION: '1.5.2', version: '1.5.2' };
+    stored: stored, applyStored: applyStored, contrast: ratio, oklch: lch, fit: fit, VERSION: '1.6.0', version: '1.6.0' };
 })(typeof window !== 'undefined' ? window : this);

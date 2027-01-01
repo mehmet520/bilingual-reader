@@ -1,0 +1,466 @@
+/* The palette list and editor of ThemeEditor.palettes (palettes.js). Colours: the theme's tokens, or Bilingual Reader's names, else light and dark values of its own.
+   A control is drawn 24 px high; on touch it is reached over 44 px (web-uygulama-standartlari.md §2). */
+.tp {
+  --tp-bg: var(--paper, var(--bg, light-dark(#fbfaf7, #000)));
+  --tp-fg: var(--ink, var(--fg, light-dark(#1d1d1f, #ececf1)));
+  --tp-sel: var(--side, var(--tint, light-dark(#ededee, #2a2a2c)));
+  --tp-muted: var(--muted, light-dark(#43443f, #b9b9c0));
+  --tp-line: var(--line, var(--rule, light-dark(#949495, #77777c)));
+  --tp-outline: var(--outline, var(--accent, light-dark(#646466, #a4a4aa)));
+  --tp-accent: var(--accent, light-dark(#1b4780, #a9c7f5));
+  --tp-focus: var(--focus, var(--tp-accent));
+  --tp-font: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 0;
+  color: var(--tp-fg);
+  font: 13px/1.4 var(--tp-font);
+  text-align: left;
+}
+.tp *,
+.tp *::before {
+  box-sizing: border-box;
+}
+.tp [hidden] {
+  display: none !important;
+}
+.tp :is(button, input, select) {
+  font: inherit;
+  margin: 0;
+}
+.tp :focus-visible {
+  outline: 2px solid var(--tp-focus);
+  outline-offset: 2px;
+}
+.tp-h {
+  font-weight: 700;
+}
+.tp-ic {
+  width: 16px;
+  height: 16px;
+}
+
+/* the list: one row per palette (radio, name, where the file's colours come from, lock, the first colours as the page shows them) */
+.tp-list {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--tp-outline);
+  border-radius: 8px;
+  background: var(--tp-bg);
+}
+.tp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 2px 10px;
+  cursor: pointer;
+}
+.tp-row + .tp-row {
+  border-top: 1px solid var(--tp-line);
+}
+.tp-row[aria-checked='true'] {
+  background: var(--tp-sel);
+  font-weight: 600;
+}
+.tp-row:focus-visible {
+  outline-offset: -2px;
+}
+.tp-dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--tp-outline);
+  border-radius: 50%;
+}
+.tp-row[aria-checked='true'] .tp-dot {
+  border-color: var(--tp-accent);
+  background: radial-gradient(circle, var(--tp-accent) 3px, transparent 3.5px);
+}
+.tp-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tp-sub {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--tp-muted);
+}
+.tp-lock {
+  flex: none;
+  display: inline-flex;
+  color: var(--tp-muted);
+}
+.tp-lock .tp-ic {
+  width: 14px;
+  height: 14px;
+}
+.tp-sw {
+  flex: none;
+  display: flex;
+  gap: 2px;
+}
+.tp-sw i {
+  width: 9px;
+  height: 14px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px var(--tp-line);
+  forced-color-adjust: none;
+}
+.tp .tp-ren {
+  width: 100%;
+  height: 24px;
+  padding: 0 4px;
+  border: 1px solid var(--tp-accent);
+  border-radius: 4px;
+  background: var(--tp-bg);
+  color: var(--tp-fg);
+}
+
+/* + − ⋯ and its menu */
+.tp-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.tp-b {
+  width: 28px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--tp-outline);
+  border-radius: 8px;
+  background: var(--tp-bg);
+  color: var(--tp-fg);
+  cursor: pointer;
+}
+.tp-b:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.tp-menu {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 4px);
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  padding: 6px;
+  border: 1px solid var(--tp-line);
+  border-radius: 10px;
+  background: var(--tp-bg);
+  box-shadow: 0 6px 20px var(--shadow, #0003);
+}
+.tp-menu button {
+  min-height: 28px;
+  padding: 2px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--tp-fg);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tp-menu button:is(:hover, :focus-visible) {
+  background: var(--tp-sel);
+}
+.tp-menu button:disabled {
+  background: none;
+  color: var(--tp-muted);
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Edit Colors */
+.tp-more summary {
+  padding: 4px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tp-in {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 0 2px;
+}
+.tp-seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(min-content, 1fr);
+  border: 1px solid var(--tp-accent);
+  border-radius: 8px;
+}
+.tp-seg.tp-seg [role='radio'] {
+  height: auto;
+  min-height: 24px;
+  padding: 0 10px;
+  border: 0;
+  background: var(--tp-bg);
+  color: var(--tp-fg);
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: normal;
+  cursor: pointer;
+}
+.tp-seg [role='radio']:first-child {
+  border-radius: 7px 0 0 7px;
+}
+.tp-seg [role='radio']:last-child {
+  border-radius: 0 7px 7px 0;
+}
+.tp-seg.tp-seg [role='radio'][aria-checked='true'] {
+  background: var(--tp-accent);
+  color: var(--tp-bg);
+}
+.tp-seg [role='radio']:focus-visible {
+  outline-offset: -4px;
+  outline-color: currentColor;
+}
+.tp-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.tp-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  border-radius: 6px;
+  color: var(--tp-muted);
+  cursor: grab;
+}
+.tp-slot b {
+  font-weight: 600;
+}
+.tp-drop {
+  outline: 2px dashed var(--tp-accent);
+}
+.tp-off :is(b, .tp-col) {
+  opacity: 0.4;
+}
+.tp-col {
+  width: 44px;
+  height: 24px;
+  padding: 1px 2px;
+  border: 1px solid var(--tp-outline);
+  border-radius: 8px;
+  background: var(--tp-bg);
+  cursor: pointer;
+}
+.tp-slot .tp-col {
+  width: 100%;
+  max-width: 48px;
+}
+/* the page shows another tone than the chosen one: a dot of it beside the number, the sentence under the grid says why */
+.tp-adapted b::after {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-left: 4px;
+  border: 1px solid var(--tp-outline);
+  border-radius: 50%;
+  background: var(--tp-shown);
+  forced-color-adjust: none;
+}
+.tp-on {
+  width: 100%;
+  max-width: 48px;
+  height: 22px;
+  padding: 0 2px;
+  border: 1px solid var(--tp-outline);
+  border-radius: 6px;
+  background: var(--tp-bg);
+  color: var(--tp-fg);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+.tp-on[aria-checked='true'] {
+  border-color: var(--tp-accent);
+  background: var(--tp-accent);
+  color: var(--tp-bg);
+}
+.tp-off .tp-on {
+  font-weight: 700;
+}
+/* colours with names: one row each */
+.tp-named {
+  grid-template-columns: 1fr;
+}
+.tp-named .tp-slot {
+  flex-direction: row;
+  gap: 12px;
+}
+.tp-named .tp-slot b {
+  flex: 1 1 auto;
+  color: var(--tp-fg);
+}
+.tp-named :is(.tp-col, .tp-on) {
+  flex: none;
+  width: 48px;
+}
+.tp-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:is(.tp-notes li, .tp-note) {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--tp-muted);
+}
+.tp-notes i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  border: 1px solid var(--tp-outline);
+  border-radius: 3px;
+  vertical-align: -2px;
+  forced-color-adjust: none;
+}
+.tp-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--tp-line);
+}
+.tp-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 28px;
+}
+.tp-line label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.tp-line select {
+  flex: none;
+  height: 24px;
+  max-width: 14em;
+  padding: 0 6px;
+  border: 1px solid var(--tp-outline);
+  border-radius: 8px;
+  background: var(--tp-bg);
+  color: var(--tp-fg);
+}
+.tp-two,
+.tp-rng {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.tp-rng {
+  flex: 1 1 150px;
+  justify-content: flex-end;
+}
+.tp-rng input {
+  flex: 1 1 auto;
+  min-width: 80px;
+  max-width: 200px;
+  accent-color: var(--tp-accent);
+}
+.tp-rng output {
+  min-width: 3.5em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* touch: what is drawn keeps its size, the area is 44 px. A field takes no ::before: it is 44 px itself, 10 px of it above and below are an invisible border */
+@media (pointer: coarse) {
+  .tp-row,
+  .tp-menu button,
+  .tp-more summary,
+  .tp-line {
+    min-height: 44px;
+  }
+  .tp-more summary {
+    padding: 11px 0;
+  }
+  .tp-bar {
+    gap: 20px;
+    margin-block: 10px;
+  }
+  .tp .tp-ren,
+  .tp-line select {
+    font-size: 16px;
+  }
+  .tp-seg {
+    margin-block: 10px;
+  }
+  .tp-seg.tp-seg [role='radio'] {
+    position: relative;
+  }
+  .tp-seg [role='radio']::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: 44px;
+    transform: translateY(-50%);
+  }
+  .tp-grid {
+    row-gap: 20px;
+  }
+  .tp-slot {
+    gap: 22px;
+  }
+  .tp-slot b {
+    margin-bottom: -16px;
+  }
+  .tp-named .tp-slot b {
+    margin-bottom: 0;
+  }
+  .tp .tp-col {
+    height: 44px;
+    border: solid transparent;
+    border-width: 10px 0;
+    border-radius: 8px / 18px;
+    background-clip: padding-box;
+    box-shadow: inset 0 0 0 1px var(--tp-outline);
+    outline-offset: -8px;
+    margin-block: -10px;
+  }
+  .tp-line select {
+    height: 44px;
+    border: solid transparent;
+    border-width: 8px 1px;
+    border-radius: 9px / 16px;
+    background-clip: padding-box;
+    box-shadow: inset 0 0 0 1px var(--tp-outline);
+    outline-offset: -6px;
+  }
+  .tp-rng input {
+    height: 44px;
+  }
+}
+@media print {
+  .tp {
+    display: none !important;
+  }
+}

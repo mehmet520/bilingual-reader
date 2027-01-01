@@ -1,0 +1,828 @@
+/* Read aloud: the highlight of the sentence being read and its counterpart (--spf, --spb, --spw, --sps, --spt: the reader's choice, colors.js), and the player. With the read-*.js files. */
+
+@layer base {
+  /* Value box: the unit (px, ×, s) inside the value's box; − / + buttons apart from the value and in the same column on every row */
+  .val {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--hit-l);
+    padding: 0 10px 0 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-s);
+    background: var(--bg);
+  }
+  .val:focus-within {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .val input {
+    flex: 1 1 auto;
+    width: 3em;
+    min-width: 0;
+    border: 0 !important;
+    outline: 0;
+    background: transparent !important;
+    color: var(--fg);
+    font: inherit;
+    font-size: var(--fs-ui-l);
+    text-align: right;
+    padding: 0 4px !important;
+    min-height: var(--hit);
+    box-shadow: none;
+  }
+  .val .unit {
+    color: var(--muted);
+    font-size: var(--fs-title3);
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  #player .val {
+    min-width: 5.2em;
+  }
+  #player .rate,
+  #player .pg {
+    gap: 10px;
+  }
+  /* With read-aloud on a sentence can be clicked; the block being read has a frame. The wrong-translation flag at the start of a paragraph (not in print) */
+  body.tts main .v [data-p],
+  body.tts main .ilc {
+    cursor: pointer;
+  }
+  .speaking {
+    position: relative;
+    z-index: 1;
+    outline: var(--spw, 2px) var(--sps, solid) var(--spb, var(--hlmark, var(--hl)));
+    outline-offset: 0;
+    color: var(--spt, inherit);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    border-radius: 3px;
+    background: linear-gradient(
+        var(--spf, color-mix(in srgb, var(--hl) var(--spfa, 30%), transparent)),
+        var(--spf, color-mix(in srgb, var(--hl) var(--spfa, 30%), transparent))
+      )
+      var(--bg);
+  }
+  /* Read-aloud player: a fixed bar at the bottom, thumb-sized buttons (44 px); while open the text gets space below of its own height (--ph).
+   The sentence being read has a yellow background and a frame, its counterpart in the second language light yellow (.speaking2). */
+  .speaking2 {
+    outline: var(--spw, 2px) var(--sps, solid) var(--spb, var(--hlmark, var(--hl)));
+    outline-offset: 0;
+    color: var(--spt2, inherit);
+    background: linear-gradient(
+        var(--spf2, color-mix(in srgb, var(--hl) calc(var(--spfa, 30%) * 0.55), transparent)),
+        var(--spf2, color-mix(in srgb, var(--hl) calc(var(--spfa, 30%) * 0.55), transparent))
+      )
+      var(--bg);
+    border-radius: 3px;
+  }
+  /* The highlight of the sentence being read fills the line height, no gap stays between lines (as in Arabic).
+   The Arabic font's own height fills the line already (43 / 42 px); Latin text had 20 / 28 px: padding (1.65 x line height - 1.18) / 2 em */
+  .v:not([lang='ar']) span:is(.speaking, .speaking2) {
+    padding-block: max(0px, calc((1.65 * var(--ls, 1) - 1.18) * 0.5em));
+  }
+  /* The space at the start and end of the sentence is highlighted too; a negative margin keeps the layout in place */
+  span:is(.speaking, .speaking2) {
+    padding-inline: 0.22em;
+    margin-inline: -0.22em;
+  }
+  @keyframes hlIn {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  } /* the fill appears at once (opaque, with the text colour that goes on it: never dark text on a dark sentence colour mid-fade); only the frame animates */
+  .hlf:not(.hlf2) {
+    animation: hlIn 0.22s ease-out;
+  }
+  body:is(.hla-none, .hla-pulse, .hla-wipe, .hla-glow) :is(.hlb, .hlf) {
+    animation: none;
+  }
+  @keyframes hlPulse {
+    from {
+      stroke-width: 6px;
+      opacity: 0.4;
+    }
+  }
+  body.hla-pulse .hlf:not(.hlf2) .hfr {
+    animation: hlPulse 0.6s ease-out;
+  }
+  :is(.hlf, .hlu) .hsw {
+    display: none;
+    fill: none;
+    stroke: var(--spb, var(--hlmark, var(--hl)));
+    stroke-width: 3px;
+  }
+  @keyframes hlSweep {
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes hlOut {
+    to {
+      opacity: 0;
+    }
+  }
+  body.hla-sweep :is(.hlf:not(.hlf2), .hlu) .hsw {
+    display: inline;
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+    animation:
+      hlSweep 0.35s ease-out forwards,
+      hlOut 0.2s linear 0.5s forwards;
+  }
+  body.hla-sweep .hlf:not(.hlf2) .hfr {
+    animation: hlIn 0.2s ease-out 0.35s both;
+  }
+  body.hla-sweep .hlf:not(.hlf2) {
+    animation: none;
+  }
+  @keyframes hlWipe {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0 0 0 0);
+    }
+  }
+  body.hla-wipe .hlf:not(.hlf2) path {
+    animation: hlWipe 0.3s ease-out;
+  }
+  @keyframes hlGlow {
+    from {
+      filter: drop-shadow(0 0 7px var(--hl)) drop-shadow(0 0 3px var(--hl));
+    }
+    to {
+      filter: drop-shadow(0 0 0 transparent);
+    }
+  }
+  body.hla-glow .hlf:not(.hlf2) {
+    animation: hlGlow 0.5s ease-out;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :is(.hlf, .hlu) .hsw {
+      display: none !important;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hlb,
+    .hlf {
+      animation: none;
+    }
+  }
+  .hlhost {
+    position: relative;
+    isolation: isolate;
+  }
+  span.boxed:is(.speaking, .speaking2),
+  body:is(.col-s, .col-p) span.boxed:is(.speaking, .speaking2)[data-c]:not(#_) {
+    background: transparent;
+    box-shadow: none;
+    outline: none;
+  }
+  @media print {
+    .hlb,
+    .hlf {
+      display: none;
+    }
+  }
+  /* With colours on (Colours: paragraph / sentence) the colour background covered the yellow background of the sentence being read (the highlight
+   did not show on coloured sentences): the highlight goes above the colour background (:not(#_) only for specificity) */
+  body:is(.col-s, .col-p) .speaking[data-c]:not(#_) {
+    background: linear-gradient(
+        var(--spf, color-mix(in srgb, var(--hl) var(--spfa, 30%), transparent)),
+        var(--spf, color-mix(in srgb, var(--hl) var(--spfa, 30%), transparent))
+      )
+      var(--bg);
+  }
+  body:is(.col-s, .col-p) .speaking2[data-c]:not(#_) {
+    background: linear-gradient(
+        var(--spf2, color-mix(in srgb, var(--hl) calc(var(--spfa, 30%) * 0.55), transparent)),
+        var(--spf2, color-mix(in srgb, var(--hl) calc(var(--spfa, 30%) * 0.55), transparent))
+      )
+      var(--bg);
+  }
+  #player {
+    display: none;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 8;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    background: var(--bg);
+    color: var(--fg);
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.12);
+    font-size: var(--fs-title3);
+  }
+  body.player #player {
+    display: block;
+  }
+  body.player {
+    padding-bottom: var(--ph, 64px);
+  }
+  @media (pointer: coarse) {
+    #player input:is([type='number'], [type='text']) {
+      font-size: 16px !important;
+    }
+  }
+  #player .pr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    max-width: 960px;
+    margin: 0 auto;
+  }
+  #player button,
+  #player select {
+    min-height: var(--hit-l);
+    padding: 4px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-m);
+    background: var(--side);
+    color: var(--fg);
+    font: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  #player .tb {
+    min-width: 56px;
+    min-height: 56px;
+    font-size: var(--fs-large-title);
+    line-height: 1;
+    background: color-mix(in srgb, var(--accent) 22%, var(--bg));
+    border-color: var(--accent);
+  }
+  #player #pPlay {
+    min-width: 64px;
+    background: var(--accent);
+    color: var(--bg);
+    border-color: var(--accent);
+  }
+  #player button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  #player .rate {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--muted);
+  }
+  #pVoiceL {
+    display: inline-block;
+    max-width: 5.5em;
+    line-height: 1.25;
+  }
+  #pRate {
+    width: 120px;
+  }
+  #player #pVoice {
+    max-width: min(280px, 72vw);
+    font-size: var(--fs-ui-l);
+  }
+  /* The voice list opens inside the page, upwards when there is no room: on the Mac Edge's own menu put the selected row over the box and
+   pushed the voices below off the screen. A browser without support (iOS) shows its own picker. */
+  @supports (appearance: base-select) {
+    #pVoice,
+    #pVoice::picker(select) {
+      appearance: base-select;
+    }
+    #pVoice::picker(select) {
+      max-height: min(60vh, 440px);
+      max-height: min(60dvh, 440px);
+      overflow: auto;
+      padding: 4px;
+      background: var(--bg);
+      color: var(--fg);
+      border: 1px solid var(--line);
+      border-radius: var(--r-m);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+      position-try-order: most-block-size;
+      position-try-fallbacks: flip-block;
+    }
+    #pVoice::picker-icon {
+      content: '';
+      flex: none;
+      align-self: center;
+      box-sizing: border-box;
+      width: 7px;
+      height: 7px;
+      margin: 0 2px 3px 8px;
+      border: solid currentColor;
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+    #pVoice option {
+      padding: 6px 10px;
+      border-radius: var(--r-s);
+    }
+    #pVoice option:hover {
+      background: var(--code);
+    }
+    #pVoice option:checked {
+      background: var(--hl);
+      color: #000;
+    }
+  }
+  #player #pErr {
+    color: var(--err);
+    font-size: var(--fs-body);
+  }
+  #pRateN {
+    width: 4.6em;
+    min-height: var(--hit-l);
+    font-size: var(--fs-ui-l);
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-s);
+    background: var(--bg);
+    color: var(--fg);
+    font: inherit;
+    text-align: center;
+  }
+  #player [hidden] {
+    display: none !important;
+  }
+  #player #pFollow {
+    background: var(--hl);
+    color: #000;
+    border-color: var(--hl);
+  }
+  /* Small buttons (− / +) and number boxes; the pause and repeat groups wrap inside themselves on a narrow screen */
+  #player .sb {
+    min-width: 48px;
+    padding: 4px 8px;
+    font-size: var(--fs-title1);
+    line-height: 1;
+  }
+  #player .pg {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    color: var(--muted);
+  }
+  #player .num {
+    width: 4.2em;
+    min-height: var(--hit-l);
+    font-size: var(--fs-ui-l);
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-s);
+    background: var(--bg);
+    color: var(--fg);
+    font: inherit;
+    text-align: center;
+  }
+  #player label.off {
+    opacity: 0.5;
+  }
+  .match:not(.mboxed) {
+    outline: 1.5px solid var(--fg);
+    outline-offset: 1px;
+    border-radius: 3px;
+  }
+  #pRep {
+    background: var(--hl);
+    color: #000;
+    border-color: var(--hl);
+  }
+  @media (max-width: 520px) {
+    #pRate {
+      flex: 1 1 60px;
+      width: auto;
+      max-width: 160px;
+    }
+    #player .pr {
+      gap: 4px;
+    }
+    #player .rate {
+      flex-basis: 100%;
+      justify-content: center;
+      font-size: var(--fs-body);
+    }
+    #player .rtg > * {
+      order: 4;
+    }
+    #player .pr .tb {
+      order: 0;
+    }
+    #player .rtg > .rate {
+      order: 5;
+    }
+    #player #pPlay {
+      min-width: 56px;
+    }
+    #player {
+      padding-left: 6px;
+      padding-right: 6px;
+    }
+    #player .rate,
+    #player .pg {
+      gap: 6px;
+      flex-wrap: nowrap;
+      max-width: 100%;
+    }
+    #player .pg {
+      flex: 1 1 100%;
+      justify-content: center;
+    }
+    #pRate {
+      flex: 1 1 40px;
+      min-width: 40px;
+      width: auto;
+      max-width: 140px;
+    }
+    #player .val {
+      min-width: 4.4em;
+    }
+  }
+  /* Wide screen: the speed group apart from the play buttons; audio settings in a two-column box, slider at most 200 px */
+  #player .tp,
+  #player .rtg {
+    display: contents;
+  }
+  @media (min-width: 521px) {
+    #player .rate {
+      margin-left: 18px;
+      padding-left: 18px;
+      border-left: 1px solid var(--line);
+    }
+  }
+  /* Wide screen: the play buttons in the middle of the left half, speed in the middle of the right half (aligned with the two columns of the audio settings); ⚙ set apart from speed by a line */
+  @media (min-width: 760px) {
+    #player .pr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 8px;
+    }
+    #player .tp,
+    #player .rtg {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    #player .rate {
+      margin-left: 0;
+      padding-left: 0;
+      border-left: 0;
+    }
+    #player #pSet {
+      position: relative;
+      margin-left: 14px;
+    }
+    #player #pSet::before {
+      content: '';
+      position: absolute;
+      left: -12px;
+      top: 6px;
+      bottom: 6px;
+      border-left: 1px solid var(--outline);
+    }
+  }
+  :root[data-theme='calm'] #player .tb {
+    background: color-mix(in srgb, var(--accent) 14%, var(--bg));
+  }
+  :root[data-theme='calm'] #player #pSet {
+    background: color-mix(in srgb, var(--accent) var(--gearmix, 45%), var(--bg));
+  }
+  #player :is(button, select),
+  #player .num,
+  #pRateN,
+  .val {
+    border-color: var(--outline);
+  }
+  .val {
+    background: var(--side);
+  }
+  /* ⚙ always at the far right, its background one tone darker than the other buttons (45 % of the accent), the icon in the theme's text colour (Calm, Quiet: white); the
+   Follow and repeat indicator that appears goes at the end of the play group, on a phone at the end of the speed row */
+  #player #pSet {
+    background: color-mix(in srgb, var(--accent) var(--gearmix, 45%), var(--bg));
+    border-color: var(--accent);
+    color: var(--gearfg, var(--fg));
+  }
+  @media (max-width: 520px) {
+    #player .tp > :is(#pRep, #pFollow, #pSel, #pErr) {
+      order: 6;
+    }
+  }
+  @media (min-width: 521px) and (max-width: 759px) {
+    #player #pSet {
+      order: 9;
+      margin-left: auto;
+    }
+  }
+  /* Right half: speed in the middle, ⚙ at the far right in the flow (no fixed position; it does not cover the speed in a narrow window) */
+  @media (min-width: 760px) {
+    #player .rtg {
+      flex-wrap: nowrap;
+      justify-content: flex-start;
+      gap: 22px;
+    }
+    #player .rtg > .rate {
+      margin-left: auto;
+      flex-wrap: nowrap;
+      min-width: 0;
+    }
+    #player #pSet {
+      margin-left: auto;
+      flex: none;
+    }
+    #pRate {
+      flex: 1 1 60px;
+      min-width: 40px;
+      width: auto;
+      max-width: 120px;
+    }
+  }
+  /* ⚙ in the player: its icon >= 7:1 on its fill in every theme: black on the light themes, white on the dark ones; the accent's share
+   of the fill is smaller where white would not reach 7:1 */
+  :root {
+    --gearfg: #000000;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) {
+      --gearfg: #ffffff;
+    }
+  }
+  :root:is(
+    [data-theme='night'],
+    [data-theme='quiet'],
+    [data-theme='gray'],
+    [data-theme='slate'],
+    [data-theme='calm'],
+    [data-theme='focus'],
+    [data-theme='ocean'],
+    [data-theme='forest']
+  ) {
+    --gearfg: #ffffff;
+  }
+  :root:is([data-theme='gray'], [data-theme='ocean'], [data-theme='forest']) {
+    --gearmix: 30%;
+  }
+  :root:is([data-theme='slate'], [data-theme='focus']) {
+    --gearmix: 40%;
+  }
+  :root[data-theme='calm'] {
+    --gearmix: 15%;
+  }
+  /* inside the sentence or paragraph being read every marking takes the highlight's text colour (--spt, >= 7:1 on the fill): words
+   with a meaning, terms, abbreviations, glosses and their language colours, links, sentence colours; weight, dotted line and italics
+   stay as the cue; a search match (mark) keeps its own colours. The sentence itself too; Quiet's highlight text is its coloured-sentence text (--fgc), 7:1 also on the sentence colours.
+   !important: the markings' own colours sit in several cascade layers */
+  main .speaking {
+    color: var(--spt, inherit) !important;
+  }
+  main .speaking2 {
+    color: var(--spt2, inherit) !important;
+  }
+  main :is(.speaking, .speaking2) :is(.wm, .gl, .gl [lang], span[lang], a, abbr, sub, sup, i, b, em, strong, [data-c]) {
+    color: inherit !important;
+  }
+  /* H-15, H-16 end-of-text line; ⇄ shows its target language */
+  #player .pend {
+    font-size: var(--fs-ui-m);
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  #player .pend button {
+    min-height: var(--ctl-m);
+    padding: 2px 10px;
+  }
+  /* H-17 521–759 px: the speed group starting a row has no left divider; ⚙ ends the speed row */
+  @media (min-width: 521px) and (max-width: 759px) {
+    #player .rate {
+      border-left: 0 !important;
+      padding-left: 0 !important;
+      margin-left: 0 !important;
+    }
+    #player #pSet {
+      order: 0;
+      margin-left: auto;
+    }
+  }
+  /* H-40 the read-aloud options fit on a phone: the player at most the screen below the bar, the options scroll inside */
+  #player {
+    max-height: calc(100vh - var(--hh, 53px) - 8px);
+    max-height: calc(100dvh - var(--hh, 53px) - 8px);
+    display: none;
+    flex-direction: column;
+  }
+  body.player #player {
+    display: flex;
+  }
+  #player .tb .ic {
+    width: 26px;
+    height: 26px;
+  }
+  #pOther {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-size: var(--fs-ui-l);
+    font-weight: 700;
+  }
+  #pOther .ic {
+    width: 24px;
+    height: var(--ctl-h);
+  }
+  /* Read-aloud highlight: one shape over every line of the sentence; frame on its inner edge (the line spacing), never on other lines */
+  svg.hlb,
+  svg.hlf,
+  svg.mtf {
+    position: absolute;
+    pointer-events: none;
+  }
+  .hlb .hbg {
+    fill: var(--bg);
+  }
+  .hlb .hfl {
+    fill: var(--spf, color-mix(in srgb, var(--hl) var(--spfa, 30%), transparent));
+  }
+  .hlb2 .hfl {
+    fill: var(--spf2, color-mix(in srgb, var(--hl) calc(var(--spfa, 30%) * 0.55), transparent));
+  }
+  .hlf .hfr {
+    fill: none;
+    stroke: var(--spb, var(--hlmark, var(--hl)));
+  }
+  .mtf .hfr {
+    fill: none;
+    stroke: var(--fg);
+  }
+  span.mboxed {
+    outline: none;
+  }
+  /* ÖNERİ-257 player progress line and counter; ÖNERİ-268 one row until reading starts */
+  #pprog {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 6px;
+    margin: 0;
+    cursor: pointer;
+    background: color-mix(in srgb, var(--outline) 35%, transparent);
+    touch-action: manipulation;
+  }
+  #pprog[hidden] {
+    display: none;
+  }
+  #pprog::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -10px;
+    bottom: -6px;
+  }
+  #pprogf {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: var(--accent);
+  }
+  .pcount {
+    font-size: var(--fs-body);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .pcount:empty {
+    display: none;
+  }
+  body.pmini #player :is(#pPrev, #pNext, #pStop, #pOther, #pEnd) {
+    display: none !important;
+  }
+  @media (max-width: 520px) {
+    body #player .rate {
+      flex-basis: auto;
+      order: 5;
+    }
+    #player :is(#pRate, #pRateM, #pRateP) {
+      display: none;
+    }
+    body:not(.pmini) #player .rate > span:first-child {
+      display: none;
+    }
+    body #player .pr {
+      flex-wrap: nowrap;
+      justify-content: center;
+    }
+    body #player #pSet {
+      order: 6;
+    }
+    #pCount {
+      order: 0;
+      flex: none;
+      font-size: var(--fs-callout);
+      line-height: 1.2;
+    }
+  }
+  /* Claude C2: on a phone the player is one row idle and playing (same height; the progress strip lies over its top edge); below 400 px tighter */
+  @media (max-width: 400px) {
+    body #player .pr {
+      gap: 2px;
+    }
+    body.pmini #player .pr:not(:has(#pSel:not([hidden]))) {
+      gap: 6px;
+    }
+    body #player .rate {
+      gap: 6px;
+      margin-inline-start: 4px;
+    }
+    body #player .rate .val {
+      flex: none;
+      min-width: 0;
+      width: 3.8em;
+    }
+  }
+  @media (max-width: 360px) {
+    #player .pr:has(#pSel:not([hidden])) .rate > span:first-child {
+      display: none;
+    }
+  }
+  #player .pg[hidden] {
+    display: none !important;
+  }
+  #pSleep {
+    align-items: stretch;
+  }
+  #pSleep button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+  }
+}
+
+@layer sizes {
+  .val {
+    min-height: var(--ctl-h);
+    border-radius: var(--r-s);
+  }
+  .val input {
+    min-height: 22px;
+    font-size: var(--ui-fs);
+  }
+  .val .unit {
+    font-size: var(--ui-fs-s);
+  }
+  #player .tb {
+    min-width: var(--tb-h);
+    min-height: var(--tb-h);
+    padding: 4px 8px;
+    line-height: 1;
+  }
+  #player .tb .ic {
+    width: 16px;
+    height: 16px;
+  }
+  #player #pPlay {
+    min-width: 40px;
+  }
+  #player {
+    font-size: var(--ui-fs);
+  }
+  #player button:not(.tb) {
+    padding: 2px 8px;
+  }
+  #player .sb {
+    min-width: var(--ctl-h);
+    padding: 0 6px;
+    line-height: 1;
+  }
+  #player .val {
+    min-width: 4.2em;
+  }
+  #player .val input {
+    font-size: var(--ui-fs);
+    min-height: 22px;
+  }
+  #player .val .unit {
+    font-size: var(--ui-fs-s);
+  }
+  #pRate,
+  #pRateN {
+    min-height: var(--ctl-h);
+  }
+  body.player {
+    --bar-bottom: var(--ph, 64px);
+  } /* the room the player takes at the bottom: the modules' panels end above it, the word meanings' first note stands above it */
+  #player #pFlag {
+    margin-left: 10px;
+  } /* its own hit area: not within reach of ▶ (21 px around the centre, touch) */
+}

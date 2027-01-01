@@ -23,10 +23,16 @@ def head():
     """<style> and <script> of the core, between the markers <!--page-core v…--> and <!--/page-core-->"""
     # Floating UI (MIT, the popover's placement) first, with its licence line; then the core without its comment lines
     js = (ASSETS / "floating-ui.min.js").read_text(encoding="utf-8").strip() + "\n"
-    js += "\n".join(l for l in (ASSETS / "page-core.js").read_text(encoding="utf-8").split("\n") if not l.lstrip().startswith("//"))
+    # then its further parts, each in a file of its own (assets/page-<name>.js), which add to PageCore; the data a part needs stands in page-<name>.json
+    # and comes before it as PageCore.DATA["page-<name>"]
+    for f in [ASSETS / "page-core.js"] + sorted(f for f in ASSETS.glob("page-*.js") if f.name != "page-core.js"):
+        if f.with_suffix(".json").exists():
+            js += "(PageCore.DATA=PageCore.DATA||{})[%s]=%s;\n" % (json.dumps(f.stem), json.dumps(json.loads(f.with_suffix(".json").read_text(encoding="utf-8")), ensure_ascii=False, separators=(",", ":")))
+        js += "\n".join(l for l in f.read_text(encoding="utf-8").split("\n") if not l.lstrip().startswith("//")) + "\n"
     js += "\nif(!PageCore.TEXT.length)PageCore.TEXT.push.apply(PageCore.TEXT," + json.dumps(text_rows(), ensure_ascii=False, separators=(",", ":")) + ");"
     js = re.sub(r"</(script)", r"<\\/\1", js, flags=re.I)
-    css = re.sub(r"/\*.*?\*/", "", (ASSETS / "page-core.css").read_text(encoding="utf-8"), flags=re.S)
+    css = "".join(f.read_text(encoding="utf-8") for f in [ASSETS / "page-core.css"] + sorted(f for f in ASSETS.glob("page-*.css") if f.name != "page-core.css"))
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
     return "<!--%s v%s--><style data-page-core>%s</style><script data-page-core>%s</script><!--/%s-->" % (MARK, version(), css, js, MARK)
 
 

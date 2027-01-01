@@ -1,0 +1,69 @@
+/* What holds over the topic files: control borders, the focus ring, reduced motion, increased contrast, forced colours, touch text sizes. After the topic files. */
+
+@layer base {
+  /* H-21 an off setting is not faded (faded means disabled) */
+  #navbtn,
+  #player label.off {
+    opacity: 1;
+  }
+  /* H-29 a visible focus ring in every theme */
+  :focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+  /* H-30 reduced motion: no movement, no fading; a found place gets a short fixed frame instead of the flash: an animation of the
+   same name that does not change, so that its end takes the frame away as it takes the flash away */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition: none !important;
+      animation: none !important;
+      scroll-behavior: auto !important;
+    }
+    .flash {
+      animation: flash 1.6s !important;
+    }
+    @keyframes flash {
+      from,
+      to {
+        outline: 3px solid var(--hl);
+        outline-offset: 2px;
+      }
+    }
+  }
+  /* H-31 increased contrast and forced colours */
+  @media (prefers-contrast: more) {
+    :root {
+      --muted: var(--fg);
+    }
+    :is(button, select, input, .val, summary) {
+      border-width: 2px !important;
+    }
+  }
+  @media (forced-colors: active) {
+    :is(.tabs, .tabs2) button[aria-pressed='true'],
+    [role='radio'][aria-checked='true'],
+    [role='switch'][aria-checked='true'] {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+  }
+  /* H-42 touch screens: 48 px targets and 16 px text (iPhone does not zoom) */
+  @media (pointer: coarse) {
+    :is(.tabs, .tabs2) button,
+    .readbtn,
+    #pHi :is(select, input, button),
+    #palbox button {
+      min-height: var(--hit-l);
+      font-size: var(--fs-ui-l);
+    }
+    input[type='range'] {
+      min-height: var(--hit-l);
+    }
+    #pRateN {
+      min-height: var(--hit-l);
+    }
+  }
+}
