@@ -61,11 +61,13 @@ bağışlanma dileriz." 2>/dev/null
 
 misc_engines() {
   echo "10a) engines: OpenAI-compatible against a mock server, Claude and Codex with fake programs (no internet, no quota)"
-  eo=$("$PY" "$K/tests/engines_test.py" 2>/dev/null); erc=$?
-  while IFS= read -r l; do case "$l" in "ok "*) pass "${l#ok }";; "FAIL "*) fail "${l#FAIL }";; esac; done <<<"$eo"
-  # a checker that ended early (crash, exception) is a failure, not fewer passes
-  [ $erc = 0 ] && grep -q '^ok ' <<<"$eo" \
-    && pass "engines_test.py ran to its end ($(grep -c '^ok ' <<<"$eo") checks)" || fail "engines_test.py ended early (exit $erc): $(tail -3 <<<"$eo")"
+  for t in engines_test engine_faults_test; do
+    eo=$("$PY" "$K/tests/$t.py" "$K" 2>/dev/null); erc=$?
+    while IFS= read -r l; do case "$l" in "ok "*) pass "${l#ok }";; "FAIL "*) fail "${l#FAIL }";; esac; done <<<"$eo"
+    # a checker that ended early (crash, exception) is a failure, not fewer passes
+    [ $erc = 0 ] && grep -q '^ok ' <<<"$eo" \
+      && pass "$t.py ran to its end ($(grep -c '^ok ' <<<"$eo") checks)" || fail "$t.py ended early (exit $erc): $(tail -3 <<<"$eo")"
+  done
   if command -v node >/dev/null && [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ]; then
     T133="$(tmp_folder)"; printf 'Ein kurzer Satz.\n' > "$T133/w.txt"
     r=$("$PY" "$K/make_reader.py" --metin "$T133/w.txt" --hedef "$T133/o" --langs "" --audio mac --events 2>/dev/null)

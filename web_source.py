@@ -391,12 +391,8 @@ def ai_clean(md, title, engines, emit=lambda e: None, claude_host=None):
     total = count(md)
     for name in engines:
         try:
-            if name == "mock":
-                reply = ai_mock(units)
-            else:
-                import boundaries
-                reply = boundaries.ask(name, text, [], claude_host)
-            picked = ai_parse(reply, len(units))
+            import translate_engines
+            picked = ai_parse(translate_engines.ask(name, text, claude_host, lambda _: ai_mock(units)), len(units))
         except Exception as e:                      # an engine's error, a malformed reply: this engine changes nothing
             report["failed"].append(("%s: %s" % (name, e))[:200])
             continue

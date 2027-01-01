@@ -46,6 +46,7 @@ def with_broken_copy(job):
         shutil.copyfile, shutil.copy2 = was
 
 
+codex_home = lambda: E.engine("codex").home()
 rights = lambda f: stat.S_IMODE(os.stat(f).st_mode)
 try:
     # Codex put a new login into the app's own folder: it goes back to the user's
@@ -53,27 +54,28 @@ try:
         os.mkdir(T + "/" + d)
     real, ours = T + "/codex/auth.json", T + "/ours/auth.json"
     put(real, "old login"); os.chmod(real, 0o600); os.utime(real, (1, 1)); put(ours, "new login")
-    failed = with_broken_copy(E.codex_home)
+    failed = with_broken_copy(codex_home)
     check("a login that can not be copied", failed and text(real) == "old login" and text(ours) == "new login" and os.listdir(T + "/codex") == ["auth.json"],
           (failed, text(real), os.listdir(T + "/codex")))
-    E.codex_home()
+    codex_home()
     check("the new login", text(real) == "new login" and rights(real) == 0o600 and os.path.islink(ours), (text(real), oct(rights(real))))
     os.remove(ours); os.remove(real); put(ours, "first login")
-    E.codex_home()
+    codex_home()
     check("a login where there was none: only the user may read it", text(real) == "first login" and rights(real) == 0o600, oct(rights(real)))
 
     # the models of an automatic choice
     f = T + "/auto.json"
-    E._auto_file, E._auto_key = lambda: f, lambda e: e
-    E.auto_remember("a", ["m1"])
-    was, dumps = text(f), E.json.dumps
-    E.json.dumps = lambda d, **k: dumps(d) + "\ud800"              # a text that can not be written to its end
+    os.environ.update(OKUMA_AUTO_CACHE=f, OKUMA_API_KEY="none")
+    E.forget(); e = E.engine("api:gemini"); auto = sys.modules["ai_engines.auto"]
+    e.chain = ["m1"]; e.remember()
+    was, dumps = text(f), auto.json.dumps
+    auto.json.dumps = lambda d, **k: dumps(d) + "\ud800"          # a text that can not be written to its end
     try:
-        E.auto_remember("b", ["m2"])
+        e.chain = ["m2"]; e.remember()
     except UnicodeError:
         pass
     finally:
-        E.json.dumps = dumps
+        auto.json.dumps = dumps
     check("the remembered models", text(f) == was and '"m1"' in was and not [x for x in os.listdir(T) if x.startswith((".auto", "auto.json."))], os.listdir(T))
 
     # the font in use; what would go to the Trash is only noted here

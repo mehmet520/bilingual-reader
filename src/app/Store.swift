@@ -113,7 +113,7 @@ final class Store: ObservableObject {
   static let cliEngines = ["claude", "codex", "apple"]   // the engines besides the API providers (api:<provider>)
   @Published var claudeHost = ""                   // "" = this Mac; else an SSH host with Claude Code
   @Published var codexHost = ""                    // "" = this Mac; else an SSH host with the Codex CLI
-  @Published var apiPreset = "groq"                // provider of the OpenAI-compatible engine (api_presets.json)
+  @Published var apiPreset = "groq"                // provider of the OpenAI-compatible engine (providers.json of ai_engines)
   @Published var apiModels: [String: String] = [:] // provider -> model ("" or missing = the preset's)
   @Published var apiURLs: [String: String] = [:]   // provider -> base URL ("" or missing = the preset's)
   @Published var recentFolders: [String] = []

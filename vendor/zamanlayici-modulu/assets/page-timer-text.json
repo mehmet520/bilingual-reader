@@ -360,6 +360,11 @@
   "{phase} vorbei. Als Nächstes: {next}, {m} Min."
  ],
  [
+  "The timer was started anew (the one before had run {t}).",
+  "Zamanlayıcı yeniden başladı (öncekinde {t} geçmişti).",
+  "Der Timer wurde neu gestartet (der vorige lief {t})."
+ ],
+ [
   "Timer started; ends at {t}",
   "Zamanlayıcı başladı; bitiş {t}",
   "Timer gestartet; Ende {t}"

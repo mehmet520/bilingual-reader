@@ -1,4 +1,4 @@
-"""page_notes.py - for a Python page builder: the notes module inlined into a page's <head> (the Saving and Backup module with the Where to Save module and
+"""page_notes.py - for a Python page builder: the notes module inlined into a page's <head> (klasordeki-belge-modulu with klasor-secimi-modulu and
 the page core first, then its CSS, the notes file NotesFile, the place notes PageNotes and/or the scratch pad PageScratch, and its interface strings).
 Usage: sys.path.insert(0, "<skills>/notlar-modulu/scripts"); import page_notes; page_notes.head()   # or head(parts=("scratch",))"""
 import json, pathlib, re, sys
@@ -6,7 +6,7 @@ import json, pathlib, re, sys
 ASSETS = pathlib.Path(__file__).resolve().parents[1] / "assets"
 # the page core (sayfa-cekirdegi) beside this skill: its head() comes first (texts, notices, dialogs, light dismiss, shortcuts)
 sys.path.insert(0, str(ASSETS.parents[1] / "sayfa-cekirdegi" / "scripts"))
-# the Saving and Backup module beside this skill keeps the notes file; its head() brings the Where to Save module
+# klasordeki-belge-modulu beside this skill keeps the notes file; its head() brings klasor-secimi-modulu
 sys.path.insert(0, str(ASSETS.parents[1] / "klasordeki-belge-modulu" / "scripts"))
 import page_core, folder_document  # noqa: E401,E402
 

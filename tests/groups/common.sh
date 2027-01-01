@@ -94,17 +94,19 @@ own_browsers() {
 # -- before the groups
 build_helpers() {
   echo "0) helpers (built once, before the groups)"
-  # bin/ is not in the repository: the two helpers are built here from their sources, as build_app.sh does (a clean checkout
+  # bin/ is not in the repository: the helpers are built here from their sources, as build_app.sh does (a clean checkout
   # had none, and every language-detection and OCR test failed for that reason)
   local sdk f bad=""
   sdk="$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.*.sdk 2>/dev/null | sort -V | tail -1)"; [ -n "$sdk" ] || sdk="$(xcrun --show-sdk-path)"
   mkdir -p "$K/bin"
   [ "$K/bin/apple-text" -nt "$K/apple_text.swift" ] \
     || /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$sdk" -o "$K/bin/apple-text" "$K/apple_text.swift" 2>/dev/null
+  [ "$K/bin/apple-model" -nt "$K/vendor/yapay-zeka-motorlari-modulu/scripts/apple_model.swift" ] \
+    || /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$sdk" -o "$K/bin/apple-model" "$K/vendor/yapay-zeka-motorlari-modulu/scripts/apple_model.swift" 2>/dev/null
   [ "$K/bin/ocr" -nt "$K/vendor/icerik-cikarma/ocr.swift" ] \
     || /usr/bin/swiftc -O -parse-as-library -target arm64-apple-macos26.0 -sdk "$sdk" -o "$K/bin/ocr" "$K/vendor/icerik-cikarma/ocr.swift" 2>/dev/null
-  [ -x "$K/bin/apple-text" ] && [ -x "$K/bin/ocr" ] \
-    && pass "helpers built from the repository (bin/apple-text, bin/ocr)" || fail "helpers could not be built (swiftc, SDK $sdk)"
+  [ -x "$K/bin/apple-text" ] && [ -x "$K/bin/apple-model" ] && [ -x "$K/bin/ocr" ] \
+    && pass "helpers built from the repository (bin/apple-text, bin/apple-model, bin/ocr)" || fail "helpers could not be built (swiftc, SDK $sdk)"
   probe_ocr
   # every page script of the skill parses (a syntax error stopped recorded audio without a clear message)
   for f in "$OKUMA_READER"/*.mjs "$OKUMA_READER"/../assets/page/*.js "$OKUMA_READER"/../../sesli-okuma-modulu/scripts/*.mjs; do

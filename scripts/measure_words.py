@@ -39,7 +39,7 @@ def engines():
     on, order = g.get("fallback", []), g.get("engineOrder", [])
     chain = [e for e in order if e in on] + [e for e in on if e not in order]
     chain = [e for e in chain if e != "apple"] or chain
-    presets = {p["id"]: p for p in json.load(open(os.path.join(K, "api_presets.json")))}
+    presets = {p["id"]: p for p in json.load(open(os.path.join(K, "vendor/yapay-zeka-motorlari-modulu/scripts/ai_engines/providers.json")))}
     cfg = {}
     for e in chain:
         if e.startswith("api:") and e[4:] in presets:

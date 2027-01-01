@@ -209,7 +209,8 @@ const old = (entries) =>
     localStorage.clear()
     for (const [k, v] of Object.entries(entries)) localStorage.setItem(k.replace('F:', FK('')).replace('P:', 'reading-page@' + PC.pagePath() + '.'), v)
   }, entries)
-const left = () => Object.keys(localStorage).filter((k) => /:(readMarks|pos|spText|view)$|^readMarks$|@.*[.]view$/.test(k))
+// the former records stay: a page of that version in this browser goes on with them
+const left = () => Object.keys(localStorage).filter((k) => /^f:.*:(readMarks|pos|spText|view)$|^readMarks$|^reading-page@.*[.]view$/.test(k)).length
 const state = async () => {
   await scrolled()
   return [await t.run(() => [RV.view(), RV.current(), TEXTS.filter((a) => RV.isRead(a.id)).map((a) => a.id).join()]), await t.run(left)]
@@ -226,12 +227,22 @@ former['its paragraph there'] = await t.run(() => TL.textOf(PC.places.atLine().e
 await old({ readMarks: '["a0-1","x9-9"]' })
 await t.anew()
 former['marks of another file'] = await state()
-check('former', 'read marks, the view and the place of earlier versions are taken over and their keys go; marks of another file stay for it', former, {
-  'Single Page': [['single', 'a0-2', 'a0-0,a0-2'], []],
+await old({ 'F:readMarks': '["a0-0","a0-2"]' })
+await t.anew()
+await t.run(() => RV.markRead('a0-0', false))
+await t.anew()
+former['taken off here'] = (await state())[0][2]
+await t.run(() => localStorage.setItem(FK('readMarks'), '["a0-0","a0-2","a0-1"]')) // a page of that version goes on
+await t.anew()
+former['one more there'] = (await state())[0][2]
+check('former', 'read marks, the view and the place of earlier versions are taken over once and stay there; marks of another file are not taken', former, {
+  'Single Page': [['single', 'a0-2', 'a0-0,a0-2'], 4],
   'its paragraph at the line': '7',
-  'all texts, the oldest marks': [['scroll', 'a0-1', 'a0-1'], []],
+  'all texts, the oldest marks': [['scroll', 'a0-1', 'a0-1'], 3],
   'its paragraph there': '4',
-  'marks of another file': [['scroll', 'a0-0', ''], ['readMarks']]
+  'marks of another file': [['scroll', 'a0-0', ''], 1],
+  'taken off here': 'a0-2',
+  'one more there': 'a0-1,a0-2'
 })
 // View is one for all files: the first old choice counts, a file opened later does not change it
 const second = join(FOLDER, 'second.html')
@@ -247,7 +258,7 @@ await t.run(() => {
 })
 await t.anew(second)
 shared.push(await t.run(() => [RV.view(), localStorage.getItem('reading-page@' + PC.pagePath() + '.view')]))
-check('oneView', 'View is one choice for every reading file; an old choice of a single file is taken once and never comes back over the reader’s own', shared, ['single', 'single', ['scroll', null]])
+check('oneView', 'View is one choice for every reading file; an old choice of a single file is taken once and never comes back over the reader’s own', shared, ['single', 'single', ['scroll', '"single"']])
 await t.run(() => void SET.confirmClearPage())
 await checkSoon(t, 'named', 'Clear This File’s Browser Data… names the reading position', () => /reading position/.test(document.querySelector('dialog[open]')?.textContent || ''), true)
 done()

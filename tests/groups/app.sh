@@ -22,12 +22,12 @@ app_build() {
     && grep -q "CEFR-J" "$R11/THIRD_PARTY_LICENSES" \
     && pass "the app carries simplemma and the CEFR-J list with their licences, no Oxford or Goethe list" || fail "level lists in the bundle"
   /usr/bin/codesign --verify --deep --strict "$A11" 2>/dev/null && [ -x "$R11/python/bin/python3" ] && [ -x "$R11/scripts/bin/ocr" ] \
-    && [ -x "$R11/scripts/bin/apple-text" ] \
+    && [ -x "$R11/scripts/bin/apple-text" ] && [ -x "$R11/scripts/bin/apple-model" ] \
     && [ -s "$R11/scripts/bilingual-reader/scripts/build_reader.py" ] && [ -s "$R11/scripts/components.py" ] && [ -s "$R11/AppIcon.icns" ] \
     && [ "$(/usr/bin/plutil -extract CFBundleIconFile raw "$A11/Contents/Info.plist")" = AppIcon ] \
     && [ "$(/usr/bin/plutil -extract NSServices raw "$A11/Contents/Info.plist")" = 3 ] && [ -s "$R11/de.lproj/ServicesMenu.strings" ] \
     && [ ! -e "$R11/scripts/bilingual-reader/scripts/terms" ] \
-    && pass "the app carries python, the scripts, the bilingual-reader skill, ocr, apple-text, the icon and three services, and its signature is valid \
+    && pass "the app carries python, the scripts, the bilingual-reader skill, ocr, apple-text, apple-model, the icon and three services, and its signature is valid \
 ($(du -sh "$A11" | cut -f1))" \
     || fail "app contents or signature"
   r=$("$PY" "$K/tests/bundle_modules_test.py" "$K" "$R11/scripts") \
@@ -104,7 +104,7 @@ language recorded unless switched off, source only records its language" || fail
 
 app_developer_mode() {
   # Developer mode: devScripts (here OKUMA_DEV_SCRIPTS, the test override) points to a copy of the repository
-  D11="$T11/devcopy"; mkdir -p "$D11"; cp "$K"/*.py "$K/messages.json" "$K/api_presets.json" "$D11/"; cp -R "$K/bin" "$D11/"
+  D11="$T11/devcopy"; mkdir -p "$D11"; cp "$K"/*.py "$K/messages.json" "$D11/"; cp -R "$K/bin" "$D11/"
   s_dev=$(OKUMA_DEV_SCRIPTS="$D11" OKUMA_SETTINGS="$T11/s.json" "$T11/ct" --script 2>/dev/null)
   s_none=$(OKUMA_DEV_SCRIPTS="$T11/no-such-folder" OKUMA_SETTINGS="$T11/s.json" "$T11/ct" --script 2>/dev/null)
   printf 'Ein kurzer Satz für den Entwicklertest. Noch ein Satz.\n' > "$T11/dev.md"

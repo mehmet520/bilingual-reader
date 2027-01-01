@@ -73,6 +73,21 @@
   background: var(--prn-accent);
   color: var(--prn-on);
 }
+/* Differentiate without color (the host's row): ✓ before the chosen name, in room every name has, so no choice moves another */
+.prn-marks .prn-seg [role='radio'] {
+  padding-inline: 15px 3px;
+}
+.prn-marks .prn-seg [role='radio'][aria-checked='true']::after {
+  content: '✓';
+  content: '✓'/'';
+  position: absolute;
+  inset-inline-start: 4px;
+  top: 50%;
+  width: 9px;
+  font: 700 11px/1 var(--prn-font);
+  text-align: center;
+  transform: translateY(-50%);
+}
 .prn-dlg .prn-seg [role='radio']:focus-visible {
   outline-offset: -4px;
   outline-color: currentColor;

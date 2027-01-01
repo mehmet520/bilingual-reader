@@ -72,9 +72,9 @@ def clipboard_image(temp, target, translation=None, emit=lambda e: None):
 
 
 def provider_name(engine):
-    """ "api:gemini" -> "Gemini" (the provider's name in api_presets.json)"""
+    """ "api:gemini" -> "Gemini" (the provider's name)"""
     import translate_engines
-    return translate_engines.PRESETS.get(engine[4:], {}).get("name", engine) if engine.startswith("api:") else engine
+    return translate_engines.label(engine) if engine.startswith("api:") else engine
 
 
 def from_youtube(url, target, translation=None, emit=lambda e: None, punctuation=True):

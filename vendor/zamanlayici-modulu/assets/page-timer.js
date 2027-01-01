@@ -12,7 +12,7 @@
 // API: the skill's README.md. Rules: arayuz-tasarimi skill, references/ui-template.md §1, §10.2, §10.8, §10.10, §10.13, §10.16.
 var PageTimer = (function () {
   'use strict';
-  var VERSION = '1.2.0';
+  var VERSION = '1.3.1';
   var PC = window.PageCore,
     TEXT = [],
     esc = PC.esc;
@@ -63,12 +63,22 @@ var PageTimer = (function () {
     if (html != null) e.innerHTML = html;
     return e;
   }
+  // a name the host gives: {en, tr, de}, or a text; one that came from a table of the page core's (T('Mock exam')) is kept in the three languages
+  function names(x) {
+    if (x == null || typeof x === 'object') return x || '';
+    var o = {},
+      s = String(x);
+    ['en', 'tr', 'de'].forEach(function (l) {
+      o[l] = PC.inLang(s, l);
+    });
+    return o.en == null || (o.en === o.tr && o.en === o.de) ? s : o;
+  }
   function normPlan(p) {
     if (!p || !p.length) return null;
     var out = [];
     p.forEach(function (x) {
       var m = +(x && (x.min != null ? x.min : x.minutes));
-      if (x && m > 0) out.push({ label: String(x.label || ''), min: m });
+      if (x && m > 0) out.push({ label: names(x.label), min: m });
     });
     return out.length ? out : null;
   }
@@ -119,12 +129,15 @@ var PageTimer = (function () {
     };
     var hooks = {},
       api;
+    function name(x) {
+      return typeof x === 'string' ? x : x ? x[lang()] || x.en || '' : '';
+    }
     // every event says who started the timer (startedBy: 'host' | 'panel' | 'key') and the id and label given to start()
     function emit(n, d) {
       d = d || {};
       if (d.startedBy === undefined) d.startedBy = st.startedBy || null;
       if (d.id === undefined) d.id = st.startId || null;
-      if (d.label === undefined) d.label = st.label || '';
+      if (d.label === undefined) d.label = name(st.label);
       (hooks[n] || []).slice().forEach(function (f) {
         try {
           f(d || {}, api);
@@ -312,6 +325,10 @@ var PageTimer = (function () {
         });
       }
     }
+    if (SP && SP.on)
+      SP.on(cfg.marks || 'marks', function () {
+        draw(true);
+      });
     // the storage key: one per page, under the settings module's page prefix (<key>@<page>.timer) so Clear This File's Browser Data…
     // removes it; the host may give its own (storageKey)
     var P =
@@ -452,17 +469,13 @@ var PageTimer = (function () {
       } // the older form under the same key: written in the new one
       if (!s) {
         [].concat(cfg.migrateFrom || []).some(function (old) {
-          var r0 = null;
-          try {
-            r0 = localStorage.getItem(old);
-          } catch (e) {}
-          var o = parse(r0);
+          if (old === K) return false;
+          // each state once; the older key stays: a page of that version in this browser goes on with it
+          var f = PageCore.former(old, { by: K, page: true });
+          var o = f && parse(f.text);
           if (!o) return false;
           st = o;
-          if (save() && old !== K)
-            try {
-              localStorage.removeItem(old);
-            } catch (e) {} // no room for the new form: the old key stays
+          if (save()) f.took(); // no room for the new form: read again at the next opening
           s = o;
           return true;
         });
@@ -778,7 +791,7 @@ var PageTimer = (function () {
       draw(true);
     }
     function taskName(i) {
-      return st.plan && st.plan[i] && st.plan[i].label ? st.plan[i].label : mt('Task {n}', { n: i + 1 });
+      return (st.plan && st.plan[i] && name(st.plan[i].label)) || mt('Task {n}', { n: i + 1 });
     }
 
     // the end: the notice that stays, the chip red with "+", the chime, the tab title, the announcement; every tab shows it, one rings
@@ -821,7 +834,7 @@ var PageTimer = (function () {
           }
         );
       }
-      var lab = st.label ? st.label + ': ' : '';
+      var lab = name(st.label) ? name(st.label) + ': ' : '';
       return lab + (past ? mt('Time was up at {t}', { t: clock(at) }) : mt("Time's up"));
     }
     function showEnd(at, past) {
@@ -945,6 +958,8 @@ var PageTimer = (function () {
     function start(o, by) {
       o = o || {};
       by = by || 'host';
+      var before = started() && status() !== 'ended' ? JSON.parse(JSON.stringify(st)) : null,
+        ran = before ? elapsed() : 0;
       if (o.mode || o.min || o.sec || o.plan || o.label != null) {
         var m = o.mode && MODES.indexOf(o.mode) >= 0 ? o.mode : st.mode;
         closeEnd();
@@ -960,8 +975,8 @@ var PageTimer = (function () {
           st.fixedDur = !!(examMem || examMin);
         } else if (m === 'pomo') st.dur = phaseMin('focus') * 60;
         else st.dur = Math.max(1, st.dur);
-        st.label = o.label ? String(o.label) : '';
-      } else if (started()) return { startedAt: st.startedAt };
+        st.label = names(o.label);
+      } else if (started()) return { startedAt: st.startedAt, before: null };
       st.startedBy = by;
       st.startId = o.id != null ? String(o.id) : null;
       audio();
@@ -973,13 +988,69 @@ var PageTimer = (function () {
         startedAt: st.startedAt,
         mode: st.mode,
         dur: st.dur,
-        label: st.label,
+        label: name(st.label),
         source: o.source || 'user',
         startedBy: by,
         id: st.startId,
       };
+      if (backNote) backNote.close('replaced');
       emit('start', d);
-      return { startedAt: st.startedAt };
+      if (before && o.undo !== false)
+        backNote = PC.notify(
+          mt('The timer was started anew (the one before had run {t}).', { t: dur(Math.floor(ran / 1000)) }),
+          {
+            lang: lang(),
+            undo: function () {
+              restore(before);
+            },
+            onClose: function () {
+              backNote = null;
+            },
+          }
+        );
+      return { startedAt: st.startedAt, before: before };
+    }
+    // restore(before): the timer a start() took the place of, as if it had never been stopped: a running one has counted on, a paused one stands where it stood.
+    // The hosts hear 'reset' for the timer that goes and 'start' for the one that is back (both with by: 'restore')
+    var backNote = null;
+    function restore(before) {
+      var o = parse(JSON.stringify(before || null));
+      if (!o || (!o.start && !o.paused)) return api;
+      if (backNote) backNote.close('replaced');
+      if (started())
+        emit('reset', {
+          startedAt: st.startedAt,
+          label: name(st.label),
+          mode: st.mode,
+          source: 'user',
+          startedBy: st.startedBy || null,
+          id: st.startId || null,
+          by: 'restore',
+        });
+      closeEnd();
+      title(false);
+      unchime();
+      o.rev = st.rev;
+      st = o;
+      if (st.examDur > 0) examMem = st.examDur;
+      endShown = null;
+      gesture();
+      st.warned = st.warned || warnAt() <= elapsed(); // what came due meanwhile is not told late
+      for (var i = Math.max(0, st.taskNoted); st.plan && i < st.plan.length - 1; i++)
+        if (cum(i) <= elapsed()) st.taskNoted = i;
+      save();
+      emit('start', {
+        startedAt: st.startedAt,
+        mode: st.mode,
+        dur: st.dur,
+        label: name(st.label),
+        source: 'user',
+        startedBy: st.startedBy || null,
+        id: st.startId || null,
+        by: 'restore',
+      });
+      check();
+      return api;
     }
     function pause() {
       if (!st.start || status() === 'ended') return api;
@@ -1009,7 +1080,7 @@ var PageTimer = (function () {
       o = o || {};
       var was = {
         startedAt: st.startedAt,
-        label: st.label,
+        label: name(st.label),
         mode: st.mode,
         source: o.source || 'user',
         startedBy: st.startedBy || null,
@@ -1360,6 +1431,7 @@ var PageTimer = (function () {
       var mk = s + ':' + Math.floor(sec / 60);
       if (!full && lastKey === mk) return;
       lastKey = mk;
+      panel.classList.toggle('ptm-marks', !!(SP && SP.get) && SP.get(cfg.marks || 'marks') === true); // Differentiate without color: the host's row
       $('.ptm-sub').textContent = subText();
       $('.ptm-modes')
         .querySelectorAll('[data-mode]')
@@ -1476,7 +1548,7 @@ var PageTimer = (function () {
     function subText() {
       if (st.mode === 'pomo')
         return mt(PHASE_NAME[st.phase]) + ' · ' + mt('Round {r} of {n}', { r: st.round, n: +opt('rounds') || 4 });
-      return st.label || '';
+      return name(st.label);
     }
     function taskText(s) {
       if (!st.plan || s === 'idle' || !(st.mode === 'exam' || st.mode === 'up')) return '';
@@ -1505,8 +1577,8 @@ var PageTimer = (function () {
       ol.innerHTML = L.map(function (x, i) {
         var prev = i ? L[i - 1].t : 0,
           split = Math.floor(x.t / 1000) - Math.floor(prev / 1000),
-          name = x.label
-            ? mt('{task} done', { task: x.label })
+          done = name(x.label)
+            ? mt('{task} done', { task: name(x.label) })
             : st.plan || st.mode === 'exam'
               ? mt('Task {n} done', { n: i + 1 })
               : mt('Lap {n}', { n: i + 1 });
@@ -1514,7 +1586,7 @@ var PageTimer = (function () {
           diff = plan != null ? split - plan : null;
         return (
           '<li><span class="ptm-ln">' +
-          esc(name) +
+          esc(done) +
           '</span><span class="ptm-lt">' +
           esc(ms2(split)) +
           '</span>' +
@@ -1732,6 +1804,7 @@ var PageTimer = (function () {
 
     // ---- Clear This File's Browser Data… (the page core's 'clear' event): the timer as on a new page, in memory too, without saving
     function clearAll() {
+      if (backNote) backNote.close('replaced');
       closeEnd();
       title(false);
       unchime();
@@ -1876,14 +1949,18 @@ var PageTimer = (function () {
         dur: st.dur,
         startedAt: st.startedAt,
         endsAt: s === 'running' && counts() ? endWall() : null,
-        label: st.label,
-        plan: st.plan ? st.plan.slice() : null,
+        label: name(st.label),
+        plan: st.plan
+          ? st.plan.map(function (x) {
+              return { label: name(x.label), min: x.min };
+            })
+          : null,
         task: st.plan ? task() : null,
         laps: st.laps.map(function (x, i) {
           return {
             t: Math.floor(x.t / 1000),
             split: Math.floor((x.t - (i ? st.laps[i - 1].t : 0)) / 1000),
-            label: x.label,
+            label: name(x.label),
           };
         }),
         phase: st.mode === 'pomo' ? st.phase : null,
@@ -1906,6 +1983,7 @@ var PageTimer = (function () {
       add: add,
       lap: lap,
       setStart: setStart,
+      restore: restore,
       startPause: function () {
         return startPause('host');
       },

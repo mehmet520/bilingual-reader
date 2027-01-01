@@ -248,10 +248,10 @@ const older = await t.run(() => [
   JSON.parse(localStorage.getItem('palettes')).find((p) => p.name === 'My Default Colors')?.light[0],
   PAL.current().name.startsWith('Colors of “'),
   PAL.current().style,
-  localStorage.getItem('myColors'),
-  localStorage.getItem(FK('colors'))
+  localStorage.getItem('myColors') !== null,
+  localStorage.getItem(FK('colors')) !== null
 ])
-check('migrate', 'colours of an earlier version become palettes once: the browser’s own and this file’s', older, ['#abcdef', true, 'dotted', null, null])
+check('migrate', 'colours of an earlier version become palettes: the browser’s own and this file’s; they stay there for a page of that version', older, ['#abcdef', true, 'dotted', true, true])
 
 // -- 4 Reset All Settings: the palettes stay, the choices go
 const number = await t.run(() => JSON.parse(localStorage.getItem('palettes')).length)

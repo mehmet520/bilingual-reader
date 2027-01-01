@@ -1,6 +1,6 @@
 // notes-file.js - where the notes of a page are kept beside the browser (notlar-modulu skill): the page's notes file <folder>/notes/<page title>_my
 // notes.md with a section each for the Sticky Notes (PageNotes) and the Scratchpad (PageScratch), and the file of the Scratchpad every page of a folder
-// shares (<folder>/notes/_folder notes.md). Each is a document of the Saving and Backup module (klasordeki-belge-modulu: when it is read and written, what
+// shares (<folder>/notes/_folder notes.md). Each is a document of klasordeki-belge-modulu (when it is read and written, what
 // becomes of a note changed or deleted in another browser); the two parts are parts of the page's document. What both parts need besides: the line that
 // says where the notes are, with its buttons, Load Notes from File… and the window Saving and Backup…. One global: NotesFile; needs PageCore,
 // FolderChoice, FolderDocument, PageBackup and SavedFiles (head() brings them). No network.

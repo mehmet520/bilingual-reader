@@ -190,6 +190,21 @@
   background: var(--ptm-accent);
   color: var(--ptm-on);
 }
+/* Differentiate without color (the host's row): ✓ before the chosen kind, in room every kind has, so no choice moves another */
+.ptm-marks .ptm-modes button {
+  padding-inline: 12px 2px;
+}
+.ptm-marks .ptm-modes button[aria-checked='true']::after {
+  content: '✓';
+  content: '✓'/'';
+  position: absolute;
+  inset-inline-start: 2px;
+  top: 50%;
+  width: 9px;
+  font: 700 11px/1 var(--ptm-font, inherit);
+  text-align: center;
+  transform: translateY(-50%);
+}
 .ptm-modes button:disabled {
   color: var(--ptm-muted);
   cursor: default;
