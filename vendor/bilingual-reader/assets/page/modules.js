@@ -342,6 +342,7 @@ LANGS.forEach((l) =>
   })
 );
 
+goOnInFolder();
 // ---- what the reader makes, in the folder and in a backup (saving.js)
 startSaving();
 const FILES = { open: () => saving().open() };
@@ -385,3 +386,4 @@ TMR = PageTimer.create({
   menuItem: (it) => MORE.add({ id: 'timer', group: 1, order: 1, label: it.label, title: it.title, run: it.run }),
   returnFocus: '#morebtn',
 });
+sayTaken();

@@ -3,6 +3,7 @@
 // @part page/copies.js            Copies of this file
 // @part page/base.js              What every other file uses
 // @part page/storage.js           What this browser keeps
+// @part page/earlier-file.js      The file this one was made from
 // @part page/display-language.js  The display language
 // @part page/settings.js          Settings (the settings module)
 // @part page/reading-view.js      The texts of the file

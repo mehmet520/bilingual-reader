@@ -26,7 +26,7 @@ function locate() {
     // a flag may hang on more than its own text (cfg.stamp: the translations beside it)
     const later = isLater(x);
     const fits = (u) =>
-      !later && x.kind === 'flag' && x.stamp && cfg.stamp && cfg.stamp(u) !== x.stamp
+      !later && x.kind === 'flag' && x.stamp && cfg.stamp && cfg.stamp(u, x.stamp) !== x.stamp
         ? ''
         : same(textOf(u), x.old)
           ? 'old'

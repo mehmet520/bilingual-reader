@@ -1,4 +1,4 @@
-// The flags and text changes that versions before 1.3 kept, and those inside their copies, made into records for TC.take. Uses: corrections.js (ownPara, flagHash,
+// The flags and text changes that versions before 1.3 kept, and those inside their copies, made into records for TC.take. Uses: corrections.js (ownPara, flagHash, flagStamp,
 // placeName), sentences.js (sentencesOf, sentenceAt).
 
 // The records of versions before 1.3 and of their copies: flags (["a0-0:2.1"]), their hashes ("hash|the sentence's first words") and the changed
@@ -85,7 +85,7 @@ function fromLists(flags, words, hashes, edits) {
     const hash = flagHash(k),
       [was, ...w] = String((hashes && hashes[f]) || '').split('|'),
       quote = w.join('|') || (words && words[f]) || '';
-    if (!hash || (was && was !== hash)) return; // translated again since: the flag is done
+    if (!hash || (was && was !== flagStamp(k, was))) return; // translated again since: the flag is done
     const r = { kind: 'flag', key: k, lang: src, stamp: hash };
     // the sentence with these words, in the language it stands in; without words (the oldest flags) which one it meant is not known: the paragraph
     if (n != null && quote)
