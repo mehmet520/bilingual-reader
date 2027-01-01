@@ -1,9 +1,9 @@
 # pages1.sh - the reading page in a hidden Edge, part 1: its tools, settings, print, dialogs, the word's box and lists, check and edit, Ask AI, the highlight
 
-# one test of the page: page <file without _test.mjs> <what it shows> [THEME=… SIZE=… TOUCH=…]
+# one test of the page: page <file without _test.mjs> <what it shows> [THEME=… SIZE=… TOUCH=…]. ENGINE=webkit: in the engine of Safari
 page() {
   local file=$1 shows=$2; shift 2
-  have_edge || { skip "no Microsoft Edge" "$shows"; return; }
+  if [ "${ENGINE:-}" = webkit ]; then need_webkit "$shows" || return; else have_edge || { skip "no Microsoft Edge" "$shows"; return; }; fi
   [ ! -s "$MADE/lesson.html" ] || export PAGE="$MADE/lesson.html"
   [ ! -s "$MADE/palettes.html" ] || export PALETTE_PAGE="$MADE/palettes.html"
   page_test "$shows" "$file${*:+ ($*)}" env "$@" node "$K/tests/${file}_test.mjs" "$K"

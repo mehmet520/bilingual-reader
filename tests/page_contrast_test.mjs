@@ -1,7 +1,7 @@
 // page_contrast_test.mjs - text on coloured ground in every state that is hard to see by eye: the paragraph colours and ✎ Edit Theme's measurement in the dark
 // themes, and the mark that shows where a language change or a link has led (.flash) all the time it fades, also with Reduce Motion.
 // Usage: node page_contrast_test.mjs <repo> [folder for screenshots]   -> page_test.mjs
-import { GERMAN, check, done, openPage } from './page_test.mjs'
+import { GERMAN, can, check, done, openPage } from './page_test.mjs'
 
 const t = await openPage({ source: GERMAN, name: 'a.txt', words: true })
 const OWN = 7.2 // our own target, above WCAG AAA's 7:1
@@ -119,6 +119,7 @@ check(
 )
 
 // with Reduce Motion the mark is a frame that stands still, in both languages, and it goes away too
+if (!can('motion', 'with Reduce Motion the mark is a still frame in both languages and goes away')) done()
 await t.cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
 await t.when(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
 const still = await t.run(() => {

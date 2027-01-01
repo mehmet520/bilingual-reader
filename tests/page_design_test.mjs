@@ -216,9 +216,14 @@ const swiped = await t.run(() => {
   RV.show(TEXTS[0])
   const main = document.querySelector('main')
   const was = RV.current()
-  const at = (x, y) => new Touch({ identifier: 1, target: main, clientX: x, clientY: y })
-  main.dispatchEvent(new TouchEvent('touchstart', { touches: [at(300, 300)], changedTouches: [at(300, 300)], bubbles: true }))
-  main.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [at(180, 310)], bubbles: true }))
+  // (Safari's engine on a Mac knows no TouchEvent: a plain event with the same fields)
+  const at = (clientX, clientY) => (window.Touch ? new Touch({ identifier: 1, target: main, clientX, clientY }) : { identifier: 1, target: main, clientX, clientY })
+  const finger = (type, touches, changedTouches) => {
+    const on = { touches, changedTouches }
+    main.dispatchEvent(window.TouchEvent ? new TouchEvent(type, { ...on, bubbles: true }) : Object.assign(new Event(type, { bubbles: true }), on))
+  }
+  finger('touchstart', [at(300, 300)], [at(300, 300)])
+  finger('touchend', [], [at(180, 310)])
   const moved = RV.current() !== was
   SET.set('view', 'scroll')
   return moved
@@ -307,7 +312,7 @@ const frames = {}
 for (const layout of ['side', 'paragraph'])
   for (const width of [1, 2, 4]) {
     const v = await t.run(frame, layout, width)
-    const good = v?.shapes?.length >= 1 && [...v.shapes, ...v.mates].every((n) => n === 1) && v['on other letters, px'] === 0
+    const good = v?.shapes?.length >= 1 && [...v.shapes, ...v.mates].every((n) => n === 1) && v['on other letters, px'] <= 0.1 // the frame's path is rounded to 0.1 px
     if (!good) frames[`${layout} ${width} px`] = v
     if (width === 4) await shot(`frame-${layout}-4px`)
   }

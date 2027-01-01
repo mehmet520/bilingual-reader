@@ -16,7 +16,12 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, writeFileSync, readdi
 import { tmpdir, userInfo } from 'node:os'
 import { join, resolve } from 'node:path'
 import { inflateSync } from 'node:zlib'
-import { browser } from '../vendor/sayfa-cekirdegi/tests/browser.mjs'
+import { LINKS, TOUCH as AREAS, WEBKIT, browser, can, leftOut } from '../vendor/sayfa-cekirdegi/tests/browser.mjs'
+
+// ENGINE=webkit: the page in the engine of Safari (webkit.mjs there, macOS). can(limit, what): false where that browser cannot do it; the check is then left out and
+// named in the last line. LINKS: the modifier for a Tab that a link is to get
+// AREAS(selector): an expression for t.js, the controls in it that a finger reaches over less than 44 px (browser.mjs TOUCH)
+export { AREAS, LINKS, WEBKIT, can }
 
 export const REPO = resolve(process.argv[2] || '.')
 export const SHOTS = process.argv[3] // a folder for screenshots, else none are taken (only the tests use it)
@@ -131,8 +136,12 @@ const IN_PAGE = () => {
   window.settled = async () => {
     await drawn()
     const left = (a) => (a.playState === 'running' ? (a.effect.getComputedTiming().endTime - a.currentTime) / Math.abs(a.playbackRate) : 0)
-    const ends = document.getAnimations().map(left).filter((ms) => ms > 0 && Number.isFinite(ms))
-    if (ends.length) await tick(Math.max(...ends) + FRAME_TIME)
+    // again until none is left: Safari's engine gives an animation its start only with the next frame, and goes on from there whatever time it was given before
+    for (let i = 0; i < 20; i++) {
+      const ends = document.getAnimations().map(left).filter((ms) => ms > 0 && Number.isFinite(ms))
+      if (!ends.length) break
+      await tick(Math.max(...ends) + FRAME_TIME)
+    }
   }
   window.waitFor = async (f, ms = 20000) => {
     const end = performance.now() + ms
@@ -231,8 +240,7 @@ export const TWO_TABS = ['--disable-renderer-backgrounding', '--disable-backgrou
 export async function openPage({ file, source, name, langs, words, args, translation, width = 1280, height = 860, scale = 1, switches = [] } = {}) {
   file ??= makePage({ source, name, langs, words, args, translation })
   // no network but this Mac's own (a test that serves its page); the real home: with another one Edge asks for a keychain
-  const local = '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'
-  const B = await browser({ size: `${width},${height}`, args: [local, ...switches], env: { HOME: userInfo().homedir }, dirs: [FOLDER] })
+  const B = await browser({ size: `${width},${height}`, local: true, args: switches, env: { HOME: userInfo().homedir }, dirs: [FOLDER] })
   const onEvent = (d) => {
     const x = d.method === 'Runtime.exceptionThrown' && d.params.exceptionDetails
     if (x) errors.push((x.exception?.description || x.text).slice(0, 200))
@@ -312,6 +320,16 @@ export async function openPage({ file, source, name, langs, words, args, transla
       await t.press(x, y, 2)
     },
     mouse,
+    // a tap of a finger, or two together (waiting for the answer in between made them two single taps on a slow machine). Safari's engine on a Mac has no touch
+    // events: there the mouse presses, and a check of what only a finger does asks can('touch', …)
+    async tap(x, y, count = 1) {
+      if (WEBKIT) return void (await t.press(x, y))
+      const one = () => [
+        t.cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }),
+        t.cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      ]
+      await Promise.all(Array.from({ length: count }, one).flat())
+    },
     async touch(on) {
       await t.cdp('Emulation.setTouchEmulationEnabled', on ? { enabled: true, maxTouchPoints: 5 } : { enabled: false })
     },
@@ -390,6 +408,7 @@ export const wordAt = (word, n = 0) => {
   }
   return null
 }
+export const readText = () => document.querySelector('main').innerText
 // opens the word's box at that place, as the page does, and waits until it has its place
 export async function openWord(t, word, n = 0) {
   const at = await t.run(wordAt, word, n)
@@ -458,7 +477,7 @@ function parting(f) {
 export function done() {
   check('errors', 'no error of the page that nothing caught', errors.slice(0, 3), [])
   for (const f of failed) console.log(`✗ ${f.name}: ${f.sentence}\n    expected ${cut(f.expected)}\n    got      ${cut(f.got)}${parting(f)}`)
-  console.log(JSON.stringify({ ok: !failed.length, failed: failed.map((f) => f.name), passed }))
+  console.log(JSON.stringify({ ok: !failed.length, failed: failed.map((f) => f.name), ...(leftOut.length ? { leftOut } : {}), passed }))
   process.exit(0)
 }
 function stop(why) {

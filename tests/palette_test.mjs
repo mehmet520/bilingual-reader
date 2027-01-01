@@ -20,9 +20,7 @@ const click = async (sel) => {
     return [b.x + b.width / 2, b.y + b.height / 2]
   }
   const [x, y] = await t.still(middle, sel)
-  if (TOUCH)
-    for (const type of ['touchStart', 'touchEnd']) await t.cdp('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
-  else await t.press(x, y)
+  await (TOUCH ? t.tap(x, y) : t.press(x, y))
   await t.frames()
 }
 const openColors = async () => {
