@@ -236,7 +236,7 @@ final class Worker: ObservableObject {
         warnings.append(LF("Not in the reading file: slide %@, because it shows only pictures. To have the text in the pictures read, save the presentation as PDF and choose the PDF.",
                            (e["pages"] as? [Int] ?? []).map(String.init).joined(separator: ", ")))
       case "missing_parts":
-        warnings.append(LF("The book file is damaged: %d of its parts are missing, in the reading file too.", (e["pages"] as? [Int] ?? []).count))
+        warnings.append(LF("The book file is damaged. Number of missing parts, in the reading file too: %d.", (e["pages"] as? [Int] ?? []).count))
       case "engine_slow":
         warnings.append(LF("%@: %@ was slow; %@ took over the rest.", lang, Worker.name(e), Worker.name(e, "next_")))
       default:

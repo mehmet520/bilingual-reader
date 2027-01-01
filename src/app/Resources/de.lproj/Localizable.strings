@@ -798,7 +798,7 @@
 "Some lines may be missing (page %@). Compare the reading file with the original." = "Einige Zeilen fehlen möglicherweise (Seite %@). Vergleiche die Lesedatei mit dem Original.";
 "Some lines of the image may be missing. Compare the reading file with the original." = "Einige Zeilen des Bildes fehlen möglicherweise. Vergleiche die Lesedatei mit dem Original.";
 "Not in the reading file: slide %@, because it shows only pictures. To have the text in the pictures read, save the presentation as PDF and choose the PDF." = "Nicht in der Lesedatei: Folie %@, weil sie nur Bilder zeigt. Damit der Text in den Bildern gelesen wird, sichere die Präsentation als PDF und wähle das PDF.";
-"The book file is damaged: %d of its parts are missing, in the reading file too." = "Die Buchdatei ist beschädigt: %d ihrer Teile fehlen, auch in der Lesedatei.";
+"The book file is damaged. Number of missing parts, in the reading file too: %d." = "Die Buchdatei ist beschädigt. Zahl der fehlenden Teile, auch in der Lesedatei: %d.";
 "The text in the pictures of page %@ could not be read; the page's own text is complete." = "Der Text in den Bildern von Seite %@ konnte nicht gelesen werden; der eigene Text der Seite ist vollständig.";
 "The image could not be read for the preview: macOS text recognition gave no answer. It is read again when you make the reading file." = "Das Bild konnte für die Vorschau nicht gelesen werden: Die Texterkennung von macOS hat nicht geantwortet. Es wird beim Erstellen der Lesedatei erneut gelesen.";
 "macOS is preparing its text recognition; this can take a few minutes." = "macOS bereitet die Texterkennung vor; das kann einige Minuten dauern.";

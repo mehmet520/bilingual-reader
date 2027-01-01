@@ -22,7 +22,7 @@ GAP_TEXTS = {"pages": "Missing from the reading file: page %s. macOS text recogn
              "partial": "Some lines may be missing (page %s). Compare the reading file with the original.",
              "pictures": "The text in the pictures of page %s could not be read; the page's own text is complete.",
              "slides": "Not in the reading file: slide %s, because it shows only pictures. To have the text in the pictures read, save the presentation as PDF and choose the PDF.",
-             "parts": "The book file is damaged: %s of its parts are missing, in the reading file too."}
+             "parts": "The book file is damaged. Number of missing parts, in the reading file too: %s."}
 OCR_SLOW = float(os.environ.get("OKUMA_OCR_SLOW") or 10)    # seconds one page may take before the window says why it takes long
 OCR_LINE = {"emit": None}                                   # the event writer (make_reader.py)
 

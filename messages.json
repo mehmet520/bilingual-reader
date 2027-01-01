@@ -367,8 +367,8 @@
   "de": "Nicht in der Lesedatei: Folie %s, weil sie nur Bilder zeigt. Damit der Text in den Bildern gelesen wird, sichere die Präsentation als PDF und wähle das PDF.",
   "tr": "Okuma dosyasında olmayan slayt: %s (yalnız resim var). Resimlerdeki yazının da okunması için sunuyu PDF olarak kaydedip o PDF'i seçin."
  },
- "The book file is damaged: %s of its parts are missing, in the reading file too.": {
-  "de": "Die Buchdatei ist beschädigt: %s ihrer Teile fehlen, auch in der Lesedatei.",
-  "tr": "Kitap dosyası bozuk: %s bölümü eksik; bunlar okuma dosyasında da yok."
+ "The book file is damaged. Number of missing parts, in the reading file too: %s.": {
+  "de": "Die Buchdatei ist beschädigt. Zahl der fehlenden Teile, auch in der Lesedatei: %s.",
+  "tr": "Kitap dosyası bozuk. Okuma dosyasında da eksik olan bölüm sayısı: %s."
  }
 }
