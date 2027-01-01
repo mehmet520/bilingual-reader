@@ -140,7 +140,7 @@ for (const [what, aside] of Object.entries(DAMAGED)) {
     return {
       tools: [TMR, NOTES, SCR].every(Boolean),
       read: RV.isRead(document.querySelector('main article').id),
-      'flags, edits': [flags.size, Object.keys(EDITS).length],
+      corrections: TC.count(),
       'kept aside': all.filter((k) => localStorage.getItem(k + '.unreadable') != null).map((k) => k.split(/[:.]/).pop())
     }
   }, KEYS)
@@ -160,7 +160,7 @@ for (const [what, aside] of Object.entries(DAMAGED)) {
   brokenWanted[what] = {
     tools: true,
     read: true,
-    'flags, edits': [what === 'one member' ? 1 : 0, 0], // the flag of a paragraph that is gone stays, the damaged one goes
+    corrections: 0, // the damaged ones go, and the flag of a paragraph that is gone
     'kept aside': aside,
     notices: aside.length ? 1 : 0,
     'in a new document': [true, true, 'Heute']
@@ -170,25 +170,25 @@ check('broken', 'damaged data, whole or one member of it: the page starts, each 
 
 // -- Clear This File's Browser Data… with an edited paragraph
 await fresh()
-const marks = () => srcEl('a0-0:0').querySelectorAll('.wm').length
+const marks = () => paraOf('a0-0:0').querySelectorAll('.wm').length
 const marksBefore = await t.run(marks)
 const edit = async (key, text) => {
   await t.run(editText, key)
   await t.run(saveEdit, text)
-  await t.run(() => void setEditing(false))
-  return t.run(() => Object.keys(EDITS).length)
+  await t.run(() => void TC.mode(null))
+  return t.run(() => TC.count())
 }
 const cleared = [await edit('a0-0:0', 'Geändert.')]
 await clear()
-const paragraph = () => [Object.keys(EDITS).length, cleanText(srcEl('a0-0:0')), srcEl('a0-0:0').querySelectorAll(':scope>.s').length, byId('edsave').disabled]
-cleared.push(await t.soon(paragraph, [0, HEUTE, 2, true]), marksBefore > 0 && (await t.run(marks)) === marksBefore)
+const paragraph = () => [TC.count(), cleanText(paraOf('a0-0:0')), paraOf('a0-0:0').querySelectorAll(':scope>.s').length, sent().any]
+cleared.push(await t.soon(paragraph, [0, HEUTE, 2, 0]), marksBefore > 0 && (await t.run(marks)) === marksBefore)
 await edit('a0-0:1', 'Neu.')
-cleared.push(await t.run(() => Object.keys(JSON.parse(localStorage.getItem(FK('edits')))).join()))
+cleared.push(await t.run(() => Object.keys(JSON.parse(localStorage.getItem(TC.storageKey)).items).join()))
 check('clear', 'Clear puts an edited paragraph back with its sentences and marked words, and a later edit is kept alone', cleared, [
   1,
-  [0, HEUTE, 2, true],
+  [0, HEUTE, 2, 0],
   true,
-  'a0-0:1'
+  'a0-0:1@de'
 ])
 // … with a folder chosen (a real folder handle: the browser's own file system for this address): the page forgets the folder, its notes file stays, the notes do
 // not come back
@@ -348,7 +348,7 @@ await t.run(saveEdit, 'Noch nicht gesichert.')
 await t.run(
   (text, key) => {
     document.querySelector(`#${text} .rv-mark`).click()
-    flipFlag(key)
+    TC.flag(paraOf(key))
     PAL.rename(PAL.duplicate(), 'Noch offen')
     SET.open('general')
     document.querySelector('.spm-reset').click()
@@ -361,9 +361,9 @@ await t.run(() => document.querySelector('dialog[open] .pc-danger').click())
 await t.when(() => !document.querySelector('dialog[open]'))
 await t.frames()
 const made = (text, edited, flagged) => ({
-  edit: cleanText(srcEl(edited)).trim().startsWith('Noch nicht gesichert.'),
+  edit: cleanText(paraOf(edited)).trim().startsWith('Noch nicht gesichert.'),
   read: RV.isRead(text),
-  flag: flags.has(flagged),
+  flag: TC.items().some((x) => x.kind === 'flag' && x.key === flagged),
   palette: PAL.list().some((p) => p.name === 'Noch offen')
 })
 const MADE = [T1, T1 + ':0', T1 + ':1']
@@ -371,9 +371,8 @@ const reset = [await t.run(made, ...MADE)]
 await t.run(emptyStorage)
 await t.run((text) => {
   SET.close()
-  saveEdits()
   RV.markRead(text, true)
-  saveFlags()
+  TC.take({}) // writes the corrections
   PAL.remove(PAL.duplicate()) // writes the palettes
 }, T2)
 await t.anew(LESSON)

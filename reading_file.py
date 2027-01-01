@@ -285,7 +285,7 @@ def page_settings(langs, tl, tr, cmd, audio):
     history = history_add(tl, tr.report, tr.new, tr.engines)
     if history:
         settings["history"] = history
-    if tl.get("check_info"):                       # the second engine's check: on the page only on request (Translation Issues)
+    if tl.get("check_info"):                       # the second engine's check: on the page only on request (Corrections)
         settings["check"] = tl["check_info"]
     if tl.get("structure"):                        # Show the original's structure: How This Page Works names it; a rebuild keeps it
         settings["structure"] = True

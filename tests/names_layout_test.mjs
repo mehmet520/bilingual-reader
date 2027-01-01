@@ -37,7 +37,7 @@ const NAMES = {
   '.spm-item[data-key="uiLang"] select option': 'Browser Language',
   '#moremenu-clear .pc-mname': "Clear This File's Browser Data…",
   '[data-key=raSleep] [role=radio]:last-child': 'End of Section',
-  '#moremenu-flags .pc-mname': 'Translation Issues (0)',
+  '#moremenu-corrections .pc-mname': 'Corrections (0)',
   '.spm-reset': 'Reset All Settings…',
   '.tp-palettes > .tp-h': 'Color Palettes',
   '.tp-menu [data-id=duplicate]': 'Duplicate Palette',
@@ -65,7 +65,7 @@ const commands = await t.run(() => {
   return out
 })
 check('cmds', '⋯ More has every command once, in the template’s order; what this file has not is not there, what needs the app says so', commands, {
-  menu: 'print,app,flags,cards,scratch,timer,ask,send,copy-ai,answers,keys,how,clear',
+  menu: 'print,app,corrections,cards,scratch,timer,ask,send,copy-ai,answers,keys,how,clear',
   'without audio': true,
   'needs the app': true,
   'reset to default': 0
@@ -161,13 +161,13 @@ await checkSoon(t, 'more', '⋯ opens More and says so to a screen reader', () =
   'true'
 ])
 await shot('more')
-await click('#moremenu-flags')
-const issues = () => [byId('moremenu').hidden, CP.view(), !byId('sv-flags').hidden, document.querySelector('.cpm-panel h2').textContent, CP.state() !== '']
-await checkSoon(t, 'sideFlags', 'Translation Issues opens as a view of the side panel', issues, [true, 'flags', true, 'Translation Issues', true])
+await click('#moremenu-corrections')
+const issues = () => [byId('moremenu').hidden, CP.view(), !!document.querySelector('.cpm-panel .tc-list'), document.querySelector('.cpm-panel h2').textContent, CP.state() !== '']
+await checkSoon(t, 'sideCorrections', 'Corrections opens as a view of the side panel', issues, [true, 'corrections', true, 'Corrections', true])
 await settle()
-await shot('issues')
+await shot('corrections')
 await click('.cpm-panel .cpm-back')
-await checkSoon(t, 'sideBack', 'its back button leads to the contents', () => [CP.view(), !!document.querySelector('.cpm-panel #sv-flags')], ['toc', false])
+await checkSoon(t, 'sideBack', 'its back button leads to the contents', () => [CP.view(), !!document.querySelector('.cpm-panel .tc-list')], ['toc', false])
 await t.run(() => void CP.close())
 await settle()
 await click('#morebtn')

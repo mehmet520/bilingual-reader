@@ -295,17 +295,17 @@ for dark in [false, true] { shot(JobPanelView(q: rq, close: {}), "16-panel-list"
 let pq = JobQueue(); pq.launch = { _ in }
 _ = pq.add(label: "Eine neue Sprache lernen. Wer eine …", command: { nil }); pq.pump(); _ = pq.add(label: "Stop test from TextEdit. A short …", command: { nil })
 for dark in [false, true] { shot(JobPanelView(q: pq, close: {}), "17-panel-two-presses", dark: dark, size: NSSize(width: 400, height: 190)) }
-// ⓘ with every topic open; the engines' ⓘ; the sheet for flagged paragraphs (Retranslate in Bilingual Reader)
+// ⓘ with every topic open; the engines' ⓘ; the sheet for flagged paragraphs (Apply in Bilingual Reader)
 for dark in [false, true] { shot(InfoView(expandAll: true), "18-info-open", dark: dark, size: NSSize(width: 460, height: 2000)) }
 for dark in [false, true] { shot(EngineHelp(), "18b-engine-help", dark: dark, size: NSSize(width: 324, height: 90)) }
 let fpJSON = #"{"source": "tr", "langs": ["tr", "de"], "engines": ["groq", "apple"], "paragraphs": [{"key": "a0-0:2", "texts": {"tr": "Hüzünümü ve kederimi başkasına değil, yalnızca Sana şikâyet ediyorum, Rabbim!", "de": "Meinen Kummer und mein Leid klage ich nicht anderen, sondern nur Dir, mein Herr!"}}, {"key": "a0-0:5", "texts": {"tr": "Yegâne ilah Sensin; Senden başka hakiki ma’bud yoktur.", "de": "Du bist der einzige Gott; außer Dir gibt es keinen wahren Angebeteten."}}]}"#
 let fp = try! JSONDecoder().decode(FlaggedParagraphs.self, from: Data(fpJSON.utf8))
 let rr = RetranslateRequest(page: URL(fileURLWithPath: "/Users/me/Downloads/hacet-duasi.html"), keys: ["a0-0:2", "a0-0:5"])
 for dark in [false, true] { shot(RetranslateSheet(request: rr, s: Store.shared, done: {}, preview: fp), "19-retranslate-sheet", dark: dark, size: NSSize(width: 540, height: 600)) }
-// the page's Check in Bilingual Reader (flagged or whole file) and Apply in Bilingual Reader (Edit Text changes)
+// the page's Check in Bilingual Reader (flagged or whole file) and Apply in Bilingual Reader (corrected sentences and a translation)
 let rc = RetranslateRequest(page: rr.page, keys: ["a0-0:2.1", "a0-0:5"], mode: .check)
 for dark in [false, true] { shot(RetranslateSheet(request: rc, s: Store.shared, done: {}, preview: fp), "19b-check-sheet", dark: dark, size: NSSize(width: 540, height: 420)) }
-let edJSON = #"[{"k":"a0-0:2","old":["Hüzünümü ve kederimi başkasına değil, yalnızca Sana şikâyet ediyorum, Rabbim!"],"new":[{"t":"Hüznümü ve kederimi başkasına değil, yalnız Sana açıyorum, Rabbim!","from":[0],"changed":true}]},{"k":"a0-0:7","old":["Bu cümle fazla."],"new":[]}]"#
+let edJSON = #"{"edits":[{"k":"a0-0:2","old":["Hüzünümü ve kederimi başkasına değil, yalnızca Sana şikâyet ediyorum, Rabbim!"],"new":[{"t":"Hüznümü ve kederimi başkasına değil, yalnız Sana açıyorum, Rabbim!","from":[0],"changed":true}]},{"k":"a0-0:7","old":["Bu cümle fazla."],"new":[]}],"translations":[{"k":"a0-0:5","lang":"de","old":"Du bist der einzige Gott; außer Dir gibt es keinen wahren Angebeteten.","new":"Du bist der einzige Gott; außer Dir ist niemand der Anbetung würdig."}]}"#
 let re = RetranslateRequest(page: rr.page, keys: [], mode: .edit, edits: edJSON)
 for dark in [false, true] { shot(RetranslateSheet(request: re, s: Store.shared, done: {}, preview: fp), "19c-edit-sheet", dark: dark, size: NSSize(width: 540, height: 460)) }
 // the page's Word Cards > Add to Word Cards in Bilingual Reader

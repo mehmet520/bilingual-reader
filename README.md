@@ -34,14 +34,13 @@ A reading file with German on the left and the Turkish translation on the right:
 - **Shortcuts and Services:** make a reading file from Finder or from selected text without opening the window.
 - **Rebuild:** give a reading file back to the app to add a language or audio, or to fix its text; on the page,
   **⋯ More > Open in Bilingual Reader** opens it in the app directly.
-- **Retranslate flagged paragraphs:** flag a wrong translation on the page, then **Retranslate in Bilingual Reader**
-  translates only those paragraphs again with the engines you choose (a copy saved with its flags works on another Mac; the page asks where to save it).
-  **Check translations** on the page flags a sentence with one click or tap (⚑ in the player flags the one being read).
+- **Corrections on the page:** flag a wrong place (**F**, ⚑ beside marked words or in the player) with a reason and a note, or correct the sentence or its
+  translation where it stands; change, delete, merge or split sentences (⌘ click selects several). **Apply in Bilingual Reader** makes a new file: flagged
+  paragraphs and changed sentences are translated and voiced again, a translation you corrected stays as you wrote it (a copy saved with its corrections
+  works on another Mac; the page asks where to save it).
 - **Second-engine check:** a second engine compares each sentence with its translation; what it reports, the first engine
   translates again (Settings > Translation, or **Check in Bilingual Reader** on the page). The text is not marked;
-  Translation Issues lists the corrections.
-- **Edit Text on the page:** change, delete, merge or split sentences of the original text (⌘ click selects several);
-  **Apply in Bilingual Reader** translates and voices only the changed sentences again, together with flagged paragraphs.
+  the list Corrections names what was changed.
 - **Who translated it:** How This Page Works names the engine that translated the page and the one that checked it.
 - **Language level:** translate at CEFR A1–C2 or in everyday spoken language, or simplify the source to that level first
   and translate it faithfully (AI engines only; the window's Level row, Settings > Translation for the shortcuts).

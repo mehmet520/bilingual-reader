@@ -79,7 +79,7 @@ const dark = await t.run(theme)
 await t.run(() => {
   WM.firstNote()
   PC.notify('x', { stay: true })
-  byId('edsel').hidden = false
+  TC.mode('edit')
   TMR.start({ mode: 'down', min: 5 })
   dispatchEvent(new Event('beforeprint'))
 })

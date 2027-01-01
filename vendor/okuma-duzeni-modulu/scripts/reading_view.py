@@ -20,8 +20,8 @@ def version():
 
 def head():
     """<style> and <script> for a page's <head>: comment lines left out, "</script" escaped"""
-    js = page_core.tight_js((ASSETS / "reading-view.js").read_text(encoding="utf-8"))
+    js = page_core.tight_js(page_core.joined(ASSETS / "reading-view.js"))
     js += "\nif(!ReadingView.TEXT.length)ReadingView.TEXT.push.apply(ReadingView.TEXT," + json.dumps(text_rows(), ensure_ascii=False, separators=(",", ":")) + ");"
     js = re.sub(r"</(script)", r"<\\/\1", js, flags=re.I)
-    css = page_core.tight_css((ASSETS / "reading-view.css").read_text(encoding="utf-8"))
+    css = page_core.tight_css(page_core.joined(ASSETS / "reading-view.css"))
     return page_core.head() + "<style>" + css + "</style><script>" + js + "</script>"

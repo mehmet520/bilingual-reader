@@ -90,9 +90,9 @@ const RA = ReadAloud.create({
     {
       id: 'flag',
       icon: '⚑\uFE0E',
-      label: () => T('Flag translation'),
-      title: () => T('Flags the sentence being read as badly translated; again to remove'),
-      run: () => flipFlag(sKey(readingEl()), readingEl()),
+      label: () => T('Flag'),
+      title: () => T('Flags the sentence being read as wrong; again to remove the flag'),
+      run: () => TC.flag(readingEl()),
       shown: () => !!readingEl(),
     },
   ],

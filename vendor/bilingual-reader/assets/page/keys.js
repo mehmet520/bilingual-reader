@@ -79,7 +79,13 @@ function keyGroups() {
         : []),
       [T('Contents'), 'contents', T('shows or hides the list of texts')],
       [T('Always show toolbar'), 'toolbar', T('keeps the toolbar in sight while you scroll down, or lets it go')],
-      [T('Flag Translation'), 'reader.flag', T('marks the paragraph at the reading line as badly translated')],
+      [
+        T('Flag'),
+        'corrections.flag',
+        T(
+          'flags the marked text, or the paragraph at the reading line: as wrong, or with a reason of its own, such as Look at it later'
+        ),
+      ],
       [T('Keyboard Shortcuts'), 'shortcutList', T('opens this list')],
     ],
   });

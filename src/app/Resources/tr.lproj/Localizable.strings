@@ -598,11 +598,11 @@
 "Language tabs, side by side or one under the other, read-aloud, search." = "Dil sekmeleri, yan yana ya da alt alta, sesli okuma, arama.";
 "Its own help is on the page: [[⋯ More]] > [[How This Page Works]]; [[⋯ More]] > [[Keyboard Shortcuts]] (or the ? key) lists its keys." = "Sayfanın kendi yardımı sayfada: [[⋯ Diğer]] > [[Bu Sayfa Nasıl Çalışır]]; [[⋯ Diğer]] > [[Klavye Kısayolları]] (ya da ? tuşu) tuşlarını listeler.";
 "Wrong translations" = "Hatalı çeviriler";
-"Flag them on the page, then retranslate them here or copy them for an AI." = "Sayfada işaretleyin, sonra burada yeniden çevirin ya da bir yapay zekâ için kopyalayın.";
-"On the page, select a paragraph (or read up to it) and press F, or choose [[⋯ More]] > [[Translation Issues]] > [[Flag Translation]]. A ⚑ appears at the start of the paragraph." = "Sayfada bir paragraf seçin (ya da okuyarak ona gelin) ve F'ye basın veya [[⋯ Diğer]] > [[Çeviri Sorunları]] > [[⚑ Çeviriyi İşaretle]]'yi seçin. Paragrafın başında ⚑ işareti görünür.";
-"[[Retranslate in Bilingual Reader]] (in [[Translation Issues]]) opens this app with the flagged paragraphs; the browser asks once whether it may. Choose an engine and click [[Retranslate]]: only those paragraphs are translated again, a new file is saved next to the old one and the flags clear." = "[[Bilingual Reader'da Yeniden Çevir]] ([[Çeviri Sorunları]] içinde) bu uygulamayı işaretli paragraflarla açar; tarayıcı buna bir kez izin ister. Bir motor seçip [[Yeniden Çevir]]'e tıklayın: yalnız o paragraflar yeniden çevrilir, yeni dosya eskisinin yanına kaydedilir ve işaretler kalkar.";
-"On a computer without the app: [[Save Copy with Flags…]] saves a copy with the flags inside. Open that copy in Bilingual Reader on a Mac that has it; the same window opens." = "Uygulamanın olmadığı bir bilgisayarda: [[İşaretlerle Kopya Kaydet…]] işaretleri içinde bir kopya kaydeder. O kopyayı uygulamanın kurulu olduğu bir Mac'te Bilingual Reader ile açın; aynı pencere açılır.";
-"[[Copy Flagged]] copies every flagged paragraph in all languages; paste it into an AI chat to have it fixed." = "[[İşaretlileri Kopyala]] işaretli her paragrafı bütün dilleriyle kopyalar; düzeltilmesi için bir yapay zekâ sohbetine yapıştırın.";
+"Correct or flag them on the page, then apply that here or copy it for an AI." = "Sayfada düzeltin ya da işaretleyin, sonra burada uygulayın ya da bir yapay zekâ için kopyalayın.";
+"On the page, mark the wrong words (or read up to the paragraph) and press F. A ⚑ appears in the text. To write the right text yourself, choose [[⋯ More]] > [[Corrections]], turn on [[Edit Text]] and click the sentence or its translation." = "Sayfada yanlış kelimeleri seçin (ya da okuyarak o paragrafa gelin) ve F'ye basın. Metinde ⚑ işareti görünür. Doğrusunu kendiniz yazmak için [[⋯ Diğer]] > [[Düzeltmeler]]'i seçin, [[Metni Düzelt]]'i açın ve cümleye ya da çevirisine tıklayın.";
+"[[Apply in Bilingual Reader]] (in [[Corrections]]) opens this app with what you corrected and flagged; the browser asks once whether it may. Flagged paragraphs and changed sentences are translated again, a translation you corrected stays as you wrote it. A new file is saved next to the old one; the corrections are in it and the flags are gone." = "[[Bilingual Reader'da Uygula]] ([[Düzeltmeler]] içinde) bu uygulamayı düzelttikleriniz ve işaretledikleriniz ile açar; tarayıcı buna bir kez izin ister. İşaretli paragraflar ve değişen cümleler yeniden çevrilir, düzelttiğiniz çeviri yazdığınız gibi kalır. Yeni dosya eskisinin yanına kaydedilir; düzeltmeler içindedir, işaretler kalkmıştır.";
+"On a computer without the app: [[Save Copy with Corrections…]] saves a copy with the corrections and flags inside. Open that copy in Bilingual Reader on a Mac that has it; the same window opens." = "Uygulamanın olmadığı bir bilgisayarda: [[Düzeltmelerle Kopya Kaydet…]] düzeltmeleri ve işaretleri içinde bir kopya kaydeder. O kopyayı uygulamanın kurulu olduğu bir Mac'te Bilingual Reader ile açın; aynı pencere açılır.";
+"[[Copy for the AI]] copies everything you corrected or flagged, in all languages; paste it into an AI chat to have it fixed." = "[[YZ için Kopyala]] düzelttiğiniz ve işaretlediğiniz her şeyi bütün dilleriyle kopyalar; düzeltilmesi için bir yapay zekâ sohbetine yapıştırın.";
 "Join split sentences" = "Bölünen cümleleri birleştir";
 "Asks the first engine where a paragraph ends in the middle of a sentence; the text itself is not changed." = "Bir paragrafın cümle ortasında nerede bittiğini ilk motora sorar; metnin kendisi değişmez.";
 "Retranslate Flagged Paragraphs" = "İşaretli Paragrafları Yeniden Çevir";
@@ -639,7 +639,7 @@
 "Apply Text Changes" = "Metin Değişikliklerini Uygula";
 "Check" = "Kontrol Et";
 "Apply" = "Uygula";
-"%@ compares each sentence with its translation; what it reports, %@ translates again with that note. The text is not marked: ⋯ More > Translation Issues lists the corrections." = "%@ her cümleyi çevirisiyle karşılaştırır; bildirdiklerini %@ bu notla yeniden çevirir. Metinde işaret olmaz: düzeltmeler ⋯ Diğer > Çeviri Sorunları'nda listelenir.";
+"%@ compares each sentence with its translation; what it reports, %@ translates again with that note. The text is not marked: what was changed is listed in ⋯ More > Corrections." = "%@ her cümleyi çevirisiyle karşılaştırır; bildirdiklerini %@ bu notla yeniden çevirir. Metinde işaret olmaz: değişenler ⋯ Diğer > Düzeltmeler'de listelenir.";
 "Only the changed sentences are translated and voiced again. A new reading file is saved next to this one." = "Yalnız değişen cümleler yeniden çevrilir ve seslendirilir. Yeni okuma dosyası bunun yanına kaydedilir.";
 "This reading file has no translation to check." = "Bu okuma dosyasında kontrol edilecek çeviri yok.";
 "Flagged Paragraphs (%d)" = "İşaretli Paragraflar (%d)";
@@ -648,6 +648,7 @@
 "Before" = "Önce";
 "After" = "Sonra";
 "(paragraph deleted)" = "(paragraf silindi)";
+"Translation corrected by you (%@): it is written as it is, no engine changes it" = "Sizin düzelttiğiniz çeviri (%@): olduğu gibi yazılır, hiçbir motor değiştirmez";
 "Fixes with" = "Düzeltecek motor";
 "engine %d" = "motor %d";
 "Translates first." = "İlk o çevirir.";
@@ -817,9 +818,9 @@
 "The changed sentences were not found in this file; it may have been rebuilt. Make the changes again on the page." = "Değiştirilen cümleler bu dosyada bulunamadı; dosya yeniden yapılmış olabilir. Değişiklikleri sayfada yeniden yapın.";
 "The engine could not remove the parts that are not the article; the whole extracted text is used." = "Motor makale olmayan kısımları ayıklayamadı; çıkarılan metnin tamamı kullanıldı.";
 "The engines could not check the paragraph breaks; the paragraphs are kept as they are in the source." = "Motorlar paragraf kesmelerini denetleyemedi; paragraflar kaynaktaki gibi kaldı.";
-"The flagged paragraphs were not found in this file. Flag them again on the page (⋯ More > Translation Issues)." = "İşaretli paragraflar bu dosyada bulunamadı. Sayfada yeniden işaretleyin (⋯ Diğer > Çeviri Sorunları).";
+"The flagged paragraphs were not found in this file. Flag them again on the page (⋯ More > Corrections)." = "İşaretli paragraflar bu dosyada bulunamadı. Sayfada yeniden işaretleyin (⋯ Diğer > Düzeltmeler).";
 "The language level needs an AI engine; the text was translated without the level." = "Dil seviyesi için yapay zekâ motoru gerekir; metin seviyesiz çevrildi.";
-"The paragraphs to check were not found in this file. Flag them again on the page (⋯ More > Translation Issues) or check the whole file." = "Denetlenecek paragraflar bu dosyada bulunamadı. Sayfada yeniden işaretleyin (⋯ Diğer > Çeviri Sorunları) ya da bütün dosyayı denetleyin.";
+"The paragraphs to check were not found in this file. Flag them again on the page (⋯ More > Corrections) or check the whole file." = "Denetlenecek paragraflar bu dosyada bulunamadı. Sayfada yeniden işaretleyin (⋯ Diğer > Düzeltmeler) ya da bütün dosyayı denetleyin.";
 "The second engine could not check the translation; the translation is kept as it is. Check the engine in Settings > Translation and check again from the reading page." = "İkinci motor çeviriyi denetleyemedi; çeviri olduğu gibi kaldı. Ayarlar > Çeviri'de motoru denetleyip okuma sayfasından yeniden denetletin.";
 "Word meanings need a translation language: choose one under Translate into." = "Kelime anlamları için bir çeviri dili gerekir: Çevrilecek Diller'den birini seçin.";
 "Word meanings need an AI engine (Claude, Codex or an API provider): switch one on under Translation." = "Kelime anlamları için bir yapay zekâ motoru gerekir (Claude, Codex ya da bir API sağlayıcısı): Çeviri satırında birini açın.";

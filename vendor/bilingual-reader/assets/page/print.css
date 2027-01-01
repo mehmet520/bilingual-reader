@@ -9,9 +9,7 @@
     }
     header,
     .src,
-    main::after,
-    #edsel,
-    #edbox {
+    main::after {
       display: none !important;
     }
     .wrap {
@@ -44,9 +42,6 @@
     }
     article.empty {
       display: none;
-    }
-    .flagged::before {
-      content: none;
     }
   }
   @media print and (min-width: 700px) and (max-width: 1199px) {

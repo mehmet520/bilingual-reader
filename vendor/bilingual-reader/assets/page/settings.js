@@ -1,5 +1,5 @@
 // Settings (the settings module): the panel (SET), this page's rows, the choices of earlier versions carried over once, and the variables of the other
-// shared modules' instances (CP, FIND, PRN, NOTES, SCR, AI, TMR: made in modules.js). A file acts on a row with SET.on where its function stands.
+// shared modules' instances (CP, FIND, PRN, NOTES, SCR, AI, TC, TMR: made in modules.js). A file acts on a row with SET.on where its function stands.
 // Uses: storage.js, display-language.js; ends by putting the page into the display language.
 
 // ⚙ Settings is the settings module (ayarlar-modulu): its panel, Single-key shortcuts, Notices, Display language, Reset All Settings…
@@ -34,7 +34,8 @@ const SET = SettingsPanel.create({
   themes: { attr: 'data-theme', editorOptions: themeEditor, swatch: { card: 'side', box: 'code' } },
   texts: Object.keys(I18N).map((k) => [k, I18N[k].tr || k, I18N[k].de || k]),
   pagePrefixes: [FK('')],
-  resetNote: 'Your palettes, read marks, flags, the reading position, sticky notes and the Scratchpad stay.',
+  resetNote:
+    'Your palettes, read marks, corrections and flags, the reading position, sticky notes and the Scratchpad stay.',
   onReset: () => resetRun(false),
   onClearPage: () => {
     resetRun(true);
@@ -93,7 +94,7 @@ SET.group({ id: 'words:lookup', tab: 'words' });
 SET.group({ id: 'languages:reader', tab: 'languages' });
 SET.migrate({ marks: was.on('marks') });
 // the shared modules' instances (made in modules.js, once the page's own code is there): Contents, Find, Print…, sticky notes, the
-// Scratchpad, the AI bridge, the timer
+// Scratchpad, the AI bridge, Corrections, the timer
 // What is no part of a text for every module (a note's quote, Ask AI, a word's sentence): the term glosses and, between the sentences, the lines of the second language
 PC.textRules({ skip: '.gl,' + TwoLanguages.SKIP });
 let CP = null,
@@ -102,6 +103,7 @@ let CP = null,
   NOTES = null,
   SCR = null,
   AI = null,
+  TC = null,
   TMR = null,
   WLISTS = [];
 

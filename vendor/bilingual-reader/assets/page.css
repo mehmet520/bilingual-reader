@@ -1,0 +1,12 @@
+/* page.css - the reading page's own style, one file a topic in page/; in the same layer the later file wins */
+/* @part page/base.css             The page itself */
+/* @part page/controls.css         The look and size of the controls in every place */
+/* @part page/colors.css           The 12 sentence and paragraph colours in the light and dark themes */
+/* @part page/two-languages.css    This page's measures for the two-languages module (iki-dilli-duzen-modulu) */
+/* @part page/text.css             The text */
+/* @part page/top-bar.css          The top bar */
+/* @part page/panels.css           The page's own elements in the panels of the shared modules */
+/* @part page/words.css            What this page adds to the word lists (the rest is the word meanings module's) */
+/* @part page/read-aloud.css       Read aloud */
+/* @part page/accessibility.css    What holds over the topic files */
+/* @part page/print.css            Printing looks like the screen */

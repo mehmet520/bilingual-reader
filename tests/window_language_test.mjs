@@ -13,7 +13,7 @@ const WINDOWS = {
   note: [`NOTES.addAt(${LINE})`, 'dialog[open]'],
   folder: ['AI.chooseFolder()', 'dialog[open]'],
   copy: [`saveCopy('a.html','x')`, 'dialog[open]'],
-  edit: [`openEdit(document.querySelector('main .v[data-v="de"] [data-p="0"]'))`, '#edbox'],
+  edit: [`TC.edit(document.querySelector('main .v[data-v="de"] [data-p="0"]'))`, '.tc-dlg'],
   timer: ['TMR.open()', '.ptm-panel,.ptm'],
   settings: [`SET.open('general')`, '.spm-panel'],
   word: [`document.querySelector('main [data-tl=main] .wm').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))`, '.wpop,.pc-pop'],

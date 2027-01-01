@@ -85,6 +85,6 @@ TL.on('change', (x) => {
   if (x.source === 'start') return;
   queueMicrotask(() => readingFollows(x)); // once the place on the screen is held
   findAgain();
-  drawFlags();
+  if (TC) TC.redraw(); // the sentences stand elsewhere
   if (CP) CP.fit(); // two columns need more room than one: the contents beside the text go or come back
 });

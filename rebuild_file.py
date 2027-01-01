@@ -1,5 +1,5 @@
 """rebuild_file.py - an existing reading file again (a page, or its folder, given as the source): its languages come back as Markdown and the page is built
-with the chosen languages and audio, after the changes asked for (flagged paragraphs, the page's Edit mode)."""
+with the chosen languages and audio, after the changes asked for (the page's Corrections: flagged paragraphs, corrected sentences)."""
 import json, os, sys
 
 import app_paths
@@ -36,25 +36,28 @@ def keep_voices(tr, settings):
 
 
 def retranslate_flagged(folder, lang, tr, emit):
-    """flagged paragraphs (the page's Translation Issues): translated again into the chosen languages the page has;
+    """flagged paragraphs (the page's Corrections): translated again into the chosen languages the page has;
     the rest of the page, and the recorded audio of unchanged sentences, stay. -> their keys"""
-    import retranslate
+    import page_edits, retranslate
     keys = retranslate.keys_of(tr["retranslate"])
+    notes = page_edits.notes(tr["edits"]) if tr.get("edits") else None
     emit({"event": "progress", "stage": "translate", "retranslate": len(keys)})
-    n = retranslate.splice(folder, keys, lang, tr.get("langs", []), tr.get("engines") or OPTIONS["engines"] or [], emit, tr.get("claude_host"))
+    n = retranslate.splice(folder, keys, lang, tr.get("langs", []), tr.get("engines") or OPTIONS["engines"] or [], emit, tr.get("claude_host"), notes)
     log("retranslate", json.dumps({"keys": keys, "replaced": n}))
     tr["done_retranslate"] = {"paragraphs": len(keys)}
     return keys
 
 
-def apply_edits(folder, lang, tr, emit):
-    """the page's Edit mode: changed sentences into the Markdown; only they are translated (page_edits.py). -> the edits"""
+def apply_edits(folder, lang, tr, emit, hand=None):
+    """the page's Corrections: changed sentences into the Markdown; only they are translated (page_edits.py). -> the edits"""
     import page_edits
     edits = page_edits.load(tr["edits"])
     tr["word_edits"] = page_edits.word_changes(tr["edits"])   # the word lists: removed entries and the order
-    report = None
+    report = {"paragraphs": 0, "translated": 0, "removed": 0, "moved": 0, "skipped": 0} if hand else None
     if edits:
-        report = page_edits.apply(folder, edits, lang, tr.get("langs", []), tr.get("engines") or OPTIONS["engines"] or [], emit, tr.get("claude_host"))
+        report = page_edits.apply(folder, edits, lang, tr.get("langs", []), tr.get("engines") or OPTIONS["engines"] or [], emit, tr.get("claude_host"), hand)
+    if hand:
+        report["translations"] = len(hand)
     log("edits", json.dumps(report))
     tr["done_edits"] = report
     return edits
@@ -120,8 +123,16 @@ def rebuild(page, target, translation, emit):
         tr = dict(translation or {})
         tr["source_lang"] = lang                     # the chosen languages decide; the page's ones are reused, not translated
         keep_voices(tr, old)
-        retranslated = retranslate_flagged(folder, lang, tr, emit) if tr.get("retranslate") else []
-        edits = apply_edits(folder, lang, tr, emit) if tr.get("edits") else []
+        # the translations corrected by hand first: they stay, whatever is translated again
+        import page_edits
+        mine = page_edits.translations(tr["edits"]) if tr.get("edits") else []
+        hand = page_edits.by_hand(folder, mine, lang, emit) if mine else {}
+        retranslated = []
+        if tr.get("retranslate"):
+            texts = page_edits.texts_by_hand(folder, hand)
+            retranslated = retranslate_flagged(folder, lang, tr, emit)
+            page_edits.put_back(folder, texts)
+        edits = apply_edits(folder, lang, tr, emit, hand) if tr.get("edits") else []
         if tr.get("check_with") and not tr.get("check_keys") and (tr.get("retranslate") or tr.get("edits")):
             tr["check_keys"] = changed_keys(retranslated, edits)
         carry_over(tr, old)

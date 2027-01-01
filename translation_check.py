@@ -1,5 +1,5 @@
 # translation_check.py - a second engine checks the translation (Settings > Translation > Check translations, or the page's
-# Translation Issues > Check in Bilingual Reader). Engine 1 has translated; engine 2 (the checker) gets each sentence with its
+# Corrections > Check in Bilingual Reader). Engine 1 has translated; engine 2 (the checker) gets each sentence with its
 # translation and answers per id only {"ok": true} or {"problem", "suggestion"}; it writes no text into the file. Engine 1
 # then translates the reported sentences again with the checker's note (an engine without a free prompt, Apple, takes the
 # checker's suggestion). A malformed reply, an unknown id or an engine error changes nothing (a warning event). The user is
