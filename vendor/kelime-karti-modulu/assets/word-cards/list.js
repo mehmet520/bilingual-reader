@@ -21,11 +21,32 @@ wc.list = function (el, o) {
   live();
   return wc;
 };
+// the list is drawn again, also for a word picked in another tab: the focus goes back to the same word's Remove or the same button; the word is gone: to
+// the one that stands in its place. null: the focus is not in the list
+function focusOf(el) {
+  var a = document.activeElement,
+    li = a && el.contains(a) && a.closest('li'),
+    bar = el.querySelector('.wcl-b'),
+    word = li && li._word,
+    at = word ? [].indexOf.call(li.parentNode.children, li) : bar ? [].indexOf.call(bar.children, a) : -1;
+  if (!a || a === el || !el.contains(a)) return null;
+  return function () {
+    var rows = [].slice.call(el.querySelectorAll('.wcl-x')),
+      b = word
+        ? rows.filter(function (x) {
+            return same(x.closest('li')._word, word.w, word.lang);
+          })[0] || rows[Math.min(at, rows.length - 1)]
+        : el.querySelector('.wcl-b').children[at];
+    if (!b || b.disabled) b = el.querySelector('.wcl-l');
+    b.focus({ preventScroll: true });
+  };
+}
 function draw(l) {
   var el = l.el,
     o = l.o,
     n = items.length;
   el.classList.add('wcl');
+  var back = focusOf(el);
   el.innerHTML = '<ol class="wcl-l" tabindex="-1"></ol><div class="wcl-b"></div>';
   var ol = el.firstChild,
     bar = el.lastChild;
@@ -54,6 +75,7 @@ function draw(l) {
     x.addEventListener('click', function () {
       removeAt(i, el);
     });
+    li._word = c;
     ol.appendChild(li);
   });
   if (!n) {
@@ -89,6 +111,7 @@ function draw(l) {
   bar.appendChild(cp);
   bar.appendChild(cl);
   fit(el);
+  if (back) back();
   if (!l.ro && window.ResizeObserver) {
     var w0 = 0;
     l.ro = new ResizeObserver(function () {
