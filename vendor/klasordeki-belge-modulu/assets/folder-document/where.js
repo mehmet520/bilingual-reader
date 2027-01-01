@@ -39,7 +39,8 @@ async function ownFile(dir) {
       dir = await home();
       away.shift();
     }
-    if (away.length && (others.length || st.dir))
+    const names = away.map((x) => x.dir.concat(x.name).join('/')).join();
+    if (away.length && (others.length || st.dir) && told['~files'] !== names && (told['~files'] = names))
       PC.notify(
         T('This page goes on with {file}. Other files of it in this folder are left as they are: {list}', {
           file: (st.dir || [cfg.sub]).concat(st.file || others[0]).join('/'),

@@ -8,9 +8,9 @@ function settle(r, job, now) {
   parts.forEach((p) => {
     st.base[p.id] = plan[p.id].base;
     st.known[p.id] = plan[p.id].deleted;
-    delete fresh[p.id];
   });
   ['base', 'known'].forEach((k) => (st[k] = nonEmpty(st[k])));
+  writtenOnce(job);
   const emptied = st.empty;
   if (job.saved) st.saved = job.saved; // when the file this page knows was written
   Object.assign(st, { at: now, empty: undefined, old: undefined, settled: undefined });
@@ -25,6 +25,7 @@ function settle(r, job, now) {
 
   // from the document's file, and from a second file of this page
   const second = job.second;
+  if (!job.copied.file && !job.copied.page && second.copied) Object.assign(job.copied, second.copied);
   Object.keys(second.came).forEach((id) => (job.came[id] = [...new Set((job.came[id] || []).concat(second.came[id]))]));
   const loud = job.entries.concat(second.entries.filter((c) => st.clash.includes(c))).filter((c) => !c.quiet);
   const copyName = job.copied.file;
@@ -99,7 +100,7 @@ function settle(r, job, now) {
         { stay: true, lang: lang() }
       );
   });
-  const hand = job.hand || { changed: {}, gone: {} };
+  const hand = bothHands(second.hand, job.hand || { changed: {}, gone: {}, names: '' });
   tellByHand(hand);
   const news = Object.keys(job.came);
   if (news.length) {

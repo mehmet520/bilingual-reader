@@ -4,6 +4,7 @@
 // plan: {part: what DocumentMerge.merge gives}, for the parts of this page. D: the file (null: none)
 function lay(D, now) {
   const mineNow = collect();
+  returned(mineNow);
   const plan = {};
   parts.forEach((p) => {
     const inFile = obj(D && D.parts[p.id]);
@@ -18,7 +19,7 @@ function lay(D, now) {
       deleted: D && D.deleted[p.id],
       base: withFormer(p, mineNow[p.id], inFile),
       known: st.known[p.id],
-      fresh: fresh[p.id],
+      fresh: writtenAgain(p.id, mineNow[p.id]),
       behind: wrote === null && !written,
       since: st.at,
       saved: D && D.saved,

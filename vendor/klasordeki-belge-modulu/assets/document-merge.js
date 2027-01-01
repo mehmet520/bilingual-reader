@@ -64,9 +64,10 @@ var DocumentMerge = (function () {
     return n.v && n.was === f.h ? 'mine' : f.v && f.was === n.h ? 'theirs' : 'both';
   }
   // the deletion g {at, v, h, w} knew the unit n {v, h, at}: only then it holds for it. By the version; a unit without one by its text (h: the text the
-  // file had last, w: an earlier one or a list of them); a name with a time alone by the time
+  // file had last, w: an earlier one or a list of them); a name with a time alone by the time. a: when the same text was written again, {copy: time}
   function knew(g, n) {
     var text = g.h === n.h || [].concat(g.w || []).includes(n.h);
+    if (g.v && n.a && !covers(g.v, n.a)) return false; // the same text, written again since
     if (g.v && n.v) return covers(g.v, n.v) || (text && !covers(n.v, g.v));
     if (g.v || g.h) return text;
     var t = n.v ? Math.max.apply(null, Object.values(n.v)) : n.at;
@@ -104,12 +105,12 @@ var DocumentMerge = (function () {
 
   // merge(o) -> what becomes of one part of a document. o:
   //   mine, file    {unit: value}: on the page, in the file
-  //   base          {unit: {h, t, v, w}}: the file as this copy last knew it (h: hash of the value, t: of its text, v: version, w: earlier texts)
-  //   versions      {unit: {v, h}}: the file's versions; one whose h is not the value's hash was left behind by a writer that does not know versions
+  //   base          {unit: {h, t, v, w, a}}: the file as this copy last knew it (h: hash of the value, t: of its text, v: version, w: earlier texts, a: below)
+  //   versions      {unit: {v, h, a}}: the file's versions (a: when the value was written again, the same as before, {copy: time}); one whose h is not the value's hash was left behind by a writer that does not know versions
   //   deleted       {unit: {at, v, h, w}}: the file's deleted units; known: those this copy has seen already
   //   since, saved  when this copy last knew the file; when the file was written
   //   behind        the page was just opened and nothing was written on it: a text this copy replaced in the file before may be what a full browser storage kept
-  //   fresh         {unit: true}: brought back here on purpose (a backup, Undo): a deletion made elsewhere does not count for it
+  //   fresh         {unit: true}: written here again, or brought back (a backup, Undo), though it is what stood in the file: it counts as a change
   //   me, now       this copy's name in the versions, the time
   //   part          the part's own rules, each may be missing: has(u), busy(u), sound(u, value), join(u, mine, theirs), second, newer(mine, theirs),
   //                 and for values that carry a version of their own: kind(u, value) -> {v, h, was, at}, stamp(u, value, v) -> the value with version v
@@ -152,7 +153,10 @@ var DocumentMerge = (function () {
       // a value as the rules see it: v its version or null, h the hash of its text
       const kind = (value, v) =>
         P.kind ? Object.assign({ v: null }, P.kind(u, value)) : { v: full(v), h: print(value) };
-      const inFile = () => kind(F, version.h === print(F) ? version.v : null);
+      const inFile = () => {
+        const mine = version.h === print(F);
+        return Object.assign({ a: P.kind || !mine ? null : full(version.a) }, kind(F, mine ? version.v : null));
+      };
 
       // a deletion this copy knows, which a writer of an earlier version left out of the file: it holds while the file's unit is the one it knew
       if (!D && known && (F === undefined || knew(known, inFile()))) {
@@ -183,7 +187,10 @@ var DocumentMerge = (function () {
       const fh = F === undefined ? undefined : print(F);
       if (M !== undefined) {
         r.m = kind(M, b && b.v);
-        if (!P.kind && !(b && b.h === mh)) r.m.v = touched(r.m.v);
+        // a version says that the value was written: by the reader here, or the same one again. What merely stands in both is no writing
+        r.anew = !!obj(o.fresh)[u];
+        if (!P.kind && b && b.h === mh) r.m.a = full(b.a);
+        if (!P.kind && (r.anew || !(b && b.h === mh)) && !(fh === mh && r.f.v && !r.anew)) r.m.v = touched(r.m.v);
       }
       // changed without the module: '~' stands for whoever did, its time is the file's. A text this copy has never seen is a change whatever time the file says
       if (r.f && !r.f.v && b && b.v && fh !== b.h) {
@@ -199,12 +206,18 @@ var DocumentMerge = (function () {
         const old = b.v && r.f.v && covers(b.v, r.f.v) && !(P.kind && covers(r.f.v, b.v));
         const unseen = r.sure && b.v ? !covers(r.f.v, b.v) : r.past.includes(r.f.h); // a file put over this copy's own by somebody who never saw it
         const behind = o.behind && M !== undefined && fh === was && mh !== was && r.past.includes(r.m.h);
+        // two copies met in the same moment and each kept its own text: one version, two texts, both in dated copies. The same one gives way everywhere
+        const even = old && !P.kind && mh === was && fh > was && covers(r.f.v, b.v);
         if (behind) was = undefined;
-        else if (old) theirs = was;
+        else if (old && !even) theirs = was;
         else if (M !== undefined && unseen && fh !== was) was = undefined;
+        // the value is the one this copy knew, but it was written again there, or here: then it is no old one
+        else if (M === undefined ? fh === was && b.v && r.f.a && !covers(b.v, r.f.a) : r.anew && fh !== was)
+          was = undefined;
       } else if (F === undefined && M !== undefined) {
-        r.again = !!D && ((known && known.at >= D.at) || !!obj(o.fresh)[u]); // written again here after the deletion
-        r.gone = !!D && !r.again && knew(D, { v: r.m.v, h: r.m.h, at: b && b.h === mh ? o.since : r.m.at });
+        r.again = !!D && ((known && known.at >= D.at) || r.anew); // written again here after the deletion
+        r.anew = r.anew || r.again;
+        r.gone = !!D && !r.again && knew(D, { v: r.m.v, h: r.m.h, a: r.m.a, at: b && b.h === mh ? o.since : r.m.at });
         was = r.gone ? mh : undefined;
       }
       if (mh !== undefined) H.mine[u] = mh;
@@ -244,10 +257,19 @@ var DocumentMerge = (function () {
       if (texts.length) e.w = texts;
       out.units[r.u] = value;
       out.base[r.u] = e;
-      if (v && !P.kind) out.versions[r.u] = { v: v, h: h };
+      if (v && !P.kind) {
+        out.versions[r.u] = { v: v, h: h };
+        // when this very value was written again after it had been there: who has not seen that cannot have deleted it
+        let a = join(r.mh === h && r.m ? r.m.a : null, r.fh === h && r.f ? r.f.a : null);
+        if (r.anew && r.mh === h) a = join(a, { [o.me]: v[o.me] });
+        if (Object.keys(a).length) out.versions[r.u].a = e.a = a;
+      }
       if (h !== r.mh) out.take[r.u] = value;
     }
-    const mine = (r) => put(r, r.M, r.m.v && r.f && r.f.v ? join(r.m.v, r.f.v) : r.m.v, r.f ? r.f.h : []);
+    const mine = (r) => {
+      const inBoth = r.f && r.f.v && (r.m.v || r.mh === r.fh); // the same value in both has the file's version, also when this copy meets it for the first time
+      put(r, r.M, inBoth ? join(r.m.v, r.f.v) : r.m.v, r.f ? r.f.h : []);
+    };
     const theirs = (r) => {
       if (held(r)) return;
       const both = r.m && r.m.v && r.f.v && r.b && r.b.h === r.mh;
@@ -322,15 +344,15 @@ var DocumentMerge = (function () {
 
   // What one open copy of the page has seen of the file: own, and stored, what the browser's storage says, written by whichever open copy was last at the
   // file ({base, known} of one part). Another tab's memory counts here only where this page agrees with it: a unit this page never showed would else look
-  // deleted here, and an older text newer than the file's. shown: {unit: {hash: true}}, what has stood on this page since it was opened, also when it came
-  // from another tab: a text the reader saw here and took away is deleted, though the other tab was the one that wrote it into the file
-  function seen(own, stored, mine, shown) {
+  // deleted here, and an older text newer than the file's. saw(unit, its entry in stored) -> true: this page has shown that value, also when it came from
+  // another tab, before the reader took it away: it is deleted, though the other tab was the one that wrote it into the file
+  function seen(own, stored, mine, saw) {
     const out = { base: {}, known: {} };
     unitNames(own.base, stored.base).forEach((u) => {
       const s = obj(stored.base)[u];
       const o = obj(own.base)[u];
       const M = obj(mine)[u];
-      const agreed = M === undefined ? !s || !!obj(obj(shown)[u])[s.h] : !!s && s.h === print(M);
+      const agreed = M === undefined ? !s || (!!saw && saw(u, s)) : !!s && s.h === print(M);
       if (agreed ? s : o) out.base[u] = agreed ? s : o;
     });
     unitNames(own.known, stored.known).forEach((u) => {

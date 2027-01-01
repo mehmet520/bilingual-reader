@@ -26,12 +26,57 @@ function take(plan, why) {
   return came;
 }
 
-// one step: the file read, laid together with the page, written. Nothing else of this page and no other open copy gets in between
+// the page has taken what the file said, and before the write ended somebody else changed the file again (an editor, a cloud folder): what this copy knows of the file is the one it
+// read. Without that the next laying together would take what came from it for a change of the reader's. What is to be said of it waits with the rest (second, after-step.js)
+function seenFile(job, now) {
+  const { D, plan, second } = job;
+  if (!plan) return;
+  Object.keys(job.came).forEach((id) => (second.came[id] = (second.came[id] || []).concat(job.came[id])));
+  second.plans.push(plan);
+  second.entries.push(...job.entries);
+  if (job.copied.file || job.copied.page) second.copied = Object.assign({}, second.copied, full(job.copied));
+  if (job.hand) second.hand = bothHands(second.hand, job.hand);
+  job.plan = null;
+  if (!D || st.empty) return;
+  parts.forEach((p) => {
+    const f = obj(D.parts[p.id]);
+    const r = DM.merge({
+      mine: f,
+      file: f,
+      versions: D.versions[p.id],
+      deleted: D.deleted[p.id],
+      base: st.base[p.id],
+      known: st.known[p.id],
+      since: st.at,
+      saved: D.saved,
+      me: me(),
+      now: now,
+      part: Object.assign({}, p, { busy: null }),
+    });
+    // what the page did not take (the reader is writing in it, it is broken) it has not seen
+    const not = plan[p.id].held.concat(plan[p.id].broken);
+    const base = Object.assign({}, r.base);
+    not.forEach((u) => {
+      if (obj(st.base[p.id])[u]) base[u] = st.base[p.id][u];
+      else delete base[u];
+    });
+    st.base[p.id] = base;
+    st.known[p.id] = r.deleted;
+  });
+  seenNow();
+}
+const full = (o) => Object.fromEntries(Object.entries(o).filter((x) => x[1]));
+
+// one step: the file read, laid together with the page, written. Nothing else of this page and no other open copy gets in between; asked again when another program has
+// changed the file before the write ended
 async function change(dir, old, now, g, job) {
+  seenFile(job, now);
   const D = parse(old, true);
   if (D && D.newer) throw Object.assign(new Error('newer'), { newer: true });
   if (D && D.other) throw Object.assign(new Error('another file'), { taken: true });
   shareOthers(D);
+  returned(collect());
+  job.again = { anew: st.anew, fresh: JSON.parse(JSON.stringify(fresh)) };
   let plan = lay(D, now);
   // a unit that is gone from the page was deleted, or the browser's data were cleared in another open copy: then this copy's memory of the file goes in
   // the same moment, and nothing was deleted
@@ -87,7 +132,7 @@ async function change(dir, old, now, g, job) {
         .join(', '),
     });
   const nothing = !D && !Object.keys(data.parts).length && !Object.keys(data.deleted).length;
-  Object.assign(job, { plan: plan, came: came, copied: copied, entries: entries });
+  Object.assign(job, { D: D, plan: plan, came: came, copied: copied, entries: entries });
   foreign = elsewhere(data);
   const as = nothing || sameData(data, D);
   job.saved = as ? D && D.saved : now;

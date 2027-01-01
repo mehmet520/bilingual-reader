@@ -254,11 +254,17 @@ var NotesFile = (function () {
     );
   }
 
+  // a note deleted in one tab and changed in the other: it stays, said with its name
+  function stayed(text, names, l) {
+    setTimeout(() => PC.notify(PC.T(TEXT, text, { names: names.join(', ') }, l), { stay: true, lang: l }), 0);
+  }
+
   return {
     of: of,
     TEXT: TEXT,
     TRASH: TRASH,
     bothKept: bothKept,
+    stayed: stayed,
     version: V,
     hash: DM.hash,
     unescape: unescape,

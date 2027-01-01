@@ -19,7 +19,8 @@ B.saveFile = function (o) {
   var dir = F.dir,
     name0 = F.dir.name,
     mine = pageInfo().file,
-    d = null;
+    d = null,
+    there = {}; // {name: the text read}
   var job = function () {
     return dir
       .getDirectoryHandle(o.sub, { create: true })
@@ -32,6 +33,7 @@ B.saveFile = function (o) {
           suffix: new RegExp(o.suffix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$'),
           taken: function (n) {
             return readIn(d, n).then(function (t) {
+              there[n] = t;
               if (!t) return false;
               var w = o.whose ? o.whose(t) : null;
               return w != null && String(w).normalize('NFC') !== mine;
@@ -43,12 +45,14 @@ B.saveFile = function (o) {
         });
       })
       .then(function (n) {
-        return putIn(d, n, o.text(n)).then(function () {
+        return putIn(d, n, o.text(n), there[n]).then(function () {
           return name0 + '/' + o.sub + '/' + n;
         });
       });
   };
-  return inTurn(job).catch(function (e) {
+  return inTurn(function () {
+    return FC.again(job);
+  }).catch(function (e) {
     denied(e, dir);
     return false;
   });

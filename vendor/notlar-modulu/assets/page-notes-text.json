@@ -134,5 +134,7 @@
 ["Prints your sticky notes with the text they stand at", "Yapışkan notlarınızı, bağlı oldukları metinle birlikte yazdırır", "Druckt deine Haftnotizen mit dem Text, bei dem sie stehen"],
 ["Saving and Backup…", "Kaydetme ve Yedekleme…", "Sichern und Backup …"],
 ["Where your notes are kept as files, a backup and the way back", "Notlarınızın dosya olarak nerede durduğu, yedeği ve geri yükleme", "Wo deine Notizen als Dateien liegen, ein Backup und der Weg zurück"],
-["A note was changed here and in another tab. Both texts are kept; the other one is now a note of its own: {names}", "Bir not hem burada hem başka bir sekmede değiştirildi. İki metin de duruyor; öteki artık ayrı bir not: {names}", "Eine Notiz wurde hier und in einem anderen Tab geändert. Beide Texte bleiben; der andere ist jetzt eine eigene Notiz: {names}"]
+["A note was changed here and in another tab. Both texts are kept; the other one is now a note of its own: {names}", "Bir not hem burada hem başka bir sekmede değiştirildi. İki metin de duruyor; öteki artık ayrı bir not: {names}", "Eine Notiz wurde hier und in einem anderen Tab geändert. Beide Texte bleiben; der andere ist jetzt eine eigene Notiz: {names}"],
+["Deleted here but changed in another tab, so the note stays: {names}", "Burada silindi ama başka bir sekmede değişti, bu yüzden not kalıyor: {names}", "Hier gelöscht, aber in einem anderen Tab geändert, deshalb bleibt die Notiz: {names}"],
+["Deleted in another tab but changed here, so the note stays: {names}", "Başka bir sekmede silindi ama burada değişti, bu yüzden not kalıyor: {names}", "In einem anderen Tab gelöscht, aber hier geändert, deshalb bleibt die Notiz: {names}"]
 ]

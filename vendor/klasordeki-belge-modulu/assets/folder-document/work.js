@@ -26,6 +26,9 @@ async function takeIn(dir, names, now, second) {
   }
 }
 
+let carried = null; // {plans, came, entries, …} of a step that could not write because somebody else goes on changing the file: said when a later one has written
+let busy = 0; // so many steps in a row
+const LATER = 3000;
 async function work() {
   const g = gen;
   clearTimeout(timer);
@@ -45,10 +48,12 @@ async function work() {
     if (g !== gen || st.ask) return false;
   }
   let job = {};
+  let second = null;
+  const now = Date.now();
   try {
     let dir = await home();
-    const now = Date.now();
-    const second = { plans: [], came: {}, entries: [] };
+    second = carried || { plans: [], came: {}, entries: [] };
+    carried = null;
     await FC.inTurn('folder-document:' + cfg.sub + '/' + usual(), async () => {
       read();
       if (g !== gen) return;
@@ -70,6 +75,7 @@ async function work() {
       }
     });
     if (g !== gen) return false;
+    busy = 0;
     G.unsay('failed', 'missing');
     set('live');
     if (job.written) look();
@@ -77,6 +83,18 @@ async function work() {
     return true;
   } catch (e) {
     if (g !== gen) return false;
+    if (second) carried = second;
+    if (e && e.changed) {
+      // nothing was written over: what the page has waits, and is tried again. A file that is never left in peace is said after a while
+      seenFile(job, now);
+      settling = true;
+      keep();
+      settling = false;
+      timer = setTimeout(sync, LATER);
+      if (++busy >= 5) G.failed(api);
+      set('live');
+      return false;
+    }
     place.trouble(e);
     keep();
     const s = place.state();

@@ -6,7 +6,7 @@
 // needs PageCore (its head() brings it). No network. README.md of the skill: API and embedding; the pattern: arayuz-tasarimi ui-template.md ("Kaydetme yeri").
 var FolderChoice = (function () {
   'use strict';
-  var VERSION = '1.13.1';
+  var VERSION = '1.14.0';
   // @part folder-choice/module.js   what the module shares: the texts, the page core, whether the browser can choose a folder
 
   // @part folder-choice/folders.js  the folders chosen before (IndexedDB), the page's own folder, the access to a folder
@@ -29,6 +29,7 @@ var FolderChoice = (function () {
     read: read,
     put: put,
     inTurn: inTurn,
+    again: again,
     kindOf: kindOf,
     TEXT: TEXT,
     db: db,

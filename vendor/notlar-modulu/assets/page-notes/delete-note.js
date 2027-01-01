@@ -18,11 +18,14 @@ function drop(id) {
   save();
   drawMarks();
 }
+// the notes deleted here, {id: {text}}: one that comes back with another text was changed in another copy
+var dropped = {};
 function remove(id) {
   var n = byId(id);
   if (!n) return;
   var at = notes.indexOf(n);
   notes.splice(at, 1);
+  dropped[id] = { text: textOf(n) };
   var r = ranges[id];
   delete ranges[id];
   save();
@@ -30,14 +33,18 @@ function remove(id) {
   PC.notify(mt('Note deleted'), {
     lang: lang(),
     undo: function () {
-      V.touch(n, doc.me());
-      n.h = textHash(textOf(n));
-      n.updated = stamp(n);
-      notes.splice(Math.min(at, notes.length), 0, n);
-      ranges[id] = r || resolve(n);
-      n.lost = !ranges[id];
-      save();
-      drawMarks();
+      delete dropped[id];
+      // another copy had changed it: it is here again, with the newer text
+      if (!byId(id)) {
+        V.touch(n, doc.me());
+        n.h = textHash(textOf(n));
+        n.updated = stamp(n);
+        notes.splice(Math.min(at, notes.length), 0, n);
+        ranges[id] = r || resolve(n);
+        n.lost = !ranges[id];
+        save();
+        drawMarks();
+      }
       var mk = markOf(id);
       if (mk) mk.focus({ preventScroll: true });
     },

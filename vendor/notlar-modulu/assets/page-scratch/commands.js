@@ -1,30 +1,24 @@
 // commands.js - Delete Note, bold and italic, Copy All, Download
 
-function nextId() {
-  var ids = st.notes
-    .map(function (n) {
-      return n.id;
-    })
-    .concat(Object.keys(st.deleted || {}).map(Number))
-    .concat([0]);
-  return Math.max.apply(null, ids) + 1;
-}
-// 🗑 Delete Note (ÖNERİ-530): the open note goes at once, Undo brings it back (ui-template §10.11); the last note leaves an empty one
+// 🗑 Delete Note (ÖNERİ-530): the open note goes at once, Undo brings it back (ui-template §10.11), into the pad it was in, whichever is
+// shown by then; the last note leaves an empty one
 function delNote() {
-  var n = cur(),
-    at = st.notes.indexOf(n),
+  var p = at,
+    n = cur(),
+    i = st.notes.indexOf(n),
     added = null;
   if (!n) return;
   if (ed && host() && host().contains(ed)) change(n, toMd(ed));
   st.deleted = st.deleted || {};
   st.deleted[n.id] = Date.now();
-  st.notes.splice(at, 1);
+  p.dropped[n.id] = { md: n.md, name: n.name };
+  st.notes.splice(i, 1);
   if (!st.notes.length) {
-    added = { id: nextId(), uid: newUid(), name: '', md: '' };
+    added = { id: newId(p), uid: newUid(), name: '', md: '' };
     added.name = mt('Note {n}', { n: added.id });
     st.notes.push(added);
   }
-  st.cur = st.notes[Math.min(at, st.notes.length - 1)].id;
+  st.cur = st.notes[Math.min(i, st.notes.length - 1)].id;
   save();
   render();
   var f = host();
@@ -33,18 +27,28 @@ function delNote() {
   PC.notify(mt('Note deleted'), {
     lang: lang(),
     undo: function () {
-      delete (st.deleted || {})[n.id];
-      if (!n.v && n.md) n.was = hash(n.md);
-      touch(n);
-      if (added && !added.md.trim()) {
-        st.notes = st.notes.filter(function (x) {
-          return x !== added;
-        });
-        (st.deleted = st.deleted || {})[added.id] = Date.now();
+      var s = p.st,
+        back = byUid(p, uidOf(n)); // another copy had changed it: it is here again, with the newer text
+      delete p.dropped[n.id];
+      if (added && !added.md.trim() && s.notes.indexOf(added) >= 0) {
+        s.notes.splice(s.notes.indexOf(added), 1);
+        (s.deleted = s.deleted || {})[added.id] = Date.now();
       }
-      st.notes.splice(Math.min(at, st.notes.length), 0, n);
-      st.cur = n.id;
-      save();
+      if (!back) {
+        if (
+          s.notes.some(function (x) {
+            return x.id === n.id;
+          })
+        )
+          n.id = newId(p);
+        delete (s.deleted || {})[n.id];
+        if (!n.v && n.md) n.was = hash(n.md);
+        touch(n, p);
+        s.notes.splice(Math.min(i, s.notes.length), 0, n);
+      }
+      s.cur = (back || n).id;
+      save(p);
+      if (p !== at) return;
       render();
       var g = host();
       g = g && g.querySelector('.psc-tabs [aria-selected="true"]');

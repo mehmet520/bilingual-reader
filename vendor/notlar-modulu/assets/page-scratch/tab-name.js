@@ -17,7 +17,8 @@ function rename(tab) {
     tab = host().querySelector('.psc-tabs [data-id="' + n.id + '"]');
     if (!tab) return;
   }
-  var inp = document.createElement('input');
+  var p = at,
+    inp = document.createElement('input');
   inp.type = 'text';
   inp.className = 'psc-tabin';
   inp.value = n.name;
@@ -37,8 +38,8 @@ function rename(tab) {
       if (keep && nm && nm !== n.name) {
         if (!n.v && n.md) n.was = hash(n.md);
         n.name = nm;
-        touch(n);
-        save();
+        touch(n, p);
+        save(p);
       }
       var back = document.activeElement === inp || !document.activeElement || document.activeElement === document.body;
       inp.remove();

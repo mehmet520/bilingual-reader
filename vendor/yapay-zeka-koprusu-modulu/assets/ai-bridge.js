@@ -9,7 +9,7 @@
 // (klasor-secimi-modulu) for the folder; both come with its head(); no network. README.md of the skill: API and hooks.
 var AiBridge = (function () {
   'use strict';
-  var VERSION = '1.19.4';
+  var VERSION = '1.19.5';
   // @part ai-bridge/module.js              texts, prompts, question sets, services; the signs in the files
 
   // ---------------------------------------------------------------- small helpers (pure; also used by the tests)

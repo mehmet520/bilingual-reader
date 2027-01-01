@@ -149,7 +149,7 @@ const api = {
   },
   // units brought back on purpose: a deletion made elsewhere does not take them away again
   renew: (p, units) => {
-    fresh[p] = Object.assign(fresh[p] || {}, Object.fromEntries(units.map((u) => [u, true])));
+    fresh[p] = Object.assign(fresh[p] || {}, Object.fromEntries(units.map((u) => [u, { n: ++turn }])));
     // a value with a version of its own gets a later one than that of the file, which knew this text and what came after it
     const part = P(p);
     if (part && part.kind && part.stamp) {
@@ -235,6 +235,8 @@ const api = {
   _asks: () => !!st.ask,
   _empty: () => !!cfg.shared || isEmpty(collect()),
   _peek: async () => {
+    // only a look: a file found outside the sub-folder may be moved while the reader reads the question, so the step that follows looks again
+    const was = { file: st.file, dir: st.dir, folder: st.folder };
     try {
       const { dir } = await ownFile(await home());
       const f = await FC.read(dir, st.file);
@@ -249,6 +251,8 @@ const api = {
       return list.length ? { list: list, saved: D.saved } : null;
     } catch (e) {
       return null; // the step that follows says what is wrong
+    } finally {
+      if (st.dir) Object.assign(st, was);
     }
   },
   _answered: (empty) => {

@@ -75,10 +75,23 @@ var rec = PC.record(KEY, {
     mergeTabs(listOf(o), listOf(was));
   },
   clear: function (was) {
-    var w = {};
+    var w = {},
+      texts = {};
     listOf(was).forEach(function (n) {
       w[n.id] = n.updated || 0;
+      texts[n.id] = textOf(n);
     });
+    var here = notes.filter(function (n) {
+      return n.id in texts && texts[n.id] !== textOf(n);
+    });
+    if (here.length)
+      NotesFile.stayed(
+        'Deleted in another tab but changed here, so the note stays: {names}',
+        here.map(function (n) {
+          return n.place || mt('Note');
+        }),
+        lang()
+      );
     emptied(function (n) {
       return w[n.id] !== (n.updated || 0);
     });

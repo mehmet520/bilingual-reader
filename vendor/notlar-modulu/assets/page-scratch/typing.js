@@ -115,7 +115,7 @@ function wire(h) {
         render();
       }
     } else if (b.classList.contains('psc-add')) {
-      var id = nextId();
+      var id = newId(at);
       st.notes.push({ id: id, uid: newUid(), name: mt('Note {n}', { n: id }), md: '' });
       st.cur = id;
       save();

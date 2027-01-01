@@ -22,6 +22,18 @@ function byHand(D, plan, before) {
   });
   return out;
 }
+// two rounds of one step: what stood on the page before the first of them counts
+function bothHands(a, b) {
+  if (!a) return b;
+  const both = (k) =>
+    Object.fromEntries(
+      [...new Set([...Object.keys(a[k]), ...Object.keys(b[k])])].map((id) => [
+        id,
+        Object.assign({}, b[k][id], a[k][id]),
+      ])
+    );
+  return { changed: both('changed'), gone: both('gone'), names: [a.names, b.names].filter(Boolean).join(', ') };
+}
 function tellByHand(hand) {
   const back = (part) => () => {
     Object.keys(part).forEach((id) => {

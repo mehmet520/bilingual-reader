@@ -73,6 +73,7 @@ B.forgetFolder = function () {
 B.chooseFolder = chooseFolder;
 B.resume = resume;
 
-function putIn(d, name, text) {
-  return FC.put(d, name, text);
+// was: the text the new one was made from; when the file is another one by now, nothing is written and the step is done once more (FC.again)
+function putIn(d, name, text, was) {
+  return FC.put(d, name, text, was === undefined ? null : { was: was });
 }

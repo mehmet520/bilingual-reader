@@ -13,8 +13,8 @@ function newUid() {
 function uidOf(n) {
   return n.uid || '~' + n.id;
 }
-function touch(n) {
-  V.touch(n, doc().me());
+function touch(n, p) {
+  V.touch(n, (p || at).doc().me());
 }
 function change(n, md) {
   if (md === n.md) return;

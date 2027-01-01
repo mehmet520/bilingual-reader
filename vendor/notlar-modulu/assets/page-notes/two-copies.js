@@ -1,16 +1,22 @@
 // two-copies.js - notes from another open copy, from the file or a backup come onto the page
 
 // the notes of another open copy of the page, as it stored them (theirs), and as both had them before (was): a note changed in one of them only comes
-// in, a deletion holds; its text changed in both: this copy's stays, the other becomes a note of its own beside it, said once; the colour and the icon's
+// in, a deletion holds unless the text was changed in the other, then the note stays and that is said; its text changed in both: this copy's stays, the other becomes a note of its own beside it, said once; the colour and the icon's
 // place are the later ones (Codex 3)
 function mergeTabs(theirs, was) {
   var both = [],
+    here = [],
+    there = [],
     mine = notes.map(function (n) {
       return bare(n, true);
     });
   var out = PC.laid.list(mine, was, theirs, {
     both: function (id, m, w, t) {
-      if (!t) return undefined; // deleted there, changed here: it stays
+      if (!t) {
+        // deleted there, changed here: it stays
+        if (m && w && textOf(m) !== textOf(w)) here.push(m.place || mt('Note'));
+        return undefined;
+      }
       if (!m) return w && textOf(t) !== textOf(w) ? t : undefined; // deleted here
       var n = (t.updated || 0) > (m.updated || 0) ? Object.assign({}, t) : Object.assign({}, m),
         from = m;
@@ -29,6 +35,16 @@ function mergeTabs(theirs, was) {
       return n;
     },
   });
+  out.forEach(function (x) {
+    var d = dropped[x.id];
+    if (!d || byId(x.id)) return;
+    delete dropped[x.id];
+    if (textOf(x) !== d.text) there.push(x.place || mt('Note'));
+  });
+  if (here.length)
+    NotesFile.stayed('Deleted in another tab but changed here, so the note stays: {names}', here, lang());
+  if (there.length)
+    NotesFile.stayed('Deleted here but changed in another tab, so the note stays: {names}', there, lang());
   both = both.filter(function (c) {
     return !out.some(function (x) {
       return x.id === c.id;

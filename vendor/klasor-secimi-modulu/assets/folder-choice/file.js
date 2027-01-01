@@ -48,8 +48,11 @@ function read(dir, name) {
       throw e;
     });
 }
-// put(dir, name, text) -> {modified}: the whole file written; a write that fails gives up its temporary file, the old one stays as it was
-function put(dir, name, text) {
+// put(dir, name, text, {was}) -> {modified}: the whole file written; a write that fails gives up its temporary file, the old one stays as it was.
+// was: the text the new one was made from (null or '': no file). The browser writes into a temporary file and puts it in the place of the old one at the end: just before
+// that the file is read once more, and when an editor, a cloud folder or another program has changed it, nothing is written (the error has changed: true)
+function put(dir, name, text, o) {
+  var was = o && 'was' in o ? o.was || '' : undefined;
   return dir.getFileHandle(name, { create: true }).then(function (fh) {
     return fh
       .createWritable()
@@ -57,6 +60,11 @@ function put(dir, name, text) {
         return w
           .write(text)
           .then(function () {
+            return was === undefined ? null : read(dir, name);
+          })
+          .then(function (f) {
+            if (was !== undefined && (f ? f.text : '') !== was)
+              throw Object.assign(new Error('the file was changed meanwhile: ' + name), { changed: true });
             return w.close();
           })
           .catch(function (e) {
@@ -82,22 +90,43 @@ function put(dir, name, text) {
       });
   });
 }
-// why the browser refused: 'paused' (the access has to be allowed again), 'missing' (the folder or file is gone) or 'failed'
+// again(step) -> the step's promise: a step that reads a file and puts it with was, done once more from its beginning when the file was changed in between; five times, a little
+// later each time. A file that changes all the time is left alone: the last error (changed: true) goes to the caller, who keeps what he has and tries later
+var PAUSES = [0, 60, 150, 400];
+function again(step, n) {
+  n = n || 0;
+  return Promise.resolve()
+    .then(step)
+    .catch(function (e) {
+      if (!e || !e.changed || n >= PAUSES.length) throw e;
+      return new Promise(function (r) {
+        setTimeout(r, PAUSES[n]);
+      }).then(function () {
+        return again(step, n + 1);
+      });
+    });
+}
+// why nothing was written: 'paused' (the access has to be allowed again), 'missing' (the folder or file is gone), 'changed' (somebody else goes on writing it) or 'failed'
 function kindOf(e) {
+  if (e && e.changed) return 'changed';
   var n = (e && e.name) || '';
   return /NotAllowed|Security/.test(n) ? 'paused' : /NotFound/.test(n) ? 'missing' : 'failed';
 }
-// update(dir, name, change, {lock}) -> Promise of {written, text, modified}: the file read, changed and written as one step no other open page gets into.
+// update(dir, name, change, {lock}) -> Promise of {written, text, modified}: the file read, changed and written as one step no other open page gets into. A program that is no
+// page knows no such turn: when it has written between the reading and the writing, change() is asked again with the new text (again())
 // change(old) -> the new text (or a promise of it) from the text there now, null when there is no file; null or the same text: nothing is
-// written. A file that cannot be read is never written over, a failed write leaves the old one; both reject with the browser's error (kindOf)
+// written. A file that cannot be read is never written over, a failed write leaves the old one; both reject with the browser's error (kindOf).
+// Between the last look and the end of the write a moment is left in which somebody else's write is replaced: the browser has no way to close it
 function update(dir, name, change, o) {
   return inTurn((o && o.lock) || turnOf(dir, name), function () {
-    return read(dir, name).then(function (f) {
-      return Promise.resolve(change(f ? f.text : null)).then(function (t) {
-        if (t == null || (f && t === f.text))
-          return { written: false, text: f ? f.text : null, modified: f ? f.modified : 0 };
-        return put(dir, name, t).then(function (r) {
-          return { written: true, text: t, modified: r.modified };
+    return again(function () {
+      return read(dir, name).then(function (f) {
+        return Promise.resolve(change(f ? f.text : null)).then(function (t) {
+          if (t == null || (f && t === f.text))
+            return { written: false, text: f ? f.text : null, modified: f ? f.modified : 0 };
+          return put(dir, name, t, { was: f && f.text }).then(function (r) {
+            return { written: true, text: t, modified: r.modified };
+          });
         });
       });
     });

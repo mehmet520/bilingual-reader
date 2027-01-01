@@ -1,14 +1,18 @@
 // two-copies.js - two open copies of a pad become one
 
 // two open copies (or two pages of a folder pad): the stored pad merged into this one note by note. A note only the other copy
-// changed takes its text; one both changed keeps this text and the other's becomes a note of its own "(another tab)"; a note the other
-// deleted goes unless it changed here. skipCur: the note being written here keeps its text until the focus leaves it (Claude H3)
-function merge(p, o, skipCur) {
+// changed takes its text; one both changed keeps this text and the other's becomes a note of its own "(another tab)"; a note deleted
+// in one goes unless its text or its name was changed in the other: then it stays, and the reader is told. was: the pad both had before.
+// skipCur: the note being written here keeps its text until the focus leaves it (Claude H3)
+function merge(p, o, was, skipCur) {
   if (!o || !Array.isArray(o.notes)) return;
   var st = p.st,
-    base = p.base,
+    // while a text is held back the pad is not read as a whole: what was taken over already is known by p.taken
+    base = Object.assign(baseOf(was), p.taken),
     mine = {},
     both = [],
+    stays = [],
+    filler = st.notes.length === 1 && !trimmed(st.notes[0]) && !base[st.notes[0].id] ? st.notes[0] : null,
     maxId = Math.max.apply(
       null,
       st.notes
@@ -29,9 +33,10 @@ function merge(p, o, skipCur) {
     var b = base[s.id],
       m = mine[s.id];
     if (!m) {
-      // not here: deleted here (it was in the storage when this page last read it), else new there or brought back there with Undo
-      if (b || (o.deleted || {})[s.id]) return;
-      if (st.deleted) delete st.deleted[s.id];
+      // not here: deleted here (both had it), else new there or brought back there with Undo
+      if (b && (!differs(s, b) || !trimmed(s))) return;
+      if (p.dropped[s.id] && differs(s, p.dropped[s.id])) stays.push(s.name);
+      delete p.dropped[s.id];
       st.notes.push(Object.assign({}, s));
       return;
     }
@@ -66,9 +71,22 @@ function merge(p, o, skipCur) {
   o.notes.forEach(function (s) {
     ids[s.id] = 1;
   });
+  var kept = [];
   st.notes = st.notes.filter(function (n) {
-    return ids[n.id] || !base[n.id] || n.md !== base[n.id].md;
-  }); // deleted there, unchanged here
+    if (ids[n.id] || !base[n.id]) return true;
+    if (!trimmed(n) || !differs(n, base[n.id])) return false; // deleted there, unchanged here
+    kept.push(n.name);
+    return true;
+  });
+  if (kept.length)
+    NotesFile.stayed('Deleted in another tab but changed here, so the note stays: {names}', kept, lang());
+  if (stays.length)
+    NotesFile.stayed('Deleted here but changed in another tab, so the note stays: {names}', stays, lang());
+  // the empty note a pad starts with after its last one was deleted
+  if (filler && stays.length)
+    st.notes = st.notes.filter(function (n) {
+      return n !== filler;
+    });
   if (both.length) {
     st.notes = st.notes.concat(both);
     NotesFile.bothKept(
@@ -79,13 +97,21 @@ function merge(p, o, skipCur) {
     );
   }
   tidyPad(st);
-  // the base is what is stored now (a note only here has none: it is never taken for one the other copy deleted)
+  // a note that is here is not a deleted one
+  st.notes.forEach(function (n) {
+    if (st.deleted) delete st.deleted[n.id];
+  });
+  p.taken = {};
+  if (!p.held) return;
   Object.keys(base).forEach(function (id) {
-    if (!ids[id]) delete base[id];
+    if (!ids[id]) p.taken[id] = null;
   });
   o.notes.forEach(function (s) {
-    if (!(p.held && s.id === st.cur)) base[s.id] = { md: s.md, name: s.name };
+    p.taken[s.id] = s.id === st.cur ? base[s.id] : { md: s.md, name: s.name };
   });
+}
+function differs(n, b) {
+  return n.md !== b.md || n.name !== b.name;
 }
 function copyOf(s, id, from) {
   var c = { id: id, uid: newUid(), name: s.name + ' (' + mt(from) + ')', md: s.md };
@@ -102,10 +128,11 @@ function tidyPad(st) {
     st.cur = st.notes[0].id;
 }
 function keep(p) {
-  if (p.rec.save()) setBase(p);
+  if (p.rec.save()) p.taken = {};
 }
-function save() {
-  keep(at);
-  at.doc().changed();
+function save(p) {
+  p = p || at;
+  keep(p);
+  p.doc().changed();
   if (CP && CP.refresh) CP.refresh();
 }

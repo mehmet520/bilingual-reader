@@ -29,6 +29,7 @@ var FolderDocument = (function () {
   // @part folder-document/together.js     what the documents of one folder say and ask together: one notice, one question
   function make(cfg, PAGE, KEY) {
     // @part folder-document/state.js        the options, and what the topics share and change
+    // @part folder-document/on-the-page.js  what has stood on this page, and what was written again with the same value
     // @part folder-document/memory.js       what this copy of the page remembers of its file, and what has stood on the page
     // @part folder-document/events.js       the events of the document, its state
     // @part folder-document/page-side.js    the units that stand on the page, and those not in the file yet

@@ -35,7 +35,7 @@ PC.keys.add(
 if (PC.onClear)
   PC.onClear(function (info) {
     [pads.page, pads.folder].forEach(function (p) {
-      if (!info.keys || info.keys.indexOf(p.rec.key) >= 0) empty1(p, false);
+      if (!info.keys || info.keys.indexOf(p.rec.key) >= 0) empty1(p);
     });
     if ((panel && !panel.hidden) || (view && view.isConnected)) render();
     if (CP && CP.refresh) CP.refresh();

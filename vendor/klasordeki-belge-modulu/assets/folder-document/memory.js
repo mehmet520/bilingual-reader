@@ -25,6 +25,7 @@ const rec = PC.record(KEY, {
       ? PC.mendList((c) => obj(c) === c && !!c.p && !!c.u && c.x !== undefined)(v.clash, lost)
       : [];
     if (typeof v.me !== 'string' || !v.me) v.me = blank().me;
+    if (obj(v.anew) !== v.anew) delete v.anew;
     if (v.dir != null && !(Array.isArray(v.dir) && v.dir.every((x) => typeof x === 'string'))) delete v.dir;
     ['file', 'folder'].forEach((k) => {
       if (v[k] != null && typeof v[k] !== 'string') {
@@ -42,6 +43,7 @@ const rec = PC.record(KEY, {
     st.down ||
     st.used ||
     st.old ||
+    st.anew ||
     st.clash.length
       ? Object.assign({}, st, common)
       : null,
@@ -59,26 +61,6 @@ const memory = (s) => ({ base: obj(s.base), known: obj(s.known), at: s.at });
 let own = null;
 let common = memory({});
 let settling = false;
-// what has stood on this page since it was opened, as hashes: {part: {unit: {hash: true}}}, also what came from another tab of this browser
-let shown = {};
-let noting = 0;
-function note() {
-  clearTimeout(noting);
-  noting = 0;
-  const now = collect();
-  Object.keys(now).forEach((p) => {
-    const of = (shown[p] = shown[p] || {});
-    Object.keys(now[p]).forEach((u) => {
-      const list = (of[u] = of[u] || {});
-      const h = DM.print(now[p][u]);
-      delete list[h]; // the latest last
-      list[h] = true;
-      const names = Object.keys(list);
-      if (names.length > 50) delete list[names[0]];
-    });
-  });
-}
-const noteSoon = (ms) => (noting = noting || setTimeout(note, ms));
 function read() {
   if (unkept) return st;
   const s = rec.load();
@@ -95,7 +77,7 @@ function read() {
         { base: own.base[p], known: own.known[p] },
         { base: common.base[p], known: common.known[p] },
         now[p],
-        shown[p]
+        sawIt(p)
       );
       mix.base[p] = r.base;
       mix.known[p] = r.known;

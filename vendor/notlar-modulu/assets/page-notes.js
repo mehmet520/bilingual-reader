@@ -15,7 +15,7 @@
 // a time are the page core's (sayfa-cekirdegi). One global: PageNotes; needs PageCore and NotesFile (head() brings them). No network.
 var PageNotes = (function () {
   'use strict';
-  var VERSION = '3.1.3';
+  var VERSION = '3.1.4';
   var PC = window.PageCore,
     TEXT = NotesFile.TEXT;
   // @part page-notes/icons.js             the sticky note in its six colours, the other icons

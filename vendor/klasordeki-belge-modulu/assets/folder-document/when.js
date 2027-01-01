@@ -2,6 +2,9 @@
 
 function changed() {
   written = true;
+  const now = collect();
+  absent(now);
+  if (returned(now)) keep();
   noteSoon(250);
   clearTimeout(timer);
   const s = place.state();
@@ -60,7 +63,7 @@ function heard() {
 // without an event (Safari, a page opened from a file; the reader comes back): only when the shared memory itself has changed
 let lastText = null;
 PC.onStored((e) => {
-  noteSoon(0); // after the page has taken what another tab wrote, before the reader can change it
+  noteSoon(0, true); // after the page has taken what another tab wrote, before the reader can change it
   let t = null;
   try {
     t = localStorage.getItem(rec.key);
@@ -73,11 +76,14 @@ PC.onStored((e) => {
 // Clear This File's Browser Data…: here (own) or in another open copy. The page is empty now and forgets the folder; the file stays as it is
 function cleared(here) {
   gen++;
+  carried = null;
+  busy = 0;
   clearTimeout(timer);
   looks.forEach(clearTimeout);
   timer = 0;
   st = blank();
   shown = {};
+  away = {};
   own = null;
   common = memory({});
   unkept = false;
