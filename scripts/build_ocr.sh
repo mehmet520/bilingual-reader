@@ -12,7 +12,7 @@ if [ ! -x "$P" ]; then
   if /usr/bin/cmp -s "$SRC" "$SKILL/ocr.swift" && [ -x "$SKILL/ocr" ] && [ -z "$(git -C "$SKILL" status --porcelain -- ocr ocr.swift 2>/dev/null || echo unknown)" ]; then
     cat "$SKILL/ocr" > "$T"
   else
-    SDK="$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.*.sdk 2>/dev/null | sort -V | tail -1)"; [ -n "$SDK" ] || SDK="$(xcrun --show-sdk-path)"
+    . "$K/scripts/sdk.sh"; SDK="$(macos_sdk)"
     /usr/bin/swiftc -O -parse-as-library -target arm64-apple-macos26.0 -sdk "$SDK" -o "$T" "$SRC"
   fi
   chmod 755 "$T"; mv -f "$T" "$P"

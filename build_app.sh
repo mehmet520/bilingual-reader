@@ -23,8 +23,7 @@ case "${1:-}" in --sync-vendor) SYNC=1; shift;; --sync-vendor-worktree) SYNC=1; 
 K="$(cd "$(dirname "$0")" && pwd)"; OUT="${1:-$(mktemp -d -t bilingual-reader-build)}"; SRC="$K/src/app"
 # SDK 27 (CLT 27.2): SwiftUI @State is a macro whose plugin ships only with Xcode; the 26.x SDK has the property wrapper
 # (Xcode brings that plugin: without a 26.x SDK the build uses Xcode's SDK)
-SDK="$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.*.sdk 2>/dev/null | sort -V | tail -1)"
-[ -n "$SDK" ] || SDK="$(xcrun --show-sdk-path)"
+. "$K/scripts/sdk.sh"; SDK="$(macos_sdk)"
 APP="$OUT/Bilingual-Reader.app"; T="$(mktemp -d)/Bilingual-Reader.app"
 mkdir -p "$T/Contents/MacOS" "$T/Contents/Resources" "$T/Contents/Frameworks"
 # Sparkle (in-app updates, scripts/sparkle.sh): the framework goes into Contents/Frameworks, the app links it there
