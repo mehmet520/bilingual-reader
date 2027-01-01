@@ -205,6 +205,9 @@
 "Login required – run `codex login` once in Terminal and sign in" = "Anmeldung nötig – führe einmal `codex login` im Terminal aus und melde dich an";
 "No %@ key in the Keychain. Add it in Settings > Translation." = "Kein %@-Schlüssel im Schlüsselbund. Füge ihn unter Einstellungen > Übersetzung hinzu.";
 "No model chosen for %@. Choose one in Settings > Translation." = "Kein Modell für %@ gewählt. Wähle eines unter Einstellungen > Übersetzung.";
+"Accessibility" = "Bedienungshilfen";
+"Device Control and Data Access" = "Gerätesteuerung und Datenzugriff";
+"Accessibility or System & App Protection Override" = "Bedienungshilfen oder Umgehen von Schutzfunktionen für System und Apps";
 "This model runs on Ollama's servers: the text is sent there. Start Ollama first." = "Dieses Modell läuft auf den Servern von Ollama: Der Text wird dorthin gesendet. Starte vorher Ollama.";
 "The server is on another computer: the text is sent to %@." = "Der Server ist auf einem anderen Computer: Der Text wird an %@ gesendet.";
 "Not installed" = "Nicht installiert";
@@ -252,19 +255,19 @@
 "It could not be added to the login items: %@" = "Es konnte nicht zu den Anmeldeobjekten hinzugefügt werden: %@";
 "Login Items…" = "Anmeldeobjekte …";
 "Make reading files from selected text in every app (⌃ ⌥ ⇧ T)" = "Lesedateien aus markiertem Text in jeder App (⌃ ⌥ ⇧ T)";
-"Needs Device Control and Data Access to read the selection; while on, a small icon stays in the menu bar and the app starts at login." = "Braucht „Gerätesteuerung und Datenzugriff“, um die Auswahl zu lesen; solange es an ist, bleibt ein kleines Symbol in der Menüleiste und die App startet bei der Anmeldung.";
+"Needs the permission “%@” to read the selection; while on, a small icon stays in the menu bar and the app starts at login." = "Braucht die Berechtigung „%@“, um die Auswahl zu lesen; solange es an ist, bleibt ein kleines Symbol in der Menüleiste und die App startet bei der Anmeldung.";
 "No text selected" = "Kein Text markiert";
 "Open Bilingual Reader" = "Bilingual Reader öffnen";
 "Open System Settings" = "Systemeinstellungen öffnen";
 "Quit Bilingual Reader" = "Bilingual Reader beenden";
 "Select text in %@, then press ⌃ ⌥ ⇧ T." = "Markiere Text in %@ und drücke dann ⌃ ⌥ ⇧ T.";
-"To make reading files from any app, Bilingual Reader needs Device Control and Data Access" = "Für Lesedateien aus jeder App braucht Bilingual Reader „Gerätesteuerung und Datenzugriff“";
-"Turn on Bilingual Reader in System Settings > Privacy & Security > Device Control and Data Access, then select the text and press ⌃ ⌥ ⇧ T again." = "Schalte Bilingual Reader in Systemeinstellungen > Datenschutz & Sicherheit > Gerätesteuerung und Datenzugriff ein, markiere dann den Text und drücke ⌃ ⌥ ⇧ T erneut.";
+"To make reading files from any app, Bilingual Reader needs the permission “%@”" = "Für Lesedateien aus jeder App braucht Bilingual Reader die Berechtigung „%@“";
+"Turn on Bilingual Reader in System Settings > Privacy & Security > %@, then select the text and press ⌃ ⌥ ⇧ T again." = "Schalte Bilingual Reader unter Systemeinstellungen > Datenschutz & Sicherheit > %@ ein, markiere dann den Text und drücke ⌃ ⌥ ⇧ T erneut.";
 "Without it, ⌃ ⌥ ⇧ T works only in apps that support macOS Services (Safari, TextEdit, Mail…)." = "Ohne diese Option funktioniert ⌃ ⌥ ⇧ T nur in Apps mit macOS-Diensten (Safari, TextEdit, Mail …).";
 "macOS has not allowed it to start at login yet." = "macOS erlaubt den Start bei der Anmeldung noch nicht.";
 "the app" = "der App";
-"Device Control and Data Access: on" = "Gerätesteuerung und Datenzugriff: an";
-"Device Control and Data Access: off" = "Gerätesteuerung und Datenzugriff: aus";
+"%@: on" = "%@: an";
+"%@: off" = "%@: aus";
 
 /* Job panel, source-only jobs */
 "Close" = "Schließen";
@@ -397,7 +400,7 @@
 "Folder (HTML, Markdown and Settings)" = "Ordner (HTML, Markdown und Einstellungen)";
 "The .html holds everything: the languages, the audio, the fonts. A reading file given to the app again can be rebuilt from it (add a language or audio, fix the text)." = "Die .html enthält alles: Sprachen, Audio, Schriften. Eine Lesedatei, die der App erneut gegeben wird, lässt sich daraus neu bauen (Sprache oder Audio hinzufügen, Text korrigieren).";
 "Make Reading File from Selected Text (%@)" = "Lesedatei aus markiertem Text (%@)";
-"%@ is already used by another app; the option can't work until that app gives it up or you choose another key (Components > Shortcuts > Change…)." = "%@ wird schon von einer anderen App benutzt; die Option geht erst, wenn diese App sie freigibt oder du eine andere Taste wählst (Komponenten > Kurzbefehle > Ändern …).";
+"%@ is already used by another app; the option can't work until that app gives it up or you choose another key (Settings > Shortcuts > Change…)." = "%@ wird schon von einer anderen App benutzt; die Option geht erst, wenn diese App sie freigibt oder du eine andere Taste wählst (Einstellungen > Kurzbefehle > Ändern …).";
 "%@ is already used by another app; the shortcut stays %@." = "%@ wird schon von einer anderen App benutzt; der Kurzbefehl bleibt %@.";
 "%@ is a folder. Choose a file in it, or a reading file's .html (or its folder with meta.json)." = "%@ ist ein Ordner. Wähle eine Datei darin oder die .html einer Lesedatei (oder ihren Ordner mit meta.json).";
 "Text of %@" = "Text von %@";
@@ -577,7 +580,7 @@
 "At the Beginning" = "Am Anfang";
 "At the End" = "Am Ende";
 "Nothing was selected in %@." = "In %@ war nichts ausgewählt.";
-"Text selected in %@ can't be read: allow Bilingual Reader in System Settings > Privacy & Security > Accessibility." = "Der in %@ ausgewählte Text kann nicht gelesen werden: Erlaube Bilingual Reader unter Systemeinstellungen > Datenschutz & Sicherheit > Bedienungshilfen.";
+"Text selected in %@ can't be read: allow Bilingual Reader in System Settings > Privacy & Security > %@." = "Der in %@ ausgewählte Text kann nicht gelesen werden: Erlaube Bilingual Reader unter Systemeinstellungen > Datenschutz & Sicherheit > %@.";
 "Source details" = "Quellenangaben";
 "Where the reading file names its source: a file's name; YouTube: channel, date and address; a web page: author, date and address. Text and the clipboard have none. None: the page doesn't name its source." = "Wo die Lesedatei ihre Quelle nennt: bei einer Datei der Dateiname; bei YouTube Kanal, Datum und Adresse; bei einer Webseite Autor, Datum und Adresse. Text und Zwischenablage haben keine. Keins: Die Seite nennt ihre Quelle nicht.";
 "[[Settings]] > [[General]] > [[Source details]]: the file name, or for YouTube and web pages the author or channel, date and address, at the beginning or the end of the page. [[None]] (the default): the page doesn't name its source, so it can be shared as it is. A rebuilt reading file keeps its own." = "[[Einstellungen]] > [[Allgemein]] > [[Quellenangaben]]: der Dateiname, bei YouTube und Webseiten Autor oder Kanal, Datum und Adresse, am Anfang oder am Ende der Seite. [[Keins]] (Standard): Die Seite nennt ihre Quelle nicht und kann so weitergegeben werden. Eine neu erstellte Lesedatei behält ihre eigenen.";

@@ -63,7 +63,7 @@ final class ServiceProvider: NSObject {
     if let f = from, f != "com.apple.finder", f != Bundle.main.bundleIdentifier, selected == nil, page == nil, failure == nil {
       let name = NSRunningApplication.runningApplications(withBundleIdentifier: f).first?.localizedName ?? f
       let note = AXIsProcessTrusted() ? LF("Nothing was selected in %@.", name)
-        : LF("Text selected in %@ can't be read: allow Bilingual Reader in System Settings > Privacy & Security > Accessibility.", name)
+        : LF("Text selected in %@ can't be read: allow Bilingual Reader in System Settings > Privacy & Security > %@.", name, SelectionHotKey.permission)
       if let m = AppDelegate.model { m.selectionNote = note } else { AppDelegate.pendingNote = note }
     }
     if let p = page { if let m = AppDelegate.model { m.takeBrowserPage(p) } else { AppDelegate.pendingPage = p } }

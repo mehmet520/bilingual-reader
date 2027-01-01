@@ -117,10 +117,10 @@ The result shows **Open**, **Show in Finder** and **Share…**; nothing opens by
 | ⌃⌥⇧R | makes a reading file from the files selected in Finder, without the window |
 | ⌃⌥⇧T | makes a reading file from the text selected in an app that supports Services; in Safari, Edge or Chrome with nothing selected, the page in the front tab (with your login) |
 
-The two keys without the window use the choices saved with **Use these settings for the shortcuts**. Their jobs appear
+The two keys without the window use the choices saved with **Use These Settings for the Shortcuts**. Their jobs appear
 in a small job list at the top right of the screen. **Settings > Shortcuts** shows each key's state, lets you change it
-and has the option to use ⌃⌥⇧T in every app (it needs the Accessibility permission, shown in System Settings as
-Device Control and Data Access).
+and has the option to use ⌃⌥⇧T in every app (it needs the permission that System Settings > Privacy & Security calls
+Device Control and Data Access, on macOS 26 Accessibility).
 
 **Output:** `<name>.html` in `~/Downloads/00 BR Files` (the default, created at launch when missing), next to the source file,
 in Downloads or in a folder you choose; text, clipboard, web page and YouTube sources go to `00 BR Files` unless a

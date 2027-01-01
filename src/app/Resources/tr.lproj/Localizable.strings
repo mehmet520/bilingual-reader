@@ -205,6 +205,9 @@
 "Login required – run `codex login` once in Terminal and sign in" = "Oturum gerekli – Terminal'de bir kez `codex login` çalıştırıp oturum açın";
 "No %@ key in the Keychain. Add it in Settings > Translation." = "Anahtar Zinciri'nde %@ anahtarı yok. Ayarlar > Çeviri'de ekleyin.";
 "No model chosen for %@. Choose one in Settings > Translation." = "%@ için model seçilmedi. Ayarlar > Çeviri'de seçin.";
+"Accessibility" = "Erişilebilirlik";
+"Device Control and Data Access" = "Aygıt Denetimi ve Veri Erişimi";
+"Accessibility or System & App Protection Override" = "Erişilebilirlik ya da Sistem ve Uygulama Korumasını Geçersiz Kılma";
 "This model runs on Ollama's servers: the text is sent there. Start Ollama first." = "Bu model Ollama'nın sunucularında çalışır: metin oraya gönderilir. Önce Ollama'yı başlatın.";
 "The server is on another computer: the text is sent to %@." = "Sunucu başka bir bilgisayarda: metin şuraya gönderilir: %@.";
 "Not installed" = "Kurulu değil";
@@ -252,19 +255,19 @@
 "It could not be added to the login items: %@" = "Giriş öğelerine eklenemedi: %@";
 "Login Items…" = "Giriş Öğeleri…";
 "Make reading files from selected text in every app (⌃ ⌥ ⇧ T)" = "Her uygulamada seçili metinden okuma dosyası (⌃ ⌥ ⇧ T)";
-"Needs Device Control and Data Access to read the selection; while on, a small icon stays in the menu bar and the app starts at login." = "Seçimi okumak için \"Device Control and Data Access\" izni gerekir; açıkken menü çubuğunda küçük bir simge durur ve uygulama oturum açılışında başlar.";
+"Needs the permission “%@” to read the selection; while on, a small icon stays in the menu bar and the app starts at login." = "Seçimi okumak için “%@” izni gerekir; açıkken menü çubuğunda küçük bir simge durur ve uygulama oturum açılışında başlar.";
 "No text selected" = "Seçili metin yok";
 "Open Bilingual Reader" = "Bilingual Reader'ı Aç";
 "Open System Settings" = "Sistem Ayarları'nı Aç";
 "Quit Bilingual Reader" = "Bilingual Reader'dan Çık";
 "Select text in %@, then press ⌃ ⌥ ⇧ T." = "%@ içinde metin seçin, sonra ⌃ ⌥ ⇧ T'ye basın.";
-"To make reading files from any app, Bilingual Reader needs Device Control and Data Access" = "Her uygulamadan okuma dosyası yapmak için Bilingual Reader'ın \"Device Control and Data Access\" iznine ihtiyacı var";
-"Turn on Bilingual Reader in System Settings > Privacy & Security > Device Control and Data Access, then select the text and press ⌃ ⌥ ⇧ T again." = "Sistem Ayarları > Gizlilik ve Güvenlik > Device Control and Data Access'te Bilingual Reader'ı açın, sonra metni seçip ⌃ ⌥ ⇧ T'ye yeniden basın.";
+"To make reading files from any app, Bilingual Reader needs the permission “%@”" = "Her uygulamadan okuma dosyası yapmak için Bilingual Reader'a “%@” izni gerekir";
+"Turn on Bilingual Reader in System Settings > Privacy & Security > %@, then select the text and press ⌃ ⌥ ⇧ T again." = "Sistem Ayarları > Gizlilik ve Güvenlik > %@ sayfasında Bilingual Reader'ı açın, sonra metni seçip ⌃ ⌥ ⇧ T'ye yeniden basın.";
 "Without it, ⌃ ⌥ ⇧ T works only in apps that support macOS Services (Safari, TextEdit, Mail…)." = "Bu seçenek kapalıyken ⌃ ⌥ ⇧ T yalnız macOS Hizmetlerini destekleyen uygulamalarda çalışır (Safari, TextEdit, Mail…).";
 "macOS has not allowed it to start at login yet." = "macOS oturum açılışında başlamasına henüz izin vermedi.";
 "the app" = "uygulama";
-"Device Control and Data Access: on" = "Device Control and Data Access: açık";
-"Device Control and Data Access: off" = "Device Control and Data Access: kapalı";
+"%@: on" = "%@: açık";
+"%@: off" = "%@: kapalı";
 
 /* Job panel, source-only jobs */
 "Close" = "Kapat";
@@ -397,7 +400,7 @@
 "Folder (HTML, Markdown and Settings)" = "Klasör (HTML, Markdown ve Ayarlar)";
 "The .html holds everything: the languages, the audio, the fonts. A reading file given to the app again can be rebuilt from it (add a language or audio, fix the text)." = ".html her şeyi içerir: dilleri, sesi, yazı tiplerini. Uygulamaya yeniden verilen bir okuma dosyası ondan yeniden yapılabilir (dil ya da ses eklemek, metni düzeltmek).";
 "Make Reading File from Selected Text (%@)" = "Seçili Metinden Okuma Dosyası Yap (%@)";
-"%@ is already used by another app; the option can't work until that app gives it up or you choose another key (Components > Shortcuts > Change…)." = "%@ başka bir uygulama tarafından kullanılıyor; o uygulama bırakana ya da başka bir tuş seçene kadar (Bileşenler > Kısayollar > Değiştir…) seçenek çalışmaz.";
+"%@ is already used by another app; the option can't work until that app gives it up or you choose another key (Settings > Shortcuts > Change…)." = "%@ başka bir uygulama tarafından kullanılıyor; o uygulama bırakana ya da siz başka bir tuş seçene kadar (Ayarlar > Kısayollar > Değiştir…) seçenek çalışmaz.";
 "%@ is already used by another app; the shortcut stays %@." = "%@ başka bir uygulama tarafından kullanılıyor; kısayol %@ olarak kalıyor.";
 "%@ is a folder. Choose a file in it, or a reading file's .html (or its folder with meta.json)." = "%@ bir klasör. İçindeki bir dosyayı ya da bir okuma dosyasının .html'ini (ya da meta.json'lu klasörünü) seçin.";
 "Text of %@" = "%@ metni";
@@ -577,7 +580,7 @@
 "At the Beginning" = "Başta";
 "At the End" = "Sonda";
 "Nothing was selected in %@." = "%@ uygulamasında bir şey seçili değildi.";
-"Text selected in %@ can't be read: allow Bilingual Reader in System Settings > Privacy & Security > Accessibility." = "%@ uygulamasında seçili metin okunamıyor: Sistem Ayarları > Gizlilik ve Güvenlik > Erişilebilirlik'te Bilingual Reader'a izin verin.";
+"Text selected in %@ can't be read: allow Bilingual Reader in System Settings > Privacy & Security > %@." = "%@ uygulamasında seçili metin okunamıyor: Sistem Ayarları > Gizlilik ve Güvenlik > %@ sayfasında Bilingual Reader'a izin verin.";
 "Source details" = "Kaynak bilgisi";
 "Where the reading file names its source: a file's name; YouTube: channel, date and address; a web page: author, date and address. Text and the clipboard have none. None: the page doesn't name its source." = "Okuma dosyasının kaynağını nerede yazdığı: dosyada dosya adı; YouTube'da kanal, tarih ve adres; web sayfasında yazar, tarih ve adres. Metin ve panonun kaynak bilgisi yoktur. Yok: sayfa kaynağını yazmaz.";
 "[[Settings]] > [[General]] > [[Source details]]: the file name, or for YouTube and web pages the author or channel, date and address, at the beginning or the end of the page. [[None]] (the default): the page doesn't name its source, so it can be shared as it is. A rebuilt reading file keeps its own." = "[[Ayarlar]] > [[Genel]] > [[Kaynak bilgisi]]: dosya adı, YouTube ve web sayfalarında yazar ya da kanal, tarih ve adres; sayfanın başında ya da sonunda. [[Yok]] (varsayılan): sayfa kaynağını yazmaz, olduğu gibi paylaşılabilir. Yeniden kurulan okuma dosyası kendi bilgisini korur.";
