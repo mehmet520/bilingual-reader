@@ -159,18 +159,26 @@ one named in `BR_RELEASE_IDENTITY`; both stop if the identity is not in your key
 ad hoc instead (macOS then asks for privacy permissions again after each install). Signing needs the unlocked login
 keychain, so run these in Terminal.
 
-Tests (temporary folders only, no API key; needs pandoc, Poppler, yt-dlp, Node.js, edge-tts and Microsoft Edge):
+Tests (temporary folders only, no API key) need:
+
+- **Programs:** pandoc, Poppler, yt-dlp, Node.js, typst and Ghostscript (the sample PDFs), img2pdf and qpdf (damaged and protected PDFs), all from Homebrew;
+  Microsoft Edge.
+- **Python 3.14** with edge-tts, named in `OKUMA_PYTHON`. Without it `test_all.sh` takes `~/Agent-Works/00_Ortak/python3`, and stops when that is not there.
 
 ```bash
-bash test_all.sh             # prints a time per group and "Passed: N   Failed: 0"
+brew install pandoc poppler yt-dlp node python@3.14 typst ghostscript img2pdf qpdf
+export OKUMA_PYTHON="$(brew --prefix python@3.14)/bin/python3.14"
+"$OKUMA_PYTHON" -m pip install --break-system-packages edge-tts
+
+bash test_all.sh             # prints a time per group and "Passed: N   Failed: 0   Skipped: N"
 bash test_all.sh --offline   # skips the tests that need the internet
-bash test_all.sh --serial    # one group after another (default: 4 side by side; -j N for another number)
-bash test_all.sh --only pages1,py   # only these groups
+bash test_all.sh --serial    # one after another (default: as many side by side as this Mac has room for; -j N for another number)
+bash test_all.sh --only pages1,py   # only these groups, or single pieces of them
 ```
 
-The suite runs in seven independent groups (formats, misc, pipeline, pages1, pages2, app, py). Each group has its own
-temporary folder, browser profiles and browser ports, so the groups run side by side: on an Apple silicon Mac about
-2.5 minutes, one after another about 9 minutes.
+What this Mac lacks is printed as "skipped" with the reason and counted; a skipped test never counts as passed, and a piece that checks nothing has failed.
+The suite runs in eight groups (formats, misc, pipeline, pages1, pages2, webkit, app, py), each made of pieces that run side by side with a temporary folder,
+browser profiles and browser ports of their own.
 
 ## License
 
