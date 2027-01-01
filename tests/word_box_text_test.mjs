@@ -100,55 +100,31 @@ check('sentOf', 'only the sentence with the word, no translation when the number
   ['Zweiter Satz mit schwierige Sache!', '', ''],
   ['', '', '']
 ])
-// the translation comes from the column shown opposite the word: with a third column "en" on screen it is the English one
+// the translation comes from the language shown opposite the word; with one language on the screen from the meaning's (three languages: second_language_test.mjs)
 const pairs = await t.run(() => {
-  const a = document.querySelector('main article')
-  const en = a.querySelector(':scope>.v[data-v="tr"]').cloneNode(true)
-  en.dataset.v = 'en'
-  en.setAttribute('lang', 'en')
-  en.classList.remove('side')
-  en.querySelectorAll('[data-p]').forEach((p) => {
-    p.textContent = 'EN eins. EN zwei.'
-    p.removeAttribute('lang')
-  })
-  a.appendChild(en)
-  const was = root.dataset.side
-  const p = a.querySelector(':scope>.v[data-v="de"] p[data-p="0"]')
-  const show = (lang) => {
-    root.dataset.side = lang
-    sideOf(a)
-  }
+  const p = TL.unit(document.querySelector('main article'), 0, 'de')
   const pair = () => [pairOf(p).l, pairOf(p).t.length > 0]
-  show('')
+  TL.set({ second: null })
   const none = pair()
-  show('en')
-  const [, translation, lang] = sentOf(p, 'Geduld')
-  show('tr')
-  const tr = pair()
-  en.remove()
-  show(was)
-  return [none, [lang, translation], tr]
+  TL.set({ second: 'tr' })
+  return [none, pair(), sentOf(p, 'Geduld').slice(1)]
 })
-check('pairVis', 'the sentence’s translation is the one of the column shown opposite the word', pairs, [
-  ['tr', true],
-  ['en', 'EN zwei.'],
-  ['tr', true]
-])
+check('pairVis', 'the sentence’s translation is the one of the language shown opposite the word, never a whole paragraph that is not cut', pairs, ([none, tr, [text, l]]) => none[0] === 'tr' && none[1] && tr[0] === 'tr' && tr[1] && l === 'tr' && !text)
 
 // -- the marks in the text
 const firstWhole = await t.run(() => {
   const p = document.createElement('p')
   p.textContent = 'Hausboot Haus'
   const k = 'zz-0:0'
-  const was = srcEl
+  const was = wmEl
   document.querySelector('main').append(p)
-  window.srcEl = (x) => (x === k ? p : was(x))
+  window.wmEl = (x) => (x === k ? p : was(x))
   WORDS.items[k] = [{ w: 'Haus', m: 'x' }]
   markWords()
   const marks = [...p.querySelectorAll('.wm')]
   const out = marks.map((m) => [m.textContent, WM.wordOf(m).w])
   delete WORDS.items[k]
-  window.srcEl = was
+  window.wmEl = was
   p.remove()
   return out
 })
@@ -190,7 +166,7 @@ check(
 // inside the sentence being read every marking (word with a meaning, gloss and its language colours, link) has the highlight's text colour, >= 7:1 on the fill, in
 // a light theme, a dark one and Quiet (which colours a coloured sentence's text), with the theme's highlight, a dark fill and a light fill
 const highlighted = await t.run(() => {
-  const s = [...document.querySelectorAll('main .v.on .s')].find((s) => s.querySelector('.wm'))
+  const s = [...document.querySelectorAll('main [data-tl=main] .s')].find((s) => s.querySelector('.wm'))
   if (!s) return ['no marked sentence']
   const gloss = document.createElement('span')
   gloss.className = 'gl'

@@ -137,11 +137,11 @@ await t.key(' ')
 await t.sleep(300) // reading would have begun by now
 check('spaceIdle', 'the space bar with nothing read scrolls and does not begin to read', await t.run(() => TS.st), 'idle')
 await t.run(() => {
-  setLang('de')
-  setSide('tr')
+  TL.set({ main: 'de' })
+  TL.set({ second: 'tr' })
 })
 await blur()
-const langs = () => root.dataset.lang + '/' + root.dataset.side
+const langs = () => TL.get().main + '/' + TL.get().second
 const lastNotice = () => [...document.querySelectorAll('.pc-n .pc-nt')].map((x) => x.textContent).pop() || ''
 await t.key('t')
 const letters = [await t.soon(langs, 'tr/de'), await t.soon(lastNotice, (v) => /Main language/.test(v))]
@@ -157,8 +157,8 @@ check(
 )
 
 // -- layout and text
-await t.run(() => void setLay('p'))
-const label = () => document.querySelector('article .v.on .ilc[data-lab]')?.dataset.lab
+await t.run(() => void TL.set({ layout: 'paragraph' }))
+const label = () => document.querySelector('article [data-tl=main] [data-tl-label]')?.dataset.tlLabel
 await checkSoon(t, 'ilcLabel', 'under each paragraph: the first block of the second language says which one it is', label, 'TR')
 const swap = await t.run(() => {
   document.body.classList.add('player')
@@ -174,14 +174,14 @@ check(
   ([text, role]) => /^(\d+ \/ \d+( · \d+ %)?|\d+ %)$/.test(text) && role === 'progressbar'
 )
 const column = await t.run(() => {
-  const s = getComputedStyle(document.querySelector('article .v.on'))
+  const s = getComputedStyle(document.querySelector('article [data-tl=main]'))
   return [parseFloat(s.maxWidth), parseFloat(s.fontSize)]
 })
 check('measure', 'one column is at most 68 characters wide (width, font size)', column, ([width, size]) => width > 0 && width <= size * 0.62 * 68 + 40)
 const font = (name) =>
   t.run((name) => {
     SET.set('font', name)
-    return [document.body.classList.contains('serif'), /serif/i.test(getComputedStyle(document.querySelector('.v.on p')).fontFamily)]
+    return [document.body.classList.contains('serif'), /serif/i.test(getComputedStyle(document.querySelector('[data-tl=main] p')).fontFamily)]
   }, name)
 check('serif', 'Font: Serif sets the text in a serif font, Sans takes it back', [await font('serif'), (await font('sans'))[0]], [[true, true], false])
 
@@ -192,7 +192,7 @@ const row = await t.run(() => {
   return [document.body.classList.contains('pmini'), getComputedStyle(byId('pPrev')).display, !!byId('pPlay').offsetParent]
 })
 check('mini', 'the player is one small row with ▶ until reading begins', row, [true, 'none', true])
-await t.run(() => void startAt(document.querySelector('.v.on p[data-p] span.s'), true, true))
+await t.run(() => void startAt(document.querySelector('[data-tl=main] p[data-p] span.s'), true, true))
 const counter = () => [/^\d+ \/ \d+/.test(byId('pCount').textContent), document.body.classList.contains('pmini')]
 await checkSoon(t, 'count', 'while it reads, the player is whole and counts the sentences', counter, [true, false])
 const voices = await t.run(() => [byId('pVoice').querySelectorAll('optgroup').length, byId('pVoice').disabled])
@@ -207,7 +207,7 @@ const sleepTimer = await t.run(() => {
 check('sleep', 'the sleep timer offers End of Text', sleepTimer, 'true')
 await t.run(() => {
   userStop()
-  setLay('sbs')
+  TL.set({ layout: 'side' })
 })
 const swiped = await t.run(() => {
   SET.set('view', 'single')
@@ -227,7 +227,7 @@ check('swipe', 'Single Page: a swipe changes the text', swiped, true)
 const off = await t.run(() => {
   setCol('p')
   choosePalette({ off: [2, 6] })
-  const used = [...document.querySelectorAll('.v.on p[data-p]')].map((p) => +p.dataset.c)
+  const used = [...document.querySelectorAll('[data-tl=main] p[data-p]')].map((p) => +p.dataset.c)
   choosePalette({ off: [0, 1, 2, 3, 4, 5, 6, 7, 8] })
   const press = (i) => document.querySelectorAll('.tp-slot .tp-on')[i].click()
   press(9)
@@ -251,11 +251,11 @@ check('colOff', 'colours that are off are not used; two always stay on; Original
 
 // -- one frame around a sentence over several lines, not on the letters of the lines above and below (1, 2, 4 px), in both layouts
 const frame = async (layout, width) => {
-  setLay(layout)
+  TL.set({ layout })
   setCol('s')
   choosePalette({ width, style: 'solid', frame: '#d01060' })
   await settled()
-  const e = [...document.querySelectorAll('.v.on p[data-p] span.s')].find((x) => x.getClientRects().length >= 2)
+  const e = [...document.querySelectorAll('[data-tl=main] p[data-p] span.s')].find((x) => x.getClientRects().length >= 2)
   if (!e) return { missing: 'no sentence over two lines' }
   e.scrollIntoView({ block: 'center' })
   ttsHi({ el: e })
@@ -284,7 +284,7 @@ const frame = async (layout, width) => {
     const out = []
     const walk = document.createTreeWalker(s, NodeFilter.SHOW_TEXT)
     for (let n; (n = walk.nextNode());) {
-      if (n.parentElement.closest('.ilc') && !s.classList.contains('ilc')) continue
+      if (n.parentElement.closest('.tl-sub') && !s.classList.contains('tl-sub')) continue
       for (let i = 0; i < n.nodeValue.length; i++) {
         if (/\s/.test(n.nodeValue[i])) continue
         const r = document.createRange()
@@ -296,13 +296,13 @@ const frame = async (layout, width) => {
     return out
   }
   const overlap = (a, b) => Math.max(0, Math.min(Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top), Math.min(a.right, b.right) - Math.max(a.left, b.left)))
-  const others = [...e.closest('[data-p]').querySelectorAll('span.s')].filter((x) => x !== e && !x.classList.contains('ilc'))
+  const others = [...e.closest('[data-p]').querySelectorAll('span.s')].filter((x) => x !== e && !x.classList.contains('tl-sub'))
   const worst = Math.max(0, ...others.flatMap(letters).flatMap((l) => band.map((b) => overlap(l, b))))
   const mates = frames.filter((b) => b.classList.contains('hlf2'))
   return { shapes: frames.map(shapes), mates: mates.map(shapes), 'on other letters, px': Math.round(worst * 10) / 10 }
 }
 const frames = {}
-for (const layout of ['sbs', 'p'])
+for (const layout of ['side', 'paragraph'])
   for (const width of [1, 2, 4]) {
     const v = await t.run(frame, layout, width)
     const good = v?.shapes?.length >= 1 && [...v.shapes, ...v.mates].every((n) => n === 1) && v['on other letters, px'] === 0
@@ -319,10 +319,10 @@ check(
 await t.cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] })
 await t.when(() => !matchMedia('(prefers-reduced-motion: reduce)').matches)
 const fade = await t.run(() => {
-  setLay('sbs')
+  TL.set({ layout: 'side' })
   setCol('s')
   choosePalette({})
-  ttsHi({ el: document.querySelector('.v.on p.sm span.s') })
+  ttsHi({ el: document.querySelector('[data-tl=main] p.tl-split span.s') })
   const own = hlBox.find((b) => b.classList.contains('hlf') && !b.classList.contains('hlf2'))
   const mate = hlBox.find((b) => b.classList.contains('hlf2'))
   const out = [own, mate].map((b) => b && getComputedStyle(b).animationName)
@@ -333,7 +333,7 @@ check('animOne', 'only the sentence being read fades in, its counterpart has its
 const match = await t.run(() => {
   setTts(false)
   setCol('s')
-  document.querySelector('.v.on p[data-p] span.s').click()
+  document.querySelector('[data-tl=main] p[data-p] span.s').click()
   return [...document.querySelectorAll('svg.mtf .hfr')].map((p) => p.getAttribute('stroke-width'))
 })
 check('match', 'a click on a coloured sentence frames its counterpart, 1.5 px', match, (v) => v.length > 0 && v.every((w) => w === '1.5'))

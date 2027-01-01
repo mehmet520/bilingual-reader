@@ -96,10 +96,10 @@ const sizes = await t.run(() => {
   const times = (s) => Math.round((font(s) / text) * 100) / 100
   return {
     'headings, times the text': [times('article h2'), times('article h3')],
-    'language buttons': [height('article>.tabs button'), font('article>.tabs button')],
+    'language buttons': [height('article>.tl-bar button'), font('article>.tl-bar button')],
     'title px': font('header strong'),
-    'heights: menu, list, button': [height('#menubtn'), height('#lay'), height('.tp-palettes [data-act=add]')],
-    'list px': font('#lay')
+    'heights: menu, list, button': [height('#menubtn'), height('#layout'), height('.tp-palettes [data-act=add]')],
+    'list px': font('#layout')
   }
 })
 // 21 px above, below, left and right of the centre still hit the control (a point off the screen counts as hit)
@@ -135,7 +135,7 @@ await t.run(() => {
 })
 await t.when(() => !SET.isOpen())
 await settle()
-Object.assign(reached, await t.run(fingers, ['#menubtn', '#morebtn', '#navbtn', '#findbtn', '#pPlay', '#pSet', 'article>.tabs button', '.rv-mark']))
+Object.assign(reached, await t.run(fingers, ['#menubtn', '#morebtn', '#navbtn', '#findbtn', '#pPlay', '#pSet', 'article>.tl-bar button', '.rv-mark']))
 if (TOUCH)
   check(
     'sizeOk',
@@ -259,7 +259,7 @@ await t.run(() => void SET.close())
 const texts = () => {
   const out = []
   const counters = '#brprint,.fnd-bar,.pc-ns,.ptm-chip,.pcount,#hpos,#pSleepT,#keylist,#howlist,script,style'
-  for (const part of document.querySelectorAll('header,.spm-panel .brset,#player,article>.tabs,article>.tabs2,.rv-read,.rv-skip')) {
+  for (const part of document.querySelectorAll('header,.spm-panel .brset,#player,article>.tl-bar,.rv-read,.rv-skip')) {
     const walk = document.createTreeWalker(part, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT)
     for (let n; (n = walk.nextNode());) {
       if (n.nodeType === 3) {
