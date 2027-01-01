@@ -60,6 +60,7 @@ const RA = ReadAloud.create({
   parts: (b) => TL.parts(b),
   keyOf: placeKey,
   lang: langOf,
+  textLang: (b) => TL.textOf(b)?.lang,
   languages: () => [...new Set([...LANGS, ...Object.keys(AUD)])],
   locales: __LOCALES__, // the countries whose voices a language offers
   prefer: isMan,

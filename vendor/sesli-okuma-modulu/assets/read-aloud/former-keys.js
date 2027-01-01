@@ -34,9 +34,10 @@ MIGRATE.filter((m) => !m.both).forEach((m) => {
   if (!rec || (rec.save() !== false && there(rec.load()))) f.took();
 });
 // both: true (voice, rate): pages of that version live on beside this one and go on with their key, so it holds the same choice: one made there is taken here, one
-// made here is written there. Called at the start, after each choice, and when another page may have changed something
+// made here is written there. Called at the start and after each choice, here or of another page (write); where another page may only have changed the older key, this page
+// takes and does not write: what it holds may be older than what it has not read yet
 const BOTH = MIGRATE.filter((m) => m.both && (m.to === 'voice' || m.to === 'rate'));
-function shareChoices() {
+function shareChoices(write = true) {
   const by = cfg.key || 'read-aloud',
     at = (k) => (store || localStorage)[store ? 'get' : 'getItem'](k) || '',
     unseen = (m) => PC.former(m.from, { by, gone: true, store }), // null: what stands there is known
@@ -60,9 +61,12 @@ function shareChoices() {
       voicesDraw();
       ui();
     }
-    for (const m of BOTH) {
+    const kept = JSON.parse(at('read-aloud.voices') || '{}');
+    for (const m of write ? BOTH : []) {
       const v = (CHOICE[m.lang] || {})[m.to],
-        t = v == null ? '' : String(v);
+        t = v == null ? '' : String(v),
+        own = (kept[m.lang] || {})[m.to];
+      if ((own == null ? '' : String(own)) !== t) continue; // another page has chosen since and writes it itself
       if (at(m.from) !== t) {
         if (store) t || !store.remove ? store.set(m.from, t) : store.remove(m.from);
         else t ? localStorage.setItem(m.from, t) : localStorage.removeItem(m.from);

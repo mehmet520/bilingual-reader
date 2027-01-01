@@ -1,6 +1,6 @@
 // Takes the sentences to record from the page itself (reader_audio.texts_of): what ReadAloud says for it (script()) in a headless Edge or Chrome, so that the
 // recorded sentence is exactly the sentence read. Usage: node audio_texts.mjs <html file> [tr,de]  ->  stdout: {"en": ["sentence", ...], ...} (in page order)
-// The second argument lists the languages to record (all if missing). A sentence in another language inside a text goes under its own language's key: it is recorded
+// The second argument lists the languages to record (all if missing). A sentence or a paragraph in another language inside such a text goes under its own language's key: it is recorded
 // with its own voice, that language need not be chosen separately.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';

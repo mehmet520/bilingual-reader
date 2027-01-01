@@ -21,9 +21,10 @@ function redraw() {
 }
 PC.onLang(() => redraw());
 if (BOTH.length) {
-  setTimeout(shareChoices, 0); // the player and the rows are there
+  setTimeout(() => shareChoices(), 0); // the player and the rows are there
   PC.onStored((e) => {
-    if (!e || !e.key || /read-aloud\.voices$/.test(e.key) || BOTH.some((m) => e.key.endsWith(m.from))) shareChoices();
+    if (!e || !e.key || /read-aloud\.voices$/.test(e.key) || BOTH.some((m) => e.key.endsWith(m.from)))
+      shareChoices(false);
   });
 }
 // the page's text or layout changed (another language, an edit): the items are made anew and reading goes on at the same sentence, in the other language when its

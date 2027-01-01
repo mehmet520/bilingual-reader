@@ -73,6 +73,7 @@ export async function start ({ local = false, env = {}, dark = false, named = fa
   // one call of the DevTools protocol -> its result; what this engine cannot do is an error the test sees
   async function call (tab, s, method, q) {
     const go = (op, o) => ask(op, { tab, ...o })
+    const blank = async () => { await go('navigate', { url: 'about:blank' }); for (let i = 0; i < 100 && JSON.parse((await go('eval', { code: 'location.href' })).json || '{}').v !== 'about:blank'; i++) await new Promise((r) => setTimeout(r, 10)) }
     switch (method) {
       case 'Runtime.enable': case 'Page.enable': case 'Emulation.setCPUThrottlingRate': case 'Page.stopLoading': return {}
       case 'Runtime.evaluate': {
@@ -84,14 +85,15 @@ export async function start ({ local = false, env = {}, dark = false, named = fa
       case 'Page.removeScriptToEvaluateOnNewDocument': return go('unscript', { n: q.identifier })
       case 'Page.navigate': {   // an address that differs only behind its #: the whole page again, as the DevTools protocol does it
         const bare = (u) => u.split('#')[0], at = JSON.parse((await go('eval', { code: 'location.href' })).json || '{}').v || ''
-        if (q.url.includes('#') && bare(at) === bare(q.url)) { await go('navigate', { url: 'about:blank' }); for (let i = 0; i < 100 && JSON.parse((await go('eval', { code: 'location.href' })).json || '{}').v !== 'about:blank'; i++) await new Promise((r) => setTimeout(r, 10)) }
+        if (q.url.includes('#') && bare(at) === bare(q.url)) await blank()
         // an address with a % that is no code ("100%%20Physik.html") is none for the program; a page goes there by a link, as in Safari
         if (/%(?![0-9a-f]{2})/i.test(q.url) && at.startsWith('file:')) { await go('eval', { code: `location.href=${JSON.stringify(q.url)};1` }); return {} }
         const a = await go('navigate', { url: q.url }); if (a.fault) throw new Error(a.fault); return a
       }
       case 'Page.reload': return go('reload')
       case 'Page.bringToFront': return go('front')
-      case 'Page.close': await go('close'); sockets.delete(tab); setTimeout(() => s.onclose?.(), 0); return {}
+      case 'Page.close':   // the page is left first: closed with it, it lived on for a moment and wrote into the storage the next tab was reading
+        await blank(); await go('close'); sockets.delete(tab); setTimeout(() => s.onclose?.(), 0); return {}
       case 'Runtime.addBinding': return go('bind', { name: q.name })
       case 'Emulation.setDeviceMetricsOverride': return go('size', { width: q.width, height: q.height, scale: q.deviceScaleFactor || 1 })
       case 'Emulation.setEmulatedMedia': {
