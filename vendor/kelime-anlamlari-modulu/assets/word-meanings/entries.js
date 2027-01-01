@@ -22,7 +22,8 @@ var langShown = function (l) {
   var s = wm.shownLangs();
   return !l || s.indexOf(l) >= 0 || s.indexOf(l.slice(0, 2)) >= 0;
 };
-// The entry of a word in the segment el stands in: by the word, by its dictionary form, or by the start of either
+// The entry of a word in the segment el stands in: by the word as it stands, by its other spellings on the page ("f": Ladungen of Ladung) or by its dictionary form;
+// always the whole word: "there" is not the beginning of "therefore"
 wm.entry = function (w, el) {
   if (!D || !D.items) return null;
   var k = keyOf(el);
@@ -35,13 +36,13 @@ wm.entry = function (w, el) {
     });
   return (
     l.find(function (e) {
+      return spellings(e).indexOf(flat1(w)) >= 0;
+    }) ||
+    l.find(function (e) {
       return e.w.toLowerCase() === x;
     }) ||
     l.find(function (e) {
       return (e.l || '').toLowerCase().replace(/^(der|die|das) /, '') === x;
-    }) ||
-    l.find(function (e) {
-      return e.w.toLowerCase().indexOf(x) === 0 || x.indexOf(e.w.toLowerCase()) === 0;
     }) ||
     generalEntry(w, segLang(k) || langAt(el))
   );

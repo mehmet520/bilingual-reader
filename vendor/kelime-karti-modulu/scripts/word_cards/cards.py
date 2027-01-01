@@ -64,7 +64,7 @@ def mock(items, bad=False):
         out.append("### %s\n- **Anlam:** anlam (%s)\n- **Cümle içinde kullanımı:** *%s*\n  *%s*\n- **Kısa açıklama:** kısa not\n"
                    "- **Çeldirici Anlam:** yanlış bir; yanlış iki; yanlış üç\n- **Çeldirici Kelime:** Wort1; Wort2; Wort3\n%s"
                    "- **Test:** Boşluk | *Ich sehe heute einen ___ im Park.* | %s | | Cümlede bu kelime gerekir\n"
-                   % (w.get("l") or w["w"], w["w"], w.get("s") or w["w"], w.get("t") or "", first, w["w"]))
+                   % (w.get("l") or w["w"], w["w"], w.get("s") or w["w"], w.get("t") or "çeviri", first, w["w"]))
     return "\n".join(out)
 
 
@@ -75,22 +75,33 @@ def entries(text):
     return [(p.split("\n", 1)[0].strip(), ("### " + p).rstrip()) for p in parts[1:] if p.strip()]
 
 
+def _value(block, field):
+    """What stands behind a field's label: on the label's own line and on the indented lines under it -> [line] without the empty ones and the marks of Markdown"""
+    m = re.search(r"(?m)^- \*\*%s:\*\*([^\n]*(?:\n[ \t]+[^\n]*)*)" % re.escape(field), block)
+    return [x for x in (line.strip(" \t\r*_") for line in (m.group(1) if m else "").split("\n")) if x]
+
+
 def problems(block):
-    """What a card lacks (the format's rules, in short): the four required fields, 2–5 tests of at least two kinds, one with
-    choices, five parts per test line"""
-    out = [f for f in FIELDS if not re.search(r"(?m)^- \*\*%s:\*\*\s*\S" % re.escape(f), block)]
-    tests = re.findall(r"(?m)^- \*\*Test:\*\*\s*(.+)$", block)
-    cols = [t.split("|") for t in tests]
+    """What a card lacks (the format's rules, in short): the four required fields, the sentence with its translation, 2–5 tests of at least two kinds of the format, one
+    with choices, five parts per test line, none of them empty but the wrong answers"""
+    got = {f: _value(block, f) for f in FIELDS}
+    out = [f for f in FIELDS if not got[f]]
+    if len(got[FIELDS[1]]) == 1:
+        out.append("no translation under the sentence")
+    tests = re.findall(r"(?m)^- \*\*Test:\*\*[ \t]*([^\r\n]*)", block)
+    cols = [[c.strip() for c in t.split("|")] for t in tests]
     if len(tests) < 2:
         out.append("fewer than 2 tests")
     elif len(tests) > 5:
         out.append("more than 5 tests")
-    elif len({c[0].strip() for c in cols}) < 2:
+    elif len({c[0] for c in cols}) < 2:
         out.append("one kind of test only")
-    if tests and not any(len(c) >= 4 and c[3].strip() for c in cols):
+    if tests and not any(len(c) >= 4 and c[3] for c in cols):
         out.append("no test with choices")
     if any(len(c) != 5 for c in cols):
         out.append("a test line without 5 parts")
+    out += ["an unknown kind of test: %s" % (c[0] or "none") for c in cols if c[0] not in TEST_KINDS]
+    out += ["a test line without its %s" % name for c in cols if len(c) == 5 for name, v in (("question", c[1]), ("right answer", c[2]), ("explanation", c[4])) if not v]
     return out
 
 
@@ -100,10 +111,12 @@ def _key(h):
 
 def known(path):
     """The headings (cards) already in a card file"""
-    if not os.path.isfile(path):
-        return set()
-    with open(path, encoding="utf-8") as f:   # as written (their capitals tell a German noun after an article, _base)
-        return {unicodedata.normalize("NFC", m).strip() for m in re.findall(r"(?m)^### (.+)$", f.read())}
+    return _headings(_bytes(path))
+
+
+def _headings(data):
+    """The headings in a card file's bytes, as written (their capitals tell a German noun after an article, _base)"""
+    return {unicodedata.normalize("NFC", m).strip() for m in re.findall(r"(?m)^### (.+)$", data.decode("utf-8", "replace"))}
 
 
 # a card's identity: its heading without a leading article ("die Spannung" = "Spannung"; "die elektrische Spannung" stays its own).
@@ -199,14 +212,26 @@ class _Changed(Exception):
 
 
 def append(path, title, blocks):
-    """Appends the cards as one dated section (the folder is made when missing) -> path. The section is added whole or not at all, and what stands in the file
-    stays byte for byte; the section takes the file's line ends. A file another program changes meanwhile is read again, never written over"""
+    """Appends the cards as one dated section, without a look at the cards already there (_add) -> path"""
+    _add(path, title, [((), None, b) for b in blocks])
+    return path
+
+
+def _add(path, title, cards):
+    """Appends the cards [(the card's names, its language or None, its block)] as one dated section (the folder is made when missing) -> [True when added, else the card
+    is in the file already]. Whether it is there is asked of the file as it stands at the moment of writing: another run may have added it while this one waited for its
+    engine. The section is added whole or not at all, and what stands in the file stays byte for byte; the section takes the file's line ends. A file another program
+    changes meanwhile is read again, never written over"""
     folder = os.path.dirname(os.path.realpath(path))
     os.makedirs(folder, exist_ok=True)
     with _alone(folder):
         for _ in range(5):
             old = _bytes(path)
-            new = ("" if old else "# %s" % (title or "Word cards")) + section(title, blocks)
+            have = _headings(old)
+            new_ones = [not any(_have(have, n, lang) for n in names if n) for names, lang, _ in cards]
+            if not any(new_ones):
+                return new_ones
+            new = ("" if old else "# %s" % (title or "Word cards")) + section(title, [c[2] for c, yes in zip(cards, new_ones) if yes])
             if b"\r\n" in old and old.count(b"\n") == old.count(b"\r\n"):
                 new = new.replace("\n", "\r\n")
             try:
@@ -217,7 +242,7 @@ def append(path, title, blocks):
                         os.fsync(f.fileno())           # the slow part comes before the last look at the file
                     if _bytes(path) != old:
                         raise _Changed
-                return path
+                return new_ones
             except _Changed:
                 continue
     raise OSError("%s is being changed by another program; no cards were added" % path)
@@ -245,8 +270,8 @@ def add_blocks(text, path, title):
     if rc:
         res["problems"] = ["reader: " + x for x in rc[:10]]
         return res
-    append(path, title, [b for _, b in keep])
-    res["added"] = [w for w, _ in keep]
+    for (w, _), new in zip(keep, _add(path, title, [((w,), None, b) for w, b in keep])):
+        res["added" if new else "skipped"].append(w)
     return res
 
 
@@ -296,10 +321,10 @@ def write(req, ask=None, emit=lambda e: None):
                 it = want.get(_base(w))
                 if it is None or id(it) in done:
                     tried.append("%s: %s was not asked for or came twice" % (name, w)); continue
-                done.add(id(it)); mine.append((w, b))
+                done.add(id(it)); mine.append((w, b, (w, it["w"], it.get("l")), lang))
             if not mine:
                 continue
-            rc = reader_check(section(req.get("title"), [b for _, b in mine]).strip() + "\n")
+            rc = reader_check(section(req.get("title"), [m[1] for m in mine]).strip() + "\n")
             if rc:
                 tried += ["reader: " + x for x in rc[:10]]; continue
             blocks += mine; res["engine"] = res["engine"] or name
@@ -309,7 +334,7 @@ def write(req, ask=None, emit=lambda e: None):
             failed += tried + ["%s: no card for %s" % (lang, ", ".join(it["w"] for it in pending))]
             emit({"event": "warning", "code": "cards_failed", "lang": lang})
     if blocks:
-        append(path, req.get("title"), [b for _, b in blocks])
-        res["added"] = [w for w, _ in blocks]
+        for (w, *_), new in zip(blocks, _add(path, req.get("title"), [(names, lang, b) for _, b, names, lang in blocks])):
+            res["added" if new else "skipped"].append(w)
     res["problems"] = failed
     return res

@@ -6,7 +6,7 @@
 // One global: WordCards. Needs PageCore for the list (notices, dialog, copy). No network. README.md of the skill: API and embedding.
 var WordCards = (function () {
   'use strict';
-  var VERSION = '1.9.2';
+  var VERSION = '1.10.0';
   var KEY = 'cards';
   var TEXT = []; // [[en, tr, de]] (word-cards-text.json, pushed by head(); Gemini 33: the buttons in the page's language)
   var PC = window.PageCore || null;
@@ -177,11 +177,12 @@ var WordCards = (function () {
     var lists = []; // the drawn Word Cards lists: drawn again on every change
     wc.save = function () {
       rec.save();
-      changed();
+      changed(true);
       return wc;
     };
-    function changed() {
-      if (cfg.onChange) cfg.onChange(items);
+    // own: the reader changed the list here; else it came from another open copy, the page's document or Clear
+    function changed(own) {
+      if (cfg.onChange) cfg.onChange(items, { own: !!own });
       live();
       lists.forEach(function (l) {
         draw(l);
@@ -248,6 +249,72 @@ var WordCards = (function () {
     wc.clear = function () {
       items.length = 0;
       return wc.save();
+    };
+    // WC.part() -> the picked words as the part "words" of the page's document in a folder and of its backup (klasordeki-belge-modulu, doc.part): one unit a word
+    // and its language, its value the item
+    wc.part = function () {
+      var sound = function (u, v) {
+        var x =
+          v && typeof v === 'object' && !Array.isArray(v) ? mend([Object.assign({}, v)], function () {})[0] : null;
+        return x && idOf(x) === u ? x : undefined;
+      };
+      var to = function (l) {
+        return function (s, o) {
+          return cfg.t || !PC ? T(s, o) : PC.T(TEXT, s, o, l || PC.lang());
+        };
+      };
+      return {
+        id: 'words',
+        title: function (l) {
+          return to(l)('Word Cards');
+        },
+        named: function (n, l) {
+          return to(l)(n === 1 ? '1 word picked for Word Cards' : '{n} words picked for Word Cards', { n: n });
+        },
+        units: function () {
+          var out = {};
+          items.forEach(function (x) {
+            out[idOf(x)] = Object.assign({}, x);
+          });
+          return out;
+        },
+        sound: sound,
+        // the word picked in two places: this page's sentence, with what only the other item has
+        join: function (u, mine, theirs) {
+          return Object.assign({}, theirs, mine);
+        },
+        label: function (u) {
+          var x = items.find(function (a) {
+            return idOf(a) === u;
+          });
+          return x ? x.w : u.split('|')[0];
+        },
+        show: function (x) {
+          return x ? x.w + (x.s ? ': ' + x.s : '') : '';
+        },
+        md: function () {
+          return items
+            .map(function (x) {
+              return '- ' + x.w + (x.lang ? ' (' + x.lang + ')' : '') + (x.s ? ': ' + x.s : '');
+            })
+            .join('\n');
+        },
+        apply: function (changes) {
+          Object.keys(changes).forEach(function (u) {
+            var i = items.findIndex(function (a) {
+                return idOf(a) === u;
+              }),
+              x = changes[u] === null ? null : sound(u, changes[u]);
+            if (x === undefined) return;
+            if (x === null) {
+              if (i >= 0) items.splice(i, 1);
+            } else if (i >= 0) items[i] = x;
+            else items.push(x);
+          });
+          rec.save();
+          changed(false);
+        },
+      };
     };
     // the picked items as text for an AI chat that writes the cards in the Kelime Kartı format
     wc.copyText = function (title) {

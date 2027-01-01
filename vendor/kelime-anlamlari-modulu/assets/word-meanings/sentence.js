@@ -14,35 +14,54 @@ var sentIn = function (t, w, l) {
   );
 }; // the sentence of a text a word stands in, on one line (the box and the lists take the same one)
 // the sentence in the page, and its translation from the data ("sents": {segment key: [{s, t: {language: text}}]}, $TeX$ for a formula) in the first explanation
-// language that has one: compared by its words, in any order (a page may show a term and its equivalent the other way round), and by the number of formulas; each formula of the translation as the page writes it, or no translation
+// language that has one: the same words, signs and formulas in the same order (below: signsOf); each formula of the translation as the page writes it, or no translation
 var FORM = /\$\$(?:\\[\s\S]|[^$\\])+\$\$|\$(?:\\[\s\S]|[^$\\])+\$/g;
+var tight = function (x) {
+  return String(x || '').replace(/[\s$]+/g, '');
+};
+// A sentence as the list of its words and signs, a formula as one of them. Left out is what a page's own rules may add or write in another way: spaces, quotation
+// marks, a colon, a semicolon and a full stop that is not inside a number, the kind of dash. Capitals count (sie, Sie), and so do ? ! , < > and the signs of a number
+function signsOf(t, formulas) {
+  var n = 0;
+  return (
+    clean(t)
+      .normalize('NFC')
+      .replace(/[\u00ad\u200b-\u200d\u2060\ufeff"'`´‘’‚‛“”„‟«»‹›]/g, '')
+      .replace(/[‐‑‒–—−]/g, '-')
+      .replace(/(^|[^\p{N}])[.:;]+|[.:;]+(?!\p{N})/gu, '$1 ')
+      .match(/[\p{L}\p{M}\p{N}]+|\S/gu) || []
+  ).map(function (x) {
+    return x === '\ue100' ? '$' + tight(formulas[n++]) : x;
+  });
+}
+// The same sentence: the same signs in the same order. A page may show a term and its equivalent the other way round, as the reader's language wants:
+// "Spiegelladung (image charge)" is "image charge (Spiegelladung)"; only such a pair may change places, never other words of the sentence
+function sameSigns(a, b) {
+  if (a.join('') === b.join('')) return true;
+  if (a.length !== b.length || a.indexOf('(') < 0) return false;
+  for (var i = 0; i < a.length; i++) {
+    for (var o = a.indexOf('(', i + 1); o > 0; o = a.indexOf('(', o + 1)) {
+      var z = a.indexOf(')', o),
+        turned = a.slice(o + 1, z).concat('(', a.slice(i, o), ')');
+      if (z < 0 || turned.join(' ') !== b.slice(i, z + 1).join(' ')) continue;
+      if (sameSigns(a.slice(z + 1), b.slice(z + 1))) return true;
+    }
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
 function transOf(k, s, F) {
   if (!D || !D.sents) return null;
-  var L = Array.isArray(D.sents[k]) ? D.sents[k] : [];
-  var tight = function (x) {
-      return String(x || '').replace(/[\s$]+/g, '');
-    },
-    words = function (x) {
-      return (
-        clean(x)
-          .toLowerCase()
-          .match(/[\p{L}\p{N}]+/gu) || []
-      )
-        .sort()
-        .join(' ');
-    },
-    b = letters(s),
-    bw = words(s);
+  var page = signsOf(
+    s,
+    F.map(function (f) {
+      return f[1];
+    })
+  );
   var same = function (x) {
-    return (
-      x &&
-      x.s &&
-      x.t &&
-      (x.s.match(FORM) || []).length === F.length &&
-      (letters(x.s.replace(FORM, ' ')) === b || words(x.s.replace(FORM, ' ')) === bw)
-    );
+    return x && x.s && x.t && sameSigns(signsOf(x.s.replace(FORM, '\ue100'), x.s.match(FORM) || []), page);
   };
-  var x = L.filter(same)[0];
+  var x = [].concat(D.sents[k] || []).filter(same)[0];
   if (!x)
     Object.keys(D.sents).some(function (o) {
       return (x = [].concat(D.sents[o] || []).filter(same)[0]);

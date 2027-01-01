@@ -19,6 +19,16 @@ def _lemma(t, lang, memo):
     return memo[t, lang]
 
 
+# German endings of an adjective or a participle: simplemma knows many words in one of their forms only (ferroelektrisch, but not ferroelektrische)
+ENDING = re.compile(r"(?:e[nmrs]?)$")
+
+
+def _ending_only(a, b, lang):
+    """Two small-letter German words that differ in such an ending alone (kumuliert, kumulierten); not a short one (hinter, hinten)"""
+    x, y = ENDING.sub("", a), ENDING.sub("", b)
+    return lang == "de" and a.islower() and b.islower() and x == y and len(x) > 6
+
+
 def _base(e, lang):
     """The words of an entry's dictionary form, without an article, "to" or "sich"; an entry without one: of the word as it stands"""
     t = (e.get("l") or "").strip()
@@ -57,7 +67,7 @@ def add_forms(data, segments):
         same = {}                                                 # base word -> the spellings on the page
         def spellings(b, w):
             if (b, w) not in same:
-                out = {t for t in words if t.lower() in (b.lower(), w.lower()) or _lemma(t, lang, memo).lower() == b.lower()}
+                out = {t for t in words if t.lower() in (b.lower(), w.lower()) or _lemma(t, lang, memo).lower() == b.lower() or (_lemma(t, lang, memo) == t and _ending_only(t, w, lang))}
                 if lang == "de":
                     out = {t for t in out if t[0].isupper() == b[0].isupper() or (t[0].isupper() and t not in inside)}
                 same[b, w] = out

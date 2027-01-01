@@ -217,7 +217,7 @@ var edRec = PageCore.record(EDK, {
   },
   changed: function () {
     redrawEd();
-    if (cfg.onEdit) cfg.onEdit();
+    if (cfg.onEdit) cfg.onEdit({ own: false });
   },
   failed: notKept,
 });

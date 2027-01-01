@@ -9,12 +9,13 @@
 // (klasor-secimi-modulu) for the folder; both come with its head(); no network. README.md of the skill: API and hooks.
 var AiBridge = (function () {
   'use strict';
-  var VERSION = '1.18.0';
+  var VERSION = '1.19.0';
   // @part ai-bridge/module.js              texts, prompts, question sets, services; the signs in the files
 
   // ---------------------------------------------------------------- small helpers (pure; also used by the tests)
   // @part ai-bridge/record-text.js         one record as text
   // @part ai-bridge/labels.js              small pieces of the interface
+  // @part ai-bridge/clean-answer.js        what of an answer may stand on the page
 
   // @part ai-bridge/question-list-file.js  the list ai-questions.md: kept, shortened, read
 
@@ -61,7 +62,8 @@ var AiBridge = (function () {
     // @part ai-bridge/selection-buttons.js   the buttons near the marked text
     // @part ai-bridge/selection-events.js    when they come and go; the option key alone
 
-    // @part ai-bridge/deleted-answers.js     deletions the answer file does not have yet
+    // @part ai-bridge/deleted-answers.js     deletions the folder does not have yet
+    // @part ai-bridge/answer-frame.js        the page an answer opens in
     // @part ai-bridge/read-answers.js        the answer files read
 
     // @part ai-bridge/answer-words.js        a word of an answer looked up

@@ -1,7 +1,7 @@
 // answer-list.js - the list AI Answers
 
 // The answer list ("AI Answers"): only the questions the AI has answered, newest first, each in its own card (template § 10.5):
-// the place, the question and the answer style, the marked text, Go to Passage, Answer, 🗑 Delete. Delete hides the answer in the answer file
+// the place, the question and the answer style, the marked text, Go to Passage, Answer, 🗑 Delete. Delete hides the answer
 // after a few seconds (each deletion its own Undo notice); "Hidden (n)" at the end shows them with Restore.
 B.answerList = function (el) {
   if (mounted.list.indexOf(el) < 0) mounted.list.push(el);

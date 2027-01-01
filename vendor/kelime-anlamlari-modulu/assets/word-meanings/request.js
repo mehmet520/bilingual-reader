@@ -30,7 +30,7 @@ var saveReq = function () {
   wm.counts();
   syncActs();
   saveSoon();
-  if (cfg.onEdit) cfg.onEdit();
+  if (cfg.onEdit) cfg.onEdit({ own: true });
 };
 wm.request = function (r) {
   if (!r || !r.k || !r.w) return false;

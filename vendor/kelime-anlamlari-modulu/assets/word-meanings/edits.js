@@ -88,7 +88,7 @@ var saveEd = function () {
   wm.printOptions();
   if (setEl) wm.settings();
   if (written() || wm.editCount()) saveSoon();
-  if (cfg.onEdit) cfg.onEdit();
+  if (cfg.onEdit) cfg.onEdit({ own: true });
 };
 // The marks and the marked lists again (after an edit of the ranked list or a new number), the open candidate lists stay
 wm.remark = function () {

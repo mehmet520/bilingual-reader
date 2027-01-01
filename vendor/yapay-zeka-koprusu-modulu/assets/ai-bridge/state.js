@@ -15,10 +15,11 @@ let barX = null, // the marked text they stand at
   barT = 0, // the wait before they come
   lastPtr = ''; // mouse, touch or pen
 let dbl = false; // the marked text is a double-click's word: nothing from the bridge on it until the next press or selection key (the word box may be open there)
-// the AI's answers. ANS: {anchor: {items: [asked …], ids: [...], doc: '<!DOCTYPE html>…' (only that anchor's articles, for a sandboxed frame)}}
+// the AI's answers. ANS: {anchor: {items: [asked …, one for each answer], ids: [...], doc: '<!DOCTYPE html>…' (that anchor's answers, clean, for a sandboxed frame)}}
 let ANS = {},
   QS = [], // this page's questions
   answered = {}, // {question id: 'shown' or 'hidden'} of those with an answer
+  counts = {}, // {question id: how many answers}
   pend = {}; // {question id: 1} of a deletion whose Undo is still offered
 // the same for paper
 let ONE = {}, // {id: the answer itself}

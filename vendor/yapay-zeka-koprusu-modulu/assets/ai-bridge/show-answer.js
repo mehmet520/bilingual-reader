@@ -31,7 +31,7 @@ B.reload = function () {
 window.addEventListener('focus', function () {
   B.reload();
 });
-// an answer: the host shows it (its side panel) or a window with the answer file's own styles, formulas and drawings, sandboxed
+// an answer: the host shows it (its side panel) or a window with its styles, formulas and drawings, sandboxed
 var view = null;
 function showAnswer(anchor) {
   var a = ANS[anchor];

@@ -5,6 +5,7 @@
 // read by `python3 -m word_meanings requests`. Without a folder the list Requested offers Choose Folder… and Copy for an AI
 var AIB = null,
   saveT = 0,
+  docked = false, // the lists are a part of the page's document (document.js): that is where they come from, the requests file is only written
   savedTo = '',
   wrote = false;
 var REQ_SUFFIX = '_word requests.json';
@@ -13,18 +14,23 @@ function requestsText() {
     e = wm.editPayload() || {};
   return (
     JSON.stringify(
-      {
-        v: 1,
-        page: p.title,
-        page_file: p.file,
-        tool: cfg.tool || (AIB && AIB.cfg && AIB.cfg.tool) || '',
-        written: new Date().toISOString(),
-        requested: e.requested || [],
-        dropped: e.dropped || [],
-        order: wm.ed.order || {},
-        removed: wm.ed.removed || [],
-        count: wm.ed.count || {},
-      },
+      Object.assign(
+        {
+          v: 1,
+          page: p.title,
+          page_file: p.file,
+          tool: cfg.tool || (AIB && AIB.cfg && AIB.cfg.tool) || '',
+          written: new Date().toISOString(),
+        },
+        docked ? { from: 'document' } : {},
+        {
+          requested: e.requested || [],
+          dropped: e.dropped || [],
+          order: wm.ed.order || {},
+          removed: wm.ed.removed || [],
+          count: wm.ed.count || {},
+        }
+      ),
       null,
       1
     ) + '\n'
@@ -66,8 +72,9 @@ function fromFile(t) {
     f = JSON.parse(t);
   } catch (e) {}
   if (!f || typeof f !== 'object' || Array.isArray(f)) return;
+  if (docked && f.from === 'document') return; // made from the page's document: that one is asked. A file without the mark is of a version of the page that had none
   mendEd(f);
-  var was = JSON.stringify(wm.ed);
+  var was = JSON.parse(JSON.stringify(wm.ed));
   take(
     mergeEd(wm.ed, fileBase() || EMPTY(), {
       requested: f.requested || [],
@@ -77,11 +84,11 @@ function fromFile(t) {
       count: f.count,
     })
   );
-  if (JSON.stringify(wm.ed) === was) return;
+  if (PageCore.laid.alike(wm.ed, was)) return;
   settleRequests();
   keepEd();
   redrawEd();
-  if (cfg.onEdit) cfg.onEdit();
+  if (cfg.onEdit) cfg.onEdit({ own: true });
 }
 function writeRequests() {
   saveT = 0;
