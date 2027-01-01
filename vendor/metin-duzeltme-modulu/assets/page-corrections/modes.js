@@ -20,6 +20,8 @@ function mode(m) {
   if (keys) setTimeout(() => MODE === m && !at && !PC.modalOpen() && show(start()), 60);
   return api;
 }
+// a finger has no ⌘: where a text has sentences its tap picks one, and the bar opens what is picked
+const tapPicks = () => !!cfg.parts && matchMedia('(pointer: coarse)').matches;
 function drawBar() {
   if (!MODE && !bar) return;
   if (!bar) {
@@ -52,7 +54,13 @@ function drawBar() {
               ? 'Enter opens the marked sentence, ← → go to the next, Space selects it, Esc ends.'
               : 'Enter opens the marked text, ← → go to the next, Esc ends.'
         )
-      : mt(MODE === 'flag' ? 'A click on a text flags it.' : 'A click on a text opens it.');
+      : mt(
+          MODE === 'flag'
+            ? 'A click on a text flags it.'
+            : tapPicks()
+              ? 'A tap on a text selects it.'
+              : 'A click on a text opens it.'
+        );
   if (bar.querySelector('.tc-bt').textContent !== t) bar.querySelector('.tc-bt').textContent = t;
   bar.querySelector('[data-b="go"]').hidden = bar.querySelector('[data-b="clear"]').hidden = !n;
   bar.querySelector('[data-b="go"]').textContent = mt('Edit Selected…');
@@ -117,8 +125,7 @@ document.addEventListener(
       x.setStart(c.offsetNode, c.offset);
     } else if (old && unitOf(old.startContainer) === u) x = old;
     if (MODE === 'flag') flag(x);
-    else if (cfg.parts && (e.metaKey || e.ctrlKey || e.shiftKey || matchMedia('(pointer: coarse)').matches))
-      pick(target(x), e.shiftKey);
+    else if (cfg.parts && (e.metaKey || e.ctrlKey || e.shiftKey || tapPicks())) pick(target(x), e.shiftKey);
     else edit(x);
   },
   true

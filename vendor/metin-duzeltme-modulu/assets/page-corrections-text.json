@@ -61,6 +61,7 @@
  ["Opens a clicked text for correcting", "Tıklanan metni düzeltmek için açar", "Öffnet einen angeklickten Text zum Korrigieren"],
  ["Flags a clicked text", "Tıklanan metni işaretler", "Markiert einen angeklickten Text"],
  ["A click on a text opens it.", "Bir metne tıklamak onu açar.", "Ein Klick auf einen Text öffnet ihn."],
+ ["A tap on a text selects it.", "Bir metne dokununca o metin seçilir.", "Tippen wählt einen Text aus."],
  ["A click on a text flags it.", "Bir metne tıklamak onu işaretler.", "Ein Klick auf einen Text markiert ihn."],
  ["Enter opens the marked sentence, ← → go to the next, Space selects it, Esc ends.", "Enter işaretli cümleyi açar, ← → sonrakine geçer, Boşluk seçer, Esc bitirir.", "Enter öffnet den markierten Satz, ← → gehen zum nächsten, die Leertaste wählt ihn aus, Esc beendet."],
  ["Enter opens the marked text, ← → go to the next, Esc ends.", "Enter işaretli metni açar, ← → sonrakine geçer, Esc bitirir.", "Enter öffnet den markierten Text, ← → gehen zum nächsten, Esc beendet."],

@@ -29,6 +29,7 @@ export const WEBKIT = process.env.ENGINE === 'webkit'
 export const LINKS = WEBKIT ? 1 : 0
 // can(limit, what) -> true, or false where this browser cannot do it (LIMITS of webkit.mjs): the check `what` is left out and named in the last line of report()
 const LIMITS = WEBKIT ? (await import('./webkit.mjs')).LIMITS : {}, left = []
+export { left as leftOut }   // for a test with a last line of its own
 export const can = (limit, what) => { if (WEBKIT && !LIMITS[limit]) throw new Error('no such limit in webkit.mjs: ' + limit); if (WEBKIT) left.push(`${what} (${LIMITS[limit]})`); return !WEBKIT }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 // the time of every page whose clock stands still; owed: what is still to pass; others: the tab that has had it already

@@ -1,4 +1,4 @@
-agent-skills 38cafe94 committed
+agent-skills 203a2678 committed
 yapay-zeka-motorlari-modulu/scripts/ai_engines
 yapay-zeka-motorlari-modulu/scripts/apple_model.swift
 yapay-zeka-motorlari-modulu/VERSION
@@ -18,6 +18,8 @@ sayfa-cekirdegi/scripts/whole_file.py
 sayfa-cekirdegi/scripts/run_group.py
 sayfa-cekirdegi/scripts/address_check.py
 sayfa-cekirdegi/tests/browser.mjs
+sayfa-cekirdegi/tests/webkit.mjs
+sayfa-cekirdegi/tests/webkit_view.swift
 sayfa-cekirdegi/VERSION
 tema-modulu/assets
 tema-modulu/scripts/theme_head.py

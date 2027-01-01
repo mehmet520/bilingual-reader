@@ -23,6 +23,22 @@
   .brprint select {
     min-width: 10em;
     min-height: var(--ctl-h, 28px);
+    /* with a border of its own Safari draws it as tall and as large as it is told */
+    font: inherit;
+    color: inherit;
+    padding: 0 8px;
+    border: 1px solid var(--outline);
+    border-radius: 7px;
+    background: var(--paper);
+  }
+  /* a finger: the whole row opens its list */
+  @media (pointer: coarse) {
+    .brprint label {
+      min-height: 44px;
+    }
+    .brprint {
+      gap: 0;
+    }
   }
   #brviews {
     display: none;
