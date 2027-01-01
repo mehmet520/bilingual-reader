@@ -8,6 +8,7 @@
 // test that "waits" costs nothing, is the same on a fast and on a slow computer, and "after 450 ms nothing has opened" is exact, not a matter of luck.
 //   tick(ms)       time passes, in every open tab of this browser; up to 100 ms (the pause after a key or a click) it is put together with what follows
 //   await tick(ms) inside an expression of js(): the same in this tab. A promise that waits for a timer of the page comes too, but later: time goes on
+//   js(e)          an error in the page ends the test, with the expression: a check never takes it for a value. fails(e): an error is what is asked for; gives its text back
 //   until(e, ms)   for what no page timer brings (another tab's storage event, a native scroll, a file): asks until e is true and gives its value back; page time goes
 //                  on meanwhile. After ms (20000) it writes the expression and the last value to stderr and gives that value back; the test then fails at its end, whatever its checks say.
 //                  Expressions for it: SHOWN(selector), OPEN(selector), CLOSED(selector), STILL (no animation runs), STORED(part of a key, part of its value)
@@ -40,6 +41,10 @@ const pass = async () => {
   if (ms) time = Math.max(time + ms, ...await Promise.all([...tabs].filter((t) => t !== had).map((t) => t.pass(ms, time + ms))))
 }
 export const sleep = async (ms) => { await wait(ms); owed += ms; await pass() }
+// what an expression got in the page instead of a value
+class Fault { constructor (text) { this.text = text } toJSON () { return 'error: ' + this.text } }
+// a test that stops says so in its last line too (the error itself stands on stderr)
+process.on('uncaughtExceptionMonitor', (e) => console.log(JSON.stringify({ ok: false, failed: ['the test stopped: ' + String(e?.message || e).slice(0, 400)] })))
 // waits that came to nothing: a check after one of them may still hold by chance, or look at something else
 const missed = []
 process.on('exit', (code) => { if (!code && missed.length) { console.log(JSON.stringify({ ok: false, failed: missed.map((e) => 'waited in vain: ' + e) })); process.exitCode = 1 } })
@@ -178,7 +183,7 @@ export async function browser ({ size = '1100,770', clock = true, local = false,
     const motion = { name: 'prefers-reduced-motion', value: process.env.EDGE_MOTION || 'no-preference' }
     const media = (m, p) => m !== 'Emulation.setEmulatedMedia' || (p.features || []).some((f) => f.name === motion.name) ? p : { ...p, features: [motion, ...(p.features || [])] }
     const send = (method, params = {}) => new Promise((r) => { pend.set(++id, r); ws.send(JSON.stringify({ id, method, params: media(method, params) })) })
-    const value = (r) => r.result?.exceptionDetails ? 'EXC ' + (r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text).slice(0, 400) : r.result?.result?.value
+    const value = (r) => r.result?.exceptionDetails ? new Fault((r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text).slice(0, 400)) : r.result?.result?.value
     const run = (e) => send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }).then(value)
     const me = { pass: async (ms, floor) => +await run(`window.__clock?__clock(${ms},${floor}):0`) || floor }
     // the next document's clock goes on where this one stands
@@ -186,11 +191,13 @@ export async function browser ({ size = '1100,770', clock = true, local = false,
     const cdp = async (method, params) => { await pass(); if (clock && /^Page\.(reload|navigate)$/.test(method)) await wind(); return method === 'Emulation.clearDeviceMetricsOverride' ? send(...VIEW) : send(method, params) }
     // an expression that waits for a promise of the page's: page time goes on until it is there (a timer of the page may have to fire for it). Whether it waits shows the
     // answer to a second question sent right behind it: an expression that is only slow has answered before, and no time passes for it
-    const js = async (e) => {
+    const ask = async (e) => {
       await pass(); let r, done = false; const q = run(e).then((v) => { done = true; r = v }), end = Date.now() + 120000
       await Promise.race([q, clock ? run('1').then(() => wait(0)) : wait(120000)])   // wait(0): both answers may come in one piece
       while (!done && Date.now() < end) { await run('window.__clock&&!__clock.busy()?__clock(50):0'); await Promise.race([q, wait(5)]) }
-      if (!done) console.error(r = 'EXC no answer in 120 s: ' + e.slice(0, 200)); return r }
+      return done ? r : new Fault('no answer in 120 s') }
+    const js = async (e) => { const r = await ask(e); if (r instanceof Fault) throw new Error(`in the page: ${r.text}\n  in: ${String(e).slice(0, 300)}`); return r }
+    const fails = async (e) => { const r = await ask(e); if (r instanceof Fault) return r.text; throw new Error(`no error in the page, although this is there for one: ${String(e).slice(0, 300)}`) }
     // a new document: not the one that stood here (marked), its scripts have run and its load event is over
     const load = async (f, ms) => {
       await run('window.__old=1'); await f(); const end = Date.now() + 60000
@@ -201,10 +208,10 @@ export async function browser ({ size = '1100,770', clock = true, local = false,
     if (RATE > 1) await send('Emulation.setCPUThrottlingRate', { rate: RATE })
     const until = async (e, ms = 20000) => {
       const end = Date.now() + ms; let v
-      for (let left = ms; ; left -= 50) { v = await js(e); if (v && !/^EXC /.test(v)) return v; if (Date.now() >= end) break; if (clock && left > 0) { const t = +await run(`window.__clock?__clock.until(${JSON.stringify(e)},50):0`); owed += Math.max(0, t - time); others = me; await pass() } await wait(5) }
-      missed.push(e.slice(0, 160)); console.error(`until: not true after ${ms} ms: ${e.slice(0, 160)} (last value: ${String(JSON.stringify(v)).slice(0, 300)})`); return v }
+      for (let left = ms; ; left -= 50) { v = await ask(e); if (v && !(v instanceof Fault)) return v; if (Date.now() >= end) break; if (clock && left > 0) { const t = +await run(`window.__clock?__clock.until(${JSON.stringify(e)},50):0`); owed += Math.max(0, t - time); others = me; await pass() } await wait(5) }
+      missed.push(e.slice(0, 160)); console.error(`until: not true after ${ms} ms: ${e.slice(0, 160)} (last value: ${String(JSON.stringify(v)).slice(0, 300)})`); return v instanceof Fault ? undefined : v }
     const shot = async (file, o = {}) => { if (file) writeFileSync(file, Buffer.from((await cdp('Page.captureScreenshot', { format: 'png', ...o })).result.data, 'base64')) }
-    const T = { on: (f) => heard.push(f), js, cdp, errors, until, tick, shot, reload: (ms = 150) => load(() => cdp('Page.reload'), ms), go: (u, ms = 150) => load(() => cdp('Page.navigate', { url: u }), ms),
+    const T = { on: (f) => heard.push(f), js, fails, cdp, errors, until, tick, shot, reload: (ms = 150) => load(() => cdp('Page.reload'), ms), go: (u, ms = 150) => load(() => cdp('Page.navigate', { url: u }), ms),
       close: () => { tabs.delete(me); return new Promise((r) => { ws.onclose = r; send('Page.close').then(r) }) } }   // the tab may be gone before its answer comes
     if (clock) tabs.add(me)
     if (url) await T.go(url)
