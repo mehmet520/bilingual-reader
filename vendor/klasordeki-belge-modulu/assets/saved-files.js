@@ -97,15 +97,17 @@ var SavedFiles = (function () {
       );
     };
     const there = (c) =>
-      c.copy
-        ? T('Saved {date} in “{file}”', { date: date(c.at, lang()), file: c.copy })
-        : c.backup
-          ? T('From the backup of {date}. It stays in this list until you choose.', { date: date(c.backup, lang()) })
-          : c.at
-            ? T('It stood on this page until {date}, and stays in this list until you choose.', {
-                date: date(c.at, lang()),
-              })
-            : '';
+      c.filed
+        ? T('In “{file}”, under the text of this page', { file: c.doc.fileName() })
+        : c.copy
+          ? T('Saved {date} in “{file}”', { date: date(c.at, lang()), file: c.copy })
+          : c.backup
+            ? T('From the backup of {date}. It stays in this list until you choose.', { date: date(c.backup, lang()) })
+            : c.at
+              ? T('It stood on this page until {date}, and stays in this list until you choose.', {
+                  date: date(c.at, lang()),
+                })
+              : '';
     const side = (head, value, from, i, which, label, tip) =>
       '<div class="fd-side" role="group" aria-labelledby="fd-h-' +
       which +

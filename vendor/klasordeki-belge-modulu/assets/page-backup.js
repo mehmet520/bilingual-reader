@@ -188,6 +188,11 @@ var PageBackup = (function () {
         return { units: best.part === x.part ? units : undefined, unsure: true };
       };
     }
+    // the same note, when only its version differs (it was written here again)
+    const alike = (p, a, b) => {
+      const bare = (x) => (p.kind && obj(x) === x ? Object.assign({}, x, { v: 0, h: 0, was: 0, updated: 0 }) : x);
+      return PC.laid.alike(bare(a), bare(b));
+    };
     function found(from, page, set) {
       const list = parts()
         .map((x) => Object.assign({}, x, { from: from(x) }))
@@ -216,7 +221,7 @@ var PageBackup = (function () {
             away: away,
             n: names.length,
             add: names.filter((u) => now[u] === undefined).length,
-            differ: names.filter((u) => now[u] !== undefined && !PC.laid.alike(now[u], units[u])).length,
+            differ: names.filter((u) => now[u] !== undefined && !alike(p, now[u], units[u])).length,
             gone: x.from.unsure ? 0 : Object.keys(now).filter((u) => units[u] === undefined).length,
           };
         });
@@ -240,7 +245,7 @@ var PageBackup = (function () {
           if (M === undefined) {
             changes[u] = B;
             sum.added++;
-          } else if (PC.laid.alike(M, B)) return;
+          } else if (alike(p, M, B)) return;
           else if (how === 'replace') {
             changes[u] = B;
             sum.changed++;

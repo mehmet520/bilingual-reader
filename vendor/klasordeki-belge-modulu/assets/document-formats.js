@@ -5,7 +5,8 @@
 //    deleted: {part: {unit: {at, v, h, w}}}; md: the hash of the readable text as it was written, null when the writer did not say; readable: that text now}
 // Formats: 'page-data' (any parts), 'json' (the same without a readable text, the whole file is the data), 'study-page-answers' (the answers of a study
 // page) and 'page-notes' (the notes module's file). The last two are as earlier versions write them, with fields added: pages built before go on reading
-// them, and what those leave out when they write is taken as not said, never as deleted. One global: DocumentFormats; needs DocumentMerge
+// them, and what those leave out when they write is taken as not said, never as deleted. One global: DocumentFormats; needs DocumentMerge and DocumentMarks
+// The notes file is of the kind a person may edit (document-marks.js); its earlier forms, which had every text in the last line too, are read here
 var DocumentFormats = (function () {
   'use strict';
   const DM = window.DocumentMerge;
@@ -193,7 +194,7 @@ var DocumentFormats = (function () {
     notes: { from: (x) => list(x, (n) => n.id && String(n.id)), to: (u) => Object.values(u) },
     scratch: { from: (x) => list(obj(x).notes, padName), to: (u) => ({ notes: Object.values(u) }) },
   };
-  F['page-notes'] = {
+  const formerNotes = {
     read: (text) => {
       const l = lastLine(text, ['page-notes', 'study-page-notes']);
       if (!l) return null;
@@ -218,18 +219,25 @@ var DocumentFormats = (function () {
         );
       return D;
     },
-    write: (D, readable) => {
-      const sections = {};
-      Object.keys(D.parts).forEach((p) => (sections[p] = shapes[p] ? shapes[p].to(D.parts[p]) : D.parts[p]));
-      const data = { page: D.path, id: D.id || undefined, title: D.title, saved: D.saved, md: D.md || undefined };
-      return (
-        readable +
-        '\n\n' +
-        line('page-notes v2', namesOut(Object.assign(data, { sections: sections }), D.deleted, true)) +
-        '\n'
-      );
-    },
   };
+  // a format whose texts stand in the readable part alone. o: name and v of its last line, word of its marks, old(text) of its earlier forms
+  const marked = (o) =>
+    window.DocumentMarks.format(
+      Object.assign(
+        {
+          lastLine: lastLine,
+          line: line,
+          readableHash: readableHash,
+          head: (D) => ({ page: D.path, id: D.id || undefined, title: D.title, saved: D.saved }),
+          body: (d) => ({ id: d.id || null, path: d.page || null, title: d.title || null, saved: time(d.saved) }),
+          named: (d) => namesIn(d.deleted, d.deletedSeen),
+          names: (data, deleted) => namesOut(data, deleted, true),
+          oldTop: /^(Page|Sayfa|Seite|Saved|Kaydedildi|Gespeichert): /,
+        },
+        o
+      )
+    );
+  F['page-notes'] = marked({ name: 'page-notes', v: 3, word: 'note', old: formerNotes.read });
 
-  return { formats: F, readableHash: readableHash, lastLine: lastLine, line: line };
+  return { formats: F, marked: marked, readableHash: readableHash, lastLine: lastLine, line: line };
 })();

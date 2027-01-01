@@ -9,6 +9,7 @@ var FolderDocument = (function () {
   const FC = window.FolderChoice;
   const DM = window.DocumentMerge;
   const DF = window.DocumentFormats;
+  const MK = window.DocumentMarks;
   const V = DM.version;
   const obj = DM.obj;
   const TEXT = []; // [[en, tr, de]] (folder-document-text.json, set by head())
@@ -200,6 +201,7 @@ var FolderDocument = (function () {
           ? PC.mendList((c) => obj(c) === c && !!c.p && !!c.u && c.x !== undefined)(v.clash, lost)
           : [];
         if (typeof v.me !== 'string' || !v.me) v.me = blank().me;
+        if (v.dir != null && !(Array.isArray(v.dir) && v.dir.every((x) => typeof x === 'string'))) delete v.dir;
         ['file', 'folder'].forEach((k) => {
           if (v[k] != null && typeof v[k] !== 'string') {
             delete v[k];
@@ -364,12 +366,35 @@ var FolderDocument = (function () {
       if (!D.title && !D.path) return false;
       return parts.some((p) => p.knows && Object.entries(obj(D.parts[p.id])).some(([u, x]) => p.knows(u, x)));
     }
-    function parse(text) {
+    // what a format whose file a person may edit has to know of the page: its parts, and for a file without its last line what stands on the page
+    function context(ours) {
+      const now = collect();
+      return {
+        parts: parts,
+        lang: lang(),
+        mine: now,
+        now: st.at,
+        ours: !!ours && Object.keys(st.base).length > 0,
+        same: (p, u) => obj(obj(st.base[p])[u]).h === DM.print(obj(now[p])[u]),
+        heading: head(),
+        guide: T(
+          'You can change, add and delete text in this file; the page takes it over. Leave the lines that begin with {mark} and the last line as they are.',
+          { mark: '{mark}' }
+        ),
+        other: (at) =>
+          at
+            ? T('The other text ({date})', {
+                date: new Date(at).toLocaleString(lang(), { dateStyle: 'medium', timeStyle: 'short' }),
+              })
+            : T('The other text'),
+      };
+    }
+    function parse(text, ours) {
       if (text == null || !String(text).trim()) return null;
-      const D = FORMAT.read(String(text));
+      const D = FORMAT.read(String(text), FORMAT.marked ? context(ours) : undefined);
       if (!D) return { other: true };
       if (D.newer) return D;
-      if (!mine(D)) D.other = true;
+      if (!mine(D) && !(ours && D.partial)) D.other = true;
       return D;
     }
 
@@ -392,15 +417,64 @@ var FolderDocument = (function () {
       }
       return out;
     }
+    // where the file stands: the page's sub-folder, or the folder inside the chosen one where it was found (st.dir: the names on the way there)
+    async function home() {
+      if (st.dir && place.dir())
+        try {
+          let d = place.dir();
+          for (const n of st.dir) d = await d.getDirectoryHandle(n);
+          return d;
+        } catch (e) {
+          if (FC.kindOf(e) !== 'missing') throw e;
+          st.dir = undefined; // it was moved or renamed: looked for again
+        }
+      return place.sub(cfg.sub, true);
+    }
+    // the files of this page anywhere in the chosen folder but in the page's sub-folder, the one written last first: [{dir, name, saved}]
+    const search = () =>
+      window.FolderSearch.files(place.dir(), {
+        suffix: cfg.suffix,
+        skip: cfg.sub,
+        read: (text) => {
+          const D = parse(text);
+          return D && !D.other && !D.newer ? { saved: D.saved || 0 } : null;
+        },
+      }).then((list) => list.sort((a, b) => b.saved - a.saved));
     async function ownFile(dir) {
       if (st.file && st.folder && st.folder !== place.name()) {
-        Object.assign(st, { file: undefined, base: {}, known: {}, old: undefined }); // another folder
+        Object.assign(st, { file: undefined, dir: undefined, base: {}, known: {}, old: undefined }); // another folder
         seenNow();
       }
       let others = [];
       if (!st.file && !cfg.shared) {
         others = await found(dir);
         if (others.length && !others.includes(usual())) st.file = others[0];
+        // not in the page's sub-folder: where the reader has put it. One in the sub-folder counts before any other, the others are left alone
+        const away = await search();
+        if (!others.length && away.length) {
+          Object.assign(st, { file: away[0].name, dir: away[0].dir });
+          dir = await home();
+          away.shift();
+        }
+        if (away.length && (others.length || st.dir))
+          PC.notify(
+            T('This page goes on with {file}. Other files of it in this folder are left as they are: {list}', {
+              file: (st.dir || [cfg.sub]).concat(st.file || others[0]).join('/'),
+              list:
+                away
+                  .slice(0, 3)
+                  .map((x) => x.dir.concat(x.name).join('/'))
+                  .join(', ') + (away.length > 3 ? ', …' : ''),
+            }),
+            { stay: true, lang: lang() }
+          );
+      } else if (!cfg.shared && st.saved && Object.keys(st.base).length && !(await FC.read(dir, st.file))) {
+        // the file is not where it was: moved, when one as late as the last one this page knew stands elsewhere (an earlier one is a copy the reader keeps)
+        const moved = (await search()).find((x) => x.saved >= st.saved);
+        if (moved) {
+          Object.assign(st, { file: moved.name, dir: moved.dir });
+          dir = await home();
+        }
       }
       const plains = {}; // the files that are no document at all, written by a person
       const name = await PC.ownName({
@@ -410,7 +484,7 @@ var FolderDocument = (function () {
         suffix: new RegExp(cfg.suffix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$'),
         taken: async (n) => {
           const f = await FC.read(dir, n);
-          const D = f && parse(f.text);
+          const D = f && parse(f.text, n === st.file);
           if (D && D.other) plains[n] = !D.parts;
           return !!D && !!D.other;
         },
@@ -421,7 +495,7 @@ var FolderDocument = (function () {
       });
       st.file = name;
       st.folder = place.name();
-      return others.filter((n) => n !== name);
+      return { dir: dir, others: others.filter((n) => n !== name) };
     }
 
     // ---- copies under a dated name: what would stand nowhere else. The same text is kept once
@@ -503,23 +577,72 @@ var FolderDocument = (function () {
           if (from[k] && Object.keys(from[k]).length) out[k][id] = from[k];
         });
       });
+      if (FORMAT.marked) Object.assign(out, { loose: obj(D).loose || [], others: othersOut(out) });
       return out;
+    }
+    // the other texts of this page's open questions, as they stand in the file under the page's own: {part: [{unit, x, at}]}
+    function othersOut(data) {
+      const out = {};
+      st.clash.forEach((c) => {
+        if (c.quiet || c.backup || obj(data.parts[c.p])[c.u] === undefined) return;
+        (out[c.p] = out[c.p] || []).push({ unit: c.u, x: c.x, at: c.at });
+      });
+      return out;
+    }
+    // the list and the file are one: a text decided in another browser, or taken out of the file by hand, leaves the list; a new one comes into it
+    function shareOthers(D) {
+      if (!D || !D.marked || D.partial || !FORMAT.marked) return;
+      const same = (a, p, e) =>
+        a.p === p &&
+        a.u === e.unit &&
+        window.DocumentText.print(MK.textOf(P(p), a.x)) === window.DocumentText.print(MK.textOf(P(p), e.x));
+      const inFile = Object.keys(D.others)
+        .filter((p) => P(p))
+        .flatMap((p) => D.others[p].map((e) => [p, e]));
+      st.clash = st.clash.filter((c) => !c.filed || !P(c.p) || inFile.some(([p, e]) => same(c, p, e)));
+      inFile.forEach(([p, e]) => {
+        if (st.clash.some((c) => same(c, p, e)) || (st.settled || []).some((c) => same(c, p, e))) return;
+        st.clash.push({ p: p, u: e.unit, x: e.x, at: e.at, filed: 1 });
+      });
     }
     function sameData(a, D) {
       const clean = (x) => JSON.parse(JSON.stringify(x));
+      const texts = (o) =>
+        Object.keys(obj(o))
+          .flatMap((p) =>
+            o[p].map(
+              (e) =>
+                p +
+                '/' +
+                e.unit +
+                ' ' +
+                window.DocumentText.print(typeof e.x === 'string' ? e.x : P(p) ? MK.textOf(P(p), e.x) : '')
+            )
+          )
+          .sort()
+          .join();
+      if (D && FORMAT.marked && (D.stale || texts(a.others) !== texts(D.others))) return false;
       return (
         !!D &&
         (!ID || D.id === ID) &&
-        DM.same(clean(a), clean({ parts: nonEmpty(D.parts), versions: nonEmpty(D.versions), deleted: D.deleted }))
+        DM.same(
+          clean({ parts: a.parts, versions: a.versions, deleted: a.deleted }),
+          clean({ parts: nonEmpty(D.parts), versions: nonEmpty(D.versions), deleted: D.deleted })
+        )
       );
     }
     const nonEmpty = (o) => Object.fromEntries(Object.entries(o).filter(([, x]) => x && Object.keys(x).length));
 
     // the readable text: a heading, then each part's own
+    function head() {
+      const l = lang();
+      if (cfg.heading) return call(cfg.heading, l);
+      const top = '# ' + title() + ' – ' + call(cfg.what || cfg.name, l);
+      return top + '\n\n' + T('Saved') + ': ' + new Date().toLocaleString(l);
+    }
     function readable(data) {
       const l = lang();
-      const L = [call(cfg.heading, l) || '# ' + title() + ' – ' + call(cfg.what || cfg.name, l), ''];
-      if (!cfg.heading) L.push(T('Saved') + ': ' + new Date().toLocaleString(l), '');
+      const L = [head(), ''];
       parts.forEach((p) => {
         const body = String((p.md && p.md(l)) || '').trimEnd();
         if (!body.trim()) return;
@@ -536,12 +659,12 @@ var FolderDocument = (function () {
       return L.join('\n').trimEnd();
     }
     function compose(data, now, id) {
-      const text = FORMAT.plain ? '' : readable(data);
+      const text = FORMAT.plain || FORMAT.marked ? '' : readable(data);
       const D = Object.assign(
         { id: ID || id, path: PAGE, title: title(), saved: now, md: text ? DF.readableHash(text) : null },
         data
       );
-      return FORMAT.write(D, text);
+      return FORMAT.write(D, FORMAT.marked ? context() : text);
     }
 
     // the page takes what came: changed, new and deleted units, then second units beside its own. -> {what came: [names], clash entries}
@@ -572,9 +695,10 @@ var FolderDocument = (function () {
 
     // one step: the file read, laid together with the page, written. Nothing else of this page and no other open copy gets in between
     async function change(dir, old, now, g, job) {
-      const D = parse(old);
+      const D = parse(old, true);
       if (D && D.newer) throw Object.assign(new Error('newer'), { newer: true });
       if (D && D.other) throw Object.assign(new Error('another file'), { taken: true });
+      shareOthers(D);
       let plan = lay(D, now);
       // a unit that is gone from the page was deleted, or the browser's data were cleared in another open copy: then this copy's memory of the file goes in
       // the same moment, and nothing was deleted
@@ -595,10 +719,14 @@ var FolderDocument = (function () {
       const hand = !!(D && D.md && D.md !== DF.readableHash(D.readable));
       for (;;) {
         const writes = !sameData(whole(plan, D), D);
-        if ((any(plan, 'copyFile') || (hand && writes)) && !copied.file) {
+        // in a file a person may edit the other text stands under the page's own: a copy is made only of what cannot be read
+        const copies = FORMAT.marked
+          ? Object.values(plan).some((r) => r.copyFile && r.broken.length)
+          : any(plan, 'copyFile');
+        if ((copies || (hand && writes)) && !copied.file) {
           copied.file = await copy(dir, st.file, old);
           copied.hand = hand && !any(plan, 'copyFile');
-        } else if (any(plan, 'copyPage') && !copied.page)
+        } else if (any(plan, 'copyPage') && !copied.page && !FORMAT.marked)
           copied.page = await copy(dir, st.file, compose({ parts: collect(), versions: {}, deleted: {} }, now));
         else break;
         if (g !== gen) return null;
@@ -606,12 +734,87 @@ var FolderDocument = (function () {
       }
       // what the page is going to lose is in the list before the page loses it: the write that follows may fail
       const entries = listed(plan, copied.file, now);
+      const before = D && D.marked ? collect() : null;
+      const goneNames = before
+        ? Object.keys(D.gone)
+            .filter((id) => P(id))
+            .flatMap((id) =>
+              Object.keys(D.gone[id])
+                .filter((u) => before[id][u] !== undefined)
+                .map((u) => labelOf({ p: id, u: u }))
+            )
+        : [];
       const came = take(plan, 'file');
       const data = whole(plan, D);
+      if (before)
+        job.hand = Object.assign(byHand(D, plan, before), {
+          names: goneNames
+            .slice(0, 5)
+            .concat(goneNames.length > 5 ? ['…'] : [])
+            .join(', '),
+        });
       const nothing = !D && !Object.keys(data.parts).length && !Object.keys(data.deleted).length;
       Object.assign(job, { plan: plan, came: came, copied: copied, entries: entries });
       foreign = elsewhere(data);
-      return nothing || sameData(data, D) ? null : compose(data, now, D && D.id);
+      const as = nothing || sameData(data, D);
+      job.saved = as ? D && D.saved : now;
+      return as ? null : compose(data, now, D && D.id);
+    }
+
+    // what was changed in the file by hand and is now on the page: {part: {unit: what stood on the page before, null: nothing}}, apart from what was deleted
+    const handLater = {}; // {part: {unit: true}}: changed by hand, and the reader is writing in it here: it comes when he leaves it, and is said then
+    function byHand(D, plan, before) {
+      const out = { changed: {}, gone: {} };
+      const now = collect();
+      parts.forEach((p) => {
+        const was = obj(before[p.id]);
+        const add = (list, to) =>
+          Object.keys(obj(list)).forEach((u) => {
+            const wait = (handLater[p.id] = handLater[p.id] || {});
+            if (DM.same(was[u], obj(now[p.id])[u])) {
+              if (p.busy && p.busy(u) && !DM.same(obj(D.parts[p.id])[u], was[u])) wait[u] = true;
+              return; // the page had it already, or keeps its own
+            }
+            delete wait[u];
+            (to[p.id] = to[p.id] || {})[u] = was[u] === undefined ? null : was[u];
+          });
+        add(Object.assign({}, handLater[p.id], D.hand[p.id]), out.changed);
+        add(D.gone[p.id], out.gone);
+      });
+      return out;
+    }
+    function tellByHand(hand) {
+      const back = (part) => () => {
+        Object.keys(part).forEach((id) => {
+          P(id).apply(Object.assign({}, part[id]), 'undo');
+          api.renew(
+            id,
+            Object.keys(part[id]).filter((u) => part[id][u] !== null)
+          );
+        });
+        changed();
+      };
+      const list = (part) =>
+        Object.keys(part)
+          .flatMap((id) => Object.keys(part[id]).map((u) => [id, u]))
+          .slice(0, 5)
+          .map(([id, u]) => labelOf({ p: id, u: u }))
+          .concat(Object.values(part).reduce((n, x) => n + Object.keys(x).length, 0) > 5 ? ['…'] : [])
+          .join(', ');
+      if (Object.keys(hand.changed).length)
+        PC.notify(
+          T('Changed in the file {file} and now on this page: {what}', { file: st.file, what: list(hand.changed) }),
+          {
+            lang: lang(),
+            undo: back(hand.changed),
+          }
+        );
+      if (Object.keys(hand.gone).length)
+        PC.notify(T('Deleted in the file {file} and now here too: {what}', { file: st.file, what: hand.names }), {
+          stay: true,
+          lang: lang(),
+          undo: back(hand.gone),
+        });
     }
 
     // after the step: what this copy remembers, what the reader has to know
@@ -626,8 +829,10 @@ var FolderDocument = (function () {
       });
       ['base', 'known'].forEach((k) => (st[k] = nonEmpty(st[k])));
       const emptied = st.empty;
-      Object.assign(st, { at: now, empty: undefined, old: undefined });
+      if (job.saved) st.saved = job.saved; // when the file this page knows was written
+      Object.assign(st, { at: now, empty: undefined, old: undefined, settled: undefined });
       tidyClash();
+      if (FORMAT.marked) st.clash.forEach((c) => c.quiet || c.backup || (c.filed = 1));
       seenNow();
       settling = true;
       keep();
@@ -642,11 +847,11 @@ var FolderDocument = (function () {
           loud.length === 1
             ? T('Changed here and elsewhere: {what}. This page keeps its own text; the other one is in {copy}.', {
                 what: labelOf(loud[0]),
-                copy: copyName,
+                copy: copyName || st.file,
               })
             : T(
                 '{n} places were changed here and elsewhere. This page keeps its own texts; the others are in {copy}.',
-                { n: loud.length, copy: copyName }
+                { n: loud.length, copy: copyName || st.file }
               ),
           {
             stay: true,
@@ -705,16 +910,28 @@ var FolderDocument = (function () {
             { stay: true, lang: lang() }
           );
       });
+      const hand = job.hand || { changed: {}, gone: {} };
+      tellByHand(hand);
       const news = Object.keys(job.came);
       if (news.length) {
-        if (!cfg.quiet) G.came(news.map((id) => named(P(id), job.came[id].length)));
+        // (what was changed by hand has its own notice)
+        const told1 = (id, u) => u in obj(hand.changed[id]) || u in obj(hand.gone[id]);
+        const rest = news.map((id) => [P(id), job.came[id].filter((u) => !told1(id, u)).length]).filter((x) => x[1]);
+        if (!cfg.quiet && rest.length) G.came(rest.map((x) => named(...x)));
         news.forEach((id) => emit('news', { part: id, units: job.came[id], why: 'file' }));
       }
       if (loud.length) emit('conflict', { entries: loud });
     }
     function listed(plan, copyName, now) {
       const entries = parts.flatMap((p) =>
-        plan[p.id].clash.map((c) => ({ p: p.id, u: c.unit, x: c.theirs, at: now, quiet: c.quiet, copy: copyName }))
+        plan[p.id].clash.map((c) => ({
+          p: p.id,
+          u: c.unit,
+          x: c.theirs,
+          at: now,
+          quiet: c.quiet,
+          copy: copyName || undefined,
+        }))
       );
       entries.forEach((c) => {
         st.clash = st.clash
@@ -786,13 +1003,15 @@ var FolderDocument = (function () {
       }
       let job = {};
       try {
-        const dir = await place.sub(cfg.sub, true);
+        let dir = await home();
         const now = Date.now();
         await FC.inTurn('folder-document:' + cfg.sub + '/' + usual(), async () => {
           read();
           if (g !== gen) return;
           for (let n = 0; ; n++) {
-            const others = await ownFile(dir);
+            const own = await ownFile(dir);
+            const others = own.others;
+            dir = own.dir;
             if (g !== gen) return;
             if (others.length) await takeIn(dir, others, now);
             job = {};
@@ -872,7 +1091,7 @@ var FolderDocument = (function () {
       if (place.state() !== 'live' || running || st.ask) return;
       if (wrote === null) return void sync();
       try {
-        const f = await place.sub(cfg.sub, true).then((d) => FC.read(d, st.file));
+        const f = await home().then((d) => FC.read(d, st.file));
         if ((f ? f.text : null) !== wrote || Object.keys(missing()).length) sync();
       } catch (e) {
         sync();
@@ -960,6 +1179,13 @@ var FolderDocument = (function () {
       folder: place,
       lang: lang,
       part: (p) => {
+        // a text the file holds as it stands there: what the file cannot hold (spaces at a line's end) is no difference between page and file
+        if (FORMAT.marked && p.file) {
+          const units = p.units;
+          p = Object.assign({}, p, {
+            units: () => Object.fromEntries(Object.entries(obj(units())).map(([u, x]) => [u, MK.canonical(p, x)])),
+          });
+        }
         const i = parts.findIndex((x) => x.id === p.id);
         if (i >= 0) parts.splice(i, 1);
         parts.push(p);
@@ -985,8 +1211,8 @@ var FolderDocument = (function () {
       saved: () => (state === 'live' ? st.at || 0 : 0),
       waiting: () => Object.values(missing()).reduce((n, l) => n + l.length, 0),
       fileName: fileName,
-      fileRef: () => '../' + cfg.sub + '/' + fileName(),
-      path: () => cfg.sub + '/' + fileName(),
+      fileRef: () => '../' + api.path(),
+      path: () => (st.dir || [cfg.sub]).concat(fileName()).join('/'),
       // the file's text as it would be written now, for Downloads and a copy
       text: () => {
         read();
@@ -1005,7 +1231,10 @@ var FolderDocument = (function () {
         );
         // up to date only once the browser has been given the file: another download may go first
         return Promise.resolve(
-          PC.download(f, new Blob([text], { type: (FORMAT.plain ? 'application/json' : 'text/markdown') + ';charset=utf-8' }))
+          PC.download(
+            f,
+            new Blob([text], { type: (FORMAT.plain ? 'application/json' : 'text/markdown') + ';charset=utf-8' })
+          )
         ).then(() => {
           read();
           st.down = { f: f, u: u };
@@ -1038,6 +1267,7 @@ var FolderDocument = (function () {
             at: c.at,
             copy: c.copy,
             backup: c.backup,
+            filed: !!c.filed, // it stands in the file, under this page's text
             written: !(open[c.p] || []).includes(c.u), // this page's text is in the file
           }));
       },
@@ -1049,12 +1279,17 @@ var FolderDocument = (function () {
         }
         read();
         st.clash = st.clash.filter((c) => !(c.p === entry.p && c.u === entry.u && PC.laid.alike(c.x, entry.x)));
+        if (FORMAT.marked && entry.filed) {
+          st.settled = (st.settled || []).concat(entry); // it leaves the file with the next write
+          changed();
+        }
         keep();
         emit('state');
         // takes the decision back: the text that stood there, and the entry in the list
         return () => {
           read();
-          st.clash = st.clash.concat(entry);
+          st.clash = st.clash.concat(Object.assign({}, entry, { filed: undefined }));
+          st.settled = undefined;
           keep();
           if (which === 'theirs') P(entry.p).apply({ [entry.u]: was === undefined ? null : was }, 'undo');
           changed();
@@ -1073,6 +1308,19 @@ var FolderDocument = (function () {
       // units brought back on purpose: a deletion made elsewhere does not take them away again
       renew: (p, units) => {
         fresh[p] = Object.assign(fresh[p] || {}, Object.fromEntries(units.map((u) => [u, true])));
+        // a value with a version of its own gets a later one than that of the file, which knew this text and what came after it
+        const part = P(p);
+        if (part && part.kind && part.stamp) {
+          const now = obj(part.units());
+          const later = {};
+          units.forEach((u) => {
+            if (now[u] === undefined) return;
+            const n = { v: V.join(part.kind(u, now[u]).v, obj(obj(st.base[p])[u]).v) };
+            V.touch(n, me());
+            later[u] = part.stamp(u, now[u], n.v);
+          });
+          if (Object.keys(later).length) part.apply(later, 'undo');
+        }
         changed();
       },
       // what an earlier version of the tool remembered of its file, taken over once: {file, folder, at, base: {part: {unit: {h}}}, known: {part: {deleted
@@ -1093,8 +1341,9 @@ var FolderDocument = (function () {
         const first = (p) => !Object.keys(obj(st.base[p])).length && !Object.keys(obj(st.known[p])).length;
         const known = Object.keys(obj(o.known)).filter(first); // each part may bring its own
         known.forEach((p) => (st.known[p] = o.known[p]));
-        if (!st.file && !Object.keys(st.base).length) {
+        if (!st.adopted && !st.file && !Object.keys(st.base).length) {
           Object.assign(st, {
+            adopted: 1, // once: what the tool still keeps of it is for a page of the earlier version
             file: o.file,
             folder: o.folder || place.name() || undefined,
             at: o.at,
@@ -1121,7 +1370,15 @@ var FolderDocument = (function () {
         }
         if (why === 'chosen' && !info.same) {
           read();
-          Object.assign(st, { file: undefined, folder: undefined, base: {}, known: {}, old: undefined, ask: true });
+          Object.assign(st, {
+            file: undefined,
+            dir: undefined,
+            folder: undefined,
+            base: {},
+            known: {},
+            old: undefined,
+            ask: true,
+          });
           seenNow();
           keep();
           wrote = null;
@@ -1137,8 +1394,7 @@ var FolderDocument = (function () {
       _empty: () => !!cfg.shared || isEmpty(collect()),
       _peek: async () => {
         try {
-          const dir = await place.sub(cfg.sub, true);
-          await ownFile(dir);
+          const { dir } = await ownFile(await home());
           const f = await FC.read(dir, st.file);
           const D = f && parse(f.text);
           if (!D || D.other || D.newer || isEmpty(D.parts)) return null;

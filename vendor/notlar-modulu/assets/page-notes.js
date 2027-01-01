@@ -15,7 +15,7 @@
 // a time are the page core's (sayfa-cekirdegi). One global: PageNotes; needs PageCore and NotesFile (head() brings them). No network.
 var PageNotes = (function () {
   'use strict';
-  var VERSION = '3.0.1';
+  var VERSION = '3.1.0';
   var PC = window.PageCore,
     TEXT = NotesFile.TEXT;
   // the sticky note of note apps: a square with a folded corner and lines; the same picture in light and dark. The note colours (Apple
@@ -159,7 +159,9 @@ var PageNotes = (function () {
     // (another one: a page of an earlier version or a person changed the text and not the version, counted as the browser "~"); the colour and the
     // icon's place go by the time (updated)
     var V = NotesFile.version,
-      hash = NotesFile.hash;
+      hash = NotesFile.hash,
+      textHash = NotesFile.textHash, // as the notes file can hold the text
+      former = {}; // what version 2.16 kept beside the notes: it stays, for a page of that version in this browser
     function textOf(n) {
       return String(n.text || '');
     }
@@ -167,14 +169,14 @@ var PageNotes = (function () {
       return Math.max(Date.now(), (n.updated || 0) + 1);
     } // later than the change before, also when the other browser's clock is ahead
     function setText(n, t) {
-      if (!n.v) n.was = hash(textOf(n));
+      if (!n.v) n.was = textHash(textOf(n));
       n.text = t;
       V.touch(n, doc.me());
-      n.h = hash(t);
+      n.h = textHash(t);
       n.updated = stamp(n);
     }
     function kind(n) {
-      return { v: n.v || null, was: n.was, h: hash(textOf(n)), at: n.updated || 0 };
+      return { v: n.v || null, was: n.was, h: textHash(textOf(n)), at: n.updated || 0 };
     }
     // a note as it is kept: without what only this page knows of it now (its place not found, its window still open)
     function bare(n, draft) {
@@ -224,9 +226,9 @@ var PageNotes = (function () {
         if (typeof n.v === 'object' && !Array.isArray(n.v)) n.v = V.join(n.v);
         else delete n.v;
       }
-      if (n.v && n.h !== hash(textOf(n))) {
+      if (n.v && n.h !== textHash(textOf(n))) {
         n.v['~'] = Math.max(n.updated || 0, (n.v['~'] || 0) + 1);
-        n.h = hash(textOf(n));
+        n.h = textHash(textOf(n));
       }
       return n;
     }
@@ -246,13 +248,16 @@ var PageNotes = (function () {
         }, 0);
       },
       value: function () {
-        return notes.length
-          ? {
-              v: 2,
-              notes: notes.map(function (n) {
-                return bare(n, true);
-              }),
-            }
+        return notes.length || former.gone
+          ? Object.assign(
+              {
+                v: 2,
+                notes: notes.map(function (n) {
+                  return bare(n, true);
+                }),
+              },
+              former
+            )
           : null;
       },
       merge: function (o, was) {
@@ -284,6 +289,7 @@ var PageNotes = (function () {
     (function () {
       var o = rec.load();
       if (!o) return;
+      if (o.gone) former = { deleted: o.deleted, gone: o.gone };
       file.adopt(doc, 'notes', V.names(o.deleted, o.gone));
       notes = listOf(o).filter(function (n) {
         // a note left as an empty draft (the page closed while its window was open) is not kept
@@ -432,7 +438,7 @@ var PageNotes = (function () {
         if (w === 'both') notes.push((m = secondOf(m, 'from the notes file')));
         else {
           V.touch(m, doc.me());
-          m.h = hash(textOf(m));
+          m.h = textHash(textOf(m));
           m.updated = stamp(m);
           take([m]);
         }
@@ -452,7 +458,7 @@ var PageNotes = (function () {
         id: 'n-' + hash(m.id + '|' + textOf(m)),
         place: (m.place || mt('Note')) + ' (' + mt(from) + ')',
         updated: Date.now(),
-        h: hash(textOf(m)),
+        h: textHash(textOf(m)),
         v: {},
       });
       ['icon', 'was', 'draft'].forEach(function (k) {
@@ -521,6 +527,49 @@ var PageNotes = (function () {
       },
       show: textOf,
       md: placesMd,
+      // the notes in the file (DocumentMarks): under the place its words and the date, then the text, which a person may change there
+      file: {
+        text: 'text',
+        title: 'place',
+        quote: 'quote',
+        heading: function (u, x, l) {
+          return x.place || PC.T(TEXT, 'Note', null, l);
+        },
+        lead: function (u, x, l) {
+          var n = byId(u);
+          return (
+            x.quote +
+            '\n\n*' +
+            (n && n.lost ? PC.T(TEXT, 'place not found', null, l) + ' · ' : '') +
+            new Date(x.updated || x.created || 0).toLocaleString(l, { dateStyle: 'medium', timeStyle: 'short' }) +
+            '*'
+          );
+        },
+        sort: function (names) {
+          var order = sorted().map(function (n) {
+            return n.id;
+          });
+          return names.slice().sort(function (a, b) {
+            return order.indexOf(a) - order.indexOf(b);
+          });
+        },
+        fromHand: NotesFile.unescape,
+        // written into the file by a person: a note of the page when it has a quotation that stands on the page
+        fresh: function (s) {
+          if (!s.quote || !s.text) return null;
+          var n = { id: s.unit, quote: s.quote, text: s.text, anchor: '', offset: 0, created: s.at, updated: s.at },
+            range = resolve(n);
+          if (!range) return null;
+          var at = placeOf(range, s.quote);
+          return Object.assign(n, {
+            anchor: at.anchor,
+            offset: at.offset,
+            before: at.before,
+            after: at.after,
+            place: s.title || at.place,
+          });
+        },
+      },
       units: function () {
         var o = {};
         notes.forEach(function (n) {
@@ -536,7 +585,7 @@ var PageNotes = (function () {
         return kind(sane(bare(x)) || {});
       },
       stamp: function (u, x, v) {
-        return Object.assign({}, x, { v: v, h: hash(textOf(x)) });
+        return Object.assign({}, x, { v: v, h: textHash(textOf(x)) });
       },
       // a file without the page's name: this page's when a note's words stand on it
       knows: function (u, x) {
@@ -832,7 +881,7 @@ var PageNotes = (function () {
           v: {},
         };
       n.v[doc.me()] = now;
-      n.h = hash(n.text);
+      n.h = textHash(n.text);
       var lc = store.get(COLK);
       if (lc && lc !== 'yellow' && COLORS[lc]) n.color = lc;
       n.draft = true;
@@ -2096,7 +2145,7 @@ var PageNotes = (function () {
         lang: lang(),
         undo: function () {
           V.touch(n, doc.me());
-          n.h = hash(textOf(n));
+          n.h = textHash(textOf(n));
           n.updated = stamp(n);
           notes.splice(Math.min(at, notes.length), 0, n);
           ranges[id] = r || resolve(n);

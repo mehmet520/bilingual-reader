@@ -364,7 +364,7 @@ var PageScratch = (function () {
     // its number), v says which open copy of the page changed it last and when, {copy: time}. One version covers another when it knows every change of
     // it: the newer text of one line takes the older's place; two texts changed apart from each other are both kept (Gemini 36). was: the
     // text an earlier version had (a hash), until every file is written by this one
-    var hash = NotesFile.hash,
+    var hash = NotesFile.textHash,
       V = NotesFile.version,
       join = V.join;
     function newUid() {
@@ -523,8 +523,7 @@ var PageScratch = (function () {
       });
       var o = p.rec.load();
       if (o) {
-        p.gone = o.gone; // version 1.7 kept the deleted notes here: the document takes them over (section)
-        delete o.gone;
+        p.gone = o.gone; // version 1.7 kept the deleted notes here: the document takes them over (section); they stay, for a page of that version
       }
       p.st = o && o.notes.length ? o : Object.assign(o || {}, fresh());
       setBase(p);
@@ -742,10 +741,7 @@ var PageScratch = (function () {
     // each pad writes its own notes into its own file, whichever of the two is shown (the other one was written empty, Gemini 27)
     function section(p) {
       var d = p.doc();
-      if (p.gone && file.adopt(d, 'scratch', p.gone)) {
-        p.gone = null;
-        keep(p);
-      }
+      if (p.gone) file.adopt(d, 'scratch', p.gone);
       if (p.joined) return;
       p.joined = true;
       d.on('state', function () {
@@ -773,6 +769,19 @@ var PageScratch = (function () {
         },
         md: function () {
           return mdOf(p);
+        },
+        // the notes in the file (DocumentMarks): the name is the heading, the text stands there as it is kept, and a person may change both or add a note
+        file: {
+          text: 'md',
+          title: 'name',
+          markdown: true,
+          heading: function (u, x, l) {
+            return x.name || PC.T(TEXT, 'Note', null, l);
+          },
+          fromHand: NotesFile.markdown,
+          fresh: function (s) {
+            return s.text ? { uid: s.unit, name: s.title, md: s.text } : null;
+          },
         },
         units: function () {
           var o = {};
