@@ -85,6 +85,7 @@ printf '%s\t%s\t%s\n' module-own-scroll "$S/sayfa-cekirdegi" "\"$P\" tests/test_
 printf '%s\t%s\t%s\n' module-parts "$S/sayfa-cekirdegi" "\"$P\" tests/test_parts.py"
 printf '%s\t%s\t%s\n' sayfa-kurulumu "$S/sayfa-kurulumu-modulu" "\"$N\" tests/test_page_setup.mjs"
 printf '%s\t%s\t%s\n' sayfa-kurulumu-py "$S/sayfa-kurulumu-modulu" "\"$P\" tests/test_page_setup.py"
+printf '%s\t%s\t%s\n' cekirdek-records "$S/sayfa-cekirdegi" "\"$N\" tests/test_records.mjs"
 printf '%s\t%s\t%s\n' cekirdek-reveal "$S/sayfa-cekirdegi" "\"$N\" tests/test_reveal.mjs"
 printf '%s\t%s\t%s\n' cekirdek-selection "$S/sayfa-cekirdegi" "\"$N\" tests/test_selection.mjs"
 printf '%s\t%s\t%s\n' klasordeki-marks "$S/klasordeki-belge-modulu" "\"$N\" tests/test_marks.mjs"
