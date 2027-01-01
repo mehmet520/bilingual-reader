@@ -30,7 +30,8 @@ mkdir -p "$T/Contents/MacOS" "$T/Contents/Resources" "$T/Contents/Frameworks"
 # Sparkle (in-app updates, scripts/sparkle.sh): the framework goes into Contents/Frameworks, the app links it there
 . "$K/scripts/sparkle.sh"; SP="$(sparkle_dir)"
 /usr/bin/ditto "$SP/Sparkle.framework" "$T/Contents/Frameworks/Sparkle.framework"
-/usr/bin/swiftc -O -parse-as-library -target arm64-apple-macos26.0 -sdk "$SDK" -F "$SP" -framework Sparkle \
+# the whole app as one module, as Xcode builds a release: half the time of file by file, and a smaller program
+/usr/bin/swiftc -O -wmo -num-threads "$(sysctl -n hw.ncpu)" -parse-as-library -target arm64-apple-macos26.0 -sdk "$SDK" -F "$SP" -framework Sparkle \
   -Xlinker -rpath -Xlinker @executable_path/../Frameworks -o "$T/Contents/MacOS/Bilingual-Reader" "$SRC"/*.swift
 EDKEY="$(cat "$K/sparkle_public_key.txt" 2>/dev/null || true)"    # sparkle_keys.sh; without it the app has no updater
 for l in "$SRC"/Resources/*.lproj; do cp -R "$l" "$T/Contents/Resources/"; done

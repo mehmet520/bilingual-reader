@@ -1,8 +1,13 @@
 # common.sh - what every group of test_all.sh uses: counting, running the worker, and what this Mac has (probed once, before the groups)
 
 # -- counting. A check is one pass or one fail; what cannot run here is a skip with its reason, never a pass
-pass() { PASSED=$((PASSED+1)); echo "  ✓ $1"; }
-fail() { FAILED=$((FAILED+1)); echo "  ✗ $1"; annotate "$1"; }
+pass() { PASSED=$((PASSED+1)); echo "  ✓ $1$(took)"; }
+fail() { FAILED=$((FAILED+1)); echo "  ✗ $1$(took)"; annotate "$1"; }
+# TEST_TIMES=1: each check also tells how long it took, the time since the check before it
+took() {
+  [ -n "${TEST_TIMES:-}" ] || return 0
+  /usr/bin/perl -MTime::HiRes=time -e 'my $was = (Time::HiRes::stat($ARGV[0]))[9]; open(my $h, ">", $ARGV[0]); close $h; utime(undef, undef, $ARGV[0]); printf "  [%.1f s]", time - $was' "$T/last-check"
+}
 skip() { SKIPPED=$((SKIPPED+1)); echo "  · skipped ($1): $2"; }
 info() { echo "  · $1"; }
 # on GitHub a failed check also becomes an annotation of the run: it is shown on the run's page and can be read without signing in (the log cannot)
@@ -23,6 +28,20 @@ page_test() {
   fail "$name: $out"
 }
 
+# -- a long test beside the others of its group: beside <name> <command…> starts it, after the ones started before it have ended; r=$(result_of <name>) waits for it
+# and gives what it said and its exit status
+BESIDE=""
+beside() {
+  local name=$1 before=$BESIDE; shift
+  ( while [ -n "$before" ] && [ ! -e "$T/beside-$before.status" ]; do [ -d "$T" ] || exit; sleep 0.2; done
+    "$@" > "$T/beside-$name.out" 2>&1; echo $? > "$T/beside-$name.part"; mv "$T/beside-$name.part" "$T/beside-$name.status" ) &
+  BESIDE=$name
+}
+result_of() {
+  while [ ! -e "$T/beside-$1.status" ]; do sleep 0.2; done
+  cat "$T/beside-$1.out"; return "$(cat "$T/beside-$1.status")"
+}
+
 # -- temporary folders: in the group's own (TMPDIR; macOS's mktemp -d does not look at it), deleted with drop, never put into the user's Trash
 tmp_folder() { mktemp -d "$TMPDIR/XXXXXX"; }
 drop() {
@@ -34,6 +53,14 @@ drop() {
 B() { "$PY" "$K/make_reader.py" "$@"; }
 J() { "$PY" -c 'import json,sys; d=json.loads(sys.argv[1]); print(d.get(sys.argv[2], ""))' "$1" "$2"; }      # one value of a JSON object
 html_of() { echo "$1" | grep '"event": "file_done"' | "$PY" -c 'import json,sys; print(json.loads(sys.stdin.read())["html"])' 2>/dev/null; }   # of its events
+
+# -- a Swift test program: swift_program <program> <source files…>. Not optimized and file by file on every core: the app's whole source in 9 s instead of 86
+swift_program() {
+  local out=$1 dir made; shift; dir=$(tmp_folder)
+  (cd "$dir" && /usr/bin/swiftc -c -Onone -enable-batch-mode -j"$NCPU" -module-name "$(basename "$out")" -target arm64-apple-macos26.0 -sdk "$SDK11" "$@" \
+    && /usr/bin/swiftc -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$out" ./*.o) >/dev/null 2>&1
+  made=$?; drop "$dir"; return $made
+}
 
 # -- what this Mac has: a check asks with need_… or online; "no" counts it as skipped
 online() { [ $OFFLINE = 0 ] && return 0; skip "--offline" "$1"; return 1; }

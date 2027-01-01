@@ -80,7 +80,7 @@ app_texts() {
 app_window_commands() {
   mkdir "$T11/c"; for f in "$K"/src/app/*.swift; do sed 's/^@main$//' "$f" > "$T11/c/$(basename "$f")"; done; cp "$K/tests/command_test.swift" \
       "$T11/c/main.swift"
-  /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/ct" "$T11"/c/*.swift 2>/dev/null
+  swift_program "$T11/ct" "$T11"/c/*.swift
   r=$(OKUMA_DEV_SCRIPTS="$K" OKUMA_PYTHON="$PY" OKUMA_SETTINGS="$T11/s.json" OKUMA_BR_FOLDER="$T11/br" "$T11/ct" 2>/dev/null)
   [ "$r" = "de tr ui skip defaults keep notify migrate api hotkey sourceonly settingssize chain handoff shortcuts automodel languages recent round1 rebuild \
 handtest chips colors audiolangs outweb" ] \
@@ -116,8 +116,7 @@ app_developer_mode() {
 
 app_worker() {
   cp "$K/tests/worker_test.swift" "$T11/main.swift"
-  /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/wt" "$K/src/app/Worker.swift" "$K/src/app/Store.swift" "$K/src/app/PageColors.swift" \
-      "$T11/main.swift" 2>/dev/null
+  swift_program "$T11/wt" "$K/src/app/Worker.swift" "$K/src/app/Store.swift" "$K/src/app/PageColors.swift" "$T11/main.swift"
   printf 'Erster Satz hier ist lang genug. Zweiter Satz ist auch lang genug.\n\nDritter Satz ist hier.\n' > "$T11/a.md"; mkdir -p "$T11/o1" "$T11/o2"
   r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o1") \
     && pass "the window ran the worker and read the result ($r)" || fail "worker link: $r"
@@ -187,8 +186,7 @@ app_microsoft_voices() {
 
 app_job_list() {
   mkdir "$T11/q"; cp "$K/tests/jobqueue_test.swift" "$T11/q/main.swift"
-  /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$T11/jq" "$K/src/app/JobQueue.swift" "$K/src/app/Worker.swift" "$K/src/app/Store.swift" \
-      "$K/src/app/PageColors.swift" "$T11/q/main.swift" 2>/dev/null
+  swift_program "$T11/jq" "$K/src/app/JobQueue.swift" "$K/src/app/Worker.swift" "$K/src/app/Store.swift" "$K/src/app/PageColors.swift" "$T11/q/main.swift"
   r=$("$T11/jq" 2>&1) && pass "job list: every state change, Stop while queued, Stop all, Remove, a press while stopping is queued" || fail "job list: $r"
   r=$(OKUMA_MOCK_DELAY=1.5 OKUMA_SETTINGS="$T11/s.json" "$T11/jq" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/jqo" 2>&1) \
     && pass "job list with the real worker: Stop shows stopping until the process ended, the next press waits and runs ($r)" || fail "job list, real worker: $r"

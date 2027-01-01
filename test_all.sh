@@ -12,6 +12,7 @@
 #   be built, Apple Vision giving no text) is printed as "skipped (reason)" and counted; nothing passes without running.
 #   -j N: groups run side by side, N at a time (default 4, at most the number of cores); --serial = -j 1. Each group
 #   writes into its own log; the logs are printed whole, in the order of GROUP_ORDER, then a summary with each group's time.
+#   TEST_TIMES=1: each check also tells how long it took.
 #   --only: only these groups (names in GROUP_ORDER), e.g. --only pages1,py.
 #   Python: OKUMA_PYTHON (the GitHub runner sets it: .github/workflows/tests.yml), else the project's Python
 #   ~/Agent-Works/00_Ortak/python3; never the python3 on the PATH (Homebrew moves it to a new version the tools folder's
@@ -59,6 +60,7 @@ stopped() {
 }
 trap stopped INT TERM HUP
 
+: > "$T/last-check"
 build_helpers
 
 # ---------------------------------------------------------------------------------------------------------------------------
@@ -67,7 +69,7 @@ build_helpers
 run_group() {
   local name=$1
   (
-    T="$TROOT/$name"; mkdir -p "$T/tmp"
+    T="$TROOT/$name"; mkdir -p "$T/tmp"; : > "$T/last-check"
     export TMPDIR="$T/tmp" OKUMA_HEDEF="$T/out" WORD_LEVELS_DIR="$T/word-levels" OKUMA_CACHE="$T/cache.sqlite"
     PASSED=0; FAILED=0; SKIPPED=0; t0=$(date +%s)
     "g_$name"

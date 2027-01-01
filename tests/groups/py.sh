@@ -3,6 +3,9 @@
 
 g_py() {
   echo "12) the Python tests of tests/ (mock engine, fake programs)"
+  # these make one reading file after another and take as long as all the others together
+  beside word_meanings "$PY" "$K/tests/word_meanings_test.py" "$K"
+  beside several_sources "$PY" "$K/tests/several_sources_test.py" "$K"
   r=$("$PY" "$K/tests/rebuild_test.py" "$K" 2>&1) && pass "$r" || fail "reading file only / rebuild: $r"
   if need_browser "recorded audio of a rebuilt reading file"; then
     r=$("$PY" "$K/tests/old_audio_test.py" "$K" 2>&1); c=$?
@@ -37,16 +40,11 @@ browser; a missing trafilatura asks to install it ($r)";;
   r=$("$PY" "$K/tests/temp_folders_test.py" "$K" 2>&1) \
     && pass "temporary folders: a job deletes only the ones it opened, follows no link, and puts nothing into the Trash unless it fails with a page made ($r)" \
     || fail "temporary folders: $r"
-  r=$("$PY" "$K/tests/several_sources_test.py" "$K" 2>&1) \
-    && pass "a job with several sources: word lists, check, history, level and structure of one do not reach the next one's page ($r)" || fail "several sources: $r"
   r=$("$PY" "$K/tests/retranslate_test.py" "$K" 2>&1) \
     && pass "flagged paragraphs translated again: only the flagged one changes, a copy's flags do not reach the rebuilt page ($r)" || fail "retranslate: $r"
   r=$("$PY" "$K/tests/level_test.py" "$K" 2>&1) \
     && pass "language levels with the mock engine: translation at a level, simplified source as one sentence unit, malformed answers keep the source, rebuild \
 keeps the level ($r)" || fail "levels: $r"
-  r=$("$PY" "$K/tests/word_meanings_test.py" "$K" 2>&1) \
-    && pass "word meanings with the mock engine: per paragraph, only words that stand in it, kept on rebuild, new for an edited paragraph, the reader's \
-requested meanings filed by kind ($r)" || fail "word meanings: $r"
   r=$("$PY" "$K/tests/word_cards_test.py" "$K" 2>&1) \
     && pass "word cards from the page with the mock engine into the card file beside the reading file: entries in the Kelime Kartı format, appended under a \
 dated heading, duplicates skipped, malformed answers change nothing ($r)" || fail "word cards: $r"
@@ -75,4 +73,10 @@ links and numbers; line breaks stay in the translation)" || fail "sentences: $r"
   r=$("$PY" "$K/voice_catalog.py" list | "$PY" "$K/tests/voice_catalog_test.py" "$OKUMA_READER/languages.json") \
     && pass "voice list: $(cut -d" " -f3 <<<"$r") languages of languages.json, Mac $(cut -d" " -f1 <<<"$r"), Microsoft $(cut -d" " -f2 <<<"$r") voices; Auto \
 set in every language" || fail "voice list"
+  # the two that ran beside the others
+  r=$(result_of word_meanings) \
+    && pass "word meanings with the mock engine: per paragraph, only words that stand in it, kept on rebuild, new for an edited paragraph, the reader's \
+requested meanings filed by kind ($r)" || fail "word meanings: $r"
+  r=$(result_of several_sources) \
+    && pass "a job with several sources: word lists, check, history, level and structure of one do not reach the next one's page ($r)" || fail "several sources: $r"
 }
