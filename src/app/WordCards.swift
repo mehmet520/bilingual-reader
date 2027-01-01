@@ -16,10 +16,10 @@ struct WordCardsRequest: Identifiable, Equatable {
   static func from(_ u: URL) -> WordCardsRequest? {
     guard u.scheme == "bilingual-reader", u.host == "cards",
           let q = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems,
-          let f = q.first(where: { $0.name == "file" })?.value,
+          let page = AppDelegate.readingFile(q.first(where: { $0.name == "file" })?.value),
           let d = q.first(where: { $0.name == "words" })?.value?.data(using: .utf8),
           let words = try? JSONDecoder().decode([Word].self, from: d), !words.isEmpty else { return nil }
-    return WordCardsRequest(page: URL(fileURLWithPath: f), words: words)
+    return WordCardsRequest(page: page, words: words)
   }
 }
 

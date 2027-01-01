@@ -5,7 +5,8 @@ line breaks. What the rule itself does: the core's tests (tests/fixtures/sentenc
 import json, os, subprocess, sys
 K = sys.argv[1]
 sys.path.insert(0, K)
-import app_paths, text_patch, translate_doc as td
+import app_paths, translate_doc as td
+from retranslate import P
 sys.path.insert(0, app_paths.READER)
 import reader_page as R
 
@@ -40,7 +41,7 @@ rule = core[core.index("(PageCore.DATA=PageCore.DATA||{})[\"page-sentences\"]"):
 rule = rule[:rule.index("PC.sentences = sentences;")] + "PC.sentences = sentences;\n})(globalThis.PageCore);"
 js = ("globalThis.window=globalThis;globalThis.PageCore={};" + rule
       + "console.log(JSON.stringify(JSON.parse(process.argv[1]).map(([l,t])=>PageCore.sentences.cut(t,l))))")
-shown = [[l, text_patch.shown(t)] for l, t, _ in MARKS[:2]]
+shown = [[l, P.shown(t)] for l, t, _ in MARKS[:2]]
 r = subprocess.run(["node", "-e", js, json.dumps([[l, t] for l, t, _ in CASES] + shown)], capture_output=True, text=True)
 page = json.loads(r.stdout or "null")
 bad = []

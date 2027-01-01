@@ -17,7 +17,10 @@ from translate_engines import ask as _ask                          # noqa: E402
 
 def card_file(page, title):
     """The page's card file: beside the reading file, named after its title"""
-    return os.path.join(os.path.dirname(os.path.abspath(os.path.expanduser(page))), C.file_name(title))
+    page = os.path.abspath(os.path.expanduser(page))
+    if not (page.lower().endswith((".html", ".htm")) and os.path.isfile(page)):     # the address of the request can be written by any page
+        raise ValueError("not a reading file: %s" % page)
+    return os.path.join(os.path.dirname(page), C.file_name(title))
 
 
 def add(req, emit=lambda e: None):

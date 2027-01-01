@@ -154,8 +154,9 @@ final class ServiceProvider: NSObject {
     guard let data = Data(base64Encoded: s), let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
     let w = Worker()
     w.results = (o["results"] as? [[String: String]] ?? []).compactMap { r in
-      r["html"].map { FileResult(html: $0, folder: r["folder"] ?? ($0 as NSString).deletingLastPathComponent, source: r["source"] ?? $0,
-                                 langs: (r["langs"] ?? "").split(separator: ",").map(String.init)) } }
+      // Open and Show in Finder act on it: a reading file and the folder it is in, whatever else the address names
+      AppDelegate.readingFile(r["html"]).map { FileResult(html: $0.path, folder: $0.deletingLastPathComponent().path, source: r["source"] ?? $0.path,
+                                                          langs: (r["langs"] ?? "").split(separator: ",").map(String.init)) } }
     w.fileErrors = (o["errors"] as? [[String: String]] ?? []).map { FileError(source: $0["source"] ?? "", detail: $0["detail"] ?? "") }
     guard !w.results.isEmpty || !w.fileErrors.isEmpty else { return nil }
     w.resultHTML = w.results.first?.html ?? ""; w.resultFolder = w.results.first?.folder ?? ""

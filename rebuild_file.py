@@ -1,11 +1,11 @@
 """rebuild_file.py - an existing reading file again (a page, or its folder, given as the source): its languages come back as Markdown and the page is built
 with the chosen languages and audio, after the changes asked for (the page's Corrections: flagged paragraphs, corrected sentences)."""
-import json, os, sys
+import json, os, shutil, sys
 
 import app_paths
 from page_history import history_of
 from reading_file import make_reading_file
-from worker_base import OPTIONS, MissingComponent, log, own_folder, remove_own, tool_path
+from worker_base import OPTIONS, _, MissingComponent, log, own_folder, remove_own, tool_path
 
 
 def is_reading_page(path):
@@ -34,14 +34,14 @@ def keep_voices(tr, settings):
         tr["voices"] = list(tr.get("voices", [])) + ["%s=%s" % (l, v) for l, v in (settings.get("voices") or {}).items() if v and l not in given]
 
 
-def retranslate_flagged(folder, lang, tr, emit):
+def retranslate_flagged(folder, lang, tr, emit, hand=None):
     """flagged paragraphs (the page's Corrections): translated again into the chosen languages the page has;
     the rest of the page, and the recorded audio of unchanged sentences, stay. -> their keys"""
     import page_edits, retranslate
     keys = retranslate.keys_of(tr["retranslate"])
-    notes = page_edits.notes(tr["edits"]) if tr.get("edits") else None
+    notes = {tr.get("flags_now", {}).get(k, k): v for k, v in page_edits.notes(tr["edits"]).items()} if tr.get("edits") else None
     emit({"event": "progress", "stage": "translate", "retranslate": len(keys)})
-    n = retranslate.splice(folder, keys, lang, tr.get("langs", []), tr.get("engines") or OPTIONS["engines"] or [], emit, tr.get("claude_host"), notes)
+    n = retranslate.splice(folder, keys, lang, tr.get("langs", []), tr.get("engines") or OPTIONS["engines"] or [], emit, tr.get("claude_host"), notes, hand)
     log("retranslate", json.dumps({"keys": keys, "replaced": n}))
     tr["done_retranslate"] = {"paragraphs": len(keys)}
     return keys
@@ -62,8 +62,8 @@ def apply_edits(folder, lang, tr, emit, hand=None):
     return edits
 
 
-def changed_keys(retranslated, edits):
-    """the paragraphs a retranslation and edits changed, for a check asked together with them (keys after removed ones move up)"""
+def moved_up(edits):
+    """key -> the key the paragraph has after the edits took others out before it"""
     import retranslate
     parts = lambda k: tuple(map(int, retranslate.KEY.match(k).groups()[:3]))
     gone = [parts(e["k"]) for e in edits if not e["new"]]
@@ -71,7 +71,31 @@ def changed_keys(retranslated, edits):
     def moved(k):
         a, b, p = parts(k)
         return "a%d-%d:%d" % (a, b, p - sum(1 for x in gone if x[:2] == (a, b) and x[2] < p))
-    return sorted(moved(k) for k in set(retranslated) | {e["k"] for e in edits if e["new"]})
+    return moved
+
+
+def flagged_now(page, tr, emit):
+    """The flagged paragraphs (--retranslate, --check-keys) as the file has them now: the page may be an older one than the file (page_edits.placed)"""
+    import page_edits, reading_stamps, retranslate
+    flagged = page_edits.flags(tr["edits"]) if tr.get("edits") else {}
+    asked = {n: retranslate.keys_of(",".join(tr[n]) if n == "check_keys" else tr[n]) for n in ("retranslate", "check_keys") if tr.get(n)}
+    if not flagged or not asked:
+        return
+    now, gone, tr["flags_now"] = reading_stamps.stamps(page), {}, {}
+    for n, keys in asked.items():
+        there, lost = page_edits.placed(keys, flagged, now)
+        gone.update(dict.fromkeys(lost)); tr["flags_now"].update(there)
+        tr[n] = ",".join(dict.fromkeys(there.values())) if n == "retranslate" else list(dict.fromkeys(there.values()))
+    if gone and not any(tr[n] for n in asked) and not has_edits(tr):
+        raise RuntimeError(_("The flagged texts are not in the file any more: it was made again since. Nothing was changed; flag them again on the new page"))
+    if gone:
+        emit({"event": "warning", "code": "flags_not_found", "count": len(gone),
+              "detail": _("Flagged texts that are not in the file any more, because it was made again since: %d. Flag them again on the new page") % len(gone)})
+
+
+def has_edits(tr):
+    import page_edits
+    return bool(page_edits.load(tr["edits"]) or page_edits.translations(tr["edits"]) or page_edits.word_changes(tr["edits"]))
 
 
 def carry_over(tr, old):
@@ -118,27 +142,31 @@ def rebuild(page, target, translation, emit):
     before = {k: os.environ.get(k) for k in ("OKUMA_LEVEL", "OKUMA_STRUCTURE")}   # carry_over sets the page's own for the engines
     try:
         os.environ["READER_PANDOC"] = pandoc
-        _langs, meta = from_html.extract(page, folder)
+        # one state of the file for the whole job: what the flags are compared with, the texts and the recorded audio
+        snapshot = os.path.join(folder, "page", os.path.basename(page))
+        os.mkdir(os.path.dirname(snapshot)); shutil.copyfile(page, snapshot)
+        page_langs, meta = from_html.extract(snapshot, folder)
         lang, old = meta["source_lang"], meta.get("settings") or {}
         tr = dict(translation or {})
         tr["source_lang"] = lang                     # the chosen languages decide; the page's ones are reused, not translated
         keep_voices(tr, old)
-        # the translations corrected by hand first: they stay, whatever is translated again
+        flagged_now(snapshot, tr, emit)
+        # the translations corrected by hand first: they stay, whatever is translated again or reported by the second engine
         import page_edits
         mine = page_edits.translations(tr["edits"]) if tr.get("edits") else []
-        hand = page_edits.by_hand(folder, mine, lang, emit) if mine else {}
-        retranslated = []
-        if tr.get("retranslate"):
-            texts = page_edits.texts_by_hand(folder, hand)
-            retranslated = retranslate_flagged(folder, lang, tr, emit)
-            page_edits.put_back(folder, texts)
+        hand = page_edits.by_hand(folder, mine, lang, page_langs, emit) if mine else {}
+        retranslated = retranslate_flagged(folder, lang, tr, emit, hand) if tr.get("retranslate") else []
         edits = apply_edits(folder, lang, tr, emit, hand) if tr.get("edits") else []
-        if tr.get("check_with") and not tr.get("check_keys") and (tr.get("retranslate") or tr.get("edits")):
-            tr["check_keys"] = changed_keys(retranslated, edits)
+        now = moved_up(edits)
+        gone = {e["k"] for e in edits if not e["new"]}
+        tr["hand"] = {(l, now(k)): by for (l, k), by in hand.items() if k not in gone}
+        if tr.get("check_with") and tr.get("check_keys") is None and (tr.get("retranslate") or tr.get("edits")):
+            # only what this job changed; nothing changed (a list of its own): nothing is checked
+            tr["check_keys"] = sorted({now(k) for k in {*retranslated, *(e["k"] for e in edits), *(k for _l, k in hand)} - gone})
         carry_over(tr, old)
         footer = meta.get("footer") or ""             # the page's own source line (none: the page named no source)
         r = make_reading_file(os.path.join(folder, lang + ".md"), target or os.path.dirname(page), footer=footer, translation=tr, emit=emit, strict=True,
-                              old_audio=page, source_at=meta.get("source_at") or ("end" if footer else "none"))
+                              old_audio=snapshot, source_at=meta.get("source_at") or ("end" if footer else "none"))
         r["kaynak"] = page
         return r
     finally:

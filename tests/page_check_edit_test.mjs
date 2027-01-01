@@ -13,6 +13,8 @@ const source =
 const t = await openPage({ source, name: 'a.txt', args: ['--check-with', 'mock'], width: 1100, height: 900 })
 const at = (p, lang = 'de') => `main .v[data-v="${lang}"] p[data-p="${p}"]`
 const sentence = (p, s) => at(p) + ` .s[data-s="${s}"]`
+// what the app works out from the file for each paragraph: the page sends the same with a flag
+const stampsOf = (file) => JSON.parse(python(join(REPO, 'reading_stamps.py'), file).stdout)
 const settle = () => t.run(async () => void (await settled()))
 
 // -- the check: nothing on the text; the summary in How This Page Works and under the list of Corrections (closed)
@@ -138,11 +140,12 @@ check('edits', 'three paragraphs and a translation are corrected, one is flagged
 await settle()
 await t.shot('corrections-list')
 const now = await t.run(() => sent())
-check('sent', 'what the app gets: the changed paragraphs as before, the translation and the note beside them', [now.flags, now.edits.map((e) => e.k), now.payload.translations.map((x) => [x.k, x.lang, x.new]), now.payload.notes], [
+check('sent', 'what the app gets: the changed paragraphs as before, the translation and the note beside them', [now.flags, now.edits.map((e) => e.k), now.payload.translations.map((x) => [x.k, x.lang, x.new]), now.payload.notes, now.payload.flags], [
   ['a0-0:4'],
   ['a0-0:0', 'a0-0:1', 'a0-0:2'],
   [['a0-0:3', 'tr', 'Dördüncü paragraf kalıyor.']],
-  { 'a0-0:4': 'Wrong meaning. not bad, worse' }
+  { 'a0-0:4': 'Wrong meaning. not bad, worse' },
+  { 'a0-0:4': stampsOf(t.file)['a0-0:4'] }
 ])
 const links = await t.run(() => {
   const out = []
@@ -155,7 +158,7 @@ const links = await t.run(() => {
 })
 check('links', 'Apply in Bilingual Reader sends the changes with the flagged paragraphs, Check in Bilingual Reader the flagged ones', links, [
   ['edit', 'edits,paras'],
-  ['check', 'keys']
+  ['check', 'edits,keys']
 ])
 await t.run(() => {
   window.SAVED = null
@@ -175,6 +178,34 @@ const copy = await t.run(async () => {
   return [SAVED[0], info.edits.edits.length, info.edits.translations.length, info.flags, Object.keys(info.corrections).length]
 })
 check('copy', 'Save Copy with Corrections… writes a copy that carries them', copy, ['a-corrections.html', 3, 1, ['a0-0:4'], 5])
+
+// -- with the keys alone, and on a phone: a sentence is opened, and the focus comes back to it
+await t.run(() => {
+  TC.mode(null)
+  scrollTo(0, 0)
+  getSelection().removeAllRanges()
+  TC.mode('edit')
+})
+const key = (name) => t.run((name) => void (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })), name)
+const marked = () => document.querySelector('[data-tc-at]')?.textContent.trim()
+await key('ArrowLeft') // the first key marks the sentence at the reading line
+for (let n = 0; n < 30 && (await t.run(marked)) !== 'Erster Satz ist neu.'; n++) await key('ArrowLeft')
+await key('ArrowRight')
+check('keys', 'Edit Text with the keys: → goes from sentence to sentence, the sentence has the focus', await t.run(() => [document.activeElement.textContent.trim(), document.activeElement.className.includes('s')]), ['Zweiter Satz ist WRONG hier.', true])
+await settle()
+await t.shot('edit-text-keyboard')
+await key('Enter')
+check('keysOpen', 'Enter opens it', [await opened(), await t.run(() => byId('tc-text').value)], [true, 'Zweiter Satz ist WRONG hier.'])
+await write('Zweiter Satz ist WRONG da.')
+await press('save')
+check('keysBack', 'saved: the focus is at that sentence again', await t.soon(() => document.activeElement.textContent.trim(), 'Zweiter Satz ist WRONG da.'), 'Zweiter Satz ist WRONG da.')
+await key('Enter')
+await opened()
+await write('Zweiter Satz ist WRONG hier.')
+await press('save')
+await key('Escape') // the player, still open from above, closes first
+await key('Escape')
+check('keysEnd', 'Esc ends Edit Text', await t.run(() => [TC.modeNow(), document.querySelectorAll('[data-tc-at]').length]), [null, 0])
 
 // -- the app's side: the worker with --edits and --retranslate
 const file = join(FOLDER, 'edits.json')

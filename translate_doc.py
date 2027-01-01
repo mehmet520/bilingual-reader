@@ -21,13 +21,13 @@ Progress is reported through emit(dict) (NDJSON events in make_reader.py --event
 """
 import hashlib, json, os, re, sqlite3, subprocess, sys, time
 
-import text_patch
 import translate_engines as E
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 import app_paths  # noqa: E402
-sys.path.insert(0, app_paths.CORE)
+sys.path[:0] = [app_paths.CORE, app_paths.CORRECTIONS]
 import page_sentences  # noqa: E402
+from text_corrections.shown import Shown  # noqa: E402
 CACHE = os.environ.get("OKUMA_CACHE", os.path.join(os.path.expanduser("~/Library/Caches"), app_paths.APP_ID, "translations.sqlite"))
 FENCE = re.compile(r"^\s*```")
 SURE_P = 0.9
@@ -95,7 +95,7 @@ def split_sentences(paras, lang, long=None):
     for p in paras:
         if "\n" in p.strip():
             out.append([x.strip() for x in p.split("\n") if x.strip()]); continue
-        s = text_patch.Shown(p)
+        s = Shown(p)
         cuts = [s.at[a - 1][-1] + 1 if a and s.text[a - 1] == " " else s.at[a][0] for a, _ in page_sentences.sentences(s.text, lang, long=long)[1:]]
         out.append([x for x in (p[a:b].strip() for a, b in zip([0] + cuts, cuts + [len(p)])) if x])
     return out
