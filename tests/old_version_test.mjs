@@ -108,7 +108,7 @@ await OLD.run(() => {
 await again(NEW)
 aloud['from 1.2'] = await NEW.run(spoken)
 await NEW.run(() => void RA.rate(1.5))
-aloud['a speed from the new one'] = [await OLD.run(spokenOld), await NEW.run(spoken)]
+aloud['a speed from the new one'] = [await OLD.soon(spokenOld, [1.5, 'voice:one']), await NEW.run(spoken)] // the browser gives the other tab what was written a moment later
 await OLD.run(() => setRate(0.9))
 if (WEBKIT) await NEW.run(() => void dispatchEvent(new Event('focus'))) // it looks when the reader comes back to it
 aloud['from 1.2 again, the new one open'] = await NEW.soon(spoken, [0.9, 'voice:one'])
