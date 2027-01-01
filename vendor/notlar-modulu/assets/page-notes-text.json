@@ -103,6 +103,8 @@
 ["Keeps one Scratchpad for this page, or one for every page in this folder (its file: notes/_folder notes.md)", "Bu sayfa için ya da bu klasördeki her sayfa için tek bir Not Defteri tutar (dosyası: notes/_folder notes.md)", "Führt einen Notizblock für diese Seite oder einen für alle Seiten dieses Ordners (Datei: notes/_folder notes.md)"],
 ["1 Scratchpad note", "1 Not Defteri notu", "1 Notiz im Notizblock"],
 ["{n} Scratchpad notes", "{n} Not Defteri notu", "{n} Notizen im Notizblock"],
+["1 Scratchpad note for all pages in this folder", "Bu klasördeki bütün sayfalar için 1 Not Defteri notu", "1 Notiz im Notizblock für alle Seiten dieses Ordners"],
+["{n} Scratchpad notes for all pages in this folder", "Bu klasördeki bütün sayfalar için {n} Not Defteri notu", "{n} Notizen im Notizblock für alle Seiten dieses Ordners"],
 ["Opens the Scratchpad", "Not Defteri'ni açar", "Öffnet den Notizblock"],
 ["Add a Note to This Line", "Bu Satıra Not Ekle", "Notiz zu dieser Zeile"],
 ["Keeps a note at this line", "Bu satıra bir not koyar", "Legt eine Notiz zu dieser Zeile an"],

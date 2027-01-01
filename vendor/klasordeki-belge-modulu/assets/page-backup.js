@@ -2,6 +2,8 @@
 // tool gives, and, when he wants them, the page's settings. Works without a folder (Safari). The file is made to hold several pages; today it holds the
 // one that is open. Nothing of the browser's storage is taken that no part gave: no keys, no paths of this computer.
 //   PageBackup.create({key, id, title, page, documents, parts, settings, shared, tool, lang}) -> {text(), save(), read(text), restore(found, how, o), last()}
+// The file: pages: [{id, file, title, documents: {document: {part: {unit: value}}}, parts: {part: …} of no document}]. Two documents may have a part of one
+// name (the Scratchpad of a page and the one of its folder)
 //   read(text)  -> {page: {title, saved}, parts: [{part, units, n, add, differ, gone}], settings, other: the file is another page's, none: no backup, newer}
 //   restore(found, 'add' | 'replace', {settings}) -> {added, changed, removed, differ, undo()}
 // A file of a document of this page (_my answers.md, _my notes.md, also of earlier versions) is read like a backup of its parts. API: README.md.
@@ -11,7 +13,7 @@ var PageBackup = (function () {
   const PC = window.PageCore;
   const DM = window.DocumentMerge;
   const obj = DM.obj;
-  const VERSION = 1; // of the file
+  const VERSION = 2; // of the file: 2 keeps the parts under the name of their document, 1 had them all side by side
   const nfc = (x) => String(x || '').normalize('NFC');
 
   function create(cfg) {
@@ -26,6 +28,12 @@ var PageBackup = (function () {
       docs
         .flatMap((d) => d.parts().map((p) => ({ part: p, doc: d })))
         .concat((cfg.parts || []).map((p) => ({ part: p, doc: null })));
+    // the names the documents have in the file: their own, a second one of a name with a number
+    function docName(doc) {
+      const same = docs.filter((d) => d.name === doc.name);
+      const n = same.indexOf(doc);
+      return doc.name + (n > 0 ? ' ' + (n + 1) : '');
+    }
     const shared = () => (typeof cfg.shared === 'function' ? cfg.shared() : cfg.shared) || []; // keys every page of the tool has (theme edits, palettes)
     let last = null; // {at, name}: the last backup
     const rec = PC.record(KEY, {
@@ -56,14 +64,21 @@ var PageBackup = (function () {
       return out;
     }
     function text() {
+      const loose = {}; // the parts of no document
       const all = {};
+      const into = (doc) => (doc ? (all[docName(doc)] = all[docName(doc)] || {}) : loose);
       parts().forEach((x) => {
         const u = obj(x.part.units());
-        if (Object.keys(u).length) all[x.part.id] = u;
+        if (Object.keys(u).length) into(x.doc)[x.part.id] = u;
       });
       // what a file has and this version of the page has no place for
-      docs.forEach((d) => Object.entries(d.foreign()).forEach(([p, u]) => (all[p] = Object.assign({}, u, all[p]))));
-      const page = { id: ID || undefined, file: PAGE.split('/').pop(), title: title(), parts: all };
+      docs.forEach((d) =>
+        Object.entries(d.foreign()).forEach(([p, u]) => {
+          const o = into(d);
+          o[p] = Object.assign({}, u, o[p]);
+        })
+      );
+      const page = { id: ID || undefined, file: PAGE.split('/').pop(), title: title(), documents: all, parts: loose };
       return (
         JSON.stringify(
           {
@@ -128,27 +143,61 @@ var PageBackup = (function () {
         );
         const what = { saved: Date.parse(d.saved) || 0, settings: obj(d.settings) };
         if (!here) return { other: true, page: { title: (pages[0] || {}).title || '?', saved: what.saved } };
-        return found(obj(here.parts), { title: here.title, saved: what.saved }, what.settings);
+        const from = d.v > 1 ? inDocuments(obj(here.documents), obj(here.parts)) : sideBySide(obj(here.parts));
+        return found(from, { title: here.title, saved: what.saved }, what.settings);
       }
+      let other = null;
       for (const doc of docs) {
         const D = doc.read(t);
         if (!D) continue;
         if (D.newer) return { newer: true };
         if (!D.parts) continue;
-        if (D.other) return { other: true, page: { title: D.title || '?', saved: D.saved } };
-        return found(D.parts, { title: D.title || title(), saved: D.saved }, null);
+        if (D.other || (doc.shared && lastName(D.path) !== lastName(doc.page))) {
+          other = other || { other: true, page: { title: D.title || '?', saved: D.saved } };
+          continue; // perhaps the file of another document of this page
+        }
+        const from = (x) => ({ units: x.doc === doc ? D.parts[x.part.id] : undefined });
+        return found(from, { title: D.title || title(), saved: D.saved }, null);
       }
-      return { none: true };
+      return other || { none: true };
     }
-    function found(all, page, set) {
+    // a document several pages share takes any page's file; here the reader picked one: it has to be that document's (its folder may have moved)
+    const lastName = (path) => nfc(path).split('/').filter(Boolean).pop();
+
+    // ---- where a part of the page finds its units in a backup: (x: {part, doc}) -> {units, unsure}
+    function inDocuments(all, loose) {
+      const named = (x) => (x.doc ? obj(all[docName(x.doc)]) : loose)[x.part.id];
+      const taken = new Set(parts().map(named));
+      return (x) => {
+        const own = named(x);
+        if (own !== undefined) return { units: own };
+        // the part stood in another document when the backup was made
+        const moved = [loose, ...Object.values(all)].map((d) => obj(d)[x.part.id]).filter((u) => u && !taken.has(u));
+        return { units: moved.length === 1 ? moved[0] : undefined };
+      };
+    }
+    // the first form of the file: of two documents with a part of one name it had only one. It goes where the page has the most of its entries, else to the
+    // first, and nothing is removed for it
+    function sideBySide(all) {
+      return (x) => {
+        const units = all[x.part.id];
+        const same = parts().filter((y) => y.part.id === x.part.id);
+        if (same.length < 2 || obj(units) !== units) return { units: units };
+        const known = (y) => Object.keys(obj(y.part.units())).filter((u) => units[u] !== undefined).length;
+        const best = same.reduce((a, b) => (known(b) > known(a) ? b : a));
+        return { units: best.part === x.part ? units : undefined, unsure: true };
+      };
+    }
+    function found(from, page, set) {
       const list = parts()
-        .filter((x) => obj(all[x.part.id]) === all[x.part.id])
+        .map((x) => Object.assign({}, x, { from: from(x) }))
+        .filter((x) => obj(x.from.units) === x.from.units)
         .map((x) => {
           const p = x.part;
           const now = obj(p.units());
           const units = {};
           let away = 0; // units this version of the page has no place for, and unsound ones
-          Object.entries(all[p.id]).forEach(([u, v]) => {
+          Object.entries(x.from.units).forEach(([u, v]) => {
             const s =
               u === '__proto__' || (now[u] === undefined && p.has && !p.has(u))
                 ? undefined
@@ -163,11 +212,12 @@ var PageBackup = (function () {
             part: p,
             doc: x.doc,
             units: units,
+            unsure: !!x.from.unsure,
             away: away,
             n: names.length,
             add: names.filter((u) => now[u] === undefined).length,
             differ: names.filter((u) => now[u] !== undefined && !PC.laid.alike(now[u], units[u])).length,
-            gone: Object.keys(now).filter((u) => units[u] === undefined).length,
+            gone: x.from.unsure ? 0 : Object.keys(now).filter((u) => units[u] === undefined).length,
           };
         });
       const some = set && (Object.keys(obj(set.rows)).length || Object.keys(obj(set.shared)).length);
@@ -207,7 +257,7 @@ var PageBackup = (function () {
             sum.differ++;
           }
         });
-        if (how === 'replace')
+        if (how === 'replace' && !x.unsure)
           Object.keys(now).forEach((u) => {
             if (x.units[u] !== undefined || (p.has && !p.has(u))) return;
             changes[u] = null;

@@ -15,6 +15,11 @@
 //   --ekran: ekran goruntusu kipi (kucuk yazi). Vision kucuk yazida i/ı ve İ/I karistiriyor; dil ayari bunu degistirmiyor.
 //   Goruntu 3 kat buyutulur, dil duzeltmesi kapanir, Turkce satirlarda i/ı kelimeleri macOS sozluguyle, sozlugun
 //   cozemedigi Tesseract (tur+deu+eng) okumasiyla duzeltilir. Olcum: 66_Screen-Text/README.md.
+// Modellerin hazirlanmasi. macOS, okuma modellerini ilk kullanimda derler (2-6 dk) ve programin ADINA gore saklar; ayni adli baska bir derleme
+//   (skill'in ocr'i, bir uygulamanin kendi kopyasi) calisinca hazir modeli atip yeniden derliyordu: iki program sirayla kullanilinca her gecis 78-203 sn
+//   (olcum 01.01.2027). Bu yuzden her derleme modellerini kendi adiyla saklar (Models.name, ~/Library/Caches/ocr-<imza>), ilk seferde bir kez, tek surecte
+//   hazirlar (es zamanli surecler bekler) ve hazirlik yarida kesilmez: cagiran vazgecse de surec isini bitirir, sonraki cagri hazir bulur. Yarida kesilen
+//   derleme bastan basliyor, kesilenin isi de sirada kaliyordu. 30 gun kullanilmayan derlemenin modelleri silinir.
 // Okunamayan sayfa bos sayfa sayilmaz. Vision gecici olarak okuyamayabiliyor: macOS, metin okuma modelini Neural Engine icin
 //   derlerken (yeni derlenmis programin ilk cagrisi, macOS'un derlenmis modeli atmasindan sonra) okuma dakikalarca bekliyor ya da
 //   TextRecognition.CRImageReaderError 1 veriyor. Olcum 31.12.2026: tek okuma 199 sn'ye kadar bekledi; calisan iki programda hata
@@ -28,12 +33,13 @@
 //   Test: OCR_TEST=error | error:N (sayfanin ilk N denemesi hata verir) | lines | lines:N (ilk N deneme genis satirlari atlar) | hang | hang:N;
 //   N'siz error ve lines yeniden denenmeden sonuclanir, hang'de deneme 5 sn'de biter: test, gercek okumaya tam suresini birakir.
 //   OCR_TEST_ONLY=metin: yalniz "<dosya adi>#<sayfa>" bu metni iceriyorsa.
-// Derleme: swiftc -O -parse-as-library -target arm64-apple-macos26.0 -o scripts/ocr scripts/ocr.swift
+// Derleme: bash scripts/build.sh ocr
 import Foundation
 import Vision
 import ImageIO
 import PDFKit
 import AppKit
+import Security
 
 struct Line: Codable { let t: String; let x: Double; let y: Double; let w: Double; let h: Double; let c: Float; let arabic: Bool }
 struct Para: Codable { let t: String; let x: Double; let y: Double; let w: Double; let h: Double }
@@ -51,6 +57,71 @@ enum Fault {
   static let forever = parts.count == 1
   static func on(_ kind: String) -> Bool {
     parts.first == kind && (only.isEmpty || "\(name)#\(page)".contains(only)) && (page == first ? attempt : 1) <= (parts.count > 1 ? Int(parts[1]) ?? 0 : Int.max)
+  }
+}
+
+/// Derlenmis okuma modelleri (dosya basindaki aciklama)
+enum Models {
+  /// bu derlemenin adi: imzasinin ilk 12 basamagi; kopyasi ayni adi verir, yeniden derlenen ya da imzalanan program baska
+  static let name: String = {
+    var me: SecCode?, file: SecStaticCode?, info: CFDictionary?
+    guard SecCodeCopySelf([], &me) == errSecSuccess, let me, SecCodeCopyStaticCode(me, [], &file) == errSecSuccess, let file,
+          SecCodeCopySigningInformation(file, [], &info) == errSecSuccess, let hash = (info as? [CFString: Any])?[kSecCodeInfoUnique] as? Data else { return "ocr" }
+    return "ocr-" + hash.prefix(6).map { String(format: "%02x", $0) }.joined()
+  }()
+  static let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0], folder = caches.appendingPathComponent(name)
+  static let marker = "ready"
+  /// hazirlayan surec: cagirani kapansa da bitirir
+  nonisolated(unsafe) static var preparing = false
+
+  static func ready() -> Bool {
+    let m = folder.appendingPathComponent(marker)
+    guard (try? String(contentsOf: m, encoding: .utf8)) == system() else { return false }
+    // macOS yer acarken onbellegi silebilir: isaret durur, model gitmistir
+    let all = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)?.compactMap { ($0 as? URL)?.lastPathComponent } ?? []
+    return all.contains { $0.hasSuffix(".bundle") && !$0.contains(".tmp.") }
+  }
+  static func system() -> String {
+    var n = 64, s = [CChar](repeating: 0, count: 64); sysctlbyname("kern.osversion", &s, &n, nil, 0); return String(cString: s)
+  }
+
+  /// Alt surecin ilk isi. Hazir degilse: ana surece PREPARING, bitince READY
+  static func prepare() {
+    ProcessInfo.processInfo.processName = name                // macOS adi buradan alir (setprogname etkisiz, olculdu)
+    if ready() { try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: folder.appendingPathComponent(marker).path); return }
+    print("PREPARING"); fflush(stdout)
+    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let lock = open(folder.appendingPathComponent("lock").path, O_CREAT | O_RDWR, 0o644)
+    flock(lock, LOCK_EX)
+    if !ready() {
+      preparing = true
+      DispatchQueue.global().asyncAfter(deadline: .now() + 1200) { if preparing { exit(6) } }
+      // kucuk bir resimde Latin ve Arapca yazi: butun okuma modelleri yuklenir
+      let ctx = CGContext(data: nil, width: 900, height: 300, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+      ctx.setFillColor(CGColor(gray: 1, alpha: 1)); ctx.fill(CGRect(x: 0, y: 0, width: 900, height: 300))
+      for (text, y) in [("Der Garten ist heute still.", 190.0), ("السلام عليكم ورحمة الله", 60.0)] {
+        ctx.textPosition = CGPoint(x: 40, y: y)
+        CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: 48)])), ctx)
+      }
+      let latin = VNRecognizeTextRequest(), arabic = VNRecognizeTextRequest()
+      latin.recognitionLanguages = ["tr-TR", "de-DE", "en-US", "es-ES", "nl-NL"]; arabic.recognitionLanguages = ["ar-SA"]
+      for q in [latin, arabic] { q.recognitionLevel = .accurate }
+      let done = (try? VNImageRequestHandler(cgImage: ctx.makeImage()!).perform([VNDetectTextRectanglesRequest(), latin, arabic])) != nil && !(latin.results ?? []).isEmpty
+      if done { try? system().write(to: folder.appendingPathComponent(marker), atomically: true, encoding: .utf8); forgetOld() }
+      preparing = false
+    }
+    flock(lock, LOCK_UN); close(lock)
+    print("READY"); fflush(stdout)
+  }
+
+  /// 30 gundur kullanilmayan derlemelerin modelleri: yalniz bu programin actigi klasorler
+  static func forgetOld() {
+    for d in (try? FileManager.default.contentsOfDirectory(at: caches, includingPropertiesForKeys: nil)) ?? [] {
+      let n = d.lastPathComponent, m = d.appendingPathComponent(marker).path
+      guard n != name, n.range(of: "^ocr-[0-9a-f]{12}$", options: .regularExpression) != nil,
+            let used = (try? FileManager.default.attributesOfItem(atPath: m))?[.modificationDate] as? Date, used < Date(timeIntervalSinceNow: -30 * 86400) else { continue }
+      try? FileManager.default.removeItem(at: d)
+    }
   }
 }
 
@@ -283,8 +354,9 @@ struct Options { var json = false, para = false, screen = false, limit = 540.0, 
 func child(_ o: Options, from: Int) async -> Never {
   let parent = getppid(), guardian = DispatchSource.makeTimerSource(queue: .global())
   guardian.schedule(deadline: .now() + 1, repeating: 1)
-  guardian.setEventHandler { if getppid() != parent { exit(6) } }
+  guardian.setEventHandler { if getppid() != parent && !Models.preparing { exit(6) } }
   guardian.resume()
+  if Fault.parts.isEmpty || !Fault.forever { Models.prepare() }
   let url = URL(fileURLWithPath: o.path), isPDF = o.path.lowercased().hasSuffix(".pdf")
   var doc: PDFDocument?, image: CGImage?
   if isPDF { doc = PDFDocument(url: url); if doc == nil { print("ERR: pdf acilamadi"); exit(1) } }
@@ -343,6 +415,8 @@ final class Reader {
   var notes: [String] { lock.withLock { errText.split(separator: "\n").map(String.init).filter { $0.hasPrefix("Apple Vision: ") || $0.hasPrefix("sayfa ") } } }
   var why: String { notes.last ?? "okuma sureci kendiliginden kapandi" }
   func kill() { Darwin.kill(p.processIdentifier, SIGKILL) }
+  /// hazirlik suren surec birakilir: isini bitirir, sonra ana surecin kapandigini gorup cikar
+  var preparing = false
 }
 
 func run(_ o: Options) -> Never {
@@ -360,7 +434,8 @@ func run(_ o: Options) -> Never {
     guard let r = try? Reader(from: n, attempt: attempt) else { unread("okuma sureci baslatilamadi"); continue }
     var why = ""
     lines: while true {
-      switch r.next(within: min(Fault.parts.first == "hang" ? 5 : 240, limit / 2, limit - (now() - began))) {
+      switch r.next(within: r.preparing ? limit - (now() - began) : min(Fault.parts.first == "hang" ? 5 : 240, limit / 2, limit - (now() - began))) {
+      case .timeout where r.preparing: unread("macOS metin okuma modelini hazirliyor (ilk kullanimda birkac dakika); hazirlik suruyor, birazdan yeniden deneyin"); continue reading
       case .timeout: r.kill(); why = "Apple Vision yanit vermedi"; break lines
       case .end:
         if r.code == 1 { print(done.isEmpty ? "ERR: dosya acilamadi" : ""); exit(1) }
@@ -368,6 +443,8 @@ func run(_ o: Options) -> Never {
         why = r.why; if r.code == 5 { unread(why); continue reading }
         break lines
       case .line(let s):
+        if s == "PREPARING" { r.preparing = true; continue }
+        if s == "READY" { r.preparing = false; continue }
         if s.hasPrefix("ERR") { print(s); exit(1) }
         if s.hasPrefix("PAGES ") { let a = s.split(separator: " ").compactMap { Int($0) }; count = a[0]; total = a[1]; continue }
         guard let x = try? JSONDecoder().decode(Reading.self, from: Data(s.utf8)) else { continue }
