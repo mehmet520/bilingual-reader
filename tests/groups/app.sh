@@ -156,7 +156,7 @@ app_languages() {
   TL="$(tmp_folder)"; printf 'Heute gehen wir in den Park. Danach essen wir zusammen zu Abend.\n' > "$TL/l.md"
   "$PY" "$K/make_reader.py" "$TL/l.md" --hedef "$TL/o" --langs fr,fa --engine mock --fallback none >/dev/null 2>&1
   h=$(ls "$TL"/o/*/*.html 2>/dev/null | head -1)
-  grep -q 'data-v="fr"' "$h" && grep -q 'data-v="fa"' "$h" && grep -q '"fr": "fr-FR"' "$h" \
+  grep -q 'data-v="fr"' "$h" && grep -q 'data-v="fa"' "$h" && grep -q '"fr": \["fr-FR"\]' "$h" \
     && grep -q ':is(\[lang="ar"\],\[lang="ps"\],\[lang="fa"\],\[lang="ur"\])' "$h" \
     && pass "more languages: French and Persian tabs, French voice locale, Persian right to left like Arabic" || fail "languages: $(ls "$TL/o" 2>&1 | head -3)"
   drop "$TL"
