@@ -84,7 +84,7 @@ def literals(s, i):
     while i < len(s):
         m = LIT.match(s, i)
         if m:
-            if depth == 0 and not re.search(r"[=!]==?\s*$", s[max(0, i - 6):i]) and not re.match(r"\s*[=!]==?", s[m.end():m.end() + 6]):
+            if depth == 0 and not re.search(r"[=!]==?\s*$", s[max(0, i - 60):i]) and not re.match(r"\s*[=!]==?", s[m.end():m.end() + 60]):
                 out.append(m[0])
             i = m.end(); continue
         c = s[i]
@@ -105,10 +105,14 @@ scripts = {f.name: f.read_text(encoding="utf-8") for f in sorted(PAGE.glob("*.js
 if set(scripts) != set(reader_page.JS_FILES):
     fail("assets/page", "files that reader_page.JS_FILES does not join, or the other way round: %s" % sorted(set(scripts) ^ set(reader_page.JS_FILES)))
 for file, source in scripts.items():
+    # reader_page.py takes the spaces at both ends of every line out of the page: a text in ` ` may not go over several lines
+    for n, line in enumerate(source.split("\n"), 1):
+        if line.count("`") % 2 and not line.strip().startswith("//"):
+            fail("%s:%d, a text in ` ` over several lines" % (file, n), line.strip()[:80])
     for m in re.finditer(r"(?<![\w.$])T\(", source):
         for x in literals(source, m.end()):
             used.setdefault(address_check._text(x), file + ", T(…)")
-    for m in re.finditer(r"\b(label|tip|resetNote):(%s)" % STR, source):
+    for m in re.finditer(r"\b(label|tip|resetNote):\s*(%s)" % STR, source):
         used.setdefault(address_check._text(m[2]), file + ", " + m[1])
 known = {r[0] for r in tables["ui_text.json"] + reader_page.WMP.text_rows() + (reader_page.WCP.text_rows() if reader_page.WCP else [])}
 for k, where in used.items():

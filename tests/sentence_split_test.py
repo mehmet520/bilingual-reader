@@ -27,7 +27,7 @@ CASES = [  # (lang, text, expected sentences)
     ("en", "He told us. Then he left.", ["He told us.", "Then he left."]),
 ]
 j = R.JS.index("function ayWhole")
-js = ("const window=globalThis;const RTL=new Set();" + R.JS[R.JS.index("const SEG={}"):R.JS.index("function segCuts")]
+js = ("const window=globalThis;const RTL=new Set();" + R.JS[R.JS.index("const SEG "):R.JS.index("function segCuts")]
       + R.JS[R.JS.index("function segCuts"):j]
       + "const C=JSON.parse(process.argv[1]);console.log(JSON.stringify(C.map(([l,t])=>{const c=[0,...segCuts(t,l),t.length];"
         "return c.slice(1).map((e,k)=>t.slice(c[k],e).trim()).filter(Boolean)})))")

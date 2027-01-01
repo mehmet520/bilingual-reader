@@ -56,7 +56,7 @@ def backgrounds(css, pals):
     for t, v in th.items():
         out["dark" if v["dark"] else "light"][t + " background"] = v["bg"]
     rv = lambda rx: dict(re.findall(r"--([\w-]+):([^;}]+)", ";".join(re.findall(rx, css, re.M))))
-    lt, dk = rv(r"^:root\{([^}]*)\}"), rv(PC.DARK_RX)
+    lt, dk = rv(r"(?<=[{}]):root\{([^}]*)\}"), rv(PC.DARK_RX)
     orig = {"name": "Original", "light": [lt["c%d" % i] for i in range(12)], "dark": [dk["c%d" % i] for i in range(12)]}
     for p in [orig] + list(pals):
         for m in ("light", "dark"):
