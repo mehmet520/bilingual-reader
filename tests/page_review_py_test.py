@@ -3,7 +3,7 @@ H-18 a fresh audio cache without its HTML (another build still writing) is kept,
 H-49 German "Tag" (day) gets no gloss. Usage: python3 page_review_py_test.py <skill scripts folder>"""
 import datetime, json, os, pathlib, sys, tempfile
 sys.path[:0] = [sys.argv[1], os.path.join(sys.argv[1], "../../sesli-okuma-modulu/scripts")]
-import reader_audio as A
+from recording import cache as A
 from glossary import Glossary
 bad = []
 with tempfile.TemporaryDirectory() as td:

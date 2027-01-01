@@ -6,7 +6,7 @@
   voice_catalog.py play de "Anna (Premium)"      plays a sample sentence (Mac voice, `say`)
   voice_catalog.py play de de-DE-ChristophNeural    plays a sample sentence (Microsoft, edge-tts, online)
 
-The selection rules are in reader_audio.py of the read-aloud module: for Microsoft the language's male voice
+The selection rules are in recording/voices.py of the read-aloud module: for Microsoft the language's male voice
 (EDGE_VOICE), else the female voice (EDGE_ALT), else Mac; for Mac only Premium/Enhanced, male first. They are only read
 here, not repeated: the voice Auto shows is the voice the code that builds the reading file picks.
 """
@@ -16,7 +16,7 @@ HOME = os.path.expanduser("~")
 WORK = os.path.dirname(os.path.abspath(__file__))
 import app_paths  # noqa: E402
 sys.path.insert(0, app_paths.AUDIO)
-import reader_audio as ra  # noqa: E402
+from recording import microsoft, voices  # noqa: E402
 
 LANGS = tuple(x["code"] for x in app_paths.languages())
 CACHE = os.path.join(HOME, "Library/Caches", app_paths.APP_ID, "microsoft_voices.json")
@@ -28,7 +28,7 @@ def quality(name):
 
 
 def mac_genders():
-    """{ses adi: male|female|unspecified}: bin/apple-text voices (derlenmis, ~0,1 sn); yoksa reader_audio.genders (swift -e)."""
+    """{ses adi: male|female|unspecified}: bin/apple-text voices (derlenmis, ~0,1 sn); yoksa voices.genders (swift -e)."""
     try:
         out = subprocess.run([os.path.join(WORK, "bin", "apple-text"), "voices"], capture_output=True, text=True, timeout=20).stdout
         g = dict(l.split("\t", 1) for l in out.splitlines() if "\t" in l)
@@ -36,19 +36,19 @@ def mac_genders():
             return g
     except Exception:
         pass
-    return ra.genders()
+    return voices.genders()
 
 
 def microsoft_voices():
     """[(ad, cinsiyet)] Microsoft'un listesinden (internet); 30 gun onbellekte. Olmazsa onbellek, o da yoksa yalniz varsayilanlar.
-    Multilingual sesler disarida (reader_audio: dili cumleden tahmin ediyorlar)."""
+    Multilingual sesler disarida (recording/voices.py: dili cumleden tahmin ediyorlar)."""
     try:
         if time.time() - os.path.getmtime(CACHE) < 30 * 86400:
             return json.load(open(CACHE))
     except Exception:
         pass
     try:
-        mod = ra.edge_mod(lambda *_: None)
+        mod = microsoft.edge_mod(lambda *_: None)
         vs = asyncio.run(asyncio.wait_for(mod.list_voices(), 15))
         r = [(v["ShortName"], v["Gender"].lower()) for v in vs if "Multilingual" not in v["ShortName"]]
         os.makedirs(os.path.dirname(CACHE), exist_ok=True)
@@ -58,22 +58,22 @@ def microsoft_voices():
         try:
             return json.load(open(CACHE))
         except Exception:
-            return [(v, "male") for v in ra.EDGE_VOICE.values()] + [(v, "female") for v in ra.EDGE_ALT.values()]
+            return [(v, "male") for v in voices.EDGE_VOICE.values()] + [(v, "female") for v in voices.EDGE_ALT.values()]
 
 
 def catalog():
-    vs = ra.voices() if os.path.exists("/usr/bin/say") else []
-    gender, chosen = mac_genders(), ra.user_voices()
+    vs = voices.voices() if os.path.exists("/usr/bin/say") else []
+    gender, chosen = mac_genders(), voices.user_voices()
     ms = microsoft_voices()
     out = {}
     for lang in LANGS:
-        loc = ra.LOCALE.get(lang, "")
+        loc = voices.LOCALE.get(lang, "")
         mine = [v for v in vs if v[1].startswith(lang + "_")]
         order = {"premium": 0, "enhanced": 1, "compact": 2}
         mac = [{"name": n, "locale": l, "quality": quality(n), "gender": gender.get(n, "unspecified")} for n, l in mine]
         mac.sort(key=lambda v: (order[v["quality"]], v["gender"] != "male", v["locale"] != loc, v["name"]))
-        best, _ = ra.mac_candidates(lang, vs, None, chosen, gender)
-        auto, alt = ra.EDGE_VOICE.get(lang), ra.EDGE_ALT.get(lang)
+        best, _ = voices.mac_candidates(lang, vs, None, chosen, gender)
+        auto, alt = voices.EDGE_VOICE.get(lang), voices.EDGE_ALT.get(lang)
         mloc = loc.replace("_", "-")
         m = [{"name": n, "gender": g} for n, g in ms if n.startswith(lang + "-")]
         m.sort(key=lambda v: (v["name"] != auto, v["name"] != alt, not v["name"].startswith(mloc + "-"), v["gender"] != "male", v["name"]))
@@ -86,7 +86,7 @@ def play(lang, voice):
     text = SAMPLE.get(lang, SAMPLE["en"])
     if "Neural" not in voice:
         return subprocess.run(["say", "-v", voice, text]).returncode
-    mod = ra.edge_mod(lambda *_: None)
+    mod = microsoft.edge_mod(lambda *_: None)
     if not mod:
         print("edge-tts yok"); return 1
     d = tempfile.mkdtemp()
