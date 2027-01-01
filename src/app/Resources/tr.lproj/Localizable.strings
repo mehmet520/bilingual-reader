@@ -82,7 +82,7 @@
 "Mac Voices in System Settings…" = "Sistem Ayarları'nda Mac Sesleri…";
 "Translation Cache" = "Çeviri Önbelleği";
 "Size" = "Boyut";
-"Move Cache to Trash" = "Önbelleği Çöp Kutusu'na At";
+"Move Cache to Trash" = "Önbelleği Çöp Sepeti'ne At";
 "Deletes the saved translations; the next reading file asks the engine again for every sentence." = "Kayıtlı çevirileri siler; sonraki okuma dosyasında her cümle motora yeniden sorulur.";
 "Script" = "Betik";
 "Open Log" = "Günlüğü Aç";
@@ -93,11 +93,11 @@
 "%@: no high-quality Mac voice; this language gets no audio." = "%@: yüksek kaliteli Mac sesi yok; bu dil seslendirilmez.";
 "Auto" = "Otomatik";
 "Auto: %@" = "Otomatik: %@";
-"Auto: male voice first. Microsoft: the language's male voice, then the female one, then the Mac voice. Mac: only Premium or Enhanced voices; a basic voice is used only when you choose it." = "Otomatik: önce erkek sesi. Microsoft: dilin erkek sesi, olmazsa kadın sesi, o da olmazsa Mac sesi. Mac: yalnız Premium ya da Enhanced sesler; basit ses yalnız siz seçerseniz kullanılır.";
+"Auto: male voice first. Microsoft: the language's male voice, then the female one, then the Mac voice. Mac: only Premium or Enhanced voices; a basic voice is used only when you choose it." = "Otomatik: önce erkek sesi. Microsoft: dilin erkek sesi, olmazsa kadın sesi, o da olmazsa Mac sesi. Mac: yalnız Yüksek Kaliteli ya da Geliştirilmiş sesler; basit ses yalnız siz seçerseniz kullanılır.";
 "Auto: No Audio" = "Otomatik: Ses Yok";
 "Download a Better Voice…" = "Daha İyi Ses İndir…";
-"Enhanced" = "Enhanced";
-"Premium" = "Premium";
+"Enhanced" = "Geliştirilmiş";
+"Premium" = "Yüksek Kaliteli";
 "Mac Voice (Offline)" = "Mac Sesi (Çevrimdışı)";
 "Microsoft Voice (Online)" = "Microsoft Sesi (Çevrimiçi)";
 "Mac voice: the text stays on this Mac. Microsoft voice: the text is sent to Microsoft to create the audio." = "Mac sesi: metin bu Mac'te kalır. Microsoft sesi: ses üretmek için metin Microsoft'a gönderilir.";
@@ -114,8 +114,8 @@
 "basic" = "basit";
 "female" = "kadın";
 "male" = "erkek";
-"Opens System Settings > Accessibility > Read and Speak" = "Sistem Ayarları > Erişilebilirlik > Read and Speak sayfasını açar";
-"In System Settings: Read and Speak > System voice > ⓘ > %@ > a Premium or Enhanced voice" = "Sistem Ayarları'nda: Read and Speak > System voice > ⓘ > %@ > Premium ya da Enhanced bir ses";
+"Opens System Settings > Accessibility > Read & Speak" = "Sistem Ayarları > Erişilebilirlik > Oku ve Seslendir sayfasını açar";
+"In System Settings: Read & Speak > System voice > ⓘ > %@ > a Premium or Enhanced voice" = "Sistem Ayarları'nda: Oku ve Seslendir > Sistem sesi > ⓘ > %@ > Yüksek Kaliteli ya da Geliştirilmiş bir ses";
 "the language" = "dil";
 "The video could not be read." = "Video okunamadı.";
 "The video could not be read: %@" = "Video okunamadı: %@";
@@ -174,14 +174,14 @@
 "This file can't be made without it" = "Bu dosya onsuz yapılamaz";
 "Without it, .docx files can't be read." = "Onsuz .docx dosyaları okunamaz.";
 "Without it, PDF files can't be read." = "Onsuz PDF dosyaları okunamaz.";
-"Without it, YouTube links can't be used." = "Onsuz YouTube linkleri kullanılamaz.";
+"Without it, YouTube links can't be used." = "Onsuz YouTube bağlantıları kullanılamaz.";
 "Without it, no audio is recorded; the browser still reads the file aloud, but not with a natural voice and not while the screen is locked." = "Onsuz ses kaydedilmez; tarayıcı dosyayı yine sesli okur, ama doğal sesle değil ve ekran kilitliyken değil.";
 "Without it, the Mac voice is used." = "Onsuz Mac sesi kullanılır.";
-"YouTube links can't be used without it" = "Onsuz YouTube linkleri kullanılamaz";
-"YouTube links need yt-dlp, which is missing." = "YouTube linkleri için yt-dlp gerekir; o eksik.";
+"YouTube links can't be used without it" = "Onsuz YouTube bağlantıları kullanılamaz";
+"YouTube links need yt-dlp, which is missing." = "YouTube bağlantıları için yt-dlp gerekir; o eksik.";
 "Shortcuts" = "Kısayollar";
 "Keyboard Shortcuts…" = "Klavye Kısayolları…";
-"Opens System Settings > Keyboard; the Services shortcuts are under Keyboard Shortcuts" = "Sistem Ayarları > Klavye'yi açar; hizmet kısayolları Klavye Kestirmeleri altındadır";
+"Opens System Settings > Keyboard; the Services shortcuts are under Keyboard Shortcuts" = "Sistem Ayarları > Klavye'yi açar; servis kısayolları Klavye Kestirmeleri altındadır";
 "Shortcuts use: %@" = "Kısayollar şunu kullanır: %@";
 "Mac voice" = "Mac sesi";
 "Microsoft voice" = "Microsoft sesi";
@@ -213,11 +213,11 @@
 "No engine can translate yet (%@)." = "Henüz hiçbir motor çeviremez (%@).";
 "%@ translates (%@)." = "%@ çevirir (%@).";
 "Apple can't take over (%@): its language pack is not downloaded." = "Apple devralamaz (%@): dil paketi indirilmemiş.";
+"This model runs on Ollama's servers: the text is sent there. Start Ollama first." = "Bu model Ollama'nın sunucularında çalışır: metin oraya gönderilir. Önce Ollama'yı başlatın.";
+"The server is on another computer: the text is sent to %@." = "Sunucu başka bir bilgisayarda: metin şuraya gönderilir: %@.";
 "Accessibility" = "Erişilebilirlik";
 "Device Control and Data Access" = "Aygıt Denetimi ve Veri Erişimi";
 "Accessibility or System & App Protection Override" = "Erişilebilirlik ya da Sistem ve Uygulama Korumasını Geçersiz Kılma";
-"This model runs on Ollama's servers: the text is sent there. Start Ollama first." = "Bu model Ollama'nın sunucularında çalışır: metin oraya gönderilir. Önce Ollama'yı başlatın.";
-"The server is on another computer: the text is sent to %@." = "Sunucu başka bir bilgisayarda: metin şuraya gönderilir: %@.";
 "Not installed" = "Kurulu değil";
 "Provider" = "Sağlayıcı";
 "Sends one tiny request with this provider, URL, model and key" = "Bu sağlayıcı, adres, model ve anahtarla çok küçük bir istek gönderir";
@@ -228,7 +228,7 @@
 "The text is sent to OpenAI with your ChatGPT login (Codex runs on %@). About %d s." = "Metin ChatGPT oturumunuzla OpenAI'a gönderilir (Codex %@ üzerinde çalışır). Yaklaşık %d sn.";
 "The text is sent to this provider. The key stays in the Keychain." = "Metin bu sağlayıcıya gönderilir. Anahtar Anahtar Zinciri'nde kalır.";
 "The text stays on this computer (%@). About %d s." = "Metin bu bilgisayarda kalır (%@). Yaklaşık %d sn.";
-"The worker's Python could not be started" = "İşçinin Python'u başlatılamadı";
+"The worker's Python could not be started" = "Arka plan betiğinin Python'u başlatılamadı";
 "Uses your ChatGPT login; no API key." = "ChatGPT oturumunuzu kullanır; API anahtarı gerekmez.";
 "Uses your Claude login; no API key." = "Claude oturumunuzu kullanır; API anahtarı gerekmez.";
 "Without it, the Claude engine can't be used; the other engines work." = "O olmadan Claude motoru kullanılamaz; öteki motorlar çalışır.";
@@ -260,8 +260,8 @@
 "Its family name is \"%@\", not Shaikh Hamdullah Mushaf." = "Aile adı \"%@\", Shaikh Hamdullah Mushaf değil.";
 
 /* ⌃⌥⇧T in every app */
-"It could not be added to the login items: %@" = "Giriş öğelerine eklenemedi: %@";
-"Login Items…" = "Giriş Öğeleri…";
+"It could not be added to the login items: %@" = "Oturum açma öğelerine eklenemedi: %@";
+"Login Items…" = "Oturum Açma Öğeleri…";
 "Make reading files from selected text in every app (⌃ ⌥ ⇧ T)" = "Her uygulamada seçili metinden okuma dosyası (⌃ ⌥ ⇧ T)";
 "Needs the permission “%@” to read the selection; while on, a small icon stays in the menu bar and the app starts at login." = "Seçimi okumak için “%@” izni gerekir; açıkken menü çubuğunda küçük bir simge durur ve uygulama oturum açılışında başlar.";
 "No text selected" = "Seçili metin yok";
@@ -271,7 +271,7 @@
 "Select text in %@, then press ⌃ ⌥ ⇧ T." = "%@ içinde metin seçin, sonra ⌃ ⌥ ⇧ T'ye basın.";
 "To make reading files from any app, Bilingual Reader needs the permission “%@”" = "Her uygulamadan okuma dosyası yapmak için Bilingual Reader'a “%@” izni gerekir";
 "Turn on Bilingual Reader in System Settings > Privacy & Security > %@, then select the text and press ⌃ ⌥ ⇧ T again." = "Sistem Ayarları > Gizlilik ve Güvenlik > %@ sayfasında Bilingual Reader'ı açın, sonra metni seçip ⌃ ⌥ ⇧ T'ye yeniden basın.";
-"Without it, ⌃ ⌥ ⇧ T works only in apps that support macOS Services (Safari, TextEdit, Mail…)." = "Bu seçenek kapalıyken ⌃ ⌥ ⇧ T yalnız macOS Hizmetlerini destekleyen uygulamalarda çalışır (Safari, TextEdit, Mail…).";
+"Without it, ⌃ ⌥ ⇧ T works only in apps that support macOS Services (Safari, TextEdit, Mail…)." = "Bu seçenek kapalıyken ⌃ ⌥ ⇧ T yalnız macOS Servislerini destekleyen uygulamalarda çalışır (Safari, TextEdit, Mail…).";
 "macOS has not allowed it to start at login yet." = "macOS oturum açılışında başlamasına henüz izin vermedi.";
 "the app" = "uygulama";
 "%@: on" = "%@: açık";
@@ -289,7 +289,7 @@
 "Translating" = "Çevriliyor";
 "source only" = "yalnız kaynak";
 "Saved as shortcut defaults" = "Kısayolların varsayılanı olarak kaydedildi";
-"Saves the choices above for ⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T and the Services menu, which work without this window" = "Yukarıdaki seçimleri bu pencere olmadan çalışan ⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T ve Hizmetler menüsü için kaydeder";
+"Saves the choices above for ⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T and the Services menu, which work without this window" = "Yukarıdaki seçimleri bu pencere olmadan çalışan ⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T ve Servisler menüsü için kaydeder";
 "Use These Settings for the Shortcuts" = "Bu Ayarları Kısayollar için Kullan";
 "Found while reading the file" = "Dosya okunurken bulunacak";
 "No recorded audio for %@; the page reads it with the browser's voice." = "%@ için ses kaydı yok; sayfa tarayıcının sesiyle okur.";
@@ -319,7 +319,7 @@
 "Translated by: %@" = "Çeviren: %@";
 "Found · %@" = "Bulundu · %@";
 "Update to %@" = "%@ Sürümüne Güncelle";
-"Downloads the latest official release and checks its checksum; the old copy goes to the Trash" = "En son resmî sürümü indirir ve sağlama toplamını denetler; eski kopya çöpe gider";
+"Downloads the latest official release and checks its checksum; the old copy goes to the Trash" = "En son resmî sürümü indirir ve sağlama toplamını denetler; eski kopya Çöp Sepeti'ne gider";
 "The app's own copy: " = "Uygulamanın kendi kopyası: ";
 "Bilingual Reader uses these programs. Homebrew's and the system's copies come first; the app's own downloaded copy is used only when there is none. A missing one is asked for when a reading file needs it." = "Bilingual Reader bu programları kullanır. Önce Homebrew'un ve sistemin kopyaları gelir; uygulamanın indirdiği kopya yalnız başka kopya yoksa kullanılır. Eksik olan, bir okuma dosyası gerektirdiğinde sorulur.";
 "Get Chrome" = "Chrome'u İndir";
@@ -339,8 +339,8 @@
 "On" = "Açık";
 "Off" = "Kapalı";
 "Turn On" = "Aç";
-"Gives the service its key again in the Services settings" = "Hizmet ayarlarında hizmete kısayolunu geri verir";
-"Another service, %@, uses %@. Open Keyboard Shortcuts… > Services and turn one of them off or give it another key." = "Başka bir hizmet, %@, %@ kısayolunu kullanıyor. Klavye Kısayolları… > Hizmetler'i açın; birini kapatın ya da başka bir tuş verin.";
+"Gives the service its key again in the Services settings" = "Servisler ayarlarında servise kısayolunu geri verir";
+"Another service, %@, uses %@. Open Keyboard Shortcuts… > Services and turn one of them off or give it another key." = "Başka bir servis, %@, %@ kısayolunu kullanıyor. Klavye Kısayolları… > Servisler'i açın; birini kapatın ya da başka bir tuş verin.";
 "Languages" = "Diller";
 "Adds a language to the list the main window offers." = "Ana pencerenin sunduğu listeye bir dil ekler.";
 "Removes the selected language from the list the main window offers." = "Seçili dili ana pencerenin sunduğu listeden çıkarır.";
@@ -360,7 +360,7 @@
 "Choose the languages to translate into. Settings > Languages adds more." = "Çevrilecek dilleri seçin. Ayarlar > Diller'den başka diller eklenir.";
 "Continue Without Audio" = "Sessiz Devam Et";
 "From Finder and other apps: ⌃ ⌥ ⇧ R makes a reading file from the selected files, ⌃ ⌥ ⇧ T from the selected text." = "Finder'dan ve öteki uygulamalardan: ⌃ ⌥ ⇧ R seçili dosyalardan, ⌃ ⌥ ⇧ T seçili metinden okuma dosyası yapar.";
-"If it fails, the text may be sent to %@ (Settings > Translation > Engine Order)." = "Başarısız olursa metin %@ adresine gidebilir (Ayarlar > Çeviri > Motor Sırası).";
+"If it fails, the text may be sent to %@ (Settings > Translation > Engine Order)." = "Başarısız olursa metin şuraya gönderilebilir: %@ (Ayarlar > Çeviri > Motor Sırası).";
 "Keep Working" = "Çalışmaya Devam Et";
 "Mac voice for %@" = "%@ için Mac sesi";
 "Make Source-Only Reading File" = "Yalnız Kaynak Metinle Okuma Dosyası Yap";
@@ -421,7 +421,7 @@
 "Makes the reading file from this text with the window's choices" = "Okuma dosyasını bu metinden, pencerenin seçimleriyle yapar";
 "Edit text in" = "Metni şurada düzenle";
 "The App for Markdown Files" = "Markdown Dosyalarının Uygulaması";
-"Where Edit Text… opens the text of a reading file" = "Metni düzenle…'nin okuma dosyasının metnini nerede açtığı";
+"Where Edit Text… opens the text of a reading file" = "Metni Düzenle…'nin okuma dosyasının metnini nerede açtığı";
 "Open Editor" = "Düzenleyiciyi Aç";
 "API Providers (OpenAI-Compatible)" = "API Sağlayıcıları (OpenAI Uyumlu)";
 "Server Address" = "Sunucu Adresi";
@@ -498,7 +498,7 @@
 "Remove palette" = "Paleti sil";
 "Duplicate Palette" = "Paleti Çoğalt";
 "Rename…" = "Adını Değiştir…";
-"Remove…" = "Kaldır…";
+"Remove…" = "Sil…";
 "More" = "Daha Fazla";
 "Locked" = "Kilitli";
 "This palette is locked: a change to it is saved as a copy." = "Bu palet kilitli: üzerinde yapılan değişiklik bir kopyaya kaydedilir.";
@@ -540,20 +540,20 @@
 "[[Join split sentences]] (in [[Settings]] > [[Translation]]) asks the first engine where a paragraph of a PDF or a picture ends in the middle of a sentence." = "[[Bölünen cümleleri birleştir]] ([[Ayarlar]] > [[Çeviri]]), PDF ya da resimden gelen bir paragrafın cümle ortasında bitip bitmediğini ilk motora sorar.";
 "Every reading page reads aloud; recorded audio in the file is optional." = "Her okuma sayfası sesli okur; dosyaya kayıtlı ses isteğe bağlıdır.";
 "Every reading page reads aloud with the browser's voices." = "Her okuma sayfası tarayıcının sesleriyle sesli okur.";
-"[[Mac Voice (Offline)]] or [[Microsoft Voice (Online)]] records the audio into the file; it keeps playing with the screen locked. [[Record audio for:]] chooses the languages." = "[[Mac sesi (çevrimdışı)]] ya da [[Microsoft sesi (çevrimiçi)]] sesi dosyaya kaydeder; ekran kilitliyken de çalmaya devam eder. [[Ses kaydedilecek diller:]] dilleri seçer.";
-"[[Mac Voice (Offline)]] uses only high-quality voices installed on this Mac. [[Microsoft Voice (Online)]] sends the text to Microsoft; if that fails, Mac voices are used." = "[[Mac sesi (çevrimdışı)]] yalnız bu Mac'te kurulu yüksek kaliteli sesleri kullanır. [[Microsoft sesi (çevrimiçi)]] metni Microsoft'a gönderir; olmazsa Mac sesleri kullanılır.";
+"[[Mac Voice (Offline)]] or [[Microsoft Voice (Online)]] records the audio into the file; it keeps playing with the screen locked. [[Record audio for:]] chooses the languages." = "[[Mac Sesi (Çevrimdışı)]] ya da [[Microsoft Sesi (Çevrimiçi)]] sesi dosyaya kaydeder; ekran kilitliyken de çalmaya devam eder. [[Ses kaydedilecek diller:]] dilleri seçer.";
+"[[Mac Voice (Offline)]] uses only high-quality voices installed on this Mac. [[Microsoft Voice (Online)]] sends the text to Microsoft; if that fails, Mac voices are used." = "[[Mac Sesi (Çevrimdışı)]] yalnız bu Mac'te kurulu yüksek kaliteli sesleri kullanır. [[Microsoft Sesi (Çevrimiçi)]] metni Microsoft'a gönderir; olmazsa Mac sesleri kullanılır.";
 "Recording needs Node.js and Chrome or Edge ([[Settings]] > [[Components]])." = "Kayıt için Node.js ile Chrome ya da Edge gerekir ([[Ayarlar]] > [[Bileşenler]]).";
 "Make reading files from Finder or another app without opening this window." = "Bu pencereyi açmadan Finder'dan ya da başka bir uygulamadan okuma dosyası yapın.";
 "⌃ ⌥ ⇧ R makes a reading file at once from each file selected in Finder." = "⌃ ⌥ ⇧ R, Finder'da seçili her dosyadan hemen bir okuma dosyası yapar.";
-"⌃ ⌥ ⇧ R and ⌃ ⌥ ⇧ T use the choices saved with [[Use These Settings for the Shortcuts]]; the line under the button lists them. Their jobs appear in a list at the top right of the screen." = "⌃ ⌥ ⇧ R ve ⌃ ⌥ ⇧ T, [[Bu ayarları kısayollar için kullan]] ile kaydedilen seçimleri kullanır; düğmenin altındaki satır onları sayar. İşleri ekranın sağ üstündeki bir listede görünür.";
-"The same commands are in the Services menu and in Finder's Quick Actions." = "Aynı komutlar Hizmetler menüsünde ve Finder'ın Hızlı İşlemler'inde de var.";
+"⌃ ⌥ ⇧ R and ⌃ ⌥ ⇧ T use the choices saved with [[Use These Settings for the Shortcuts]]; the line under the button lists them. Their jobs appear in a list at the top right of the screen." = "⌃ ⌥ ⇧ R ve ⌃ ⌥ ⇧ T, [[Bu Ayarları Kısayollar için Kullan]] ile kaydedilen seçimleri kullanır; düğmenin altındaki satır onları sayar. İşleri ekranın sağ üstündeki bir listede görünür.";
+"The same commands are in the Services menu and in Finder's Quick Actions." = "Aynı komutlar Servisler menüsünde ve Finder'ın Hızlı Eylemler'inde de var.";
 "To check or change a key, or to use ⌃ ⌥ ⇧ T in every app: [[Settings]] > [[Shortcuts]]." = "Bir tuşu denetlemek, değiştirmek ya da ⌃ ⌥ ⇧ T'yi her uygulamada kullanmak için: [[Ayarlar]] > [[Kısayollar]].";
 "In 00 BR Files (in Downloads), next to the source file or in a folder; nothing is overwritten." = "00 BR Files'a (İndirilenler'de), kaynak dosyanın yanına ya da bir klasöre; hiçbir şeyin üzerine yazılmaz.";
-"[[Output]] offers [[Next to the Source File]], [[00 BR Files]] (in Downloads), [[Downloads]] or a folder ([[Choose Folder…]]); [[Clear Menu]] removes the recent folders from it." = "[[Çıktı]] menüsü: [[Kaynak dosyanın yanında]], [[00 BR Files]] (İndirilenler'de), [[İndirilenler]] ya da bir klasör ([[Klasör Seç…]]); [[Menüyü Temizle]] son klasörleri menüden kaldırır.";
+"[[Output]] offers [[Next to the Source File]], [[00 BR Files]] (in Downloads), [[Downloads]] or a folder ([[Choose Folder…]]); [[Clear Menu]] removes the recent folders from it." = "[[Çıktı]] menüsü: [[Kaynak Dosyanın Yanında]], [[00 BR Files]] (İndirilenler'de), [[İndirilenler]] ya da bir klasör ([[Klasör Seç…]]); [[Menüyü Temizle]] son klasörleri menüden kaldırır.";
 "Clipboard, typed text, web pages and YouTube go to 00 BR Files unless a folder is chosen; the name comes from the first line or the title." = "Pano, yazılan metin, web sayfaları ve YouTube, ayrıca klasör seçilmezse 00 BR Files'a kaydedilir; ad ilk satırdan ya da başlıktan alınır.";
 "If the source file's folder can't be written to, the file is saved in Downloads." = "Kaynak dosyanın klasörüne yazılamazsa dosya İndirilenler'e kaydedilir.";
 "An existing file stays; the new one gets a number (name-2.html). A rebuilt reading file is saved next to the old one." = "Var olan dosya kalır; yenisi numara alır (ad-2.html). Yeniden yapılan okuma dosyası eskisinin yanına kaydedilir.";
-"[[Settings]] > [[General]] > [[Output]] > [[Folder (HTML, Markdown and Settings)]] also saves each language's text as Markdown." = "[[Ayarlar]] > [[Genel]] > [[Çıktı]] > [[Klasör (HTML, Markdown ve ayarlar)]] her dilin metnini Markdown olarak da kaydeder.";
+"[[Settings]] > [[General]] > [[Output]] > [[Folder (HTML, Markdown and Settings)]] also saves each language's text as Markdown." = "[[Ayarlar]] > [[Genel]] > [[Çıktı]] > [[Klasör (HTML, Markdown ve Ayarlar)]] her dilin metnini Markdown olarak da kaydeder.";
 "Language tabs, side by side or one under the other, read-aloud, search." = "Dil sekmeleri, yan yana ya da alt alta, sesli okuma, arama.";
 "Its own help is on the page: [[⋯ More]] > [[How This Page Works]]; [[⋯ More]] > [[Keyboard Shortcuts]] (or the ? key) lists its keys." = "Sayfanın kendi yardımı sayfada: [[⋯ Daha Fazla]] > [[Bu Sayfa Nasıl Çalışır]]; [[⋯ Daha Fazla]] > [[Klavye Kısayolları]] (ya da ? tuşu) tuşlarını listeler.";
 "Wrong translations" = "Hatalı çeviriler";
@@ -572,7 +572,7 @@
 "Without it, links to web pages can't be used; YouTube links and copied text work." = "O olmadan web sayfası bağlantıları kullanılamaz; YouTube bağlantıları ve kopyalanan metin çalışır.";
 "Web page (%@): its main text becomes the reading file; menus and adverts are left out." = "Web sayfası (%@): ana metni okuma dosyası olur; menüler ve reklamlar alınmaz.";
 "Files, the clipboard, typed text, YouTube and web page links." = "Dosyalar, pano, yazılan metin, YouTube ve web sayfası bağlantıları.";
-"Bilingual Reader may not read the page in %@" = "Bilingual Reader, %@ içindeki sayfayı okuyamıyor";
+"Bilingual Reader may not read the page in %@" = "Bilingual Reader'ın %@ içindeki sayfayı okuma izni yok";
 "Allow it in System Settings > Privacy & Security > Automation: under Bilingual Reader, switch on %@. Then press the shortcut again." = "Sistem Ayarları > Gizlilik ve Güvenlik > Otomasyon'da Bilingual Reader altında %@ seçeneğini açın. Sonra kısayola yeniden basın.";
 "%@ does not let apps read its pages yet" = "%@ henüz uygulamaların sayfalarını okumasına izin vermiyor";
 "In %@, choose View > Developer > Allow JavaScript from Apple Events. Then press the shortcut again. Only the front tab is read." = "%@ içinde View > Developer > Allow JavaScript from Apple Events'i seçin (menü adları tarayıcının dilindedir). Sonra kısayola yeniden basın. Yalnız öndeki sekme okunur.";
@@ -617,7 +617,7 @@
 "Engine 1 translates; a sentence it can't translate goes to engine 2, then 3. Click a chip to switch it on or off; drag it by ≡ to change the order. The main window shows the same chips." = "1 numaralı motor çevirir; çeviremediği cümle 2'ye, sonra 3'e gider. Çipe tıklayınca açılır ya da kapanır; ≡ ile sürükleyince sıra değişir. Ana pencere aynı çipleri gösterir.";
 "Checking engine" = "Kontrol eden motor";
 "Automatic (the Next Engine in the Order)" = "Otomatik (Sıradaki Motor)";
-"Checks by the Engines" = "Motorların Denetimleri";
+"Checks by the Engines" = "Motorların Kontrolleri";
 "Engines" = "Motorlar";
 "Apple (on This Mac): Language Packs" = "Apple (Bu Mac'te): Dil Paketleri";
 "on this Mac" = "bu Mac'te";
@@ -633,7 +633,7 @@
 "A second engine compares each sentence with its translation; the first engine retranslates what it reports." = "İkinci bir motor her cümleyi çevirisiyle karşılaştırır; bildirdiklerini ilk motor yeniden çevirir.";
 "Apple (on This Mac)" = "Apple (Bu Mac'te)";
 "Language Packs" = "Dil Paketleri";
-"Login required" = "Giriş gerekli";
+"Login required" = "Oturum gerekli";
 "Not reachable" = "Ulaşılamıyor";
 "Some menu items from macOS (About, Hide, Quit, Services) change after the app restarts." = "macOS'un eklediği bazı menü öğeleri (Hakkında, Gizle, Çık, Servisler) uygulama yeniden açılınca değişir.";
 "Expanded" = "Açık";
@@ -668,7 +668,7 @@
 "Engine 1 translates; a sentence it can't translate goes to engine 2, then 3." = "1 numaralı motor çevirir; çeviremediği cümle 2'ye, sonra 3'e gider.";
 "On and off" = "Açma ve kapama";
 "Order" = "Sıra";
-"Drag an engine by ≡, or Control-click it: [[Translate First]], [[Move Left]], [[Move Right]]." = "Motoru ≡ ile sürükleyin ya da Control ile tıklayın: [[Translate First]], [[Move Left]], [[Move Right]].";
+"Drag an engine by ≡, or Control-click it: [[Translate First]], [[Move Left]], [[Move Right]]." = "Motoru ≡ ile sürükleyin ya da Control ile tıklayın: [[Önce Bu Çevirsin]], [[Sola Taşı]], [[Sağa Taşı]].";
 "Several providers" = "Birden çok sağlayıcı";
 "Word box position" = "Kelime kutusunun yeri";
 "Below the Word" = "Kelimenin Altında";
@@ -708,7 +708,7 @@
 "%@, maximum" = "%@, en çok";
 "%@, minimum" = "%@, en az";
 "%d more warnings" = "%d uyarı daha";
-"Checking needs a second AI engine (Claude, Codex or an API provider). Set one up in Settings > Translation." = "Denetim için ikinci bir yapay zekâ motoru gerekir (Claude, Codex ya da bir API sağlayıcısı). Ayarlar > Çeviri'de kurun.";
+"Checking needs a second AI engine (Claude, Codex or an API provider). Set one up in Settings > Translation." = "Kontrol için ikinci bir yapay zekâ motoru gerekir (Claude, Codex ya da bir API sağlayıcısı). Ayarlar > Çeviri'de kurun.";
 "Could not save your changes. Check write access and try again." = "Değişiklikler kaydedilemedi. Yazma iznini denetleyip yeniden deneyin.";
 "Each provider you set up is its own engine, with a chip in the engine order and in the window. Local providers need no key." = "Kurduğunuz her sağlayıcı ayrı bir motordur; motor sırasında ve pencerede kendi çipi olur. Yerel sağlayıcılar anahtar istemez.";
 "Every provider you set up is its own engine: in the window and in the engine order." = "Kurduğunuz her sağlayıcı ayrı bir motordur: pencerede ve motor sırasında.";
@@ -744,8 +744,8 @@
 "The engines could not check the paragraph breaks; the paragraphs are kept as they are in the source." = "Motorlar paragraf kesmelerini denetleyemedi; paragraflar kaynaktaki gibi kaldı.";
 "The flagged paragraphs were not found in this file. Flag them again on the page (⋯ More > Corrections)." = "İşaretli paragraflar bu dosyada bulunamadı. Sayfada yeniden işaretleyin (⋯ Daha Fazla > Düzeltmeler).";
 "The language level needs an AI engine; the text was translated without the level." = "Dil seviyesi için yapay zekâ motoru gerekir; metin seviyesiz çevrildi.";
-"The paragraphs to check were not found in this file. Flag them again on the page (⋯ More > Corrections) or check the whole file." = "Denetlenecek paragraflar bu dosyada bulunamadı. Sayfada yeniden işaretleyin (⋯ Daha Fazla > Düzeltmeler) ya da bütün dosyayı denetleyin.";
-"The second engine could not check the translation; the translation is kept as it is. Check the engine in Settings > Translation and check again from the reading page." = "İkinci motor çeviriyi denetleyemedi; çeviri olduğu gibi kaldı. Ayarlar > Çeviri'de motoru denetleyip okuma sayfasından yeniden denetletin.";
+"The paragraphs to check were not found in this file. Flag them again on the page (⋯ More > Corrections) or check the whole file." = "Kontrol edilecek paragraflar bu dosyada bulunamadı. Sayfada yeniden işaretleyin (⋯ Daha Fazla > Düzeltmeler) ya da bütün dosyayı kontrol edin.";
+"The second engine could not check the translation; the translation is kept as it is. Check the engine in Settings > Translation and check again from the reading page." = "İkinci motor çeviriyi kontrol edemedi; çeviri olduğu gibi kaldı. Ayarlar > Çeviri'de motorun ayarlarına bakıp okuma sayfasından yeniden kontrol ettirin.";
 "Word meanings need a translation language: choose one under Translate into." = "Kelime anlamları için bir çeviri dili gerekir: Çevrilecek Diller'den birini seçin.";
 "Word meanings need an AI engine (Claude, Codex or an API provider): switch one on under Translation." = "Kelime anlamları için bir yapay zekâ motoru gerekir (Claude, Codex ya da bir API sağlayıcısı): Çeviri satırında birini açın.";
 "⚠ No base URL is set. Enter the provider's address under Server Address." = "⚠ Temel adres girilmemiş. Sağlayıcının adresini Sunucu Adresi'ne yazın.";
@@ -772,8 +772,8 @@
 "The most useful words are marked first, up to the maximum; the main window shows and changes the same numbers. The box in front switches words, terms or abbreviations off: they are neither marked nor listed." = "En faydalı kelimeler önce, en çok sayıya kadar işaretlenir; ana pencere aynı sayıları gösterir ve değiştirir. Öndeki kutu kelimeleri, terimleri ya da kısaltmaları kapatır: ne işaretlenir ne listelenir.";
 
 /* Settings > Components > Level Lists (the word meanings module's level lists) */
-"Level Lists" = "Seviye listeleri";
-"Word meanings leave out the words a reader at the chosen word level already knows: an English or German word that these lists put below that level. The lists come from their publishers for your own use and are not passed on." = "Kelime anlamları, seçilen kelime düzeyindeki bir okurun zaten bildiği kelimeleri göstermez: bu listelerin o düzeyin altına koyduğu İngilizce ya da Almanca kelimeleri. Listeler kendi kullanımınız için yayıncılarından alınır, başkasına verilmez.";
+"Level Lists" = "Seviye Listeleri";
+"Word meanings leave out the words a reader at the chosen word level already knows: an English or German word that these lists put below that level. The lists come from their publishers for your own use and are not passed on." = "Kelime anlamları, seçilen kelime seviyesindeki bir okurun zaten bildiği kelimeleri göstermez: bu listelerin o seviyenin altına koyduğu İngilizce ya da Almanca kelimeleri. Listeler kendi kullanımınız için yayıncılarından alınır, başkasına verilmez.";
 "Without them, English words are checked only against the built-in CEFR-J list (A1–B2) and German words are not checked." = "Bunlar olmadan İngilizce kelimeler yalnız yerleşik CEFR-J listesine (A1–B2) göre denetlenir, Almanca kelimeler denetlenmez.";
 "Built in" = "Yerleşik";
 "Partly found" = "Kısmen bulundu";

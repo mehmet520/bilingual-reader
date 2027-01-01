@@ -67,7 +67,7 @@
 "Save" = "Sichern";
 "Saved" = "Gesichert";
 "Could not save" = "Konnte nicht sichern";
-"Stores the key in the Keychain only; it is never written to a file" = "Speichert den Schlüssel nur im Schlüsselbund, nie in einer Datei";
+"Stores the key in the Keychain only; it is never written to a file" = "Sichert den Schlüssel nur im Schlüsselbund, nie in einer Datei";
 "Model" = "Modell";
 "Runs on" = "Läuft auf";
 "This Mac" = "Diesem Mac";
@@ -93,10 +93,10 @@
 "%@: no high-quality Mac voice; this language gets no audio." = "%@: keine hochwertige Mac-Stimme; diese Sprache bekommt keinen Ton.";
 "Auto" = "Automatisch";
 "Auto: %@" = "Automatisch: %@";
-"Auto: male voice first. Microsoft: the language's male voice, then the female one, then the Mac voice. Mac: only Premium or Enhanced voices; a basic voice is used only when you choose it." = "Automatisch: Männerstimme zuerst. Microsoft: die Männerstimme der Sprache, dann die Frauenstimme, dann die Mac-Stimme. Mac: nur Premium- oder Enhanced-Stimmen; eine einfache Stimme nur, wenn du sie wählst.";
+"Auto: male voice first. Microsoft: the language's male voice, then the female one, then the Mac voice. Mac: only Premium or Enhanced voices; a basic voice is used only when you choose it." = "Automatisch: Männerstimme zuerst. Microsoft: die Männerstimme der Sprache, dann die Frauenstimme, dann die Mac-Stimme. Mac: nur Stimmen mit dem Zusatz Premium oder Erweitert; eine einfache Stimme nur, wenn du sie wählst.";
 "Auto: No Audio" = "Automatisch: kein Ton";
 "Download a Better Voice…" = "Bessere Stimme laden…";
-"Enhanced" = "Enhanced";
+"Enhanced" = "Erweitert";
 "Premium" = "Premium";
 "Mac Voice (Offline)" = "Mac-Stimme (offline)";
 "Microsoft Voice (Online)" = "Microsoft-Stimme (online)";
@@ -114,8 +114,8 @@
 "basic" = "einfach";
 "female" = "weiblich";
 "male" = "männlich";
-"Opens System Settings > Accessibility > Read and Speak" = "Öffnet Systemeinstellungen > Bedienungshilfen > Read and Speak";
-"In System Settings: Read and Speak > System voice > ⓘ > %@ > a Premium or Enhanced voice" = "In den Systemeinstellungen: Read and Speak > System voice > ⓘ > %@ > eine Premium- oder Enhanced-Stimme";
+"Opens System Settings > Accessibility > Read & Speak" = "Öffnet Systemeinstellungen > Bedienungshilfen > Lesen & Sprechen";
+"In System Settings: Read & Speak > System voice > ⓘ > %@ > a Premium or Enhanced voice" = "In den Systemeinstellungen: Lesen & Sprechen > Systemstimme > ⓘ > %@ > eine Stimme mit dem Zusatz Premium oder Erweitert";
 "the language" = "Sprache";
 "The video could not be read." = "Das Video konnte nicht gelesen werden.";
 "The video could not be read: %@" = "Das Video konnte nicht gelesen werden: %@";
@@ -182,7 +182,7 @@
 "Shortcuts" = "Kurzbefehle";
 "Keyboard Shortcuts…" = "Tastaturkurzbefehle …";
 "Opens System Settings > Keyboard; the Services shortcuts are under Keyboard Shortcuts" = "Öffnet Systemeinstellungen > Tastatur; die Dienste-Kurzbefehle sind unter Tastaturkurzbefehle";
-"Shortcuts use: %@" = "Tastenkürzel verwenden: %@";
+"Shortcuts use: %@" = "Kurzbefehle verwenden: %@";
 "Mac voice" = "Mac-Stimme";
 "Microsoft voice" = "Microsoft-Stimme";
 "no audio" = "kein Audio";
@@ -213,11 +213,11 @@
 "No engine can translate yet (%@)." = "Noch kann keine Engine übersetzen (%@).";
 "%@ translates (%@)." = "%@ übersetzt (%@).";
 "Apple can't take over (%@): its language pack is not downloaded." = "Apple kann nicht übernehmen (%@): Das Sprachpaket ist nicht geladen.";
+"This model runs on Ollama's servers: the text is sent there. Start Ollama first." = "Dieses Modell läuft auf den Servern von Ollama: Der Text wird dorthin gesendet. Starte vorher Ollama.";
+"The server is on another computer: the text is sent to %@." = "Der Server ist auf einem anderen Computer: Der Text wird an %@ gesendet.";
 "Accessibility" = "Bedienungshilfen";
 "Device Control and Data Access" = "Gerätesteuerung und Datenzugriff";
 "Accessibility or System & App Protection Override" = "Bedienungshilfen oder Umgehen von Schutzfunktionen für System und Apps";
-"This model runs on Ollama's servers: the text is sent there. Start Ollama first." = "Dieses Modell läuft auf den Servern von Ollama: Der Text wird dorthin gesendet. Starte vorher Ollama.";
-"The server is on another computer: the text is sent to %@." = "Der Server ist auf einem anderen Computer: Der Text wird an %@ gesendet.";
 "Not installed" = "Nicht installiert";
 "Provider" = "Anbieter";
 "Sends one tiny request with this provider, URL, model and key" = "Sendet eine winzige Anfrage mit diesem Anbieter, dieser URL, diesem Modell und Schlüssel";
@@ -228,7 +228,7 @@
 "The text is sent to OpenAI with your ChatGPT login (Codex runs on %@). About %d s." = "Der Text wird mit deinem ChatGPT-Login an OpenAI gesendet (Codex läuft auf %@). Etwa %d s.";
 "The text is sent to this provider. The key stays in the Keychain." = "Der Text wird an diesen Anbieter gesendet. Der Schlüssel bleibt im Schlüsselbund.";
 "The text stays on this computer (%@). About %d s." = "Der Text bleibt auf diesem Computer (%@). Etwa %d s.";
-"The worker's Python could not be started" = "Das Python des Workers konnte nicht gestartet werden";
+"The worker's Python could not be started" = "Das Python des Hintergrundprozesses konnte nicht gestartet werden";
 "Uses your ChatGPT login; no API key." = "Nutzt deinen ChatGPT-Login; kein API-Schlüssel.";
 "Uses your Claude login; no API key." = "Nutzt deinen Claude-Login; kein API-Schlüssel.";
 "Without it, the Claude engine can't be used; the other engines work." = "Ohne ihn kann die Engine Claude nicht verwendet werden; die anderen funktionieren.";
@@ -398,7 +398,7 @@
 "Export Markdown…" = "Markdown exportieren …";
 "Export" = "Exportieren";
 "Each language's text as Markdown and meta.json go into a new folder here" = "Der Text jeder Sprache als Markdown und meta.json kommen hier in einen neuen Ordner";
-"Saves each language's text as Markdown, with meta.json (how the file was made), into a folder you choose; nothing is translated" = "Speichert den Text jeder Sprache als Markdown, mit meta.json (wie die Datei erstellt wurde), in einen Ordner deiner Wahl; nichts wird übersetzt";
+"Saves each language's text as Markdown, with meta.json (how the file was made), into a folder you choose; nothing is translated" = "Sichert den Text jeder Sprache als Markdown, mit meta.json (wie die Datei erstellt wurde), in einen Ordner deiner Wahl; nichts wird übersetzt";
 "Edit Text…" = "Text bearbeiten …";
 "Opens the text of the source language for fixing; Make Reading File then builds from it" = "Öffnet den Text der Ausgangssprache zum Korrigieren; „Lesedatei erstellen“ baut dann daraus";
 "Fixed text in use" = "Korrigierter Text wird verwendet";
@@ -436,7 +436,7 @@
 "Takes over the sentences the engines before it can't translate. Click to switch it off." = "Übernimmt die Sätze, die die Engines davor nicht übersetzen können. Klicken zum Ausschalten.";
 "Drag or ⌥← ⌥→ to change the order." = "Ziehen oder ⌥← ⌥→ ändert die Reihenfolge.";
 "One engine stays on: it translates the text. Switch another one on first." = "Eine Engine bleibt eingeschaltet: Sie übersetzt den Text. Zuerst eine andere einschalten.";
-"Translates first. Click to switch it off: the next one translates." = "Übersetzt zuerst. Klicken zum Ausschalten: Dann übersetzt der nächste.";
+"Translates first. Click to switch it off: the next one translates." = "Übersetzt zuerst. Klicken zum Ausschalten: Dann übersetzt die nächste.";
 "Off. Click to switch it on." = "Aus. Klicken zum Einschalten.";
 "✓ Answered, fastest first:" = "✓ Geantwortet, schnellste zuerst:";
 "rate limit" = "Limit erreicht";
@@ -633,7 +633,7 @@
 "A second engine compares each sentence with its translation; the first engine retranslates what it reports." = "Eine zweite Engine vergleicht jeden Satz mit seiner Übersetzung; was sie meldet, übersetzt die erste Engine neu.";
 "Apple (on This Mac)" = "Apple (auf diesem Mac)";
 "Language Packs" = "Sprachpakete";
-"Login required" = "Anmeldung erforderlich";
+"Login required" = "Anmeldung nötig";
 "Not reachable" = "Nicht erreichbar";
 "Some menu items from macOS (About, Hide, Quit, Services) change after the app restarts." = "Einige Menüpunkte von macOS (Über, Ausblenden, Beenden, Dienste) ändern sich nach einem Neustart der App.";
 "Expanded" = "Aufgeklappt";
@@ -668,7 +668,7 @@
 "Engine 1 translates; a sentence it can't translate goes to engine 2, then 3." = "Engine 1 übersetzt; einen Satz, den sie nicht übersetzen kann, bekommt Engine 2, dann 3.";
 "On and off" = "Ein und aus";
 "Order" = "Reihenfolge";
-"Drag an engine by ≡, or Control-click it: [[Translate First]], [[Move Left]], [[Move Right]]." = "Ziehe eine Engine an ≡ oder klicke bei gedrückter Control-Taste darauf: [[Translate First]], [[Move Left]], [[Move Right]].";
+"Drag an engine by ≡, or Control-click it: [[Translate First]], [[Move Left]], [[Move Right]]." = "Ziehe eine Engine an ≡ oder klicke bei gedrückter Control-Taste darauf: [[Zuerst übersetzen]], [[Nach links]], [[Nach rechts]].";
 "Several providers" = "Mehrere Anbieter";
 "Word box position" = "Position des Wortfensters";
 "Below the Word" = "Unter dem Wort";
@@ -682,7 +682,7 @@
 "per 1000 words" = "pro 1000 Wörter";
 "This file: words %@, technical terms %@ per 1000 words. Other numbers take the next ones from its ranked lists." = "Diese Datei: Wörter %@, Fachbegriffe %@ pro 1000 Wörter. Andere Zahlen nehmen die nächsten aus ihren gereihten Listen.";
 "Show the original's structure" = "Aufbau des Originals zeigen";
-"For learning the original's language: the translation keeps how it is built (reflexive verbs, prepositions and cases, separable verbs, compound parts) instead of natural wording, which follows in parentheses. Example: Ich erinnere mich → I remind myself (I remember). Word meanings follow the same way. Needs an AI engine." = "Zum Lernen der Originalsprache: Die Übersetzung behält ihren Aufbau (reflexive Verben, Präpositionen und Fälle, trennbare Verben, Teile von Komposita) statt natürlicher Formulierung, die in Klammern folgt. Beispiel: Ich erinnere mich → kendime hatırlatıyorum (hatırlıyorum). Wortbedeutungen folgen derselben Art. Braucht eine KI-Engine.";
+"For learning the original's language: the translation keeps how it is built (reflexive verbs, prepositions and cases, separable verbs, compound parts) instead of natural wording, which follows in parentheses. Example: Ich erinnere mich → I remind myself (I remember). Word meanings follow the same way. Needs an AI engine." = "Zum Lernen der Originalsprache: Die Übersetzung behält ihren Aufbau (reflexive Verben, Präpositionen und Fälle, trennbare Verben, Teile von Komposita) statt natürlicher Formulierung, die in Klammern folgt. Beispiel: I am looking forward to it → ich schaue vorwärts zu ihm (ich freue mich darauf). Wortbedeutungen folgen derselben Art. Braucht eine KI-Engine.";
 "Show Meanings of Selected Words in the Text, per 1000 Words" = "Bedeutungen ausgewählter Wörter im Text anzeigen, pro 1000 Wörter";
 "About word meanings" = "Über Wortbedeutungen";
 "Show meaning" = "Bedeutung zeigen";
@@ -783,7 +783,7 @@
 "Open Page…" = "Seite öffnen …";
 "Choose Files…" = "Dateien auswählen …";
 "Uses the PDF files you downloaded from the publishers' pages; each file is recognized by its content" = "Verwendet die PDF-Dateien, die du von den Seiten der Herausgeber geladen hast; jede Datei wird an ihrem Inhalt erkannt";
-"Not saved: %@" = "Nicht gespeichert: %@";
+"Not saved: %@" = "Nicht gesichert: %@";
 "Choose the word list PDF files you downloaded from the publishers' pages" = "Wähle die PDF-Dateien der Wortlisten, die du von den Seiten der Herausgeber geladen hast";
 
 /* Add to Word Cards: the page's card file (the word cards module) */
