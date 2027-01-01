@@ -8,7 +8,7 @@
 // API and embedding: the skill's README.md; the rules: arayuz-tasarimi skill, references/ui-template.md §2.
 var ContentsPanel = (function () {
   'use strict';
-  var VERSION = '1.7.1';
+  var VERSION = '1.7.2';
   var TEXT = []; // [[en, tr, de]] (contents-panel-text.json, pushed by head() or the host)
   var ICONS = {
     list: '<path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><path d="M2.5 4h.1M2.5 8h.1M2.5 12h.1" stroke-width="2"/>',
@@ -797,6 +797,7 @@ var ContentsPanel = (function () {
       var t = document.getElementById(id);
       if (!t) return;
       var y = t.getBoundingClientRect().top + scrollY - barBottom() - 8;
+      PC.places.ownScroll(300);
       window.scrollTo({ top: Math.max(0, y), behavior: reduce() ? 'auto' : 'instant' });
       try {
         history.replaceState(history.state, '', '#' + encodeURIComponent(id));
@@ -1033,6 +1034,7 @@ var ContentsPanel = (function () {
                 hideChip();
                 if (!f) return;
                 if (cfg.onNavigate && f.id) cfg.onNavigate(f.id, null, true);
+                PC.places.ownScroll(300);
                 window.scrollTo({ top: f.y, behavior: 'instant' });
                 from = null;
                 try {

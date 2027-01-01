@@ -912,7 +912,17 @@ var FolderDocument = (function () {
         else emit('state');
       }, DELAY * 2);
     }
-    addEventListener('storage', heard);
+    // without an event (Safari, a page opened from a file; the reader comes back): only when the shared memory itself has changed
+    let lastText = null;
+    PC.onStored((e) => {
+      let t = null;
+      try {
+        t = localStorage.getItem(rec.key);
+      } catch (x) {}
+      if (!e && t === lastText) return;
+      lastText = t;
+      heard();
+    });
 
     // Clear This File's Browser Data…: here (own) or in another open copy. The page is empty now and forgets the folder; the file stays as it is
     function cleared(here) {

@@ -73,6 +73,7 @@ printf '%s\t%s\t%s\n' ai-engines "$S/yapay-zeka-motorlari-modulu" "\"$P\" tests/
 printf '%s\t%s\t%s\n' module-versions "$S/sayfa-cekirdegi" "\"$P\" tests/test_versions.py"
 printf '%s\t%s\t%s\n' module-address "$S/sayfa-cekirdegi" "\"$P\" tests/test_address.py"
 printf '%s\t%s\t%s\n' module-touch "$S/sayfa-cekirdegi" "\"$N\" tests/test_touch.mjs"
+printf '%s\t%s\t%s\n' module-own-scroll "$S/sayfa-cekirdegi" "\"$P\" tests/test_own_scroll.py"
 printf '%s\t%s\t%s\n' kelime-karti-page "$S/kelime-karti-modulu" "\"$N\" tests/test_word_cards_page.mjs"
 printf '%s\t%s\t%s\n' kelime-anlamlari-test_word_meanings "$S/kelime-anlamlari-modulu" "\"$P\" tests/test_word_meanings.py"
 printf '%s\t%s\t%s\n' kelime-anlamlari-page_test "$S/kelime-anlamlari-modulu" "\"$N\" tests/page_test.mjs \"$(shotdir kelime-anlamlari)\""

@@ -1088,11 +1088,12 @@ var ReadingView =
             scrollBy({ top: r.top - P.barBottom() - GAP, behavior: 'instant' });
           });
         });
-      addEventListener('storage', function (e) {
+      PC.onStored(function (e) {
         var L = cfg.former;
-        if (!L || (e.key !== null && [].concat(L.read || []).every((x) => (x.key || x) !== e.key))) return;
+        if (!L || (e && e.key !== null && [].concat(L.read || []).every((x) => (x.key || x) !== e.key))) return;
+        var was = JSON.stringify(read);
         former();
-        drawMarks();
+        if (JSON.stringify(read) !== was) drawMarks();
       });
       PC.onClear(function () {
         read = [];

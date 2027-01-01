@@ -9,7 +9,7 @@
 // brings it). No network. API: the skill's README.md; rules: arayuz-tasarimi ui-template.md §6.
 var PageFind = (function () {
   'use strict';
-  var VERSION = '1.4.1';
+  var VERSION = '1.4.2';
   var TEXT = []; // [[en, tr, de]] (page-find-text.json, pushed by head() or the host)
   var ICONS = {
     search: '<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5l3.5 3.5"/>',
@@ -155,7 +155,8 @@ var PageFind = (function () {
       hits = [],
       hi = -1,
       lastQ = '',
-      timer = 0,
+      timer = 0, // what was typed waits to be looked for
+      changeT = 0, // the page changed: the same word again. Of its own, so that a change does not stop what was just typed
       counts = {},
       mo = null;
     var BLOCK =
@@ -256,8 +257,8 @@ var PageFind = (function () {
           return;
         invalidate();
         if (open && lastQ) {
-          clearTimeout(timer);
-          timer = setTimeout(function () {
+          clearTimeout(changeT);
+          changeT = setTimeout(function () {
             if (open) run(lastQ, true);
           }, 300);
         }
@@ -409,8 +410,10 @@ var PageFind = (function () {
         hd = document.querySelector(cfg.bar || 'header'),
         top = hd ? Math.max(0, hd.getBoundingClientRect().bottom) : 0;
       // out of sight (or behind the bar): to the middle of the space under the bar
-      if ((b.width || b.height) && (b.top < top + 8 || b.bottom > innerHeight - 24))
+      if ((b.width || b.height) && (b.top < top + 8 || b.bottom > innerHeight - 24)) {
+        PC.places.ownScroll(300);
         window.scrollBy({ top: b.top + b.height / 2 - (top + innerHeight) / 2, behavior: 'instant' });
+      }
       if (!HL) {
         var s = getSelection();
         s.removeAllRanges();
@@ -538,6 +541,7 @@ var PageFind = (function () {
       bar.hidden = true;
       root.classList.remove('fnd-open');
       clearTimeout(timer); // a search still waiting never runs (Codex 33)
+      clearTimeout(changeT);
       lastQ = '';
       hits = [];
       hi = -1;

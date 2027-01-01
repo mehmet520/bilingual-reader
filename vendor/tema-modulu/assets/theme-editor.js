@@ -985,6 +985,7 @@
     try {
       if (Object.keys(o).length) localStorage.setItem(key, JSON.stringify(o));
       else localStorage.removeItem(key);
+      if (root.PageCore) root.PageCore.stored();
       return true;
     } catch (e) {
       return false;
