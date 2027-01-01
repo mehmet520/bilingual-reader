@@ -16,7 +16,7 @@ jobs:
           key: downloads-v2-${{ hashFiles('build_app.sh', 'scripts/sparkle.sh', 'vendor/arac-gelistirme/make_dmg.sh') }}
       - name: Install tools
         run: |
-          brew install pandoc poppler yt-dlp node python@3.14 typst ghostscript
+          brew install pandoc poppler yt-dlp node python@3.14 typst ghostscript img2pdf qpdf
           node --version && pdftotext -v && pandoc --version | head -1   # a tool that can't start stops the job here
       - name: Install edge-tts
         run: '"$(brew --prefix python@3.14)/bin/python3.14" -m pip install --break-system-packages edge-tts'
