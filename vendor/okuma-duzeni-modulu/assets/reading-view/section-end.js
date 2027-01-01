@@ -44,7 +44,11 @@ function fillPager(n, s) {
     if (!to) return a.removeAttribute('href');
     a.href = '#' + encodeURIComponent(to.id);
     a.setAttribute('data-to', to.id);
-    a.textContent = d < 0 ? '← ' + t : t + ' →';
+    var name = make('span', 'pc-name');
+    name.textContent = t;
+    name.lang = PC.nameLang(to.el);
+    a.textContent = '';
+    a.append(...(d < 0 ? ['← ', name] : [name, ' →']));
     a.setAttribute('aria-label', mt(d < 0 ? 'Previous: {t}' : 'Next: {t}', { t: t }));
   });
 }

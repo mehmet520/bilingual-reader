@@ -28,7 +28,9 @@ function picker(box, ids, on) {
             k +
             '" tabindex="-1"' +
             (n.kids.length ? ' aria-expanded="false" aria-controls="' + sub + '"' : '') +
-            '> <span>' +
+            '> <span class="pc-name"' +
+            (n.lang ? ' lang="' + esc(n.lang) + '"' : '') +
+            '>' +
             esc(ht(n.label)) +
             '</span></label>' +
             (n.kids.length

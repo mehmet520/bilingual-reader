@@ -256,9 +256,21 @@ export async function openPage({ file, source, name, langs, words, args, transla
   Object.assign(t, {
     file,
     ...talk(t),
-    // the page's size; without arguments the test's own again
-    view: (w = width, h = height, mobile = false, dpr = scale) =>
-      t.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: dpr, mobile }),
+    // the page's size; without arguments the test's own again. The size is there at once, its resize event comes with the next frame, and then the page brings the
+    // line that was read back to its place: what a test scrolls before that is undone. So the event is waited for
+    view: async (w = width, h = height, mobile = false, dpr = scale) => {
+      const other = await t.run(
+        (w, h) => {
+          window.RESIZED = false
+          addEventListener('resize', () => void (RESIZED = true), { once: true })
+          return location.protocol !== 'about:' && (innerWidth !== w || innerHeight !== h)
+        },
+        w,
+        h
+      )
+      await t.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: dpr, mobile })
+      if (other) await t.when(() => RESIZED)
+    },
     async go(file) {
       await open(/^(file|http):/.test(file) ? file : 'file://' + file)
       await t.loaded()

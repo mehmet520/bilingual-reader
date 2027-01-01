@@ -43,6 +43,11 @@ const missed = []
 process.on('exit', (code) => { if (!code && missed.length) { console.log(JSON.stringify({ ok: false, failed: missed.map((e) => 'waited in vain: ' + e) })); process.exitCode = 1 } })
 export const SHOWN = (sel) => `(()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e||!e.checkVisibility({visibilityProperty:true,opacityProperty:true}))return false;const b=e.getBoundingClientRect();return b.width>0&&b.height>0&&b.bottom>0&&b.right>0&&b.top<innerHeight&&b.left<innerWidth&&!document.getAnimations().some(a=>a.playState==='running'&&a.effect.target&&a.effect.target.contains(e))})()`
 export const OPEN = (sel) => `(()=>{const e=document.querySelector(${JSON.stringify(sel)});return !!e&&(e.matches('dialog')?e.open:e.matches('[popover]')?e.matches(':popover-open'):e.checkVisibility())})()`
+// how the names in `sel` stand in `box` -> what is wrong: [word, letters before the break] where a word is broken that is not broken so in `good` ('Wie-der-ho-lung Auf-ga-ben …'), [name, 'past the edge']
+export const BROKEN = (sel, box, good) => `(()=>{const ok={},bad=[],R=document.createRange();for(const w of ${JSON.stringify(good)}.split(' ')){let n=0;ok[w.replace(/-/g,'')]=w.split('-').slice(0,-1).map(p=>n+=p.length)}
+  for(const e of document.querySelectorAll(${JSON.stringify(sel)})){if(!e.getClientRects().length)continue;const t=document.createTreeWalker(e,4);let n;
+    while((n=t.nextNode()))for(const w of n.data.matchAll(/\\p{L}{2,}/gu)){let y=null;for(let i=0;i<w[0].length;i++){R.setStart(n,w.index+i);R.setEnd(n,w.index+i+1);const r=[...R.getClientRects()].pop();if(!r)continue;if(y!==null&&r.top>y+3&&!(ok[w[0]]||[]).includes(i))bad.push([w[0],i]);y=r.top}}
+    const p=e.closest(${JSON.stringify(box)}),a=e.getBoundingClientRect(),b=p.getBoundingClientRect();if(a.right>b.right+0.5||a.left<b.left-0.5||p.scrollWidth>p.clientWidth+1||e.scrollWidth>e.clientWidth+1)bad.push([e.textContent,'past the edge'])}return bad})()`
 export const CLOSED = (sel) => `!${OPEN(sel)}`
 export const STILL = `!document.getAnimations().some(a=>a.playState==='running'&&isFinite(a.effect.getComputedTiming().endTime))`
 export const STORED = (key, part = '') => `Object.keys(localStorage).some(k=>k.includes(${JSON.stringify(key)})&&localStorage.getItem(k).includes(${JSON.stringify(part)}))`

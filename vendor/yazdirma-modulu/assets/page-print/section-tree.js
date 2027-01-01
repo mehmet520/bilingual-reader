@@ -6,7 +6,13 @@ function treeOf(l) {
   var by = {},
     top = [];
   l.forEach(function (x) {
-    by[x.id] = { id: x.id, label: x.label, kids: [], up: null };
+    by[x.id] = {
+      id: x.id,
+      label: x.label,
+      lang: typeof x.label === 'string' ? PC.nameLang(secEls(x)[0]) : '',
+      kids: [],
+      up: null,
+    };
   });
   l.forEach(function (x) {
     var n = by[x.id],

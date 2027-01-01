@@ -20,5 +20,7 @@
 // @part page/opening.js           The opening
 // @part page/accessibility.js     Accessibility
 // @part page/reset.js             Reset All Settings… and Clear This File's Browser Data…: the keys that go
-// @part page/corrections.js     Corrections and flags (the corrections module)
+// @part page/corrections.js       Corrections and flags (the corrections module)
+// @part page/corrections-sent.js   Where they go: the app, a copy, the clipboard
+// @part page/corrections-former.js  The flags and text changes of versions before 1.3
 // @part page/modules.js           The shared page modules

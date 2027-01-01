@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "lib": [
+      "ESNext",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "checkJs": false
+  },
+  "include": [
+    "corrections-text.js",
+    "page-corrections.js",
+    "page-corrections"
+  ]
+}

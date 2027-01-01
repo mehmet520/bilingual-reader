@@ -38,7 +38,7 @@ function tocItems() {
       : null;
   };
   const out = [...byId('toc').children].map(it).filter(Boolean);
-  WLISTS.forEach((x) => out.push({ id: x.id, title: T(x.name), children: [] }));
+  WLISTS.forEach((x) => out.push({ id: x.id, title: T(x.name), lang: UIL, children: [] }));
   return out;
 }
 // a word list's panel opens by its chip (the word meanings module draws a closed list when it opens)

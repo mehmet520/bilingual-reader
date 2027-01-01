@@ -71,6 +71,7 @@
       var index = had ? nodes().indexOf(had) : -1;
       var group = null;
       el.textContent = '';
+      el.setAttribute('lang', PC.lang());
       items.forEach(function (it) {
         var b, name, checked, key;
         if (asked(it.hidden)) return;
@@ -99,7 +100,7 @@
           b.appendChild(name);
         }
         name = document.createElement('span');
-        name.className = 'pc-mname';
+        name.className = 'pc-mname pc-name';
         name.textContent = text(it.label);
         b.appendChild(name);
         key = it.key ? PC.keys.shown(it.key) : '';

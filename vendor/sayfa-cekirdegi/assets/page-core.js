@@ -11,11 +11,12 @@ var PageCore =
   window.PageCore ||
   (function () {
     'use strict';
-    var VERSION = '1.25.2';
+    var VERSION = '1.26.0';
     // @part page-core/text-pieces.js           symbols, escaping, {name} filled in
     // @part page-core/page-address.js          the page's path in the storage keys, the name of its file
     // @part page-core/formula-text.js          a formula as one line of text
     // @part page-core/plain-text.js            the text of a place as the reader sees it
+    // @part page-core/name-lang.js             the language of a name that stands in another place than its heading
     // @part page-core/theme-ids.js             the names of the themes
     // @part page-core/download.js              files into Downloads, one after the other
     // @part page-core/copy.js                  a text to the clipboard
@@ -71,6 +72,7 @@ var PageCore =
       norm: norm,
       words: words,
       plainText: plainText,
+      nameLang: nameLang,
       textRules: textRules,
       readText: readText,
       wholeFormulas: wholeFormulas,

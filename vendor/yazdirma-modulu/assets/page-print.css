@@ -156,7 +156,6 @@
   padding: 3px 0;
   box-sizing: border-box;
   cursor: pointer;
-  overflow-wrap: anywhere;
 }
 .prn-sec input {
   flex: none;
