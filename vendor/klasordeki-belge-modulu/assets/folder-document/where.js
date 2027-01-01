@@ -13,16 +13,29 @@ async function home() {
     }
   return place.sub(cfg.sub, true);
 }
-// the files of this page anywhere in the chosen folder but in the page's sub-folder, the one written last first: [{dir, name, saved}]
-const search = () =>
+// the files of this page anywhere in the chosen folder, the one written last first: [{dir, name, saved}]. skip: a sub-folder that is left out
+const search = (skip) =>
   window.FolderSearch.files(place.dir(), {
     suffix: cfg.suffix,
-    skip: cfg.sub,
+    skip: skip,
     read: (text) => {
       const D = parse(text);
       return D && !D.other && !D.newer ? { saved: D.saved || 0 } : null;
     },
   }).then((list) => list.sort((a, b) => b.saved - a.saved));
+function leftAlone(list, name) {
+  const path = (x) => x.dir.concat(x.name).join('/');
+  const names = list.map(path).join();
+  if (!list.length || told['~files'] === names) return;
+  told['~files'] = names;
+  PC.notify(
+    T('This page goes on with {file}. Other files of it in this folder are left as they are: {list}', {
+      file: (st.dir || [cfg.sub]).concat(name).join('/'),
+      list: list.slice(0, 3).map(path).join(', ') + (list.length > 3 ? ', …' : ''),
+    }),
+    { stay: true, lang: lang() }
+  );
+}
 async function ownFile(dir) {
   if (st.file && st.folder && st.folder !== place.name()) {
     Object.assign(st, { file: undefined, dir: undefined, base: {}, known: {}, old: undefined }); // another folder
@@ -33,31 +46,27 @@ async function ownFile(dir) {
     others = await found(dir);
     if (others.length && !others.includes(usual())) st.file = others[0];
     // not in the page's sub-folder: where the reader has put it. One in the sub-folder counts before any other, the others are left alone
-    const away = await search();
+    const away = await search(cfg.sub);
     if (!others.length && away.length) {
       Object.assign(st, { file: away[0].name, dir: away[0].dir });
       dir = await home();
       away.shift();
     }
-    const names = away.map((x) => x.dir.concat(x.name).join('/')).join();
-    if (away.length && (others.length || st.dir) && told['~files'] !== names && (told['~files'] = names))
-      PC.notify(
-        T('This page goes on with {file}. Other files of it in this folder are left as they are: {list}', {
-          file: (st.dir || [cfg.sub]).concat(st.file || others[0]).join('/'),
-          list:
-            away
-              .slice(0, 3)
-              .map((x) => x.dir.concat(x.name).join('/'))
-              .join(', ') + (away.length > 3 ? ', …' : ''),
-        }),
-        { stay: true, lang: lang() }
-      );
+    if (others.length || st.dir) leftAlone(away, st.file || others[0]);
   } else if (!cfg.shared && st.saved && Object.keys(st.base).length && !(await FC.read(dir, st.file))) {
-    // the file is not where it was: moved, when one as late as the last one this page knew stands elsewhere (an earlier one is a copy the reader keeps)
-    const moved = (await search()).find((x) => x.saved >= st.saved);
+    // the file is not where it was: renamed or moved, when one as late as the last one this page knew stands there (an earlier one is a copy the reader
+    // keeps). One in the same folder counts before any other
+    const at = (x) => x.dir.join('/');
+    const was = (st.dir || [cfg.sub]).join('/');
+    const late = (await search()).filter((x) => x.saved >= st.saved);
+    const moved = late.find((x) => at(x) === was) || late[0];
     if (moved) {
-      Object.assign(st, { file: moved.name, dir: moved.dir });
+      Object.assign(st, { file: moved.name, dir: at(moved) === cfg.sub ? undefined : moved.dir });
       dir = await home();
+      leftAlone(
+        late.filter((x) => x !== moved),
+        moved.name
+      );
     }
   }
   const plains = {}; // the files that are no document at all, written by a person

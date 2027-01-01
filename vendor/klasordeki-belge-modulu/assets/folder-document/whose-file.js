@@ -23,7 +23,7 @@ function context(ours) {
     mine: now,
     now: st.at,
     ours: !!ours && Object.keys(st.base).length > 0,
-    same: (p, u) => obj(obj(st.base[p])[u]).h === DM.print(obj(now[p])[u]),
+    same: (p, u) => DM.is(obj(st.base[p])[u], obj(now[p])[u]),
     heading: head(),
     guide: T(
       'You can change, add and delete text in this file; the page takes it over. Leave the lines that begin with {mark} and the last line as they are.',

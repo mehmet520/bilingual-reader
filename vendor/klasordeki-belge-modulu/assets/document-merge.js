@@ -37,6 +37,59 @@ var DocumentMerge = (function () {
     });
   }
   const print = (v) => hash(canon(v));
+  // the hash above is short, and in the files of every version: two texts may have the same one ("Aa" and "B@"). What this browser remembers of a value has
+  // the first half of a SHA-256 beside it (s); what an earlier version remembered has none, and is then known by the short one alone
+  const K = [];
+  const START = [];
+  for (let n = 2; K.length < 64; n++) {
+    let prime = true;
+    for (let i = 2; i * i <= n; i++) if (n % i === 0) prime = false;
+    if (!prime) continue;
+    const part = (x) => ((x - Math.floor(x)) * 4294967296) | 0;
+    if (START.length < 8) START.push(part(Math.sqrt(n)));
+    K.push(part(Math.cbrt(n)));
+  }
+  function digest(text) {
+    const length = text.length * 2; // two bytes for each character, as JavaScript has them
+    const size = ((length + 72) >> 6) << 6;
+    const view = new DataView(new ArrayBuffer(size));
+    for (let i = 0; i < text.length; i++) view.setUint16(i * 2, text.charCodeAt(i));
+    view.setUint8(length, 128);
+    view.setUint32(size - 8, Math.floor(length / 536870912));
+    view.setUint32(size - 4, (length << 3) >>> 0);
+    const H = START.slice();
+    const w = new Int32Array(64);
+    const turn = (x, n) => (x >>> n) | (x << (32 - n));
+    for (let at = 0; at < size; at += 64) {
+      for (let i = 0; i < 64; i++) {
+        if (i < 16) w[i] = view.getInt32(at + i * 4);
+        else {
+          const p = w[i - 15];
+          const q = w[i - 2];
+          w[i] =
+            w[i - 16] + w[i - 7] + (turn(p, 7) ^ turn(p, 18) ^ (p >>> 3)) + (turn(q, 17) ^ turn(q, 19) ^ (q >>> 10));
+        }
+      }
+      let [a, b1, c, d, e, f, g, h] = H;
+      for (let i = 0; i < 64; i++) {
+        const t = (h + (turn(e, 6) ^ turn(e, 11) ^ turn(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+        const u = (turn(a, 2) ^ turn(a, 13) ^ turn(a, 22)) + ((a & b1) ^ (a & c) ^ (b1 & c));
+        [h, g, f, e, d, c, b1, a] = [g, f, e, (d + t) | 0, c, b1, a, (t + u) | 0];
+      }
+      [a, b1, c, d, e, f, g, h].forEach((x, i) => (H[i] = (H[i] + x) | 0));
+    }
+    return H.slice(0, 4)
+      .map((x) => (x >>> 0).toString(16).padStart(8, '0'))
+      .join('');
+  }
+  // mark(value) -> {h, s}, what is remembered of it; is(mark, value); alike(mark, mark); id: the two in one text
+  function mark(v) {
+    const t = canon(v);
+    return { h: hash(t), s: digest(t) };
+  }
+  const is = (m, v) => !!m && m.h === print(v) && (!m.s || m.s === digest(canon(v)));
+  const alike = (a, b) => !!a && !!b && a.h === b.h && (!a.s || !b.s || a.s === b.s);
+  const id = (m) => m.h + (m.s ? ' ' + m.s : '');
   const same = (a, b) => PageCore.laid.alike(a, b);
 
   // ---- what the copies of a page know of each other's changes (used by the notes module too; its README.md, section 6).
@@ -105,7 +158,7 @@ var DocumentMerge = (function () {
 
   // merge(o) -> what becomes of one part of a document. o:
   //   mine, file    {unit: value}: on the page, in the file
-  //   base          {unit: {h, t, v, w, a}}: the file as this copy last knew it (h: hash of the value, t: of its text, v: version, w: earlier texts, a: below)
+  //   base          {unit: {h, s, t, v, w, a}}: the file as this copy last knew it (h, s: mark of the value, t: of its text, v: version, w: earlier texts, a: below)
   //   versions      {unit: {v, h, a}}: the file's versions (a: when the value was written again, the same as before, {copy: time}); one whose h is not the value's hash was left behind by a writer that does not know versions
   //   deleted       {unit: {at, v, h, w}}: the file's deleted units; known: those this copy has seen already
   //   since, saved  when this copy last knew the file; when the file was written
@@ -113,7 +166,8 @@ var DocumentMerge = (function () {
   //   fresh         {unit: true}: written here again, or brought back (a backup, Undo), though it is what stood in the file: it counts as a change
   //   me, now       this copy's name in the versions, the time
   //   part          the part's own rules, each may be missing: has(u), busy(u), sound(u, value), join(u, mine, theirs), second, newer(mine, theirs),
-  //                 and for values that carry a version of their own: kind(u, value) -> {v, h, was, at}, stamp(u, value, v) -> the value with version v
+  //                 and for values that carry a version of their own: kind(u, value) -> {v, h, was, at}, stamp(u, value, v) -> the value with version v,
+  //                 text(value) -> the text that version is of
   // -> {units, versions, deleted: for the file; base: for the next time; take: {unit: value, or null for a deletion} for the page; second: {unit: value}
   //     to stand beside the page's own; clash: [{unit, mine, theirs, quiet}]; stays: units deleted elsewhere but changed here; held: units the reader is
   //     writing in now; broken: unsound units of the file; copyFile, copyPage: the file (the page) as it was has a text that will stand nowhere else}
@@ -146,7 +200,7 @@ var DocumentMerge = (function () {
       let known = obj(o.known)[u];
       if (known && !(known.at > (o.now || Date.now()) - KEEP)) known = undefined; // its year is over
       const version = obj(obj(o.versions)[u]);
-      const b = typeof obj(obj(o.base)[u]).h === 'string' ? o.base[u] : null;
+      let b = typeof obj(obj(o.base)[u]).h === 'string' ? o.base[u] : null;
       const M = obj(o.mine)[u];
       let F = obj(o.file)[u];
       let D = obj(o.deleted)[u];
@@ -183,23 +237,32 @@ var DocumentMerge = (function () {
           F = r.F = r.f = undefined;
         } else if (P.sound) F = r.F = P.sound(u, F);
       }
-      const mh = M === undefined ? undefined : print(M);
-      const fh = F === undefined ? undefined : print(F);
+      const mh = M === undefined ? undefined : id(mark(M));
+      const fh = F === undefined ? undefined : id(mark(F));
+      // which value this copy remembers: of an earlier version's memory the one with that short hash. When the page's and the file's both have it, nobody
+      // knows which one it was: as at a first meeting, both stay
+      let bh = b ? id(b) : undefined;
+      if (b && !b.s) {
+        const fits = [...new Set([mh, fh])].filter((x) => x && x.split(' ')[0] === b.h);
+        if (fits.length === 1) bh = fits[0];
+        else if (fits.length) b = r.b = bh = null;
+      }
+      r.bh = bh;
       if (M !== undefined) {
         r.m = kind(M, b && b.v);
         // a version says that the value was written: by the reader here, or the same one again. What merely stands in both is no writing
         r.anew = !!obj(o.fresh)[u];
-        if (!P.kind && b && b.h === mh) r.m.a = full(b.a);
-        if (!P.kind && (r.anew || !(b && b.h === mh)) && !(fh === mh && r.f.v && !r.anew)) r.m.v = touched(r.m.v);
+        if (!P.kind && b && bh === mh) r.m.a = full(b.a);
+        if (!P.kind && (r.anew || !(b && bh === mh)) && !(fh === mh && r.f.v && !r.anew)) r.m.v = touched(r.m.v);
       }
       // changed without the module: '~' stands for whoever did, its time is the file's. A text this copy has never seen is a change whatever time the file says
-      if (r.f && !r.f.v && b && b.v && fh !== b.h) {
+      if (r.f && !r.f.v && b && b.v && fh !== bh) {
         const last = b.v['~'] || 0;
         const at = Math.max(o.saved || 0, 1);
         r.f.v = join(b.v, { '~': at > last || r.past.includes(r.f.h) ? at : last + 1 });
       }
 
-      let was = b ? b.h : undefined;
+      let was = b ? bh : undefined;
       let theirs = fh;
       if (F !== undefined && b) {
         // the file went back to a state this copy has seen (a note's version is its text's: with the same one something beside the text changed)
@@ -217,7 +280,7 @@ var DocumentMerge = (function () {
       } else if (F === undefined && M !== undefined) {
         r.again = !!D && ((known && known.at >= D.at) || r.anew); // written again here after the deletion
         r.anew = r.anew || r.again;
-        r.gone = !!D && !r.again && knew(D, { v: r.m.v, h: r.m.h, a: r.m.a, at: b && b.h === mh ? o.since : r.m.at });
+        r.gone = !!D && !r.again && knew(D, { v: r.m.v, h: r.m.h, a: r.m.a, at: b && bh === mh ? o.since : r.m.at });
         was = r.gone ? mh : undefined;
       }
       if (mh !== undefined) H.mine[u] = mh;
@@ -245,10 +308,12 @@ var DocumentMerge = (function () {
     // what the file gets for a unit, what this copy remembers of it, and what the page gets when it is not what stands there
     function put(r, value, v, earlier) {
       if (P.stamp && v) value = P.stamp(r.u, value, v);
-      const h = print(value);
+      const m = mark(value);
+      const h = m.h;
+      const here = id(m);
       const k = P.kind ? P.kind(r.u, value) : { h: h };
       const t = k.h;
-      const e = { h: h };
+      const e = { h: h, s: m.s };
       if (t !== h) e.t = t;
       if (v) e.v = v;
       // the earlier texts a deletion will have known beside the last one: of a note the one before its first version
@@ -260,11 +325,11 @@ var DocumentMerge = (function () {
       if (v && !P.kind) {
         out.versions[r.u] = { v: v, h: h };
         // when this very value was written again after it had been there: who has not seen that cannot have deleted it
-        let a = join(r.mh === h && r.m ? r.m.a : null, r.fh === h && r.f ? r.f.a : null);
-        if (r.anew && r.mh === h) a = join(a, { [o.me]: v[o.me] });
+        let a = join(r.mh === here && r.m ? r.m.a : null, r.fh === here && r.f ? r.f.a : null);
+        if (r.anew && r.mh === here) a = join(a, { [o.me]: v[o.me] });
         if (Object.keys(a).length) out.versions[r.u].a = e.a = a;
       }
-      if (h !== r.mh) out.take[r.u] = value;
+      if (here !== r.mh) out.take[r.u] = value;
     }
     const mine = (r) => {
       const inBoth = r.f && r.f.v && (r.m.v || r.mh === r.fh); // the same value in both has the file's version, also when this copy meets it for the first time
@@ -272,14 +337,15 @@ var DocumentMerge = (function () {
     };
     const theirs = (r) => {
       if (held(r)) return;
-      const both = r.m && r.m.v && r.f.v && r.b && r.b.h === r.mh;
+      const both = r.m && r.m.v && r.f.v && r.b && r.bh === r.mh;
       put(r, r.F, both ? join(r.m.v, r.f.v) : r.f.v, r.m ? r.m.h : []);
     };
 
     // changed on both sides, or the first meeting of this copy and the file: -> 'mine', 'theirs' or 'both'
     function which(r) {
       if (r.M === undefined) return 'theirs'; // deleted here, changed there
-      if (P.kind && r.m.h === r.f.h) return (r.f.at || 0) > (r.m.at || 0) ? 'theirs' : 'mine'; // one text, something beside it differs (a note's colour)
+      if (P.kind && r.m.h === r.f.h && (!P.text || P.text(r.M) === P.text(r.F)))
+        return (r.f.at || 0) > (r.m.at || 0) ? 'theirs' : 'mine'; // one text, something beside it differs (a note's colour)
       if (P.kind) return later(r.m, r.f);
       if (r.b || P.join || !P.newer) return 'both';
       const w = P.newer(r.M, r.F);
@@ -352,7 +418,7 @@ var DocumentMerge = (function () {
       const s = obj(stored.base)[u];
       const o = obj(own.base)[u];
       const M = obj(mine)[u];
-      const agreed = M === undefined ? !s || (!!saw && saw(u, s)) : !!s && s.h === print(M);
+      const agreed = M === undefined ? !s || (!!saw && saw(u, s)) : !!s && is(s, M);
       if (agreed ? s : o) out.base[u] = agreed ? s : o;
     });
     unitNames(own.known, stored.known).forEach((u) => {
@@ -367,10 +433,10 @@ var DocumentMerge = (function () {
     var P = part || {};
     return unitNames(mine, base).filter((u) => {
       if (obj(mine)[u] === undefined) return !P.has || P.has(u);
-      return obj(obj(base)[u]).h !== print(mine[u]);
+      return !is(obj(base)[u], mine[u]);
     });
   }
 
   var version = { covers, join, touch, later, knew, names, joinNames, KEEP };
-  return { merge, seen, waiting, hash, print, canon, same, unitNames, obj, version };
+  return { merge, seen, waiting, hash, print, mark, is, alike, canon, same, unitNames, obj, version };
 })();

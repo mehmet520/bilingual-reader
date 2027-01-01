@@ -29,8 +29,6 @@ def head(parts=("notes", "scratch")):
     """The modules it is built on, then <style> and <script> for a page's <head>: the notes file (NotesFile) and the parts asked for:
     "notes" (the place notes, PageNotes) and "scratch" (the scratch pad, PageScratch); code comments left out, "</script" escaped"""
     js = _js("notes-file.js")
-    # NotesDoc: two functions the study page's engine still asks for under this name (answers.js, shared.js), until it uses DocumentMerge
-    js += "\nvar NotesDoc={hash:DocumentMerge.hash,version:DocumentMerge.version};"
     js += "\nif(!NotesFile.TEXT.length)NotesFile.TEXT.push.apply(NotesFile.TEXT," + json.dumps(text_rows(), ensure_ascii=False, separators=(",", ":")) + ");"
     if "notes" in parts:
         js += "\n" + _js("page-notes.js")

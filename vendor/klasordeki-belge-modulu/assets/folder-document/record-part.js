@@ -2,8 +2,11 @@
 
 // another text for a unit, put beside it as a unit of its own; not when it stands there already -> the new unit's name or null
 function beside(p, u, x) {
-  const text = (v) => (p.kind ? p.kind(u, v).h : DM.print(v));
-  return Object.values(p.units()).some((v) => text(v) === text(x)) ? null : p.second(u, x);
+  const same = (v) =>
+    p.kind
+      ? p.kind(u, v).h === p.kind(u, x).h && (!p.file || !MK || MK.textOf(p, v) === MK.textOf(p, x))
+      : DM.same(v, x);
+  return Object.values(p.units()).some(same) ? null : p.second(u, x);
 }
 
 // the same value, whatever its version

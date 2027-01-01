@@ -46,7 +46,7 @@ const api = {
     return s === 'live' && state === 'failed' ? 'failed' : s;
   },
   error: () => error,
-  saved: () => (state === 'live' ? st.at || 0 : 0),
+  saved: () => (state === 'live' ? st.saved || 0 : 0), // when the file was written, by whichever copy of the page; not when it was last read
   waiting: () => Object.values(missing()).reduce((n, l) => n + l.length, 0),
   fileName: fileName,
   fileRef: () => '../' + api.path(),
@@ -65,7 +65,7 @@ const api = {
     const text = api.text();
     const u = {};
     Object.entries(collect()).forEach(([p, units]) =>
-      Object.keys(units).forEach((n) => (u[p + '/' + n] = DM.print(units[n])))
+      Object.keys(units).forEach((n) => (u[p + '/' + n] = DM.mark(units[n])))
     );
     // up to date only once the browser has been given the file: another download may go first
     return Promise.resolve(
@@ -83,11 +83,10 @@ const api = {
   downloaded: () => {
     if (!st.down) return null;
     const now = {};
-    Object.entries(collect()).forEach(([p, units]) =>
-      Object.keys(units).forEach((n) => (now[p + '/' + n] = DM.print(units[n])))
-    );
+    Object.entries(collect()).forEach(([p, units]) => Object.keys(units).forEach((n) => (now[p + '/' + n] = units[n])));
     const was = obj(st.down.u);
-    return { file: st.down.f, waiting: DM.unitNames(now, was).filter((k) => now[k] !== was[k]).length };
+    const same = (k) => now[k] !== undefined && DM.is(typeof was[k] === 'string' ? { h: was[k] } : was[k], now[k]);
+    return { file: st.down.f, waiting: DM.unitNames(now, was).filter((k) => !same(k)).length };
   },
   // the list of Compare…: [{part, unit, label, mine, theirs, at, copy}]; settle(entry, 'mine' | 'theirs')
   conflicts: () => {

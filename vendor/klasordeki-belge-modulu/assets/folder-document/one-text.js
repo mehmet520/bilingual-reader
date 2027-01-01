@@ -25,7 +25,7 @@ function lay(D, now) {
       saved: D && D.saved,
       me: me(),
       now: now,
-      part: p,
+      part: p.file && MK ? Object.assign({}, p, { text: (x) => MK.textOf(p, x) }) : p,
     });
   });
   return plan;
@@ -74,7 +74,7 @@ function shareOthers(D) {
   const same = (a, p, e) =>
     a.p === p &&
     a.u === e.unit &&
-    window.DocumentText.print(MK.textOf(P(p), a.x)) === window.DocumentText.print(MK.textOf(P(p), e.x));
+    window.DocumentText.simple(MK.textOf(P(p), a.x)) === window.DocumentText.simple(MK.textOf(P(p), e.x));
   const inFile = Object.keys(D.others)
     .filter((p) => P(p))
     .flatMap((p) => D.others[p].map((e) => [p, e]));
@@ -95,7 +95,7 @@ function sameData(a, D) {
             '/' +
             e.unit +
             ' ' +
-            window.DocumentText.print(typeof e.x === 'string' ? e.x : P(p) ? MK.textOf(P(p), e.x) : '')
+            window.DocumentText.simple(typeof e.x === 'string' ? e.x : P(p) ? MK.textOf(P(p), e.x) : '')
         )
       )
       .sort()

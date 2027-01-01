@@ -1,9 +1,9 @@
 // on-the-page.js - what has stood on this page since it was opened, and what was written again with the same value
 
-// {part: {unit: {h: {hash: true}, gone: when the unit left the page}}}, also what came from another tab of this browser; what comes after gone begins anew
+// {part: {unit: {h: {hash: digest}, gone: when the unit left the page}}}, also what came from another tab of this browser; what comes after gone begins anew
 let shown = {};
-// units that left the page, or became another value, while this copy knows a value of them from the file: {part: {unit: its hash}}. The same value standing
-// there again was written again, though no hash tells it: st.anew {part: {unit: {h, n}}}, kept until the file has it
+// units that left the page, or became another value, while this copy knows a value of them from the file: {part: {unit: its mark}}. The same value standing
+// there again was written again, though no hash tells it: st.anew {part: {unit: {h, s, n}}}, kept until the file has it
 let away = {};
 let turn = 0;
 let noting = 0;
@@ -19,9 +19,9 @@ function note() {
     Object.keys(now[p]).forEach((u) => {
       if (!of[u] || of[u].gone) of[u] = { h: {}, gone: 0 };
       const list = of[u].h;
-      const h = DM.print(now[p][u]);
-      delete list[h]; // the latest last
-      list[h] = true;
+      const m = DM.mark(now[p][u]);
+      delete list[m.h]; // the latest last
+      list[m.h] = m.s;
       const names = Object.keys(list);
       if (names.length > 50) delete list[names[0]];
     });
@@ -36,7 +36,8 @@ function absent(now, other) {
     const part = P(p);
     Object.entries(obj(own && own.base[p])).forEach(([u, b]) => {
       const M = now[p][u];
-      if (M === undefined || (other && !(part && part.kind) && DM.print(M) !== b.h)) (away[p] = away[p] || {})[u] = b.h;
+      if (M === undefined || (other && !(part && part.kind) && !DM.is(b, M)))
+        (away[p] = away[p] || {})[u] = { h: b.h, s: b.s };
     });
   });
 }
@@ -46,9 +47,9 @@ function returned(now) {
   Object.keys(away).forEach((p) =>
     Object.keys(away[p]).forEach((u) => {
       const M = obj(now[p])[u];
-      if (M === undefined || DM.print(M) !== away[p][u]) return;
+      if (M === undefined || !DM.is(away[p][u], M)) return;
       st.anew = Object.assign({}, st.anew);
-      st.anew[p] = Object.assign({}, st.anew[p], { [u]: { h: away[p][u], n: Date.now() + '.' + ++turn } });
+      st.anew[p] = Object.assign({}, st.anew[p], { [u]: { ...away[p][u], n: Date.now() + '.' + ++turn } });
       delete away[p][u];
       some = true;
     })
@@ -59,7 +60,7 @@ function returned(now) {
 function writtenAgain(p, now) {
   const out = Object.assign({}, fresh[p]);
   Object.entries(obj(obj(st.anew)[p])).forEach(([u, e]) => {
-    if (now[u] !== undefined && DM.print(now[u]) === obj(e).h) out[u] = true;
+    if (now[u] !== undefined && DM.is(e, now[u])) out[u] = true;
   });
   return out;
 }
@@ -86,7 +87,7 @@ function writtenOnce(job) {
   Object.assign(fresh, back);
   // a gap counts only for the value the file still has
   Object.keys(away).forEach((p) =>
-    Object.keys(away[p]).forEach((u) => obj(obj(st.base[p])[u]).h === away[p][u] || delete away[p][u])
+    Object.keys(away[p]).forEach((u) => DM.alike(obj(st.base[p])[u], away[p][u]) || delete away[p][u])
   );
 }
 function noteSoon(ms, other) {
@@ -100,7 +101,7 @@ function noteSoon(ms, other) {
 const sawIt = (p) => (u, s) => {
   const e = obj(obj(shown[p])[u]);
   const o = obj(own && own.base[p])[u];
-  if (!obj(e.h)[s.h] || (o && o.h === s.h)) return false;
+  if (!DM.alike({ h: s.h, s: obj(e.h)[s.h] || '-' }, s) || DM.alike(o, s)) return false;
   const mine = Object.entries(obj(s.v)).filter(([k]) => k === st.me || k.startsWith(st.me + '.'));
   return !e.gone || Math.max(0, ...mine.map(([, t]) => t)) <= e.gone + DELAY + 300;
 };

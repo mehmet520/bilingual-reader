@@ -22,7 +22,7 @@ function withFormer(p, mine, file) {
   names.forEach((u) => {
     const text = [obj(file)[u], mine[u]].find((x) => x !== undefined && former(x) === old[u]);
     const value = text !== undefined && p.sound ? p.sound(u, text) : text;
-    if (value !== undefined) out[u] = { h: DM.print(value) };
+    if (value !== undefined) out[u] = DM.mark(value);
   });
   return out;
 }

@@ -1,6 +1,6 @@
 // folder-search.js - files of a page looked for in a whole folder the reader chose (klasordeki-belge-modulu): he may keep them wherever he likes in it
 //   FolderSearch.files(folder, {suffix, skip, read(text)}) -> Promise of [{dir: [names on the way], name, …what read() gave}]
-//   folder: a directory handle; suffix: the end of the file names; skip: a folder ('notes') that is not looked into; read: null for a file that is not wanted
+//   folder: a directory handle; suffix: the end of the file names; skip: a folder ('notes') whose own files are left out, or none; read: null for a file that is not wanted
 // Hidden folders and node_modules are left out, eight levels and 50,000 entries are the limit. Measured with Edge: 2,000 files in 110 folders 0.1 s, 20,000
 // files in 1,010 folders 1.1 s. One global: FolderSearch; needs FolderChoice (its reading of a file)
 var FolderSearch = (function () {
