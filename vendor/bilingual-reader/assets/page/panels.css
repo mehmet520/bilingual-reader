@@ -1,14 +1,7 @@
-/* The page's own elements in the panels of the shared modules: its rows in Settings (.brset), its block in Print… (.brprint), its views beside the text (.sv, the key list, How
+/* The page's own elements in the panels of the shared modules: its block in Print… (.brprint), its views beside the text (.sv, the key list, How
    This Page Works). */
 
 @layer base {
-  /* setting groups as in macOS System Settings (ui-template.md §3): the rows of a group in a rounded box (group-box tone, thin border,
-   10 px corner) with thin dividers */
-  .brset {
-    display: flex;
-    flex-direction: column;
-    font-size: var(--ui-fs, 13px);
-  }
   .brprint {
     display: flex;
     flex-direction: column;
@@ -31,48 +24,8 @@
     min-width: 10em;
     min-height: var(--ctl-h, 28px);
   }
-  #brset,
   #brviews {
     display: none;
-  }
-  label.sel {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    font-size: var(--fs-title3);
-    color: var(--muted);
-  }
-  label.sel select {
-    flex: 0 1 62%;
-  }
-  .brset button {
-    text-align: left;
-  }
-  .brset input[type='search'] {
-    width: 100%;
-    box-sizing: border-box;
-  }
-  /* Buttons and selects in the menu are finger-sized (at least 48 px, 16 px text: on iPhone a tap on a box with less than 16 px zooms the page) */
-  .brset :is(button, select, summary, input:not([type='checkbox'])) {
-    min-height: var(--hit-l);
-    font-size: var(--fs-ui-l);
-  }
-  .brset :is(button, summary) {
-    padding: 10px 14px;
-  }
-  .brset :is(button, select, summary, input:not([type='checkbox'])) {
-    border-color: var(--outline);
-  }
-  /* H-26 the settings rows: label and value in two aligned columns */
-  .brset label.sel {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-    align-items: center;
-    gap: 8px;
-  }
-  .brset label.sel > select {
-    width: 100%;
   }
   #howlist ul {
     margin: 0;
@@ -94,21 +47,6 @@
     font-size: 0.9em;
     font-weight: 700;
     text-align: center;
-  }
-  .brset button.sw {
-    width: 100%;
-    border: 0;
-    border-radius: 0 !important;
-    background: transparent !important;
-    box-shadow: none !important;
-    color: var(--fg);
-    font-weight: 400;
-  }
-  .brset .hint {
-    margin: -4px 0 2px;
-    font-size: var(--fs-body);
-    line-height: 1.3;
-    color: var(--muted);
   }
 }
 
@@ -160,44 +98,4 @@
     color: var(--muted);
     cursor: default;
   }
-}
-
-/* The page's own controls in the settings module's panel (custom rows): touch sizes over the module's compact ones; unlayered, as the
-   module's rules are (a layered rule loses to them) */
-.spm-panel .brset #pVoice {
-  height: auto;
-} /* a long voice name takes two lines */
-/* Font is the module's segmented control (.spm-seg): its look, round ends and
-   invisible 44 px touch areas; here only what the page's own button rules change and the room for the touch areas */
-.spm-panel .brset .spm-seg [role='radio'] {
-  text-align: center;
-}
-.spm-panel .brset .spm-seg [role='radio']:not(:first-child, :last-child) {
-  border-radius: 0;
-}
-/* touch: a control keeps its drawn size, its area is 44 px (@layer touch; a list: the module's invisible border); room between controls so that no area reaches into another's */
-@media (pointer: coarse) {
-  .spm-panel .brset #pVoice {
-    min-height: 44px;
-  }
-  .spm-panel .brset#bs-voice {
-    gap: 12px;
-  }
-}
-/* the voice of the language being read with its ↺ on one line, the sleep timer under its name */
-.spm-panel #bs-voice {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-}
-.spm-panel #bs-voice .spm-l {
-  flex: 1 1 auto;
-}
-.spm-panel #bs-voice #pVoice {
-  flex: 0 1 58%;
-  min-width: 0;
-}
-.spm-panel #bs-sleep {
-  gap: 8px;
-  padding: 4px 0;
 }

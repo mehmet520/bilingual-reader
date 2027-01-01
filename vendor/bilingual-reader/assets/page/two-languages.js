@@ -1,6 +1,6 @@
 // The languages of the texts: the two-languages module (TL, iki-dilli-duzen-modulu) lays them out (side by side, under each paragraph or sentence, one alone), with its
 // buttons, keys and rows in Settings. Every file asks it for a place: TL.textOf(el) which text, paragraph and language, TL.unit a paragraph, TL.pair its counterpart,
-// TL.mates what belongs to it on the screen. Here: how this page sets it up, and what follows a change. Uses: sentences.js, colors.js (cSet), read-highlight.js (refocus).
+// TL.mates what belongs to it on the screen. Here: how this page sets it up, and what follows a change. Uses: sentences.js, colors.js (cSet), read-aloud.js (RA, readingFollows).
 
 // buildinfo "layout" (side, paragraph, sentence): what this file opens with. The reader's choice then belongs to this file alone
 const OPENS = (() => {
@@ -45,12 +45,16 @@ const TL = TwoLanguages.create({
   onPair: (els, n, kind) => els.forEach((e) => (kind === 'sentence' || e.matches('p,li')) && cSet(e, n)),
   // while the page follows the reading, the sentence being read stays in place, else the line at the reading line
   reading: () => {
-    const x = TS.st === 'play' && TS.follow && TS.src ? ttsCur() : null;
-    return x && x.el && x.el.isConnected ? x.el : null;
+    const x = RA.state();
+    return x.status === 'playing' && x.follow ? readingEl() : null;
   },
   // the language that stands there already: back to the sentence being read
   same: () => {
-    refocus();
+    const e = readingEl();
+    if (e && RA.state().status === 'playing') {
+      RA.back();
+      TL.flash(e);
+    }
     return true;
   },
   start: false, // opening.js
@@ -79,14 +83,8 @@ function hold(change) {
 }
 TL.on('change', (x) => {
   if (x.source === 'start') return;
-  ttsColumn(x);
+  queueMicrotask(() => readingFollows(x)); // once the place on the screen is held
   findAgain();
   drawFlags();
   if (CP) CP.fit(); // two columns need more room than one: the contents beside the text go or come back
 });
-// ⇄ in the player names the language reading moves to: the main language while the second one is read, else the second
-function otherLang() {
-  const x = ttsCur(),
-    w = x && x.el && TL.textOf(x.el);
-  return w && w.role === 'second' ? mainLang() : TL.get().second || '';
-}

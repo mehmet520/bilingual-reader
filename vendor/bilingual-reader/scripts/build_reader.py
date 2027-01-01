@@ -26,7 +26,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from reader_page import LANG_NAME, LANG_TABLE, blocks_of, new_page_id, page, page_id_of, render_blocks, word_lists  # noqa: E402
 from prepare_source import slug  # noqa: E402
-from reader_messages import msg  # noqa: E402
+from reader_messages import lang_name, msg  # noqa: E402
 from whole_file import stoppable, write_whole  # noqa: E402  (the page core's; prepare_source puts its folder on the path)
 
 # Order in the menus (number keys): the source language first, then this order; the page shows only languages with a <lang>.md
@@ -207,12 +207,13 @@ def main():
     if a.audio:
         # Sentences come from the page itself (as read-aloud splits them): a page without audio in a temporary folder. The file of the last run, with its
         # recordings, stays until the new one is whole: recording takes minutes and can be stopped
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "sesli-okuma-modulu" / "scripts"))
         from reader_audio import html_of, make, texts_of
         with tempfile.TemporaryDirectory(prefix="reader-") as td:
             draft = pathlib.Path(td) / out.name
             draft.write_text(done, encoding="utf-8")
             t = texts_of(draft, a.audio_langs)   # --audio-langs: tabs to record; a tab not chosen is read with the browser's voice
-        res = make(t, dict(v.split("=", 1) for v in a.voice), a.audio, html_path=out, old_html=old, fmt=a.audio_format, reciter=a.reciter) if t else {}
+        res = make(t, dict(v.split("=", 1) for v in a.voice), a.audio, html_path=out, old_html=old, fmt=a.audio_format, reciter=a.reciter, lang_name=lang_name) if t else {}
         if res:
             aud = html_of(res)
             m = re.search(r'<script type="application/json" id="audmap">(.*?)</script>', aud, re.S)

@@ -134,7 +134,9 @@ function howHtml() {
             T("A language's letter key sets the main language; ⇧ + the letter sets the second language."),
           ]
         : []),
-      T('A click on a sentence reads it aloud (Read aloud on); {alt}click reads from there to the end.', { alt: ALTK }),
+      T('A click on a sentence reads it aloud (Read on a click on); {alt}click reads from there to the end.', {
+        alt: ALTK,
+      }),
       T(
         'A change to a palette is saved at once and applies to every reading file that uses it; File Colors and Original are locked, so a change to them goes into a copy.'
       ),

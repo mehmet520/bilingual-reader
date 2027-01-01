@@ -28,6 +28,8 @@
 ["The texts of {n} places differ.", "{n} yerin metni farklı.", "Die Texte von {n} Stellen sind verschieden."],
 ["Compare…", "Karşılaştır…", "Vergleichen …"],
 ["The text on this page is in the file. Choose for each place which one stays; what you do not decide stays in this list.", "Dosyada bu sayfadaki metin duruyor. Her yer için hangisinin kalacağını seçin; karar vermedikleriniz bu listede durur.", "In der Datei steht der Text dieser Seite. Wähle für jede Stelle, welcher bleibt; was du nicht entscheidest, bleibt in dieser Liste."],
+["The text on this page is in this browser only. Choose for each place which one stays; what you do not decide stays in this list.", "Bu sayfadaki metin yalnız bu tarayıcıda duruyor. Her yer için hangisinin kalacağını seçin; karar vermedikleriniz bu listede durur.", "Der Text dieser Seite steht nur in diesem Browser. Wähle für jede Stelle, welcher bleibt; was du nicht entscheidest, bleibt in dieser Liste."],
+["Under each text it says where it is. Choose for each place which one stays; what you do not decide stays in this list.", "Her metnin altında nerede durduğu yazıyor. Her yer için hangisinin kalacağını seçin; karar vermedikleriniz bu listede durur.", "Unter jedem Text steht, wo er ist. Wähle für jede Stelle, welcher bleibt; was du nicht entscheidest, bleibt in dieser Liste."],
 ["On this page", "Bu sayfada", "Auf dieser Seite"],
 ["The other text", "Öteki metin", "Der andere Text"],
 ["In “{file}”", "“{file}” dosyasında duruyor", "Steht in „{file}“"],

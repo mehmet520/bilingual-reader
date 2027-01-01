@@ -122,7 +122,7 @@ var WM = WordMeanings.create({
   canOpen: () => {
     if (!LOOKUP || REVIEW || EDITING) return false;
     TL.sentences(true);
-    clearTimeout(clickT);
+    RA.hold();
     return true;
   },
   canHover: () => LOOKUP,

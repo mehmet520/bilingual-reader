@@ -1,0 +1,494 @@
+/* read-aloud.css - the marks and the player bar of reading aloud (sesli-okuma-modulu). Colours: the shared theme tokens (tema-modulu), else its own light and dark
+   values by the page's declared color-scheme. The marks are CSS Custom Highlights: colour, background and underline only. A palette sets --ra-fill, --ra-text,
+   --ra-pair, --ra-pair-text, --ra-word, --ra-word-text. Not printed. */
+:root {
+  /* opaque, and measured with the text on it in every theme; a page's own highlight comes as --ra-fill and --ra-text together (the palettes write both) */
+  --ra-word-auto: light-dark(#ffb52e, #ffd452);
+  --ra-mark: light-dark(#ffe28a, #5c4a00);
+  --ra-base: var(--paper, var(--bg, light-dark(#fff, #000)));
+}
+::highlight(ra-sentence) {
+  background-color: var(--ra-fill, var(--ra-mark));
+  color: var(--ra-text, light-dark(#14110a, #fff8e6));
+  -webkit-text-stroke-color: currentcolor; /* the stroke that draws a word bold */
+}
+::highlight(ra-pair) {
+  background-color: var(--ra-pair, color-mix(in srgb, var(--ra-mark) 50%, var(--ra-base)));
+  color: var(--ra-pair-text, light-dark(#14110a, #fff8e6));
+  -webkit-text-stroke-color: currentcolor;
+}
+/* the word: stronger than its sentence, and underlined, so that it is told apart without colour */
+::highlight(ra-word) {
+  background-color: var(--ra-word, var(--ra-word-auto));
+  color: var(--ra-word-text, #1f1700);
+  -webkit-text-stroke-color: currentcolor;
+  text-decoration: underline;
+}
+/* a browser without Custom Highlights frames the paragraph */
+.ra-block {
+  outline: 2px solid var(--accent, light-dark(#1b4780, #a9c7f5));
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+.ra-bar,
+.ra-speed,
+.ra-rows {
+  --ra-bg: var(--surface, var(--side, light-dark(#fff, #1c1c1e)));
+  --ra-page: var(--paper, var(--bg, light-dark(#fbfaf7, #000)));
+  --ra-fg: var(--ink, var(--fg, light-dark(#1d1d1f, #ececf1)));
+  --ra-muted: var(--muted, light-dark(#43443f, #b9b9c0));
+  --ra-line: var(--line, var(--rule, light-dark(#949495, #77777c)));
+  --ra-outline: var(--outline, var(--accent, light-dark(#646466, #a4a4aa)));
+  --ra-accent: var(--accent, light-dark(#1b4780, #a9c7f5));
+  --ra-on: var(--paper, var(--bg, light-dark(#fff, #000)));
+  --ra-focus: var(--focus, var(--ra-accent));
+  font: 13px/1.35 var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif);
+  color: var(--ra-fg);
+}
+.ra-bar *,
+.ra-speed * {
+  box-sizing: border-box;
+}
+.ra-bar [hidden],
+.ra-bar[hidden],
+.ra-speed[hidden] {
+  display: none !important;
+}
+.ra-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 900;
+  box-sizing: border-box;
+  padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
+  background: var(--ra-bg);
+  border-top: 1px solid var(--ra-line);
+  box-shadow: 0 -3px 12px #0002;
+}
+html.ra-open body {
+  padding-bottom: var(--bar-bottom, 0px);
+}
+.ra-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -1px;
+  height: 4px;
+  background: var(--ra-line);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.ra-line::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -12px;
+  bottom: -5px;
+}
+.ra-line span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--ra-accent);
+  pointer-events: none;
+}
+.ra-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 960px;
+  margin: 0 auto;
+}
+.ra-b {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: none;
+  min-width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0 6px;
+  border: 1px solid var(--ra-outline);
+  border-radius: 8px;
+  background: var(--ra-page);
+  color: var(--ra-fg);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.ra-b.ra-play {
+  min-width: 44px;
+  background: var(--ra-accent);
+  border-color: var(--ra-accent);
+  color: var(--ra-on);
+}
+.ra-b.ra-rate {
+  min-width: 52px;
+  font-variant-numeric: tabular-nums;
+}
+.ra-b.ra-back {
+  border-width: 2px;
+  border-color: var(--ra-accent);
+  font-weight: 600;
+}
+.ra-count {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ra-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ra-rate {
+  margin-left: auto;
+}
+.ra-b:focus-visible,
+.ra-line:focus-visible,
+.ra-speed :focus-visible,
+.ra-rows :focus-visible {
+  outline: 2px solid var(--ra-focus);
+  outline-offset: 2px;
+}
+.ra-speed {
+  position: fixed;
+  bottom: calc(var(--bar-bottom, 48px) + 8px);
+  z-index: 1001;
+  padding: 10px 12px;
+  border: 1px solid var(--ra-line);
+  border-radius: 12px;
+  background: var(--ra-bg);
+  box-shadow: 0 6px 24px #0003;
+}
+.ra-h {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+.ra-rates {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.ra-own {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.ra-speed button {
+  position: relative;
+  min-width: 48px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--ra-outline);
+  border-radius: 8px;
+  background: var(--ra-page);
+  color: var(--ra-fg);
+  font: inherit;
+  cursor: pointer;
+}
+.ra-speed button[aria-pressed='true'] {
+  background: var(--ra-accent);
+  border-color: var(--ra-accent);
+  color: var(--ra-on);
+  font-weight: 600;
+}
+.ra-own button {
+  min-width: 32px;
+}
+.ra-own input {
+  width: 4.6em;
+  height: 32px;
+  padding: 0 6px;
+  border: 1px solid var(--ra-outline);
+  border-radius: 8px;
+  background: var(--ra-page);
+  color: var(--ra-fg);
+  font: inherit;
+  text-align: right;
+}
+.ra-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 6px 0;
+}
+.ra-voice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ra-voice span {
+  flex: 1 1 auto;
+}
+.ra-voice select {
+  flex: 0 1 64%;
+  min-width: 0;
+}
+/* (two classes: over the settings module's own height; a long voice name takes two lines) */
+.ra-rows .ra-voice select {
+  height: auto;
+  min-height: 24px;
+}
+/* the list opens inside the page, upwards when there is no room: on the Mac Edge's own menu put the selected row over the box and pushed the voices below off the
+   screen. A browser without it (iOS) shows its own picker */
+@supports (appearance: base-select) {
+  .ra-voice select,
+  .ra-voice select::picker(select) {
+    appearance: base-select;
+  }
+  .ra-voice select {
+    align-items: center;
+    gap: 8px;
+  }
+  .ra-voice select::picker(select) {
+    max-height: min(60vh, 440px);
+    max-height: min(60dvh, 440px);
+    overflow: auto;
+    padding: 4px;
+    background: var(--ra-page);
+    color: var(--ra-fg);
+    border: 1px solid var(--ra-line);
+    border-radius: 8px;
+    box-shadow: 0 4px 14px #0003;
+    position-try-order: most-block-size;
+    position-try-fallbacks: flip-block;
+  }
+  .ra-voice select::picker-icon {
+    content: '';
+    flex: none;
+    align-self: center;
+    box-sizing: border-box;
+    width: 7px;
+    height: 7px;
+    margin: 0 2px 3px auto;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+  .ra-voice option {
+    padding: 6px 10px;
+    border-radius: 6px;
+  }
+  .ra-voice option:hover {
+    background: color-mix(in srgb, var(--ra-accent) 14%, var(--ra-page));
+  }
+  .ra-voice option:checked {
+    background: var(--ra-accent);
+    color: var(--ra-on);
+  }
+}
+.ra-try {
+  align-self: flex-end;
+  min-height: 28px;
+  padding: 2px 10px;
+  border: 1px solid var(--ra-outline);
+  border-radius: 8px;
+  background: var(--ra-page);
+  color: var(--ra-fg);
+  font: inherit;
+  cursor: pointer;
+}
+.ra-when:empty {
+  display: none;
+}
+.ra-when {
+  color: var(--ra-muted);
+}
+@media (pointer: coarse) {
+  .ra-own input {
+    font-size: 16px;
+    height: 44px;
+  }
+  .ra-rates,
+  .ra-own {
+    gap: 14px;
+  }
+  .ra-rows .ra-voice select {
+    min-height: 44px;
+    margin-block: 0; /* a name over two lines makes its row higher */
+  }
+  .ra-voice + .ra-voice {
+    margin-top: -6px;
+  }
+  .ra-row {
+    gap: 12px;
+  }
+}
+@media (max-width: 520px) {
+  .ra-bar {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .ra-row {
+    gap: 0 12px;
+    flex-wrap: wrap;
+  }
+  .ra-rate {
+    margin-left: 0;
+  }
+  /* the second row: where reading is, and the buttons with words */
+  .ra-count {
+    order: 8;
+    flex: 0 1 auto;
+  }
+  .ra-wide:not(.ra-rate) {
+    order: 9;
+  }
+  .ra-row::after {
+    content: '';
+    order: 7;
+    flex-basis: 100%;
+    height: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ra-line span {
+    transition: width 0.2s;
+  }
+}
+@media print {
+  .ra-bar,
+  .ra-speed {
+    display: none !important;
+  }
+  html.ra-open body {
+    padding-bottom: 0;
+  }
+}
+
+/* mark: 'frame' (read-aloud-frame.js): the sentence as one shape, its fill under the text and its frame over it. An element of the
+   tool's own that is read (cfg.sentences) has the class ra-on: a colour it has lies over the fill, the tool takes it away meanwhile */
+.ra-host {
+  position: relative;
+  isolation: isolate;
+}
+.ra-shape {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+.ra-under {
+  z-index: -1;
+}
+.ra-over {
+  z-index: 2;
+}
+.ra-ground {
+  fill: var(--ra-base);
+}
+.ra-fillshape {
+  fill: var(--ra-fill, var(--ra-mark));
+}
+.ra-two .ra-fillshape {
+  fill: var(--ra-pair, color-mix(in srgb, var(--ra-mark) 50%, var(--ra-base)));
+}
+.ra-line1,
+.ra-sweep {
+  fill: none;
+  stroke: var(--ra-frame, var(--hlmark, var(--hl, light-dark(#6f5d05, #ffd452))));
+}
+.ra-sweep {
+  display: none;
+  stroke-width: 3px;
+}
+html.ra-framed ::highlight(ra-sentence) {
+  background-color: transparent;
+  color: var(--ra-text, light-dark(#14110a, #fff8e6));
+}
+html.ra-framed ::highlight(ra-pair) {
+  background-color: transparent;
+  color: var(--ra-pair-text, light-dark(#14110a, #fff8e6));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ra-over:not(.ra-two) {
+    animation: ra-in 0.22s ease-out;
+  }
+  body:is(.ra-an-none, .ra-an-pulse, .ra-an-wipe, .ra-an-glow, .ra-an-sweep) .ra-over {
+    animation: none;
+  }
+  body.ra-an-pulse .ra-over:not(.ra-two) .ra-line1 {
+    animation: ra-pulse 0.6s ease-out;
+  }
+  body.ra-an-wipe .ra-shape:not(.ra-two) path {
+    animation: ra-wipe 0.3s ease-out;
+  }
+  body.ra-an-glow .ra-over:not(.ra-two) {
+    animation: ra-glow 0.5s ease-out;
+  }
+  body.ra-an-sweep .ra-over:not(.ra-two) .ra-line1 {
+    animation: ra-in 0.2s ease-out 0.35s both;
+  }
+  body.ra-an-sweep .ra-sweep {
+    display: inline;
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+    animation:
+      ra-sweep 0.35s ease-out forwards,
+      ra-out 0.2s linear 0.5s forwards;
+  }
+}
+@keyframes ra-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ra-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes ra-pulse {
+  from {
+    stroke-width: 6px;
+    opacity: 0.4;
+  }
+}
+@keyframes ra-sweep {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes ra-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes ra-glow {
+  from {
+    filter: drop-shadow(0 0 7px var(--hl, var(--ra-mark))) drop-shadow(0 0 3px var(--hl, var(--ra-mark)));
+  }
+  to {
+    filter: drop-shadow(0 0 0 transparent);
+  }
+}
+@media print {
+  .ra-shape {
+    display: none;
+  }
+}
+
+@media print {
+  ::highlight(ra-sentence),
+  ::highlight(ra-pair),
+  ::highlight(ra-word) {
+    background-color: transparent;
+    color: inherit;
+    text-decoration: none;
+  }
+}

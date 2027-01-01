@@ -23,9 +23,6 @@ KEY_OF = {"tr": "T", "de": "D", "en": "E", "es": "I", "nl": "L", "ar": "B"}
 def key_of(l, i):
     """The keys of the page's i-th language: "T or 1", or only "1" """
     return KEY_OF.get(l, str(i + 1))
-# Novelty voices (macOS/iOS): used neither in recordings (reader_audio.py) nor in the page's voice list
-NOVELTY = {"Albert", "Bad News", "Bahh", "Bells", "Boing", "Bubbles", "Cellos", "Wobble", "Fred", "Good News", "Jester",
-           "Junior", "Kathy", "Organ", "Superstar", "Ralph", "Trinoids", "Whisper", "Zarvox"}
 GL = re.compile(r"\{\{((?:en|tr|de):[^{}|]+(?:\|(?:en|tr|de):[^{}|]+)*)\}\}")
 
 
@@ -273,13 +270,14 @@ PALETTES = _module("tema-modulu", "palettes")
 _PAGE_MODULES = (("ayarlar-modulu", "settings_panel"), ("icindekiler-modulu", "contents_panel"), ("bul-modulu", "page_find"),
                  ("yazdirma-modulu", "page_print"), ("notlar-modulu", "page_notes"), ("zamanlayici-modulu", "page_timer"),
                  ("okuma-duzeni-modulu", "reading_view"), ("iki-dilli-duzen-modulu", "two_languages"))
+_READ = lambda: _module("sesli-okuma-modulu", "read_aloud").head(frame=True)   # reading aloud, the sentence in a frame
 _sys.path.insert(0, str(HERE.parent.parent / "yapay-zeka-koprusu-modulu" / "scripts"))
 from ai_bridge import page as AIB  # noqa: E402
 
 
 def module_heads():
     """The shared page modules' <head> parts, one page core (the AI bridge without KaTeX: an answer file with formulas loads it)"""
-    return PCORE.dedupe("".join(_module(s, n).head() for s, n in _PAGE_MODULES) + AIB.head(katex=False))
+    return PCORE.dedupe("".join(_module(s, n).head() for s, n in _PAGE_MODULES) + _READ() + AIB.head(katex=False))
 
 
 def word_lists(words):
@@ -303,7 +301,7 @@ CSS_FILES = ("base.css", "controls.css", "colors.css", "two-languages.css", "tex
              "words.css", "flags.css", "edit-text.css", "read-aloud.css", "accessibility.css", "print.css")
 JS_FILES = ("copies.js", "base.js", "storage.js", "display-language.js", "settings.js", "reading-view.js", "sentences.js",
             "colors.js", "two-languages.js", "text-look.js", "top-bar.js", "keys.js", "print.js",
-            "more-menu.js", "read-aloud.js", "read-voices.js", "read-recorded.js", "read-highlight.js", "read-player.js",
+            "more-menu.js", "read-aloud.js",
             "flags.js", "about.js", "edit-text.js", "words.js", "opening.js", "accessibility.js", "reset.js",
             "modules.js")
 
@@ -314,13 +312,12 @@ def _joined(names):
 
 CSS = _joined(CSS_FILES)
 JS = _joined(JS_FILES)
-LOCALE = {x["code"]: x["locale"] for x in LANG_TABLE}
 # the voices a language's list shows: its locale (English: British and American); Arabic: every Arabic voice
-VLOC = {c: ([l.lower()] + (["en-us"] if c == "en" else [])) for c, l in LOCALE.items() if c != "ar"}
-HIGHLIGHT = json.loads((PAGE_FILES / "highlight-fields.json").read_text(encoding="utf-8"))   # the values of the read-aloud highlight a palette holds
+LOCALES = {x["code"]: [x["locale"]] + (["en-US"] if x["code"] == "en" else []) for x in LANG_TABLE if x["code"] != "ar"}
+HIGHLIGHT = json.loads((HERE.parent.parent / "sesli-okuma-modulu" / "assets" / "read-aloud-highlight.json").read_text(encoding="utf-8"))   # the values of the read-aloud highlight a palette holds
 AI_QUESTIONS = json.loads((HERE / "ai_questions.json").read_text(encoding="utf-8"))   # the ready questions of Ask AI
-JS = (JS.replace("__LNAME__", json.dumps(LANG_NAME, ensure_ascii=False)).replace("__AIQ__", json.dumps(AI_QUESTIONS, ensure_ascii=False, separators=(",", ":"))).replace("__NOVELTY__", json.dumps(sorted(NOVELTY)))
-      .replace("__LOCALE__", json.dumps(LOCALE)).replace("__VLOC__", json.dumps(VLOC)).replace("__RTL__", json.dumps(RTL))
+JS = (JS.replace("__LNAME__", json.dumps(LANG_NAME, ensure_ascii=False)).replace("__AIQ__", json.dumps(AI_QUESTIONS, ensure_ascii=False, separators=(",", ":")))
+      .replace("__LOCALES__", json.dumps(LOCALES)).replace("__RTL__", json.dumps(RTL))
       .replace("__HIGHLIGHT__", json.dumps(HIGHLIGHT, ensure_ascii=False, separators=(",", ":"))))
 # The comments and the formatter's spaces stay in those files, not in every page (about 120 of 370 KB). tests/ui_text_test.py looks for what would
 # break here: a text over several lines in the JavaScript
@@ -394,26 +391,11 @@ def arabic_fonts(main_html):
 # SVG icon set (ÖNERİ-264): one embedded sprite, drawn in currentColor; gear from Feather Icons (MIT)
 ICONS = {
  "play": '<path fill="currentColor" stroke="none" d="M7 4.5v15l12.5-7.5z"/>',
- "pause": '<path fill="currentColor" stroke="none" d="M6 4.5h4v15H6zM14 4.5h4v15h-4z"/>',
- "prev": '<path fill="currentColor" stroke="none" d="M5 5h2.5v14H5zM20 5v14L8.5 12z"/>',
  "next": '<path fill="currentColor" stroke="none" d="M16.5 5H19v14h-2.5zM4 5v14l11.5-7z"/>',
- "stop": '<rect fill="currentColor" stroke="none" x="5.5" y="5.5" width="13" height="13" rx="1.5"/>',
- "swap": '<path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/>',
- "pencil": '<path d="M4 20h4L19.5 8.5l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
- "gear": '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
  "ellipsis": '<circle fill="currentColor" stroke="none" cx="5" cy="12" r="2"/><circle fill="currentColor" stroke="none" cx="12" cy="12" r="2"/><circle fill="currentColor" stroke="none" cx="19" cy="12" r="2"/>',
- "more": '<circle fill="currentColor" stroke="none" cx="12" cy="5" r="2.2"/><circle fill="currentColor" stroke="none" cx="12" cy="12" r="2.2"/><circle fill="currentColor" stroke="none" cx="12" cy="19" r="2.2"/>',
- "speaker": '<path fill="currentColor" stroke="none" d="M3.5 9h4l5-4v14l-5-4h-4z"/><path d="M16 9a4.2 4.2 0 0 1 0 6M18.6 6.4a8 8 0 0 1 0 11.2"/>',
- "pin": '<path d="M9 3.5h6l-1 5.5 3.5 4h-11L10 9zM12 13v7.5"/>',
- "globe": '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/>',
  "repeat": '<path d="M20 12a8 8 0 1 1-2.35-5.65M20 4v5h-5"/>',
  "check": '<path d="M5 12.5l4.5 4.5L19 7"/>',
- "flag": '<path d="M5.5 21V4h12l-2.5 4.5 2.5 4.5h-12"/>',
- "close": '<path d="M6 6l12 12M18 6L6 18"/>',
- "search": '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/>',
- "up": '<path d="M6 15l6-6 6 6"/>',
  "down": '<path d="M6 9l6 6 6-6"/>',
- "info": '<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle fill="currentColor" stroke="none" cx="12" cy="7.6" r="1.2"/>',
 }
 SPRITE = ('<svg width="0" height="0" style="position:absolute" aria-hidden="true">'
           + "".join(f'<symbol id="i-{k}" viewBox="0 0 24 24">{v}</symbol>' for k, v in ICONS.items()) + "</svg>")
@@ -481,7 +463,7 @@ def factory_colors():
 
 def color_head():
     """For <head>: READER_COLORS, the colours this file is made with ({"light": [12 colours], "dark": [12 colours], "off": [positions switched off], and the
-    values of highlight-fields.json; every key optional), and READER_PALETTES, the app's palettes ([{"id", "name", and the same keys}]), which a browser takes once"""
+    values of read-aloud-highlight.json; every key optional), and READER_PALETTES, the app's palettes ([{"id", "name", and the same keys}]), which a browser takes once"""
     return PALETTES.embed(_env("READER_COLORS", dict), _env("READER_PALETTES", list), factory_colors(), HIGHLIGHT, own_css=True, attr="data-theme", layer="base")
 
 
@@ -519,32 +501,13 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
     bar = ('<body>' + SPRITE + '<header>'
            '<button id="navbtn" type="button"></button>\n'
            '<div class="ttl"><strong>' + html.escape(heading) + '</strong><span id="hpos" class="muted" aria-live="off"></span></div>\n'
-           '<button id="findbtn" type="button"></button><button id="menubtn" type="button"></button>'
+           '<button id="readbtn" type="button"></button><button id="findbtn" type="button"></button><button id="menubtn" type="button"></button>'
            '<button id="morebtn" type="button">' + ic("ellipsis") + '</button>\n')
     # Print…'s own rows (paper size, orientation), kept here until its window takes them
     prows = ('<div id="brprint" class="brprint" hidden><label>Orientation <select id="pdforient"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>'
             '<label>Paper size <select id="pdfsize"><option value="A4">A4</option><option value="A5">A5</option></select></label>'
             '</div>\n')
-    # ⚙ Settings is the settings module's panel (ayarlar-modulu); the page's own controls stay these elements, kept here until the
-    # panel mounts them in its rows (custom rows): their ids, handlers and stored keys do not change
-    brset = ('<div id="brset" hidden>'
-             '<div class="brset" id="bs-voice"><label class="spm-l" id="pVoiceL" for="pVoice">Voice</label><select id="pVoice"></select><button id="pVreset" class="spm-sb" type="button" aria-label="Reload the voice list" title="Reloads the voice list and brings back voices hidden after failing twice">↺</button></div>'
-             '<div class="brset" id="bs-sleep"><span class="spm-l">Sleep Timer</span><div class="spm-seg spm-seg3" id="pSleep" role="radiogroup" aria-label="Sleep timer"><button type="button" role="radio" data-m="0" title="Keeps reading until you stop it">Off</button><button type="button" role="radio" data-m="15" title="Pauses reading after 15 minutes, at the end of a sentence; ▶ goes on from there">15 min</button><button type="button" role="radio" data-m="30" title="Pauses reading after 30 minutes, at the end of a sentence; ▶ goes on from there">30 min</button><button type="button" role="radio" data-m="end" title="Pauses reading at the end of the text being read; ▶ goes on with the next text">End of Text</button></div><span id="pSleepT" class="muted" role="status"></span></div>'
-             '</div>\n')
-    tools = brset + prows + '</header>\n'
-    player = ('<div id="player" role="region" aria-label="Read aloud player"><div id="pprog" role="slider" tabindex="0" aria-label="Position in the text" aria-valuemin="1" title="Goes to a sentence: click or tap on the line"><span id="pprogf"></span></div><div class="pr"><span class="tp">'
-              '<button id="pPrev" class="tb" type="button" aria-label="Previous sentence" title="Goes back one sentence (←); ↑ goes back one paragraph">' + ic("prev") + '</button>'
-              '<button id="pPlay" class="tb" type="button" aria-label="Play" title="Plays or pauses (Space bar while reading). After a pause, play goes on where it stopped, even after scrolling (a device voice repeats that sentence from its start). After Stop, or nothing read yet: from the sentence at the reading line. Key R reads from the reading line, Alt+click from a sentence.">' + ic("play") + '</button>'
-              '<span id="pEnd" class="pend" hidden><span id="pEndT"></span> <button id="pAgain" type="button">' + ic("repeat") + ' <span>Read Again</span></button></span>'
-              '<button id="pOther" class="tb" type="button" aria-label="Read the other column" title="Goes on reading in the other column (the other language) from the same sentence; while stopped, moves the reading place (X)">' + ic("swap") + '<span class="pol"></span></button>'
-              '<button id="pNext" class="tb" type="button" aria-label="Next sentence" title="Goes forward one sentence (→); ↓ goes forward one paragraph">' + ic("next") + '</button>'
-              '<button id="pStop" class="tb" type="button" aria-label="Stop" title="Stops reading; the next ▶ starts at the reading line (Esc)">' + ic("stop") + '</button>'
-              '<button id="pFlag" class="tb" type="button" aria-label="Flag translation" title="Flags the sentence being read as badly translated; again to remove">⚑\uFE0E</button>'
-              '<button id="pRep" type="button" hidden title="Opens the repeat settings; shows repeats done / repeats set while Repeat is on">' + ic("repeat") + '<span class="prn"></span></button>'
-              '<button id="pFollow" type="button" hidden title="Scrolls the page along with the sentence being read again">Follow</button><button id="pSel" type="button" hidden title="Reads the selected text aloud (R)">Speak Selection</button><button id="pErr" type="button" hidden title="Shows the last read-aloud error; a click clears it"></button>'
-              '<span id="pCount" class="pcount" aria-live="off"></span></span>'
-              '<span class="rtg"><span class="rate"><span>Speed</span><button id="pRateM" class="sb" type="button" aria-label="Slower" title="Lowers the speed by 0.1 (key <)">−</button><input id="pRate" type="range" min="0.1" max="4" step="0.05" aria-label="Speed" title="Reads this language slower or faster, 0.1–4 (type a larger value in the box; keys < / >)"><button id="pRateP" class="sb" type="button" aria-label="Faster" title="Raises the speed by 0.1 (key >)">+</button><span class="val"><input id="pRateN" type="number" inputmode="decimal" min="0.01" step="any" aria-label="Speed value" title="Reads this language slower or faster; any value above 0 (browsers read at most about ×10)"><span class="unit">×</span></span></span>'
-              '<button id="pSet" class="tb" type="button" aria-label="Audio settings" title="Opens voice, continuous reading, pause, repeat and sleep timer settings">' + ic("gear") + '</button></span></div></div>')
+    tools = prows + '</header>\n'
     # the Contents panel is the contents module's (icindekiler-modulu): its tree is read from this list; Translation Issues, Word
     # Cards, Keyboard Shortcuts and How This Page Works are its other views (these sections, mounted when shown)
     body = ('<div class="wrap"><div id="brviews" hidden><ol id="toc">' + toc + '</ol>'
@@ -570,4 +533,4 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
             '<button id="edsplit" type="button">Split at Cursor</button><button id="edmerge" type="button">Merge with Next</button><button id="eddel" type="button">Delete Sentence</button>'
             '<button id="edcancel" type="button">Cancel</button></div></dialog>'
             '<div id="edsel" hidden role="status"><span id="edseln"></span><button id="edselgo" type="button">Edit Selected…</button><button id="edselx" type="button">Clear Selection</button></div>')
-    return head + bar + tools + body + player + audio + art + '<script>' + JS + '</script></body></html>'
+    return head + bar + tools + body + audio + art + '<script>' + JS + '</script></body></html>'

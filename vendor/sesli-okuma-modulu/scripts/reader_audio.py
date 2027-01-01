@@ -8,25 +8,36 @@
 # is not recorded and the page uses Web Speech. Compact (mechanical) and novelty voices are never used. Encoding: afconvert, Mac only.
 # edge-tts is asked sentence by sentence (measured, 49 English sentences: 41 s one by one; the whole text in one request took 222 s
 # and returned 48 SentenceBoundary for 49 sentences, so the timing broke). With 8 parallel requests 8 sentences got NoAudioReceived: 4 parallel + retry.
-import array, asyncio, base64, datetime, hashlib, json, os, pathlib, re, shutil, statistics, subprocess, sys, tempfile, time, urllib.request, wave
+import array, asyncio, base64, datetime, hashlib, html, json, os, pathlib, re, shutil, statistics, subprocess, sys, tempfile, time, urllib.request, wave
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = pathlib.Path(__file__).resolve().parent
-LANG_TABLE = json.loads((HERE / "languages.json").read_text(encoding="utf-8"))   # the same table as the page
-LOCALE = {x["code"]: x["locale"].replace("-", "_") for x in LANG_TABLE}
-sys.path.insert(0, str(HERE))
-from reader_messages import lang_name, msg  # noqa: E402
+_json = lambda p: json.loads((HERE / p).read_text(encoding="utf-8"))
+RECORDING = _json("../assets/recording-voices.json")   # {language: [the Microsoft voice, the second one]}
+_PAGE = _json("../assets/read-aloud-voices.json")      # the page's list: novelty voices are used in neither
+NOVELTY = set(_PAGE["novelty"])
+LOCALE = {c: (_PAGE["locales"].get(c) or ["-".join(v[0].split("-")[:2])])[0].replace("-", "_") for c, v in RECORDING.items()}
 sys.path.insert(0, str(HERE.parent.parent / "sayfa-cekirdegi" / "scripts"))
 from whole_file import whole, write_whole  # noqa: E402
-from reader_page import NOVELTY  # noqa: E402  novelty voices; shared with the page's voice list
+_MSGS = None
+
+
+def msg(text):
+    """text in the language of READER_UI_LANG (de|tr|en; default English: agents read this output), German and Turkish in messages.json"""
+    global _MSGS
+    if _MSGS is None:
+        _MSGS = _json("messages.json")
+    return _MSGS.get(text, {}).get((os.environ.get("READER_UI_LANG") or "en")[:2].lower()) or text
+
+
 # Microsoft neural male voices (edge-tts --list-voices); the Multilingual voices guess the language from the sentence, so
 # single-language ones were chosen (German Florian/Killian or English en-GB-RyanNeural can be chosen with --voice)
-EDGE_VOICE = {x["code"]: x["voices"][0] for x in LANG_TABLE}
+EDGE_VOICE = {c: v[0] for c, v in RECORDING.items()}
 # Last resort (when macOS has no high-quality voice either): the language's second neural voice. Measured: tr-TR-AhmetNeural
 # returned NoAudioReceived on every request while EmelNeural worked; a service-side fault, maybe temporary. Measured again the
 # same evening: 0 of 15 requests (1 of 2 one by one); Turkish recording stays with Cem (Enhanced).
 # A female voice in English too (en-GB-RyanNeural, male, before).
-EDGE_ALT = {x["code"]: x["voices"][1] for x in LANG_TABLE}
+EDGE_ALT = {c: v[1] for c, v in RECORDING.items()}
 EDGE_LIB = pathlib.Path.home() / "Library/Caches/bilingual-reader/pylib"  # edge-tts is installed here (pip --target)
 # male macOS voices (by name; `say` gives no gender)
 MALE = {"Cem", "Yannick", "Evan", "Jamie", "Daniel", "Xander", "Alex", "Aaron", "Arthur", "Oliver", "Tom", "Nathan", "Jorge",
@@ -183,6 +194,13 @@ def trim(p):
     return out.tobytes()
 
 
+def clip(p, voice, f=None, words=None):
+    """What make keeps of a sentence: (trimmed PCM, voice, mp3 path or None, (speech start, end) s or None, words from the start of the trimmed PCM or None)"""
+    n = natural(p)
+    cut = max(0.0, n[0] - MARGIN) if n else 0.0
+    return (trim(p), voice, f, (n[0], len(p) / 2 / RATE - n[1]) if f and n else None, [[t - cut, k] for t, k in words] if words else None)
+
+
 def to_pcm(src, path):
     """Any audio file -> 16-bit mono RATE Hz PCM (afconvert)."""
     subprocess.run(["afconvert", "-f", "WAVE", "-d", f"LEI16@{RATE}", "-c", "1", str(src), str(path)], check=True, capture_output=True)
@@ -337,7 +355,7 @@ RETRY_WAIT, RETRY_JOBS = 30, 4
 
 
 def edge_fetch(mod, voice, items, adir, td, stat, net=True, jobs=None):
-    """{sentence: (raw PCM, mp3 path)}: the cache first (adir/<voice>/<hash>.mp3), else Microsoft (4 parallel, 4 tries). A sentence
+    """{sentence: (raw PCM, mp3 path, words)}: the cache first (adir/<voice>/<hash>.mp3, its words in .json), else Microsoft (4 parallel, 4 tries). A sentence
     not received is missing from the result (the next voice tries). net=False: cache only. stat["cache"] and stat["net"] count.
     Shared cache: a sentence not in its own folder is looked for in the other texts' folders with the same voice and text (same
     file name); when found it becomes a hard link here: no extra space, and it stays when the other folder is cleaned. The whole
@@ -353,6 +371,31 @@ def edge_fetch(mod, voice, items, adir, td, stat, net=True, jobs=None):
     except OSError:
         pass
 
+    async def say(t, path):
+        """One sentence from Microsoft into path -> where its words begin: [[seconds, the letter in the text], ...]"""
+        try:
+            c = mod.Communicate(t, voice, boundary="WordBoundary")
+        except TypeError:       # an earlier edge-tts gives the words without being asked
+            c = mod.Communicate(t, voice)
+        words, pos = [], 0
+        with open(path, "wb") as f:
+            async for x in c.stream():
+                if x["type"] == "audio":
+                    f.write(x["data"])
+                elif x["type"] == "WordBoundary":
+                    w = html.unescape(x["text"])
+                    k = t.find(w, pos)
+                    if k >= 0:
+                        words.append([round(x["offset"] / 1e7, 2), k])
+                        pos = k + len(w)
+        return words
+
+    def words_of(mp3):
+        try:
+            return json.loads(mp3.with_suffix(".json").read_text())
+        except (OSError, ValueError):
+            return None         # a recording from before the words were kept: only its sentence is marked
+
     async def one(i, t, sem):
         mp3 = d / (hashlib.sha1(f"{voice}\n{t}".encode()).hexdigest()[:24] + ".mp3")
         o = shared.get(mp3.name)
@@ -364,18 +407,22 @@ def edge_fetch(mod, voice, items, adir, td, stat, net=True, jobs=None):
                     _whole(mp3, o.read_bytes())
                 except OSError:
                     pass
+            w = words_of(o)
+            if w is not None:
+                write_whole(mp3.with_suffix(".json"), json.dumps(w))
         if mp3.exists() and mp3.stat().st_size:
             stat["cache"] += 1
-            return t, (await asyncio.to_thread(to_pcm, mp3, td / f"c{i}.wav"), mp3)
+            return t, (await asyncio.to_thread(to_pcm, mp3, td / f"c{i}.wav"), mp3, words_of(mp3))
         if not net:
             return t, None
         async with sem:
             for k in range(4):
                 try:
                     with whole(mp3) as part:
-                        await mod.Communicate(t, voice).save(part)
+                        w = await say(t, part)
+                    write_whole(mp3.with_suffix(".json"), json.dumps(w))
                     stat["net"] += 1
-                    return t, (await asyncio.to_thread(to_pcm, mp3, td / f"e{i}.wav"), mp3)
+                    return t, (await asyncio.to_thread(to_pcm, mp3, td / f"e{i}.wav"), mp3, w)
                 except Exception:
                     if k == 3:
                         return t, None
@@ -603,23 +650,25 @@ def mp3_silence(sec, td):
 
 
 def mp3_build(items, pad, td):
-    """items: [(_, _, mp3 path, (speech start, end) s)] -> (mp3 bytes, [[start, end], ...], sil) or None."""
+    """items: [(_, _, mp3 path, (speech start, end) s)] -> (mp3 bytes, [[start, end], ...], sil, [from a span's start to the start of
+    the trimmed sound, ...]) or None."""
     fd = MP3_SPF / MP3_SR
     lead_n, tail_n = (int(-(-(x + MARGIN) // fd)) for x in pad)
-    out, spans, pos = [], [], 0
-    for _, _, f, (s, e) in items:
+    out, spans, starts, pos = [], [], [], 0
+    for _, _, f, (s, e), _ in items:
         fr = mp3_frames(pathlib.Path(f).read_bytes())
         if not fr:
             return None
         k0, k1 = max(0, int(s / fd) - lead_n), min(len(fr), int(e / fd) + 1 + tail_n)
         out += fr[k0:k1]
         spans.append([round(pos * fd, 3), round((pos + k1 - k0) * fd, 3)])
+        starts.append(max(0.0, s - MARGIN) - k0 * fd)
         pos += k1 - k0
     sil = mp3_silence(SIL, td)
     if not sil:
         return None
     out += sil
-    return b"".join(out), spans, [round(pos * fd, 3), round((pos + len(sil)) * fd, 3)]
+    return b"".join(out), spans, [round(pos * fd, 3), round((pos + len(sil)) * fd, 3)], starts
 
 
 def synth(voice, text, path):
@@ -631,10 +680,11 @@ def synth(voice, text, path):
         return w.readframes(w.getnframes())
 
 
-def make(texts, want_voices=None, mode="online", log=print, html_path=None, old_html=None, fmt="aac", reciter=RECITER):
+def make(texts, want_voices=None, mode="online", log=print, html_path=None, old_html=None, fmt="aac", reciter=RECITER, lang_name=str.upper):
     """texts: {lang: [sentence, ...]} in page order. mode "online": edge-tts first, "local": macOS voices only.
     html_path: the cache folder is tied to this file; old_html: the previous HTML at the same path (its embedded audio is a backup source).
-    Returns {lang: {"voice": name, "t": {sentence: [start, end]}, "b64": m4a}}. Each sentence is recorded once. Sentence audio in order:
+    lang_name: a language's name for the messages.
+    Returns {lang: {"voice": name, "t": {sentence: [start, end]}, "w": {sentence: [[seconds from its start, letter], ...]}, "b64": m4a}}. Each sentence is recorded once. Sentence audio in order:
     the cache, the previous HTML (same voice), Microsoft (if a voice gives nothing, the language's second voice), macOS; voices in one language may mix.
     fmt "mp3": Microsoft's MP3 is cut and joined at frame level without re-encoding; if a sentence in the language did not come
     from Microsoft (a macOS voice), that language becomes AAC. texts["_ayah"] = {lang: {paragraph: "13:28"}} (audio_texts.mjs):
@@ -660,21 +710,21 @@ def make(texts, want_voices=None, mode="online", log=print, html_path=None, old_
             if lang in old:
                 ov, _, rec = old[lang]
                 if not rec.get("alt") and list(rec["t"]) == uniq and rec.get("fmt", "aac") == fmt and rec.get("q", "") == qkey and (ov == w if w else (mode == "online" or "Neural" not in ov)):
-                    res[lang] = {k: rec[k] for k in ("voice", "t", "pad", "sil", "fmt", "mime", "q", "alt", "b64") if k in rec}
+                    res[lang] = {k: rec[k] for k in ("voice", "t", "w", "pad", "sil", "fmt", "mime", "q", "alt", "b64") if k in rec}
                     log(msg("audio %s: %s, %d sentences, recording from the previous HTML kept (text and voice unchanged)") % (lang, ov, len(uniq)))
                     continue
             # Fallback voice: a sentence the main voice could not read and a verse that could not be fetched stay in "alt" ({sentence: voice});
             # a rebuild does not take them from the previous HTML but asks again. Running the same command again fills the gaps.
             primary = (w or EDGE_VOICE.get(lang)) if mod and (not w or "Neural" in w) else None
             oalt = (old.get(lang, (None, None, {}))[2] or {}).get("alt") or {}
-            got, nat, why = {}, [], ""   # got: {sentence: (trimmed PCM, voice, mp3 path or None, (speech start, end) s)}
+            got, nat, why = {}, [], ""   # got: {sentence: clip()}
             stat = {"cache": 0, "net": 0, "old": 0}
             miss = lambda: [t for t in uniq if t not in got]
             tried = set()
             for t2, q in qa.items():
                 p = quran_fetch(q, reciter, (cdir / "audio" / lang) if cdir else (td / "audio" / lang), td)
                 if p:
-                    got[t2] = (p, "quran:" + reciter, None, None)
+                    got[t2] = (p, "quran:" + reciter, None, None, None)
                     stat["quran"] = stat.get("quran", 0) + 1
                 else:
                     log(msg("WARNING: recording of %s not available (%s); this paragraph is read with the %s voice.") % (q, reciter, lang_name(lang)))
@@ -686,7 +736,9 @@ def make(texts, want_voices=None, mode="online", log=print, html_path=None, old_
                     if not cand or not miss():
                         continue
                     tried.add(cand)
-                    ov, oc = old.get(lang, ("", {}, None))[:2]
+                    ov, oc, orec = old.get(lang, ("", {}, {}))
+                    op, ow = (orec.get("pad") or [0])[0], orec.get("w") or {}
+                    ow = {t2: [[t - op, k] for t, k in x] for t2, x in ow.items()}
                     if fmt == "mp3":
                         ov, oc = "", {}   # in MP3 a sentence that came from AAC is not used
                     # order: cache, previous HTML (same voice), Microsoft
@@ -694,20 +746,20 @@ def make(texts, want_voices=None, mode="online", log=print, html_path=None, old_
                         if net and ov == cand:
                             for t2 in miss():
                                 if t2 in oc and t2 not in oalt:
-                                    got[t2] = (trim(oc[t2]), cand, None, None)
+                                    got[t2] = clip(oc[t2], cand, words=ow.get(t2))
                                     stat["old"] += 1
-                        for t2, (p, f) in edge_fetch(mod, cand, miss(), adir, td, stat, net).items():
+                        for t2, (p, f, ws) in edge_fetch(mod, cand, miss(), adir, td, stat, net).items():
                             n2 = natural(p)
-                            got[t2] = (trim(p), cand, f, n2 and (n2[0], len(p) / 2 / RATE - n2[1]))
+                            got[t2] = clip(p, cand, f, ws)
                             if n2:
                                 nat.append(n2)
                     left = [t2 for t2 in miss() if t2 not in qa]
                     if cand == primary and left and len(left) < len([t2 for t2 in uniq if t2 not in qa]):
                         log(msg("edge-tts %s %s: %d sentences not received; retrying in %s s with %s requests.") % (lang, cand, len(left), RETRY_WAIT, RETRY_JOBS))
                         time.sleep(RETRY_WAIT)
-                        for t2, (p, f) in edge_fetch(mod, cand, miss(), adir, td, stat, True, RETRY_JOBS).items():
+                        for t2, (p, f, ws) in edge_fetch(mod, cand, miss(), adir, td, stat, True, RETRY_JOBS).items():
                             n2 = natural(p)
-                            got[t2] = (trim(p), cand, f, n2 and (n2[0], len(p) / 2 / RATE - n2[1]))
+                            got[t2] = clip(p, cand, f, ws)
                             if n2:
                                 nat.append(n2)
                     if miss():
@@ -727,16 +779,16 @@ def make(texts, want_voices=None, mode="online", log=print, html_path=None, old_
                         continue
                     for t2, p in zip(rest, out):
                         if p:
-                            got[t2] = (trim(p), cv[0], None, None)
+                            got[t2] = clip(p, cv[0])
                             n2 = natural(p)
                             if n2:
                                 nat.append(n2)
                 why = msg("%s; the rest: %s") % (why, why2) if any("Neural" in g[1] for g in got.values()) else why2
                 if mod and EDGE_ALT.get(lang) and EDGE_ALT[lang] not in tried and miss():
                     adir = (cdir / "audio" / lang) if cdir else (td / "audio" / lang)
-                    for t2, (p, f) in edge_fetch(mod, EDGE_ALT[lang], miss(), adir, td, stat).items():
+                    for t2, (p, f, ws) in edge_fetch(mod, EDGE_ALT[lang], miss(), adir, td, stat).items():
                         n2 = natural(p)
-                        got[t2] = (trim(p), EDGE_ALT[lang], f, n2 and (n2[0], len(p) / 2 / RATE - n2[1]))
+                        got[t2] = clip(p, EDGE_ALT[lang], f, ws)
                         if n2:
                             nat.append(n2)
             if miss():
@@ -770,8 +822,9 @@ def make(texts, want_voices=None, mode="online", log=print, html_path=None, old_
             if fmt == "mp3":
                 mp = mp3_build([got[t2] for t2 in uniq], PAD, td) if all(got[t2][2] and got[t2][3] for t2 in uniq) else None
                 if mp:
-                    data, spans, sil = mp
-                    res[lang] = {"voice": name, "t": dict(zip(uniq, spans)), "pad": list(PAD), "sil": sil, "fmt": "mp3", "q": qkey, "alt": alt,
+                    data, spans, sil, starts = mp
+                    wt = {t2: [[round(max(0.0, t + a), 2), k] for t, k in got[t2][4]] for t2, a in zip(uniq, starts) if got[t2][4]}
+                    res[lang] = {"voice": name, "t": dict(zip(uniq, spans)), "w": wt, "pad": list(PAD), "sil": sil, "fmt": "mp3", "q": qkey, "alt": alt,
                                  "mime": "audio/mpeg", "b64": base64.b64encode(data).decode()}
                     log(msg("audio %s: %s (%s), %d sentences (cache %s, Microsoft %s), MP3 (no re-encoding), ~%.2f s between sentences, "
                             "%.1f min, %.2f MB") % (lang, name, why, len(uniq), stat["cache"], stat["net"], sum(PAD) + 2 * MARGIN,
@@ -796,7 +849,7 @@ def make(texts, want_voices=None, mode="online", log=print, html_path=None, old_
                 f.setnchannels(1); f.setsampwidth(2); f.setframerate(RATE); f.writeframes(bytes(buf))
             subprocess.run(["afconvert", "-f", "m4af", "-d", CODEC, "-b", str(BITRATE), str(wav), str(m4a)], check=True)
             data = m4a.read_bytes()
-            res[lang] = {"voice": name, "t": table, "pad": list(PAD), "sil": sil, "fmt": "aac", "q": qkey, "alt": alt,
+            res[lang] = {"voice": name, "t": table, "w": {t2: [[round(max(0.0, t) + PAD[0], 2), k] for t, k in got[t2][4]] for t2 in uniq if got[t2][4]}, "pad": list(PAD), "sil": sil, "fmt": "aac", "q": qkey, "alt": alt,
                          "b64": base64.b64encode(data).decode()}
             log(msg("audio %s: %s (%s), %d sentences (cache %s, previous HTML %s, Microsoft %s%s), %.2f s between sentences, %.1f min, "
                     "%.2f MB m4a") % (lang, name, why, len(uniq), stat["cache"], stat["old"], stat["net"], qn, sum(PAD) + 2 * MARGIN,
@@ -810,14 +863,14 @@ def html_of(res):
     """<script> blocks for the page: the time table (JSON) and each language's audio (base64, in its own block: a big text does not go into the JSON)."""
     if not res:
         return ""
-    meta = {l: {k: r[k] for k in ("voice", "t", "pad", "sil", "fmt", "mime", "q", "alt") if k in r and r[k] not in ("", {})} for l, r in res.items()}
+    meta = {l: {k: r[k] for k in ("voice", "t", "w", "pad", "sil", "fmt", "mime", "q", "alt") if k in r and r[k] not in ("", {})} for l, r in res.items()}
     js = json.dumps(meta, ensure_ascii=False).replace("</", "<\\/")
     return (f'<script type="application/json" id="audmap">{js}</script>'
             + "".join(f'<script type="text/plain" id="aud-{l}">{r["b64"]}</script>' for l, r in res.items()))
 
 
 def texts_of(html_path, tabs=None):
-    """Sentences the page will read (audio_texts.mjs, hidden browser), by the sentence's language. tabs: "tr,de" tabs to record,
+    """Sentences the page will read (audio_texts.mjs, hidden browser: ReadAloud's script()), by the sentence's language. tabs: "tr,de" tabs to record,
     else all. None if that fails."""
     try:
         r = subprocess.run(["node", str(HERE / "audio_texts.mjs"), str(pathlib.Path(html_path).resolve())] + ([tabs] if tabs else []),

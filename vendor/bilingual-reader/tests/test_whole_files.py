@@ -4,7 +4,7 @@ Nothing is left beside them. No browser, no voice and no network are needed. Usa
 import asyncio, json, os, pathlib, resource, shutil, signal, subprocess, sys, tempfile, time
 
 S = pathlib.Path(__file__).resolve().parents[1] / "scripts"
-sys.path.insert(0, str(S))
+sys.path[:0] = [str(S), str(S.parents[1] / "sesli-okuma-modulu" / "scripts")]
 sys.dont_write_bytecode = True
 import reader_audio as A  # noqa: E402
 

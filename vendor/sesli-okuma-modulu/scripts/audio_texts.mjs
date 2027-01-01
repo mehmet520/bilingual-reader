@@ -1,9 +1,7 @@
-// Takes the sentences to record for read-aloud from the page itself (build_reader.py --audio): the page splits sentences with the browser's
-// sentences (the page core's rule, its line breaks, its paragraphs in parts); instead of imitating all of it in Python the texts are taken in a headless
-// Edge/Chrome with the page's unitsOf() function, so the recorded sentence is exactly the sentence read.
-// Usage: node audio_texts.mjs <html file> [tr,de]  ->  stdout: {"en": ["sentence", ...], ...} (in page order)
-// The second argument lists the tabs to record (all if missing). Each sentence of a recorded tab goes under its own language's key (unitsOf lang:
-// the sentence's, else the block's, else the tab's language): a sentence in a secondary language of the source is recorded with its own voice, that language need not be chosen separately.
+// Takes the sentences to record from the page itself (reader_audio.texts_of): what ReadAloud says for it (script()) in a headless Edge or Chrome, so that the
+// recorded sentence is exactly the sentence read. Usage: node audio_texts.mjs <html file> [tr,de]  ->  stdout: {"en": ["sentence", ...], ...} (in page order)
+// The second argument lists the languages to record (all if missing). A sentence in another language inside a text goes under its own language's key: it is recorded
+// with its own voice, that language need not be chosen separately.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir, userInfo } from 'node:os';
@@ -136,12 +134,10 @@ const send = (method, params = {}) =>
 await sleep(1500);
 const r = await send('Runtime.evaluate', {
   returnByValue: true,
-  expression: `(()=>{window.AYAH_WHOLE=true;const out={},TABS=${JSON.stringify(TABS)};
-  for(const l of LANGS){if(TABS&&!TABS.includes(l))continue;out[l]=out[l]||[];
-   [...document.querySelectorAll('main article')].flatMap(a=>TL.units(a,l)).filter(b=>b.tagName!=='PRE')
-    .forEach(b=>unitsOf(b).forEach(u=>(out[u.lang]=out[u.lang]||[]).push(u.text)));}
-  out._ayah={};[...document.querySelectorAll('main article')].flatMap(a=>LANGS.flatMap(l=>TL.units(a,l))).filter(b=>b.matches('p[data-ayah]')).forEach(b=>{
-   const l=langOf(b);(out._ayah[l]=out._ayah[l]||{})[paraText(b)]=b.dataset.ayah;});return out})()`,
+  // a paragraph with a recitation of its own (data-ayah) is one text: the page does not cut it while AYAH_WHOLE is set
+  expression: `(()=>{window.AYAH_WHOLE=true;const R=ReadAloud.all[0];R.refresh();const out=R.script({langs:${JSON.stringify(TABS)}});out._ayah={};
+  document.querySelectorAll('p[data-ayah]').forEach(b=>{const A=R.items(b);if(A.length)(out._ayah[A[0].lang]=out._ayah[A[0].lang]||{})[A.map(x=>x.text).join(' ')]=b.dataset.ayah;});
+  return out})()`,
 });
 const v = r.result?.result?.value;
 if (!v) {

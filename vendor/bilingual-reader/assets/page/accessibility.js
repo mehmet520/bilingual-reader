@@ -1,5 +1,5 @@
 // Accessibility: marks besides colour (✓ on what is chosen, the matching sentence framed), the language of the interface and of each text for a screen
-// reader, one tab stop for each group of choices and its arrow keys, ⌥ or Alt in the texts. Uses: read-highlight.js (mates, matchDraw). H-…, J-…: docs/page-review.
+// reader, one tab stop for each group of choices and its arrow keys, ⌥ or Alt in the texts. Uses: read-aloud.js (matchDraw). H-…, J-…: docs/page-review.
 
 // Marks besides colours (one switch, on by default; this browser): ✓ on chosen items,
 // the matching sentence of the other language framed when a sentence is clicked with Colours on
@@ -30,7 +30,12 @@
     true
   );
 }
-// the counterpart in the other language shown: of the sentence (mates), else of its paragraph
+// what stands on the screen in the other language with this place
+function mates(el) {
+  const l = TL.textOf(el)?.lang;
+  return TL.mates(el).filter((e) => e !== el && TL.textOf(e)?.lang !== l);
+}
+// the counterpart in the other language shown: of the sentence, else of its paragraph
 function matchOf(el) {
   const m = mates(el);
   if (m.length) return m;
@@ -57,7 +62,6 @@ RELANG.push(macKeys);
       '#sv-keys',
       '#sv-how',
       '#sv-answers',
-      '#player',
       '#edbox',
       '#edsel',
       '.wpop',
@@ -114,19 +118,3 @@ new MutationObserver(() => {
   attributeFilter: ['aria-pressed', 'aria-checked', 'class'],
 });
 selMarks();
-document.addEventListener(
-  'keydown',
-  (e) => {
-    const r = e.target.closest?.('#pSleep [role=radio]'),
-      g = r && r.closest('#pSleep');
-    if (!g || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
-    const all = [...g.querySelectorAll('[role=radio]')].filter((x) => x.offsetParent !== null && !x.disabled),
-      i = all.indexOf(r),
-      n = all[(i + (e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 1) + all.length) % all.length];
-    e.preventDefault();
-    e.stopPropagation();
-    n.focus();
-    n.click();
-  },
-  true
-);

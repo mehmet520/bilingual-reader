@@ -333,19 +333,12 @@ byId('flagtext').addEventListener('click', () => {
   flagMany(paraKeys([textNow()]));
 });
 byId('flagall').addEventListener('click', () => flagMany(paraKeys(TEXTS)));
-byId('pFlag').addEventListener('click', () => {
-  if (!speakingEl) {
-    note(T('Nothing is being read.'));
-    return;
-  }
-  flipFlag(sKey(speakingEl), speakingEl);
-});
 // before the read-aloud click (capture): in these modes a click flags or edits
 document.addEventListener(
   'click',
   (e) => {
     if (!REVIEW && !EDITING) return;
-    if (e.target.closest('a,button,input,textarea,header,nav,.tl-bar,[data-rv],#player,#edbox')) return;
+    if (e.target.closest('a,button,input,textarea,header,nav,.tl-bar,[data-rv],.ra-bar,.ra-speed,#edbox')) return;
     const el = e.target.closest('main .s,main .v [data-p]');
     if (!el || String(getSelection()).trim()) return;
     e.preventDefault();

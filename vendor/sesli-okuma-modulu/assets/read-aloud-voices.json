@@ -1,0 +1,4 @@
+{
+  "novelty": ["Albert", "Bad News", "Bahh", "Bells", "Boing", "Bubbles", "Cellos", "Wobble", "Fred", "Good News", "Jester", "Junior", "Kathy", "Organ", "Superstar", "Ralph", "Trinoids", "Whisper", "Zarvox"],
+  "locales": { "de": ["de-DE"], "tr": ["tr-TR"], "en": ["en-GB", "en-US"], "es": ["es-ES"], "nl": ["nl-NL"], "fr": ["fr-FR"], "it": ["it-IT"], "pt": ["pt-PT", "pt-BR"] }
+}

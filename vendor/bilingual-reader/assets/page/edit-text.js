@@ -144,7 +144,7 @@ function paintEdits() {
       });
       if (back) markWords();
     });
-    PU.v = null;
+    RA.refresh();
     drawFlags();
   }
   showSel();

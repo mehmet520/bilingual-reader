@@ -10,13 +10,9 @@
     header,
     .src,
     main::after,
-    #player,
     #edsel,
     #edbox {
       display: none !important;
-    }
-    body.player {
-      padding-bottom: 0 !important;
     }
     .wrap {
       display: block;
@@ -51,13 +47,6 @@
     }
     .flagged::before {
       content: none;
-    }
-  }
-  @media print {
-    svg.hlb,
-    svg.hlf,
-    svg.mtf {
-      display: none;
     }
   }
   @media print and (min-width: 700px) and (max-width: 1199px) {

@@ -1,5 +1,5 @@
-// What every other file uses: the page element (root), its languages (LANGS, LNAME, LOCALE, RTL, langName), the page core (PC), byId, icon, the device
-// (IOS, COARSE, hasTTS), notices and questions (note, ask). Uses only the page core and, when called, T and UIL (display-language.js).
+// What every other file uses: the page element (root), its languages (LANGS, LNAME, RTL, langName), the page core (PC), byId, icon, the device
+// (IOS, COARSE), notices and questions (note, ask). Uses only the page core and, when called, T and UIL (display-language.js).
 
 const root = document.documentElement;
 // The page's languages in menu order; the original text first (build_reader: [source language] + the translations that exist)
@@ -16,8 +16,7 @@ const LANGS = (root.dataset.langs || 'en de tr').split(' ');
 // One-language file: two-language controls are hidden, the key hint shows only keys that work
 if (LANGS.length < 2) document.body.classList.add('one-lang');
 const LNAME = __LNAME__;
-const LOCALE = __LOCALE__,
-  RTL = new Set(__RTL__);
+const RTL = new Set(__RTL__);
 // a language named inside a sentence: in the interface language (Intl.DisplayNames); the buttons keep the language's own name
 function langName(l) {
   try {
@@ -30,32 +29,12 @@ function langName(l) {
 // The shared page modules (sayfa-cekirdegi and the modules beside it, inlined in <head>): notices, dialogs, the single-key registry,
 // one panel at a time and the display language are the page core's (PageCore)
 const PC = window.PageCore;
-const byId = (id) => document.getElementById(id),
-  hasTTS = 'speechSynthesis' in window;
+const byId = (id) => document.getElementById(id);
 const icon = (n) => '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
 // iPad/iPhone (also with the iPadOS desktop identity)
 const IOS =
   /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
 const COARSE = matchMedia('(pointer: coarse)').matches;
-let lastPtr = 0;
-addEventListener(
-  'pointerdown',
-  () => {
-    lastPtr = Date.now();
-  },
-  true
-);
-addEventListener(
-  'keydown',
-  () => {
-    lastPtr = 0;
-  },
-  true
-);
-const pblur = (el) => {
-  if (lastPtr && Date.now() - lastPtr < 10000) el.blur();
-};
-
 // ▶ ↺ ✓ in a notice are drawn with the page's icons (ÖNERİ-264); a screen reader reads the word instead
 const NICON = { '▶': ['play', 'Play'], '↺': ['repeat', 'Repeat'], '✓': ['check', 'Done'] };
 function iconText(el, t) {

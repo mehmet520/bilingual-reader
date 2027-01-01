@@ -1,30 +1,8 @@
 // The shared page modules, made when the page's own code is there: Contents with its views, Find, Print…, Ask AI, sticky notes and the Scratchpad, the
 // timer; the page's own elements in Settings. Must stay the last file.
 
-// ---- ⚙ Settings: the page's own elements in custom rows (#brset: the voice, the sleep timer), the palettes' row, the Words tab's content (the word meanings module's)
+// ---- ⚙ Settings: the page's own elements in the palettes' row, the Words tab's content (the word meanings module's)
 {
-  const BS = {};
-  document.querySelectorAll('#brset>.brset').forEach((e) => {
-    BS[e.id.slice(3)] = e;
-  }); // kept: a panel drawn again mounts the same elements
-  // on a touch screen the module puts an ⓘ next to the label of a row with a tip: drawn again, the kept element loses the one of the time before
-  const put = (id, group, o) =>
-    SET.row(
-      Object.assign(
-        {
-          key: 'br.' + id,
-          type: 'custom',
-          group,
-          render: (el) => {
-            const b = BS[id];
-            if (!b) return;
-            if (o) b.querySelectorAll('.spm-lw').forEach((w) => w.replaceWith(w.querySelector('.spm-l')));
-            el.appendChild(b);
-          },
-        },
-        o
-      )
-    );
   SET.group({
     id: 'appearance:palette',
     tab: 'appearance',
@@ -34,10 +12,6 @@
       ),
   });
   SET.row({ key: 'palette', type: 'custom', group: 'appearance:palette', render: PAL.mount });
-  put('voice', 'audio:voice', {
-    tip: 'Chooses the voice that reads this language aloud; each language has its own voice, and a reading file with recorded audio keeps its own choice',
-  });
-  put('sleep', 'audio:sleep');
   if (WORDS && WORDS.items) SET.tab({ id: 'words', render: (el) => WM.settings(el), info: () => WM.info() });
 }
 

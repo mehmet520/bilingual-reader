@@ -15,7 +15,7 @@
 //   realNow()      inside js(): the real performance.now, to measure how fast something is or to keep the page busy (a loop that waits for Date.now() never ends)
 //   sleep(ms)      real time that the page's clock goes along with: only where the browser itself needs it
 //   browser({clock: false}) keeps the real clock: tick(ms) then really waits. browser({local: true}): pages the test itself serves (http://127.0.0.1) are reached.
-// ENGINE=webkit: the same test in the engine of Safari, without Safari (webkit.mjs, macOS); what it cannot do there stands in that file; WEBKIT there, for a check that differs
+// ENGINE=webkit: the same test in the engine of Safari, without Safari (webkit.mjs, macOS); what it cannot do there stands in that file (LIMITS, can()); WEBKIT here, for a check that differs
 // EDGE_RATE=6: the page's processor six times slower; EDGE_MOTION=reduce: Reduce Motion on (off otherwise, whatever the machine says); EDGE_LIMIT: seconds a test may
 // take (600). The browser and the folders go with the test, however it ends (an error, the limit, Ctrl C, SIGTERM, SIGKILL): keeper().
 import { spawn, spawnSync } from 'node:child_process'
@@ -25,6 +25,11 @@ import { join } from 'node:path'
 export const PYTHON = process.env.PYTHON || (existsSync('/Users/myilm/Agent-Works/00_Ortak/python3') ? '/Users/myilm/Agent-Works/00_Ortak/python3' : 'python3')
 export const RATE = +(process.env.EDGE_RATE || 1)   // a limit for how long something may really take (realNow) is multiplied by it
 export const WEBKIT = process.env.ENGINE === 'webkit'
+// Safari's Tab goes to a link only with ⌥ (or with its setting “Press Tab to highlight each item on a webpage”): the modifier for a Tab that a link is to get
+export const LINKS = WEBKIT ? 1 : 0
+// can(limit, what) -> true, or false where this browser cannot do it (LIMITS of webkit.mjs): the check `what` is left out and named in the last line of report()
+const LIMITS = WEBKIT ? (await import('./webkit.mjs')).LIMITS : {}, left = []
+export const can = (limit, what) => { if (WEBKIT && !LIMITS[limit]) throw new Error('no such limit in webkit.mjs: ' + limit); if (WEBKIT) left.push(`${what} (${LIMITS[limit]})`); return !WEBKIT }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 // the time of every page whose clock stands still; owed: what is still to pass; others: the tab that has had it already
 const tabs = new Set(); let time = Date.now(), owed = 0, others = null
@@ -216,6 +221,6 @@ export const TOUCH = (root = 'body', o = {}) => `(()=>{let measured=0;const out=
     if(why.length)out.push([((e.getAttribute('aria-label')||e.textContent||e.id||e.name||e.className||e.tagName)+'').trim().slice(0,30),Math.round(b.width)+'x'+Math.round(b.height),why.join(', ')])}
   window.TOUCHED=measured;if(!measured)out.push(['nothing measured',${JSON.stringify(root)},document.querySelector(${JSON.stringify(root)})?'no control shown in it':'not on the page']);return out})()`
 export function report (checks) {
-  const failed = checks.filter((c) => !c[0]).map((c) => c[1]); checks.forEach(([c, w]) => console.log((c ? 'ok   ' : 'FAIL ') + w))
-  console.log(JSON.stringify({ ok: !failed.length, checks: checks.length, failed })); process.exit(failed.length ? 1 : 0)
+  const failed = checks.filter((c) => !c[0]).map((c) => c[1]); checks.forEach(([c, w]) => console.log((c ? 'ok   ' : 'FAIL ') + w)); left.forEach((w) => console.log('left out: ' + w))
+  console.log(JSON.stringify({ ok: !failed.length, checks: checks.length, ...(left.length ? { leftOut: left } : {}), failed })); process.exit(failed.length ? 1 : 0)
 }

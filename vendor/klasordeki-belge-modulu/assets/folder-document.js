@@ -997,17 +997,21 @@ var FolderDocument = (function () {
       read: parse,
       // what the last file saved in Downloads does not have
       download: () => {
-        PC.download(
-          fileName(),
-          new Blob([api.text()], { type: (FORMAT.plain ? 'application/json' : 'text/markdown') + ';charset=utf-8' })
-        );
+        const f = fileName();
+        const text = api.text();
         const u = {};
         Object.entries(collect()).forEach(([p, units]) =>
           Object.keys(units).forEach((n) => (u[p + '/' + n] = DM.print(units[n])))
         );
-        st.down = { f: fileName(), u: u };
-        keep();
-        emit('state');
+        // up to date only once the browser has been given the file: another download may go first
+        return Promise.resolve(
+          PC.download(f, new Blob([text], { type: (FORMAT.plain ? 'application/json' : 'text/markdown') + ';charset=utf-8' }))
+        ).then(() => {
+          read();
+          st.down = { f: f, u: u };
+          keep();
+          emit('state');
+        });
       },
       downloaded: () => {
         if (!st.down) return null;

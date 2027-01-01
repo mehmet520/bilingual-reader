@@ -3,7 +3,7 @@
 // Uses: storage.js, display-language.js; ends by putting the page into the display language.
 
 // ⚙ Settings is the settings module (ayarlar-modulu): its panel, Single-key shortcuts, Notices, Display language, Reset All Settings…
-// and Clear This File's Browser Data…; the palettes, the voice and the sleep timer are its own controls mounted as custom rows (modules.js). key
+// and Clear This File's Browser Data…; the palettes are its own control mounted as a custom row (modules.js). key
 // 'reading-page': its values are stored as 'reading-page.<row>' (the theme edits already were 'reading-page.themes')
 // Light · Dark · System, the theme tiles and ✎ Edit Theme are the module's theme row (its value 'reading-page.theme'; edits 'reading-page.themes').
 // The editor's part that is this page's: the language colours and --err are re-derived with the theme, read without the edit. The sentence colours are no part of
@@ -57,10 +57,8 @@ SET.migrate({
 UIL = SET.lang();
 // ---- this page's rows in ⚙ Settings, of the settings module's own kinds: their values are the module's ('reading-page.<key>'; those of one
 // file 'reading-page@<path>.<key>'), read with SET.get and changed with SET.set by the panel, the keys and the page alike; what a change does is
-// bound in the file of its topic (SET.on). Labels and tips are keys of ui_text.json. The palettes, the voice of the language being
-// read and the sleep timer are the page's own elements (custom rows): a list that is edited in place, a list that follows the language read, a
-// state of the reading going on now
-const twoOn = (get) => LANGS.length > 1 && get('two');
+// bound in the file of its topic (SET.on). Labels and tips are keys of ui_text.json. The palettes are the
+// page's own element (a custom row): a list that is edited in place
 // The order of the panel: its tabs and groups. The rows stand in the file of their topic, which adds them with setRow; here only one that comes first in a
 // group several topics share
 const setRow = (group, o) => SET.row(Object.assign({ group }, o));
@@ -89,27 +87,11 @@ setRow('appearance:color', {
   label: 'Differentiate without color',
   tip: 'Adds marks besides colour, so that nothing depends on colour alone: ✓ on chosen items, the matching sentence framed on click',
 });
-SET.tab({
-  id: 'audio',
-  label: () => T('Audio'),
-  info: () => [
-    [
-      T('Voice'),
-      T('Chosen separately for each language, and for a reading file with recorded audio separately for that file.'),
-    ],
-    [T('Speed'), T('Kept separately for each language, in the player.')],
-  ],
-});
-['on', 'voice', 'order', 'gap', 'repeat', 'sleep'].forEach((g) => SET.group({ id: 'audio:' + g, tab: 'audio' }));
+SET.tab({ id: 'audio', label: () => T('Audio') }); // its rows: the read-aloud module (read-aloud.js)
 SET.tab({ id: 'words', label: () => T('Words') });
 SET.group({ id: 'words:lookup', tab: 'words' });
 SET.group({ id: 'languages:reader', tab: 'languages' });
 SET.migrate({ marks: was.on('marks') });
-// The player's ⚙ and the repeat counter open its Audio tab
-function openTools(t) {
-  SET.open(t);
-}
-
 // the shared modules' instances (made in modules.js, once the page's own code is there): Contents, Find, Print…, sticky notes, the
 // Scratchpad, the AI bridge, the timer
 // What is no part of a text for every module (a note's quote, Ask AI, a word's sentence): the term glosses and, between the sentences, the lines of the second language

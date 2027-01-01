@@ -91,8 +91,8 @@ RV.on('view', () => TL.fit(onePage() ? RV.section().el : null));
 RV.on('section', (e) => {
   if (onePage()) {
     TL.fit(e.section.el);
-    // the reader went to another text while this one was read aloud; ▶ reads from the start of the new one
-    if (e.by === 'go' && e.was && TS.st === 'play') pauseSpeak();
+    // the reader went to another text while this one was read aloud
+    if (e.by === 'go' && e.was && RA.state().status === 'playing') RA.pause();
   }
   if (CP) CP.marks();
 });
@@ -115,12 +115,5 @@ function goToBlock(e) {
 }
 // the text an element stands in comes into sight, the caller scrolls itself (Find, a note, a word's sentence)
 const openText = (e) => void RV.show(e, { history: 'replace', scroll: false });
-// Read aloud goes on into the next text: Single Page shows it
-function readingInto(el) {
-  const a = onePage() && textOf(el);
-  if (!a || a === RV.section().el) return;
-  RV.show(a, { history: 'replace', by: 'reading' });
-  TS.follow = true;
-}
 // Reset All Settings… takes the choices of files not opened since View became one for all files, too
 RESETKEYS.push(/^reading-page@.*[.]view$/);

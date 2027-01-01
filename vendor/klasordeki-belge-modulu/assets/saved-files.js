@@ -81,6 +81,21 @@ var SavedFiles = (function () {
           : c.written
             ? T('In “{file}”', { file: c.doc.fileName() })
             : T('Not in “{file}” yet; it stays in this browser.', { file: c.doc.fileName() });
+    // the same said of all of them, above the list
+    const top = () => {
+      const mine = rows.filter((c) => c.mine !== undefined);
+      if (mine.length && mine.every((c) => c.doc.folder.state() === 'none'))
+        return T(
+          'The text on this page is in this browser only. Choose for each place which one stays; what you do not decide stays in this list.'
+        );
+      if (mine.every((c) => c.doc.folder.state() !== 'none' && c.written))
+        return T(
+          'The text on this page is in the file. Choose for each place which one stays; what you do not decide stays in this list.'
+        );
+      return T(
+        'Under each text it says where it is. Choose for each place which one stays; what you do not decide stays in this list.'
+      );
+    };
     const there = (c) =>
       c.copy
         ? T('Saved {date} in “{file}”', { date: date(c.at, lang()), file: c.copy })
@@ -144,11 +159,7 @@ var SavedFiles = (function () {
       },
       () =>
         '<p>' +
-        esc(
-          T(
-            'The text on this page is in the file. Choose for each place which one stays; what you do not decide stays in this list.'
-          )
-        ) +
+        esc(top()) +
         '</p>' +
         rows
           .map(

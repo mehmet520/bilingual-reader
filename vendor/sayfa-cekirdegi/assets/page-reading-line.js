@@ -41,8 +41,12 @@
   }
   function drawn(el) {
     var r = el.getClientRects();
-    for (var i = 0; i < r.length; i++) if (r[i].height) return true;
+    for (var i = 0; i < r.length; i++) if (r[i].height) return seen(el);
     return false;
+  }
+  // Chrome gives what stands in a closed <details> a box, too, and hidden text has one everywhere: the reader sees neither
+  function seen(el) {
+    return !el.checkVisibility || el.checkVisibility({ visibilityProperty: true, checkVisibilityCSS: true });
   }
 
   // the block at a height of the window: what lies there, else the first one below; at the empty end of a page the last one
@@ -90,6 +94,7 @@
       if (!/\S/.test(t.nodeValue)) continue;
       range.selectNodeContents(t);
       box = [].filter.call(range.getClientRects(), (r) => r.height).map((r) => r.bottom);
+      if (!box.length || !seen(t.parentElement)) continue;
       low = Math.max(low, ...box);
       if (!box.some((z) => z > y + 0.5)) continue;
       n = t.nodeValue.length;
