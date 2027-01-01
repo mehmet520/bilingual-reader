@@ -63,8 +63,9 @@ fi
 # here are the same program for macOS (the privacy grants stay). Missing: stop and say how to set it up (never another one).
 ID="${BR_SIGN_IDENTITY:-Mehmet Yilmaz (mehmet520)}"
 if [ $ADHOC = 0 ] && ! security find-identity -v -p codesigning 2>/dev/null | grep -qF "\"$ID\""; then
-  err "no code-signing identity \"$ID\". Set it up once in Terminal, then run install.sh again:"
-  echo "    bash ~/Agent-Works/00_Ortak/imza-kur.sh --identity \"$ID\""
+  err "no code-signing identity \"$ID\" in your keychain. Name one that is there, or sign without one (macOS then asks for the permissions again after each install):"
+  echo "    BR_SIGN_IDENTITY=\"<name>\" bash install.sh      # the names: security find-identity -v -p codesigning"
+  echo "    bash install.sh --adhoc"
   [ -n "$BUILT" ] && /usr/bin/trash "$BUILT"
   exit 4
 fi
