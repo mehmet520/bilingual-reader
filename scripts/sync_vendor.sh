@@ -45,7 +45,7 @@ for line in "${TAKE[@]}"; do
     [ -e "$SK/$m/$p" ] || { echo "sync_vendor: no $m/$p in $SKLIVE" >&2; exit 1; }
     to="$V/$m/$p"; case "$m" in icerik-cikarma|arac-gelistirme) to="$V/$m/$(basename "$p")";; esac     # these two lie flat in vendor/
     mkdir -p "$(dirname "$to")"
-    if [ -d "$SK/$m/$p" ]; then /usr/bin/rsync -a --delete --delete-excluded "${NOT[@]}" $([ "$p" = tests ] || echo --exclude=test_*) "$SK/$m/$p/" "$to/"; else cp "$SK/$m/$p" "$to"; fi
+    if [ -d "$SK/$m/$p" ]; then /usr/bin/rsync -a --checksum --delete --delete-excluded "${NOT[@]}" $([ "$p" = tests ] || echo --exclude=test_*) "$SK/$m/$p/" "$to/"; else cp "$SK/$m/$p" "$to"; fi
     P+=("$m/$p")
   done
   [ ! -f "$SK/$m/VERSION" ] || { cp "$SK/$m/VERSION" "$V/$m/VERSION"; P+=("$m/VERSION"); }
