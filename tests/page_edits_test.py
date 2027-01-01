@@ -138,6 +138,13 @@ eq(tr, HEAD + "O kırmızı.\n", "a deleted sentence goes in the translation")
 eq(tr, HEAD + "[tr] " + MD.replace("It is red", "[tr] It is blue") + "\n", "another number of sentences: the paragraph is translated again, with its marks")
 (en, tr), _, _, _ = run([edit("a0-0:0", T3, (T3[0] + " " + T3[1], [0, 1]), (T3[2], [2])), edit("a0-0:1", ["Last one."])], en=HEAD + three + "\n\nLast one.\n", tr=HEAD + "Bir **var**. İki var. Üç var.\n\nSon.\n")
 eq((en, tr), (HEAD + three + "\n", HEAD + "Bir **var**. İki var. Üç var.\n"), "a merge needs no translation; a deleted paragraph goes in every language")
+# --- the page that made the edit cut the paragraph otherwise (an earlier version): its numbers name other sentences, the whole paragraph is translated
+DATE = "Er kommt am 16. Dezember. Dann essen wir."
+got, *_ = run([edit("a0-0:0", ["Er kommt am 16.", "Dezember.", "Dann essen wir."], ("Er kommt am 16.", [0]), ("Dezember.", [1]), ("Dann lesen wir.", [2], 1))],
+              de=HEAD + DATE + "\n", tr=HEAD + "O gelir. Aralık’ta. Yemek yeriz.\n")
+eq(got, [HEAD + DATE.replace("essen", "lesen") + "\n", HEAD + "[tr] Er kommt am 16. Dezember. [tr] Dann lesen wir.\n"], "an edit of a page that cut the sentences otherwise")
+got, *_ = run([edit("a0-0:0", ["Eins. Und noch.", "Zwei."], ("Eins. Und noch.", [0]), ("Drei.", [1], 1))], de=HEAD + "Eins. Und noch.\\\nZwei.\n", tr=HEAD + "Bir. Ve dahası.\\\nİki.\n")
+eq(got, [HEAD + "Eins. Und noch.\\\nDrei.\n", HEAD + "Bir. Ve dahası.\\\n[tr] Drei.\n"], "a line of a paragraph with line breaks: the other line keeps its translation")
 # --- a flagged paragraph translated again, and the second engine's correction: two paragraphs that read the same
 import retranslate as RT
 import translation_check as TC
@@ -164,7 +171,7 @@ eq((tr, r), (HEAD + "Aç.\n\n[tr] Open up.\n\nSon.\n", 1), "the second of two eq
 en, tr, r = files(again("a0-0:1", "a0-0:0"), en=HEAD + "- Open it.\n- Open up.\n", tr=HEAD + "- Aç.\n- Aç.\n")
 eq((tr, r), (HEAD + "- [tr] Open it.\n- [tr] Open up.\n", 2), "both flagged, in a list")
 en, tr, r = files(again("a0-0:0"), en=HEAD + "[13:28] First line\\\nsecond **line**.\n\nEnd.\n", tr=HEAD + "[13:28] Bir\\\niki.\n\nSon.\n")
-eq((tr, r), (HEAD + "[13:28] [tr] First line second **line**.\n\nSon.\n", 1), "a paragraph of two lines with a verse mark")
+eq((tr, r), (HEAD + "[13:28] [tr] First line\\\n[tr] second **line**.\n\nSon.\n", 1), "a paragraph of two lines with a verse mark keeps both")
 en, tr, r = files(again("a0-0:1", "a0-0:0"), en=HEAD + "One.\n\n```\na = 1\nb = 2\n```\n", tr=HEAD + "Bir.\n\n```\na = 1\nb = 2\n```\n")
 eq((tr, r), (HEAD + "[tr] One.\n\n```\na = 1\nb = 2\n```\n", 1), "flagged code stays as it is")
 check = lambda keys: lambda d: TC.check(d, "en", ["tr"], ["mock"], "mock", keys)

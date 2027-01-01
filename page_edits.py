@@ -5,7 +5,8 @@
 # nothing is written for it and it is reported. In the source only the changed words are replaced (text_patch.py: bold, links and the
 # other sentences stay); in each translation an unchanged sentence keeps its translation, a merged one joins its translations, and only
 # changed (edited or split) sentences are translated (cache off). When a translation does not have as many sentences as the
-# page's source paragraph, the whole paragraph is translated again. A paragraph left without sentences is removed in every
+# page's source paragraph, or the page cut that paragraph otherwise than it is cut today (a page made by an earlier version: its numbers
+# would name other sentences), the whole paragraph is translated again. A paragraph left without sentences is removed in every
 # language. Recorded audio of unchanged text is kept by the rebuild (old_audio: matched by text).
 #   apply(folder, edits, src, langs, engines, emit, claude_host) -> {"paragraphs", "translated", "removed", "moved", "skipped"}
 #   edits afterwards: only those applied, each with the key it was applied at
@@ -88,10 +89,11 @@ def apply(folder, edits, src, langs, engines, emit=lambda e: None, claude_host=N
         if text and b["t"] != "pre":
             cut = P.pieces(b["s"], e["old"], e["new"])
             tr = {i: cut[i] or n["t"].strip() for i, n in enumerate(e["new"]) if n.get("changed") or not n.get("from")}
-            full = P.plain(text)
+            full = P.plain(text, True)
+            today = [P.squeeze(P.shown(x)) for x in _sentences([b["s"]], src)[0]] == [P.squeeze(x) for x in e["old"]]
             for l in targets:
-                ts = _sentences([texts[l][k]["s"].replace("\n", " ")], l)[0]
-                fits = len(ts) == len(e["old"]) and P.same(texts[l][k]["s"], [P.shown(t) for t in ts])
+                ts = _sentences([texts[l][k]["s"]], l)[0]
+                fits = today and len(ts) == len(e["old"]) and P.same(texts[l][k]["s"], [P.shown(t) for t in ts])
                 plan[l] = (ts, tr) if fits else full
         jobs.append((e, k, text, plan))
     if lost and not jobs:
@@ -118,7 +120,7 @@ def apply(folder, edits, src, langs, engines, emit=lambda e: None, claude_host=N
             if not text or l == src or x is None:     # taken out, the source, or code: the same in every language
                 new[k] = text
             elif isinstance(x, str):
-                new[k] = P.lead(s) + done[l][x]
+                new[k] = P.lead(s) + done[l][x].replace("\\\n", "\n")
             else:
                 new[k] = P.put(s, x[0], e["new"], {i: done[l][t] for i, t in x[1].items()})
         t = R.write(mds[l], new)

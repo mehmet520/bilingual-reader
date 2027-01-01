@@ -1,6 +1,5 @@
 // apple_text.swift - on-device text helper for the reading-file worker (macOS 26+).
 //   apple-text status SRC TGT          -> installed | supported | unsupported
-//   apple-text split   < {"lang":"de","paras":["...", ...]}            -> [["sentence", ...], ...]
 //   apple-text translate < {"src":"de","tgt":"tr","items":[{"id":"a","t":"..."}]} -> {"items":[{"id":"a","t":"..."}]}
 //   apple-text detect < {"langs":["de","en"],"items":[{"id":"a","t":"..."}]} -> {"items":[{"id":"a","lang":"en","p":0.98}]}
 //   apple-text voices                 -> "<name as in say -v ?>\t<male|female|unspecified>" per installed voice
@@ -14,7 +13,6 @@ import FoundationModels
 
 struct Item: Codable { let id: String; let t: String }
 struct TranslateIn: Codable { let src: String; let tgt: String; let items: [Item] }
-struct SplitIn: Codable { let lang: String?; let paras: [String] }
 struct PunctIn: Codable { let t: String; let instructions: String }
 struct DetectIn: Codable { let langs: [String]; let items: [Item] }
 struct Detected: Codable { let id: String; let lang: String; let p: Double }
@@ -27,7 +25,7 @@ func fail(_ m: String) -> Never { out(["error": m]); exit(1) }
 func stdinData() -> Data { FileHandle.standardInput.readDataToEndOfFile() }
 
 let args = CommandLine.arguments
-guard args.count >= 2 else { fail("usage: apple-text status|split|translate|detect|voices|punctuate") }
+guard args.count >= 2 else { fail("usage: apple-text status|translate|detect|voices|punctuate") }
 
 switch args[1] {
 case "status":
@@ -39,19 +37,6 @@ case "status":
   case .unsupported: print("unsupported")
   @unknown default: print("unknown")
   }
-case "split":
-  guard let req = try? JSONDecoder().decode(SplitIn.self, from: stdinData()) else { fail("bad split input") }
-  var result: [[String]] = []
-  for p in req.paras {
-    let tok = NLTokenizer(unit: .sentence); tok.string = p
-    if let l = req.lang { tok.setLanguage(NLLanguage(rawValue: l)) }
-    var s: [String] = []
-    tok.enumerateTokens(in: p.startIndex..<p.endIndex) { r, _ in
-      let x = p[r].trimmingCharacters(in: .whitespacesAndNewlines); if !x.isEmpty { s.append(x) }; return true
-    }
-    result.append(s.isEmpty ? [p] : s)
-  }
-  out(result)
 case "translate":
   guard let req = try? JSONDecoder().decode(TranslateIn.self, from: stdinData()) else { fail("bad translate input") }
   let src = Locale.Language(identifier: req.src), tgt = Locale.Language(identifier: req.tgt)

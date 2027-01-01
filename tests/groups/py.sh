@@ -23,8 +23,6 @@ time limit; the result is read from the installed program, its signature checked
     && pass "an English sentence in a Turkish paragraph is marked for its own voice (plain, bold, code, list item); an English run of 4+ words set off by \
 quotes or bold too, and the page reads that sentence in parts (tr, en, tr); a plain or short run is not ($r)" || fail "own-language sentences: $r"
   fi
-  # German abbreviations followed by a capital ("z. B. unter", "Fr. Cordes") are not sentence ends, in the page (segCuts, node:
-  # the same ICU sentence rules as Chrome) and in the translation (translate_doc.repair); both read the list from languages.json
   r=$("$PY" "$K/tests/breaks_test.py" "$K" 2>&1) \
     && pass "PDF paragraphs from the layout keep sentences whole; the paragraph break check joins only suspicious breaks, never changes the text; glossary \
 \"!\" forms; buildinfo terms ($r)" || fail "paragraph breaks: $r"
@@ -57,8 +55,8 @@ paragraph ($r)" || fail "page edits: $r"
   could_not_run $c "$r" "verse marks of a page made again" \
     || { [ $c = 0 ] && pass "each verse keeps its own recording when a page is made again" || fail "verse marks: $r"; }
   r=$("$PY" "$K/tests/sentence_split_test.py" "$K" 2>&1) \
-    && pass "abbreviations: the page and the translation split sentences alike ($r: z. B., Fr., d. h., usw., S. 12, no-break space, Arabic د. ص. ؟ ، ؛; so., \
-us., م. stay ends)" || fail "abbreviations: $r"
+    && pass "sentences: the page and the translation cut them alike ($r: z. B., Fr., d. h., usw., S. 12, 16. Dezember, no-break space, Arabic د. ص. ؟ ، ؛; bold, \
+links and numbers; line breaks stay in the translation)" || fail "sentences: $r"
   # The interface texts of the page and of the app: every text the page asks for has its row, three languages, the same placeholders; German says du
   r=$("$PY" "$K/tests/ui_text_test.py" "$K" 2>&1) \
     && pass "interface texts: every key of the page translated, German says du to the reader, no Turkish ending on a placeholder ($r)" \

@@ -11,6 +11,8 @@ paragraph and under each sentence, in both orders"
 quotes without the second language"
   page reading_two_tabs "reading data in two tabs: read marks, flags, edits and palettes of both stay and show at once; the same paragraph in both is offered back; a \
 full storage is said and loses nothing"
+  page sentence_flags "flags on sentences: found by the sentence's words when its number changed, an earlier version's flag goes to the paragraph; copies and \
+Translation Issues too"
   page window_language "display language: ten open windows show after a change what they show when they are opened in that language"
   page reading_look "reading look: the player's row on a phone, Mark as Read under the text, the source line last in print, template names, the error text in 16 \
 themes, nothing runs or watches all the time"

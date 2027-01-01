@@ -108,8 +108,8 @@ def parse_check(reply, ids):
     return out
 
 
-def _blocks(md):
-    """[(key, block text)] for every translatable block (heading, paragraph, list line) in document order"""
+def _blocks(md, breaks=False):
+    """[(key, block text)] for every translatable block (heading, paragraph, list line) in document order, on one line (breaks: its hard line breaks stay)"""
     from build_reader import parse
     from reader_page import blocks_of
     out = []
@@ -117,7 +117,7 @@ def _blocks(md):
         for ai, art in enumerate(arts):
             for p, b in enumerate(blocks_of("\n".join(art[1]))):
                 if b.get("t") != "pre" and b.get("s", "").strip():
-                    out.append(("a%d-%d:%d" % (si, ai, p), b["s"].replace("\n", " ")))
+                    out.append(("a%d-%d:%d" % (si, ai, p), b["s"] if breaks else b["s"].replace("\n", " ")))
     return out
 
 
@@ -132,7 +132,7 @@ def check(folder, src, langs, translators, checker, keys=None, emit=lambda e: No
     want = {k.split(".")[0] for k in keys} if keys else None
     with open(os.path.join(folder, src + ".md"), encoding="utf-8") as f:
         smd = f.read()
-    sblocks = [(k, t) for k, t in _blocks(smd) if want is None or k in want]
+    sblocks = [(k, t) for k, t in _blocks(smd, True) if want is None or k in want]
     langs = [l for l in langs if l != src and os.path.isfile(os.path.join(folder, l + ".md"))]
     fixer = next((e for e in translators if e not in NOT_PROMPT), None)
     info = {"translator": translators[0] if translators else "", "checker": checker, "date": datetime.date.today().isoformat(),
@@ -145,7 +145,7 @@ def check(folder, src, langs, translators, checker, keys=None, emit=lambda e: No
         p_md = os.path.join(folder, l + ".md")
         with open(p_md, encoding="utf-8") as f:
             tmd = f.read()
-        tmap = dict(_blocks(tmd))
+        tmap = dict(_blocks(tmd, True))
         pairs = [(k, t, tmap.get(k)) for k, t in sblocks]
         tsent = _sentences([x or "" for _, _, x in pairs], l)
         units = []                                   # (key, source, translation, block key, sentence index or None)
@@ -155,7 +155,7 @@ def check(folder, src, langs, translators, checker, keys=None, emit=lambda e: No
             if len(ss) == len(ts) and len(ss) > 1:
                 units += [("%s.%d" % (k, i), a, b, k, i) for i, (a, b) in enumerate(zip(ss, ts))]
             else:
-                units.append((k, s, t, k, None))
+                units.append((k, s.replace("\n", " "), t.replace("\n", " "), k, None))
         emit({"event": "progress", "stage": "check", "done": 0, "total": len(units), "lang": l})
         found = {}                                   # unit index -> (problem, suggestion)
         for b0 in range(0, len(units), BATCH):

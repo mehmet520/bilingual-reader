@@ -171,7 +171,8 @@ def yt_transcript(text):
         s = YT_TIME.sub("", s, count=1).strip()
         if s and not YT_SPOKEN.match(s):
             parts.append(s)
-    sentences = re.split(r"(?<=[.!?…])\s+(?=[\"'„“«(]?[A-ZÄÖÜÇĞİŞÂÎÛÁÉÍÓÚÑ0-9])", re.sub(r"\s+", " ", " ".join(parts)).strip())
+    from translate_doc import split_sentences
+    sentences = split_sentences([re.sub(r"\s+", " ", " ".join(parts)).strip()], "")[0]
     return "\n\n".join(" ".join(sentences[i:i + 4]) for i in range(0, len(sentences), 4)) + "\n"
 
 

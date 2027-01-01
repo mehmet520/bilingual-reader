@@ -126,7 +126,6 @@ pipeline_languages() {
 }
 
 pipeline_sentences() {
-  "$PY" "$K/tests/sentence_repair_test.py" "$K" && pass "sentence repair: Prof. Dr., Av., A. Demir, 2. kattaki" || fail "sentence repair"
   "$PY" "$K/tests/sentence_language_test.py" "$K" \
     && pass "every sentence translated from its own language (Turkish paragraph on an Arabic poster), target-language one kept" \
     || fail "source language per sentence"

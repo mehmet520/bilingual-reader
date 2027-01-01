@@ -169,7 +169,7 @@ def splice(folder, keys, src, langs, engines, emit=lambda e: None, claude_host=N
         if k not in all_:
             raise RuntimeError("flagged paragraph %s is not in the file" % k)
         if all_[k]["t"] != "pre":                     # code is the same in every language
-            picked.append((k, P.plain(all_[k]["s"])))
+            picked.append((k, P.plain(all_[k]["s"], True)))
     langs = [l for l in langs if l != src and os.path.isfile(os.path.join(folder, l + ".md"))]
     if not picked or not langs:
         return 0
@@ -182,7 +182,7 @@ def splice(folder, keys, src, langs, engines, emit=lambda e: None, claude_host=N
             raise RuntimeError("the new translation into %s has %d paragraphs, not %d" % (l, len(new), len(picked)))
         t = rd(l)
         old = {k: b["s"] for k, b, _, _ in blocks(t)}
-        texts = {k: P.lead(old.get(k, "")) + n for (k, _), n in zip(picked, new)}
+        texts = {k: P.lead(old.get(k, "")) + n.replace("\\\n", "\n") for (k, _), n in zip(picked, new)}
         out = write(t, texts)
         if out is None:
             bad = next((k for k in texts if write(t, {k: texts[k]}) is None), picked[0][0])

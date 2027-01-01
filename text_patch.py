@@ -9,7 +9,8 @@
 #   pieces(md, old, new)          -> the new Markdown of each new sentence (to translate it), or None for one that cannot be cut out
 #   put(md, old, new, texts)      -> the same change in a translation: md its Markdown, old its sentences as Markdown, texts {index in new:
 #                                    the new translation}; the other sentences stay
-#   plain(md), lead(md)           -> the Markdown to translate: one line, without term marks and the verse mark at its start; that mark
+#   plain(md), lead(md)           -> the Markdown to translate: one line (breaks: a block's line breaks as Markdown's hard ones), without term
+#                                    marks and the verse mark at its start; that mark
 # old: the sentences as shown; new: [{"t": text, "from": [indexes in old], "changed": bool}] in their order.
 import difflib, re
 
@@ -216,8 +217,8 @@ def lead(md):
     return m.group(0) if m else ""
 
 
-def plain(md):
-    return re.sub(r" ?" + GLOSS.pattern, "", md[len(lead(md)):]).replace("\n", " ").strip()
+def plain(md, breaks=False):
+    return re.sub(r" ?" + GLOSS.pattern, "", md[len(lead(md)):]).strip().replace("\n", "\\\n" if breaks else " ")
 
 
 def patch(md, old, new, literal=False):

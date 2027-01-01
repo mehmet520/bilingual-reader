@@ -11,7 +11,7 @@ TAKE=(
   "bilingual-reader scripts assets tests"                                    # the page builder, the page's own style and JavaScript, its own tests
   "icerik-cikarma scripts/ocr.swift"
   "arac-gelistirme scripts/bundle_python.sh scripts/make_dmg.sh scripts/dmg-background.tiff"
-  "sayfa-cekirdegi assets scripts/page_core.py scripts/address_check.py"     # the page core; address_check.py is for tests/ui_text_test.py
+  "sayfa-cekirdegi assets scripts/page_core.py scripts/page_sentences.py scripts/address_check.py"     # the page core, where a sentence ends; address_check.py is for tests/ui_text_test.py
   "tema-modulu assets scripts/theme_head.py"                                 # themes, theme editor, language colours
   "kelime-verisi scripts/word_entry"                                         # the word entry, simplemma
   "kelime-anlamlari-modulu assets scripts/word_meanings"

@@ -5,7 +5,7 @@
 # are inside a sentence ({"join": ["2", "5"]}); it never writes text. The joined text must equal the old one apart from
 # whitespace (checked), so the check can only regroup the text, not change it. One short request per document; the engines
 # are tried in the chain's order (Apple has no free prompt and is skipped). Sentences inside a paragraph are split the same
-# way by the translation and by the page (Intl.Segmenter and the shared abbreviation list): a break between two sentences
+# way by the translation and by the page (the page core's rule): a break between two sentences
 # inside a paragraph is not asked.
 #   check(md, lang, engines, emit, claude_host=None) -> (md, joined block indexes, report)
 #   join(md, indexes) -> md with block i and i + 1 joined for each index (also for the translations of a rebuilt file)

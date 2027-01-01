@@ -73,12 +73,12 @@ def block_langs(md, lang):
     import translate_doc as td
     blocks = [(f"{si}-{ai}", str(i), b["s"]) for si, sec in enumerate(parse(md)) for ai, art in enumerate(sec[1])
               for i, b in enumerate(blocks_of("\n".join(art[1]))) if b["t"] != "pre"]
-    sentences = td.split_sentences([t for _, _, t in blocks], lang) if blocks else []
+    sentences = [[s for line in td.split_sentences(t.split("\n"), lang) for s in line] for _, _, t in blocks]
     items = [{"id": f"b{k}", "t": t} for k, (_, _, t) in enumerate(blocks)]
     items += [{"id": f"b{k}s{j}", "t": c} for k, cs in enumerate(sentences) for j, c in enumerate(cs)]
     runs = {(k, j): runs_of(c) for k, cs in enumerate(sentences) for j, c in enumerate(cs)}
     items += [{"id": f"b{k}s{j}r{n}", "t": w} for (k, j), rs in runs.items() for n, (_, w) in enumerate(rs)]
-    found = td.detect_langs(items, list(td.ABBREV))
+    found = td.detect_langs(items, list(td.DETECT))
     result = {}
     for k, (key, i, t) in enumerate(blocks):
         bl = "ar" if is_arabic(t) else td.sure_lang(t, found.get(f"b{k}")) or lang

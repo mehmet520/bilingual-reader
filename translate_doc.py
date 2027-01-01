@@ -7,8 +7,8 @@ kept (inline code and URLs are masked as ⟦n⟧ placeholders).
 
 Pipeline per target language:
   1. units: headings, list items and paragraphs of the source Markdown
-  2. sentences: paragraphs are split with Apple's NLTokenizer (bin/apple-text split) and repaired for abbreviations
-     and ordinals ("Dr.", "z.B.", "3. Oktober"), which both NLTokenizer and Intl.Segmenter split wrongly (measured)
+  2. sentences: the page core's rule (sayfa-cekirdegi page_sentences.py), on the text as the page shows it, so that the translation has the
+     sentences the page counts; only a long Arabic one, which the page shows in parts, goes to the engine whole
   3. cache: SQLite, key = engine, model, prompt version, languages and sentence
   4. batches to the engine; every reply is validated (ids, empty, unchanged, length, placeholders, ** markers)
   4a. every sentence gets its own language (Apple NLLanguageRecognizer over the six languages; p >= SURE_P and >= 4 words
@@ -19,34 +19,22 @@ Pipeline per target language:
      and is counted (no silent loss)
 Progress is reported through emit(dict) (NDJSON events in make_reader.py --events).
 """
-import hashlib, json, os, re, sqlite3, subprocess, time, unicodedata
+import hashlib, json, os, re, sqlite3, subprocess, sys, time
 
+import text_patch
 import translate_engines as E
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 import app_paths  # noqa: E402
+sys.path.insert(0, app_paths.CORE)
+import page_sentences  # noqa: E402
 CACHE = os.environ.get("OKUMA_CACHE", os.path.join(os.path.expanduser("~/Library/Caches"), app_paths.APP_ID, "translations.sqlite"))
 FENCE = re.compile(r"^\s*```")
 SURE_P = 0.9
 SLOW = float(os.environ.get("OKUMA_SLOW_S") or 90)   # a part that takes longer: the rest goes to the next engine
 
-# Abbreviations per language: the skill's languages.json ("abbr"), the same list the reading page's splitter uses (segCuts),
-# so both count the same sentences. The keys are also the languages sentence-language detection chooses from.
-def _abbrev():
-    try:
-        table = json.load(open(os.path.join(app_paths.READER, "languages.json"), encoding="utf-8"))
-    except (OSError, ValueError):
-        table = []
-    have = {x["code"]: " ".join(x.get("abbr", [])) for x in table}
-    return {c: have.get(c, "") for c in ("de", "tr", "en", "es", "nl", "ar")}
-
-
-ABBREV = _abbrev()
-MONTHS = ("januar februar märz maerz april mai juni juli august september oktober november dezember "
-          "ocak şubat mart nisan mayıs haziran temmuz ağustos eylül ekim kasım aralık "
-          "january february march april may june july august september october november december "
-          "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre "
-          "januari februari maart april mei juni juli augustus september oktober november december").split()
+# The languages a sentence's own language is chosen from (Apple's recognizer)
+DETECT = ("de", "tr", "en", "es", "nl", "ar")
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -54,7 +42,8 @@ MONTHS = ("januar februar märz maerz april mai juni juli august september oktob
 
 def units(md):
     """Source Markdown -> list of lines; translatable lines become dicts {prefix, text}. Consecutive paragraph lines
-    are joined into one unit (build_reader joins them anyway)."""
+    are joined into one unit (build_reader joins them anyway); a hard line break ("\\" at the end of a line) ends one and stays
+    (suffix): the page shows that line by itself and counts it as one sentence."""
     out, code, para = [], False, None
     for line in md.split("\n"):
         if FENCE.match(line):
@@ -65,10 +54,14 @@ def units(md):
              or re.match(r"^(\s*\d{1,3}[.)]\s+)(.*)$", line) or re.match(r"^(​)(.*)$", line))
         if m:
             para = None; out.append({"prefix": m.group(1), "text": m.group(2), "kind": "line"}); continue
+        text, brk = line.strip(), line.rstrip().endswith("\\")
+        text = text[:-1].rstrip() if brk else text
         if para is not None:
-            para["text"] += " " + line.strip()
+            para["text"] += " " + text
         else:
-            para = {"prefix": "", "text": line.strip(), "kind": "para"}; out.append(para)
+            para = {"prefix": "", "text": text, "kind": "para"}; out.append(para)
+        if brk:
+            para["suffix"], para = "\\", None
     return out
 
 
@@ -93,43 +86,18 @@ def unmask(text, saved):
 # ---------------------------------------------------------------------------------------------------------------------
 # Sentences
 
-def split_sentences(paras, lang, helper=None):
-    helper = helper or os.path.join(HERE, "bin", "apple-text")
-    pieces = None
-    if os.access(helper, os.X_OK) and paras:
-        r = subprocess.run([helper, "split"], input=json.dumps({"lang": lang, "paras": paras}, ensure_ascii=False),
-                           capture_output=True, text=True, timeout=120)
-        try:
-            pieces = json.loads(r.stdout)
-            if not isinstance(pieces, list) or len(pieces) != len(paras):
-                pieces = None
-        except ValueError:
-            pieces = None
-    if pieces is None:                                         # fallback: punctuation + space + capital letter
-        # (Arabic script has no capitals: after . ! ? ؟ ۔ any Arabic letter may start the next sentence; ، and ؛ never end one)
-        pieces = [re.split(r"(?<=[.!?…؟۔])\s+(?=[\"„“«(]?[A-ZÄÖÜÇĞİŞÁÉÍÓÚÑ0-9\u0600-\u06FF])", p) for p in paras]
-    return [repair(s, lang) for s in pieces]
-
-
-def repair(sents, lang):
-    """Joins pieces split after an abbreviation or an ordinal number."""
-    abbr = {a.lower() for a in ABBREV.get(lang, "").split()}
+def split_sentences(paras, lang, long=None):
+    """The sentences of each paragraph, as Markdown -> [[sentence]]. They are found in the text the reader sees and cut out of the Markdown between the space
+    before a sentence and the marks it opens with: "**Wichtig.** Dann" ends after the two stars. A paragraph with hard line breaks (a block's "\n") has its
+    lines for sentences, as on the page. long=False: a long Arabic sentence stays whole; the page cuts it at its clauses, which is a place to pause, not
+    the end of a sentence, and an engine translates the whole one better (measured with codex, five prayers of 330 to 900 letters)"""
     out = []
-    for s in sents:
-        if out:
-            prev = out[-1]
-            last = re.search(r"(\S+)\.$", prev.rstrip())
-            word = last.group(1).lower().lstrip("(\"„“«") if last else ""
-            nxt = s.split()[0].lower().strip("„“\"«(") if s.split() else ""
-            # an abbreviation of the language, a number before a month or a small letter, a single Latin letter ("A. Demir",
-            # "z. B."; an Arabic letter only when listed, so a year marker م. still ends a sentence): not a sentence end
-            # (reader_page.py abbrEnd: the same rule)
-            if (word in abbr
-                    or (re.fullmatch(r"\d{1,2}", word or "") and (nxt in MONTHS or nxt[:1].islower()))
-                    or (len(word) == 1 and word.isalpha() and unicodedata.name(word, "").startswith("LATIN"))):
-                out[-1] = prev + ("" if prev[-1:].isspace() else " ") + s
-                continue
-        out.append(s)
+    for p in paras:
+        if "\n" in p.strip():
+            out.append([x.strip() for x in p.split("\n") if x.strip()]); continue
+        s = text_patch.Shown(p)
+        cuts = [s.at[a - 1][-1] + 1 if a and s.text[a - 1] == " " else s.at[a][0] for a, _ in page_sentences.sentences(s.text, lang, long=long)[1:]]
+        out.append([x for x in (p[a:b].strip() for a, b in zip([0] + cuts, cuts + [len(p)])) if x])
     return out
 
 
@@ -324,7 +292,7 @@ def translate_markdown(md, src, targets, engine_names, emit=lambda e: None, cach
         masked.append((t, saved))
     emit({"event": "progress", "stage": "split", "done": 0, "total": len(trans_units)})
     paras = [m[0] for m in masked]
-    sents = split_sentences(paras, src)
+    sents = split_sentences(paras, src, long=False)
     items = []
     for ui, ss in enumerate(sents):
         for si, s in enumerate(ss):
@@ -332,7 +300,7 @@ def translate_markdown(md, src, targets, engine_names, emit=lambda e: None, cach
     emit({"event": "progress", "stage": "split", "done": len(trans_units), "total": len(trans_units),
           "sentences": len(items)})
     # all six languages: a paragraph may be in none of the chosen ones
-    detected = detect_langs(items + [{"id": f"u{ui + 1}", "t": t} for ui, t in enumerate(paras)], list(ABBREV))
+    detected = detect_langs(items + [{"id": f"u{ui + 1}", "t": t} for ui, t in enumerate(paras)], list(DETECT))
     for ui, t in enumerate(paras):
         detected["para:" + f"u{ui + 1}"] = sure_lang(t, detected.pop(f"u{ui + 1}", None))
     result, report = {}, {"sentences": len(items), "langs": {}}
@@ -358,7 +326,7 @@ def translate_markdown(md, src, targets, engine_names, emit=lambda e: None, cach
             ui = index[id(entry)]
             parts = [done.get(f"u{ui + 1}s{si + 1}", s) for si, s in enumerate(sents[ui])]
             text = unmask(" ".join(parts), masked[ui][1])
-            lines.append(entry["prefix"] + text)
+            lines.append(entry["prefix"] + text + entry.get("suffix", ""))
         result[tgt] = "\n".join(lines)
         count = {}
         for v in by.values():

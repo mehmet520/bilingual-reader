@@ -55,7 +55,7 @@ def simplify_markdown(md, lang, level, engines, emit=lambda e: None, claude_host
     structure = TD.units(md)
     units = [u for u in structure if isinstance(u, dict)]
     masked = [TD.mask(u["text"]) for u in units]
-    sents = TD.split_sentences([m[0] for m in masked], lang)
+    sents = TD.split_sentences([m[0] for m in masked], lang, long=False)
     items = [{"id": f"u{ui}s{si}", "t": s} for ui, ss in enumerate(sents) for si, s in enumerate(ss)]
     report["sentences"] = len(items)
     done = {}
@@ -81,5 +81,5 @@ def simplify_markdown(md, lang, level, engines, emit=lambda e: None, claude_host
         new = [done.get(f"u{ui}s{si}", s) for si, s in enumerate(sents[ui])]
         report["changed"] += sum(1 for si, s in enumerate(sents[ui]) if f"u{ui}s{si}" in done and done[f"u{ui}s{si}"] != s)
         u["text"] = TD.unmask(" ".join(x.strip() for x in new), saved)
-    out = "\n".join(x if isinstance(x, str) else x["prefix"] + x["text"] for x in structure)
+    out = "\n".join(x if isinstance(x, str) else x["prefix"] + x["text"] + x.get("suffix", "") for x in structure)
     return out, report

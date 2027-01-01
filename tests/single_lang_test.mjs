@@ -57,7 +57,7 @@ const colors = await t.run(() => {
   const paragraph = ground('main .v.on p[data-p]')
   setCol('')
   // a paragraph of one sentence is not split: sentence colours need one with more
-  const several = [...document.querySelectorAll('main .v.on p[data-p]')].some((p) => sents(p.innerText, root.dataset.lang).length >= 2)
+  const several = [...document.querySelectorAll('main .v.on p[data-p]')].some((p) => PC.sentences.cut(p.innerText, root.dataset.lang).length >= 2)
   return { several, sentence, paragraph }
 })
 const colored = (c) => !!c && c !== 'rgba(0, 0, 0, 0)'
