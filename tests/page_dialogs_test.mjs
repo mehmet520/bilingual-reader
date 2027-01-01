@@ -177,9 +177,11 @@ const saveCopy = async (button, place) => {
   await t.when(() => !document.querySelector('dialog.fc[open]'))
   return shown
 }
+// a browser without a window to choose a folder (Safari) offers Downloads alone
+const FOLDERS = await t.run(() => !!window.showDirectoryPicker)
 const COPIES = {
-  'no-audio': ['mit Ton-no-audio.html', 'page,downloads,other'],
-  save: ['mit Ton-corrections.html', 'prev,page,downloads,other']
+  'no-audio': ['mit Ton-no-audio.html', FOLDERS ? 'page,downloads,other' : 'downloads'],
+  save: ['mit Ton-corrections.html', FOLDERS ? 'prev,page,downloads,other' : 'downloads']
 }
 const downloaded = async (button) => {
   const want = WHOLE[button]()
@@ -191,23 +193,27 @@ const wanted = {}
 for (const [button, [name, places]] of Object.entries(COPIES)) {
   const first = await saveCopy(button, 'downloads')
   const inDownloads = await t.run(downloaded, button)
-  const second = await saveCopy(button, 'other')
-  const inFolder = await t.run((button, name) => [KEPT[name] === WHOLE[button](), notice()], button, name)
-  copies[button] = [first, inDownloads, second[2], inFolder]
   const asked = ['Where should the copy be saved?', 'File: ' + name, places]
-  wanted[button] = [asked, [name, 'text/html', true, 'Saved in Downloads: ' + name], places, [true, 'Saved in Kurs: ' + name]]
+  copies[button] = [first, inDownloads]
+  wanted[button] = [asked, [name, 'text/html', true, 'Saved in Downloads: ' + name]]
+  if (!FOLDERS) continue
+  const second = await saveCopy(button, 'other')
+  copies[button].push(second[2], await t.run((button, name) => [KEPT[name] === WHOLE[button](), notice()], button, name))
+  wanted[button].push(places, [true, 'Saved in Kurs: ' + name])
 }
 // a copy of the same name stays; Cancel saves nothing
-await t.run(() => void (KEPT['mit Ton-corrections.html'] = 'old'))
-await saveCopy('save', 'prev')
-copies.again = await t.run(() => [
-  KEPT['mit Ton-corrections.html'],
-  Object.keys(KEPT)
-    .filter((x) => /corrections [(]/.test(x))
-    .join(),
-  notice()
-])
-wanted.again = ['old', 'mit Ton-corrections (1).html', 'Saved in Kurs: mit Ton-corrections (1).html']
+if (FOLDERS) {
+  await t.run(() => void (KEPT['mit Ton-corrections.html'] = 'old'))
+  await saveCopy('save', 'prev')
+  copies.again = await t.run(() => [
+    KEPT['mit Ton-corrections.html'],
+    Object.keys(KEPT)
+      .filter((x) => /corrections [(]/.test(x))
+      .join(),
+    notice()
+  ])
+  wanted.again = ['old', 'mit Ton-corrections (1).html', 'Saved in Kurs: mit Ton-corrections (1).html']
+}
 const files = await t.run(() => {
   DOWNLOADED = null
   return Object.keys(KEPT).length

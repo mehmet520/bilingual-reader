@@ -12,7 +12,7 @@ TAKE=(
   "bilingual-reader scripts assets tests"                                    # the page builder, the page's own style and JavaScript, its own tests
   "icerik-cikarma scripts/ocr.swift scripts/document_text"                   # reading documents: the package and its text recognition
   "arac-gelistirme scripts/bundle_python.sh scripts/make_dmg.sh scripts/dmg-background.tiff"
-  "sayfa-cekirdegi assets scripts/page_core.py scripts/page_sentences.py scripts/whole_file.py scripts/run_group.py scripts/address_check.py tests/browser.mjs"     # the page core, where a sentence ends; address_check.py is for tests/ui_text_test.py, browser.mjs for the page tests
+  "sayfa-cekirdegi assets scripts/page_core.py scripts/page_sentences.py scripts/whole_file.py scripts/run_group.py scripts/address_check.py tests/browser.mjs tests/webkit.mjs tests/webkit_view.swift"     # the page core, where a sentence ends; address_check.py is for tests/ui_text_test.py, browser.mjs for the page tests, webkit.mjs and its program for them in the engine of Safari
   "tema-modulu assets scripts/theme_head.py scripts/palettes.py"             # themes, theme editor, language colours, palettes
   "kelime-verisi scripts/word_entry"                                         # the word entry, simplemma
   "kelime-anlamlari-modulu assets scripts/word_meanings"

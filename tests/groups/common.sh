@@ -71,6 +71,22 @@ need_browser() {
   case "$said" in '{'*) return 0;; esac
   skip "the browser could not open a page here: ${said:0:90}" "$1"; return 1
 }
+# the engine of Safari: a small program built from vendor/sayfa-cekirdegi/tests/webkit_view.swift. Probed once on an empty page (piece probe_webkit); GitHub's Mac may
+# not build or show it, then its tests are skipped with the reason; on any other Mac that is a failure
+probe_webkit() {
+  local said; printf '<!doctype html><title>x</title><p>Ein Satz.</p>\n' > "$T/p.html"
+  said=$(ENGINE=webkit EDGE_LIMIT=90 node --input-type=module -e "
+    import { browser } from '$K/vendor/sayfa-cekirdegi/tests/browser.mjs'
+    const t = await (await browser()).tab('file://$T/p.html')
+    console.log(await t.js('document.querySelector(\"p\").getBoundingClientRect().height>0?\"ok\":\"the page is not drawn\"')); process.exit(0)" 2>&1 | tail -1)
+  printf '%s\n' "$said" > "$MADE/webkit"
+  [ "$said" = ok ] || [ -n "${GITHUB_ACTIONS:-}" ] || fail "the engine of Safari could not show a page here (vendor/sayfa-cekirdegi/tests/webkit.mjs): ${said:0:300}"
+}
+need_webkit() {
+  local said; [ -e "$MADE/webkit" ] || probe_webkit; said=$(cat "$MADE/webkit")
+  [ "$said" = ok ] && return 0
+  skip "the engine of Safari could not show a page here: ${said:0:90}" "$1"; return 1
+}
 have_edge() { [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ]; }
 # the browsers of this piece (their profile lies in its TMPDIR); a shell that waits to sweep one is not counted
 own_browsers() {

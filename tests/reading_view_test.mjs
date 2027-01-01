@@ -4,7 +4,7 @@
 // Usage: node reading_view_test.mjs <repo> [folder for screenshots]   -> page_test.mjs
 import { copyFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { FOLDER, check, checkSoon, done, makePage, openPage } from './page_test.mjs'
+import { FOLDER, LINKS, check, checkSoon, done, makePage, openPage } from './page_test.mjs'
 
 const DE = [
   'Heute lernen wir gemeinsam eine neue Sprache, und das braucht vor allem Geduld und jeden Tag ein wenig Zeit.',
@@ -184,7 +184,7 @@ await t.reload()
 await scrolled()
 const y = await t.run(() => Math.round(scrollY))
 const line = await t.run(letter)
-await t.key('Tab')
+await t.key('Tab', LINKS)
 const skip = [await t.run(() => document.activeElement.textContent)]
 await enter()
 await scrolled()

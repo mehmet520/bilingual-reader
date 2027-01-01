@@ -13,6 +13,7 @@
 #   -j N: N pieces run side by side; without it as many as fit this Mac (tests/run_pieces.py places: cores and free memory). --serial = -j 1. The logs
 #   are printed whole, group by group in the order of GROUP_ORDER, then a summary with each group's time and the longest pieces.
 #   TEST_TIMES=1: each check also tells how long it took.
+#   ENGINE=webkit: the tests of the reading page run in the engine of Safari instead of Edge (--only pages1,pages2); a small part of them always does (group webkit).
 #   --only: only these groups (names in GROUP_ORDER) or pieces (names in tests/groups/*.sh), with what they need, e.g. --only pages1,stop.
 #   Python: OKUMA_PYTHON (the GitHub runner sets it: .github/workflows/tests.yml), else the project's Python
 #   ~/Agent-Works/00_Ortak/python3; never the python3 on the PATH (Homebrew moves it to a new version the tools folder's
@@ -29,7 +30,7 @@ export OKUMA_READER="$K/vendor/bilingual-reader/scripts"   # the page builder: v
 PY="${OKUMA_PYTHON:-$HOME/Agent-Works/00_Ortak/python3}"   # the project's Python (the runner's in CI)
 [ -x "$PY" ] || { echo "No Python: set OKUMA_PYTHON or create ~/Agent-Works/00_Ortak/python3"; exit 2; }
 export OKUMA_PYTHON="$PY"                             # the tests and helpers it starts use the same one
-GROUP_ORDER="formats misc pipeline pages1 pages2 app py"
+GROUP_ORDER="formats misc pipeline pages1 pages2 webkit app py"
 OFFLINE=0; NCPU=$(sysctl -n hw.ncpu 2>/dev/null || echo 4); JOBS=""; ONLY=""
 while [ $# -gt 0 ]; do
   case "$1" in

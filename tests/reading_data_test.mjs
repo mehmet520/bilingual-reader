@@ -191,32 +191,34 @@ check('clear', 'Clear puts an edited paragraph back with its sentences and marke
   'a0-0:1@de'
 ])
 // … with a folder chosen (a real folder handle: the browser's own file system for this address): the page forgets the folder, its notes file stays, the notes do
-// not come back
-await web('index.html?f=folder.html')
-await t.run(async () => {
-  SET.set('uiLang', 'en')
-  const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle('Folder', { create: true })
-  await FolderChoice.db.set('ai:' + PageCore.safeDecode(location.href.split('#')[0]).normalize('NFC'), folder)
-})
-const inFolder = async () => {
-  const has = async (d) => {
-    for await (const h of d.values()) if (h.kind === 'directory' ? await has(h) : (await (await h.getFile()).text()).includes('kept in the folder')) return true
-    return false
+// not come back. A browser without a window to choose a folder (Safari) has none to forget
+if (await t.run(() => !!window.showDirectoryPicker)) {
+  await web('index.html?f=folder.html')
+  await t.run(async () => {
+    SET.set('uiLang', 'en')
+    const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle('Folder', { create: true })
+    await FolderChoice.db.set('ai:' + PageCore.safeDecode(location.href.split('#')[0]).normalize('NFC'), folder)
+  })
+  const inFolder = async () => {
+    const has = async (d) => {
+      for await (const h of d.values()) if (h.kind === 'directory' ? await has(h) : (await (await h.getFile()).text()).includes('kept in the folder')) return true
+      return false
+    }
+    return has(await (await navigator.storage.getDirectory()).getDirectoryHandle('Folder'))
   }
-  return has(await (await navigator.storage.getDirectory()).getDirectoryHandle('Folder'))
+  const folderState = () => [AI.folder().state, NOTES.notes().length]
+  await web('index.html?f=folder.html')
+  await t.when(() => AI.folder().state === 'live')
+  await addNote(t, 'kept in the folder')
+  await t.soon(inFolder, true)
+  const folder = [await t.run(folderState)]
+  await clear()
+  folder.push(await t.soon(folderState, ['none', 0]))
+  await web('index.html?f=folder.html')
+  await t.sleep(2500) // the notes of the folder would be back by now
+  folder.push(await t.run(folderState), await t.run(inFolder))
+  check('folder', 'Clear forgets the chosen folder: the notes in its file stay there and do not come back', folder, [['live', 1], ['none', 0], ['none', 0], true])
 }
-const folderState = () => [AI.folder().state, NOTES.notes().length]
-await web('index.html?f=folder.html')
-await t.when(() => AI.folder().state === 'live')
-await addNote(t, 'kept in the folder')
-await t.soon(inFolder, true)
-const folder = [await t.run(folderState)]
-await clear()
-folder.push(await t.soon(folderState, ['none', 0]))
-await web('index.html?f=folder.html')
-await t.sleep(2500) // the notes of the folder would be back by now
-folder.push(await t.run(folderState), await t.run(inFolder))
-check('folder', 'Clear forgets the chosen folder: the notes in its file stay there and do not come back', folder, [['live', 1], ['none', 0], ['none', 0], true])
 
 // -- arrow keys: one choice for one key in the language buttons; the timer's kinds are the timer's own
 await fresh()

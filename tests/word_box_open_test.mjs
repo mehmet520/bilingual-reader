@@ -1,7 +1,7 @@
 // word_box_open_test.mjs - the word's box: how it opens (a double-click or double tap; the pointer that rests; ⌥) and closes (Esc, a click outside, leaving it),
 // where it stands (under the sentence, above the word, a sheet at the bottom of a narrow window), and that the first click outside only closes what is open.
 // Usage: node word_box_open_test.mjs <repo> [folder for screenshots]   -> page_test.mjs
-import { TWO_WORDS, check, checkSoon, done, openPage, openWord, wordAt } from './page_test.mjs'
+import { TWO_WORDS, can, check, checkSoon, done, openPage, openWord, wordAt } from './page_test.mjs'
 
 const t = await openPage({ source: TWO_WORDS, name: 'a.txt', words: true, args: ['--level', 'B1', '--word-show', 'dblclick'], width: 1100, height: 800 })
 const isOpen = () => WM.isOpen()
@@ -64,13 +64,10 @@ close.push(
 )
 check('close', 'Esc closes the box and the focus is back in the sentence; a press outside closes it; it has a × for touch', close, [false, true, [false, true]])
 
-// a double tap: the taps are sent together (waiting for the answer in between made them two single taps on a slow machine)
-const tap = () => [
-  t.cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: word[0], y: word[1] }] }),
-  t.cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-]
-await Promise.all([...tap(), ...tap()])
-await checkSoon(t, 'tap', 'a double tap opens the box', openedWord, [true, 'Geduld'])
+if (can('touch', 'a double tap opens the box')) {
+  await t.tap(...word, 2)
+  await checkSoon(t, 'tap', 'a double tap opens the box', openedWord, [true, 'Geduld'])
+}
 
 // -- Show meaning: hover (WCAG 1.4.13): opens after the pointer rests 500 ms on a marked word, takes no focus, stays while the pointer moves into the box, closes
 // after it left both or with Esc

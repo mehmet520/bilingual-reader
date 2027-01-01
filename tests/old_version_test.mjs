@@ -5,7 +5,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { brotliDecompressSync } from 'node:zlib'
-import { ENV, REPO, TWO_TABS, check, done, openPage, openTab, python } from './page_test.mjs'
+import { ENV, REPO, TWO_TABS, WEBKIT, check, done, openPage, openTab, python } from './page_test.mjs'
 
 ENV.READER_PALETTES = python(join(REPO, 'tests/app_palettes.py'), 'all', join(REPO, 'src/app/PageColors.swift')).stdout.trim()
 const NEW = await openPage({
@@ -100,12 +100,14 @@ const layouts = {}
 await OLD.run(() => void SET.set('layout', 's'))
 layouts['1.2 chooses under each sentence'] = [await NEW.soon(() => TL.get().shown, 'sentence'), await OLD.run(showsOld)]
 await NEW.run(() => void TL.set({ layout: 'paragraph' }))
-layouts['the new one under each paragraph'] = [await NEW.run(() => TL.get().shown), await OLD.soon(showsOld, 'paragraph')]
+// Safari tells a page opened from a file nothing of another one's storage: an open file of version 1.2, which cannot ask for itself, keeps its layout until it is opened again
+const open12 = WEBKIT ? 'sentence' : 'paragraph'
+layouts['the new one under each paragraph'] = [await NEW.run(() => TL.get().shown), await OLD.soon(showsOld, open12)]
 await again(OLD)
 layouts['1.2 opened again'] = [await NEW.run(() => TL.get().shown), await OLD.soon(showsOld, 'paragraph')]
 check('layout', 'the layout chosen in one file shows in the other one, open or opened again', layouts, {
   '1.2 chooses under each sentence': ['sentence', 'sentence'],
-  'the new one under each paragraph': ['paragraph', 'paragraph'],
+  'the new one under each paragraph': ['paragraph', open12],
   '1.2 opened again': ['paragraph', 'paragraph']
 })
 
