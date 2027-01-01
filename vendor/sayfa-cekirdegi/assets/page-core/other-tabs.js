@@ -8,10 +8,13 @@
 // tabs(name, hear(data)) -> {say(data), close()}: a word to the other open tabs of this browser that use the same name, as over a BroadcastChannel; where that
 // is deaf, over Web Locks: every tab holds a lock of its own and is told by having it taken away; the word itself stands in the storage for a moment. hear()
 // without a word: another tab has come, or only rang
+// wrote({key, text, on}), onWrote(fn): on which text a record() of another tab made its write, as marks (mark()); the 'storage' event does not say it
 var LOOKS = [],
   lookT = 0,
   TELL = null,
-  tellT = 0;
+  tellT = 0,
+  WROTE = null,
+  WRITES = [];
 var DEAF =
   location.protocol === 'file:' &&
   /AppleWebKit/.test(navigator.userAgent) &&
@@ -49,7 +52,10 @@ function onStored(fn) {
   }
   if (DEAF && !TELL)
     TELL = tabs('stored', function (told) {
-      if (told) return lookAll(null, told);
+      if (told) {
+        heardOf(told);
+        return lookAll(null, told);
+      }
       lookSoon();
       setTimeout(lookSoon, 300); // as in tabs(): the ring may come before the value
     });
@@ -66,6 +72,25 @@ function stored(told) {
     tellT = 0;
     TELL.say();
   }, 30);
+}
+// a text as a short mark; '-': none
+function mark(t) {
+  if (t === null) return '-';
+  for (var h = 2166136261, i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619) >>> 0;
+  return h.toString(36) + '.' + t.length;
+}
+function heardOf(d) {
+  WRITES.forEach(function (f) {
+    f(d);
+  });
+}
+function onWrote(fn) {
+  WRITES.push(fn);
+  if (!DEAF && !WROTE) WROTE = tabs('wrote', heardOf);
+}
+function wrote(d) {
+  if (TELL) stored(d);
+  else if (WROTE && d) WROTE.say(d);
 }
 function tabs(name, hear) {
   if (!DEAF) {
@@ -132,7 +157,8 @@ function tabs(name, hear) {
   // what was said while no lock was held is read too: the lock comes back a moment after it was taken
   function listen(told) {
     if (!open) return;
-    said().forEach(function (k) {
+    var there = said();
+    there.forEach(function (k) {
       if (heard.indexOf(k) >= 0) return;
       heard.push(k);
       var d;
@@ -142,7 +168,10 @@ function tabs(name, hear) {
       told = false;
       hear(d);
     });
-    heard = heard.slice(-60);
+    // as long as a word stands it is known: one heard twice would bring back what was changed since
+    heard = heard.filter(function (k) {
+      return there.indexOf(k) >= 0;
+    });
     if (told) hear();
     look();
   }

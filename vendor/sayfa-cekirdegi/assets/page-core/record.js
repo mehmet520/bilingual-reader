@@ -22,6 +22,8 @@
 // the read before a write can miss it and the last write replaces the other one. The page that wrote last still gets the event of the write it replaced
 // (its old and new text): that change is laid on this page's value and both are stored. A removal is such a change as well (the last read mark taken back removes
 // the key): what was removed there goes here too, what was added here in the same moment stays
+// The event's old text is the one that write replaced, not always the one it was made on: when both pages write several times in the same moment, what this page had added in between
+// would count as removed there. So every page says of each write on which text it was made (other-tabs.js wrote()), and the change is taken from that text on
 // A record under the page's address in its older form (page-address.js oldPath): each state of it is laid together with this one once (PageCore.former); it stays for
 // a page of that version
 function record(key, o) {
@@ -53,9 +55,10 @@ function record(key, o) {
     own = false,
     full = o.store ? null : key,
     late = null,
-    lateT = 0;
-  // raw: the text this page last read or wrote (null: no key); own: it wrote it, and nothing was read since; log: [{t, ahead, at}] those texts, the newest last (ahead:
-  // read before the event of that write came; at: when, if that event is sure to come); full: the key as localStorage has it, when the store puts a prefix before it; late: {was, now} a write this page replaced without knowing it; stuck: an
+    lateT = 0,
+    made = [];
+  // raw: the text this page last read or wrote (null: no key); own: it wrote it, and nothing was read since; log: [{t, mark, ahead, at}] those texts, the newest last (ahead:
+  // read before the event of that write came; at: when, if that event is sure to come); made: [text, the text it was made on] of the other pages' last writes, as marks (mark()); full: the key as localStorage has it, when the store puts a prefix before it; late: {was, now} a write this page replaced without knowing it; stuck: an
   // unreadable text without a copy yet
   var get = function (k) {
     var v = S.get(k);
@@ -90,7 +93,7 @@ function record(key, o) {
   }
   function note(t, ahead, at) {
     raw = t;
-    log.push({ t: t, ahead: ahead, at: at || 0 });
+    log.push({ t: t, mark: mark(t), ahead: ahead, at: at || 0 });
     if (log.length > 12) log.shift();
   }
   // nothing up to this place of the log waits for its event any more
@@ -102,6 +105,7 @@ function record(key, o) {
     var told_ = !!e && (e.newValue || null) === t;
     own = false;
     note(t, !told_, sure && !DEAF ? Date.now() : 0);
+    settled();
     if (told_) met(log.length - 1);
   }
   function aside(t) {
@@ -196,9 +200,28 @@ function record(key, o) {
       if (lay(true)) save();
     }, 60);
   }
+  // the text another page's text `t` was made on, as far as this page had it: back over the writes that page made in a row. undefined: not told
+  function base(t) {
+    var h = mark(t);
+    for (var n = made.length - 1; n >= 0; n--) {
+      if (made[n][0] !== h) continue;
+      h = made[n][1];
+      for (var i = log.length - 1; i >= 0; i--) if (log[i].mark === h) return log[i].t;
+    }
+  }
+  // a write waits to be laid on, and what was read since was made from it: it is in there
+  function settled() {
+    if (!late || own || raw === null) return;
+    var h = mark(raw),
+      w = mark(late.now);
+    for (var n = made.length - 1; n >= 0 && h !== w; n--) if (made[n][0] === h) h = made[n][1];
+    if (h === w) late = null;
+  }
   function lay(live) {
     // the replaced change onto this page's value -> true when it was laid on
     if (!late) return false;
+    var on = base(late.now);
+    if (on !== undefined) late.was = on;
     var why = 'merged',
       was = late.was ? parse(late.was) : null;
     if (was === undefined) was = null;
@@ -263,11 +286,17 @@ function record(key, o) {
     } catch (e) {}
     return full;
   }
-  // the other tabs hear of it where no event tells them, with the value itself: one that wrote in the same moment lays it onto its own. t: null: the key is gone
+  // the other tabs hear on which text it was made. Where no event tells them of the write, they get the value itself too: one that wrote in the same moment lays it onto its own.
+  // t: null: the key is gone
   function tell(was, t) {
-    if (!TELL || was === t) return;
+    if (was === t) return;
+    var d = full ? { key: full, text: mark(t), on: mark(was) } : null;
     // not a long one: the words must not fill the storage while the reader types
-    stored(full && (t || '').length + (was || '').length < 40000 ? { key: full, oldValue: was, newValue: t } : null);
+    if (d && TELL && (t || '').length + (was || '').length < 40000) {
+      d.oldValue = was;
+      d.newValue = t;
+    }
+    wrote(d);
   }
   function save() {
     lay(false);
@@ -280,7 +309,8 @@ function record(key, o) {
     var v = o.value(),
       t = v == null ? null : JSON.stringify(v);
     if (!full && raw !== null) where(raw); // before it goes
-    if (!put(key, t)) return fail();
+    // what stands there already is not written again: it would replace what another page writes in this moment
+    if (t !== now && !put(key, t)) return fail();
     if (!full && t !== null) where(t);
     tell(raw, t);
     if (t !== raw) {
@@ -303,6 +333,12 @@ function record(key, o) {
     }
     var why = take(now, true, e || told);
     if (why && o.changed) o.changed(why);
+  });
+  onWrote(function (d) {
+    if (!d.text || !d.key || d.key.slice(-key.length) !== key) return;
+    made.push([d.text, d.on]);
+    if (made.length > 24) made.shift();
+    settled();
   });
   onClear(function () {
     if (get(key) === null) {
