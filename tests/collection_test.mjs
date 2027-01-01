@@ -51,9 +51,9 @@ build('--out-dir', FOLDER, '--name', 'baking')
 const t = await openPage({ file: join(FOLDER, 'baking.html') })
 await t.run(() => {
   // the second language off: each text shows one
-  setSide('')
+  TL.set({ second: null })
   window.text = (title) => [...document.querySelectorAll('main article')].find((a) => a.querySelector('h3').textContent.includes(title))
-  window.shown = () => [...document.querySelectorAll('main article:not(.empty)')].map((a) => a.querySelector('.v.on').dataset.v)
+  window.shown = () => [...document.querySelectorAll('main article:not(.empty)')].map((a) => a.querySelector('[data-tl=main]').dataset.v)
   // the rows of Contents; the links to the next and the previous text are a nav too
   window.rows = () => [...document.querySelectorAll('nav:not([data-rv]) a')]
   window.words = (e) => e.textContent.replace(/\s+/g, ' ').trim()
@@ -65,7 +65,7 @@ await t.run(() => {
 })
 // -- what the builder made of the course
 const made = await t.run(() => ({
-  tabs: [...document.querySelectorAll('main article')].map((a) => [...a.querySelectorAll('.tabs:not(.tabs2) button')].map((b) => b.dataset.v).join()),
+  tabs: [...document.querySelectorAll('main article')].map((a) => [...a.querySelectorAll('.tl-m button')].map((b) => b.dataset.l).join()),
   contents: rows().map(words).filter((x) => !/^(Sticky Notes|Scratchpad)$/.test(x)),
   headings: [...document.querySelectorAll('main h1,main h2.lesson')].map(words),
   cut: [...text('A visit').querySelectorAll('.v')].map((v) => [...v.querySelectorAll('p[data-p]')].map((p) => words(p).split(' ').slice(0, 2).join(' ')))
@@ -105,8 +105,8 @@ const inView = await t.run(() => {
   return h.top >= document.querySelector('header').getBoundingClientRect().bottom && h.bottom < innerHeight
 })
 check('jump', 'a click in the contents brings the text, its heading below the top bar', inView, true)
-await press(() => text('Farewell').querySelector('.tabs button[data-v="tr-sub"]'))
-const subtitles = await t.run(() => [shown(), words(text('Farewell').querySelector('.v.on p'))])
+await press(() => text('Farewell').querySelector('.tl-m button[data-l="tr-sub"]'))
+const subtitles = await t.run(() => [shown(), words(text('Farewell').querySelector('[data-tl=main] p'))])
 check('subtitles', 'a click on a tab changes this text only', subtitles, [['en', 'en', 'en', 'tr-sub'], 'Hoşça kalın diyoruz.'])
 await t.key('d')
 await t.key('e')

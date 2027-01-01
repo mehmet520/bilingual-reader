@@ -32,14 +32,14 @@ await t.point(550, 500)
 const letter = () => {
   const at = PC.places.atLine()
   const p = at.el.closest('[data-p]')
-  const walk = document.createTreeWalker(p, NodeFilter.SHOW_TEXT, (x) => (x.parentElement.closest('.ilc') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT))
+  const walk = document.createTreeWalker(p, NodeFilter.SHOW_TEXT, (x) => (x.parentElement.closest('.tl-sub') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT))
   let n = 0
   for (let x; (x = walk.nextNode()) && x !== at.range.startContainer;) n += x.data.length
   return [p.closest('article').id, p.dataset.p, n + at.range.startOffset]
 }
 const where = ([id, p, n]) => {
-  const walk = document.createTreeWalker(document.querySelector(`#${id} .v.on [data-p="${p}"]`), NodeFilter.SHOW_TEXT, (x) =>
-    x.parentElement.closest('.ilc') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+  const walk = document.createTreeWalker(document.querySelector(`#${id} [data-tl=main] [data-p="${p}"]`), NodeFilter.SHOW_TEXT, (x) =>
+    x.parentElement.closest('.tl-sub') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
   )
   let x
   for (let k = n; (x = walk.nextNode()); k -= x.data.length)
@@ -179,8 +179,8 @@ for (const [name, act] of [
   ['text size', () => void SET.set('textSize', 22)],
   ['text size back', () => void SET.set('textSize', 17)],
   ['font', () => void SET.set('font', 'serif')],
-  ['under each sentence', () => void SET.set('layout', 's')],
-  ['side by side', () => void SET.set('layout', 'sbs')],
+  ['under each sentence', () => void SET.set('layout', 'sentence')],
+  ['side by side', () => void SET.set('layout', 'side')],
   ['one language', () => void SET.set('two', false)],
   ['one text', () => void SET.set('view', 'single')],
   ['all texts', () => void SET.set('view', 'scroll')]
@@ -191,16 +191,17 @@ for (const [name, act] of [
   }, LINE)
 check('stays', 'the line being read stays in its place in the window when the text or its layout changes (px)', stays, still(2))
 const swap = await t.run(async () => {
-  const x = topAnchor()
-  const before = x.top // the paragraph of the other language comes to the same part of its height
-  const part = (el) => (x.line - el.getBoundingClientRect().top) / el.getBoundingClientRect().height
-  const was = part(x.at.el.closest('[data-p]'))
-  setLang('tr')
+  const at = PC.places.atLine()
+  const x = TL.textOf(at.range)
+  const top = (r) => [...r.getClientRects()].find((b) => b.height).top
+  const was = top(PC.sentences.of(x.unit, { lang: x.lang })[x.sentence]?.range || x.unit)
+  const there = TL.pair(at.range, { lang: 'tr' })
+  TL.set({ main: 'tr' })
   await settled()
-  const now = part(x.a.querySelector(`.v.on [data-p="${x.p}"]`))
-  return [root.dataset.lang, Math.round(Math.abs(now - was) * 100), before > 0]
+  const now = TL.pair(TL.unit(x.text, x.key, 'de'), { lang: 'tr' }).el === there.el && top(PC.sentences.of(there.el, { lang: 'tr' })[x.sentence].range)
+  return [TL.get().main, Math.round(Math.abs(now - was)), at.y > 0]
 })
-check('language', 'another main language: the same paragraph stands at the reading line, at the same part of it (%)', swap, ([l, d, ok]) => l === 'tr' && d <= 2 && ok)
+check('language', 'another main language: the same sentence stands where it was read, in the new language (px)', swap, ([l, d, ok]) => l === 'tr' && d <= 2 && ok)
 
 // -- what earlier versions kept
 const old = (entries) =>
@@ -217,11 +218,11 @@ const former = {}
 await old({ 'F:readMarks': '["a0-0","a0-2"]', 'P:view': '"single"', 'F:spText': 'a0-2', 'F:pos': '{"a":"a0-2","p":"7"}' })
 await t.anew()
 former['Single Page'] = await state()
-former['its paragraph at the line'] = await t.run(() => topAnchor().p)
+former['its paragraph at the line'] = await t.run(() => TL.textOf(PC.places.atLine().el).key)
 await old({ readMarks: '["a0-1"]', 'F:view': 'seamless', 'F:pos': '{"a":"a0-1","p":"4"}' })
 await t.anew()
 former['all texts, the oldest marks'] = await state()
-former['its paragraph there'] = await t.run(() => topAnchor().p)
+former['its paragraph there'] = await t.run(() => TL.textOf(PC.places.atLine().el).key)
 await old({ readMarks: '["a0-1","x9-9"]' })
 await t.anew()
 former['marks of another file'] = await state()

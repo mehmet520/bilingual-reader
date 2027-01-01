@@ -16,10 +16,10 @@ const state = () => {
   const count = (sel) => document.querySelectorAll(sel).length
   return {
     langs: LANGS,
-    shown: root.dataset.lang,
+    shown: TL.get().main,
     source: document.documentElement.lang,
-    'texts, shown ones': [count('article'), count('article .v.on')],
-    'second language': [root.dataset.side || '', document.body.classList.contains('two'), count('.v.side'), count('.ilc')],
+    'texts, shown ones': [count('article'), count('article [data-tl=main]')],
+    'second language': [TL.get().second || '', !!document.querySelector('.tl-bar'), count('[data-tl=second]'), count('.tl-sub,.tl-under')],
     words: (document.querySelector('main').innerText.match(/\w{2,}/g) || []).length
   }
 }
@@ -35,8 +35,8 @@ check('no errors on load', 'no error while the page starts', errors.slice(), [])
 // V and X are the second language's keys, 1 to 3 and the letters choose a language (S and A are the sticky note's and Ask AI's: left out)
 for (const k of ['v', 'x', '2', '3', 't', 'd', 'e', 'i', 'l', '1']) await t.key(k)
 await t.run(() => byId('two').click())
-for (const layout of ['s', 'p', 'sbs']) {
-  await t.run((layout) => void setLay(layout), layout)
+for (const layout of ['sentence', 'paragraph', 'side']) {
+  await t.run((layout) => void TL.set({ layout }), layout)
   await t.frames()
 }
 const after = [await t.run(state), await t.run(() => !!document.querySelector('dialog[open]')), errors.length]
@@ -52,12 +52,12 @@ const colors = await t.run(() => {
     return e && getComputedStyle(e).backgroundColor
   }
   setCol('s')
-  const sentence = ground('main .v.on .s')
+  const sentence = ground('main [data-tl=main] .s')
   setCol('p')
-  const paragraph = ground('main .v.on p[data-p]')
+  const paragraph = ground('main [data-tl=main] p[data-p]')
   setCol('')
   // a paragraph of one sentence is not split: sentence colours need one with more
-  const several = [...document.querySelectorAll('main .v.on p[data-p]')].some((p) => PC.sentences.cut(p.innerText, root.dataset.lang).length >= 2)
+  const several = [...document.querySelectorAll('main [data-tl=main] p[data-p]')].some((p) => PC.sentences.cut(p.innerText, TL.get().main).length >= 2)
   return { several, sentence, paragraph }
 })
 const colored = (c) => !!c && c !== 'rgba(0, 0, 0, 0)'
@@ -76,7 +76,7 @@ const two = await t.run(() => {
   setTts(true)
   SET.set('continuous', true)
   // the first two sentences in the order of the text (in one paragraph or two); a paragraph of one sentence is read as it is
-  const sentences = [...document.querySelectorAll('main .v.on p[data-p], main .v.on li[data-p]')].flatMap((p) => (sp(p).length ? sp(p) : [p]))
+  const sentences = [...document.querySelectorAll('main [data-tl=main] p[data-p], main [data-tl=main] li[data-p]')].flatMap((p) => (sp(p).length ? sp(p) : [p]))
   sentences[0].scrollIntoView({ block: 'center' })
   sentences[0].click() // it reads after the time of a double-click
   return sentences.slice(0, 2).map(cleanText)
@@ -89,13 +89,13 @@ aloud.push(await t.soon(() => TS.st, 'idle'))
 await t.run(() => void setTts(false))
 check('read aloud', 'a click reads the sentence in the page’s language, then the next one; Esc stops', aloud, [[1, two[0]], true, [2, two[1]], 'idle'])
 
-const textSize = () => parseFloat(getComputedStyle(document.querySelector('main .v.on p[data-p]')).fontSize)
+const textSize = () => parseFloat(getComputedStyle(document.querySelector('main [data-tl=main] p[data-p]')).fontSize)
 const size = [await t.run(textSize)]
 await t.run(() => void fontStep(1))
 size.push(await t.soon(textSize, (v) => v > size[0]))
 await t.run(() => void fontStep(-1))
 check('text size', 'A+ makes the text larger', size, ([before, now]) => now > before)
-const word = await t.run(() => document.querySelector('main .v.on p[data-p]').innerText.match(/\p{L}{5,}/u)[0])
+const word = await t.run(() => document.querySelector('main [data-tl=main] p[data-p]').innerText.match(/\p{L}{5,}/u)[0])
 await t.run((word) => void FIND.search(word), word)
 const found = await t.soon(
   () => [FIND.isOpen(), FIND.hits(), document.querySelector('.fnd-bar [role=status]')?.textContent],
@@ -106,7 +106,7 @@ check('search', `Find finds a word of the text (“${word}”)`, found, ([open, 
 
 // the paragraph is chosen by marking it (on a short page the line being read can fall on a heading)
 const mark = () => {
-  const p = document.querySelector('main .v.on p[data-p]')
+  const p = document.querySelector('main [data-tl=main] p[data-p]')
   p.scrollIntoView({ block: 'center' })
   getSelection().selectAllChildren(p)
 }

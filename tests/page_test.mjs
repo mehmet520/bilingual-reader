@@ -396,7 +396,7 @@ export const saveEdit = async (text) => {
   await waitFor(() => !byId('edbox').open)
 }
 // writes a sticky note at the n-th element of the selector and waits until it is kept
-export async function addNote(t, text, selector = 'main .v.on [data-p]', n = 0) {
+export async function addNote(t, text, selector = 'main [data-tl=main] [data-p]', n = 0) {
   await t.run((selector, n) => void NOTES.addAt(document.querySelectorAll(selector)[n]), selector, n)
   await t.when(() => !!document.querySelector('dialog.pnt-dlg[open] textarea'))
   await t.run((text) => {

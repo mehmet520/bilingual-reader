@@ -5,7 +5,7 @@ import { check, done, openPage } from './page_test.mjs'
 const source =
   '# Bericht\n\nHeute lernen wir eine schwierige Sprache. Das braucht vor allem Geduld.\n\nWir spielen gemeinsam im Garten. Die Arbeit kommt danach.\n'
 const t = await openPage({ source, words: true, args: ['--level', 'B1'], width: 1280, height: 900 })
-const line = () => document.querySelector('main .v.on [data-p]')
+const line = () => document.querySelector('main [data-tl=main] [data-p]')
 const LINE = `(${line})()`
 const WINDOWS = {
   ask: [`AI.ask('save',{el:${LINE},text:'Heute'})`, 'dialog[open]'],
@@ -16,7 +16,7 @@ const WINDOWS = {
   edit: [`openEdit(document.querySelector('main .v[data-v="de"] [data-p="0"]'))`, '#edbox'],
   timer: ['TMR.open()', '.ptm-panel,.ptm'],
   settings: [`SET.open('general')`, '.spm-panel'],
-  word: [`document.querySelector('main .v.on .wm').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))`, '.wpop,.pc-pop'],
+  word: [`document.querySelector('main [data-tl=main] .wm').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))`, '.wpop,.pc-pop'],
   how: [`CP.show('how')`, '.cpm-panel']
 }
 // the window's own texts (not the reader's text in it): what stands there and the names for a screen reader
