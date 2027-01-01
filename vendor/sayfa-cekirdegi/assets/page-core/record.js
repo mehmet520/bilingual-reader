@@ -24,6 +24,8 @@
 // the key): what was removed there goes here too, what was added here in the same moment stays
 // The event's old text is the one that write replaced, not always the one it was made on: when both pages write several times in the same moment, what this page had added in between
 // would count as removed there. So every page says of each write on which text it was made (other-tabs.js wrote()), and the change is taken from that text on
+// In Safari's engine a write is told by a word that can come late, after this page has read that write and changed it again. The text does not say so (a list returns to what it was), the time of
+// the write does: what was in this page once is known and not laid on again
 // A record under the page's address in its older form (page-address.js oldPath): each state of it is laid together with this one once (PageCore.former); it stays for
 // a page of that version
 function record(key, o) {
@@ -56,9 +58,11 @@ function record(key, o) {
     full = o.store ? null : key,
     late = null,
     lateT = 0,
-    made = [];
-  // raw: the text this page last read or wrote (null: no key); own: it wrote it, and nothing was read since; log: [{t, mark, ahead, at}] those texts, the newest last (ahead:
-  // read before the event of that write came; at: when, if that event is sure to come); made: [text, the text it was made on] of the other pages' last writes, as marks (mark()); full: the key as localStorage has it, when the store puts a prefix before it; late: {was, now} a write this page replaced without knowing it; stuck: an
+    made = [],
+    laid = [],
+    gone = -1;
+  // raw: the text this page last read or wrote (null: no key); own: it wrote it, and nothing was read since; log: [{t, mark, when, ahead, at}] those texts, the newest last (ahead:
+  // read before the event of that write came; at: when, if that event is sure to come); made: {t, on, at, mine} of the last writes, here and in other pages: the text and the one it was made on (as marks, mark()), and when; laid: what was laid on since the last save; gone: when this page cleared the data; full: the key as localStorage has it, when the store puts a prefix before it; late: {was, now} a write this page replaced without knowing it; stuck: an
   // unreadable text without a copy yet
   var get = function (k) {
     var v = S.get(k);
@@ -93,7 +97,7 @@ function record(key, o) {
   }
   function note(t, ahead, at) {
     raw = t;
-    log.push({ t: t, mark: mark(t), ahead: ahead, at: at || 0 });
+    log.push({ t: t, mark: mark(t), when: Date.now(), ahead: ahead, at: at || 0 });
     if (log.length > 12) log.shift();
   }
   // nothing up to this place of the log waits for its event any more
@@ -170,6 +174,7 @@ function record(key, o) {
       at = localStorage.getItem(e.key) || null;
     } catch (x) {}
     if (at !== raw || (at === null && e.key !== full)) return; // another key with the same ending
+    if (hint && e.at && (e.at <= gone || inside(mark(now), e.at))) return;
     for (var i = 0; i < log.length; i++) {
       if (log[i].ahead && log[i].t === now) {
         met(i);
@@ -194,7 +199,7 @@ function record(key, o) {
       }
     } else if (now === raw || had > since) return;
     if (since >= 0) met(since);
-    late = { was: late ? late.was : was, now: now };
+    late = { was: late ? late.was : was, now: now, at: when(now, e) };
     clearTimeout(lateT);
     lateT = setTimeout(function () {
       if (lay(true)) save();
@@ -204,18 +209,41 @@ function record(key, o) {
   function base(t) {
     var h = mark(t);
     for (var n = made.length - 1; n >= 0; n--) {
-      if (made[n][0] !== h) continue;
-      h = made[n][1];
+      if (made[n].mine || made[n].t !== h) continue;
+      h = made[n].on;
       for (var i = log.length - 1; i >= 0; i--) if (log[i].mark === h) return log[i].t;
     }
   }
+  function wasMade(t, on, at, mine) {
+    made.push({ t: t, on: on, at: at, mine: mine });
+    if (made.length > 48) made.shift();
+  }
+  // was the write of the text `t` (a mark) at the time `at` ever in what this page read or wrote? Back from each of those texts over what it was made on
+  function inside(t, at) {
+    var todo = log.map(function (x) {
+        return { t: x.mark, at: x.when };
+      }),
+      seen = [];
+    for (var i = 0; i < todo.length; i++) {
+      if (todo[i].t === t && at <= todo[i].at) return true;
+      made.forEach(function (x) {
+        if (x.t !== todo[i].t || x.at > todo[i].at || seen.indexOf(x) >= 0) return;
+        seen.push(x);
+        todo.push({ t: x.on, at: x.at });
+      });
+    }
+    return false;
+  }
+  // when another page wrote `t`; Infinity: not told, nothing can be said of it
+  function when(t, e) {
+    if (e.at) return e.at;
+    var h = mark(t);
+    for (var n = made.length - 1; n >= 0; n--) if (!made[n].mine && made[n].t === h) return made[n].at;
+    return Infinity;
+  }
   // a write waits to be laid on, and what was read since was made from it: it is in there
   function settled() {
-    if (!late || own || raw === null) return;
-    var h = mark(raw),
-      w = mark(late.now);
-    for (var n = made.length - 1; n >= 0 && h !== w; n--) if (made[n][0] === h) h = made[n][1];
-    if (h === w) late = null;
+    if (late && inside(mark(late.now), late.at)) late = null;
   }
   function lay(live) {
     // the replaced change onto this page's value -> true when it was laid on
@@ -238,6 +266,7 @@ function record(key, o) {
         return false;
       }
       if (o.merge(v, was, !!live) === false) return false; // held back: the next save() takes it
+      laid.push(mark(late.now));
       late = null;
     }
     if (o.changed)
@@ -290,7 +319,7 @@ function record(key, o) {
   // t: null: the key is gone
   function tell(was, t) {
     if (was === t) return;
-    var d = full ? { key: full, text: mark(t), on: mark(was) } : null;
+    var d = full ? { key: full, text: mark(t), on: mark(was), at: Date.now() } : null;
     // not a long one: the words must not fill the storage while the reader types
     if (d && TELL && (t || '').length + (was || '').length < 40000) {
       d.oldValue = was;
@@ -313,6 +342,11 @@ function record(key, o) {
     if (t !== now && !put(key, t)) return fail();
     if (!full && t !== null) where(t);
     tell(raw, t);
+    if (t !== raw) laid.push(mark(raw));
+    laid.forEach(function (x) {
+      wasMade(mark(t), x, Date.now(), true);
+    });
+    laid = [];
     if (t !== raw) {
       own = true;
       note(t, false);
@@ -336,12 +370,17 @@ function record(key, o) {
   });
   onWrote(function (d) {
     if (!d.text || !d.key || d.key.slice(-key.length) !== key) return;
-    made.push([d.text, d.on]);
-    if (made.length > 24) made.shift();
+    wasMade(d.text, d.on, d.at || 0, false);
     settled();
   });
   onClear(function () {
     if (get(key) === null) {
+      gone = Date.now();
+      if (raw !== null) {
+        tell(raw, null);
+        wasMade(mark(null), mark(raw), gone, true);
+      }
+      laid = [];
       raw = null;
       own = false; // what another page wrote in the same moment does not come back
       stuck = null;

@@ -8,7 +8,7 @@
 // tabs(name, hear(data)) -> {say(data), close()}: a word to the other open tabs of this browser that use the same name, as over a BroadcastChannel; where that
 // is deaf, over Web Locks: every tab holds a lock of its own and is told by having it taken away; the word itself stands in the storage for a moment. hear()
 // without a word: another tab has come, or only rang
-// wrote({key, text, on}), onWrote(fn): on which text a record() of another tab made its write, as marks (mark()); the 'storage' event does not say it
+// wrote({key, text, on, at}), onWrote(fn): on which text a record() of another tab made its write and when, the texts as marks (mark()); the 'storage' event does not say it
 var LOOKS = [],
   lookT = 0,
   TELL = null,
