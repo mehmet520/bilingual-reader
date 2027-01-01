@@ -69,6 +69,7 @@ printf '%s\t%s\t%s\n' kelime-karti "$S/kelime-karti-modulu" "\"$P\" tests/test_w
 printf '%s\t%s\t%s\n' kelime-karti-list "$S/kelime-karti-modulu" "\"$N\" tests/test_word_cards_list.mjs"
 printf '%s\t%s\t%s\n' kelime-karti-storage "$S/kelime-karti-modulu" "\"$N\" tests/test_word_cards_storage.mjs"
 printf '%s\t%s\t%s\n' whole-file "$S/sayfa-cekirdegi" "\"$P\" tests/test_whole_file.py"
+printf '%s\t%s\t%s\n' run-group "$S/sayfa-cekirdegi" "\"$P\" tests/test_run_group.py"
 printf '%s\t%s\t%s\n' ai-engines "$S/yapay-zeka-motorlari-modulu" "\"$P\" tests/test_ai_engines.py"
 printf '%s\t%s\t%s\n' module-versions "$S/sayfa-cekirdegi" "\"$P\" tests/test_versions.py"
 printf '%s\t%s\t%s\n' module-address "$S/sayfa-cekirdegi" "\"$P\" tests/test_address.py"
