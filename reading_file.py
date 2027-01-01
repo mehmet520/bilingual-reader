@@ -133,6 +133,8 @@ def page_meta(s, source, footer, tl, source_at):
     else:
         note = footer if footer is not None else _("Source file: %s") % os.path.basename(source)
     meta = {"title": s.title, "name": s.name, "source_lang": s.lang, "origin": "file", "footer": note}
+    if (s.parent or {}).get("page_id"):              # the page's lasting id: made again, translated again or edited, it stays the same page
+        meta["page_id"] = s.parent["page_id"]
     if where == "top" and note:
         meta["source_at"] = "top"
     try:
