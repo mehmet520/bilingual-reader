@@ -5,6 +5,8 @@
 // notes of this page are merged by id (never overwritten), a file of another page with the same title makes this page use its own name.
 // The file is read and written through the folder choice module (FolderChoice.inTurn, read, put: one after the other, also across open pages);
 // a failed write says why (access, folder gone, other) and stays until it works again. One global: NotesDoc (one document per page path).
+// Two browsers may write the file (two Macs with one folder): each note carries its version, and the file names the deleted notes with the
+// version that was deleted (README.md section 6), so that no text is lost and no deleted note comes back.
 // Needs PageCore, and klasor-secimi-modulu on the page for a folder. No network.
 var NotesDoc = window.NotesDoc || (function () {
   'use strict';
@@ -18,11 +20,49 @@ var NotesDoc = window.NotesDoc || (function () {
       var m = text.slice(i).match(DATA); if (!m) continue;
       try {
         var o = JSON.parse(m[2].replace(/-\\u002d/g, '--')); if (!o || typeof o !== 'object') continue;
-        return {page: o.page, sections: m[1] === '1' ? {notes: o.notes || []} : o.sections || {}};
+        var del = obj(o.deleted), seen = obj(o.deletedSeen), names = {}; Object.keys(del).forEach(function (part) { names[part] = namesOf(del[part], seen[part]); });
+        return {page: o.page, sections: m[1] === '1' ? {notes: o.notes || []} : o.sections || {}, deleted: names};
       } catch (e) {}
     }
     return null;
   }
+  // ---- what the browsers know of each other's changes: small functions of their own, for every part (and the folder document module to come).
+  // v {browser: time of its last change} is a note's version, h the hash of its text, was the hash of the text it had before it got a version
+  var KEEP = 365 * 864e5;   // a deleted note's name is kept for a year: a browser that did not open the page for longer may bring the note back
+  function obj(x) { return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; }
+  function who(key) {   // this browser's own name in the versions
+    var k = key + '.browser', id = null; try { id = localStorage.getItem(k); if (!id) { id = Math.random().toString(36).slice(2, 8); localStorage.setItem(k, id); } } catch (e) {}
+    return id || Math.random().toString(36).slice(2, 8);
+  }
+  // covers(a, b): a knows every change b has; join: both versions' changes; touch: changed now, by this browser
+  function covers(a, b) { return Object.keys(b).every(function (k) { return (a[k] || 0) >= b[k]; }); }
+  function join(a, b) { var v = Object.assign({}, a || {}); Object.keys(b || {}).forEach(function (k) { v[k] = Math.max(v[k] || 0, +b[k] || 0); }); return v; }
+  function touch(n, me) { var v = join(n.v); v[me] = Math.max(Date.now(), (v[me] || 0) + 1); n.v = v; }
+  // which of two different texts of one note is the later one: 'mine', 'theirs', or 'both' (changed apart from each other: both are kept)
+  function later(n, f) {
+    if (n.v && f.v) { var a = covers(n.v, f.v), b = covers(f.v, n.v); return a === b ? 'both' : a ? 'mine' : 'theirs'; }
+    return n.v && n.was === f.h ? 'mine' : f.v && f.was === n.h ? 'theirs' : 'both';
+  }
+  // the deletion g {at, v, h, w} knew the note n {v, h, at}: only then it holds for it. By the version; a note without one by its text; a name
+  // with a time alone by the time
+  function knew(g, n) {
+    var same = g.h === n.h || (g.w != null && g.w === n.h);
+    if (g.v && n.v) return covers(g.v, n.v) || (same && !covers(n.v, g.v));
+    if (g.v || g.h) return same;
+    var t = n.v ? Math.max.apply(null, Object.keys(n.v).map(function (k) { return n.v[k]; })) : n.at; return t != null && t <= g.at;
+  }
+  // the names of deleted notes {id: time} with what the deletion knew {id: {v, h, w}} -> {id: {at, v, h, w}}: wrong values and old names left out
+  function namesOf(del, seen) {
+    var out = {}, from = Date.now() - KEEP; del = obj(del); seen = obj(seen);
+    Object.keys(del).forEach(function (id) {
+      if (typeof del[id] !== 'number' || !(del[id] > from) || id === '__proto__') return;
+      var s = obj(seen[id]), g = out[id] = {at: del[id]}; if (obj(s.v) === s.v) g.v = join(s.v); if (typeof s.h === 'string') g.h = s.h; if (typeof s.w === 'string') g.w = s.w;
+    });
+    return out;
+  }
+  function joinNames(a, b) { if (!a || !b) return a || b; var l = a.at > b.at ? a : b, o = l === a ? b : a, g = {at: l.at}, h = l.h || o.h, w = l.w || o.w; if (a.v || b.v) g.v = join(a.v, b.v); if (h) g.h = h; if (w) g.w = w; return g; }
+  // both texts of a note were kept: said once, with the names of the added ones
+  function bothKept(names, l) { setTimeout(function () { PageCore.notify(PageCore.T(TEXT, 'A note was changed here and in another browser or tab. Both texts are kept; the other one is now a note of its own: {names}', {names: names.join(', ')}, l), {stay: true, lang: l}); }, 0); }
   function hash(s) { var h = 5381; s = String(s); for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36) + '-' + s.length; }
 
   function of(cfg) {
@@ -33,9 +73,10 @@ var NotesDoc = window.NotesDoc || (function () {
   }
 
   function make(PAGE, cfg0) {
-    // checked: the folder whose file was read; wroteAt: that file's time then, or since this page wrote it; override: this session's own file
-    // name; gen: goes up at Clear…, a write begun before it stops; foreign: the parts of the file no part of this page takes (kept in it)
-    var cfgs = [cfg0], sections = [], chosen = null, last = null, state = 'none', error = '', writeT = 0, hooks = [], checked = null, override = null, wroteAt = 0, gen = 0, foreign = {};
+    // checked: the folder whose file was read; wrote: that file's text then, or since this page wrote it (its time is not enough: the other
+    // browser may write before this one has looked at it); override: this session's own file name; gen: goes up at Clear…, a write begun
+    // before it stops; foreign, foreignNames: the parts of the file no part of this page takes, and their deleted notes (kept in it)
+    var cfgs = [cfg0], sections = [], chosen = null, last = null, state = 'none', error = '', writeT = 0, hooks = [], checked = null, override = null, wrote = null, gen = 0, foreign = {}, foreignNames = {};
     var P = cfg0.key || 'notes', NAMEK = P + '@' + PAGE + '.notesFile', FKEY = cfg0.folderKey || 'notes:' + PAGE;
     var store = {get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
       set: function (k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }};
@@ -55,24 +96,32 @@ var NotesDoc = window.NotesDoc || (function () {
     function set(s, e) { state = s; error = e || ''; emit(); }
     function dateStr(t, l) { try { return new Date(t).toLocaleString(l || 'en', {dateStyle: 'medium', timeStyle: 'short'}); } catch (e) { return new Date(t).toISOString(); } }
 
-    function markdown(l) {
+    function markdown(l) { return pack(l).text; }
+    function pack(l) {   // -> {text, data: what each part has in it}
       var mt = function (s) { return PageCore.T(TEXT, s, null, l); };
       var L = ['# ' + mt('My notes') + ': ' + (opt('title') || document.title || ''), '', mt('Page') + ': ' + (PAGE.split('/').pop() || PAGE) + ' · ' + dateStr(Date.now(), l)];
-      var data = Object.assign({}, foreign);
+      var data = Object.assign({}, foreign), names = Object.assign({}, foreignNames), all = {page: PAGE, sections: data}, del = {}, seen = {};
       sections.forEach(function (s) {
-        var body = s.md(l); data[s.id] = s.data();
+        var body = s.md(l); data[s.id] = s.data(); if (s.names) names[s.id] = s.names();
         if (!String(body || '').trim()) return;
         L.push('', '## ' + s.title(l), '', body.replace(/\s+$/, ''));
       });
-      L.push('', '<!-- page-notes v2 ' + JSON.stringify({page: PAGE, sections: data}).replace(/--/g, '-\\u002d') + ' -->', '');
-      return L.join('\n');
+      Object.keys(names).forEach(function (part) {
+        Object.keys(names[part]).forEach(function (id) {
+          var g = names[part][id]; (del[part] = del[part] || {})[id] = g.at;
+          if (g.v || g.h) (seen[part] = seen[part] || {})[id] = {v: g.v, h: g.h, w: g.w};
+        });
+      });
+      if (Object.keys(del).length) all.deleted = del; if (Object.keys(seen).length) all.deletedSeen = seen;
+      L.push('', '<!-- page-notes v2 ' + JSON.stringify(all).replace(/--/g, '-\\u002d') + ' -->', '');
+      return {text: L.join('\n'), data: data};
     }
     // the file in the folder: null (none, or an empty one), else its data, raw: true when it is no notes file; any other reading error rejects
     function fileIn(h, name) {
       return h.getDirectoryHandle('notes').then(function (d) { return FolderChoice.read(d, name); }, function (e) { if (FolderChoice.kindOf(e) === 'missing') return null; throw e; });
     }
     function readFrom(h, name) {
-      return fileIn(h, name).then(function (f) { return !f || !f.text.trim() ? null : Object.assign(parse(f.text) || {page: null, sections: {}, raw: true}, {modified: f.modified}); });
+      return fileIn(h, name).then(function (f) { return !f || !f.text.trim() ? null : Object.assign(parse(f.text) || {page: null, sections: {}, deleted: {}, raw: true}, {text: f.text}); });
     }
     // the file in a folder before the first write there: this page's notes merged in; another page's file, or a file that is not a notes
     // file (written by hand, no data block): this page takes a name of its own beside it (the page core's ownName), never writes over it
@@ -85,12 +134,12 @@ var NotesDoc = window.NotesDoc || (function () {
         renamed: function (name, was) {
           override = name; if (!opt('fileName')) store.set(NAMEK, name);
           if (got.raw) PageCore.notify(PageCore.T(TEXT, '{name} in the folder is not a notes file of a page; the notes are saved as {other}.', {name: was, other: name}, lang()), {stay: true, lang: lang()});
-        }}).then(function () { if (g !== gen) return null; checked = h; wroteAt = got ? got.modified : 0; foreign = {}; if (got) merge(got.sections || {}); return got; });
+        }}).then(function () { if (g !== gen) return null; checked = h; wrote = got ? got.text : null; foreign = {}; foreignNames = {}; if (got) merge(got.sections || {}, false, got.deleted); return got; });
     }
-    function merge(secs, load) {   // load: Load Notes from File…, the reader's own wish: a deleted note comes back
-      var res = {added: 0, skipped: 0}, mine = {};
-      sections.forEach(function (s) { mine[s.id] = 1; if (secs[s.id] && s.merge) { var r = s.merge(secs[s.id], !!load) || {}; res.added += r.added || 0; res.skipped += r.skipped || 0; } });
-      if (!load) Object.keys(secs).forEach(function (id) { if (!mine[id]) foreign[id] = secs[id]; });
+    function merge(secs, load, names) {   // names: the file's deleted notes; load: Load Notes from File…, the reader's own wish: a deleted note comes back
+      names = names || {}; var res = {added: 0, skipped: 0}, mine = {};
+      sections.forEach(function (s) { mine[s.id] = 1; if ((secs[s.id] || names[s.id]) && s.merge) { var r = s.merge(secs[s.id], !!load, names[s.id]) || {}; res.added += r.added || 0; res.skipped += r.skipped || 0; } });
+      if (!load) { Object.keys(secs).forEach(function (id) { if (!mine[id]) foreign[id] = secs[id]; }); Object.keys(names).forEach(function (id) { if (!mine[id]) foreignNames[id] = names[id]; }); }
       return res;
     }
     // one write or reading after the other, across open pages too
@@ -103,11 +152,11 @@ var NotesDoc = window.NotesDoc || (function () {
       // the file is read again when it changed since this page last wrote it (another browser, a person, an AI): its notes merged first,
       // never written over (Claude M12). The text is made at the moment of writing; a Clear… meanwhile stops the write
       return inTurn(function () {
-        return (checked !== h ? Promise.resolve(true) : fileIn(h, fileName()).then(function (f) { return !!f && f.modified !== wroteAt; }))
+        return (checked !== h ? Promise.resolve(true) : fileIn(h, fileName()).then(function (f) { return !!f && f.text !== wrote; }))
           .then(function (again) { return again ? check(h, g) : null; })
           .then(function () { return h.getDirectoryHandle('notes', {create: true}); })
-          .then(function (d) { return g !== gen ? null : FolderChoice.put(d, fileName(), markdown(lang())); })
-          .then(function (r) { if (!r) return false; wroteAt = r.modified; set('live'); return true; }).catch(failed);
+          .then(function (d) { if (g !== gen) return false; var p = pack(lang()); return FolderChoice.put(d, fileName(), p.text).then(function () {
+            wrote = p.text; sections.forEach(function (s) { if (s.wrote) s.wrote(p.data[s.id]); }); set('live'); return true; }); }).catch(failed);
       });
     }
     // a folder that can be used again (restored, the AI bridge's opened or resumed): its file is read and merged; what is only here is written
@@ -116,7 +165,7 @@ var NotesDoc = window.NotesDoc || (function () {
       return inTurn(function () { return check(h, g).then(function (got) { if (g !== gen) return false; set('live'); return more(got); }).catch(failed); }).then(function (m) { return m ? write() : false; });
     }
     function more(got) {   // is there something here that the file does not have?
-      return sections.some(function (s) { var there = got && got.sections[s.id]; return there ? JSON.stringify(s.data()) !== JSON.stringify(there) : !!s.md(lang()).trim(); });
+      return sections.some(function (s) { var there = got && got.sections[s.id], named = got && got.deleted[s.id] || {}; if (got && s.names && Object.keys(s.names()).some(function (id) { return !named[id]; })) return true; return there ? JSON.stringify(s.data()) !== JSON.stringify(there) : !!s.md(lang()).trim(); });
     }
     // the AI bridge's folder changed (chosen, paused, resumed, left; AI.onFolder): the notes follow at once (Gemini 31)
     var held = false;   // the AI bridge's folder was paused: what was written since goes into the file when it goes on
@@ -174,13 +223,13 @@ var NotesDoc = window.NotesDoc || (function () {
     }
     // after Clear This File's Browser Data…: a write still waiting or under way is given up, the file in the folder is read and merged again
     // before the next one (it is not browser data)
-    function recheck() { clearTimeout(writeT); writeT = 0; gen++; checked = null; foreign = {}; }
+    function recheck() { clearTimeout(writeT); writeT = 0; gen++; checked = null; foreign = {}; foreignNames = {}; }
     if (PageCore.onClear && !cfg0.shared) PageCore.onClear(recheck);
     function listen(c) { if (c.ai && c.ai.onFolder) c.ai.onFolder(follow); }
     listen(cfg0);
     var api = {
       page: PAGE, use: function (c) { if (cfgs.indexOf(c) < 0) { cfgs.push(c); listen(c); } return api; },
-      section: function (s) { if (foreign[s.id]) { var f = foreign[s.id]; delete foreign[s.id]; if (s.merge) setTimeout(function () { s.merge(f, false); }, 0); } sections = sections.filter(function (x) { return x.id !== s.id; }); sections.push(s); sections.sort(function (a, b) { return (a.order || 0) - (b.order || 0); }); return api; },
+      section: function (s) { if (foreign[s.id] || foreignNames[s.id]) { var f = foreign[s.id], fn = foreignNames[s.id]; delete foreign[s.id]; delete foreignNames[s.id]; if (s.merge) setTimeout(function () { s.merge(f, false, fn); }, 0); } sections = sections.filter(function (x) { return x.id !== s.id; }); sections.push(s); sections.sort(function (a, b) { return (a.order || 0) - (b.order || 0); }); return api; },
       recheck: recheck,
       markdown: function (l) { return markdown(l || lang()); }, fileName: fileName, title: title, folder: folder, schedule: schedule, write: write, flush: flush,
       choose: choose, resume: resume, restore: restore, load: load, parse: parse,
@@ -193,5 +242,5 @@ var NotesDoc = window.NotesDoc || (function () {
   var TEXT = [];                           // the module's strings (page-notes-text.json, pushed by head())
   // the trash can of a button that deletes data (ui-template §10.2: never an unboxed "×"; ÖNERİ-530), drawn like the other icons
   var TRASH = '<path d="M2.5 4.5h11M6.3 4.5V2.8h3.4v1.7M4 4.5l.7 8.7h6.6l.7-8.7M6.7 6.8v4.4M9.3 6.8v4.4"/>';
-  return {of: of, parse: parse, hash: hash, TEXT: TEXT, TRASH: TRASH};
+  return {of: of, parse: parse, hash: hash, version: {who: who, covers: covers, join: join, touch: touch, later: later, knew: knew, names: namesOf, joinNames: joinNames, bothKept: bothKept}, TEXT: TEXT, TRASH: TRASH};
 })();

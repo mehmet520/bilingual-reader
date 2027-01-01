@@ -131,6 +131,8 @@ app_worker() {
     && pass "two sources, one missing: done with one file and the error listed, one end ($r)" || fail "multi: $r"
   r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o6" skipwait) \
     && pass "a limit wait shows Continue with the next engines; the choice reaches the worker ($r)" || fail "continue while waiting: $r"
+  r=$(OKUMA_STOP_GRACE=3 OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o9" stop-deaf) \
+    && pass "Stop with a worker that does not answer: ended by force after the time it may take ($r)" || fail "Stop with a worker that does not answer: $r"
   r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o7" ocrwait) \
     && pass "text recognition that takes long: the line without buttons, gone with the next progress ($r)" \
     || fail "line while macOS prepares its text recognition: $r"

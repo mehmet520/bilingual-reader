@@ -12,6 +12,7 @@ import datetime, json, os, re
 
 import translate_engines as E
 import retranslate as R
+import text_patch as P
 
 BATCH = 30
 NOT_PROMPT = {"apple"}                              # no free prompt: can't check, and fixes with the checker's suggestion
@@ -190,28 +191,28 @@ def check(folder, src, langs, translators, checker, keys=None, emit=lambda e: No
         byblock = {}
         for i in found:
             byblock.setdefault(units[i][3], []).append(i)
+        old, sents, texts = {k: b["s"] for k, b, _, _ in R.blocks(tmd)}, {k: ts for (k, _, _), ts in zip(pairs, tsent)}, {}
         for bk, idx in byblock.items():
-            old = tmap[bk]
-            if units[idx[0]][4] is None:
-                text = new.get(idx[0], old)
-            else:
-                ts = list(next(ts for (k, _, _), ts in zip(pairs, tsent) if k == bk))
-                for i in idx:
-                    if i in new:
-                        ts[units[i][4]] = new[i]
-                text = " ".join(x.strip() for x in ts)
+            got = {units[i][4]: P.plain(new[i]) for i in idx if i in new}
+            if None in got:
+                texts[bk] = P.lead(old[bk]) + got[None]
+            elif got:                                # the other sentences, line breaks and marks stay
+                ts = sents[bk]
+                texts[bk] = P.put(old[bk], ts, [{"t": "", "from": [n]} for n in range(len(ts))], got) \
+                    or P.lead(old[bk]) + " ".join(got.get(n, x.strip()) for n, x in enumerate(ts))
+        # each into the block with its key, also when another one reads the same
+        out = R.write(tmd, texts)
+        if out is None:                              # one of them does not fit: it is reported as open, the others are written
+            lost = [bk for bk in texts if R.write(tmd, {bk: texts[bk]}) is None]
+            info["failed"] += ["%s: block %s could not be placed" % (l, bk) for bk in lost]
+            new = {i: t for i, t in new.items() if units[i][3] not in lost}
+            out = R.write(tmd, {k: t for k, t in texts.items() if k not in lost}) or tmd
+        tmd = out
+        for idx in byblock.values():
             for i in idx:
                 info["items"].append({"k": units[i][0], "lang": l, "problem": found[i][0], "before": units[i][2],
                                       "after": new.get(i, "")})
                 info["corrected" if i in new else "open"] += 1
-            if text == old:
-                continue
-            a, b2, p = map(int, R.KEY.match(bk).groups()[:3])
-            t2 = R._replace(tmd, a, b2, R._block(tmd, a, b2, p)["s"], text)
-            if t2 is None:
-                info["failed"].append("%s: block %s could not be placed" % (l, bk))
-                continue
-            tmd = t2
         with open(p_md, "w", encoding="utf-8") as f:
             f.write(tmd)
     if not info["checked"]:

@@ -1,6 +1,6 @@
 // worker_test.swift - runs the real worker through Worker.swift with the mock engine and checks the final state.
 // Modes: (none) one job; stop; stop-next (Stop, then a new job runs); multi (two sources, one fails); runfail (no python);
-// stop-late (Stop when the last file is done); skipwait (a provider's limit); ocrwait (text recognition that takes long)
+// stop-late (Stop when the last file is done); stop-deaf (a worker that does not answer Stop); skipwait (a provider's limit); ocrwait (text recognition that takes long)
 import Foundation
 let a = CommandLine.arguments            // <python> <script> <input.md> <out dir> [mode]
 let mode = a.count > 5 ? a[5] : ""
@@ -44,6 +44,25 @@ case "skipwait":
   let got = (try? String(contentsOfFile: a[4] + "/control.txt", encoding: .utf8)) ?? ""
   print("shown=\(shown) control=\(got) waiting=\(w.waiting.isEmpty ? "cleared" : w.waiting)")
   exit(shown && got == "skip apple" && w.waiting.isEmpty ? 0 : 1)
+case "stop-deaf":
+  // a worker that does not answer Stop, and a helper of its own that keeps its output open: the job ends all the same, once, as stopped
+  let fake = a[4] + "/fake.py"
+  try? FileManager.default.createDirectory(atPath: a[4], withIntermediateDirectories: true)
+  try! """
+  import json, os, signal, subprocess, time
+  os.setpgrp(); signal.signal(signal.SIGTERM, signal.SIG_IGN)
+  subprocess.Popen(["/bin/sleep", "25"], start_new_session=True)
+  print(json.dumps({"event": "progress", "stage": "read"}), flush=True); time.sleep(60)
+  """.write(toFile: fake, atomically: true, encoding: .utf8)
+  w.onFinish = { _ in ends += 1 }
+  w.start(python: a[1], arguments: [fake], targets: [])
+  let until = Date(timeIntervalSinceNow: 15)
+  while w.stage.isEmpty && Date() < until { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1)) }
+  w.stop(); let t0 = Date(); let waits = w.stopping && w.phase == .running
+  while ends == 0 && Date().timeIntervalSince(t0) < 15 { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1)) }
+  let took = Date().timeIntervalSince(t0)
+  print("waits=\(waits) phase=\(w.phase) ends=\(ends) \(took < 15 ? "ended" : "still waiting")")
+  exit(waits && w.phase == .stopped && ends == 1 && took >= 2 && took < 10 ? 0 : 1)
 case "ocrwait":
   // text recognition that takes long: the line without buttons, gone with the next progress
   let fake = a[4] + "/fake.py"

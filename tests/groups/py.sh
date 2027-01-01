@@ -50,6 +50,12 @@ dated heading, duplicates skipped, malformed answers change nothing ($r)" || fai
   r=$("$PY" "$K/tests/check_edit_test.py" "$K" 2>&1) \
     && pass "second-engine check and page edits with the mock engine: reported translations fixed, bad replies change nothing, only changed sentences \
 translated ($r)" || fail "check/edit: $r"
+  r=$("$PY" "$K/tests/page_edits_test.py" "$K" 2>&1) \
+    && pass "page edits, flagged paragraphs and the second engine's corrections change only what changed, in every kind of block and mark, and only in their own \
+paragraph ($r)" || fail "page edits: $r"
+  r=$("$PY" "$OKUMA_READER/../tests/test_verse_marks.py" 2>&1); c=$?
+  could_not_run $c "$r" "verse marks of a page made again" \
+    || { [ $c = 0 ] && pass "each verse keeps its own recording when a page is made again" || fail "verse marks: $r"; }
   r=$("$PY" "$K/tests/sentence_split_test.py" "$K" 2>&1) \
     && pass "abbreviations: the page and the translation split sentences alike ($r: z. B., Fr., d. h., usw., S. 12, no-break space, Arabic د. ص. ؟ ، ؛; so., \
 us., م. stay ends)" || fail "abbreviations: $r"

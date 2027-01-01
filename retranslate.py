@@ -8,6 +8,7 @@
 import html, json, os, re, sys
 
 import app_paths
+import text_patch as P
 
 sys.path.insert(0, app_paths.READER)
 
@@ -77,64 +78,118 @@ def _articles(md):
     return lines, out
 
 
-def _block(md, si, ai, p):
+def blocks(md):
+    """Every block of the text in order: [(key, block of blocks_of, first line, end line)]; the lines are None for a block that stands
+    in the file otherwise than it is read (nothing is written there)"""
     from build_reader import parse
     from reader_page import blocks_of
-    secs = parse(md)
-    b = blocks_of("\n".join(secs[si][1][ai][1]))
-    return b[p]
-
-
-def _replace(md, si, ai, old, new):
-    """The block's line in text si/ai: its text after the Markdown prefix (### , - , 1. , > ) is replaced"""
     lines, arts = _articles(md)
-    art = next((a for a in arts if a[0] == si and a[1] == ai), None)
-    if not art:
+    secs, out = parse(md), []
+    for si, ai, lo, hi in arts:
+        at = lo
+        for p, b in enumerate(blocks_of("\n".join(secs[si][1][ai][1]))):
+            r = next(filter(None, (_lines_of(lines, i, hi, b) for i in range(at, hi))), None)
+            if r:
+                at = r[1]
+            out.append(("a%d-%d:%d" % (si, ai, p), b) + (r or (None, None)))
+    return out
+
+
+MARK = {"h": r"#{1,6}\s+", "li": r"(?:-|\d{1,3}[.)])\s+", "q": r">\s*", "p": ""}      # what stands before a block's text
+
+
+def _lines_of(lines, i, hi, b):
+    """(first, end line) when the block begins in line i"""
+    from reader_page import li_heading
+    if b["t"] == "pre":
+        if lines[i].strip() != "```":
+            return None
+        e = next((k for k in range(i + 1, hi) if lines[k].strip() == "```"), hi)
+        return (i, min(e + 1, hi)) if "\n".join(lines[i + 1:e]).strip("\n") == b["s"] else None
+    m = re.match(r"\s*" + MARK[b["t"]], lines[i])
+    if not m or not lines[i].strip():
         return None
-    for i in range(art[2], art[3]):
-        m = re.match(r"^(\s*(?:#{1,6}\s+|[-*+]\s+|\d{1,3}[.)]\s+|>\s*)?)(.*?)(\\?)\s*$", lines[i])
-        if m and m.group(2).strip() == old.strip():
-            lines[i] = m.group(1) + new + m.group(3)
-            return "\n".join(lines)
+    text = ""
+    for k in range(i, hi):
+        s = (lines[k][m.end():] if k == i else re.sub(r"^\s*>", "", lines[k]) if b["t"] == "q" else lines[k]).strip()
+        if b["t"] == "p" and s.endswith("\\"):
+            text += s[:-1].rstrip() + "\n"
+        else:
+            text += s + " "
+        t = text.rstrip(" \n")
+        if b["s"] in (t, li_heading(t) if b["t"] == "li" else t):
+            return i, k + 1
+        if not b["s"].startswith(t) and b["t"] != "li" or not s:
+            return None
     return None
 
 
+def write(md, texts):
+    """md with the block at each key of texts showing its text (Markdown; "": the block goes), or None when that would touch another block"""
+    all_ = blocks(md)
+    if set(texts) - {k for k, _, i, _ in all_ if i is not None}:
+        return None
+    lines, lists = md.split("\n"), {}
+    for k, b, i, _ in all_:                           # a line taken out of a numbered list: the numbers after it move up, a gap would end the list
+        if b.get("ol") and i is not None:
+            lists.setdefault((k.split(":")[0], b["list"]), []).append((k, b["n"], i))
+    for items in lists.values():
+        if any(texts.get(k) == "" for k, _, _ in items):
+            for n, (_, _, i) in enumerate((x for x in items if texts.get(x[0]) != ""), items[0][1]):
+                lines[i] = re.sub(r"\d+", str(n), lines[i], count=1)
+    for k, b, i, e in reversed(all_):                 # from the end: the lines of the ones still to come stay where they are
+        t = texts.get(k)
+        if t is None:
+            continue
+        if t:
+            pre = re.match(r"\s*" + MARK.get(b["t"], ""), lines[i]).group(0)
+            new = [lines[i]] + t.split("\n") + [lines[e - 1]] if b["t"] == "pre" else \
+                  (pre + t.replace("\n", "\\\n" if b["t"] == "p" else " ")).split("\n")
+        else:
+            new = []
+            if e < len(lines) and not lines[e].strip() and (i == 0 or not lines[i - 1].strip()):
+                e += 1                                # the blank line after it
+        lines[i:e] = new
+    done = "\n".join(lines)
+    want = [(texts.get(k), b["s"]) for k, b, _, _ in all_ if texts.get(k) != ""]
+    now = [b["s"] for _, b, _, _ in blocks(done)]
+    # an untouched block is as it was (the last line left of a numbered list is a paragraph "1. …"), a written one shows its text
+    fits = lambda s, t, old: P.squeeze(P.shown(s)) == P.squeeze(P.shown(t)) if t else s == old or s.endswith(old)
+    return done if len(now) == len(want) and all(fits(s, *w) for s, w in zip(now, want)) else None
+
+
 def splice(folder, keys, src, langs, engines, emit=lambda e: None, claude_host=None):
-    """The flagged blocks of <src>.md translated again into each language of langs whose <lang>.md is in folder.
-    -> number of paragraphs replaced. Raises RuntimeError if a paragraph can't be found or placed."""
+    """The flagged blocks of <src>.md translated again into each language of langs whose <lang>.md is in folder; each goes into the block with
+    its key, also when another block reads the same. -> number of paragraphs replaced. Raises RuntimeError if a paragraph can't be found or placed."""
     import translate_doc
-    with open(os.path.join(folder, src + ".md"), encoding="utf-8") as f:
-        md = f.read()
+    rd = lambda l: open(os.path.join(folder, l + ".md"), encoding="utf-8").read()
+    all_ = {k: b for k, b, _, _ in blocks(rd(src))}
     picked = []
     for k in keys:
-        a, b, p = map(int, KEY.match(k).groups()[:3])
-        try:
-            blk = _block(md, a, b, p)
-        except (IndexError, KeyError):
+        if k not in all_:
             raise RuntimeError("flagged paragraph %s is not in the file" % k)
-        picked.append((a, b, p, blk))
+        if all_[k]["t"] != "pre":                     # code is the same in every language
+            picked.append((k, P.plain(all_[k]["s"])))
     langs = [l for l in langs if l != src and os.path.isfile(os.path.join(folder, l + ".md"))]
     if not picked or not langs:
         return 0
-    mini = "\n\n".join(b["s"].replace("\n", " ") for _, _, _, b in picked)
     kw = {"claude": {"host": claude_host}} if claude_host is not None else {}
-    result, _report = translate_doc.translate_markdown(mini, src, langs, engines, emit, cache_path="off", **kw)
+    result, _report = translate_doc.translate_markdown("\n\n".join(s for _, s in picked), src, langs, engines, emit, cache_path="off", **kw)
     done = 0
     for l in langs:
         new = [x.strip() for x in result.get(l, "").split("\n\n") if x.strip()]
         if len(new) != len(picked):
             raise RuntimeError("the new translation into %s has %d paragraphs, not %d" % (l, len(new), len(picked)))
-        p_md = os.path.join(folder, l + ".md")
-        with open(p_md, encoding="utf-8") as f:
-            t = f.read()
-        for (a, b, p, _), n in zip(picked, new):
-            old = _block(t, a, b, p)["s"]
-            t2 = _replace(t, a, b, old, n)
-            if t2 is None:
-                raise RuntimeError("flagged paragraph a%d-%d:%d could not be placed in %s" % (a, b, p, l))
-            t = t2; done += 1
-        with open(p_md, "w", encoding="utf-8") as f:
-            f.write(t)
+        t = rd(l)
+        old = {k: b["s"] for k, b, _, _ in blocks(t)}
+        texts = {k: P.lead(old.get(k, "")) + n for (k, _), n in zip(picked, new)}
+        out = write(t, texts)
+        if out is None:
+            bad = next((k for k in texts if write(t, {k: texts[k]}) is None), picked[0][0])
+            raise RuntimeError("flagged paragraph %s could not be placed in %s" % (bad, l))
+        done += len(texts)
+        with open(os.path.join(folder, l + ".md"), "w", encoding="utf-8") as f:
+            f.write(out)
     return done
 
 

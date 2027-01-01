@@ -1,0 +1,180 @@
+"""page_edits_test.py - the page's sentence edits written into the Markdown (page_edits.py, text_patch.py): only the changed words change, in
+every kind of block and with every kind of mark; an edit whose text is not there any more is not written somewhere else, it is found at the
+one other place with its text, or reported. The same for a flagged paragraph translated again (retranslate.py) and a sentence the second engine
+corrects (translation_check.py): it goes into its own paragraph, also when an earlier one reads the same. The mock engine translates. Usage: python3 page_edits_test.py <repo>"""
+import json, os, shutil, sys, tempfile
+K = sys.argv[1]
+sys.path.insert(0, K)
+os.environ.update(OKUMA_CACHE="off", READER_UI_LANG="en")
+import app_paths
+sys.path.insert(0, app_paths.READER)
+import page_edits as E
+n, failed = 0, []
+
+
+def eq(got, want, what):
+    global n
+    n += 1
+    if got != want:
+        failed.append("%s\n   got:  %r\n   want: %r" % (what, got, want))
+
+
+def run(edits, **mds):
+    """(each language's text afterwards, the report or the error, the events); the first language is the source"""
+    d, ev = tempfile.mkdtemp(prefix="page-edits-test-"), []
+    try:
+        for l, t in mds.items():
+            open(os.path.join(d, l + ".md"), "w", encoding="utf-8").write(t)
+        edits = E.load(json.dumps(edits))
+        try:
+            rep = E.apply(d, edits, list(mds)[0], list(mds)[1:], ["mock"], ev.append)
+        except RuntimeError as e:
+            rep = str(e)
+        return [open(os.path.join(d, l + ".md"), encoding="utf-8").read() for l in mds], rep, ev, edits
+    finally:
+        shutil.rmtree(d)
+
+
+def edit(k, old, *new):
+    """new: (text, indexes of the old sentences it comes from[, changed])"""
+    return {"k": k, "old": old, "new": [{"t": t, "from": list(f), "changed": bool(c)} for t, f, *c in new]}
+
+
+def one(md, old, *new, k="a0-0:0"):
+    """One edit in a text with a paragraph before and after it that must not change -> the block's new text"""
+    a, z = "# S\n\n## T\n\n", "\n\nThe **end**.\n"
+    (got,), rep, _, _ = run([edit(k, old, *new)], en=a + md + z)
+    return got[len(a):len(got) - len(z)] if got.startswith(a) and got.endswith(z) else (got, rep)
+
+
+HEAD = "# S\n\n## T\n\n"
+CAT = ["The cat sits on the mat.", "It is red."]
+MD = "The **cat** sits on [the mat](https://x.org/a_b_c). It is red."
+# --- only what changed
+eq(one(MD, CAT, (CAT[0], [0]), ("It is blue.", [1], 1)), MD.replace("red", "blue"), "another sentence's bold and link stay")
+eq(one(MD, CAT, ("The dog sits on the mat.", [0], 1), (CAT[1], [1])), MD.replace("cat", "dog"), "a word changed inside bold stays bold")
+eq(one(MD, CAT, ("The cat sits on a rug.", [0], 1), (CAT[1], [1])), MD.replace("the mat", "a rug"), "the words of a link")
+eq(one(MD, CAT, ("The cat sat on the mat.", [0], 1), (CAT[1], [1])), MD.replace("sits", "sat"), "one word between two marks")
+eq(one(MD, CAT, ("The sits on the mat.", [0], 1), (CAT[1], [1])), "The sits on [the mat](https://x.org/a_b_c). It is red.", "bold without text goes")
+eq(one(MD, CAT, ("The cat sits on.", [0], 1), (CAT[1], [1])), "The **cat** sits on. It is red.", "a link without text goes")
+eq(one(MD, CAT, ("The big cat sits on the mat.", [0], 1), (CAT[1], [1])), MD.replace("**cat", "big **cat"), "a word before bold")
+eq(one(MD, CAT, ("The cat never sits on the mat.", [0], 1), (CAT[1], [1])), MD.replace("sits", "never sits"), "a word after bold")
+eq(one("Zu sammen ist es. Ja.", ["Zu sammen ist es.", "Ja."], ("Zusammen ist es.", [0], 1), ("Ja.", [1])), "Zusammen ist es. Ja.", "only a space taken out")
+# --- delete, merge, split, several at once
+eq(one(MD, CAT, (CAT[1], [1])), "It is red.", "first sentence deleted")
+eq(one(MD, CAT, (CAT[0], [0])), MD[:-11], "last sentence deleted")
+three = "A **one** is. B *two* is. C `three` is."
+T3 = ["A one is.", "B two is.", "C three is."]
+eq(one(three, T3, (T3[0], [0]), (T3[2], [2])), "A **one** is. C `three` is.", "middle sentence deleted")
+eq(one(three, T3, (T3[0] + " " + T3[1], [0, 1]), (T3[2], [2])), three, "a merge alone changes no word of the source")
+eq(one(three, T3, ("A one is, and B two is.", [0, 1], 1), (T3[2], [2])), "A **one** is, and B *two* is. C `three` is.", "merged and changed")
+eq(one(three, T3, (T3[0] + " " + T3[2], [0, 2])), "A **one** is. C `three` is.", "merged over a deleted one")
+eq(one("**A long** one and [a link](u) too.", ["A long one and a link too."], ("A long one.", [0], 1), ("and a link too.", [0], 1)),
+   "**A long** one. and [a link](u) too.", "split with an added period")
+eq(one(three, T3, ("A 1 is.", [0], 1), (T3[1], [1]), ("C 3 is.", [2], 1)), "A **1** is. B *two* is. C `3` is.", "two sentences of one paragraph")
+eq(one(three, T3, ("All new.", [], 1)), "All new.", "everything deleted, then a new text")
+# --- marks
+eq(one("Der Zustand {{en:state|tr:durum}} ist gut. Er {{en:he}} bleibt.", ["Der Zustand ist gut.", "Er bleibt."], ("Der Zustand ist schlecht.", [0], 1), ("Er bleibt.", [1])),
+   "Der Zustand {{en:state|tr:durum}} ist schlecht. Er {{en:he}} bleibt.", "term marks stay")
+eq(one("Der Zustand {{en:state}} ist gut.", ["Der Zustand ist gut."], ("Der Wert ist gut.", [0], 1)), "Der Wert ist gut.", "the term mark of a word that is gone goes")
+eq(one("Der Zustand {{en:state}} ist gut.", ["Der Zustand ist gut."], ("Der Zustand hier ist gut.", [0], 1)), "Der Zustand {{en:state}} hier ist gut.", "a word behind a marked one")
+eq(one("It is $U_1 = R \\cdot I_1$ here. So $a*b*c$ too.", ["It is $U_1 = R \\cdot I_1$ here.", "So $a*b*c$ too."], ("It was $U_1 = R \\cdot I_1$ here.", [0], 1), ("So $a*b*c$ too.", [1])),
+   "It was $U_1 = R \\cdot I_1$ here. So $a*b*c$ too.", "a formula nobody touched")
+eq(one("It is $U_1 = R \\cdot I_1$ here.", ["It is $U_1 = R \\cdot I_1$ here."], ("It is $U_2 = R \\cdot I_1$ here.", [0], 1)), "It is $U_2 = R \\cdot I_1$ here.", "one letter of a formula")
+eq(one("HfO<sub>2</sub> is *very* hard. ① Yes. ② No.", ["HfO2 is very hard.", "Yes.", "No."], ("HfO2 is quite hard.", [0], 1), ("No.", [2])), "HfO<sub>2</sub> is *quite* hard. ② No.", "sub, italic and sentence numbers")
+eq(one("HfO₂ is **hard** and x^(n+1) too. Yes.", ["HfO2 is hard and xn+1 too.", "Yes."], ("HfO2 is hard and xn+1 too.", [0]), ("No.", [1], 1)), "HfO₂ is **hard** and x^(n+1) too. No.", "small figures as pandoc writes them")
+eq(one("HfO₂ is **hard**.", ["HfO2 is hard."], ("HfO2 is soft.", [0], 1)), "HfO₂ is **soft**.", "a small figure in the changed sentence")
+eq(one("**[The mat](https://x.org)** is red.", ["The mat is red."], ("is red.", [0], 1)), "is red.", "nested marks without text go together")
+eq(one("First line\\\nsecond **line** here.", ["First line second line here."], ("First line second line there.", [0], 1)), "First line\\\nsecond **line** there.", "a line break stays")
+# --- kinds of block
+LIST = "- **One** item. Two.\n- It is red.\n- [Three](u)."
+eq(one(LIST, ["It is red."], ("It is blue.", [0], 1), k="a0-0:1"), LIST.replace("red", "blue"), "a list line")
+eq(one(LIST, ["One item.", "Two."], ("One item.", [0]), ("2.", [1], 1)), LIST.replace("Two", "2"), "a list line with bold")
+eq(one(LIST, ["It is red."], k="a0-0:1"), "- **One** item. Two.\n- [Three](u).", "a list line deleted")
+NUM = "1. One.\n2. Two.\n3. **Three**."
+eq(one(NUM, ["Two."], k="a0-0:1"), "1. One.\n2. **Three**.", "a numbered line deleted: the numbers go on")
+got, rep, _, _ = run([edit("a0-0:0", ["One."]), edit("a0-0:2", ["Three."]), edit("a0-0:3", ["Four."], ("4.", [0], 1))], en=HEAD + "1. One.\n2. Two.\n3. Three.\n4. Four.\n")
+eq(got, [HEAD + "1. Two.\n2. 4.\n"], "two numbered lines deleted and one changed in one go")
+eq(one("### A *small* heading", ["A small heading"], ("A big heading", [0], 1)), "### A *big* heading", "a heading")
+eq(one("> A **quote** is here. Yes.", ["A quote is here.", "Yes."], ("A quote is here.", [0]), ("No.", [1], 1)), "> A **quote** is here. No.", "a quote")
+TAB = "| **Name** | Wert |\n| --- | --- |\n| a | [b](u) |"
+told = "| Name | Wert | | --- | --- | | a | b |"
+eq(one(TAB, [told], (told.replace("a | b", "c | b"), [0], 1)).replace("\n", " "), TAB.replace("| a", "| c").replace("\n", " "), "a table line")
+eq(one("```\nx = 1  # a\ny  = 2\n```", ["x = 1 # a y = 2"], ("x = 1 # a y = 3", [0], 1)), "```\nx = 1  # a\ny  = 3\n```", "code keeps its lines and spaces")
+AR = "هذا **كتاب** جديد. [القلم](u) أحمر. «نعم»، قال."
+ARO = ["هذا كتاب جديد.", "القلم أحمر.", "«نعم»، قال."]
+eq(one(AR, ARO, (ARO[0], [0]), ("القلم أزرق.", [1], 1), (ARO[2], [2])), AR.replace("أحمر", "أزرق"), "an Arabic line")
+VOW = "إِنَّ **اللَّهَ** غَفُورٌ. رَحِيمٌ."
+eq(one(VOW, ["إِنَّ اللَّهَ غَفُورٌ.", "رَحِيمٌ."], ("إِنَّ اللَّهَ غَفُورٌ.", [0]), ("رَحِيمٌ جِدًّا.", [1], 1)), VOW[:-1] + " جِدًّا.", "an Arabic line with vowel signs")
+eq(one("[13:28] Verse **one** here.", ["Verse one here."], ("Verse one there.", [0], 1)), "[13:28] Verse **one** there.", "a verse mark stays")
+# --- the file has changed since the edit was made
+NEW = HEAD + "A new first paragraph.\n\n" + MD + "\n\nLast.\n"
+blue = edit("a0-0:0", CAT, (CAT[0], [0]), ("It is blue.", [1], 1))
+(got,), rep, ev, ed = run([blue], en=NEW)
+eq(got, NEW.replace("red", "blue"), "a paragraph before it: the edit goes to its own text")
+eq((rep.get("moved"), rep.get("skipped"), ed[0]["k"], ev), (1, 0, "a0-0:1", []), "the key it was applied at")
+(got,), rep, ev, _ = run([blue], en=NEW.replace("mat", "sofa"))
+eq(got, NEW.replace("mat", "sofa"), "the text changed: nothing is written")
+eq(rep, "The text to correct was not found in the file, or it stands there more than once. Nothing was changed: “The cat sits on the mat. It is red.”", "and the error names the edit")
+TWICE = HEAD + "New.\n\n" + MD + "\n\n" + MD + "\n"
+(got,), rep, _, _ = run([blue], en=TWICE)
+eq((got, isinstance(rep, str)), (TWICE, True), "its text in two other places: nothing is written")
+(got,), rep, _, _ = run([dict(blue, k="a0-0:2")], en=TWICE)
+eq(got, HEAD + "New.\n\n" + MD + "\n\n" + MD.replace("red", "blue") + "\n", "two equal paragraphs: the one at its key")
+(got,), rep, ev, ed = run([blue, edit("a0-0:2", ["Gone long ago."], ("Here.", [0], 1)), edit("a0-0:1", ["Last."])], en=NEW)
+eq((got, rep["paragraphs"], rep.get("skipped"), len(ed)), (NEW.replace("red", "blue").replace("\nLast.\n", ""), 2, 1, 2), "the others are applied, each at its text")
+eq([(e["code"], e["detail"]) for e in ev], [("edits_not_applied", "Not corrected, because the text was not found in the file or stands there more than once: “Gone long ago.”")], "the one that was not is said")
+(got,), rep, _, _ = run([edit("a0-0:0", CAT, ("- It is a list now.", [0, 1], 1))], en=HEAD + MD + "\n\nLast.\n")
+eq((got, isinstance(rep, str)), (HEAD + MD + "\n\nLast.\n", True), "a text that would become another kind of block is not written")
+# --- translations
+TR = "**Kedi** [hasırda](https://x.org) oturur. O kırmızı."
+(en, tr), rep, _, _ = run([blue], en=HEAD + MD + "\n", tr=HEAD + TR + "\n")
+eq((tr, rep["translated"]), (HEAD + "**Kedi** [hasırda](https://x.org) oturur. [tr] It is blue.\n", 1), "the other sentence's translation stays as it was")
+(en, tr), _, _, _ = run([edit("a0-0:0", CAT, ("The dog sits on the mat.", [0], 1), (CAT[1], [1]))], en=HEAD + MD + "\n", tr=HEAD + TR + "\n")
+eq(tr, HEAD + "[tr] The **dog** sits on [the mat](https://x.org/a_b_c). O kırmızı.\n", "the changed sentence is translated with its marks")
+(en, tr), _, _, _ = run([edit("a0-0:0", CAT, (CAT[1], [1]))], en=HEAD + MD + "\n", tr=HEAD + TR + "\n")
+eq(tr, HEAD + "O kırmızı.\n", "a deleted sentence goes in the translation")
+(en, tr), _, _, _ = run([blue], en=HEAD + MD + "\n", tr=HEAD + "Tek cümle.\n")
+eq(tr, HEAD + "[tr] " + MD.replace("It is red", "[tr] It is blue") + "\n", "another number of sentences: the paragraph is translated again, with its marks")
+(en, tr), _, _, _ = run([edit("a0-0:0", T3, (T3[0] + " " + T3[1], [0, 1]), (T3[2], [2])), edit("a0-0:1", ["Last one."])], en=HEAD + three + "\n\nLast one.\n", tr=HEAD + "Bir **var**. İki var. Üç var.\n\nSon.\n")
+eq((en, tr), (HEAD + three + "\n", HEAD + "Bir **var**. İki var. Üç var.\n"), "a merge needs no translation; a deleted paragraph goes in every language")
+# --- a flagged paragraph translated again, and the second engine's correction: two paragraphs that read the same
+import retranslate as RT
+import translation_check as TC
+
+
+def files(what, **mds):
+    """The texts after what(folder) was run on them, and what it gave back"""
+    d = tempfile.mkdtemp(prefix="page-edits-test-")
+    try:
+        for l, t in mds.items():
+            open(os.path.join(d, l + ".md"), "w", encoding="utf-8").write(t)
+        try:
+            r = what(d)
+        except RuntimeError as e:
+            r = str(e)
+        return [open(os.path.join(d, l + ".md"), encoding="utf-8").read() for l in mds] + [r]
+    finally:
+        shutil.rmtree(d)
+
+
+again = lambda *keys: lambda d: RT.splice(d, list(keys), "en", ["tr"], ["mock"])
+en, tr, r = files(again("a0-0:1"), en=HEAD + "Open it.\n\nOpen up.\n\nEnd.\n", tr=HEAD + "Aç.\n\nAç.\n\nSon.\n")
+eq((tr, r), (HEAD + "Aç.\n\n[tr] Open up.\n\nSon.\n", 1), "the second of two equal translations is flagged: the second changes")
+en, tr, r = files(again("a0-0:1", "a0-0:0"), en=HEAD + "- Open it.\n- Open up.\n", tr=HEAD + "- Aç.\n- Aç.\n")
+eq((tr, r), (HEAD + "- [tr] Open it.\n- [tr] Open up.\n", 2), "both flagged, in a list")
+en, tr, r = files(again("a0-0:0"), en=HEAD + "[13:28] First line\\\nsecond **line**.\n\nEnd.\n", tr=HEAD + "[13:28] Bir\\\niki.\n\nSon.\n")
+eq((tr, r), (HEAD + "[13:28] [tr] First line second **line**.\n\nSon.\n", 1), "a paragraph of two lines with a verse mark")
+en, tr, r = files(again("a0-0:1", "a0-0:0"), en=HEAD + "One.\n\n```\na = 1\nb = 2\n```\n", tr=HEAD + "Bir.\n\n```\na = 1\nb = 2\n```\n")
+eq((tr, r), (HEAD + "[tr] One.\n\n```\na = 1\nb = 2\n```\n", 1), "flagged code stays as it is")
+check = lambda keys: lambda d: TC.check(d, "en", ["tr"], ["mock"], "mock", keys)
+en, tr, r = files(check(["a0-0:1"]), en=HEAD + "Open it.\n\nIt is WRONG.\n", tr=HEAD + "O WRONG.\n\nO WRONG.\n")
+eq((tr, r["corrected"], r["failed"]), (HEAD + "O WRONG.\n\n[tr] It is right.\n", 1, []), "the second engine corrects the second of two equal translations")
+en, tr, r = files(check(None), en=HEAD + "It is good.\\\nIt is WRONG.\n", tr=HEAD + "O **iyi** [bir](u) şey.\\\nO WRONG.\n")
+eq((tr, r["corrected"]), (HEAD + "O **iyi** [bir](u) şey.\\\n[tr] It is right.\n", 1), "the sentence beside a corrected one keeps its line break")
+# --- the message in the interface language
+for l, t in (("de", "nicht gefunden"), ("tr", "bulunamadı")):
+    os.environ["READER_UI_LANG"] = l
+    eq(t in run([blue], en=HEAD + "X.\n")[1], True, "the error in " + l)
+print("\n".join(["FAIL: " + x for x in failed] + ["%d of %d checks failed" % (len(failed), n)]) if failed else "%d checks" % n)
+sys.exit(1 if failed else 0)

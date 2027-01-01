@@ -135,6 +135,9 @@ final class Worker: ObservableObject {
   /// Sentences that stayed in the source language, over every target language
   var untranslated: Int { (report["langs"] as? [String: Any] ?? [:]).values.reduce(0) { $0 + (($1 as? [String: Any])?["untranslated"] as? Int ?? 0) } }
 
+  /// How long a job may take to end after Stop (its clean-up takes a second or two); then it is ended by force. The tests take less.
+  static let stopGrace = Double(ProcessInfo.processInfo.environment["OKUMA_STOP_GRACE"] ?? "") ?? 15
+
   /// Stops the whole process group (worker, claude/ssh, build_reader). The worker removes its temporary files.
   func stop() {
     guard let p = proc, p.isRunning else { return }
@@ -142,6 +145,16 @@ final class Worker: ObservableObject {
     kill(-p.processIdentifier, SIGTERM)
     p.terminate()
     stopping = true                               // phase becomes .stopped in finish(), when the process has ended
+    let id = runID
+    DispatchQueue.main.asyncAfter(deadline: .now() + Worker.stopGrace) { [weak self] in
+      guard let self, self.runID == id, self.stopping else { return }
+      if p.isRunning { kill(-p.processIdentifier, SIGKILL); kill(p.processIdentifier, SIGKILL) }
+      // ended, but a helper of it still holds its output open: the last lines are not waited for
+      DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+        guard let self, self.runID == id, self.stopping else { return }
+        self.proc = nil; self.finish(exitCode: 143)
+      }
+    }
   }
 
   private func consume(_ d: Data) {

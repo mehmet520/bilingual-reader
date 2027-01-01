@@ -1,14 +1,18 @@
 # page_edits.py - sentence edits made on the reading page (Edit mode: change, delete, merge with the next, split in two)
 # applied to the file's Markdown before it is rebuilt. The page sends, per changed paragraph, its sentences as the page
-# split them ("old") and the new list ("new": [{"t", "from": [old indexes], "changed"}]). The source paragraph becomes the new
-# sentences; in each translation an unchanged sentence keeps its translation, a merged one joins its translations, and only
+# split them ("old") and the new list ("new": [{"t", "from": [old indexes], "changed"}]). A paragraph is changed only where its text
+# is still "old" (the file may have been made again since): at its key, else at the one other place with exactly this text; otherwise
+# nothing is written for it and it is reported. In the source only the changed words are replaced (text_patch.py: bold, links and the
+# other sentences stay); in each translation an unchanged sentence keeps its translation, a merged one joins its translations, and only
 # changed (edited or split) sentences are translated (cache off). When a translation does not have as many sentences as the
 # page's source paragraph, the whole paragraph is translated again. A paragraph left without sentences is removed in every
 # language. Recorded audio of unchanged text is kept by the rebuild (old_audio: matched by text).
-#   apply(folder, edits, src, langs, engines, emit, claude_host) -> {"paragraphs", "translated", "removed"}
-import json, os, re
+#   apply(folder, edits, src, langs, engines, emit, claude_host) -> {"paragraphs", "translated", "removed", "moved", "skipped"}
+#   edits afterwards: only those applied, each with the key it was applied at
+import json, os
 
 import retranslate as R
+import text_patch as P
 
 
 def word_changes(s):
@@ -38,69 +42,97 @@ def load(s):
     return out
 
 
-def _drop_block(md, a, b, old):
-    """The block's line removed (and the blank line after it)"""
-    t = R._replace(md, a, b, old, "\u0000DEL")
-    if t is None:
-        return None
-    return re.sub(r"[^\n]*\u0000DEL[^\n]*\n?(\n(?=\n))?", "", t)
+def _find(edits, md):
+    """Each edit's key in this text: [(edit, key)] and the edits whose text is not there, or in several places"""
+    all_ = R.blocks(md)
+    ok = [(k, b, P.Shown(b["s"], b["t"] == "pre")) for k, b, i, _ in all_ if i is not None]
+    found, lost, taken = [], [], set()
+    for e in edits:
+        k = e["k"].split(".")[0]
+        here = [x for x, _, s in ok if s.spans(e["old"])] if e["old"] else []
+        key = k if k in here else here[0] if len(here) == 1 else None
+        if key is None or key in taken:
+            lost.append(e)
+        else:
+            taken.add(key); found.append((e, key))
+    return found, lost
+
+
+def _names(edits):
+    """The beginnings of the paragraphs, for a message"""
+    short = lambda t: t if len(t) <= 80 else t[:80].rsplit(" ", 1)[0] + " …"
+    some = ["“%s”" % short(" ".join(e["old"]) or " ".join(n["t"] for n in e["new"])) for e in edits]
+    return " · ".join(some[:5]) + (" · +%d" % (len(some) - 5) if len(some) > 5 else "")
 
 
 def apply(folder, edits, src, langs, engines, emit=lambda e: None, claude_host=None):
     import translate_doc
     from translation_check import _sentences
+    from youtube_source import _                      # the message in the interface language (messages.json)
     rd = lambda l: open(os.path.join(folder, l + ".md"), encoding="utf-8").read()
     mds = {l: rd(l) for l in [src] + [l for l in langs if l != src and os.path.isfile(os.path.join(folder, l + ".md"))]}
     targets = [l for l in mds if l != src]
-    # later blocks first: a removed block does not shift the keys of the ones still to come
-    order = sorted(edits, key=lambda e: tuple(map(int, R.KEY.match(e["k"]).groups()[:3])), reverse=True)
-    jobs = []                                         # (edit, {lang: [pieces]}), pieces: str (kept) or ("tr", text)
-    for e in order:
-        a, b, p = map(int, R.KEY.match(e["k"]).groups()[:3])
-        try:
-            sold = R._block(mds[src], a, b, p)["s"]
-        except (IndexError, KeyError):
-            raise RuntimeError("edited paragraph %s is not in the file" % e["k"])
-        plan = {}
-        for l in targets:
-            tb = R._block(mds[l], a, b, p)["s"].replace("\n", " ")
-            ts = _sentences([tb], l)[0]
-            if len(ts) != len(e["old"]):
-                plan[l] = [("tr", " ".join(n["t"].strip() for n in e["new"]))] if e["new"] else []
-                continue
-            pieces = []
-            for n in e["new"]:
-                pieces.append(("tr", n["t"].strip()) if n.get("changed") or not n.get("from")
-                              else " ".join(ts[i].strip() for i in n["from"]))
-            plan[l] = pieces
-        jobs.append((e, a, b, p, sold, plan))
+    found, lost = _find(edits, mds[src])
+    texts = {l: {k: b for k, b, i, _ in R.blocks(t) if i is not None} for l, t in mds.items()}
+    jobs, tried, rep = [], [], {"paragraphs": 0, "translated": 0, "removed": 0, "moved": 0, "skipped": 0}
+    for e, k in found:
+        b = texts[src][k]
+        e["new"] = [n for n in e["new"] if n["t"].strip()]
+        tried.append((e, k, b, "" if not e["new"] else P.patch(b["s"], e["old"], e["new"], b["t"] == "pre")))
+    # tried in the source first: an edit that would not stay in its paragraph (a new text beginning with "- ") stops before anything is translated
+    fit = all(t is not None for *_x, t in tried) and R.write(mds[src], {k: t for _e, k, _b, t in tried}) is not None
+    for e, k, b, text in tried:
+        if text is None or any(k not in texts[l] for l in targets) or not fit and R.write(mds[src], {k: text}) is None:
+            lost.append(e); continue
+        plan = {}                                     # {lang: (its sentences, {index in new: Markdown to translate}) or the whole paragraph's}
+        if text and b["t"] != "pre":
+            cut = P.pieces(b["s"], e["old"], e["new"])
+            tr = {i: cut[i] or n["t"].strip() for i, n in enumerate(e["new"]) if n.get("changed") or not n.get("from")}
+            full = P.plain(text)
+            for l in targets:
+                ts = _sentences([texts[l][k]["s"].replace("\n", " ")], l)[0]
+                fits = len(ts) == len(e["old"]) and P.same(texts[l][k]["s"], [P.shown(t) for t in ts])
+                plan[l] = (ts, tr) if fits else full
+        jobs.append((e, k, text, plan))
+    if lost and not jobs:
+        raise RuntimeError(_("The text to correct was not found in the file, or it stands there more than once. Nothing was changed: %s") % _names(lost))
+    if lost:
+        emit({"event": "warning", "code": "edits_not_applied", "count": len(lost),
+              "detail": _("Not corrected, because the text was not found in the file or stands there more than once: %s") % _names(lost)})
     # every sentence to translate, once, as its own paragraph of a small document
-    todo = list(dict.fromkeys(x[1] for _, _, _, _, _, plan in jobs for ps in plan.values() for x in ps if isinstance(x, tuple)))
+    todo = list(dict.fromkeys(t for _e, _k, _t, plan in jobs for x in plan.values() for t in ([x] if isinstance(x, str) else x[1].values())))
     done = {}
     if todo and targets:
         emit({"event": "progress", "stage": "translate", "edits": len(todo)})
         kw = {"claude": {"host": claude_host}} if claude_host is not None else {}
-        res, _ = translate_doc.translate_markdown("\n\n".join(todo), src, targets, engines, emit, cache_path="off", **kw)
+        res, _report = translate_doc.translate_markdown("\n\n".join(todo), src, targets, engines, emit, cache_path="off", **kw)
         for l in targets:
             got = [x.strip() for x in res.get(l, "").split("\n\n") if x.strip()]
             if len(got) != len(todo):
                 raise RuntimeError("the edited sentences came back as %d paragraphs in %s, not %d" % (len(got), l, len(todo)))
             done[l] = dict(zip(todo, got))
-    rep = {"paragraphs": 0, "translated": len(todo), "removed": 0}
-    for e, a, b, p, sold, plan in jobs:
-        new_src = " ".join(n["t"].strip() for n in e["new"] if n["t"].strip())
-        for l in mds:
-            old = sold if l == src else R._block(mds[l], a, b, p)["s"]
-            if not new_src:
-                t = _drop_block(mds[l], a, b, old)
+    for l in mds:
+        new = {}
+        for e, k, text, plan in jobs:
+            s, x = texts[l][k]["s"], plan.get(l)
+            if not text or l == src or x is None:     # taken out, the source, or code: the same in every language
+                new[k] = text
+            elif isinstance(x, str):
+                new[k] = P.lead(s) + done[l][x]
             else:
-                text = new_src if l == src else " ".join(done[l][x[1]] if isinstance(x, tuple) else x for x in plan[l])
-                t = R._replace(mds[l], a, b, old, text)
-            if t is None:
-                raise RuntimeError("edited paragraph %s could not be placed in %s" % (e["k"], l))
-            mds[l] = t
+                new[k] = P.put(s, x[0], e["new"], {i: done[l][t] for i, t in x[1].items()})
+        t = R.write(mds[l], new)
+        if t is None:
+            bad = next((k for k in new if R.write(mds[l], {k: new[k]}) is None), jobs[0][1])
+            raise RuntimeError("edited paragraph %s could not be placed in %s" % (bad, l))
+        mds[l] = t
+    for e, k, text, _plan in jobs:
         rep["paragraphs"] += 1
-        rep["removed"] += 0 if new_src else 1
+        rep["removed"] += 0 if text else 1
+        rep["moved"] += k != e["k"]
+        e["k"] = k
+    rep["translated"], rep["skipped"] = len(todo), len(lost)
+    edits[:] = [e for e in edits if not any(e is x for x in lost)]
     for l, t in mds.items():
         with open(os.path.join(folder, l + ".md"), "w", encoding="utf-8") as f:
             f.write(t)

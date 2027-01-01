@@ -234,5 +234,13 @@
  "The text in the pictures of page %s could not be read; the page's own text is complete.": {
   "de": "Der Text in den Bildern von Seite %s konnte nicht gelesen werden; der eigene Text der Seite ist vollständig.",
   "tr": "Sayfadaki resimlerin yazısı okunamadı (sayfa %s); sayfanın kendi metni tamdır."
+ },
+ "The text to correct was not found in the file, or it stands there more than once. Nothing was changed: %s": {
+  "de": "Der zu korrigierende Text wurde in der Datei nicht gefunden oder steht dort mehrmals. Es wurde nichts geändert: %s",
+  "tr": "Düzeltilecek metin dosyada bulunamadı ya da birden çok yerde geçiyor. Hiçbir şey değiştirilmedi: %s"
+ },
+ "Not corrected, because the text was not found in the file or stands there more than once: %s": {
+  "de": "Nicht korrigiert, weil der Text in der Datei nicht gefunden wurde oder dort mehrmals steht: %s",
+  "tr": "Düzeltilmedi, çünkü metin dosyada bulunamadı ya da birden çok yerde geçiyor: %s"
  }
 }

@@ -245,6 +245,8 @@ def main(argv):
         return 143
     done, failed = ended
     STOP["done"] = True                             # every source has ended: a Stop has nothing left to stop
+    if job.events:
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)   # nor does it change the exit code while Python ends
     # the job's one end: the app takes its final state from this (or from the exit code), not from a file's event
     ev.emit({"event": "finished", "ok": len(done), "failed": len(failed)})
     if (done or failed) and not QUIET and not hand_to_app(done, failed):
