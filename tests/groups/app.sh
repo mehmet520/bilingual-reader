@@ -20,6 +20,8 @@ app_build() {
     && [ "$(find "$WM11/assets/levels" -name '*.tsv' | wc -l | tr -d ' ')" = 1 ] && grep -q "simplemma" "$R11/THIRD_PARTY_LICENSES" \
     && grep -q "CEFR-J" "$R11/THIRD_PARTY_LICENSES" \
     && pass "the app carries simplemma and the CEFR-J list with their licences, no Oxford or Goethe list" || fail "level lists in the bundle"
+  r=$("$PY" "$K/tests/licenses_test.py" "$A11" 2>&1) \
+    && pass "every part of the app that somebody else made has its license in THIRD_PARTY_LICENSES ($r)" || fail "a license is missing: $r"
   /usr/bin/codesign --verify --deep --strict "$A11" 2>/dev/null && [ -x "$R11/python/bin/python3" ] && [ -x "$R11/scripts/bin/ocr" ] \
     && [ -x "$R11/scripts/bin/apple-text" ] && [ -x "$R11/scripts/bin/apple-model" ] \
     && [ -s "$R11/scripts/bilingual-reader/scripts/build_reader.py" ] && [ -s "$R11/scripts/components.py" ] && [ -s "$R11/AppIcon.icns" ] \

@@ -114,6 +114,11 @@ misc_arabic_font() {
   drop "$F10"
 }
 
+misc_release_scripts() {
+  r="$(bash "$K/tests/release_scripts_test.sh" "$K" "$T/release" 2>&1)"
+  [ "${r##*$'\n'}" = ok ] && pass "the release scripts stop without a version or its release notes; the update feed carries the notes" || fail "release scripts: $r"
+}
+
 group misc "misc) a failed build, YouTube, pictures as a source, the engines, the Arabic font"
 piece misc failed_build 1 - misc_failed_build
 piece misc transcript 1 - misc_transcript
@@ -125,3 +130,4 @@ piece misc engines 15 - misc_engines engines_test
 piece misc engine_faults 15 - misc_engines engine_faults_test
 piece misc audio_report 8 - misc_audio_report
 piece misc arabic_font 8 - misc_arabic_font
+piece misc release_scripts 4 - misc_release_scripts
