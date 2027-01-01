@@ -36,6 +36,8 @@ list or topic page in order; MSN from its JSON; author, date and address none, a
 browser; a missing trafilatura asks to install it ($r)";;
     *) fail "web pages: $r";;
   esac
+  r=$("$PY" "$K/tests/several_sources_test.py" "$K" 2>&1) \
+    && pass "a job with several sources: word lists, check, history, level and structure of one do not reach the next one's page ($r)" || fail "several sources: $r"
   r=$("$PY" "$K/tests/retranslate_test.py" "$K" 2>&1) \
     && pass "flagged paragraphs translated again: only the flagged one changes, a copy's flags do not reach the rebuilt page ($r)" || fail "retranslate: $r"
   r=$("$PY" "$K/tests/level_test.py" "$K" 2>&1) \

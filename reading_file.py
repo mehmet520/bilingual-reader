@@ -323,7 +323,7 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
     """strict (rebuild of a reading file whose text was not fixed by hand): kept languages that no longer match the source
     are an error, not translated again. old_audio: the reading file being rebuilt; its recorded audio is reused where the
     sentence and the voice are unchanged (only new or changed sentences are recorded)"""
-    tl = translation or {}
+    tl = dict(translation or {})                    # this source's own: what its steps write into it (check_info, words_…) is not the next source's
     s = read_source(source, tl, emit)
     targets = [l for l in tl.get("langs", []) if l != s.lang]
     langs = [s.lang] + targets

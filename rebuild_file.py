@@ -110,6 +110,7 @@ def rebuild(page, target, translation, emit):
         raise MissingComponent(["pandoc"])
     emit({"event": "progress", "stage": "read"})
     folder = tempfile.mkdtemp(prefix="okuma-rebuild-")
+    before = {k: os.environ.get(k) for k in ("OKUMA_LEVEL", "OKUMA_STRUCTURE")}   # carry_over sets the page's own for the engines
     try:
         os.environ["READER_PANDOC"] = PANDOC
         _langs, meta = from_html.extract(page, folder)
@@ -128,4 +129,9 @@ def rebuild(page, target, translation, emit):
         r["kaynak"] = page
         return r
     finally:
+        for k, v in before.items():                  # the next source of the job has the job's again
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
         trash(folder)
