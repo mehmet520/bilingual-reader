@@ -1,5 +1,5 @@
 [
- ["Where to save?", "Nereye kaydedilsin?", "Wo speichern?"],
+ ["Where to save?", "Nereye kaydedilsin?", "Wo sichern?"],
  ["File: {name}", "Dosya: {name}", "Datei: {name}"],
  ["The folder chosen before: {name}", "Daha önce seçilen klasör: {name}", "Der zuvor gewählte Ordner: {name}"],
  ["Saves there again; the browser may ask to allow the access once more.", "Yine oraya kaydeder; tarayıcı erişim iznini bir kez daha sorabilir.", "Speichert wieder dort; der Browser fragt eventuell noch einmal nach dem Zugriff."],
@@ -12,7 +12,7 @@
  ["Choose any folder in the next window and allow the access.", "Açılan pencerede istediğiniz klasörü seçin ve erişime izin verin.", "Wähle im nächsten Fenster einen beliebigen Ordner und erlaube den Zugriff."],
  ["This browser can save only into Downloads.", "Bu tarayıcı yalnız İndirilenler klasörüne kaydedebilir.", "Dieser Browser kann nur in den Download-Ordner speichern."],
  ["Cancel", "Vazgeç", "Abbrechen"],
- ["Save", "Kaydet", "Speichern"],
+ ["Save", "Kaydet", "Sichern"],
  ["Closes this window without saving", "Kaydetmeden bu pencereyi kapatır", "Schließt dieses Fenster, ohne zu speichern"],
  ["Choose", "Seç", "Auswählen"],
  ["Closes this window without changing the folder", "Klasörü değiştirmeden bu pencereyi kapatır", "Schließt dieses Fenster, ohne den Ordner zu ändern"],

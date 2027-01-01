@@ -81,7 +81,7 @@ var TEXT = [
     'Yalnız bu temanın düzenlemesini siler, hazır renkleri geri gelir; öteki temaların düzenlemeleri kalır',
     'Löscht nur die Bearbeitung dieses Themas, seine vorgegebenen Farben kehren zurück; die anderen Themen behalten ihre Bearbeitung',
   ],
-  ['Save Permanently', 'Kalıcı Olarak Kaydet', 'Dauerhaft speichern'],
+  ['Save Permanently', 'Kalıcı Olarak Kaydet', 'Dauerhaft sichern'],
   [
     'Copies the Terminal command that changes the preset to these colours',
     'Hazır temayı bu renklerle değiştiren Terminal komutunu kopyalar',
@@ -95,7 +95,7 @@ var TEXT = [
   [
     'The edit could not be kept in this browser (its storage is full or blocked): it goes when this page is closed. Save Permanently keeps it.',
     'Düzenleme bu tarayıcıda tutulamadı (deposu dolu ya da engelli): bu sayfa kapanınca gider. Kalıcı Olarak Kaydet onu korur.',
-    'Die Bearbeitung konnte in diesem Browser nicht gespeichert werden (sein Speicher ist voll oder gesperrt): Beim Schließen dieser Seite geht sie verloren. „Dauerhaft speichern“ behält sie.',
+    'Die Bearbeitung konnte in diesem Browser nicht gespeichert werden (sein Speicher ist voll oder gesperrt): Beim Schließen dieser Seite geht sie verloren. „Dauerhaft sichern“ behält sie.',
   ],
   [
     'Run this in Terminal to save the settings.',

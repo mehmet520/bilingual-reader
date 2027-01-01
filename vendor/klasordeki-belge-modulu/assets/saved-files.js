@@ -30,17 +30,16 @@ var SavedFiles = (function () {
     const redraw = () => {
       if (!d) return;
       const a = d.contains(document.activeElement) && document.activeElement;
-      const at = a && (a.dataset.do || a.name) && [a.dataset.do, a.name, a.value, a.dataset.i];
+      const at = (e) => [e.id, e.dataset.do, e.name, e.value, e.dataset.i].join('|');
+      const was = a && at(a);
       const body = d.querySelector('.pc-dlgbody');
       const top = body.scrollTop;
       d.querySelector('h2').textContent = o.title();
       body.innerHTML = draw();
       d.querySelectorAll('.pc-dlgb button').forEach((b, i) => (b.textContent = o.buttons()[i][1]));
       body.scrollTop = top;
-      if (!at) return;
-      const same = [...d.querySelectorAll('button,input')].find(
-        (e) => e.dataset.do === at[0] && e.name === at[1] && e.value === at[2] && e.dataset.i === at[3] && !e.hidden
-      );
+      if (!a || a.isConnected) return; // the heading and the buttons below are not drawn again
+      const same = [...body.querySelectorAll('button,input,[tabindex]')].find((e) => at(e) === was);
       (same || body.querySelector('button') || d.querySelector('.pc-dlgb button')).focus({ preventScroll: true });
     };
     const off = PC.onLang(redraw);
@@ -50,6 +49,8 @@ var SavedFiles = (function () {
       className: 'fd ' + (o.className || ''),
       html: draw(),
       buttons: o.buttons(),
+      main: o.main,
+      focus: o.focus,
       onClose: (v) => {
         const was = d;
         d = null;
@@ -75,14 +76,18 @@ var SavedFiles = (function () {
     // both texts of a place as they are shown: another tab, the file or the reader may change them while the window is open
     const sign = (c) => JSON.stringify([c.doc.key, c.part.id, c.unit, shown(c.part, c.mine), shown(c.part, c.theirs)]);
     const where = (c) => JSON.stringify([c.doc.key, c.part.id, c.unit]);
+    const CHANGED = 'This text changed while the window was open. Here it is as it is now.';
     const since = new Set(); // the places whose text changed while the window was open
     function look() {
       const now = list();
       if (now.map(sign).join() === rows.map(sign).join()) return;
       const was = new Set(rows.map(sign));
       const known = new Set(rows.map(where));
-      now.forEach((c) => !was.has(sign(c)) && known.has(where(c)) && since.add(where(c)));
+      const changed = now.filter((c) => !was.has(sign(c)) && known.has(where(c)));
+      changed.forEach((c) => since.add(where(c)));
       rows = now;
+      // the line stands in what is drawn again: a screen reader is told here
+      if (changed.length) PC.say(T(CHANGED) + ' ' + changed.map((c) => c.label).join(', '), { lang: lang() });
       if (rows.length) w.redraw();
       else w.close();
     }
@@ -118,49 +123,57 @@ var SavedFiles = (function () {
           : c.backup
             ? T('From the backup of {date}. It stays in this list until you choose.', { date: date(c.backup, lang()) })
             : c.at
-              ? T('It stood on this page until {date}, and stays in this list until you choose.', {
+              ? T('It was on this page until {date} and stays in this list until you choose.', {
                   date: date(c.at, lang()),
                 })
               : '';
-    const side = (head, value, from, i, which, label, tip) =>
-      '<div class="fd-side" role="group" aria-labelledby="fd-h-' +
-      which +
-      i +
-      '"><h4 id="fd-h-' +
-      which +
-      i +
-      '">' +
-      esc(head) +
-      '</h4><div class="fd-text" tabindex="0" role="group" aria-labelledby="fd-h-' +
-      which +
-      i +
-      '" aria-describedby="fd-s-' +
-      which +
-      i +
-      '">' +
-      (value === '' ? '<i>' + esc(T('(empty)')) + '</i>' : esc(value)) +
-      '</div><p class="pc-hint" id="fd-s-' +
-      which +
-      i +
-      '">' +
-      esc(from) +
-      '</p><button type="button" class="pc-hit" data-do="' +
-      which +
-      '" data-i="' +
-      i +
-      '" aria-describedby="fd-s-' +
-      which +
-      i +
-      '" title="' +
-      esc(tip) +
-      '">' +
-      esc(label) +
-      '</button></div>';
+    // a text and its button are named with the place they belong to: "Keep This, 5.1 Why …"; a list of places has many of each
+    const side = (head, value, from, i, which, label, tip) => {
+      const id = (k) => 'fd-' + k + '-' + which + i;
+      return (
+        '<div class="fd-side"><h4 id="' +
+        id('h') +
+        '">' +
+        esc(head) +
+        '</h4><div class="fd-text" tabindex="0" role="group" id="' +
+        id('t') +
+        '" aria-labelledby="' +
+        id('h') +
+        ' fd-q-' +
+        i +
+        '" aria-describedby="' +
+        id('s') +
+        '">' +
+        (value === '' ? '<i>' + esc(T('(empty)')) + '</i>' : esc(value)) +
+        '</div><p class="pc-hint" id="' +
+        id('s') +
+        '">' +
+        esc(from) +
+        '</p><button type="button" class="pc-hit" id="' +
+        id('b') +
+        '" data-do="' +
+        which +
+        '" data-i="' +
+        i +
+        '" aria-labelledby="' +
+        id('b') +
+        ' fd-q-' +
+        i +
+        '" aria-describedby="' +
+        id('s') +
+        '" title="' +
+        esc(tip) +
+        '">' +
+        esc(label) +
+        '</button></div>'
+      );
+    };
     const w = live(
       {
         title: () => T('Changed here and elsewhere'),
         onClose: () => clearInterval(timer),
         className: 'fd-wide',
+        focus: 'h2', // read from its beginning
         buttons: () => [['close', T('Close')]],
         run: (what, b) => {
           const c = rows[+b.dataset.i];
@@ -183,14 +196,14 @@ var SavedFiles = (function () {
         rows
           .map(
             (c, i) =>
-              '<section class="fd-c"><h3>' +
+              '<section class="fd-c" role="group" aria-labelledby="fd-q-' +
+              i +
+              '"><h3 id="fd-q-' +
+              i +
+              '">' +
               esc(c.label) +
               '</h3>' +
-              (since.has(where(c))
-                ? '<p class="pc-hint" role="status">' +
-                  esc(T('This text changed while the window was open. Here it is as it is now.')) +
-                  '</p>'
-                : '') +
+              (since.has(where(c)) ? '<p class="pc-hint">' + esc(T(CHANGED)) + '</p>' : '') +
               '<div class="fd-pair">' +
               side(
                 T('On this page'),
@@ -256,13 +269,13 @@ var SavedFiles = (function () {
         case 'failed':
           return T('The last change could not be saved in “{f}”. It stays in this browser.', { f: f });
         case 'downloads':
-          return T('Downloads is chosen. The page cannot write there by itself: Save to Downloads saves the files.');
+          return T('Downloads is chosen. The page cannot write there by itself: “Save to Downloads” saves the files.');
         case 'wait':
           return '…';
         default:
           return can()
             ? T('No folder is chosen. What you make on this page stays in this browser only.')
-            : T('This browser cannot save into a folder (Edge and Chrome can). Save to Downloads saves the files.');
+            : T('This browser cannot save into a folder (Edge and Chrome can). “Save to Downloads” saves the files.');
       }
     }
     const changes = (n) =>
@@ -295,7 +308,7 @@ var SavedFiles = (function () {
       return (
         '<section><h3>' +
         esc(T('Folder')) +
-        '</h3><p role="status">' +
+        '</h3><p>' +
         esc(status()) +
         '</p>' +
         files() +
@@ -309,7 +322,7 @@ var SavedFiles = (function () {
           ? '<section><h3>' +
             esc(T('Changed here and elsewhere')) +
             '</h3><p>' +
-            esc(n === 1 ? T('The text of 1 place differs.') : T('The texts of {n} places differ.', { n: n })) +
+            esc(n === 1 ? T('The texts differ in 1 place.') : T('The texts differ in {n} places.', { n: n })) +
             '</p><div class="fd-b pc-hits">' +
             button('compare', T('Compare…')) +
             '</div></section>'
@@ -328,11 +341,28 @@ var SavedFiles = (function () {
           : '')
       );
     }
+    // the line under "Folder" is drawn again and is no live region: what a button of the window has done is said; saving that stops by itself has a notice of the document
+    const sayState = (ok) => ok && PC.say(status(), { lang: lang() });
     const run = {
-      resume: () => place.resume(),
-      choose: () => place.choose(),
-      save: () => docs.forEach((d) => d.sync()),
-      down: () => docs.forEach((d) => d.download()),
+      resume: () => Promise.resolve(place.resume()).then(sayState),
+      choose: () => Promise.resolve(place.choose()).then(sayState),
+      save: () =>
+        Promise.all(docs.map((d) => d.sync())).then(() => {
+          if (state() === 'live' && docs.every((d) => !d.waiting()))
+            PC.notify(T('Saved in “{f}”.', { f: place.name() }), { lang: lang() });
+          else sayState(true);
+        }),
+      down: () =>
+        Promise.all(docs.map((d) => d.download())).then(() =>
+          PC.notify(
+            docs.length === 1
+              ? T('1 file saved in Downloads.')
+              : T('{n} files saved in Downloads.', { n: docs.length }),
+            {
+              lang: lang(),
+            }
+          )
+        ),
       compare: () => compare(docs),
       backup: () => back(),
       restore: () => pick(),
@@ -404,7 +434,7 @@ var SavedFiles = (function () {
     const leftOut = (x) => T('{what}: {n}', x);
     function question(f, name) {
       const no = (s, v) => PC.notify(T(s, v), { stay: true, lang: lang() });
-      if (f.none) return no('{name} is no backup of this page and none of its files.', { name: name });
+      if (f.none) return no('{name} is neither a backup nor a file of this page.', { name: name });
       if (f.newer)
         return no('{name} was written by a newer version of this page. Open the newer page to restore it.', {
           name: name,
@@ -433,7 +463,7 @@ var SavedFiles = (function () {
             (x) =>
               '<li>' +
               esc(named(x.part, x.n, lang())) +
-              (x.n && !x.add && !x.differ ? ' <span class="fd-n">' + esc(T('the same as here')) + '</span>' : '') +
+              (x.n && !x.add && !x.differ ? ' <span class="fd-n">(' + esc(T('the same as here')) + ')</span>' : '') +
               '</li>'
           );
         return (
@@ -462,9 +492,9 @@ var SavedFiles = (function () {
               (x) =>
                 '<li>' +
                 esc(leftOut(x)) +
-                ' <span class="fd-n">' +
+                ' <span class="fd-n">(' +
                 esc(T('no place on this page, left out')) +
-                '</span></li>'
+                ')</span></li>'
             )
             .join('') +
           '</ul>' +
@@ -475,10 +505,12 @@ var SavedFiles = (function () {
             'radio',
             'add',
             T('Add what is missing here'),
-            T('Adds {add}. Nothing on this page is changed or removed.', { add: sum('add') }) +
+            T('Added: {add}. Nothing on this page is changed or removed.', { add: sum('add') }) +
               (sum('differ')
                 ? ' ' +
-                  T("Texts that differ: {differ}. Compare… then shows the backup's too.", { differ: sum('differ') })
+                  T('Texts that differ: {differ}. Compare… will then show the ones of the backup too.', {
+                    differ: sum('differ'),
+                  })
                 : ''),
             pick.how === 'add'
           ) +
@@ -486,7 +518,7 @@ var SavedFiles = (function () {
             'radio',
             'replace',
             T('Bring this page back to the backup'),
-            T('Adds {add}, changes {differ}, removes {gone} the backup does not have.', {
+            T('Added: {add}. Changed: {differ}. Removed, because the backup does not have it: {gone}.', {
               add: sum('add'),
               differ: sum('differ'),
               gone: sum('gone'),
@@ -500,14 +532,17 @@ var SavedFiles = (function () {
             pick.how === 'replace'
           ) +
           '</div>' +
+          // a choice of its own, not a third way
           (f.settings
-            ? row(
+            ? '<div class="fd-also">' +
+              row(
                 'checkbox',
                 'settings',
                 T('Settings and themes too'),
                 T('They apply to the other pages in this browser as well.'),
                 pick.settings
-              )
+              ) +
+              '</div>'
             : '')
         );
       };
@@ -517,16 +552,17 @@ var SavedFiles = (function () {
           kind: 'choice',
           buttons: () => [
             ['cancel', T('Cancel')],
-            ['restore', T('Restore'), 'fd-primary'],
+            ['restore', T('Restore')],
           ],
+          main: 'restore', // with Undo in its notice
           onClose: (v) => {
             if (v !== 'restore') return;
             const r = backup.restore(f, pick.how, { settings: pick.settings });
             const s =
               pick.how === 'replace'
-                ? T('This page is as in the backup of {date}.', {
-                    date: f.page.saved ? date(f.page.saved, lang()) : name,
-                  })
+                ? f.page.saved
+                  ? T('This page is as in the backup of {date}.', { date: date(f.page.saved, lang()) })
+                  : T('This page is as in “{file}”.', { file: name })
                 : T('Restored from the backup: {n}.', { n: r.added + r.changed });
             PC.notify(
               s +

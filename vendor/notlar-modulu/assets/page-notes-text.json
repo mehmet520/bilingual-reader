@@ -19,7 +19,7 @@
 ["Kept in this browser only.", "Yalnız bu tarayıcıda tutuluyor.", "Nur in diesem Browser gespeichert."],
 ["Saved in {name}", "{name} içine kaydedildi", "Gespeichert in {name}"],
 ["Saving to {name} paused: the browser asks again for access.", "{name} klasörüne kaydetme duraklatıldı: tarayıcı erişimi yeniden soruyor.", "Speichern in {name} pausiert: Der Browser fragt erneut nach Zugriff."],
-["Resume Saving…", "Kaydetmeye Devam Et…", "Speichern fortsetzen …"],
+["Resume Saving…", "Kaydetmeye Devam Et…", "Sichern fortsetzen …"],
 ["Where should the notes be kept?", "Notlar nerede tutulsun?", "Wo sollen die Notizen gespeichert werden?"],
 ["Page", "Sayfa", "Seite"],
 ["{n} notes", "{n} not", "{n} Notizen"],
@@ -34,7 +34,7 @@
 ["The folder {name} is no longer there; the notes are kept in this browser.", "{name} klasörü artık yok; notlar bu tarayıcıda tutuluyor.", "Der Ordner {name} ist nicht mehr da; die Notizen bleiben in diesem Browser."],
 ["The notes file could not be written ({why}); the notes are kept in this browser.", "Not dosyası yazılamadı ({why}); notlar bu tarayıcıda tutuluyor.", "Die Notizdatei konnte nicht geschrieben werden ({why}); die Notizen bleiben in diesem Browser."],
 ["Try Again", "Yeniden Dene", "Erneut versuchen"],
-["More", "Diğer", "Mehr"],
+["More", "Daha Fazla", "Mehr"],
 ["Other places for the marked text", "İşaretli metin için öteki yerler", "Weitere Ziele für den markierten Text"],
 ["Drag to move the window; double-click: back to its place", "Pencereyi taşımak için sürükleyin; çift tıklama: yerine döner", "Ziehen verschiebt das Fenster; Doppelklick: zurück an seinen Platz"],
 ["Formatting", "Biçim", "Formatierung"],
@@ -132,7 +132,7 @@
 ["Put Window Under the Paragraph", "Pencereyi Paragrafın Altına Al", "Fenster unter den Absatz setzen"],
 ["Put Window Beside the Paragraph", "Pencereyi Paragrafın Yanına Al", "Fenster neben den Absatz setzen"],
 ["Prints your sticky notes with the text they stand at", "Yapışkan notlarınızı, bağlı oldukları metinle birlikte yazdırır", "Druckt deine Haftnotizen mit dem Text, bei dem sie stehen"],
-["Saving and Backup…", "Kaydetme ve Yedekleme…", "Speichern und Backup …"],
+["Saving and Backup…", "Kaydetme ve Yedekleme…", "Sichern und Backup …"],
 ["Where your notes are kept as files, a backup and the way back", "Notlarınızın dosya olarak nerede durduğu, yedeği ve geri yükleme", "Wo deine Notizen als Dateien liegen, ein Backup und der Weg zurück"],
 ["A note was changed here and in another tab. Both texts are kept; the other one is now a note of its own: {names}", "Bir not hem burada hem başka bir sekmede değiştirildi. İki metin de duruyor; öteki artık ayrı bir not: {names}", "Eine Notiz wurde hier und in einem anderen Tab geändert. Beide Texte bleiben; der andere ist jetzt eine eigene Notiz: {names}"]
 ]

@@ -29,13 +29,7 @@ function settingsEl() {
     group(
       T('Where to save'),
       [
-        row(
-          T('Folder'),
-          T(
-            'The folder where this page saves the questions for the AI (ai/) and where the AI writes its answer file (output/).'
-          ),
-          fb
-        ),
+        row(T('Folder'), folderHolds(), fb),
         row(
           T('AI answer file'),
           T(
