@@ -564,7 +564,7 @@ var SettingsPanel = (function () {
       return api;
     }
     var closeMe = function () { close(false); };
-    panels.add(closeMe);
+    panels.add(closeMe, function () { return el; });
 
     // ---- theme editor (✎): the module's editor for the theme of the shown appearance; it stores the edit itself
     function openEditor(ed) {

@@ -131,7 +131,10 @@
       var under = innerHeight - b.bottom - gap - 8;
       var above = b.top - gap - 8;
       var up = h > under && above > under;
-      var left = b.left + b.width / 2 > innerWidth / 2 ? b.right - w : b.left;
+      // in the right half of its panel or of the window it opens to the left
+      var host =
+        el.parentNode === document.body ? { left: 0, right: innerWidth } : el.parentNode.getBoundingClientRect();
+      var left = b.left + b.right > host.left + host.right ? b.right - w : b.left;
       el.style.maxHeight = Math.max(96, up ? above : under) + 'px';
       el.style.left = Math.max(8, Math.min(left, innerWidth - w - 8)) + 'px';
       el.style.top = (up ? Math.max(8, b.top - gap - Math.min(h, above)) : b.bottom + gap) + 'px';
@@ -141,11 +144,13 @@
       var list;
       if (open) return;
       if (o.before) o.before();
-      PC.panels.closeOthers(shut);
-      (button.closest('dialog') || document.body).appendChild(el);
+      PC.panels.closeOthers(shut, button);
+      // a menu of a window or a panel stands in it: a click on a command is then no click outside, and on a phone the rest of the page is inert
+      (button.closest('dialog, [role="dialog"]') || document.body).appendChild(el);
       names();
       draw();
       open = true;
+      addEventListener('keydown', esc, true);
       el.hidden = false;
       // in the top layer no bar, panel or clipping box of the page lies over it
       if (el.showPopover) {
@@ -163,11 +168,19 @@
     function close(back) {
       if (!open) return;
       open = false;
+      removeEventListener('keydown', esc, true);
       if (back) button.focus({ preventScroll: true });
       if (el.hidePopover && el.matches(':popover-open')) el.hidePopover();
       el.hidden = true;
       button.setAttribute('aria-expanded', 'false');
       if (o.onToggle) o.onToggle(false);
+    }
+    // before any other listener: Esc closes the menu alone, not the panel its button stands in
+    function esc(e) {
+      if (e.key !== 'Escape' || e.metaKey || e.ctrlKey || e.altKey) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      close(true);
     }
     function shut() {
       close(el.contains(document.activeElement));
@@ -214,11 +227,6 @@
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        return close(true);
-      }
       if (e.key === 'ArrowDown') to = (i + 1) % list.length;
       else if (e.key === 'ArrowUp') to = i <= 0 ? list.length - 1 : i - 1;
       else if (e.key === 'Home') to = 0;
@@ -248,23 +256,23 @@
     el.addEventListener('focusout', function (e) {
       if (open && e.relatedTarget && e.relatedTarget !== button && !el.contains(e.relatedTarget)) close(false);
     });
-    PC.lightDismiss(el, shut, { inside: button, eat: true });
+    var offs = [PC.lightDismiss(el, shut, { inside: button, eat: true })];
     PC.panels.add(shut);
-    PC.onLang(function () {
-      names();
-      if (open) draw();
-    });
-    PC.keys.onChange(names);
-    addEventListener('resize', function () {
-      if (open) place();
-    });
-    document.addEventListener(
-      'scroll',
-      function (e) {
-        if (open && e.target !== el) place();
-      },
-      { passive: true, capture: true }
+    offs.push(
+      PC.onLang(function () {
+        names();
+        if (open) draw();
+      })
     );
+    offs.push(PC.keys.onChange(names));
+    function again() {
+      if (open) place();
+    }
+    function scrolled(e) {
+      if (e.target !== el) again();
+    }
+    addEventListener('resize', again);
+    document.addEventListener('scroll', scrolled, { passive: true, capture: true });
     names();
 
     var M = {
@@ -300,6 +308,15 @@
       },
       isOpen: function () {
         return open;
+      },
+      // for a button that goes away (a panel drawn anew)
+      destroy: function () {
+        close(false);
+        PC.panels.remove(shut);
+        offs.forEach((off) => typeof off === 'function' && off());
+        removeEventListener('resize', again);
+        document.removeEventListener('scroll', scrolled, { capture: true });
+        el.remove();
       },
     };
     (o.items || []).forEach(M.add);

@@ -9,7 +9,7 @@
 // API: the skill's README.md; the rules: arayuz-tasarimi skill, references/ui-template.md (§10.8, §10.9, §10.10, §10.13).
 var PageCore = window.PageCore || (function () {
   'use strict';
-  var VERSION = '1.17.0';
+  var VERSION = '1.18.0';
   var TEXT = [];                           // the core's own strings [[en, tr, de]] (page-core-text.json, pushed by head())
   var MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   var ICONS = {close: '<path d="M4 4l8 8M12 4l-8 8"/>'};
@@ -304,9 +304,10 @@ var PageCore = window.PageCore || (function () {
   // ================================================================ one panel at a time (ui-template.md §10.9)
   var PANELS = [];
   var panels = {
-    add: function (close) { if (PANELS.indexOf(close) < 0) PANELS.push(close); return panels; },
+    // el: the panel's element, or a function giving it: what opens from inside it (a menu) leaves it open
+    add: function (close, el) { if (PANELS.indexOf(close) < 0) PANELS.push(close); if (el) close.panel = el; return panels; },
     remove: function (close) { var i = PANELS.indexOf(close); if (i >= 0) PANELS.splice(i, 1); return panels; },
-    closeOthers: function (keep) { PANELS.slice().forEach(function (f) { if (f !== keep) try { f(); } catch (e) { console.error(e); } }); return panels; }
+    closeOthers: function (keep, from) { PANELS.slice().forEach(function (f) { var p = typeof f.panel === 'function' ? f.panel() : f.panel; if (f !== keep && !(from && p && p.contains(from))) try { f(); } catch (e) { console.error(e); } }); return panels; }
   };
 
   // ================================================================ light dismiss (§10.8): a panel, menu or box closes on a press that

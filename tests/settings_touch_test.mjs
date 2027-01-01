@@ -46,7 +46,7 @@ await t.run(() => void PAL.select('original'))
 opacity.push(await t.soon(() => document.querySelector('.tp-rng output').textContent === document.querySelector('.tp-rng input').value + '%', true))
 check('opacity', 'the number beside Opacity follows the slider and the palette', opacity, ['40%', true])
 await openTab('appearance', '.tp-palettes [data-act=more]')
-const menuOpen = () => !document.querySelector('.tp-menu').hidden
+const menuOpen = () => document.querySelector('.tp-menu')?.hidden === false
 const press = () => t.run(() => document.querySelector('.tp-palettes [data-act=more]').click())
 await press()
 const menu = [await t.soon(menuOpen, true)]
