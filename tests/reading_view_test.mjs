@@ -143,6 +143,34 @@ const end = await t.run(async () => {
 })
 check('end', 'at the end of the file the toolbar rests, the place is the last text and 100 %', end, { 'text moved by': 0, last: '4 / 4', once: true, percent: 100 })
 
+// -- ← → belong to the player while a text is read aloud, or paused; else they turn the page of Single Page
+const arrows = {}
+for (const v of ['single', 'scroll']) {
+  await empty()
+  await view(v)
+  await t.run(() => void readOn(document.querySelector('#a0-0 [data-tl=main] [data-p="0"] span.s')))
+  await t.soon(() => RA.state().status, 'playing')
+  const at = () => t.run(() => [RV.current(), RA.state().status, RA.state().unit?.text.slice(0, 10) || ''])
+  const seen = []
+  for (const k of ['ArrowRight', 'ArrowLeft']) {
+    await t.key(k)
+    seen.push(await at())
+  }
+  await t.run(() => RA.pause())
+  await t.key('ArrowRight')
+  seen.push(await at())
+  await t.run(() => RA.close())
+  await t.key('ArrowRight')
+  seen.push(await at())
+  arrows[v] = seen
+}
+const [first, next] = [DE[0], DE[1]].map((x) => x.slice(0, 10))
+const reading = [['a0-0', 'playing', next], ['a0-0', 'playing', first], ['a0-0', 'paused', next]]
+check('arrows', 'while it reads and while it is paused ← → go from sentence to sentence; with the player closed → turns the page of Single Page', arrows, {
+  single: [...reading, ['a0-1', 'idle', '']],
+  scroll: [...reading, ['a0-0', 'idle', '']]
+})
+
 // -- Mark as Read, Skip to Text, ⋯
 const marks = () => [...document.querySelectorAll('.rv-mark')].filter((b) => b.checkVisibility()).length
 const buttons = [await t.run(marks)]
