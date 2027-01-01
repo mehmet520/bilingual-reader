@@ -11,6 +11,8 @@
   "include": [
     "*.js",
     "document-marks",
-    "folder-document"
+    "folder-document",
+    "page-backup",
+    "saved-files"
   ]
 }

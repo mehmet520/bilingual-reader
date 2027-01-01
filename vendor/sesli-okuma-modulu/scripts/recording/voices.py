@@ -1,5 +1,5 @@
 """voices.py - which voice reads a language: Microsoft's, or one of this Mac; a sentence said by one of the Mac"""
-import json, os, pathlib, re, shutil, subprocess, wave
+import json, os, pathlib, platform, re, shutil, subprocess, wave
 
 from .messages import msg
 from .sound import RATE
@@ -39,8 +39,13 @@ def voices():
     return vs
 
 
+def voice_setting():
+    """The part of System Settings > Accessibility with the system's voices: macOS 26 renamed it"""
+    return msg("Spoken Content" if 11 <= int((platform.mac_ver()[0] or "0").split(".")[0]) < 26 else "Read & Speak")
+
+
 def user_voices():
-    """The voices chosen per language on this Mac (System Settings > Accessibility > Spoken Content): {lang: voiceId}.
+    """The voices chosen per language on this Mac (System Settings > Accessibility > Read & Speak): {lang: voiceId}.
     Where (measured, macOS 26): com.apple.Accessibility, SpokenContentDefaultVoiceSelectionsByLanguage; for example
     voiceId com.apple.voice.enhanced.de-DE.Yannick. com.apple.speech.voice.prefs holds only SystemTTSLanguage."""
     import plistlib
