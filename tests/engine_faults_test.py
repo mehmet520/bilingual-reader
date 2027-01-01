@@ -183,5 +183,35 @@ echo '{"type":"turn.completed","usage":{}}'
 getattr(E, "forget", lambda: None)()
 r, rep = P.punctuate(["merhaba arkadaşlar önce git nedir ona bakalım"], "tr", "codex")
 check("captions: Codex, when it is the chosen engine, fixes the punctuation", rep["engine"] == "codex" and r == ["Merhaba arkadaşlar, önce Git nedir, ona bakalım."], (r, rep))
+
+# The window kills a worker that does not stop (SIGKILL to it and its process group, Worker.swift): the engine's program and what that started end too
+import signal, subprocess  # noqa: E402
+open(os.path.join(T, "a.md"), "w").write("Erster Satz hier ist lang genug. Zweiter Satz ist auch lang genug.\n")
+live = {}
+for name in ("codex", "claude"):
+    pids = os.path.join(T, name + ".pids")
+    os.environ["OKUMA_%s_PATH" % name.upper()] = fake(name + "-child", f"sleep 60 & echo $! > {pids}.part; echo $$ >> {pids}.part; mv {pids}.part {pids}\nwait\n")
+    p = subprocess.Popen([sys.executable, "-B", os.path.join(K, "make_reader.py"), os.path.join(T, "a.md"), "--hedef", os.path.join(T, "o"), "--langs", "tr", "--engine", name, "--fallback", "none", "--events"],
+                         env=dict(os.environ, OKUMA_CACHE="off", OKUMA_SESSIZ="1", OKUMA_NO_LOG="1", OKUMA_SETTINGS=os.path.join(T, "s.json")), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    end = time.time() + 60
+    while not os.path.exists(pids) and p.poll() is None and time.time() < end:
+        time.sleep(0.05)
+    for kill, n in ((os.killpg, signal.SIGKILL), (os.kill, signal.SIGKILL)):
+        try:
+            kill(p.pid, n)
+        except ProcessLookupError:
+            pass
+    p.wait()
+    for who, n in zip(("its child", "the program"), open(pids).read().split() if os.path.exists(pids) else ()):
+        end = time.time() + 5
+        while who not in live.setdefault(name, {}):
+            try:
+                os.kill(int(n), 0)
+                if time.time() > end:
+                    live[name][who] = "lives on"; os.kill(int(n), signal.SIGKILL)
+                time.sleep(0.05)
+            except ProcessLookupError:
+                live[name][who] = "ended"
+check("the worker is killed: Codex, Claude Code and what they started do not live on", live == {n: {"its child": "ended", "the program": "ended"} for n in ("codex", "claude")}, live)
 srv.shutdown()
 __import__("shutil").rmtree(T, ignore_errors=True)

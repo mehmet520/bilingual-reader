@@ -19,6 +19,7 @@ var SettingsPanel = (function () {
     // @part settings-panel/values.js         the value of a row: read, checked, stored, told to the host
     // @part settings-panel/register.js       tabs, groups and rows as the host and the modules give them
     // @part settings-panel/own-rows.js       the module's own rows: single-key shortcuts, notices, display language, themes
+    // @part settings-panel/look.js            the look of the text: size, font, spacing of the lines, width of the column, Arabic script
     // @part settings-panel/themes.js         the theme shown: light, dark or as the device; the presets
     // @part settings-panel/controls.js       the control of each type of row, and the names of the tabs
     // @part settings-panel/draw.js           rows, groups and the panel as HTML

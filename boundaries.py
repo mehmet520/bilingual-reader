@@ -1,6 +1,6 @@
 # boundaries.py - optional check of paragraph breaks by a language model (Settings > Translation > "Check paragraph breaks").
 # A text from a PDF or a picture can have a paragraph break inside a sentence (the line ended there on the page). The
-# mechanical rules (pdf_source.pdf_md) fix most of them; this check asks the chosen engine about the remaining suspicious
+# mechanical rules (document_text's paragraphs.py) fix most of them; this check asks the chosen engine about the remaining suspicious
 # breaks: a paragraph that ends without a sentence end, followed by a plain paragraph. The model only answers which breaks
 # are inside a sentence ({"join": ["2", "5"]}); it never writes text. The joined text must equal the old one apart from
 # whitespace (checked), so the check can only regroup the text, not change it. One short request per document; the engines

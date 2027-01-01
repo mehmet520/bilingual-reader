@@ -54,11 +54,12 @@ def text_of(name, url):
     f = os.path.join(WORK, "texts", name + ".md")
     if not os.path.exists(f):
         import app_paths, web_source
+        from document_text import web_page
         app_paths.use_module("trafilatura")       # where Settings > Components installed it
         html, final = web_source.download(url)
-        info = web_source.extract(html, final)
+        info = web_page.extract(html, final)
         keep, n = [], 0
-        for p in web_source.tidy(info["markdown"]).split("\n\n"):
+        for p in web_page.tidy(info["markdown"]).split("\n\n"):
             keep.append(p); n += len(re.findall(r"\w+", p))
             if n >= MAX_WORDS:
                 break

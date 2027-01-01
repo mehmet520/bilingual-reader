@@ -50,7 +50,7 @@ bash "$V/arac-gelistirme/bundle_python.sh" "$R" "$HOME/Library/Caches/io.github.
 # Worker scripts, helpers and the bilingual-reader skill
 S="$R/scripts"; mkdir -p "$S/bin" "$K/bin"
 # the worker: make_reader.py and its parts (docs: each file's first lines), then the engines, sources and lists they use
-cp "$K"/{make_reader,job_options,job_sources,reading_file,rebuild_file,word_lists,page_history,output_place,source_language,pdf_source,image_source,text_source,worker_base}.py \
+cp "$K"/{make_reader,job_options,job_sources,reading_file,rebuild_file,word_lists,page_history,output_place,source_language,document_source,text_source,worker_base}.py \
   "$K"/{app_paths,components,translate_doc,translate_engines,punctuate,boundaries,retranslate,translation_check,page_edits,text_patch,level_source,reader_cards,reader_words,web_source,browser_page,youtube_source,voice_catalog}.py \
   "$K/messages.json" "$K/downloads.json" "$S/"
 [ "$K/bin/apple-text" -nt "$K/apple_text.swift" ] || /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK" -o "$K/bin/apple-text" "$K/apple_text.swift"
@@ -60,8 +60,8 @@ AM="$V/yapay-zeka-motorlari-modulu/scripts/apple_model.swift"     # Apple's mode
 cp "$K/bin/apple-text" "$K/bin/apple-model" "$K/bin/ocr" "$S/bin/"
 cp "$K/LICENSE" "$K/THIRD_PARTY_LICENSES" "$R/"
 # the skills beside one another as in ~/.agent-skills; not what only the tests and the build use
-for m in "$V"/*/; do m="$(basename "$m")"; case "$m" in icerik-cikarma|arac-gelistirme) continue;; esac
-  /usr/bin/rsync -a --exclude __pycache__ --exclude tests --exclude address_check.py --exclude apple_model.swift --exclude testing.py "$V/$m/" "$S/$m/"; done
+for m in "$V"/*/; do m="$(basename "$m")"; case "$m" in arac-gelistirme) continue;; esac
+  /usr/bin/rsync -a --exclude __pycache__ --exclude tests --exclude address_check.py --exclude '*.swift' --exclude testing.py "$V/$m/" "$S/$m/"; done
 # .pyc made now: the app never writes __pycache__ into itself (that would break its signature)
 "$R/python/bin/python3" -m compileall -q "$S" >/dev/null
 cat > "$T/Contents/Info.plist" <<PL

@@ -1,5 +1,16 @@
 // popover-show.js - P: show, place, close
 
+// the focus goes into the box. Safari takes the marking off the page's text then: what was marked (the word of a double-click, to copy it) is marked again
+function focusMarked() {
+  var s = getSelection(),
+    r = s && s.rangeCount && !s.isCollapsed ? s.getRangeAt(0).cloneRange() : null;
+  el.focus({ preventScroll: true });
+  if (r && s.isCollapsed) {
+    s.removeAllRanges();
+    s.addRange(r);
+  }
+}
+
 var P = {
   el: el,
   POPOVER: POPSUP,
@@ -51,7 +62,7 @@ var P = {
       );
     }
     if (o.role === 'tooltip' && st.trig) st.trig.setAttribute('aria-describedby', el.id);
-    if (!hoverHow() && o.focus !== false && o.role !== 'tooltip') el.focus({ preventScroll: true });
+    if (!hoverHow() && o.focus !== false && o.role !== 'tooltip') focusMarked();
     return P;
   },
   // placed again (the reader's position read at every showing); P.placed() -> a promise of the last placing (tests, hosts that

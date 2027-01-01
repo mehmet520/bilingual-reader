@@ -60,7 +60,7 @@ runs = {
     "two_tries": start(ocr, "error:2", "--json", PDF),
     "hang_once": start(ocr, "hang:1", "--json", PDF),
     "lines_once": start(ocr, "lines:1", "--json", PDF),
-    "page_told": start(make, "error", PDF, only="s1-"),
+    "page_told": start(make, "error", PDF, only="#1"),
     "no_time": start(ocr, "hang", PDF, sure=("--sure", "3")),
     "file_error": start(make, "error", PDF),
     "partial": start(make, "lines", PDF),

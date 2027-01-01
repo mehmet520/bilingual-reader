@@ -24,6 +24,8 @@ document.addEventListener(
       w: b && wordDrawn(b, e.clientX, e.clientY),
       open: !!b && b.parentElement.open,
       touch: e.pointerType === 'touch',
+      x: e.clientX,
+      y: e.clientY,
     });
   },
   true
@@ -40,6 +42,7 @@ if (trig.dblclick === 'open' || trig.dblclick === true)
     var b = control(e.target),
       s = getSelection();
     if (!b || !PP || !presses[1] || presses[1].touch || (s.rangeCount && s.getRangeAt(0).intersectsNode(b))) return;
+    if (Math.hypot(e.clientX - presses[1].x, e.clientY - presses[1].y) > 6) return; // drawn on over more words, as in the page core
     triggered('dblclick', e.target, e.clientX, e.clientY);
   });
 // a finger's second click has not come yet and must not (it would answer again): the end of the touch is ours. The box is placed again, the page may have moved the text back

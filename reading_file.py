@@ -3,12 +3,11 @@
 import json, os, re, shutil, subprocess, sys
 
 import app_paths
-from image_source import OCR_GAPS, UNREAD, image_md, tell_gaps
+from document_source import OCR_GAPS, UNREAD, docx_md, image_md, pdf_md, tell_gaps
 from output_place import fallback_folder, free_html, free_name, output_root, put_in_place, slug
 from page_history import history_add
-from pdf_source import pdf_md
 from source_language import block_langs, detect_language
-from text_source import docx_md, normalize_md, read_text, txt_md, word_count, yt_transcript
+from text_source import normalize_md, read_text, txt_md, word_count, yt_transcript
 from worker_base import LANGS, OPTIONS, MissingComponent, _, log, notify, own_folder, remove_own, trash, ui_lang
 
 PY = sys.executable                               # the python that runs this script: the app's own or the development one

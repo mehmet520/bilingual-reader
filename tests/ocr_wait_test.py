@@ -23,17 +23,18 @@ def check(name, ok, seen):
         failed.append("FAIL %s: %s" % (name, str(seen)[:500]))
 
 
-# FAKE_OCR="0,3": the first picture at once, the second after 3 s; its process id goes into <T>/pids
+# FAKE_OCR="0,3": the first page at once, the second after 3 s; the program's process id goes into <T>/pids. It speaks as `ocr --stream` does: the number of pages,
+# then a line for each page as it is read
 fake = os.path.join(T, "ocr")
 with open(fake, "w") as f:
     f.write('''#!%s
-import json, os, time
-D = %r
-i = len(open(D + "/pids").read().split()) if os.path.exists(D + "/pids") else 0
-open(D + "/pids", "a").write("%%d\\n" %% os.getpid())
-s = os.environ["FAKE_OCR"].split(",")
-time.sleep(float(s[min(i, len(s) - 1)]))
-print(json.dumps({"pages": [{"page": 1, "width": 2000, "height": 3000, "lines": [{"t": "Heute lernen wir eine neue Sprache und lesen den Text auf Seite %%d." %% (i + 1), "x": 100, "y": 200, "w": 1500, "h": 50, "c": 1, "arabic": False}]}]}))
+import json, os, sys, time
+open(%r + "/pids", "a").write("%%d\\n" %% os.getpid())
+s, pages = os.environ["FAKE_OCR"].split(","), [int(x) for x in sys.argv[sys.argv.index("--pages") + 1].split(",")]
+print(json.dumps({"count": len(pages), "total": len(pages)}), flush=True)
+for i, n in enumerate(pages):
+    time.sleep(float(s[min(i, len(s) - 1)]))
+    print(json.dumps({"page": n, "width": 2000, "height": 3000, "lines": [{"t": "Heute lernen wir eine neue Sprache und lesen den Text auf Seite %%d." %% n, "x": 100, "y": 200, "w": 1500, "h": 50, "c": 1, "arabic": False}]}), flush=True)
 ''' % (sys.executable, T))
 os.chmod(fake, 0o755)
 run_with_fake = os.path.join(T, "run.py")

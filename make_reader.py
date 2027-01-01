@@ -7,10 +7,10 @@ The Make Reading File service (shortcut Control Option Shift R) and the Bilingua
                    numbered list -> separate paragraph, images dropped)
   .txt             paragraphs separated by blank lines; without any blank line every line is a paragraph
   .docx            pandoc to Markdown (headings, lists, tables), then like .md
-  .pdf             text layer (pdftotext); a page without text through the `ocr` tool of the icerik-cikarma skill
-                   (Apple Vision); lines are joined into paragraphs (a paragraph gap in the layout or a short line after a sentence end
+  .pdf             document_text (icerik-cikarma skill): each page's own text; a page without usable text through the text recognition
+                   of macOS; lines are joined into paragraphs (a paragraph gap in the layout or a short line after a sentence end
                    ends one, a lone short line = subheading)
-  .png .jpg .heic  text read with the same `ocr` tool
+  .png .jpg .heic  the same text recognition
 
 The language is detected (macOS NaturalLanguage). The source folder (meta.json + <lang>.md) is prepared in a temporary
 directory; build_reader.py of the bilingual-reader skill builds the reading file (called unchanged). With --langs the
@@ -32,7 +32,7 @@ import base64, json, os, signal, subprocess, sys, time
 T_IMPORT = time.time()                             # the log's step times start here (and at OKUMA_T0, the app's start)
 
 import app_paths                                                   # noqa: E402
-from image_source import OCR_GAPS, OCR_LINE                        # noqa: E402
+from document_source import OCR_GAPS, OCR_LINE                     # noqa: E402
 from job_options import parse                                      # noqa: E402
 from job_sources import clipboard_image, from_web, from_youtube, selected_text   # noqa: E402
 from reading_file import make_reading_file                         # noqa: E402
@@ -186,7 +186,6 @@ def run_job(job, translation, ev):
         t0 = time.time()
         for left_out in OCR_GAPS.values():
             left_out.clear()
-        OCR_LINE["shown"] = False
         try:
             STOP["done"] = False
             if STOP["seen"]:                        # it came when the source before was done

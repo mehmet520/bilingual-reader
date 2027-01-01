@@ -78,5 +78,20 @@
 ["1 other item (settings for this file, marks, reading position)", "1 başka kayıt (bu dosyanın ayarları, işaretler, okuma yeri)", "1 weiterer Eintrag (Einstellungen dieser Datei, Markierungen, Leseposition)"],
 ["{n} other items (settings for this file, marks, reading position)", "{n} başka kayıt (bu dosyanın ayarları, işaretler, okuma yeri)", "{n} weitere Einträge (Einstellungen dieser Datei, Markierungen, Leseposition)"],
 ["The file itself does not change.", "Dosyanın kendisi değişmez.", "Die Datei selbst ändert sich nicht."],
-["This setting could not be kept in this browser (its storage is full or blocked).", "Bu ayar bu tarayıcıda tutulamadı (deposu dolu ya da engelli).", "Diese Einstellung konnte in diesem Browser nicht gespeichert werden (sein Speicher ist voll oder gesperrt)."]
+["This setting could not be kept in this browser (its storage is full or blocked).", "Bu ayar bu tarayıcıda tutulamadı (deposu dolu ya da engelli).", "Diese Einstellung konnte in diesem Browser nicht gespeichert werden (sein Speicher ist voll oder gesperrt)."],
+["Text size", "Yazı boyutu", "Schriftgröße"],
+["Makes the text larger or smaller for comfortable reading; type any size in px", "Rahat okumak için yazıyı büyütür ya da küçültür; istediğiniz boyutu px olarak yazın", "Macht den Text für bequemes Lesen größer oder kleiner; jede Größe in px eingeben"],
+["Makes the text, formulas, drawings and boxes larger or smaller together", "Metni, formülleri, çizimleri ve kutuları birlikte büyütür ya da küçültür", "Macht Text, Formeln, Zeichnungen und Kästen zusammen größer oder kleiner"],
+["Reset Text Size", "Metin Puntosunu Sıfırla", "Textgröße zurücksetzen"],
+["Arabic text size", "Arapça yazı boyutu", "Arabische Schriftgröße"],
+["Sizes Arabic script on its own, since it reads smaller than Latin letters at the same size; type any size in px", "Arapça yazıyı ayrıca boyutlandırır, çünkü aynı boyutta Latin harflerinden küçük okunur; istediğiniz boyutu px olarak yazın", "Stellt die arabische Schrift eigens ein, weil sie bei gleicher Größe kleiner wirkt als lateinische Buchstaben; jede Größe in px eingeben"],
+["Font", "Yazı tipi", "Schrift"],
+["Serif", "Tırnaklı", "Serif"],
+["Shows the texts in the system font of the device or in a book font with serifs; choose the one you read more easily", "Metinleri cihazın sistem yazı tipiyle ya da tırnaklı (serif) bir kitap yazı tipiyle gösterir; daha rahat okuduğunuzu seçin", "Zeigt die Texte in der Systemschrift des Geräts oder in einer Buchschrift mit Serifen; wähle die, die du leichter liest"],
+["Line spacing", "Satır aralığı", "Zeilenabstand"],
+["Gives the lines more or less room, for easier reading; 1 is normal", "Daha kolay okumak için satırlara daha çok ya da daha az yer verir; 1 normaldir", "Gibt den Zeilen mehr oder weniger Raum, damit sich der Text leichter liest; 1 ist normal"],
+["Column width", "Sütun genişliği", "Spaltenbreite"],
+["Wide", "Geniş", "Breit"],
+["Narrow", "Dar", "Schmal"],
+["Sets the column wide or narrow; about 68 characters in a line are easy to follow", "Sütunu geniş ya da dar yapar; satırda yaklaşık 68 harf kolay izlenir", "Stellt die Spalte breit oder schmal; etwa 68 Zeichen pro Zeile sind leicht zu verfolgen"]
 ]
