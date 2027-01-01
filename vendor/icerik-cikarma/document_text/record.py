@@ -13,6 +13,9 @@ REASONS = {
     "ocr_off": "it has no text of its own and text recognition is off",
     "page_failed": "the page could not be drawn",
     "page_limit": "not asked for",
+    "only_pictures": "it has only pictures and no text",
+    "part_missing": "the file does not have this part",
+    "left_out": "no text of the book: cover, contents, index or the like",
 }
 
 
@@ -47,6 +50,7 @@ class Document:
     page_count: int = 0                    # of the file, also of pages that were not asked for; 0: the kind has no pages
     make_blocks: object = None             # pages -> blocks
     make_markdown: object = None           # () -> Markdown of a program that knows the format better (pandoc), or None
+    left_out: List[str] = field(default_factory=list)      # with body=True: cover · title page · copyright page · contents · index · bibliography
 
     @property
     def status(self):
@@ -64,7 +68,8 @@ class Document:
 
     @property
     def blocks(self):
-        """[{"type": heading · paragraph · list_item · table, "text", "level" (heading), "rows" (table), "page": where it begins}]"""
+        """[{"type": heading · paragraph · list_item · table · code · notes (a speaker's), "text", "md" (the text as Markdown, if it has bold words or links), "level"
+        and "contents" (heading; its depth in a book's contents), "number" (list_item), "rows" (table), "page": where it begins}]"""
         return self.make_blocks(self.pages) if self.make_blocks else [{"type": "paragraph", "text": s.strip(), "page": p.number} for p in self.pages for s in p.lines if s.strip()]
 
     def _mark(self, page):
@@ -93,24 +98,41 @@ class Document:
             while gaps and gaps[0].number < b["page"]:
                 out.append(self._mark(gaps.pop(0)))
             out.append(block_markdown(b))
-        out += [self._mark(p) for p in gaps]
-        text = ""
-        for i, s in enumerate(out):                         # the items of one list stand together
-            text += ("" if not i else "\n" if s.startswith("- ") and out[i - 1].startswith("- ") else "\n\n") + s
-        return text + "\n" if text else ""
+        return joined(out + [self._mark(p) for p in gaps])
+
+
+ITEM = re.compile(r"- |\d{1,3}\. ")
+
+
+def joined(pieces):
+    """Markdown blocks as one text; the items of one list stand together"""
+    text = ""
+    for i, s in enumerate(pieces):
+        text += ("" if not i else "\n" if ITEM.match(s) and ITEM.match(pieces[i - 1]) else "\n\n") + s
+    return text + "\n" if text else ""
+
+
+def blocks_markdown(blocks):
+    """Document.markdown() of blocks that a caller has changed"""
+    return joined([block_markdown(b) for b in blocks])
 
 
 def block_markdown(b):
     if b["type"] == "heading":
         return "#" * b.get("level", 2) + " " + b["text"]
+    text = b.get("md", b["text"])
     if b["type"] == "list_item":
-        return "- " + b["text"]
+        return ("%d. " % b["number"] if b.get("number") is not None else "- ") + text
+    if b["type"] == "code":
+        return "```\n" + b["text"] + "\n```"
+    if b["type"] == "notes":
+        return "> " + text.replace("\n", "\n> ")
     if b["type"] == "table":
         rows = [[c.replace("|", "\\|").replace("\n", " ") for c in r] for r in b["rows"]]
         width = max(len(r) for r in rows)
         rows = [r + [""] * (width - len(r)) for r in rows]
         return "\n".join("| " + " | ".join(r) + " |" for r in rows[:1] + [["---"] * width] + rows[1:])
-    return re.sub(r"^(#{1,6}\s|```|~~~|[-+*]\s|>)", r"\\\1", b["text"])
+    return re.sub(r"(?m)^(#{1,6}\s|```|~~~|[-+*]\s|>)", r"\\\1", text)
 
 
 def page_numbers(wanted, count):

@@ -1,4 +1,4 @@
-agent-skills 41f6f2ca committed
+agent-skills d730774b committed
 yapay-zeka-motorlari-modulu/scripts/ai_engines
 yapay-zeka-motorlari-modulu/scripts/apple_model.swift
 yapay-zeka-motorlari-modulu/VERSION
@@ -7,6 +7,7 @@ bilingual-reader/assets
 bilingual-reader/tests
 icerik-cikarma/scripts/ocr.swift
 icerik-cikarma/scripts/document_text
+icerik-cikarma/tests/make_documents.py
 icerik-cikarma/VERSION
 arac-gelistirme/scripts/bundle_python.sh
 arac-gelistirme/scripts/make_dmg.sh

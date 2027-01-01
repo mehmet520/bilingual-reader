@@ -8,7 +8,7 @@ var el = cfg.el,
 // main button is Done (cfg.onDone): the colours are kept as they are changed
 var PERM = cfg.permanent || root.ThemeEditor.permanent || null;
 var ENG = { profile: cfg.profile, extra: cfg.extra, extraInk: cfg.extraInk };
-var E = create(cfg.preset, readStore(key)[id], ENG),
+var E = create(cfg.preset, storedNow(key)[id], ENG),
   uid = 'te' + Math.random().toString(36).slice(2, 7);
 var RD = E.profile === 'reader',
   LY = LAYERS.filter(function (k) {
@@ -151,12 +151,9 @@ function editOf(E) {
 }
 function persist() {
   if (E.state().problem) return;
-  var o = readStore(key),
-    e = editOf(E);
-  if (e) o[id] = e;
-  else delete o[id];
+  var e = editOf(E);
   known = textOf(e);
-  kept = writeStore(key, o);
+  kept = writeStore(key, id, e);
 }
 
 // The same theme may be open in another tab. What the reader does here is one change of the theme as it is stored now, never the whole theme as this window had it:
@@ -166,15 +163,15 @@ var known = textOf(readStore(key)[id]), // the stored edit this window shows
 function textOf(e) {
   return e ? JSON.stringify(e) : '';
 }
-function fresh() {
-  var e = readStore(key)[id];
+function fresh(edits) {
+  var e = edits[id];
   if (textOf(e) === known) return false;
   known = textOf(e);
   E.load(e);
   return true;
 }
 function act(name, f) {
-  fresh();
+  fresh(storedNow(key));
   var last = acts[acts.length - 1];
   // dragging in the colour picker is one change
   if (last && last.name === name) last.f = f;
@@ -196,7 +193,7 @@ function joined(mine, was, theirs) {
   return X.state().problem ? mine : editOf(X);
 }
 function heard() {
-  if (fresh()) paint(true);
+  if (fresh(readStore(key))) paint(true);
 }
 var record = recordOf(key);
 if (record) {

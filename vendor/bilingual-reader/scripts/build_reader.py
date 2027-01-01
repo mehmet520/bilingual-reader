@@ -33,6 +33,10 @@ from whole_file import stoppable, write_whole  # noqa: E402  (the page core's; p
 LANGS = {x["code"]: LANG_NAME[x["code"]] for x in LANG_TABLE}   # tab order: the source language first, then languages.json's order
 
 
+# what a book's reading file is made without (the app's line "Source file: book.epub; left out: cover, index"); in ui_text.json, as "left out:"
+LEFT_OUT = ("cover", "title page", "copyright page", "contents", "index", "bibliography")
+
+
 def parse(md):
     """Markdown -> [[section title, [[text title, [lines]], ...]], ...]. A # line inside a code block is not a heading."""
     sections, sec, art, code = [], None, None, False
@@ -167,6 +171,7 @@ def main():
     # "Source file: notes.md" stands in the language the app had when it made the page (make_reader.py): its label becomes the page's own text, which
     # follows the display language (ui_text.json); from_html.py reads it back without the tag
     note = re.sub(r"^(?:Source file|Kaynak dosya|Quelldatei): ", "<span>Source file:</span> ", html.escape(note))
+    note = re.sub(r"; left out: ((?:%s)(?:, |$))+$" % "|".join(LEFT_OUT), lambda m: re.sub("left out:|" + "|".join(LEFT_OUT), r"<span>\g<0></span>", m.group()), note)
     parts = ([f'<span>Source:</span> <a href="{html.escape(url)}" target="_blank" rel="noopener">{html.escape(url)}</a>'] if url else []) + \
         ([note] if note else []) + ([f"<span>Translations:</span> <time datetime=\"{datetime.date.today():%Y-%m-%d}\">{datetime.date.today():%d.%m.%Y}</time>"] if len(langs) > 1 else [])  # one language: no translations
     # buildinfo: how the page was made (languages, engines, audio type, voices, recorded languages, terms; meta.json "settings"

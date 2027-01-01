@@ -11,6 +11,11 @@ class NeedsPassword(DocumentError):
     code = "needs_password"
 
 
+class Protected(DocumentError):
+    """A book with copy protection (DRM): its chapters are encrypted for one reader and one program"""
+    code = "protected"
+
+
 class Damaged(DocumentError):
     """Cut off or broken, or not what its name says and nothing else that is read"""
     code = "damaged"

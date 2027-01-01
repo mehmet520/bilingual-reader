@@ -1,14 +1,14 @@
-"""office.py - Word, Excel, PowerPoint and EPUB files: ZIP folders with XML, read with the standard library. What macOS reads better goes through textutil (.doc, .rtf,
-.odt, .html); Word's Markdown comes from pandoc when it is installed."""
+"""office.py - Word and Excel files, and the ZIP folders with XML that they, PowerPoint, OpenDocument and EPUB files are (Parts), read with the standard library. Word's
+Markdown comes from pandoc when it is installed; .doc, .html and .webarchive go through macOS's textutil."""
 import datetime
+import os
 import posixpath
 import re
 import zipfile
-from html.parser import HTMLParser
-from urllib.parse import unquote
 from xml.etree import ElementTree
 
 from .errors import Damaged
+from .markup import superscript
 from .record import Page
 from .tools import Failed, run, tool
 
@@ -22,8 +22,13 @@ def local(element):
 
 
 class Parts:
-    """The files of an Office document"""
+    """The files of a document. A folder in place of the ZIP file: Apple's Books keeps its books so"""
     def __init__(self, path):
+        self.folder = path if os.path.isdir(path) else None
+        if self.folder:
+            self.zip = None
+            self.names = {os.path.relpath(os.path.join(d, f), path) for d, _ds, fs in os.walk(path) for f in fs}
+            return
         try:
             self.zip = zipfile.ZipFile(path)
         except (zipfile.BadZipFile, OSError) as e:
@@ -34,10 +39,14 @@ class Parts:
         return self
 
     def __exit__(self, *_):
-        self.zip.close()
+        if self.zip:
+            self.zip.close()
 
     def data(self, name):
         try:
+            if self.folder:
+                with open(os.path.join(self.folder, name), "rb") as f:
+                    return f.read()
             return self.zip.read(name)
         except (zipfile.BadZipFile, RuntimeError, OSError, EOFError) as e:
             raise Damaged("%s can not be read: %s" % (name, e))
@@ -52,13 +61,13 @@ class Parts:
             raise Damaged("%s can not be read: %s" % (name, e))
 
     def related(self, name):
-        """{id: part} of a part's relationships"""
+        """{id: part, or the address of a link that leads out} of a part's relationships"""
         folder, base = posixpath.split(name)
         root = self.xml("%s/_rels/%s.rels" % (folder, base))
         out = {}
         for r in root if root is not None else ():
             target = r.get("Target") or ""
-            out[r.get("Id")] = target[1:] if target.startswith("/") else posixpath.normpath(posixpath.join(folder, target))
+            out[r.get("Id")] = target if r.get("TargetMode") == "External" else target[1:] if target.startswith("/") else posixpath.normpath(posixpath.join(folder, target))
         return out
 
     def title(self):
@@ -153,13 +162,30 @@ def word(path):
     return [Page(1, source="file", lines=[t for _k, _l, t, _c in rows])], title, blocks
 
 
+def note_marks(md):
+    """pandoc's footnotes as the other readers write them: text¹, and ¹ before the note, whose further paragraphs are no code"""
+    out, code, note = [], False, False
+    for line in md.split("\n"):
+        if re.match(r"\s*(```|~~~)", line) and not note:
+            code = not code
+        m = None if code else re.match(r"\[\^(\d+)\]:\s*(.*)", line)
+        if m:
+            note, line = True, superscript(m.group(1)) + " " + m.group(2)
+        elif note and line.startswith("    "):
+            line = line[4:]
+        elif line.strip():
+            note = False
+        out.append(line if code else re.sub(r"(?<!\\)\[\^(\d+)\]", lambda x: superscript(x.group(1)), line))
+    return "\n".join(out)
+
+
 def pandoc_markdown(path, kind):
-    """A Word, OpenDocument, RTF or EPUB file as GitHub Markdown (headings, lists, tables, footnotes, code), or None without pandoc"""
+    """A Word or HTML file as GitHub Markdown (headings, lists, tables, footnotes, code), or None without pandoc"""
     pandoc = tool("pandoc")
     if not pandoc:
         return None
     try:
-        return run([pandoc, path, "-f", kind, "-t", "gfm-raw_html", "-s", "--wrap=none"], timeout=300)
+        return note_marks(run([pandoc, path, "-f", kind, "-t", "gfm-raw_html", "-s", "--wrap=none"], timeout=300))
     except Failed as e:
         raise Damaged(str(e))
 
@@ -240,95 +266,10 @@ def excel(path):
         return pages, parts.title(), blocks
 
 
-# PowerPoint --------------------------------------------------------------------------------------------------------------
-
-def powerpoint(path):
-    """-> ([Page] one per slide, in the order of the show, title, blocks). Speaker notes are not read"""
-    with Parts(path) as parts:
-        show = parts.xml("ppt/presentation.xml")
-        if show is None:
-            raise Damaged("the file has no presentation in it")
-        related = parts.related("ppt/presentation.xml")
-        pages, blocks = [], []
-        for n, slide in enumerate((e for e in show.iter() if local(e) == "sldId"), 1):
-            root, lines = parts.xml(related.get(slide.get(R + "id"), "")), []
-            for shape in root.iter() if root is not None else ():
-                if shape.tag == A + "tbl":
-                    rows = [[" ".join("".join(t.text or "" for t in p.iter(A + "t")) for p in c.iter(A + "p")).strip() for c in row.findall(A + "tc")]
-                            for row in shape.iter(A + "tr")]
-                    lines += ["\t".join(r).strip() for r in rows]
-                    blocks.append({"type": "table", "rows": rows, "text": "\n".join("\t".join(r) for r in rows), "page": n})
-                elif local(shape) == "sp":                 # a table stands in a graphicFrame, not in a shape
-                    place = next((e.get("type") for e in shape.iter() if local(e) == "ph"), None)
-                    if place in ("sldNum", "dt", "ftr"):
-                        continue
-                    for p in shape.iter(A + "p"):
-                        text = "".join("\n" if local(t) == "br" else t.text or "" for t in p.iter() if local(t) in ("t", "br"))
-                        for s in filter(None, (x.strip() for x in text.split("\n"))):
-                            lines.append(s)
-                            blocks.append({"type": "heading", "level": 2, "text": s, "page": n} if place in ("title", "ctrTitle") else {"type": "paragraph", "text": s, "page": n})
-            pages.append(Page(n, source="file", lines=lines))
-        return pages, parts.title(), blocks
-
-
-# EPUB and what textutil reads ------------------------------------------------------------------------------------------
-
-class _Text(HTMLParser):
-    """The text of a chapter: rows [heading level, "item" or None, text]"""
-    BREAKS = {"p", "div", "li", "br", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "section", "article", "table", "ul", "ol", "dt", "dd", "hr", "figcaption"}
-
-    def __init__(self):
-        super().__init__(convert_charrefs=True)
-        self.rows, self.silent = [[None, ""]], 0
-
-    def handle_starttag(self, tag, _attributes):
-        if tag in ("script", "style", "head"):
-            self.silent += 1
-        elif tag in self.BREAKS:
-            self.rows.append([int(tag[1]) if re.fullmatch("h[1-6]", tag) else "item" if tag == "li" else self.rows[-1][0] if tag in ("br", "p") and not self.rows[-1][1].strip() else None, ""])
-        elif tag in ("td", "th"):
-            self.rows[-1][1] += "\t"
-
-    def handle_startendtag(self, tag, attributes):         # <script src="..."/> has no end tag
-        if tag in self.BREAKS:
-            self.handle_starttag(tag, attributes)
-
-    def handle_endtag(self, tag):
-        if tag in ("script", "style", "head"):
-            self.silent = max(0, self.silent - 1)
-        elif tag in self.BREAKS:
-            self.rows.append([None, ""])
-
-    def handle_data(self, data):
-        if not self.silent:
-            self.rows[-1][1] += re.sub(r"\s+", " ", data)
-
-
-def epub(path):
-    """-> ([Page] one per chapter file, title, blocks)"""
-    with Parts(path) as parts:
-        box = parts.xml("META-INF/container.xml")
-        main = next((e.get("full-path") for e in box.iter() if local(e) == "rootfile"), None) if box is not None else None
-        package = parts.xml(main) if main else None
-        if package is None:
-            raise Damaged("the file has no book in it")
-        files = {e.get("id"): unquote(posixpath.normpath(posixpath.join(posixpath.dirname(main), e.get("href") or ""))) for e in package.iter() if local(e) == "item"}
-        title = next((e.text.strip() for e in package.iter() if local(e) == "title" and e.text), None)
-        pages, blocks = [], []
-        for n, ref in enumerate((e for e in package.iter() if local(e) == "itemref"), 1):
-            name, reader = files.get(ref.get("idref"), ""), _Text()
-            if name in parts.names:
-                reader.feed(parts.data(name).decode("utf-8", "replace"))
-            rows = [(k, t.strip()) for k, t in reader.rows if t.strip()]
-            pages.append(Page(n, source="file", lines=[t for _k, t in rows]))
-            for k, t in rows:
-                blocks.append({"type": "heading", "level": k, "text": t, "page": n} if isinstance(k, int)
-                              else {"type": "list_item" if k == "item" else "paragraph", "text": t, "page": n})
-        return pages, title, blocks
-
+# What macOS reads ----------------------------------------------------------------------------------------------------------
 
 def textutil(path):
-    """-> ([Page], None, None): what macOS makes of .doc, .rtf, .odt, .html, .webarchive"""
+    """-> ([Page], None, None): what macOS makes of .doc, .html, .webarchive"""
     try:
         said = run(["/usr/bin/textutil", "-convert", "txt", "-stdout", path], timeout=60)
     except Failed as e:

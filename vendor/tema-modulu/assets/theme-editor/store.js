@@ -64,12 +64,20 @@ function recordOf(key) {
   r.edits = r.rec.load() || {};
   return (RECORDS[key] = r);
 }
-function writeStore(key, o) {
+// the edits as they are stored now. The record takes in first what another page wrote and this one has not heard of yet: an edit removed here before that would count as one the
+// other page had just made, and come back
+function storedNow(key) {
   var r = recordOf(key);
-  if (r) {
-    r.edits = o;
-    return r.rec.save();
-  }
+  if (r) r.rec.save();
+  return readStore(key);
+}
+// one theme's edit (undefined: none any more) -> whether it is kept. The change is made on the edits storedNow() gave
+function writeStore(key, id, e) {
+  var r = recordOf(key);
+  var o = r ? r.edits : readStore(key);
+  if (e) o[id] = e;
+  else delete o[id];
+  if (r) return r.rec.save();
   try {
     if (Object.keys(o).length) localStorage.setItem(key, JSON.stringify(o));
     else localStorage.removeItem(key);

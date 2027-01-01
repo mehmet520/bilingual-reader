@@ -12,8 +12,9 @@ import document_text as dt                                                      
 from document_text import pdf_text                                              # noqa: E402
 
 TURKISH = {"ocr_no_answer": "macOS metin tanimasi yanit vermedi, birkac dakika sonra yeniden deneyin", "ocr_incomplete": "satir okunamamis olabilir",
-           "ocr_missing": "okuma programi (ocr) yok", "page_failed": "sayfa cizilemedi", "ocr_off": "metin tanima kapali", "picture_unread": "resimdeki yazi okunamadi"}
-WHY = {"needs_password": "parolali dosya", "empty_file": "bos dosya (0 bayt)", "missing_tool": "gereken program yok", "damaged": "dosya bozuk ya da yarim",
+           "ocr_missing": "okuma programi (ocr) yok", "page_failed": "sayfa cizilemedi", "ocr_off": "metin tanima kapali", "picture_unread": "resimdeki yazi okunamadi",
+           "only_pictures": "yalniz resim var, metin yok", "part_missing": "dosyada bu bolum yok"}
+WHY = {"needs_password": "parolali dosya", "empty_file": "bos dosya (0 bayt)", "missing_tool": "gereken program yok", "damaged": "dosya bozuk ya da yarim", "protected": "kopya korumali (DRM) kitap",
        "unsupported": "bu tur okunmuyor"}
 
 

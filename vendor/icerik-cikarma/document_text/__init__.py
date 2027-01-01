@@ -12,22 +12,22 @@ beside this folder for pictures and scans, pandoc for Word's Markdown, textutil 
 import os
 import zipfile
 
-from . import office, paragraphs, pdf_text, plain_text, recognition
-from .errors import Damaged, DocumentError, EmptyFile, MissingTool, NeedsPassword, NotDownloaded, Unsupported
+from . import epub, office, opendocument, paragraphs, pdf_text, plain_text, powerpoint, recognition, rtf
+from .errors import Damaged, DocumentError, EmptyFile, MissingTool, NeedsPassword, NotDownloaded, Protected, Unsupported
 from .plain_text import read_text
-from .record import REASONS, Document, Page, block_markdown, page_numbers
+from .record import REASONS, Document, Page, block_markdown, blocks_markdown, page_numbers
 from .tools import configure, tool
 
 API = 1                                 # goes up when a caller has to change; a tool that uses the skill's folder asks for the number it was written for
 WAIT = recognition.WAIT
-__all__ = ["API", "WAIT", "REASONS", "Document", "Page", "read", "inspect", "recognize", "kind_of", "read_text", "configure", "tool", "block_markdown", "page_numbers",
-           "DocumentError", "NeedsPassword", "Damaged", "EmptyFile", "NotDownloaded", "Unsupported", "MissingTool"]
+__all__ = ["API", "WAIT", "REASONS", "Document", "Page", "read", "inspect", "recognize", "kind_of", "read_text", "configure", "tool", "block_markdown", "blocks_markdown", "page_numbers",
+           "DocumentError", "NeedsPassword", "Protected", "Damaged", "EmptyFile", "NotDownloaded", "Unsupported", "MissingTool"]
 
 ONLY_IN_CLOUD = 0x40000000              # stat st_flags SF_DATALESS
 BY_NAME = {".doc": "doc", ".rtf": "rtf", ".rtfd": "rtf", ".odt": "odt", ".html": "html", ".htm": "html", ".xhtml": "html", ".webarchive": "html", ".wordml": "doc",
            ".md": "markdown", ".markdown": "markdown"}
 IN_ZIP = (("word/", "docx"), ("xl/", "xlsx"), ("ppt/", "pptx"))
-PANDOC = {"docx": "docx", "odt": "odt", "rtf": "rtf", "epub": "epub", "html": "html"}
+PANDOC = {"docx": "docx", "html": "html"}
 
 
 def kind_of(path, download=True):
@@ -36,7 +36,9 @@ def kind_of(path, download=True):
     if not download and getattr(info, "st_flags", 0) & ONLY_IN_CLOUD:
         raise NotDownloaded("the file is in iCloud and not on this Mac")
     if os.path.isdir(path):
-        if ext == ".rtfd":
+        if ext == ".epub" and os.path.isfile(os.path.join(path, "META-INF", "container.xml")):
+            return "epub"
+        if ext == ".rtfd" and os.path.isfile(os.path.join(path, "TXT.rtf")):
             return "rtf"
         raise Unsupported("a folder")
     if info.st_size == 0:
@@ -85,7 +87,7 @@ def kind_of(path, download=True):
     raise Unsupported("this kind of file is not read (%s)" % (ext or "no extension"))
 
 
-def read(path, pages=None, ocr="auto", pictures=False, boxes=None, wait=WAIT, languages=None, progress=None, slow=None, download=True):
+def read(path, pages=None, ocr="auto", pictures=False, boxes=None, wait=WAIT, languages=None, progress=None, slow=None, download=True, body=False):
     """The whole document -> Document.
     pages      "1-3", "2,5-7", a list; the others come back as skipped
     ocr        "auto": pages without usable text · "never" · "always": every page
@@ -93,6 +95,7 @@ def read(path, pages=None, ocr="auto", pictures=False, boxes=None, wait=WAIT, la
     boxes      "lines" or "words": page.boxes with the place and confidence of what was recognised (pictures and PDF; every page is recognised then)
     wait       seconds the text recognition is tried for a page at most
     languages  of the text recognition, as "de-DE"; Arabic is read by itself when it is there
+    body       only the text a reader reads: a book without cover, title page, copyright page, contents, index and bibliography (doc.left_out says which it had)
     progress   function(event): {"stage": "recognize", "count": n ...} before, {"stage": "waiting"} after `slow` seconds without a page, {"stage": "reading"} when it goes on
     An exception in progress, Ctrl C or a signal's exception ends the recognition program too."""
     path = os.path.abspath(path)
@@ -109,15 +112,19 @@ def read(path, pages=None, ocr="auto", pictures=False, boxes=None, wait=WAIT, la
         if kind == "markdown":
             return Document(path, kind, [page], None, 0, lambda _pages: plain_text.markdown_blocks(text), lambda: text)
         return Document(path, kind, [page])
-    readers = {"docx": office.word, "xlsx": office.excel, "pptx": office.powerpoint, "epub": office.epub}
-    found, title, blocks = readers.get(kind, office.textutil)(path)
+    left = []
+    if kind in ("epub", "odt", "rtf"):
+        source = os.path.join(path, "TXT.rtf") if kind == "rtf" and os.path.isdir(path) else path
+        found, title, blocks, left = {"epub": epub, "odt": opendocument, "rtf": rtf}[kind].read(source, body)
+    else:
+        found, title, blocks = {"docx": office.word, "xlsx": office.excel, "pptx": powerpoint.read}.get(kind, office.textutil)(path)
     count = len(found) if kind in ("xlsx", "pptx", "epub") else 0
     if count and pages is not None:
         wanted = page_numbers(pages, count)
         found = [p for p in found if p.number in wanted]
         blocks = [b for b in blocks if b["page"] in wanted]
     return Document(path, kind, with_skipped(found, count, pages), title, count, (lambda _pages: blocks) if blocks is not None else None,
-                    (lambda: office.pandoc_markdown(path, PANDOC[kind])) if kind in PANDOC and pages is None else None)
+                    (lambda: office.pandoc_markdown(path, PANDOC[kind])) if kind in PANDOC and pages is None else None, left)
 
 
 def with_skipped(found, count, wanted):
