@@ -71,9 +71,9 @@ await t.run(() => {
 await checkSoon(
   t,
   'copy',
-  'Copy for an AI copies the list',
+  'Copy for an AI copies a request for the cards and the list',
   () => window.COPIED,
-  (v) => v.includes('- schwierige (de) — ')
+  (v) => v.startsWith('Please write a flash card for each word') && v.includes('- schwierige (German) — ')
 )
 // the app's side: reader_cards.py with this list into the page's card file beside the reading file
 const request = join(FOLDER, 'request.json')
