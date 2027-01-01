@@ -22,7 +22,8 @@ if [ "${1:-}" = "--one" ]; then   # one suite (called by xargs): name, folder, c
 fi
 J=4; ONLY=""; TAG="$(date +%y%m%d)"; BR=0
 while [ $# -gt 0 ]; do case "$1" in -j) J="$2"; shift 2;; --serial) J=1; shift;; --only) ONLY="$2"; shift 2;; --shots) TAG="$2"; shift 2;; --with-br) BR=1; shift;; *) echo "unknown option $1" >&2; exit 2;; esac; done
-export RUN="$D/test-runs/$(date +%y%m%d-%H%M%S)"; mkdir -p "$RUN"; export PYTHON="$P"
+export RUN="$D/test-runs/$(date +%y%m%d-%H%M%S)-${ENGINE:-edge}-$$"; mkdir -p "$RUN";   # of this run alone: two runs of one second would write into each other's results
+ export PYTHON="$P"
 shotdir() { local d="$D/shots-$TAG-$1"; mkdir -p "$d"; echo "$d"; }
 # name | folder | command (run in that folder)
 LIST="$RUN/suites.tsv"
