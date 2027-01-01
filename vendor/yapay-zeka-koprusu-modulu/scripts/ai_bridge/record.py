@@ -5,7 +5,7 @@ import datetime as _dt
 import html
 import json
 import os
-import tempfile
+import sys
 try:
     import fcntl
 except ImportError:          # not on Windows: the writes are not locked there
@@ -14,6 +14,9 @@ import pathlib
 import re
 
 SKILL = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(SKILL.parent / "sayfa-cekirdegi" / "scripts"))
+from whole_file import write_whole  # noqa: E402  (the page core's: a file written whole or not at all)
+
 ASSETS = SKILL / "assets"
 TEMPLATE = SKILL / "templates" / "ai-answers.html"
 SEP = "\n\n<!-- next entry -->\n\n"
@@ -307,8 +310,8 @@ def add_answer(record_file, body, entry_id=None, again=False):
 
 def _add_answer_locked(target, r, mode, body, again):
     if not target.exists():
-        _replace(target, answer_file_new(r.get("page", ""), r.get("ui_language", "en"), mode, r.get("page_file") or ""))
-    text = target.read_text(encoding="utf-8")
+        write_whole(target, answer_file_new(r.get("page", ""), r.get("ui_language", "en"), mode, r.get("page_file") or ""))
+    text = target.read_bytes().decode("utf-8")          # its line ends as they are
     rid, anchor, asked, place = str(r["id"]), str(r.get("anchor", "")), str(r.get("asked", "")), str(r.get("place", ""))
     q = " · ".join(x for x in (r.get("question_name") or r["question"], _style_name(r["style"]) if r["style"] else "") if x)
     step = place.split(" › ")[-1] if place else r.get("page", "")
@@ -328,24 +331,8 @@ def _add_answer_locked(target, r, mode, body, again):
             raise ValueError("record %s is answered already (use again=True for a further answer)" % rid)
         text = text.rstrip("\n") + '\n\n<!-- ai-answer id="%s" anchor="%s" asked="%s" -->\n## %s\n' % (rid, anchor, asked, step) + \
             ("> " + q.replace("\n", "\n> ") + "\n" if q else "") + "\n" + body.strip() + "\n"
-    _replace(target, text)
+    write_whole(target, text)
     return str(target)
-
-
-def _replace(target, text):
-    """A temporary file of its own in the same folder, then an atomic replace (two writers never share one ".tmp", Codex 17); a write
-    that fails leaves no temporary file behind"""
-    fd, tmp = tempfile.mkstemp(prefix="." + target.name + ".", suffix=".tmp", dir=str(target.parent))
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(text)
-        os.replace(tmp, target)
-    except BaseException:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
 
 
 def latest(roots=None, minutes=720):

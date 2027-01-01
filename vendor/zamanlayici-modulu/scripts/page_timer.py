@@ -20,8 +20,8 @@ def version():
 
 def head():
     """The page core's block, then <style> and <script> of the timer for a page's <head>; code comments left out, "</script" escaped"""
-    js = "\n".join(l for l in (ASSETS / "page-timer.js").read_text(encoding="utf-8").split("\n") if not l.lstrip().startswith("//"))
+    js = page_core.tight_js((ASSETS / "page-timer.js").read_text(encoding="utf-8"))
     js += "\nif(!PageTimer.TEXT.length)PageTimer.TEXT.push.apply(PageTimer.TEXT," + json.dumps(text_rows(), ensure_ascii=False, separators=(",", ":")) + ");"
     js = re.sub(r"</(script)", r"<\\/\1", js, flags=re.I)
-    css = re.sub(r"/\*.*?\*/", "", (ASSETS / "page-timer.css").read_text(encoding="utf-8"), flags=re.S)
+    css = page_core.tight_css((ASSETS / "page-timer.css").read_text(encoding="utf-8"))
     return page_core.head() + "<style data-page-timer>" + css + "</style><script data-page-timer>" + js + "</script>"

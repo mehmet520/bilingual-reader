@@ -3,71 +3,312 @@
    (--side, --bg, --fg, --rule), else its own light and dark values (light-dark(): the page's declared color-scheme decides, like
    every module's windows; a page that declares none is light, a page that can be dark declares color-scheme: light dark; Gemini 11 A).
    Sizes: web-uygulama-standartlari.md §2. */
-.pc-ns,.pc-dlg,.pc-keylist{
-  --pc-bg:var(--surface,var(--side,light-dark(#fff,#1c1c1e)));
-  --pc-page:var(--paper,var(--bg,light-dark(#fbfaf7,#000)));
-  --pc-fg:var(--ink,var(--fg,light-dark(#1d1d1f,#ececf1)));
-  --pc-muted:var(--muted,light-dark(#43443f,#b9b9c0));
-  --pc-line:var(--line,var(--rule,light-dark(#949495,#77777c)));
-  --pc-outline:var(--outline,var(--accent,light-dark(#646466,#a4a4aa)));
-  --pc-accent:var(--accent,light-dark(#1b4780,#a9c7f5));
-  --pc-focus:var(--focus,var(--pc-accent));
-  --pc-bad:var(--bad,light-dark(#8a1c1c,#ffb4a8));
-  --pc-shadow:var(--shadow,#0003);
-  --pc-font:var(--font-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif);
+.pc-ns,
+.pc-dlg,
+.pc-keylist {
+  --pc-bg: var(--surface, var(--side, light-dark(#fff, #1c1c1e)));
+  --pc-page: var(--paper, var(--bg, light-dark(#fbfaf7, #000)));
+  --pc-fg: var(--ink, var(--fg, light-dark(#1d1d1f, #ececf1)));
+  --pc-muted: var(--muted, light-dark(#43443f, #b9b9c0));
+  --pc-line: var(--line, var(--rule, light-dark(#949495, #77777c)));
+  --pc-outline: var(--outline, var(--accent, light-dark(#646466, #a4a4aa)));
+  --pc-accent: var(--accent, light-dark(#1b4780, #a9c7f5));
+  --pc-focus: var(--focus, var(--pc-accent));
+  --pc-bad: var(--bad, light-dark(#8a1c1c, #ffb4a8));
+  --pc-shadow: var(--shadow, #0003);
+  --pc-font: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif);
 }
-.pc-ns *,.pc-dlg *{box-sizing:border-box}
-.pc-ns button,.pc-dlg button{font:inherit;margin:0}
-.pc-ns [hidden]{display:none!important}
-.pc-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.pc-ic{width:16px;height:16px;flex:none}
+.pc-ns *,
+.pc-dlg * {
+  box-sizing: border-box;
+}
+.pc-ns button,
+.pc-dlg button {
+  font: inherit;
+  margin: 0;
+}
+.pc-ns [hidden] {
+  display: none !important;
+}
+.pc-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.pc-ic {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
 /* notices: at the bottom, in the text colour on its background (inverted), ✕ at the right; Undo outlined */
-.pc-ns{position:fixed;left:50%;bottom:calc(max(24px,12px + var(--bar-bottom,0px)) + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:1002;display:flex;flex-direction:column;
-  align-items:center;gap:6px;width:max-content;max-width:calc(100vw - 32px);pointer-events:none}
-.pc-n{pointer-events:auto;display:flex;align-items:center;gap:10px;max-width:100%;padding:6px 6px 6px 14px;border-radius:10px;background:var(--pc-fg);
-  color:var(--pc-bg);box-shadow:0 8px 24px var(--pc-shadow);font:13px/1.4 var(--pc-font)}
-.pc-ns :focus-visible{outline:2px solid var(--pc-bg);outline-offset:2px}
-.pc-nt{min-width:0;overflow-wrap:anywhere}
-.pc-na{flex:none;height:24px;padding:0 10px;font-weight:700;color:inherit;background:none;border:1px solid currentColor;border-radius:8px;cursor:pointer;position:relative}
-.pc-nx{flex:none;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;padding:0;color:inherit;background:none;
-  border:1px solid currentColor;border-radius:12px;cursor:pointer;opacity:.85;position:relative}
-.pc-n.stay .pc-nx{opacity:1}
+.pc-ns {
+  position: fixed;
+  left: 50%;
+  bottom: calc(max(24px, 12px + var(--bar-bottom, 0px)) + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 1002;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  pointer-events: none;
+}
+.pc-n {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  padding: 6px 6px 6px 14px;
+  border-radius: 10px;
+  background: var(--pc-fg);
+  color: var(--pc-bg);
+  box-shadow: 0 8px 24px var(--pc-shadow);
+  font: 13px/1.4 var(--pc-font);
+}
+.pc-ns :focus-visible {
+  outline: 2px solid var(--pc-bg);
+  outline-offset: 2px;
+}
+.pc-nt {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pc-na {
+  flex: none;
+  height: 24px;
+  padding: 0 10px;
+  font-weight: 700;
+  color: inherit;
+  background: none;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  cursor: pointer;
+  position: relative;
+}
+.pc-nx {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 1px solid currentColor;
+  border-radius: 12px;
+  cursor: pointer;
+  opacity: 0.85;
+  position: relative;
+}
+.pc-n.stay .pc-nx {
+  opacity: 1;
+}
 /* the buttons leave the text less than 200 px (page-core.js fit): they stand under it, at the right */
-.pc-n.pc-low{flex-wrap:wrap;justify-content:flex-end;row-gap:6px}.pc-low .pc-nt{flex:1 1 100%;padding-right:8px}
-@media (prefers-reduced-motion:no-preference){.pc-n{animation:pc-in .2s ease-out}}
-@keyframes pc-in{from{opacity:0;transform:translateY(6px)}}
+.pc-n.pc-low {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: 6px;
+}
+.pc-low .pc-nt {
+  flex: 1 1 100%;
+  padding-right: 8px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pc-n {
+    animation: pc-in 0.2s ease-out;
+  }
+}
+@keyframes pc-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
 /* touch, for every module (web-uygulama-standartlari.md §2): a control keeps its drawn size and gets an invisible area of 44 × 44 px. pc-hit: on the control itself (a button, a link; not a
    field: ::before does not work there, its label's row is the area). pc-hits: on a row of such controls that may wrap: 16 px between its lines (28 + 16 = 44), so no area reaches into the
    next one's; beside each other, controls narrower than 44 px need the rest as a gap too. A box that scrolls or clips cuts an area off: its padding holds it (8 px for a 28 px control) */
-@media (pointer:coarse){
-  :where(.pc-hit,.pc-na,.pc-nx,.pc-dlgb button){position:relative}
-  :is(.pc-hit,.pc-na,.pc-nx,.pc-dlgb button)::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
-  .pc-hits.pc-hits,.pc-dlgb{row-gap:16px}
+@media (pointer: coarse) {
+  :where(.pc-hit, .pc-na, .pc-nx, .pc-dlgb button) {
+    position: relative;
+  }
+  :is(.pc-hit, .pc-na, .pc-nx, .pc-dlgb button)::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+  .pc-hits.pc-hits,
+  .pc-dlgb {
+    row-gap: 16px;
+  }
   /* 20 px apart in a notice; stacked notices 10 px apart, so the areas (4 px above and below a 36 px notice) never meet */
-  .pc-ns{gap:10px}.pc-n{gap:20px}.pc-n.pc-low{row-gap:20px}.pc-low .pc-nt{margin-bottom:-10px}
+  .pc-ns {
+    gap: 10px;
+  }
+  .pc-n {
+    gap: 20px;
+  }
+  .pc-n.pc-low {
+    row-gap: 20px;
+  }
+  .pc-low .pc-nt {
+    margin-bottom: -10px;
+  }
 }
 /* a small dialog (PageCore.dialog): name, text, buttons at the right */
-.pc-dlg{max-width:min(420px,92vw);padding:18px 20px;color:var(--pc-fg);background:var(--pc-bg);border:1px solid var(--pc-line);border-radius:10px;
-  box-shadow:0 12px 40px var(--pc-shadow);font:13px/1.45 var(--pc-font)}
-.pc-dlg::backdrop{background:#00000059}
-.pc-dlg :focus-visible{outline:2px solid var(--pc-focus);outline-offset:2px}
-.pc-dlg h2{margin:0 0 8px;font:700 15px/1.3 var(--pc-font)}.pc-dlg p{margin:0 0 8px}
-.pc-dlgb{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:14px}
-.pc-dlgb button{min-height:28px;padding:0 12px;font-weight:600;color:var(--pc-fg);background:var(--pc-page);border:1px solid var(--pc-outline);border-radius:8px;cursor:pointer}
-.pc-dlgb .pc-danger{color:var(--pc-bad);border-color:var(--pc-bad)}
-.pc-dlg ul.pc-list{margin:0 0 8px;padding-left:20px}.pc-dlg ul.pc-list li{margin:2px 0}
-.pc-dlg .pc-hint{margin:8px 0 0;font-size:12px;color:var(--pc-muted)}
-.pc-keylist .pc-keys{min-width:0!important}.pc-keylist .pc-hint{margin:0 0 8px;font-size:12px;color:var(--pc-muted)}
-.pc-keys{list-style:none;margin:0;padding:0;min-width:min(300px,80vw)}.pc-keys li{display:flex;justify-content:space-between;gap:16px;padding:5px 0;border-bottom:1px solid var(--pc-line)}
-.pc-keys li>span:first-child{min-width:0}.pc-keys small{display:block;font-size:12px;color:var(--pc-muted,var(--muted))}.pc-kbs{flex:none;max-width:55%;text-align:right}.pc-keysh{margin:14px 0 2px;padding:0;border:0;font-size:1em;font-weight:700}
-.pc-keys kbd{min-width:1.6em;text-align:center;border:1px solid var(--pc-line);border-bottom-width:2px;border-radius:5px;padding:0 6px;font:700 12px/1.5 var(--pc-font);background:var(--pc-page);color:var(--pc-fg)}
-@media print{.pc-ns,.pc-dlg{display:none!important}}
+.pc-dlg {
+  max-width: min(420px, 92vw);
+  padding: 18px 20px;
+  color: var(--pc-fg);
+  background: var(--pc-bg);
+  border: 1px solid var(--pc-line);
+  border-radius: 10px;
+  box-shadow: 0 12px 40px var(--pc-shadow);
+  font: 13px/1.45 var(--pc-font);
+}
+.pc-dlg::backdrop {
+  background: #00000059;
+}
+.pc-dlg :focus-visible {
+  outline: 2px solid var(--pc-focus);
+  outline-offset: 2px;
+}
+.pc-dlg h2 {
+  margin: 0 0 8px;
+  font: 700 15px/1.3 var(--pc-font);
+}
+.pc-dlg p {
+  margin: 0 0 8px;
+}
+.pc-dlgb {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+.pc-dlgb button {
+  min-height: 28px;
+  padding: 0 12px;
+  font-weight: 600;
+  color: var(--pc-fg);
+  background: var(--pc-page);
+  border: 1px solid var(--pc-outline);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.pc-dlgb .pc-danger {
+  color: var(--pc-bad);
+  border-color: var(--pc-bad);
+}
+.pc-dlg ul.pc-list {
+  margin: 0 0 8px;
+  padding-left: 20px;
+}
+.pc-dlg ul.pc-list li {
+  margin: 2px 0;
+}
+.pc-dlg .pc-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--pc-muted);
+}
+.pc-keylist .pc-keys {
+  min-width: 0 !important;
+}
+.pc-keylist .pc-hint {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--pc-muted);
+}
+.pc-keys {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: min(300px, 80vw);
+}
+.pc-keys li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--pc-line);
+}
+.pc-keys li > span:first-child {
+  min-width: 0;
+}
+.pc-keys small {
+  display: block;
+  font-size: 12px;
+  color: var(--pc-muted, var(--muted));
+}
+.pc-kbs {
+  flex: none;
+  max-width: 55%;
+  text-align: right;
+}
+.pc-keysh {
+  margin: 14px 0 2px;
+  padding: 0;
+  border: 0;
+  font-size: 1em;
+  font-weight: 700;
+}
+.pc-keys kbd {
+  min-width: 1.6em;
+  text-align: center;
+  border: 1px solid var(--pc-line);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  padding: 0 6px;
+  font: 700 12px/1.5 var(--pc-font);
+  background: var(--pc-page);
+  color: var(--pc-fg);
+}
+@media print {
+  .pc-ns,
+  .pc-dlg {
+    display: none !important;
+  }
+}
 /* the popover (PageCore.popover): the browser's popover styles taken back (it is placed by the core's code: fixed, left/top), its look
    is the module's (the word box, the sticky-note preview); without the popover attribute a fixed element above the page */
-.pc-pop{position:fixed;inset:auto;margin:0;box-sizing:border-box;overflow:visible;z-index:960}
-.pc-pop[hidden],.pc-pop[popover]:not(:popover-open){display:none}
+.pc-pop {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  overflow: visible;
+  z-index: 960;
+}
+.pc-pop[hidden],
+.pc-pop[popover]:not(:popover-open) {
+  display: none;
+}
 /* a phone's sheet (page-core.js placeSheet): at the bottom by the tool's CSS, or at the top under the page's bars, never over its word */
-.pc-pop[data-sheet]{max-height:var(--pc-sheet-h)!important}.pc-pop[data-sheet="top"]{top:var(--pc-sheet-top)!important;bottom:auto!important}
+.pc-pop[data-sheet] {
+  max-height: var(--pc-sheet-h) !important;
+}
+.pc-pop[data-sheet='top'] {
+  top: var(--pc-sheet-top) !important;
+  bottom: auto !important;
+}
 /* the page scrolled and the trigger moved away from the box: its notch would point at other text */
-.pc-pop[data-detached]::before{display:none!important}
-@media print{.pc-pop{display:none!important}}
+.pc-pop[data-detached]::before {
+  display: none !important;
+}
+@media print {
+  .pc-pop {
+    display: none !important;
+  }
+}

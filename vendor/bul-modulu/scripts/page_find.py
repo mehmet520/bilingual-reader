@@ -20,8 +20,8 @@ def version():
 
 def head():
     """<style> and <script> for a page's <head>: code comments left out, "</script" escaped"""
-    js = "\n".join(l for l in (ASSETS / "page-find.js").read_text(encoding="utf-8").split("\n") if not l.lstrip().startswith("//"))
+    js = page_core.tight_js((ASSETS / "page-find.js").read_text(encoding="utf-8"))
     js += "\nPageFind.TEXT.push.apply(PageFind.TEXT," + json.dumps(text_rows(), ensure_ascii=False, separators=(",", ":")) + ");"
     js = re.sub(r"</(script)", r"<\\/\1", js, flags=re.I)
-    css = re.sub(r"/\*.*?\*/", "", (ASSETS / "page-find.css").read_text(encoding="utf-8"), flags=re.S)
+    css = page_core.tight_css((ASSETS / "page-find.css").read_text(encoding="utf-8"))
     return page_core.head() + "<style>" + css + "</style><script>" + js + "</script>"

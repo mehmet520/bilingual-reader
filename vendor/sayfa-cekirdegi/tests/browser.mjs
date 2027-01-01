@@ -133,6 +133,8 @@ function keeper (pid, folders) {
   const sh = spawn('/bin/sh', ['-c', script], { detached: true, stdio: ['pipe', 'ignore', 'ignore'], env: { PATH: '/usr/bin:/bin', KEEP_PID: String(pid), KEEP_FOLDERS: folders.join('\n') } })
   sh.unref(); sh.stdin.unref()
 }
+// a tab that is not in front runs as fast as the one in front: without these its page took 8 to 33 s to load on a busy Mac instead of one
+const AWAKE = ['--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding']
 const LIMIT = +(process.env.EDGE_LIMIT || 600)
 // size: the page's own, set in the page before it loads (a window is as large as the screen and the browser's bars let it be); clock: see above; args: more switches;
 // env: more environment variables; dirs: the test's own temporary folders, removed at the end
@@ -143,7 +145,7 @@ export async function browser ({ size = '1100,770', clock = true, local = false,
   const prof = mkdtempSync(join(tmpdir(), 'pc-tabs-')); let br = null
   process.on('exit', () => { try { process.kill(-br.pid, 'SIGKILL') } catch {}; spawnSync('/bin/rm', ['-rf', prof, ...dirs]) })
   if (!exe) stop('no Edge or Chrome')
-  br = spawn(exe, ['--headless=new', '--disable-component-update', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--use-mock-keychain', '--no-first-run', '--window-size=800,600', '--host-resolver-rules=MAP * ~NOTFOUND' + (local ? ' , EXCLUDE 127.0.0.1' : ''), ...args, 'about:blank'], { stdio: 'ignore', detached: true, env: { ...process.env, ...env } })
+  br = spawn(exe, ['--headless=new', '--disable-component-update', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--use-mock-keychain', '--no-first-run', '--window-size=800,600', ...AWAKE, '--host-resolver-rules=MAP * ~NOTFOUND' + (local ? ' , EXCLUDE 127.0.0.1' : ''), ...args, 'about:blank'], { stdio: 'ignore', detached: true, env: { ...process.env, ...env } })
   keeper(br.pid, [prof, ...dirs])
   setTimeout(() => stop(`the test did not end in ${LIMIT} s`), LIMIT * 1000).unref()
   let port = 0
@@ -151,10 +153,10 @@ export async function browser ({ size = '1100,770', clock = true, local = false,
   if (!port) stop('the browser did not start')
   const [width, height] = size.split(',').map(Number), VIEW = ['Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }]
   const tick = async (ms) => { if (!clock) return wait(ms); owed += ms; if (ms > 100) await pass() }
-  const tab = async (url, { init = '', onEvent } = {}) => {   // init: a script of the test's, put into every new document before the page's own; onEvent: gets every event of the page
-    const t = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json(), ws = new WebSocket(t.webSocketDebuggerUrl), pend = new Map(), errors = []; let id = 0, script = null
+  const tab = async (url, { init = '', onEvent } = {}) => {   // init: a script of the test's, put into every new document before the page's own; onEvent: gets every event of the page (later too: on(function))
+    const t = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json(), ws = new WebSocket(t.webSocketDebuggerUrl), pend = new Map(), errors = [], heard = onEvent ? [onEvent] : []; let id = 0, script = null
     await new Promise((r) => (ws.onopen = r))
-    ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) { pend.get(d.id)?.(d); pend.delete(d.id) } else if (onEvent) onEvent(d)
+    ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) { pend.get(d.id)?.(d); pend.delete(d.id) } else for (const f of heard) f(d)
       if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text) }
     ws.onclose = () => stop('the browser ended before the test')
     // each Emulation.setEmulatedMedia replaces the one before it whole: the motion setting is put into every one that names none
@@ -187,7 +189,7 @@ export async function browser ({ size = '1100,770', clock = true, local = false,
       for (let left = ms; ; left -= 50) { v = await js(e); if (v && !/^EXC /.test(v)) return v; if (Date.now() >= end) break; if (clock && left > 0) { const t = +await run(`window.__clock?__clock.until(${JSON.stringify(e)},50):0`); owed += Math.max(0, t - time); others = me; await pass() } await wait(5) }
       missed.push(e.slice(0, 160)); console.error(`until: not true after ${ms} ms: ${e.slice(0, 160)} (last value: ${String(JSON.stringify(v)).slice(0, 300)})`); return v }
     const shot = async (file, o = {}) => { if (file) writeFileSync(file, Buffer.from((await cdp('Page.captureScreenshot', { format: 'png', ...o })).result.data, 'base64')) }
-    const T = { js, cdp, errors, until, tick, shot, reload: (ms = 150) => load(() => cdp('Page.reload'), ms), go: (u, ms = 150) => load(() => cdp('Page.navigate', { url: u }), ms),
+    const T = { on: (f) => heard.push(f), js, cdp, errors, until, tick, shot, reload: (ms = 150) => load(() => cdp('Page.reload'), ms), go: (u, ms = 150) => load(() => cdp('Page.navigate', { url: u }), ms),
       close: () => { tabs.delete(me); return new Promise((r) => { ws.onclose = r; send('Page.close').then(r) }) } }   // the tab may be gone before its answer comes
     if (clock) tabs.add(me)
     if (url) await T.go(url)

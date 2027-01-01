@@ -46,7 +46,8 @@ def head(folder_choice=True, katex=True, question_set=()):
     starts carries KaTeX inlined (about 700 KB in the page; formulas without a network); False: the file loads KaTeX from jsDelivr. question_set: the question set the page uses
     (create({questionSet: …})), or several; the general set is always in the page. A name without a file, or a set with a problem, is a ValueError"""
     sets = question_sets.for_page([question_set] if isinstance(question_set, str) else question_set)
-    js = "\n".join(l for l in (ASSETS / "ai-bridge.js").read_text(encoding="utf-8").split("\n") if not l.lstrip().startswith("//"))
+    core = _load("page_core", SKILL.parent / "sayfa-cekirdegi" / "scripts" / "page_core.py")
+    js = core.tight_js((ASSETS / "ai-bridge.js").read_text(encoding="utf-8"))
     js = js.replace("<!--", "<\\!--")
     js = re.sub(r"</(script)", r"<\\/\1", js, flags=re.I)
     js += ("\nAiBridge.TEXT.push.apply(AiBridge.TEXT," + _blob(json.loads((ASSETS / "ai-bridge-text.json").read_text(encoding="utf-8"))) + ");"
@@ -54,6 +55,5 @@ def head(folder_choice=True, katex=True, question_set=()):
            "\nObject.assign(AiBridge.SETS," + _blob(sets) + ");"
            "\nAiBridge.SERVICES.push.apply(AiBridge.SERVICES," + _blob(json.loads((ASSETS / "ai-services.json").read_text(encoding="utf-8"))) + ");"
            "\nAiBridge.TEMPLATE=" + _blob(_katex.fill((SKILL / "templates" / "ai-answers.html").read_text(encoding="utf-8"), katex)) + ";")
-    css = re.sub(r"/\*.*?\*/", "", (ASSETS / "ai-bridge.css").read_text(encoding="utf-8"), flags=re.S)
-    core = _load("page_core", SKILL.parent / "sayfa-cekirdegi" / "scripts" / "page_core.py")
+    css = core.tight_css((ASSETS / "ai-bridge.css").read_text(encoding="utf-8"))
     return core.dedupe(core.head() + (folder_choice_head() if folder_choice else "") + "<style>" + css + "</style><script>" + js + "</script>")

@@ -2,8 +2,13 @@
 # field checks (problems), the read-back with the Kelime Kartı reader (reader_check), the card file of a page (file_name) and
 # appending a dated section without the cards already in the file (append). Two producers, the same checks: an engine through
 # write(), an agent through add_blocks() (python3 -m word_cards add).
-import datetime, json, os, re, shutil, subprocess, tempfile, unicodedata
+import contextlib, datetime, json, os, re, shutil, subprocess, tempfile, unicodedata
+try:
+    import fcntl
+except ImportError:                                    # not on Windows: there two runs are not kept apart
+    fcntl = None
 
+from whole_file import whole                           # the page core's (its folder is put on the path by this package)
 from word_entry import HEAD_PREFIXES, HEAD_WORDS, LANG_NAME, kind_of
 
 FIELDS = ["Anlam", "Cümle içinde kullanımı", "Çeldirici Anlam", "Çeldirici Kelime"]
@@ -166,14 +171,56 @@ def reader_check(text):
         shutil.rmtree(d, ignore_errors=True)
 
 
+def _bytes(path):
+    """The file as it is (b"" when there is none)"""
+    try:
+        with open(path, "rb") as f:
+            return f.read()
+    except FileNotFoundError:
+        return b""
+
+
+@contextlib.contextmanager
+def _alone(folder):
+    """One run of this module at a time adds cards in the folder (a lock on the folder itself: no file is left; a disk without locks has none)"""
+    fd = os.open(folder, os.O_RDONLY) if fcntl else None
+    try:
+        if fcntl:
+            with contextlib.suppress(OSError):
+                fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        if fcntl:
+            os.close(fd)
+
+
+class _Changed(Exception):
+    pass
+
+
 def append(path, title, blocks):
-    """Appends the cards as one dated section (the folder is made when missing) -> path"""
-    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    with open(path, "a", encoding="utf-8") as f:
-        if f.tell() == 0:
-            f.write("# %s" % (title or "Word cards"))
-        f.write(section(title, blocks))
-    return path
+    """Appends the cards as one dated section (the folder is made when missing) -> path. The section is added whole or not at all, and what stands in the file
+    stays byte for byte; the section takes the file's line ends. A file another program changes meanwhile is read again, never written over"""
+    folder = os.path.dirname(os.path.realpath(path))
+    os.makedirs(folder, exist_ok=True)
+    with _alone(folder):
+        for _ in range(5):
+            old = _bytes(path)
+            new = ("" if old else "# %s" % (title or "Word cards")) + section(title, blocks)
+            if b"\r\n" in old and old.count(b"\n") == old.count(b"\r\n"):
+                new = new.replace("\n", "\r\n")
+            try:
+                with whole(path) as tmp:
+                    with open(tmp, "wb") as f:
+                        f.write(old + new.encode("utf-8"))
+                        f.flush()
+                        os.fsync(f.fileno())           # the slow part comes before the last look at the file
+                    if _bytes(path) != old:
+                        raise _Changed
+                return path
+            except _Changed:
+                continue
+    raise OSError("%s is being changed by another program; no cards were added" % path)
 
 
 def add_blocks(text, path, title):

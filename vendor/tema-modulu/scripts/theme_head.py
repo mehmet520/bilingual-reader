@@ -2,9 +2,11 @@
 <head>: the editor's CSS, the 16 themes (<style id="te-themes">, read by the editor and the settings module), the language colours and
 ThemeEditor; code comment lines left out. No network.
 Usage: sys.path.insert(0, "<skills>/tema-modulu/scripts"); import theme_head; theme_head.head()"""
-import pathlib, re
+import pathlib, re, sys
 
 ASSETS = pathlib.Path(__file__).resolve().parents[1] / "assets"
+sys.path.insert(0, str(ASSETS.parents[1] / "sayfa-cekirdegi" / "scripts"))
+import page_core  # noqa: E402
 FILES = ("themes.css", "theme-editor.js", "theme-editor.css", "language-colors.css")
 
 
@@ -51,8 +53,8 @@ def head(attr="data-theme-name", fallback=None, layer=None, plain_langs=False):
         light, dark = (";".join("--%s:%s" % (k, v[i]) for k, *v in pairs) for i in (0, 1))
         darks = ",".join('[%s="%s"]' % (attr, k) for k, b in blocks if "color-scheme:dark" in b.replace(" ", ""))
         langs = ":root{%s}@media (prefers-color-scheme:dark){:root:not([%s]){%s}}:root:is(%s){%s}" % (light, attr, dark, darks, dark)
-    editor = f["theme-editor.css"]
-    js = "\n".join(l for l in f["theme-editor.js"].split("\n") if not l.lstrip().startswith("//"))
+    editor = page_core.tight_css(f["theme-editor.css"])
+    js = page_core.tight_js(f["theme-editor.js"])
     js = re.sub(r"</(script)", r"<\\/\1", js, flags=re.I)
     return ("<style>" + ("@layer %s{%s}" % (layer, editor) if layer else editor) + '</style><style id="te-themes">' + css
             + '</style><style id="te-langs">' + langs + "</style><script>" + js + "</script>")

@@ -36,10 +36,10 @@ def head():
     the global WordMeanings with its strings. Code comments are left out; "</script" in the code is escaped."""
     import page_core  # the core beside this module; a missing core is an error (the word popover needs it)
     f = files()
-    js = "\n".join(l for l in f["js"].split("\n") if not l.lstrip().startswith("//"))
+    js = page_core.tight_js(f["js"])
     js += "\nWordMeanings.TEXT=" + json.dumps(text_rows(), ensure_ascii=False, separators=(",", ":")) + ";"
     js = re.sub(r"</(script)", r"<\\/\1", js, flags=re.I)
-    css = re.sub(r"/\*.*?\*/", "", f["css"], flags=re.S)
+    css = page_core.tight_css(f["css"])
     return page_core.head() + "<style>" + css + "</style><script>" + js + "</script>"
 
 

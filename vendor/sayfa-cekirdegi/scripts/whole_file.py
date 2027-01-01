@@ -4,16 +4,28 @@
   stoppable()                       once at the start of a script: SIGTERM and SIGHUP end it the way an error does, so that nothing stays beside the file
 No module or tool of its own is needed: sys.path.insert(0, "<skills>/sayfa-cekirdegi/scripts"); from whole_file import write_whole"""
 import contextlib
+import ctypes
 import os
 import signal
 import sys
 import tempfile
 
 
+def _as_before(path, tmp):
+    """The new file is the user's old one: it has its rights and, on a Mac, Finder's tags and comment, the access list and the date it was created"""
+    s = os.stat(path)
+    if sys.platform == "darwin":
+        ctypes.CDLL(None).copyfile(os.fsencode(path), os.fsencode(tmp), None, 1 | 4)  # COPYFILE_ACL | COPYFILE_XATTR; a disk without them has none to keep
+        os.utime(tmp, (s.st_birthtime, s.st_birthtime))  # a file changed before it was created gets the earlier date as the one of its creation
+        os.utime(tmp)
+    os.chmod(tmp, s.st_mode & 0o7777)
+
+
 @contextlib.contextmanager
 def whole(path):
     """Gives the name of an empty temporary file beside `path`; when the block ends, that file takes the place of `path` in one step. After an error, a full disk or
-    a stop (Ctrl-C; SIGTERM with stoppable()) `path` is as it was and the temporary file is gone. A symbolic link stays one, and the file keeps its rights."""
+    a stop (Ctrl-C; SIGTERM with stoppable()) `path` is as it was and the temporary file is gone. A symbolic link stays one; the file keeps its rights
+    and what Finder knows about it (_as_before)."""
     path, tmp = os.path.realpath(path), None
     try:
         fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".", suffix=".part")
@@ -23,7 +35,7 @@ def whole(path):
         os.fsync(fd)
         os.close(fd)
         if os.path.exists(path):
-            os.chmod(tmp, os.stat(path).st_mode & 0o7777)
+            _as_before(path, tmp)
         else:  # mkstemp makes a file only its owner can read: a new file gets the rights any new file has
             mask = os.umask(0)
             os.umask(mask)

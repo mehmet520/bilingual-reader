@@ -20,7 +20,7 @@ def version():
 
 
 def _js(name):
-    return "\n".join(l for l in (ASSETS / name).read_text(encoding="utf-8").split("\n") if not l.lstrip().startswith("//"))
+    return page_core.tight_js((ASSETS / name).read_text(encoding="utf-8"))
 
 
 def head(parts=("notes", "scratch")):
@@ -33,5 +33,5 @@ def head(parts=("notes", "scratch")):
     if "scratch" in parts:
         js += "\n" + _js("page-scratch.js")
     js = re.sub(r"</(script)", r"<\\/\1", js, flags=re.I)
-    css = re.sub(r"/\*.*?\*/", "", (ASSETS / "page-notes.css").read_text(encoding="utf-8"), flags=re.S)
+    css = page_core.tight_css((ASSETS / "page-notes.css").read_text(encoding="utf-8"))
     return page_core.head() + "<style>" + css + "</style><script>" + js + "</script>"

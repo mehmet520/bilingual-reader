@@ -1,22 +1,123 @@
 /* folder-choice.css - the "where to save" window of the folder choice module: the host's colours (shared theme tokens), else its own
    light and dark values (light-dark(): the page's declared color-scheme decides, like every module's windows; a page that can be dark
    declares color-scheme: light dark; Gemini 11 A). Text 7:1 and borders 4.5:1 on its background in both. */
-.fc{--fc-bg:var(--surface,var(--side,light-dark(#fff,#1c1c1e)));--fc-fg:var(--ink,var(--fg,light-dark(#1d1d1f,#ececf1)));
- --fc-muted:var(--muted,light-dark(#45464c,#c3c4ca));--fc-line:var(--outline,var(--line,light-dark(#6b6b70,#9a9ca3)));
- --fc-accent:var(--accent,light-dark(#0a4ba6,#9cc7ea));--fc-on:var(--paper,light-dark(#fff,#111));--fc-err:var(--bad,light-dark(#88281f,#ffb4a8));
- max-width:min(460px,92vw);border:1px solid var(--fc-line);border-radius:var(--r-l,10px);padding:18px 20px;color:var(--fc-fg);
- background:var(--fc-bg);box-shadow:0 12px 40px rgba(0,0,0,.25);font:inherit}
-.fc::backdrop{background:rgba(0,0,0,.35)}
-.fc-h{margin:0 0 4px;font-size:1.1em}.fc-d{margin:0 0 8px;color:var(--fc-fg);line-height:1.4}.fc-f{margin:0 0 12px;color:var(--fc-muted);font-size:.9em;word-break:break-all}.fc-d[hidden],.fc-f[hidden]{display:none}.fc-d+.fc-f[hidden]{margin:0}.fc form>.fc-d:has(+.fc-f[hidden]){margin-bottom:12px}
-.fc-l{display:grid;gap:6px}.fc-o{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--fc-line);
- border-radius:var(--r-m,8px);cursor:pointer;min-height:44px;box-sizing:border-box}
-.fc-o:has(input:checked){border-color:var(--fc-accent);box-shadow:0 0 0 1px var(--fc-accent)}
-.fc-o input{margin-top:3px;accent-color:var(--fc-accent)}.fc-t{display:block;font-weight:600}.fc-s{display:block;font-size:.88em;color:var(--fc-muted)}
-.fc-s2{margin-top:2px}
-.fc-n,.fc-e{font-size:.9em;margin:10px 0 0}.fc-e{color:var(--fc-err)}
-.fc-b{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
-.fc-b button{min-height:32px;padding:0 14px;font:inherit;font-weight:600;border-radius:var(--r-s,6px);border:1px solid var(--fc-line);background:transparent;color:var(--fc-fg);cursor:pointer}
-.fc-b .fc-ok{background:var(--fc-accent);border-color:var(--fc-accent);color:var(--fc-on)}
-.fc :focus-visible{outline:2px solid var(--focus,var(--fc-accent));outline-offset:2px}
+.fc {
+  --fc-bg: var(--surface, var(--side, light-dark(#fff, #1c1c1e)));
+  --fc-fg: var(--ink, var(--fg, light-dark(#1d1d1f, #ececf1)));
+  --fc-muted: var(--muted, light-dark(#45464c, #c3c4ca));
+  --fc-line: var(--outline, var(--line, light-dark(#6b6b70, #9a9ca3)));
+  --fc-accent: var(--accent, light-dark(#0a4ba6, #9cc7ea));
+  --fc-on: var(--paper, light-dark(#fff, #111));
+  --fc-err: var(--bad, light-dark(#88281f, #ffb4a8));
+  max-width: min(460px, 92vw);
+  border: 1px solid var(--fc-line);
+  border-radius: var(--r-l, 10px);
+  padding: 18px 20px;
+  color: var(--fc-fg);
+  background: var(--fc-bg);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+  font: inherit;
+}
+.fc::backdrop {
+  background: rgba(0, 0, 0, 0.35);
+}
+.fc-h {
+  margin: 0 0 4px;
+  font-size: 1.1em;
+}
+.fc-d {
+  margin: 0 0 8px;
+  color: var(--fc-fg);
+  line-height: 1.4;
+}
+.fc-f {
+  margin: 0 0 12px;
+  color: var(--fc-muted);
+  font-size: 0.9em;
+  word-break: break-all;
+}
+.fc-d[hidden],
+.fc-f[hidden] {
+  display: none;
+}
+.fc-d + .fc-f[hidden] {
+  margin: 0;
+}
+.fc form > .fc-d:has(+ .fc-f[hidden]) {
+  margin-bottom: 12px;
+}
+.fc-l {
+  display: grid;
+  gap: 6px;
+}
+.fc-o {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border: 1px solid var(--fc-line);
+  border-radius: var(--r-m, 8px);
+  cursor: pointer;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+.fc-o:has(input:checked) {
+  border-color: var(--fc-accent);
+  box-shadow: 0 0 0 1px var(--fc-accent);
+}
+.fc-o input {
+  margin-top: 3px;
+  accent-color: var(--fc-accent);
+}
+.fc-t {
+  display: block;
+  font-weight: 600;
+}
+.fc-s {
+  display: block;
+  font-size: 0.88em;
+  color: var(--fc-muted);
+}
+.fc-s2 {
+  margin-top: 2px;
+}
+.fc-n,
+.fc-e {
+  font-size: 0.9em;
+  margin: 10px 0 0;
+}
+.fc-e {
+  color: var(--fc-err);
+}
+.fc-b {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+.fc-b button {
+  min-height: 32px;
+  padding: 0 14px;
+  font: inherit;
+  font-weight: 600;
+  border-radius: var(--r-s, 6px);
+  border: 1px solid var(--fc-line);
+  background: transparent;
+  color: var(--fc-fg);
+  cursor: pointer;
+}
+.fc-b .fc-ok {
+  background: var(--fc-accent);
+  border-color: var(--fc-accent);
+  color: var(--fc-on);
+}
+.fc :focus-visible {
+  outline: 2px solid var(--focus, var(--fc-accent));
+  outline-offset: 2px;
+}
 /* touch: the buttons keep their size, their area is 44 px (the page core's pc-hit; web-uygulama-standartlari §2, Codex 27); a place of the list is a row of 44 px */
-@media (pointer:coarse){.fc-b{gap:12px}}
+@media (pointer: coarse) {
+  .fc-b {
+    gap: 12px;
+  }
+}

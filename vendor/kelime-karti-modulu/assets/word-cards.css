@@ -1,22 +1,113 @@
 /* word-cards.css - the Word Cards list of the word cards module (kelime-karti-modulu): one row per picked word (the word in bold in
    its language, the language, the sentence in two lines at most, the word in it bold and always in view), the row's 🗑 Remove, then the buttons. Colours: the host's tokens of
    the shared theme set (tema-modulu) or Bilingual Reader's, else light and dark values. Sizes: web-uygulama-standartlari.md §2. */
-.wcl{--wcl-fg:var(--ink,var(--fg,light-dark(#1d1d1f,#ececf1)));--wcl-muted:var(--muted,light-dark(#43443f,#b9b9c0));
-  --wcl-line:var(--line,var(--rule,light-dark(#949495,#77777c)));--wcl-outline:var(--outline,var(--accent,light-dark(#646466,#a4a4aa)));
-  --wcl-bg:var(--paper,var(--bg,light-dark(#fbfaf7,#000)))}
-.wcl-l{list-style:none;margin:8px 0 0;padding:0}.wcl-l:focus{outline:none}.wcl-l:focus-visible{outline:2px solid var(--focus,var(--accent,#1b4780));outline-offset:2px}
-.wcl-l>li{display:flex;align-items:flex-start;gap:8px;padding:6px 0;border-bottom:1px solid var(--wcl-line)}
-.wcl-l>li:last-child{border-bottom:0}
-.wcl-t{flex:1;min-width:0;color:var(--wcl-fg)}
-.wcl-w{font-weight:600}
-.wcl-g{color:var(--wcl-muted);font-size:.9em}
-.wcl-s{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--wcl-muted);font-size:.92em;font-style:italic}.wcl-s b{font-weight:700;color:var(--wcl-fg)}
-.wcl-e{color:var(--wcl-muted);padding:6px 0}
-.wcl-x{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:28px;min-height:28px;padding:0;border:1px solid var(--wcl-outline);
-  border-radius:6px;background:none;color:var(--wcl-muted);cursor:pointer}
-.wcl-x:hover{color:var(--wcl-fg)}
-.wcl-b{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.wcl-b button{min-height:28px;padding:3px 12px;border:1px solid var(--wcl-outline);border-radius:6px;background:var(--wcl-bg);color:var(--wcl-fg);font:inherit;cursor:pointer}
-.wcl-b button:disabled,.wcl-x:disabled{opacity:.5;cursor:default}
+.wcl {
+  --wcl-fg: var(--ink, var(--fg, light-dark(#1d1d1f, #ececf1)));
+  --wcl-muted: var(--muted, light-dark(#43443f, #b9b9c0));
+  --wcl-line: var(--line, var(--rule, light-dark(#949495, #77777c)));
+  --wcl-outline: var(--outline, var(--accent, light-dark(#646466, #a4a4aa)));
+  --wcl-bg: var(--paper, var(--bg, light-dark(#fbfaf7, #000)));
+}
+.wcl-l {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.wcl-l:focus {
+  outline: none;
+}
+.wcl-l:focus-visible {
+  outline: 2px solid var(--focus, var(--accent, #1b4780));
+  outline-offset: 2px;
+}
+.wcl-l > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--wcl-line);
+}
+.wcl-l > li:last-child {
+  border-bottom: 0;
+}
+.wcl-t {
+  flex: 1;
+  min-width: 0;
+  color: var(--wcl-fg);
+}
+.wcl-w {
+  font-weight: 600;
+}
+.wcl-g {
+  color: var(--wcl-muted);
+  font-size: 0.9em;
+}
+.wcl-s {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--wcl-muted);
+  font-size: 0.92em;
+  font-style: italic;
+}
+.wcl-s b {
+  font-weight: 700;
+  color: var(--wcl-fg);
+}
+.wcl-e {
+  color: var(--wcl-muted);
+  padding: 6px 0;
+}
+.wcl-x {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 1px solid var(--wcl-outline);
+  border-radius: 6px;
+  background: none;
+  color: var(--wcl-muted);
+  cursor: pointer;
+}
+.wcl-x:hover {
+  color: var(--wcl-fg);
+}
+.wcl-b {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.wcl-b button {
+  min-height: 28px;
+  padding: 3px 12px;
+  border: 1px solid var(--wcl-outline);
+  border-radius: 6px;
+  background: var(--wcl-bg);
+  color: var(--wcl-fg);
+  font: inherit;
+  cursor: pointer;
+}
+.wcl-b button:disabled,
+.wcl-x:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
 /* touch: the buttons keep their size, their areas are 44 px (pc-hit, the page core's); a row is at least 44 px high, the buttons' lines 16 px apart */
-@media (pointer:coarse){.wcl-l>li{min-height:44px;box-sizing:border-box}.wcl-b{row-gap:16px;margin-top:14px}.wcl-x{margin-right:8px}}
+@media (pointer: coarse) {
+  .wcl-l > li {
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+  .wcl-b {
+    row-gap: 16px;
+    margin-top: 14px;
+  }
+  .wcl-x {
+    margin-right: 8px;
+  }
+}

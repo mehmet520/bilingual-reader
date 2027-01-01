@@ -6,8 +6,10 @@
 import os as _os, sys as _sys
 
 _CORE = _os.path.normpath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "..", "..", "..", "kelime-verisi", "scripts"))
-if _os.path.isdir(_CORE) and _CORE not in _sys.path:
-    _sys.path.insert(0, _CORE)
+_PAGE = _os.path.normpath(_os.path.join(_CORE, "..", "..", "sayfa-cekirdegi", "scripts"))   # whole_file.py: a file written whole or not at all
+for _d in (_CORE, _PAGE):
+    if _os.path.isdir(_d) and _d not in _sys.path:
+        _sys.path.insert(0, _d)
 
 from .cards import (FIELDS, TEST_KINDS, TERM_KINDS, add_blocks, append, entries, file_name, known, mock, problems, prompt,  # noqa: E402
                     reader_check, section, write)

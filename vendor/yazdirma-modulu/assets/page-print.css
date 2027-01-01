@@ -1,54 +1,328 @@
 /* page-print.css - the print dialog and the print rules of the print module (yazdirma-modulu). Colours: the host's tokens of the
    shared theme set (tema-modulu: --surface, --paper, --ink, --muted, --line, --outline, --accent, --focus) or Bilingual Reader's
    (--side, --bg, --fg, --rule), else its own light and dark values. Sizes: web-uygulama-standartlari.md §2. */
-.prn-dlg{
-  --prn-bg:var(--surface,var(--side,light-dark(#fff,#1c1c1e)));
-  --prn-page:var(--paper,var(--bg,light-dark(#fbfaf7,#000)));
-  --prn-fg:var(--ink,var(--fg,light-dark(#1d1d1f,#ececf1)));
-  --prn-muted:var(--muted,light-dark(#43443f,#b9b9c0));
-  --prn-line:var(--line,var(--rule,light-dark(#949495,#77777c)));
-  --prn-outline:var(--outline,var(--accent,light-dark(#646466,#a4a4aa)));
-  --prn-accent:var(--accent,light-dark(#1b4780,#a9c7f5));
-  --prn-on:var(--paper,var(--bg,light-dark(#fff,#000)));
-  --prn-focus:var(--focus,var(--prn-accent));
-  --prn-font:var(--font-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif);
-  width:min(440px,92vw);max-height:calc(100dvh - 24px);box-sizing:border-box;padding:18px 20px;color:var(--prn-fg);background:var(--prn-bg);border:1px solid var(--prn-line);border-radius:10px;
-  box-shadow:0 12px 40px var(--shadow,#0003);font:13px/1.45 var(--prn-font)}
-.prn-dlg::backdrop{background:#00000059}
-.prn-dlg h2{margin:0 0 10px;font:700 15px/1.3 var(--prn-font);color:var(--prn-fg)}
-.prn-range{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;margin:0 0 10px;font-weight:600}
-.prn-seg{display:inline-flex;flex:none;max-width:100%;border:1px solid var(--prn-accent);border-radius:8px}   /* the settings module's segmented control (.spm-seg) */
-.prn-seg [role=radio]{flex:1 1 auto;height:24px;margin:0;padding:0 10px;font:600 13px var(--prn-font);color:var(--prn-fg);background:var(--prn-page);border:0;border-left:1px solid var(--prn-accent);border-radius:0;cursor:pointer;white-space:nowrap;position:relative}
-.prn-seg [role=radio]:first-child{border-left:0;border-radius:7px 0 0 7px}.prn-seg [role=radio]:last-child{border-radius:0 7px 7px 0}
-.prn-seg [role=radio][aria-checked="true"]{background:var(--prn-accent);color:var(--prn-on)}
-.prn-dlg .prn-seg [role=radio]:focus-visible{outline-offset:-4px;outline-color:currentColor}
-.prn-row.prn-dim{color:var(--prn-muted);cursor:default}.prn-row.prn-dim input{opacity:.5}.prn-why{margin-left:auto;font-size:12px}
-.prn-seg [role=radio]:disabled{color:var(--prn-muted);cursor:default}
-.prn-range .prn-seg{flex:1 1 100%;display:flex}.prn-seg [role=radio]{height:auto;min-height:24px;padding:3px 8px;line-height:1.25;white-space:normal}   /* three names: a long one takes two lines */
-/* the sections with a checkbox each: Select All, then the list, which scrolls in itself (page-print.js fit()) */
-.prn-secs{margin:0 0 10px;border:1px solid var(--prn-line);border-radius:10px;background:var(--code,var(--prn-page));overflow:hidden}.prn-secs[hidden],.prn-secs [hidden]{display:none}
-.prn-secs ul{list-style:none;margin:0;padding:0}.prn-list{overflow-y:auto;overscroll-behavior:contain}
-.prn-sec{display:flex;align-items:center;gap:8px;min-height:30px;padding:0 10px 0 calc(10px + var(--d,0) * 24px)}.prn-sec label{display:flex;align-items:center;gap:8px;flex:1 1 auto;min-width:0;min-height:inherit;padding:3px 0;box-sizing:border-box;cursor:pointer;overflow-wrap:anywhere}
-.prn-sec input{flex:none;width:16px;height:16px;margin:0;accent-color:var(--prn-accent)}.prn-list li+li>.prn-sec,.prn-list li>div>ul{border-top:1px solid var(--prn-line)}
-.prn-all{font-weight:600;border-bottom:1px solid var(--prn-outline)}.prn-n{flex:none;font-size:12px;font-weight:400;color:var(--prn-muted)}
-.prn-fold{flex:none;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:none;color:var(--prn-muted);cursor:pointer}.prn-fold:hover{color:var(--prn-fg)}
-.prn-fold svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.prn-fold[aria-expanded="false"] svg{transform:rotate(-90deg)}
-.prn-none{margin-right:auto;align-self:center;font-weight:600;color:var(--prn-fg)}.prn-b .prn-go:disabled{background:var(--prn-page);color:var(--prn-muted);border-color:var(--prn-line);cursor:default}
-/* the parts: the name in bold above the box, as a group of the settings module (.spm-gh, .spm-gb); a fieldset's own legend stood on the box's border and cut it */
-.prn-parts{margin:0 0 10px;padding:0;border:0;min-width:0}.prn-parts legend{display:block;margin:0 0 5px;padding:0;font-weight:700}
-.prn-box{padding:4px 10px;border:1px solid var(--prn-line);border-radius:10px;background:var(--code,var(--prn-page))}
-.prn-row{display:flex;align-items:center;gap:8px;min-height:32px;cursor:pointer}
-.prn-row+.prn-row{border-top:1px solid var(--prn-line)}
-.prn-row input{width:16px;height:16px;margin:0;accent-color:var(--prn-accent)}
-.prn-note{margin:0 0 4px;font-size:12px;color:var(--prn-muted)}
-.prn-b{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;position:sticky;bottom:-18px;margin:4px 0 -18px;padding:10px 0 18px;background:var(--prn-bg)}   /* always in view, also when the window is higher than the screen */
-.prn-b button{min-height:28px;padding:0 12px;font:600 13px var(--prn-font);color:var(--prn-fg);background:var(--prn-page);border:1px solid var(--prn-outline);border-radius:8px;cursor:pointer}
-.prn-b .prn-go{background:var(--prn-accent);color:var(--prn-on);border-color:var(--prn-accent)}
-.prn-dlg :focus-visible{outline:2px solid var(--prn-focus);outline-offset:2px}
-@media (pointer:coarse){.prn-sec{min-height:44px}.prn-sec input{width:20px;height:20px}.prn-fold{margin-right:-2px}.prn-seg [role=radio]{min-width:44px}.prn-seg [role=radio]::before{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}.prn-range{min-height:44px}.prn-row{min-height:44px}.prn-b{row-gap:16px}}   /* 44 px touch targets (ui-template 10.16, Codex 27) */
-/* print: excluded parts and their headings go, the parts opened for print show, the dialog never prints */
-@media print{
-  .prn-off,.prn-dlg{display:none!important}
-  .prn-show{display:revert!important}
+.prn-dlg {
+  --prn-bg: var(--surface, var(--side, light-dark(#fff, #1c1c1e)));
+  --prn-page: var(--paper, var(--bg, light-dark(#fbfaf7, #000)));
+  --prn-fg: var(--ink, var(--fg, light-dark(#1d1d1f, #ececf1)));
+  --prn-muted: var(--muted, light-dark(#43443f, #b9b9c0));
+  --prn-line: var(--line, var(--rule, light-dark(#949495, #77777c)));
+  --prn-outline: var(--outline, var(--accent, light-dark(#646466, #a4a4aa)));
+  --prn-accent: var(--accent, light-dark(#1b4780, #a9c7f5));
+  --prn-on: var(--paper, var(--bg, light-dark(#fff, #000)));
+  --prn-focus: var(--focus, var(--prn-accent));
+  --prn-font: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif);
+  width: min(440px, 92vw);
+  max-height: calc(100dvh - 24px);
+  box-sizing: border-box;
+  padding: 18px 20px;
+  color: var(--prn-fg);
+  background: var(--prn-bg);
+  border: 1px solid var(--prn-line);
+  border-radius: 10px;
+  box-shadow: 0 12px 40px var(--shadow, #0003);
+  font: 13px/1.45 var(--prn-font);
 }
-.prn-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.prn-dlg::backdrop {
+  background: #00000059;
+}
+.prn-dlg h2 {
+  margin: 0 0 10px;
+  font: 700 15px/1.3 var(--prn-font);
+  color: var(--prn-fg);
+}
+.prn-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin: 0 0 10px;
+  font-weight: 600;
+}
+.prn-seg {
+  display: inline-flex;
+  flex: none;
+  max-width: 100%;
+  border: 1px solid var(--prn-accent);
+  border-radius: 8px;
+} /* the settings module's segmented control (.spm-seg) */
+.prn-seg [role='radio'] {
+  flex: 1 1 auto;
+  height: 24px;
+  margin: 0;
+  padding: 0 10px;
+  font: 600 13px var(--prn-font);
+  color: var(--prn-fg);
+  background: var(--prn-page);
+  border: 0;
+  border-left: 1px solid var(--prn-accent);
+  border-radius: 0;
+  cursor: pointer;
+  white-space: nowrap;
+  position: relative;
+}
+.prn-seg [role='radio']:first-child {
+  border-left: 0;
+  border-radius: 7px 0 0 7px;
+}
+.prn-seg [role='radio']:last-child {
+  border-radius: 0 7px 7px 0;
+}
+.prn-seg [role='radio'][aria-checked='true'] {
+  background: var(--prn-accent);
+  color: var(--prn-on);
+}
+.prn-dlg .prn-seg [role='radio']:focus-visible {
+  outline-offset: -4px;
+  outline-color: currentColor;
+}
+.prn-row.prn-dim {
+  color: var(--prn-muted);
+  cursor: default;
+}
+.prn-row.prn-dim input {
+  opacity: 0.5;
+}
+.prn-why {
+  margin-left: auto;
+  font-size: 12px;
+}
+.prn-seg [role='radio']:disabled {
+  color: var(--prn-muted);
+  cursor: default;
+}
+.prn-range .prn-seg {
+  flex: 1 1 100%;
+  display: flex;
+}
+.prn-seg [role='radio'] {
+  height: auto;
+  min-height: 24px;
+  padding: 3px 8px;
+  line-height: 1.25;
+  white-space: normal;
+} /* three names: a long one takes two lines */
+/* the sections with a checkbox each: Select All, then the list, which scrolls in itself (page-print.js fit()) */
+.prn-secs {
+  margin: 0 0 10px;
+  border: 1px solid var(--prn-line);
+  border-radius: 10px;
+  background: var(--code, var(--prn-page));
+  overflow: hidden;
+}
+.prn-secs[hidden],
+.prn-secs [hidden] {
+  display: none;
+}
+.prn-secs ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.prn-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.prn-sec {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 10px 0 calc(10px + var(--d, 0) * 24px);
+}
+.prn-sec label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: inherit;
+  padding: 3px 0;
+  box-sizing: border-box;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.prn-sec input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--prn-accent);
+}
+.prn-list li + li > .prn-sec,
+.prn-list li > div > ul {
+  border-top: 1px solid var(--prn-line);
+}
+.prn-all {
+  font-weight: 600;
+  border-bottom: 1px solid var(--prn-outline);
+}
+.prn-n {
+  flex: none;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--prn-muted);
+}
+.prn-fold {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--prn-muted);
+  cursor: pointer;
+}
+.prn-fold:hover {
+  color: var(--prn-fg);
+}
+.prn-fold svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.prn-fold[aria-expanded='false'] svg {
+  transform: rotate(-90deg);
+}
+.prn-none {
+  margin-right: auto;
+  align-self: center;
+  font-weight: 600;
+  color: var(--prn-fg);
+}
+.prn-b .prn-go:disabled {
+  background: var(--prn-page);
+  color: var(--prn-muted);
+  border-color: var(--prn-line);
+  cursor: default;
+}
+/* the parts: the name in bold above the box, as a group of the settings module (.spm-gh, .spm-gb); a fieldset's own legend stood on the box's border and cut it */
+.prn-parts {
+  margin: 0 0 10px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.prn-parts legend {
+  display: block;
+  margin: 0 0 5px;
+  padding: 0;
+  font-weight: 700;
+}
+.prn-box {
+  padding: 4px 10px;
+  border: 1px solid var(--prn-line);
+  border-radius: 10px;
+  background: var(--code, var(--prn-page));
+}
+.prn-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  cursor: pointer;
+}
+.prn-row + .prn-row {
+  border-top: 1px solid var(--prn-line);
+}
+.prn-row input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--prn-accent);
+}
+.prn-note {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: var(--prn-muted);
+}
+.prn-b {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  position: sticky;
+  bottom: -18px;
+  margin: 4px 0 -18px;
+  padding: 10px 0 18px;
+  background: var(--prn-bg);
+} /* always in view, also when the window is higher than the screen */
+.prn-b button {
+  min-height: 28px;
+  padding: 0 12px;
+  font: 600 13px var(--prn-font);
+  color: var(--prn-fg);
+  background: var(--prn-page);
+  border: 1px solid var(--prn-outline);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.prn-b .prn-go {
+  background: var(--prn-accent);
+  color: var(--prn-on);
+  border-color: var(--prn-accent);
+}
+.prn-dlg :focus-visible {
+  outline: 2px solid var(--prn-focus);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .prn-sec {
+    min-height: 44px;
+  }
+  .prn-sec input {
+    width: 20px;
+    height: 20px;
+  }
+  .prn-fold {
+    margin-right: -2px;
+  }
+  .prn-seg [role='radio'] {
+    min-width: 44px;
+  }
+  .prn-seg [role='radio']::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 44px;
+    transform: translateY(-50%);
+  }
+  .prn-range {
+    min-height: 44px;
+  }
+  .prn-row {
+    min-height: 44px;
+  }
+  .prn-b {
+    row-gap: 16px;
+  }
+} /* 44 px touch targets (ui-template 10.16, Codex 27) */
+/* print: excluded parts and their headings go, the parts opened for print show, the dialog never prints */
+@media print {
+  .prn-off,
+  .prn-dlg {
+    display: none !important;
+  }
+  .prn-show {
+    display: revert !important;
+  }
+}
+.prn-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
