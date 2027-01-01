@@ -7,7 +7,7 @@ SDK11="$(macos_sdk)"
 app_build() {
   bash "$K/build_app.sh" "$MADE" > "$T/build.log" 2>&1 && [ -x "$A11/Contents/MacOS/Bilingual-Reader" ] \
     && pass "app built (Command Line Tools, SDK $(basename "$SDK11"))" || fail "app not built: $(tail -c 700 "$T/build.log")"
-  [ -s "$R11/THIRD_PARTY_LICENSES" ] && ls "$R11/scripts/bilingual-reader/scripts/fonts" | grep -qi amiri \
+  [ -s "$R11/THIRD_PARTY_LICENSES" ] && [ -s "$R11/scripts/bilingual-reader/scripts/fonts/amiri-arabic-400.woff2" ] \
     && ! ls "$R11/scripts/bilingual-reader/scripts/fonts" | grep -qi hamdullah \
     && [ -e "$R11/scripts/bilingual-reader/scripts/from_html.py" ] \
     && [ -s "$R11/scripts/tema-modulu/assets/themes.css" ] && [ -s "$R11/scripts/tema-modulu/assets/theme-editor.js" ] \
