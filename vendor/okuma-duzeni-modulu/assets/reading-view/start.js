@@ -59,10 +59,13 @@ function begin() {
   lastY = scrollY;
   progress();
   stepMark();
+  seenY = scrollY;
+  addEventListener('scroll', scrolled, { passive: true });
   addEventListener('scroll', onScroll, { passive: true });
 }
 var begun = false;
 addEventListener('resize', function () {
+  if (Date.now() - heardAt > 500) calmUntil = Date.now() + 500;
   flowHeight();
   onScroll();
 });
@@ -98,7 +101,7 @@ PC.onStored(function (e) {
 PC.onClear(function () {
   read = [];
   place = null;
-  moved = false;
+  moved = fresh = false;
   clearTimeout(placeT);
   try {
     history.replaceState(Object.assign({}, history.state, { rv: undefined }), '');

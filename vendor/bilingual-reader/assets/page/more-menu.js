@@ -96,11 +96,9 @@ const MORE = PC.menu('#morebtn', {
       group: 2,
       label: () => T('Ask {name}…', { name: svcName() }),
       title: () =>
-        T('Puts your question, the place and the marked text into the input field of {name}; you send it ({k})', {
+        T('Puts your question, the place and the marked text into the input field of {name}; you send it', {
           name: svcName(),
-          k: PC.keys.shown('ai.send'),
         }),
-      key: 'ai.send',
       run: () => AI.ask('send'),
     },
     {

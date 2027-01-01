@@ -29,5 +29,14 @@ function service(id) {
     })[0] || all[0]
   );
 }
+// the service's page without a question, for one whose address would send it at once (or may): its own "open", else the address without what takes the question
+function pageOf(svc) {
+  if (svc.open || !/\{q\}/.test(svc.url)) return svc.open || svc.url;
+  var u = new URL(svc.url);
+  Array.from(u.searchParams.keys()).forEach(function (k) {
+    if (/\{q\}/.test(u.searchParams.get(k))) u.searchParams.delete(k);
+  });
+  return /\{q\}|%7Bq%7D/i.test(u.href) ? u.origin + '/' : u.href;
+}
 B.services = services;
 B.service = service;

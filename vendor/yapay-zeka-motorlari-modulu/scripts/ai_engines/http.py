@@ -3,17 +3,19 @@
 A request is never sent on to another address: urllib's redirect kept the Authorization header, so a redirect would hand the key to the other
 server (measured with two local ports). Python's default User-Agent gets a 403 from Groq's CDN (measured): every request names the app."""
 import email.utils
+import http.client
 import json
 import os
 import re
+import socket
 import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
-from .errors import (APIConnectionError, APITimeoutError, AuthenticationError, BadRequestError, Cancelled, ContextWindowExceededError, EngineError,
-                     InternalServerError, NotFoundError, NotInstalledError, RateLimitError)
+from .errors import (APIConnectionError, APITimeoutError, AuthenticationError, BadRequestError, ContextWindowExceededError, EngineError, InternalServerError,
+                     NotFoundError, NotInstalledError, RateLimitError)
 
 LOCAL = ("localhost", "127.0.0.1", "::1")
 
@@ -28,7 +30,41 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         raise urllib.error.HTTPError(req.full_url, code, "redirect refused", headers, fp)
 
 
-OPENER = urllib.request.build_opener(NoRedirect)
+class Call(urllib.request.Request):
+    """A request that can be broken off. It keeps its socket: urllib gives it away with the answer, and only the socket can end a read that waits"""
+    socket, off = None, False
+
+    def connection(self, kind):
+        call = self
+
+        class Connection(kind):
+            def connect(self):
+                super().connect()
+                call.socket = self.sock
+                if call.off:                                 # broken off while it was connecting: nothing is sent any more
+                    raise ConnectionAbortedError("broken off")
+        return Connection
+
+    def break_off(self):
+        self.off = True
+        if self.socket:
+            try:
+                self.socket.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+
+class _HTTP(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return self.do_open(req.connection(http.client.HTTPConnection), req)
+
+
+class _HTTPS(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(req.connection(http.client.HTTPSConnection), req, context=self._context)
+
+
+OPENER = urllib.request.build_opener(NoRedirect, _HTTP, _HTTPS)
 
 
 class HTTPFailure(Exception):
@@ -39,21 +75,27 @@ class HTTPFailure(Exception):
         self.status, self.headers, self.text = status, headers, text
 
 
-def call(url, body=None, headers=None, *, timeout, app="ai-engines", stop=None):
-    """GET (body None) or POST -> the JSON answer. HTTPFailure for an HTTP error; EngineError for a connection error, a timeout and an
-    answer that is no JSON (the engine adds its name). stop: asked while the answer is awaited; true ends the wait at once"""
+def call(url, body=None, headers=None, *, bounds, app="ai-engines"):
+    """GET (body None) or POST -> the JSON answer. HTTPFailure for an HTTP error; EngineError for a connection error, a timeout and an answer that is no JSON (the
+    engine adds its name). bounds: the whole request must end within them, however slowly the answer comes; urllib's own timeout is only that of one read"""
     if os.environ.get("AI_ENGINES_TEST") and not is_local(url):
         raise EngineError(f"a test sent a request to {urllib.parse.urlsplit(url).hostname}")
+    bounds.check()
     head = {"User-Agent": f"{app}/1.0", "Accept": "application/json", **({"Content-Type": "application/json"} if body is not None else {}), **(headers or {})}
-    req = urllib.request.Request(url, data=None if body is None else json.dumps(body).encode(), headers=head)
+    req = Call(url, data=None if body is None else json.dumps(body).encode(), headers=head)
+    left = bounds.left()
 
     def send():
         try:
-            with OPENER.open(req, timeout=timeout) as f:
+            with OPENER.open(req, timeout=None if left == float("inf") else left) as f:
                 return json.load(f)
         except urllib.error.HTTPError as e:
             with e:
-                raise HTTPFailure(e.code, e.headers, e.read().decode("utf-8", "replace")) from None
+                try:
+                    text = e.read().decode("utf-8", "replace")
+                except (OSError, http.client.HTTPException):    # the status says enough
+                    text = ""
+            raise HTTPFailure(e.code, e.headers, text) from None
         except urllib.error.URLError as e:
             if isinstance(e.reason, ConnectionRefusedError) or "refused" in str(e.reason).lower():
                 raise NotInstalledError(f"no server at {url} (is it running?)", "not_running")
@@ -62,17 +104,15 @@ def call(url, body=None, headers=None, *, timeout, app="ai-engines", stop=None):
             raise APIConnectionError(f"not reachable ({e.reason})")
         except TimeoutError:                                 # a read timeout comes unwrapped, not as URLError (measured)
             raise APITimeoutError("did not answer in time")
-        except OSError as e:                                 # the connection broke while the answer was read
-            raise APIConnectionError(f"the connection broke ({e})")
+        except (OSError, http.client.HTTPException) as e:    # the connection broke while the answer was read; IncompleteRead is no OSError
+            raise APIConnectionError(f"the connection broke ({type(e).__name__})")
         except ValueError as e:
             raise EngineError(f"unexpected answer ({e})", "http")
-    return until(send, stop)
+    return beside(send, bounds, req.break_off)
 
 
-def until(work, stop):
-    """work() in this thread; with stop in another one, so that a stop is seen at once (the abandoned request ends by its timeout)"""
-    if stop is None:
-        return work()
+def beside(work, bounds, break_off):
+    """work() in another thread, so that the bounds hold whatever it waits for. When they end it, or a signal handler of the host does, break_off() ends the work"""
     got = []
 
     def run():
@@ -82,10 +122,15 @@ def until(work, stop):
             got.append((None, e))
     t = threading.Thread(target=run, daemon=True)
     t.start()
-    while t.is_alive():
-        t.join(0.1)
-        if t.is_alive() and stop():
-            raise Cancelled("stopped")
+    try:
+        while t.is_alive():
+            t.join(0.05)
+            if t.is_alive():
+                bounds.check()
+    except BaseException:
+        break_off()
+        t.join(1)                                            # while a name is looked up or a connection is made there is nothing to break off yet
+        raise
     if got[0][1] is not None:
         raise got[0][1]
     return got[0][0]

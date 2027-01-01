@@ -138,6 +138,7 @@ function modal(m) {
 }
 function setState(s, focus) {
   if (!build()) return;
+  turn++;
   var was = state;
   if (s === 'kept' && isNarrow()) s = 'peek';
   if (was && view === 'toc') keptTop = el.scrollTop; // opened again, the panel comes back at the same place (§2)
@@ -194,19 +195,21 @@ function setState(s, focus) {
     window.dispatchEvent(new Event('resize'));
   } catch (e) {} // the text column changed width: the host's own measures follow
 }
-// a chosen row lights up, then the panel slides away (ui-template.md §2: "kısa animasyonla")
+// a chosen row lights up, then the panel slides away (ui-template.md §2: "kısa animasyonla"). turn: what was opened or shown in the meantime is not closed by it
+var turn = 0;
 function closeAnimated(a) {
   if (state !== 'peek') return;
   if (a) a.classList.add('picked');
   var r = reduce(),
-    s0 = el;
+    s0 = el,
+    mine = turn;
   setTimeout(
     function () {
-      if (state !== 'peek') return;
+      if (turn !== mine) return;
       s0.classList.add('closing');
       setTimeout(
         function () {
-          if (s0.classList.contains('closing')) setState('');
+          if (turn === mine) setState('');
         },
         r ? 0 : 230
       );
@@ -266,8 +269,10 @@ function addView(v) {
   return api;
 }
 function show(id) {
-  if (id !== 'toc' && !views[id]) return api;
+  if ((id !== 'toc' && !views[id]) || !build()) return api;
   view = id;
+  turn++;
+  el.classList.remove('closing');
   if (!state) setState(keepPref() && !isNarrow() ? 'kept' : 'peek', false);
   else render();
   var h = el.querySelector(id === 'toc' ? '.cpm-a.cur, h2' : 'h2');

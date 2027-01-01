@@ -130,7 +130,7 @@ def in_target(text, lang_p, tgt):
 
 def problems(src, out):
     """Why a translation is not acceptable, or '' if it is."""
-    if out is None:
+    if not isinstance(out, str):                      # nothing, or something that is no text
         return "missing"
     o = out.strip()
     if not o:

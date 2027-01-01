@@ -38,6 +38,8 @@
 ["Save for the AI", "YZ İçin Kaydet", "Für die KI speichern"],
 ["Copies the question with its place and opens {name}", "Soruyu yeriyle kopyalar ve {name} hizmetini açar", "Kopiert die Frage mit der Stelle und öffnet {name}"],
 ["Puts the question with its place into {name} in a new tab", "Soruyu yeriyle yeni bir sekmede {name} yazma alanına koyar", "Setzt die Frage mit der Stelle in einem neuen Tab in das Eingabefeld von {name}"],
+["Send to {name}", "Gönder: {name}", "Senden an {name}"],
+["Opens {name} with the marked text or the place you are reading; an open tab gets it from the clipboard. You press Enter there.", "{name} seçili metinle ya da okuduğunuz yerle açılır; açık sekmeye panodan yapıştırılır. Enter'a orada siz basarsınız.", "Öffnet {name} mit dem markierten Text oder der Stelle, die du liest; in einen offenen Tab fügst du sie aus der Zwischenablage ein. Enter drückst du dort selbst."],
 ["Ask {name}", "{name} ile Sor", "{name} fragen"],
 ["Other AI services", "Öteki YZ hizmetleri", "Andere KI-Dienste"],
 ["Asks another AI service once; Settings > AI chooses the usual one", "Bir kezlik başka bir YZ hizmetine sorar; her zamankini Ayarlar > YZ seçer", "Fragt einmalig einen anderen KI-Dienst; den üblichen wählt Einstellungen > KI"],

@@ -106,9 +106,9 @@ function keyGroups() {
     rows: [
       [T('Ask AI…'), 'ai.ask', T('opens the window for a question about the marked text, or the paragraph being read')],
       [
-        T('Ask {name}…', { name: svcName() }),
+        T('Send to {name}', { name: svcName() }),
         'ai.send',
-        T('hands the marked text, or the paragraph being read, to the AI service'),
+        T('hands the marked text, or the paragraph being read, to the AI service; you press Enter there'),
       ],
       [T('Save for the AI'), 'ai.save', T('saves the place at once, without the window')],
     ],

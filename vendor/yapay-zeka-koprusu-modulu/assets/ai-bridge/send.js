@@ -11,10 +11,11 @@ function openTab(url, svc) {
   if (w || cfg.openOk) store.set('opened:' + svc.id, String(Date.now()));
   return w;
 }
-function send(x, q, style, id) {
+// wait: the question never goes off before the reader presses Enter: only an input field known to keep it is filled, every other service opens empty and gets it pasted
+function send(x, q, style, id, wait) {
   var svc = service(id),
     text = record(x, q || '', style || ''),
-    withQ = /\{q\}/.test(svc.url) && svc.fills !== 'copy';
+    withQ = /\{q\}/.test(svc.url) && (wait ? svc.fills === 'input' : svc.fills !== 'copy');
   var c = chatText(x, q || '', style || '', withQ ? svc.max || 6000 : 20000),
     extra = c.cut
       ? ' ' +
@@ -25,7 +26,7 @@ function send(x, q, style, id) {
   B.lastRecord = text;
   B.lastChat = c.text;
   var cp = copy(c.cut ? preamble(x) + '\n' + text : c.text);
-  var url = withQ ? svc.url.replace('{q}', encodeURIComponent(c.text)) : svc.url;
+  var url = withQ ? svc.url.replace('{q}', encodeURIComponent(c.text)) : pageOf(svc);
   B.lastUrl = url;
   var last = +store.get('opened:' + svc.id) || 0,
     recent = Date.now() - last < RECENT;
@@ -61,14 +62,13 @@ function send(x, q, style, id) {
     );
     return 'blocked';
   }
-  var say =
-    svc.fills === 'input'
+  var say = !withQ
+    ? T('Copied. {name} opens: paste the question with {v} and press Enter.', { name: svc.name })
+    : svc.fills === 'input'
       ? T('{name} opens with the question in its input field: check it and press Enter.', { name: svc.name })
       : svc.fills === 'sends'
         ? T('{name} opens and sends the question at once.', { name: svc.name })
-        : svc.fills === 'unknown'
-          ? T('{name} opens with the question; if it was not sent, check it and press Enter.', { name: svc.name })
-          : T('Copied. {name} opens: paste the question with {v} and press Enter.', { name: svc.name });
+        : T('{name} opens with the question; if it was not sent, check it and press Enter.', { name: svc.name });
   // the question is on the clipboard at every press: the message says so once that is true. Of a cut question "extra" says it; a service that takes nothing from its
   // address has the sentence above, and nothing is called copied that is not (the reader then has the notice that stays)
   cp.then(function (ok) {
@@ -92,11 +92,12 @@ B.copyOnly = function (x, q, s) {
   }
   return copyOnly(x, q, s);
 };
-B.send = function (x, q, s, id) {
+// o.wait: see send()
+B.send = function (x, q, s, id, o) {
   x = x || target();
   if (!x) {
     toast(T('Select some text first.'));
     return;
   }
-  return send(x, q, s, id);
+  return send(x, q, s, id, !!(o && o.wait));
 };

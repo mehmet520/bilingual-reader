@@ -31,7 +31,7 @@ function setView(v, first) {
   stepMark();
   fire('section', { section: cur, was: cur, by: 'view' });
   if (single() && bar && bar.offsetHeight !== flow) P.keep(() => flowHeight(true)); // the tool's row, as in setCur()
-  moved = true;
+  moved = fresh = true;
   soon();
 }
 function chosenView() {

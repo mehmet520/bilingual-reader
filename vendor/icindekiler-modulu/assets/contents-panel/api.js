@@ -32,7 +32,7 @@ var api = {
     return view;
   },
   refresh: function () {
-    if (state && view === 'toc') render();
+    refresh();
     return api;
   },
   marks: function () {

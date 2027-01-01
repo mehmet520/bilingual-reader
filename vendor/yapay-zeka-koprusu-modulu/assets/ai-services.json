@@ -7,7 +7,7 @@
   "checked": "no working prompt parameter known (11.2026): copied, the page opened"},
  {"id": "copilot", "name": "Microsoft Copilot", "url": "https://copilot.microsoft.com/", "fills": "copy",
   "checked": "?q= reported switched off by Microsoft (2026): copied, the page opened"},
- {"id": "perplexity", "name": "Perplexity", "url": "https://www.perplexity.ai/search?q={q}", "fills": "sends", "max": 6000,
+ {"id": "perplexity", "name": "Perplexity", "url": "https://www.perplexity.ai/search?q={q}", "open": "https://www.perplexity.ai/", "fills": "sends", "max": 6000,
   "checked": "third-party test 11.2026: sends the question at once"},
  {"id": "mistral", "name": "Le Chat (Mistral)", "url": "https://chat.mistral.ai/chat?q={q}", "fills": "sends", "max": 6000,
   "checked": "third-party test 11.2026: sends the question at once"},

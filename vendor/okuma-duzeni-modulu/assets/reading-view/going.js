@@ -55,7 +55,7 @@ function show(x, o) {
   progress();
   stepMark();
   if (o.focus) focusOn(el);
-  moved = true;
+  moved = fresh = true;
   soon();
   return true;
 }

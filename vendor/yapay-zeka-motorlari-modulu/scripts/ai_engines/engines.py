@@ -7,10 +7,13 @@ import time
 
 from . import api
 from .apple import AppleModel
-from .cli import Claude, Codex, Command
-from .engine import good
+from .bounds import Bounds
+from .claude import Claude
+from .codex import Codex
+from .engine import Request, good
 from .errors import Cancelled, EngineError, NotInstalledError
 from .mock import Mock
+from .programs import Command
 
 KINDS = {"claude": Claude, "codex": Codex, "apple-model": AppleModel, "mock": Mock}
 
@@ -100,16 +103,18 @@ class Engines:
         """The engines that may still be asked, in order"""
         return [n for n in self.order if n not in self.left]
 
-    def ask(self, prompt, *, engines=None, check=None, again=1, **kw):
+    def ask(self, prompt, *, engines=None, check=None, again=1, deadline=None, **kw):
         """The first engine in order that answers -> Reply. check(reply): ValueError, KeyError or TypeError for a bad answer, then the same engine is asked
-        once more, then the next one. EngineError of the last engine when none answers; its `errors` holds every engine's (name, error)"""
+        once more, then the next one. deadline: seconds for everything together, all engines and tries. EngineError of the last engine when none answers; its
+        `errors` holds every engine's (name, error)"""
+        bounds = Bounds.of(deadline, self.run.stop)
         names, errors, n = [x for x in (engines or self.order) if x not in self.left], [], 0
         while n < len(names):
             name = names[n]
             n += 1
             try:
                 e = self.engine(name)
-                return good(lambda: e.ask(prompt, **kw), check, again)
+                return good(lambda: e.ask(prompt, deadline=bounds, **kw), check, again)
             except Cancelled as x:
                 if x.code != "skip":
                     raise
@@ -119,6 +124,8 @@ class Engines:
                     n = names.index(x.target)
             except EngineError as x:
                 errors.append((name, x))
+            if bounds.over():                                # no time is left for another one
+                break
             if n < len(names):
                 self.run.tell({"event": "fallback", "engine": name, "next": names[n], "code": errors[-1][1].code, "detail": str(errors[-1][1]), "model": "", "seconds": 0})
         if not errors:
@@ -137,28 +144,27 @@ class Engines:
     def test(self, name, limit=30, **config):
         """One tiny question, at most `limit` seconds in all; a limit is told, not waited out. -> {"state": ok | an error code, "detail": the provider's
         words, "model", "models", "rows"}"""
-        out = {}
+        out, bounds = {}, Bounds(limit - min(2, limit / 2), self.run.stop)
 
         def run():
             e = None
             try:
                 e = self.make(name, **config)
                 e.no_wait = True
-                t0 = time.monotonic()
                 if getattr(e, "auto", False):                # Auto: a new try; which model answered and how fast
-                    chain = e.auto_models(fresh=True, wait_all=True)
+                    chain = e.auto_models(Request("", bounds=Bounds(limit, self.run.stop)), fresh=True, wait_all=True)
                     out.update({"state": "ok", "model": chain[0], "models": chain, "rows": e.probe_rows(),
                                 "detail": ", ".join(f"{m} {e.probe_seconds.get(m, 0)} s" for m in chain)})
                     return
-                r = e.ask("Reply with the single word OK.", deadline=limit - min(2, limit / 2), allow_truncated=True)
+                r = e.ask("Reply with the single word OK.", deadline=bounds, allow_truncated=True)
                 out.update({"state": "ok", "detail": r.text.strip()[:60], "model": r.model})
             except EngineError as x:
                 found = {"state": x.code, "detail": str(x)}
-                if getattr(e, "probe_failed", None):
+                if getattr(e, "probe_errors", None):
                     found["rows"] = e.probe_rows()
-                if x.code == "no_model" and time.monotonic() - t0 < limit - 3:      # say which ones exist
+                if x.code == "no_model" and bounds.left() > 1:      # say which ones exist
                     try:
-                        ms = e.models()
+                        ms = e.models(Request("", bounds=bounds))
                     except EngineError:
                         ms = []
                     if ms:
