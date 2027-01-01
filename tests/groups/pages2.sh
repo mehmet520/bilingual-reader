@@ -15,6 +15,7 @@ full storage is said and loses nothing"
   page reading_look "reading look: the player's row on a phone, Mark as Read under the text, the source line last in print, template names, the error text in 16 \
 themes, nothing runs or watches all the time"
   page settings_touch "settings on a touch screen: ✓ and its space, ⓘ of the rows, areas of 44 px that do not meet, On / Off in its button"
+  page page_id "the lasting id of a reading file: one for each file, the same when it is made again, translated again, corrected or copied"
   page print_range "print range: 50 PDFs of This Text, Selected Texts and All Texts have their own texts and no other, in every layout"
   for c in "1280,900 light" "1280,900 dark" "390,844 light"; do set -- $c
     page page_design "reading page design decisions @$1 $2" SIZE=$1 THEME=$2
