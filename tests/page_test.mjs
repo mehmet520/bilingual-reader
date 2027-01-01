@@ -1,18 +1,20 @@
 // page_test.mjs - what the tests of the reading page share: a reading file made by the worker with the mock engine, the page open in the hidden browser
-// (edge.mjs, the network blocked), real keys and clicks, and the checks.
+// (browser.mjs of the shared modules, the same for their tests: vendor/sayfa-cekirdegi/tests; no network), real keys and clicks, and the checks.
 //   const t = await openPage({ source: 'Ein Satz.', langs: 'tr', words: true })
 //   check('scratch', '⇧ S opens the Scratchpad', await t.run(() => SCR.isOpen()), true)
 //   done()
 // run(f, …values) runs the function f in the page: it sees the page's own names, and only the values passed to it. In the page there are also drawn()
 // (what was due has run, two frames are drawn), settled() (then no animation or transition runs any more) and waitFor(f) (until f() is true).
-// PAGE_TEST_SLOW=200: each step that took 200 ms or longer is printed.
+// The page's time stands still and moves only when the test lets it (browser.mjs): sleep(700) is 700 ms on the page, to the millisecond, and a few here. realNow()
+// in the page is the real time, for what measures how fast something is.
 // Waiting: for a state when(f), soon(f, want) or checkSoon(…); sleep(ms) only where the time itself counts or nothing may have happened after it.
+// PAGE_TEST_SLOW=200: each step that took 200 ms or longer is printed. EDGE_RATE=6: a page six times slower; EDGE_MOTION=reduce: Reduce Motion on.
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync, readdirSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { tmpdir, userInfo } from 'node:os'
 import { join, resolve } from 'node:path'
 import { inflateSync } from 'node:zlib'
-import { openEdge, wait } from './edge.mjs'
+import { browser } from '../vendor/sayfa-cekirdegi/tests/browser.mjs'
 
 export const REPO = resolve(process.argv[2] || '.')
 export const SHOTS = process.argv[3] // a folder for screenshots, else none are taken (only the tests use it)
@@ -112,20 +114,16 @@ export const [WIDTH, HEIGHT] = (process.env.SIZE || '1280,900').split(',').map(N
 
 // these are in every page of a test
 const IN_PAGE = () => {
-  window.drawn = () =>
-    new Promise((r) => {
-      setTimeout(r, 1000) // a hidden page draws no frames
-      requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r)))
-    })
+  window.drawn = () => tick(FRAME_TIME)
   window.settled = async () => {
     await drawn()
-    const ends = document.getAnimations().filter((a) => a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime))
-    await Promise.all(ends.map((a) => a.finished.catch(() => {})))
-    await drawn()
+    const left = (a) => (a.playState === 'running' ? (a.effect.getComputedTiming().endTime - a.currentTime) / Math.abs(a.playbackRate) : 0)
+    const ends = document.getAnimations().map(left).filter((ms) => ms > 0 && Number.isFinite(ms))
+    if (ends.length) await tick(Math.max(...ends) + FRAME_TIME)
   }
   window.waitFor = async (f, ms = 20000) => {
     const end = performance.now() + ms
-    while (!f() && performance.now() < end) await new Promise((r) => setTimeout(r, 20))
+    while (!f() && performance.now() < end) await tick(20)
     return f()
   }
   // a colour as the browser writes it ("rgb(1, 2, 3)") as #rrggbb, and the contrast of two of them
@@ -152,14 +150,26 @@ const IN_PAGE = () => {
   }
 }
 
-// how a test talks to a page (session: another tab of the browser)
-const talk = (t, session) => {
+// how a test talks to a page, in a tab of the browser (browser.mjs tab)
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+const FRAME_TIME = 34 // two frames
+const STARTED = `typeof SET!=='undefined'&&typeof PC!=='undefined'&&(typeof CP==='undefined'||!CP||!!document.querySelector('.cpm-panel'))`
+const talk = (t) => {
   const call = (f, values) => `(${f})(${values.map((v) => JSON.stringify(v)).join()})`
-  const run = (f, ...values) => t.js(call(f, values), session)
+  const run = (f, ...values) => t.js(call(f, values))
   return {
     run,
-    // waits for a state of the page (edge.mjs until): the condition as a function
-    when: (f, ...values) => t.until(call(f, values), undefined, session),
+    // waits for a state of the page (browser.mjs until): the condition as a function
+    when: (f, ...values) => t.until(call(f, values)),
+    sleep: (ms) => t.tick(ms),
+    // what was due has run and is drawn
+    frames: () => t.tick(FRAME_TIME),
+    // the page's scripts have run, its contents panel and its fonts are there
+    async loaded() {
+      await t.until(STARTED, 60000)
+      await t.js('document.fonts.ready.then(()=>1)')
+      await t.tick(FRAME_TIME)
+    },
     // the value of f in the page once it is right (want: a value, or a function that says so), at the latest after 20 s the last one
     async soon(f, want, ...values) {
       const end = Date.now() + 20000
@@ -167,7 +177,8 @@ const talk = (t, session) => {
       do {
         got = await run(f, ...values)
         if (right(got, want)) break
-        await wait(20)
+        await t.tick(20)
+        await wait(5) // what another tab or the browser itself brings comes in real time
       } while (Date.now() < end)
       return got
     },
@@ -177,7 +188,7 @@ const talk = (t, session) => {
       let was, now
       do {
         was = now
-        await t.frames(session)
+        await t.tick(FRAME_TIME)
         now = JSON.stringify(await run(f, ...values))
       } while (now !== was && Date.now() < end)
       return JSON.parse(now)
@@ -186,26 +197,28 @@ const talk = (t, session) => {
 }
 // another tab of the same browser with this page: run, when, soon, still as above, front, close
 export async function openTab(t, file) {
-  const { targetId } = (await t.cdp('Target.createTarget', { url: 'file://' + encodeURI(file) })).result
-  const { sessionId } = (await t.cdp('Target.attachToTarget', { targetId, flatten: true })).result
-  await t.cdp('Runtime.enable', {}, sessionId)
-  await t.until(`document.readyState==='complete'&&typeof TMR!=='undefined'&&!!TMR&&!!document.querySelector('.cpm-panel')`, 60000, sessionId)
-  return { ...talk(t, sessionId), front: () => t.cdp('Page.bringToFront', {}, sessionId), close: () => t.cdp('Target.closeTarget', { targetId }) }
+  const other = await t.browser.tab('file://' + encodeURI(file))
+  const tab = { ...other, ...talk(other), front: () => other.cdp('Page.bringToFront') }
+  await tab.loaded()
+  return tab
 }
 // switches for a test with two tabs: the one behind is as fast as the one in front
 export const TWO_TABS = ['--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows']
 
-// what makePage takes, or file: a page that is there; the rest goes to openEdge (edge.mjs: cdp, js, view, sleep, frames, until, loaded, go)
-export async function openPage({ file, source, name, langs, words, args, translation, width = 1280, height = 860, switches = [], ...edge } = {}) {
+// what makePage takes, or file: a page that is there; width, height, scale: the page's; switches: further ones of the browser
+export async function openPage({ file, source, name, langs, words, args, translation, width = 1280, height = 860, scale = 1, switches = [] } = {}) {
   file ??= makePage({ source, name, langs, words, args, translation })
-  const blocked = '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'
+  // no network but this Mac's own (a test that serves its page); the real home: with another one Edge asks for a keychain
+  const local = '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'
+  const B = await browser({ size: `${width},${height}`, args: [local, ...switches], env: { HOME: userInfo().homedir }, dirs: [FOLDER] })
   const onEvent = (d) => {
     const x = d.method === 'Runtime.exceptionThrown' && d.params.exceptionDetails
     if (x) errors.push((x.exception?.description || x.text).slice(0, 200))
   }
-  const t = await openEdge({ width, height, clean: [FOLDER], args: [blocked, ...switches], onEvent, ...edge })
+  const t = await B.tab('', { init: `window.FRAME_TIME=${FRAME_TIME};(${IN_PAGE})()`, onEvent })
+  t.browser = B
   if (process.env.PAGE_TEST_SLOW)
-    for (const name of ['js', 'until', 'sleep', 'frames', 'go', 'loaded', 'cdp']) {
+    for (const name of ['js', 'until', 'tick', 'go', 'reload', 'cdp']) {
       const f = t[name]
       t[name] = async (...a) => {
         const began = Date.now()
@@ -215,18 +228,26 @@ export async function openPage({ file, source, name, langs, words, args, transla
         return v
       }
     }
+  const open = t.go
+  const again = t.reload
   const mouse = (type, x, y, more = {}) => t.cdp('Input.dispatchMouseEvent', { type, x, y, ...more })
   Object.assign(t, {
     file,
     ...talk(t),
+    // the page's size; without arguments the test's own again
+    view: (w = width, h = height, mobile = false, dpr = scale) =>
+      t.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: dpr, mobile }),
+    async go(file) {
+      await open(/^(file|http):/.test(file) ? file : 'file://' + file)
+      await t.loaded()
+    },
     // the page in a new document, by way of an empty one (nothing of the old one is left)
     async anew(file = t.file) {
-      await t.cdp('Page.navigate', { url: 'about:blank' })
-      await t.until(`location.href==='about:blank'`)
+      await open('about:blank')
       await t.go(file)
     },
     async reload() {
-      await t.run(() => void location.reload())
+      await again()
       await t.loaded()
     },
     // a key of the keyboard; mods: 1 ⌥, 2 ⌃, 4 ⌘, 8 ⇧
@@ -283,7 +304,7 @@ export async function openPage({ file, source, name, langs, words, args, transla
       writeFileSync(join(SHOTS, name + '.png'), Buffer.from(png, 'base64'))
     }
   })
-  await t.cdp('Page.addScriptToEvaluateOnNewDocument', { source: `(${IN_PAGE})()` })
+  await t.view()
   await t.go(file)
   return t
 }
