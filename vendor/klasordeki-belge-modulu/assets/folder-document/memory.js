@@ -85,6 +85,7 @@ function read() {
     own = mix;
   } else own = memory(common);
   st = Object.assign(blank(), { me: st.me }, s, own);
+  st.anew = withPending(st.anew);
   return st;
 }
 // what stands in st is what this copy has seen, and what the next one that opens may rely on

@@ -158,12 +158,14 @@ var DocumentMerge = (function () {
 
   // merge(o) -> what becomes of one part of a document. o:
   //   mine, file    {unit: value}: on the page, in the file
-  //   base          {unit: {h, s, t, v, w, a}}: the file as this copy last knew it (h, s: mark of the value, t: of its text, v: version, w: earlier texts, a: below)
+  //   base          {unit: {h, s, t, v, w, a}}: the file as this copy last knew it (h, s: mark of the value, t: of its text, v: version, w: earlier texts, a: below,
+  //                 got: when this browser learnt of a)
   //   versions      {unit: {v, h, a}}: the file's versions (a: when the value was written again, the same as before, {copy: time}); one whose h is not the value's hash was left behind by a writer that does not know versions
   //   deleted       {unit: {at, v, h, w}}: the file's deleted units; known: those this copy has seen already
   //   since, saved  when this copy last knew the file; when the file was written
   //   behind        the page was just opened and nothing was written on it: a text this copy replaced in the file before may be what a full browser storage kept
-  //   fresh         {unit: true}: written here again, or brought back (a backup, Undo), though it is what stood in the file: it counts as a change
+  //   fresh         {unit: when, or true}: written here again, or brought back (a backup, Undo), though it is what stood in the file: it counts as a change
+  //   when          {unit: when}: since when it stands on the page again, for one that had been gone
   //   me, now       this copy's name in the versions, the time
   //   part          the part's own rules, each may be missing: has(u), busy(u), sound(u, value), join(u, mine, theirs), second, newer(mine, theirs),
   //                 and for values that carry a version of their own: kind(u, value) -> {v, h, was, at}, stamp(u, value, v) -> the value with version v,
@@ -326,8 +328,18 @@ var DocumentMerge = (function () {
         out.versions[r.u] = { v: v, h: h };
         // when this very value was written again after it had been there: who has not seen that cannot have deleted it
         let a = join(r.mh === here && r.m ? r.m.a : null, r.fh === here && r.f ? r.f.a : null);
-        if (r.anew && r.mh === here) a = join(a, { [o.me]: v[o.me] });
-        if (Object.keys(a).length) out.versions[r.u].a = e.a = a;
+        if (r.anew && r.mh === here) {
+          // when the reader wrote it, not when it went into the file: another tab may have shown it and taken it away in between
+          const told = obj(o.fresh)[r.u];
+          const at = told > 1 ? told : obj(o.when)[r.u];
+          a = join(a, {
+            [o.me]: at > 1 ? Math.min(v[o.me], Math.max(at, (obj(r.b && r.b.v)[o.me] || 0) + 1)) : v[o.me],
+          });
+        }
+        if (Object.keys(a).length) {
+          out.versions[r.u].a = e.a = a;
+          e.got = r.b && r.bh === here && same(obj(r.b.a), a) ? r.b.got : o.now;
+        }
       }
       if (here !== r.mh) out.take[r.u] = value;
     }

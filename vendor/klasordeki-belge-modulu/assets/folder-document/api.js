@@ -148,7 +148,7 @@ const api = {
   },
   // units brought back on purpose: a deletion made elsewhere does not take them away again
   renew: (p, units) => {
-    fresh[p] = Object.assign(fresh[p] || {}, Object.fromEntries(units.map((u) => [u, { n: ++turn }])));
+    fresh[p] = Object.assign(fresh[p] || {}, Object.fromEntries(units.map((u) => [u, { n: ++turn, at: Date.now() }])));
     // a value with a version of its own gets a later one than that of the file, which knew this text and what came after it
     const part = P(p);
     if (part && part.kind && part.stamp) {

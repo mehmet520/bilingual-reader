@@ -23,6 +23,7 @@ function take(plan, why) {
       r.beside = (r.beside || 0) + 1;
     });
   });
+  if (Object.keys(came).length) note(); // what left the page with the file, and what came back
   return came;
 }
 
@@ -76,6 +77,7 @@ async function change(dir, old, now, g, job) {
   if (D && D.other) throw Object.assign(new Error('another file'), { taken: true });
   shareOthers(D);
   returned(collect());
+  st.anew = withPending(st.anew); // (the shared memory may have been another tab's since)
   job.again = { anew: st.anew, fresh: JSON.parse(JSON.stringify(fresh)) };
   let plan = lay(D, now);
   // a unit that is gone from the page was deleted, or the browser's data were cleared in another open copy: then this copy's memory of the file goes in

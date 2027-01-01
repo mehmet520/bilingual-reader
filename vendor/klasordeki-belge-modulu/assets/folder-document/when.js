@@ -4,7 +4,10 @@ function changed() {
   written = true;
   const now = collect();
   absent(now);
-  if (returned(now)) keep();
+  if (returned(now)) {
+    read(); // (another tab may have written meanwhile)
+    keep();
+  }
   noteSoon(250);
   clearTimeout(timer);
   const s = place.state();
@@ -84,6 +87,7 @@ function cleared(here) {
   st = blank();
   shown = {};
   away = {};
+  pending = {};
   own = null;
   common = memory({});
   unkept = false;
