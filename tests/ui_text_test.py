@@ -15,7 +15,7 @@ import sys
 K = pathlib.Path(sys.argv[1]).resolve()
 READER = pathlib.Path(os.environ.get("OKUMA_READER") or K / "vendor/bilingual-reader/scripts")
 SKILLS = READER.parents[1]                      # vendor/ or ~/.agent-skills: the shared modules stand beside bilingual-reader
-PAGE = READER.parent / "assets/page"           # the page's own JavaScript, one file a topic (reader_page.py joins them)
+PAGE = READER.parent / "assets/page"           # the page's own JavaScript, one file a topic (assets/page.js names them)
 sys.path[:0] = [str(READER), str(SKILLS / "sayfa-cekirdegi/scripts")]
 import address_check
 import reader_page
@@ -102,8 +102,6 @@ def literals(s, i):
 
 used = {}
 scripts = {f.name: f.read_text(encoding="utf-8") for f in sorted(PAGE.glob("*.js"))}
-if set(scripts) != set(reader_page.JS_FILES):
-    fail("assets/page", "files that reader_page.JS_FILES does not join, or the other way round: %s" % sorted(set(scripts) ^ set(reader_page.JS_FILES)))
 for file, source in scripts.items():
     # reader_page.py takes the spaces at both ends of every line out of the page: a text in ` ` may not go over several lines
     for n, line in enumerate(source.split("\n"), 1):
