@@ -1,14 +1,13 @@
 # app.sh - the app: build, bundle, alone on a Mac, its Swift tests, the command line, the disk image, the job list
-# (test_all.sh runs g_app)
+
+# the app, built once for the tests that need it
+A11="$MADE/Bilingual-Reader.app"; R11="$A11/Contents/Resources"
+SDK11="$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.*.sdk 2>/dev/null | sort -V | tail -1)"
+[ -n "$SDK11" ] || SDK11="$(xcrun --show-sdk-path)"
 
 app_build() {
-  echo "11) window app (build, worker link, Stop, texts in three languages)"
-  T11="$(tmp_folder)"
-  SDK11="$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.*.sdk 2>/dev/null | sort -V | tail -1)"
-  [ -n "$SDK11" ] || SDK11="$(xcrun --show-sdk-path)"
-  bash "$K/build_app.sh" "$T11" >/dev/null 2>&1 && [ -x "$T11/Bilingual-Reader.app/Contents/MacOS/Bilingual-Reader" ] \
+  bash "$K/build_app.sh" "$MADE" >/dev/null 2>&1 && [ -x "$A11/Contents/MacOS/Bilingual-Reader" ] \
     && pass "app built (Command Line Tools, SDK $(basename "$SDK11"))" || fail "app not built"
-  A11="$T11/Bilingual-Reader.app"; R11="$A11/Contents/Resources"; E11="$(tmp_folder)"
   [ -s "$R11/THIRD_PARTY_LICENSES" ] && ! ls "$R11/scripts/bilingual-reader/scripts/fonts" | grep -qi hamdullah \
     && [ -e "$R11/scripts/bilingual-reader/scripts/from_html.py" ] \
     && [ -s "$R11/scripts/tema-modulu/assets/themes.css" ] && [ -s "$R11/scripts/tema-modulu/assets/theme-editor.js" ] \
@@ -35,6 +34,7 @@ app_build() {
 }
 
 app_alone() {
+  E11="$(tmp_folder)"
   # A Mac without ~/Agent-Works, ~/.agent-skills or Homebrew Python: empty HOME, narrow PATH, only the app's own python
   printf '# Test\n\nDas ist ein kurzer deutscher Text. Er hat zwei Saetze.\n' > "$E11/a.md"
   printf 'Bugün hava çok güzel ve parkta uzun bir yürüyüş yaptık.\n\nAkşam da birlikte kitap okuduk.\n' > "$E11/b.txt"
@@ -68,9 +68,12 @@ ortografía." 2>/dev/null
   drop "$E11"
 }
 
-app_texts() {
-  m=$(vtool -show-build "$T11/Bilingual-Reader.app/Contents/MacOS/Bilingual-Reader" 2>/dev/null | awk '/minos/{print $2}')
+app_minimum() {
+  m=$(vtool -show-build "$A11/Contents/MacOS/Bilingual-Reader" 2>/dev/null | awk '/minos/{print $2}')
   [ "$m" = "26.0" ] && pass "minimum macOS 26.0 (target written explicitly)" || fail "minos $m"
+}
+
+app_texts() {
   for l in de tr; do plutil -lint "$K/src/app/Resources/$l.lproj/Localizable.strings" >/dev/null && pass "$l interface texts valid" || fail "$l .strings"; done
   missing=$("$PY" "$K/tests/app_texts_test.py" "$K")
   [ "${missing%% *}" = checked ] && [ "${missing#checked }" -gt 100 ] 2>/dev/null \
@@ -78,6 +81,7 @@ app_texts() {
 }
 
 app_window_commands() {
+  T11="$(tmp_folder)"
   mkdir "$T11/c"; for f in "$K"/src/app/*.swift; do sed 's/^@main$//' "$f" > "$T11/c/$(basename "$f")"; done; cp "$K/tests/command_test.swift" \
       "$T11/c/main.swift"
   swift_program "$T11/ct" "$T11"/c/*.swift
@@ -115,6 +119,7 @@ app_developer_mode() {
 }
 
 app_worker() {
+  T11="$(tmp_folder)"
   cp "$K/tests/worker_test.swift" "$T11/main.swift"
   swift_program "$T11/wt" "$K/src/app/Worker.swift" "$K/src/app/Store.swift" "$K/src/app/PageColors.swift" "$T11/main.swift"
   printf 'Erster Satz hier ist lang genug. Zweiter Satz ist auch lang genug.\n\nDritter Satz ist hier.\n' > "$T11/a.md"; mkdir -p "$T11/o1" "$T11/o2"
@@ -185,6 +190,7 @@ app_microsoft_voices() {
 }
 
 app_job_list() {
+  T11="$(tmp_folder)"; printf 'Erster Satz hier ist lang genug. Zweiter Satz ist auch lang genug.\n\nDritter Satz ist hier.\n' > "$T11/a.md"
   mkdir "$T11/q"; cp "$K/tests/jobqueue_test.swift" "$T11/q/main.swift"
   swift_program "$T11/jq" "$K/src/app/JobQueue.swift" "$K/src/app/Worker.swift" "$K/src/app/Store.swift" "$K/src/app/PageColors.swift" "$T11/q/main.swift"
   r=$("$T11/jq" 2>&1) && pass "job list: every state change, Stop while queued, Stop all, Remove, a press while stopping is queued" || fail "job list: $r"
@@ -193,16 +199,20 @@ app_job_list() {
   drop "$T11"
 }
 
-g_app() {
-  app_build
-  app_alone
-  app_texts
+app_window() {
   app_window_commands
   app_developer_mode
-  app_worker
-  app_command_line
-  app_languages
-  app_disk_image
-  app_microsoft_voices
-  app_job_list
 }
+
+group app "11) window app (build, worker link, Stop, texts in three languages)"
+piece app app_build 55 - app_build
+piece app app_alone 16 app_build,probe_browser,probe_ocr app_alone
+piece app app_minimum 1 app_build app_minimum
+piece app app_texts 1 - app_texts
+piece app app_window 22 - app_window
+piece app app_worker 28 - app_worker
+piece app command_line 1 - app_command_line
+piece app languages 1 - app_languages
+piece app disk_image 1 - app_disk_image
+piece app microsoft_voices 1 - app_microsoft_voices
+piece app job_list 8 - app_job_list

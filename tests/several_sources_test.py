@@ -1,9 +1,10 @@
 """several_sources_test.py - a job with several sources: what one of them leaves behind (word lists, the second engine's check, the history, the level and
 the structure of a reading file that is made again) does not reach the next one. Each second source is made twice, alone and after another one; the two
-pages must be the same. Mock engine. Usage: several_sources_test.py <repo>  -> "N sources", or what differs (exit 1)"""
+pages must be the same. Mock engine. Usage: several_sources_test.py <repo> [1/2 or 2/2: this half of the cases]  -> "N sources", or what differs (exit 1)"""
 import json, os, re, subprocess, sys, tempfile
 
 K = os.path.abspath(sys.argv[1])
+PART, PARTS = map(int, (sys.argv[2] if len(sys.argv) > 2 else "1/1").split("/"))
 T = os.path.realpath(tempfile.mkdtemp(prefix="several-"))
 ENV = dict(os.environ, OKUMA_CACHE="off", OKUMA_SESSIZ="1", OKUMA_NO_LOG="1", OKUMA_UI_LANG="en", OKUMA_LAYOUT="folder", WORD_LEVELS_DIR=os.path.join(T, "no-lists"))
 runs = 0
@@ -45,8 +46,17 @@ SHORT = source("short.md", "# Kurz\n\nIch bin da. Du bist da.\n")               
 TURKISH = source("turkish.md", "# Uzun\n\nBugün hava çok güzel ve parkta uzun bir yürüyüş yaptık. Akşam da birlikte kitap okuduk.\n")   # its own language is asked for
 WRONG = source("wrong.md", "# Falsch\n\nErster Satz ist gut. Zweiter Satz ist WRONG hier.\n")                 # the checker corrects it
 WORDS = ("--word-meanings", "--word-range", "100-150")
-LEVEL, STRUCTURE = make([LONG], "--langs", "tr", "--level", "B1")[0], make([LONG], "--langs", "tr", "--structure")[0]
-LISTS = make([LONG], "--langs", "tr", *WORDS)[0]
+# a reading file as a source, made when the first case needs it: the options it is made with
+MADE = {"level": ("--level", "B1"), "structure": ("--structure",), "lists": WORDS}
+LEVEL, STRUCTURE, LISTS = "level", "structure", "lists"
+
+
+def ready(s):
+    if s in MADE and not isinstance(MADE[s], str):
+        MADE[s] = make([LONG], "--langs", "tr", *MADE[s])[0]
+    return MADE.get(s, s)
+
+
 CASES = [
     ("no words after words", LONG, SHORT, ("--langs", "tr", *WORDS)),
     ("no translation after a checked one", WRONG, TURKISH, ("--langs", "tr", "--check-with", "mock")),
@@ -59,7 +69,8 @@ CASES = [
 ]
 bad = []
 try:
-    for name, first, second, options in CASES:
+    for name, first, second, options in CASES[PART - 1::PARTS]:
+        first, second = ready(first), ready(second)
         (alone,), both = make([second], *options), make([first, second], *options)
         if not alone or not both[1]:
             bad.append("%s: no page was made" % name)
@@ -73,5 +84,5 @@ try:
             bad.append("%s: alone …%s…, after the other …%s…" % (name, a[max(0, i - 40):i + 60], b[max(0, i - 40):i + 60]))
 finally:
     subprocess.run(["/bin/rm", "-r", T])
-print("\n".join(bad) if bad else "%d sources" % len(CASES))
+print("\n".join(bad) if bad else "%d sources" % len(CASES[PART - 1::PARTS]))
 sys.exit(1 if bad else 0)

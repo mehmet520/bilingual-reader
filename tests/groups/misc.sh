@@ -1,5 +1,4 @@
 # misc.sh - a failed build, YouTube transcripts and links, pictures as a source, the engines, the Arabic font
-# (test_all.sh runs g_misc)
 
 misc_failed_build() {
   echo "9) a failed build leaves no empty folder"
@@ -24,6 +23,9 @@ misc_youtube() {
   r=$("$PY" "$K/youtube_source.py" info "https://youtu.be/jNQXAC9IVRw" 2>/dev/null)
   if [[ "$r" == *'"captions": "manual"'* && "$r" == *'"title": "Me at the zoo"'* ]]; then pass "YouTube info read (title, caption type)"
   else skip "no answer from YouTube: ${r:0:120}" "YouTube info (title, caption type)"; fi
+}
+
+misc_slow_picture() {
   r=$("$PY" "$K/tests/ocr_wait_test.py" "$K" 2>&1) \
     && pass "a picture that takes long to read: one line while macOS prepares its text recognition, gone with the next step; Stop ends the job and the reading \
 program ($r)" || fail "line and Stop while a picture is read: $r"
@@ -32,7 +34,7 @@ program ($r)" || fail "line and Stop while a picture is read: $r"
 misc_pictures() {
   echo "9d) image source (Apple Vision; images drawn by tests/make_ocr_image.swift)"
   if need_ocr "image sources: PNG, Arabic/HEIC, clipboard image, PDF picture text"; then
-    T9="$(tmp_folder)"; export OKUMA_CACHE=off   # this block only
+    T9="$(tmp_folder)"; export OKUMA_CACHE=off
     swift "$K/tests/make_ocr_image.swift" "$T9/es.png" "Cómo escribir una carta" "La carta de presentación debe ser breve y clara. Menciona el puesto en la \
 primera frase y explica por qué te interesa la empresa." "Al final, revisa la ortografía. Un error pequeño puede causar una mala impresión en el \
 lector." 2>/dev/null
@@ -55,7 +57,7 @@ bağışlanma dileriz." 2>/dev/null
     o=$(awk 'BEGIN{RS=""} /نستعينك/{a=NR} /Senden yardım/{b=NR} /Sana inanır/{c=NR} END{print (a&&b&&c&&a<b&&b<c)?"ok":a" "b" "c}' "$m" 2>/dev/null)
     [ "$o" = ok ] \
       && pass "PDF: Arabic text in a picture read and placed between the text layer lines" || fail "PDF picture text: $o $(head -c 300 "$m" 2>/dev/null)"
-    drop "$T9"; export OKUMA_CACHE="$T/cache.sqlite"
+    drop "$T9"
   fi
 }
 
@@ -66,6 +68,9 @@ misc_engines() {
   # a checker that ended early (crash, exception) is a failure, not fewer passes
   [ $erc = 0 ] && grep -q '^ok ' <<<"$eo" \
     && pass "engines_test.py ran to its end ($(grep -c '^ok ' <<<"$eo") checks)" || fail "engines_test.py ended early (exit $erc): $(tail -3 <<<"$eo")"
+}
+
+misc_audio_report() {
   if command -v node >/dev/null && [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ]; then
     T133="$(tmp_folder)"; printf 'Ein kurzer Satz.\n' > "$T133/w.txt"
     r=$("$PY" "$K/make_reader.py" --metin "$T133/w.txt" --hedef "$T133/o" --langs "" --audio mac --events 2>/dev/null)
@@ -99,11 +104,12 @@ misc_arabic_font() {
   drop "$F10"
 }
 
-g_misc() {
-  misc_failed_build
-  misc_transcript
-  misc_youtube
-  misc_pictures
-  misc_engines
-  misc_arabic_font
-}
+group misc "misc) a failed build, YouTube, pictures as a source, the engines, the Arabic font"
+piece misc failed_build 1 - misc_failed_build
+piece misc transcript 1 - misc_transcript
+piece misc youtube 4 - misc_youtube
+piece misc slow_picture 25 - misc_slow_picture
+piece misc pictures 15 probe_ocr misc_pictures
+piece misc engines 15 - misc_engines
+piece misc audio_report 8 - misc_audio_report
+piece misc arabic_font 8 - misc_arabic_font

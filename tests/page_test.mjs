@@ -10,7 +10,8 @@
 // Waiting: for a state when(f), soon(f, want) or checkSoon(…); sleep(ms) only where the time itself counts or nothing may have happened after it.
 // PAGE_TEST_SLOW=200: each step that took 200 ms or longer is printed. EDGE_RATE=6: a page six times slower; EDGE_MOTION=reduce: Reduce Motion on.
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, writeFileSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir, userInfo } from 'node:os'
 import { join, resolve } from 'node:path'
 import { inflateSync } from 'node:zlib'
@@ -47,6 +48,10 @@ const htmlIn = (folder) =>
     .map((f) => join(folder, f))[0]
 export const python = (...args) => spawnSync(PYTHON, args, { env: ENV, encoding: 'utf8', timeout: 300000 })
 
+// test_all.sh gives a folder (MADE) with pages that several tests open, made once (page_fixture.mjs): a test that asks for the same page gets a copy
+export const sharedPage = (options) =>
+  process.env.MADE ? join(process.env.MADE, `page-${createHash('sha1').update(JSON.stringify(options)).digest('hex')}.html`) : ''
+
 let made = 0
 // source: the text (Markdown, or plain text with name: 'a.txt'); words: with word meanings, as many as the mock engine gives; args: further options of
 // make_reader.py; translation: a real text in place of the mock's "[tr] …", {tr: markdown => markdown}. -> the page's path
@@ -54,6 +59,13 @@ export function makePage({ source, name = 'a.md', langs = 'tr', words = false, a
   const from = join(FOLDER, name)
   const to = join(FOLDER, 'made-' + ++made)
   writeFileSync(from, source)
+  const shared = !translation && sharedPage([source, name, langs, words, args])
+  if (shared && existsSync(shared)) {
+    const copy = join(to, name.replace(/\.\w+$/, '.html'))
+    mkdirSync(to)
+    copyFileSync(shared, copy)
+    return copy
+  }
   const options = [
     '--hedef',
     to,

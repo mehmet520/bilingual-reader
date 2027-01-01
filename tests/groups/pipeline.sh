@@ -1,8 +1,6 @@
 # pipeline.sh - the translation pipeline with the mock engine, and the colours that go into the page
-# (test_all.sh runs g_pipeline)
 
 pipeline_source_only() {
-  echo "10) translation pipeline (mock engine; no internet, no quota)"
   T10s="$(tmp_folder)"; printf 'Mitarbeiter gesucht\n' > "$T10s/w.txt"
   r=$(OKUMA_GROQ_KEYCHAIN=bilingual-reader-test-none OKUMA_API_KEY= "$PY" "$K/make_reader.py" --metin "$T10s/w.txt" --hedef "$T10s/o" --langs "" --engine \
       openai --fallback none --audio none --events 2>/dev/null)
@@ -12,12 +10,16 @@ pipeline_source_only() {
   drop "$T10s"
 }
 
-pipeline_translation() {
+# what the parts of a piece share: its folder, a job with its events, the line of the finished file
+pipeline_start() {
   T10="$(tmp_folder)"; export OKUMA_CACHE="$T10/cache.sqlite"
-  printf '# Mein Weg\n\n## Anfang\n\nDr. Müller kam am 3. Oktober zu uns. Er sagte z.B. nichts. Siehe [Seite](https://example.com/a) und `code x`.\n\n- Erster **wichtiger** Punkt.\n- Zweiter Punkt.\n\n```\nbleibt so\n```\n\nDas ist alles. Danke!\n' > "$T10/weg.md"
-  printf 'Erster Satz hier ist lang genug. Zweiter Satz ist auch lang genug. Dritter Satz kommt jetzt hier.\n\nVierter Satz steht allein da.\n' > "$T10/a.md"
   C() { "$PY" "$K/make_reader.py" "$@" --events 2>/dev/null; }
   S() { echo "$1" | grep '"event": "file_done"' | tail -1; }
+}
+
+pipeline_translation() {
+  printf '# Mein Weg\n\n## Anfang\n\nDr. Müller kam am 3. Oktober zu uns. Er sagte z.B. nichts. Siehe [Seite](https://example.com/a) und `code x`.\n\n- Erster **wichtiger** Punkt.\n- Zweiter Punkt.\n\n```\nbleibt so\n```\n\nDas ist alles. Danke!\n' > "$T10/weg.md"
+  printf 'Erster Satz hier ist lang genug. Zweiter Satz ist auch lang genug. Dritter Satz kommt jetzt hier.\n\nVierter Satz steht allein da.\n' > "$T10/a.md"
   out=$(C "$T10/weg.md" --hedef "$T10/o1" --langs tr,en --engine mock --fallback none); s=$(S "$out")
   [ -n "$s" ] && [ -s "$T10/o1/weg/tr.md" ] && [ -s "$T10/o1/weg/en.md" ] && grep -q '"untranslated": 0' <<<"$s" \
     && pass "two target languages, structure passed build_reader --check" || fail "translation: $(echo "$out" | tail -2)"
@@ -74,6 +76,8 @@ pipeline_audio_langs() {
 }
 
 pipeline_colors() {
+  printf 'Bugün hava çok güzel. Yarın denize gideceğiz.\n' > "$T10/ses.txt"
+  C "$T10/ses.txt" --hedef "$T10/s1" --langs de --engine mock --fallback none >/dev/null      # a page without colours of its own
   # Settings > Reading Page: --colors reaches the page (reader_page.color_head); without it the page has only its own colours;
   # the app's default colours are the page's own (PageColors.swift = reader_page.py)
   C "$T10/ses.txt" --hedef "$T10/col" --langs de --engine mock --fallback none --colors '{"light": ["#123456"], "style": "dotted", "width": 3}' >/dev/null
@@ -132,14 +136,26 @@ pipeline_sentences() {
   drop "$T10"
 }
 
-g_pipeline() {
+pipeline_all() {
   pipeline_source_only
+  pipeline_start
   pipeline_translation
   pipeline_mixed_source
   pipeline_cache_and_faults
-  pipeline_audio_langs
-  pipeline_colors
-  pipeline_recorded_tabs
   pipeline_languages
   pipeline_sentences
 }
+pipeline_voices() {
+  pipeline_start
+  pipeline_audio_langs
+  pipeline_recorded_tabs
+}
+pipeline_page_colors() {
+  pipeline_start
+  pipeline_colors
+}
+
+group pipeline "10) translation pipeline (mock engine; no internet, no quota)"
+piece pipeline translation 15 - pipeline_all
+piece pipeline voices 8 probe_browser pipeline_voices
+piece pipeline page_colors 8 - pipeline_page_colors

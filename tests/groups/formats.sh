@@ -1,16 +1,23 @@
 # formats.sh - every format of source becomes a reading file: samples, structure, output place, errors, missing components, selected text, services, five pages in the browser
-# (test_all.sh runs g_formats)
+
+# the samples, made once ($MADE/samples), and the reading files of all of them ($MADE/formats, piece converted). The two PDFs need typst and Ghostscript; without
+# them their tests are skipped, the others run
+SAMPLES="$MADE/samples"; O="$T/out"
+list_samples() {
+  PDFS="metin.pdf taranmis.pdf"; [ -s "$SAMPLES/metin.pdf" ] && [ -s "$SAMPLES/taranmis.pdf" ] || PDFS=""
+  SRCS="kaynak.md notlar.md belge.docx mektup.txt dias.txt $PDFS"
+}
+list_samples
+need_pdf() { [ -n "$PDFS" ] && return 0; skip "no sample PDFs (typst, Ghostscript)" "$1"; return 1; }
 
 formats_samples() {
-  bash "$K/make_samples.sh" "$T/o" >/dev/null 2>&1
-  # the two PDFs need typst and Ghostscript; without them their tests are skipped, the others run
-  PDFS="metin.pdf taranmis.pdf"; [ -s "$T/o/metin.pdf" ] && [ -s "$T/o/taranmis.pdf" ] \
-    || { PDFS=""; info "typst or Ghostscript missing: no sample PDFs, their tests are skipped"; }
-  need_pdf() { [ -n "$PDFS" ] && return 0; skip "no sample PDFs (typst, Ghostscript)" "$1"; return 1; }
-  SRCS="kaynak.md notlar.md belge.docx mektup.txt dias.txt $PDFS"
-  n=$(ls "$T/o" | grep -cE '\.(md|txt|docx|pdf)$'); [ "$n" = $(echo $SRCS | wc -w | tr -d ' ') ] && pass "$n sample files made" || fail "number of samples $n"
-  H0=$(cd "$T/o" && /sbin/md5 -q $SRCS | /sbin/md5 -q)
+  bash "$K/make_samples.sh" "$SAMPLES" >/dev/null 2>&1
+  list_samples; [ -n "$PDFS" ] || info "typst or Ghostscript missing: no sample PDFs, their tests are skipped"
+  n=$(ls "$SAMPLES" | grep -cE '\.(md|txt|docx|pdf)$'); [ "$n" = $(echo $SRCS | wc -w | tr -d ' ') ] && pass "$n sample files made" || fail "number of samples $n"
+  (cd "$SAMPLES" && /sbin/md5 -q $SRCS | /sbin/md5 -q) > "$MADE/samples.md5"
+}
 
+formats_texts() {
   r=$("$PY" "$K/tests/page_links_test.py" "$OKUMA_READER")
   [ "$r" = ok ] && pass "links: a quote can't leave the href, javascript: becomes plain text; http, mailto, # and relative stay" || fail "links: $r"
   r=$("$PY" -c 'import sys; sys.path.insert(0, sys.argv[1]); import punctuate as P; print(P.transfer("o yıl once geldi", "O yil önce geldi.", "tr")[0])' "$K")
@@ -28,11 +35,10 @@ formats_every_format() {
   expected_lang() { case "$1" in kaynak.md|belge.docx) echo de;; notlar.md) echo tr;; mektup.txt) echo en;; dias.txt) echo es;; *.pdf) echo nl;; esac; }
   for f in $SRCS; do
     [ "$f" = taranmis.pdf ] && ! need_ocr "taranmis.pdf → taranmis.html" && continue
-    out=$(B --json "$T/o/$f"); h=$(J "$out" html); d=$(J "$out" dil); k=$(J "$out" klasor)
+    out=$(B --json "$SAMPLES/$f"); h=$(J "$out" html); d=$(J "$out" dil); k=$(J "$out" klasor)
     [ -s "$h" ] && [ -s "$k/meta.json" ] && [ -s "$k/$d.md" ] && [ "$d" = "$(expected_lang "$f")" ] \
       && pass "$f → $(basename "$h") ($d)" || fail "$f: $out"
   done
-  O="$T/out"
 }
 
 formats_structure() {
@@ -59,10 +65,7 @@ formats_structure() {
         && pass "scanned pdf (OCR): word count 95–105% of the text PDF ($w2 / $w1)" || fail "OCR word count $w2 / $w1"
       [ "$(grep -c . "$O/taranmis/nl.md")" = 6 ] \
         && pass "scanned pdf: 6 blocks (OCR lines joined into paragraphs)" || fail "scanned pdf blocks: $(grep -c . "$O/taranmis/nl.md")"
-      r=$("$PY" "$K/tests/ocr_failure_test.py" "$K" "$T/o/taranmis.pdf" 2>&1) \
-        && pass "text recognition without an answer: tried again in a new process; a page it cannot read, incomplete lines and a whole file are told, an empty \
-page is not ($r)" || fail "text recognition without an answer: $r"
-      out=$(B --json "$T/o/taranmis.pdf"); [ "$(J "$out" ocr_sayfa)" = 2 ] && pass "scanned pdf: 2 pages by OCR" || fail "OCR page count: $out"
+      out=$(B --json "$SAMPLES/taranmis.pdf"); [ "$(J "$out" ocr_sayfa)" = 2 ] && pass "scanned pdf: 2 pages by OCR" || fail "OCR page count: $out"
     fi; fi
   grep -Eq '(<span>)?Source file:(</span>)? notlar\.md' "$O/notlar/notlar.html" && pass "source file name in the footer" || fail "footer"
   # in the text only: the page's scripts hold {{…}} placeholders of their own (the AI bridge's answer file template)
@@ -70,17 +73,24 @@ page is not ($r)" || fail "text recognition without an answer: $r"
     && pass "no term equivalents added (text as is)" || fail "term equivalents added"
 }
 
+formats_ocr_failure() {
+  if need_pdf "text recognition without an answer" && need_ocr "text recognition without an answer"; then
+    r=$("$PY" "$K/tests/ocr_failure_test.py" "$K" "$SAMPLES/taranmis.pdf" 2>&1) \
+      && pass "text recognition without an answer: tried again in a new process; a page it cannot read, incomplete lines and a whole file are told, an empty \
+page is not ($r)" || fail "text recognition without an answer: $r"
+  fi
+}
+
 formats_no_overwriting() {
   echo "3) no overwriting, source untouched"
-  out=$(B --json "$T/o/notlar.md")
+  out=$(B --json "$SAMPLES/notlar.md")
   [ "$(basename "$(J "$out" klasor)")" = "notlar-2" ] && [ -s "$O/notlar/notlar.html" ] && pass "second run goes to notlar-2/" || fail "name clash: $out"
-  H1=$(cd "$T/o" && /sbin/md5 -q $SRCS | /sbin/md5 -q)
-  [ "$H0" = "$H1" ] && pass "source files unchanged (md5)" || fail "a source file changed"
+  [ "$(cat "$MADE/samples.md5")" = "$(cd "$SAMPLES" && /sbin/md5 -q $SRCS | /sbin/md5 -q)" ] && pass "source files unchanged (md5)" || fail "a source file changed"
 }
 
 formats_output_place() {
   echo "3b) default output place: the source folder, Downloads if not writable (user decision 31.10.2026)"
-  mkdir -p "$T/src" "$T/ro" "$T/home/Downloads"; cp "$T/o/kaynak.md" "$T/src/"; cp "$T/o/notlar.md" "$T/ro/"; chmod 555 "$T/ro"
+  mkdir -p "$T/src" "$T/ro" "$T/home/Downloads"; cp "$SAMPLES/kaynak.md" "$T/src/"; cp "$SAMPLES/notlar.md" "$T/ro/"; chmod 555 "$T/ro"
   env -u OKUMA_HEDEF OKUMA_YEDEK="$T/home/Downloads" "$PY" "$K/make_reader.py" "$T/src/kaynak.md" >/dev/null 2>&1
   [ -s "$T/src/kaynak/kaynak.html" ] && [ -s "$T/src/kaynak/meta.json" ] \
     && pass "output in the source file's folder (src/kaynak/)" || fail "not written to the source folder"
@@ -97,7 +107,7 @@ formats_output_place() {
 
 formats_errors() {
   echo "4) errors"
-  echo x > "$T/o/z.xyz"
+  mkdir -p "$T/o"; echo x > "$T/o/z.xyz"
   out=$(B "$T/o/z.xyz")
   [ $? = 1 ] && echo "$out" | grep -q "is not supported" && pass "unsupported type: error, exit 1" || fail "unsupported type: $out"
   printf '\n\n  \n' > "$T/o/bos.txt"
@@ -111,8 +121,8 @@ formats_errors() {
     && pass "every message of make_reader.py has German and Turkish in messages.json, with the same placeholders" || fail "messages.json incomplete"
   /usr/bin/sips -s format pdf "$K/make_samples.sh" --out "$T/o/x.pdf" >/dev/null 2>&1 || cp /dev/null "$T/o/x.pdf"
   out=$(B "$T/o/x.pdf"); [ $? = 1 ] && pass "broken PDF: error, exit 1 ($(echo "$out" | cut -c1-60)…)" || fail "broken PDF: $out"
-  out=$(B "$T/o/notlar.md" "$T/o/z.xyz")
-  [ $? = 1 ] && [ -s "$O/notlar-3/notlar-3.html" ] && pass "several files: one fails, the other is still made" || fail "several files: $out"
+  out=$(B "$SAMPLES/notlar.md" "$T/o/z.xyz")
+  [ $? = 1 ] && [ -s "$O/notlar/notlar.html" ] && pass "several files: one fails, the other is still made" || fail "several files: $out"
   printf 'Merhaba d\xfcnya, bu bir Windows-1252 metnidir ve T\xfcrk\xe7e harfleri vard\xfdr.\n' > "$T/o/eski.txt"
   B "$T/o/eski.txt" >/dev/null && [ -s "$O/eski/eski.html" ] && pass "non-UTF-8 txt (cp1252) read" || fail "cp1252 txt"
 
@@ -134,15 +144,15 @@ formats_errors() {
 formats_missing_components() {
   echo "4b) missing components (OKUMA_HIDE_TOOLS acts as if they were missing)"
   export OKUMA_TOOLS="$T/no-tools"                # an empty tools folder: hidden components stay hidden
-  r=$(OKUMA_HIDE_TOOLS=pandoc B "$T/o/belge.docx" --events); r2='{"event": "missing", "component": "poppler"}'
-  need_pdf "missing Poppler" && r2=$(OKUMA_HIDE_TOOLS=poppler B "$T/o/metin.pdf" --events)
+  r=$(OKUMA_HIDE_TOOLS=pandoc B "$SAMPLES/belge.docx" --events); r2='{"event": "missing", "component": "poppler"}'
+  need_pdf "missing Poppler" && r2=$(OKUMA_HIDE_TOOLS=poppler B "$SAMPLES/metin.pdf" --events)
   grep -q '{"event": "missing", "component": "pandoc"}' <<<"$r" && grep -q '{"event": "missing", "component": "poppler"}' <<<"$r2" \
     && grep -q 'pandoc is missing (needed for .docx files). Install it in Settings > Components.' <<<"$r" \
     && pass "missing pandoc and Poppler: a \"missing\" event for the window, the error names Components" || fail "missing event: $r | $r2"
-  r=$(OKUMA_HIDE_TOOLS=node,browser B "$T/o/mektup.txt" --hedef "$T/m1" --langs de --engine mock --fallback none --audio mac --events)
+  r=$(OKUMA_HIDE_TOOLS=node,browser B "$SAMPLES/mektup.txt" --hedef "$T/m1" --langs de --engine mock --fallback none --audio mac --events)
   grep -q '"component": "node"' <<<"$r" && grep -q '"component": "browser"' <<<"$r" && [ ! -e "$T/m1/mektup/mektup.html" ] \
     && pass "recorded audio without Node.js and a browser: the window is asked first (two events, no file yet)" || fail "audio missing: $r"
-  r=$(OKUMA_HIDE_TOOLS=node B "$T/o/mektup.txt" --hedef "$T/m2" --langs de --engine mock --fallback none --audio mac)
+  r=$(OKUMA_HIDE_TOOLS=node B "$SAMPLES/mektup.txt" --hedef "$T/m2" --langs de --engine mock --fallback none --audio mac)
   [ -s "$T/m2/mektup/mektup.html" ] && ! grep -q 'id="aud-' "$T/m2/mektup/mektup.html" \
     && pass "without the window (Quick Action): the reading file is made without recorded audio" || fail "no-window fallback: $r"
   r=$(OKUMA_HIDE_TOOLS=yt-dlp "$PY" "$K/youtube_source.py" info "https://youtu.be/jNQXAC9IVRw")
@@ -181,13 +191,14 @@ formats_narrow_path() {
   echo "5) narrow PATH (Finder environment)"
   if need_pdf "narrow PATH" && need_ocr "narrow PATH (the scanned PDF)"; then
     env -i HOME="$HOME" PATH=/usr/bin:/bin TMPDIR="$TMPDIR" OKUMA_SESSIZ=1 OKUMA_NO_LOG=1 OKUMA_LAYOUT=folder OKUMA_READER="$OKUMA_READER" OKUMA_HEDEF="$T/dar" "$PY" "$K/make_reader.py" \
-        "$T/o/belge.docx" "$T/o/metin.pdf" "$T/o/taranmis.pdf" >/dev/null \
+        "$SAMPLES/belge.docx" "$SAMPLES/metin.pdf" "$SAMPLES/taranmis.pdf" >/dev/null \
       && [ -s "$T/dar/belge/belge.html" ] && [ -s "$T/dar/metin/metin.html" ] && [ -s "$T/dar/taranmis/taranmis.html" ] \
       && pass "docx, pdf and OCR work with a narrow PATH" || fail "narrow PATH"
   fi
 }
 
 formats_selected_text() {
+  mkdir -p "$T/home/Downloads"
   echo "5b) selected text (--metin; the Quick Action writes a temporary file, the script reads and deletes it)"
   printf 'Ein Tag am See: kurze Notizen\n\nAm Morgen war das Wasser ganz ruhig, und nur wenige Boote fuhren hinaus. Später kamen viele Familien mit ihren Kindern.\n\nAm Abend wurde es kühl, und alle gingen langsam nach Hause.\n' > "$TMPDIR/sec.txt"
   out=$(B --json --metin "$TMPDIR/sec.txt"); h=$(J "$out" html); k=$(J "$out" klasor)
@@ -224,7 +235,7 @@ formats_pages_in_browser() {
     for x in "kaynak 1280" "belge 1280" "taranmis 1280" "dias 1280" "notlar 414"; do
       set -- $x
       [ "$1" = taranmis ] && ! need_ocr "taranmis.html @1280" && continue
-      r=$(PAGE="$O/$1/$1.html" SIZE="$2,900" node "$K/tests/single_lang_test.mjs" "$K" 2>&1)
+      r=$(PAGE="$MADE/formats/$1/$1.html" SIZE="$2,900" node "$K/tests/single_lang_test.mjs" "$K" 2>&1)
       ok=$(grep -o '"passed":.*' <<<"$r" | tr ',' '\n' | wc -l | tr -d ' ')
       grep -q '"ok":true' <<<"${r##*$'\n'}" && pass "$1.html @$2: $ok checks" || fail "$1.html @$2: $(head -c 700 <<<"$r")"
     done
@@ -232,7 +243,7 @@ formats_pages_in_browser() {
     S36="$HOME/Agent-Works/36_HTML-Okuma-Dosyasi/smoke_test.mjs"
     # It starts Edge itself: only when it keeps the browser out of the Keychain (--use-mock-keychain)
     if [ -f "$S36" ] && grep -q -- '--use-mock-keychain' "$S36"; then
-      r=$(node "$S36" "$O/kaynak/kaynak.html" 1280 2>&1 | tail -1); info "smoke_test.mjs (expects two languages): ${r:0:90}"
+      r=$(node "$S36" "$MADE/formats/kaynak/kaynak.html" 1280 2>&1 | tail -1); info "smoke_test.mjs (expects two languages): ${r:0:90}"
     elif [ -f "$S36" ]; then info "smoke_test.mjs skipped: it starts Edge without --use-mock-keychain"; fi
     sleep 1
     n=$(own_browsers); [ "$n" = 0 ] && pass "no hidden Edge left" || fail "Edge still running: $n"
@@ -241,16 +252,26 @@ formats_pages_in_browser() {
   fi
 }
 
-g_formats() {
-  formats_samples
+# every sample converted once; what follows looks at these files, and converts one of them again
+formats_converted() {
+  export OKUMA_HEDEF="$MADE/formats"; O="$OKUMA_HEDEF"
   formats_every_format
   formats_structure
   formats_no_overwriting
-  formats_output_place
-  formats_errors
-  formats_missing_components
-  formats_narrow_path
-  formats_selected_text
-  formats_services
-  formats_pages_in_browser
 }
+
+group formats "formats) every format of source becomes a reading file"
+piece formats samples 8 - formats_samples
+piece formats texts 2 - formats_texts
+piece formats converted 20 samples,probe_ocr formats_converted
+piece formats ocr_failure 20 samples,probe_ocr formats_ocr_failure
+piece formats output_place 3 samples formats_output_place
+piece formats errors 8 samples formats_errors
+piece formats missing_components 12 samples formats_missing_components
+piece formats narrow_path 6 samples,probe_ocr formats_narrow_path
+piece formats selected_text 3 - formats_selected_text
+piece formats services 1 - formats_services
+piece formats pages_in_browser 12 converted formats_pages_in_browser
+piece formats probe_browser 4 - probe_browser
+piece formats probe_ocr 3 - probe_ocr
+piece formats parse_scripts 5 - parse_scripts

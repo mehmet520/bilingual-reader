@@ -1,33 +1,28 @@
 # pages2.sh - the reading page in a hidden Edge, part 2: the second language, what the reader keeps, the look, the design in both themes and on a phone
-# (test_all.sh runs g_pages2; page and make_fixtures: pages1.sh)
 
-g_pages2() {
-  echo "10d) reading page in a hidden Edge, part 2: second language, the reader's data, design decisions, names and layout, colour palettes"
-  have_edge || { skip "no Microsoft Edge" "reading page tests in a hidden Edge (pages2)"; return; }
-  make_fixtures
-  page second_language "second language: a word, its sentence and translation, card, request, Ask AI, flag and Edit Text are the same side by side, under each \
+group pages2 "10d) reading page in a hidden Edge, part 2: second language, the reader's data, design decisions, names and layout, colour palettes"
+piece pages2 second_language 9 - page second_language "second language: a word, its sentence and translation, card, request, Ask AI, flag and Edit Text are the same side by side, under each \
 paragraph and under each sentence, in both orders"
-  page reading_data "reading data: each file of a reader page on its own, damaged data does not stop the page, Clear puts edited text back, arrow keys choose once, \
+piece pages2 reading_data 17 lesson page reading_data "reading data: each file of a reader page on its own, damaged data does not stop the page, Clear puts edited text back, arrow keys choose once, \
 quotes without the second language"
-  page reading_two_tabs "reading data in two tabs: read marks, flags, edits and palettes of both stay and show at once; the same paragraph in both is offered back; a \
+piece pages2 reading_two_tabs 6 - page reading_two_tabs "reading data in two tabs: read marks, flags, edits and palettes of both stay and show at once; the same paragraph in both is offered back; a \
 full storage is said and loses nothing"
-  page sentence_flags "flags on sentences: found by the sentence's words when its number changed, an earlier version's flag goes to the paragraph; copies and \
+piece pages2 sentence_flags 8 - page sentence_flags "flags on sentences: found by the sentence's words when its number changed, an earlier version's flag goes to the paragraph; copies and \
 Translation Issues too"
-  page collection "a reading file of many pages (build_collection.py): contents, a transcript cut alike in every language, one text's language and all, Find \
+piece pages2 collection 12 - page collection "a reading file of many pages (build_collection.py): contents, a transcript cut alike in every language, one text's language and all, Find \
 in every text, items without text"
-  page window_language "display language: ten open windows show after a change what they show when they are opened in that language"
-  page reading_look "reading look: the player's row on a phone, Mark as Read under the text, the source line last in print, template names, the error text in 16 \
+piece pages2 window_language 11 - page window_language "display language: ten open windows show after a change what they show when they are opened in that language"
+piece pages2 reading_look 7 - page reading_look "reading look: the player's row on a phone, Mark as Read under the text, the source line last in print, template names, the error text in 16 \
 themes, nothing runs or watches all the time"
-  page settings_touch "settings on a touch screen: ✓ and its space, ⓘ of the rows, areas of 44 px that do not meet, On / Off in its button"
-  page page_id "the lasting id of a reading file: one for each file, the same when it is made again, translated again, corrected or copied"
-  page print_range "print range: 50 PDFs of This Text, Selected Texts and All Texts have their own texts and no other, in every layout"
-  for c in "1280,900 light" "1280,900 dark" "390,844 light"; do set -- $c
-    page page_design "reading page design decisions @$1 $2" SIZE=$1 THEME=$2
-  done
-  for c in "1280,900 light 0" "1280,900 dark 0" "390,844 light 1"; do set -- $c
-    page names_layout "reading page names, sizes, display language in place @$1 $2 touch=$3" SIZE=$1 THEME=$2 TOUCH=$3
-  done
-  for c in "1280,900 light 0" "1280,900 dark 0" "390,844 light 1"; do set -- $c
-    page palette "reading page colour palettes @$1 $2 touch=$3" SIZE=$1 THEME=$2 TOUCH=$3
-  done
-}
+piece pages2 settings_touch 8 - page settings_touch "settings on a touch screen: ✓ and its space, ⓘ of the rows, areas of 44 px that do not meet, On / Off in its button"
+piece pages2 page_id 28 - page page_id "the lasting id of a reading file: one for each file, the same when it is made again, translated again, corrected or copied"
+piece pages2 print_range 18 - page print_range "print range: 50 PDFs of This Text, Selected Texts and All Texts have their own texts and no other, in every layout"
+for c in "1280,900 light" "1280,900 dark" "390,844 light"; do set -- $c
+  piece pages2 page_design_${1%,*}_$2 5 lesson page page_design "reading page design decisions @$1 $2" SIZE=$1 THEME=$2
+done
+for c in "1280,900 light 0" "1280,900 dark 0" "390,844 light 1"; do set -- $c
+  piece pages2 names_layout_${1%,*}_$2 6 lesson page names_layout "reading page names, sizes, display language in place @$1 $2 touch=$3" SIZE=$1 THEME=$2 TOUCH=$3
+done
+for c in "1280,900 light 0" "1280,900 dark 0" "390,844 light 1"; do set -- $c
+  piece pages2 palette_${1%,*}_$2 5 lesson,palettes page palette "reading page colour palettes @$1 $2 touch=$3" SIZE=$1 THEME=$2 TOUCH=$3
+done
