@@ -54,6 +54,8 @@ await t.run(() => {
   setSide('')
   window.text = (title) => [...document.querySelectorAll('main article')].find((a) => a.querySelector('h3').textContent.includes(title))
   window.shown = () => [...document.querySelectorAll('main article:not(.empty)')].map((a) => a.querySelector('.v.on').dataset.v)
+  // the rows of Contents; the links to the next and the previous text are a nav too
+  window.rows = () => [...document.querySelectorAll('nav:not([data-rv]) a')]
   window.words = (e) => e.textContent.replace(/\s+/g, ' ').trim()
   // the text's heading just above the reading line, a third of the way down
   window.read = (title) => {
@@ -64,7 +66,7 @@ await t.run(() => {
 // -- what the builder made of the course
 const made = await t.run(() => ({
   tabs: [...document.querySelectorAll('main article')].map((a) => [...a.querySelectorAll('.tabs:not(.tabs2) button')].map((b) => b.dataset.v).join()),
-  contents: [...document.querySelectorAll('nav a')].map(words).filter((x) => !/^(Sticky Notes|Scratchpad)$/.test(x)),
+  contents: rows().map(words).filter((x) => !/^(Sticky Notes|Scratchpad)$/.test(x)),
   headings: [...document.querySelectorAll('main h1,main h2.lesson')].map(words),
   cut: [...text('A visit').querySelectorAll('.v')].map((v) => [...v.querySelectorAll('p[data-p]')].map((p) => words(p).split(' ').slice(0, 2).join(' ')))
 }))
@@ -95,8 +97,8 @@ const press = async (find, ...values) => {
   await t.press(...at)
   await t.frames()
 }
-if (await t.run(() => !document.querySelector('nav a').checkVisibility())) await t.key('c')
-await press(() => [...document.querySelectorAll('nav a')].find((a) => a.textContent.includes('Farewell')))
+if (await t.run(() => !rows()[0].checkVisibility())) await t.key('c')
+await press(() => rows().find((a) => a.textContent.includes('Farewell')))
 await t.still(() => scrollY)
 const inView = await t.run(() => {
   const h = text('Farewell').querySelector('h3').getBoundingClientRect()
@@ -159,10 +161,14 @@ const both = (await found(2)).sort() // the first is the one after the place bei
 check('every text', 'Enter goes on to the next text with the words', both, [['Sugar', 'de', 'ist w', true], ['The oven', 'de', 'ist w', true]])
 
 // -- items without text
-const empties = () => [[...document.querySelectorAll('article.empty')].filter((a) => a.checkVisibility()).length, words(byId('empty'))]
+const empties = () => {
+  const name = words(more('empty')) // the command in ⋯ More
+  MORE.close()
+  return [[...document.querySelectorAll('article.empty')].filter((a) => a.checkVisibility()).length, name]
+}
 await t.run(() => FIND.close())
 const before = await t.run(empties)
-await t.run(() => byId('empty').click())
+await t.run(() => more('empty').click())
 const hidden = await t.run(empties)
 await type('brot')
 await found(1)
@@ -185,6 +191,6 @@ for (const k of ['n', 'n', 'p']) {
   way.push(await t.run(at))
 }
 check('next', 'N and P go from text to text past the hidden items', way, ['Video A visit', 'Reading Sugar', 'Video A visit'])
-await t.run(() => byId('empty').click())
+await t.run(() => more('empty').click())
 check('shown again', 'Show Empty Items brings them back', await t.run(empties), [2, 'Hide Empty Items'])
 done()

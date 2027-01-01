@@ -2,7 +2,7 @@
 // and the app's palettes, each file's own choice, a new file with the palette chosen last, a change to a locked palette goes into a copy, a colour on which the text
 // would not read, + − ⋯, older data become palettes, Reset All Settings keeps the palettes, two tabs; the settings module's theme tiles.
 // Usage: [THEME=dark] [TOUCH=1] [SIZE=390,844] node palette_test.mjs <repo> [folder for screenshots]   -> page_test.mjs
-import { HEIGHT, THEME, TOUCH, WIDTH, check, checkSoon, done, lesson, openPage, palettePage } from './page_test.mjs'
+import { HEIGHT, THEME, TOUCH, WIDTH, check, checkSoon, done, lesson, openPage, openTab, palettePage } from './page_test.mjs'
 
 const APP = palettePage()
 const PLAIN = lesson()
@@ -48,7 +48,7 @@ const start = await t.run(() => ({
   taken: JSON.parse(localStorage.getItem('palettesSeen')).length,
   kept: JSON.parse(localStorage.getItem('palettes')).map((p) => p.id).join() === localStorage.getItem('palettesSeen').replace(/["[\]]/g, ''),
   'name under it': PAL.list()[0].sub,
-  locked: ['remove', 'rename'].every((act) => document.querySelector(`.tp-palettes [data-act=${act}]`).disabled)
+  locked: document.querySelector('.tp-palettes [data-act=remove]').disabled
 }))
 check('appStart', 'a file made in the app opens with File Colors, locked, and this browser takes the app’s palettes once', start, {
   selected: 'file',
@@ -178,7 +178,7 @@ await checkSoon(
   [false, 'true']
 )
 await shot('menu')
-await click('.tp-palettes [data-act=rename]')
+await click('.tp-menu [data-id=rename]')
 await t.when(renaming)
 await type('Original')
 const refusal = () => [...document.querySelectorAll('.pc-n .pc-nt')].some((x) => x.textContent === 'A color palette with that name already exists.')
@@ -204,10 +204,14 @@ const left = all.filter((id) => id !== mine)
 const nextId = left[Math.min(all.indexOf(mine), left.length - 1)]
 await checkSoon(t, 'removed', 'it is gone and the next palette is selected', () => [PAL.list().map((p) => p.id), PAL.current().id], [left, nextId])
 await click('.tp-list [data-id=original]')
-const lock = () => [
-  ...['remove', 'rename'].map((act) => document.querySelector(`.tp-palettes [data-act=${act}]`).disabled),
-  document.querySelector('.tp-list [data-id=original] .tp-lock').checkVisibility()
-]
+const lock = () => {
+  const more = document.querySelector('.tp-palettes [data-act=more]')
+  more.click() // a command that cannot run is marked when the menu opens
+  const rename = document.querySelector('.tp-menu [data-id=rename]').getAttribute('aria-disabled') === 'true'
+  more.click()
+  const lock = document.querySelector('.tp-list [data-id=original] .tp-lock')
+  return [document.querySelector('.tp-palettes [data-act=remove]').disabled, rename, lock.checkVisibility()]
+}
 await checkSoon(t, 'locked', 'Original can be neither removed nor renamed and shows a lock', lock, [true, true, true])
 await shot('plain')
 const rowHeight = await t.run(() => Math.round(document.querySelector('.tp-row').getBoundingClientRect().height))
@@ -272,9 +276,7 @@ await checkSoon(
 )
 
 // -- 5 another tab of this browser changes the palettes: this one follows (storage event)
-const { targetId } = (await t.cdp('Target.createTarget', { url: 'file://' + APP })).result
-const { sessionId } = (await t.cdp('Target.attachToTarget', { targetId, flatten: true })).result
-await t.until(`document.readyState==='complete'&&typeof PAL!=='undefined'&&!!PAL&&PAL.list().length>2`, 60000, sessionId)
+const second = await openTab(t, APP)
 const first = await t.run(() => {
   const id = PAL.list().find((p) => !p.locked).id
   PAL.select(id)
@@ -286,7 +288,7 @@ const change = (id, mode, color) => {
   return 'changed'
 }
 const OTHER = { light: '#e0ffe0', dark: '#0a0b0c' }[MODE]
-const changed = await t.js(`(${change})(${JSON.stringify(first)}, ${JSON.stringify(MODE)}, ${JSON.stringify(OTHER)})`, sessionId)
+const changed = await second.run(change, first, MODE, OTHER)
 check('storage', 'a colour changed in another tab is here at once', [changed, await t.soon(firstColor, OTHER)], ['changed', OTHER])
-await t.cdp('Target.closeTarget', { targetId })
+await second.close()
 done()

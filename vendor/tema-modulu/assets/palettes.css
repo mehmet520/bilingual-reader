@@ -127,9 +127,8 @@
   color: var(--tp-fg);
 }
 
-/* + − ⋯ and its menu */
+/* + − ⋯ (its menu is the page core's) */
 .tp-bar {
-  position: relative;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -151,41 +150,6 @@
   opacity: 0.45;
   cursor: default;
 }
-.tp-menu {
-  position: absolute;
-  left: 0;
-  top: calc(100% + 4px);
-  z-index: 9;
-  display: flex;
-  flex-direction: column;
-  min-width: 200px;
-  padding: 6px;
-  border: 1px solid var(--tp-line);
-  border-radius: 10px;
-  background: var(--tp-bg);
-  box-shadow: 0 6px 20px var(--shadow, #0003);
-}
-.tp-menu button {
-  min-height: 28px;
-  padding: 2px 10px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: var(--tp-fg);
-  text-align: left;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.tp-menu button:is(:hover, :focus-visible) {
-  background: var(--tp-sel);
-}
-.tp-menu button:disabled {
-  background: none;
-  color: var(--tp-muted);
-  opacity: 0.6;
-  cursor: default;
-}
-
 /* Edit Colors */
 .tp-more summary {
   position: relative;
@@ -395,7 +359,6 @@
 /* touch: what is drawn keeps its size, the area is 44 px. A field takes no ::before: it is 44 px itself, 10 px of it above and below are an invisible border */
 @media (pointer: coarse) {
   .tp-row,
-  .tp-menu button,
   .tp-line {
     min-height: 44px;
   }

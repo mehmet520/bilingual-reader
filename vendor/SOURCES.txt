@@ -1,4 +1,4 @@
-agent-skills 43b0692 committed
+agent-skills 8f865b9 committed
 bilingual-reader/scripts
 bilingual-reader/assets
 bilingual-reader/tests
@@ -10,6 +10,7 @@ sayfa-cekirdegi/assets
 sayfa-cekirdegi/scripts/page_core.py
 sayfa-cekirdegi/scripts/page_sentences.py
 sayfa-cekirdegi/scripts/address_check.py
+sayfa-cekirdegi/tests/browser.mjs
 sayfa-cekirdegi/VERSION
 tema-modulu/assets
 tema-modulu/scripts/theme_head.py
