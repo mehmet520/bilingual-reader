@@ -93,7 +93,7 @@ def page(cols, bgs, res):
 
 
 if __name__ == "__main__":
-    css = open(sys.argv[1]).read(); css = css[css.index('CSS = """'):]
+    css = PC.page_css(sys.argv[1])
     PC.load_theme_set(sys.argv[1])
     LANG_CSS = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(sys.argv[1])))), "tema-modulu", "assets", "language-colors.css")
     cols, bgs, res = measure(css, PC.load(sys.argv[2]))

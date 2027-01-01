@@ -3,7 +3,7 @@
 For each palette and theme: text on each of the 12 sentence colours that are on (>= 7), text on the read-aloud highlight
 (Auto or the chosen colour; >= 7), the highlight's frame against the sentence colours and the page background (>= 4.5).
 Usage: palette_contrast.py <reader_page.py> <palettes.json | Swift file with shippedJSON> [--json]"""
-import json, os, re, sys
+import glob, json, os, re, sys
 
 def rgb(h): h = h.lstrip('#'); return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
 def lum(c):
@@ -14,7 +14,7 @@ def ratio(a, b): x, y = sorted([lum(a), lum(b)], reverse=True); return (x + 0.05
 # the shared theme set (web-uygulama-standartlari.md §7); Ivory is the page's :root, the dark themes share one block of dark values
 LIGHT = ["original", "ivory", "paper", "sepia", "parchment", "green", "fresh", "blue"]
 DARK = ["night", "quiet", "gray", "slate", "calm", "focus", "ocean", "forest"]
-DARK_RX = r':root:is\(\[data-theme="night"\][^{]*\{([^}]*)\}'
+DARK_RX = r':root:is\(\[data-theme="night"\][^{]*\{(--c0:[^}]*)\}'
 # page and text colours of each theme: the shared theme module's themes.css (tema-modulu skill), found beside the
 # reader_page.py folder as in ~/.agent-skills and vendor/ (load_theme_set)
 TE = {}
@@ -25,6 +25,12 @@ def load_theme_set(reader_py):
     f = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(reader_py)))), "tema-modulu", "assets", "themes.css")
     for t, b in re.findall(r'\[data-theme-name="([\w-]+)"\]\s*\{([^}]*)\}', open(f, encoding="utf-8").read()):
         TE[t] = dict((n, v.strip()) for n, v in re.findall(r"--([\w-]+)\s*:\s*([^;]+);", b))
+
+
+def page_css(reader_py):
+    """The reading page's own style: the files of assets/page/ beside reader_page.py's folder (one a topic; the colours are in colors.css)."""
+    d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(reader_py))), "assets", "page")
+    return "\n".join(open(f, encoding="utf-8").read() for f in sorted(glob.glob(os.path.join(d, "*.css"))))
 
 
 def themes(css):
@@ -79,8 +85,7 @@ def load(path):
     return json.loads(m.group(1) if m else s)
 
 if __name__ == "__main__":
-    css = open(sys.argv[1]).read()
-    css = css[css.index('CSS = """'):]
+    css = page_css(sys.argv[1])
     load_theme_set(sys.argv[1])
     th = themes(css)
     pals = load(sys.argv[2])

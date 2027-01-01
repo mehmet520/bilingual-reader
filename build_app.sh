@@ -8,7 +8,7 @@
 # The app carries its worker, so it runs on a Mac without ~/Agent-Works, ~/.agent-skills or Homebrew Python:
 #   Contents/Resources/python   Python from python-build-standalone (no IDLE, Tk, ensurepip; pip stays for edge-tts, yt-dlp)
 #   Contents/Resources/scripts  make_reader.py and its modules, bin/apple-text, bin/ocr (icerik-cikarma skill),
-#                               bilingual-reader/scripts (the skill's page scripts and the Amiri font)
+#                               bilingual-reader/scripts (the skill's page scripts and the Amiri font), bilingual-reader/assets (the page's style and JavaScript)
 # The skills (bilingual-reader, icerik-cikarma, the tema-modulu theme module, the kelime-anlamlari-modulu word meanings module, the kelime-karti-modulu word cards module and their core kelime-verisi, the page core sayfa-cekirdegi and the reading page's shared page modules) come from vendor/ (part of the repository, so it builds anywhere). --sync-vendor first refreshes vendor/
 # from ~/.agent-skills (the development Mac: install.sh and scripts/make_release.sh pass it when that folder exists), as committed there: an edit
 # that is not finished never gets into the app. --sync-vendor-worktree takes the folder as it is, to try uncommitted edits.
@@ -61,9 +61,10 @@ S="$R/scripts"; mkdir -p "$S/bin" "$K/bin"
 # Shaikh Hamdullah Mushaf font (its license allows no redistribution; the user adds it in Components)
 if [ $SYNC = 1 ]; then
   [ -d "$SK/bilingual-reader/scripts" ] && [ -f "$SK/icerik-cikarma/scripts/ocr.swift" ] || { echo "--sync-vendor: skills missing in ~/.agent-skills" >&2; exit 1; }
-  mkdir -p "$V/bilingual-reader/scripts" "$V/icerik-cikarma"
+  mkdir -p "$V/bilingual-reader/scripts" "$V/bilingual-reader/assets" "$V/icerik-cikarma"
   /usr/bin/rsync -a --delete --exclude terms --exclude __pycache__ --exclude 'test_*' \
     --exclude 'shaikh-hamdullah-mushaf*' --exclude 'Shaikh-Hamdullah-Mushaf*' "$SK/bilingual-reader/scripts/" "$V/bilingual-reader/scripts/"
+  /usr/bin/rsync -a --delete "$SK/bilingual-reader/assets/" "$V/bilingual-reader/assets/"   # the page's own style and JavaScript, one file a topic (reader_page.py joins them)
   /usr/bin/rsync -a --delete --exclude __pycache__ "$SK/bilingual-reader/tests/" "$V/bilingual-reader/tests/"   # its own tests, run by test_all.sh
   cp "$SK/icerik-cikarma/scripts/ocr.swift" "$V/icerik-cikarma/ocr.swift"
   # the shared modules, each with its VERSION, beside bilingual-reader as in ~/.agent-skills (reader_page.py and reader_words.py find
@@ -96,7 +97,7 @@ if [ $SYNC = 1 ]; then
   /usr/bin/rsync -a --delete --exclude katex "$SK/$m/assets/" "$V/$m/assets/"
   /usr/bin/rsync -a --delete "$SK/$m/templates/" "$V/$m/templates/"
   # which commit of the skills vendor/ comes from; "with changes" when those folders had uncommitted edits (--sync-vendor-worktree; a release stops)
-  P=(bilingual-reader/scripts bilingual-reader/tests tema-modulu/assets tema-modulu/scripts/theme_head.py tema-modulu/VERSION kelime-anlamlari-modulu/scripts/word_meanings kelime-anlamlari-modulu/assets kelime-anlamlari-modulu/VERSION kelime-verisi/scripts/word_entry kelime-verisi/VERSION kelime-karti-modulu/scripts/word_cards kelime-karti-modulu/assets kelime-karti-modulu/VERSION sayfa-cekirdegi/assets sayfa-cekirdegi/scripts/page_core.py sayfa-cekirdegi/scripts/address_check.py sayfa-cekirdegi/VERSION ayarlar-modulu/scripts/settings_panel.py ayarlar-modulu/assets ayarlar-modulu/VERSION icindekiler-modulu/scripts/contents_panel.py icindekiler-modulu/assets icindekiler-modulu/VERSION bul-modulu/scripts/page_find.py bul-modulu/assets bul-modulu/VERSION yazdirma-modulu/scripts/page_print.py yazdirma-modulu/assets yazdirma-modulu/VERSION notlar-modulu/scripts/page_notes.py notlar-modulu/assets notlar-modulu/VERSION zamanlayici-modulu/scripts/page_timer.py zamanlayici-modulu/assets zamanlayici-modulu/VERSION klasor-secimi-modulu/scripts/folder_choice.py klasor-secimi-modulu/assets klasor-secimi-modulu/VERSION yapay-zeka-koprusu-modulu/scripts/ai_bridge yapay-zeka-koprusu-modulu/assets yapay-zeka-koprusu-modulu/templates yapay-zeka-koprusu-modulu/VERSION icerik-cikarma/scripts/ocr.swift arac-gelistirme/scripts/bundle_python.sh arac-gelistirme/scripts/make_dmg.sh arac-gelistirme/scripts/dmg-background.tiff)
+  P=(bilingual-reader/scripts bilingual-reader/tests bilingual-reader/assets tema-modulu/assets tema-modulu/scripts/theme_head.py tema-modulu/VERSION kelime-anlamlari-modulu/scripts/word_meanings kelime-anlamlari-modulu/assets kelime-anlamlari-modulu/VERSION kelime-verisi/scripts/word_entry kelime-verisi/VERSION kelime-karti-modulu/scripts/word_cards kelime-karti-modulu/assets kelime-karti-modulu/VERSION sayfa-cekirdegi/assets sayfa-cekirdegi/scripts/page_core.py sayfa-cekirdegi/scripts/address_check.py sayfa-cekirdegi/VERSION ayarlar-modulu/scripts/settings_panel.py ayarlar-modulu/assets ayarlar-modulu/VERSION icindekiler-modulu/scripts/contents_panel.py icindekiler-modulu/assets icindekiler-modulu/VERSION bul-modulu/scripts/page_find.py bul-modulu/assets bul-modulu/VERSION yazdirma-modulu/scripts/page_print.py yazdirma-modulu/assets yazdirma-modulu/VERSION notlar-modulu/scripts/page_notes.py notlar-modulu/assets notlar-modulu/VERSION zamanlayici-modulu/scripts/page_timer.py zamanlayici-modulu/assets zamanlayici-modulu/VERSION klasor-secimi-modulu/scripts/folder_choice.py klasor-secimi-modulu/assets klasor-secimi-modulu/VERSION yapay-zeka-koprusu-modulu/scripts/ai_bridge yapay-zeka-koprusu-modulu/assets yapay-zeka-koprusu-modulu/templates yapay-zeka-koprusu-modulu/VERSION icerik-cikarma/scripts/ocr.swift arac-gelistirme/scripts/bundle_python.sh arac-gelistirme/scripts/make_dmg.sh arac-gelistirme/scripts/dmg-background.tiff)
   st=""; [ $WORKTREE = 0 ] || st="$(git -C "$SKLIVE" status --porcelain -- "${P[@]}" 2>/dev/null)"
   printf '%s\n' "agent-skills $(git -C "$SKLIVE" rev-parse --short HEAD 2>/dev/null || echo unknown) $([ -z "$st" ] && echo committed || echo "with changes")" \
     "${P[@]}" > "$V/SOURCES.txt"
@@ -109,7 +110,7 @@ cp "$K"/{make_reader,job_options,job_sources,reading_file,rebuild_file,word_list
 [ "$K/bin/ocr" -nt "$V/icerik-cikarma/ocr.swift" ] || /usr/bin/swiftc -O -parse-as-library -target arm64-apple-macos26.0 -sdk "$SDK" -o "$K/bin/ocr" "$V/icerik-cikarma/ocr.swift"
 cp "$K/bin/apple-text" "$K/bin/ocr" "$S/bin/"
 cp "$K/LICENSE" "$K/THIRD_PARTY_LICENSES" "$R/"
-/usr/bin/rsync -a --exclude __pycache__ "$V/bilingual-reader/scripts/" "$S/bilingual-reader/scripts/"
+/usr/bin/rsync -a --exclude __pycache__ "$V/bilingual-reader/scripts/" "$S/bilingual-reader/scripts/"; /usr/bin/rsync -a "$V/bilingual-reader/assets/" "$S/bilingual-reader/assets/"
 for m in tema-modulu kelime-anlamlari-modulu kelime-karti-modulu kelime-verisi sayfa-cekirdegi ayarlar-modulu icindekiler-modulu bul-modulu yazdirma-modulu notlar-modulu \
          zamanlayici-modulu klasor-secimi-modulu yapay-zeka-koprusu-modulu; do /usr/bin/rsync -a --exclude __pycache__ --exclude address_check.py "$V/$m/" "$S/$m/"; done
 # .pyc made now: the app never writes __pycache__ into itself (that would break its signature)
