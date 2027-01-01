@@ -290,6 +290,8 @@ def page_settings(langs, tl, tr, cmd, audio):
         settings["structure"] = True
     if tl.get("layout"):                           # what the page opens with (build_reader.py "layout"); a rebuild keeps it
         settings["layout"] = tl["layout"]
+    if tl.get("previous"):                         # the files it is made from: the page goes on with what the reader made there
+        settings["previous"] = tl["previous"]
     if tl.get("level"):                            # the language level: How This Page Works names it; a rebuild keeps it
         settings["level"] = {"level": tl["level"], "mode": tl.get("level_mode") or "translate"}
     return settings

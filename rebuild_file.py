@@ -3,7 +3,7 @@ with the chosen languages and audio, after the changes asked for (the page's Cor
 import json, os, shutil, sys
 
 import app_paths
-from page_history import history_of
+from page_history import history_of, previous_files
 from reading_file import make_reading_file
 from worker_base import OPTIONS, _, MissingComponent, log, own_folder, remove_own, tool_path
 
@@ -164,6 +164,7 @@ def rebuild(page, target, translation, emit):
             # only what this job changed; nothing changed (a list of its own): nothing is checked
             tr["check_keys"] = sorted({now(k) for k in {*retranslated, *(e["k"] for e in edits), *(k for _l, k in hand)} - gone})
         carry_over(tr, old)
+        tr["previous"] = previous_files(page, old, page_langs)
         footer = meta.get("footer") or ""             # the page's own source line (none: the page named no source)
         r = make_reading_file(os.path.join(folder, lang + ".md"), target or os.path.dirname(page), footer=footer, translation=tr, emit=emit, strict=True,
                               old_audio=snapshot, source_at=meta.get("source_at") or ("end" if footer else "none"))

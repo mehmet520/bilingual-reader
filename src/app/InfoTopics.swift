@@ -56,7 +56,7 @@ extension InfoView {
       L("[[Output]] offers [[Next to the Source File]], [[00 BR Files]] (in Downloads), [[Downloads]] or a folder ([[Choose Folder…]]); [[Clear Menu]] removes the recent folders from it."),
       L("Clipboard, typed text, web pages and YouTube go to 00 BR Files unless a folder is chosen; the name comes from the first line or the title."),
       L("If the source file's folder can't be written to, the file is saved in Downloads."),
-      L("An existing file stays; the new one gets a number (name-2.html). A rebuilt reading file is saved next to the old one."),
+      L("An existing file stays; the new one gets a number (name-2.html). A rebuilt reading file is saved next to the old one. What you made in the old one in the browser (notes, read marks, word cards) is taken over when you open the new one; the old one keeps its own."),
       L("[[Settings]] > [[General]] > [[Output]] > [[Folder (HTML, Markdown and Settings)]] also saves each language's text as Markdown."),
       L("[[Settings]] > [[General]] > [[Source details]]: the file name, or for YouTube and web pages the author or channel, date and address, at the beginning or the end of the page. [[None]] (the default): the page doesn't name its source, so it can be shared as it is. A rebuilt reading file keeps its own.")])
   }
@@ -71,6 +71,7 @@ extension InfoView {
       L("On the page, mark the wrong words (or read up to the paragraph) and press F. A ⚑ appears in the text. To write the right text yourself, choose [[⋯ More]] > [[Corrections]], turn on [[Edit Text]] and click the sentence or its translation."),
       L("[[Apply in Bilingual Reader]] (in [[Corrections]]) opens this app with what you corrected and flagged; the browser asks once whether it may. Flagged paragraphs and changed sentences are translated again, a translation you corrected stays as you wrote it. A new file is saved next to the old one; the corrections are in it and the flags are gone."),
       L("On a computer without the app: [[Save Copy with Corrections…]] saves a copy with the corrections and flags inside. Open that copy in Bilingual Reader on a Mac that has it; the same window opens."),
-      L("[[Copy for the AI]] copies everything you corrected or flagged, in all languages; paste it into an AI chat to have it fixed.")])
+      L("[[Copy for the AI]] copies everything you corrected or flagged, in all languages; paste it into an AI chat to have it fixed."),
+      L("A reading file made with version 1.2 has [[⋯ More]] > [[Translation Issues]] instead of [[Corrections]]. To get what the new files have, make it again: on the page choose [[⋯ More]] > [[Open in Bilingual Reader]], then click [[Make Reading File]].")])
   }
 }
