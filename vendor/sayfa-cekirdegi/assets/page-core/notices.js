@@ -54,15 +54,17 @@ function liveEl() {
   }
   return live;
 }
-// say(text, {lang}): for a screen reader only, what a control's own place shows and does not announce (a slider at rest); one said before it was read is replaced
+// say(text, {lang}): for a screen reader only, what a control's own place shows and does not announce (a slider at rest); one said before it was read is replaced. Without
+// lang it is in the display language, which may be another one than the page's text
+var sayT = 0;
 function say(text, o) {
   var l = liveEl();
   if (!l) return;
   toTop(l);
   l.textContent = '';
-  if (o && o.lang) l.lang = o.lang;
-  else l.removeAttribute('lang');
-  setTimeout(function () {
+  clearTimeout(sayT);
+  sayT = setTimeout(function () {
+    l.lang = (o && o.lang) || lang();
     l.textContent = String(text);
   }, 60);
 }
@@ -248,7 +250,7 @@ function notify(text, o) {
   n.classList.toggle('stay', ms === Infinity);
   box.appendChild(n);
   keepTexts(n);
-  say(String(text));
+  say(String(text), { lang: l });
   fit(n);
   var ro =
     act && window.ResizeObserver

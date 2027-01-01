@@ -20,7 +20,10 @@
 // nothing is written), a failed write leaves the stored value as it was
 // Two pages that write in the same moment: each has its own view of the storage, which learns of the other's write a little later (a slow machine: seconds), so
 // the read before a write can miss it and the last write replaces the other one. The page that wrote last still gets the event of the write it replaced
-// (its old and new text): that change is laid on this page's value and both are stored
+// (its old and new text): that change is laid on this page's value and both are stored. A removal is such a change as well (the last read mark taken back removes
+// the key): what was removed there goes here too, what was added here in the same moment stays
+// A record under the page's address in its older form (page-address.js oldPath): each state of it is laid together with this one once (PageCore.former); it stays for
+// a page of that version
 function record(key, o) {
   var S = o.store || {
     get: function (k) {
@@ -46,9 +49,14 @@ function record(key, o) {
     bad = false,
     hurt = false,
     told = null,
-    seen = [],
+    log = [],
+    own = false,
+    full = o.store ? null : key,
     late = null,
-    lateT = 0; // seen: the last texts read or written; late: {was, now} a write this page replaced without knowing it; raw: the text this page last read or wrote; stuck: an unreadable text without a copy yet
+    lateT = 0;
+  // raw: the text this page last read or wrote (null: no key); own: it wrote it, and nothing was read since; log: [{t, ahead, at}] those texts, the newest last (ahead:
+  // read before the event of that write came; at: when, if that event is sure to come); full: the key as localStorage has it, when the store puts a prefix before it; late: {was, now} a write this page replaced without knowing it; stuck: an
+  // unreadable text without a copy yet
   var get = function (k) {
     var v = S.get(k);
     return v == null || v === '' ? null : v;
@@ -80,12 +88,21 @@ function record(key, o) {
       return undefined;
     }
   }
-  function know(t) {
+  function note(t, ahead, at) {
     raw = t;
-    if (t !== null && seen[seen.length - 1] !== t) {
-      seen.push(t);
-      if (seen.length > 8) seen.shift();
-    }
+    log.push({ t: t, ahead: ahead, at: at || 0 });
+    if (log.length > 12) log.shift();
+  }
+  // nothing up to this place of the log waits for its event any more
+  function met(n) {
+    for (var i = 0; i <= n; i++) log[i].ahead = false;
+  }
+  // the other page's write was read: with its own event, or ahead of it (sure: that event is still to come)
+  function read(t, e, sure) {
+    var told_ = !!e && (e.newValue || null) === t;
+    own = false;
+    note(t, !told_, sure && !DEAF ? Date.now() : 0);
+    if (told_) met(log.length - 1);
   }
   function aside(t) {
     for (var i = 0, ks = copies(); i < ks.length; i++) {
@@ -113,12 +130,12 @@ function record(key, o) {
     }
     return false;
   }
-  function take(now, live) {
+  function take(now, live, e) {
     // -> 'merged', 'cleared' or '' (nothing to take)
     var was = raw === null ? null : parse(raw);
     if (was === undefined) was = null;
     if (now === null) {
-      raw = null;
+      read(null, e, !live);
       stuck = null;
       late = null;
       if (o.clear) o.clear(was);
@@ -127,27 +144,53 @@ function record(key, o) {
     var v = parse(now);
     if (v === undefined) {
       unread(now);
-      know(now);
+      read(now, e, !live);
       return '';
     }
     if (hurt) unread(now, v);
     if (v !== null && o.merge && o.merge(v, was, !!live) === false) return 'merged';
-    know(now);
+    read(now, e, !live);
     return 'merged';
   }
-  // a storage event while the storage holds this page's own text: the write it tells of was known (taken in before this page wrote), or this page replaced it unseen
-  function replaced(e) {
-    if (!e || !e.key || !e.newValue || raw === null || e.key.slice(-key.length) !== key) return;
-    var at = null;
+  // the event of another page's write while the storage holds what this page has: that write was known, or this page replaced it unseen. Events come in the order of the
+  // writes: as long as the event of something read ahead is still to come, every other one is older than what was read. A text this page had itself is known too, unless
+  // the write follows on something later: a list can return to what it was. hint: not an event, what the other page said of its write (other-tabs.js)
+  function replaced(e, hint) {
+    if (!e || !e.key || e.newValue === undefined || e.key.slice(-key.length) !== key) return;
+    var at = null,
+      was = e.oldValue || null,
+      now = e.newValue || null,
+      had = -1,
+      since = -1;
     try {
-      at = localStorage.getItem(e.key);
+      at = localStorage.getItem(e.key) || null;
     } catch (x) {}
-    if (at !== raw) return; // another key with the same ending
-    if (seen.indexOf(e.newValue) >= 0) {
-      late = null;
+    if (at !== raw || (at === null && e.key !== full)) return; // another key with the same ending
+    for (var i = 0; i < log.length; i++) {
+      if (log[i].ahead && log[i].t === now) {
+        met(i);
+        late = null; // what came before it is in it
+        return;
+      }
+      if (log[i].t === now) had = i;
+      if (log[i].t === was) since = i;
+    }
+    if (
+      log.some(function (x) {
+        return x.ahead && x.at && Date.now() - x.at < 10000;
+      })
+    )
       return;
-    } // known; what came before it is in it
-    late = { was: late ? late.was : e.oldValue, now: e.newValue };
+    if (was === now || (!own && !hint)) return;
+    if (late && late.now === was) {
+      // one more write after an unseen one: both are one change, or none when it went back
+      if (late.was === now) {
+        late = null;
+        return;
+      }
+    } else if (now === raw || had > since) return;
+    if (since >= 0) met(since);
+    late = { was: late ? late.was : was, now: now };
     clearTimeout(lateT);
     lateT = setTimeout(function () {
       if (lay(true)) save();
@@ -155,25 +198,36 @@ function record(key, o) {
   }
   function lay(live) {
     // the replaced change onto this page's value -> true when it was laid on
-    if (!late || !o.merge) return false;
-    var was = late.was ? parse(late.was) : null,
-      v = parse(late.now);
-    if (v == null) {
+    if (!late) return false;
+    var why = 'merged',
+      was = late.was ? parse(late.was) : null;
+    if (was === undefined) was = null;
+    if (late.now === null) {
       late = null;
-      return false;
+      if (was === null || !o.clear) return false;
+      o.clear(was);
+      why = 'cleared';
+    } else {
+      if (!o.merge) return false;
+      var v = parse(late.now);
+      if (v == null) {
+        late = null;
+        return false;
+      }
+      if (o.merge(v, was, !!live) === false) return false; // held back: the next save() takes it
+      late = null;
     }
-    if (o.merge(v, was === undefined ? null : was, !!live) === false) return false; // held back: the next save() takes it
-    late = null;
     if (o.changed)
       setTimeout(function () {
-        o.changed('merged');
+        o.changed(why);
       }, 0);
     return true;
   }
   function load() {
-    know(get(key));
+    read(get(key), null, false);
     late = null;
     stuck = null;
+    setTimeout(former, 0); // what is loaded here stands in the caller's memory by then
     if (raw === null) return null;
     var v = parse(raw);
     if (v === undefined) {
@@ -183,18 +237,37 @@ function record(key, o) {
     if (hurt) unread(raw, v);
     return v;
   }
-  // the other tabs hear of it where no event tells them, with the value itself: one that wrote in the same moment lays it onto its own
-  function tell(was, t) {
-    if (!TELL || was === t) return;
-    var full = null;
+  // the same record under the page's address in its older form
+  function former() {
+    var raw1 = o.page === true ? oldPath() : '',
+      at = '@' + pagePath(),
+      i = key.indexOf(at);
+    if (!raw1 || i < 0 || !/^(?:[.?]|$)/.test(key.slice(i + at.length))) return;
+    var f = window.PageCore.former(key.slice(0, i) + '@' + raw1 + key.slice(i + at.length), {
+      by: key,
+      page: true,
+      store: o.store,
+    });
+    var v = f && o.merge ? parse(f.text) : null;
+    if (v == null || o.merge(v, null, false) === false) return; // held back: at the next opening
+    if (save()) f.took();
+    if (o.changed) o.changed('merged');
+  }
+  // the key of `t` in localStorage, for a store with a prefix
+  function where(t) {
     try {
       for (var i = 0; i < localStorage.length && !full; i++) {
         var k = localStorage.key(i);
         if (k.slice(-key.length) === key && localStorage.getItem(k) === t) full = k;
       }
     } catch (e) {}
+    return full;
+  }
+  // the other tabs hear of it where no event tells them, with the value itself: one that wrote in the same moment lays it onto its own. t: null: the key is gone
+  function tell(was, t) {
+    if (!TELL || was === t) return;
     // not a long one: the words must not fill the storage while the reader types
-    stored(full && t && t.length + (was || '').length < 40000 ? { key: full, oldValue: was, newValue: t } : null);
+    stored(full && (t || '').length + (was || '').length < 40000 ? { key: full, oldValue: was, newValue: t } : null);
   }
   function save() {
     lay(false);
@@ -206,9 +279,14 @@ function record(key, o) {
     }
     var v = o.value(),
       t = v == null ? null : JSON.stringify(v);
+    if (!full && raw !== null) where(raw); // before it goes
     if (!put(key, t)) return fail();
+    if (!full && t !== null) where(t);
     tell(raw, t);
-    know(t);
+    if (t !== raw) {
+      own = true;
+      note(t, false);
+    }
     bad = false;
     if (why && o.changed)
       setTimeout(function () {
@@ -220,15 +298,16 @@ function record(key, o) {
     // the event's key is not asked: a store may put a prefix before it
     var now = get(key);
     if (now === raw) {
-      replaced(e || told);
+      replaced(e || told, !e);
       return;
     }
-    var why = take(now, true);
+    var why = take(now, true, e || told);
     if (why && o.changed) o.changed(why);
   });
   onClear(function () {
     if (get(key) === null) {
       raw = null;
+      own = false; // what another page wrote in the same moment does not come back
       stuck = null;
       late = null;
     }
