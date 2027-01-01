@@ -1,23 +1,8 @@
-"""text_source.py - text files as Markdown in the reading file's structure: .md, .txt (also a copied YouTube transcript) and .docx (pandoc)."""
+"""text_source.py - text files as Markdown in the reading file's structure: .md and .txt (also a copied YouTube transcript)."""
 import re
 
-from worker_base import MissingComponent, run, tool_path
-
-PANDOC = tool_path("pandoc")
-
-
-def read_text(path):
-    """Plain text file: UTF-8 (also with BOM), UTF-16 (with BOM), otherwise Windows-1252."""
-    raw = open(path, "rb").read()
-    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
-        return raw.decode("utf-16")
-    for enc in ("utf-8-sig", "cp1252"):
-        try:
-            return raw.decode(enc)
-        except UnicodeDecodeError:
-            continue
-    return raw.decode("latin-1")
-
+import app_paths                                                               # noqa: F401  (it says where document_text is)
+from document_text import read_text
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Fitting Markdown to the reading file's structure. build_reader.py: "# " section, "## " text (shown in the contents),
@@ -193,13 +178,6 @@ def txt_md(path):
         else:
             out.append(k)
     return "\n".join(out).strip() + "\n", None
-
-
-def docx_md(path):
-    if not PANDOC:
-        raise MissingComponent(["pandoc"])
-    md = run([PANDOC, path, "-f", "docx", "-t", "gfm-raw_html", "-s", "--wrap=none"], timeout=300)
-    return normalize_md(md)
 
 
 def word_count(s):

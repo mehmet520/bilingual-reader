@@ -5,8 +5,7 @@ import json, os, sys
 import app_paths
 from page_history import history_of
 from reading_file import make_reading_file
-from text_source import PANDOC
-from worker_base import OPTIONS, MissingComponent, log, own_folder, remove_own
+from worker_base import OPTIONS, MissingComponent, log, own_folder, remove_own, tool_path
 
 
 def is_reading_page(path):
@@ -111,13 +110,14 @@ def rebuild(page, target, translation, emit):
     (the old one stays: <name>-2)."""
     sys.path.insert(0, app_paths.READER)
     import from_html
-    if not PANDOC:
+    pandoc = tool_path("pandoc")
+    if not pandoc:
         raise MissingComponent(["pandoc"])
     emit({"event": "progress", "stage": "read"})
     folder = own_folder("okuma-rebuild-")
     before = {k: os.environ.get(k) for k in ("OKUMA_LEVEL", "OKUMA_STRUCTURE")}   # carry_over sets the page's own for the engines
     try:
-        os.environ["READER_PANDOC"] = PANDOC
+        os.environ["READER_PANDOC"] = pandoc
         _langs, meta = from_html.extract(page, folder)
         lang, old = meta["source_lang"], meta.get("settings") or {}
         tr = dict(translation or {})

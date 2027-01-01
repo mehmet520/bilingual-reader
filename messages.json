@@ -39,17 +39,9 @@
   "de": "Fehler",
   "tr": "hata"
  },
- "the PDF has no text layer and the image reader was not found (%s)": {
-  "de": "die PDF hat keine Textebene und das Bildlesewerkzeug wurde nicht gefunden (%s)",
-  "tr": "PDF'te metin katmanı yok ve resim okuyucu bulunamadı (%s)"
- },
  "image reader not found (%s)": {
   "de": "Bildlesewerkzeug nicht gefunden (%s)",
   "tr": "resim okuyucu bulunamadı (%s)"
- },
- "the image could not be read: %s": {
-  "de": "das Bild konnte nicht gelesen werden: %s",
-  "tr": "resim okunamadı: %s"
  },
  "no text to read in the clipboard image": {
   "de": "im Bild aus der Zwischenablage wurde kein lesbarer Text gefunden",
@@ -242,5 +234,17 @@
  "Not corrected, because the text was not found in the file or stands there more than once: %s": {
   "de": "Nicht korrigiert, weil der Text in der Datei nicht gefunden wurde oder dort mehrmals steht: %s",
   "tr": "Düzeltilmedi, çünkü metin dosyada bulunamadı ya da birden çok yerde geçiyor: %s"
+ },
+ "the file needs a password. Save a copy without the password and choose the copy.": {
+  "de": "Die Datei ist mit einem Passwort geschützt. Sichere eine Kopie ohne Passwort und wähle die Kopie.",
+  "tr": "Dosya parolalı. Parolasız bir kopyasını kaydedin ve o kopyayı seçin."
+ },
+ "the file is empty": {
+  "de": "Die Datei ist leer",
+  "tr": "Dosya boş"
+ },
+ "the file can't be read; it may be damaged or not complete (%s)": {
+  "de": "Die Datei lässt sich nicht lesen; sie ist vielleicht beschädigt oder unvollständig (%s)",
+  "tr": "Dosya okunamıyor; bozuk ya da eksik olabilir (%s)"
  }
 }

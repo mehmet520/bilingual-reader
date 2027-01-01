@@ -7,7 +7,7 @@ import json, os, re, shutil, subprocess, sys, tempfile
 K = sys.argv[1]
 sys.path.insert(0, K)
 import app_paths, boundaries
-from pdf_source import pdf_md
+from document_source import pdf_md
 from worker_base import OPTIONS
 sys.path.insert(0, app_paths.READER)
 from glossary import Glossary

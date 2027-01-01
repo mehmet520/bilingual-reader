@@ -22,6 +22,7 @@ def ok(cond, what):
 
 
 import app_paths, web_source as W
+from document_text import web_page
 
 # the browser's front tab (browser_page.py) with a fake osascript: the user's browser is never asked
 import browser_page as B
@@ -154,22 +155,22 @@ BANNER = ('<div id="wmde-banner-app"><div class="wmde-b-slider"><p>previous-slid
 COOKIE = '<div class="cookie-dialog"><h1>Datenschutz</h1><p>Wir nutzen Cookies, um Besuche zu zählen und die Seite zu verbessern.</p></div>'
 page = ('<html><body class="cookie-consent-given">' + BANNER + COOKIE + '<div class="share-box"><h1>Cell (Zeitschrift)</h1></div>'
         '<main><article><p>' + P + '</p><p>' + P + '</p></article></main></body></html>')
-clean, gone = W.preclean(page.encode("utf-8"))
+clean, gone = web_page.preclean(page.encode("utf-8"))
 ok("Spendenkampagne" not in clean and "PayPal" not in clean and "Cookies" not in clean and "Cell (Zeitschrift)" in clean
    and "Radwege" in clean and len(gone) == 2, "preclean: banner and cookie dialog (also with an h1) removed, a share box with the h1 kept: %r" % gone)
-same, none = W.preclean(PAGES["blog.html"].encode("utf-8"))
+same, none = web_page.preclean(PAGES["blog.html"].encode("utf-8"))
 ok(same == PAGES["blog.html"].encode("utf-8") and none == [], "preclean: a page without such containers stays as it is")
 big = '<html><body><div class="slider">' + "<p>%s</p>" % P * 3 + '</div><p>Kurz.</p></body></html>'
-ok(W.preclean(big)[1] == [], "preclean: a container with most of the page's text stays")
+ok(web_page.preclean(big)[1] == [], "preclean: a container with most of the page's text stays")
 md = "\n\n".join(["## Cell", "previous-slide next-slide", "- slide-page\n- slide-page\n- slide-page\n- slide-page", "Häufigkeit wählen",
                   "**", "**Fazit**", "Betrag wählen jetzt hier", "5 €10 €20 €", "Wahlbetrag bitte eingeben", "Ja.", P,
                   "1. Tulpenzwiebeln\n2. Knoblauch", "```\nx = 1\n\ny\n```", "| a | b |", "Kurz gesagt: ja", P])
-out, dropped = W.decrumb(md)
+out, dropped = web_page.decrumb(md)
 ok(dropped == ["previous-slide next-slide", "- slide-page\n- slide-page\n- slide-page\n- slide-page", "Häufigkeit wählen", "**",
                "Betrag wählen jetzt hier", "5 €10 €20 €", "Wahlbetrag bitte eingeben"]
    and all(x in out for x in ("## Cell", "**Fazit**", "Ja.", "Tulpenzwiebeln", "x = 1\n\ny", "| a | b |", "Kurz gesagt: ja")),
    "decrumb: crumbs, a repeated list and a run of short lines go; headings, bold headings, a short real list, code, tables and sentences stay: %r" % dropped)
-ok(W.decrumb(P + "\n\n" + P) == (P + "\n\n" + P, []), "decrumb: an article without crumbs stays as it is")
+ok(web_page.decrumb(P + "\n\n" + P) == (P + "\n\n" + P, []), "decrumb: an article without crumbs stays as it is")
 # the optional cleaning by a language model: it only names paragraphs; the mock drops donation paragraphs
 art = "\n\n".join(["## Cell", "Bitte unterstützen Sie uns mit einer Spende über PayPal.", P, P])
 ok(W.ai_parse('Sure: {"drop": ["2", 9, "x", "1"]}', 4) == [0, 1], "ai_parse: ids in range only")
@@ -317,9 +318,9 @@ try:
        and "previous-slide" not in s, "--clean-web: crumbs and the appeal removed, counted in an event: %r" % [e for e in ev if "removed" in e or e.get("event") == "file_error"])
     srv.shutdown()
     # a gallery's captions (Klexikon): an empty list marker with the text on tab-indented lines becomes one list line
-    md = W.tidy("Text davor.\n\n- \n\t\t\t\n\t\t\tDie Lava strömt vom Vulkan herab.\n- \n\t\t\tZweite Zeile.\n\n```\n\tcode\n```")
+    md = web_page.tidy("Text davor.\n\n- \n\t\t\t\n\t\t\tDie Lava strömt vom Vulkan herab.\n- \n\t\t\tZweite Zeile.\n\n```\n\tcode\n```")
     ok(md.startswith("Text davor.\n\n- Die Lava strömt vom Vulkan herab.\n- Zweite Zeile.") and "\tcode" in md, "tidy: list text joined, code kept: %r" % md)
-    fn = W.tidy("Sie sind nachgewiesen.<sup>[1]</sup> Der Satz[12] geht weiter. Eine Liste [1, 2] bleibt, `a[1]` auch.")
+    fn = web_page.tidy("Sie sind nachgewiesen.<sup>[1]</sup> Der Satz[12] geht weiter. Eine Liste [1, 2] bleibt, `a[1]` auch.")
     ok(fn == "Sie sind nachgewiesen. Der Satz geht weiter. Eine Liste [1, 2] bleibt, `a[1]` auch.", "tidy: footnote markers removed: %r" % fn)
 finally:
     shutil.rmtree(T, ignore_errors=True)
