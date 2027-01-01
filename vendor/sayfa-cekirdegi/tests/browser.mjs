@@ -54,7 +54,7 @@ export const STORED = (key, part = '') => `Object.keys(localStorage).some(k=>k.i
 // The page's clock: put into every new document before its own scripts (as source text, so it uses nothing from outside). It replaces Date, performance.now, setTimeout
 // and setInterval; requestAnimationFrame stays the browser's. __clock(ms, floor) lets ms pass, at least up to the time `floor`, and answers the time then.
 function pageClock (start) {
-  if (window.__clock) return
+  if (window.__clock || window !== window.top) return   // a frame inside the page (an answer in a sandbox) keeps the browser's time: nobody would let time pass in it
   const RealDate = Date, frameOf = window.requestAnimationFrame.bind(window), realTimeout = window.setTimeout.bind(window)
   const visibility = Object.getOwnPropertyDescriptor(Document.prototype, 'visibilityState').get   // a test may put its own over it
   let now = start, lastId = 0

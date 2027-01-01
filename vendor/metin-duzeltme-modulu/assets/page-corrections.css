@@ -186,7 +186,7 @@ dialog.tc-dlg {
 .tc-dlg select {
   width: auto;
   max-width: 100%;
-  min-height: 28px;
+  height: calc(1lh + 14px); /* Safari leaves the padding of a list out: it was 22 px high beside fields of 33 */
 }
 .tc-dlg #tc-text {
   font-size: 15px;

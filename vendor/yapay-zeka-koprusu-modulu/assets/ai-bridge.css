@@ -692,6 +692,9 @@
   background: var(--paper, var(--aib-bg));
   color: inherit;
 }
+.aib-settings:not(.spm-panel *) select {
+  height: 30px; /* Safari knows no least height of a list: it was 25 px beside buttons of 30 */
+}
 .aib-add {
   display: flex;
   flex-wrap: wrap;
