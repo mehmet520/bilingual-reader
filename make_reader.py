@@ -38,8 +38,12 @@ class Stopped(BaseException):
 
 
 def trash(*paths):
-    """Moves its own temporary files to the Trash. In a session of its own: a Stop (SIGTERM to the job's process group) does not end the clean-up"""
-    subprocess.run(["/usr/bin/trash", *paths], capture_output=True, start_new_session=True)
+    """Moves its own temporary files to the Trash. In a session of its own: a Stop (SIGTERM to the job's process group) does not end the clean-up.
+    The Trash may not answer on a busy Mac: after 10 s the job goes on, and what is left stands in the temporary folder, which macOS clears itself"""
+    try:
+        subprocess.run(["/usr/bin/trash", *paths], capture_output=True, start_new_session=True, timeout=10)
+    except subprocess.TimeoutExpired:
+        log("trash_timeout", *[os.path.basename(p) for p in paths])
 
 
 class MissingComponent(RuntimeError):
@@ -1954,6 +1958,8 @@ def main(argv):
             else:
                 print(json.dumps({"kaynak": k, "hata": str(e)}, ensure_ascii=False) if as_json else _("ERROR %s: %s") % (k, e))
     STOP["done"] = True                             # every source has ended: a Stop has nothing left to stop
+    if events:
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)   # nor does it change the exit code while Python ends
     # the job's one end: the app takes its final state from this (or from the exit code), not from a file's event
     emit({"event": "finished", "ok": len(done), "failed": len(failed)})
     if (done or failed) and not QUIET and not hand_to_app(done, failed):
