@@ -99,7 +99,7 @@ final class Worker: ObservableObject {
   private func finish(exitCode: Int32) {
     guard !ended else { return }
     ended = true; stopping = false; waiting = ""
-    if stopRequested { phase = .stopped }
+    if stopRequested && exitCode != 0 { phase = .stopped }   // 0: Stop came when the last file was already in its place
     else if !results.isEmpty && (finished?.ok ?? results.count) > 0 {
       phase = .done
       for f in fileErrors { warnings.append(LF("%@: %@", (f.source as NSString).lastPathComponent, f.detail)) }

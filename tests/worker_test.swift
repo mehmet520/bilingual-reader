@@ -1,6 +1,6 @@
 // worker_test.swift - runs the real worker through Worker.swift with the mock engine and checks the final state.
 // Modes: (none) one job; stop; stop-next (Stop, then a new job runs); multi (two sources, one fails); runfail (no python);
-// skipwait (a provider's limit); ocrwait (text recognition that takes long)
+// stop-late (Stop when the last file is done); skipwait (a provider's limit); ocrwait (text recognition that takes long)
 import Foundation
 let a = CommandLine.arguments            // <python> <script> <input.md> <out dir> [mode]
 let mode = a.count > 5 ? a[5] : ""
@@ -60,6 +60,25 @@ case "ocrwait":
   while ends == 0 && Date() < until { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1)); if seen.last != w.waiting && ends == 0 { seen.append(w.waiting) } }
   print("line=\(seen) buttons=\(w.waitNext.count) steps=\(w.steps)")
   exit(seen == ["", L("macOS is preparing its text recognition; this can take a few minutes."), ""] && w.waitNext.isEmpty && w.steps == ["read"] ? 0 : 1)
+case "stop-late":
+  // Stop when the last file is already in its place: the worker ends as done (exit code 0), the window shows the result
+  let fake = a[4] + "/fake.py"
+  try? FileManager.default.createDirectory(atPath: a[4], withIntermediateDirectories: true)
+  try! """
+  import json, os, signal, time
+  os.setpgrp(); got = []; signal.signal(signal.SIGTERM, lambda *_: got.append(1))
+  print(json.dumps({"event": "progress", "stage": "page"}), flush=True)
+  while not got: time.sleep(0.05)
+  print(json.dumps({"event": "file_done", "source": "a.md", "html": "/tmp/a.html", "folder": "/tmp", "langs": ["tr"]}), flush=True)
+  print(json.dumps({"event": "finished", "ok": 1, "failed": 0}), flush=True)
+  """.write(toFile: fake, atomically: true, encoding: .utf8)
+  w.onFinish = { _ in ends += 1 }
+  w.start(python: a[1], arguments: [fake], targets: ["tr"])
+  let ready = Date(timeIntervalSinceNow: 10)
+  while w.stage != "page" && Date() < ready { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05)) }
+  w.stop(); waitEnd(w, 15)
+  print("phase=\(w.phase) html=\(w.resultHTML) ends=\(ends)")
+  exit(w.phase == .done && w.resultHTML == "/tmp/a.html" && ends == 1 ? 0 : 1)
 case "stop", "stop-next":
   job(w, inputs: [a[3]], out: a[4])
   RunLoop.main.run(until: Date(timeIntervalSinceNow: 2.0))

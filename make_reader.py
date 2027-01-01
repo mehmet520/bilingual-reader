@@ -34,7 +34,12 @@ T_IMPORT = time.time()                             # the log's step times start 
 
 class Stopped(BaseException):
     """Stop in the window (SIGTERM). Like KeyboardInterrupt no Exception: a step that goes on after an error ("except Exception") does not go on after Stop.
-    The empty output folder and temporary files are removed by make_reading_file's cleanup."""
+    The temporary files are removed by make_reading_file's cleanup; the user's folder has only finished files (put_in_place)."""
+
+
+def trash(*paths):
+    """Moves its own temporary files to the Trash. In a session of its own: a Stop (SIGTERM to the job's process group) does not end the clean-up"""
+    subprocess.run(["/usr/bin/trash", *paths], capture_output=True, start_new_session=True)
 
 
 class MissingComponent(RuntimeError):
@@ -436,7 +441,7 @@ def pdf_pages(pdf):
             if len(OCR_GAPS["pages"]) == len(pages):
                 raise Unread(_(UNREAD))
         finally:
-            subprocess.run(["/usr/bin/trash", tmp], capture_output=True)
+            trash(tmp)
     with_pictures = 0
     for k in range(len(pages) if PICTURE_TEXT else 0):
         if k not in missing:
@@ -582,7 +587,7 @@ def page_picture_lines(pdf, k, lines):
             return None
         read = image_ocr(png, None)                        # None: incomplete lines are not told, a picture may hold anything
     finally:
-        subprocess.run(["/usr/bin/trash", tmp], capture_output=True)
+        trash(tmp)
     o = 72 / 300                                           # pixel -> point
 
     def overlap(a, b):
@@ -748,7 +753,7 @@ def clipboard_image(temp, target, translation=None, emit=lambda e: None):
     finally:
         for y in (tmp, temp):
             if os.path.exists(y):
-                subprocess.run(["/usr/bin/trash", y], capture_output=True)
+                trash(y)
 
 
 def pdf_md(path):
@@ -907,29 +912,48 @@ def fallback_folder():
     return d if os.path.isdir(d) else os.getcwd()
 
 
-def output_folder(source, fixed, name):
-    """Folder of the reading file: first <name>/ in the source file's folder; if that is not
-    writable (read-only volume, no permission) ~/Downloads/<name>/. The folder is created here; if it exists <name>-2 ..."""
-    for root in ([fixed] if fixed else [os.path.dirname(source), fallback_folder()]):
-        a = free_name(root, name)
-        try:
-            os.makedirs(os.path.join(root, a))
-            return root, a
-        except OSError:
-            continue
-    raise RuntimeError(_("could not create the output folder (%s)") % (fixed or os.path.dirname(source)))
-
-
 def output_root(source, fixed):
-    """Layout "file": the folder the .html goes into (the source file's folder, else ~/Downloads); nothing is created in it"""
+    """The folder the reading file goes into: the chosen one, else the source file's folder; if that is not writable (read-only volume, no permission) ~/Downloads.
+    Tried by making a folder in it, which goes at once: nothing else stands there before the reading file is whole (put_in_place)"""
     for root in ([fixed] if fixed else [os.path.dirname(source), fallback_folder()]):
         try:
             os.makedirs(root, exist_ok=True)
+            os.rmdir(tempfile.mkdtemp(prefix=".bilingual-reader-", dir=root))
+            return root
         except OSError:
             continue
-        if os.access(root, os.W_OK):
-            return root
     raise RuntimeError(_("could not create the output folder (%s)") % (fixed or os.path.dirname(source)))
+
+
+# Stop (SIGTERM, main): seen: it came; done: the current source's file is in its place, a Stop now comes too late for it and only keeps the next sources from starting
+STOP = {"seen": False, "done": False}
+
+
+def put_in_place(made, root, free):
+    """A finished file or folder goes into the user's folder whole or not at all: renamed; on another disk copied there under a hidden name first, then renamed.
+    free() -> its name there. -> its path"""
+    def rename(a):
+        dest = os.path.join(root, free())
+        STOP["done"] = True                                # before the rename: a Stop during it finds the file whole
+        try:
+            os.rename(a, dest)
+        except BaseException:
+            STOP["done"] = False
+            raise
+        return dest
+    try:
+        return rename(made)
+    except OSError:                                        # another disk (EXDEV), or a cloud folder that takes no rename from outside
+        if STOP["seen"]:
+            raise Stopped(_("stopped"))
+    part = os.path.join(root, ".%s.%d.part" % (os.path.basename(made), os.getpid()))
+    try:
+        (shutil.copytree if os.path.isdir(made) else shutil.copy2)(made, part)
+        return rename(part)
+    except BaseException:
+        if os.path.exists(part):
+            trash(part)
+        raise
 
 
 def free_html(root, name):
@@ -1029,16 +1053,13 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
         md, lrep = level_source.simplify_markdown(md, lang, lvl["level"], lvl.get("engines") or ENGINES or [], emit, lvl.get("claude_host"))
         log("simplify", json.dumps(lrep, ensure_ascii=False))
     fixed = target or (fallback_folder() if footer else None)
-    if OPTIONS["layout"] == "file":
-        # only the .html goes into the user's folder: it is built in a temporary folder and moved there at the end
-        target = output_root(source, fixed)
-        name = free_html(target, base)
-        work = tempfile.mkdtemp(prefix="okuma-out-")
-        od = os.path.join(work, name)
-        os.makedirs(od)
-    else:
-        target, name = output_folder(source, fixed, base)
-        od, work = os.path.join(target, name), None
+    # Built in a temporary folder; only the finished file (layout "folder": the folder with its Markdown and settings) goes into the user's folder, at the end
+    target = output_root(source, fixed)
+    free = free_html if OPTIONS["layout"] == "file" else free_name
+    name = free(target, base)
+    work = tempfile.mkdtemp(prefix="okuma-out-")
+    od = os.path.join(work, name)
+    os.makedirs(od)
     tmp = tempfile.mkdtemp(prefix="okuma-")
     try:
         # Source details (Settings > General, --source-info): none (no line names the source), top (under the title,
@@ -1322,20 +1343,15 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
         if r.returncode != 0 or not os.path.isfile(html_path):
             lines = (r.stderr or r.stdout or _("error")).strip().splitlines()
             raise RuntimeError("build_reader.py: " + (lines[-1] if lines else _("error"))[:200])
-        if work:                                       # layout "file": the .html alone into the target folder
-            dest = os.path.join(target, free_html(target, name) + ".html")
-            shutil.move(html_path, dest)
-            html_path, od = dest, target
+        if OPTIONS["layout"] == "file":
+            html_path, od = put_in_place(html_path, target, lambda: free_html(target, name) + ".html"), target
         else:
             for f in ["meta.json"] + [l + ".md" for l in [lang] + targets]:
                 shutil.copy2(os.path.join(tmp, f), os.path.join(od, f))
-    except BaseException:                                  # Stopped too
-        # If the build failed, the new folder is removed when empty: otherwise the next try wrote to <name>-2
-        if not work and os.path.isdir(od) and not os.listdir(od):
-            subprocess.run(["/usr/bin/trash", od], capture_output=True)
-        raise
+            od = put_in_place(od, target, lambda: free_name(target, name))
+            html_path = os.path.join(od, name + ".html")
     finally:
-        subprocess.run(["/usr/bin/trash", tmp] + ([work] if work else []), capture_output=True)
+        trash(tmp, work)
     blocks = len([p for p in re.split(r"\n\s*\n", md) if p.strip()])
     # result keys are the --json output read by tests and callers
     return {"kaynak": source, "html": html_path, "klasor": od, "dil": lang, "dil_yontemi": method, "baslik": title,
@@ -1497,7 +1513,7 @@ def rebuild(page, target, translation, emit):
         r["kaynak"] = page
         return r
     finally:
-        subprocess.run(["/usr/bin/trash", d], capture_output=True)
+        trash(d)
 
 
 def E_PRESET_NAME(engine):
@@ -1538,7 +1554,7 @@ def selected_text(temp, target, translation=None, emit=lambda e: None, punctuati
     finally:
         for y in (tmp, temp):
             if os.path.exists(y):
-                subprocess.run(["/usr/bin/trash", y], capture_output=True)
+                trash(y)
 
 
 def from_youtube(url, target, translation=None, emit=lambda e: None, punctuation=True):
@@ -1585,7 +1601,7 @@ def from_youtube(url, target, translation=None, emit=lambda e: None, punctuation
         r["noktalama"] = punct
         return r
     finally:
-        subprocess.run(["/usr/bin/trash", tmp], capture_output=True)
+        trash(tmp)
 
 
 def web_tab(W, url):
@@ -1681,7 +1697,7 @@ def from_web(url, target, translation=None, emit=lambda e: None, html_file=None)
     finally:
         for y in (tmp, html_file):
             if y and os.path.exists(y):
-                subprocess.run(["/usr/bin/trash", y], capture_output=True)
+                trash(y)
 
 
 def urllib_host(url):
@@ -1841,12 +1857,12 @@ def main(argv):
         os.environ["READER_ARABIC_FONT"] = app_paths.arabic_font()
 
     marks = []                                    # (stage, time): the log line says where a job's time went
-    stop_seen = []                                # SIGTERM came (stop below)
+    STOP.update(seen=False, done=False)
 
     def emit(e):
         # A Stop that came while Python ran a __del__ (a subprocess.Popen's, during language detection) is printed as
         # "Exception ignored" and lost; the job then made its file anyway (measured). The next step stops it.
-        if stop_seen and e.get("event") == "progress":
+        if STOP["seen"] and not STOP["done"] and e.get("event") == "progress":
             raise Stopped(_("stopped"))
         if e.get("event") == "progress" and (not marks or marks[-1][0] != e.get("stage")):
             marks.append((e.get("stage"), time.time()))
@@ -1868,10 +1884,11 @@ def main(argv):
         os.setpgrp()
 
         def stop(*args):                        # not *_: _ is the message function
-            if stop_seen:                       # the second SIGTERM (the group, then the process) must not break the cleanup
+            if STOP["seen"]:                    # the second SIGTERM (the group, then the process) must not break the cleanup
                 return
-            stop_seen.append(True)
-            raise Stopped(_("stopped"))
+            STOP["seen"] = True
+            if not STOP["done"]:
+                raise Stopped(_("stopped"))
         signal.signal(signal.SIGTERM, stop)
     done, failed = [], []
     OPTIONS["layout"] = layout
@@ -1887,6 +1904,9 @@ def main(argv):
             left_out.clear()
         OCR_LINE["shown"] = False
         try:
+            STOP["done"] = False
+            if STOP["seen"]:                        # it came when the source before was done
+                raise Stopped(_("stopped"))
             if link:
                 r = from_youtube(k, target, translation, emit, punctuation)
             elif web:
@@ -1933,6 +1953,7 @@ def main(argv):
                 emit({"event": "file_error", "source": k, "detail": str(e)})
             else:
                 print(json.dumps({"kaynak": k, "hata": str(e)}, ensure_ascii=False) if as_json else _("ERROR %s: %s") % (k, e))
+    STOP["done"] = True                             # every source has ended: a Stop has nothing left to stop
     # the job's one end: the app takes its final state from this (or from the exit code), not from a file's event
     emit({"event": "finished", "ok": len(done), "failed": len(failed)})
     if (done or failed) and not QUIET and not hand_to_app(done, failed):
