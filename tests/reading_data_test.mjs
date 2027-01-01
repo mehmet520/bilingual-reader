@@ -98,15 +98,16 @@ await t.run(() => {
   localStorage.setItem('f:/web/U%CC%88bung.html:readMarks', JSON.stringify([document.querySelector('main article').id]))
 })
 await web('U%CC%88bung.html')
-const combined = await t.run(() => read.size)
+const marked = () => TEXTS.filter((a) => RV.isRead(a.id)).length
+const combined = await t.run(marked)
 await web('%C3%9Cbung.html')
-const typed = await t.run(() => [read.size, Object.keys(localStorage).filter((k) => k.endsWith(':readMarks'))])
-check('nfc', 'a file name with a combined letter and the same name typed are one file', [combined, typed], [1, [1, ['f:/web/%C3%9Cbung.html:readMarks']]])
+const typed = [await t.run(marked), await t.run(() => Object.keys(localStorage).filter((k) => /readMarks|[.]read$/.test(k)))]
+check('nfc', 'a file name with a combined letter and the same name typed are one file', [combined, typed], [1, [1, ['reading-page@/web/Übung.html.read']]])
 
 // -- damaged data: the page starts, each text is kept aside and said, a read mark set by its button is there in a new document
-const KEYS = ['readMarks', 'flags', 'flagh', 'edits', 'wordEdits']
+const KEYS = ['read', 'flags', 'flagh', 'edits', 'wordEdits']
 const MEMBER = {
-  readMarks: '["gone",7]',
+  read: '["gone",7]',
   flags: '["a0-9:0",null]',
   flagh: '{"a0-9:0":null}',
   edits: '{"a0-0:0":{"old":[null],"new":[null]}}',
@@ -115,7 +116,7 @@ const MEMBER = {
   scratch: '{"notes":[null],"cur":1}'
 }
 const EVERY = [...KEYS, 'palettes', 'scratch']
-const DAMAGED = { '{broken': EVERY, '{}': ['readMarks', 'flags', 'palettes', 'scratch'], 7: EVERY, '"x"': EVERY, null: [], 'one member': EVERY }
+const DAMAGED = { '{broken': EVERY, '{}': ['read', 'flags', 'palettes', 'scratch'], 7: EVERY, '"x"': EVERY, null: [], 'one member': EVERY }
 await fresh()
 const broken = {}
 const brokenWanted = {}
@@ -123,7 +124,7 @@ for (const [what, aside] of Object.entries(DAMAGED)) {
   await t.run(
     (keys, value, member) => {
       localStorage.clear()
-      for (const k of keys) localStorage.setItem(FK(k), member?.[k] ?? value)
+      for (const k of keys) localStorage.setItem(k === 'read' ? 'reading-page@' + PAGE + '.read' : FK(k), member?.[k] ?? value)
       localStorage.setItem('palettes', member?.palettes ?? value)
       localStorage.setItem('reading-page@' + PC.pagePath() + '.scratch', member?.scratch ?? value)
     },
@@ -133,12 +134,12 @@ for (const [what, aside] of Object.entries(DAMAGED)) {
   )
   await t.anew()
   const started = await t.run((keys) => {
-    const all = [...keys.map(FK), 'palettes', 'reading-page@' + PC.pagePath() + '.scratch']
+    const all = [...keys.map((k) => (k === 'read' ? 'reading-page@' + PAGE + '.read' : FK(k))), 'palettes', 'reading-page@' + PC.pagePath() + '.scratch']
     WM.request({ k: 'a0-0:0', w: 'Heute', lang: 'de', s: 'Heute.' })
-    document.querySelector('main article .readbtn').click()
+    document.querySelector('main article .rv-mark').click()
     return {
       tools: [TMR, NOTES, SCR].every(Boolean),
-      read: read.has(document.querySelector('main article').id),
+      read: RV.isRead(document.querySelector('main article').id),
       'flags, edits': [flags.size, Object.keys(EDITS).length],
       'kept aside': all.filter((k) => localStorage.getItem(k + '.unreadable') != null).map((k) => k.split(/[:.]/).pop())
     }
@@ -148,8 +149,8 @@ for (const [what, aside] of Object.entries(DAMAGED)) {
     started.notices = await t.soon(said, aside.length ? 1 : 0)
     await t.anew()
     started['in a new document'] = await t.run(() => [
-      read.has(document.querySelector('main article').id),
-      document.querySelector('main article .readrow').classList.contains('on'),
+      RV.isRead(document.querySelector('main article').id),
+      document.querySelector('main article .rv-read').classList.contains('rv-on'),
       WM.requests()
         .map((r) => r.w)
         .join()
@@ -345,7 +346,7 @@ await t.run(editText, T1 + ':0')
 await t.run(saveEdit, 'Noch nicht gesichert.')
 await t.run(
   (text, key) => {
-    document.querySelector(`#${text} .readbtn`).click()
+    document.querySelector(`#${text} .rv-mark`).click()
     flipFlag(key)
     PAL.rename(PAL.duplicate(), 'Noch offen')
     SET.open('general')
@@ -360,7 +361,7 @@ await t.when(() => !document.querySelector('dialog[open]'))
 await t.frames()
 const made = (text, edited, flagged) => ({
   edit: cleanText(srcEl(edited)).trim().startsWith('Noch nicht gesichert.'),
-  read: read.has(text),
+  read: RV.isRead(text),
   flag: flags.has(flagged),
   palette: PAL.list().some((p) => p.name === 'Noch offen')
 })
@@ -370,7 +371,7 @@ await t.run(emptyStorage)
 await t.run((text) => {
   SET.close()
   saveEdits()
-  markRead(text, true)
+  RV.markRead(text, true)
   saveFlags()
   PAL.remove(PAL.duplicate()) // writes the palettes
 }, T2)

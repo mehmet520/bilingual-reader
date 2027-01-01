@@ -28,7 +28,7 @@ const deaf = (on) =>
 // sayfa-cekirdegi and kelime-karti-modulu)
 const level = async (...keys) => {
   const seen = (key) => {
-    const v = localStorage.getItem(/^(palettes|~full0)$/.test(key) ? key : FK(key))
+    const v = localStorage.getItem(/^(palettes|~full0)$/.test(key) ? key : key === 'read' ? 'reading-page@' + PAGE + '.read' : FK(key))
     return v === null ? 'none' : v.length + ':' + v.slice(-20000)
   }
   for (const key of keys) {
@@ -39,7 +39,7 @@ const level = async (...keys) => {
     if (a !== b) console.error('level: the tabs still differ after 60 s: ' + key)
   }
 }
-const kept = (key) => JSON.parse(localStorage.getItem(FK(key)))
+const kept = (key) => JSON.parse(localStorage.getItem(key === 'read' ? 'reading-page@' + PAGE + '.read' : FK(key)))
 const shown = (key) => cleanText(srcEl(key)).trim()
 const allShown = (keys) => keys.map((k) => cleanText(srcEl(k)).trim())
 const begins = (text) => (v) => String(v).startsWith(text)
@@ -59,33 +59,33 @@ const confirmDanger = async () => {
 }
 
 // -- read marks
-const press = (text) => document.querySelector(`#${text} .readbtn`).click()
-const readTexts = () => [...document.querySelectorAll('.readrow.on')].map((r) => r.closest('article').id)
+const press = (text) => document.querySelector(`#${text} .rv-mark`).click()
+const readTexts = () => [...document.querySelectorAll('.rv-read.rv-on')].map((r) => r.closest('article').id)
 await A.run(press, T1)
 const marks = { 'B shows A’s mark': await B.soon(readTexts, [T1]) }
 await deaf(true)
 await A.run(press, T1)
 await A.run(press, T1)
-await level('readMarks')
+await level('read')
 await B.run(press, T2)
 marks['both, in A'] = await A.soon(readTexts, [T1, T2])
-marks['both kept'] = await A.run(kept, 'readMarks')
+marks['both kept'] = await A.run(kept, 'read')
 await A.run(press, T2)
-await level('readMarks')
+await level('read')
 await B.run(press, T1)
 await A.soon(readTexts, [])
 await deaf(false)
-marks['both taken off'] = [await A.run(readTexts), await B.run(readTexts), await A.run(kept, 'readMarks')]
+marks['both taken off'] = [await A.run(readTexts), await B.run(readTexts), await A.run(kept, 'read')]
 check('tabMarks', 'read marks set and taken off in two tabs are all kept and shown in both', marks, {
   'B shows A’s mark': [T1],
   'both, in A': [T1, T2],
   'both kept': [T1, T2],
-  'both taken off': [[], [], []]
+  'both taken off': [[], [], null] // no mark left: no record
 })
 
 // -- flags
 const flip = (key) => void flipFlag(key)
-const flagged = () => [document.querySelectorAll('main .v[data-v="de"] .flagged').length, byId('flagn').textContent]
+const flagged = () => [document.querySelectorAll('main .v[data-v="de"] .flagged').length, String(flags.size)]
 await deaf(true)
 await A.run(flip, P[0])
 await level('flags', 'flagh')
@@ -271,7 +271,7 @@ await A.run((key) => {
 }, P[1])
 await A.when(() => !!document.querySelector('dialog[open] .pc-list li'))
 const named = await A.run(() => [...document.querySelectorAll('dialog[open] .pc-list li')].map((l) => l.textContent))
-const WANTED = ['1 requested word', '1 word picked for Word Cards', '2 texts marked as read', '2 flagged paragraphs', '2 edited paragraphs']
+const WANTED = ['1 requested word', '1 word picked for Word Cards', '2 read marks', '2 flagged paragraphs', '2 edited paragraphs']
 check(
   'clearNames',
   'the window of Clear… names everything the reader made (what it names, what is missing)',
@@ -285,15 +285,15 @@ await B.run(() => void SET.close())
 await A.run(() => void SET.confirmClearPage())
 await confirmDanger()
 await A.soon(kept, null, 'edits')
-await level('edits', 'readMarks', 'flags')
+await level('edits', 'read', 'flags')
 await B.soon(readTexts, [])
 await B.soon(shown, ORIGINAL[0], P[0])
 await B.when(() => flags.size === 0)
 const cleared = { 'in B': [await B.run(readTexts), await B.run(flagged), await B.run(shown, P[0])] }
 await edit(B, P[1], 'Neu.')
 await B.run(press, T2)
-await level('edits', 'readMarks')
-cleared['kept after B’s next changes'] = [Object.keys((await A.run(kept, 'edits')) || {}), await A.run(kept, 'readMarks')]
+await level('edits', 'read')
+cleared['kept after B’s next changes'] = [Object.keys((await A.run(kept, 'edits')) || {}), await A.run(kept, 'read')]
 check('tabClear', 'Clear… in one tab empties the other too, which does not write the old data back', cleared, {
   'in B': [[], [0, '0'], ORIGINAL[0]],
   'kept after B’s next changes': [[P[1]], [T2]]

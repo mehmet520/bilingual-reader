@@ -48,14 +48,14 @@ check('theme', 'the theme of an earlier version is taken over once and is not ba
 const shownRows = () =>
   [...document.querySelectorAll('.spm-item')].filter((e) => /^(view|layout|toolbar)$/.test(e.dataset.key) && e.offsetHeight).map((e) => e.dataset.key)
 await t.run(() => void SET.open('appearance'))
-const rows = [await t.soon(shownRows, ['layout', 'toolbar'])]
+const rows = [await t.soon(shownRows, ['toolbar', 'layout'])]
 await t.run(() => void setSide(''))
 rows.push(await t.soon(shownRows, ['toolbar']), await t.run(() => !!document.querySelector('#lay').offsetHeight))
 await t.run(() => {
   setSide('tr')
   SET.close()
 })
-check('rows', 'one text has no View row, one language no Layout row', rows, [['layout', 'toolbar'], ['toolbar'], false])
+check('rows', 'one text has no View row, one language no Layout row', rows, [['toolbar', 'layout'], ['toolbar'], false])
 
 // -- every choice of an earlier version, and its default again
 const earlier = { lay: 'p', fs: '21', ls: '1.3', col: 's', font: 'serif', marks: '0', pin: '1', tts: '0', ttsCont: '0', ttsGapOn: '1', ttsGap: '2.5' }
@@ -70,7 +70,7 @@ const inForce = (colors) => {
     colors: b.contains(colors),
     serif: b.contains('serif'),
     marks: b.contains('marks'),
-    reading: [pinned, ttsOn, contOn(), gapS(), repN()],
+    reading: [SET.get('toolbar'), ttsOn, contOn(), gapS(), repN()],
     lookup: LOOKUP,
     langs: R.dataset.lang + '/' + R.dataset.side
   }

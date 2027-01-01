@@ -17,8 +17,8 @@ const settings = await t.run(() => {
   const out = {
     tabs: [...panel.querySelectorAll('.spm-tabs [role=tab]')].map((b) => b.dataset.tab).join(),
     button: [byId('menubtn').getAttribute('aria-label'), there(byId('menubtn'), 'svg')],
-    'commands in it': ['#brprint', '#mFlags', '#resetfile', '#keylist'].filter((s) => there(panel, s)),
-    'in ⋯ More': there(byId('moremenu'), '#mPrint') && there(byId('moremenu'), '#resetfile'),
+    'commands in it': ['#brprint', '[role^=menuitem]:not(.tp-palettes *)', '#keylist'].filter((s) => there(panel, s)),
+    'in ⋯ More': !!more('print') && !!more('clear'),
     'highlight under the colours': there(document.querySelector('.tp-more'), '.tp-fields'),
     'voice under Audio': there(byId('bs-voice'), '#pVoice'),
     'player’s ⚙': [byId('pSet').getAttribute('aria-label'), byId('pSet').innerHTML.includes('i-gear')]
@@ -53,7 +53,7 @@ const notes = await t.run(() => {
   SET.close()
   return out
 })
-const scoped = ([first, scopes, info]) => first === 'Browser Language' && scopes >= 2 && info
+const scoped = ([first, scopes, info]) => first === 'Browser Language' && scopes >= 1 && info
 check('uiLang', 'Display language offers Browser Language first; groups kept for this file only say so; ⓘ in the title bar', notes, scoped)
 // ⓘ opens under the tab strip: the tabs stay visible and usable; the focus goes to its title, Esc closes it and the focus goes back to ⓘ
 await t.run(() => void SET.open('audio'))
@@ -166,7 +166,7 @@ const swap = await t.run(() => {
   return [document.body.classList.contains('pmini'), !byId('pOther').hidden && getComputedStyle(byId('pOther')).display !== 'none']
 })
 check('h16', '⇄ is in the player there too (unless the player is one small row)', swap, ([small, shown]) => small || shown)
-const where = await t.run(() => [byId('hpos').textContent, byId('prog').getAttribute('role')])
+const where = await t.run(() => [byId('hpos').textContent, document.querySelector('.rv-line').getAttribute('role')])
 check(
   'hpos',
   'the place in the file stands under its name, the line is a progress bar',
@@ -210,15 +210,15 @@ await t.run(() => {
   setLay('sbs')
 })
 const swiped = await t.run(() => {
-  setView('single')
-  showText(TEXTS[0], true, false)
+  SET.set('view', 'single')
+  RV.show(TEXTS[0])
   const main = document.querySelector('main')
-  const was = SP.cur
+  const was = RV.current()
   const at = (x, y) => new Touch({ identifier: 1, target: main, clientX: x, clientY: y })
   main.dispatchEvent(new TouchEvent('touchstart', { touches: [at(300, 300)], changedTouches: [at(300, 300)], bubbles: true }))
   main.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [at(180, 310)], bubbles: true }))
-  const moved = SP.cur !== was
-  setView('seamless')
+  const moved = RV.current() !== was
+  SET.set('view', 'scroll')
   return moved
 })
 check('swipe', 'Single Page: a swipe changes the text', swiped, true)

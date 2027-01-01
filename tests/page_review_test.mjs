@@ -88,27 +88,27 @@ async function desktop() {
   await checkSoon(t, 'escPset', 'Esc closes the read-aloud options and the focus is back on ⚙', backOnGear, [false, true])
 
   const history_ = await t.run(() => {
-    setView('single')
-    const first = SP.cur
-    goText(1)
-    const moved = SP.cur !== first
+    SET.set('view', 'single')
+    const first = RV.current()
+    RV.next()
+    const moved = RV.current() !== first
     history.back()
     window.FIRST = first
     return moved
   })
-  check('history', 'Single Page: a text change goes into the history, Back returns', [history_, await t.soon(() => SP.cur === FIRST, true)], [true, true])
+  check('history', 'Single Page: a text change goes into the history, Back returns', [history_, await t.soon(() => RV.current() === FIRST, true)], [true, true])
   await t.run(() => {
-    showText(TEXTS[0], true, false)
+    RV.show(TEXTS[0])
     FIND.search('Kinder')
   })
   const shown = () => {
     const r = FIND.currentRange()
-    return !!r && SP.cur.contains(r.startContainer) && !SP.cur.classList.contains('hidden') && !SP.cur.classList.contains('sp-off')
+    return !!r && RV.section().el.contains(r.startContainer) && RV.section().el.checkVisibility()
   }
   await checkSoon(t, 'searchSingle', 'Single Page: a word of another text shows that text', shown, true)
   await t.run(() => {
     FIND.close()
-    setView('seamless')
+    SET.set('view', 'scroll')
   })
   // (the keyboard's focus is what draws the ring: a real Tab, then the style of the control that has it)
   await t.run(() => byId('menubtn').focus())

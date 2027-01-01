@@ -53,7 +53,7 @@ check('popOrder', 'the box: the word, its meaning, the sentence’s translation,
 // -- cards
 const added = await t.run(() => {
   byId('wadd').click()
-  return [CARDS.length, CARDS[0]?.w, CARDS[0]?.lang, byId('mCards').textContent.replace(/\D/g, '')]
+  return [CARDS.length, CARDS[0]?.w, CARDS[0]?.lang, WC.label().replace(/\D/g, '')]
 })
 check('added', 'Add to Word Cards puts the word into the list once, and ⋯ More shows the number', added, [1, 'schwierige', 'de', '1'])
 const notices = () => [...document.querySelectorAll('.pc-n .pc-nt')].map((x) => x.textContent)

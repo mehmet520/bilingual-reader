@@ -29,13 +29,13 @@ check('tick', 'one ✓ on a chosen part, the settings module’s, and none with 
   [false, 0]
 ])
 await t.shot('sleep-timer')
-await openTab('appearance', '#view')
+await openTab('appearance', '.spm-item[data-key=view]')
 const view = await t.run(() => {
-  const names = [...byId('view').querySelectorAll('[role=radio]')].map((b) => b.textContent.replace('✓ ', ''))
+  const names = [...document.querySelectorAll('.spm-item[data-key=view] [role=radio]')].map((b) => b.textContent.replace('✓ ', ''))
   SET.close()
   return [names.join(), SET.get('view')]
 })
-check('view', 'View offers Single Page, then Continuous Scroll, which is the default', view, ['Single Page,Continuous Scroll', 'seamless'])
+check('view', 'View offers Single Page, then Continuous Scroll, which is the default', view, ['Single Page,Continuous Scroll', 'scroll'])
 await t.run(() => {
   const slider = document.querySelector('.tp-rng input')
   slider.value = 40

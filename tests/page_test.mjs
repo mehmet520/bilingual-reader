@@ -145,6 +145,11 @@ const IN_PAGE = () => {
     else PAL.rename(PAL.duplicate(), 'Test')
     PAL.edit((p) => Object.assign(p, original, values))
   }
+  // ⋯ More opened -> its command with this id, null when this file has none: more('print').click()
+  window.more = (id) => {
+    MORE.open()
+    return byId('moremenu-' + id)
+  }
 }
 
 // how a test talks to a page (session: another tab of the browser)

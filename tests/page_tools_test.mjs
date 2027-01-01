@@ -112,9 +112,9 @@ views.push(await t.soon((body) => document.querySelectorAll(body + ' li').length
 await t.run(() => {
   WC.clear()
   WC.add({ w: 'Garten', lang: 'de', s: 'x' })
-  byId('mCards').click()
+  more('cards').click()
 })
-views.push(await t.soon((body) => !!document.querySelector(body + ' .wcl-l'), true, body), await t.run(() => byId('mCards').textContent))
+views.push(await t.soon((body) => !!document.querySelector(body + ' .wcl-l'), true, body), await t.run(() => WC.label()))
 await t.run(() => {
   WC.clear()
   CP.close()

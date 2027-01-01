@@ -145,7 +145,7 @@ const keysOn = (sel) => {
   return CP.view()
 }
 await t.run(() => void CP.show('toc'))
-const keys = [await t.run(keysOn, '#skip')]
+const keys = [await t.run(keysOn, '.rv-skip')]
 await t.run(() => {
   CP.show('toc')
   SET.open('general')

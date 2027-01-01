@@ -19,6 +19,8 @@ g_pages1() {
   page sentence_groups "colours by sentence: every text of the page has its sentence groups, light and dark"
   page contents_panel "page contents panel (the contents module): one ☰, Keep open and Peek, 📌 Keep Sidebar Open, ⌃ ⌘ S, C, a narrow window only Peek; notices; \
 Keep Open carried over"
+  page reading_view "reading view: the line read last after a reload, a new visit and Back, in both views; the toolbar goes and rests; Mark as Read in both views; \
+Skip to Text, Tab in ⋯; the line stays when the text, its layout or the language changes; what earlier versions kept is taken over"
   page page_tools "page tools (the shared modules): Find opens a closed word list, S and ⇧ S, no key conflict, the timer's + stays in its panel, the views of the \
 side panel, a % in the file's name"
   page page_settings "page settings: old settings carried over once, rows without an effect hidden, Reset All Settings, the language level, the page's own controls \

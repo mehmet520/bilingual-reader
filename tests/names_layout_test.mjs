@@ -31,30 +31,40 @@ const openTab = async (tab) => {
 // -- names
 await openTab('general')
 const NAMES = {
-  'label[for=pin]': 'Always show toolbar',
+  '.spm-item[data-key="toolbar"] .spm-l': 'Always show toolbar',
   'label[for=marks]': 'Differentiate without color',
   '.spm-item[data-key="uiLang"] .spm-l': 'Display language',
   '.spm-item[data-key="uiLang"] select option': 'Browser Language',
-  '#resetfile': "Clear This File's Browser Data…",
+  '#moremenu-clear .pc-mname': "Clear This File's Browser Data…",
   '#pSleep [data-m=end]': 'End of Text',
-  '#mFlags span span': 'Translation Issues',
+  '#moremenu-flags .pc-mname': 'Translation Issues (0)',
   '.spm-reset': 'Reset All Settings…',
   '.tp-palettes > .tp-h': 'Color Palettes',
   '.tp-palettes [data-act=duplicate]': 'Duplicate Palette',
   '.tp-palettes [data-act=rename]': 'Rename…',
-  '#mPrint': 'Print…',
-  '#mScratch': 'Scratchpad'
+  '#moremenu-print .pc-mname': 'Print…',
+  '#moremenu-scratch .pc-mname': 'Scratchpad'
 }
-const textOf = (sels) => Object.fromEntries(sels.map((s) => [s, document.querySelector(s)?.textContent.trim()]))
+const textOf = (sels) => {
+  MORE.open() // its commands are drawn when it opens; the rows of Settings stay in the page
+  const names = Object.fromEntries(sels.map((s) => [s, document.querySelector(s)?.textContent.trim()]))
+  MORE.close()
+  return names
+}
 check('names', 'the commands and rows have the template’s names', await t.run(textOf, Object.keys(NAMES)), NAMES)
-const commands = await t.run(() => ({
-  menu: [...byId('moremenu').querySelectorAll('[role=menuitem]')].map((b) => b.id).join(),
-  'without audio': byId('mNoAud').hidden,
-  'needs the app': !byId('mApp').hidden && /needs the app on this Mac/.test(byId('mApp').title),
-  'reset to default': document.querySelectorAll('.rdef').length
-}))
-check('cmds', '⋯ More has every command once, in the template’s order; what this file has not is hidden, what needs the app says so', commands, {
-  menu: 'mPrint,mApp,mNoAud,mFlags,mCards,mScratch,mAsk,mSend,mCopyAi,mAnswers,mTimer,empty,mKeys,mHow,resetfile',
+const commands = await t.run(() => {
+  MORE.open()
+  const out = {
+    menu: [...byId('moremenu').querySelectorAll('[role=menuitem]')].map((b) => b.dataset.id).join(),
+    'without audio': !more('no-audio'),
+    'needs the app': /needs the app on this Mac/.test(more('app').title),
+    'reset to default': document.querySelectorAll('.rdef').length
+  }
+  MORE.close()
+  return out
+})
+check('cmds', '⋯ More has every command once, in the template’s order; what this file has not is not there, what needs the app says so', commands, {
+  menu: 'print,app,flags,cards,scratch,timer,ask,send,copy-ai,answers,keys,how,clear',
   'without audio': true,
   'needs the app': true,
   'reset to default': 0
@@ -124,7 +134,7 @@ await t.run(() => {
 })
 await t.when(() => !SET.isOpen())
 await settle()
-Object.assign(reached, await t.run(fingers, ['#menubtn', '#morebtn', '#navbtn', '#findbtn', '#pPlay', '#pSet', 'article>.tabs button', '.readbtn']))
+Object.assign(reached, await t.run(fingers, ['#menubtn', '#morebtn', '#navbtn', '#findbtn', '#pPlay', '#pSet', 'article>.tabs button', '.rv-mark']))
 if (TOUCH)
   check(
     'sizeOk',
@@ -141,13 +151,16 @@ else
   })
 
 // -- ⋯ More, the side panel, Print…
+await t.run(() => scrollTo(0, 0)) // the toolbar is there again
+await t.when(() => byId('morebtn').getBoundingClientRect().top >= 0)
+await settle()
 await click('#morebtn')
 await checkSoon(t, 'more', '⋯ opens More and says so to a screen reader', () => [byId('moremenu').hidden, byId('morebtn').getAttribute('aria-expanded')], [
   false,
   'true'
 ])
 await shot('more')
-await click('#mFlags')
+await click('#moremenu-flags')
 const issues = () => [byId('moremenu').hidden, CP.view(), !byId('sv-flags').hidden, document.querySelector('.cpm-panel h2').textContent, CP.state() !== '']
 await checkSoon(t, 'sideFlags', 'Translation Issues opens as a view of the side panel', issues, [true, 'flags', true, 'Translation Issues', true])
 await settle()
@@ -157,7 +170,7 @@ await checkSoon(t, 'sideBack', 'its back button leads to the contents', () => [C
 await t.run(() => void CP.close())
 await settle()
 await click('#morebtn')
-await click('#mPrint')
+await click('#moremenu-print')
 const printBlock = () => [PRN.isOpen(), !!document.querySelector('dialog[open] #brprint'), !!document.querySelector('.spm-panel #brprint')]
 await checkSoon(t, 'pdfDlg', 'Print… is a window with the page’s orientation, paper size and range; they are not in Settings', printBlock, [true, true, false])
 await shot('pdf')
@@ -175,7 +188,7 @@ await t.run(() => {
   SET.set('textSize', 24)
   setCol('s')
   SET.set('bothLanguages', true)
-  markRead(TEXTS[0].id, true)
+  RV.markRead(TEXTS[0].id, true)
   SET.open('general')
   document.querySelector('.spm-reset').click()
 })
@@ -191,16 +204,16 @@ await checkSoon(
     byId('pBoth').checked,
     SET.get('textSize'),
     localStorage.getItem('reading-page.textSize'),
-    read.has(TEXTS[0].id)
+    RV.isRead(TEXTS[0].id)
   ],
   [7, '17', 'p', false, 17, null, true]
 )
 await t.run(() => {
   SET.close()
-  byId('resetfile').click()
+  more('clear').click()
 })
 await confirm_()
-const marksLeft = () => [window.SAME, read.size, Object.keys(localStorage).filter((k) => k.startsWith(FK('readMarks'))).length]
+const marksLeft = () => [window.SAME, TEXTS.filter((a) => RV.isRead(a.id)).length, Object.keys(localStorage).filter((k) => /@.*[.]read$/.test(k)).length]
 await checkSoon(t, 'clearData', 'Clear This File’s Browser Data… forgets the read marks without a reload', marksLeft, [7, 0, 0])
 
 // -- colours
@@ -245,7 +258,7 @@ await t.run(() => void SET.close())
 const texts = () => {
   const out = []
   const counters = '#brprint,.fnd-bar,.pc-ns,.ptm-chip,.pcount,#hpos,#pSleepT,#keylist,#howlist,script,style'
-  for (const part of document.querySelectorAll('header,.spm-panel .brset,#player,article>.tabs,article>.tabs2,.readbtn')) {
+  for (const part of document.querySelectorAll('header,.spm-panel .brset,#player,article>.tabs,article>.tabs2,.rv-read,.rv-skip')) {
     const walk = document.createTreeWalker(part, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT)
     for (let n; (n = walk.nextNode());) {
       if (n.nodeType === 3) {

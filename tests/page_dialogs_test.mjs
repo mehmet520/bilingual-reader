@@ -6,17 +6,17 @@ import { join } from 'node:path'
 import { FOLDER, GERMAN, check, checkSoon, done, openPage } from './page_test.mjs'
 
 const t = await openPage({ source: GERMAN, name: 'a.txt', words: true })
-const cardCount = () => byId('mCards').textContent.replace(/\D/g, '')
+const cardCount = () => WC.label().replace(/\D/g, '')
 
 // Clear This File's Browser Data… names what it removes (in German here); the word cards go too and do not come back with the next card
 await t.run(() => {
   SET.set('uiLang', 'de')
   WC.add({ w: 'LED', lang: 'de', s: 'x' })
-  markRead(document.querySelector('main article').id, true)
-  byId('resetfile').click()
+  RV.markRead(document.querySelector('main article').id, true)
+  more('clear').click()
 })
 const removed = () => [...document.querySelectorAll('dialog[open] .pc-list li')].map((x) => x.textContent)
-const named = (v) => v.includes('1 für Wortkarten ausgewähltes Wort') && v.includes('1 als gelesen markierter Text')
+const named = (v) => v.includes('1 für Wortkarten ausgewähltes Wort') && v.includes('1 Gelesen-Markierung')
 await checkSoon(t, 'clearNames', 'Clear This File’s Browser Data… names what it removes, each with its number, in the display language', removed, named)
 await t.run(() => document.querySelector('dialog[open] .pc-danger').click())
 const cards = [await t.soon(() => [CARDS.length, localStorage.getItem(FK('cards'))], [0, null])]
@@ -165,14 +165,14 @@ await t.run(() => {
     info.textContent = JSON.stringify({ ...JSON.parse(info.textContent), [key]: value }).replace(/<\//g, '<\\/')
     return `<!doctype ${document.doctype.name}>\n` + c.outerHTML
   }
-  window.WHOLE = { mNoAud: () => noAudioHtml(), flagsave: () => withEntry('flags', [BLOCK]), edsave: () => withEntry('edits', editPayload()) }
+  window.WHOLE = { 'no-audio': () => noAudioHtml(), flagsave: () => withEntry('flags', [BLOCK]), edsave: () => withEntry('edits', editPayload()) }
   window.notice = () => [...document.querySelectorAll('.pc-n .pc-nt')].pop()?.textContent || ''
 })
 // presses the command, answers the window (a place, or null: Cancel) -> what the window showed
 const saveCopy = async (button, place) => {
   await t.run((button) => {
     document.querySelectorAll('.pc-n').forEach((n) => n.remove())
-    byId(button).click()
+    ;(byId(button) || more(button)).click()
   }, button)
   await t.when(() => !!document.querySelector('dialog.fc[open]'))
   const shown = await t.run((place) => {
@@ -188,7 +188,7 @@ const saveCopy = async (button, place) => {
   return shown
 }
 const COPIES = {
-  mNoAud: ['mit Ton-no-audio.html', 'page,downloads,other'],
+  'no-audio': ['mit Ton-no-audio.html', 'page,downloads,other'],
   flagsave: ['mit Ton-flags.html', 'prev,page,downloads,other'],
   edsave: ['mit Ton-changes.html', 'prev,page,downloads,other']
 }
@@ -227,7 +227,7 @@ await saveCopy('flagsave', null)
 await t.sleep(300) // nothing is saved after Cancel
 copies.cancelled = await t.run((files) => [Object.keys(KEPT).length - files, DOWNLOADED, notice()], files)
 wanted.cancelled = [0, null, '']
-copies.names = await t.run((ids) => ids.every((id) => /…$/.test(byId(id).textContent)), Object.keys(COPIES))
+copies.names = await t.run((ids) => ids.every((id) => /…$/.test((byId(id) || more(id)).textContent)), Object.keys(COPIES))
 wanted.names = true
 check(
   'copies',

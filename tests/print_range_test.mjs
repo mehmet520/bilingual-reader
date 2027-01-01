@@ -48,7 +48,7 @@ for (const [page, two, layouts] of [
         }
         await t.run(choose, layout, lists, range)
         await t.frames()
-        const here = await t.run(() => TEXTS.indexOf(SP.on ? SP.cur : textAt()))
+        const here = await t.run(() => TEXTS.indexOf(textNow()))
         const wanted = { this: TEXT[here], first: TEXT[0], last: TEXT[2], two: [1, 1, 0, 0], all: [1, 1, 1, 1] }[name]
         const text = await pdfText()
         const found = WORDS_OF.map((w) => text.split(w).length - 1)

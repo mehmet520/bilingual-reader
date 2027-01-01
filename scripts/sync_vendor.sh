@@ -22,6 +22,7 @@ TAKE=(
   "yazdirma-modulu assets scripts/page_print.py"
   "notlar-modulu assets scripts/page_notes.py"                               # sticky notes and the Scratchpad
   "zamanlayici-modulu assets scripts/page_timer.py"
+  "okuma-duzeni-modulu assets scripts/reading_view.py"                       # one text or all, the place read last, read marks, the toolbar
   "klasor-secimi-modulu assets scripts/folder_choice.py"
   "yapay-zeka-koprusu-modulu assets scripts/ai_bridge templates"             # the AI bridge, without KaTeX: an answer file with formulas loads it
 )

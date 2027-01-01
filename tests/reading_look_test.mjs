@@ -66,14 +66,14 @@ check('watch', 'the page is watched only while Translation Issues or the print b
 const read = await t.run(() => {
   const a = [...document.querySelectorAll('main article')].pop()
   const parts = [...a.children].map((x) => x.id || x.className.split(' ')[0])
-  markRead(a.id, true)
+  RV.markRead(a.id, true)
   const at = (name) => parts.indexOf(name)
-  return [at('readrow') < at('wm-lists'), parts[at('readrow') - 1], a.querySelector('.readst').textContent]
+  return [at('rv-read') < at('wm-lists'), parts[at('rv-read') - 1], a.querySelector('.rv-state').textContent]
 })
 await t.run(() => document.querySelector('#wm-lists').scrollIntoView({ block: 'end' }))
 await t.frames()
 await t.shot('mark-as-read-1280')
-await t.run(() => void markRead([...document.querySelectorAll('main article')].pop().id, false))
+await t.run(() => void RV.markRead([...document.querySelectorAll('main article')].pop().id, false))
 check(
   'read',
   'Mark as Read stands right under the text, before the word lists; a read text says ✓ Read',

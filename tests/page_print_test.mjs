@@ -13,8 +13,7 @@ const LIST = 'dialog[open] input[data-id="words-wl-word"]' // the words' list in
 
 await t.run(() => {
   window.print = () => void (window.PRINTED = (window.PRINTED || 0) + 1) // the print window itself is not opened here
-  byId('morebtn').click()
-  byId('mPrint').click()
+  more('print').click()
 })
 const pageBlock = () => PRN.isOpen() && !!document.querySelector('dialog[open] #brprint')
 await checkSoon(t, 'printMenu', 'Print… in ⋯ More opens the print module with the page’s own block', pageBlock, true)
@@ -133,9 +132,9 @@ await t.go(several)
 range.push(
   await t.run(() => {
     const all = PRN.rangeValue()
-    setView('single')
+    SET.set('view', 'single')
     const one = PRN.rangeValue() // until a choice it follows View
-    setView('seamless')
+    SET.set('view', 'scroll')
     localStorage.setItem(FK('pdfwhat'), 'this') // the choice of an earlier version
     return [all, one]
   })
@@ -155,10 +154,10 @@ carried.push(
 range.push(carried)
 await cancel()
 const read = async (n) => {
-  await t.run((n) => void showText(TEXTS[n], true, true), n)
-  await t.when((n) => SP.cur === TEXTS[n] && TEXTS.every((a) => a === SP.cur || !a.checkVisibility()), n)
+  await t.run((n) => void RV.show(TEXTS[n]), n)
+  await t.when((n) => RV.section().el === TEXTS[n] && TEXTS.every((a) => a === TEXTS[n] || !a.checkVisibility()), n)
 }
-await t.run(() => void setView('single'))
+await t.run(() => void SET.set('view', 'single'))
 await read(1)
 // reads something of the page as it is on paper: prepared and read in one go, as the browser prints it (with frames in between the page drew its list of notes
 // again, and the notes left out were back: 3 runs of 12 on a slow machine)
@@ -178,7 +177,7 @@ await t.run(() => void PRN.setRange('all'))
 lists.push(await withLists())
 range.push(lists)
 await read(1)
-range.push(await inPrint(), await t.run(() => [SP.cur === TEXTS[1], document.querySelectorAll('.prn-off').length]))
+range.push(await inPrint(), await t.run(() => [RV.section().el === TEXTS[1], document.querySelectorAll('.prn-off').length]))
 check(
   'range',
   'the range of an earlier version is carried over once; This Text prints the text being read with its own note, All Texts everything, and the page is as before',
