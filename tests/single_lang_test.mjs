@@ -110,7 +110,7 @@ const mark = () => {
   p.scrollIntoView({ block: 'center' })
   getSelection().selectAllChildren(p)
 }
-const flagged = () => [document.querySelectorAll('.flagged').length, (flagText().match(/ \(source\): /g) || []).length]
+const flagged = () => [document.querySelectorAll('.tc-mark').length, (correctionsText().match(/ \(source\): /g) || []).length]
 await t.run(mark)
 await t.key('f')
 const flag = [await t.soon(flagged, [1, 1])]

@@ -598,11 +598,11 @@
 "Language tabs, side by side or one under the other, read-aloud, search." = "Sprach-Tabs, nebeneinander oder untereinander, Vorlesen, Suche.";
 "Its own help is on the page: [[⋯ More]] > [[How This Page Works]]; [[⋯ More]] > [[Keyboard Shortcuts]] (or the ? key) lists its keys." = "Die eigene Hilfe steht auf der Seite: [[⋯ Mehr]] > [[So funktioniert diese Seite]]; [[⋯ Mehr]] > [[Tastaturkurzbefehle]] (oder die Taste ?) listet ihre Tasten.";
 "Wrong translations" = "Falsche Übersetzungen";
-"Flag them on the page, then retranslate them here or copy them for an AI." = "Auf der Seite markieren, dann hier neu übersetzen oder für eine KI kopieren.";
-"On the page, select a paragraph (or read up to it) and press F, or choose [[⋯ More]] > [[Translation Issues]] > [[Flag Translation]]. A ⚑ appears at the start of the paragraph." = "Wähle auf der Seite einen Absatz aus (oder lies bis zu ihm) und drücke F oder wähle [[⋯ Mehr]] > [[Übersetzungsprobleme]] > [[⚑ Übersetzung markieren]]. Am Anfang des Absatzes erscheint ⚑.";
-"[[Retranslate in Bilingual Reader]] (in [[Translation Issues]]) opens this app with the flagged paragraphs; the browser asks once whether it may. Choose an engine and click [[Retranslate]]: only those paragraphs are translated again, a new file is saved next to the old one and the flags clear." = "[[In Bilingual Reader neu übersetzen]] (in [[Übersetzungsprobleme]]) öffnet diese App mit den markierten Absätzen; der Browser fragt einmal, ob er darf. Wähle eine Engine und klicke auf [[Neu übersetzen]]: Nur diese Absätze werden neu übersetzt, eine neue Datei wird neben der alten gesichert und die Markierungen verschwinden.";
-"On a computer without the app: [[Save Copy with Flags…]] saves a copy with the flags inside. Open that copy in Bilingual Reader on a Mac that has it; the same window opens." = "Auf einem Computer ohne die App: [[Kopie mit Markierungen sichern …]] sichert eine Kopie mit den Markierungen darin. Öffne diese Kopie in Bilingual Reader auf einem Mac, der die App hat; dasselbe Fenster öffnet sich.";
-"[[Copy Flagged]] copies every flagged paragraph in all languages; paste it into an AI chat to have it fixed." = "[[Markierte kopieren]] kopiert jeden markierten Absatz in allen Sprachen; setze ihn zum Korrigieren in einen KI-Chat ein.";
+"Correct or flag them on the page, then apply that here or copy it for an AI." = "Auf der Seite korrigieren oder markieren, dann hier anwenden oder für eine KI kopieren.";
+"On the page, mark the wrong words (or read up to the paragraph) and press F. A ⚑ appears in the text. To write the right text yourself, choose [[⋯ More]] > [[Corrections]], turn on [[Edit Text]] and click the sentence or its translation." = "Wähle auf der Seite die falschen Wörter aus (oder lies bis zum Absatz) und drücke F. Im Text erscheint ⚑. Um den richtigen Text selbst zu schreiben, wähle [[⋯ Mehr]] > [[Korrekturen]], schalte [[Text bearbeiten]] ein und klicke auf den Satz oder seine Übersetzung.";
+"[[Apply in Bilingual Reader]] (in [[Corrections]]) opens this app with what you corrected and flagged; the browser asks once whether it may. Flagged paragraphs and changed sentences are translated again, a translation you corrected stays as you wrote it. A new file is saved next to the old one; the corrections are in it and the flags are gone." = "[[In Bilingual Reader anwenden]] (in [[Korrekturen]]) öffnet diese App mit dem, was du korrigiert und markiert hast; der Browser fragt einmal, ob er darf. Markierte Absätze und geänderte Sätze werden neu übersetzt, eine von dir korrigierte Übersetzung bleibt, wie du sie geschrieben hast. Eine neue Datei wird neben der alten gesichert; die Korrekturen stehen darin, die Markierungen sind weg.";
+"On a computer without the app: [[Save Copy with Corrections…]] saves a copy with the corrections and flags inside. Open that copy in Bilingual Reader on a Mac that has it; the same window opens." = "Auf einem Computer ohne die App: [[Kopie mit Korrekturen sichern …]] sichert eine Kopie mit den Korrekturen und Markierungen darin. Öffne diese Kopie in Bilingual Reader auf einem Mac, der die App hat; dasselbe Fenster öffnet sich.";
+"[[Copy for the AI]] copies everything you corrected or flagged, in all languages; paste it into an AI chat to have it fixed." = "[[Für die KI kopieren]] kopiert alles, was du korrigiert oder markiert hast, in allen Sprachen; setze es zum Korrigieren in einen KI-Chat ein.";
 "Join split sentences" = "Getrennte Sätze zusammenführen";
 "Asks the first engine where a paragraph ends in the middle of a sentence; the text itself is not changed." = "Fragt die erste Engine, wo ein Absatz mitten im Satz endet; der Text selbst wird nicht verändert.";
 "Retranslate Flagged Paragraphs" = "Markierte Absätze neu übersetzen";
@@ -639,7 +639,7 @@
 "Apply Text Changes" = "Textänderungen anwenden";
 "Check" = "Prüfen";
 "Apply" = "Anwenden";
-"%@ compares each sentence with its translation; what it reports, %@ translates again with that note. The text is not marked: ⋯ More > Translation Issues lists the corrections." = "%@ vergleicht jeden Satz mit seiner Übersetzung; was sie meldet, übersetzt %@ mit diesem Hinweis neu. Der Text wird nicht markiert: ⋯ Mehr > Übersetzungsprobleme listet die Korrekturen.";
+"%@ compares each sentence with its translation; what it reports, %@ translates again with that note. The text is not marked: what was changed is listed in ⋯ More > Corrections." = "%@ vergleicht jeden Satz mit seiner Übersetzung; was sie meldet, übersetzt %@ mit diesem Hinweis neu. Der Text wird nicht markiert: Was geändert wurde, steht unter ⋯ Mehr > Korrekturen.";
 "Only the changed sentences are translated and voiced again. A new reading file is saved next to this one." = "Nur die geänderten Sätze werden neu übersetzt und vertont. Eine neue Lesedatei wird neben dieser gesichert.";
 "This reading file has no translation to check." = "Diese Lesedatei hat keine Übersetzung zum Prüfen.";
 "Flagged Paragraphs (%d)" = "Markierte Absätze (%d)";
@@ -648,6 +648,7 @@
 "Before" = "Vorher";
 "After" = "Nachher";
 "(paragraph deleted)" = "(Absatz gelöscht)";
+"Translation corrected by you (%@): it is written as it is, no engine changes it" = "Von dir korrigierte Übersetzung (%@): wird unverändert übernommen, keine Engine ändert etwas daran";
 "Fixes with" = "Korrigiert mit";
 "engine %d" = "Engine %d";
 "Translates first." = "Übersetzt zuerst.";
@@ -817,9 +818,9 @@
 "The changed sentences were not found in this file; it may have been rebuilt. Make the changes again on the page." = "Die geänderten Sätze wurden in dieser Datei nicht gefunden; sie wurde vielleicht neu erstellt. Nimm die Änderungen auf der Seite erneut vor.";
 "The engine could not remove the parts that are not the article; the whole extracted text is used." = "Die Engine konnte die Teile, die nicht zum Artikel gehören, nicht entfernen; der ganze extrahierte Text wird verwendet.";
 "The engines could not check the paragraph breaks; the paragraphs are kept as they are in the source." = "Die Engines konnten die Absatzumbrüche nicht prüfen; die Absätze bleiben wie in der Quelle.";
-"The flagged paragraphs were not found in this file. Flag them again on the page (⋯ More > Translation Issues)." = "Die markierten Absätze wurden in dieser Datei nicht gefunden. Markiere sie auf der Seite erneut (⋯ Mehr > Übersetzungsprobleme).";
+"The flagged paragraphs were not found in this file. Flag them again on the page (⋯ More > Corrections)." = "Die markierten Absätze wurden in dieser Datei nicht gefunden. Markiere sie auf der Seite erneut (⋯ Mehr > Korrekturen).";
 "The language level needs an AI engine; the text was translated without the level." = "Das Sprachniveau braucht eine KI-Engine; der Text wurde ohne Niveau übersetzt.";
-"The paragraphs to check were not found in this file. Flag them again on the page (⋯ More > Translation Issues) or check the whole file." = "Die zu prüfenden Absätze wurden in dieser Datei nicht gefunden. Markiere sie auf der Seite erneut (⋯ Mehr > Übersetzungsprobleme) oder prüfe die ganze Datei.";
+"The paragraphs to check were not found in this file. Flag them again on the page (⋯ More > Corrections) or check the whole file." = "Die zu prüfenden Absätze wurden in dieser Datei nicht gefunden. Markiere sie auf der Seite erneut (⋯ Mehr > Korrekturen) oder prüfe die ganze Datei.";
 "The second engine could not check the translation; the translation is kept as it is. Check the engine in Settings > Translation and check again from the reading page." = "Die zweite Engine konnte die Übersetzung nicht prüfen; die Übersetzung bleibt, wie sie ist. Prüfe die Engine unter Einstellungen > Übersetzung und starte die Prüfung erneut von der Leseseite.";
 "Word meanings need a translation language: choose one under Translate into." = "Wortbedeutungen brauchen eine Übersetzungssprache: Wähle eine unter Übersetzen in.";
 "Word meanings need an AI engine (Claude, Codex or an API provider): switch one on under Translation." = "Wortbedeutungen brauchen eine KI-Engine (Claude, Codex oder einen API-Anbieter): Schalte eine unter Übersetzung ein.";

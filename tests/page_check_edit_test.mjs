@@ -1,37 +1,38 @@
-// page_check_edit_test.mjs - Check Translations, the second engine's check and Edit Text on the reading page, end to end with the mock engine: a file made with
-// --check-with mock shows no mark on its text, its check only in Translation Issues (closed) and How This Page Works; in review mode a click flags a sentence
-// instead of reading it, Flag All flags every paragraph; Edit Text changes, splits, merges and deletes sentences, Save Copy with Changes… carries them in
-// buildinfo, and the worker applies them with --edits (only changed sentences translated).
+// page_check_edit_test.mjs - Corrections on the reading page and the second engine's check, end to end with the mock engine: a file made with --check-with mock
+// shows no mark on its text, its check only under the list of Corrections (closed) and in How This Page Works; with Flag Problems on a click flags a sentence
+// instead of reading it, Flag All flags every paragraph; with Edit Text on sentences are changed, split, merged and deleted, a translation is corrected by hand,
+// a flag gets a reason and a note. The copy carries all of it in buildinfo; the worker makes the file again with it (--edits, --retranslate): only changed
+// sentences are translated, the translation by hand stays; that file opened in the same browser has nothing left to correct and says so.
 // Usage: node page_check_edit_test.mjs <repo> [folder for screenshots]   -> page_test.mjs
-import { readdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { FOLDER, REPO, check, done, openPage, python } from './page_test.mjs'
 
-const source = 'Erster Satz ist gut. Zweiter Satz ist WRONG hier.\n\nDer zweite Absatz ist da. Er hat zwei Sätze.\n\nDritter Absatz.\n'
+const source =
+  'Erster Satz ist gut. Zweiter Satz ist WRONG hier.\n\nDer zweite Absatz ist da. Er hat zwei Sätze.\n\nDritter Absatz.\n\nVierter Absatz bleibt.\n\nFünfter Absatz ist schlecht.\n'
 const t = await openPage({ source, name: 'a.txt', args: ['--check-with', 'mock'], width: 1100, height: 900 })
-const sentence = (p, s) => `main .v[data-v="de"] p[data-p="${p}"] .s[data-s="${s}"]`
+const at = (p, lang = 'de') => `main .v[data-v="${lang}"] p[data-p="${p}"]`
+const sentence = (p, s) => at(p) + ` .s[data-s="${s}"]`
 const settle = () => t.run(async () => void (await settled()))
 
-// -- the check: nothing on the text; the summary in How This Page Works and in Translation Issues (closed)
+// -- the check: nothing on the text; the summary in How This Page Works and under the list of Corrections (closed)
 const marks = await t.run(() => [
   document.querySelector('main').innerText.match(/checked by|corrected|Mock|✎/gi) || [],
   [...document.querySelectorAll('main .v[data-v="tr"]')].map((v) => v.textContent).filter((x) => x.includes('WRONG'))
 ])
 check('noMarks', 'the text shows nothing of the check, and the translation reported as wrong is corrected', marks, [[], []])
 check('how', 'How This Page Works names the engine and the checker', await t.run(() => howHtml().includes('Translated by Mock and checked by Mock (')), true)
+await t.run(() => void CP.show('corrections'))
 const summary = await t.run(() => ({
-  shown: !byId('ckinfo').hidden,
+  shown: byId('ckinfo').checkVisibility(),
   open: byId('ckinfo').open,
   rows: byId('cklist').children.length,
   text: byId('cksum').textContent
 }))
-check('ckinfo', 'Translation Issues has the check, closed, with what was corrected', summary, (v) => v.shown && !v.open && v.rows >= 1)
-await t.run(() => {
-  CP.show('flags')
-  byId('ckinfo').open = true
-})
+check('ckinfo', 'Corrections has the check below its list, closed, with what was corrected', summary, (v) => v.shown && !v.open && v.rows >= 1)
+await t.run(() => void (byId('ckinfo').open = true))
 await settle()
-await t.shot('translation-issues-check-info')
+await t.shot('corrections-check-info')
 await t.run(() => {
   byId('ckinfo').open = false
   CP.show('how')
@@ -39,76 +40,120 @@ await t.run(() => {
 await settle()
 await t.shot('how-this-page-works-translated-by')
 
-// -- review mode
-await t.run(() => void CP.show('flags'))
-const review = await t.run(
-  (sel) => {
-    byId('review').click()
-    document.querySelector(sel).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
-    return { flags: [...flags], reads: !!readingEl(), on: byId('review').getAttribute('aria-checked') }
-  },
-  sentence(1, 1)
-)
-const oneFlag = (v) => v.flags.length === 1 && /\.\d$|:1$/.test(v.flags[0]) && !v.reads && v.on === 'true'
-check('review', 'in review mode a click flags the sentence and does not read it', review, oneFlag)
-await t.shot('review-mode-sentence-flagged')
+// -- flagging
+await t.run(() => void CP.show('corrections'))
+const click = (sel, more) => t.run((sel, more) => document.querySelector(sel).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...more })), sel, more)
+const turn = (m) => t.run((m) => document.querySelector(`.tc-list [data-m=${m}]`).click(), m)
+const flags = () => TC.items().filter((x) => x.kind === 'flag')
+const list = () => TC.items().map((x) => x.kind + ' ' + x.key + (x.sentence == null ? '' : '.' + x.sentence))
+await turn('flag')
+await click(sentence(1, 1))
+const review = [await t.run(list), await t.run(() => [!!readingEl(), document.querySelector('.tc-list [data-m=flag]').getAttribute('aria-checked')])]
+check('review', 'with Flag Problems on a click flags the sentence and does not read it', review, [['flag a0-0:1.1'], [false, 'true']])
+await settle()
+await t.shot('flag-problems-sentence-flagged')
 await t.run(() => byId('flagall').click())
-check('flagAll', 'Flag All adds every paragraph to the flagged sentence', await t.run(() => flags.size), 4)
+check('flagAll', 'Flag All adds every paragraph to the flagged sentence', await t.run(() => TC.count()), 6)
+await t.run(() => TC.items().forEach((x) => TC.remove(x.id)))
+await turn('flag')
+
+// -- the player's ⚑ flags the sentence being read
+await click(sentence(1, 0))
+await t.when(() => !!readingEl())
+await t.run(() => [...document.querySelectorAll('.ra-bar button')].find((b) => b.textContent.includes('⚑')).click())
+check('player', 'the ⚑ in the player flags the sentence being read', await t.run(() => TC.items().map((x) => [x.key, x.sentence, x.quote])), [['a0-0:1', 0, 'Der zweite Absatz ist da.']])
 await t.run(() => {
-  flags.forEach((k) => flagEls(k).forEach((e) => e.classList.remove('flagged')))
-  flags.clear()
-  saveFlags()
-  showFlags()
-  byId('review').click()
+  RA.stop()
+  TC.items().forEach((x) => TC.remove(x.id))
 })
 
 // -- Edit Text: change sentence 0 of paragraph 0, split paragraph 1's first sentence, merge, delete paragraph 2
-const press = (id) => t.run((id) => byId(id).click(), id)
-const edit = async (sel) => {
-  await t.run((sel) => document.querySelector(sel).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })), sel)
-  return t.soon(() => byId('edbox').open, true)
+const box = (f, ...v) => t.run(f, ...v)
+const opened = () => t.soon(() => !!document.querySelector('.tc-dlg[open] #tc-text'), true)
+const closed = () => t.when(() => !document.querySelector('dialog[open]'))
+const press = async (name) => {
+  await t.run((name) => document.querySelector(`.tc-dlg[open] [data-do=${name}]`).click(), name)
+  await closed()
 }
-const closed = () => t.when(() => !byId('edbox').open)
-await press('edit')
-check('editOpen', 'with Edit Text on, a click on a sentence opens its window', await edit(sentence(0, 0)), true)
+const write = (text) => box((text) => void (byId('tc-text').value = text), text)
+await turn('edit')
+await click(sentence(0, 0))
+check('editOpen', 'with Edit Text on a click on a sentence opens its window', [await opened(), await t.run(() => byId('tc-text').value)], [true, 'Erster Satz ist gut.'])
+await settle()
 await t.shot('edit-sentence-dialog')
-await t.run(() => void (byId('edtext').value = 'Erster Satz ist neu.'))
-await press('edok')
-await closed()
-const pickTwo = (sels) => {
-  for (const s of sels) document.querySelector(s).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true }))
-  const picked = [SEL.length, !byId('edsel').hidden]
-  byId('edselgo').click()
-  return [...picked, byId('edbox').classList.contains('multi'), byId('edmergeall').disabled, byId('edlist').children.length]
-}
-const several = await t.run(pickTwo, [sentence(1, 0), sentence(1, 1)])
-check('multi', '⌘ click picks several sentences; Edit Selected… shows them in one window with Merge', several, [2, true, true, false, 2])
+await write('Erster Satz ist neu.')
+await press('save')
+await click(sentence(1, 0), { metaKey: true })
+await click(sentence(1, 1), { metaKey: true })
+await t.run(() => document.querySelector('.tc-bar [data-b=go]').click())
+const several = await t.run(() => {
+  const d = document.querySelector('dialog[open]')
+  return [d.querySelectorAll('.tc-many li').length, [...d.querySelectorAll('button')].map((b) => b.textContent)]
+})
+check('multi', '⌘ click picks several sentences; Edit Selected… shows them in one window with Merge', several, [2, ['Cancel', 'Merge Selected', 'Delete Selected']])
 await settle()
 await t.shot('edit-several-sentences-dialog')
-await press('edcancel')
+await t.run(() => document.querySelector('dialog[open] button').click())
 await closed()
-await press('edselx')
-await edit(sentence(1, 0))
+await t.run(() => document.querySelector('.tc-bar [data-b=clear]').click())
+await click(sentence(1, 0))
+await opened()
 await t.run(() => {
-  const box = byId('edtext')
-  box.value = 'Der zweite Absatz ist da.'
-  box.selectionStart = box.selectionEnd = 11
-  byId('edsplit').click()
+  const text = byId('tc-text')
+  text.value = 'Der zweite Absatz ist da.'
+  text.selectionStart = text.selectionEnd = 11
 })
-await closed()
-await edit(sentence(1, 1))
-await press('edmerge')
-await closed()
-await edit('main .v[data-v="de"] p[data-p="2"]')
-await press('eddel')
-await closed()
-const edits = await t.run(() => editList())
-check('edits', 'three paragraphs are changed', edits?.length, 3)
-await t.shot('edit-mode-changed')
+await press('split')
+await click(sentence(1, 1))
+await opened()
+await press('merge')
+await click(at(2))
+await opened()
+await press('delete')
+// a translation by hand, and a flagged paragraph with a reason and a note
+await click(at(3, 'tr'))
+await opened()
+const was = await t.run(() => byId('tc-text').value)
+await write('Dördüncü paragraf kalıyor.')
+await press('save')
+await turn('edit')
+await t.run((sel) => void TC.details(TC.flag(document.querySelector(sel))), at(4))
+await opened()
+await t.run(() => {
+  byId('tc-reason').value = 'meaning'
+  byId('tc-note').value = 'not bad, worse'
+})
+await press('save')
+check('edits', 'three paragraphs and a translation are corrected, one is flagged', [was, await t.run(list)], [
+  '[tr] Vierter Absatz bleibt.',
+  ['edit a0-0:0', 'edit a0-0:1', 'edit a0-0:2', 'flag a0-0:4', 'edit a0-0:3'] // the translations stand after the original texts
+])
+await settle()
+await t.shot('corrections-list')
+const now = await t.run(() => sent())
+check('sent', 'what the app gets: the changed paragraphs as before, the translation and the note beside them', [now.flags, now.edits.map((e) => e.k), now.payload.translations.map((x) => [x.k, x.lang, x.new]), now.payload.notes], [
+  ['a0-0:4'],
+  ['a0-0:0', 'a0-0:1', 'a0-0:2'],
+  [['a0-0:3', 'tr', 'Dördüncü paragraf kalıyor.']],
+  { 'a0-0:4': 'Wrong meaning. not bad, worse' }
+])
+const links = await t.run(() => {
+  const out = []
+  const real = inApp
+  inApp = (what, o) => out.push([what, Object.keys(o).sort().join()])
+  document.querySelector('.tc-list [data-s=apply]').click()
+  byId('checkapp').click()
+  inApp = real
+  return out
+})
+check('links', 'Apply in Bilingual Reader sends the changes with the flagged paragraphs, Check in Bilingual Reader the flagged ones', links, [
+  ['edit', 'edits,paras'],
+  ['check', 'keys']
+])
 await t.run(() => {
   window.SAVED = null
   FolderChoice.download = (name, blob) => void (SAVED = [name, blob])
-  byId('edsave').click()
+  document.querySelector('.tc-list [data-s=save]').click()
 })
 await t.when(() => !!document.querySelector('dialog.fc[open]'))
 await t.run(() => {
@@ -119,38 +164,42 @@ await t.run(() => {
 await t.when(() => !!SAVED)
 const copy = await t.run(async () => {
   const page = new DOMParser().parseFromString(await SAVED[1].text(), 'text/html')
-  return [SAVED[0], JSON.parse(page.getElementById('buildinfo').textContent).edits.length]
+  const info = JSON.parse(page.getElementById('buildinfo').textContent)
+  return [SAVED[0], info.edits.edits.length, info.edits.translations.length, info.flags, Object.keys(info.corrections).length]
 })
-check('copy', 'Save Copy with Changes… writes a copy that carries them', copy, ([name, n]) => /-changes\.html$/.test(name) && n === 3)
+check('copy', 'Save Copy with Corrections… writes a copy that carries them', copy, ['a-corrections.html', 3, 1, ['a0-0:4'], 5])
 
-// -- the app's side: the worker with --edits and the page's list
-const list = join(FOLDER, 'edits.json')
+// -- the app's side: the worker with --edits and --retranslate
+const file = join(FOLDER, 'edits.json')
 const out = join(FOLDER, 'edited')
-writeFileSync(list, JSON.stringify(edits || []))
-const r = python(join(REPO, 'make_reader.py'), t.file, '--hedef', out, '--edits', list, '--langs', 'tr', '--engine', 'mock', '--fallback', 'none')
-let texts
+writeFileSync(file, JSON.stringify(now.payload))
+const r = python(join(REPO, 'make_reader.py'), t.file, '--hedef', out, '--edits', file, '--retranslate', now.flags.join(), '--langs', 'tr', '--engine', 'mock', '--fallback', 'none')
+let texts, page
 try {
-  const page = join(
+  page = join(
     out,
     readdirSync(out).find((f) => f.endsWith('.html'))
   )
-  const { paragraphs } = JSON.parse(python(join(REPO, 'retranslate.py'), '--paragraphs', page, 'a0-0:0,a0-0:1,a0-0:2').stdout)
-  texts = Object.fromEntries(paragraphs.map((p) => [p.key, { de: (p.texts.de || '').normalize('NFC'), tr: p.texts.tr || '' }]))
+  const { paragraphs } = JSON.parse(python(join(REPO, 'retranslate.py'), '--paragraphs', page, 'a0-0:0,a0-0:1,a0-0:2,a0-0:3').stdout)
+  texts = paragraphs.map((p) => [(p.texts.de || '').normalize('NFC'), p.texts.tr || ''])
 } catch {
-  const said = 'no page: ' + (r.stdout + r.stderr).slice(-300)
-  texts = { 'a0-0:0': said, 'a0-0:1': said, 'a0-0:2': said }
+  texts = 'no page: ' + (r.stdout + r.stderr).slice(-600)
 }
-check(
-  'edited',
-  'the changed sentence is new in the file and translated again',
-  texts['a0-0:0'],
-  (v) => v.de === 'Erster Satz ist neu. Zweiter Satz ist WRONG hier.' && v.tr.startsWith('[tr] Erster Satz ist neu.')
-)
-check(
-  'split',
-  'a sentence split in two, its second half merged with the next one: so it stands in the file, and so it is translated',
-  texts['a0-0:1'],
-  (v) => v.de === 'Der zweite. Absatz ist da. Er hat zwei Sätze.' && v.tr.startsWith('[tr] Der zweite.')
-)
-check('deleted', 'the deleted paragraph is gone', texts['a0-0:2'] || 'gone', 'gone')
+check('made', 'the file made again: the changed sentences translated, the split and merged ones as cut, the deleted paragraph gone, the translation by hand, the flagged one anew', texts, [
+  ['Erster Satz ist neu. Zweiter Satz ist WRONG hier.', '[tr] Erster Satz ist neu. Zweiter Satz ist right hier.'],
+  ['Der zweite. Absatz ist da. Er hat zwei Sätze.', '[tr] Der zweite. [tr] Absatz ist da. [tr] Er hat zwei Sätze.'],
+  ['Vierter Absatz bleibt.', 'Dördüncü paragraf kalıyor.'],
+  ['Fünfter Absatz ist schlecht.', '[tr] Fünfter Absatz ist schlecht.']
+])
+// the new file in the place of the old one, in the same browser
+if (page) {
+  copyFileSync(page, t.file)
+  await t.anew()
+  const said = () => [...document.querySelectorAll('.pc-n .pc-nt')].map((n) => n.textContent).join(' ')
+  await t.soon(said, (v) => v.includes('in the page now'))
+  check('applied', 'opened in the same browser: what is in the page leaves the list and a notice says so', [await t.run(said), await t.run(list)], [
+    '4 corrections are in the page now.',
+    ['flag a0-0:4']
+  ])
+}
 done()

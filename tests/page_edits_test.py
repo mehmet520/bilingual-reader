@@ -179,6 +179,59 @@ en, tr, r = files(check(["a0-0:1"]), en=HEAD + "Open it.\n\nIt is WRONG.\n", tr=
 eq((tr, r["corrected"], r["failed"]), (HEAD + "O WRONG.\n\n[tr] It is right.\n", 1, []), "the second engine corrects the second of two equal translations")
 en, tr, r = files(check(None), en=HEAD + "It is good.\\\nIt is WRONG.\n", tr=HEAD + "O **iyi** [bir](u) şey.\\\nO WRONG.\n")
 eq((tr, r["corrected"]), (HEAD + "O **iyi** [bir](u) şey.\\\n[tr] It is right.\n", 1), "the sentence beside a corrected one keeps its line break")
+# --- a translation the reader corrected: written as it is, its sentence not translated again, and kept when the paragraph was flagged too
+DE = HEAD + "Die **Katze** sitzt. Sie ist rot.\n\nEnde.\n"
+TR = HEAD + "**Kedi** oturuyor. O kırmızıdır.\n\nSon.\n"
+
+
+def hand(items, edits=(), flagged="", de=DE, tr=TR, notes=None, ask=None):
+    """(the texts, which sentences are by hand or the error, the questions put to the engine)"""
+    import translation_check as C
+    import retranslate as R
+    d, asked, was = tempfile.mkdtemp(prefix="page-edits-test-"), [], C._ask
+    C._ask = lambda name, text, host=None: (asked.append(text), ask(text) if ask else was(name, text, host))[1]
+    try:
+        for l, x in (("de", de), ("tr", tr)):
+            open(os.path.join(d, l + ".md"), "w", encoding="utf-8").write(x)
+        s = json.dumps({"edits": list(edits), "translations": items, "notes": notes or {}})
+        try:
+            done = E.by_hand(d, E.translations(s), "de")
+            if flagged:
+                kept = E.texts_by_hand(d, done)
+                R.splice(d, R.keys_of(flagged), "de", ["tr"], ["mock"], notes=E.notes(s))
+                E.put_back(d, kept)
+            if edits:
+                E.apply(d, E.load(s), "de", ["tr"], ["mock"], hand=done)
+        except RuntimeError as e:
+            done = str(e)
+        return [open(os.path.join(d, l + ".md"), encoding="utf-8").read() for l in ("de", "tr")], done, asked
+    finally:
+        C._ask = was
+        shutil.rmtree(d)
+
+
+T2 = ["Kedi oturuyor.", "O kırmızıdır."]
+parts = lambda *new: {"k": "a0-0:0", "lang": "tr", "old": " ".join(T2), "new": " ".join(x[0] for x in new), "parts": edit("a0-0:0", T2, *new)}
+RED = parts((T2[0], [0]), ("O kızıldır.", [1], 1))
+eq(hand([RED])[:2], ([DE, TR.replace("kırmızıdır", "kızıldır")], {("tr", "a0-0:0"): {1}}), "only the changed word of the translation, bold stays")
+eq(hand([RED], flagged="a0-0:0")[0][1], TR.replace("kırmızıdır", "kızıldır"), "also when the paragraph was flagged")
+eq(hand([RED], flagged="a0-0:0,a0-0:1")[0][1], TR.replace("kırmızıdır", "kızıldır").replace("Son.", "[tr] Ende."), "another flagged paragraph is translated")
+cat = ["Die Katze sitzt.", "Sie ist rot."]
+eq(hand([RED], [edit("a0-0:0", cat, (cat[0], [0]), ("Sie ist rötlich.", [1], 1))])[0][1], TR.replace("kırmızıdır", "kızıldır"), "its source sentence changed too: by hand wins")
+eq(hand([RED], [edit("a0-0:0", cat, ("Die Katze liegt.", [0], 1), (cat[1], [1]))])[0][1], TR.replace("**Kedi** oturuyor.", "[tr] Die **Katze** liegt.").replace("kırmızıdır", "kızıldır"),
+   "the other source sentence changed: only that one is translated")
+eq(hand([RED], [edit("a0-0:0", cat, (cat[0], [0]), ("Sie ist.", [1], 1), ("Ganz rot.", [1], 1))])[0][1], TR.replace("O kırmızıdır.", "[tr] Sie ist. [tr] Ganz rot."),
+   "its source sentence was split: no translation by hand belongs to the parts")
+whole = {"k": "a0-0:0", "lang": "tr", "old": " ".join(T2), "new": "Kedi oturuyor ve kırmızıdır."}
+eq(hand([whole], [edit("a0-0:0", cat, (cat[0], [0]), ("Sie ist rötlich.", [1], 1))])[0], [DE.replace("rot", "rötlich"), TR.replace("oturuyor. O", "oturuyor ve")],
+   "one sentence for two: the paragraph stays as the reader wrote it")
+eq(hand([dict(RED, k="a0-0:1")])[0][1], TR.replace("kırmızıdır", "kızıldır"), "another number: where its text stands")
+eq(hand([RED], tr=TR.replace("oturuyor", "yatıyor"))[0][1], TR.replace("oturuyor", "yatıyor"), "its text is not there: nothing is written")
+# --- what the reader says is wrong is told the engine with the earlier translation; without an answer the paragraph is translated as the others
+(_, out), _, asked = hand([], flagged="a0-0:0,a0-0:1", notes={"a0-0:0.1": "Wrong meaning. kızıl"})
+eq(out, TR.replace("**Kedi** oturuyor. O kırmızıdır.", "[tr] Die **Katze** sitzt. Sie ist rot.").replace("Son.", "[tr] Ende."), "flagged with a note")
+eq([json.loads(a.splitlines()[-1])["fix"] for a in asked], [[{"id": "1", "source": "Die **Katze** sitzt. Sie ist rot.", "earlier": "**Kedi** oturuyor. O kırmızıdır.", "note": "Wrong meaning. kızıl"}]], "the note")
+eq(hand([], flagged="a0-0:0", notes={"a0-0:0": "x"}, ask=lambda t: "no JSON")[0][1], TR.replace("**Kedi** oturuyor. O kırmızıdır.", "[tr] Die **Katze** sitzt. [tr] Sie ist rot."), "no answer as asked")
 # --- the message in the interface language
 for l, t in (("de", "nicht gefunden"), ("tr", "bulunamadı")):
     os.environ["READER_UI_LANG"] = l

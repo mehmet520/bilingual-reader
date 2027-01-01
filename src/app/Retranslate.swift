@@ -3,8 +3,9 @@ import SwiftUI
 /// The reading page asks the app to fix the file (bilingual-reader://, or a copy saved with its flags or changes):
 /// - retranslate?file=…&paras=…  flagged paragraphs translated again (retranslate.py)
 /// - check?file=…&keys=…         a second engine checks the flagged paragraphs, or the whole file without keys (translation_check.py)
-/// - edit?file=…&edits=<JSON>    the page's Edit Text changes applied; only changed sentences are translated (page_edits.py); the JSON is
-///                                the list, or {"edits": list, "words": …} with the word lists' changes (removed, order, count)
+/// - edit?file=…&edits=<JSON>    the page's corrections applied; only changed sentences are translated (page_edits.py); the JSON is the list, or
+///                                {"edits": list, "translations": [{k, lang, old, new}], "notes": {key: what is wrong}, "words": …} with the word
+///                                lists' changes (removed, order, count)
 /// The rest of the file and its recorded audio stay; a new reading file is saved next to the page.
 struct RetranslateRequest: Identifiable, Equatable {
   enum Mode: String { case retranslate, check, edit }
@@ -22,7 +23,7 @@ struct RetranslateRequest: Identifiable, Equatable {
     let edits = q.first { $0.name == "edits" }?.value ?? ""
     switch mode {
     case .retranslate where keys.isEmpty: return nil
-    case .edit where PageEdit.parse(edits).isEmpty && PageEdit.wordChanges(edits) == 0: return nil
+    case .edit where !PageEdit.any(edits): return nil
     default: return RetranslateRequest(page: URL(fileURLWithPath: f), keys: keys, mode: mode, edits: edits)
     }
   }
@@ -40,6 +41,17 @@ struct PageEdit: Decodable, Identifiable {
     let d = Data(s.utf8)
     return (try? JSONDecoder().decode([PageEdit].self, from: d)) ?? (try? JSONDecoder().decode(Wrap.self, from: d))?.edits ?? []
   }
+  /// A translation the reader corrected on the page: written as it is, without an engine
+  struct Translation: Decodable, Identifiable {
+    let k: String, lang: String, old: String, new: String
+    var id: String { k + lang }
+  }
+  static func translations(_ s: String) -> [Translation] {
+    struct Wrap: Decodable { let translations: [Translation]? }
+    return (try? JSONDecoder().decode(Wrap.self, from: Data(s.utf8)))?.translations ?? []
+  }
+  /// Something to apply (the notes alone belong to the flagged paragraphs)
+  static func any(_ s: String) -> Bool { !parse(s).isEmpty || !translations(s).isEmpty || wordChanges(s) > 0 }
   /// The page's word list changes in the same JSON: removed entries, lists whose order changed, lists with moved entries, requests
   /// taken off the Requested list, and the words the reader asked a meaning for (Add Meaning) (0: none)
   static func wordChanges(_ s: String) -> Int {
@@ -123,7 +135,7 @@ struct RetranslateSheet: View {
   }
 
   /// The page sends flagged paragraphs and sentence edits together: one job does both (retranslate first, then the edits)
-  var both: Bool { request.mode != .check && !PageEdit.parse(request.edits).isEmpty && !(info?.paragraphs.isEmpty ?? true) }
+  var both: Bool { request.mode != .check && PageEdit.any(request.edits) && !(info?.paragraphs.isEmpty ?? true) }
 
   var title: String {
     if both { return L("Retranslate and Apply Text Changes") }
@@ -153,8 +165,8 @@ struct RetranslateSheet: View {
         Text(note).font(.caption).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
       } else {
         Warn(request.mode == .edit ? L("The changed sentences were not found in this file; it may have been rebuilt. Make the changes again on the page.")
-             : request.mode == .check ? L("The paragraphs to check were not found in this file. Flag them again on the page (⋯ More > Translation Issues) or check the whole file.")
-             : L("The flagged paragraphs were not found in this file. Flag them again on the page (⋯ More > Translation Issues)."))
+             : request.mode == .check ? L("The paragraphs to check were not found in this file. Flag them again on the page (⋯ More > Corrections) or check the whole file.")
+             : L("The flagged paragraphs were not found in this file. Flag them again on the page (⋯ More > Corrections)."))
       }
       HStack {
         Spacer()
@@ -181,14 +193,14 @@ struct RetranslateSheet: View {
     switch request.mode {
     case .retranslate: return !info.paragraphs.isEmpty && (!check || okChecker)
     case .check: return okChecker && info.langs.count > 1 && (wholeFile || !info.paragraphs.isEmpty)
-    case .edit: return (!PageEdit.parse(request.edits).isEmpty || PageEdit.wordChanges(request.edits) > 0) && (!check || okChecker)
+    case .edit: return PageEdit.any(request.edits) && (!check || okChecker)
     }
   }
 
   var note: String {
     switch request.mode {
     case .retranslate: return L("Only these paragraphs are translated again. A new reading file is saved next to this one; the rest of the text and its recorded audio stay the same.")
-    case .check: return LF("%@ compares each sentence with its translation; what it reports, %@ translates again with that note. The text is not marked: ⋯ More > Translation Issues lists the corrections.", s.engineName(checker), s.engineName(engines.first ?? ""))
+    case .check: return LF("%@ compares each sentence with its translation; what it reports, %@ translates again with that note. The text is not marked: what was changed is listed in ⋯ More > Corrections.", s.engineName(checker), s.engineName(engines.first ?? ""))
     case .edit: return L("Only the changed sentences are translated and voiced again. A new reading file is saved next to this one.")
     }
   }
@@ -242,6 +254,16 @@ struct RetranslateSheet: View {
             .fixedSize(horizontal: false, vertical: true)
           Text(L("After") + ": " + (e.new.isEmpty ? L("(paragraph deleted)") : e.new.map(\.t).joined(separator: " "))).font(.callout)
             .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(8).frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 6).fill(Color.chipBorder.opacity(0.08)))
+      }
+      ForEach(PageEdit.translations(request.edits)) { e in
+        VStack(alignment: .leading, spacing: 2) {
+          Text(LF("Translation corrected by you (%@): it is written as it is, no engine changes it", e.lang.uppercased())).font(.caption.weight(.bold))
+            .foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
+          Text(L("Before") + ": " + e.old).font(.callout).foregroundStyle(Color.subtle).strikethrough().fixedSize(horizontal: false, vertical: true)
+          Text(L("After") + ": " + e.new).font(.callout).fixedSize(horizontal: false, vertical: true)
         }
         .padding(8).frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 6).fill(Color.chipBorder.opacity(0.08)))
@@ -307,7 +329,7 @@ struct RetranslateSheet: View {
     switch request.mode {
     case .retranslate:
       m.retranslateKeys = info.paragraphs.map(\.key).joined(separator: ",")
-      if both, let f = editsFile() { m.editsFile = f }
+      if !request.edits.isEmpty, let f = editsFile() { m.editsFile = f }   // the changes, or only the notes on the flagged paragraphs
       if check { m.checkWith = checker }
     case .check:
       m.checkWith = checker

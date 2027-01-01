@@ -9,12 +9,12 @@ g_pages2() {
 paragraph and under each sentence, in both orders"
   page reading_data "reading data: each file of a reader page on its own, damaged data does not stop the page, Clear puts edited text back, arrow keys choose once, \
 quotes without the second language"
-  page reading_two_tabs "reading data in two tabs: read marks, flags, edits and palettes of both stay and show at once; the same paragraph in both is offered back; a \
+  page reading_two_tabs "reading data in two tabs: read marks, corrections, flags and palettes of both stay and show at once; the same paragraph in both is offered back; a \
 full storage is said and loses nothing"
   page old_version "a file of version 1.2 and a new one in one browser: every setting kept for all files, the layout, the palettes and the folder’s Scratchpad are the \
 same in both and stay"
-  page sentence_flags "flags on sentences: found by the sentence's words when its number changed, an earlier version's flag goes to the paragraph; copies and \
-Translation Issues too"
+  page sentence_flags "flags and edits of earlier versions are taken over once: found by the sentence's words when its number changed; copies with them inside, a full storage, \
+the second engine's corrections"
   page collection "a reading file of many pages (build_collection.py): contents, a transcript cut alike in every language, one text's language and all, Find \
 in every text, items without text"
   page window_language "display language: ten open windows show after a change what they show when they are opened in that language"

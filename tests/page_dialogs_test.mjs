@@ -1,5 +1,5 @@
 // page_dialogs_test.mjs - what the reading page asks and where it saves: every command that removes something asks in the page core's dialog, the Word Cards
-// list, where the page keeps its files, and a copy of the file (without audio, with flags, with changes) saved in Downloads or in a folder.
+// list, where the page keeps its files, and a copy of the file (without audio, with corrections) saved in Downloads or in a folder.
 // Usage: node page_dialogs_test.mjs <repo> [folder for screenshots]   -> page_test.mjs
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -45,18 +45,12 @@ const asked = async (name, command) => {
   await t.when(() => !document.querySelector('dialog[open]'))
   await t.frames()
 }
-await asked('flag', () => {
-  flags.add('x')
-  byId('flagclear').disabled = false
-  byId('flagclear').click()
+await asked('corrections', () => {
+  TC.flag(document.querySelector('main .v[data-v="de"] [data-p]'))
+  CP.show('corrections')
+  document.querySelector('.tc-list [data-s="*all"]').click()
 })
-await t.run(() => flags.clear())
-await asked('edit', () => {
-  EDITS['x'] = { t: 'a' }
-  byId('edclear').disabled = false
-  byId('edclear').click()
-})
-await t.run(() => void delete EDITS['x'])
+await t.run(() => TC.remove(TC.items()[0].id))
 await t.run(() => void PAL.duplicate())
 await asked('palette', () => document.querySelector('.tp-palettes [data-act=remove]').click())
 await t.run(() => {
@@ -70,8 +64,7 @@ asks.confirms = await t.run(() => {
   return CONFIRMS
 })
 check('asks', 'every command that removes something asks in the page’s own dialog, with the action’s name on its button', asks, {
-  flag: ['Remove the flag?', 'Cancel|Remove Flag'],
-  edit: ['Discard the changes in this paragraph?', 'Cancel|Discard Changes'],
+  corrections: ['Delete the correction or flag?', 'Cancel|Delete All'],
   palette: ['Remove color palette “Original copy”?', 'Cancel|Remove Palette'],
   cards: ['Remove “A” from the list?', 'Cancel|Clear List'],
   confirms: 0
@@ -151,28 +144,25 @@ await t.run(() => {
   FolderChoice.db.get = async () => chosen
   FolderChoice.db.set = async (k, v) => void (chosen = v)
   FolderChoice.download = (name, blob) => void (DOWNLOADED = [name, blob])
-  // a flag and a changed paragraph, as the reader makes them
-  window.BLOCK = flagKey(document.querySelector('main .v[data-v="de"] [data-p]'))
-  flags.add(BLOCK)
-  saveFlags()
-  showFlags()
-  EDITS[BLOCK] = { old: ['a'], new: [{ t: 'b', from: [0], changed: true }] }
-  saveEdits()
-  // what each copy must be: the file as it was made, with one more entry in buildinfo
-  const withEntry = (key, value) => {
+  // a flagged paragraph, as the reader makes it; Corrections has the command
+  TC.flag(document.querySelector('main .v[data-v="de"] [data-p]'))
+  CP.show('corrections')
+  // what each copy must be: the file as it was made, with the corrections in buildinfo
+  const withEntries = (more) => {
     const c = ORIG.cloneNode(true)
     const info = c.querySelector('script#buildinfo')
-    info.textContent = JSON.stringify({ ...JSON.parse(info.textContent), [key]: value }).replace(/<\//g, '<\\/')
+    info.textContent = JSON.stringify({ ...JSON.parse(info.textContent), ...more }).replace(/<\//g, '<\\/')
     return `<!doctype ${document.doctype.name}>\n` + c.outerHTML
   }
-  window.WHOLE = { 'no-audio': () => noAudioHtml(), flagsave: () => withEntry('flags', [BLOCK]), edsave: () => withEntry('edits', editPayload()) }
+  window.WHOLE = { 'no-audio': () => noAudioHtml(), save: () => withEntries({ flags: sent().flags, corrections: TC.records() }) }
+  window.command = (id) => document.querySelector(`.tc-list [data-s="${id}"]`) || more(id)
   window.notice = () => [...document.querySelectorAll('.pc-n .pc-nt')].pop()?.textContent || ''
 })
 // presses the command, answers the window (a place, or null: Cancel) -> what the window showed
 const saveCopy = async (button, place) => {
   await t.run((button) => {
     document.querySelectorAll('.pc-n').forEach((n) => n.remove())
-    ;(byId(button) || more(button)).click()
+    command(button).click()
   }, button)
   await t.when(() => !!document.querySelector('dialog.fc[open]'))
   const shown = await t.run((place) => {
@@ -189,8 +179,7 @@ const saveCopy = async (button, place) => {
 }
 const COPIES = {
   'no-audio': ['mit Ton-no-audio.html', 'page,downloads,other'],
-  flagsave: ['mit Ton-flags.html', 'prev,page,downloads,other'],
-  edsave: ['mit Ton-changes.html', 'prev,page,downloads,other']
+  save: ['mit Ton-corrections.html', 'prev,page,downloads,other']
 }
 const downloaded = async (button) => {
   const want = WHOLE[button]()
@@ -209,29 +198,29 @@ for (const [button, [name, places]] of Object.entries(COPIES)) {
   wanted[button] = [asked, [name, 'text/html', true, 'Saved in Downloads: ' + name], places, [true, 'Saved in Kurs: ' + name]]
 }
 // a copy of the same name stays; Cancel saves nothing
-await t.run(() => void (KEPT['mit Ton-flags.html'] = 'old'))
-await saveCopy('flagsave', 'prev')
+await t.run(() => void (KEPT['mit Ton-corrections.html'] = 'old'))
+await saveCopy('save', 'prev')
 copies.again = await t.run(() => [
-  KEPT['mit Ton-flags.html'],
+  KEPT['mit Ton-corrections.html'],
   Object.keys(KEPT)
-    .filter((x) => /flags [(]/.test(x))
+    .filter((x) => /corrections [(]/.test(x))
     .join(),
   notice()
 ])
-wanted.again = ['old', 'mit Ton-flags (1).html', 'Saved in Kurs: mit Ton-flags (1).html']
+wanted.again = ['old', 'mit Ton-corrections (1).html', 'Saved in Kurs: mit Ton-corrections (1).html']
 const files = await t.run(() => {
   DOWNLOADED = null
   return Object.keys(KEPT).length
 })
-await saveCopy('flagsave', null)
+await saveCopy('save', null)
 await t.sleep(300) // nothing is saved after Cancel
 copies.cancelled = await t.run((files) => [Object.keys(KEPT).length - files, DOWNLOADED, notice()], files)
 wanted.cancelled = [0, null, '']
-copies.names = await t.run((ids) => ids.every((id) => /…$/.test((byId(id) || more(id)).textContent)), Object.keys(COPIES))
+copies.names = await t.run((ids) => ids.every((id) => /…$/.test(command(id).textContent)), Object.keys(COPIES))
 wanted.names = true
 check(
   'copies',
-  'a copy of the file: the window asks where; the same bytes in Downloads and in a folder, with the flags or changes; a copy of that name stays; the notice says where',
+  'a copy of the file: the window asks where; the same bytes in Downloads and in a folder, with the corrections; a copy of that name stays; the notice says where',
   copies,
   wanted
 )

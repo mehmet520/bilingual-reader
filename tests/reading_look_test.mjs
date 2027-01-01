@@ -1,5 +1,5 @@
 // reading_look_test.mjs - small things of the reading page's look and housekeeping: nothing runs or watches all the time, Mark as Read under the text, the
-// source line last on paper, names the interface template sets, titles and selections without glosses and links, the focus after Edit Text, the player's row on
+// source line last on paper, names the interface template sets, titles and selections without glosses and links, the focus after the window of Edit Text, the player's row on
 // a phone, the player's error text in all 16 themes. Usage: node reading_look_test.mjs <repo> [folder for screenshots]   -> page_test.mjs
 import { addNote, check, checkSoon, done, openPage } from './page_test.mjs'
 
@@ -37,14 +37,10 @@ await t.run(() => {
 const ticks = await t.run(() => TICKS.filter((x) => /textContent!==/.test(x)))
 check('ticks', 'no timer of the page runs all the time to compare its own numbers', ticks, [])
 
-// the whole page is watched only while a part of it is lent to the side panel or to Print…
+// the whole page is watched only while a part of it is lent to Print…
 const watching = () => WATCHING
 const before = await t.run(watching)
 const watch = {}
-await t.run(() => void CP.show('flags'))
-watch.lent = await t.soon(watching, before + 1)
-await t.run(() => void CP.show('toc'))
-watch.back = [await t.soon(watching, before), await t.run(() => byId('sv-flags').parentElement.id)]
 const pageBlock = () => !!document.querySelector('dialog[open] #brprint')
 for (const time of ['first', 'second']) {
   await t.run(() => void PRN.open())
@@ -54,9 +50,7 @@ for (const time of ['first', 'second']) {
   await t.frames()
 }
 watch.end = await t.soon(watching, before)
-check('watch', 'the page is watched only while Translation Issues or the print block is lent; each comes back and can be lent again', watch, {
-  lent: before + 1,
-  back: [before, 'brviews'],
+check('watch', 'the page is watched only while the print block is lent; it comes back and can be lent again', watch, {
   first: true,
   second: true,
   end: before
@@ -103,12 +97,11 @@ const texts = await t.run(() => {
   link.className = 'src'
   link.textContent = 'link'
   document.querySelector('main article :is(h2,h3)').append(link)
-  const k = flagKey(p)
-  flags.add(k)
-  const title = flagText()
+  const id = TC.flag(p)
+  const title = correctionsText()
     .split('\n')
     .find((l) => l.startsWith('## '))
-  flags.delete(k)
+  TC.remove(id)
   link.remove()
   return [spoken, title]
 })
@@ -117,14 +110,12 @@ check('texts', 'a selection is read aloud without the glosses in it, and the lis
   '## Eins · block 1'
 ])
 await t.run(() => {
-  setEditing(true)
   byId('findbtn').focus()
-  openEdit(document.querySelector('main .v[data-v="de"] [data-p]'))
+  TC.edit(document.querySelector('main .v[data-v="de"] [data-p]'))
 })
-const edit = [await t.soon(() => byId('edbox').open, true)]
-await t.run(() => byId('edcancel').click())
+const edit = [await t.soon(() => !!document.querySelector('.tc-dlg[open]'), true)]
+await t.run(() => document.querySelector('.tc-dlg [data-do=cancel]').click())
 edit.push(await t.soon(() => document.activeElement === byId('findbtn'), true))
-await t.run(() => void setEditing(false))
 check('edit', 'Edit Text opens as a window, and after Cancel the focus is where it was', edit, [true, true])
 
 // -- on paper

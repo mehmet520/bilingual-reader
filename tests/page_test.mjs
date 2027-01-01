@@ -393,17 +393,19 @@ export const emptyStorage = () =>
   Object.keys(localStorage)
     .filter((k) => k.startsWith('~full'))
     .forEach((k) => localStorage.removeItem(k))
-// Edit Text: opens the first sentence of a paragraph (key: a0-0:0), and saves a new text for it
+// Corrections: with Edit Text on, opens the first sentence of a paragraph (key: a0-0:0), and saves a new text for it
 export const editText = async (key) => {
-  if (!EDITING) setEditing(true)
-  ;(sp(srcEl(key))[0] || srcEl(key)).click()
-  await waitFor(() => byId('edbox').open)
-  return byId('edbox').open
+  TC.mode('edit')
+  const e = paraOf(key, LANGS[0])
+  ;(sp(e)[0] || e).click()
+  await waitFor(() => !!document.querySelector('.tc-dlg[open] #tc-text'))
+  return !!document.querySelector('.tc-dlg[open] #tc-text')
 }
 export const saveEdit = async (text) => {
-  byId('edtext').value = text
-  byId('edok').click()
-  await waitFor(() => !byId('edbox').open)
+  const window_ = document.querySelector('.tc-dlg[open]')
+  byId('tc-text').value = text
+  window_.querySelector('[data-do=save]').click()
+  await waitFor(() => !window_.open)
 }
 // writes a sticky note at the n-th element of the selector and waits until it is kept
 export async function addNote(t, text, selector = 'main [data-tl=main] [data-p]', n = 0) {

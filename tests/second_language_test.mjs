@@ -1,7 +1,7 @@
 // second_language_test.mjs - the second language of the reading page in its three layouts (Side by Side, Under Each Paragraph, Under Each Sentence) and both
 // orders of the two languages (the Turkish text is a real one, sentence for sentence): a word of the German original gives the same in all six: the paragraph's
 // key, the meaning, its sentence and translation, the card, a request for a word without a meaning, what Ask AI is told, the flag, Edit Text (a click on the
-// original in a line under the translation edits the original, one on a translation does not). With three languages the translation is that of the one shown.
+// original in a line under the translation edits the original, one on a translation the translation). With three languages the translation is that of the one shown.
 // Usage: node second_language_test.mjs <repo> [folder for screenshots]   -> page_test.mjs
 import { check, done, openPage } from './page_test.mjs'
 
@@ -95,29 +95,35 @@ const GIVES = {
     const [, r] = word('schwierige', 1)
     getSelection().removeAllRanges()
     getSelection().addRange(r)
-    toggleFlag()
-    const on = [...flags].join()
-    toggleFlag()
+    TC.flag()
+    const on = TC.items().map((x) => x.key + ' ' + x.lang + ' ' + x.quote)
+    TC.flag()
     getSelection().removeAllRanges()
-    return [on, [...flags].join()]
+    // a word of the translation, wherever its sentence stands
+    const [, tr] = word('ondan')
+    const id = TC.flag(tr)
+    const shown = [...CSS.highlights.get('tc-flag')].map((x) => x.toString()).join()
+    TC.remove(id)
+    return [on.join(), shown, TC.count()]
   },
   list: () => {
     const [e] = word('antwortet')
-    return [flagKey(e), sKey(e).split('.')[0]]
+    return flagKey(e)
   },
   edit: async () => {
     const change = async (from, to) => {
       press(from)
-      await waitFor(() => byId('edbox').open, 2000)
-      const was = byId('edbox').open && byId('edtext').value
-      if (was === false) return was
-      byId('edtext').value = to
-      byId('edok').click()
-      await waitFor(() => !byId('edbox').open)
+      const box = () => document.querySelector('.tc-dlg[open]')
+      await waitFor(box, 2000)
+      if (!box()) return false
+      const was = byId('tc-text').value
+      byId('tc-text').value = to
+      box().querySelector('[data-do=save]').click()
+      await waitFor(() => !box())
       await drawn()
       return was
     }
-    setEditing(true)
+    TC.mode('edit')
     const was = await change(word('schwierige', 1)[0], 'Die schwere Arbeit kommt danach.')
     const shown = [...document.querySelectorAll('main [data-tl=main],main [data-tl=second]')].map((x) => x.innerText).join(' ')
     const out = {
@@ -125,17 +131,15 @@ const GIVES = {
       'new sentence shown': /schwere Arbeit/.test(shown),
       'old one shown': /schwierige Arbeit/.test(shown),
       'its translation stays': /Zor iş ondan sonra geliyor/.test(shown),
-      changed: Object.keys(EDITS).join()
+      changed: sent().edits.map((e) => e.k).join()
     }
     await change(word('schwere')[0], 'Die schwierige Arbeit kommt danach.')
-    Object.keys(EDITS).forEach((k) => delete EDITS[k])
-    saveEdits()
-    SAID = ''
-    press(word('ondan')[0])
-    await waitFor(() => SAID !== '' || byId('edbox').open)
-    out['a click on the translation'] = [byId('edbox').open, /original language/.test(SAID)]
-    if (byId('edbox').open) byId('edbox').close()
-    setEditing(false)
+    TC.items().forEach((x) => TC.remove(x.id))
+    out['a click on the translation'] = await change(word('ondan')[0], 'Zor iş sonra gelir.')
+    out['the translation sent'] = sent().translations.map((e) => [e.k, e.lang, e.new].join())
+    TC.items().forEach((x) => TC.remove(x.id))
+    document.querySelectorAll('.pc-nx').forEach((b) => b.click()) // 'request' presses every Undo it finds
+    TC.mode(null)
     return out
   }
 }
@@ -204,11 +208,11 @@ check(
     v.context.includes('Die schwierige Arbeit kommt danach.') &&
     v.sections.some((s) => s.includes('Zor iş ondan sonra geliyor.'))
 )
-check('flag', '⚑ marks the paragraph and takes the mark off', first.flag, ['a0-0:1', ''])
-check('list', 'a list item has the key of its own block', first.list, ['a0-0:3', 'a0-0:3'])
+check('flag', '⚑ flags the marked word in its paragraph and takes the flag off', first.flag, ['a0-0:1 de schwierige', 'ondan', 0])
+check('list', 'a list item has the key of its own block', first.list, 'a0-0:3')
 check(
   'edit',
-  'Edit Text opens with the original sentence and changes only it; a click on the translation says that only the original can be edited',
+  'Edit Text opens with the original sentence and changes only it; a click on the translation opens its sentence',
   first.edit,
   {
     was: SENTENCE,
@@ -216,7 +220,8 @@ check(
     'old one shown': false,
     'its translation stays': true,
     changed: 'a0-0:1',
-    'a click on the translation': [false, true]
+    'a click on the translation': 'Zor iş ondan sonra geliyor.',
+    'the translation sent': ['a0-0:1,tr,Bahçede birlikte oynuyoruz. Zor iş sonra gelir.']
   }
 )
 

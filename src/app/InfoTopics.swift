@@ -67,10 +67,10 @@ extension InfoView {
   }
 
   static var wrongTranslations: InfoTopic {
-    InfoTopic(title: L("Wrong translations"), summary: L("Flag them on the page, then retranslate them here or copy them for an AI."), details: [
-      L("On the page, select a paragraph (or read up to it) and press F, or choose [[⋯ More]] > [[Translation Issues]] > [[Flag Translation]]. A ⚑ appears at the start of the paragraph."),
-      L("[[Retranslate in Bilingual Reader]] (in [[Translation Issues]]) opens this app with the flagged paragraphs; the browser asks once whether it may. Choose an engine and click [[Retranslate]]: only those paragraphs are translated again, a new file is saved next to the old one and the flags clear."),
-      L("On a computer without the app: [[Save Copy with Flags…]] saves a copy with the flags inside. Open that copy in Bilingual Reader on a Mac that has it; the same window opens."),
-      L("[[Copy Flagged]] copies every flagged paragraph in all languages; paste it into an AI chat to have it fixed.")])
+    InfoTopic(title: L("Wrong translations"), summary: L("Correct or flag them on the page, then apply that here or copy it for an AI."), details: [
+      L("On the page, mark the wrong words (or read up to the paragraph) and press F. A ⚑ appears in the text. To write the right text yourself, choose [[⋯ More]] > [[Corrections]], turn on [[Edit Text]] and click the sentence or its translation."),
+      L("[[Apply in Bilingual Reader]] (in [[Corrections]]) opens this app with what you corrected and flagged; the browser asks once whether it may. Flagged paragraphs and changed sentences are translated again, a translation you corrected stays as you wrote it. A new file is saved next to the old one; the corrections are in it and the flags are gone."),
+      L("On a computer without the app: [[Save Copy with Corrections…]] saves a copy with the corrections and flags inside. Open that copy in Bilingual Reader on a Mac that has it; the same window opens."),
+      L("[[Copy for the AI]] copies everything you corrected or flagged, in all languages; paste it into an AI chat to have it fixed.")])
   }
 }
