@@ -17,6 +17,8 @@ piece pages2 window_language 11 - page window_language "display language: ten op
 piece pages2 reading_look 7 - page reading_look "reading look: the player's row on a phone, Mark as Read under the text, the source line last in print, template names, the error text in 16 \
 themes, nothing runs or watches all the time"
 piece pages2 settings_touch 8 - page settings_touch "settings on a touch screen: ✓ and its space, ⓘ of the rows, areas of 44 px that do not meet, On / Off in its button"
+piece pages2 page_saving 12 lesson page page_saving "what the reader makes on a reading page, in the folder he chose and in a backup: notes, read marks, words, corrections; another \
+browser and a copy of the page have them too; Clear offers the backup first"
 piece pages2 page_id 28 - page page_id "the lasting id of a reading file: one for each file, the same when it is made again, translated again, corrected or copied"
 piece pages2 print_range 18 - page print_range "print range: 50 PDFs of This Text, Selected Texts and All Texts have their own texts and no other, in every layout"
 for c in "1280,900 light" "1280,900 dark" "390,844 light"; do set -- $c
