@@ -1,5 +1,5 @@
 // page_check_edit_test.mjs - Corrections on the reading page and the second engine's check, end to end with the mock engine: a file made with --check-with mock
-// shows no mark on its text, its check only under the list of Corrections (closed) and in How This Page Works; with Flag Problems on a click flags a sentence
+// shows no mark on its text, its check only under the list of Corrections (closed) and in How This Page Works; with Flag Text on a click flags a sentence
 // instead of reading it, Flag All flags every paragraph; with Edit Text on sentences are changed, split, merged and deleted, a translation is corrected by hand,
 // a flag gets a reason and a note. The copy carries all of it in buildinfo; the worker makes the file again with it (--edits, --retranslate): only changed
 // sentences are translated, the translation by hand stays; that file opened in the same browser has nothing left to correct and says so.
@@ -49,7 +49,7 @@ const list = () => TC.items().map((x) => x.kind + ' ' + x.key + (x.sentence == n
 await turn('flag')
 await click(sentence(1, 1))
 const review = [await t.run(list), await t.run(() => [!!readingEl(), document.querySelector('.tc-list [data-m=flag]').getAttribute('aria-checked')])]
-check('review', 'with Flag Problems on a click flags the sentence and does not read it', review, [['flag a0-0:1.1'], [false, 'true']])
+check('review', 'with Flag Text on a click flags the sentence and does not read it', review, [['flag a0-0:1.1'], [false, 'true']])
 await settle()
 await t.shot('flag-problems-sentence-flagged')
 await t.run(() => byId('flagall').click())
@@ -124,6 +124,13 @@ await t.run(() => {
   byId('tc-note').value = 'not bad, worse'
 })
 await press('save')
+// a place to look at later is listed, and goes nowhere
+await t.run((sel) => void TC.details(TC.flag(document.querySelector(sel))), at(0, 'tr'))
+await opened()
+await t.run(() => void (byId('tc-reason').value = 'later'))
+await press('save')
+check('later', 'Look at it later: in the list, but not in what the app, the AI and a copy for the app get', await t.run(() => [TC.later(), TC.count(), sent().flags, correctionsText().includes('TR should be: Dördüncü'), (correctionsText().match(/^## /gm) || []).length]), [1, 5, ['a0-0:4'], true, 5])
+await t.run(() => TC.remove(TC.items().find(PageCorrections.isLater).id))
 check('edits', 'three paragraphs and a translation are corrected, one is flagged', [was, await t.run(list)], [
   '[tr] Vierter Absatz bleibt.',
   ['edit a0-0:0', 'edit a0-0:1', 'edit a0-0:2', 'flag a0-0:4', 'edit a0-0:3'] // the translations stand after the original texts

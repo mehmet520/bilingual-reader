@@ -119,7 +119,7 @@ const made = await t.run(() => {
   TC.mode(null)
   return TC.items().map((x) => [x.key, x.sentence, x.quote])
 })
-check('words', 'a click with Flag Problems on keeps the words of the sentence', made, [['a0-0:0', 1, 'Danach gehen wir essen.']])
+check('words', 'a click with Flag Text on keeps the words of the sentence', made, [['a0-0:0', 1, 'Danach gehen wir essen.']])
 
 // copies: a new one carries the lists of the app and the records themselves; one of an earlier version its flags and edits; opened in another browser they are there
 const info = (html) => JSON.parse(html.match(/<script type="application\/json" id="buildinfo">(.*?)<\/script>/s)[1])
