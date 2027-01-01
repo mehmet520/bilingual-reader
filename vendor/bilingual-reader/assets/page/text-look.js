@@ -59,9 +59,6 @@ SET.migrate({
 
 // Text size (no upper limit; a floor of 6 px so the text does not vanish), Arabic text size (not chosen: 1.3 times the text size, CSS --fs-ar) and
 // line spacing (one factor, --ls, grows line, paragraph and list spacing together); the place being read is kept
-function fontStep(d) {
-  SET.set('textSize', SET.get('textSize') + d);
-}
 function sizeVar(k, v, dflt) {
   if (v === dflt) root.style.removeProperty(k);
   else root.style.setProperty(k, v);
@@ -91,6 +88,3 @@ SET.on('font', () =>
     TL.fit();
   })
 );
-setKey('+', () => fontStep(1), 'bigger', 'Larger text');
-setKey('=', () => fontStep(1), 'bigger2');
-setKey('-', () => fontStep(-1), 'smaller', 'Smaller text');

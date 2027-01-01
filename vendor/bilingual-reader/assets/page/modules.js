@@ -90,9 +90,10 @@ CP.addView({
     const d = document.createElement('div');
     d.id = 'keylist';
     el.appendChild(d);
-    SET.shortcutsList(d, { groups: keyGroups, rest: () => T('Notes, AI, Timer and Settings') });
+    SET.shortcutsList(d, { groups: keyGroups, rest: () => T('More Keys') });
   },
 });
+RV.on('view', () => CP.state() && CP.view() === 'keys' && CP.show('keys')); // ← → only in Single Page
 CP.addView({
   id: 'how',
   title: () => T('How This Page Works'),
@@ -252,6 +253,7 @@ AI = AiBridge.create({
   tool: 'bilingual-reader',
   key: 'reading-page.ai',
   settings: SET,
+  keys: true, // A, G, ⇧ G
   print: PRN,
   questions: AIQ.questions.map((q) => ({
     id: q.id,
@@ -374,15 +376,6 @@ TMR = PageTimer.create({
   settings: SET,
   modes: ['down', 'up', 'pomo'],
   mountChip: (c) => byId('findbtn').before(c),
-  menuItem: (it) =>
-    MORE.add({ id: 'timer', group: 1, order: 1, label: it.label, title: it.title, key: 'timer', run: it.run }),
+  menuItem: (it) => MORE.add({ id: 'timer', group: 1, order: 1, label: it.label, title: it.title, run: it.run }),
   returnFocus: '#morebtn',
 });
-
-setKey('a', () => AI.ask('save'), 'ask', 'Ask AI…');
-setKey(
-  'g',
-  () => AI.ask('send'),
-  'send',
-  () => T('Ask {name}…', { name: svcName() })
-);

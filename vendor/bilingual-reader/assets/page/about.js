@@ -133,7 +133,7 @@ function howHtml() {
       ...(two
         ? [
             T('The language buttons above a text and the language keys change all texts, not only that one.'),
-            T("A language's letter key sets the main language; ⇧ + the letter sets the second language."),
+            T('The number of a language, in the order of the buttons, sets the main language; ⇧ + the number sets the second language.'),
           ]
         : []),
       T('A click on a sentence reads it aloud (Read on a click on); {alt}click reads from there to the end.', {
@@ -156,7 +156,7 @@ function howHtml() {
         'Ask AI… (A, ✦ near the marked text, or ⌥ pressed and let go with text marked) saves the place with the paragraph and its translation for an AI, with your question; Ask … (G) puts it into the input field of the AI service chosen in Settings > AI.'
       ),
       T(
-        "Print… (⋯ More, ⌘ P) chooses what to print, the word lists too, then opens the browser's print window; Save as PDF is there. The timer (⋯ More, Z) shows in the top bar while it runs."
+        "Print… (⋯ More, ⌘ P) chooses what to print, the word lists too, then opens the browser's print window; Save as PDF is there. The timer (⋯ More) shows in the top bar while it runs."
       ),
       ...(mainLine() ? [PC.esc(mainLine())] : []),
       ...(levelLine() ? [PC.esc(levelLine())] : []),

@@ -88,15 +88,17 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault();
   nav(!n[1] && getComputedStyle(scope()).direction === 'rtl' ? -n[0] : n[0], n[1]);
 });
-const key = (k, f, id, l) => PC.keys.add(k, f, { id, label: L(l), owner: OWNER, standalone: !!cfg.standaloneKeys });
+const key = (k, f, id, l, when) =>
+  PC.keys.add(k, f, { id, label: L(l), owner: OWNER, standalone: !!cfg.standaloneKeys, when });
 key('r', () => press(), 'readAloud', 'Read aloud: start, pause, go on');
-key('<', () => setRate(rateOf(langNow()) - 0.1), 'readAloud.slower', 'Read slower');
-key('>', () => setRate(rateOf(langNow()) + 0.1), 'readAloud.faster', 'Read faster');
-if (cfg.pair) key('x', () => other(), 'readAloud.other', 'Read on in the other language');
+// the player's own keys: only while it is open
+const playerOpen = () => !B.hidden;
+key('<', () => setRate(rateOf(langNow()) - 0.1), 'readAloud.slower', 'While reading: slower', playerOpen);
+key('>', () => setRate(rateOf(langNow()) + 0.1), 'readAloud.faster', 'While reading: faster', playerOpen);
 const infos = () =>
   [
-    [mt('Space'), 'While reading: pause, go on'],
-    ['← →', 'While reading: previous, next sentence'],
-    ['↑ ↓', 'While reading: previous, next paragraph'],
-    [PC.combo('alt', mt('click')), 'Read from this sentence to the end'],
-  ].forEach((x) => PC.keys.info(x[0], L(x[1]), { owner: OWNER }));
+    [mt('Space'), 'While reading: pause, go on', 'space'],
+    ['← →', 'While reading: previous, next sentence', 'sentence'],
+    ['↑ ↓', 'While reading: previous, next paragraph', 'paragraph'],
+    [PC.combo('alt', mt('click')), 'Read from this sentence to the end', 'fromHere'],
+  ].forEach((x) => PC.keys.info(x[0], L(x[1]), { id: 'readAloud.' + x[2], owner: OWNER }));

@@ -120,9 +120,9 @@
   "+{n} Min."
  ],
  [
-  "Adds a minute; the end moves with it ({key:timer.addMinute})",
-  "Bir dakika ekler; bitiş de o kadar kayar ({key:timer.addMinute})",
-  "Fügt eine Minute hinzu; das Ende verschiebt sich mit ({key:timer.addMinute})"
+  "Adds a minute; the end moves with it",
+  "Bir dakika ekler; bitiş de o kadar kayar",
+  "Fügt eine Minute hinzu; das Ende verschiebt sich mit"
  ],
  [
   "Adds five minutes; when the time is up, it starts again with five minutes",
@@ -170,24 +170,24 @@
   "{phase} starten"
  ],
  [
-  "Starts the timer ({key:timer.startPause})",
-  "Zamanlayıcıyı başlatır ({key:timer.startPause})",
-  "Startet den Timer ({key:timer.startPause})"
+  "Starts the timer",
+  "Zamanlayıcıyı başlatır",
+  "Startet den Timer"
  ],
  [
-  "Stops the time for now; Resume goes on from here ({key:timer.startPause})",
-  "Süreyi şimdilik durdurur; Sürdür buradan devam eder ({key:timer.startPause})",
-  "Hält die Zeit vorerst an; Weiter macht hier weiter ({key:timer.startPause})"
+  "Stops the time for now; Resume goes on from here",
+  "Süreyi şimdilik durdurur; Sürdür buradan devam eder",
+  "Hält die Zeit vorerst an; Weiter macht hier weiter"
  ],
  [
-  "Goes on from where it stopped ({key:timer.startPause})",
-  "Durduğu yerden devam eder ({key:timer.startPause})",
-  "Macht dort weiter, wo er angehalten hat ({key:timer.startPause})"
+  "Goes on from where it stopped",
+  "Durduğu yerden devam eder",
+  "Macht dort weiter, wo er angehalten hat"
  ],
  [
-  "Starts the next part of the Pomodoro round ({key:timer.startPause})",
-  "Pomodoro turunun sonraki bölümünü başlatır ({key:timer.startPause})",
-  "Startet den nächsten Teil der Pomodoro-Runde ({key:timer.startPause})"
+  "Starts the next part of the Pomodoro round",
+  "Pomodoro turunun sonraki bölümünü başlatır",
+  "Startet den nächsten Teil der Pomodoro-Runde"
  ],
  [
   "Stops the timer and sets it back to {t}",
@@ -200,14 +200,14 @@
   "Hält die Stoppuhr an und setzt sie auf 0:00:00 zurück"
  ],
  [
-  "Marks the task as done and starts the next one; keeps its time against the plan ({key:timer.lap})",
-  "Görevi bitti olarak işaretler ve sonrakini başlatır; süresini planla karşılaştırarak tutar ({key:timer.lap})",
-  "Markiert die Aufgabe als erledigt und beginnt die nächste; hält ihre Zeit gegen den Plan fest ({key:timer.lap})"
+  "Marks the task as done and starts the next one; keeps its time against the plan",
+  "Görevi bitti olarak işaretler ve sonrakini başlatır; süresini planla karşılaştırarak tutar",
+  "Markiert die Aufgabe als erledigt und beginnt die nächste; hält ihre Zeit gegen den Plan fest"
  ],
  [
-  "Keeps the time of this lap without stopping ({key:timer.lap})",
-  "Durdurmadan bu turun süresini tutar ({key:timer.lap})",
-  "Hält die Zeit dieser Runde fest, ohne anzuhalten ({key:timer.lap})"
+  "Keeps the time of this lap without stopping",
+  "Durdurmadan bu turun süresini tutar",
+  "Hält die Zeit dieser Runde fest, ohne anzuhalten"
  ],
  [
   "Remaining time",
@@ -365,39 +365,14 @@
   "Der Timer wurde neu gestartet (der vorige lief {t})."
  ],
  [
-  "Timer started; ends at {t}",
-  "Zamanlayıcı başladı; bitiş {t}",
-  "Timer gestartet; Ende {t}"
+  "Shows the timer",
+  "Zamanlayıcıyı gösterir",
+  "Zeigt den Timer"
  ],
  [
-  "Stopwatch started",
-  "Kronometre başladı",
-  "Stoppuhr gestartet"
- ],
- [
-  "Timer paused",
-  "Zamanlayıcı duraklatıldı",
-  "Timer angehalten"
- ],
- [
-  "Timer resumed; ends at {t}",
-  "Zamanlayıcı devam ediyor; bitiş {t}",
-  "Timer läuft weiter; Ende {t}"
- ],
- [
-  "Stopwatch resumed",
-  "Kronometre devam ediyor",
-  "Stoppuhr läuft weiter"
- ],
- [
-  "Shows the timer ({key:timer})",
-  "Zamanlayıcıyı gösterir ({key:timer})",
-  "Zeigt den Timer ({key:timer})"
- ],
- [
-  "Counts down, measures time or runs Pomodoro rounds; the time stays in the toolbar while it runs ({key:timer})",
-  "Geri sayar, süre ölçer ya da Pomodoro turları yürütür; çalışırken süre araç çubuğunda kalır ({key:timer})",
-  "Zählt herunter, misst die Zeit oder führt Pomodoro-Runden; die Zeit bleibt in der Symbolleiste, solange er läuft ({key:timer})"
+  "Counts down, measures time or runs Pomodoro rounds; the time stays in the toolbar while it runs",
+  "Geri sayar, süre ölçer ya da Pomodoro turları yürütür; çalışırken süre araç çubuğunda kalır",
+  "Zählt herunter, misst die Zeit oder führt Pomodoro-Runden; die Zeit bleibt in der Symbolleiste, solange er läuft"
  ],
  [
   "Timer: {t} left, running",
@@ -443,26 +418,6 @@
   "{n} s",
   "{n} sn",
   "{n} s"
- ],
- [
-  "Show or hide the timer",
-  "Zamanlayıcıyı göster ya da gizle",
-  "Timer ein- oder ausblenden"
- ],
- [
-  "Start or pause the timer",
-  "Zamanlayıcıyı başlat ya da duraklat",
-  "Timer starten oder anhalten"
- ],
- [
-  "Add a minute (in the timer)",
-  "Bir dakika ekle (zamanlayıcıda)",
-  "Eine Minute hinzufügen (im Timer)"
- ],
- [
-  "Lap or next task (in the timer)",
-  "Tur ya da sonraki görev (zamanlayıcıda)",
-  "Runde oder nächste Aufgabe (im Timer)"
  ],
  [
   "A running timer",

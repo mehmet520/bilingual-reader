@@ -70,13 +70,6 @@ const was = {
   num: (k) => (raw) => (parseFloat(raw) > 0 ? { [k]: parseFloat(raw) } : {}),
   val: (k) => (raw) => ({ [k]: raw }),
 };
-// a single key of this page, in the page core's registry as 'reader.<id>'; the file of its topic registers it
-const setKey = (k, fn, id, label) =>
-  SET.key(k, fn, {
-    id: 'reader.' + id,
-    label: label ? (typeof label === 'function' ? label : () => T(label)) : undefined,
-    owner: 'bilingual-reader',
-  });
 SET.group({ id: 'appearance:view', tab: 'appearance' });
 SET.group({ id: 'appearance:text', tab: 'appearance' });
 SET.group({ id: 'appearance:color', tab: 'appearance' });

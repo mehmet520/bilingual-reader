@@ -7,11 +7,7 @@ if (typeof cfg.menuItem === 'function')
       return mt('Timer');
     },
     title: function () {
-      return PC.fill(
-        mt(
-          'Counts down, measures time or runs Pomodoro rounds; the time stays in the toolbar while it runs ({key:timer})'
-        )
-      );
+      return mt('Counts down, measures time or runs Pomodoro rounds; the time stays in the toolbar while it runs');
     },
     run: function () {
       open();

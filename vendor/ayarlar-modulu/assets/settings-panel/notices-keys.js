@@ -34,7 +34,7 @@ function shortcuts() {
       return [x[0], x[1]];
     })
     .concat(
-      (PC.keys.infos ? PC.keys.infos() : []).map(function (x) {
+      PC.keys.infos().map(function (x) {
         return [x.key, ht(x.label)];
       })
     );

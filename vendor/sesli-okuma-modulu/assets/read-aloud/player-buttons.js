@@ -40,7 +40,7 @@ btn(
   'swap',
   () => other(),
   'Other language',
-  'Goes on in the other language from the same sentence{key:readAloud.other}',
+  'Goes on in the other language from the same sentence',
   true
 );
 btn('again', 'repeat', () => again(), 'Read Again', 'Reads the same text once more from where it began', true);

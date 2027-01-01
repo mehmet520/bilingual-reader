@@ -7,13 +7,13 @@ var ROW = Object.assign({ main: 'lang', two: 'two', second: 'side', layout: 'lay
 function tip(s, k) {
   return k ? s.replace('{k}', k) : s.replace(/ ?\(\{k\}\)/, '');
 }
-function letters(second) {
-  return languages
-    .map(function (l) {
-      return PC.keys.shown('languages.' + (second ? 'second.' : 'main.') + l);
-    })
-    .filter(Boolean)
-    .join(' · ');
+// the number of a language as its key is shown: "2", "⇧ 2"; of all of them (no l): "1 – 3"
+function keyOf(l, second) {
+  var n = l ? languages.indexOf(l) + 1 : Math.min(languages.length, 9),
+    k = PC.keys.shown('languages.main' + n);
+  if (!k) return '';
+  if (!l) return second ? PC.keys.shown('languages.second') : '1 – ' + k;
+  return second ? PC.combo('shift', k) : k;
 }
 function addRows() {
   var base = {
@@ -53,7 +53,7 @@ function addRows() {
     options: opts,
     showIf: several,
     tip: function () {
-      return tip(mt('Chooses the language the texts are read in ({k})'), letters(false));
+      return tip(mt('Chooses the language the texts are read in ({k})'), keyOf(null, false));
     },
   });
   row(ROW.two, 'switch', 'Two languages', {
@@ -72,7 +72,7 @@ function addRows() {
     tip: function () {
       return tip(
         mt('Chooses the language beside or under the text ({k}); the main language chosen here changes places with it'),
-        letters(true)
+        keyOf(null, true)
       );
     },
   });
@@ -108,7 +108,7 @@ function addRows() {
       default: true,
       showIf: terms.any,
       tip: function () {
-        return mt('Shows the other language of a term in brackets ({key:languages.terms})');
+        return mt('Shows the other language of a term in brackets');
       },
     });
   SP.on('*', function (v, key, info) {

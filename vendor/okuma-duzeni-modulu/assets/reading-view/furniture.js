@@ -53,7 +53,7 @@ function label() {
     [].forEach.call(jump.children, function (b, i) {
       var t = mt(i ? 'Next sub-section' : 'Previous sub-section');
       b.setAttribute('aria-label', t);
-      b.title = t + keyIn(i ? 'nextStep' : 'previousStep');
+      b.title = t;
     });
   pagers();
   drawMarks();

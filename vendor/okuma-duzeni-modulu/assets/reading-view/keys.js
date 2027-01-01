@@ -61,41 +61,22 @@ if (cfg.swipe && scope) {
 function say() {
   PC.notify(cfg.said ? cfg.said(cur, state) : titleOf(cur) + ' (' + state.index + ' / ' + state.count + ')');
 }
+// N and P; the tool gives them other letters or turns them off (keys: {next: 'j', previous: null})
 function keyNames() {
   var K = Object.assign({}, KEYS, cfg.keys);
-  var many = secs.length > 1;
-  function add(name, fn, label, when) {
-    if (when === false || !K[name]) return;
-    var o = { id: name, label: label, owner: 'okuma-duzeni-modulu' };
-    if (SP && SP.key) SP.key(K[name], fn, o);
-    else PC.keys.add(K[name], fn, o);
+  if (secs.length < 2) return;
+  function add(name, d, label) {
+    if (!K[name]) return;
+    PC.keys.add(
+      K[name],
+      function () {
+        var was = cur;
+        go(d);
+        if (cfg.said && single() && cur !== was) say();
+      },
+      { id: name, label: () => mt(label), owner: 'okuma-duzeni-modulu' }
+    );
   }
-  function text(s) {
-    return () => mt(s);
-  }
-  function goAndSay(d) {
-    var was = cur;
-    go(d);
-    if (cfg.said && single() && cur !== was) say();
-  }
-  add('next', () => goAndSay(1), text('Next section'), many);
-  add('previous', () => goAndSay(-1), text('Previous section'), many);
-  add('nextStep', () => step(1), text('Next sub-section'), !!cfg.steps);
-  add('previousStep', () => step(-1), text('Previous sub-section'), !!cfg.steps);
-  add(
-    'view',
-    () => SP && SP.set('view', single() ? 'scroll' : 'single'),
-    text('View: Single Page or Continuous Scroll'),
-    many && !!SP
-  );
-  add(
-    'toolbar',
-    function () {
-      SP.set('toolbar', !SP.get('toolbar'));
-      PC.notify(mt(SP.get('toolbar') ? 'Always show toolbar: on' : 'Always show toolbar: off'));
-    },
-    text('Always show toolbar'),
-    !!SP && !!bar
-  );
-  add('markRead', () => cur && markRead(cur.id, !isRead(cur.id)), text('Mark as Read'), cfg.marks !== false);
+  add('next', 1, 'Next section');
+  add('previous', -1, 'Previous section');
 }

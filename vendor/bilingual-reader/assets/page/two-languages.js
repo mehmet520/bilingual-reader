@@ -35,9 +35,6 @@ const TL = TwoLanguages.create({
   room: () => innerWidth,
   // a text without the language chosen shows English, else the first one it has
   fallback: ['en'],
-  keys: { tr: 't', de: 'd', en: 'e', nl: 'l', ar: 'b', es: 'i' },
-  numbers: true,
-  layoutKey: 'v',
   sentenceClass: 's',
   skip: '.gl',
   whole: '.wm, .gl',

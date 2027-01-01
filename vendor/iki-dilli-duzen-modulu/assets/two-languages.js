@@ -8,7 +8,7 @@
 // Its topics stand in two-languages/, one file each; they are put in here (sayfa-cekirdegi/scripts/page_core.py, joined) and share the scope they stand in.
 var TwoLanguages = (function () {
   'use strict';
-  var VERSION = '1.2.2';
+  var VERSION = '1.3.0';
   // @part two-languages/names.js           the layouts' names, what counts as a text
 
   // @part two-languages/elements.js        small questions to an element
