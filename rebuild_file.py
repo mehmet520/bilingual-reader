@@ -90,6 +90,8 @@ def carry_over(tr, old):
         os.environ["OKUMA_LEVEL"] = tr["level"]
     if old.get("structure") and "structure" not in tr:   # a rebuild keeps the structure-revealing translation
         tr["structure"] = True
+    if old.get("layout"):                                # a page that opens in a layout of its own (a chat page) keeps it
+        tr["layout"] = old["layout"]
     # the kept languages were translated another way (structure on or off, another level): they are translated again
     if bool(tr.get("structure")) != bool(old.get("structure")) or (
             tr.get("level") and (tr.get("level"), tr.get("level_mode") or "translate") != (level.get("level"), level.get("mode") or "translate")):
