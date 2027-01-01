@@ -36,7 +36,8 @@ def strip_r(v):
 
 T = tempfile.mkdtemp(prefix="words-test-")
 try:
-    base = dict(os.environ, OKUMA_CACHE="off", OKUMA_SESSIZ="1", OKUMA_UI_LANG="en")
+    # no level list of this Mac's own (Settings > Components fetches them): one would leave out the easy words the checks ask for
+    base = dict(os.environ, OKUMA_CACHE="off", OKUMA_SESSIZ="1", OKUMA_UI_LANG="en", WORD_LEVELS_DIR=os.path.join(T, "no-lists"))
     run = lambda *a, env=None: subprocess.run([sys.executable, os.path.join(K, "make_reader.py")] + list(a), env=env or base,
                                               capture_output=True, text=True, timeout=300)
     report = lambda r: next((json.loads(l) for l in r.stdout.splitlines() if l.startswith("{") and '"words_report"' in l), {})
