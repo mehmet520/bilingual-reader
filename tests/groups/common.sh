@@ -23,6 +23,13 @@ page_test() {
   fail "$name: $out"
 }
 
+# -- temporary folders: in the group's own (TMPDIR; macOS's mktemp -d does not look at it), deleted with drop, never put into the user's Trash
+tmp_folder() { mktemp -d "$TMPDIR/XXXXXX"; }
+drop() {
+  local d
+  for d in "$@"; do case "$d" in "$TMPDIR"/?*) rm -rf "$d";; *) echo "drop: not in this group's temporary folder: $d" >&2;; esac; done
+}
+
 # -- the worker
 B() { "$PY" "$K/make_reader.py" "$@"; }
 J() { "$PY" -c 'import json,sys; d=json.loads(sys.argv[1]); print(d.get(sys.argv[2], ""))' "$1" "$2"; }      # one value of a JSON object
@@ -43,10 +50,10 @@ need_voice() {
 BROWSER_OK=""
 need_browser() {
   if [ -z "$BROWSER_OK" ]; then
-    local d; d=$(mktemp -d); printf 'Ein Satz. Noch einer.\n' > "$d/p.txt"
+    local d; d=$(tmp_folder); printf 'Ein Satz. Noch einer.\n' > "$d/p.txt"
     OKUMA_HEDEF="$d" B "$d/p.txt" >/dev/null 2>&1
     BROWSER_MSG=$(node "$OKUMA_READER/audio_texts.mjs" "$(find "$d" -name '*.html' | head -1)" 2>&1 | tail -1)
-    case "$BROWSER_MSG" in '{'*) BROWSER_OK=1;; *) BROWSER_OK=0;; esac; /usr/bin/trash "$d"
+    case "$BROWSER_MSG" in '{'*) BROWSER_OK=1;; *) BROWSER_OK=0;; esac; drop "$d"
   fi
   [ "$BROWSER_OK" = 1 ] && return 0
   skip "the browser could not open a page here: ${BROWSER_MSG:0:90}" "$1"; return 1

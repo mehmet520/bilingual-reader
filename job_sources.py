@@ -1,12 +1,30 @@
 """job_sources.py - sources that are no file of the user: selected text, a picture from the clipboard, a YouTube link, a web page. Each is written into a
 temporary file with the name of its title and built like any other source (reading_file.make_reading_file)."""
-import os, re, shutil, sys, tempfile, time
+import contextlib, os, re, sys, time
 
 import app_paths
 from image_source import image_paragraphs
 from reading_file import make_reading_file
 from text_source import read_text
-from worker_base import LANGS, OPTIONS, MissingComponent, Stopped, _, log, trash
+from worker_base import LANGS, OPTIONS, MissingComponent, Stopped, _, log, own_folder, remove_handed, remove_own, trash
+
+
+@contextlib.contextmanager
+def work_folder(prefix, handed=None):
+    """A temporary folder for the source's file. handed: the temporary file the app wrote for this job; it is deleted with the folder after a job that succeeded,
+    after one that failed it goes to the Trash (the text may be nowhere else)"""
+    folder = own_folder(prefix)
+    try:
+        yield folder
+    except BaseException:
+        if handed and os.path.exists(handed):
+            trash(handed)
+        raise
+    else:
+        if handed:
+            remove_handed(handed)
+    finally:
+        remove_own(folder)
 
 
 def text_name(text):
@@ -21,9 +39,8 @@ def text_name(text):
 
 def selected_text(temp, target, translation=None, emit=lambda e: None, punctuation=True):
     """Turns the selected text in the Quick Action's temporary file into a reading file as <first line>.txt; the temporary
-    file is always deleted (to the Trash)."""
-    tmp = tempfile.mkdtemp(prefix="okuma-metin-")
-    try:
+    file never stays (work_folder)."""
+    with work_folder("okuma-metin-", handed=temp) as tmp:
         text = read_text(temp) if os.path.isfile(temp) else ""
         if not text.strip():
             raise RuntimeError(_("the selected text is empty"))
@@ -38,17 +55,12 @@ def selected_text(temp, target, translation=None, emit=lambda e: None, punctuati
             f.write(text)
         return make_reading_file(source, target, footer="Source: selected text, %s" % time.strftime("%d.%m.%Y"),
                                  translation=translation, emit=emit)
-    finally:
-        for y in (tmp, temp):
-            if os.path.exists(y):
-                trash(y)
 
 
 def clipboard_image(temp, target, translation=None, emit=lambda e: None):
     """Image from the clipboard (the window passes a temporary PNG): its text is read, the name comes from the first
-    line; the temporary file goes to the Trash."""
-    tmp = tempfile.mkdtemp(prefix="okuma-pano-")
-    try:
+    line; the temporary file never stays (work_folder)."""
+    with work_folder("okuma-pano-", handed=temp) as tmp:
         paras = image_paragraphs(temp) if os.path.isfile(temp) else []
         if not paras:
             raise RuntimeError(_("no text to read in the clipboard image"))
@@ -57,10 +69,6 @@ def clipboard_image(temp, target, translation=None, emit=lambda e: None):
             f.write("\n\n".join(paras) + "\n")
         return make_reading_file(source, target, footer="Source: clipboard image, %s" % time.strftime("%d.%m.%Y"),
                                  translation=translation, emit=emit)
-    finally:
-        for y in (tmp, temp):
-            if os.path.exists(y):
-                trash(y)
 
 
 def provider_name(engine):
@@ -95,8 +103,7 @@ def from_youtube(url, target, translation=None, emit=lambda e: None, punctuation
                                    claude_host=(translation or {}).get("claude_host"))
         if not punct["engine"] and punct["failed"]:
             emit({"event": "warning", "code": "punctuation_skipped", "detail": "; ".join(punct["failed"])})
-    tmp = tempfile.mkdtemp(prefix="okuma-yt-")
-    try:
+    with work_folder("okuma-yt-") as tmp:
         source = os.path.join(tmp, text_name(v["title"]) + ".md")
         with open(source, "w", encoding="utf-8") as f:
             f.write("# %s\n\n%s\n" % (v["title"].replace("#", "").strip(), "\n\n".join(paras)))
@@ -112,8 +119,6 @@ def from_youtube(url, target, translation=None, emit=lambda e: None, punctuation
         r = make_reading_file(source, target, footer=footer, translation=cv, emit=emit)
         r["noktalama"] = punct
         return r
-    finally:
-        trash(tmp)
 
 
 def web_tab(W, url):
@@ -121,7 +126,7 @@ def web_tab(W, url):
     Edge and Chrome; no browser is started, no tab is switched): the user's session, the page as JavaScript built it.
     None when no tab shows the page or its text is too short (the reason goes to the log): the caller downloads it."""
     import browser_page
-    tmp = tempfile.mkdtemp(prefix="okuma-tab-")
+    tmp = own_folder("okuma-tab-")
     try:
         f = browser_page.find(url, os.path.join(tmp, "page.html"))
         if not f.get("file"):
@@ -135,7 +140,7 @@ def web_tab(W, url):
         log("web tab", "too short (%d words)" % e.args[0], url)
         return None
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        remove_own(tmp)
 
 
 def web_clean(W, v, url, translation, emit):
@@ -199,17 +204,12 @@ def from_web(url, target, translation=None, emit=lambda e: None, html_file=None)
     first = re.match(r"#+\s+(.*)\n", body)
     if first and first.group(1).strip() == title:              # the page's own heading repeats the title
         body = body[first.end():].lstrip()
-    tmp = tempfile.mkdtemp(prefix="okuma-web-")
-    try:
+    with work_folder("okuma-web-", handed=html_file) as tmp:
         source = os.path.join(tmp, text_name(title) + ".md")
         with open(source, "w", encoding="utf-8") as f:
             f.write("# %s\n\n%s\n" % (title.replace("#", "").strip(), body))
         footer = "Web: %s" % ", ".join(x for x in (v["author"], v["date"], v["site"] if v["site"] != v["author"] else "", url) if x)
         return make_reading_file(source, target, footer=footer, translation=translation, emit=emit)
-    finally:
-        for y in (tmp, html_file):
-            if y and os.path.exists(y):
-                trash(y)
 
 
 def urllib_host(url):

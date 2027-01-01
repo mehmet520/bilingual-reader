@@ -32,7 +32,7 @@ program ($r)" || fail "line and Stop while a picture is read: $r"
 misc_pictures() {
   echo "9d) image source (Apple Vision; images drawn by tests/make_ocr_image.swift)"
   if need_ocr "image sources: PNG, Arabic/HEIC, clipboard image, PDF picture text"; then
-    T9="$(mktemp -d)"; export OKUMA_CACHE=off   # this block only
+    T9="$(tmp_folder)"; export OKUMA_CACHE=off   # this block only
     swift "$K/tests/make_ocr_image.swift" "$T9/es.png" "Cómo escribir una carta" "La carta de presentación debe ser breve y clara. Menciona el puesto en la \
 primera frase y explica por qué te interesa la empresa." "Al final, revisa la ortografía. Un error pequeño puede causar una mala impresión en el \
 lector." 2>/dev/null
@@ -48,14 +48,14 @@ bağışlanma dileriz." 2>/dev/null
     cp "$T9/es.png" "$T9/pano.png"
     "$PY" "$K/make_reader.py" --pano-resim "$T9/pano.png" --hedef "$T9/o2" --langs de --engine mock --fallback none --events >/dev/null 2>&1
     [ -d "$T9/o2/como-escribir-una-carta" ] && [ ! -e "$T9/pano.png" ] \
-      && pass "clipboard image: name from the first line, temporary file in the Trash" || fail "clipboard image: $(ls "$T9/o2" 2>&1)"
+      && pass "clipboard image: name from the first line, temporary file deleted" || fail "clipboard image: $(ls "$T9/o2" 2>&1)"
     swift "$K/tests/make_pdf_with_image.swift" "$T9/afis.pdf" "$T9/ar.png" "Allah'ım! Senden yardım dileriz." "Sana inanır, sana döneriz." 2>/dev/null
     "$PY" "$K/make_reader.py" "$T9/afis.pdf" --hedef "$T9/o3" --langs de --engine mock --fallback none --events >/dev/null 2>&1
     d=$(ls -d "$T9"/o3/*/ 2>/dev/null | head -1); m="$d/$(J "$(cat "$d/meta.json" 2>/dev/null)" source_lang).md"
     o=$(awk 'BEGIN{RS=""} /نستعينك/{a=NR} /Senden yardım/{b=NR} /Sana inanır/{c=NR} END{print (a&&b&&c&&a<b&&b<c)?"ok":a" "b" "c}' "$m" 2>/dev/null)
     [ "$o" = ok ] \
       && pass "PDF: Arabic text in a picture read and placed between the text layer lines" || fail "PDF picture text: $o $(head -c 300 "$m" 2>/dev/null)"
-    /usr/bin/trash "$T9"; export OKUMA_CACHE="$T/cache.sqlite"
+    drop "$T9"; export OKUMA_CACHE="$T/cache.sqlite"
   fi
 }
 
@@ -67,24 +67,24 @@ misc_engines() {
   [ $erc = 0 ] && grep -q '^ok ' <<<"$eo" \
     && pass "engines_test.py ran to its end ($(grep -c '^ok ' <<<"$eo") checks)" || fail "engines_test.py ended early (exit $erc): $(tail -3 <<<"$eo")"
   if command -v node >/dev/null && [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ]; then
-    T133="$(mktemp -d)"; printf 'Ein kurzer Satz.\n' > "$T133/w.txt"
+    T133="$(tmp_folder)"; printf 'Ein kurzer Satz.\n' > "$T133/w.txt"
     r=$("$PY" "$K/make_reader.py" --metin "$T133/w.txt" --hedef "$T133/o" --langs "" --audio mac --events 2>/dev/null)
     rep=$(grep -o '"event": "warning", "code": "audio_skipped"' <<<"$r" | head -1)
     h=$(html_of "$r")
     { [ -s "$h" ] && grep -q 'id="audmap"' "$h" && [ -z "$rep" ]; } || { [ -n "$rep" ]; } \
       && pass "recorded audio: made, or a warning names the languages without it (${rep:+warning}${rep:-recorded})" || fail "audio report: $r"
-    /usr/bin/trash "$T133"
+    drop "$T133"
   fi
 }
 
 misc_arabic_font() {
   echo "10b) Arabic font: the user's font or Amiri (no download)"
-  F10="$(mktemp -d)"; FC() { OKUMA_FONTS="$F10/fonts" "$PY" "$K/components.py" "$@" 2>&1 | tail -1; }
+  F10="$(tmp_folder)"; FC() { OKUMA_FONTS="$F10/fonts" "$PY" "$K/components.py" "$@" 2>&1 | tail -1; }
   r=$(FC add-font /System/Library/Fonts/Supplemental/Times\ New\ Roman.ttf)
   grep -q '"confirm"' <<<"$r" && pass "another family with Arabic letters is asked first (add-font)" || fail "add-font, other family: $r"
   r=$(FC add-font /System/Library/Fonts/Supplemental/Courier\ New.ttf --confirm)
   grep -q '"done"' <<<"$r" \
-    && [ "$(OKUMA_FONTS="$F10/fonts" "$PY" -c 'import app_paths; print(app_paths.arabic_font() or "")')" = "$F10/fonts/Courier New.ttf" ] \
+    && [ "$(OKUMA_FONTS="$F10/fonts" PYTHONPATH="$K" "$PY" -c 'import app_paths; print(app_paths.arabic_font() or "")')" = "$F10/fonts/Courier New.ttf" ] \
     && pass "a confirmed font is copied into the fonts folder and found" || fail "add-font --confirm: $r"
   r=$(FC add-font "$K/README.md"); grep -q '"error"' <<<"$r" && pass "a file that is not a font is refused" || fail "add-font, not a font: $r"
   # a verse ([1:2]) gets the mushaf font (the user's), the prose next to it Amiri (ÖNERİ-263)
@@ -96,7 +96,7 @@ misc_arabic_font() {
     && grep -q 'font-family:"Shaikh Hamdullah Mushaf";font-weight:400;font-display:swap;src:url(data:font/ttf' "$F10/o2/ar/ar.html" \
     && grep -q 'font-family:"Amiri"' "$F10/o2/ar/ar.html" \
     && pass "the reading page embeds the user's font (a .ttf) for verses and Amiri for other Arabic" || fail "Arabic font in the page"
-  /usr/bin/trash "$F10"
+  drop "$F10"
 }
 
 g_misc() {

@@ -1,0 +1,255 @@
+/* The top bar, the progress line and the ⋯ More menu. With top-bar.js and more-menu.js. */
+
+@layer base {
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 12px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  /* One line, the common layout: side panel (contents) on the left, file name in the middle, ⚙ settings menu on the right */
+  header strong {
+    flex: 1 1 0;
+    min-width: 0;
+    text-align: center;
+    line-height: 1.2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  header.multi {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  #navbtn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 48px;
+    min-height: var(--hit-l);
+    padding: 6px;
+  }
+  #navbtn svg {
+    display: block;
+    width: 26px;
+    height: 21px;
+  }
+  #menubtn {
+    font-size: var(--fs-large-title);
+    font-weight: 700;
+    line-height: 1;
+    min-width: 48px;
+    min-height: var(--hit-l);
+    padding: 4px 10px;
+  }
+  button#menubtn[aria-expanded='true'] {
+    background: var(--line);
+  }
+  /* Buttons are not selectable like text: clicking several times selected text and distracted */
+  header button,
+  header summary,
+  header label,
+  header .keys,
+  header strong {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  header input {
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-s);
+    background: var(--bg);
+    color: var(--fg);
+    font: inherit;
+    font-size: var(--fs-ui-l);
+  }
+  header button,
+  header select,
+  :where(.brset) :is(button, select) {
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-s);
+    background: var(--side);
+    color: var(--fg);
+    font: inherit;
+    font-size: var(--fs-ui-m);
+    cursor: pointer;
+  }
+  /* Progress bar and contents: the text being read is highlighted, texts read are marked, modules fold */
+  #prog {
+    position: fixed;
+    left: 0;
+    top: 0;
+    height: 3px;
+    width: 0;
+    background: var(--hlmark);
+    z-index: 7;
+  }
+  /* The hidden top bar is also invisible: otherwise the browser scrolled the page to its list when it got focus */
+  header {
+    transition:
+      transform 0.2s,
+      visibility 0s;
+  }
+  body.hdr-hidden header {
+    transform: translateY(-100%);
+    visibility: hidden;
+    transition:
+      transform 0.2s,
+      visibility 0s 0.2s;
+  }
+  button#menubtn[aria-expanded='true'] {
+    background: var(--line);
+  }
+  .keys {
+    font-size: var(--fs-body);
+    letter-spacing: 0.05em;
+    cursor: help;
+  }
+  header :is(button, select, input) {
+    border-color: var(--outline);
+  }
+  header input {
+    background: var(--side);
+  }
+  /* H-27 the title in the bar: at most two lines, cut with … */
+  header strong {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    text-overflow: ellipsis;
+  }
+  /* H-37 the hidden bar is only moved, not made invisible: its buttons keep their tab stop */
+  body.hdr-hidden header {
+    visibility: visible !important;
+  }
+  /* H-43 safe areas (notch, home indicator) */
+  header {
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+    padding-top: max(8px, env(safe-area-inset-top));
+  }
+  #menubtn {
+    font-size: var(--fs-glyph);
+  }
+  #findbtn {
+    min-width: 48px;
+    min-height: var(--hit-l);
+    font-size: var(--fs-title1);
+    padding: 4px 10px;
+  }
+  /* ÖNERİ-256 the position under the file name */
+  .ttl {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+  .ttl strong {
+    flex: none;
+    max-width: 100%;
+  }
+  #hpos {
+    font-size: var(--fs-callout);
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+  }
+  #hpos:empty {
+    display: none;
+  }
+  /* ÖNERİ-251 find bar under the bar */
+  header {
+    flex-wrap: wrap;
+  }
+}
+
+@layer sizes {
+  #navbtn,
+  #menubtn,
+  #morebtn,
+  #findbtn {
+    min-width: var(--tb-h);
+    min-height: var(--tb-h);
+    padding: 4px;
+  }
+  #menubtn {
+    line-height: 1;
+  }
+  #navbtn svg {
+    width: 18px;
+    height: 14px;
+  }
+  header {
+    padding-top: max(5px, env(safe-area-inset-top));
+    padding-bottom: 5px;
+  }
+  header .ttl strong {
+    font-size: var(--ui-fs);
+  }
+  #hpos {
+    font-size: var(--fs-caption);
+  }
+  /* ⋯ More menu and the Save as PDF dialog (ÖNERİ-283): small panels under the toolbar's right end */
+  #moremenu {
+    position: absolute;
+    right: 8px;
+    top: calc(100% + 4px);
+    z-index: 9;
+    display: flex;
+    flex-direction: column;
+    min-width: 240px;
+    max-width: calc(100vw - 16px);
+    padding: 6px;
+    background: var(--bg);
+    color: var(--fg);
+    border: 1px solid var(--line);
+    border-radius: var(--r-l);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+    text-align: left;
+  }
+  #moremenu[hidden] {
+    display: none;
+  }
+  header #moremenu button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: var(--ctl-h);
+    padding: 4px 10px;
+    border: 0;
+    border-radius: var(--r-s);
+    background: none;
+    color: var(--fg);
+    font: inherit;
+    font-size: var(--ui-fs);
+    text-align: left;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  header #moremenu button:hover,
+  header #moremenu button:focus-visible {
+    background: var(--code);
+  }
+  header #moremenu button:focus-visible,
+  .brset #palMenu button:focus-visible,
+  .wall ol li:focus-visible {
+    outline: 2px solid var(--fg);
+    outline-offset: -2px;
+  }
+  header #moremenu button[hidden] {
+    display: none;
+  }
+  #moremenu .msep {
+    height: 1px;
+    margin: 4px 6px;
+    background: var(--line);
+  }
+}

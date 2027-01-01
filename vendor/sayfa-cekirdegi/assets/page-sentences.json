@@ -1,0 +1,48 @@
+{
+  "never": {
+    "*": "dr prof mr mrs ms hr fr st ca vgl bzw z.b d.h u.a e.g i.e cf",
+    "de": "dr prof hr hrn fr st dipl ing mag ca vgl bzw ggf evtl inkl exkl sog bspw bes hrsg geb z.b z.t z.zt d.h u.a u.u i.d.r m.e o.g s s.o s.u i.v.m",
+    "tr": "dr prof doç av op yrd uzm öğr arş gör sn hz bkz st cad sok mah apt blv t.c m.ö m.s",
+    "en": "mr mrs ms dr prof st vs gen rev hon approx e.g i.e cf",
+    "es": "sr sra srta dr dra prof ud uds aprox p.ej",
+    "nl": "dhr mevr mw dr prof drs ir ing bijv ca vgl d.w.z o.a m.a.w i.v.m t.a.v",
+    "ar": "د أ ص ج ت س ط ح ق.م إلخ"
+  },
+  "number": {
+    "*": "abb fig nr no gl eq kap tab bd art aufg s p pp vol",
+    "de": "nr nrn abs abb kap tab bd art aufg gl s ziff bl rn rz tel ~str jan feb mär mrz apr jun jul aug sep sept okt nov dez",
+    "tr": "no nr s sh sf ss md c abb abs art şek tab tel",
+    "en": "no nos fig figs eq vol ch sec p pp art tel jan feb mar apr jun jul aug sep sept oct nov dec",
+    "es": "núm pág págs art cap fig tel",
+    "nl": "nr blz art fig afb hfst tel"
+  },
+  "maybe": {
+    "*": "e.v etc",
+    "de": "e.v o.ä u.ä usw u.s.w etc n.chr v.chr jh mio mrd std",
+    "tr": "e.v yy",
+    "en": "inc ltd jr sr co corp ph.d a.m p.m u.s u.k e.v",
+    "es": "ee.uu etc",
+    "nl": "enz etc n.chr v.chr"
+  },
+  "names": { "tr": "b bt" },
+  "units": { "tr": "sn dk" },
+  "brands": { "*": "fritz yahoo" },
+  "elided": { "nl": "s t n k" },
+  "ordinals": "de tr da nb fi hu cs sk pl hr sl et lv is",
+  "months": {
+    "de": "januar jänner februar märz april mai juni juli august september oktober november dezember",
+    "tr": "ocak şubat mart nisan mayıs haziran temmuz ağustos eylül ekim kasım aralık",
+    "en": "january february march april may june july august september october november december",
+    "es": "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre",
+    "nl": "januari februari maart april mei juni juli augustus september oktober november december"
+  },
+  "starters": {
+    "*": "der die das the it this es er sie wir ich bu",
+    "de": "der die das dem den des ein eine einer eines einem einen es er sie wir ich ihr du man dies diese dieser dieses hier da dort dann danach daher darum deshalb deswegen dabei dazu damit außerdem jedoch aber und oder denn doch wenn weil als ob obwohl während nach nachdem vor seit bis bei mit ohne für von zu zum zur in im ins an am auf aus unter über durch gegen um was wer wie wo warum welche welcher welches so also nun jetzt heute auch nur nicht kein keine alle viele jede jeder jedes sein seine ihre unser mein bitte ja nein",
+    "tr": "bu şu o bir ve ama ancak fakat çünkü bunun bunu buna bunlar onun onu ona onlar ben sen biz siz burada şimdi sonra önce daha eğer her hiç ne nasıl neden niçin kim hangi böyle öyle ayrıca yani hem için evet hayır",
+    "en": "the a an it its this that these those he she they we you i his her their our my there here then thus so but and or if when while as in on at by for from with to of what who how why where which no not yes all each every some many however also after before since now",
+    "es": "el la los delante detrás las un una unos unas es él ella ellos yo tú nosotros esto este esta estos estas ese esa eso y o pero si cuando como en de con por para a no sí también después antes ahora aquí hay que qué quién cómo",
+    "nl": "de het een er hij zij ze wij we ik jij je dit dat deze die hier daar dan toen dus maar en of als omdat in op aan bij met voor van naar uit om wat wie hoe waarom ook niet geen nu na"
+  },
+  "long": "ar fa ur"
+}

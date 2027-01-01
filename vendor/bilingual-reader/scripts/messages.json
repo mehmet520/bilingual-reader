@@ -8,6 +8,7 @@
  "Builds a multilingual HTML reading file.": {"de": "Erstellt eine mehrsprachige HTML-Lesedatei.", "tr": "Çok dilli HTML okuma dosyası üretir."},
  "%s: number of sections/texts differs: %s != %s": {"de": "%s: Anzahl der Abschnitte/Texte unterscheidet sich: %s != %s", "tr": "%s: bölüm/metin sayısı farklı: %s != %s"},
  "%s: section %d, text %d (%s): blocks %d != %d (first difference: block %s)": {"de": "%s: Abschnitt %d, Text %d (%s): Blöcke %d != %d (erster Unterschied: Block %s)", "tr": "%s: bölüm %d, metin %d (%s): bloklar %d != %d (ilk fark: %s. blok)"},
+ "meta.json, settings, layout: %s is not side, paragraph or sentence": {"de": "meta.json, settings, layout: %s ist weder side noch paragraph noch sentence", "tr": "meta.json, settings, layout: %s; side, paragraph ya da sentence olmalı"},
  "untitled": {"de": "ohne Titel", "tr": "başlıksız"},
  "langs=%s sections=%d texts=%d mismatches=%d": {"de": "Sprachen=%s Abschnitte=%d Texte=%d Abweichungen=%d", "tr": "diller=%s bölüm=%d metin=%d uyumsuz=%d"},
  "%s  langs=%s texts=%d mismatches=%d size=%dKB": {"de": "%s  Sprachen=%s Texte=%d Abweichungen=%d Größe=%dKB", "tr": "%s  diller=%s metin=%d uyumsuz=%d boyut=%dKB"},

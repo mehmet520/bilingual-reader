@@ -19,7 +19,7 @@ import argparse, collections, datetime, hashlib, html, json, pathlib, re, sys
 
 SCRIPTS = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SCRIPTS))
-from reader_page import LANG_NAME, blocks_of, page, paragraphs, render_blocks  # noqa: E402
+from reader_page import LANG_NAME, blocks_of, new_page_id, page, page_id_of, paragraphs, render_blocks  # noqa: E402
 from build_reader import out_dir  # noqa: E402
 from prepare_source import slug  # noqa: E402
 from reader_messages import msg  # noqa: E402
@@ -268,7 +268,8 @@ def main():
     od = a.out_dir.expanduser().resolve() if a.out_dir else out_dir()
     od.mkdir(parents=True, exist_ok=True)
     out = od / f"{a.name or slug(title)}.html"
-    out.write_text(page(title, title, "".join(toc), "".join(main_), foot, sl, langs))
+    pid = (page_id_of(out.read_text(encoding="utf-8")) if out.is_file() else None) or new_page_id()      # made again in its place, it stays the same page
+    out.write_text(page(title, title, "".join(toc), "".join(main_), foot, sl, langs, page_id=pid))
     print(msg("%s  %s size=%dKB") % (out, summary, out.stat().st_size // 1024))
 
 

@@ -7,9 +7,11 @@
 #   --only     only the suites whose names contain one of the words (e.g. --only notlar,sayfa-cekirdegi)
 #   --shots    the screenshots go into docs/shots-TAG-<module>/ (default: today, yymmdd)
 #   --with-br  then Bilingual Reader's test_all.sh, alone (it is not parallel-safe yet: see DURUM.md)
+#   SKILLS=<folder>  the modules of another tree (a git worktree) instead of ~/.agent-skills
+# A test file of the modules that is not in the list below is named at the end.
 # Output: docs/test-runs/<yymmdd-HHMMSS>/<suite>.log and summary.log (also printed). Exit code 77 of a suite: SKIPPED, never passed.
 set -u
-K="$(cd "$(dirname "$0")/.." && pwd)"; S="$HOME/.agent-skills"; D="$K/docs"; P="$HOME/Agent-Works/00_Ortak/python3"
+K="$(cd "$(dirname "$0")/.." && pwd)"; S="${SKILLS:-$HOME/.agent-skills}"; D="$K/docs"; P="$HOME/Agent-Works/00_Ortak/python3"
 N="$(command -v node || echo /opt/homebrew/bin/node)"
 if [ "${1:-}" = "--one" ]; then   # one suite (called by xargs): name, folder, command; log, exit code and seconds into the run folder
   name="$2"; dir="$3"; cmd="$4"; out="$RUN/$name"; t0=$(date +%s)
@@ -23,9 +25,27 @@ shotdir() { local d="$D/shots-$TAG-$1"; mkdir -p "$d"; echo "$d"; }
 # name | folder | command (run in that folder)
 LIST="$RUN/suites.tsv"
 {
-for m in notlar-modulu:test_page_notes sayfa-cekirdegi:test_page_core ayarlar-modulu:test_settings_panel icindekiler-modulu:test_contents_panel bul-modulu:test_page_find yazdirma-modulu:test_page_print; do   # the longest first
+printf '%s\t%s\t%s\n' okuma-duzeni "$S/okuma-duzeni-modulu" "\"$N\" tests/test_reading_view.mjs"   # the longest first
+printf '%s\t%s\t%s\n' notlar-two-browsers "$S/notlar-modulu" "\"$N\" tests/test_notes_two_browsers.mjs"
+printf '%s\t%s\t%s\n' tema-palette_colors "$S/tema-modulu" "\"$N\" tests/test_palette_colors.mjs"
+for m in notlar-modulu:test_page_notes sayfa-cekirdegi:test_page_core ayarlar-modulu:test_settings_panel icindekiler-modulu:test_contents_panel bul-modulu:test_page_find yazdirma-modulu:test_page_print; do
   mod=${m%%:*}; t=${m##*:}; printf '%s\t%s\t%s\n' "$mod" "$S/$mod" "\"$N\" tests/$t.mjs \"$(shotdir "${mod%-modulu}")\""
 done
+printf '%s\t%s\t%s\n' sesli-okuma "$S/sesli-okuma-modulu" "\"$N\" tests/test_read_aloud.mjs"
+printf '%s\t%s\t%s\n' iki-dilli-duzen "$S/iki-dilli-duzen-modulu" "\"$N\" tests/test_two_languages.mjs"
+printf '%s\t%s\t%s\n' sohbet-layout "$S/sohbet-okuma-dosyasi" "\"$N\" tests/test_layout.mjs"
+printf '%s\t%s\t%s\n' metin-duzeltme "$S/metin-duzeltme-modulu" "\"$N\" tests/test_corrections.mjs"
+printf '%s\t%s\t%s\n' metin-duzeltme-py "$S/metin-duzeltme-modulu" "\"$P\" tests/test_text_corrections.py"
+printf '%s\t%s\t%s\n' quiz-page "$S/quiz-modulu" "\"$N\" tests/test_page_quiz.mjs"
+printf '%s\t%s\t%s\n' quiz-storage "$S/quiz-modulu" "\"$N\" tests/test_quiz_storage.mjs"
+printf '%s\t%s\t%s\n' quiz-print "$S/quiz-modulu" "\"$N\" tests/test_quiz_print.mjs"
+printf '%s\t%s\t%s\n' quiz-py "$S/quiz-modulu" "\"$P\" tests/test_page_quiz.py"
+[ ! -d "$S/klasordeki-belge-modulu" ] || printf '%s\t%s\t%s\n' quiz-document "$S/quiz-modulu" "\"$N\" tests/test_quiz_document.mjs"   # it needs that module
+printf '%s\t%s\t%s\n' tema-palettes "$S/tema-modulu" "\"$N\" tests/test_palettes.mjs"
+printf '%s\t%s\t%s\n' cekirdek-browser "$S/sayfa-cekirdegi" "\"$N\" tests/test_browser.mjs"
+printf '%s\t%s\t%s\n' cekirdek-places "$S/sayfa-cekirdegi" "\"$N\" tests/test_places.mjs"
+printf '%s\t%s\t%s\n' cekirdek-sentences "$S/sayfa-cekirdegi" "\"$N\" tests/test_sentences.mjs"
+printf '%s\t%s\t%s\n' cekirdek-menu "$S/sayfa-cekirdegi" "\"$N\" tests/test_menu.mjs"
 printf '%s\t%s\t%s\n' klasor-secimi "$S/klasor-secimi-modulu" "\"$P\" tests/test_folder_choice.py"
 printf '%s\t%s\t%s\n' klasor-secimi-file "$S/klasor-secimi-modulu" "\"$N\" tests/test_folder_file.mjs"
 printf '%s\t%s\t%s\n' notlar-data "$S/notlar-modulu" "\"$N\" tests/test_notes_data.mjs"
@@ -52,9 +72,12 @@ printf '%s\t%s\t%s\n' tema-test_apply_theme "$S/tema-modulu" "\"$P\" tests/test_
 printf '%s\t%s\t%s\n' tema-test_theme_editor "$S/tema-modulu" "\"$P\" tests/test_theme_editor.py"
 printf '%s\t%s\t%s\n' tema-apply_theme-check "$S/tema-modulu" "\"$P\" scripts/apply_theme.py --check"
 printf '%s\t%s\t%s\n' zamanlayici-modulu "$S/zamanlayici-modulu" "\"$N\" tests/test_page_timer.mjs \"$(shotdir timer)\""   # its screenshots: docs/shots-TAG-timer/
-} | awk -F'\t' -v only="$ONLY" 'only=="" {print; next} {n=split(only,w,","); for(i=1;i<=n;i++) if (index($1,w[i])) {print; next}}' > "$LIST"
+} > "$RUN/all.tsv"
+# test_former_engine.mjs wants a study page on its command line
+UNLISTED="$(cd "$S" && ls -- *-modulu/tests/*test*.mjs *-modulu/tests/test_*.py sayfa-cekirdegi/tests/test_*.* kelime-verisi/tests/test_*.py 2>/dev/null | grep -v /test_former_engine.mjs | while read -r t; do awk -F'\t' -v d="$S/${t%%/*}" -v f="tests/${t##*/}" '$2==d && index($3,f) {x=1} END {exit !x}' "$RUN/all.tsv" || printf '%s ' "$t"; done)"
+awk -F'\t' -v only="$ONLY" 'only=="" {print; next} {n=split(only,w,","); for(i=1;i<=n;i++) if (index($1,w[i])) {print; next}}' "$RUN/all.tsv" > "$LIST"
 T0=$(date +%s)
-tr '\n' '\0' < "$LIST" | xargs -0 -P "$J" -I{} bash -c 'IFS=$(printf "\t") read -r n d c <<< "$1"; bash "$0" --one "$n" "$d" "$c"' "$0" {}
+tr '\n' '\0' < "$LIST" | xargs -0 -S 8192 -P "$J" -I{} bash -c 'IFS=$(printf "\t") read -r n d c <<< "$1"; bash "$0" --one "$n" "$d" "$c"' "$0" {}
 WALL=$(( $(date +%s) - T0 ))
 SUM="$RUN/summary.log"; SERIAL=0; FAILS=0
 {
@@ -64,6 +87,7 @@ SUM="$RUN/summary.log"; SERIAL=0; FAILS=0
     SERIAL=$((SERIAL + s)); st="rc=$rc"; [ "$rc" = 77 ] && st="SKIPPED"; [ "$rc" != 0 ] && [ "$rc" != 77 ] && FAILS=$((FAILS + 1))
     printf '%-40s %-8s %4ss  %s\n' "$n" "$st" "$s" "$(grep -E '"ok"|checks|passed|failed|FAIL' "$RUN/$n.log" | tail -1 | cut -c1-110)"
   done < "$LIST"
+  [ -z "$UNLISTED" ] || echo "not in the list: $UNLISTED"
   echo "suites: $(wc -l < "$LIST" | tr -d ' '), failed: $FAILS; wall time ${WALL}s; the suites' own times added up ${SERIAL}s (one at a time)"
 } | tee "$SUM"
 if [ $BR = 1 ]; then t=$(date +%s); (cd "$K" && bash test_all.sh) > "$RUN/BR-test_all.log" 2>&1; echo "BR test_all.sh rc=$? $(( $(date +%s) - t ))s: $(tail -1 "$RUN/BR-test_all.log")" | tee -a "$SUM"; fi

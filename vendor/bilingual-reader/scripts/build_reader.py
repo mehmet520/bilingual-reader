@@ -15,13 +15,16 @@
 # Markdown: "# " section (a module in the contents), "## " text (an article), "### " and below: headings in a text; blank lines separate paragraphs.
 # meta.json: {"title": "...", "source_lang": "en", "source_url": "...", "name": "...", "input_dir": "...", "footer": "...", "source_at": "top" (optional),
 #             "block_langs": {"<section>-<text>": {"<block>": {"l": "ar", "s": [["sentence", "de"]]}}}}
+#             "page_id": the page's lasting id (reader_page.py); written here when the page is made for the first time
+#             "settings": {"layout": "side" | "paragraph" | "sentence"} (optional): how the second language stands when the page opens; the reader's
+#             own choice is then kept for this page alone (without it: side by side, one choice for every reading file)
 #   block_langs (optional): blocks in another language in the source tab (l) and such sentences inside a paragraph (s)
 #     an "s" entry may be a run inside a sentence (as written, with ** or ` marks): the page reads that sentence in parts
 import argparse, datetime, html, json, os, pathlib, re, shutil, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from reader_page import LANG_NAME, LANG_TABLE, blocks_of, page, render_blocks, word_lists  # noqa: E402
+from reader_page import LANG_NAME, LANG_TABLE, blocks_of, new_page_id, page, page_id_of, render_blocks, word_lists  # noqa: E402
 from prepare_source import slug  # noqa: E402
 from reader_messages import msg  # noqa: E402
 
@@ -169,7 +172,21 @@ def main():
     # buildinfo: how the page was made (languages, engines, audio type, voices, recorded languages, terms; meta.json "settings"
     # without its report); from_html.py writes it back to meta.json, the Bilingual Reader app shows it when the page is given again
     info = {k: v for k, v in (meta.get("settings") or {}).items() if k not in ("report", "flags")}   # a rebuilt page has no flags
+    if info.get("layout") not in (None, "side", "paragraph", "sentence"):
+        raise SystemExit(msg("meta.json, settings, layout: %s is not side, paragraph or sentence") % info["layout"])
     info.update(langs=langs, audio="none", audio_langs=[], voices={})
+    # Default output: <place>/<name>/<name>.html (out_dir()); with --out-dir that folder. The source (.md, meta.json)
+    # is not kept: the HTML is the original; from_html.py recovers the source when needed.
+    title = meta.get("title", src.name)
+    name = a.name or meta.get("name") or slug(title)
+    od = a.out_dir.expanduser().resolve() if a.out_dir else (out_dir(meta) / name).resolve()
+    out = od / f"{name}.html"
+    # the lasting id: the source's (from_html.py brings it back from the page), else that of the file written over (the same page made
+    # again from its source), else a new one. The source gets it too: the page made again from it stays the same page
+    pid = meta.get("page_id") or (page_id_of(out.read_text(encoding="utf-8")) if out.is_file() else None) or new_page_id()
+    info["page_id"] = pid
+    if meta.get("page_id") != pid:
+        (src / "meta.json").write_text(json.dumps({**meta, "page_id": pid}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     if "terms" in info or gloss:
         info["terms"] = gloss is not None        # what the page really has: settings carried over from an older page may say otherwise
 
@@ -182,17 +199,11 @@ def main():
                 + json.dumps(info, ensure_ascii=False).replace("</", "<\\/") + "</script>")
     foot = foot_of(info)
 
-    # Default output: <place>/<name>/<name>.html (out_dir()); with --out-dir that folder. The source (.md, meta.json)
-    # is not kept: the HTML is the original; from_html.py recovers the source when needed.
-    title = meta.get("title", src.name)
-    name = a.name or meta.get("name") or slug(title)
-    od = a.out_dir.expanduser().resolve() if a.out_dir else (out_dir(meta) / name).resolve()
     od.mkdir(parents=True, exist_ok=True)
-    out = od / f"{name}.html"
     oa = a.old_audio.expanduser() if a.old_audio else out
     old = oa.read_text() if a.audio and oa.exists() else None   # previously embedded audio (reader_audio.old_clips)
     args = (title, title, "".join(toc), (line if top else "") + "".join(body), foot, sl, langs)
-    out.write_text(page(*args))
+    out.write_text(page(*args, page_id=pid))
     if a.audio:
         # Sentences come from the page itself (as read-aloud splits them); the page is written again with the audio
         from reader_audio import html_of, make, texts_of
@@ -204,7 +215,7 @@ def main():
             amap = json.loads(m.group(1)) if m else {}
             info.update(audio="mac" if a.audio == "local" else "microsoft", audio_langs=[l for l in langs if l in amap],
                         voices={l: amap[l].get("voice", "") for l in langs if l in amap})
-            out.write_text(page(*args[:4], foot_of(info), *args[5:], audio=aud))
+            out.write_text(page(*args[:4], foot_of(info), *args[5:], audio=aud, page_id=pid))
         # Which languages got recorded audio and which did not (no voice, no browser, an engine error): one JSON line
         # the caller (the Bilingual Reader app) turns into a warning; nothing silently missing
         asked = [l for l in langs if l in t] if t else list(a.audio_langs.split(",") if a.audio_langs else langs)

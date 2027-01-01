@@ -1,0 +1,36 @@
+/* What this page adds to the word lists (the rest is the word meanings module's). */
+
+@layer base {
+  /* the word meanings lists come from the module (kelime-anlamlari-modulu, word-meanings.css); here only what belongs to this page: the
+   one Apply in Bilingual Reader button of the word lists, the lists beside two columns and their Contents headings */
+  .wall .wallapp {
+    min-height: var(--ctl-m);
+    padding: 4px 12px;
+    border: 1px solid var(--accent);
+    border-radius: var(--r-m);
+    background: var(--accent);
+    color: var(--bg);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    margin: 10px 8px 0 0;
+  }
+  .wall .wallapp:disabled {
+    background: transparent;
+    color: var(--muted);
+    border-color: var(--outline);
+    font-weight: 400;
+  }
+  @media print {
+    .wall .wallapp {
+      display: none;
+    }
+  }
+  article.sbs > .wall {
+    grid-column: 1/-1;
+  }
+  .wall :is(.wallbtn, .wundo, .wallapp),
+  .wlist button {
+    border-color: var(--outline);
+  }
+}

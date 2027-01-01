@@ -10,7 +10,7 @@ The selection rules are in reader_audio.py of the bilingual-reader skill: for Mi
 (EDGE_VOICE), else the female voice (EDGE_ALT), else Mac; for Mac only Premium/Enhanced, male first. They are only read
 here, not repeated: the voice Auto shows is the voice the code that builds the reading file picks.
 """
-import asyncio, json, os, subprocess, sys, tempfile, time
+import asyncio, json, os, shutil, subprocess, sys, tempfile, time
 
 HOME = os.path.expanduser("~")
 WORK = os.path.dirname(os.path.abspath(__file__))
@@ -97,7 +97,7 @@ def play(lang, voice):
     except Exception as e:
         print(type(e).__name__); return 1
     finally:
-        subprocess.run(["/usr/bin/trash", d], capture_output=True)
+        shutil.rmtree(d, ignore_errors=True)
 
 
 if __name__ == "__main__":

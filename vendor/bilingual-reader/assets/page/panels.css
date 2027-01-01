@@ -1,0 +1,267 @@
+/* The page's own elements in the panels of the shared modules: its rows in Settings (.brset), its block in Print… (.brprint), its views beside the text (.sv, the key list, How
+   This Page Works). */
+
+@layer base {
+  .brset .grp {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding-top: 6px;
+  }
+  /* setting groups as in macOS System Settings (ui-template.md §3): the rows of a group in a rounded box (group-box tone, thin border,
+   10 px corner) with thin dividers; a group's header (.pgt) bold in the text colour */
+  .brset {
+    display: flex;
+    flex-direction: column;
+    font-size: var(--ui-fs, 13px);
+  }
+  .brprint {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0 0 10px;
+  }
+  .brprint[hidden] {
+    display: none;
+  }
+  .brprint label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .brprint label[hidden] {
+    display: none;
+  }
+  .brprint select {
+    min-width: 10em;
+    min-height: var(--ctl-h, 28px);
+  }
+  #bs-pal > * {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  #bs-pal > :not([hidden]) ~ :not([hidden]) {
+    border-top: 1px solid var(--line);
+  }
+  .brset .pgt {
+    font-weight: 600;
+    color: var(--fg);
+  }
+  #brset,
+  #brviews {
+    display: none;
+  }
+  .brset .sbox > * {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  .brset .sbox > :not([hidden]) ~ :not([hidden]) {
+    border-top: 1px solid var(--line);
+  }
+  .brset .sbox .grp {
+    border-top: 0;
+    padding-top: 6px;
+  }
+  .brset .sbox #palbox {
+    background: none;
+    border: 0;
+    box-shadow: none;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .brset .sbox .pgt {
+    font-weight: 600;
+    color: var(--fg);
+  }
+  .brset .sbox > .hint {
+    border-top: 0 !important;
+    padding-top: 0;
+  }
+  label.sel {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: var(--fs-title3);
+    color: var(--muted);
+  }
+  label.sel select {
+    flex: 0 1 62%;
+  }
+  .brset button,
+  .brset summary {
+    text-align: left;
+  }
+  /* Opening group (two languages, PDF): its button and options in one box with its own background */
+  .brset .box {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    border: 1px solid transparent;
+    border-radius: var(--r-m);
+  }
+  .brset details.box {
+    display: block;
+  }
+  .brset details.box[open] {
+    background: var(--code);
+    border-color: var(--line);
+    padding: 8px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+  }
+  .brset input[type='search'] {
+    width: 100%;
+    box-sizing: border-box;
+  }
+  /* Buttons and selects in the menu are finger-sized (at least 48 px, 16 px text: on iPhone a tap on a box with less than 16 px zooms the page) */
+  .brset :is(button, select, summary, input:not([type='checkbox'])) {
+    min-height: var(--hit-l);
+    font-size: var(--fs-ui-l);
+  }
+  .brset :is(button, summary) {
+    padding: 10px 14px;
+  }
+  .brset :is(button, select, summary, input:not([type='checkbox'])) {
+    border-color: var(--outline);
+  }
+  /* H-26 the settings rows: label and value in two aligned columns */
+  .brset label.sel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    align-items: center;
+    gap: 8px;
+  }
+  .brset label.sel > select {
+    width: 100%;
+  }
+  #howlist ul {
+    margin: 0;
+    padding-left: 18px;
+    font-size: var(--fs-ui-m);
+    line-height: 1.45;
+  }
+  #howlist li {
+    margin: 3px 0;
+  }
+  kbd {
+    display: inline-block;
+    min-width: 1.4em;
+    padding: 0 5px;
+    border: 1px solid var(--outline);
+    border-radius: 5px;
+    background: var(--side);
+    font: inherit;
+    font-size: 0.9em;
+    font-weight: 700;
+    text-align: center;
+  }
+  .brset button.sw {
+    width: 100%;
+    border: 0;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--fg);
+    font-weight: 400;
+  }
+  .brset .hint {
+    margin: -4px 0 2px;
+    font-size: var(--fs-body);
+    line-height: 1.3;
+    color: var(--muted);
+  }
+}
+
+@layer sizes {
+  #keylist ul,
+  #howlist ul {
+    font-size: var(--ui-fs-s);
+  }
+  #keylist h3 {
+    font-size: var(--ui-fs);
+  }
+  /* side panel views (ÖNERİ-288): Translation Issues, Keyboard Shortcuts, How This Page Works in the contents' place */
+  .sv {
+    padding: 8px 2px 24px;
+    font-size: var(--ui-fs);
+    line-height: 1.4;
+  }
+  .sv[hidden] {
+    display: none;
+  }
+  .sv .lv {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 8px 0;
+  }
+  .sv h3.svh {
+    font-size: var(--ui-fs);
+    margin: 18px 0 4px;
+  }
+  .sv details {
+    margin: 10px 0;
+  }
+  .sv details li {
+    margin: 6px 0;
+  }
+  .sv button {
+    min-height: var(--ctl-h);
+    padding: 3px 10px;
+    border: 1px solid var(--outline);
+    border-radius: var(--r-m);
+    background: var(--side);
+    color: var(--fg);
+    font: inherit;
+    font-size: var(--ui-fs);
+    cursor: pointer;
+  }
+  .sv button:disabled {
+    color: var(--muted);
+    cursor: default;
+  }
+}
+
+/* The page's own controls in the settings module's panel (custom rows): touch sizes over the module's compact ones; unlayered, as the
+   module's rules are (a layered rule loses to them) */
+.spm-panel .brset #pVoice {
+  height: auto;
+} /* a long voice name takes two lines */
+/* Font and the palette's appearance are the module's segmented control (.spm-seg): its look, round ends and
+   invisible 44 px touch areas; here only what the page's own button rules change and the room for the touch areas */
+.spm-panel .brset .spm-seg [role='radio'] {
+  text-align: center;
+}
+.spm-panel .brset .spm-seg [role='radio']:not(:first-child, :last-child) {
+  border-radius: 0;
+}
+/* touch: a control keeps its drawn size, its area is 44 px (@layer touch; a list: the module's invisible border); room between controls so that no area reaches into another's */
+@media (pointer: coarse) {
+  .spm-panel .brset #pVoice {
+    min-height: 44px;
+  }
+  .spm-panel .brset#bs-voice {
+    gap: 12px;
+  }
+}
+/* the voice of the language being read with its ↺ on one line, the sleep timer under its name; Edit Colors, while closed, a row like the others (its line straight) */
+.spm-panel #bs-voice {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.spm-panel #bs-voice .spm-l {
+  flex: 1 1 auto;
+}
+.spm-panel #bs-voice #pVoice {
+  flex: 0 1 58%;
+  min-width: 0;
+}
+.spm-panel #bs-sleep {
+  gap: 8px;
+  padding: 4px 0;
+}
+.spm-panel .brset details.box:not([open]) {
+  border-radius: 0;
+}

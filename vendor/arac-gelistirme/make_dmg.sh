@@ -24,9 +24,9 @@ if [ -n "${MAKE_DMG_IDENTITY:-}" ]; then
   E="$(mktemp)"
   if ! /usr/bin/codesign --force --deep --sign "$MAKE_DMG_IDENTITY" "$APP" 2>"$E"; then
     echo "make_dmg.sh: signing with \"$MAKE_DMG_IDENTITY\" failed ($(tail -1 "$E")); run it in Terminal with the login keychain unlocked" >&2
-    /usr/bin/trash "$E"; exit 4
+    /bin/rm "${E:?}"; exit 4
   fi
-  /usr/bin/trash "$E"
+  /bin/rm "${E:?}"
 else
   /usr/bin/codesign --force --deep --sign - "$APP" 2>&1 | grep -v "replacing existing signature" || true
 fi
@@ -42,10 +42,10 @@ if [ ! -f "$C/.complete" ]; then
   for w in "${WHEELS[@]}"; do
     url="${w% *}"; sum="${w#* }"; f="$W/$(basename "$url")"
     /usr/bin/curl -fsSL "$url" -o "$f"
-    [ "$(/usr/bin/shasum -a 256 "$f" | cut -d" " -f1)" = "$sum" ] || { echo "make_dmg.sh: checksum differs for $(basename "$url")" >&2; /usr/bin/trash "$W"; exit 1; }
+    [ "$(/usr/bin/shasum -a 256 "$f" | cut -d" " -f1)" = "$sum" ] || { echo "make_dmg.sh: checksum differs for $(basename "$url")" >&2; /bin/rm -r "${W:?}"; exit 1; }
     /usr/bin/ditto -x -k "$f" "$C"
   done
-  touch "$C/.complete"; /usr/bin/trash "$W"
+  touch "$C/.complete"; /bin/rm -r "${W:?}"
 fi
 PY="${MAKE_DMG_PYTHON:-}"
 if [ -z "$PY" ]; then
@@ -81,5 +81,5 @@ PYS
 [ -e "$DMG" ] && /usr/bin/trash "$DMG"
 PYTHONPATH="$C" "$PY" -m dmgbuild -s "$S/settings.py" "$VOL" "$DMG" >/dev/null
 ( cd "$OUT" && /usr/bin/shasum -a 256 "$NAME" > "$NAME.sha256" )
-/usr/bin/trash "$S"
+/bin/rm -r "${S:?}"
 echo "$DMG"

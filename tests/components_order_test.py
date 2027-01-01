@@ -1,7 +1,7 @@
 """components_order_test.py - external tools: Homebrew and the system first, the app's own downloaded copy only when there
 is none; status gives version and path; check-updates compares the app's own copies with the latest release.
 Usage: python3 components_order_test.py <project folder>"""
-import json, os, subprocess, sys, tempfile
+import json, os, shutil, subprocess, sys, tempfile
 K = sys.argv[1]
 T = tempfile.mkdtemp()
 pb = os.path.join(T, "tools", "pandoc", "bin"); os.makedirs(pb)
@@ -45,9 +45,9 @@ if os.path.exists("/opt/homebrew/bin/yt-dlp") and y.get("yt-dlp") != "/opt/homeb
     bad.append("yt-dlp: Homebrew's program not first: %s" % y.get("yt-dlp"))
 if yh.get("yt-dlp") != os.path.join(T, "tools", "python", "yt_dlp"):
     bad.append("yt-dlp without Homebrew: not the app's copy: %s" % yh.get("yt-dlp"))
-subprocess.run(["/usr/bin/trash", os.path.join(T, "tools", "python", "yt_dlp")])
+shutil.rmtree(os.path.join(T, "tools", "python", "yt_dlp"))
 if run("status", TMPDIR=os.path.join(T, "tmp"), OKUMA_HIDE_TOOLS="yt-dlp").get("yt-dlp"):
     bad.append("a $TMPDIR copy of yt-dlp was used")
-subprocess.run(["/usr/bin/trash", T])
+shutil.rmtree(T)
 print("system first, app copy last (pandoc, yt-dlp), no $TMPDIR copy; version and path; update check (pandoc, edge-tts)" if not bad else "; ".join(bad))
 sys.exit(1 if bad else 0)

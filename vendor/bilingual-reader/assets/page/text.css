@@ -1,0 +1,229 @@
+/* The text: headings, quotes, circled numbers, Arabic script, glosses, serif text and line length. Uses --fs, --ls, --fs-ar (text-look.js). */
+
+@layer base {
+  /* Quote box: the border on the side where the text starts (right in Arabic) */
+  .v blockquote {
+    margin: 0.9em 0;
+    padding: 0.45em 0.9em;
+    background: var(--side);
+    border-inline-start: 3px solid var(--accent);
+    border-radius: 4px;
+  }
+  .v blockquote p {
+    margin: 0;
+  }
+  /* Side by side alignment: Arabic text is 1.3 times larger, so gaps between blocks given in em grew too and
+   added up to ~5 px per paragraph (in a long document all 962 pairs shifted, up to 611 px). The gap is tied to the base text size and line height
+   (main p: 1em x --ls); tied to the text size alone it still shifted with a line height above 1 */
+  .v[lang='ar'] p {
+    margin-block: calc(var(--fs, 17px) * var(--ls, 1));
+  }
+  .v[lang='ar'] ul,
+  .v[lang='ar'] ol {
+    margin-block: var(--fs, 17px);
+  }
+  .v[lang='ar'] li {
+    margin-block: calc(0.2 * var(--fs, 17px) * var(--ls, 1));
+  }
+  .v[lang='ar'] blockquote {
+    margin-block: calc(0.9 * var(--fs, 17px));
+    padding-block: calc(0.45 * var(--fs, 17px));
+  }
+  .v[lang='ar'] blockquote p {
+    margin: 0;
+  }
+  /* Circled number (①-⑳): the character stays in the text (copying, translating back), its look is drawn per language; circle --c, digit --d
+   (multiples of the text size): in Arabic a smaller circle and a slightly smaller digit; in Turkish both slightly larger */
+  .cn {
+    position: relative;
+    -webkit-text-fill-color: transparent;
+    --c: 1.15;
+    --d: 0.72;
+    margin-inline: 0.08em 0.14em;
+  }
+  [lang='ar'] .cn {
+    --c: 0.85;
+    --d: 0.5;
+  }
+  .cn::before {
+    content: attr(data-n);
+    -webkit-text-fill-color: currentColor;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    font-size: calc(var(--d) * 1em);
+    width: calc(var(--c) / var(--d) * 1em);
+    height: calc(var(--c) / var(--d) * 1em);
+    box-sizing: border-box;
+    border: calc(0.07em / var(--d)) solid currentColor;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    direction: ltr;
+  }
+  /* Arabic: right to left, the system font (Mac/iOS Geeza Pro; equivalents on Windows, Android), its own size */
+  :not(html)[lang='ar'] {
+    direction: rtl;
+    font-family:
+      'Amiri', 'Geeza Pro', 'Noto Naskh Arabic', 'Traditional Arabic', 'Arabic Typesetting', 'Segoe UI', serif;
+    font-size: var(--fs-ar, calc(var(--fs, 17px) * 1.3));
+    line-height: 1.9;
+  }
+  /* A block or sentence in another language in the source (meta.json block_langs): sentence in italics; an Arabic run of 4 words or more on its own line */
+  span.ol {
+    font-style: italic;
+  }
+  span[lang='ar'].arl {
+    display: block;
+    margin: 0.3em 0;
+  }
+  .v[lang='ar'] [data-p][lang]:not([lang='ar']),
+  [lang='ar'] span.ol {
+    direction: ltr;
+    unicode-bidi: isolate;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: var(--fs, 17px);
+    line-height: calc(1.65 * var(--ls, 1));
+  }
+  /* Module title a coloured band, lesson title coloured text and a left line */
+  :is(h1, h2.modh) {
+    font-size: var(--fs-large-title);
+    margin: 40px 0 8px;
+    padding: 10px 16px;
+    border-radius: var(--r-m);
+    background: var(--accent);
+    color: var(--bg);
+  }
+  h2.lesson {
+    font-size: var(--fs-title3);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+    margin: 32px 0 0;
+    padding: 4px 10px;
+    border-left: 4px solid var(--hl);
+    background: var(--side);
+  }
+  article {
+    padding: 6px 0 18px;
+    border-bottom: 1px dashed var(--line);
+  }
+  article > :is(h2, h3) {
+    font-size: var(--fs-text-title);
+    margin: 22px 0 8px;
+    padding-bottom: 4px;
+    color: var(--accent);
+    border-bottom: 2px solid var(--line);
+  }
+  /* Headings inside a text: the same look in every text */
+  :is(h3, h4, h5, h6).sub {
+    margin: 20px 0 6px;
+    padding: 1px 0 1px 10px;
+    border-left: 3px solid var(--hl);
+    color: var(--accent);
+  }
+  :is(h4.sub:not([data-s]), .sub[data-s='4']) {
+    font-size: var(--fs-heading);
+  }
+  :is(h5.sub:not([data-s]), h4.sub[data-h='3']:not([data-s]), .sub[data-s='5'], .sub[data-s='4'][data-h='3']) {
+    font-size: var(--fs-ui-l);
+  }
+  :is(h6.sub:not([data-s]), h5.sub[data-h='4']:not([data-s]), .sub[data-s='6'], .sub[data-s='5'][data-h='4']) {
+    font-size: var(--fs-title3);
+  }
+  article.empty h3 {
+    font-size: var(--fs-ui-l);
+    color: var(--muted);
+    margin: 10px 0 0;
+  }
+  article.empty p {
+    margin: 2px 0;
+    font-size: var(--fs-ui-m);
+  }
+  .tag {
+    display: inline-block;
+    font-size: var(--fs-caption);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--side);
+    color: var(--fg);
+    vertical-align: middle;
+  }
+  .src {
+    font-size: var(--fs-title3);
+    text-decoration: none;
+    color: var(--muted);
+  }
+  /* A term's equivalent in another language in parentheses: italic and small in the text colour, as the study page's German-term
+   pair; language colours only in the word lists and the word box (ui-template.md §5) */
+  .gl {
+    font-style: italic;
+    font-size: 0.9em;
+    cursor: help;
+  }
+  /* Line height factor (--ls): line height, paragraph and list gaps grow together */
+  main p {
+    margin-block: calc(1em * var(--ls, 1));
+  }
+  main li {
+    margin-block: calc(0.2em * var(--ls, 1));
+  }
+  /* H-24 headings grow with the text size */
+  :is(h1, h2.modh) {
+    font-size: calc(var(--fs, 17px) * 1.53);
+  }
+  article > :is(h2, h3) {
+    font-size: calc(var(--fs, 17px) * 1.24);
+  }
+  :is(h4.sub:not([data-s]), .sub[data-s='4']) {
+    font-size: calc(var(--fs, 17px) * 1.06);
+  }
+  /* H-33 no CSS capitals (Turkish İ); the text is written as it should look */
+  .tag,
+  h2.lesson {
+    text-transform: none;
+  }
+  /* ÖNERİ-262 serif body text; ÖNERİ-261 line length 68 characters in one column */
+  main {
+    --tf: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  body.serif main {
+    --tf: ui-serif, 'New York', 'Iowan Old Style', Charter, Georgia, serif;
+  }
+  main .v:not([lang='ar']) {
+    font-family: var(--tf);
+  }
+  [lang='ar'] .ilc:not([lang='ar']),
+  .v[lang='ar'] [data-p][lang]:not([lang='ar']),
+  [lang='ar'] span.ol {
+    font-family: var(--tf);
+  }
+  article:not(.sbs) > .v.on {
+    max-width: 68ch;
+  }
+  /* ÖNERİ-263 the mushaf script only in verses; other Arabic in Naskh */
+  :is([data-ayah][lang='ar'], [lang='ar'] [data-ayah], [data-ayah] [lang='ar']) {
+    font-family: 'Shaikh Hamdullah Mushaf', 'Amiri', 'Geeza Pro', 'Noto Naskh Arabic', serif;
+  }
+}
+
+@layer sizes {
+  :is(h1, h2.modh) {
+    font-size: calc(var(--fs, 17px) * 1.31);
+    margin: 28px 0 8px;
+    padding: 6px 12px;
+  }
+  article > :is(h2, h3) {
+    font-size: calc(var(--fs, 17px) * 1.15);
+  }
+  :is(h4.sub:not([data-s]), .sub[data-s='4']) {
+    font-size: var(--fs, 17px);
+  }
+}

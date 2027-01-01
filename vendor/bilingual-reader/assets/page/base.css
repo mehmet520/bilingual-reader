@@ -1,0 +1,209 @@
+/* The page itself: the layers and their order, corner radii, the type scale and control sizes as variables, the page's frame, links, code, icons, helpers (.hidden, .sr).
+   First file. Colours come from the theme module (tema-modulu) and colors.css. */
+
+@layer base,sizes,touch,te;
+
+@layer base {
+  /* corner radii shared by every control (ÖNERİ-265) */
+  :root {
+    --r-s: 6px;
+    --r-m: 8px;
+    --r-l: 10px;
+    --r-xl: 12px;
+    /* type scale: the app's macOS text styles (caption 11, callout 12, body 13, title3 15, title2 17, title1 22, large title 26) and the
+    page's own steps (14 and 16 for touch-size control text, 16 keeps iPhone from zooming into a field; 18 sub-headings and panel
+    titles, 20 and 24 symbol glyphs, 21 a text's title) */
+    --fs-caption: 11px;
+    --fs-callout: 12px;
+    --fs-body: 13px;
+    --fs-ui-m: 14px;
+    --fs-title3: 15px;
+    --fs-ui-l: 16px;
+    --fs-title2: 17px;
+    --fs-heading: 18px;
+    --fs-icon: 20px;
+    --fs-text-title: 21px;
+    --fs-title1: 22px;
+    --fs-glyph: 24px;
+    --fs-large-title: 26px;
+    /* control heights: small 32, medium 36; hit areas 44 (Apple HIG minimum) and 48 (a touch row); the app's 24 is --ctl-h (layer sizes) */
+    --ctl-s: 32px;
+    --ctl-m: 36px;
+    --hit: 44px;
+    --hit-l: 48px;
+  }
+  * {
+    box-sizing: border-box;
+  }
+  /* scroll-margin instead of scroll-padding: scroll-padding on html scrolled the page when the list in the top bar got focus */
+  section,
+  article {
+    scroll-margin-top: calc(var(--hh, 56px) - 12px);
+  }
+  body.single article,
+  .pager,
+  .pager button {
+    scroll-margin-top: calc(var(--hh, 56px) + 8px);
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font:
+      var(--fs, 17px)/calc(1.65 * var(--ls, 1)) -apple-system,
+      BlinkMacSystemFont,
+      'Segoe UI',
+      sans-serif;
+  }
+  .wrap {
+    display: block;
+  }
+  main {
+    padding: 16px 32px 80px;
+    max-width: 860px;
+  }
+  /* Links in another colour than headings (blue), underlined */
+  a {
+    color: var(--link);
+  }
+  pre {
+    background: var(--code);
+    padding: 10px 12px;
+    border-radius: var(--r-s);
+    overflow: auto;
+    font-size: var(--fs-ui-m);
+  }
+  code {
+    background: var(--code);
+    padding: 0 3px;
+    border-radius: 3px;
+    font-size: 0.92em;
+  }
+  pre code {
+    padding: 0;
+  }
+  .muted {
+    color: var(--muted);
+  }
+  html {
+    overflow-anchor: none;
+  }
+  /* empty space at the end of the page so the browser does not clip scrolling when the text gets shorter (the reading line is at 1/3 of the screen; one screen high so it is not clipped either after going to the last article and changing the language) */
+  main::after {
+    content: '';
+    display: block;
+    height: 100vh;
+    height: 100dvh;
+  }
+  /* the text keeps its own colour while the mark fades: on a dark theme the mark is the theme's own highlight (--spfa), so the text stays at 7.2:1 */
+  @keyframes flash {
+    from {
+      background: light-dark(var(--hl), color-mix(in srgb, var(--hl) calc(var(--spfa, 30%) * 0.9), var(--bg)));
+    }
+    to {
+      background: transparent;
+    }
+  }
+  .flash {
+    animation: flash 1.6s ease-out;
+  }
+  mark {
+    background: var(--hl);
+    color: #000;
+  }
+  .hidden {
+    display: none !important;
+  }
+  /* On a narrow screen the contents are not above the page but a panel opening from the left (C or ☰); it closes when a text is chosen */
+  @media (max-width: 860px) {
+    main {
+      padding: 8px 16px 60px;
+    }
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) {
+      --ibname: #b4d0ff;
+    }
+  }
+  :root:is(
+    [data-theme='night'],
+    [data-theme='quiet'],
+    [data-theme='gray'],
+    [data-theme='slate'],
+    [data-theme='calm'],
+    [data-theme='focus'],
+    [data-theme='ocean'],
+    [data-theme='forest']
+  ) {
+    --ibname: #b4d0ff;
+  }
+  /* H-25 margins on medium screens */
+  @media (min-width: 700px) and (max-width: 1199px) {
+    main {
+      padding-left: 20px;
+      padding-right: 20px;
+    }
+  }
+  /* H-11 the read mark is real text; .sr: for screen readers only */
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* H-23 ✓ on the selected option (with Differentiate without color) */
+  .ck {
+    font-weight: 700;
+    white-space: pre;
+  } /* the space after ✓ stays in a button laid out as a flex box too */
+  /* ÖNERİ-264 icons: one SVG set in the text colour */
+  .ic {
+    width: 1.05em;
+    height: 1.05em;
+    vertical-align: -0.17em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex: none;
+  }
+  /* ⓘ in the Settings title bar: where the open tab's settings apply (ui-template.md 10.8): title and close, at most 400 px, 13 px text,
+   at most 60 % of the screen; topic and option names bold in blue (--ibname: >= 7:1 on every theme's background) */
+  :root {
+    --ibname: #083d99;
+  }
+  /* Skip to Text: shown when it gets the focus */
+  .skip {
+    position: fixed;
+    left: 8px;
+    top: -60px;
+    z-index: 50;
+    padding: 4px 10px;
+    background: var(--bg);
+    color: var(--fg);
+    border: 2px solid var(--accent);
+    border-radius: var(--r-m);
+    font-size: var(--fs-body);
+  }
+  .skip:focus {
+    top: 8px;
+  }
+  main:focus {
+    outline: none;
+  }
+}
+
+@layer sizes {
+  :root {
+    --ui-fs: 13px;
+    --ui-fs-s: 12px;
+    --ctl-h: 24px;
+    --tb-h: 28px;
+  }
+  main {
+    touch-action: manipulation;
+  }
+}

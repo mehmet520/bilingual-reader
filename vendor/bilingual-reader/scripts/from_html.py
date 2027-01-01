@@ -9,6 +9,7 @@ import html, json, os, pathlib, re, shutil, subprocess, sys, tempfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from reader_messages import msg  # noqa: E402
+from reader_page import page_id_of  # noqa: E402
 
 LANG_BLOCK = re.compile(r'<div class="v" data-v="([a-z]{2,3})"[^>]*>(.*?)</div>', re.S)
 PART = re.compile(r'<section class="module"[^>]*>\s*<h[12][^>]*>(.*?)</h[12]>|<article class="item"[^>]*>\s*<h[23]>(.*?)</h[23]>(.*?)</article>', re.S)
@@ -88,6 +89,8 @@ def meta_of(text, stem):
     title = html.unescape(re.search(r"<title>(.*?)</title>", text, re.S).group(1))
     sl = re.search(r'<div class="v" data-v="([a-z]{2,3})"', text).group(1)
     meta = {"title": title, "source_lang": sl, "name": stem}
+    if page_id_of(text):
+        meta["page_id"] = page_id_of(text)               # the page's lasting id: made again, it stays the same page
     foot = re.findall(r'<p class="muted"(?: id="src-top")?>(.*?)</p>', text, re.S)
     if '<p class="muted" id="src-top">' in text:
         meta["source_at"] = "top"                         # the source line under the title (build_reader.py)
@@ -107,6 +110,7 @@ def meta_of(text, stem):
         meta["settings"] = json.loads(m.group(1)) if m else None
         if meta["settings"]:
             meta["settings"].pop("flags", None)          # a copy's flags (Save Copy with Flags…) are not part of the rebuilt page
+            meta["settings"].pop("page_id", None)        # stands in meta.json itself
             meta["settings"].pop("edits", None)          # and its sentence edits (Save Copy with Changes…): applied, not kept
     except ValueError:
         meta["settings"] = None

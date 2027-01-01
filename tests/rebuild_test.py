@@ -2,7 +2,7 @@
 an existing reading file given again: its languages come back (pandoc), a new one is added, the kept ones are not
 translated again; a text fixed by hand that changes the structure has the kept languages translated again.
 Usage: python3 rebuild_test.py <project folder>"""
-import glob, json, os, re, subprocess, sys, tempfile
+import glob, json, os, re, shutil, subprocess, sys, tempfile
 K = sys.argv[1]; T = tempfile.mkdtemp(); bad = []
 env = dict(os.environ, OKUMA_SESSIZ="1", OKUMA_NO_LOG="1", OKUMA_SETTINGS=T + "/s.json")
 env.pop("OKUMA_LAYOUT", None); env.pop("OKUMA_HEDEF", None)
@@ -89,6 +89,6 @@ r10 = subprocess.run([sys.executable, os.path.join(K, "make_reader.py"), bp, "--
                       "--events"], capture_output=True, text=True, env=env, timeout=300)
 if "retranslated" in r10.stdout or "do not match each other" not in r10.stdout or os.path.exists(T + "/k/kaputt-2.html"):
     bad.append("mismatch without a fixed text: %s" % r10.stdout[-300:])
-subprocess.run(["/usr/bin/trash", T])
+shutil.rmtree(T)
 print("file only (name-2), rebuild keeps tr and adds en, a language not chosen is left out, a fixed text re-translates tr, a reading file's folder is rebuilt, other folders and missing files say what to do; a page with sections and numbered lists is rebuilt without re-translation (same texts, same name -2), its folder layout keeps the # sections, mismatching languages without a fixed text are an error" if not bad else "; ".join(bad))
 sys.exit(1 if bad else 0)

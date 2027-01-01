@@ -3,7 +3,7 @@ Markdown bold, inline code and in a list item; an English phrase inside a Turkis
 sentence of its own) unless it is set off by quotes, bold or code: then it gets its own span and the page reads the
 sentence in parts, each with its own voice (checked with the page's own unitsOf through audio_texts.mjs in Edge/Chrome,
 the same texts the recorded audio takes). Usage: python3 own_lang_test.py <project folder>"""
-import glob, json, os, subprocess, sys, tempfile
+import glob, json, os, shutil, subprocess, sys, tempfile
 K = sys.argv[1]
 sys.path.insert(0, K)
 from app_paths import READER
@@ -41,6 +41,6 @@ except ValueError:
 want_en = ["All rights reserved, viewing only"]
 if got.get("en") != want_en or not any(x == "Öneri:" for x in got.get("tr", [])) or not any(x == "ve ayrıca lisans dosyası." for x in got.get("tr", [])):
     bad.append("read in parts: %s %s" % (json.dumps(got, ensure_ascii=False)[:300], r.stderr[-200:]))
-subprocess.run(["/usr/bin/trash", T])
+shutil.rmtree(T)
 print("own-language sentences and runs: %d cases, read in parts" % len(cases) if not bad else "; ".join(bad))
 sys.exit(1 if bad else 0)

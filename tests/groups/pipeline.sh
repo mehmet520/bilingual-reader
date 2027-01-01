@@ -3,17 +3,17 @@
 
 pipeline_source_only() {
   echo "10) translation pipeline (mock engine; no internet, no quota)"
-  T10s="$(mktemp -d)"; printf 'Mitarbeiter gesucht\n' > "$T10s/w.txt"
+  T10s="$(tmp_folder)"; printf 'Mitarbeiter gesucht\n' > "$T10s/w.txt"
   r=$(OKUMA_GROQ_KEYCHAIN=bilingual-reader-test-none OKUMA_API_KEY= "$PY" "$K/make_reader.py" --metin "$T10s/w.txt" --hedef "$T10s/o" --langs "" --engine \
       openai --fallback none --audio none --events 2>/dev/null)
   h=$(html_of "$r")
   [ -s "$h" ] && ! echo "$r" | grep -q '"stage": "translate"' && ! grep -qE '^[[:space:]]*// ' "$h" \
     && pass "no target language: a source-only page, no engine call, no code comments in it ($(( $(wc -c < "$h") / 1024 )) KB)" || fail "source only: $r"
-  /usr/bin/trash "$T10s"
+  drop "$T10s"
 }
 
 pipeline_translation() {
-  T10="$(mktemp -d)"; export OKUMA_CACHE="$T10/cache.sqlite"
+  T10="$(tmp_folder)"; export OKUMA_CACHE="$T10/cache.sqlite"
   printf '# Mein Weg\n\n## Anfang\n\nDr. Müller kam am 3. Oktober zu uns. Er sagte z.B. nichts. Siehe [Seite](https://example.com/a) und `code x`.\n\n- Erster **wichtiger** Punkt.\n- Zweiter Punkt.\n\n```\nbleibt so\n```\n\nDas ist alles. Danke!\n' > "$T10/weg.md"
   printf 'Erster Satz hier ist lang genug. Zweiter Satz ist auch lang genug. Dritter Satz kommt jetzt hier.\n\nVierter Satz steht allein da.\n' > "$T10/a.md"
   C() { "$PY" "$K/make_reader.py" "$@" --events 2>/dev/null; }
@@ -129,7 +129,7 @@ pipeline_sentences() {
   "$PY" "$K/tests/sentence_language_test.py" "$K" \
     && pass "every sentence translated from its own language (Turkish paragraph on an Arabic poster), target-language one kept" \
     || fail "source language per sentence"
-  /usr/bin/trash "$T10"
+  drop "$T10"
 }
 
 g_pipeline() {

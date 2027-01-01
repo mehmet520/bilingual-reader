@@ -71,7 +71,7 @@ AppPaths.migrate(home: mh)
 let rd = { (p: String) in (try? String(contentsOfFile: mh + "/" + p, encoding: .utf8)) ?? "-" }
 let migrated = rd("Library/Application Support/\(AppPaths.appID)/settings.json").contains("claudeHost") && rd("Library/Application Support/\(AppPaths.appID)/tools/node/bin/node") == "n"
   && rd(newC + "/translations.sqlite") == "new" && rd(newC + "/SHA256SUMS-1") == "s" && !fm.fileExists(atPath: mh + "/" + oldAS) && !fm.fileExists(atPath: mh + "/" + oldC)
-try? fm.trashItem(at: URL(fileURLWithPath: mh), resultingItemURL: nil)
+try? fm.removeItem(at: URL(fileURLWithPath: mh))
 // Several API providers: each is its own engine; their URL and model go to the worker; an older single slot ("openai",
 // "groq") becomes the provider that was chosen
 Store.shared.fallback = ["api:gemini", "apple"]; Store.shared.apiModels["gemini"] = "gemini-3.6-flash"
@@ -177,10 +177,10 @@ try? "<html><head><title>Zweite</title>".write(toFile: p2, atomically: true, enc
 Store.shared.recentFiles = []
 Store.shared.addRecent([FileResult(html: p1, folder: rdir.path, langs: ["de", "tr"])])
 Store.shared.addRecent([FileResult(html: p2, folder: rdir.path, langs: ["en"])])
-try? FileManager.default.trashItem(at: URL(fileURLWithPath: p2), resultingItemURL: nil)
+try? FileManager.default.removeItem(at: URL(fileURLWithPath: p2))
 let rr = Store().recentFiles, ex = Store.shared.existingRecent
 let recent = rr.map(\.title) == ["Zweite", "Eine neue Sprache & Geduld"] && rr[1].langs == ["de", "tr"] && ex.map(\.html) == [p1] ? "recent" : "no-recent \(rr.map(\.title))"
-try? FileManager.default.trashItem(at: rdir, resultingItemURL: nil)
+try? FileManager.default.removeItem(at: rdir)
 // Round 1 checks: a recorded key, the report of several files, where the text goes, the same job, several files' languages
 let ev = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.control, .option], timestamp: 0, windowNumber: 0, context: nil,
                           characters: "k", charactersIgnoringModifiers: "k", isARepeat: false, keyCode: 40)
@@ -231,7 +231,7 @@ qm.files = []                                       // the reading file goes: th
 let pageOK3 = qm.targets == ["en"] && qm.audio == "none" && !qm.terms
 let rebuildAll = rebuildOK == "rebuild" && pageOK1 && pageOK2 && pageOK3 && dropped && qm.audioDropped == nil ? "rebuild"
   : "no-rebuild(\(rebuildOK) page \(pageOK1) terms \(rm.terms) \(rm.page?.terms as Any) \(rm.targets) \(rm.audio) \(rm.audioLangs) | \(pageOK2) \(qm.audio) | \(pageOK3) \(qm.targets) | dropped \(dropped))"
-try? FileManager.default.trashItem(at: rfd, resultingItemURL: nil)
+try? FileManager.default.removeItem(at: rfd)
 // Hand test 09.12: dragging reorders (the worker's order follows); the global hotkey's key is changeable; a folder as source
 let ds = Store.shared; ds.engineOrder = ["api:groq", "claude", "codex", "apple"]; ds.fallback = ["claude", "codex", "apple"]
 ds.moveEngine("apple", to: "claude")
@@ -252,7 +252,7 @@ let fm2 = Model(); fm2.kind = .file; fm2.files = [fdir.appendingPathComponent("d
 let fm3 = Model(); fm3.kind = .file; fm3.files = [fdir]
 let folderOK = fm2.files == [fdir.appendingPathComponent("de/de.html")] && fm2.readingFile?.source == "de" && fm2.startBlocker == nil
   && fm3.startBlocker != nil && !fm3.canStart
-try? FileManager.default.trashItem(at: fdir, resultingItemURL: nil)
+try? FileManager.default.removeItem(at: fdir)
 let hand = drag && hotkeyOK && folderOK ? "handtest" : "no-handtest \(drag) \(hotkeyOK) \(folderOK) \(dfb) \(hk[1].others)"
 // Engine chips (ÖNERİ-226): one stored order; the switched-on engines translate in it (chip 1 first), a click switches any chip,
 // one stays on; a drop or a move reorders; Settings changes the window's engine
