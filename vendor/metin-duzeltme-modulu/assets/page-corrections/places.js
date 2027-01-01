@@ -12,6 +12,11 @@ function locate() {
     byKey.set(k + '@' + langOf(u), u); // the same key in several languages
   }
   const now = new Date().toISOString();
+  let W = null;
+  const sameBeside = (u, x) => {
+    const r = around(u, (W = W || wholeText()));
+    return ['before', 'after'].some((k) => isText(x[k]) && bare(x[k]).length >= 12 && bare(x[k]) === bare(r[k] || ''));
+  };
   let wrote = false;
   state = {};
   for (const x of Object.values(items)) {
@@ -31,7 +36,10 @@ function locate() {
     if (el) how = fits(el);
     if (!how) {
       // the text moved: only to the one place that has exactly this text (in the same language)
-      const there = all.filter((u) => u !== home && (!x.lang || langOf(u) === x.lang) && fits(u));
+      const others = all.filter((u) => u !== home && (!x.lang || langOf(u) === x.lang) && fits(u));
+      const olds = others.filter((u) => fits(u) === 'old');
+      // its new text somewhere else may have stood there all along: it is this one's only where the text beside it is the same, or the maker says so
+      const there = olds.length ? olds : others.filter((u) => applied(x) || sameBeside(u, x));
       if (there.length === 1) {
         el = there[0];
         how = fits(el);
@@ -70,6 +78,8 @@ function locate() {
   }
   return wrote;
 }
+const bare = (s) => s.replace(/\s+/g, '');
+const applied = (x) => !!(cfg.result && cfg.result[x.id] && cfg.result[x.id].state === 'applied');
 let arrived = [];
 function sayArrived() {
   const e = arrived.filter((x) => x.kind === 'edit').length;

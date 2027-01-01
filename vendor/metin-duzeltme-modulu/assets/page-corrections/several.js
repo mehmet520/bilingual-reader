@@ -1,6 +1,7 @@
-// several.js - several sentences deleted or merged at once
+// several.js - the sentences picked: one is opened, several are deleted or merged at once
 
 function many() {
+  if (picked.length === 1) return edit(named(picked[0])); // on a phone a tap picks: this is the way to its text
   const list = picked.map((p) => {
     const x = find(p.el, undefined, true) || fresh(p.el);
     const old = x.parts ? x.parts.old : sentencesOf(p.el).map((s) => s.text);
@@ -17,11 +18,7 @@ function many() {
   const done = (changes) => {
     const was = put(changes);
     pick(null);
-    say(
-      list.length === 1 ? '1 sentence changed' : '{n} sentences changed',
-      { n: list.length },
-      { undo: () => put(was) }
-    );
+    say('{n} sentences changed', { n: list.length }, { undo: () => put(was) });
   };
   const record = (el, x, parts) => {
     const y = Object.assign({}, x, { kind: 'edit', parts: parts, new: joined(el, parts) });
@@ -29,7 +26,7 @@ function many() {
     return PC.laid.alike(parts.new, unedited(parts.old)) ? null : stamp(y);
   };
   PC.dialog({
-    title: list.length === 1 ? mt('1 Sentence') : mt('{n} Sentences', { n: list.length }),
+    title: mt('{n} Sentences', { n: list.length }),
     html:
       '<ol class="tc-many">' +
       list
@@ -65,6 +62,7 @@ function many() {
         }
         done(changes);
       }
+      back();
     },
   });
 }

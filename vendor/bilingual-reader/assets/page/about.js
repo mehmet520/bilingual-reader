@@ -109,10 +109,16 @@ function showCheck() {
       goToBlock(e);
     });
     li.appendChild(b);
-    [
-      [T('Before'), x.before],
-      [T('Now'), x.after || T('unchanged')],
-    ].forEach(([h, t]) => {
+    (x.hand
+      ? [
+          [T('Your translation (it stays)'), x.before],
+          [T('Suggestion'), x.suggestion || '–'],
+        ]
+      : [
+          [T('Before'), x.before],
+          [T('Now'), x.after || T('unchanged')],
+        ]
+    ).forEach(([h, t]) => {
       const d = document.createElement('div');
       d.className = 'muted';
       d.textContent = h + ': ' + t;

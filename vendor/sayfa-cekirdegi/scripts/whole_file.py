@@ -1,10 +1,12 @@
 """whole_file.py - an output file is written whole or not at all: a build that fails, meets a full disk or is stopped leaves the file of the last run as it was.
   write_whole(path, text)           the text takes the place of the file in one step
   with whole(path) as tmp: ...      for a file another program writes (a PDF printed by Chrome, a copy): it writes to `tmp`, which takes the place of `path` at the end
+  with alone(path): ...             one program at a time: what is read from the file, changed and written back in the block loses nothing of another one that does the same
   stoppable()                       once at the start of a script: SIGTERM and SIGHUP end it the way an error does, so that nothing stays beside the file
 No module or tool of its own is needed: sys.path.insert(0, "<skills>/sayfa-cekirdegi/scripts"); from whole_file import write_whole"""
 import contextlib
 import ctypes
+import fcntl
 import os
 import signal
 import sys
@@ -54,6 +56,19 @@ def write_whole(path, text):
     with whole(path) as tmp:
         with open(tmp, "w", encoding="utf-8") as f:
             f.write(text)
+
+
+@contextlib.contextmanager
+def alone(path):
+    """Waits until no other program is in a block alone() of a file in this folder. The lock is on the folder: the file itself is replaced by write_whole, and no lock
+    file is left behind. An editor does not ask for it: read the file again before you write"""
+    fd = os.open(os.path.dirname(os.path.realpath(path)), os.O_RDONLY)
+    try:
+        with contextlib.suppress(OSError):  # a disk without locks (some network ones): as before
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
 
 
 def stoppable():

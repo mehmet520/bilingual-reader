@@ -1,5 +1,5 @@
 // Where the corrections go: to the app (applyInApp), into a copy of this file (correctedHtml) and onto the clipboard (correctionsText); sent() says what of them, and
-// WHY what may be wrong. The word lists' changes go along. Uses: corrections.js (TC, flagKey, ownPara), words.js (wedPayload), copies.js (ORIG, saveCopy).
+// WHY what may be wrong. The word lists' changes go along. Uses: corrections.js (TC, flagKey, flagHash, ownPara), words.js (wedPayload), copies.js (ORIG, saveCopy).
 
 // What is sent: the same lists as ever (flags: keys, edits: the source's changed paragraphs), beside them what they cannot say
 function sent() {
@@ -37,6 +37,8 @@ function sent() {
   if (out.translations.length) more.translations = out.translations;
   if (Object.keys(out.notes).length) more.notes = out.notes;
   if (lists) more.words = lists;
+  // what stood there when it was flagged: the app looks for it in the file as it is by then (reading_stamps.py)
+  if (out.flags.length) more.flags = Object.fromEntries(flags.map((x) => [at(x), flagHash(at(x))]));
   out.any = all.length + wedCount();
   // the list alone as before; with something beside it an object that holds both (page_edits.load)
   out.payload = Object.keys(more).length ? Object.assign({ edits: out.edits }, more) : out.edits;
@@ -68,9 +70,17 @@ function applyInApp() {
   const s = sent(),
     o = {};
   if (!s.any) return;
-  if (s.changes || Object.keys(s.notes).length) o.edits = JSON.stringify(s.payload);
+  if (s.changes || s.flags.length) o.edits = JSON.stringify(s.payload);
   if (s.flags.length) o.paras = s.flags.join(',');
   inApp(s.changes ? 'edit' : 'retranslate', o);
+}
+// Check in Bilingual Reader: the flagged paragraphs alone, or the whole file; what else waits here is not applied with it
+function checkInApp() {
+  const { flags, payload } = sent();
+  inApp(
+    'check',
+    flags.length ? { keys: flags.join(','), edits: JSON.stringify({ edits: [], flags: payload.flags }) } : { keys: '' }
+  );
 }
 // the word lists ask while the page is still being made
 function canApply() {
@@ -91,7 +101,7 @@ function correctedHtml() {
   for (const k of ['flags', 'flagWords', 'edits', 'corrections']) delete d[k];
   if (s.flags.length) d.flags = s.flags;
   if (Object.keys(s.words).length) d.flagWords = s.words;
-  if (s.changes || Object.keys(s.notes).length) d.edits = s.payload;
+  if (s.changes || s.flags.length) d.edits = s.payload;
   if (TC.items().length) d.corrections = TC.records(); // with the places for later: the page opened from the copy has them, the app and version 1.2 read the lists above
   bi.textContent = JSON.stringify(d).replace(/<\//g, '<\\/');
   const dt = document.doctype;

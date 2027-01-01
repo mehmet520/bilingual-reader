@@ -28,17 +28,19 @@ const api = {
   // older records of a host, taken in once: {id: record without id}; those with a record here already are left out. True when they are kept
   take: (old) => {
     const all = units();
+    let W = null;
     for (const id of Object.keys(old)) {
       const y = Object.assign({}, old[id]);
+      const el = all.find((u) => String(keyOf(u)) === y.key && (!y.lang || langOf(u) === y.lang));
       // only the sentences were kept: the text they stand in is the page's, where it is still the same
       if (y.parts && !isText(y.old)) {
-        const bare = (s) => s.replace(/\s+/g, '');
-        const el = all.find((u) => String(keyOf(u)) === y.key && (!y.lang || langOf(u) === y.lang));
         const here_ = !!el && bare(textOf(el)) === bare(y.parts.old.join(''));
         y.old = here_ ? textOf(el) : y.parts.old.join(' ');
         y.new = here_ ? joined(el, y.parts) : y.parts.new.map((n) => n.t).join(' ');
         if (here_) y.type = el.localName;
       }
+      if (el && !isText(y.before) && !isText(y.after) && isText(y.old) && clean(textOf(el)) === clean(y.old))
+        Object.assign(y, around(el, (W = W || wholeText())));
       const x = sound(id, y);
       if (x && !(items[id] && items[id].updated)) items[id] = x; // what the reader did here stays
     }

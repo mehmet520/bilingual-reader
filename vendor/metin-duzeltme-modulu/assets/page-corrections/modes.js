@@ -7,13 +7,17 @@ const SUP = HL;
 function mode(m) {
   m = m === 'edit' && canEdit ? 'edit' : m === 'flag' && canFlag ? 'flag' : null;
   if (m === MODE) return api;
+  const keys = m && !at && document.activeElement && document.activeElement.matches(':focus-visible');
   MODE = m;
   picked = [];
+  if (!m) leave();
   document.documentElement.classList.toggle('tc-editing', m === 'edit');
   document.documentElement.classList.toggle('tc-flagging', m === 'flag');
   drawBar();
   lists.forEach(render);
   if (cfg.onMode) cfg.onMode(m);
+  // turned on with the keyboard: it goes on in the text, once the menu it was chosen in has given the focus back
+  if (keys) setTimeout(() => MODE === m && !at && !PC.modalOpen() && show(start()), 60);
   return api;
 }
 function drawBar() {
@@ -40,7 +44,15 @@ function drawBar() {
   bar.setAttribute('aria-label', mt(MODE === 'flag' ? 'Flag Text' : 'Edit Text'));
   const t = n
     ? mt('Selected: {n}', { n: n })
-    : mt(MODE === 'flag' ? 'A click on a text flags it.' : 'A click on a text opens it.');
+    : at
+      ? mt(
+          MODE === 'flag'
+            ? 'Enter flags the marked text, ← → go to the next, Esc ends.'
+            : cfg.parts
+              ? 'Enter opens the marked sentence, ← → go to the next, Space selects it, Esc ends.'
+              : 'Enter opens the marked text, ← → go to the next, Esc ends.'
+        )
+      : mt(MODE === 'flag' ? 'A click on a text flags it.' : 'A click on a text opens it.');
   if (bar.querySelector('.tc-bt').textContent !== t) bar.querySelector('.tc-bt').textContent = t;
   bar.querySelector('[data-b="go"]').hidden = bar.querySelector('[data-b="clear"]').hidden = !n;
   bar.querySelector('[data-b="go"]').textContent = mt('Edit Selected…');
@@ -53,6 +65,8 @@ function drawBar() {
       if (s) h.add(s.range);
     }
     CSS.highlights.set('tc-picked', h);
+    const s = at && sentenceAt(at); // a sentence that is no element of its own: the frame stands around its whole text
+    CSS.highlights.set('tc-at', s && !s.el ? new Highlight(s.range) : new Highlight());
   }
 }
 // the bar stands above the page's own bar at the bottom, and the notices above both (the core's --bar-bottom)

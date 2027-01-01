@@ -84,6 +84,17 @@
   color: inherit;
   text-decoration: underline 2px; /* not by colour alone */
 }
+/* the sentence the keys are at: a frame around it, or around its text and a colour on it where it is no element of its own */
+::highlight(tc-at) {
+  background: light-dark(#ffefb3, #4f4216);
+  color: inherit;
+}
+[data-tc-at],
+[data-tc-at]:focus {
+  outline: 2px solid var(--focus, var(--accent, light-dark(#1b4780, #a9c7f5)));
+  outline-offset: 2px;
+  border-radius: 3px;
+}
 .tc-glow {
   outline: 2px solid var(--focus, var(--accent, light-dark(#1b4780, #a9c7f5)));
   outline-offset: 4px;
@@ -413,11 +424,13 @@ dialog.tc-dlg {
   }
   ::highlight(tc-flag),
   ::highlight(tc-later),
+  ::highlight(tc-at),
   ::highlight(tc-picked) {
     text-decoration: none;
     background: none;
   }
-  .tc-glow {
+  .tc-glow,
+  [data-tc-at] {
     outline: none;
   }
   .tc-paper {
