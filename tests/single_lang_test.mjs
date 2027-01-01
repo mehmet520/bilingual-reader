@@ -73,7 +73,7 @@ const two = await t.run(() => {
     setTimeout(() => u.onstart?.({}))
   }
   speechSynthesis.cancel = () => {}
-  setTts(true)
+  SET.set('readAloud', true)
   SET.set('continuous', true)
   // the first two sentences in the order of the text (in one paragraph or two); a paragraph of one sentence is read as it is
   const sentences = [...document.querySelectorAll('main [data-tl=main] p[data-p], main [data-tl=main] li[data-p]')].flatMap((p) => (sp(p).length ? sp(p) : [p]))
@@ -85,8 +85,8 @@ const aloud = [await t.soon(spoken, [1, two[0]]), await t.run((lang) => SPOKEN[0
 await t.run(() => void SPOKEN.at(-1)?.onend?.({}))
 aloud.push(await t.soon(spoken, [2, two[1]]))
 await Escape()
-aloud.push(await t.soon(() => TS.st, 'idle'))
-await t.run(() => void setTts(false))
+aloud.push(await t.soon(() => RA.state().status, 'idle'))
+await t.run(() => void SET.set('readAloud', false))
 check('read aloud', 'a click reads the sentence in the page’s language, then the next one; Esc stops', aloud, [[1, two[0]], true, [2, two[1]], 'idle'])
 
 const textSize = () => parseFloat(getComputedStyle(document.querySelector('main [data-tl=main] p[data-p]')).fontSize)
@@ -110,7 +110,7 @@ const mark = () => {
   p.scrollIntoView({ block: 'center' })
   getSelection().selectAllChildren(p)
 }
-const flagged = () => [document.querySelectorAll('.flagged').length, (flagText().match(/ \(source\): /g) || []).length]
+const flagged = () => [document.querySelectorAll('.tc-mark').length, (correctionsText().match(/ \(source\): /g) || []).length]
 await t.run(mark)
 await t.key('f')
 const flag = [await t.soon(flagged, [1, 1])]

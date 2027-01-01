@@ -1,0 +1,71 @@
+{
+  "greek": {
+    "α": "alpha", "β": "beta", "γ": "gamma", "δ": "delta", "ε": "epsilon", "ϵ": "epsilon", "ζ": "zeta", "η": "eta", "θ": "theta", "ϑ": "theta", "ι": "iota", "κ": "kappa",
+    "λ": "lambda", "μ": "mu", "ν": "nu", "ξ": "xi", "π": "pi", "ϖ": "pi", "ρ": "rho", "ϱ": "rho", "σ": "sigma", "ς": "sigma", "τ": "tau", "υ": "upsilon", "φ": "phi", "ϕ": "phi",
+    "χ": "chi", "ψ": "psi", "ω": "omega"
+  },
+  "tr": {
+    "decimal": ",",
+    "greek": { "alpha": "alfa", "epsilon": "epsilon", "kappa": "kapa", "mu": "mü", "nu": "nü", "xi": "ksi", "rho": "ro", "upsilon": "ipsilon", "phi": "fi", "chi": "ki", "psi": "psi" },
+    "signs": {
+      "+": "artı", "−": "eksi", "-": "eksi", "±": "artı eksi", "∓": "eksi artı", "·": "çarpı", "⋅": "çarpı", "×": "çarpı", "∗": "çarpı", "/": "bölü", "÷": "bölü", ":": "bölü", "=": "eşittir",
+      "≠": "eşit değil", "≡": "özdeş", "≈": "yaklaşık", "∼": "benzer", "∝": "orantılı", "<": "küçüktür", ">": "büyüktür", "≤": "küçük eşit", "≥": "büyük eşit", "≪": "çok küçüktür", "≫": "çok büyüktür",
+      "→": "gider", "⇒": "buradan", "⟹": "buradan", "⇔": "ancak ve ancak", "⟺": "ancak ve ancak", "∞": "sonsuz", "∂": "kısmi", "∇": "nabla", "°": "derece", "%": "yüzde", "′": "üssü", "!": "faktöriyel",
+      "∈": "elemanıdır", "∥": "paralel", "⊥": "dik", "∘": "bileşke", "…": "ve böyle devam", "⋯": "ve böyle devam", "ℏ": "h çizgi"
+    },
+    "functions": { "sin": "sinüs", "cos": "kosinüs", "tan": "tanjant", "cot": "kotanjant", "sinh": "sinüs hiperbolik", "cosh": "kosinüs hiperbolik", "tanh": "tanjant hiperbolik", "ln": "l n", "log": "logaritma", "exp": "e üzeri", "arctan": "arktanjant", "arcsin": "arksinüs", "arccos": "arkkosinüs", "max": "maksimum", "min": "minimum" },
+    "square": "{x} kare", "cube": "{x} küp", "power": "{x} üzeri {n}", "fraction": "{a} bölü {b}", "fractionLong": "kesir, {a}, bölü, {b}, kesir sonu", "root": "karekök {x}", "rootLong": "karekök içinde, {x}, kök sonu", "nthRoot": "{n}. dereceden kök {x}",
+    "vec": "{x} vektörü", "hat": "{x} şapka", "bar": "{x} çizgi", "dot": "{x} nokta", "ddot": "{x} iki nokta", "tilde": "{x} tilde", "open": "parantez aç", "close": "parantez kapa", "of": "{f} {x}", "abs": "mutlak değer {x}", "formula": "formül"
+  },
+  "de": {
+    "decimal": ",",
+    "greek": { "epsilon": "epsilon", "mu": "my", "nu": "ny", "xi": "xi", "upsilon": "ypsilon", "phi": "phi", "chi": "chi" },
+    "signs": {
+      "+": "plus", "−": "minus", "-": "minus", "±": "plus minus", "∓": "minus plus", "·": "mal", "⋅": "mal", "×": "mal", "∗": "mal", "/": "durch", "÷": "durch", ":": "zu", "=": "gleich",
+      "≠": "ungleich", "≡": "identisch", "≈": "ungefähr gleich", "∼": "ähnlich", "∝": "proportional zu", "<": "kleiner als", ">": "größer als", "≤": "kleiner gleich", "≥": "größer gleich", "≪": "viel kleiner als", "≫": "viel größer als",
+      "→": "gegen", "⇒": "daraus folgt", "⟹": "daraus folgt", "⇔": "genau dann wenn", "⟺": "genau dann wenn", "∞": "unendlich", "∂": "partiell", "∇": "Nabla", "°": "Grad", "%": "Prozent", "′": "Strich", "!": "Fakultät",
+      "∈": "Element von", "∥": "parallel zu", "⊥": "senkrecht zu", "∘": "nach", "…": "und so weiter", "⋯": "und so weiter", "ℏ": "h quer"
+    },
+    "functions": { "sin": "Sinus", "cos": "Kosinus", "tan": "Tangens", "cot": "Kotangens", "sinh": "Sinus hyperbolicus", "cosh": "Kosinus hyperbolicus", "tanh": "Tangens hyperbolicus", "ln": "l n", "log": "Logarithmus", "exp": "e hoch", "arctan": "Arkustangens", "arcsin": "Arkussinus", "arccos": "Arkuskosinus", "max": "Maximum", "min": "Minimum" },
+    "square": "{x} Quadrat", "cube": "{x} hoch drei", "power": "{x} hoch {n}", "fraction": "{a} durch {b}", "fractionLong": "Bruch, {a}, durch, {b}, Ende des Bruchs", "root": "Wurzel aus {x}", "rootLong": "Wurzel aus, {x}, Ende der Wurzel", "nthRoot": "{n}-te Wurzel aus {x}",
+    "vec": "Vektor {x}", "hat": "{x} Dach", "bar": "{x} quer", "dot": "{x} Punkt", "ddot": "{x} zwei Punkte", "tilde": "{x} Tilde", "open": "Klammer auf", "close": "Klammer zu", "of": "{f} von {x}", "abs": "Betrag von {x}", "formula": "Formel"
+  },
+  "en": {
+    "greek": {},
+    "signs": {
+      "+": "plus", "−": "minus", "-": "minus", "±": "plus or minus", "∓": "minus or plus", "·": "times", "⋅": "times", "×": "times", "∗": "times", "/": "over", "÷": "divided by", ":": "to", "=": "equals",
+      "≠": "is not equal to", "≡": "is identical to", "≈": "is approximately", "∼": "is similar to", "∝": "is proportional to", "<": "is less than", ">": "is greater than", "≤": "is at most", "≥": "is at least", "≪": "is much less than", "≫": "is much greater than",
+      "→": "goes to", "⇒": "so", "⟹": "so", "⇔": "if and only if", "⟺": "if and only if", "∞": "infinity", "∂": "partial", "∇": "nabla", "°": "degrees", "%": "percent", "′": "prime", "!": "factorial",
+      "∈": "in", "∥": "parallel to", "⊥": "perpendicular to", "∘": "composed with", "…": "and so on", "⋯": "and so on", "ℏ": "h bar"
+    },
+    "functions": { "sin": "sine", "cos": "cosine", "tan": "tangent", "cot": "cotangent", "sinh": "hyperbolic sine", "cosh": "hyperbolic cosine", "tanh": "hyperbolic tangent", "ln": "l n", "log": "log", "exp": "e to the", "arctan": "arc tangent", "arcsin": "arc sine", "arccos": "arc cosine", "max": "maximum", "min": "minimum" },
+    "square": "{x} squared", "cube": "{x} cubed", "power": "{x} to the {n}", "fraction": "{a} over {b}", "fractionLong": "fraction, {a}, over, {b}, end of fraction", "root": "square root of {x}", "rootLong": "square root of, {x}, end of root", "nthRoot": "root {n} of {x}",
+    "vec": "vector {x}", "hat": "{x} hat", "bar": "{x} bar", "dot": "{x} dot", "ddot": "{x} double dot", "tilde": "{x} tilde", "open": "open parenthesis", "close": "close parenthesis", "of": "{f} of {x}", "abs": "absolute value of {x}", "formula": "formula"
+  },
+  "es": {
+    "decimal": ",",
+    "greek": { "alpha": "alfa", "epsilon": "épsilon", "phi": "fi", "theta": "zeta", "chi": "ji", "upsilon": "ípsilon", "omega": "omega", "lambda": "lambda", "kappa": "kappa" },
+    "signs": {
+      "+": "más", "−": "menos", "-": "menos", "±": "más menos", "∓": "menos más", "·": "por", "⋅": "por", "×": "por", "∗": "por", "/": "entre", "÷": "entre", ":": "entre", "=": "igual a",
+      "≠": "distinto de", "≡": "idéntico a", "≈": "aproximadamente", "∼": "similar a", "∝": "proporcional a", "<": "menor que", ">": "mayor que", "≤": "menor o igual que", "≥": "mayor o igual que", "≪": "mucho menor que", "≫": "mucho mayor que",
+      "→": "tiende a", "⇒": "por tanto", "⟹": "por tanto", "⇔": "si y solo si", "⟺": "si y solo si", "∞": "infinito", "∂": "parcial", "∇": "nabla", "°": "grados", "%": "por ciento", "′": "prima", "!": "factorial",
+      "∈": "pertenece a", "∥": "paralelo a", "⊥": "perpendicular a", "∘": "compuesto con", "…": "etcétera", "⋯": "etcétera", "ℏ": "h barra"
+    },
+    "functions": { "sin": "seno", "cos": "coseno", "tan": "tangente", "cot": "cotangente", "sinh": "seno hiperbólico", "cosh": "coseno hiperbólico", "tanh": "tangente hiperbólica", "ln": "l n", "log": "logaritmo", "exp": "e elevado a", "arctan": "arcotangente", "arcsin": "arcoseno", "arccos": "arcocoseno", "max": "máximo", "min": "mínimo" },
+    "square": "{x} al cuadrado", "cube": "{x} al cubo", "power": "{x} elevado a {n}", "fraction": "{a} entre {b}", "fractionLong": "fracción, {a}, entre, {b}, fin de la fracción", "root": "raíz de {x}", "rootLong": "raíz de, {x}, fin de la raíz", "nthRoot": "raíz de índice {n} de {x}",
+    "vec": "vector {x}", "hat": "{x} gorro", "bar": "{x} barra", "dot": "{x} punto", "ddot": "{x} dos puntos", "tilde": "{x} tilde", "open": "abre paréntesis", "close": "cierra paréntesis", "of": "{f} de {x}", "abs": "valor absoluto de {x}", "formula": "fórmula"
+  },
+  "nl": {
+    "decimal": ",",
+    "greek": { "alpha": "alfa", "beta": "bèta", "epsilon": "epsilon", "theta": "thèta", "mu": "mu", "phi": "phi" },
+    "signs": {
+      "+": "plus", "−": "min", "-": "min", "±": "plus of min", "∓": "min of plus", "·": "keer", "⋅": "keer", "×": "keer", "∗": "keer", "/": "gedeeld door", "÷": "gedeeld door", ":": "gedeeld door", "=": "is gelijk aan",
+      "≠": "is ongelijk aan", "≡": "is identiek aan", "≈": "is ongeveer", "∼": "is gelijkvormig met", "∝": "is evenredig met", "<": "is kleiner dan", ">": "is groter dan", "≤": "is kleiner dan of gelijk aan", "≥": "is groter dan of gelijk aan", "≪": "is veel kleiner dan", "≫": "is veel groter dan",
+      "→": "gaat naar", "⇒": "dus", "⟹": "dus", "⇔": "dan en slechts dan als", "⟺": "dan en slechts dan als", "∞": "oneindig", "∂": "partieel", "∇": "nabla", "°": "graden", "%": "procent", "′": "accent", "!": "faculteit",
+      "∈": "element van", "∥": "evenwijdig aan", "⊥": "loodrecht op", "∘": "na", "…": "enzovoort", "⋯": "enzovoort", "ℏ": "h streep"
+    },
+    "functions": { "sin": "sinus", "cos": "cosinus", "tan": "tangens", "cot": "cotangens", "sinh": "sinus hyperbolicus", "cosh": "cosinus hyperbolicus", "tanh": "tangens hyperbolicus", "ln": "l n", "log": "logaritme", "exp": "e tot de macht", "arctan": "arctangens", "arcsin": "arcsinus", "arccos": "arccosinus", "max": "maximum", "min": "minimum" },
+    "square": "{x} kwadraat", "cube": "{x} tot de derde", "power": "{x} tot de macht {n}", "fraction": "{a} gedeeld door {b}", "fractionLong": "breuk, {a}, gedeeld door, {b}, einde breuk", "root": "wortel van {x}", "rootLong": "wortel van, {x}, einde wortel", "nthRoot": "{n}e-machtswortel van {x}",
+    "vec": "vector {x}", "hat": "{x} dakje", "bar": "{x} streep", "dot": "{x} punt", "ddot": "{x} twee punten", "tilde": "{x} tilde", "open": "haakje openen", "close": "haakje sluiten", "of": "{f} van {x}", "abs": "absolute waarde van {x}", "formula": "formule"
+  }
+}

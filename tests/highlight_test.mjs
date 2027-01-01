@@ -1,4 +1,4 @@
-// highlight_test.mjs - the read-aloud highlight on each of the 12 sentence colours, light and dark: one sentence is highlighted as the player does (ttsHi), one
+// highlight_test.mjs - the read-aloud highlight on each of the 12 sentence colours, light and dark: one sentence is read (readOn), one
 // pixel of it is read from a screenshot and the text's contrast on it computed; the frame in every width and style; then the page's own colour settings (change,
 // order, kept after a reload), the animation, the marks, and the text on the 12 colours in all 16 themes.
 // Usage: node highlight_test.mjs <repo> [folder for screenshots]   -> page_test.mjs
@@ -33,7 +33,7 @@ const measure = async (c) => {
     const e = [...document.querySelectorAll(`[data-tl=main] span.s[data-c="${c}"]`)].find((x) => x.parentElement.querySelectorAll('span.s').length > 1)
     if (!e) return false
     e.scrollIntoView({ block: 'center', behavior: 'instant' })
-    ttsHi({ el: e })
+    readOn(e)
     window.READ = e
     return true
   }, c)
@@ -41,9 +41,9 @@ const measure = async (c) => {
   await settle()
   const at = await t.run(() => {
     const line = READ.getClientRects()[0] // the sentence's first line
-    const box = hlBox.find((x) => x.classList.contains('hlb'))
-    const frame = hlBox.find((x) => x.classList.contains('hlf'))?.querySelector('.hfr')
-    const fill = box.querySelector('.hfl').getBoundingClientRect()
+    const frame = document.querySelector('.ra-over:not(.ra-two) .ra-line1')
+    const fill = document.querySelector('.ra-under:not(.ra-two) .ra-fillshape').getBoundingClientRect()
+    const spacing = (parseFloat(getComputedStyle(READ).lineHeight) - line.height) / 2 // the line's own room above and below the letters
     const edge = frame ? frame.getBoundingClientRect() : fill
     const dashes = frame?.getAttribute('stroke-dasharray')
     const [left, right] = [Math.max(fill.left, line.left), Math.min(fill.right, line.right)]
@@ -55,9 +55,9 @@ const measure = async (c) => {
       frameLeft: edge.left + scrollX,
       width: frame ? +frame.getAttribute('stroke-width') : 0,
       style: !frame ? 'none' : !dashes ? 'solid' : dashes.split(' ')[0] === dashes.split(' ')[1] ? 'dotted' : 'dashed',
-      inLine: edge.top >= line.top - 0.6, // the frame's top edge lies in the sentence's own line, never above it
+      inLine: edge.top >= line.top - spacing - 0.6, // the frame's top edge lies in the sentence's own line, never above it
       text: [Math.round(line.left + scrollX), Math.round(line.top + scrollY)].join(),
-      color: getComputedStyle(READ)
+      color: getComputedStyle(READ, '::highlight(ra-sentence)')
         .color.match(/[0-9.]+/g)
         .slice(0, 3)
         .map(Number)
@@ -118,7 +118,7 @@ for (const mode of ['light', 'dark']) {
   check(mode + ' opposite fill', `${mode}: on a ${mode === 'dark' ? 'light' : 'dark'} fill the text is at least 7:1 too`, opposite, readable)
 }
 await t.run(() => {
-  ttsHi(null)
+  RA.close()
   document.querySelector('.spm-theme [data-mode="light"]').click()
 })
 await settle()
@@ -151,13 +151,13 @@ await t.run(() => {
 })
 const changed = {
   'last colour': await color('--c11'),
-  fill: await color('--spf'),
+  fill: await color('--ra-fill'),
   dark: await t.run(() => PAL.current().dark[1]),
   palette: await t.run(() => PAL.current().name),
   style: await t.run(() => PAL.current().style)
 }
 await t.reload()
-const editor = { changed, 'after a reload': [await color('--c11'), await color('--spf')] }
+const editor = { changed, 'after a reload': [await color('--c11'), await color('--ra-fill')] }
 const copy = await t.run(() => PAL.current().id)
 await t.run(() => {
   SET.open('appearance')
@@ -167,8 +167,8 @@ editor.Original = [await color('--c0'), await t.run(() => PAL.current().fill), a
 await t.run((copy) => void PAL.select(copy), copy)
 editor['the copy again'] = [await color('--c11'), await t.run(() => PAL.current().fill)]
 check('editor', 'a changed colour, its new place and the highlight are kept in “Original copy” for this file; Original stays as it is', editor, {
-  changed: { 'last colour': '#d6ebff', fill: '#ffcc00ff', dark: '#222244', palette: 'Original copy', style: 'dashed' },
-  'after a reload': ['#d6ebff', '#ffcc00ff'],
+  changed: { 'last colour': '#d6ebff', fill: '#ffcc00', dark: '#222244', palette: 'Original copy', style: 'dashed' },
+  'after a reload': ['#d6ebff', '#ffcc00'],
   Original: [original, 'auto', true],
   'the copy again': ['#d6ebff', '#ffcc00ff']
 })
@@ -183,16 +183,15 @@ if (SHOTS) {
   await settle()
   await t.shot('page-edit-colours')
   await t.run(() => {
-    document.body.classList.add('player')
     const e = [...document.querySelectorAll('[data-tl=main] span.s[data-c="3"]')][1]
     e.scrollIntoView({ block: 'center' })
-    ttsHi({ el: e })
+    readOn(e)
     document.querySelector('.tp-fields').scrollIntoView({ block: 'center' })
   })
   await settle()
   await t.shot('page-highlight-settings')
   await t.run(() => {
-    document.body.classList.remove('player')
+    RA.close()
     SET.close()
   })
 }
@@ -206,9 +205,9 @@ const animation = await t.run(() => {
     choice.selectedIndex = [...choice.options].findIndex((o) => o.textContent === name)
     choice.dispatchEvent(new Event('change'))
   }
-  const out = { first: [has('hla-fade'), shown()] }
+  const out = { first: [has('ra-an-fade'), shown()] }
   set('None')
-  out.none = [has('hla-none'), kept()]
+  out.none = [has('ra-an-none'), kept()]
   set('Wipe')
   out.wipe = kept()
   set('Fade In')
@@ -219,7 +218,7 @@ const animation = await t.run(() => {
 const ANIMATIONS = { first: [true, 'Fade In'], none: [true, false], wipe: 'wipe', choices: 6 }
 check('anim', 'the highlight fades in at first; None stops it, another animation is kept by its name', animation, ANIMATIONS)
 const marks = await t.run(() => {
-  ttsHi(null)
+  RA.close()
   SET.set('two', true)
   setCol('s')
   const press = () => {

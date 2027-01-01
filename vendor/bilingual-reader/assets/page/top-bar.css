@@ -68,8 +68,7 @@
     font-size: var(--fs-ui-l);
   }
   header button,
-  header select,
-  :where(.brset) :is(button, select) {
+  header select {
     padding: 6px 10px;
     border: 1px solid var(--line);
     border-radius: var(--r-s);
@@ -107,7 +106,7 @@
   #menubtn {
     font-size: var(--fs-glyph);
   }
-  #findbtn {
+  :is(#findbtn, #readbtn) {
     min-width: 48px;
     min-height: var(--hit-l);
     font-size: var(--fs-title1);
@@ -144,7 +143,8 @@
   #navbtn,
   #menubtn,
   #morebtn,
-  #findbtn {
+  #findbtn,
+  #readbtn {
     min-width: var(--tb-h);
     min-height: var(--tb-h);
     padding: 4px;

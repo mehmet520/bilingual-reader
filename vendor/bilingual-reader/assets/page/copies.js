@@ -1,6 +1,6 @@
 // Copies of this file: the document as it came (ORIG, and PRISTINE without the recorded audio), taken before the page changes anything,
 // and saving a copy through the folder choice module. Must stay the first file.
-// Gives: ORIG (flags.js, edit-text.js), saveCopy. Uses: T and note (only when a copy is saved).
+// Gives: ORIG (corrections.js), saveCopy. Uses: T and note (only when a copy is saved).
 
 // Silent copy: in a file with recorded audio "Save copy without audio" in the PDF box downloads the file strip_audio.py
 // would make. The running page changes its DOM (sentence spans, classes, the "Other files" script a reader page adds)
@@ -26,7 +26,7 @@ function noAudioHtml() {
   const d = document.doctype;
   return (d ? '<!doctype ' + d.name + '>\n' : '') + PRISTINE.outerHTML;
 }
-// The whole document as it came, recorded audio included, for Save Copy with Flags… (the browsers share the text of the
+// The whole document as it came, recorded audio included, for Save Copy with Corrections… (the browsers share the text of the
 // cloned script blocks, the audio is not copied in memory)
 const ORIG = document.documentElement.cloneNode(true);
 

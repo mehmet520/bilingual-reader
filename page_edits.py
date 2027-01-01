@@ -1,4 +1,4 @@
-# page_edits.py - sentence edits made on the reading page (Edit mode: change, delete, merge with the next, split in two)
+# page_edits.py - sentences corrected on the reading page (Corrections: change, delete, merge with the next, split in two)
 # applied to the file's Markdown before it is rebuilt. The page sends, per changed paragraph, its sentences as the page
 # split them ("old") and the new list ("new": [{"t", "from": [old indexes], "changed"}]). A paragraph is changed only where its text
 # is still "old" (the file may have been made again since): at its key, else at the one other place with exactly this text; otherwise
@@ -8,7 +8,10 @@
 # page's source paragraph, or the page cut that paragraph otherwise than it is cut today (a page made by an earlier version: its numbers
 # would name other sentences), the whole paragraph is translated again. A paragraph left without sentences is removed in every
 # language. Recorded audio of unchanged text is kept by the rebuild (old_audio: matched by text).
-#   apply(folder, edits, src, langs, engines, emit, claude_host) -> {"paragraphs", "translated", "removed", "moved", "skipped"}
+# A translation the reader corrected ("translations": [{"k", "lang", "old", "new", "parts"?}]) is written as it is, without an engine, and wins: it stays
+# when its paragraph was flagged too, and where its source sentence was changed as well.
+#   by_hand(folder, translations, src, emit)   writes them -> {(lang, key): the sentences written by hand, None: all}
+#   apply(folder, edits, src, langs, engines, emit, claude_host, hand) -> {"paragraphs", "translated", "removed", "moved", "skipped"}
 #   edits afterwards: only those applied, each with the key it was applied at
 import json, os
 
@@ -43,6 +46,84 @@ def load(s):
     return out
 
 
+def _json(s):
+    d = json.loads(open(s, encoding="utf-8").read() if os.path.isfile(s) else s)
+    return d if isinstance(d, dict) else {}
+
+
+def notes(s):
+    """What the reader says is wrong with a flagged paragraph, in the same JSON: {"a0-0:2": "Wrong meaning. …"}; a sentence's note counts for its paragraph"""
+    out = {}
+    for k, v in (_json(s).get("notes") or {}).items():
+        if R.KEY.match(str(k)) and isinstance(v, str) and v.strip():
+            k = k.split(".")[0]
+            out[k] = (out[k] + " " if k in out else "") + v.strip()[:500]
+    return out
+
+
+def translations(s):
+    """The translations the reader corrected, in the same JSON (malformed: ValueError) -> [{"k", "lang", "old": [sentences], "new": [...]}]"""
+    out = []
+    for e in _json(s).get("translations") or []:
+        p = e.get("parts") or {"old": [e.get("old")], "new": [{"t": e.get("new"), "from": [0], "changed": True}]}
+        if not isinstance(e.get("lang"), str) or not e.get("new"):
+            raise ValueError("translations: bad entry %r" % (e,)[:100])
+        out.append(dict(load(json.dumps([{"k": e.get("k"), "old": p["old"], "new": p["new"]}]))[0], lang=e["lang"]))
+    return out
+
+
+def by_hand(folder, items, src, emit=lambda e: None):
+    from youtube_source import _
+    done, lost = {}, []
+    for l in dict.fromkeys(e["lang"] for e in items):
+        p = os.path.join(folder, l + ".md")
+        mine = [e for e in items if e["lang"] == l]
+        if l == src or not os.path.isfile(p):
+            lost += mine; continue
+        md = open(p, encoding="utf-8").read()
+        found, gone = _find(mine, md)
+        lost += gone
+        texts = {k: b for k, b, i, _x in R.blocks(md) if i is not None}
+        for e, k in found:
+            t = P.patch(texts[k]["s"], e["old"], e["new"], texts[k]["t"] == "pre")
+            out = R.write(md, {k: t}) if t else None
+            if out is None:
+                lost.append(e); continue
+            md = out
+            one = [n["from"] for n in e["new"]] == [[i] for i in range(len(e["old"]))]
+            done[(l, k)] = ({i for i, n in enumerate(e["new"]) if n.get("changed")} if one else None)
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(md)
+    if lost and not done:
+        raise RuntimeError(_("The text to correct was not found in the file, or it stands there more than once. Nothing was changed: %s") % _names(lost))
+    if lost:
+        emit({"event": "warning", "code": "edits_not_applied", "count": len(lost),
+              "detail": _("Not corrected, because the text was not found in the file or stands there more than once: %s") % _names(lost)})
+    return done
+
+
+def texts_by_hand(folder, hand):
+    """{lang: {key: Markdown}} of what by_hand wrote, to put it back after the flagged paragraphs were translated again (put_back)"""
+    out = {}
+    for l in {l for l, _k in hand}:
+        md = open(os.path.join(folder, l + ".md"), encoding="utf-8").read()
+        out[l] = {k: b["s"] for k, b, _i, _x in R.blocks(md) if (l, k) in hand}
+    return out
+
+
+def put_back(folder, texts):
+    for l, t in texts.items():
+        p = os.path.join(folder, l + ".md")
+        md = R.write(open(p, encoding="utf-8").read(), t)
+        if md is None:
+            raise RuntimeError("the corrected translation could not be placed in %s" % l)
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(md)
+
+
+KEEP = object()                                       # a translation that stays as the reader wrote it
+
+
 def _find(edits, md):
     """Each edit's key in this text: [(edit, key)] and the edits whose text is not there, or in several places"""
     all_ = R.blocks(md)
@@ -66,7 +147,8 @@ def _names(edits):
     return " · ".join(some[:5]) + (" · +%d" % (len(some) - 5) if len(some) > 5 else "")
 
 
-def apply(folder, edits, src, langs, engines, emit=lambda e: None, claude_host=None):
+def apply(folder, edits, src, langs, engines, emit=lambda e: None, claude_host=None, hand=None):
+    hand = hand or {}
     import translate_doc
     from translation_check import _sentences
     from youtube_source import _                      # the message in the interface language (messages.json)
@@ -94,15 +176,22 @@ def apply(folder, edits, src, langs, engines, emit=lambda e: None, claude_host=N
             for l in targets:
                 ts = _sentences([texts[l][k]["s"]], l)[0]
                 fits = today and len(ts) == len(e["old"]) and P.same(texts[l][k]["s"], [P.shown(t) for t in ts])
-                plan[l] = (ts, tr) if fits else full
+                if (l, k) not in hand:
+                    plan[l] = (ts, tr) if fits else full
+                elif not fits:
+                    plan[l] = KEEP
+                else:                                 # only the sentences the reader did not translate; a split one is translated in its parts
+                    mine, uses = hand[(l, k)], [j for n in e["new"] for j in n.get("from") or []]
+                    plan[l] = (ts, {i: t for i, t in tr.items() if not (e["new"][i].get("from") and all(
+                        (mine is None or j in mine) and uses.count(j) == 1 for j in e["new"][i]["from"]))})
         jobs.append((e, k, text, plan))
-    if lost and not jobs:
+    if lost and not jobs and not hand:
         raise RuntimeError(_("The text to correct was not found in the file, or it stands there more than once. Nothing was changed: %s") % _names(lost))
     if lost:
         emit({"event": "warning", "code": "edits_not_applied", "count": len(lost),
               "detail": _("Not corrected, because the text was not found in the file or stands there more than once: %s") % _names(lost)})
     # every sentence to translate, once, as its own paragraph of a small document
-    todo = list(dict.fromkeys(t for _e, _k, _t, plan in jobs for x in plan.values() for t in ([x] if isinstance(x, str) else x[1].values())))
+    todo = list(dict.fromkeys(t for _e, _k, _t, plan in jobs for x in plan.values() if x is not KEEP for t in ([x] if isinstance(x, str) else x[1].values())))
     done = {}
     if todo and targets:
         emit({"event": "progress", "stage": "translate", "edits": len(todo)})
@@ -117,6 +206,8 @@ def apply(folder, edits, src, langs, engines, emit=lambda e: None, claude_host=N
         new = {}
         for e, k, text, plan in jobs:
             s, x = texts[l][k]["s"], plan.get(l)
+            if x is KEEP and text:
+                continue
             if not text or l == src or x is None:     # taken out, the source, or code: the same in every language
                 new[k] = text
             elif isinstance(x, str):

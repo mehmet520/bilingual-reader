@@ -34,7 +34,8 @@ closes"
 piece pages1 word_box_text 5 two_words page word_box_text "page Look Up Words: the word, its sentence and the translated sentence; the list; cards written by the app's worker; the level only in How \
 This Page Works"
 piece pages1 word_lists 7 two_words page word_lists "word lists: move, reorder, remove and Undo, the rows, the jump to the sentence, printing; a repeated word is one entry"
-piece pages1 page_check_edit 7 - page page_check_edit "page review mode, check info and Edit Text applied by the app's worker"
+piece pages1 page_check_edit 7 - page page_check_edit "corrections end to end: flags with a note, sentences changed, split, merged and deleted, a translation by hand, made again by the app's worker, \
+the check's info below the list"
 piece pages1 ai_questions 6 - page ai_questions "Ask AI on the reading page: six ready questions at every place, the fitting ones recommended, texts in five languages with and without a level, \
 the page and the level told on every way, My turn in the chat"
 for size in 1280,900 390,844; do piece pages1 page_review_${size%,*} 3 lesson page page_review "reading page review fixes @$size" SIZE=$size; done

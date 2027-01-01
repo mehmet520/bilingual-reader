@@ -45,7 +45,7 @@ final class Model: ObservableObject {
   var engineChain: [String]?                        // the Retranslate sheet's engines in order (else engine + Settings' order)
   var checkWith: String?                            // a second engine checks the translations (--check-with; the sheet)
   var checkKeys: String?                            // only these flagged paragraphs are checked (--check-keys)
-  var editsFile: String?                            // the page's Edit Text changes (--edits; page_edits.py)
+  var editsFile: String?                            // the page's corrections (--edits; page_edits.py)
   @Published var editorOpen = false                  // the text editor sheet (Settings: Edit text in Bilingual Reader)
   @Published var typed = "" { didSet { if kind == .text { analyse() } } }
   @Published var clip = ""
@@ -210,10 +210,10 @@ final class Model: ObservableObject {
     if let rf = page {                                // the page's own languages: source and the translations it has
       if pageApplied != files[0] {
         applyPage(rf)
-        // a copy saved with its flags (the page's Save Copy with Flags…): the window offers to retranslate them
-        // a copy saved with its changes (Save Copy with Changes…): the window offers to apply them
-        if !rf.edits.isEmpty && AppDelegate.model === self { retranslate = RetranslateRequest(page: files[0], keys: [], mode: .edit, edits: rf.edits) }
-        else if !rf.flags.isEmpty && AppDelegate.model === self { retranslate = RetranslateRequest(page: files[0], keys: rf.flags) }
+        // a copy saved with its corrections and flags (the page's Save Copy with Corrections…): the window offers to apply them
+        if AppDelegate.model === self && (PageEdit.any(rf.edits) || !rf.flags.isEmpty) {
+          retranslate = RetranslateRequest(page: files[0], keys: rf.flags, mode: PageEdit.any(rf.edits) ? .edit : .retranslate, edits: rf.edits)
+        }
       }
       detected = rf.source; sample = LF("Reading file in %@", rf.langs.map { $0.uppercased() }.joined(separator: " · "))
       // the words of one language (the page holds every language): the time estimate and the word count
@@ -547,8 +547,8 @@ struct PageInfo: Equatable {
   var terms: Bool?
   var engines: [String] = []
   var voices: [String: String] = [:]       // the recorded languages' voices
-  var flags: [String] = []                 // flagged paragraphs written into a copy (Save Copy with Flags…)
-  var edits = ""                           // sentence changes written into a copy (Save Copy with Changes…), JSON
+  var flags: [String] = []                 // flagged paragraphs written into a copy (Save Copy with Corrections…)
+  var edits = ""                           // corrected sentences written into a copy (Save Copy with Corrections…), JSON
   var level = ""                           // the page's language level (buildinfo "level"); a rebuild keeps it
   var levelMode = "translate"
   var wordRange: [Int]?                    // the ranges its words were chosen with (buildinfo "words" "range")

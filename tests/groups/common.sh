@@ -63,7 +63,7 @@ need_voice() {
 probe_browser() {
   local d said; d=$(tmp_folder); printf 'Ein Satz. Noch einer.\n' > "$d/p.txt"
   OKUMA_HEDEF="$d" B "$d/p.txt" >/dev/null 2>&1
-  said=$(node "$OKUMA_READER/audio_texts.mjs" "$(find "$d" -name '*.html' | head -1)" 2>&1 | tail -1)
+  said=$(node "$OKUMA_READER/../../sesli-okuma-modulu/scripts/audio_texts.mjs" "$(find "$d" -name '*.html' | head -1)" 2>&1 | tail -1)
   printf '%s\n' "$said" > "$MADE/browser"; drop "$d"
 }
 need_browser() {
@@ -95,7 +95,7 @@ probe_ocr() {
 parse_scripts() {
   local f bad=""
   # every page script of the skill parses (a syntax error stopped recorded audio without a clear message)
-  for f in "$OKUMA_READER"/*.mjs "$OKUMA_READER"/../assets/page/*.js; do
+  for f in "$OKUMA_READER"/*.mjs "$OKUMA_READER"/../assets/page/*.js "$OKUMA_READER"/../../sesli-okuma-modulu/scripts/*.mjs; do
     [ ! -e "$f" ] || node --check "$f" 2>/dev/null || bad="$bad $(basename "$f")"
   done
   [ -z "$bad" ] && pass "the skill's .mjs scripts parse (node --check)" || fail "syntax error in:$bad"

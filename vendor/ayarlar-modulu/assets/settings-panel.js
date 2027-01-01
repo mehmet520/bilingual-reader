@@ -8,7 +8,7 @@
 // arayuz-tasarimi skill, references/ui-template.md (§3 Settings, §4 Reset, §10.8 ⓘ box, §10.10 notices, §10.13 keyboard).
 var SettingsPanel = (function () {
   'use strict';
-  var VERSION = '2.9.1';
+  var VERSION = '2.10.0';
   var PC = window.PageCore;
   var TEXT = []; // [[en, tr, de]] (settings-panel-text.json, pushed by head() or the host)
   // the shared theme set (tema-modulu): the ids of each appearance, in the set's order
@@ -136,6 +136,8 @@ var SettingsPanel = (function () {
     var tabs = [],
       groups = [],
       rows = [],
+      known = {}, // what this page last knew of a row, and of the theme edits, as it stands in the storage
+      knownThemes,
       byKey = {},
       listeners = [],
       langHooks = [];
@@ -252,6 +254,16 @@ var SettingsPanel = (function () {
     function dflt(r) {
       return typeof r.default === 'function' ? r.default() : r.default;
     }
+    // storedAs {value: name}: the name a choice has in the storage, where other pages of the tool in this browser know it by that one
+    function fromStore(r, s) {
+      var v = JSON.parse(s);
+      for (var k in r.storedAs || {}) if (r.storedAs[k] === v) return k;
+      return v;
+    }
+    function toStore(r, v) {
+      var as = r.storedAs || {};
+      return JSON.stringify(typeof v === 'string' && Object.prototype.hasOwnProperty.call(as, v) ? as[v] : v);
+    }
     function get(key) {
       var r = byKey[key];
       if (!r) return undefined;
@@ -260,7 +272,7 @@ var SettingsPanel = (function () {
       if (s != null) {
         var v;
         try {
-          v = JSON.parse(s);
+          v = fromStore(r, s);
         } catch (e) {
           v = undefined;
         }
@@ -295,8 +307,9 @@ var SettingsPanel = (function () {
       var old = get(key);
       kept = true;
       if (same(v, dflt(r))) store.remove(skey(r));
-      else kept = put(skey(r), JSON.stringify(v));
+      else kept = put(skey(r), toStore(r, v));
       changed(r, old, src || 'api');
+      PC.stored();
       if (!kept && src !== 'migrate' && !(keptNote && keptNote.el.isConnected))
         keptNote = notify(mt('This setting could not be kept in this browser (its storage is full or blocked).'), {
           stay: true,
@@ -305,6 +318,7 @@ var SettingsPanel = (function () {
     }
     function changed(r, old, src) {
       var v = get(r.key);
+      known[r.key] = store.get(skey(r));
       if (r.type === 'theme') applyTheme();
       if (built) {
         syncRow(r);
@@ -412,6 +426,7 @@ var SettingsPanel = (function () {
       }
       rows.push(r);
       g.rows.push(r);
+      if (stores(r)) known[r.key] = store.get(skey(r));
       byKey[r.key] = r;
       if (r.type === 'theme') {
         applyTheme();
@@ -587,6 +602,7 @@ var SettingsPanel = (function () {
       var v = get(r.key),
         dk = darkNow(v),
         id = dk ? v.dark : v.light;
+      knownThemes = store.get(themeKey(r));
       setTheme(id, dk, r.attr, themeKey(r));
       if (!presets()) root.style.colorScheme = dk ? 'dark' : 'light';
     }
@@ -1719,26 +1735,36 @@ var SettingsPanel = (function () {
       },
       true
     );
-    // other pages of this browser: a changed setting of this tool follows at once
-    addEventListener('storage', function (e) {
+    // other pages of this browser: a changed setting of this tool follows at once; without an event (Safari, a page opened from a file) when the reader comes back
+    PC.onStored(function (e) {
+      if (!e) return lookAgain();
       if (e.key !== null && String(e.key).indexOf(P) !== 0) return;
       var r0 = themeRow();
-      if (r0 && e.key === themeKey(r0)) {
-        applyTheme();
-        paintN++;
-        syncRow(r0);
-        return;
-      }
+      if (r0 && e.key === themeKey(r0)) return themesChanged(r0);
       rows.forEach(function (r) {
         if (!stores(r)) return;
         var k = skey(r);
         if (e.key === null || e.key === k) changed(r, e.key === k ? safeParse(e.oldValue, r) : undefined, 'storage');
       });
     });
+    function themesChanged(r) {
+      applyTheme();
+      paintN++;
+      syncRow(r);
+    }
+    function lookAgain() {
+      var r0 = themeRow();
+      if (r0 && knownThemes !== undefined && store.get(themeKey(r0)) !== knownThemes) themesChanged(r0);
+      rows.forEach(function (r) {
+        if (!stores(r) || !(r.key in known)) return;
+        var was = known[r.key];
+        if (store.get(skey(r)) !== was) changed(r, safeParse(was, r), 'storage');
+      });
+    }
     function safeParse(s, r) {
       if (s == null) return clone(dflt(r));
       try {
-        var v = JSON.parse(s);
+        var v = fromStore(r, s);
         return valid(r, v) ? v : clone(dflt(r));
       } catch (er) {
         return clone(dflt(r));

@@ -36,8 +36,8 @@ const NAMES = {
   '.spm-item[data-key="uiLang"] .spm-l': 'Display language',
   '.spm-item[data-key="uiLang"] select option': 'Browser Language',
   '#moremenu-clear .pc-mname': "Clear This File's Browser Data…",
-  '#pSleep [data-m=end]': 'End of Text',
-  '#moremenu-flags .pc-mname': 'Translation Issues (0)',
+  '[data-key=raSleep] [role=radio]:last-child': 'End of Section',
+  '#moremenu-corrections .pc-mname': 'Corrections (0)',
   '.spm-reset': 'Reset All Settings…',
   '.tp-palettes > .tp-h': 'Color Palettes',
   '.tp-menu [data-id=duplicate]': 'Duplicate Palette',
@@ -65,7 +65,7 @@ const commands = await t.run(() => {
   return out
 })
 check('cmds', '⋯ More has every command once, in the template’s order; what this file has not is not there, what needs the app says so', commands, {
-  menu: 'print,app,flags,cards,scratch,timer,ask,send,copy-ai,answers,keys,how,clear',
+  menu: 'print,app,corrections,cards,scratch,timer,ask,send,copy-ai,answers,keys,how,clear',
   'without audio': true,
   'needs the app': true,
   'reset to default': 0
@@ -131,11 +131,11 @@ const fingers = (sels) =>
 const reached = await t.run(fingers, ['.tp-palettes [data-act=add]']) // the controls in Settings with the panel open, the others with it closed
 await t.run(() => {
   SET.close()
-  setTts(true)
+  readOn(document.querySelector('[data-tl=main] .s'))
 })
 await t.when(() => !SET.isOpen())
 await settle()
-Object.assign(reached, await t.run(fingers, ['#menubtn', '#morebtn', '#navbtn', '#findbtn', '#pPlay', '#pSet', 'article>.tl-bar button', '.rv-mark']))
+Object.assign(reached, await t.run(fingers, ['#menubtn', '#morebtn', '#navbtn', '#findbtn', '#readbtn', '.ra-play', '.ra-set', '.ra-close', 'article>.tl-bar button', '.rv-mark']))
 if (TOUCH)
   check(
     'sizeOk',
@@ -161,13 +161,13 @@ await checkSoon(t, 'more', '⋯ opens More and says so to a screen reader', () =
   'true'
 ])
 await shot('more')
-await click('#moremenu-flags')
-const issues = () => [byId('moremenu').hidden, CP.view(), !byId('sv-flags').hidden, document.querySelector('.cpm-panel h2').textContent, CP.state() !== '']
-await checkSoon(t, 'sideFlags', 'Translation Issues opens as a view of the side panel', issues, [true, 'flags', true, 'Translation Issues', true])
+await click('#moremenu-corrections')
+const issues = () => [byId('moremenu').hidden, CP.view(), !!document.querySelector('.cpm-panel .tc-list'), document.querySelector('.cpm-panel h2').textContent, CP.state() !== '']
+await checkSoon(t, 'sideCorrections', 'Corrections opens as a view of the side panel', issues, [true, 'corrections', true, 'Corrections', true])
 await settle()
-await shot('issues')
+await shot('corrections')
 await click('.cpm-panel .cpm-back')
-await checkSoon(t, 'sideBack', 'its back button leads to the contents', () => [CP.view(), !!document.querySelector('.cpm-panel #sv-flags')], ['toc', false])
+await checkSoon(t, 'sideBack', 'its back button leads to the contents', () => [CP.view(), !!document.querySelector('.cpm-panel .tc-list')], ['toc', false])
 await t.run(() => void CP.close())
 await settle()
 await click('#morebtn')
@@ -202,7 +202,7 @@ await checkSoon(
     window.SAME,
     byId('fsin').value,
     col,
-    byId('pBoth').checked,
+    document.querySelector('.spm-item[data-key=bothLanguages] input').checked,
     SET.get('textSize'),
     localStorage.getItem('reading-page.textSize'),
     RV.isRead(TEXTS[0].id)
@@ -231,7 +231,7 @@ check('levels', 'palettes in place of Set as Default and Restore Original; Origi
 const animation = await t.run(() => {
   const choice = document.querySelector('.tp-fields [id$="f-anim"]')
   const names = [...choice.options].map((o) => o.textContent)
-  return [choice.localName, names.join(), names[choice.selectedIndex], document.body.classList.contains('hla-fade')]
+  return [choice.localName, names.join(), names[choice.selectedIndex], document.body.classList.contains('ra-an-fade')]
 })
 check('anim', 'the highlight’s animation is a choice of six, Fade In at first', animation, [
   'select',
@@ -258,8 +258,8 @@ await t.run(() => void SET.close())
 // -- the display language in place: the texts equal a fresh page's in that language
 const texts = () => {
   const out = []
-  const counters = '#brprint,.fnd-bar,.pc-ns,.ptm-chip,.pcount,#hpos,#pSleepT,#keylist,#howlist,script,style'
-  for (const part of document.querySelectorAll('header,.spm-panel .brset,#player,article>.tl-bar,.rv-read,.rv-skip')) {
+  const counters = '#brprint,.fnd-bar,.pc-ns,.ptm-chip,.ra-count,#hpos,.ra-when,#keylist,#howlist,script,style'
+  for (const part of document.querySelectorAll('header,[data-key=raVoice],[data-key=raSleep],article>.tl-bar,.rv-read,.rv-skip')) {
     const walk = document.createTreeWalker(part, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT)
     for (let n; (n = walk.nextNode());) {
       if (n.nodeType === 3) {

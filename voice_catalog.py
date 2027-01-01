@@ -6,7 +6,7 @@
   voice_catalog.py play de "Anna (Premium)"      plays a sample sentence (Mac voice, `say`)
   voice_catalog.py play de de-DE-ChristophNeural    plays a sample sentence (Microsoft, edge-tts, online)
 
-The selection rules are in reader_audio.py of the bilingual-reader skill: for Microsoft the language's male voice
+The selection rules are in reader_audio.py of the read-aloud module: for Microsoft the language's male voice
 (EDGE_VOICE), else the female voice (EDGE_ALT), else Mac; for Mac only Premium/Enhanced, male first. They are only read
 here, not repeated: the voice Auto shows is the voice the code that builds the reading file picks.
 """
@@ -15,7 +15,7 @@ import asyncio, json, os, shutil, subprocess, sys, tempfile, time
 HOME = os.path.expanduser("~")
 WORK = os.path.dirname(os.path.abspath(__file__))
 import app_paths  # noqa: E402
-sys.path.insert(0, app_paths.READER)
+sys.path.insert(0, app_paths.AUDIO)
 import reader_audio as ra  # noqa: E402
 
 LANGS = tuple(x["code"] for x in app_paths.languages())

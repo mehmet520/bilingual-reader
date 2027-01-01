@@ -28,11 +28,11 @@ def make(sources, *options):
 
 
 def page(html):
-    """the page's text without its own id, and its settings (buildinfo) to name what differs"""
+    """the page's text without its own id and the time it was made, and its settings (buildinfo) to name what differs"""
     with open(html, encoding="utf-8") as f:
         text = f.read()
     info = json.loads(re.search(r'id="buildinfo"[^>]*>(.*?)</script>', text, re.S).group(1))
-    for own in {str(info.pop(k)) for k in list(info) if k in ("page_id", "id") and info[k]}:
+    for own in {str(info.pop(k)) for k in list(info) if k in ("page_id", "id", "made") and info[k]}:
         text = text.replace(own, "ID")
     return text, info
 

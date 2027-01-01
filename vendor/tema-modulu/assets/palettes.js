@@ -350,6 +350,7 @@
       store.set(choiceKey, id);
       if (lastKey && id !== 'file') store.set(lastKey, id);
       choiceWas = store.get(choiceKey);
+      PC.stored();
     }
     function settle() {
       // the palettes changed elsewhere: a selected palette that is gone gives its place to the next choice
@@ -581,7 +582,7 @@
       choose();
       apply();
     };
-    addEventListener('storage', onStorage);
+    const offStored = PC.onStored(onStorage);
     if (o.choiceKey) PC.pageKeys.add(choiceKey);
     const offClear = PC.onClear(() => {
       if (store.get(choiceKey) !== choiceWas) onStorage();
@@ -1255,7 +1256,7 @@
       destroy: () => {
         watch.disconnect();
         darkDevice.removeEventListener('change', apply);
-        removeEventListener('storage', onStorage);
+        offStored();
         offLang();
         offClear();
         views.forEach((v) => v.destroy());

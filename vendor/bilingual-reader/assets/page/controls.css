@@ -31,62 +31,21 @@
     border-color: var(--accent);
     background: radial-gradient(circle at 36px 50%, var(--bg) 9px, transparent 10px) var(--accent);
   }
-  .brset input[type='checkbox'][role='switch'] {
-    -webkit-appearance: none;
-    appearance: none;
-    flex: none;
-    position: relative;
-    width: 52px;
-    height: var(--ctl-s);
-    margin: 0;
-    border: 2px solid var(--muted);
-    border-radius: 16px;
-    background: radial-gradient(circle at 14px 50%, var(--muted) 9px, transparent 10px) var(--side);
-    cursor: pointer;
-  }
-  .brset input[type='checkbox'][role='switch']:checked {
-    border-color: var(--accent);
-    background: radial-gradient(circle at 36px 50%, var(--bg) 9px, transparent 10px) var(--accent);
-  }
 }
 
 @layer sizes {
-  .brset :is(button, select, summary, input:not([type='checkbox']):not([type='range']):not([type='color'])),
-  header :is(button, select, input),
-  #player :is(button, select) {
+  header :is(button, select, input) {
     min-height: var(--ctl-h);
     font-size: var(--ui-fs);
     line-height: 1.25;
   }
-  .brset :is(button, summary):not(.ctl button):not([role='tab']):not([role='radio']),
-  #player select {
-    padding: 3px 10px;
-    border-radius: var(--r-m);
-  }
-  .brset select,
   header select {
     padding: 2px 6px;
     border-radius: var(--r-s);
   }
-  label.sel,
-  .brset label.sel {
-    font-size: var(--ui-fs);
-    min-height: var(--tb-h);
-  }
   .ic {
     width: 16px;
     height: 16px;
-  }
-  .brset input[type='checkbox'][role='switch'] {
-    min-height: 0;
-    width: 36px;
-    height: 20px;
-    border-width: 1.5px;
-    border-radius: var(--r-l);
-    background: radial-gradient(circle at 8.5px 50%, var(--muted) 6px, transparent 7px) var(--side);
-  }
-  .brset input[type='checkbox'][role='switch']:checked {
-    background: radial-gradient(circle at 24.5px 50%, var(--bg) 6px, transparent 7px) var(--accent);
   }
   button.sw::after {
     width: 36px;
@@ -114,13 +73,8 @@
     margin-top: 24px;
   }
   .tall,
-  .pgn,
-  .pcount {
+  .pgn {
     font-size: var(--ui-fs-s);
-  }
-  .brset button.sw,
-  .brset :is(#tts, #pin, #two).sw {
-    padding: 2px 0;
   }
 }
 
@@ -128,16 +82,8 @@
   /* Touch screens (ÖNERİ-289): the same look, a hit area of at least 44 × 44 px around every control (an invisible ::before); text in a
    field stays 16 px (iPhone Safari zooms into a smaller field); a setting row is 44 px high, a tap on its name works its switch or list */
   @media (pointer: coarse) {
-    .brset :is(select, input:not([type='checkbox']):not([type='range']):not([type='color'])),
-    header :is(select, input:not([type='checkbox']):not([type='range']):not([type='color'])),
-    #player select {
+    header :is(select, input:not([type='checkbox']):not([type='range']):not([type='color'])) {
       font-size: var(--fs-ui-l);
-    }
-    .brset label.sel {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
-    }
-    .brset label.sel {
-      min-height: var(--hit);
     }
     input[type='range'] {
       height: var(--hit);
@@ -149,23 +95,7 @@
     header > :is(button, .ttl) + :is(button, .ttl) {
       margin-left: 16px;
     }
-    #player .tp {
-      gap: 16px;
-    }
-    .brset label.sel.swrow {
-      margin-right: -10px;
-      padding-right: 10px;
-    }
-    :is(button, summary, [role='tab'], [role='radio']):not(#pSet)::before {
-      content: '';
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      width: max(100%, 44px);
-      height: max(100%, 44px);
-      transform: translate(-50%, -50%);
-    }
-    #pSet::after {
+    :is(button, summary, [role='tab'], [role='radio'])::before {
       content: '';
       position: absolute;
       left: 50%;

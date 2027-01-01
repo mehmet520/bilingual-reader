@@ -2,7 +2,7 @@
 H-18 a fresh audio cache without its HTML (another build still writing) is kept, an old one goes; H-48 the footer's date once;
 H-49 German "Tag" (day) gets no gloss. Usage: python3 page_review_py_test.py <skill scripts folder>"""
 import datetime, json, os, pathlib, sys, tempfile
-sys.path.insert(0, sys.argv[1])
+sys.path[:0] = [sys.argv[1], os.path.join(sys.argv[1], "../../sesli-okuma-modulu/scripts")]
 import reader_audio as A
 from glossary import Glossary
 bad = []

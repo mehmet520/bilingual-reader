@@ -2,8 +2,7 @@
 
 @layer base {
   /* H-21 an off setting is not faded (faded means disabled) */
-  #navbtn,
-  #player label.off {
+  #navbtn {
     opacity: 1;
   }
   /* H-29 a visible focus ring in every theme */
@@ -40,7 +39,7 @@
     :root {
       --muted: var(--fg);
     }
-    :is(button, select, input, .val, summary) {
+    :is(button, select, input, summary) {
       border-width: 2px !important;
     }
   }
@@ -55,9 +54,6 @@
   /* H-42 touch screens: 48 px targets and 16 px text (iPhone does not zoom) */
   @media (pointer: coarse) {
     input[type='range'] {
-      min-height: var(--hit-l);
-    }
-    #pRateN {
       min-height: var(--hit-l);
     }
   }

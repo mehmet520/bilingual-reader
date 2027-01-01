@@ -24,7 +24,7 @@ const moved = await t.run(() => {
   move()
   move()
   openList('.wallbtn[data-kind="word"]')
-  return [ids(), marks(), !!document.querySelector('.wallbtn[data-list="word"]'), editPayload().words.count, document.querySelectorAll('.wall .wallapp').length]
+  return [ids(), marks(), !!document.querySelector('.wallbtn[data-list="word"]'), sent().payload.words.count, document.querySelectorAll('.wall .wallapp').length]
 })
 check('wall', '↓ moves both words to the off-list: their marks go, Words goes, one Apply sends the count 0', moved, [
   [TOGETHER, HARD],
@@ -174,7 +174,7 @@ check('abbr', 'an abbreviation has the same row in a list of its own and is neve
 })
 const jump = await t.run(() => {
   document.querySelectorAll('#wl-word-p .wgo')[1].click()
-  const p = srcEl('a0-0:1')
+  const p = paraOf('a0-0:1', LANGS[0])
   return p.classList.contains('flash') || !!p.querySelector('.flash')
 })
 check('wgo', '↩ marks the word’s sentence', jump, true)

@@ -1,8 +1,8 @@
 // What is said about the file only on request: How This Page Works (howHtml), who translated and checked it, its language level (buildinfo) and the second
-// engine's check in Translation Issues. Uses: flags.js (flagEls), sentences.js. Shown by: modules.js (the Contents panel's views).
+// engine's check under the list of Corrections (showCheck). Uses: sentences.js. Shown by: modules.js (the Contents panel's views), corrections.js.
 
 // The second engine's check is a step of making the file: nothing marks the text; How This Page Works says who translated and
-// checked it, and Translation Issues lists each correction (closed until opened)
+// checked it, and Corrections lists under the reader's own what was corrected (closed until opened)
 const CK = (() => {
   try {
     return JSON.parse(byId('buildinfo')?.textContent || '{}').check || null;
@@ -88,15 +88,15 @@ function issueEl(x) {
     at = [x.after, x.before]
       .filter(Boolean)
       .reduce((i, t) => (i >= 0 ? i : sentenceAt(texts, t.trim().slice(0, 60), +n || 0)), -1);
-  return L[at] || v || flagEls(id + ':' + p)[0];
+  return L[at] || v;
 }
+const CKBOX = document.createElement('details'); // the list draws itself again: this stays open or closed
 function showCheck() {
-  const box = byId('ckinfo');
-  if (!CK || !box) return;
-  box.hidden = false;
-  byId('cksum').textContent = checkLine(CK);
-  const L = byId('cklist');
-  L.textContent = '';
+  CKBOX.id = 'ckinfo';
+  CKBOX.innerHTML = '<summary></summary><p id="cksum" class="muted"></p><ol id="cklist"></ol>';
+  const [name, sum, L] = CKBOX.children;
+  name.textContent = T('Second-Engine Check');
+  sum.textContent = checkLine(CK);
   (CK.items || []).forEach((x) => {
     const li = document.createElement('li'),
       b = document.createElement('a');
@@ -121,8 +121,10 @@ function showCheck() {
     L.appendChild(li);
   });
 }
-showCheck();
-RELANG.push(showCheck);
+if (CK) {
+  showCheck();
+  RELANG.push(showCheck);
+}
 
 // How This Page Works: what cannot be guessed
 function howHtml() {
@@ -134,7 +136,9 @@ function howHtml() {
             T("A language's letter key sets the main language; ⇧ + the letter sets the second language."),
           ]
         : []),
-      T('A click on a sentence reads it aloud (Read aloud on); {alt}click reads from there to the end.', { alt: ALTK }),
+      T('A click on a sentence reads it aloud (Read on a click on); {alt}click reads from there to the end.', {
+        alt: ALTK,
+      }),
       T(
         'A change to a palette is saved at once and applies to every reading file that uses it; File Colors and Original are locked, so a change to them goes into a copy.'
       ),

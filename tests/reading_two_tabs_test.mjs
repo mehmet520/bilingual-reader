@@ -1,4 +1,4 @@
-// reading_two_tabs_test.mjs - one file open in two tabs, and a full storage: read marks, flags, edits and palettes of both stay and the other tab shows them at
+// reading_two_tabs_test.mjs - one file open in two tabs, and a full storage: read marks, corrections, flags and palettes of both stay and the other tab shows them at
 // once, also when one did not hear of the other's change (asleep); an edit of the same paragraph is offered back; a full storage is said and the change stays on
 // the page; Clear… in one tab empties the other too. Usage: node reading_two_tabs_test.mjs <repo>   -> page_test.mjs
 import { TWO_TABS, check, done, editText, emptyStorage, fillStorage, openPage, openTab, saveEdit } from './page_test.mjs'
@@ -28,7 +28,7 @@ const deaf = (on) =>
 // sayfa-cekirdegi and kelime-karti-modulu)
 const level = async (...keys) => {
   const seen = (key) => {
-    const v = localStorage.getItem(/^(palettes|~full0)$/.test(key) ? key : key === 'read' ? 'reading-page@' + PAGE + '.read' : FK(key))
+    const v = localStorage.getItem(/^(palettes|~full0)$/.test(key) ? key : 'reading-page@' + PAGE + '.' + key)
     return v === null ? 'none' : v.length + ':' + v.slice(-20000)
   }
   for (const key of keys) {
@@ -39,9 +39,16 @@ const level = async (...keys) => {
     if (a !== b) console.error('level: the tabs still differ after 60 s: ' + key)
   }
 }
-const kept = (key) => JSON.parse(localStorage.getItem(key === 'read' ? 'reading-page@' + PAGE + '.read' : FK(key)))
-const shown = (key) => cleanText(srcEl(key)).trim()
-const allShown = (keys) => keys.map((k) => cleanText(srcEl(k)).trim())
+const kept = (key) => JSON.parse(localStorage.getItem('reading-page@' + PAGE + '.' + key))
+const records = (kind) => {
+  const all = Object.values(JSON.parse(localStorage.getItem(TC.storageKey))?.items || {})
+  return all
+    .filter((x) => x.kind === kind)
+    .map((x) => x.key)
+    .sort()
+}
+const shown = (key) => cleanText(paraOf(key)).trim()
+const allShown = (keys) => keys.map((k) => cleanText(paraOf(k)).trim())
 const begins = (text) => (v) => String(v).startsWith(text)
 const notices = (pattern) =>
   [...document.querySelectorAll('.pc-n')]
@@ -84,25 +91,25 @@ check('tabMarks', 'read marks set and taken off in two tabs are all kept and sho
 })
 
 // -- flags
-const flip = (key) => void flipFlag(key)
-const flagged = () => [document.querySelectorAll('main .v[data-v="de"] .flagged').length, String(flags.size)]
+const flip = (key) => void TC.flag(paraOf(key))
+const flagged = () => [document.querySelectorAll('main .v[data-v="de"] .tc-mark.tc-flag').length, String(TC.count())]
 await deaf(true)
 await A.run(flip, P[0])
-await level('flags', 'flagh')
+await level('corrections')
 await B.run(flip, P[2])
 const flags_ = { 'in A': await A.soon(flagged, [2, '2']) }
-await level('flagh')
+await level('corrections')
 flags_['in B'] = await B.run(flagged)
-flags_['the texts kept with them'] = Object.keys((await A.run(kept, 'flagh')) || {}).sort()
+flags_['the texts kept with them'] = await A.run(records, 'flag')
 await A.run(flip, P[0])
 await A.run(flip, P[1])
-await level('flags', 'flagh')
+await level('corrections')
 await B.run(flip, P[2])
 await A.soon(flagged, [1, '1'])
-await level('flags', 'flagh')
+await level('corrections')
 await deaf(false)
 await A.anew()
-flags_['one left, in a new document'] = await A.run(() => [...flags])
+flags_['one left, in a new document'] = await A.run(records, 'flag')
 check('tabFlags', 'flags of two tabs are all kept and shown in both', flags_, {
   'in A': [2, '2'],
   'in B': [2, '2'],
@@ -110,7 +117,7 @@ check('tabFlags', 'flags of two tabs are all kept and shown in both', flags_, {
   'one left, in a new document': [P[1]]
 })
 
-// -- edits: each tab another paragraph; a flag on an edited paragraph is still there in a new document
+// -- edits: each tab another paragraph; a flag on an edited paragraph opens its window
 const edit = async (tab, key, text) => {
   await tab.run(editText, key)
   await tab.run(saveEdit, text)
@@ -119,7 +126,7 @@ await edit(A, P[0], 'Von A.')
 const edits = { 'A’s edit in B': await B.soon(shown, begins('Von A.'), P[0]) }
 await deaf(true)
 await edit(A, P[2], 'Auch von A.')
-await level('edits')
+await level('corrections')
 await edit(B, P[1], 'Von B.')
 await A.soon(shown, begins('Von B.'), P[1])
 await B.soon(shown, begins('Auch von A.'), P[2])
@@ -129,27 +136,27 @@ await deaf(false)
 await A.anew()
 edits['in a new document'] = await A.run(allShown, P)
 await A.run(flip, P[0])
-await A.anew()
-edits['a flag on an edited paragraph'] = await A.run((key) => flags.has(key), P[0])
+edits['a flag on an edited paragraph'] = await A.run(() => document.querySelector('.tc-dlg[open] #tc-text')?.value)
+await A.run(() => document.querySelector('.tc-dlg[open] [data-do=cancel]').click())
 const THREE = ['Von A. Er hat zwei Sätze.', 'Von B. Auch er ist kurz.', 'Auch von A. Er endet hier.']
 check('tabEdits', 'edits of different paragraphs in two tabs are all kept and shown in both', edits, {
   'A’s edit in B': THREE[0],
   'in A': THREE,
   'in B': THREE,
   'in a new document': THREE,
-  'a flag on an edited paragraph': true
+  'a flag on an edited paragraph': 'Von A.' // its window, where the reason and the note stand with the correction
 })
 
 // -- the same paragraph in both: the version saved last stays, a notice offers the other one, its Undo comes back
 await A.run(editText, P[0])
 await B.run(editText, P[0])
 await A.run(saveEdit, 'Fassung A.')
-await level('edits')
-const same = { 'B’s window stays open': await B.run(() => byId('edbox').open) }
+await level('corrections')
+const same = { 'B’s window stays open': await B.run(() => !!document.querySelector('.tc-dlg[open]')) }
 await B.run(saveEdit, 'Fassung B.')
 same['saved last'] = await A.soon(shown, begins('Fassung B.'), P[0])
 same.notice = (await B.soon(notices, (v) => v.length > 0, 'another tab'))[0]
-await level('edits')
+await level('corrections')
 await B.run(pressIn, 'another tab')
 same['Use the Other Version'] = [await A.soon(shown, begins('Fassung A.'), P[0]), await B.soon(shown, begins('Fassung A.'), P[0])]
 await B.when((p) => [...document.querySelectorAll('.pc-n')].some((n) => new RegExp(p).test(n.textContent)), 'other version is shown')
@@ -158,16 +165,16 @@ same.Undo = await A.soon(shown, begins('Fassung B.'), P[0])
 await front()
 await A.run(editText, P[0])
 await edit(B, P[1], 'Später B.')
-await level('edits')
+await level('corrections')
 await A.sleep(200) // the other tab's edit would be shown by now
 same['while the editor is open'] = await A.run(shown, P[1])
-await A.run(() => byId('edcancel').click())
+await A.run(() => document.querySelector('.tc-dlg[open] [data-do=cancel]').click())
 same['after it'] = await A.soon(shown, begins('Später B.'), P[1])
 const VERSION = (x) => `Fassung ${x}. Er hat zwei Sätze.`
 check('tabSame', 'the same paragraph edited in both: the last one stays, the other is offered and can be taken back; an open editor is not disturbed', same, {
   'B’s window stays open': true,
   'saved last': VERSION('B'),
-  notice: ['This paragraph was also changed in another tab: “Fassung A.” The version saved last is shown.', 'Use the Other Version', true],
+  notice: ['This text was also changed in another tab: “Fassung A. Er hat zwei Sätze.” The version saved last is shown.', 'Use the Other Version', true],
   'Use the Other Version': [VERSION('A'), VERSION('A')],
   Undo: VERSION('B'),
   'while the editor is open': 'Von B. Auch er ist kurz.',
@@ -175,24 +182,25 @@ check('tabSame', 'the same paragraph edited in both: the last one stays, the oth
 })
 await A.run(() => {
   window.STAY = true
-  byId('edclear').click()
+  CP.show('corrections')
+  document.querySelector('.tc-list [data-s="*all"]').click()
 })
 await confirmDanger()
 await A.soon(shown, ORIGINAL[0], P[0])
 await B.soon(shown, ORIGINAL[0], P[0])
-const discarded = [await A.run(allShown, P), await B.run(allShown, P), await A.run(kept, 'edits'), await A.run(() => STAY)]
-check('tabDiscard', 'Discard All Changes puts the text back in both tabs, without a reload', discarded, [ORIGINAL, ORIGINAL, null, true])
+const discarded = [await A.run(allShown, P), await B.run(allShown, P), await A.run(kept, 'corrections'), await A.run(() => STAY)]
+check('tabDiscard', 'Delete All… puts the text back in both tabs, without a reload', discarded, [ORIGINAL, ORIGINAL, null, true])
 
-// -- a full storage: the edit stays on the page, a notice stays with Save Copy with Changes…; with room again everything is kept
+// -- a full storage: the edit stays on the page, a notice stays with Save Copy with Corrections…; with room again everything is kept
 await A.run(closeNotices)
 await A.run(fillStorage)
 await edit(A, P[0], 'Diese Korrektur bleibt.')
 await A.run(press, T1)
-const full = { shown: await A.run(shown, P[0]), kept: await A.run(kept, 'edits'), notices: await A.soon(notices, (v) => v.length === 2, 'Not kept') }
+const full = { shown: await A.run(shown, P[0]), kept: await A.run(kept, 'corrections'), notices: await A.soon(notices, (v) => v.length === 2, 'Not kept') }
 await A.run(emptyStorage)
 await level('~full0')
 await edit(A, P[1], 'Und diese.')
-full['with room again'] = Object.keys((await A.run(kept, 'edits')) || {})
+full['with room again'] = await A.run(records, 'edit')
 full['in B'] = await B.soon(shown, begins('Diese Korrektur bleibt.'), P[0])
 await A.run(press, T2)
 const STAYS = (what) => `Not kept in this browser (its storage is full or blocked): ${what}. The change stays until this page is closed.`
@@ -200,7 +208,7 @@ check('full', 'with a full storage the change stays on the page and a notice say
   shown: 'Diese Korrektur bleibt. Er hat zwei Sätze.',
   kept: null,
   notices: [
-    [STAYS('text edits'), 'Save Copy with Changes…', true],
+    [STAYS('corrections'), 'Save Copy with Corrections…', true],
     [STAYS('read marks'), '', true]
   ],
   'with room again': [P[0], P[1]],
@@ -266,13 +274,15 @@ await front()
 await A.run((key) => {
   WM.request({ k: key, w: 'Absatz', lang: 'de', s: 'Der Absatz.' })
   WC.add({ w: 'Absatz', lang: 'de', s: 'Der erste Absatz.' })
-  if (!flags.size) flipFlag(key)
+  TC.flag(paraOf(key.replace(/:.*/, ':0')))
+  document.querySelector('.tc-dlg[open] [data-do=cancel]')?.click()
+  TC.mode(null)
   SET.close()
   SET.confirmClearPage()
 }, P[1])
 await A.when(() => !!document.querySelector('dialog[open] .pc-list li'))
 const named = await A.run(() => [...document.querySelectorAll('dialog[open] .pc-list li')].map((l) => l.textContent))
-const WANTED = ['1 requested word', '1 word picked for Word Cards', '2 read marks', '2 flagged paragraphs', '2 edited paragraphs']
+const WANTED = ['1 requested word', '1 word picked for Word Cards', '2 read marks', '2 corrections and flags']
 check(
   'clearNames',
   'the window of Clear… names everything the reader made (what it names, what is missing)',
@@ -285,16 +295,16 @@ await A.run(closeNotices)
 await B.run(() => void SET.close())
 await A.run(() => void SET.confirmClearPage())
 await confirmDanger()
-await A.soon(kept, null, 'edits')
-await level('edits', 'read', 'flags')
+await A.soon(kept, null, 'corrections')
+await level('corrections', 'read')
 await B.soon(readTexts, [])
 await B.soon(shown, ORIGINAL[0], P[0])
-await B.when(() => flags.size === 0)
+await B.when(() => TC.count() === 0)
 const cleared = { 'in B': [await B.run(readTexts), await B.run(flagged), await B.run(shown, P[0])] }
 await edit(B, P[1], 'Neu.')
 await B.run(press, T2)
-await level('edits', 'read')
-cleared['kept after B’s next changes'] = [Object.keys((await A.run(kept, 'edits')) || {}), await A.run(kept, 'read')]
+await level('corrections', 'read')
+cleared['kept after B’s next changes'] = [await A.run(records, 'edit'), await A.run(kept, 'read')]
 check('tabClear', 'Clear… in one tab empties the other too, which does not write the old data back', cleared, {
   'in B': [[], [0, '0'], ORIGINAL[0]],
   'kept after B’s next changes': [[P[1]], [T2]]

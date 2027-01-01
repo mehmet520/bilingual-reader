@@ -1,7 +1,7 @@
 """own_lang_test.py - an English sentence (4+ words) inside a Turkish paragraph gets its own language span, also with
 Markdown bold, inline code and in a list item; an English phrase inside a Turkish sentence stays Turkish (it is not a
 sentence of its own) unless it is set off by quotes, bold or code: then it gets its own span and the page reads the
-sentence in parts, each with its own voice (checked with the page's own unitsOf through audio_texts.mjs in Edge/Chrome,
+sentence in parts, each with its own voice (checked with what the page reads, through audio_texts.mjs in Edge/Chrome,
 the same texts the recorded audio takes). Usage: python3 own_lang_test.py <project folder>"""
 import glob, json, os, shutil, subprocess, sys, tempfile
 K = sys.argv[1]
@@ -26,14 +26,14 @@ for name, (body, want) in cases.items():
     b = blocks_of(body)
     got = 'span lang="en" class="ol"' in render_blocks(b, [x["s"] for x in b], langs=e and {"0": e}, lang="tr")
     if got != want: bad.append(f"{name}: span={got}")
-# The page reads a sentence with a run in parts: Turkish, English, Turkish (the page's unitsOf in a browser)
+# The page reads a sentence with a run in parts: Turkish, English, Turkish (in a browser)
 T = tempfile.mkdtemp()
 open(T + "/a.md", "w").write("# Başlık\n\n## Bölüm\n\n" + cases["quoted"][0] + "\n")
 env = dict(os.environ, OKUMA_SESSIZ="1", OKUMA_NO_LOG="1", OKUMA_SETTINGS=T + "/s.json")
 subprocess.run([sys.executable, os.path.join(K, "make_reader.py"), T + "/a.md", "--hedef", T + "/o", "--langs", "", "--audio", "none"],
                env=env, capture_output=True)
 page = (glob.glob(T + "/o/*.html") + glob.glob(T + "/o/*/*.html") or [""])[0]   # reading file only, or a folder
-r = subprocess.run(["node", os.path.join(READER, "audio_texts.mjs"), page, "tr"], capture_output=True, text=True, timeout=120)
+r = subprocess.run(["node", os.path.join(READER, "../../sesli-okuma-modulu/scripts/audio_texts.mjs"), page, "tr"], capture_output=True, text=True, timeout=120)
 try:
     got = json.loads(r.stdout)
 except ValueError:

@@ -26,7 +26,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from reader_page import LANG_NAME, LANG_TABLE, blocks_of, new_page_id, page, page_id_of, render_blocks, word_lists  # noqa: E402
 from prepare_source import slug  # noqa: E402
-from reader_messages import msg  # noqa: E402
+from reader_messages import lang_name, msg  # noqa: E402
 from whole_file import stoppable, write_whole  # noqa: E402  (the page core's; prepare_source puts its folder on the path)
 
 # Order in the menus (number keys): the source language first, then this order; the page shows only languages with a <lang>.md
@@ -171,7 +171,7 @@ def main():
         ([note] if note else []) + ([f"<span>Translations:</span> <time datetime=\"{datetime.date.today():%Y-%m-%d}\">{datetime.date.today():%d.%m.%Y}</time>"] if len(langs) > 1 else [])  # one language: no translations
     # buildinfo: how the page was made (languages, engines, audio type, voices, recorded languages, terms; meta.json "settings"
     # without its report); from_html.py writes it back to meta.json, the Bilingual Reader app shows it when the page is given again
-    info = {k: v for k, v in (meta.get("settings") or {}).items() if k not in ("report", "flags")}   # a rebuilt page has no flags
+    info = {k: v for k, v in (meta.get("settings") or {}).items() if k not in ("report", "flags", "flagWords", "edits", "corrections")}   # a rebuilt page has no corrections
     if info.get("layout") not in (None, "side", "paragraph", "sentence"):
         raise SystemExit(msg("meta.json, settings, layout: %s is not side, paragraph or sentence") % info["layout"])
     info.update(langs=langs, audio="none", audio_langs=[], voices={})
@@ -185,6 +185,7 @@ def main():
     # again from its source), else a new one. The source gets it too: the page made again from it stays the same page
     pid = meta.get("page_id") or (page_id_of(out.read_text(encoding="utf-8")) if out.is_file() else None) or new_page_id()
     info["page_id"] = pid
+    info["made"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")   # a correction made before it that is in the text is done
     if meta.get("page_id") != pid:
         write_whole(src / "meta.json", json.dumps({**meta, "page_id": pid}, ensure_ascii=False, indent=1) + "\n")
     if "terms" in info or gloss:
@@ -207,12 +208,13 @@ def main():
     if a.audio:
         # Sentences come from the page itself (as read-aloud splits them): a page without audio in a temporary folder. The file of the last run, with its
         # recordings, stays until the new one is whole: recording takes minutes and can be stopped
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "sesli-okuma-modulu" / "scripts"))
         from reader_audio import html_of, make, texts_of
         with tempfile.TemporaryDirectory(prefix="reader-") as td:
             draft = pathlib.Path(td) / out.name
             draft.write_text(done, encoding="utf-8")
             t = texts_of(draft, a.audio_langs)   # --audio-langs: tabs to record; a tab not chosen is read with the browser's voice
-        res = make(t, dict(v.split("=", 1) for v in a.voice), a.audio, html_path=out, old_html=old, fmt=a.audio_format, reciter=a.reciter) if t else {}
+        res = make(t, dict(v.split("=", 1) for v in a.voice), a.audio, html_path=out, old_html=old, fmt=a.audio_format, reciter=a.reciter, lang_name=lang_name) if t else {}
         if res:
             aud = html_of(res)
             m = re.search(r'<script type="application/json" id="audmap">(.*?)</script>', aud, re.S)

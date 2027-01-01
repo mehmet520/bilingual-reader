@@ -1,6 +1,6 @@
 // Coloring: the 12 sentence and paragraph colours on the text (cSet, cRecolor, setCol), and the colour palettes: the theme module's (tema-modulu, palettes.js), which
-// keeps them, draws the list and Edit Colors in Settings, and writes --c0 … --c11 and the values of the read-aloud highlight (--spf … --spt2, hla-… on <body>).
-// Uses: storage.js, settings.js, two-languages.js (coloring by sentence; it says which ones belong together), read-highlight.js (drawn again after a change).
+// keeps them, draws the list and Edit Colors in Settings, and writes --c0 … --c11 and the values of the read-aloud highlight (--ra-fill … --ra-frame-style, ra-an-… on <body>).
+// Uses: storage.js, settings.js, two-languages.js (coloring by sentence; it says which ones belong together), read-aloud.js (drawn again after a change).
 
 setRow('appearance:color', {
   key: 'coloring',
@@ -45,7 +45,7 @@ PAL = ThemeEditor.palettes({
   onChange: (s) => {
     if (!PAL) return; // the first time: nothing is coloured or read yet
     if (onWas !== (onWas = s.on.join())) cRecolor();
-    if (palWas !== (palWas = JSON.stringify(PAL.current())) && hlBox.length) hlDraw();
+    if (palWas !== (palWas = JSON.stringify(PAL.current()))) RA.refresh(); // the sentence being read
   },
 });
 palWas = JSON.stringify(PAL.current());

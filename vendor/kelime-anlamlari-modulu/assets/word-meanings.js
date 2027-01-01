@@ -2162,6 +2162,7 @@ var WordMeanings = (function () {
           })[0] ||
           p,
         cl = cfg.foundClass || 'wm-found';
+      window.PageCore.places.ownScroll(900);
       el.scrollIntoView({ block: 'center' });
       el.classList.remove(cl);
       void el.offsetWidth;

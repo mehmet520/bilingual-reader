@@ -1,5 +1,5 @@
 // reading_look_test.mjs - small things of the reading page's look and housekeeping: nothing runs or watches all the time, Mark as Read under the text, the
-// source line last on paper, names the interface template sets, titles and selections without glosses and links, the focus after Edit Text, the player's row on
+// source line last on paper, names the interface template sets, titles and selections without glosses and links, the focus after the window of Edit Text, the player's row on
 // a phone, the player's error text in all 16 themes. Usage: node reading_look_test.mjs <repo> [folder for screenshots]   -> page_test.mjs
 import { addNote, check, checkSoon, done, openPage } from './page_test.mjs'
 
@@ -37,14 +37,10 @@ await t.run(() => {
 const ticks = await t.run(() => TICKS.filter((x) => /textContent!==/.test(x)))
 check('ticks', 'no timer of the page runs all the time to compare its own numbers', ticks, [])
 
-// the whole page is watched only while a part of it is lent to the side panel or to Print…
+// the whole page is watched only while a part of it is lent to Print…
 const watching = () => WATCHING
 const before = await t.run(watching)
 const watch = {}
-await t.run(() => void CP.show('flags'))
-watch.lent = await t.soon(watching, before + 1)
-await t.run(() => void CP.show('toc'))
-watch.back = [await t.soon(watching, before), await t.run(() => byId('sv-flags').parentElement.id)]
 const pageBlock = () => !!document.querySelector('dialog[open] #brprint')
 for (const time of ['first', 'second']) {
   await t.run(() => void PRN.open())
@@ -54,9 +50,7 @@ for (const time of ['first', 'second']) {
   await t.frames()
 }
 watch.end = await t.soon(watching, before)
-check('watch', 'the page is watched only while Translation Issues or the print block is lent; each comes back and can be lent again', watch, {
-  lent: before + 1,
-  back: [before, 'brviews'],
+check('watch', 'the page is watched only while the print block is lent; it comes back and can be lent again', watch, {
   first: true,
   second: true,
   end: before
@@ -93,19 +87,21 @@ const texts = await t.run(() => {
   gloss.textContent = ' (zor)'
   p.append(gloss)
   getSelection().selectAllChildren(p)
-  const spoken = selInfo().t
+  quietVoice()
+  RA.readSelection()
+  const spoken = [...Array(RA.state().count).keys()].map((i) => (RA.goTo(i), RA.state().unit.text)).join(' ')
+  RA.close()
   gloss.remove()
   getSelection().removeAllRanges()
   const link = document.createElement('a')
   link.className = 'src'
   link.textContent = 'link'
   document.querySelector('main article :is(h2,h3)').append(link)
-  const k = flagKey(p)
-  flags.add(k)
-  const title = flagText()
+  const id = TC.flag(p)
+  const title = correctionsText()
     .split('\n')
     .find((l) => l.startsWith('## '))
-  flags.delete(k)
+  TC.remove(id)
   link.remove()
   return [spoken, title]
 })
@@ -114,14 +110,12 @@ check('texts', 'a selection is read aloud without the glosses in it, and the lis
   '## Eins · block 1'
 ])
 await t.run(() => {
-  setEditing(true)
   byId('findbtn').focus()
-  openEdit(document.querySelector('main .v[data-v="de"] [data-p]'))
+  TC.edit(document.querySelector('main .v[data-v="de"] [data-p]'))
 })
-const edit = [await t.soon(() => byId('edbox').open, true)]
-await t.run(() => byId('edcancel').click())
+const edit = [await t.soon(() => !!document.querySelector('.tc-dlg[open]'), true)]
+await t.run(() => document.querySelector('.tc-dlg [data-do=cancel]').click())
 edit.push(await t.soon(() => document.activeElement === byId('findbtn'), true))
-await t.run(() => void setEditing(false))
 check('edit', 'Edit Text opens as a window, and after Cancel the focus is where it was', edit, [true, true])
 
 // -- on paper
@@ -139,14 +133,15 @@ const paper = await t.run(() => {
 })
 check('print', 'the source line is the last on paper, after the notes; the note’s colour swatches have no ✓', [...paper, colorTicks], [true, 'muted', 0])
 
-// -- the player on a phone: Speed, its box and the flag do not touch, the row does not run out of the screen (with text marked the row has one button more)
+// -- the player on a phone: its buttons do not touch, no row runs out of the screen (with text marked there is one button more)
 await t.run(() => {
   CP.close()
   SET.set('theme', { mode: 'light', light: 'ivory', dark: 'night' })
+  readOn(document.querySelector('[data-tl=main] .s'))
 })
 const playerRow = () => {
-  const shown = [...document.querySelectorAll('#player .pr *')].filter(
-    (e) => e.checkVisibility() && (e.matches('button,select,input,.val') || (!e.children.length && e.textContent.trim() && !e.closest('button,.val,select')))
+  const shown = [...document.querySelectorAll('.ra-row *')].filter(
+    (e) => e.checkVisibility() && (e.matches('button') || (!e.children.length && e.textContent.trim() && !e.closest('button')))
   )
   const boxes = shown.filter((e) => !shown.some((o) => o !== e && o.contains(e))).map((e) => e.getBoundingClientRect())
   let gap = 99
@@ -175,6 +170,7 @@ for (const [width, lang, marked] of ROWS) {
     (lang, marked) => {
       SET.set('uiLang', lang)
       getSelection().removeAllRanges()
+      if (marked) RA.pause() // a marked text can be read while nothing else is
       if (marked) getSelection().selectAllChildren(document.querySelector('main [data-tl=main] [data-p]'))
     },
     lang,
@@ -183,17 +179,17 @@ for (const [width, lang, marked] of ROWS) {
   await t.when((width, lang) => innerWidth === width && UIL === lang, width, lang)
   await t.run(async () => void (await settled()))
   const row = await t.still(playerRow)
-  if (row.gap < (marked ? 2 : 6) || row.right > width || row.scrolls) phone[[width, lang, marked].filter(Boolean).join(' ')] = row
+  if (row.gap < 6 || row.right > width || row.scrolls) phone[[width, lang, marked].filter(Boolean).join(' ')] = row
   if (width === 390 && !marked) await t.shot('player-390-' + lang)
 }
 check(
   'phone',
-  'the player’s row on a phone: at least 6 px between its parts (2 px with text marked), inside the screen, in three widths and languages',
+  'the player’s row on a phone: at least 6 px between its parts, also with text marked, inside the screen, in three widths and languages',
   phone,
   {}
 )
 
-// -- the player's error text in each of the 16 themes: our own target 7.2:1 on the player and on the page; ⚑ in the same colour on every sentence colour at least 4.5:1
+// -- the colour of errors and of ⚑ in each of the 16 themes: our own target 7.2:1 on the page; on every sentence colour at least 4.5:1
 await t.view()
 const errorText = await t.run(async () => {
   const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
@@ -205,31 +201,27 @@ const errorText = await t.run(async () => {
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
   }
   const contrast = (a, b) => Math.floor(((Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05)) * 100) / 100
-  const ground = (e) => {
-    while (e && /^(transparent|rgba\(0, 0, 0, 0\))$/.test(getComputedStyle(e).backgroundColor)) e = e.parentElement
-    return getComputedStyle(e).backgroundColor
-  }
   const out = {}
   for (const mode of ['light', 'dark'])
     for (const id of PageCore.THEMES[mode]) {
       SET.set('theme', Object.assign({}, SET.get('theme'), { mode, [mode]: id }))
       await settled()
-      const color = getComputedStyle(byId('pErr')).color
+      const color = getComputedStyle(root).getPropertyValue('--err').trim()
       const value = (name) => getComputedStyle(root).getPropertyValue(name).trim()
       const sentences = [...Array(12).keys()].map((i) => contrast(color, value('--c' + i)))
       out[id] = {
         shown: root.dataset.theme === id,
-        player: Math.min(contrast(color, ground(byId('pErr'))), contrast(color, value('--side'))),
+        panel: contrast(color, value('--side')),
         page: contrast(color, getComputedStyle(document.body).backgroundColor),
         sentences: Math.min(...sentences)
       }
     }
   return out
 })
-const low = Object.fromEntries(Object.entries(errorText).filter(([, x]) => !(x.shown && x.player >= 7.2 && x.page >= 7.2 && x.sentences >= 4.5)))
+const low = Object.fromEntries(Object.entries(errorText).filter(([, x]) => !(x.shown && x.panel >= 7.2 && x.page >= 7.2 && x.sentences >= 4.5)))
 check(
   'err',
-  'the error text in all 16 themes: 7.2:1 on the player and the page, ⚑ 4.5:1 on every sentence colour (themes measured, the ones too low)',
+  'the error text in all 16 themes: 7.2:1 on a panel and the page, ⚑ 4.5:1 on every sentence colour (themes measured, the ones too low)',
   [Object.keys(errorText).length, low],
   [16, {}]
 )

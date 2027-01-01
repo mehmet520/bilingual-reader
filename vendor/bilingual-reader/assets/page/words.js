@@ -1,5 +1,5 @@
 // Words: looking up a word, its sentence and the sentence's translation (sentOf, pairOf) for the word meanings module (WM) and the word cards module (WC).
-// Uses: two-languages.js (TL), sentences.js, edit-text.js (srcEl, showEdits), buildinfo "words".
+// Uses: two-languages.js (TL), sentences.js, corrections.js (applyInApp, drawApply), buildinfo "words".
 
 setRow('words:lookup', {
   key: 'lookUpWords',
@@ -55,8 +55,7 @@ function setLookup(on) {
   LOOKUP = on;
   SET.set('lookUpWords', on);
   if (on) {
-    if (REVIEW) setReview(false);
-    if (EDITING) setEditing(false);
+    if (TC) TC.mode(null);
   }
   document.body.classList.toggle('lookup', on);
   if (!on && window.WM) WM.close();
@@ -87,7 +86,7 @@ const hasWord = WordMeanings.hasWord;
 // reader_words.py with the shared module word_meanings). The module's page part (WordMeanings, kelime-anlamlari-modulu skill) marks
 // them, opens the word box, draws the lists at the end of the file, the Words settings tab and the print options; this page
 // fills its hooks: the segments (a paragraph key; "@<lang>" for a text language other than the source), the store and the
-// strings, when a word may be looked up (LOOKUP, not while checking or editing), a word's term gloss (glossOf), the sentence and its translation (sentOf), the Contents headings, the
+// strings, when a word may be looked up (LOOKUP, not while a click corrects or flags), a word's term gloss (glossOf), the sentence and its translation (sentOf), the Contents headings, the
 // row buttons ↩ and +, and one Apply in Bilingual Reader for every edit of the word lists. Works offline and on the phone.
 const WORDS = (() => {
   try {
@@ -105,7 +104,6 @@ function wmKey(el) {
   return x && x.section + ':' + x.key + (x.lang === LANGS[0] ? '' : '@' + x.lang);
 }
 var WM = WordMeanings.create({
-  // var: Edit Text asks for the list edits before this line runs
   data: WORDS || {},
   requests: true,
   settings: SET,
@@ -120,9 +118,9 @@ var WM = WordMeanings.create({
   partsOf: (el) => TL.parts(el),
   foreign: TwoLanguages.SKIP,
   canOpen: () => {
-    if (!LOOKUP || REVIEW || EDITING) return false;
+    if (!LOOKUP || (TC && TC.modeNow())) return false;
     TL.sentences(true);
-    clearTimeout(clickT);
+    RA.hold();
     return true;
   },
   canHover: () => LOOKUP,
@@ -131,9 +129,7 @@ var WM = WordMeanings.create({
   langsOrder: 'ui-first',
   uiLang: () => UIL, // several explanation languages: the display language's first
   edits: FK('wordEdits'), // the key in store: the module reads and writes the text itself
-  onEdit: () => {
-    if (typeof showEdits === 'function') showEdits();
-  },
+  onEdit: () => drawApply(),
   firstNote: true, // the first page with word meanings in this browser: how to open them, a line at the bottom until its ×
   // ↩ Go to the Sentence in the lists: a text hidden by Single Page shows first, the sentence is marked as after a language change
   reveal: (el) => {
@@ -143,7 +139,9 @@ var WM = WordMeanings.create({
   foundClass: 'flash',
   // one Apply in Bilingual Reader for every list edit together (removals, moves between a list and its off-list, new places)
   listActions: () =>
-    '<button type="button" class="wallapp" onclick="document.getElementById(\'edapp\').click()" title="' +
+    '<button type="button" class="wallapp" onclick="applyInApp()"' +
+    (canApply() ? '' : ' disabled') +
+    ' title="' +
     T('Opens Bilingual Reader on this Mac with every change to the word lists; it makes a new reading file') +
     '">' +
     T('Apply in Bilingual Reader') +
@@ -151,7 +149,7 @@ var WM = WordMeanings.create({
   contents: (L) => {
     WLISTS = L;
     if (CP) CP.refresh();
-    if (typeof showEdits === 'function') showEdits();
+    drawApply();
   },
 });
 // Show meaning and Word box position (the Words tab): the reader's choice, else the file's (the app's Settings > Words)
@@ -197,7 +195,7 @@ function glossOf(w) {
 if (WC) WC.attach(WM, { rowButton: true }); // + on each row of Words and Terms too
 window.wordHoverNote = () => WM.hint();
 // The word lists' edits (the module keeps them per file in this browser: removals, moves between a list and its off-list, new
-// places): the lists' one Apply in Bilingual Reader, Edit Text's and Save Copy with Changes… send them; a rebuild marks exactly
+// places): the lists' one Apply in Bilingual Reader, that of Corrections and Save Copy with Corrections… send them; a rebuild marks exactly
 // the entries the lists show, removed ones are never shown
 function wedCount() {
   return WM ? WM.editCount() : 0;
@@ -228,7 +226,7 @@ RESET.push((file) => {
     WM.refresh();
     WM.settings();
   }
-  showEdits(); // the text edits are gone by now (edit-text.js): the buttons count both
+  drawApply();
 });
 RELANG.push(() => {
   if (WORDS && WORDS.items) WM.relabel();

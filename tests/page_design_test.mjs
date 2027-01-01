@@ -20,8 +20,7 @@ const settings = await t.run(() => {
     'commands in it': ['#brprint', '[role^=menuitem]:not(.tp-palettes *)', '#keylist'].filter((s) => there(panel, s)),
     'in ⋯ More': !!more('print') && !!more('clear'),
     'highlight under the colours': there(document.querySelector('.tp-more'), '.tp-fields'),
-    'voice under Audio': there(byId('bs-voice'), '#pVoice'),
-    'player’s ⚙': [byId('pSet').getAttribute('aria-label'), byId('pSet').innerHTML.includes('i-gear')]
+    'voice under Audio': there(panel, '[data-key=raVoice] select')
   }
   SET.close()
   return out
@@ -32,14 +31,13 @@ check('tabs', 'Settings has its tabs; the commands stand in ⋯ More, not in it;
   'commands in it': [],
   'in ⋯ More': true,
   'highlight under the colours': true,
-  'voice under Audio': true,
-  'player’s ⚙': ['Audio settings', true]
+  'voice under Audio': true
 })
 await t.run(() => {
-  setTts(true)
-  byId('pSet').click()
+  readOn(document.querySelector('[data-tl=main] .s'))
+  document.querySelector('.ra-set').click()
 })
-const shownTab = () => [SET.isOpen(), !byId('pContin').closest('[role=tabpanel]').hidden, byId('lang').closest('[role=tabpanel]').hidden]
+const shownTab = () => [SET.isOpen(), !document.querySelector('.spm-item[data-key=continuous]').closest('[role=tabpanel]').hidden, byId('lang').closest('[role=tabpanel]').hidden]
 await checkSoon(t, 'gearAudio', 'the player’s ⚙ opens the Audio tab', shownTab, [true, true, true])
 await shot('menu-audio')
 await t.key('Escape')
@@ -129,13 +127,13 @@ await t.run(() => {
   CP.show('toc')
   SET.close()
   CP.close()
-  userStop()
+  RA.close()
   scrollTo(0, 0)
 })
 await blur()
 await t.key(' ')
 await t.sleep(300) // reading would have begun by now
-check('spaceIdle', 'the space bar with nothing read scrolls and does not begin to read', await t.run(() => TS.st), 'idle')
+check('spaceIdle', 'the space bar with nothing read scrolls and does not begin to read', await t.run(() => RA.state().status), 'idle')
 await t.run(() => {
   TL.set({ main: 'de' })
   TL.set({ second: 'tr' })
@@ -161,11 +159,10 @@ await t.run(() => void TL.set({ layout: 'paragraph' }))
 const label = () => document.querySelector('article [data-tl=main] [data-tl-label]')?.dataset.tlLabel
 await checkSoon(t, 'ilcLabel', 'under each paragraph: the first block of the second language says which one it is', label, 'TR')
 const swap = await t.run(() => {
-  document.body.classList.add('player')
-  ui()
-  return [document.body.classList.contains('pmini'), !byId('pOther').hidden && getComputedStyle(byId('pOther')).display !== 'none']
+  readOn(document.querySelector('[data-tl=main] .s'))
+  return document.querySelector('.ra-other').textContent
 })
-check('h16', '⇄ is in the player there too (unless the player is one small row)', swap, ([small, shown]) => small || shown)
+check('h16', '⇄ is in the player there too and names the language reading goes on in', swap, 'TR')
 const where = await t.run(() => [byId('hpos').textContent, document.querySelector('.rv-line').getAttribute('role')])
 check(
   'hpos',
@@ -186,27 +183,31 @@ const font = (name) =>
 check('serif', 'Font: Serif sets the text in a serif font, Sans takes it back', [await font('serif'), (await font('sans'))[0]], [[true, true], false])
 
 // -- the player
-const row = await t.run(() => {
-  userStop()
-  ui()
-  return [document.body.classList.contains('pmini'), getComputedStyle(byId('pPrev')).display, !!byId('pPlay').offsetParent]
+const noPlayer = await t.run(() => {
+  RA.close()
+  return [RA.isOpen(), !!document.querySelector('.ra-bar')?.checkVisibility(), byId('readbtn').checkVisibility()]
 })
-check('mini', 'the player is one small row with ▶ until reading begins', row, [true, 'none', true])
-await t.run(() => void startAt(document.querySelector('[data-tl=main] p[data-p] span.s'), true, true))
-const counter = () => [/^\d+ \/ \d+/.test(byId('pCount').textContent), document.body.classList.contains('pmini')]
-await checkSoon(t, 'count', 'while it reads, the player is whole and counts the sentences', counter, [true, false])
-const voices = await t.run(() => [byId('pVoice').querySelectorAll('optgroup').length, byId('pVoice').disabled])
-check('voices', 'the voices are listed in groups', voices, ([groups, off]) => groups >= 1 || off)
+check('closed', 'there is no player until reading begins; 🔊 stands in the top bar', noPlayer, [false, false, true])
+await t.run(() => void readOn(document.querySelector('[data-tl=main] p[data-p] span.s')))
+const counter = () => [/^\d+ \/ \d+/.test(document.querySelector('.ra-count').textContent), RA.isOpen()]
+await checkSoon(t, 'count', 'while it reads, the player is there and counts the sentences', counter, [true, true])
+const voices = await t.run(() => {
+  SET.open('audio')
+  const lists = [...document.querySelectorAll('[data-key=raVoice] select')]
+  return [lists.length, lists.every((l) => l.disabled || l.querySelectorAll('optgroup').length > 0)]
+})
+check('voices', 'each language has its list of voices, in groups', voices, ([lists, grouped]) => lists >= 2 && grouped)
 const sleepTimer = await t.run(() => {
-  const end = byId('pSleep').querySelector('[data-m=end]')
-  end.click()
-  const on = end.getAttribute('aria-checked')
-  byId('pSleep').querySelector('[data-m="0"]').click()
-  return on
+  const press = (name) => [...document.querySelectorAll('[data-key=raSleep] [role=radio]')].find((b) => b.textContent === name).click()
+  press('End of Section')
+  const on = RA.state().sleep
+  press('Off')
+  SET.close()
+  return [on, RA.state().sleep]
 })
-check('sleep', 'the sleep timer offers End of Text', sleepTimer, 'true')
+check('sleep', 'the sleep timer offers End of Section', sleepTimer, ['section', 'off'])
 await t.run(() => {
-  userStop()
+  RA.close()
   TL.set({ layout: 'side' })
 })
 const swiped = await t.run(() => {
@@ -258,15 +259,15 @@ const frame = async (layout, width) => {
   const e = [...document.querySelectorAll('[data-tl=main] p[data-p] span.s')].find((x) => x.getClientRects().length >= 2)
   if (!e) return { missing: 'no sentence over two lines' }
   e.scrollIntoView({ block: 'center' })
-  ttsHi({ el: e })
+  readOn(e)
   await settled()
-  const shapes = (b) => (b.querySelector('.hfr').getAttribute('d').match(/M/g) || []).length
-  const frames = hlBox.filter((b) => b.classList.contains('hlf'))
-  const own = frames.find((b) => !b.classList.contains('hlf2'))
+  const shapes = (b) => (b.querySelector('.ra-line1').getAttribute('d').match(/M/g) || []).length
+  const frames = [...document.querySelectorAll('.ra-over')]
+  const own = frames.find((b) => !b.classList.contains('ra-two'))
   // the frame's band (each edge of its path, as wide as the frame) against the letters of the other sentences of the paragraph
   const box = own.getBoundingClientRect()
   const points = own
-    .querySelector('.hfr')
+    .querySelector('.ra-line1')
     .getAttribute('d')
     .split(/[MLZ]/)
     .filter(Boolean)
@@ -298,7 +299,7 @@ const frame = async (layout, width) => {
   const overlap = (a, b) => Math.max(0, Math.min(Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top), Math.min(a.right, b.right) - Math.max(a.left, b.left)))
   const others = [...e.closest('[data-p]').querySelectorAll('span.s')].filter((x) => x !== e && !x.classList.contains('tl-sub'))
   const worst = Math.max(0, ...others.flatMap(letters).flatMap((l) => band.map((b) => overlap(l, b))))
-  const mates = frames.filter((b) => b.classList.contains('hlf2'))
+  const mates = frames.filter((b) => b.classList.contains('ra-two'))
   return { shapes: frames.map(shapes), mates: mates.map(shapes), 'on other letters, px': Math.round(worst * 10) / 10 }
 }
 const frames = {}
@@ -322,19 +323,19 @@ const fade = await t.run(() => {
   TL.set({ layout: 'side' })
   setCol('s')
   choosePalette({})
-  ttsHi({ el: document.querySelector('[data-tl=main] p.tl-split span.s') })
-  const own = hlBox.find((b) => b.classList.contains('hlf') && !b.classList.contains('hlf2'))
-  const mate = hlBox.find((b) => b.classList.contains('hlf2'))
+  readOn(document.querySelector('[data-tl=main] p.tl-split span.s'))
+  const own = document.querySelector('.ra-over:not(.ra-two)')
+  const mate = document.querySelector('.ra-over.ra-two')
   const out = [own, mate].map((b) => b && getComputedStyle(b).animationName)
-  ttsHi(null)
+  RA.close()
   return out
 })
-check('animOne', 'only the sentence being read fades in, its counterpart has its frame at once', fade, ['hlIn', 'none'])
+check('animOne', 'only the sentence being read fades in, its counterpart has its frame at once', fade, ['ra-in', 'none'])
 const match = await t.run(() => {
-  setTts(false)
+  SET.set('readAloud', false)
   setCol('s')
   document.querySelector('[data-tl=main] p[data-p] span.s').click()
-  return [...document.querySelectorAll('svg.mtf .hfr')].map((p) => p.getAttribute('stroke-width'))
+  return [...document.querySelectorAll('svg.match-frame .ra-line1')].map((p) => p.getAttribute('stroke-width'))
 })
 check('match', 'a click on a coloured sentence frames its counterpart, 1.5 px', match, (v) => v.length > 0 && v.every((w) => w === '1.5'))
 done()

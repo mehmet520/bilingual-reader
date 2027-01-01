@@ -1,8 +1,7 @@
-// What this browser keeps: simple values (store, FK: the key of this file), the page's name for the shared modules (PAGE), and the reader's own records
-// (kept: two open tabs are laid together; laid, laidSet, refill, mendList, mendRec). RESET: what Reset and Clear read again (reset.js runs it).
-// Uses: PC.record, note and T.
+// What this browser keeps: simple values (store, FK: the key of this file) and the page's name for the shared modules (PAGE). RESET: what Reset and Clear read
+// again (reset.js runs it).
 
-// Read marks, reading position, folded modules and flags belong to the file: in Edge all file:// pages share the same
+// Read marks, reading position, folded modules and corrections belong to the file: in Edge all file:// pages share the same
 // storage; texts with the same id (a0-0) showed as read in another file too. Preferences (language, text size) are shared.
 // In a reader page (web/) all files open at the same address; ?f=<file name> in the address tells them apart.
 // A name typed with a combined letter (macOS hands over ü as u and two dots) is the same file as the one with a single letter.
@@ -81,67 +80,6 @@ if (WEBF)
     }
   } catch (e) {}
 
-// What the reader made (read marks, flags, text edits, palettes) is a record of the page core (PC.record): two open tabs are laid together before every write and
-// at once when the other one writes, what cannot be read is kept aside, a full storage is said. what: its name in the notices, copy: a button that saves it another way.
-// save(true): the page's own writing at its opening, which says nothing when it is not kept
-function kept(key, o) {
-  const rec = PC.kept(
-    key,
-    Object.assign({}, o, {
-      copy: o.copy && {
-        get label() {
-          return T(o.copy[0]); // in the display language of the moment
-        },
-        run: () => byId(o.copy[1]).click(),
-      },
-      unreadable: () => setTimeout(() => rec.save(true), 0), // what is sound goes back at once: the next opening has nothing to report
-    })
-  );
-  return rec;
-}
-// Three states laid together by key: mine as this page has it, was as it last read or wrote it, theirs as it is stored now. What was changed or removed here stays
-// so, the rest is theirs; both(k, m, w, t): changed on both sides and not alike (mine stays, or what it returns)
-const alike = (a, b) => JSON.stringify(a) === JSON.stringify(b),
-  asMap = (a) => Object.fromEntries((a || []).map((k) => [k, 1]));
-function laid(mine, was, theirs, both) {
-  const o = {};
-  new Set([theirs, was, mine].flatMap((x) => Object.keys(x))).forEach((k) => {
-    const m = mine[k],
-      w = was[k],
-      t = theirs[k];
-    let v = alike(m, w) ? t : m;
-    if (both && !alike(m, w) && !alike(t, w) && !alike(m, t)) {
-      const b = both(k, m, w, t);
-      if (b !== undefined) v = b;
-    }
-    if (v !== undefined) o[k] = v;
-  });
-  return o;
-}
-function refill(o, by) {
-  Object.keys(o).forEach((k) => {
-    if (!(k in by)) delete o[k];
-  });
-  return Object.assign(o, by);
-}
-function laidSet(S, was, theirs) {
-  const o = laid(asMap([...S]), asMap(was), asMap(theirs));
-  S.clear();
-  Object.keys(o).forEach((k) => S.add(k));
-}
-const isRec = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
-// the damaged members of a list or record are taken out (PC.record keeps the text aside)
-const mendList = (ok) => (v, lost) => v.filter((x) => ok(x) || (lost(), false)),
-  mendRec = (ok) => (v, lost) => {
-    Object.keys(v).forEach((k) => {
-      if (!ok(v[k])) {
-        delete v[k];
-        lost();
-      }
-    });
-    return v;
-  },
-  isStr = (x) => typeof x === 'string';
 // Reset All Settings… and Clear This File's Browser Data… (ÖNERİ-280): the keys are removed, then every setting is read again and applied
 // in place by the same code as a change by hand (no reload: a moved file reloads as "File not found"); f(true): Clear…, what the reader made goes too
 const RESET = [];

@@ -5,10 +5,12 @@ piece pages2 second_language 9 - page second_language "second language: a word, 
 paragraph and under each sentence, in both orders"
 piece pages2 reading_data 17 lesson page reading_data "reading data: each file of a reader page on its own, damaged data does not stop the page, Clear puts edited text back, arrow keys choose once, \
 quotes without the second language"
-piece pages2 reading_two_tabs 6 - page reading_two_tabs "reading data in two tabs: read marks, flags, edits and palettes of both stay and show at once; the same paragraph in both is offered back; a \
+piece pages2 reading_two_tabs 6 - page reading_two_tabs "reading data in two tabs: read marks, corrections, flags and palettes of both stay and show at once; the same paragraph in both is offered back; a \
 full storage is said and loses nothing"
-piece pages2 sentence_flags 8 - page sentence_flags "flags on sentences: found by the sentence's words when its number changed, an earlier version's flag goes to the paragraph; copies and \
-Translation Issues too"
+piece pages2 old_version 7 - page old_version "a file of version 1.2 and a new one in one browser: every setting kept for all files, the layout, the palettes and the folder’s Scratchpad are the \
+same in both and stay"
+piece pages2 sentence_flags 8 - page sentence_flags "flags and edits of earlier versions are taken over once: found by the sentence's words when its number changed; copies with them inside, a full storage, \
+the second engine's corrections"
 piece pages2 collection 12 - page collection "a reading file of many pages (build_collection.py): contents, a transcript cut alike in every language, one text's language and all, Find \
 in every text, items without text"
 piece pages2 window_language 11 - page window_language "display language: ten open windows show after a change what they show when they are opened in that language"

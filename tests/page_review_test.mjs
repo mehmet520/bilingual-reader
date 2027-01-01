@@ -13,7 +13,12 @@ async function desktop() {
     return [byId('two').getAttribute('role'), byId('two').checked, document.querySelector('label[for=two]').textContent.trim() === T('Two languages')]
   })
   check('switches', 'Two languages is a switch with its name', two, ['switch', true, true])
-  const langs = await t.run(() => [document.querySelector('header').lang === UIL, byId('player').lang === UIL])
+  const langs = await t.run(() => {
+    readOn(document.querySelector('[data-tl=main] .s'))
+    const out = [document.querySelector('header').lang === UIL, RA.element().lang === UIL]
+    RA.close()
+    return out
+  })
   check('uiLang', 'the toolbar and the player say which language their texts are in', langs, [true, true])
   const second = await t.run(() => {
     FIND.search('sabır')
@@ -78,13 +83,12 @@ async function desktop() {
   )
 
   await t.run(() => {
-    setTts(true)
-    document.body.classList.add('player')
-    byId('pSet').click()
+    readOn(document.querySelector('[data-tl=main] .s'))
+    document.querySelector('.ra-set').click()
   })
   await t.when(settingsOpen)
   await t.key('Escape')
-  const backOnGear = () => [SET.isOpen(), [byId('pSet'), byId('menubtn')].includes(document.activeElement)]
+  const backOnGear = () => [SET.isOpen(), [document.querySelector('.ra-set'), byId('menubtn')].includes(document.activeElement)]
   await checkSoon(t, 'escPset', 'Esc closes the read-aloud options and the focus is back on ⚙', backOnGear, [false, true])
 
   const history_ = await t.run(() => {
@@ -122,17 +126,15 @@ async function desktop() {
 
 async function phone() {
   await t.run(() => {
-    setTts(true)
-    document.body.classList.add('player')
-    ui()
-    byId('pSet').click()
+    readOn(document.querySelector('[data-tl=main] .s'))
+    document.querySelector('.ra-set').click()
   })
   await t.when(settingsOpen)
   await t.run(async () => void (await settled()))
   const panel = await t.run(() => {
     const p = document.querySelector('.spm-panel')
     const r = p.getBoundingClientRect()
-    const row = byId('pContin')
+    const row = document.querySelector('.spm-item[data-key=continuous] input')
     return { audio: !!row && p.contains(row) && !row.closest('[role=tabpanel]').hidden, top: r.top, bottom: r.bottom, height: r.height, screen: innerHeight }
   })
   check(

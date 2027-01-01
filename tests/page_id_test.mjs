@@ -41,14 +41,13 @@ writeFileSync(join(s, 'meta.json'), plain); out.built = [build(), JSON.parse(rea
 writeFileSync(join(s, 'tr.md'), '# Titel\n\nBir cümle.\n'); writeFileSync(join(s, 'meta.json'), JSON.stringify({ title: 'Titel', source_lang: 'de', name: 'l', settings: { layout: 'sentence' } }))
 spawnSync(PY, [join(READER, 'build_reader.py'), s, '--out-dir', join(T, 'l')], { encoding: 'utf8' }); const layoutOf = (f) => f ? JSON.parse(readFileSync(f, 'utf8').match(/id="buildinfo">([^]*?)<\/script>/)[1]).layout : 'no file'
 const L = files(join(T, 'l'))[0]; out.layout = [layoutOf(L), layoutOf(again('file', L, 'l2', '--langs', 'tr'))]
-// the copies saved from the page: with flags, with changes, without audio (only a file with recorded audio offers it)
+// the copies saved from the page: with corrections, without audio (only a file with recorded audio offers it)
 const W = join(T, 'audio.html'); writeFileSync(W, readFileSync(F, 'utf8').replace('<script type="application/json" id="buildinfo"', () => '<script id="audmap" type="application/json">{}</script><script type="text/plain" id="aud-de">QUJD</script><script type="application/json" id="buildinfo"'))
 const { js } = await (await browser({ dirs: [T] })).tab('file://' + W)
-const copies = await js(`(async()=>{const o=[noAudioHtml()],was=saveCopy;saveCopy=(n,h)=>o.push(h);flags.add('a0-0:0');saveFlags();showFlags();byId('flagsave').click();
-  EDITS['a0-0:0']={old:['a'],new:[{t:'b',from:[0],changed:true}]};saveEdits();byId('edsave').click();saveCopy=was;return o})()`)
+const copies = await js(`(async()=>{const o=[noAudioHtml()],was=saveCopy;saveCopy=(n,h)=>o.push(h);TC.flag(paraOf('a0-0:0','de'));saveCorrected();saveCopy=was;return o})()`)
 out.copies = Array.isArray(copies) ? copies.map(idOf) : copies
 const same = (L, x) => L.every((y) => y === x)
 const checks = { first: /^[a-z0-9]{10}$/.test(A) && /^[a-z0-9]{10}$/.test(B) && A !== B && out.first[2] === B, again: same(out.again, A), againFolder: same(out.againFolder, B), retranslated: out.retranslated === A,
-  edited: out.edited[0] === A && out.edited[1], old: out.old[0] === 'none' && /^[a-z0-9]{10}$/.test(out.old[1]) && out.old[1] !== A && out.old[2] === out.old[1], built: /^[a-z0-9]{10}$/.test(out.built[0]) && same(out.built, out.built[0]), layout: same(out.layout, 'sentence'), copies: out.copies.length === 3 && same(out.copies, A) }
+  edited: out.edited[0] === A && out.edited[1], old: out.old[0] === 'none' && /^[a-z0-9]{10}$/.test(out.old[1]) && out.old[1] !== A && out.old[2] === out.old[1], built: /^[a-z0-9]{10}$/.test(out.built[0]) && same(out.built, out.built[0]), layout: same(out.layout, 'sentence'), copies: out.copies.length === 2 && same(out.copies, A) }
 const failed = Object.keys(checks).filter((k) => !checks[k])
 console.log(JSON.stringify({ ok: !failed.length, failed, ...out })); process.exit(0)

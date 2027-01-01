@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "checkJs": false
+  },
+  "include": ["page-timer.js", "page-timer"]
+}

@@ -9,14 +9,8 @@
     }
     header,
     .src,
-    main::after,
-    #player,
-    #edsel,
-    #edbox {
+    main::after {
       display: none !important;
-    }
-    body.player {
-      padding-bottom: 0 !important;
     }
     .wrap {
       display: block;
@@ -47,16 +41,6 @@
       break-after: avoid;
     }
     article.empty {
-      display: none;
-    }
-    .flagged::before {
-      content: none;
-    }
-  }
-  @media print {
-    svg.hlb,
-    svg.hlf,
-    svg.mtf {
       display: none;
     }
   }

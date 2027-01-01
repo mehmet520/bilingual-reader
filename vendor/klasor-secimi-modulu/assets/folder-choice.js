@@ -366,8 +366,11 @@ var FolderChoice = (function () {
     o = o || {};
     if (!t) return Promise.reject(new Error('no place chosen'));
     if (t.kind === 'downloads') {
-      FolderChoice.download(name, new Blob([text], { type: o.type || 'text/markdown;charset=utf-8' }));
-      return Promise.resolve({ where: 'downloads', name: name });
+      return Promise.resolve(
+        FolderChoice.download(name, new Blob([text], { type: o.type || 'text/markdown;charset=utf-8' }))
+      ).then(function () {
+        return { where: 'downloads', name: name };
+      });
     }
     return inTurn('folder-choice:' + (t.name || '') + '/' + name, function () {
       return (o.keep && !o.append ? freeName(t.handle, name) : Promise.resolve(name)).then(function (n) {
@@ -483,7 +486,7 @@ var FolderChoice = (function () {
   }
 
   function download(name, blob) {
-    window.PageCore.download(name, blob);
+    return window.PageCore.download(name, blob);
   } // the core's helper (ÖNERİ-523)
 
   // save(o, text) = choose(o), then write(the place, o.file, text, o); a file of that name in the folder stays (keep) unless o.append or o.replace

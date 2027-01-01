@@ -4,7 +4,8 @@
 //   check('scratch', '⇧ S opens the Scratchpad', await t.run(() => SCR.isOpen()), true)
 //   done()
 // run(f, …values) runs the function f in the page: it sees the page's own names, and only the values passed to it. In the page there are also drawn()
-// (what was due has run, two frames are drawn), settled() (then no animation or transition runs any more) and waitFor(f) (until f() is true).
+// (what was due has run, two frames are drawn), settled() (then no animation or transition runs any more), waitFor(f) (until f() is true) and readOn(element)
+// (its sentence is read and stays the one that is read; no sound).
 // The page's time stands still and moves only when the test lets it (browser.mjs): sleep(700) is 700 ms on the page, to the millisecond, and a few here. realNow()
 // in the page is the real time, for what measures how fast something is.
 // Waiting: for a state when(f), soon(f, want) or checkSoon(…); sleep(ms) only where the time itself counts or nothing may have happened after it.
@@ -154,6 +155,15 @@ const IN_PAGE = () => {
     if (there) PAL.select(there.id)
     else PAL.rename(PAL.duplicate(), 'Test')
     PAL.edit((p) => Object.assign(p, original, values))
+  }
+  // the browser's voice is a stand-in that begins a sentence and never ends it: what is being read stays; readOn(element): reading begins at its sentence
+  window.quietVoice = () => {
+    speechSynthesis.speak = (u) => void setTimeout(() => u.onstart?.({}))
+    speechSynthesis.cancel = () => {}
+  }
+  window.readOn = (e) => {
+    quietVoice()
+    return RA.read(e, { on: true })
   }
   // ⋯ More opened -> its command with this id, null when this file has none: more('print').click()
   window.more = (id) => {
@@ -395,17 +405,19 @@ export const emptyStorage = () =>
   Object.keys(localStorage)
     .filter((k) => k.startsWith('~full'))
     .forEach((k) => localStorage.removeItem(k))
-// Edit Text: opens the first sentence of a paragraph (key: a0-0:0), and saves a new text for it
+// Corrections: with Edit Text on, opens the first sentence of a paragraph (key: a0-0:0), and saves a new text for it
 export const editText = async (key) => {
-  if (!EDITING) setEditing(true)
-  ;(sp(srcEl(key))[0] || srcEl(key)).click()
-  await waitFor(() => byId('edbox').open)
-  return byId('edbox').open
+  TC.mode('edit')
+  const e = paraOf(key, LANGS[0])
+  ;(sp(e)[0] || e).click()
+  await waitFor(() => !!document.querySelector('.tc-dlg[open] #tc-text'))
+  return !!document.querySelector('.tc-dlg[open] #tc-text')
 }
 export const saveEdit = async (text) => {
-  byId('edtext').value = text
-  byId('edok').click()
-  await waitFor(() => !byId('edbox').open)
+  const window_ = document.querySelector('.tc-dlg[open]')
+  byId('tc-text').value = text
+  window_.querySelector('[data-do=save]').click()
+  await waitFor(() => !window_.open)
 }
 // writes a sticky note at the n-th element of the selector and waits until it is kept
 export async function addNote(t, text, selector = 'main [data-tl=main] [data-p]', n = 0) {

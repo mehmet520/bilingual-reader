@@ -44,6 +44,7 @@ printf '%s\t%s\t%s\n' metin-duzeltme-py "$S/metin-duzeltme-modulu" "\"$P\" tests
 printf '%s\t%s\t%s\n' quiz-page "$S/quiz-modulu" "\"$N\" tests/test_page_quiz.mjs"
 printf '%s\t%s\t%s\n' quiz-storage "$S/quiz-modulu" "\"$N\" tests/test_quiz_storage.mjs"
 printf '%s\t%s\t%s\n' quiz-print "$S/quiz-modulu" "\"$N\" tests/test_quiz_print.mjs"
+printf '%s\t%s\t%s\n' quiz-judging "$S/quiz-modulu" "\"$N\" tests/test_judging.mjs"   # no browser
 printf '%s\t%s\t%s\n' quiz-py "$S/quiz-modulu" "\"$P\" tests/test_page_quiz.py"
 printf '%s\t%s\t%s\n' quiz-document "$S/quiz-modulu" "\"$N\" tests/test_quiz_document.mjs"
 printf '%s\t%s\t%s\n' tema-palettes "$S/tema-modulu" "\"$N\" tests/test_palettes.mjs"
@@ -69,10 +70,14 @@ printf '%s\t%s\t%s\n' kelime-karti "$S/kelime-karti-modulu" "\"$P\" tests/test_w
 printf '%s\t%s\t%s\n' kelime-karti-list "$S/kelime-karti-modulu" "\"$N\" tests/test_word_cards_list.mjs"
 printf '%s\t%s\t%s\n' kelime-karti-storage "$S/kelime-karti-modulu" "\"$N\" tests/test_word_cards_storage.mjs"
 printf '%s\t%s\t%s\n' whole-file "$S/sayfa-cekirdegi" "\"$P\" tests/test_whole_file.py"
+printf '%s\t%s\t%s\n' run-group "$S/sayfa-cekirdegi" "\"$P\" tests/test_run_group.py"
 printf '%s\t%s\t%s\n' ai-engines "$S/yapay-zeka-motorlari-modulu" "\"$P\" tests/test_ai_engines.py"
 printf '%s\t%s\t%s\n' module-versions "$S/sayfa-cekirdegi" "\"$P\" tests/test_versions.py"
 printf '%s\t%s\t%s\n' module-address "$S/sayfa-cekirdegi" "\"$P\" tests/test_address.py"
 printf '%s\t%s\t%s\n' module-touch "$S/sayfa-cekirdegi" "\"$N\" tests/test_touch.mjs"
+printf '%s\t%s\t%s\n' module-own-scroll "$S/sayfa-cekirdegi" "\"$P\" tests/test_own_scroll.py"
+printf '%s\t%s\t%s\n' module-parts "$S/sayfa-cekirdegi" "\"$P\" tests/test_parts.py"
+printf '%s\t%s\t%s\n' module-names "$S/sayfa-cekirdegi" "\"$N\" scripts/check_script.mjs names"   # a name nobody declares, in the joined script of every module (ESLint)
 printf '%s\t%s\t%s\n' kelime-karti-page "$S/kelime-karti-modulu" "\"$N\" tests/test_word_cards_page.mjs"
 printf '%s\t%s\t%s\n' kelime-anlamlari-test_word_meanings "$S/kelime-anlamlari-modulu" "\"$P\" tests/test_word_meanings.py"
 printf '%s\t%s\t%s\n' kelime-anlamlari-page_test "$S/kelime-anlamlari-modulu" "\"$N\" tests/page_test.mjs \"$(shotdir kelime-anlamlari)\""

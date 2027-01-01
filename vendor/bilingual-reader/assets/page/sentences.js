@@ -1,6 +1,6 @@
 // An element's plain text and language (cleanText, langOf), a paragraph's sentences as elements (sp) and as text (sentencesOf), and a kept sentence found again by its
 // words (sentenceAt). Where a sentence ends says the page core (PC.sentences); the two-languages module makes the elements (.s); the translation
-// (translate_doc.py) cuts by the same rule. Uses: two-languages.js (TL).
+// (translate_doc.py) cuts by the same rule. Uses: two-languages.js (TL), read-aloud.js (AUD).
 
 // Circled numbers (①-⑳, ⓪, ❶-➓) show on the page but are not read aloud
 const NUMS = /[\u2460-\u2473\u24EA-\u24FF\u2776-\u2793]/g;

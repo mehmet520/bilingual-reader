@@ -410,8 +410,10 @@ var PageFind = (function () {
         hd = document.querySelector(cfg.bar || 'header'),
         top = hd ? Math.max(0, hd.getBoundingClientRect().bottom) : 0;
       // out of sight (or behind the bar): to the middle of the space under the bar
-      if ((b.width || b.height) && (b.top < top + 8 || b.bottom > innerHeight - 24))
+      if ((b.width || b.height) && (b.top < top + 8 || b.bottom > innerHeight - 24)) {
+        PC.places.ownScroll(300);
         window.scrollBy({ top: b.top + b.height / 2 - (top + innerHeight) / 2, behavior: 'instant' });
+      }
       if (!HL) {
         var s = getSelection();
         s.removeAllRanges();

@@ -1,10 +1,11 @@
-# retranslate.py - flagged paragraphs of a reading file translated again (the page's ⋯ More > Translation Issues >
-# Retranslate in Bilingual Reader, or a copy saved with its flags). A flag names a paragraph as "<article id>:<data-p>"
+# retranslate.py - flagged paragraphs of a reading file translated again (the page's ⋯ More > Corrections >
+# Apply in Bilingual Reader, or a copy saved with its corrections). A flag names a paragraph as "<article id>:<data-p>"
 # (reader_page.py flagKey: article a<section>-<text>, data-p = the block's index in blocks_of). Only those blocks are
 # translated again, with the chosen engines and without the translation cache (the cache would give the flagged
 # translation back); every other paragraph and its recorded audio stay as they are (rebuild_file.rebuild, old_audio).
 #   python3 retranslate.py --paragraphs <page.html> <a0-0:2,a0-1:5>   -> JSON: source language, languages, engines, paragraphs
-#   splice(folder, keys, src, langs, engines, emit, claude_host)        -> folder's <lang>.md with the new translations
+#   splice(folder, keys, src, langs, engines, emit, claude_host, notes) -> folder's <lang>.md with the new translations; notes: {key: what the
+#                                    reader says is wrong}: an engine with a free prompt is told it with the earlier translation
 import html, json, os, re, sys
 
 import app_paths
@@ -158,7 +159,22 @@ def write(md, texts):
     return done if len(now) == len(want) and all(fits(s, *w) for s, w in zip(now, want)) else None
 
 
-def splice(folder, keys, src, langs, engines, emit=lambda e: None, claude_host=None):
+def _noted(picked, notes, src, l, olds, engine, claude_host):
+    """The flagged paragraphs with a note, translated by the first engine that is told what was wrong -> {key: text}; {} when it cannot or does not answer
+    as asked: then they are translated as the others"""
+    import translate_engines as E
+    import translation_check as C
+    items = [{"id": str(i + 1), "source": s, "earlier": P.plain(olds.get(k, ""), True), "note": notes[k]} for i, (k, s) in enumerate(picked) if k in notes]
+    if not items or not engine or engine == "apple":             # it takes no instructions
+        return {}
+    try:
+        got = E.parse_reply(C._ask(engine, C.fix_prompt(src, l, items), claude_host), [x["id"] for x in items])
+    except (E.EngineError, ValueError, OSError, KeyError, TypeError):
+        return {}
+    return {picked[int(i) - 1][0]: t.strip() for i, t in got.items() if t.strip()}
+
+
+def splice(folder, keys, src, langs, engines, emit=lambda e: None, claude_host=None, notes=None):
     """The flagged blocks of <src>.md translated again into each language of langs whose <lang>.md is in folder; each goes into the block with
     its key, also when another block reads the same. -> number of paragraphs replaced. Raises RuntimeError if a paragraph can't be found or placed."""
     import translate_doc
@@ -174,15 +190,17 @@ def splice(folder, keys, src, langs, engines, emit=lambda e: None, claude_host=N
     if not picked or not langs:
         return 0
     kw = {"claude": {"host": claude_host}} if claude_host is not None else {}
-    result, _report = translate_doc.translate_markdown("\n\n".join(s for _, s in picked), src, langs, engines, emit, cache_path="off", **kw)
+    olds = {l: {k: b["s"] for k, b, _, _ in blocks(rd(l))} for l in langs}
+    told = {l: _noted(picked, notes or {}, src, l, olds[l], (engines or [None])[0], claude_host) for l in langs}
+    rest = [(k, s) for k, s in picked if any(k not in told[l] for l in langs)]
+    result = translate_doc.translate_markdown("\n\n".join(s for _, s in rest), src, langs, engines, emit, cache_path="off", **kw)[0] if rest else {}
     done = 0
     for l in langs:
         new = [x.strip() for x in result.get(l, "").split("\n\n") if x.strip()]
-        if len(new) != len(picked):
-            raise RuntimeError("the new translation into %s has %d paragraphs, not %d" % (l, len(new), len(picked)))
-        t = rd(l)
-        old = {k: b["s"] for k, b, _, _ in blocks(t)}
-        texts = {k: P.lead(old.get(k, "")) + n.replace("\\\n", "\n") for (k, _), n in zip(picked, new)}
+        if len(new) != len(rest):
+            raise RuntimeError("the new translation into %s has %d paragraphs, not %d" % (l, len(new), len(rest)))
+        t, old = rd(l), olds[l]
+        texts = {k: P.lead(old.get(k, "")) + n.replace("\\\n", "\n") for k, n in [*zip((k for k, _ in rest), new), *told[l].items()]}
         out = write(t, texts)
         if out is None:
             bad = next((k for k in texts if write(t, {k: texts[k]}) is None), picked[0][0])
