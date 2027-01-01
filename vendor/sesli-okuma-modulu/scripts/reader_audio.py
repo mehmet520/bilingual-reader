@@ -14,11 +14,14 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = pathlib.Path(__file__).resolve().parent
 from recording.cache import _save_index, _index, cache_clean, cache_for, cache_list
 from recording.messages import msg
-from recording.microsoft import RETRY_JOBS, RETRY_WAIT, edge_fetch, edge_mod
+from recording.microsoft import RETRY_JOBS, RETRY_WAIT, edge_fetch, edge_mod, page_places
 from recording.mp3 import mp3_build
 from recording.quran import RECITER, ayah_words, quran_fetch
 from recording.sound import BITRATE, CODEC, MARGIN, RATE, SIL, clip, natural, pad_for, to_pcm
 from recording.voices import EDGE_ALT, EDGE_VOICE, genders, mac_candidates, synth, user_voices, voices
+
+
+UTF16 = {"wu": 16}   # in the table: the places of its words are counted in UTF-16 units; a page without it counted Python's characters
 
 
 def old_clips(old_html, td):
@@ -35,6 +38,8 @@ def old_clips(old_html, td):
             b = re.search(rf'<script type="text/plain" id="aud-{lang}">([^<]*)</script>', old_html)
             if not b or not r.get("t"):
                 continue
+            if r.get("wu") != 16:
+                r.update(UTF16, w={t: page_places(t, w) for t, w in (r.get("w") or {}).items()})
             src = td / f"old-{lang}.m4a"
             src.write_bytes(base64.b64decode(b.group(1)))
             pcm = to_pcm(src, td / f"old-{lang}.wav")
@@ -80,7 +85,7 @@ def make(texts, want_voices=None, mode="online", log=print, html_path=None, old_
             if lang in old:
                 ov, _, rec = old[lang]
                 if not rec.get("alt") and list(rec["t"]) == uniq and rec.get("fmt", "aac") == fmt and rec.get("q", "") == qkey and (ov == w if w else (mode == "online" or "Neural" not in ov)):
-                    res[lang] = {k: rec[k] for k in ("voice", "t", "w", "pad", "sil", "fmt", "mime", "q", "alt", "b64") if k in rec}
+                    res[lang] = {k: rec[k] for k in ("voice", "t", "w", "wu", "pad", "sil", "fmt", "mime", "q", "alt", "b64") if k in rec}
                     log(msg("audio %s: %s, %d sentences, recording from the previous HTML kept (text and voice unchanged)") % (lang, ov, len(uniq)))
                     continue
             # Fallback voice: a sentence the main voice could not read and a verse that could not be fetched stay in "alt" ({sentence: voice});
@@ -194,7 +199,7 @@ def make(texts, want_voices=None, mode="online", log=print, html_path=None, old_
                 if mp:
                     data, spans, sil, starts = mp
                     wt = {t2: [[round(max(0.0, t + a), 2), k] for t, k in got[t2][4]] for t2, a in zip(uniq, starts) if got[t2][4]}
-                    res[lang] = {"voice": name, "t": dict(zip(uniq, spans)), "w": wt, "pad": list(PAD), "sil": sil, "fmt": "mp3", "q": qkey, "alt": alt,
+                    res[lang] = {"voice": name, "t": dict(zip(uniq, spans)), "w": wt, **UTF16, "pad": list(PAD), "sil": sil, "fmt": "mp3", "q": qkey, "alt": alt,
                                  "mime": "audio/mpeg", "b64": base64.b64encode(data).decode()}
                     log(msg("audio %s: %s (%s), %d sentences (cache %s, Microsoft %s), MP3 (no re-encoding), ~%.2f s between sentences, "
                             "%.1f min, %.2f MB") % (lang, name, why, len(uniq), stat["cache"], stat["net"], sum(PAD) + 2 * MARGIN,
@@ -219,7 +224,7 @@ def make(texts, want_voices=None, mode="online", log=print, html_path=None, old_
                 f.setnchannels(1); f.setsampwidth(2); f.setframerate(RATE); f.writeframes(bytes(buf))
             subprocess.run(["afconvert", "-f", "m4af", "-d", CODEC, "-b", str(BITRATE), str(wav), str(m4a)], check=True)
             data = m4a.read_bytes()
-            res[lang] = {"voice": name, "t": table, "w": {t2: [[round(max(0.0, t) + PAD[0], 2), k] for t, k in got[t2][4]] for t2 in uniq if got[t2][4]}, "pad": list(PAD), "sil": sil, "fmt": "aac", "q": qkey, "alt": alt,
+            res[lang] = {"voice": name, "t": table, "w": {t2: [[round(max(0.0, t) + PAD[0], 2), k] for t, k in got[t2][4]] for t2 in uniq if got[t2][4]}, **UTF16, "pad": list(PAD), "sil": sil, "fmt": "aac", "q": qkey, "alt": alt,
                          "b64": base64.b64encode(data).decode()}
             log(msg("audio %s: %s (%s), %d sentences (cache %s, previous HTML %s, Microsoft %s%s), %.2f s between sentences, %.1f min, "
                     "%.2f MB m4a") % (lang, name, why, len(uniq), stat["cache"], stat["old"], stat["net"], qn, sum(PAD) + 2 * MARGIN,
@@ -233,7 +238,7 @@ def html_of(res):
     """<script> blocks for the page: the time table (JSON) and each language's audio (base64, in its own block: a big text does not go into the JSON)."""
     if not res:
         return ""
-    meta = {l: {k: r[k] for k in ("voice", "t", "w", "pad", "sil", "fmt", "mime", "q", "alt") if k in r and r[k] not in ("", {})} for l, r in res.items()}
+    meta = {l: {k: r[k] for k in ("voice", "t", "w", "wu", "pad", "sil", "fmt", "mime", "q", "alt") if k in r and r[k] not in ("", {})} for l, r in res.items()}
     js = json.dumps(meta, ensure_ascii=False).replace("</", "<\\/")
     return (f'<script type="application/json" id="audmap">{js}</script>'
             + "".join(f'<script type="text/plain" id="aud-{l}">{r["b64"]}</script>' for l, r in res.items()))

@@ -22,11 +22,15 @@ function redraw() {
 }
 PC.onLang(() => redraw());
 // the page's text or layout changed (another language, an edit): the items are made anew and reading goes on at the same sentence, in the other language when its
-// own is gone. to(block, range): where it goes on instead (its column shows another language now), as pair gives it
+// own is gone; what is being heard (the counterpart too) is not begun again as long as its whole text is the same. to(block, range): where it goes on instead (its
+// column shows another language now), as pair gives it
 function refresh(to) {
   const s = S.src,
-    x = s && !s.L ? U(s)[s.k] : null,
-    was = x && { text: head(x), n: x.n, b: x.b, r: x.range };
+    heard = cur(),
+    k0 = s && !s.L ? Math.min(s.k, U(s).length - 1) : -1,
+    x = k0 < 0 ? null : U(s)[k0],
+    was = x && { text: x.text, n: x.n, b: x.b, r: x.range, k: k0, count: U(s).length },
+    alt = was && s.alt ? { pi: s.pi } : null;
   UNITS = new WeakMap();
   PROG = null;
   if (!was) {
@@ -34,9 +38,13 @@ function refresh(to) {
     return;
   }
   const at = (b) => {
-      const A = itemsOf(b),
-        i = A.findIndex((q) => head(q) === was.text);
-      return i >= 0 ? i : Math.min(was.n, A.length - 1);
+      const A = itemsOf(b);
+      if (b === was.b && A.length === was.count) return was.k; // as many as before: a correction inside them
+      for (const f of [(q) => q.text === was.text, (q) => head(q) === head(was), (q) => q.n === was.n]) {
+        const i = nearest(A, was.k, f);
+        if (i >= 0) return i;
+      }
+      return A.length - 1;
     },
     there = (q) => {
       const P = q ? pairItems(q.nodeType ? { el: q } : q) : [];
@@ -64,8 +72,19 @@ function refresh(to) {
   }
   s.b = b;
   s.k = k;
-  if (b === was.b && head(itemsOf(b)[k]) === was.text && S.u) {
-    mark(cur());
+  if (alt) {
+    const P = pairItems(pairOf(U(s)[k]) || {}),
+      i = nearest(P, alt.pi, (y) => y.text === heard.text && y.lang === heard.lang);
+    if (i >= 0 || (!q && P.length)) {
+      s.alt = 1;
+      s.P = P;
+      s.pi = i >= 0 ? i : Math.min(alt.pi, P.length - 1);
+    }
+  }
+  const now = cur();
+  if (S.u && now && now.text === heard.text && now.lang === heard.lang) {
+    if (S.u.x) S.u.x = now; // the recording's words are marked in it
+    mark(now);
     ui();
   } else moved();
 }

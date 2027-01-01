@@ -33,7 +33,7 @@ function ui() {
   show('prev', on);
   show('next', on);
   show('again', !on && !!S.ended);
-  const to = on && !!cfg.pair && !!s && !s.L ? otherLang(s, x) : '';
+  const to = on && !!cfg.pair && !!s && !s.L ? (across(s, x) || {}).lang || '' : '';
   show('other', !!to);
   show('sel', !playing && !!selection());
   show('back', on && !S.follow && !!x && !!x.range);

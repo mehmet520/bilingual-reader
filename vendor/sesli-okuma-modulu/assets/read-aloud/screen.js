@@ -33,9 +33,14 @@ document.addEventListener('visibilitychange', () => {
     }
     ui();
   }
-  if (S.st === 'play') wake(true);
+  if (S.st === 'play') {
+    wake(true);
+    if (S.w) S.w.life = Date.now();
+    watch();
+  }
 });
+// the page is left: reading pauses at its place, so nothing that still waits speaks up, and a page the browser brings back (bfcache) says the truth and goes on with ▶
 addEventListener('pagehide', () => {
   audStop();
-  if (hasTTS && S.st !== 'idle') speechSynthesis.cancel();
+  pause();
 });

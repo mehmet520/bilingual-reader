@@ -7,7 +7,9 @@ S = pathlib.Path(__file__).resolve().parents[1] / "scripts"
 sys.path[:0] = [str(S), str(S.parents[1] / "sesli-okuma-modulu" / "scripts")]
 sys.dont_write_bytecode = True
 from recording.cache import _index, _save_index, _whole  # noqa: E402
+from recording import microsoft  # noqa: E402
 from recording.microsoft import edge_fetch  # noqa: E402
+import reader_audio  # noqa: E402
 
 T = pathlib.Path(os.path.realpath(tempfile.mkdtemp(prefix="whole-page-")))
 TMP = T / "tmp"
@@ -101,24 +103,57 @@ try:
         resource.setrlimit(resource.RLIMIT_FSIZE, was)
     check("the cache on a full disk", _index(cache) == {"a": 1} and os.listdir(cache) == ["index.json"], os.listdir(cache))
 
-    class Net:
+    class Net:              # Microsoft: the sound in two pieces, a word between them; Net.breaks: the connection is lost after the first piece
+        breaks, sent = True, 0
+
         class Communicate:
-            def __init__(self, *a):
-                pass
+            def __init__(self, text, voice, boundary=None):
+                self.text = text
 
-            async def save(self, file):
-                pathlib.Path(file).write_bytes(b"half a recording")
-                raise OSError("the connection broke off")
+            async def stream(self):
+                Net.sent += 1
+                yield {"type": "audio", "data": b"half a recording"}
+                if Net.breaks:
+                    raise OSError("the connection broke off")
+                for w in ("Hallo", "Welt"):
+                    yield {"type": "WordBoundary", "text": w, "offset": 10000000}
+                yield {"type": "audio", "data": b", the other half"}
 
+    def pcm(src, path):     # the sound of a recording that is whole
+        b = pathlib.Path(src).read_bytes()
+        if b != b"half a recording, the other half":
+            raise ValueError("not a recording")
+        return b"\1\0" * 100
+
+    EMOJI = "😀😀 Hallo Welt."
+    files = lambda: sorted(str(f.relative_to(cache)) for f in cache.rglob("*") if f.is_file())
+    fetch = lambda items, net=True: edge_fetch(Net, "de-DE-X", items, cache, T, {"cache": 0, "net": 0}, net)
+    decode, microsoft.to_pcm = microsoft.to_pcm, pcm
     sleep, asyncio.sleep = asyncio.sleep, lambda s, *a: sleep(0)     # the pauses before it is asked again
     try:
-        edge_fetch(Net, "de-DE-X", [(0, "Ein Satz.")], cache, T, {"cache": 0, "net": 0})
-    except OSError:
-        pass
+        got = fetch(["Ein Satz."])
+        check("a recording that broke off leaves nothing in the cache", Net.sent == 4 and not got and files() == ["index.json"], (Net.sent, got, files()))
+        Net.breaks = False
+        got = fetch(["Ein Satz.", EMOJI])
+        check("one that came to its end is kept", set(got) == {"Ein Satz.", EMOJI} and len(files()) == 5, files())
+        # the page counts UTF-16 units: an emoji is two
+        want = [[1.0, 5], [1.0, 11]]
+        check("the places of the words are the page's, from Microsoft", got[EMOJI][2] == want, got[EMOJI][2])
+        check("and from the cache", fetch([EMOJI], False)[EMOJI][2] == want, fetch([EMOJI], False)[EMOJI][2])
+        # a recording in the cache that cannot be read
+        got["Ein Satz."][1].write_bytes(b"damaged")
+        sent, some = Net.sent, fetch(["Ein Satz.", EMOJI], False)
+        check("a damaged one counts as missing, the others are used", set(some) == {EMOJI} and Net.sent == sent, set(some))
+        check("and is asked for again", set(fetch(["Ein Satz.", EMOJI])) == {"Ein Satz.", EMOJI} and Net.sent == sent + 1 and got["Ein Satz."][1].read_bytes() != b"damaged")
     finally:
-        asyncio.sleep = sleep
-    left = sorted(str(f.relative_to(cache)) for f in cache.rglob("*") if f.is_file())
-    check("a recording that broke off leaves nothing in the cache", left == ["index.json"], left)
+        asyncio.sleep, microsoft.to_pcm = sleep, decode
+    # the table in a page of an earlier version: its places are counted anew, once
+    reader_audio.to_pcm, decode = (lambda src, path: b"\1\0" * 50000), reader_audio.to_pcm
+    for more, want in (({}, 5), ({"wu": 16}, 3)):
+        table = {"de": {"voice": "X", "t": {EMOJI: [0, 1]}, "w": {EMOJI: [[0.1, 3]]}, **more}}
+        rec = reader_audio.old_clips('<script type="application/json" id="audmap">%s</script><script type="text/plain" id="aud-de">QUJD</script>' % json.dumps(table), T)["de"][2]
+        check("the words of an earlier page", rec["w"] == {EMOJI: [[0.1, want]]} and rec["wu"] == 16, rec["w"])
+    reader_audio.to_pcm = decode
 finally:
     shutil.rmtree(T, ignore_errors=True)
 print("\n".join(bad) if bad else "%d checks" % n)

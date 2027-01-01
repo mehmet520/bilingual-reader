@@ -38,7 +38,8 @@ function save(x, q, style, kind) {
       toDownloads(c);
       return 'downloads';
     }
-    return writeRecord(text, pre, md).then(function done(f) {
+    var wrote = {};
+    return writeRecord(text, pre, md, wrote).then(function done(f) {
       if (f && f.error === 'denied')
         note(
           c(
@@ -53,7 +54,7 @@ function save(x, q, style, kind) {
               title: T('Asks the browser again to let this page write to the folder'),
               run: function () {
                 resume().then(function (ok2) {
-                  if (ok2) writeRecord(text, pre, md).then(done);
+                  if (ok2) writeRecord(text, pre, md, wrote).then(done);
                 });
               },
             },
@@ -71,7 +72,20 @@ function save(x, q, style, kind) {
           c(
             T('Saved in {f} and copied. Tell the AI: “read my question”.', { f: f }),
             T('Saved in {f}. Tell the AI: “read my question”.', { f: f })
-          )
+          ),
+          // a single key saves: a press by mistake is taken back (⌘ Z too)
+          [
+            {
+              label: T('Undo'),
+              undo: true,
+              run: function () {
+                unwrite(wrote).then(function (ok2) {
+                  if (!ok2) toast(T('The file could not be written.'));
+                  B.reload();
+                });
+              },
+            },
+          ]
         );
         B.reload();
       } else
@@ -89,7 +103,7 @@ function save(x, q, style, kind) {
                   if (!ok2) return;
                   if (F.state === 'downloads') {
                     toDownloads(c);
-                  } else writeRecord(text, pre, md).then(done);
+                  } else writeRecord(text, pre, md, wrote).then(done);
                 });
               },
             },

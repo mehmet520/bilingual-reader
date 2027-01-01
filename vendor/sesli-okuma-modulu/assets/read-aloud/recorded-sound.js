@@ -57,7 +57,7 @@ function audWire(a) {
     if (me() && a.paused && S.st === 'play' && ours()) pause();
   });
   a.addEventListener('play', () => {
-    if (me() && S.st === 'pause' && ours()) {
+    if (me() && !a.paused && S.st === 'pause' && ours()) {
       clearTimeout(AU.mt);
       a.muted = false;
       audGo();

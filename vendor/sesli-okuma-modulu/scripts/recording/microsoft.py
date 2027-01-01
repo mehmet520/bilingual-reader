@@ -38,12 +38,18 @@ NET_JOBS = 32
 RETRY_WAIT, RETRY_JOBS = 30, 4
 
 
+def page_places(text, words):
+    """Where the words begin, counted as the page counts (JavaScript: UTF-16 units), from places counted in Python's characters: an emoji is one here and two there"""
+    return [[t, len(text[:k].encode("utf-16-le", "surrogatepass")) // 2] for t, k in words] if words else words
+
+
 def edge_fetch(mod, voice, items, adir, td, stat, net=True, jobs=None):
-    """{sentence: (raw PCM, mp3 path, words)}: the cache first (adir/<voice>/<hash>.mp3, its words in .json), else Microsoft (4 parallel, 4 tries). A sentence
+    """{sentence: (raw PCM, mp3 path, words)}: the cache first (adir/<voice>/<hash>.mp3, its words in .json, their places in Python's characters), else Microsoft (4 parallel, 4 tries). A sentence
     not received is missing from the result (the next voice tries). net=False: cache only. stat["cache"] and stat["net"] count.
     Shared cache: a sentence not in its own folder is looked for in the other texts' folders with the same voice and text (same
     file name); when found it becomes a hard link here: no extra space, and it stays when the other folder is cleaned. The whole
-    of a large file made in parallel parts uses the parts' audio (4349 sentences had been asked again)."""
+    of a large file made in parallel parts uses the parts' audio (4349 sentences had been asked again).
+    words: [[seconds, place], ...], the places as the page counts them (page_places). A recording in the cache that cannot be read counts as not received."""
     d = adir / voice
     d.mkdir(parents=True, exist_ok=True)
     shared = {}
@@ -95,8 +101,13 @@ def edge_fetch(mod, voice, items, adir, td, stat, net=True, jobs=None):
             if w is not None:
                 write_whole(mp3.with_suffix(".json"), json.dumps(w))
         if mp3.exists() and mp3.stat().st_size:
-            stat["cache"] += 1
-            return t, (await asyncio.to_thread(to_pcm, mp3, td / f"c{i}.wav"), mp3, words_of(mp3))
+            try:
+                pcm = await asyncio.to_thread(to_pcm, mp3, td / f"c{i}.wav")
+            except Exception:
+                pcm = b""       # damaged: Microsoft is asked below and writes over it, else the next source of this one sentence
+            if pcm:
+                stat["cache"] += 1
+                return t, (pcm, mp3, page_places(t, words_of(mp3)))
         if not net:
             return t, None
         async with sem:
@@ -106,7 +117,7 @@ def edge_fetch(mod, voice, items, adir, td, stat, net=True, jobs=None):
                         w = await say(t, part)
                     write_whole(mp3.with_suffix(".json"), json.dumps(w))
                     stat["net"] += 1
-                    return t, (await asyncio.to_thread(to_pcm, mp3, td / f"e{i}.wav"), mp3, w)
+                    return t, (await asyncio.to_thread(to_pcm, mp3, td / f"e{i}.wav"), mp3, page_places(t, w))
                 except Exception:
                     if k == 3:
                         return t, None

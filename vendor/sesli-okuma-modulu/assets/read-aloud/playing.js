@@ -3,6 +3,7 @@
 function setState(st) {
   const was = S.st;
   S.st = st;
+  if (was !== st && st === 'play') others.say({ from: ID }); // every way into reading: ▶, the lock screen, the headphones
   if (was !== st) emit(st === 'play' ? 'start' : st === 'pause' ? 'pause' : 'stop', {});
 }
 const clearAll = () => {
@@ -31,7 +32,6 @@ function play() {
   tapOff();
   wake(true);
   clearTimeout(S.timer);
-  others.say({ from: ID });
   // a recording starts at once: iOS takes the first play() only inside the touch, and the first speak() too
   const wait = c ? 0 : S.u ? 80 : Math.max(0, 80 - (Date.now() - S.cx));
   if (S.u) {
