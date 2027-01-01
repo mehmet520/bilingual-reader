@@ -3,12 +3,12 @@
 
 app_build() {
   echo "11) window app (build, worker link, Stop, texts in three languages)"
-  T11="$(mktemp -d)"
+  T11="$(tmp_folder)"
   SDK11="$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.*.sdk 2>/dev/null | sort -V | tail -1)"
   [ -n "$SDK11" ] || SDK11="$(xcrun --show-sdk-path)"
   bash "$K/build_app.sh" "$T11" >/dev/null 2>&1 && [ -x "$T11/Bilingual-Reader.app/Contents/MacOS/Bilingual-Reader" ] \
     && pass "app built (Command Line Tools, SDK $(basename "$SDK11"))" || fail "app not built"
-  A11="$T11/Bilingual-Reader.app"; R11="$A11/Contents/Resources"; E11="$(mktemp -d)"
+  A11="$T11/Bilingual-Reader.app"; R11="$A11/Contents/Resources"; E11="$(tmp_folder)"
   [ -s "$R11/THIRD_PARTY_LICENSES" ] && ! ls "$R11/scripts/bilingual-reader/scripts/fonts" | grep -qi hamdullah \
     && [ -e "$R11/scripts/bilingual-reader/scripts/from_html.py" ] \
     && [ -s "$R11/scripts/tema-modulu/assets/themes.css" ] && [ -s "$R11/scripts/tema-modulu/assets/theme-editor.js" ] \
@@ -65,7 +65,7 @@ ortografía." 2>/dev/null
         -3 | tr '\n' ' ')
         browsers left $(pgrep -f -- "$TMPDIR/reader-edge-audio" | wc -l | tr -d ' ')
         aud-de $(grep -c 'id="aud-de"' "$E11"/out/a.html 2>/dev/null)"
-  /usr/bin/trash "$E11"
+  drop "$E11"
 }
 
 app_texts() {
@@ -99,7 +99,7 @@ language recorded unless switched off, source only records its language" || fail
   [ "$r" = "preview ok" ] \
     && pass "preview of an image that takes long to read: the line after the limit, only for that image, gone when it is read" \
     || fail "preview of a slow image: $r"
-  /usr/bin/trash "$T11/scripts"
+  drop "$T11/scripts"
 }
 
 app_developer_mode() {
@@ -142,31 +142,31 @@ app_worker() {
 
 app_command_line() {
   # The command line (~/.local/bin, agents) ends like a job of the app: the result goes to the app's job list, nothing opens
-  TH="$(mktemp -d)"; printf 'Erster Satz hier ist lang genug. Zweiter Satz ist auch lang genug.\n' > "$TH/h.md"
+  TH="$(tmp_folder)"; printf 'Erster Satz hier ist lang genug. Zweiter Satz ist auch lang genug.\n' > "$TH/h.md"
   env -u OKUMA_SESSIZ OKUMA_HANDOFF_FILE="$TH/url" OKUMA_SETTINGS="$TH/s.json" "$PY" "$K/make_reader.py" "$TH/h.md" "$TH/missing.md" --hedef "$TH/o" --langs \
       "" --audio none >/dev/null 2>&1
   r=$("$PY" "$K/tests/handoff_test.py" "$TH/url" 2>&1)
   [ "$r" = "bilingual-reader://finished 1 1 True True" ] \
     && pass "command line: the result (1 ready, 1 failed) goes to the app's job list (bilingual-reader://finished), no folder is opened" \
     || fail "command line hand-over: $r"
-  /usr/bin/trash "$TH"
+  drop "$TH"
 }
 
 app_languages() {
   # Languages of languages.json beyond the first six: a French tab with its voice locale, a Persian tab right to left
-  TL="$(mktemp -d)"; printf 'Heute gehen wir in den Park. Danach essen wir zusammen zu Abend.\n' > "$TL/l.md"
+  TL="$(tmp_folder)"; printf 'Heute gehen wir in den Park. Danach essen wir zusammen zu Abend.\n' > "$TL/l.md"
   "$PY" "$K/make_reader.py" "$TL/l.md" --hedef "$TL/o" --langs fr,fa --engine mock --fallback none >/dev/null 2>&1
   h=$(ls "$TL"/o/*/*.html 2>/dev/null | head -1)
   grep -q 'data-v="fr"' "$h" && grep -q 'data-v="fa"' "$h" && grep -q '"fr": "fr-FR"' "$h" \
     && grep -q ':is(\[lang="ar"\],\[lang="ps"\],\[lang="fa"\],\[lang="ur"\])' "$h" \
     && pass "more languages: French and Persian tabs, French voice locale, Persian right to left like Arabic" || fail "languages: $(ls "$TL/o" 2>&1 | head -3)"
-  /usr/bin/trash "$TL"
+  drop "$TL"
 }
 
 app_disk_image() {
   # The .dmg opens as the drag-to-install window: app left, Applications right (dmgbuild writes .DS_Store without Finder)
   if online "the .dmg window (dmgbuild comes from PyPI)"; then
-    TD="$(mktemp -d)"; mkdir -p "$TD/X.app/Contents/MacOS"; cp /usr/bin/true "$TD/X.app/Contents/MacOS/X"
+    TD="$(tmp_folder)"; mkdir -p "$TD/X.app/Contents/MacOS"; cp /usr/bin/true "$TD/X.app/Contents/MacOS/X"
     printf '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>X</string><key>CFBundleIdentifier</key><string>x.test.dmg</string></dict></plist>' > "$TD/X.app/Contents/Info.plist"
     bash "$K/vendor/arac-gelistirme/make_dmg.sh" "$TD/X.app" "$TD/out" x.dmg "X Test" "$K/LICENSE" >/dev/null 2>&1
     hdiutil attach -quiet -nobrowse -mountpoint "$TD/m" "$TD/out/x.dmg" 2>/dev/null
@@ -174,7 +174,7 @@ app_disk_image() {
     lnk=$(readlink "$TD/m/Applications" 2>/dev/null); hdiutil detach -quiet "$TD/m" 2>/dev/null
     [ "$r" = "[('Applications', (480, 190)), ('LICENSE', (160, 330)), ('X.app', (160, 190))]" ] && [ "$lnk" = /Applications ] && [ -s "$TD/out/x.dmg.sha256" ] \
       && pass "dmg: drag-to-install window (app 160,190, Applications 480,190, arrow background), .sha256" || fail "dmg: $r $lnk"
-    /usr/bin/trash "$TD"
+    drop "$TD"
   fi
 }
 
@@ -192,7 +192,7 @@ app_job_list() {
   r=$("$T11/jq" 2>&1) && pass "job list: every state change, Stop while queued, Stop all, Remove, a press while stopping is queued" || fail "job list: $r"
   r=$(OKUMA_MOCK_DELAY=1.5 OKUMA_SETTINGS="$T11/s.json" "$T11/jq" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/jqo" 2>&1) \
     && pass "job list with the real worker: Stop shows stopping until the process ended, the next press waits and runs ($r)" || fail "job list, real worker: $r"
-  /usr/bin/trash "$T11"
+  drop "$T11"
 }
 
 g_app() {

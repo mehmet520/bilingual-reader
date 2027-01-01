@@ -189,21 +189,21 @@ formats_narrow_path() {
 
 formats_selected_text() {
   echo "5b) selected text (--metin; the Quick Action writes a temporary file, the script reads and deletes it)"
-  printf 'Ein Tag am See: kurze Notizen\n\nAm Morgen war das Wasser ganz ruhig, und nur wenige Boote fuhren hinaus. Später kamen viele Familien mit ihren Kindern.\n\nAm Abend wurde es kühl, und alle gingen langsam nach Hause.\n' > "$T/sec.txt"
-  out=$(B --json --metin "$T/sec.txt"); h=$(J "$out" html); k=$(J "$out" klasor)
+  printf 'Ein Tag am See: kurze Notizen\n\nAm Morgen war das Wasser ganz ruhig, und nur wenige Boote fuhren hinaus. Später kamen viele Familien mit ihren Kindern.\n\nAm Abend wurde es kühl, und alle gingen langsam nach Hause.\n' > "$TMPDIR/sec.txt"
+  out=$(B --json --metin "$TMPDIR/sec.txt"); h=$(J "$out" html); k=$(J "$out" klasor)
   [ -s "$h" ] && [ "$(J "$out" dil)" = de ] \
     && [ "$(basename "$k")" = "$(B_SLUG="Ein Tag am See kurze Notizen" "$PY" -c \
         'import os,sys; sys.path.insert(0, os.environ["OKUMA_READER"]); from prepare_source import slug; print(slug("Ein Tag am See kurze Notizen"))')" ] \
     && pass "selected text → $(basename "$k")/ (de), name from the first line" || fail "selected text: $out"
   grep -q '"title": "Ein Tag am See kurze Notizen"' "$k/meta.json" && ! grep -q 'Source: selected text' "$h" \
     && pass "title from the first line, no source line for selected text (Source details)" || fail "selected text title / footer"
-  [ ! -e "$T/sec.txt" ] && pass "temporary input file deleted" || fail "temporary input file left"
-  printf 'Kurz.\n' > "$T/sec2.txt"; env -u OKUMA_HEDEF OKUMA_YEDEK="$T/home/Downloads" "$PY" "$K/make_reader.py" --metin "$T/sec2.txt" >/dev/null 2>&1
+  [ ! -e "$TMPDIR/sec.txt" ] && pass "temporary input file deleted" || fail "temporary input file left"
+  printf 'Kurz.\n' > "$TMPDIR/sec2.txt"; env -u OKUMA_HEDEF OKUMA_YEDEK="$T/home/Downloads" "$PY" "$K/make_reader.py" --metin "$TMPDIR/sec2.txt" >/dev/null 2>&1
   [ -s "$T/home/Downloads/kurz/kurz.html" ] \
     && pass "default output place Downloads (no source folder)" || fail "selected text not written to Downloads: $(ls "$T/home/Downloads")"
-  printf '  \n\n' > "$T/sec3.txt"
-  out=$(B --metin "$T/sec3.txt")
-  [ $? = 1 ] && echo "$out" | grep -q "the selected text is empty" && [ ! -e "$T/sec3.txt" ] \
+  printf '  \n\n' > "$TMPDIR/okuma-empty.txt"
+  out=$(B --metin "$TMPDIR/okuma-empty.txt")
+  [ $? = 1 ] && echo "$out" | grep -q "the selected text is empty" && [ ! -e "$TMPDIR/okuma-empty.txt" ] \
     && pass "empty selection: error, exit 1, input deleted" || fail "empty selection: $out"
 }
 

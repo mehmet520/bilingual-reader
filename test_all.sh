@@ -112,6 +112,10 @@ WALL=$(( $(date +%s) - W0 ))
 n=$(/usr/bin/grep -cF "$TROOT/" "$K/gunluk.tsv" 2>/dev/null); n=${n:-0}
 [ "$n" = 0 ] && pass "test runs write no line into the job log (gunluk.tsv)" || fail "the tests wrote $n lines into the job log (gunluk.tsv)"
 
+# the Trash keeps where each thing came from: nothing of this run may be in it but the folders of the jobs that failed or were stopped with a page in them
+r=$("$PY" "$K/tests/trash_test.py" "$TROOT" "$RUN" 2>&1); c=$?
+could_not_run $c "$r" "what the run put into the Trash" || { [ $c = 0 ] && pass "the run put nothing into the Trash but the work of jobs that failed ($r)" || fail "the run put into the Trash: $r"; }
+
 echo; echo "Group       passed  failed  skipped   time"
 SUM=0
 for g in $SHOW; do

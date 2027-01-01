@@ -1,6 +1,6 @@
 """reading_file.py - one source becomes one reading file (make_reading_file): read, language, paragraph breaks and level, translation, word lists, the page
 (build_reader.py of the bilingual-reader skill, called unchanged), and the finished file goes to its place."""
-import json, os, re, shutil, subprocess, sys, tempfile
+import json, os, re, shutil, subprocess, sys
 
 import app_paths
 from image_source import OCR_GAPS, UNREAD, image_md, tell_gaps
@@ -9,7 +9,7 @@ from page_history import history_add
 from pdf_source import pdf_md
 from source_language import block_langs, detect_language
 from text_source import docx_md, normalize_md, read_text, txt_md, word_count, yt_transcript
-from worker_base import LANGS, OPTIONS, MissingComponent, _, log, notify, trash, ui_lang
+from worker_base import LANGS, OPTIONS, MissingComponent, _, log, notify, own_folder, remove_own, trash, ui_lang
 
 PY = sys.executable                               # the python that runs this script: the app's own or the development one
 KINDS = {".md": "md", ".markdown": "md", ".txt": "txt", ".text": "txt", ".docx": "docx", ".pdf": "pdf",
@@ -335,10 +335,10 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
     # Built in a temporary folder; only the finished file (layout "folder": the folder with its Markdown and settings) goes into the user's folder, at the end
     target = output_root(source, target or (fallback_folder() if footer else None))
     s.name = (free_html if OPTIONS["layout"] == "file" else free_name)(target, s.name)
-    work = tempfile.mkdtemp(prefix="okuma-out-")
+    work = own_folder("okuma-out-")
     out = os.path.join(work, s.name)
     os.makedirs(out)
-    tmp = tempfile.mkdtemp(prefix="okuma-")
+    tmp = own_folder("okuma-")
     try:
         meta = page_meta(s, source, footer, tl, source_at)
         write_meta(tmp, meta)
@@ -355,8 +355,16 @@ def make_reading_file(source, target, footer=None, translation=None, emit=lambda
         write_meta(tmp, meta)
         build_page(cmd, os.path.join(out, s.name + ".html"), env, source, emit)
         html_path, folder = deliver(tmp, out, s.name, langs, target)
+    except BaseException:                            # also Stop
+        if any(files for _path, _folders, files in os.walk(work)):
+            trash(work)                              # the page may be finished in it
+        else:
+            remove_own(work)
+        raise
+    else:
+        remove_own(work)
     finally:
-        trash(tmp, work)
+        remove_own(tmp)
     blocks = len([p for p in re.split(r"\n\s*\n", s.md) if p.strip()])
     # result keys are the --json output read by tests and callers
     return {"kaynak": source, "html": html_path, "klasor": folder, "dil": s.lang, "dil_yontemi": s.method, "baslik": s.title,

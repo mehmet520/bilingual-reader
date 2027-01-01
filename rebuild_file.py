@@ -1,12 +1,12 @@
 """rebuild_file.py - an existing reading file again (a page, or its folder, given as the source): its languages come back as Markdown and the page is built
 with the chosen languages and audio, after the changes asked for (flagged paragraphs, the page's Edit mode)."""
-import json, os, sys, tempfile
+import json, os, sys
 
 import app_paths
 from page_history import history_of
 from reading_file import make_reading_file
 from text_source import PANDOC
-from worker_base import OPTIONS, MissingComponent, log, trash
+from worker_base import OPTIONS, MissingComponent, log, own_folder, remove_own
 
 
 def is_reading_page(path):
@@ -109,7 +109,7 @@ def rebuild(page, target, translation, emit):
     if not PANDOC:
         raise MissingComponent(["pandoc"])
     emit({"event": "progress", "stage": "read"})
-    folder = tempfile.mkdtemp(prefix="okuma-rebuild-")
+    folder = own_folder("okuma-rebuild-")
     before = {k: os.environ.get(k) for k in ("OKUMA_LEVEL", "OKUMA_STRUCTURE")}   # carry_over sets the page's own for the engines
     try:
         os.environ["READER_PANDOC"] = PANDOC
@@ -134,4 +134,4 @@ def rebuild(page, target, translation, emit):
                 os.environ.pop(k, None)
             else:
                 os.environ[k] = v
-        trash(folder)
+        remove_own(folder)

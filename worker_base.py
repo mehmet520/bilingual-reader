@@ -1,6 +1,6 @@
 """worker_base.py - what every part of the worker (make_reader.py) uses: the messages in the interface language, the log, the notification,
-running a program, a missing component, Stop, and the settings of the job that is running (OPTIONS)."""
-import json, os, re, subprocess, time
+running a program, a missing component, Stop, temporary folders, and the settings of the job that is running (OPTIONS)."""
+import json, os, re, shutil, stat, subprocess, tempfile, time
 
 import app_paths
 
@@ -27,11 +27,59 @@ class Stopped(BaseException):
     The temporary files are removed by the cleanup of reading_file.make_reading_file; the user's folder has only finished files (output_place.put_in_place)."""
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# What a job leaves behind. Its own temporary folders are deleted; the Trash is for what somebody may want back: the folder of a job that failed or was stopped
+# while a page stood in it, a half copy in the user's folder, the user's files
+
+TRASH = "/usr/bin/trash"
+OWN = {}                                           # the folders own_folder opened -> (device, inode)
+
+
+def own_folder(prefix):
+    """A temporary folder of this job; remove_own deletes it"""
+    d = tempfile.mkdtemp(prefix=prefix)
+    s = os.lstat(d)
+    OWN[d] = (s.st_dev, s.st_ino)
+    return d
+
+
+def in_temp(path):
+    return os.path.realpath(path).startswith(os.path.realpath(tempfile.gettempdir()) + os.sep)
+
+
+def remove_own(*folders):
+    """Deletes folders that own_folder gave, and nothing else: each must still be the folder that was opened (no link, no other one in its place) and lie in
+    the temporary folder; a link inside it is removed, not followed. What is not so stays and is logged"""
+    for d in folders:
+        try:
+            s = os.lstat(d)
+        except FileNotFoundError:
+            continue
+        if OWN.get(d) != (s.st_dev, s.st_ino) or not stat.S_ISDIR(s.st_mode) or not in_temp(d):
+            log("not_removed", d)
+            continue
+        try:
+            shutil.rmtree(d, ignore_errors=True)
+        except Stopped:                            # Stop came in the middle: the folder goes all the same
+            shutil.rmtree(d, ignore_errors=True)
+            raise
+        del OWN[d]
+
+
+def remove_handed(path):
+    """The file the app wrote for this job (selected text, a picture, a page of the browser): deleted when it lies in the temporary folder, where the app
+    writes it; a file from anywhere else may be somebody's own and goes to the Trash"""
+    if os.path.isfile(path) and not os.path.islink(path) and in_temp(path):
+        os.remove(path)
+    elif os.path.lexists(path):
+        trash(path)
+
+
 def trash(*paths):
-    """Moves its own temporary files to the Trash. In a session of its own: a Stop (SIGTERM to the job's process group) does not end the clean-up.
-    The Trash may not answer on a busy Mac: after 10 s the job goes on, and what is left stands in the temporary folder, which macOS clears itself"""
+    """Moves files to the Trash. In a session of its own: a Stop (SIGTERM to the job's process group) does not end it.
+    The Trash may not answer on a busy Mac: after 10 s the job goes on, and what is left stays where it is"""
     try:
-        subprocess.run(["/usr/bin/trash", *paths], capture_output=True, start_new_session=True, timeout=10)
+        subprocess.run([TRASH, *paths], capture_output=True, start_new_session=True, timeout=10)
     except subprocess.TimeoutExpired:
         log("trash_timeout", *[os.path.basename(p) for p in paths])
 

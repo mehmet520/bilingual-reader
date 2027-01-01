@@ -397,7 +397,7 @@ final class Model: ObservableObject {
       let t = kind == .text ? typed : clip
       let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("okuma-\(UUID().uuidString).txt")
       guard (try? t.write(to: tmp, atomically: true, encoding: .utf8)) != nil else { return nil }
-      a += ["--metin", tmp.path]                      // the worker moves the temporary file to the Trash
+      a += ["--metin", tmp.path]                      // the worker deletes the temporary file
     }
     a += ["--layout", store.outputLayout, "--source-info", store.sourceInfo]   // Settings > General: Source details
     let order = engineChain ?? ([engine] + store.fallback.filter { $0 != engine })

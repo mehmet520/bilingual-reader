@@ -1,10 +1,10 @@
 """pdf_source.py - a PDF as Markdown: its text layer (pdftotext) with the paragraphs of its layout, pages without text and pictures on a page
 through the text recognition (image_source.py)."""
-import html, os, re, tempfile
+import html, os, re
 
 from image_source import OCR, OCR_GAPS, UNREAD, Unread, image_lines, image_ocr, is_arabic
 from text_source import fit_headings, word_count
-from worker_base import OPTIONS, MissingComponent, _, log, notify, run, tool_path, trash
+from worker_base import OPTIONS, MissingComponent, _, log, notify, own_folder, remove_own, run, tool_path
 
 PDFTOTEXT, PDFINFO = tool_path("pdftotext"), tool_path("pdfinfo")
 # Page image as JPEG: a scanned page at 300 dpi took 3.0 s as PNG, 0.31 s as JPEG; the lines read were the same
@@ -56,7 +56,7 @@ def pdf_pages(pdf):
             return pages, 0, laid
         if len(missing) >= 3:
             notify(_("%s: reading %d pages with OCR") % (os.path.basename(pdf), len(missing)))
-        tmp = tempfile.mkdtemp(prefix="okuma-tarama-")
+        tmp = own_folder("okuma-tarama-")
         def scan(k):
             """one scanned page into pages; False when the text recognition gave no answer (never taken for an empty page)"""
             no = str(k + 1)
@@ -88,7 +88,7 @@ def pdf_pages(pdf):
             if len(OCR_GAPS["pages"]) == len(pages):
                 raise Unread(_(UNREAD))
         finally:
-            trash(tmp)
+            remove_own(tmp)
     with_pictures = 0
     for k in range(len(pages) if OPTIONS["picture_text"] else 0):
         if k not in missing:
@@ -170,7 +170,7 @@ def page_picture_lines(pdf, k, lines):
         words = re.findall(r">([^<]*)</word>", m.group(5))
         boxes.append((float(m.group(1)), float(m.group(2)), float(m.group(3)), float(m.group(4)),
                       re.sub(r"[\W_]+", "", html.unescape("".join(words)))))
-    tmp = tempfile.mkdtemp(prefix="okuma-sayfa-")
+    tmp = own_folder("okuma-sayfa-")
     try:
         run([pdftoppm, "-r", "300", "-f", no, "-l", no] + JPEG + [pdf, os.path.join(tmp, "s")], timeout=300)
         png = next((os.path.join(tmp, f) for f in os.listdir(tmp) if f.endswith(".jpg")), None)
@@ -178,7 +178,7 @@ def page_picture_lines(pdf, k, lines):
             return None
         read = image_ocr(png, None)                        # None: incomplete lines are not told, a picture may hold anything
     finally:
-        trash(tmp)
+        remove_own(tmp)
     o = 72 / 300                                           # pixel -> point
 
     def overlap(a, b):

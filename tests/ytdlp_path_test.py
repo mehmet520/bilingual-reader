@@ -1,7 +1,7 @@
 """ytdlp_path_test.py - yt-dlp in a folder outside the default import path (the app's tools/python):
 the child process `python -m yt_dlp` must import it too (it failed with "No module named yt_dlp" on a Mac without
 Homebrew's yt-dlp). A stand-in yt_dlp package answers --version. Usage: python3 ytdlp_path_test.py <project folder>"""
-import importlib, os, subprocess, sys, tempfile
+import importlib, os, shutil, subprocess, sys, tempfile
 K = sys.argv[1]
 T = tempfile.mkdtemp()
 os.makedirs(os.path.join(T, "yt_dlp"))
@@ -30,6 +30,6 @@ d = app_paths.use_module("yt_dlp")
 r = subprocess.run([sys.executable, "-m", "yt_dlp", "--version"], capture_output=True, text=True)
 if d != os.path.join(T, "tools", "python") or "stand-in 9999.1" not in r.stdout:
     bad.append("use_module: %s %s %s" % (d, r.stdout.strip(), r.stderr.strip()[-200:]))
-subprocess.run(["/usr/bin/trash", T])
+shutil.rmtree(T)
 print("yt-dlp outside the default path: the child process imports it" if not bad else "; ".join(bad))
 sys.exit(1 if bad else 0)

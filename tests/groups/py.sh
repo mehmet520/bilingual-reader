@@ -36,6 +36,9 @@ list or topic page in order; MSN from its JSON; author, date and address none, a
 browser; a missing trafilatura asks to install it ($r)";;
     *) fail "web pages: $r";;
   esac
+  r=$("$PY" "$K/tests/temp_folders_test.py" "$K" 2>&1) \
+    && pass "temporary folders: a job deletes only the ones it opened, follows no link, and puts nothing into the Trash unless it fails with a page made ($r)" \
+    || fail "temporary folders: $r"
   r=$("$PY" "$K/tests/several_sources_test.py" "$K" 2>&1) \
     && pass "a job with several sources: word lists, check, history, level and structure of one do not reach the next one's page ($r)" || fail "several sources: $r"
   r=$("$PY" "$K/tests/retranslate_test.py" "$K" 2>&1) \
