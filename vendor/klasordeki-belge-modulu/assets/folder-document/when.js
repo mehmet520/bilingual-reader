@@ -38,7 +38,6 @@ document.addEventListener('visibilitychange', () => {
   else if (timer || (place.state() === 'live' && Object.keys(missing()).length)) sync();
 });
 addEventListener('focus', back);
-addEventListener('storage', () => noteSoon(0)); // after the page has taken what another tab wrote, before the reader can change it
 addEventListener('pagehide', () => {
   if (timer) sync();
 });
@@ -61,6 +60,7 @@ function heard() {
 // without an event (Safari, a page opened from a file; the reader comes back): only when the shared memory itself has changed
 let lastText = null;
 PC.onStored((e) => {
+  noteSoon(0); // after the page has taken what another tab wrote, before the reader can change it
   let t = null;
   try {
     t = localStorage.getItem(rec.key);
