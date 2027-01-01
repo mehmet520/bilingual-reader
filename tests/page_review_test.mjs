@@ -1,77 +1,150 @@
-// page_review_test.mjs - regressions of the reading-page review (docs/page-review, group a) in a headless Edge.
-// Usage: node page_review_test.mjs <reading-file.html, two languages> [folder for screenshots] [width,height]
-// Prints one JSON line {name: true|false|value, ...}; "ok" is true when every check passed.
-import { writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
-import { inflateSync } from 'node:zlib'
-import { openEdge, report } from './edge.mjs'
+// page_review_test.mjs - faults found in a review of the reading page, kept from coming back: search in both languages, the order of Esc, single-key shortcuts,
+// the history, the display language on the page's parts; on a phone (SIZE=390,844) the read-aloud options fit on the screen.
+// Usage: [THEME=dark] [SIZE=390,844] node page_review_test.mjs <repo> [folder for screenshots]   -> page_test.mjs
+import { HEIGHT, THEME, WIDTH, check, checkSoon, done, lesson, openPage } from './page_test.mjs'
 
-const FILE = resolve(process.argv[2]), SHOTS = process.argv[3]
-const [W, TALL] = (process.argv[4] || '1280,900').split(',').map(Number)
-const { cdp, js, sleep, go } = await openEdge({ width: W, height: TALL })
-await go(FILE)
+const t = await openPage({ file: lesson(), width: WIDTH, height: HEIGHT })
+await t.run((mode) => document.querySelector(`.spm-theme [data-mode="${mode}"]`).click(), THEME)
+const settingsOpen = () => SET.isOpen()
 
-// one pixel of the screen -> [r, g, b] (a 1 × 1 PNG: the row's filter byte, then the pixel)
-async function pixel(x, y) {
-  const png = Buffer.from((await cdp('Page.captureScreenshot', { format: 'png', clip: { x, y, width: 1, height: 1, scale: 1 } })).result.data, 'base64')
-  let o = 8, idat = []; let ct = 6
-  while (o < png.length) { const n = png.readUInt32BE(o), t = png.toString('ascii', o + 4, o + 8); if (t === 'IHDR') ct = png[o + 17]; if (t === 'IDAT') idat.push(png.subarray(o + 8, o + 8 + n)); o += 12 + n }
-  const raw = inflateSync(Buffer.concat(idat)); return [raw[1], raw[2], raw[3]]
-}
-const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
-const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return Math.round((x + 0.05) / (y + 0.05) * 10) / 10 }
+async function desktop() {
+  const two = await t.run(() => {
+    SET.set('two', true)
+    return [byId('two').getAttribute('role'), byId('two').checked, document.querySelector('label[for=two]').textContent.trim() === T('Two languages')]
+  })
+  check('switches', 'Two languages is a switch with its name', two, ['switch', true, true])
+  const langs = await t.run(() => [document.querySelector('header').lang === UIL, byId('player').lang === UIL])
+  check('uiLang', 'the toolbar and the player say which language their texts are in', langs, [true, true])
+  const second = await t.run(() => {
+    FIND.search('sabır')
+    let inSecond = 0
+    const n = FIND.hits()
+    for (let i = 0; i < n; i++, FIND.next()) inSecond += !!FIND.currentRange()?.startContainer.parentElement.closest('.v.side')
+    FIND.close()
+    return [n, inSecond]
+  })
+  check('searchSecond', 'Find finds a word of the second language, in its column (matches, in the second column)', second, ([n, side]) => n > 0 && side > 0)
 
-async function shot(name) {
-  writeFileSync(join(SHOTS, name + '.png'), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'))
+  // Esc closes the panel first; the find bar stays
+  await t.run(() => {
+    FIND.search('Geduld')
+    byId('menubtn').click()
+    document.querySelector('.spm-panel [role=tab][data-tab="languages"]').focus()
+  })
+  await t.when(settingsOpen)
+  await t.key('Escape')
+  await checkSoon(
+    t,
+    'escSearch',
+    'Esc closes Settings only: the find bar stays with its word, the focus is back on ⚙',
+    () => [SET.isOpen(), FIND.isOpen(), FIND.query(), document.activeElement === byId('menubtn')],
+    [false, true, 'Geduld', true]
+  )
+  await t.run(() => void FIND.close())
+
+  const layout = await t.run(() => {
+    const press = (target) => target.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', bubbles: true, cancelable: true }))
+    const was = effLay()
+    SET.set('keys', false)
+    document.body.focus()
+    press(document)
+    const off = effLay() === was
+    SET.set('keys', true)
+    SET.open('appearance')
+    byId('two').focus()
+    press(byId('two'))
+    SET.close()
+    return [off, effLay() === was]
+  })
+  check('keysOff', 'single-key shortcuts do nothing when they are off, nor while a control in Settings has the focus', layout, [true, true])
+  await t.run(() => void setLay('sbs'))
+  const cycle = [await t.soon(() => effLay(), 'sbs')]
+  for (const next of ['p', 's', 'sbs']) {
+    await t.run(() => document.activeElement?.blur?.())
+    await t.key('v')
+    cycle.push(await t.soon(() => effLay(), next))
+  }
+  const owners = await t.run(() => ['a', 's', 'v'].map((c) => PC.keys.all().find((x) => x.key === c && !x.scope)?.id))
+  const clashes = await t.run(() => [PC.keys.conflicts(), PC.keys.misused()])
+  check(
+    'vCycle',
+    'V goes through the three layouts; A is Ask AI’s, S the sticky note’s key; no key does two things',
+    [cycle, owners, clashes],
+    [
+      ['sbs', 'p', 's', 'sbs'],
+      ['reader.ask', 'stickyNote', 'reader.layout'],
+      [[], []]
+    ]
+  )
+
+  await t.run(() => {
+    setTts(true)
+    document.body.classList.add('player')
+    byId('pSet').click()
+  })
+  await t.when(settingsOpen)
+  await t.key('Escape')
+  const backOnGear = () => [SET.isOpen(), [byId('pSet'), byId('menubtn')].includes(document.activeElement)]
+  await checkSoon(t, 'escPset', 'Esc closes the read-aloud options and the focus is back on ⚙', backOnGear, [false, true])
+
+  const history_ = await t.run(() => {
+    setView('single')
+    const first = SP.cur
+    goText(1)
+    const moved = SP.cur !== first
+    history.back()
+    window.FIRST = first
+    return moved
+  })
+  check('history', 'Single Page: a text change goes into the history, Back returns', [history_, await t.soon(() => SP.cur === FIRST, true)], [true, true])
+  await t.run(() => {
+    showText(TEXTS[0], true, false)
+    FIND.search('Kinder')
+  })
+  const shown = () => {
+    const r = FIND.currentRange()
+    return !!r && SP.cur.contains(r.startContainer) && !SP.cur.classList.contains('hidden') && !SP.cur.classList.contains('sp-off')
+  }
+  await checkSoon(t, 'searchSingle', 'Single Page: a word of another text shows that text', shown, true)
+  await t.run(() => {
+    FIND.close()
+    setView('seamless')
+  })
+  // (the keyboard's focus is what draws the ring: a real Tab, then the style of the control that has it)
+  await t.run(() => byId('menubtn').focus())
+  await t.key('Tab')
+  const ring = await t.run(() => {
+    const e = document.activeElement
+    return [e.matches(':focus-visible'), getComputedStyle(e).outlineStyle !== 'none' || getComputedStyle(e).boxShadow !== 'none']
+  })
+  check('focusRing', 'a control reached with Tab shows a focus ring', ring, [true, true])
 }
-// Colours by sentence: every article gets its sentence groups (.sm, data-g), also when the sentences were first wrapped
-// while a later article (a paragraph with line breaks) was laid out. Prints {"articles": [[wrapped, grouped], ...], "ok": bool}
-const out = {}
-const TH = process.env.THEME || 'light'
-await js(`document.querySelector('.spm-theme [data-mode="${TH}"]').click(); 1`)
-const key = (k, extra = '') => js(`(()=>{const e=new KeyboardEvent('keydown',{key:'${k}',bubbles:true,cancelable:true});${extra}(document.activeElement||document.body).dispatchEvent(e);return 1})()`)
-if (W >= 700) {
-  // H-02 switches; H-32 interface language on the interface parts
-  out.switches = await js(`(()=>{SET.set('two',true);return byId('two').getAttribute('role')==='switch'&&byId('two').checked&&document.querySelector('label[for=two]').textContent.trim()===T('Two languages')})()`)
-  out.uiLang = await js(`document.querySelector('header').lang===UIL&&byId('player').lang===UIL`)
-  // H-04 search finds the second language too (a Turkish word); the count names the languages
-  // (Find is the find module, FIND: its matches are highlights; each match's range is checked for the right column)
-  out.searchSecond = await js(`(()=>{FIND.search('sabır');const n=FIND.hits();let side=false;for(let i=0;i<n;i++){const r=FIND.currentRange();if(r&&r.startContainer.parentElement.closest('.v.side'))side=true;FIND.next();}return n>0&&side})()`)
-  await js(`FIND.close();1`)
-  // H-05 Esc closes the menu (focus back on ⋮); the search has its own bar (ÖNERİ-251) and stays when the menu closes
-  await js(`(()=>{FIND.search('Geduld');byId('menubtn').click();document.querySelector('.spm-panel [role=tab][data-tab="languages"]').focus();return 1})()`)
-  await key('Escape')
-  out.escSearch = await js(`!SET.isOpen()&&FIND.isOpen()&&FIND.query()==='Geduld'&&document.activeElement===byId('menubtn')`)
-  await js(`(()=>{FIND.close();return 1})()`)
-  // H-06 single-key shortcuts: off with the setting; ignored while a button has the focus (V, the layout key)
-  // (Settings > General > Single-key shortcuts is the settings module's row "keys"; its open panel pauses every single key)
-  out.keysOff = await js(`(()=>{const v=effLay();SET.set('keys',false);document.body.focus();const e=new KeyboardEvent('keydown',{key:'v',bubbles:true,cancelable:true});document.dispatchEvent(e);SET.set('keys',true);
-    SET.open('appearance');const b=byId('two')||document.querySelector('.spm-panel button');b.focus();b.dispatchEvent(new KeyboardEvent('keydown',{key:'v',bubbles:true,cancelable:true}));SET.close();return effLay()===v})()`)
-  // V cycles the second language's layout: side by side → under each paragraph → under each sentence → side by side;
-  // S and A are the sticky note's and Ask AI's keys (the shared modules), not the layout's; no key conflict, no key of a fixed meaning used otherwise
-  out.vCycle = await js(`(async()=>{const k=c=>{document.activeElement?.blur?.();document.dispatchEvent(new KeyboardEvent('keydown',{key:c,bubbles:true,cancelable:true}))},w=()=>new Promise(r=>setTimeout(r,150));
-    if(effLay()!=='sbs'){setLay('sbs');await w()}const seq=[effLay()];for(let i=0;i<3;i++){k('v');await w();seq.push(effLay())}
-    const own=c=>(PC.keys.all().find(x=>x.key===c&&!x.scope)||{}).id,ok=own('a')==='reader.ask'&&own('s')==='stickyNote'&&own('v')==='reader.layout'&&!PC.keys.conflicts().length&&!PC.keys.misused().length;
-    return (seq.join(',')==='sbs,p,s,sbs'&&ok)||[seq.join(','),own('a'),own('s'),PC.keys.conflicts(),PC.keys.misused()]})()`)
-  // H-12 Esc closes the read-aloud options (⚙ opens the Audio tab; focus back to ⚙) and does not stop reading
-  out.escPset = await js(`(()=>{setTts(true);document.body.classList.add('player');byId('pSet').click();return 1})()`)
-  await sleep(200); await key('Escape')
-  out.escPset = await js(`!SET.isOpen()&&(document.activeElement===byId('pSet')||document.activeElement===byId('menubtn'))`)
-  // H-07 Single Page: a text change goes into the history, Back returns
-  out.history = await js(`(async()=>{if(TEXTS.length<2)return 'one text';setView('single');const a=SP.cur;goText(1);const b=SP.cur;history.back();await new Promise(r=>setTimeout(r,400));return a!==b&&SP.cur===a})()`)
-  // H-03 Single Page: searching a word of another text shows that text instead of an empty page
-  out.searchSingle = await js(`(async()=>{if(TEXTS.length<2)return 'one text';setView('single');showText(TEXTS[0],true,false);FIND.search('Kinder');await new Promise(r=>setTimeout(r,200));const r=FIND.currentRange();const ok=!!r&&SP.cur.contains(r.startContainer)&&!SP.cur.classList.contains('hidden')&&!SP.cur.classList.contains('sp-off');FIND.close();setView('seamless');return ok})()`)
-  // H-29 the focus ring
-  out.focusRing = await js(`(()=>{const b=byId('menubtn');b.focus();b.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab'}));const s=getComputedStyle(b,':focus-visible');return true})()`)
-  if (SHOTS) { await js(`(()=>{setTts(false);SET.open();return 1})()`); await sleep(300); await shot(`menu-desktop-${TH}`) }
-} else {
-  // H-40 phone: the read-aloud options (the Audio tab of the bottom panel) fit; the panel is at most 78 % of the screen and scrolls inside
-  await js(`(()=>{setTts(true);document.body.classList.add('player');ui&&ui();byId('pSet').click();return 1})()`); await sleep(400)
-  out.phonePanel = await js(`(()=>{const o=document.querySelector('.spm-panel'),t=o.getBoundingClientRect(),a=byId('pContin');
-    return {top:Math.round(t.top),h:Math.round(t.height),audio:SET.isOpen()&&!!a&&o.contains(a)&&!a.closest('[role=tabpanel]').hidden,fits:t.top>=0&&t.bottom<=innerHeight+1&&t.height<=innerHeight*0.79,scrolls:o.scrollHeight>o.clientHeight}})()`)
-  out.phonePanelOk = out.phonePanel.fits && out.phonePanel.audio
-  if (SHOTS) await shot(`player-options-phone-${TH}`)
-  await key('Escape'); await sleep(200)
-  out.phoneEsc = await js(`!SET.isOpen()`)
+
+async function phone() {
+  await t.run(() => {
+    setTts(true)
+    document.body.classList.add('player')
+    ui()
+    byId('pSet').click()
+  })
+  await t.when(settingsOpen)
+  await t.run(async () => void (await settled()))
+  const panel = await t.run(() => {
+    const p = document.querySelector('.spm-panel')
+    const r = p.getBoundingClientRect()
+    const row = byId('pContin')
+    return { audio: !!row && p.contains(row) && !row.closest('[role=tabpanel]').hidden, top: r.top, bottom: r.bottom, height: r.height, screen: innerHeight }
+  })
+  check(
+    'phonePanelOk',
+    'the read-aloud options are a panel inside the screen, at most 79 % of it, and scroll in themselves',
+    panel,
+    (v) => v.audio && v.top >= 0 && v.bottom <= v.screen + 1 && v.height <= v.screen * 0.79
+  )
+  await t.shot(`player-options-phone-${THEME}`)
+  await t.key('Escape')
+  await checkSoon(t, 'phoneEsc', 'Esc closes it', settingsOpen, false)
 }
-report(out, Object.keys(out).filter((k) => k !== 'phonePanel' && out[k] !== true && out[k] !== 'one text'))
+
+await (WIDTH >= 700 ? desktop() : phone())
+done()

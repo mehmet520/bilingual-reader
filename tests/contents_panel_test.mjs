@@ -1,67 +1,107 @@
-// contents_panel_test.mjs - the reading page's Contents (the contents module icindekiler-modulu, CP; ui-template.md 2; headless Edge
-// with a throwaway profile, mock engine): one ☰ (no ⌄ peek button) opens the panel in its last state; 📌 Keep Sidebar Open in its head
-// switches between Keep Open (beside the text, ⌃ ⌘ S, remembered) and Peek (over the text, C; closes on a chosen text, a click on the
-// text, Esc); in a narrow window only Peek; the notices are the page core's (the Notices setting, ▶ drawn as the page's icon); the
-// page's stored Keep Open choice ("navKeep") is carried over once. Usage: node contents_panel_test.mjs <repo> [folder for screenshots]
-//   -> last line JSON {"ok": bool, "failed": [...]}
-import { spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, readdirSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
-import { openEdge, report } from './edge.mjs'
+// contents_panel_test.mjs - the reading page's Contents (the contents module icindekiler-modulu, CP; ui-template.md 2): one ☰ (no ⌄ peek button) opens the panel
+// in its last state; 📌 Keep Sidebar Open in its head switches between Keep Open (beside the text, ⌃ ⌘ S, remembered) and Peek (over the text, C; closes on a
+// chosen text, a click on the text, Esc); in a narrow window only Peek; the notices are the page core's (the Notices setting, ▶ drawn as the page's icon); the
+// page's stored Keep Open choice ("navKeep") is carried over once. Usage: node contents_panel_test.mjs <repo> [folder for screenshots]   -> page_test.mjs
+import { check, checkSoon, done, openPage } from './page_test.mjs'
 
-const K = resolve(process.argv[2]), SHOTS = process.argv[3]
-const T = mkdtempSync(join(tmpdir(), 'contents-page-'))
-const PY = process.env.OKUMA_PYTHON || join(process.env.HOME, 'Agent-Works/00_Ortak/python3')
-const env = { ...process.env, OKUMA_CACHE: 'off', OKUMA_SESSIZ: '1', OKUMA_UI_LANG: 'en' }
-writeFileSync(join(T, 's.md'), '# Erstes Kapitel\n\n## Erster Text\n\nHeute lernen wir eine neue Sprache.\n\n## Zweiter Text\n\nWir spielen im Garten.\n\n# Zweites Kapitel\n\n## Dritter Text\n\nDie Kinder malen Bilder.\n')
-spawnSync(PY, [join(K, 'make_reader.py'), join(T, 's.md'), '--hedef', join(T, 'o'), '--engine', 'mock', '--fallback', 'none'], { env, encoding: 'utf8', timeout: 300000 })
-const FILE = join(T, 'o', readdirSync(join(T, 'o')).find((f) => f.endsWith('.html')))
-const { cdp, js, view, sleep, loaded, go } = await openEdge({ width: 1280, height: 860, clean: [T], args: ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'] })
-const shot = async (n) => { if (SHOTS) writeFileSync(join(SHOTS, n + '.png'), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
-const key = async (k, mods = 0, code) => { for (const type of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key: k, code: code || (k.length === 1 ? 'Key' + k.toUpperCase() : k), text: type === 'keyDown' && !(mods & 6) && k.length === 1 ? k : undefined, modifiers: mods, windowsVirtualKeyCode: k === 'Escape' ? 27 : k.toUpperCase().charCodeAt(0) }); await sleep(250) }
-await go(FILE)
-const st = `[CP.state(),document.querySelector('.cpm-keep')?.getAttribute('aria-pressed'),(b=>!b||b.offsetParent===null)(document.querySelector('.cpm-keep')),SET.get('contentsKeep')]`
-const out = {}
-out.start = await js(st)
-// one ☰: the module fills #navbtn; no ⌄ peek button of the page's own any more
-out.oneButton = await js(`[!!document.getElementById('navbtn')?.querySelector('svg'),!document.getElementById('navpeek'),document.querySelectorAll('header button[aria-controls="'+document.querySelector('.cpm-panel').id+'"]').length]`)
-out.header = await js(`(()=>{const h=document.querySelector('.cpm-panel .cpm-hd');return [h.querySelector('h2')?.textContent,[...h.querySelectorAll('.cpm-right button')].filter(b=>b.offsetParent).map(b=>b.className.replace('cpm-btn ',''))]})()`)
-await shot('contents-kept')
-out.pinToPeek = await js(`(()=>{document.querySelector('.cpm-keep').click();return ${st}})()`)
-await shot('contents-peek')
-out.outside = await js(`(async()=>{const m=document.querySelector('main p');const r=m.getBoundingClientRect();const o={bubbles:true,clientX:r.right-4,clientY:r.top+4,button:0,pointerId:1,isPrimary:true};m.dispatchEvent(new PointerEvent('pointerdown',o));m.dispatchEvent(new PointerEvent('pointerup',o));m.dispatchEvent(new MouseEvent('click',{...o,detail:1}));await new Promise(r=>setTimeout(r,400));return ${st}})()`)
-await key('c'); out.cKey = await js(st)
-out.link = await js(`(async()=>{document.querySelectorAll('.cpm-panel a.cpm-a')[1].click();await new Promise(r=>setTimeout(r,600));return ${st}})()`)
-await key('s', 2 | 4); out.ctrlCmdS = await js(st)
-out.close = await js(`(async()=>{document.querySelector('.cpm-panel .cpm-x').click();await new Promise(r=>setTimeout(r,400));return ${st}})()`)
-out.button = await js(`(async()=>{document.getElementById('navbtn').click();await new Promise(r=>setTimeout(r,400));return ${st}})()`)
-out.esc = await js(`(async()=>{document.querySelector('.cpm-keep').click();await new Promise(r=>setTimeout(r,300));return ${st}})()`)
-await key('Escape'); out.esc = [out.esc, await js(st)]
+const source =
+  '# Erstes Kapitel\n\n## Erster Text\n\nHeute lernen wir eine neue Sprache.\n\n## Zweiter Text\n\nWir spielen im Garten.\n\n# Zweites Kapitel\n\n## Dritter Text\n\nDie Kinder malen Bilder.\n'
+const t = await openPage({ source, name: 's.md', langs: '' })
+// the panel: kept (beside the text), peek (over it), '' closed
+const state = () => CP.state()
+// with 📌 (pressed, shown) and the remembered choice
+const whole = () => {
+  const pin = document.querySelector('.cpm-keep')
+  return { panel: CP.state(), pinned: pin?.getAttribute('aria-pressed'), 'pin shown': !!pin?.offsetParent, remembered: SET.get('contentsKeep') }
+}
+const KEPT = { panel: 'kept', pinned: 'true', 'pin shown': true, remembered: true }
+const click = (sel) => t.run((sel) => document.querySelector(sel).click(), sel)
+
+await checkSoon(t, 'start', 'the contents stand beside the text at first', whole, KEPT)
+const one = await t.run(() => [
+  !!byId('navbtn')?.querySelector('svg'),
+  !byId('navpeek'),
+  document.querySelectorAll(`header button[aria-controls="${document.querySelector('.cpm-panel').id}"]`).length
+])
+check('oneButton', 'one ☰ with its icon opens them, no ⌄ beside it', one, [true, true, 1])
+const head = await t.run(() => {
+  const h = document.querySelector('.cpm-panel .cpm-hd')
+  const buttons = [...h.querySelectorAll('.cpm-right button')].filter((b) => b.offsetParent)
+  return [h.querySelector('h2')?.textContent, buttons.map((b) => b.className.replace('cpm-btn ', ''))]
+})
+check('header', 'the panel’s head: Contents, 📌 and ×', head, ['Contents', ['cpm-keep', 'cpm-x']])
+await t.shot('contents-kept')
+
+await click('.cpm-keep')
+await checkSoon(t, 'pinToPeek', '📌 turns the kept panel into one over the text, and this is remembered', whole, {
+  ...KEPT,
+  panel: 'peek',
+  pinned: 'false',
+  remembered: false
+})
+await t.shot('contents-peek')
+await t.run(() => {
+  const p = document.querySelector('main p')
+  const r = p.getBoundingClientRect()
+  const at = { bubbles: true, clientX: r.right - 4, clientY: r.top + 4, button: 0, pointerId: 1, isPrimary: true }
+  p.dispatchEvent(new PointerEvent('pointerdown', at))
+  p.dispatchEvent(new PointerEvent('pointerup', at))
+  p.dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }))
+})
+await checkSoon(t, 'outside', 'a click on the text closes the panel over it', state, '')
+await t.key('c')
+await checkSoon(t, 'cKey', 'C opens it over the text', state, 'peek')
+await t.run(() => document.querySelectorAll('.cpm-panel a.cpm-a')[1].click())
+await checkSoon(t, 'link', 'a chosen text closes it', state, '')
+await t.key('s', 2 | 4)
+await checkSoon(t, 'ctrlCmdS', '⌃ ⌘ S keeps it beside the text, and this is remembered', whole, KEPT)
+await click('.cpm-panel .cpm-x')
+await checkSoon(t, 'close', '× closes it and the remembered choice stays', whole, (v) => v.panel === '' && v.remembered === true)
+await click('#navbtn')
+await checkSoon(t, 'button', '☰ opens it in its last state', state, 'kept')
+await click('.cpm-keep')
+const esc = [await t.soon(state, 'peek')]
+await t.key('Escape')
+esc.push(await t.soon(state, ''))
+check('esc', 'Esc closes it over the text', esc, ['peek', ''])
+
 // notices: the page core's (4 s + 0.4 s a word; Settings > General > Notices: Longer twice as long, Until Closed stays)
-out.notice = await js(`(()=>{const r=[];r.push(note('one two three').ms);SET.set('notices','longer');r.push(note('one two three').ms);
-  SET.set('notices','closed');r.push(String(note('x').ms));SET.set('notices','standard');const n=note('a');r.push(!!n.el.closest('.pc-ns'));n.close();return r})()`)
-out.icons = await js(`(()=>{const n=note('Press ▶ again.'),t=n.el.querySelector('.pc-nt');return [t.querySelector('use')?.getAttribute('href'),t.querySelector('.sr')?.textContent,t.textContent.includes('▶')]})()`)
-await view(800, 860); await sleep(600)
-out.narrow = await js(`(async()=>{const a=${st};document.getElementById('navbtn').click();await new Promise(r=>setTimeout(r,400));return [a,${st}]})()`)
-await shot('contents-narrow-peek')
-// the page's own earlier Keep Open choice is carried over once into the module's row
-out.migrate = await js(`(async()=>{localStorage.clear();localStorage.setItem('navKeep','0');location.reload();return 1})()`); await loaded()
-out.migrate = await js(`[SET.get('contentsKeep'),localStorage.getItem('reading-page.migrated:navKeep')]`)
-const checks = {
-  icons: JSON.stringify(out.icons) === JSON.stringify(['#i-play', 'Play', false]),
-  notice: JSON.stringify(out.notice) === JSON.stringify([5200, 10400, 'Infinity', true]),
-  start: JSON.stringify(out.start) === JSON.stringify(['kept', 'true', false, true]),
-  oneButton: JSON.stringify(out.oneButton) === JSON.stringify([true, true, 1]),
-  header: out.header?.[0] === 'Contents' && JSON.stringify(out.header?.[1]) === JSON.stringify(['cpm-keep', 'cpm-x']),
-  pinToPeek: out.pinToPeek?.[0] === 'peek' && out.pinToPeek?.[1] === 'false' && out.pinToPeek?.[3] === false,
-  outside: out.outside?.[0] === '',
-  cKey: out.cKey?.[0] === 'peek',
-  link: out.link?.[0] === '',
-  ctrlCmdS: out.ctrlCmdS?.[0] === 'kept' && out.ctrlCmdS?.[3] === true,
-  close: out.close?.[0] === '' && out.close?.[3] === true,
-  button: out.button?.[0] === 'kept',
-  esc: out.esc?.[0]?.[0] === 'peek' && out.esc?.[1]?.[0] === '',
-  narrow: out.narrow?.[0]?.[0] === '' && out.narrow?.[1]?.[0] === 'peek' && out.narrow?.[1]?.[2] === true,
-  migrate: out.migrate?.[0] === false && out.migrate?.[1] === '1' }
-report(out, Object.keys(checks).filter((k) => !checks[k]))
+const times = await t.run(() => {
+  const ms = (notices, text) => {
+    SET.set('notices', notices)
+    return String(note(text).ms)
+  }
+  const out = [ms('standard', 'one two three'), ms('longer', 'one two three'), ms('closed', 'x')]
+  SET.set('notices', 'standard')
+  const n = note('a')
+  out.push(!!n.el.closest('.pc-ns'))
+  n.close()
+  return out
+})
+check('notice', 'a notice stays 4 s and 0.4 s a word, twice as long with Longer, until closed with Until Closed', times, ['5200', '10400', 'Infinity', true])
+const icon = await t.run(() => {
+  const text = note('Press ▶ again.').el.querySelector('.pc-nt')
+  return [text.querySelector('use')?.getAttribute('href'), text.querySelector('.sr')?.textContent, text.textContent.includes('▶')]
+})
+check('icons', '▶ in a notice is the page’s icon with its name for a screen reader', icon, ['#i-play', 'Play', false])
+
+await t.view(800, 860)
+await t.when(() => innerWidth === 800)
+const narrow = [await t.soon(state, '')]
+await click('#navbtn')
+narrow.push(await t.soon(whole, (v) => v.panel === 'peek'))
+check(
+  'narrow',
+  'in a narrow window the contents only open over the text, without 📌',
+  narrow,
+  ([before, v]) => before === '' && v.panel === 'peek' && v['pin shown'] === false
+)
+await t.shot('contents-narrow-peek')
+await t.run(() => {
+  localStorage.clear()
+  localStorage.setItem('navKeep', '0')
+})
+await t.reload()
+const migrated = await t.run(() => [SET.get('contentsKeep'), localStorage.getItem('reading-page.migrated:navKeep')])
+check('migrate', 'the page’s own earlier Keep Open choice is carried over once', migrated, [false, '1'])
+done()

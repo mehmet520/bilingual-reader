@@ -1,128 +1,352 @@
-// page_design_test.mjs - the reading page's design decisions (docs/page-review, group b: ÖNERİ-243…273) and the one-shape read-aloud frame, in a headless Edge.
-// Usage: node page_design_test.mjs <reading-file.html, two languages, three texts> [folder for screenshots] [width,height]   THEME=light|dark
-// Prints one JSON line {name: true|false|value, ...}; "ok" is true when every check passed.
-import { writeFileSync, mkdirSync } from 'node:fs'
-import { join, resolve } from 'node:path'
-import { inflateSync } from 'node:zlib'
-import { openEdge, report } from './edge.mjs'
+// page_design_test.mjs - how the reading page behaves as it was designed: the tabs of Settings and its ⓘ, Find, the keys, layouts and language letters, the
+// player's row and counter, a swipe in Single Page, colours on and off, and the frame of the sentence being read: one shape, never on other text.
+// Usage: [THEME=dark] [SIZE=390,844] node page_design_test.mjs <repo> [folder for screenshots]   -> page_test.mjs
+import { HEIGHT, THEME, WIDTH, check, checkSoon, done, lesson, openPage } from './page_test.mjs'
 
-const FILE = resolve(process.argv[2]), SHOTS = process.argv[3]
-const [W, TALL] = (process.argv[4] || '1280,900').split(',').map(Number)
-const { cdp, js, view, sleep, go } = await openEdge({ width: W, height: TALL })
-await go(FILE)
+const t = await openPage({ file: lesson(), width: WIDTH, height: HEIGHT })
+const shot = (name) => t.shot(`b-${name}-${WIDTH}-${THEME}`)
+await t.run((mode) => document.querySelector(`.spm-theme [data-mode="${mode}"]`).click(), THEME)
+const settingsOpen = () => SET.isOpen()
+const blur = () => t.run(() => document.activeElement?.blur())
 
-// one pixel of the screen -> [r, g, b] (a 1 × 1 PNG: the row's filter byte, then the pixel)
-async function pixel(x, y) {
-  const png = Buffer.from((await cdp('Page.captureScreenshot', { format: 'png', clip: { x, y, width: 1, height: 1, scale: 1 } })).result.data, 'base64')
-  let o = 8, idat = []; let ct = 6
-  while (o < png.length) { const n = png.readUInt32BE(o), t = png.toString('ascii', o + 4, o + 8); if (t === 'IHDR') ct = png[o + 17]; if (t === 'IDAT') idat.push(png.subarray(o + 8, o + 8 + n)); o += 12 + n }
-  const raw = inflateSync(Buffer.concat(idat)); return [raw[1], raw[2], raw[3]]
+// -- ⚙ Settings is the settings module's panel; the page's own controls are mounted in its rows
+const settings = await t.run(() => {
+  SET.open('general')
+  const panel = document.querySelector('.spm-panel')
+  const there = (box, sel) => !!box.querySelector(sel)
+  const out = {
+    tabs: [...panel.querySelectorAll('.spm-tabs [role=tab]')].map((b) => b.dataset.tab).join(),
+    button: [byId('menubtn').getAttribute('aria-label'), there(byId('menubtn'), 'svg')],
+    'commands in it': ['#brprint', '#mFlags', '#resetfile', '#keylist'].filter((s) => there(panel, s)),
+    'in ⋯ More': there(byId('moremenu'), '#mPrint') && there(byId('moremenu'), '#resetfile'),
+    'highlight under the colours': there(byId('palbox'), '#pHi'),
+    'voice under Audio': there(byId('bs-voice'), '#pVoice'),
+    'player’s ⚙': [byId('pSet').getAttribute('aria-label'), byId('pSet').innerHTML.includes('i-gear')]
+  }
+  SET.close()
+  return out
+})
+check('tabs', 'Settings has its tabs; the commands stand in ⋯ More, not in it; the highlight stands under the colours, the voice under Audio', settings, {
+  tabs: 'general,appearance,audio,words,ai,languages',
+  button: ['Settings', true],
+  'commands in it': [],
+  'in ⋯ More': true,
+  'highlight under the colours': true,
+  'voice under Audio': true,
+  'player’s ⚙': ['Audio settings', true]
+})
+await t.run(() => {
+  setTts(true)
+  byId('pSet').click()
+})
+const shownTab = () => [SET.isOpen(), !byId('pContin').closest('[role=tabpanel]').hidden, byId('lang').closest('[role=tabpanel]').hidden]
+await checkSoon(t, 'gearAudio', 'the player’s ⚙ opens the Audio tab', shownTab, [true, true, true])
+await shot('menu-audio')
+await t.key('Escape')
+await checkSoon(t, 'escCloses', 'Esc closes Settings', settingsOpen, false)
+const notes = await t.run(() => {
+  SET.open('languages')
+  const panel = document.querySelector('.spm-panel')
+  const first = panel.querySelector('.spm-item[data-key="uiLang"] select')?.options[0].textContent.trim()
+  SET.open('appearance')
+  const out = [first, panel.querySelectorAll('.spm-tp:not([hidden]) .spm-note').length, !!panel.querySelector('.spm-ib')]
+  SET.close()
+  return out
+})
+const scoped = ([first, scopes, info]) => first === 'Browser Language' && scopes >= 2 && info
+check('uiLang', 'Display language offers Browser Language first; groups kept for this file only say so; ⓘ in the title bar', notes, scoped)
+// ⓘ opens under the tab strip: the tabs stay visible and usable; the focus goes to its title, Esc closes it and the focus goes back to ⓘ
+await t.run(() => void SET.open('audio'))
+await t.when(() => !!document.querySelector('.spm-panel .spm-ib')?.offsetParent)
+await t.run(async () => {
+  await settled()
+  document.querySelector('.spm-panel .spm-ib').click()
+  await settled()
+})
+const box = await t.run(() => {
+  const panel = document.querySelector('.spm-panel')
+  const info = panel.querySelector('.spm-ibox')
+  const tab = panel.querySelector('[role=tab][data-tab="appearance"]')
+  const r = tab.getBoundingClientRect()
+  return {
+    open: !info.hidden,
+    'under the tabs': info.getBoundingClientRect().top >= panel.querySelector('.spm-tabsw').getBoundingClientRect().bottom - 0.5,
+    focus: info.contains(document.activeElement),
+    'a tab can be pressed': document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('[role=tab]') === tab
+  }
+})
+await t.key('Escape')
+const closed = () => [
+  document.querySelector('.spm-panel .spm-ibox').hidden,
+  document.activeElement === document.querySelector('.spm-panel .spm-ib'),
+  SET.isOpen()
+]
+check(
+  'infoBox',
+  'the ⓘ of Settings opens under the tabs, which stay usable; Esc closes only it and the focus is back on ⓘ',
+  [box, await t.soon(closed, [true, true, true])],
+  [{ open: true, 'under the tabs': true, focus: true, 'a tab can be pressed': true }, [true, true, true]]
+)
+await t.run(() => void SET.close())
+
+// -- Find: a row of the top bar, "1 / n", Enter next, the contents count the matches of each text, Esc removes the marks
+await t.run(() => void FIND.search('wir'))
+await t.when(() => FIND.hits() >= 2)
+const find = await t.run(() => {
+  const bar = document.querySelector('.fnd-bar')
+  const [n, at] = [FIND.hits(), FIND.current()]
+  const before = bar.textContent
+  FIND.next()
+  return {
+    matches: n >= 2,
+    number: /\d+ \/ \d+/.test(before),
+    next: FIND.current() === (at + 1) % n && bar.textContent.includes(FIND.current() + 1 + ' / ' + n),
+    'in the contents': FIND.count(TEXTS[0].id) > 0,
+    'in the top bar': !!bar.closest('header'),
+    'texts hidden': document.querySelectorAll('article.hidden').length
+  }
+})
+check('find', 'Find shows which match of how many, goes to the next, counts them in the contents and hides no text', find, {
+  matches: true,
+  number: true,
+  next: true,
+  'in the contents': true,
+  'in the top bar': true,
+  'texts hidden': 0
+})
+await shot('find')
+await t.run(() => document.querySelector('.fnd-bar input').focus())
+await t.key('Escape')
+await checkSoon(t, 'findClose', 'Esc closes Find and its marks go', () => [FIND.isOpen(), FIND.hits()], [false, 0])
+
+// -- keys
+await blur()
+await t.key('?')
+const keyList = () => [CP.view(), document.querySelector('.cpm-panel h2').textContent, byId('keylist').querySelectorAll('li').length > 10]
+await checkSoon(t, 'keys', '? opens Keyboard Shortcuts in the side panel', keyList, ['keys', 'Keyboard Shortcuts', true])
+await shot('keys')
+await t.run(() => {
+  CP.show('toc')
+  SET.close()
+  CP.close()
+  userStop()
+  scrollTo(0, 0)
+})
+await blur()
+await t.key(' ')
+await t.sleep(300) // reading would have begun by now
+check('spaceIdle', 'the space bar with nothing read scrolls and does not begin to read', await t.run(() => TS.st), 'idle')
+await t.run(() => {
+  setLang('de')
+  setSide('tr')
+})
+await blur()
+const langs = () => root.dataset.lang + '/' + root.dataset.side
+const lastNotice = () => [...document.querySelectorAll('.pc-n .pc-nt')].map((x) => x.textContent).pop() || ''
+await t.key('t')
+const letters = [await t.soon(langs, 'tr/de'), await t.soon(lastNotice, (v) => /Main language/.test(v))]
+await t.key('D', 8)
+letters.push(await t.run(langs))
+await t.key('d')
+letters.push(await t.soon(langs, 'de/tr'))
+check(
+  'langKeys',
+  'a letter chooses the main language and a notice says so; with ⇧ it chooses the second',
+  letters,
+  ([t_, said, D, d]) => t_ === 'tr/de' && /Main language/.test(said) && D === 'tr/de' && d === 'de/tr'
+)
+
+// -- layout and text
+await t.run(() => void setLay('p'))
+const label = () => document.querySelector('article .v.on .ilc[data-lab]')?.dataset.lab
+await checkSoon(t, 'ilcLabel', 'under each paragraph: the first block of the second language says which one it is', label, 'TR')
+const swap = await t.run(() => {
+  document.body.classList.add('player')
+  ui()
+  return [document.body.classList.contains('pmini'), !byId('pOther').hidden && getComputedStyle(byId('pOther')).display !== 'none']
+})
+check('h16', '⇄ is in the player there too (unless the player is one small row)', swap, ([small, shown]) => small || shown)
+const where = await t.run(() => [byId('hpos').textContent, byId('prog').getAttribute('role')])
+check(
+  'hpos',
+  'the place in the file stands under its name, the line is a progress bar',
+  where,
+  ([text, role]) => /^(\d+ \/ \d+( · \d+ %)?|\d+ %)$/.test(text) && role === 'progressbar'
+)
+const column = await t.run(() => {
+  const s = getComputedStyle(document.querySelector('article .v.on'))
+  return [parseFloat(s.maxWidth), parseFloat(s.fontSize)]
+})
+check('measure', 'one column is at most 68 characters wide (width, font size)', column, ([width, size]) => width > 0 && width <= size * 0.62 * 68 + 40)
+const font = (name) =>
+  t.run((name) => {
+    SET.set('font', name)
+    return [document.body.classList.contains('serif'), /serif/i.test(getComputedStyle(document.querySelector('.v.on p')).fontFamily)]
+  }, name)
+check('serif', 'Font: Serif sets the text in a serif font, Sans takes it back', [await font('serif'), (await font('sans'))[0]], [[true, true], false])
+
+// -- the player
+const row = await t.run(() => {
+  userStop()
+  ui()
+  return [document.body.classList.contains('pmini'), getComputedStyle(byId('pPrev')).display, !!byId('pPlay').offsetParent]
+})
+check('mini', 'the player is one small row with ▶ until reading begins', row, [true, 'none', true])
+await t.run(() => void startAt(document.querySelector('.v.on p[data-p] span.s'), true, true))
+const counter = () => [/^\d+ \/ \d+/.test(byId('pCount').textContent), document.body.classList.contains('pmini')]
+await checkSoon(t, 'count', 'while it reads, the player is whole and counts the sentences', counter, [true, false])
+const voices = await t.run(() => [byId('pVoice').querySelectorAll('optgroup').length, byId('pVoice').disabled])
+check('voices', 'the voices are listed in groups', voices, ([groups, off]) => groups >= 1 || off)
+const sleepTimer = await t.run(() => {
+  const end = byId('pSleep').querySelector('[data-m=end]')
+  end.click()
+  const on = end.getAttribute('aria-checked')
+  byId('pSleep').querySelector('[data-m="0"]').click()
+  return on
+})
+check('sleep', 'the sleep timer offers End of Text', sleepTimer, 'true')
+await t.run(() => {
+  userStop()
+  setLay('sbs')
+})
+const swiped = await t.run(() => {
+  setView('single')
+  showText(TEXTS[0], true, false)
+  const main = document.querySelector('main')
+  const was = SP.cur
+  const at = (x, y) => new Touch({ identifier: 1, target: main, clientX: x, clientY: y })
+  main.dispatchEvent(new TouchEvent('touchstart', { touches: [at(300, 300)], changedTouches: [at(300, 300)], bubbles: true }))
+  main.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [at(180, 310)], bubbles: true }))
+  const moved = SP.cur !== was
+  setView('seamless')
+  return moved
+})
+check('swipe', 'Single Page: a swipe changes the text', swiped, true)
+
+// -- colours on and off: 3 and 7 off are skipped; two stay on; Original has them all on
+await t.run(() => {
+  // the palette "Test" with these values chosen; without values Original
+  window.choose = (o) => {
+    if (!Object.keys(o).length) return palSelect('original')
+    let p = PALS.find((p) => p.id === 't')
+    if (!p) PALS.push((p = { id: 't', name: 'Test' }))
+    Object.assign(p, pvals(CF), o)
+    palWrite()
+    palSelect('t')
+  }
+})
+const off = await t.run(() => {
+  setCol('p')
+  choose({ off: [2, 6] })
+  const used = [...document.querySelectorAll('.v.on p[data-p]')].map((p) => +p.dataset.c)
+  choose({ off: [0, 1, 2, 3, 4, 5, 6, 7, 8] })
+  palShow()
+  const press = (i) => byId('sws').children[i].querySelector('.swon').click()
+  press(9)
+  const ten = eff().off.length
+  press(10)
+  const still = eff().off.length
+  palSelect('original')
+  return {
+    used: used.filter((c) => c === 2 || c === 6),
+    'off after one more': ten,
+    'off after the last but one': still,
+    'off in Original': (eff().off || []).length
+  }
+})
+check('colOff', 'colours that are off are not used; two always stay on; Original has all of them', off, {
+  used: [],
+  'off after one more': 10,
+  'off after the last but one': 10,
+  'off in Original': 0
+})
+
+// -- one frame around a sentence over several lines, not on the letters of the lines above and below (1, 2, 4 px), in both layouts
+const frame = async (layout, width) => {
+  setLay(layout)
+  setCol('s')
+  choose({ width, style: 'solid', frame: '#d01060' })
+  await settled()
+  const e = [...document.querySelectorAll('.v.on p[data-p] span.s')].find((x) => x.getClientRects().length >= 2)
+  if (!e) return { missing: 'no sentence over two lines' }
+  e.scrollIntoView({ block: 'center' })
+  ttsHi({ el: e })
+  await settled()
+  const shapes = (b) => (b.querySelector('.hfr').getAttribute('d').match(/M/g) || []).length
+  const frames = hlBox.filter((b) => b.classList.contains('hlf'))
+  const own = frames.find((b) => !b.classList.contains('hlf2'))
+  // the frame's band (each edge of its path, as wide as the frame) against the letters of the other sentences of the paragraph
+  const box = own.getBoundingClientRect()
+  const points = own
+    .querySelector('.hfr')
+    .getAttribute('d')
+    .split(/[MLZ]/)
+    .filter(Boolean)
+    .map((q) => q.trim().split(' ').map(Number))
+  const band = points.map(([x1, y1], i) => {
+    const [x2, y2] = points[(i + 1) % points.length]
+    return {
+      left: box.left + Math.min(x1, x2) - width / 2,
+      right: box.left + Math.max(x1, x2) + width / 2,
+      top: box.top + Math.min(y1, y2) - width / 2,
+      bottom: box.top + Math.max(y1, y2) + width / 2
+    }
+  })
+  const letters = (s) => {
+    const out = []
+    const walk = document.createTreeWalker(s, NodeFilter.SHOW_TEXT)
+    for (let n; (n = walk.nextNode());) {
+      if (n.parentElement.closest('.ilc') && !s.classList.contains('ilc')) continue
+      for (let i = 0; i < n.nodeValue.length; i++) {
+        if (/\s/.test(n.nodeValue[i])) continue
+        const r = document.createRange()
+        r.setStart(n, i)
+        r.setEnd(n, i + 1)
+        out.push(...r.getClientRects())
+      }
+    }
+    return out
+  }
+  const overlap = (a, b) => Math.max(0, Math.min(Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top), Math.min(a.right, b.right) - Math.max(a.left, b.left)))
+  const others = [...e.closest('[data-p]').querySelectorAll('span.s')].filter((x) => x !== e && !x.classList.contains('ilc'))
+  const worst = Math.max(0, ...others.flatMap(letters).flatMap((l) => band.map((b) => overlap(l, b))))
+  const mates = frames.filter((b) => b.classList.contains('hlf2'))
+  return { shapes: frames.map(shapes), mates: mates.map(shapes), 'on other letters, px': Math.round(worst * 10) / 10 }
 }
-async function shot(name) { mkdirSync(SHOTS, { recursive: true }); writeFileSync(join(SHOTS, name + '.png'), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
-const out = {}, TH = process.env.THEME || 'light'
-await js(`document.querySelector('.spm-theme [data-mode="${TH}"]').click(); 1`)
-const key = (k, o = {}) => js(`(()=>{const e=new KeyboardEvent('keydown',Object.assign({key:${JSON.stringify(k)},bubbles:true,cancelable:true},${JSON.stringify(o)}));(document.activeElement||document.body).dispatchEvent(e);return 1})()`)
-const noteText = () => js(`[...document.querySelectorAll('.pc-n .pc-nt')].map(x=>x.textContent).pop()||''`)   // the page core's newest notice
-// 243, 245, ÖNERİ-281…288: ⚙ Settings with four tabs (a fifth, Words, only on a page with word meanings), the commands in ⋯ More (not in
-// the tabs), the highlight under the colours; ⚙ opens the Audio tab
-// (⚙ Settings is the settings module's panel: General, Appearance, Audio, AI, Languages, and Words on a page with word meanings; the
-// page's own controls are mounted in its rows)
-out.tabs = await js(`(()=>{SET.open('general');const P=document.querySelector('.spm-panel'),t=[...P.querySelectorAll('.spm-tabs [role=tab]')].map(b=>b.dataset.tab).join();
-  const r=t==='general,appearance,audio,words,ai,languages'&&byId('menubtn').getAttribute('aria-label')==='Settings'&&!!byId('menubtn').querySelector('svg')&&!P.querySelector('#brprint,#mFlags,#resetfile,#keylist')
-   &&!!byId('moremenu').querySelector('#mPrint')&&!!byId('moremenu').querySelector('#resetfile')&&!!byId('palbox').querySelector('#pHi')&&!!byId('bs-voice').querySelector('#pVoice')
-   &&byId('pSet').getAttribute('aria-label')==='Audio settings'&&byId('pSet').innerHTML.includes('i-gear');SET.close();return r||t})()`)
-await js(`setTts(true);byId('pSet').click();1`); await sleep(200)
-out.gearAudio = await js(`SET.isOpen()&&!byId('pContin').closest('[role=tabpanel]').hidden&&byId('lang').closest('[role=tabpanel]').hidden`)
-if (SHOTS) await shot(`b-menu-audio-${W}-${TH}`)
-await key('Escape'); out.escCloses = await js(`!SET.isOpen()`)
-// 249 Browser Language first; the groups whose choices are saved for this file say so (scope notes); ⓘ in the title bar
-out.uiLang = await js(`(()=>{SET.open('languages');const P=document.querySelector('.spm-panel'),s=P.querySelector('.spm-item[data-key="uiLang"] select');SET.open('appearance');
-  const r=!!s&&s.options[0].textContent.trim()==='Browser Language'&&P.querySelectorAll('.spm-tp:not([hidden]) .spm-note').length>=2&&!!P.querySelector('.spm-ib');SET.close();return r})()`)
-// the Settings ⓘ box (the Audio tab's topics) opens under the tab strip: the tabs stay visible and usable; the focus goes to its
-// title, Esc closes it and the focus goes back to ⓘ
-out.infoBox = await js(`(async()=>{const w=()=>new Promise(r=>setTimeout(r,250));SET.open('audio');await w();const P=document.querySelector('.spm-panel'),ib=P.querySelector('.spm-ib');ib.click();await w();
-  const x=P.querySelector('.spm-ibox'),b=x.getBoundingClientRect(),t=P.querySelector('.spm-tabsw').getBoundingClientRect(),tab=P.querySelector('[role=tab][data-tab="appearance"]'),r=tab.getBoundingClientRect();
-  const a=[!x.hidden,b.top>=t.bottom-0.5,x.contains(document.activeElement),document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('[role=tab]')===tab];
-  document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));await w();
-  const ib2=document.querySelector('.spm-panel .spm-ib');a.push(document.querySelector('.spm-panel .spm-ibox').hidden,document.activeElement===ib2,SET.isOpen());SET.close();return a.every(Boolean)||JSON.stringify(a)})()`)
-// 251 search: find bar, "1 / n", Enter next, a badge in the contents, Esc removes the marks
-// (the find module, FIND: a row of the top bar, its matches highlights; the Contents count the matches of each text)
-await js(`FIND.search('wir');1`); await sleep(300)
-out.find = await js(`(()=>{const bar=document.querySelector('.fnd-bar'),h=bar.textContent,n=FIND.hits(),i=FIND.current();FIND.next();return n>=2&&/\\d+ \\/ \\d+/.test(h)&&FIND.current()===(i+1)%n&&bar.textContent.includes((FIND.current()+1)+' / '+n)&&FIND.count(TEXTS[0].id)>0&&!!bar.closest('header')&&document.querySelectorAll('article.hidden').length===0})()`)
-if (SHOTS) await shot(`b-find-${W}-${TH}`)
-await js(`document.querySelector('.fnd-bar input').focus();1`); await key('Escape')
-out.findClose = await js(`!FIND.isOpen()&&FIND.hits()===0`)
-// 252 ? opens the key list in General; only keys of this file
-await js(`document.activeElement&&document.activeElement.blur();1`); await key('?')
-out.keys = await js(`CP.view()==='keys'&&document.querySelector('.cpm-panel h2').textContent==='Keyboard Shortcuts'&&byId('keylist').querySelectorAll('li').length>10&&(()=>{const d=document.createElement('div');d.innerHTML=howHtml();return d.querySelectorAll('li').length>=3})()`)
-await js(`CP.show('toc');1`)
-if (SHOTS) { await sleep(200); await shot(`b-keys-${W}-${TH}`) }
-await js(`SET.close();CP.close();1`)
-// 253 Space with nothing read scrolls (does not start reading)
-await js(`userStop();scrollTo(0,0);document.activeElement&&document.activeElement.blur();1`); await key(' ')
-out.spaceIdle = await js(`TS.st==='idle'`)
-// 254 letter = main language, ⇧ letter = second; a note says so
-await js(`setLang('de');setSide('tr');document.activeElement&&document.activeElement.blur();1`); await key('t')
-const n1 = await noteText(), l1 = await js(`root.dataset.lang+'/'+root.dataset.side`)
-await key('D', { shiftKey: true }); const l2 = await js(`root.dataset.lang+'/'+root.dataset.side`)
-await key('d'); const l3 = await js(`root.dataset.lang+'/'+root.dataset.side`)
-out.langKeys = l1 === 'tr/de' && l2 === 'tr/de' && l3 === 'de/tr' && /Main language/.test(n1) && await js(`document.querySelectorAll('article>.tabs .tall').length>0`)
-out.langKeysV = [l1, l2, l3, n1]
-// 255 under each paragraph: the first second-language block of a text says its language; H-16 ⇄ shows there too
-await js(`setLay('p');1`); await sleep(200)
-out.ilcLabel = await js(`(document.querySelector('article .v.on .ilc[data-lab]')||{}).dataset?.lab==='TR'`)
-out.h16 = await js(`(()=>{document.body.classList.add('player');ui();return !byId('pOther').hidden&&getComputedStyle(byId('pOther')).display!=='none'||document.body.classList.contains('pmini')})()`)
-// 256 position under the file name
-out.hpos = await js(`/^(\\d+ \\/ \\d+( · \\d+ %)?|\\d+ %)$/.test(byId('hpos').textContent)&&byId('prog').getAttribute('role')==='progressbar'`)
-// 261 one column: 68 characters at most
-out.measure = await js(`(()=>{const v=document.querySelector('article .v.on'),cs=getComputedStyle(v);return parseFloat(cs.maxWidth)>0&&parseFloat(cs.maxWidth)<=parseFloat(cs.fontSize)*0.62*68+40})()`)
-// 262 serif
-out.serif = await js(`(()=>{SET.set('font','serif');const a=document.body.classList.contains('serif')&&/serif/i.test(getComputedStyle(document.querySelector('.v.on p')).fontFamily);SET.set('font','sans');return a&&!document.body.classList.contains('serif')})()`)
-// 268 one row until reading starts; 257 the counter while reading
-out.mini = await js(`(()=>{userStop();ui();return document.body.classList.contains('pmini')&&getComputedStyle(byId('pPrev')).display==='none'&&byId('pPlay').offsetParent!==null})()`)
-await js(`(()=>{const e=document.querySelector('.v.on p[data-p] span.s');startAt(e,true,true);return 1})()`); await sleep(500)
-out.count = await js(`(()=>{const t=byId('pCount').textContent;return /^\\d+ \\/ \\d+/.test(t)&&!document.body.classList.contains('pmini')})()`)
-// 258 voice list in groups
-out.voices = await js(`byId('pVoice').querySelectorAll('optgroup').length>=1||byId('pVoice').disabled`)
-// 259 sleep timer: End of Text pauses when reading goes on into the next text
-out.sleep = await js(`(()=>{byId('pSleep').querySelector('[data-m=end]').click();const ok=byId('pSleep').querySelector('[data-m=end]').getAttribute('aria-checked')==='true';byId('pSleep').querySelector('[data-m="0"]').click();return ok})()`)
-await js(`userStop();setLay('sbs');1`)
-// 269 Single Page: a swipe changes the text
-out.swipe = await js(`(()=>{setView('single');showText(TEXTS[0],true,false);const m=document.querySelector('main'),T0=SP.cur,t=(x,y)=>new Touch({identifier:1,target:m,clientX:x,clientY:y});
-  m.dispatchEvent(new TouchEvent('touchstart',{touches:[t(300,300)],changedTouches:[t(300,300)],bubbles:true}));m.dispatchEvent(new TouchEvent('touchend',{touches:[],changedTouches:[t(180,310)],bubbles:true}));
-  const ok=SP.cur!==T0;setView('seamless');return ok})()`)
-// 273 colours on/off: 3 and 7 off are skipped; two stay on; Original has them all on
-out.colOff = await js(`(()=>{window.__set=o=>{if(!Object.keys(o).length){palSelect('original');return;}let t=PALS.find(p=>p.id==='t');if(!t){t={id:'t',name:'Test'};PALS.push(t);}Object.assign(t,pvals(CF),o);palWrite();palSelect('t');};setCol('p');__set({off:[2,6]});const cs=[...document.querySelectorAll('.v.on p[data-p]')].map(p=>+p.dataset.c);const skip=!cs.includes(2)&&!cs.includes(6);
-  __set({off:[0,1,2,3,4,5,6,7,8]});palShow();const sw=byId('sws').children[9].querySelector('.swon');sw.click();const nine=eff().off.length===10;byId('sws').children[10].querySelector('.swon').click();const stays=eff().off.length===10;
-  palSelect('original');return skip&&nine&&stays&&(eff().off||[]).length===0})()`)
-if (SHOTS) { await js(`(()=>{__set({off:[2,6]});SET.open('appearance');byId('palbox').open=true;palShow();byId('palbox').scrollIntoView({block:'start'});return 1})()`); await sleep(300); await shot(`b-colours-off-${W}-${TH}`); await js(`palSelect('original');SET.close();1`) }
-// one frame around a sentence over several lines, not on the text of the lines above and below (1, 2, 4 px), in both layouts
-out.frame = {}
-// the text and the frame stand still: the same place in five frames one after another, no animation of the frame left
-await js(`window.still=async()=>{let a='',n=0;for(const end=performance.now()+20000;n<5&&performance.now()<end;){await new Promise(r=>requestAnimationFrame(r));
-  const b=[...document.querySelectorAll('.v.on p[data-p],.hfr')].map(e=>{const q=e.getBoundingClientRect();return [q.left,q.top,q.width,q.height].join()}).join(';')+hlBox.some(x=>x.getAnimations({subtree:true}).some(y=>y.playState==='running'));if(b===a)n++;else n=0;a=b}};1`)
-for (const lay of ['sbs', 'p']) for (const w of [1, 2, 4]) {
-  const r = await js(`(async()=>{setLay('${lay}');setCol('s');__set({width:${w},style:'solid',frame:'#d01060'});await still();
-   const e=[...document.querySelectorAll('.v.on p[data-p] span.s')].find(x=>x.getClientRects().length>=2);if(!e)return {missing:true};e.scrollIntoView({block:'center'});ttsHi({el:e});
-   await still();const fr=hlBox.filter(b=>b.classList.contains('hlf'));const out={frames:fr.length,shapes:fr.map(b=>(b.querySelector('.hfr').getAttribute('d').match(/M/g)||[]).length)};
-   // the frame's band (each edge of the path, w wide) against the letters of the other sentences (must not touch) and of its own (overlap)
-   const host=e.closest('[data-p]'),hs=fr.find(b=>!b.classList.contains('hlf2')),H=hs.getBoundingClientRect(),pts=hs.querySelector('.hfr').getAttribute('d').split(/[MLZ]/).filter(Boolean).map(q=>q.trim().split(' ').map(Number));
-   const band=[];for(let i=0;i<pts.length;i++){const [x1,y1]=pts[i],[x2,y2]=pts[(i+1)%pts.length];band.push({l:H.left+Math.min(x1,x2)-${w}/2,r:H.left+Math.max(x1,x2)+${w}/2,t:H.top+Math.min(y1,y2)-${w}/2,b:H.top+Math.max(y1,y2)+${w}/2});}
-   const ink=o=>{const R=[];const w=document.createTreeWalker(o,NodeFilter.SHOW_TEXT);let t;while(t=w.nextNode()){if(t.parentElement.closest('.ilc')&&!o.classList.contains('ilc'))continue;const v=t.nodeValue;for(let i=0;i<v.length;i++){if(/\\s/.test(v[i]))continue;const rg=document.createRange();rg.setStart(t,i);rg.setEnd(t,i+1);R.push(...rg.getClientRects());}}return R;};
-   const hit=(q,r)=>Math.max(0,Math.min(Math.min(q.bottom,r.b)-Math.max(q.top,r.t),Math.min(q.right,r.r)-Math.max(q.left,r.l)));
-   let worst=0;for(const o of [...host.querySelectorAll('span.s')].filter(x=>x!==e&&!x.classList.contains('ilc')))for(const q of ink(o))for(const r of band)worst=Math.max(worst,hit(q,r));
-   out.neighbourOverlap=Math.round(worst*10)/10;let own=0;for(const q of ink(e))for(const r of band)own=Math.max(own,hit(q,r));out.ownOverlap=Math.round(own*10)/10;
-   // counterpart (right column or the line under the paragraph): one shape too
-   out.mates=hlBox.filter(b=>b.classList.contains('hlf2')).map(b=>(b.querySelector('.hfr').getAttribute('d').match(/M/g)||[]).length);return out;})()`)
-  out.frame[lay + w] = r
-  if (SHOTS && w === 4) await shot(`b-frame-${lay}-4px-${W}-${TH}`)
-}
-// only the sentence being read fades in; its counterpart in the other language gets its frame at once
-out.animOne = await js(`(()=>{setLay('sbs');setCol('s');__set({});const e=document.querySelector('.v.on p.sm span.s');ttsHi({el:e});const a=hlBox.find(b=>b.classList.contains('hlf')&&!b.classList.contains('hlf2')),b=hlBox.find(b=>b.classList.contains('hlf2'));
-  return !!a&&!!b&&getComputedStyle(a).animationName==='hlIn'&&getComputedStyle(b).animationName==='none'})()`)
-await js(`ttsHi(null);__set({});setLay('sbs');1`)
-const bad = Object.entries(out.frame).filter(([, r]) => !(r?.frames >= 1 && r.shapes.every((n) => n === 1) && r.neighbourOverlap === 0 && r.mates.every((n) => n === 1)))
-out.frameOk = !bad.length || bad   // the frames that are not right, with what was measured
-// 267 the matching sentence: 1.5 px, one shape
-out.match = await js(`(()=>{setTts(false);setCol('s');const e=document.querySelector('.v.on p[data-p] span.s');e.click();const m=[...document.querySelectorAll('svg.mtf .hfr')];return m.length>0&&m.every(p=>p.getAttribute('stroke-width')==='1.5')})()`)
-report(out, Object.keys(out).filter((k) => k !== 'frame' && k !== 'langKeysV' && out[k] !== true))
+const frames = {}
+for (const layout of ['sbs', 'p'])
+  for (const width of [1, 2, 4]) {
+    const v = await t.run(frame, layout, width)
+    const good = v?.shapes?.length >= 1 && [...v.shapes, ...v.mates].every((n) => n === 1) && v['on other letters, px'] === 0
+    if (!good) frames[`${layout} ${width} px`] = v
+    if (width === 4) await shot(`frame-${layout}-4px`)
+  }
+check(
+  'frameOk',
+  'the frame of a sentence over several lines is one shape and touches no letter of the others, in both layouts, 1, 2 and 4 px (the wrong ones)',
+  frames,
+  {}
+)
+// (with Reduce Motion nothing fades: this check asks for motion itself, whatever the run has)
+await t.cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] })
+await t.when(() => !matchMedia('(prefers-reduced-motion: reduce)').matches)
+const fade = await t.run(() => {
+  setLay('sbs')
+  setCol('s')
+  choose({})
+  ttsHi({ el: document.querySelector('.v.on p.sm span.s') })
+  const own = hlBox.find((b) => b.classList.contains('hlf') && !b.classList.contains('hlf2'))
+  const mate = hlBox.find((b) => b.classList.contains('hlf2'))
+  const out = [own, mate].map((b) => b && getComputedStyle(b).animationName)
+  ttsHi(null)
+  return out
+})
+check('animOne', 'only the sentence being read fades in, its counterpart has its frame at once', fade, ['hlIn', 'none'])
+const match = await t.run(() => {
+  setTts(false)
+  setCol('s')
+  document.querySelector('.v.on p[data-p] span.s').click()
+  return [...document.querySelectorAll('svg.mtf .hfr')].map((p) => p.getAttribute('stroke-width'))
+})
+check('match', 'a click on a coloured sentence frames its counterpart, 1.5 px', match, (v) => v.length > 0 && v.every((w) => w === '1.5'))
+done()

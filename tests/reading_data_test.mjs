@@ -1,163 +1,422 @@
-// reading_data_test.mjs - what the reader keeps in the browser, and start-up with data that is damaged or unusual (headless Edge, network blocked, mock engine):
-// each file of a reader page (web/, ?f=<file>) has its own notes and choices, what the files shared before is copied once and never lost; a file name with a
-// combined letter is one file; damaged data (read marks, flags, edits, word list changes, palettes, the Scratchpad; whole or one member) does not stop the page, is kept aside and said;
-// two open tabs: read marks, flags, edits and palettes of both stay, the other tab shows them at once, an edit of the same paragraph is offered back; a full storage is said; an open window changes its language whole; Clear This File's Browser Data… puts edited paragraphs back and forgets the chosen folder (the notes in its file stay there and do not come back); an arrow key
-// chooses once in the page's radio groups and leaves the modules' groups to them; bold text with a marked word is split into sentences in every order; a link or a
-// level cannot write HTML; a quote (sticky note, Ask AI) holds no line of the second language, and a note is found in every layout.
-// Usage: node reading_data_test.mjs <repo>   -> last line JSON {"ok": bool, "failed": [...]}
-import { spawnSync } from 'node:child_process'
+// reading_data_test.mjs - what the reader keeps in the browser, and start-up with data that is damaged or unusual: each file of a reader page (web/, ?f=<file>)
+// has its own notes and choices, what the files shared before is copied once and never lost; a file name with a combined letter is one file; damaged data does
+// not stop the page, is kept aside and said; Clear This File's Browser Data… puts edited paragraphs back and forgets the chosen folder; a full storage loses
+// nothing at a reset or a start; an arrow key chooses once; bold text with a marked word is split into sentences in every order; a link or a level cannot write
+// HTML; a quote holds no line of the second language, and a note is found in every layout. Two tabs: reading_two_tabs_test.mjs.
+// Usage: node reading_data_test.mjs <repo>   -> page_test.mjs
+import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { mkdtempSync, writeFileSync, readFileSync, readdirSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
-import { openEdge, report } from './edge.mjs'
+import { READER, addNote, check, checkSoon, done, editText, emptyStorage, fillStorage, lesson, openPage, python, saveEdit } from './page_test.mjs'
 
-const K = resolve(process.argv[2]), T = mkdtempSync(join(tmpdir(), 'reading-data-')), LV = mkdtempSync(join(tmpdir(), 'reading-levels-'))
-const PY = process.env.OKUMA_PYTHON || join(process.env.HOME, 'Agent-Works/00_Ortak/python3'), READER = process.env.OKUMA_READER || join(K, 'vendor/bilingual-reader/scripts')
-const env = { ...process.env, OKUMA_READER: READER, OKUMA_CACHE: 'off', OKUMA_SESSIZ: '1', OKUMA_UI_LANG: 'en', OKUMA_LAYOUT: 'folder', WORD_LEVELS_DIR: LV }
-writeFileSync(join(T, 'b.md'), '# Bericht\n\nHeute lernen wir eine schwierige Sprache. Das braucht vor allem Geduld.\n\nWir spielen gemeinsam im Garten. Die Arbeit kommt danach.\n\nWir lesen **jeden Tag. Eine schwierige Frage kommt** immer.\n')
-spawnSync(PY, [join(K, 'make_reader.py'), join(T, 'b.md'), '--hedef', join(T, 'o'), '--langs', 'tr', '--engine', 'mock', '--fallback', 'none', '--word-meanings', '--word-range', '100-150', '--level', 'B1'], { env, encoding: 'utf8', timeout: 300000 })
-const find = (d) => readdirSync(d, { recursive: true }).filter((f) => f.endsWith('.html')).map((f) => join(d, f))[0], dir = dirname(find(join(T, 'o')))
-writeFileSync(join(dir, 'tr.md'), readFileSync(join(dir, 'tr.md'), 'utf8').replace(/\[tr[^\]]*\] Heute[^\n]*/, 'Bugün zor bir dil öğreniyoruz. Bu her şeyden önce sabır ister.').replace(/\[tr[^\]]*\] Wir spielen[^\n]*/, 'Bahçede birlikte oynuyoruz. İş ondan sonra geliyor.'))
-spawnSync(PY, [join(READER, 'build_reader.py'), dir, '--out-dir', dir], { env, encoding: 'utf8', timeout: 300000 })
-const FILE = find(dir), HTML = readFileSync(FILE, 'utf8'), errors = []
-// two texts, for the checks with two tabs
-writeFileSync(join(T, 'c.md'), '# Bericht\n\n## Eins\n\nDer erste Absatz steht hier. Er hat zwei Sätze.\n\nDer zweite Absatz folgt. Auch er ist kurz.\n\n## Zwei\n\nDer dritte Absatz steht im zweiten Text. Er endet hier.\n')
-spawnSync(PY, [join(K, 'make_reader.py'), join(T, 'c.md'), '--hedef', join(T, 'o2'), '--langs', 'tr', '--engine', 'mock', '--fallback', 'none'], { env, encoding: 'utf8', timeout: 300000 }); const FILE2 = find(join(T, 'o2'))
-const server = createServer((q, r) => { r.setHeader('content-type', 'text/html; charset=utf-8'); r.end(HTML) }); await new Promise((r) => server.listen(0, '127.0.0.1', r)); const WEB = `http://127.0.0.1:${server.address().port}/web/`
-const { cdp, js, sleep, until, go } = await openEdge({ width: 1280, height: 900, clean: [T, LV], args: ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'],   // the tab behind is as fast as the one in front
- 
-  onEvent: (d) => { if (d.method === 'Runtime.exceptionThrown') errors.push((d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text).slice(0, 200)) } })
-const web = async (u) => { await js('window.OLDPAGE=1'); await cdp('Page.navigate', { url: WEB + u }); await until(`!window.OLDPAGE&&document.readyState==='complete'&&typeof TMR!=='undefined'&&!!TMR`, 60000); await sleep(300) }
-const key = async (k) => { for (const type of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key: k, code: k, windowsVirtualKeyCode: { ArrowRight: 39, ArrowLeft: 37 }[k] }); await sleep(120) }
-const NOTE = (t) => `(async()=>{NOTES.addAt(document.querySelector('main .v.on [data-p]'));await new Promise(r=>setTimeout(r,250));const t=document.querySelector('dialog.pnt-dlg textarea');t.value='${t}';t.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('.pnt-done').click();await new Promise(r=>setTimeout(r,700));return NOTES.notes().length})()`
-const out = {}, mine = `[NOTES.notes().map(n=>n.text).join(),SET.get('two')]`
-// a reader page: one address, ?f=<file>
-await web('index.html?f=a.html'); await js(`SET.set('uiLang','en');1`); out.web = [await js(NOTE('of a'))]; await js(`SET.set('two',false);1`); await sleep(200)
-await web('index.html?f=b.html'); out.web.push(await js(mine)); await js(NOTE('of b')); await js(`(()=>{SET.confirmClearPage();return 1})()`); await sleep(200); await js(`document.querySelector('dialog[open] .pc-danger').click();1`); await sleep(500); out.web.push(await js(mine))
-await web('index.html?f=a.html'); out.web.push(await js(mine))
+const t = await openPage({
+  name: 'b.md',
+  words: true,
+  args: ['--level', 'B1'],
+  width: 1280,
+  height: 900,
+  source:
+    '# Bericht\n\nHeute lernen wir eine schwierige Sprache. Das braucht vor allem Geduld.\n\nWir spielen gemeinsam im Garten. Die Arbeit kommt danach.\n\nWir lesen **jeden Tag. Eine schwierige Frage kommt** immer.\n',
+  translation: {
+    tr: (md) =>
+      md
+        .replace(/\[tr[^\]]*\] Heute[^\n]*/, 'Bugün zor bir dil öğreniyoruz. Bu her şeyden önce sabır ister.')
+        .replace(/\[tr[^\]]*\] Wir spielen[^\n]*/, 'Bahçede birlikte oynuyoruz. İş ondan sonra geliyor.')
+  }
+})
+const HEUTE = 'Heute lernen wir eine schwierige Sprache. Das braucht vor allem Geduld.'
+const html = readFileSync(t.file, 'utf8')
+const server = createServer((_, r) => {
+  r.setHeader('content-type', 'text/html; charset=utf-8')
+  r.end(html)
+})
+await new Promise((r) => server.listen(0, '127.0.0.1', r))
+const web = (path) => t.go(`http://127.0.0.1:${server.address().port}/web/${path}`)
+const clear = async () => {
+  await t.run(() => void SET.confirmClearPage())
+  await t.when(() => !!document.querySelector('dialog[open] .pc-danger'))
+  await t.run(() => document.querySelector('dialog[open] .pc-danger').click())
+  await t.when(() => !document.querySelector('dialog[open]'))
+  await t.frames()
+}
+// starts the file again with nothing in the browser
+const fresh = async () => {
+  await t.run(() => localStorage.clear())
+  await t.go(t.file)
+  await t.run(() => void SET.set('uiLang', 'en'))
+}
+
+// -- a reader page: one address, ?f=<file>
+const mine = () => [
+  NOTES.notes()
+    .map((n) => n.text)
+    .join(),
+  SET.get('two')
+]
+const notes = () => NOTES.notes().map((n) => n.text)
+await web('index.html?f=a.html')
+await t.run(() => void SET.set('uiLang', 'en'))
+await addNote(t, 'of a')
+await t.run(() => void SET.set('two', false))
+await t.frames()
+await web('index.html?f=b.html')
+const files = { b: await t.run(mine) }
+await addNote(t, 'of b')
+await clear()
+files['b after Clear'] = await t.soon(mine, ['', true])
+await web('index.html?f=a.html')
+files.a = await t.run(mine)
+check('web', 'each file of a reader page has its own notes and choices; Clear in one leaves the other', files, {
+  b: ['', true],
+  'b after Clear': ['', true],
+  a: ['of a', false]
+})
 // what the files kept together before: every file gets a copy, once; the shared one stays
-await js(`(()=>{const k=Object.keys(localStorage).find(k=>k.endsWith('.notes')&&k.includes('a.html'));window.V=localStorage.getItem(k)||localStorage.getItem('reading-page@/web/index.html.notes');localStorage.clear();localStorage.setItem('reading-page@/web/index.html.notes',V);return 1})()`)
-await web('index.html?f=c.html'); out.carry = [await js(mine + '[0]')]; await js(`(()=>{SET.confirmClearPage();return 1})()`); await sleep(200); await js(`document.querySelector('dialog[open] .pc-danger').click();1`); await sleep(400)
-await web('index.html?f=c.html'); out.carry.push(await js(mine + '[0]')); await web('index.html?f=d.html'); out.carry.push(await js(mine + '[0]'), await js(`!!localStorage.getItem('reading-page@/web/index.html.notes')`))
+await t.run(() => {
+  const shared = 'reading-page@/web/index.html.notes'
+  const own = Object.keys(localStorage).find((k) => k.endsWith('.notes') && k.includes('a.html'))
+  const value = localStorage.getItem(own) || localStorage.getItem(shared)
+  localStorage.clear()
+  localStorage.setItem(shared, value)
+})
+await web('index.html?f=c.html')
+const carried = { c: await t.run(notes) }
+await clear()
+await web('index.html?f=c.html')
+carried['c after Clear'] = await t.run(notes)
+await web('index.html?f=d.html')
+carried.d = await t.run(notes)
+carried['the shared one stays'] = await t.run(() => !!localStorage.getItem('reading-page@/web/index.html.notes'))
+check('carry', 'notes the files shared before are copied to each file once and never lost', carried, {
+  c: ['of a'],
+  'c after Clear': [],
+  d: ['of a'],
+  'the shared one stays': true
+})
 // Übung.html as macOS hands it over (u and two dots) and as typed: the same marks
-await js(`(()=>{localStorage.clear();localStorage.setItem('f:/web/U%CC%88bung.html:readMarks',JSON.stringify([document.querySelector('main article').id]));return 1})()`)
-await web('U%CC%88bung.html'); out.nfc = [await js(`read.size`)]; await web('%C3%9Cbung.html'); out.nfc.push(await js(`[read.size,Object.keys(localStorage).filter(k=>k.endsWith(':readMarks')).join()]`))
-await js(`localStorage.clear();1`)
-// damaged data: the page starts, each text is kept aside, a read mark set by its button is there in a new document
-out.broken = []; await go(FILE); await js(`SET.set('uiLang','en');1`)
-const DATA = ['readMarks', 'flags', 'flagh', 'edits', 'wordEdits'], SCR = `'reading-page@'+PC.pagePath()+'.scratch'`, blank = async (f = FILE) => { await cdp('Page.navigate', { url: 'about:blank' }); await sleep(150); await go(f) }
-const MEMBER = { readMarks: '["gone",7]', flags: '["a0-9:0",null]', flagh: '{"a0-9:0":null}', edits: '{"a0-0:0":{"old":[null],"new":[null]}}', wordEdits: '{"removed":[null],"requested":[null]}', palettes: '[null]', scratch: '{"notes":[null],"cur":1}' }
-for (const v of ['{broken', '{}', '7', '"x"', 'null', MEMBER]) {
-  await js(`(()=>{localStorage.clear();const v=${JSON.stringify(v)},of=k=>typeof v==='string'?v:v[k];for(const k of ${JSON.stringify(DATA)})localStorage.setItem(FK(k),of(k));localStorage.setItem('palettes',of('palettes'));localStorage.setItem(${SCR},of('scratch'));return 1})()`)
-  await blank(); await sleep(400)
-  const r = await js(`(()=>{try{WM.request({k:'a0-0:0',w:'Heute',lang:'de',s:'Heute.'});document.querySelector('main article .readbtn').click();
-    const aside=[...${JSON.stringify(DATA)}.map(FK),'palettes',${SCR}].filter(k=>localStorage.getItem(k+'.unreadable')!=null).map(k=>k.split(/[:.]/).pop());
-    return [[!!TMR,!!NOTES,!!SCR&&typeof SCR==='object',read.has(document.querySelector('main article').id),flags.size,Object.keys(EDITS).length].join(),aside.join(),[...document.querySelectorAll('.pc-n')].filter(n=>/could not be read; it was kept aside: /.test(n.textContent)).length]}catch(e){return ['stopped: '+e.message]}})()`)
-  await blank(); r.push(await js(`[read.has(document.querySelector('main article').id),document.querySelector('main article .readrow').classList.contains('on'),WM.requests().map(r=>r.w).join()].join()`)); out.broken.push(r) }
-// Clear This File's Browser Data… with an edited paragraph
-await js(`localStorage.clear();1`); await go(FILE); await js(`SET.set('uiLang','en');1`)
-const EDIT = (p, t) => `(async()=>{setEditing(true);document.querySelector('main .v[data-v="de"] [data-p="${p}"] .s').click();await new Promise(r=>setTimeout(r,100));byId('edtext').value='${t}';byId('edok').click();await new Promise(r=>setTimeout(r,200));setEditing(false);return Object.keys(EDITS).length})()`
-const marks0 = await js(`srcEl('a0-0:0').querySelectorAll('.wm').length`); out.clear = [await js(EDIT(0, 'Geändert.'))]; await js(`(()=>{SET.confirmClearPage();return 1})()`); await sleep(200); await js(`document.querySelector('dialog[open] .pc-danger').click();1`); await sleep(500)
-out.clear.push(await js(`[Object.keys(EDITS).length,cleanText(srcEl('a0-0:0')),srcEl('a0-0:0').querySelectorAll('.wm').length===${marks0}&&${marks0}>0,srcEl('a0-0:0').querySelectorAll(':scope>.s').length,byId('edsave').disabled]`)); await js(EDIT(1, 'Neu.')); out.clear.push(await js(`Object.keys(JSON.parse(localStorage.getItem(FK('edits')))).join()`))
-// Clear… with a folder chosen (a real folder handle: the browser's own file system for this address): the page forgets the folder, its notes file stays, the notes do not come back
-await web('index.html?f=folder.html'); await js(`(async()=>{SET.set('uiLang','en');const d=await (await navigator.storage.getDirectory()).getDirectoryHandle('Folder',{create:true});await FolderChoice.db.set('ai:'+PageCore.safeDecode(location.href.split('#')[0]).normalize('NFC'),d);return 1})()`)
-const FILES = `(async()=>{const o=[],walk=async(d,p)=>{for await(const [n,h] of d.entries())if(h.kind==='directory')await walk(h,p+n+'/');else o.push([p+n,(await (await h.getFile()).text()).includes('kept in the folder')])};await walk(await (await navigator.storage.getDirectory()).getDirectoryHandle('Folder'),'');return o.filter(x=>x[0].startsWith('notes/'))})()`
-await web('index.html?f=folder.html'); await until(`AI.folder().state==='live'`, 5000); await js(NOTE('kept in the folder')); await until(FILES + `.then(o=>o.some(x=>x[1]))`, 8000)
-out.folder = [await js(`[AI.folder().state,NOTES.notes().length]`)]; await js(`(()=>{SET.confirmClearPage();return 1})()`); await sleep(200); await js(`document.querySelector('dialog[open] .pc-danger').click();1`); await sleep(1200); out.folder.push(await js(`[AI.folder().state,NOTES.notes().length]`))
-await web('index.html?f=folder.html'); await sleep(2500); out.folder.push(await js(`[AI.folder().state,NOTES.notes().length]`), (await js(FILES)).some((x) => x[1]))
-// arrow keys: one choice for one key in the language buttons; the timer's kinds are the timer's own (a kind that is off is passed over)
-await js(`localStorage.clear();1`); await go(FILE); await js(`(()=>{SET.set('uiLang','en');window.CL=0;document.querySelector('.tabs').addEventListener('click',()=>CL++);document.querySelector('.tabs [aria-checked="true"]').focus();return 1})()`); await key('ArrowRight'); out.arrows = [await js(`[CL,document.querySelector('.tabs [aria-checked="true"]').dataset.v]`)]
-await js(`(()=>{TMR.open();window.PD=0;document.querySelector('.ptm-modes').addEventListener('keydown',()=>PD++);document.querySelector('.ptm-modes [aria-checked="true"]').focus();return 1})()`); await key('ArrowRight'); out.arrows.push(await js(`[PD,document.querySelector('.ptm-modes [aria-checked="true"]').dataset.mode]`)); await js(`TMR.close();1`)
-// bold text over a sentence end with a marked word in it: two sentences, whether the words are marked before or after the split
-out.bold = []
-for (const c of ['s', 'p']) { await js(`(()=>{localStorage.clear();SET.set('coloring','${c}');return 1})()`); await go(FILE); if (c === 'p') { await js(`SET.set('coloring','s');1`); await sleep(300) }
-  out.bold.push(await js(`(()=>{const p=document.querySelector('main .v[data-v="de"] [data-p="2"]');return [[...p.querySelectorAll(':scope>.s')].map(s=>s.textContent.trim()).join(' | '),p.querySelectorAll('strong').length,p.querySelectorAll('.wm').length]})()`)) }
-// no HTML from a link target or the level line
-out.html = [spawnSync(PY, ['-c', `import sys;sys.path.insert(0,${JSON.stringify(READER)});import reader_page as r;print([r._href(u) for u in ("java\\nscript:alert(1)","\\x01javascript:alert(1)","java&#10;script:alert(1)","https://a.b/c?d=e","#x")])`], { env, encoding: 'utf8' }).stdout.trim()]
-out.html.push(await js(`(()=>{const b=byId('buildinfo'),d=JSON.parse(b.textContent);d.level={level:'<img src=x onerror=1>',mode:'x'};b.textContent=JSON.stringify(d);const e=document.createElement('div');e.innerHTML=howHtml();return e.querySelectorAll('img').length})()`))
+await t.run(() => {
+  localStorage.clear()
+  localStorage.setItem('f:/web/U%CC%88bung.html:readMarks', JSON.stringify([document.querySelector('main article').id]))
+})
+await web('U%CC%88bung.html')
+const combined = await t.run(() => read.size)
+await web('%C3%9Cbung.html')
+const typed = await t.run(() => [read.size, Object.keys(localStorage).filter((k) => k.endsWith(':readMarks'))])
+check('nfc', 'a file name with a combined letter and the same name typed are one file', [combined, typed], [1, [1, ['f:/web/%C3%9Cbung.html:readMarks']]])
+
+// -- damaged data: the page starts, each text is kept aside and said, a read mark set by its button is there in a new document
+const KEYS = ['readMarks', 'flags', 'flagh', 'edits', 'wordEdits']
+const MEMBER = {
+  readMarks: '["gone",7]',
+  flags: '["a0-9:0",null]',
+  flagh: '{"a0-9:0":null}',
+  edits: '{"a0-0:0":{"old":[null],"new":[null]}}',
+  wordEdits: '{"removed":[null],"requested":[null]}',
+  palettes: '[null]',
+  scratch: '{"notes":[null],"cur":1}'
+}
+const EVERY = [...KEYS, 'palettes', 'scratch']
+const DAMAGED = { '{broken': EVERY, '{}': ['readMarks', 'flags', 'palettes', 'scratch'], 7: EVERY, '"x"': EVERY, null: [], 'one member': EVERY }
+await fresh()
+const broken = {}
+const brokenWanted = {}
+for (const [what, aside] of Object.entries(DAMAGED)) {
+  await t.run(
+    (keys, value, member) => {
+      localStorage.clear()
+      for (const k of keys) localStorage.setItem(FK(k), member?.[k] ?? value)
+      localStorage.setItem('palettes', member?.palettes ?? value)
+      localStorage.setItem('reading-page@' + PC.pagePath() + '.scratch', member?.scratch ?? value)
+    },
+    KEYS,
+    what,
+    what === 'one member' ? MEMBER : null
+  )
+  await t.anew()
+  const started = await t.run((keys) => {
+    const all = [...keys.map(FK), 'palettes', 'reading-page@' + PC.pagePath() + '.scratch']
+    WM.request({ k: 'a0-0:0', w: 'Heute', lang: 'de', s: 'Heute.' })
+    document.querySelector('main article .readbtn').click()
+    return {
+      tools: [TMR, NOTES, SCR].every(Boolean),
+      read: read.has(document.querySelector('main article').id),
+      'flags, edits': [flags.size, Object.keys(EDITS).length],
+      'kept aside': all.filter((k) => localStorage.getItem(k + '.unreadable') != null).map((k) => k.split(/[:.]/).pop())
+    }
+  }, KEYS)
+  if (typeof started === 'object') {
+    const said = () => [...document.querySelectorAll('.pc-n')].filter((n) => /could not be read; it was kept aside: /.test(n.textContent)).length
+    started.notices = await t.soon(said, aside.length ? 1 : 0)
+    await t.anew()
+    started['in a new document'] = await t.run(() => [
+      read.has(document.querySelector('main article').id),
+      document.querySelector('main article .readrow').classList.contains('on'),
+      WM.requests()
+        .map((r) => r.w)
+        .join()
+    ])
+  }
+  broken[what] = started
+  brokenWanted[what] = {
+    tools: true,
+    read: true,
+    'flags, edits': [what === 'one member' ? 1 : 0, 0], // the flag of a paragraph that is gone stays, the damaged one goes
+    'kept aside': aside,
+    notices: aside.length ? 1 : 0,
+    'in a new document': [true, true, 'Heute']
+  }
+}
+check('broken', 'damaged data, whole or one member of it: the page starts, each text is kept aside and said once, and new marks are kept', broken, brokenWanted)
+
+// -- Clear This File's Browser Data… with an edited paragraph
+await fresh()
+const marks = () => srcEl('a0-0:0').querySelectorAll('.wm').length
+const marksBefore = await t.run(marks)
+const edit = async (key, text) => {
+  await t.run(editText, key)
+  await t.run(saveEdit, text)
+  await t.run(() => void setEditing(false))
+  return t.run(() => Object.keys(EDITS).length)
+}
+const cleared = [await edit('a0-0:0', 'Geändert.')]
+await clear()
+const paragraph = () => [Object.keys(EDITS).length, cleanText(srcEl('a0-0:0')), srcEl('a0-0:0').querySelectorAll(':scope>.s').length, byId('edsave').disabled]
+cleared.push(await t.soon(paragraph, [0, HEUTE, 2, true]), marksBefore > 0 && (await t.run(marks)) === marksBefore)
+await edit('a0-0:1', 'Neu.')
+cleared.push(await t.run(() => Object.keys(JSON.parse(localStorage.getItem(FK('edits')))).join()))
+check('clear', 'Clear puts an edited paragraph back with its sentences and marked words, and a later edit is kept alone', cleared, [
+  1,
+  [0, HEUTE, 2, true],
+  true,
+  'a0-0:1'
+])
+// … with a folder chosen (a real folder handle: the browser's own file system for this address): the page forgets the folder, its notes file stays, the notes do
+// not come back
+await web('index.html?f=folder.html')
+await t.run(async () => {
+  SET.set('uiLang', 'en')
+  const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle('Folder', { create: true })
+  await FolderChoice.db.set('ai:' + PageCore.safeDecode(location.href.split('#')[0]).normalize('NFC'), folder)
+})
+const inFolder = async () => {
+  const has = async (d) => {
+    for await (const h of d.values()) if (h.kind === 'directory' ? await has(h) : (await (await h.getFile()).text()).includes('kept in the folder')) return true
+    return false
+  }
+  return has(await (await navigator.storage.getDirectory()).getDirectoryHandle('Folder'))
+}
+const folderState = () => [AI.folder().state, NOTES.notes().length]
+await web('index.html?f=folder.html')
+await t.when(() => AI.folder().state === 'live')
+await addNote(t, 'kept in the folder')
+await t.soon(inFolder, true)
+const folder = [await t.run(folderState)]
+await clear()
+folder.push(await t.soon(folderState, ['none', 0]))
+await web('index.html?f=folder.html')
+await t.sleep(2500) // the notes of the folder would be back by now
+folder.push(await t.run(folderState), await t.run(inFolder))
+check('folder', 'Clear forgets the chosen folder: the notes in its file stay there and do not come back', folder, [['live', 1], ['none', 0], ['none', 0], true])
+
+// -- arrow keys: one choice for one key in the language buttons; the timer's kinds are the timer's own
+await fresh()
+const focusIn = (group, type) => {
+  const g = document.querySelector(group)
+  window.COUNT = 0
+  g.addEventListener(type, () => COUNT++)
+  g.querySelector('[aria-checked="true"]').focus()
+}
+await t.run(focusIn, '.tabs', 'click')
+await t.key('ArrowRight')
+const arrows = [await t.soon(() => [COUNT, document.querySelector('.tabs [aria-checked="true"]').dataset.v], [1, 'tr'])]
+await t.run(() => void TMR.open())
+await t.when(() => !!document.querySelector('.ptm-modes [aria-checked="true"]'))
+await t.run(focusIn, '.ptm-modes', 'keydown')
+await t.key('ArrowRight')
+arrows.push(await t.soon(() => [COUNT, document.querySelector('.ptm-modes [aria-checked="true"]').dataset.mode], [1, 'up']))
+await t.run(() => void TMR.close())
+check('arrows', 'an arrow key chooses once in the page’s groups and once in the modules’ own (events, the choice)', arrows, [
+  [1, 'tr'],
+  [1, 'up']
+])
+
+// -- text
+const bold = {}
+for (const first of ['s', 'p']) {
+  await t.run((c) => {
+    localStorage.clear()
+    SET.set('coloring', c)
+  }, first)
+  await t.go(t.file)
+  await t.run(() => void SET.set('coloring', 's'))
+  const split = () => {
+    const p = document.querySelector('main .v[data-v="de"] [data-p="2"]')
+    return [[...p.querySelectorAll(':scope>.s')].map((s) => s.textContent.trim()), p.querySelectorAll('strong').length, p.querySelectorAll('.wm').length]
+  }
+  bold[first === 's' ? 'split at once' : 'split later'] = await t.soon(split, (v) => v[0].length === 2)
+}
+const twoSentences = [['Wir lesen jeden Tag.', 'Eine schwierige Frage kommt immer.'], 2, 1]
+check('bold', 'bold text over a sentence end with a marked word is two sentences, whether the words are marked before or after the split', bold, {
+  'split at once': twoSentences,
+  'split later': twoSentences
+})
+const HREF = `import sys; sys.path.insert(0, sys.argv[1]); import reader_page as r
+print([r._href(u) for u in ("java\\nscript:alert(1)", "\\x01javascript:alert(1)", "java&#10;script:alert(1)", "https://a.b/c?d=e", "#x")])`
+const links = python('-c', HREF, READER).stdout.trim()
+const images = await t.run(() => {
+  const info = JSON.parse(byId('buildinfo').textContent)
+  info.level = { level: '<img src=x onerror=1>', mode: 'x' }
+  byId('buildinfo').textContent = JSON.stringify(info)
+  const e = document.createElement('div')
+  e.innerHTML = howHtml()
+  return e.querySelectorAll('img').length
+})
+check(
+  'html',
+  'a link cannot run a script and the level line cannot write HTML (the addresses, images in the help)',
+  [links, images],
+  ["[None, None, None, 'https://a.b/c?d=e', '#x']", 0]
+)
+
 // quotes in Under Each Sentence, and the notes in the other layouts
-await js(`localStorage.clear();1`); await go(FILE)
-out.quote = await js(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),out=[];SET.set('uiLang','en');setLang('de');setSide('tr');SET.set('layout','s');await w(400);
-  const mk=async(a,b,name)=>{const r=document.createRange();r.setStart(a,0);r.setEnd(b,b.childNodes.length);getSelection().removeAllRanges();getSelection().addRange(r);NOTES.barExtras()[0].run({text:String(r),el:a,range:r});await w(250);const t=document.querySelector('dialog.pnt-dlg textarea');t.value=name;t.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('.pnt-done').click();await w(600);out.push(NOTES.notes().find(n=>n.text===name)?.quote)};
-  const p=document.querySelector('main .v.on [data-p="0"]'),s=[...p.querySelectorAll(':scope>.s:not(.ilc)')];await mk(s[0],s[1],'two');const c=p.querySelector('.ilc');if(c)await mk(c,c,'line');
-  const r=document.createRange();r.selectNodeContents(p);out.push(AI.record({el:p,range:r,text:String(r)},'q','').split('\\n').filter(l=>l.startsWith('>')).join());
-  const l=[];for(const x of ['sbs','p','s']){SET.set('layout',x);await w(900);l.push(NOTES.notes().filter(n=>n.lost).length)}out.push(l.join());return out})()`)
-// two tabs of one file: what each does stays, the other shows it at once; deaf: a tab that did not hear of the other one's change (asleep)
-const tab = async () => { const id = (await cdp('Target.createTarget', { url: 'file://' + encodeURI(FILE2) })).result.targetId, s = (await cdp('Target.attachToTarget', { targetId: id, flatten: true })).result.sessionId
-  await cdp('Runtime.enable', {}, s); const t = { js: (e) => js(e, s), until: (e, ms = 20000) => until(e, ms, s), front: () => cdp('Page.bringToFront', {}, s), close: () => cdp('Target.closeTarget', { targetId: id }) }
-  await t.until(`document.readyState==='complete'&&typeof TMR!=='undefined'&&!!TMR&&!!document.querySelector('.cpm-panel')`, 30000); return t }
-const A = { front: () => cdp('Page.bringToFront'), js, until: (e, ms = 20000) => until(e, ms) }, deaf = (on) => `(()=>{if(!window.DEAFS){DEAFS=1;addEventListener('storage',e=>{if(window.DEAF)e.stopImmediatePropagation()},true)}DEAF=${on};return 1})()`
-// Each tab has its own view of the storage and learns of the other one's write a little later: a few ms here, seconds on a slow machine after megabytes were written. level(key, …):
-// both see the same now. Without it a deaf tab writes over what it cannot have seen (two that write in the same moment: sayfa-cekirdegi's and kelime-karti-modulu's tests)
-const level = async (...keys) => { for (const k of keys.map((k) => k === 'palettes' || k === '~full0' ? `'${k}'` : `FK('${k}')`)) { const e = `(v=>v===null?'none':v.length+':'+v.slice(-20000))(localStorage.getItem(${k}))`, end = Date.now() + 60000; let a, b
-  do { a = await js(e); b = await B.js(e); if (a === b) break; await sleep(50) } while (Date.now() < end); if (a !== b) console.error('level: the tabs still differ after 60 s: ' + k) } }
-await go(FILE2); await js(`localStorage.clear();1`); await go(FILE2); await js(`SET.set('uiLang','en');1`)
-const [T1, T2] = await js(`[...document.querySelectorAll('main article:not(.empty)')].map(a=>a.id)`), P = [T1 + ':0', T1 + ':1', T2 + ':0']
-const MARK = (id) => `document.querySelector('#${id} .readbtn').click();1`, READ = `[...document.querySelectorAll('.readrow.on')].map(r=>r.closest('article').id).join()`, KEEPS = (k) => `localStorage.getItem(FK('${k}'))`
-const OPEN = (k) => `(async()=>{if(!EDITING)setEditing(true);(sp(srcEl('${k}'))[0]||srcEl('${k}')).click();await new Promise(r=>setTimeout(r,80));return byId('edbox').open})()`, SAVE = (t) => `(async()=>{byId('edtext').value='${t}';byId('edok').click();await new Promise(r=>setTimeout(r,120));return 1})()`
-const SHOWS = (k) => `cleanText(srcEl('${k}')).trim()`, ALL = P.map(SHOWS).join(`+'|'+`), NOTICE = (re) => `[...document.querySelectorAll('.pc-n')].filter(n=>${re}.test(n.textContent))`, PRESS = (re) => `(()=>{const n=${NOTICE(re)}[0];if(n)n.querySelector('.pc-na').click();return !!n})()`
-const B = await tab(); out.tabMarks = []
-await js(MARK(T1)); await B.until(READ + `==='${T1}'`); await B.js(deaf(true)); out.tabMarks.push(await B.js(READ)); await js(MARK(T1)); await js(MARK(T1)); await level('readMarks'); await B.js(MARK(T2)); await A.until(READ + `==='${T1},${T2}'`); out.tabMarks.push(await js(READ), await js(KEEPS('readMarks')))
-await js(MARK(T2)); await level('readMarks'); await B.js(MARK(T1)); await A.until(READ + `===''`); await B.js(deaf(false)); out.tabMarks.push(await js(READ), await B.js(READ), await js(KEEPS('readMarks')))
-// flags
-const FLAG = (k) => `(()=>{flipFlag('${k}');return 1})()`, FLAGGED = `[...document.querySelectorAll('main .v[data-v="de"] .flagged')].length+'|'+byId('flagn').textContent`
-await B.js(deaf(true)); await js(FLAG(P[0])); await level('flags', 'flagh'); await B.js(FLAG(P[2])); await A.until(FLAGGED + `==='2|2'`); await level('flagh'); out.tabFlags = [await js(FLAGGED), await B.js(FLAGGED), await js(`Object.keys(JSON.parse(${KEEPS('flagh')})).sort().join()`)]
-await js(FLAG(P[0])); await js(FLAG(P[1])); await level('flags', 'flagh'); await B.js(FLAG(P[2])); await A.until(FLAGGED + `==='1|1'`); await level('flags', 'flagh'); await B.js(deaf(false)); await blank(FILE2); out.tabFlags.push(await js(`[...flags].join()`))
-// edits: each tab another paragraph; a flag on an edited paragraph is still there in a new document
-await js(OPEN(P[0])); await js(SAVE('Von A.')); await B.until(SHOWS(P[0]) + `.startsWith('Von A.')`); await B.js(deaf(true)); out.tabEdits = [await B.js(SHOWS(P[0]))]; await js(OPEN(P[2])); await js(SAVE('Auch von A.')); await level('edits'); await B.js(OPEN(P[1])); await B.js(SAVE('Von B.')); await A.until(SHOWS(P[1]) + `.startsWith('Von B.')`)
-await B.until(SHOWS(P[2]) + `.startsWith('Auch')`); out.tabEdits.push(await js(ALL), await B.js(ALL)); await B.js(deaf(false)); await blank(FILE2); out.tabEdits.push(await js(ALL)); await js(FLAG(P[0])); await blank(FILE2); out.tabEdits.push(await js(`flags.has('${P[0]}')`))
-// the same paragraph in both: the version saved last stays, a notice offers the other one, its Undo comes back
-await js(OPEN(P[0])); await B.js(OPEN(P[0])); await js(SAVE('Fassung A.')); await level('edits'); out.tabSame = [await B.js(`byId('edbox').open`)]; await B.js(SAVE('Fassung B.')); await A.until(SHOWS(P[0]) + `.startsWith('Fassung B.')`)
-out.tabSame.push(await js(SHOWS(P[0])), await B.js(`(()=>{const n=${NOTICE('/another tab/')}[0];return n?[n.querySelector('.pc-nt').textContent,n.querySelector('.pc-na').textContent,n.classList.contains('stay')].join('~'):null})()`))
-await level('edits'); await B.js(PRESS('/another tab/')); await A.until(SHOWS(P[0]) + `.startsWith('Fassung A.')`); await B.until(SHOWS(P[0]) + `.startsWith('Fassung A.')`); out.tabSame.push(await js(SHOWS(P[0])), await B.js(SHOWS(P[0])))
-await B.js(PRESS('/other version is shown/')); await A.until(SHOWS(P[0]) + `.startsWith('Fassung B.')`); out.tabSame.push(await js(SHOWS(P[0])))
-await A.front(); await js(OPEN(P[0])); await B.js(OPEN(P[1])); await B.js(SAVE('Später B.')); await level('edits'); await sleep(200); out.tabSame.push(await js(SHOWS(P[1]))); await js(`byId('edcancel').click();1`); await A.until(SHOWS(P[1]) + `.startsWith('Später B.')`); out.tabSame.push(await js(SHOWS(P[1])))   // it waited for the editor
-await js(`window.STAY=1;byId('edclear').click();1`); await A.until(`!!document.querySelector('dialog[open] .pc-danger')`); await js(`document.querySelector('dialog[open] .pc-danger').click();1`); await A.until(SHOWS(P[0]) + `.startsWith('Der erste')`); await B.until(SHOWS(P[0]) + `.startsWith('Der erste')`); out.tabDiscard = [await js(ALL), await B.js(ALL), await js(KEEPS('edits')), await js(`window.STAY===1`)]
-// a full storage: the edit stays on the page, a notice stays with Save Copy with Changes…; with room again everything is kept
-// (in pieces of their own: one growing text went to the other tab again and again, 85 MB, and that tab was seconds behind)
-const FILL = `(()=>{let c='x'.repeat(1<<20),n=0;for(;c.length;){try{localStorage.setItem('~full'+n,c);n++}catch(e){c=c.slice(0,c.length>>1)}}return 1})()`, EMPTY = `Object.keys(localStorage).filter(k=>k.startsWith('~full')).forEach(k=>localStorage.removeItem(k))`
-await js(`document.querySelectorAll('.pc-nx').forEach(b=>b.click());1`); await js(FILL); await js(OPEN(P[0])); await js(SAVE('Diese Korrektur bleibt.')); await js(MARK(T1)); out.full = [await js(SHOWS(P[0])), await js(KEEPS('edits')), await js(`${NOTICE('/Not kept/')}.map(n=>[n.querySelector('.pc-nt').textContent,n.querySelector('.pc-na')?.textContent||'',n.classList.contains('stay')].join('~'))`)]
-await js(`${EMPTY};1`); await level('~full0'); await js(OPEN(P[1])); await js(SAVE('Und diese.')); out.full.push(await js(`Object.keys(JSON.parse(${KEEPS('edits')})).join()`), await B.until(SHOWS(P[0]) + `.startsWith('Diese')`)); await js(MARK(T2))
-// palettes: one made in each tab; a colour changed in one tab and the name in the other; a name being typed while the other tab adds one
-const DUP = (n) => `(async()=>{palSelect('original');palDup();const i=document.querySelector('.pren');if(i){i.value='${n}';i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))}return 1})()`
-await js(`SET.open('appearance');1`); await B.js(`SET.open('appearance');1`); await level('palettes'); await B.js(deaf(true)); await js(DUP('Aus A')); await level('palettes'); await B.js(DUP('Aus B')); await A.until(`PALS.some(p=>p.name==='Aus B')`); await level('palettes'); await B.js(deaf(false))
-const PID = await js(`PALS.find(p=>p.name==='Aus A')?.id||''`), NAMES = `JSON.parse(localStorage.getItem('palettes')).map(p=>p.name).sort().join()`; out.tabPals = [await js(NAMES)]
-await B.js(deaf(true)); await js(`(()=>{const p=palById('${PID}');if(p){p.light[0]='#0a0b0c';palWrite()}return 1})()`); await level('palettes'); await B.js(`(()=>{const p=palById('${PID}');if(p){p.name='Neuer Name';palWrite()}return 1})()`); await A.until(`PALS.some(p=>p.name==='Neuer Name')`); out.tabPals.push(await js(`(()=>{const p=PALS.find(p=>p.id==='${PID}');return p&&[p.name,p.light[0]].join()})()`)); await B.js(deaf(false))
-await B.front(); await B.js(`palSelect('${PID}');palRename();if(document.querySelector('.pren'))document.querySelector('.pren').value='Getippt';1`); await js(DUP('Aus A 2')); await B.until(`PALS.some(p=>p.name==='Aus A 2')`); await B.js(`document.querySelector('.pren')?.blur();1`); await A.until(`PALS.some(p=>p.name==='Getippt')`); out.tabPals.push(await js(NAMES))
-// its window names what the reader made, each with its number
-await A.front(); await js(`WM.request({k:'${P[1]}',w:'Absatz',lang:'de',s:'Der Absatz.'});WC.add({w:'Absatz',lang:'de',s:'Der erste Absatz.'});if(!flags.size)flipFlag('${P[1]}');SET.close();SET.confirmClearPage();1`); await A.until(`!!document.querySelector('dialog[open] .pc-list li')`); out.clearNames = await js(`[...document.querySelectorAll('dialog[open] .pc-list li')].map(l=>l.textContent)`); await js(`document.querySelector('dialog[open] button[value=cancel]').click();1`); await A.until(`!document.querySelector('dialog[open]')`)
-// Clear… in one tab: the other forgets too and does not write it back
-await A.front(); await js(`SET.close();document.querySelectorAll('.pc-nx').forEach(b=>b.click());SET.confirmClearPage();1`); await B.js(`SET.close();1`); await A.until(`!!document.querySelector('dialog[open] .pc-danger')`); await js(`document.querySelector('dialog[open] .pc-danger').click();1`); await A.until(KEEPS('edits') + `===null`); await level('edits', 'readMarks', 'flags'); await B.until(READ + `===''&&` + SHOWS(P[0]) + `.startsWith('Der erste')&&flags.size===0`); out.tabClear = [await B.js(READ), await B.js(FLAGGED), await B.js(SHOWS(P[0]))]
-await B.js(OPEN(P[1])); await B.js(SAVE('Neu.')); await B.js(MARK(T2)); await level('edits', 'readMarks'); out.tabClear.push(await js(`Object.keys(JSON.parse(${KEEPS('edits')})).join()+'|'+${KEEPS('readMarks')}`)); await B.close()
-// Reset All Settings… while the storage is full: what the reader made and could not be kept yet stays on the page, and is kept once there is room
-await js(`document.querySelectorAll('.pc-nx').forEach(b=>b.click());localStorage.clear();1`); await blank(FILE2); await js(`SET.set('uiLang','en');1`); await js(FILL); await js(OPEN(P[0])); await js(SAVE('Noch nicht gesichert.')); await js(MARK(T1)); await js(FLAG(P[1])); await js(`PALS.push(Object.assign({id:palNewId(),name:'Noch offen'},pvals(CF)));palWrite();1`)
-await js(`SET.open('general');document.querySelector('.spm-reset').click();1`); await sleep(300); await js(`document.querySelector('dialog[open] .pc-danger').click();1`); await sleep(500); const HAS = `[${SHOWS(P[0])},read.has('${T1}'),flags.has('${P[1]}'),PALS.some(p=>p.name==='Noch offen')].join()`; out.reset = [await js(HAS)]
-await js(`${EMPTY};SET.close();saveEdits();markRead('${T2}',true);saveFlags();palWrite();1`); await blank(FILE2); out.reset.push(await js(HAS))
-// the print range an earlier version kept: carried over when its new place holds it, else it stays where it is
-await js(`localStorage.clear();localStorage.setItem(FK('pdfwhat'),'this');${FILL}`); await blank(FILE2); out.range = [await js(`[store.get(FK('pdfwhat')),store.get(PRN.rangeKey)].join()`)]; await js(`${EMPTY};1`); await blank(FILE2); out.range.push(await js(`[store.get(FK('pdfwhat')),store.get(PRN.rangeKey),PRN.rangeValue()].join()`)); await js(`localStorage.clear();1`)
-// colours an earlier version kept, while the storage is full: they stay where they are until the palette made of them is kept
-await js(`localStorage.clear();localStorage.setItem('myColors',JSON.stringify({light:['#123456']}));${FILL}`); await blank(FILE2); out.oldColors = [await js(`[!!localStorage.getItem('myColors'),${NOTICE('/Not kept/')}.length].join()`)]; await js(`${EMPTY};1`); await blank(FILE2); out.oldColors.push(await js(`[!!localStorage.getItem('myColors'),JSON.parse(localStorage.getItem('palettes')).map(p=>p.light[0]).join()].join()`))
-// the display language changes (in another tab too) while a window is open: it shows what it shows when it is opened in that language
-await js(`localStorage.clear();1`); await go(FILE); await js(`SET.set('uiLang','en');1`); out.lang = {}
-const TEXTS_OF = (sel) => `(()=>{const d=[...document.querySelectorAll('${sel}')].filter(e=>e.open||e.getClientRects().length).pop();if(!d)return null;const o=[],w=document.createTreeWalker(d,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){if(n.nodeType===3){if(n.nodeValue.trim()&&n.parentElement.getClientRects().length&&!n.parentElement.closest('.v,textarea,pre,blockquote,option,[translate=no]'))o.push(n.nodeValue.trim())}else for(const a of ['title','aria-label','placeholder'])if(n.getAttribute(a)&&n.getClientRects().length)o.push(a+': '+n.getAttribute(a))}return o.join(' ¦ ').replace(/[0-9]{1,2}:[0-9]{2}/g,'[time]')})()`   // a note's time: the minute may change between the two looks
-const LINE = `document.querySelector('main .v.on [data-p]')`, WINDOWS = { ask: [`AI.ask('save',{el:${LINE},text:'Heute'})`, 'dialog[open]'], print: [`PRN.open()`, 'dialog[open]'], note: [`NOTES.addAt(${LINE})`, 'dialog[open]'], folder: [`AI.chooseFolder()`, 'dialog[open]'], copy: [`saveCopy('a.html','x')`, 'dialog[open]'],
-  edit: [`openEdit(document.querySelector('main .v[data-v="de"] [data-p="0"]'))`, '#edbox'], timer: [`TMR.open()`, '.ptm-panel,.ptm'], settings: [`SET.open('general')`, '.spm-panel'], word: [`document.querySelector('main .v.on .wm').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))`, '.wpop,.pc-pop'], how: [`CP.show('how')`, '.cpm-panel'] }
-for (const [k, [open, sel]] of Object.entries(WINDOWS)) { const OP = `(()=>{try{${open};return ''}catch(e){return e.message}})()`; await go(FILE); await js(`SET.set('uiLang','en');1`); await sleep(200); const e = await js(OP); await sleep(500); const a = await js(TEXTS_OF(sel)); await js(`SET.set('uiLang','de');1`); await sleep(500); const b = await js(TEXTS_OF(sel))
-  await go(FILE); await js(OP); await sleep(500); const c = await js(TEXTS_OF(sel)), y = new Set((c || '').split(' ¦ ')); out.lang[k] = !a || !c ? 'not opened: ' + e : b === a ? 'as opened' : a === c ? 'same in both languages' : (b || '').split(' ¦ ').filter((t) => !y.has(t)).slice(0, 8) }
-out.errors = errors.slice(0, 3); server.close()
-const DE = 'Heute lernen wir eine schwierige Sprache. Das braucht vor allem Geduld.'
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), EVERY = 'readMarks,flags,flagh,edits,wordEdits,palettes,scratch'
-const O = ['Der erste Absatz steht hier. Er hat zwei Sätze.', 'Der zweite Absatz folgt. Auch er ist kurz.', 'Der dritte Absatz steht im zweiten Text. Er endet hier.'].join('|'), E3 = 'Von A. Er hat zwei Sätze.|Von B. Auch er ist kurz.|Auch von A. Er endet hier.', VA = 'Fassung A. Er hat zwei Sätze.', VB = 'Fassung B. Er hat zwei Sätze.'
-const checks = { clearNames: ['1 requested word', '1 word picked for Word Cards', '2 texts marked as read', '2 flagged paragraphs', '2 edited paragraphs'].every((x) => (out.clearNames || []).includes(x)), reset: same(out.reset, Array(2).fill('Noch nicht gesichert. Er hat zwei Sätze.,true,true,true')), range: same(out.range, ['this,', ',this,this']), tabMarks: same(out.tabMarks, [T1, T1 + ',' + T2, JSON.stringify([T1, T2]), '', '', '[]']), tabFlags: same(out.tabFlags, ['2|2', '2|2', P[0] + ',' + P[2], P[1]]),
-  tabEdits: same(out.tabEdits, ['Von A. Er hat zwei Sätze.', E3, E3, E3, true]), tabSame: same(out.tabSame, [true, VB, 'This paragraph was also changed in another tab: “Fassung A.” The version saved last is shown.~Use the Other Version~true', VA, VA, VB, 'Von B. Auch er ist kurz.', 'Später B. Auch er ist kurz.']),
-  tabDiscard: same(out.tabDiscard, [O, O, null, true]), full: same(out.full, ['Diese Korrektur bleibt. Er hat zwei Sätze.', null, ['Not kept in this browser (its storage is full or blocked): text edits. The change stays until this page is closed.~Save Copy with Changes…~true', 'Not kept in this browser (its storage is full or blocked): read marks. The change stays until this page is closed.~~true'], P[0] + ',' + P[1], true]),
-  tabPals: same(out.tabPals, ['Aus A,Aus B', 'Neuer Name,#0a0b0c', 'Aus A 2,Aus B,Getippt']), tabClear: same(out.tabClear, ['', '0|0', O.split('|')[0], P[1] + '|' + JSON.stringify([T2])]), oldColors: same(out.oldColors, ['true,0', 'false,#123456']),
-  lang: Object.entries(out.lang).length === 10 && Object.entries(out.lang).every(([k, v]) => same(v, [])), web: JSON.stringify(out.web) === JSON.stringify([1, ['', true], ['', true], ['of a', false]]), carry: JSON.stringify(out.carry) === JSON.stringify(['of a', '', 'of a', true]),
-  nfc: JSON.stringify(out.nfc) === JSON.stringify([1, [1, 'f:/web/%C3%9Cbung.html:readMarks']]), broken: same(out.broken, ['{broken', '{}', '7', '"x"', 'null', MEMBER].map((v) => ['true,true,true,true,' + (v === MEMBER ? 1 : 0) + ',0', v === 'null' ? '' : v === '{}' ? 'readMarks,flags,palettes,scratch' : EVERY, v === 'null' ? 0 : 1, 'true,true,Heute'])),
-  clear: JSON.stringify(out.clear) === JSON.stringify([1, [0, DE, true, 2, true], 'a0-0:1']), arrows: JSON.stringify(out.arrows) === JSON.stringify([[1, 'tr'], [1, 'up']]),
-  folder: JSON.stringify(out.folder) === JSON.stringify([['live', 1], ['none', 0], ['none', 0], true]),
-  bold: out.bold.every((b) => JSON.stringify(b) === JSON.stringify(['Wir lesen jeden Tag. | Eine schwierige Frage kommt immer.', 2, 1])),
-  html: out.html[0] === "[None, None, None, 'https://a.b/c?d=e', '#x']" && out.html[1] === 0,
-  quote: JSON.stringify(out.quote) === JSON.stringify([DE, 'Bugün zor bir dil öğreniyoruz.', '> ' + DE, '0,0,0']), errors: errors.length === 0 }
-report(out, Object.keys(checks).filter((k) => !checks[k]))
+await fresh()
+await t.run(() => {
+  setLang('de')
+  setSide('tr')
+  SET.set('layout', 's')
+})
+await t.when(() => !!document.querySelector('main .v.on [data-p="0"] .ilc'))
+const noteOn = async (name, from, to) => {
+  await t.run(
+    (from, to) => {
+      const p = document.querySelector('main .v.on [data-p="0"]')
+      const pick = (x) => (x === 'translation' ? p.querySelector('.ilc') : p.querySelectorAll(':scope>.s:not(.ilc)')[x])
+      const r = document.createRange()
+      r.setStart(pick(from), 0)
+      r.setEnd(pick(to), pick(to).childNodes.length)
+      getSelection().removeAllRanges()
+      getSelection().addRange(r)
+      NOTES.barExtras()[0].run({ text: String(r), el: pick(from), range: r })
+    },
+    from,
+    to
+  )
+  await t.when(() => !!document.querySelector('dialog.pnt-dlg[open] textarea'))
+  await t.run((name) => {
+    const box = document.querySelector('dialog.pnt-dlg textarea')
+    box.value = name
+    box.dispatchEvent(new Event('input', { bubbles: true }))
+    document.querySelector('.pnt-done').click()
+  }, name)
+  await t.when((name) => !document.querySelector('dialog.pnt-dlg[open]') && NOTES.notes().some((n) => n.text === name), name)
+  return t.run((name) => NOTES.notes().find((n) => n.text === name).quote, name)
+}
+const quotes = { 'two sentences': await noteOn('two', 0, 1), 'a translation': await noteOn('line', 'translation', 'translation') }
+quotes['Ask AI'] = await t.run(() => {
+  const p = document.querySelector('main .v.on [data-p="0"]')
+  const r = document.createRange()
+  r.selectNodeContents(p)
+  return AI.record({ el: p, range: r, text: String(r) }, 'q', '')
+    .split('\n')
+    .filter((l) => l.startsWith('>'))
+    .join()
+})
+check('quote', 'a quote taken in Under Each Sentence holds no line of the other language', quotes, {
+  'two sentences': HEUTE,
+  'a translation': 'Bugün zor bir dil öğreniyoruz.',
+  'Ask AI': '> ' + HEUTE
+})
+const lost = {}
+for (const layout of ['sbs', 'p', 's']) {
+  await t.run((layout) => void SET.set('layout', layout), layout)
+  await t.when((layout) => effLay() === layout, layout)
+  await t.sleep(600) // a note that is not found is looked for again before it counts as lost
+  lost[layout] = await t.run(() => NOTES.notes().filter((n) => n.lost).length)
+}
+check('quoteFound', 'both notes are found in every layout (the lost ones)', lost, { sbs: 0, p: 0, s: 0 })
+
+// -- a full storage, with a file of three texts
+const LESSON = lesson()
+const [T1, T2] = ['a0-0', 'a0-1']
+await t.run(() => localStorage.clear())
+await t.anew(LESSON)
+await t.run(() => void SET.set('uiLang', 'en'))
+await t.run(fillStorage)
+await t.run(editText, T1 + ':0')
+await t.run(saveEdit, 'Noch nicht gesichert.')
+await t.run(
+  (text, key) => {
+    document.querySelector(`#${text} .readbtn`).click()
+    flipFlag(key)
+    PALS.push(Object.assign({ id: palNewId(), name: 'Noch offen' }, pvals(CF)))
+    palWrite()
+    SET.open('general')
+    document.querySelector('.spm-reset').click()
+  },
+  T1,
+  T1 + ':1'
+)
+await t.when(() => !!document.querySelector('dialog[open] .pc-danger'))
+await t.run(() => document.querySelector('dialog[open] .pc-danger').click())
+await t.when(() => !document.querySelector('dialog[open]'))
+await t.frames()
+const made = (text, edited, flagged) => ({
+  edit: cleanText(srcEl(edited)).trim().startsWith('Noch nicht gesichert.'),
+  read: read.has(text),
+  flag: flags.has(flagged),
+  palette: PALS.some((p) => p.name === 'Noch offen')
+})
+const MADE = [T1, T1 + ':0', T1 + ':1']
+const reset = [await t.run(made, ...MADE)]
+await t.run(emptyStorage)
+await t.run((text) => {
+  SET.close()
+  saveEdits()
+  markRead(text, true)
+  saveFlags()
+  palWrite()
+}, T2)
+await t.anew(LESSON)
+reset.push(await t.run(made, ...MADE))
+const all = { edit: true, read: true, flag: true, palette: true }
+check('reset', 'Reset All Settings… with a full storage: what could not be kept yet stays on the page, and is kept once there is room', reset, [all, all])
+// the print range of an earlier version, and its colours: they stay where they are until their new place holds them
+const withFull = async (key, value) => {
+  await t.run(
+    (key, value) => {
+      localStorage.clear()
+      localStorage.setItem(key === 'pdfwhat' ? FK(key) : key, value)
+    },
+    key,
+    value
+  )
+  await t.run(fillStorage)
+  await t.anew(LESSON)
+}
+const ranges = () => [store.get(FK('pdfwhat')), store.get(PRN.rangeKey)]
+await withFull('pdfwhat', 'this')
+const range = [await t.run(ranges)]
+await t.run(emptyStorage)
+await t.anew(LESSON)
+range.push(await t.run(ranges), await t.run(() => PRN.rangeValue()))
+check(
+  'range',
+  'the print range of an earlier version is carried over only when its new place holds it',
+  range,
+  (v) => v[0][0] === 'this' && !v[0][1] && !v[1][0] && v[1][1] === 'this' && v[2] === 'this'
+)
+await withFull('myColors', JSON.stringify({ light: ['#123456'] }))
+const notKept = () => [...document.querySelectorAll('.pc-n')].filter((n) => /Not kept/.test(n.textContent)).length
+const colors = [await t.run(() => !!localStorage.getItem('myColors')), await t.run(notKept)]
+await t.run(emptyStorage)
+await t.anew(LESSON)
+colors.push(
+  await t.run(() => [
+    !!localStorage.getItem('myColors'),
+    JSON.parse(localStorage.getItem('palettes'))
+      .map((p) => p.light[0])
+      .join()
+  ])
+)
+check('oldColors', 'colours of an earlier version stay until the palette made of them is kept, without a notice', colors, [true, 0, [false, '#123456']])
+server.close()
+done()

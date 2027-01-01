@@ -1,74 +1,246 @@
-// ai_questions_test.mjs - Ask AI on the reading page (headless Edge, network blocked, mock engine; a German text with Turkish, English, Spanish and
-// Dutch): the six ready questions for a language learner, all of them at every place in one order, the ones that suit what is marked recommended; their texts in every language of the page and of the
-// interface, with and without the reader's level; what the three ways (Save for the AI, Ask ChatGPT, Copy) tell the AI about the page and the
-// level; the default question; the answer styles; the list in Settings > AI. Usage: node ai_questions_test.mjs <repo> [folder for screenshots]
-//   -> last line JSON {"ok": bool, "failed": [...]}
-import { spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, readdirSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
-import { openEdge, report } from './edge.mjs'
+// ai_questions_test.mjs - Ask AI on the reading page (a German text with Turkish, English, Spanish and Dutch): the six ready questions for a language learner,
+// all of them at every place in one order, the ones that suit what is marked recommended; their texts in every language of the page and of the interface, with and
+// without the reader's level; what the three ways (Save for the AI, Ask ChatGPT, Copy) tell the AI about the page and the level; the default question; the answer
+// styles; the list in Settings > AI. Usage: node ai_questions_test.mjs <repo> [folder for screenshots]   -> page_test.mjs
+import { SHOTS, check, done, openPage } from './page_test.mjs'
 
-const K = resolve(process.argv[2]), SHOTS = process.argv[3], T = mkdtempSync(join(tmpdir(), 'ai-questions-'))
-const PY = process.env.OKUMA_PYTHON || join(process.env.HOME, 'Agent-Works/00_Ortak/python3')
-writeFileSync(join(T, 'Bericht.txt'), 'Gestern musste ich einen Bericht schreiben. Mein Chef wollte ihn bis Mittag haben.\n' + '\nWir spielen gemeinsam im Garten. Danach essen wir zusammen.\n'.repeat(12))
-const made = spawnSync(PY, [join(K, 'make_reader.py'), join(T, 'Bericht.txt'), '--hedef', join(T, 'o'), '--langs', 'tr,en,es,nl', '--engine', 'mock', '--fallback', 'none'],
-  { env: { ...process.env, OKUMA_CACHE: 'off', OKUMA_SESSIZ: '1', OKUMA_UI_LANG: 'en', OKUMA_LAYOUT: 'file' }, encoding: 'utf8', timeout: 300000 })
-const FILE = join(T, 'o', (readdirSync(join(T, 'o')).find((f) => f.endsWith('.html')) || (console.error(made.stderr), 'none')))
-const errors = []
-const { cdp, js, view, sleep, go } = await openEdge({ width: 1280, height: 860, clean: [T], args: ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'],
-  onEvent: (d) => { if (d.method === 'Runtime.exceptionThrown') errors.push((d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text).slice(0, 200)) } })
-await go(FILE)
-// marks a part of the first German paragraph (nothing: the paragraph being read) and opens the window
-await js(`window.markIt=t=>{getSelection().removeAllRanges();const p=document.querySelector('main .v[data-v="de"] [data-p]');p.scrollIntoView({block:'center'});if(!t)return;const w=document.createTreeWalker(p,4),N=[];let s='',n;while(n=w.nextNode()){N.push([n,s.length]);s+=n.nodeValue}
-  const i=s.indexOf(t),at=k=>{const e=[...N].reverse().find(x=>x[1]<=k);return [e[0],k-e[1]]};if(i<0)throw new Error('not found: '+t);const r=document.createRange();r.setStart(...at(i));const b=at(i+t.length-1);r.setEnd(b[0],b[1]+1);getSelection().addRange(r)};
-  window.dlg=()=>document.querySelector('dialog.aib-dlg[open],dialog[open]');window.URLS=[];window.open=u=>{URLS.push(u);return {}};1`)
-const WHAT = { word: 'Bericht', phrase: 'einen Bericht', sentence: 'Gestern musste ich einen Bericht schreiben.', paragraph: 'Gestern musste ich einen Bericht schreiben. Mein Chef wollte ihn bis Mittag haben.', nothing: '' }
-const ask = async (t) => { await js(`(()=>{markIt(${JSON.stringify(t)});AI.ask('save');return 1})()`); await sleep(250) }
-const close = async () => { await js(`(()=>{dlg()?.querySelector('.aib-no')?.click();document.querySelectorAll('.pc-n').forEach(n=>n.remove());return 1})()`); await sleep(150) }
-const shot = async (n) => { if (SHOTS) writeFileSync(join(SHOTS, n + '.png'), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
-const out = {}
-await js(`SET.set('uiLang','en');1`); await sleep(200)
-// the row for each kind of place, * a recommended question, and the styles
-out.row = {}
-for (const k of Object.keys(WHAT)) { await ask(WHAT[k]); out.row[k] = await js(`[...dlg().querySelectorAll('.aib-q')].map(b=>b.textContent+(b.matches('.aib-suits')?'*':'')).join()`); if (k === 'word') out.styles = await js(`[...dlg().querySelectorAll('.aib-chip')].map(b=>b.textContent.replace('✓ ','')).join()`); await close() }
-// every text: the language named, the level only when it is set, nothing left unfilled
-out.texts = await js(`(()=>{const bad=[],seen=new Set();let n=0;for(const u of ['en','tr','de']){SET.set('uiLang',u);for(const l of LANGS)for(const lv of ['','B1']){SET.set('level.'+l,lv);const p=document.querySelector('main .v[data-v="'+l+'"] [data-p]');
-  for(const kind of ['word','phrase','sentence','paragraph'])for(const q of AI.questions({el:p,text:'x',kind})){n++;seen.add(q.text);const t=q.text;if(/[{}]|  | [.,;:)]|undefined/.test(t)||!t.includes(langName(l))||t.includes('(B1)')!==(lv==='B1'&&/level|seviye|Niveau/i.test(t))||(q.id!=='grammar'&&!/level|seviye|Niveau/i.test(t)))bad.push([u,l,lv,kind,q.id,t.slice(0,90)])}SET.set('level.'+l,'')}}SET.set('uiLang','en');return [n,seen.size,bad.slice(0,3)]})()`)
-// Settings > AI: the six in the list, texts that hold for every file: no language, no placeholder
-out.list = await js(`(async()=>{SET.set('level.de','B1');SET.open('ai');await new Promise(r=>setTimeout(r,300));const b=document.querySelector('.spm-panel [data-list="questions"]'),L=[...b.querySelectorAll('.aib-li')];const r=[L.map(l=>l.querySelector('.aib-lname').textContent).join(),L.filter(l=>{const t=l.querySelector('textarea').value;return !t||/[{}]|German|B1/.test(t)}).length,[...document.querySelectorAll('.spm-panel [data-list="styles"] .aib-lname')].map(x=>x.textContent).join()];SET.close();return r})()`)
-// what the AI is told: with a level (German B1), without one
-const ABOUT = 'This is a reading file with translations; the reader is learning the language of the text.', LEVEL = "The reader's level: German B1.", NONE = "The reader's level is not known", TR = 'In translations show how the language of the text builds the expression'
-const press = (sel) => js(`(()=>{const b=dlg().querySelector(${JSON.stringify(sel)});b.click();return 1})()`)
-const ways = async () => { const r = []
-  for (const w of ['save', 'send', 'copy']) { await js(`(()=>{AI.lastCopy='';return 1})()`)
-    if (w === 'copy') await js(`(()=>{markIt('Bericht');AI.ask('copy');return 1})()`); else { await ask('Bericht'); await press('.aib-q[data-q="five"]'); await press(`[data-act="${w}"]`) }
-    await sleep(400); r.push(await js(`(()=>{return AI.lastCopy})()`)); await close() }
-  return r }
-const told = (t, lv) => [ABOUT, lv ? LEVEL : NONE, TR].every((s) => t.includes(s)) && t.includes(lv ? NONE : LEVEL) === false
-const withLevel = await ways(); await js(`SET.set('level.de','');1`); const without = await ways()
-out.url = await js(`URLS.length===1&&decodeURIComponent(URLS[0].replace(/\\+/g,' ')).includes("The reader's level: German B1.")`)   // the tab is opened once; after that the text is on the clipboard for the open tab
-out.ways = [...withLevel.map((t) => told(t, true)), ...without.map((t) => told(t, false))]
-out.asked = [withLevel[0], withLevel[1]].map((t) => t.includes('Write five sentences in German with the marked word') && t.includes('at my level (B1)')).concat([without[0], without[1]].map((t) => t.includes('at my level. Each shows')))
-// the default question fits what is marked; My turn is answered in the chat, whatever the answer file setting says
-out.def = []
-for (const k of ['word', 'sentence', 'paragraph', 'nothing']) { await js(`AI.lastCopy='';1`); await ask(WHAT[k]); await press('[data-act="send"]'); await sleep(300); out.def.push(await js(`(AI.lastCopy.match(/Question: (.*)/)||[])[1]`)); await close() }
-out.defFile = await js(`(()=>{markIt('Mein Chef wollte ihn bis Mittag haben.');return AI.preamble(AI.target()).includes('What does the marked')})()`)
-out.turn = []
-for (const q of ['turn', 'map']) { await ask('Bericht'); await press(`.aib-q[data-q="${q}"]`); out.turn.push(await js(`!dlg().querySelector('.aib-only').hidden`)); await press('[data-act="save"]'); await sleep(300); out.turn.push(await js(`(AI.lastRecord.match(/answer_mode: .*/)||[])[0]`)); await close() }
-if (SHOTS) { await js(`(()=>{SET.set('level.de','B1');return 1})()`)
-  for (const [w, h] of [[1280, 860], [390, 844]]) for (const mode of ['light', 'dark']) { await view(w, h, w < 500, 2); await js(`SET.set('theme',{...SET.get('theme'),mode:'${mode}'});1`); await sleep(300)
-    for (const k of ['word', 'sentence', 'paragraph']) { await ask(WHAT[k]); if (k === 'word') await press('.aib-q[data-q="map"]'); await sleep(200); await shot(`ask-${k}-${w}-${mode}`); await close() } } }
-out.errors = errors.slice(0, 3)
-const checks = {
-  row: JSON.stringify(out.row) === JSON.stringify({ word: 'Simpler,Grammar,Word map*,Five sentences*,Short story*,My turn', phrase: 'Simpler,Grammar,Word map*,Five sentences*,Short story*,My turn', sentence: 'Simpler*,Grammar*,Word map,Five sentences,Short story,My turn', paragraph: 'Simpler*,Grammar,Word map*,Five sentences,Short story,My turn', nothing: 'Simpler*,Grammar,Word map*,Five sentences,Short story,My turn' }),
-  styles: out.styles === 'Briefly,In detail,With an example',
-  texts: Array.isArray(out.texts) && out.texts[0] === 720 && out.texts[2].length === 0,   // 6 questions x 4 kinds x 5 languages x 2 levels x 3 display languages
-  list: JSON.stringify(out.list) === JSON.stringify(['Simpler,Grammar,Word map,Five sentences,Short story,My turn', 0, 'Briefly,In detail,With an example']),
-  ways: out.ways.length === 6 && out.ways.every(Boolean) && out.url === true, asked: out.asked.every(Boolean),
-  def: JSON.stringify(out.def) === JSON.stringify(['What does the marked word mean here, and how is it formed?', 'What does the marked sentence mean, and how is it built?', 'What does the marked paragraph mean, and how are its sentences built?', 'What does the marked paragraph mean, and how are its sentences built?']) && out.defFile === true,
-  turn: JSON.stringify(out.turn) === JSON.stringify([true, 'answer_mode: chat', false, 'answer_mode: html']),
-  errors: out.errors.length === 0 }
-const failed = Object.keys(checks).filter((k) => !checks[k])
-if (failed.some((k) => k === 'ways' || k === 'asked')) out.samples = withLevel.map((t) => String(t).slice(0, 1500))
-report(out, failed)
+const source =
+  'Gestern musste ich einen Bericht schreiben. Mein Chef wollte ihn bis Mittag haben.\n' +
+  '\nWir spielen gemeinsam im Garten. Danach essen wir zusammen.\n'.repeat(12)
+const t = await openPage({ source, name: 'Bericht.txt', langs: 'tr,en,es,nl' })
+await t.run(() => {
+  SET.set('uiLang', 'en')
+  window.dlg = () => document.querySelector('dialog.aib-dlg[open],dialog[open]')
+  window.URLS = []
+  window.open = (u) => (URLS.push(u), {})
+  // marks a part of the first German paragraph (nothing: the paragraph being read)
+  window.markIt = (text) => {
+    getSelection().removeAllRanges()
+    const p = document.querySelector('main .v[data-v="de"] [data-p]')
+    p.scrollIntoView({ block: 'center' })
+    if (!text) return
+    const walk = document.createTreeWalker(p, NodeFilter.SHOW_TEXT)
+    const nodes = [] // [text node, where it begins in the paragraph]
+    let whole = ''
+    for (let n; (n = walk.nextNode()); whole += n.nodeValue) nodes.push([n, whole.length])
+    const i = whole.indexOf(text)
+    if (i < 0) throw new Error('not found: ' + text)
+    const at = (k) => {
+      const [n, from] = [...nodes].reverse().find((x) => x[1] <= k)
+      return [n, k - from]
+    }
+    const r = document.createRange()
+    r.setStart(...at(i))
+    const [last, offset] = at(i + text.length - 1)
+    r.setEnd(last, offset + 1)
+    getSelection().addRange(r)
+  }
+})
+const PLACES = {
+  word: 'Bericht',
+  phrase: 'einen Bericht',
+  sentence: 'Gestern musste ich einen Bericht schreiben.',
+  paragraph: 'Gestern musste ich einen Bericht schreiben. Mein Chef wollte ihn bis Mittag haben.',
+  nothing: ''
+}
+const ask = async (text) => {
+  await t.run((text) => {
+    markIt(text)
+    AI.ask('save')
+  }, text)
+  await t.when(() => !!dlg()?.querySelector('.aib-q'))
+  await t.frames()
+}
+const close = async () => {
+  await t.run(() => {
+    dlg()?.querySelector('.aib-no')?.click()
+    document.querySelectorAll('.pc-n').forEach((n) => n.remove())
+  })
+  await t.when(() => !dlg())
+  await t.frames()
+}
+const press = (sel) => t.run((sel) => dlg().querySelector(sel).click(), sel)
+// what the AI would get, once it is there
+const sent = async () => {
+  await t.when(() => !!AI.lastCopy)
+  return t.run(() => AI.lastCopy)
+}
+const forget = () => t.run(() => void (AI.lastCopy = ''))
+
+// -- the row of questions for each kind of place, * a recommended one, and the answer styles
+const rows = {}
+let styles
+for (const [place, text] of Object.entries(PLACES)) {
+  await ask(text)
+  rows[place] = await t.run(() => [...dlg().querySelectorAll('.aib-q')].map((b) => b.textContent + (b.matches('.aib-suits') ? '*' : '')).join())
+  if (place === 'word') styles = await t.run(() => [...dlg().querySelectorAll('.aib-chip')].map((b) => b.textContent.replace('✓ ', '')).join())
+  await close()
+}
+const FOR_WORDS = 'Simpler,Grammar,Word map*,Five sentences*,Short story*,My turn'
+const FOR_TEXT = 'Simpler*,Grammar,Word map*,Five sentences,Short story,My turn'
+check('row', 'the six ready questions stand at every place in one order, the fitting ones recommended (*)', rows, {
+  word: FOR_WORDS,
+  phrase: FOR_WORDS,
+  sentence: 'Simpler*,Grammar*,Word map,Five sentences,Short story,My turn',
+  paragraph: FOR_TEXT,
+  nothing: FOR_TEXT
+})
+check('styles', 'three styles of an answer', styles, 'Briefly,In detail,With an example')
+// 6 questions x 4 kinds of place x 5 languages x with and without a level x 3 display languages
+const texts = await t.run(() => {
+  const bad = []
+  let n = 0
+  const aboutLevel = /level|seviye|Niveau/i
+  for (const ui of ['en', 'tr', 'de']) {
+    SET.set('uiLang', ui)
+    for (const lang of LANGS) {
+      for (const level of ['', 'B1']) {
+        SET.set('level.' + lang, level)
+        const p = document.querySelector(`main .v[data-v="${lang}"] [data-p]`)
+        for (const kind of ['word', 'phrase', 'sentence', 'paragraph'])
+          for (const q of AI.questions({ el: p, text: 'x', kind })) {
+            n++
+            const faults = {
+              unfilled: /[{}]|  | [.,;:)]|undefined/.test(q.text),
+              'no language': !q.text.includes(langName(lang)),
+              'wrong level': q.text.includes('(B1)') !== (level === 'B1' && aboutLevel.test(q.text)),
+              'no level': q.id !== 'grammar' && !aboutLevel.test(q.text)
+            }
+            for (const [fault, is] of Object.entries(faults)) if (is) bad.push([fault, ui, lang, level, kind, q.id, q.text.slice(0, 90)].join(' | '))
+          }
+      }
+      SET.set('level.' + lang, '')
+    }
+  }
+  SET.set('uiLang', 'en')
+  return [n, bad.slice(0, 3)]
+})
+check('texts', 'every question names the language and the level when it is set, and nothing in it is left unfilled (texts read, the faulty ones)', texts, [
+  720,
+  []
+])
+
+// -- Settings > AI: the same six, with texts that hold for every file: no language, no placeholder
+await t.run(() => {
+  SET.set('level.de', 'B1')
+  SET.open('ai')
+})
+await t.when(() => !!document.querySelector('.spm-panel [data-list="questions"] .aib-li'))
+const list = await t.run(() => {
+  const names = (kind) => [...document.querySelectorAll(`.spm-panel [data-list="${kind}"] .aib-lname`)].map((x) => x.textContent).join()
+  const filled = [...document.querySelectorAll('.spm-panel [data-list="questions"] textarea')].map((x) => x.value).filter((v) => !v || /[{}]|German|B1/.test(v))
+  const out = [names('questions'), filled, names('styles')]
+  SET.close()
+  return out
+})
+check('list', 'Settings > AI lists the same questions and styles; their texts name no language and no level', list, [
+  'Simpler,Grammar,Word map,Five sentences,Short story,My turn',
+  [],
+  'Briefly,In detail,With an example'
+])
+
+// -- what the AI is told on the three ways, with a level (German B1) and without one
+const ABOUT = 'This is a reading file with translations; the reader is learning the language of the text.'
+const LEVEL = "The reader's level: German B1."
+const NO_LEVEL = "The reader's level is not known"
+const BUILD = 'In translations show how the language of the text builds the expression'
+const ways = async () => {
+  const out = {}
+  for (const way of ['save', 'send', 'copy']) {
+    await forget()
+    if (way === 'copy')
+      await t.run(() => {
+        markIt('Bericht')
+        AI.ask('copy')
+      })
+    else {
+      await ask('Bericht')
+      await press('.aib-q[data-q="five"]')
+      await press(`[data-act="${way}"]`)
+    }
+    out[way] = await sent()
+    await close()
+  }
+  return out
+}
+const withLevel = await ways()
+await t.run(() => void SET.set('level.de', ''))
+const without = await ways()
+// what is missing in a text, or what should not stand in it
+const missing = (text, has, hasNot) => [...has.filter((s) => !text.includes(s)), ...hasNot.filter((s) => text.includes(s)).map((s) => 'not: ' + s)]
+const faults = {}
+for (const way of ['save', 'send', 'copy']) {
+  faults[way] = missing(withLevel[way], [ABOUT, LEVEL, BUILD], [NO_LEVEL])
+  faults[way + ', no level'] = missing(without[way], [ABOUT, NO_LEVEL, BUILD], [LEVEL])
+}
+const urls = await t.run(() => URLS.map((u) => decodeURIComponent(u.replace(/\+/g, ' '))))
+faults['the tab of ChatGPT'] = [urls.length, urls[0]?.includes(LEVEL)] // opened once; after that the text is on the clipboard for the open tab
+const nothing = Object.fromEntries(Object.keys(faults).map((k) => [k, []]))
+check('ways', 'every way tells the AI about the page and the reader’s level, or that it is not known (what is missing)', faults, {
+  ...nothing,
+  'the tab of ChatGPT': [1, true]
+})
+const asked = { level: [], none: [] }
+for (const way of ['save', 'send']) {
+  asked.level.push(...missing(withLevel[way], ['Write five sentences in German with the marked word', 'at my level (B1)'], []))
+  asked.none.push(...missing(without[way], ['at my level. Each shows'], []))
+}
+check('asked', 'the chosen question is in it, with the level in words when it is known (what is missing)', asked, { level: [], none: [] })
+
+// -- the default question fits what is marked; My turn is answered in the chat, whatever the answer file setting says
+const defaults = {}
+for (const place of ['word', 'sentence', 'paragraph', 'nothing']) {
+  await forget()
+  await ask(PLACES[place])
+  await press('[data-act="send"]')
+  defaults[place] = ((await sent()).match(/Question: (.*)/) || [])[1]
+  await close()
+}
+defaults['in a file'] = await t.run(() => {
+  markIt('Mein Chef wollte ihn bis Mittag haben.')
+  return AI.preamble(AI.target()).includes('What does the marked')
+})
+const ABOUT_PARAGRAPH = 'What does the marked paragraph mean, and how are its sentences built?'
+check('def', 'without a question of the reader the default one fits what is marked', defaults, {
+  word: 'What does the marked word mean here, and how is it formed?',
+  sentence: 'What does the marked sentence mean, and how is it built?',
+  paragraph: ABOUT_PARAGRAPH,
+  nothing: ABOUT_PARAGRAPH,
+  'in a file': true
+})
+const turn = {}
+for (const question of ['turn', 'map']) {
+  await t.run(() => void (AI.lastRecord = ''))
+  await ask('Bericht')
+  await press(`.aib-q[data-q="${question}"]`)
+  await t.frames()
+  const said = await t.run(() => !dlg().querySelector('.aib-only').hidden)
+  await press('[data-act="save"]')
+  await t.when(() => !!AI.lastRecord)
+  turn[question] = [said, await t.run(() => (AI.lastRecord.match(/answer_mode: .*/) || [])[0])]
+  await close()
+}
+check('turn', 'My turn is answered in the chat and the window says so; the others go into the answer file', turn, {
+  turn: [true, 'answer_mode: chat'],
+  map: [false, 'answer_mode: html']
+})
+
+if (SHOTS) {
+  await t.run(() => void SET.set('level.de', 'B1'))
+  for (const [width, height] of [
+    [1280, 860],
+    [390, 844]
+  ])
+    for (const mode of ['light', 'dark']) {
+      await t.view(width, height, width < 500, 2)
+      await t.run((mode) => void SET.set('theme', { ...SET.get('theme'), mode }), mode)
+      for (const place of ['word', 'sentence', 'paragraph']) {
+        await ask(PLACES[place])
+        if (place === 'word') await press('.aib-q[data-q="map"]')
+        await t.run(async () => void (await settled()))
+        await t.shot(`ask-${place}-${width}-${mode}`)
+        await close()
+      }
+    }
+}
+done()

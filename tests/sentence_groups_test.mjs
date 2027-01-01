@@ -1,42 +1,39 @@
-// sentence_groups_test.mjs - colours by sentence in a reading page with several texts (headless Edge, CDP): every text gets its
-// sentence groups, light and dark. Usage: node sentence_groups_test.mjs <reading-file.html> [folder for screenshots]
-import { writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
-import { inflateSync } from 'node:zlib'
-import { openEdge, report } from './edge.mjs'
+// sentence_groups_test.mjs - colours by sentence in a file with several texts: every text gets its sentence groups, also when its sentences were first wrapped
+// while a later text (a paragraph with line breaks) was laid out; the sentence read and its counterpart are both framed. Light and dark.
+// Usage: node sentence_groups_test.mjs <repo> [folder for screenshots]   -> page_test.mjs
+import { check, done, lesson, openPage } from './page_test.mjs'
 
-const FILE = resolve(process.argv[2]), SHOTS = process.argv[3]
-const { cdp, js, sleep, go } = await openEdge({ width: 1100, height: 900 })
-await go(FILE)
-
-// one pixel of the screen -> [r, g, b] (a 1 × 1 PNG: the row's filter byte, then the pixel)
-async function pixel(x, y) {
-  const png = Buffer.from((await cdp('Page.captureScreenshot', { format: 'png', clip: { x, y, width: 1, height: 1, scale: 1 } })).result.data, 'base64')
-  let o = 8, idat = []; let ct = 6
-  while (o < png.length) { const n = png.readUInt32BE(o), t = png.toString('ascii', o + 4, o + 8); if (t === 'IHDR') ct = png[o + 17]; if (t === 'IDAT') idat.push(png.subarray(o + 8, o + 8 + n)); o += 12 + n }
-  const raw = inflateSync(Buffer.concat(idat)); return [raw[1], raw[2], raw[3]]
-}
-const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
-const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return Math.round((x + 0.05) / (y + 0.05) * 10) / 10 }
-
-async function shot(name) {
-  writeFileSync(join(SHOTS, name + '.png'), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'))
-}
-// Colours by sentence: every article gets its sentence groups (.sm, data-g), also when the sentences were first wrapped
-// while a later article (a paragraph with line breaks) was laid out. Prints {"articles": [[wrapped, grouped], ...], "ok": bool}
-const out = {}
+const t = await openPage({ file: lesson(), width: 1100, height: 900 })
 for (const mode of ['light', 'dark']) {
-  await js(`document.querySelector('.spm-theme [data-mode="${mode}"]').click(); setCol('s'); 1`)
-  await sleep(600)
-  out[mode] = await js(`[...document.querySelectorAll('article')].map(a=>[a.querySelectorAll('.v.on p.has-s').length,a.querySelectorAll('.v.on .sm').length,
-    a.querySelectorAll('.v.on span.s[data-g]').length])`)
-  if (SHOTS) await shot(`colours-by-sentence-${mode}`)
-  // the sentence read and its counterpart in the other column: both framed
-  out[mode + 'Frame'] = await js(`(()=>{const e=document.querySelector('article .v.on p.sm span.s[data-g="1"]');e.scrollIntoView({block:'center'});ttsHi({el:e});
-    const f=hlBox.filter(b=>b.classList.contains('hlf')),m=f.filter(b=>b.classList.contains('hlf2'));return [f.length-m.length,m.length,m[0]&&m[0].querySelector('.hfr')&&!m[0].querySelector('.hfr').getAttribute('stroke-dasharray')?'solid':'']})()`)
-  await sleep(400)
-  if (SHOTS) await shot(`highlight-both-columns-${mode}`)
-  await js('ttsHi(null)')
+  await t.run((mode) => {
+    document.querySelector(`.spm-theme [data-mode="${mode}"]`).click()
+    setCol('s')
+  }, mode)
+  const groups = () =>
+    [...document.querySelectorAll('article')].map((a) => ['.v.on p.has-s', '.v.on .sm', '.v.on span.s[data-g]'].map((sel) => a.querySelectorAll(sel).length))
+  const whole = (v) => v.length > 1 && v.every(([wrapped, grouped, sentences]) => wrapped === 0 || (grouped === wrapped && sentences > 0))
+  check(
+    mode,
+    `${mode}: in every text each paragraph split into sentences has its groups (paragraphs, grouped ones, sentences)`,
+    await t.soon(groups, whole),
+    whole
+  )
+  await t.shot(`colours-by-sentence-${mode}`)
+  const frames = await t.run(() => {
+    const e = document.querySelector('article .v.on p.sm span.s[data-g="1"]')
+    e.scrollIntoView({ block: 'center' })
+    ttsHi({ el: e })
+    const all = hlBox.filter((b) => b.classList.contains('hlf'))
+    const mates = all.filter((b) => b.classList.contains('hlf2'))
+    return [all.length - mates.length, mates.length, !!mates[0]?.querySelector('.hfr') && !mates[0].querySelector('.hfr').getAttribute('stroke-dasharray')]
+  })
+  check(
+    mode + 'Frame',
+    `${mode}: the sentence read and its counterpart are framed, both with a solid line`,
+    frames,
+    ([own, mates, solid]) => own > 0 && mates > 0 && solid
+  )
+  await t.shot(`highlight-both-columns-${mode}`)
+  await t.run(() => void ttsHi(null))
 }
-report(out, ['light', 'dark'].flatMap((m) => [out[m].length > 1 && out[m].every(([w, g, s]) => w === 0 || (g === w && s > 0)) ? '' : m,
-  out[m + 'Frame'][0] > 0 && out[m + 'Frame'][1] > 0 && out[m + 'Frame'][2] === 'solid' ? '' : m + 'Frame']).filter(Boolean))
+done()

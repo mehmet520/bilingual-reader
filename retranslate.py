@@ -2,7 +2,7 @@
 # Retranslate in Bilingual Reader, or a copy saved with its flags). A flag names a paragraph as "<article id>:<data-p>"
 # (reader_page.py flagKey: article a<section>-<text>, data-p = the block's index in blocks_of). Only those blocks are
 # translated again, with the chosen engines and without the translation cache (the cache would give the flagged
-# translation back); every other paragraph and its recorded audio stay as they are (make_reader.rebuild, old_audio).
+# translation back); every other paragraph and its recorded audio stay as they are (rebuild_file.rebuild, old_audio).
 #   python3 retranslate.py --paragraphs <page.html> <a0-0:2,a0-1:5>   -> JSON: source language, languages, engines, paragraphs
 #   splice(folder, keys, src, langs, engines, emit, claude_host)        -> folder's <lang>.md with the new translations
 import html, json, os, re, sys
