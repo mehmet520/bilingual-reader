@@ -4,8 +4,9 @@ var el = cfg.el,
   L = strings(cfg.lang || 'en'),
   key = cfg.storageKey || 'theme-editor.edits',
   id = cfg.themeId || DEFAULTS[cfg.dark ? 'dark' : 'light'];
-var file = cfg.themesFile || '~/.agent-skills/tema-modulu/assets/themes.css';
-var script = cfg.script || '~/.agent-skills/tema-modulu/scripts/apply_theme.py';
+// Save Permanently, only where the command works: {command: what runs apply_theme.py, file, note}, from the host or for the whole page (theme_head.py). Without it the
+// main button is Done (cfg.onDone): the colours are kept as they are changed
+var PERM = cfg.permanent || root.ThemeEditor.permanent || null;
 var ENG = { profile: cfg.profile, extra: cfg.extra, extraInk: cfg.extraInk };
 var E = create(cfg.preset, readStore(key)[id], ENG),
   uid = 'te' + Math.random().toString(36).slice(2, 7);
@@ -116,16 +117,17 @@ el.innerHTML =
   esc(L.resetTip) +
   '">' +
   L.reset +
-  '</button><button type="button" class="te-btn te-pri te-save" title="' +
-  esc(L.saveTip) +
-  '">' +
-  L.save +
-  '</button></div>' +
+  '</button>' +
+  (PERM
+    ? '<button type="button" class="te-btn te-pri te-save" title="' + esc(L.saveTip) + '">' + L.save + '</button>'
+    : cfg.onDone
+      ? '<button type="button" class="te-btn te-pri te-done">' + L.done + '</button>'
+      : '') +
+  '</div>' +
   '<p class="te-hint te-stored" hidden>' +
   L.stored +
-  '</p><div class="te-savebox" role="region" aria-label="' +
-  esc(L.save) +
-  '" hidden></div>';
+  '</p>' +
+  (PERM ? '<div class="te-savebox" role="region" aria-label="' + esc(L.save) + '" hidden></div>' : '');
 var q = function (s) {
     return el.querySelector(s);
   },

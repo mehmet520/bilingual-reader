@@ -92,11 +92,11 @@ function paint(taken) {
         : '<div>' + (p.locked.length ? L.unlockOne : L.fixedClash) + '</div>') +
       '</div>'
     : '';
-  q('.te-save').disabled = !!p;
+  if (PERM) q('.te-save').disabled = !!p;
   q('.te-stored').hidden = !Object.keys(E.changed()).length || !!p;
-  if (!q('.te-savebox').hidden) saveBox(false);
+  if (PERM && !q('.te-savebox').hidden) saveBox(false);
   if (!taken) persist();
-  q('.te-stored').textContent = kept ? L.stored : L.notKept;
+  q('.te-stored').textContent = kept ? L.stored : L.notKept + (PERM ? ' ' + L.savedAnyway : '');
   if (cfg.onChange) cfg.onChange(Object.keys(E.changed()).length || p ? t : null, { problem: p, measure: m });
 }
 function layerOf(n) {

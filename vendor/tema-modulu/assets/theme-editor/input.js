@@ -72,11 +72,12 @@ on('click', function (e) {
       E.applySuggestion();
     });
   } else if (b.classList.contains('te-reset')) {
-    q('.te-savebox').hidden = true;
+    if (PERM) q('.te-savebox').hidden = true;
     act('reset', function (E) {
       E.reset();
     });
-  } else if (b.classList.contains('te-save')) saveBox(true);
+  } else if (b.classList.contains('te-done')) cfg.onDone();
+  else if (b.classList.contains('te-save')) saveBox(true);
   else if (b.classList.contains('te-copy')) saveBox(true);
   else if (b.classList.contains('te-x')) {
     q('.te-savebox').hidden = true;

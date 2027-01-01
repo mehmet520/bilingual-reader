@@ -58,18 +58,14 @@ function qp(f) {
   };
   return /^~\//.test(f) ? '"$HOME"' + q(f.slice(1)) : q(f);
 }
-// the command changes the file shown in the window: the host's themesFile goes into it (Codex 38)
 function sq(x) {
   return /^~?[\w@%+=:,.\/-]+$/.test(String(x)) ? String(x) : qp(x);
 } // a safe word as it is, else quoted
+// what goes into Terminal; empty where Save Permanently is not offered. Another theme file than the script's own is named in it
 function command() {
-  return (
-    'python3 ' +
-    sq(script) +
-    ' --theme ' +
-    sq(id) +
-    ' --values ' +
-    b64(JSON.stringify(saveValues())) +
-    (cfg.themesFile ? ' --file ' + qp(cfg.themesFile) : '')
-  );
-} // every part quoted (a path with spaces; Gemini 38)
+  if (!PERM) return '';
+  return PERM.command + ' --theme ' + sq(id) + ' --values ' + b64(JSON.stringify(saveValues())) + fileOption();
+}
+function fileOption() {
+  return PERM.file ? ' --file ' + qp(PERM.file) : '';
+}

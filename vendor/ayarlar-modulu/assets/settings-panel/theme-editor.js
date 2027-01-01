@@ -24,6 +24,10 @@ function openEditor(ed) {
           paintN++;
           syncRow(r);
         },
+        onDone: function () {
+          closeEditor(ed);
+          el.querySelector('.spm-tedit').focus();
+        },
       },
       r.editorOptions ? r.editorOptions(id, presets()[id]) : null
     )
