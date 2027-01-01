@@ -3,7 +3,7 @@
 import json, os, re, shutil, subprocess, sys
 
 import app_paths
-from document_source import OCR_GAPS, UNREAD, docx_md, image_md, pdf_md, tell_gaps
+from document_source import OCR_GAPS, UNREAD, document_md, docx_md, image_md, left_out_note, pdf_md, tell_gaps
 from output_place import fallback_folder, free_html, free_name, output_root, put_in_place, slug
 from page_history import history_add
 from source_language import block_langs, detect_language
@@ -12,13 +12,14 @@ from worker_base import LANGS, OPTIONS, MissingComponent, _, log, notify, own_fo
 
 PY = sys.executable                               # the python that runs this script: the app's own or the development one
 KINDS = {".md": "md", ".markdown": "md", ".txt": "txt", ".text": "txt", ".docx": "docx", ".pdf": "pdf",
+         ".epub": "document", ".pptx": "document", ".odt": "document", ".rtf": "document",
          ".png": "image", ".jpg": "image", ".jpeg": "image", ".heic": "image", ".heif": "image", ".tif": "image",
          ".tiff": "image", ".webp": "image"}
 
 
 class Source:
     """What is known about the source once it is read: md, title, name (of the reading file), lang and how it was found (method), ocr_pages, gaps (what the
-    text recognition left out), and for a language file of an earlier reading file its meta.json (parent) and the translations kept from it (kept)."""
+    text recognition left out), left_out (a book's cover, contents, index …), and for a language file of an earlier reading file its meta.json (parent) and the translations kept from it (kept)."""
 
 
 def write(folder, name, text):
@@ -62,13 +63,18 @@ def read_source(source, tl, emit):
     ext = os.path.splitext(source)[1].lower()
     kind = KINDS.get(ext)
     if not kind:
-        raise RuntimeError(_("this file type is not supported (%s); .docx .md .txt .pdf .png .jpg .heic .tiff .webp") % (ext or _("no extension")))
+        raise RuntimeError(_("this file type is not supported (%s); .docx .odt .rtf .epub .pptx .pdf .md .txt .png .jpg .heic .tiff .webp") % (ext or _("no extension")))
     if not os.path.isfile(os.path.join(app_paths.READER, "build_reader.py")):
         raise RuntimeError(_("the bilingual-reader skill was not found (%s)") % app_paths.READER)
     emit({"event": "progress", "stage": "read"})
     s, stem = Source(), os.path.splitext(os.path.basename(source))[0]
     s.parent = earlier_page(source, stem)
-    s.md, title, s.ocr_pages = read_markdown(source, kind, s.parent)
+    s.left_out = []
+    if kind == "document":
+        s.md, title, s.left_out = document_md(source)
+        s.ocr_pages = 0
+    else:
+        s.md, title, s.ocr_pages = read_markdown(source, kind, s.parent)
     s.gaps = {k: list(v) for k, v in OCR_GAPS.items() if v}
     if word_count(s.md) == 0:
         raise RuntimeError(_(UNREAD) if s.gaps.get("pages") else _("no text to read in the file"))
@@ -130,7 +136,7 @@ def page_meta(s, source, footer, tl, source_at):
     if where == "none" or (footer or "").startswith(("Source: selected text", "Source: clipboard")):
         note = ""
     else:
-        note = footer if footer is not None else _("Source file: %s") % os.path.basename(source)
+        note = footer if footer is not None else _("Source file: %s") % os.path.basename(source) + left_out_note(s.left_out)
     meta = {"title": s.title, "name": s.name, "source_lang": s.lang, "origin": "file", "footer": note}
     if (s.parent or {}).get("page_id"):              # the page's lasting id: made again, translated again or edited, it stays the same page
         meta["page_id"] = s.parent["page_id"]

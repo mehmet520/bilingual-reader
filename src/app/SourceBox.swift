@@ -24,7 +24,7 @@ struct SourceBox: View {
   func choose() {
     let p = NSOpenPanel()
     p.allowsMultipleSelection = true
-    p.allowedContentTypes = sourceExts.compactMap { UTType(filenameExtension: $0) }
+    p.allowedContentTypes = sourceExts.compactMap { UTType(filenameExtension: $0) } + [UTType("org.idpf.epub-folder")].compactMap { $0 }   // a book of Apple's Books is a folder
     if p.runModal() == .OK { m.files = p.urls; m.kind = .file }
   }
 
@@ -95,7 +95,9 @@ struct SourceBox: View {
         }
       }
       readingFileTools
-      if m.ocrLoading { ImageReading(m: m).padding(.top, 4) }
+      if m.documentLoading { ProgressView().controlSize(.small).padding(.top, 4) }
+      else if !m.documentError.isEmpty { Banner(.warn, m.documentError).padding(.top, 4) }
+      else if m.ocrLoading { ImageReading(m: m).padding(.top, 4) }
       else if !m.sample.isEmpty { Text(m.sample).lineLimit(2).foregroundStyle(Color.subtle).padding(.top, 4) }
       else if m.files.first.map(isImage) == true { Banner(.warn, noImageText).padding(.top, 4) }
     }
@@ -104,7 +106,7 @@ struct SourceBox: View {
   /// The chosen files, or the place to drop one; Choose File…
   @ViewBuilder private var files: some View {
     Group {
-      if m.files.isEmpty { Text(L("Drop a file here (.docx .md .txt .pdf, an image or a reading file) or choose one.")).foregroundStyle(Color.subtle) }
+      if m.files.isEmpty { Text(L("Drop a file here (.pdf .docx .pptx .epub .odt .rtf .md .txt, an image or a reading file) or choose one.")).foregroundStyle(Color.subtle) }
       else {
         chosenFiles
       }
@@ -133,7 +135,7 @@ struct SourceBox: View {
       Text(LF("Web page (%@): its main text becomes the reading file; menus and adverts are left out.", URL(string: m.webURL)?.host ?? m.webURL))
         .font(.caption).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
     }
-    if m.hasInput && m.ytURL.isEmpty && m.webURL.isEmpty {
+    if m.hasInput && m.ytURL.isEmpty && m.webURL.isEmpty && !m.documentLoading && m.documentError.isEmpty {
       Text(LF("%d words", m.words) + (m.detected.isEmpty ? "" : " · " + langName(m.detected)))
         .font(.caption).foregroundStyle(Color.subtle)
     }

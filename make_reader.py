@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""make_reader.py - turns a .docx .md .txt .pdf file chosen in Finder into a reading file (HTML), without an agent.
+"""make_reader.py - turns a file chosen in Finder (.docx .odt .rtf .epub .pptx .pdf .md .txt, a picture) into a reading file (HTML), without an agent.
 The Make Reading File service (shortcut Control Option Shift R) and the Bilingual Reader window call it.
 
   .md / .markdown  text as is; heading levels are fitted to the reading file's structure (table -> list line,
                    numbered list -> separate paragraph, images dropped)
   .txt             paragraphs separated by blank lines; without any blank line every line is a paragraph
   .docx            pandoc to Markdown (headings, lists, tables), then like .md
+  .epub .pptx .odt .rtf   document_text, then like .md: a book's chapters by its contents, without cover, contents and index; slides with
+                   their titles, lists, tables and speaker notes (document_source.py)
   .pdf             document_text (icerik-cikarma skill): each page's own text; a page without usable text through the text recognition
                    of macOS; lines are joined into paragraphs (a paragraph gap in the layout or a short line after a sentence end
                    ends one, a lone short line = subheading)
@@ -144,7 +146,7 @@ def make(kind, source, job, translation, emit):
         return clipboard_image(source, job.target, translation, emit)
     if kind == "text":
         return selected_text(source, job.target, translation, emit, job.punctuation)
-    if not os.path.isfile(source):
+    if not os.path.exists(source):
         raise RuntimeError(_("file not found: it was moved or deleted; choose it again"))
     if source.lower().endswith((".html", ".htm")) and is_reading_page(source):
         return rebuild(source, job.target, translation, emit)
@@ -197,7 +199,7 @@ def run_job(job, translation, ev):
             STOP["done"] = False
             if STOP["seen"]:                        # it came when the source before was done
                 raise Stopped(_("stopped"))
-            if kind == "file" and os.path.isdir(source):
+            if kind == "file" and os.path.isdir(source) and not source.lower().endswith(".epub"):      # a book may be a folder (Apple Books)
                 source = name = page_of_folder(source)
             r = make(kind, source, job, translation, ev.emit)
             r["sure"] = round(time.time() - t0, 1)

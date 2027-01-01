@@ -13,7 +13,8 @@ extension InfoView {
 
   static var sources: InfoTopic {
     InfoTopic(title: L("Sources"), summary: L("Files, the clipboard, typed text, YouTube and web page links."), details: [
-      L("[[File]]: PDF, Word (.docx), Markdown, text or a picture (PNG, JPEG, HEIC, TIFF, WebP). Drop it on the window or the Dock icon, or click [[Choose File…]]. Several files make one reading file each."),
+      L("[[File]]: PDF, Word (.docx), PowerPoint (.pptx), a book (EPUB), OpenDocument (.odt), RTF, Markdown, text or a picture (PNG, JPEG, HEIC, TIFF, WebP). Drop it on the window or the Dock icon, or click [[Choose File…]]. Several files make one reading file each."),
+      L("Books keep the chapters of their contents; cover, contents, copyright page, index and bibliography are left out. In presentations the speaker notes stand after each slide. Pictures in Word, PowerPoint, OpenDocument, RTF and EPUB files are not read; save the file as PDF to have their text read."),
       L("Scanned pages and pictures: the text is recognized on this Mac. [[Read text in pictures]] also reads pictures inside PDFs that have text."),
       L("[[Clipboard]]: copied text or a screenshot (⌃ ⇧ ⌘ 4). After copying something new, click [[Refresh]] in the window."),
       L("[[Text]]: type or paste."),

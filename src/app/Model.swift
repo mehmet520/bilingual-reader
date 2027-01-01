@@ -78,6 +78,8 @@ final class Model: ObservableObject {
   static let ocrSlowAfter = Double(ProcessInfo.processInfo.environment["OKUMA_OCR_SLOW"] ?? "") ?? 10   // seconds; the tests take less
   var clipChange = -1
   var ocrCache: [String: String] = [:]
+  @Published var documentBusy: Set<String> = []     // books and presentations being read for the preview (Documents.swift)
+  var documentCache: [String: DocumentPreview] = [:]
   var ocrUnread: Set<String> = []             // images the text recognition gave no answer for (not "no text")
   /// About the image in the preview, not about another one that is still being read
   private func previewed(_ s: Set<String>) -> Bool { (kind == .clipboard ? clipImage : files.first).map { s.contains($0.path) } ?? false }
@@ -135,9 +137,11 @@ final class Model: ObservableObject {
   }
   /// A file whose language the preview could not find (a scanned PDF without a text layer) can start too: the worker
   /// reads it with OCR and detects the language itself
-  var canStart: Bool { hasInput && (!source.isEmpty || kind == .file || !webURL.isEmpty) && startBlocker == nil }
+  var canStart: Bool { hasInput && (!source.isEmpty || kind == .file || !webURL.isEmpty) && startBlocker == nil && !unreadable }
+  /// The one chosen file can't be read; the reason stands under its name (Documents.swift)
+  private var unreadable: Bool { files.count == 1 && !documentError.isEmpty }
   /// Under the form: why the button is off. A file or a web page without a known language can start, so nothing asks for the language then
-  var startNote: String { startBlocker ?? (hasInput && !canStart ? L("Choose the text language.") : "") }
+  var startNote: String { startBlocker ?? (hasInput && !canStart && !unreadable ? L("Choose the text language.") : "") }
   var hasPDF: Bool { kind == .file && files.contains { $0.pathExtension.lowercased() == "pdf" } }
   var hasSourceFolder: Bool { kind == .file && !files.isEmpty }
 
@@ -151,7 +155,7 @@ final class Model: ObservableObject {
     if kind == .clipboard { analyse() }
   }
 
-  /// Text for preview and language detection. Files are read like the worker does, but only the beginning.
+  /// Text for preview, language detection and the number of words. Files are read like the worker does.
   func previewText() -> String {
     switch kind {
     case .text: return typed
@@ -159,15 +163,15 @@ final class Model: ObservableObject {
     case .file:
       guard let u = files.first else { return "" }
       switch u.pathExtension.lowercased() {
-      case "pdf": return String((PDFDocument(url: u)?.string ?? "").prefix(8000))
+      case "pdf": return PDFDocument(url: u)?.string ?? ""
       case "docx":
         let s = try? NSAttributedString(url: u, options: [.documentType: NSAttributedString.DocumentType.officeOpenXML],
                                         documentAttributes: nil)
-        return String((s?.string ?? "").prefix(8000))
+        return s?.string ?? ""
+      case let e where documentExts.contains(e): return documentPreview(u)?.text ?? ""
       case let e where imageExts.contains(e): return ocrText(u)
       default:
-        guard let d = try? Data(contentsOf: u) else { return "" }
-        return String((String(data: d.prefix(16000), encoding: .utf8) ?? String(decoding: d.prefix(16000), as: UTF8.self)).prefix(8000))
+        return (try? Data(contentsOf: u)).map(plainText) ?? ""
       }
     }
   }
@@ -230,9 +234,10 @@ final class Model: ObservableObject {
       level = b.choices.level ?? ""; levelMode = b.choices.levelMode ?? "translate"
     }
     let t = previewText()
-    let lines = t.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    let lines = t.prefix(8000).split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     sample = lines.prefix(2).joined(separator: "\n")
     words = t.split(whereSeparator: { $0.isWhitespace }).count
+    if kind == .file, let u = files.first, documentExts.contains(u.pathExtension.lowercased()) { words = documentPreview(u)?.words ?? 0 }
     let r = NLLanguageRecognizer()
     r.languageConstraints = LanguageTable.all.map { NLLanguage(rawValue: $0.code) }   // the text may be in any of them
     r.processString(String(t.prefix(8000)))

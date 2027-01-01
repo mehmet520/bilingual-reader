@@ -30,9 +30,9 @@
 "%@ is the language of the text" = "%@ ist die Sprache des Textes";
 "Removes %@ from the reading file" = "Entfernt %@ aus der Lesedatei";
 "Adds a %@ translation" = "Fügt eine Übersetzung ins %@ hinzu";
-"The text is sent to Anthropic (Claude runs on %@). Best quality, slowest: about %d s." = "Der Text geht an Anthropic (Claude läuft auf %@). Beste Qualität, am langsamsten: etwa %d s.";
+"The text is sent to Anthropic (Claude runs on %@). Best quality, slowest: about %@." = "Der Text geht an Anthropic (Claude läuft auf %@). Beste Qualität, am langsamsten: etwa %@.";
 "this Mac" = "diesem Mac";
-"The text stays on this Mac. About %d s." = "Der Text bleibt auf diesem Mac. Etwa %d s.";
+"The text stays on this Mac. About %@." = "Der Text bleibt auf diesem Mac. Etwa %@.";
 "Next to the Source File" = "Neben der Quelldatei";
 "Next to the Source File (No File: %@)" = "Neben der Quelldatei (ohne Datei: %@)";
 "Downloads" = "Downloads";
@@ -224,10 +224,10 @@
 "The Claude translation engine: translates with your Claude login, no API key." = "Die Übersetzungs-Engine Claude: übersetzt mit deinem Claude-Login, ohne API-Schlüssel.";
 "The Codex translation engine: translates with your ChatGPT login, no API key." = "Die Übersetzungs-Engine Codex: übersetzt mit deinem ChatGPT-Login, ohne API-Schlüssel.";
 "The computer can't be reached over SSH" = "Der Computer ist über SSH nicht erreichbar";
-"The text is sent to %@. About %d s." = "Der Text wird an %@ gesendet. Etwa %d s.";
-"The text is sent to OpenAI with your ChatGPT login (Codex runs on %@). About %d s." = "Der Text wird mit deinem ChatGPT-Login an OpenAI gesendet (Codex läuft auf %@). Etwa %d s.";
+"The text is sent to %@. About %@." = "Der Text wird an %@ gesendet. Etwa %@.";
+"The text is sent to OpenAI with your ChatGPT login (Codex runs on %@). About %@." = "Der Text wird mit deinem ChatGPT-Login an OpenAI gesendet (Codex läuft auf %@). Etwa %@.";
 "The text is sent to this provider. The key stays in the Keychain." = "Der Text wird an diesen Anbieter gesendet. Der Schlüssel bleibt im Schlüsselbund.";
-"The text stays on this computer (%@). About %d s." = "Der Text bleibt auf diesem Computer (%@). Etwa %d s.";
+"The text stays on this computer (%@). About %@." = "Der Text bleibt auf diesem Computer (%@). Etwa %@.";
 "The worker's Python could not be started" = "Das Python des Hintergrundprozesses konnte nicht gestartet werden";
 "Uses your ChatGPT login; no API key." = "Nutzt deinen ChatGPT-Login; kein API-Schlüssel.";
 "Uses your Claude login; no API key." = "Nutzt deinen Claude-Login; kein API-Schlüssel.";
@@ -402,7 +402,7 @@
 "Edit Text…" = "Text bearbeiten …";
 "Opens the text of the source language for fixing; Make Reading File then builds from it" = "Öffnet den Text der Ausgangssprache zum Korrigieren; „Lesedatei erstellen“ baut dann daraus";
 "Fixed text in use" = "Korrigierter Text wird verwendet";
-"Drop a file here (.docx .md .txt .pdf, an image or a reading file) or choose one." = "Datei hier ablegen (.docx .md .txt .pdf, ein Bild oder eine Lesedatei) oder auswählen.";
+"Drop a file here (.pdf .docx .pptx .epub .odt .rtf .md .txt, an image or a reading file) or choose one." = "Datei hier ablegen (.pdf .docx .pptx .epub .odt .rtf .md .txt, ein Bild oder eine Lesedatei) oder auswählen.";
 "A reading file is saved as" = "Eine Lesedatei wird gespeichert als";
 "Reading File Only (.html)" = "Nur die Lesedatei (.html)";
 "Folder (HTML, Markdown and Settings)" = "Ordner (HTML, Markdown und Einstellungen)";
@@ -524,7 +524,8 @@
 "No language under [[Translate into]]: a page with the source text only." = "Keine Sprache unter [[Übersetzen in]]: eine Seite nur mit dem Ausgangstext.";
 "The source file is never changed." = "Die Quelldatei wird nie verändert.";
 "Sources" = "Quellen";
-"[[File]]: PDF, Word (.docx), Markdown, text or a picture (PNG, JPEG, HEIC, TIFF, WebP). Drop it on the window or the Dock icon, or click [[Choose File…]]. Several files make one reading file each." = "[[Datei]]: PDF, Word (.docx), Markdown, Text oder ein Bild (PNG, JPEG, HEIC, TIFF, WebP). Ziehe sie auf das Fenster oder das Dock-Symbol oder klicke auf [[Datei auswählen …]]. Aus mehreren Dateien wird je eine Lesedatei.";
+"[[File]]: PDF, Word (.docx), PowerPoint (.pptx), a book (EPUB), OpenDocument (.odt), RTF, Markdown, text or a picture (PNG, JPEG, HEIC, TIFF, WebP). Drop it on the window or the Dock icon, or click [[Choose File…]]. Several files make one reading file each." = "[[Datei]]: PDF, Word (.docx), PowerPoint (.pptx), ein Buch (EPUB), OpenDocument (.odt), RTF, Markdown, Text oder ein Bild (PNG, JPEG, HEIC, TIFF, WebP). Ziehe sie auf das Fenster oder das Dock-Symbol oder klicke auf [[Datei auswählen …]]. Aus mehreren Dateien wird je eine Lesedatei.";
+"Books keep the chapters of their contents; cover, contents, copyright page, index and bibliography are left out. In presentations the speaker notes stand after each slide. Pictures in Word, PowerPoint, OpenDocument, RTF and EPUB files are not read; save the file as PDF to have their text read." = "Bücher behalten die Kapitel ihres Inhaltsverzeichnisses; Umschlag, Inhaltsverzeichnis, Impressum, Register und Literaturverzeichnis werden weggelassen. Bei Präsentationen stehen die Notizen nach jeder Folie. Bilder in Word-, PowerPoint-, OpenDocument-, RTF- und EPUB-Dateien werden nicht gelesen; sichere die Datei als PDF, damit ihr Text gelesen wird.";
 "Scanned pages and pictures: the text is recognized on this Mac. [[Read text in pictures]] also reads pictures inside PDFs that have text." = "Gescannte Seiten und Bilder: Der Text wird auf diesem Mac erkannt. [[Text in Bildern lesen]] liest auch Bilder in PDFs mit Text.";
 "[[Clipboard]]: copied text or a screenshot (⌃ ⇧ ⌘ 4). After copying something new, click [[Refresh]] in the window." = "[[Zwischenablage]]: kopierter Text oder ein Bildschirmfoto (⌃ ⇧ ⌘ 4). Klicke nach dem Kopieren im Fenster auf [[Aktualisieren]].";
 "[[Text]]: type or paste." = "[[Text]]: eingeben oder einsetzen.";
@@ -796,6 +797,8 @@
 "Missing from the reading file: page %@. macOS text recognition gave no answer; make the file again in a few minutes." = "In der Lesedatei fehlt: Seite %@. Die Texterkennung von macOS hat nicht geantwortet; erstelle die Datei in einigen Minuten erneut.";
 "Some lines may be missing (page %@). Compare the reading file with the original." = "Einige Zeilen fehlen möglicherweise (Seite %@). Vergleiche die Lesedatei mit dem Original.";
 "Some lines of the image may be missing. Compare the reading file with the original." = "Einige Zeilen des Bildes fehlen möglicherweise. Vergleiche die Lesedatei mit dem Original.";
+"Not in the reading file: slide %@, because it shows only pictures. To have the text in the pictures read, save the presentation as PDF and choose the PDF." = "Nicht in der Lesedatei: Folie %@, weil sie nur Bilder zeigt. Damit der Text in den Bildern gelesen wird, sichere die Präsentation als PDF und wähle das PDF.";
+"The book file is damaged: %d of its parts are missing, in the reading file too." = "Die Buchdatei ist beschädigt: %d ihrer Teile fehlen, auch in der Lesedatei.";
 "The text in the pictures of page %@ could not be read; the page's own text is complete." = "Der Text in den Bildern von Seite %@ konnte nicht gelesen werden; der eigene Text der Seite ist vollständig.";
 "The image could not be read for the preview: macOS text recognition gave no answer. It is read again when you make the reading file." = "Das Bild konnte für die Vorschau nicht gelesen werden: Die Texterkennung von macOS hat nicht geantwortet. Es wird beim Erstellen der Lesedatei erneut gelesen.";
 "macOS is preparing its text recognition; this can take a few minutes." = "macOS bereitet die Texterkennung vor; das kann einige Minuten dauern.";

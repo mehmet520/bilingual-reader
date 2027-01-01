@@ -115,6 +115,11 @@ Ollama's cloud models and another computer's server are not called local; the pe
     && pass "preview of an image that takes long to read: the line after the limit, only for that image, gone when it is read" \
     || fail "preview of a slow image: $r"
   drop "$T11/scripts"
+  "$PY" "$K/vendor/icerik-cikarma/make_documents.py" "$T11/docs"
+  r=$(OKUMA_DEV_SCRIPTS="$K" OKUMA_PYTHON="$PY" OKUMA_SETTINGS="$T11/s2.json" "$T11/ct" --documents "$T11/docs" 2>/dev/null)
+  [ "$r" = "documents ok" ] \
+    && pass "a book, a presentation, an OpenDocument and an RTF text: the window shows their beginning, language and number of words and says at once that a book is copy-protected; \
+a long job's time is told in minutes and hours" || fail "preview of a document: $r"
 }
 
 app_developer_mode() {

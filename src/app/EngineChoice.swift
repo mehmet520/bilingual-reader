@@ -95,15 +95,15 @@ extension EngineNote {
     switch m.firstTranslator {
     case let e where e.hasPrefix("api:"):
       let p = APIPreset.get(String(e.dropFirst(4)))
-      out.append(m.store.apiIsLocal(for: p.id) ? LF("The text stays on this computer (%@). About %d s.", p.name, m.secondsEstimate)
-                                               : LF("The text is sent to %@. About %d s.", m.store.destination(e) ?? p.name, m.secondsEstimate))
+      out.append(m.store.apiIsLocal(for: p.id) ? LF("The text stays on this computer (%@). About %@.", p.name, m.durationEstimate)
+                                               : LF("The text is sent to %@. About %@.", m.store.destination(e) ?? p.name, m.durationEstimate))
     case "codex":
-      out.append(LF("The text is sent to OpenAI with your ChatGPT login (Codex runs on %@). About %d s.",
-                    m.store.codexHost.isEmpty ? L("this Mac") : m.store.codexHost, m.secondsEstimate))
+      out.append(LF("The text is sent to OpenAI with your ChatGPT login (Codex runs on %@). About %@.",
+                    m.store.codexHost.isEmpty ? L("this Mac") : m.store.codexHost, m.durationEstimate))
     case "claude":
-      out.append(LF("The text is sent to Anthropic (Claude runs on %@). Best quality, slowest: about %d s.",
-                    m.store.claudeHost.isEmpty ? L("this Mac") : m.store.claudeHost, m.secondsEstimate))
-    default: out.append(LF("The text stays on this Mac. About %d s.", m.secondsEstimate))
+      out.append(LF("The text is sent to Anthropic (Claude runs on %@). Best quality, slowest: about %@.",
+                    m.store.claudeHost.isEmpty ? L("this Mac") : m.store.claudeHost, m.durationEstimate))
+    default: out.append(LF("The text stays on this Mac. About %@.", m.durationEstimate))
     }
     let fb = Array(NSOrderedSet(array: m.workerChain.filter { $0 != m.firstTranslator && (m.store.provider($0) == nil || m.store.notSetUp($0) == nil) }.compactMap { m.store.destination($0) })) as? [String] ?? []
     if !fb.isEmpty { out.append(LF("If it fails, the text may be sent to %@ (Settings > Translation > Engine Order).", fb.joined(separator: ", "))) }

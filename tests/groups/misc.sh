@@ -75,6 +75,13 @@ misc_documents() {
 Turkish from Windows is right; a password is called so ($r)" || fail "documents that went wrong without a word: $r"
 }
 
+misc_more_documents() {
+  echo "9f) a book, a presentation, an OpenDocument and an RTF text"
+  r=$("$PY" "$K/tests/more_documents_test.py" "$K" 2>&1) \
+    && pass "EPUB, PowerPoint, OpenDocument and RTF become reading files: chapters by the book's contents, slide titles, lists, tables, notes, bold words and links; what is left \
+out, can't be read or is copy-protected is said ($r)" || fail "book, presentation, OpenDocument, RTF: $r"
+}
+
 misc_engines() {
   echo "10a) engines: OpenAI-compatible against a mock server, Claude and Codex with fake programs (no internet, no quota)"
   local eo erc l
@@ -135,6 +142,7 @@ piece misc youtube 4 - misc_youtube
 piece misc slow_picture 25 - misc_slow_picture
 piece misc pictures 15 probe_ocr misc_pictures
 piece misc documents 10 probe_ocr misc_documents
+piece misc more_documents 25 - misc_more_documents
 piece misc engines 15 - misc_engines engines_test
 piece misc engine_faults 15 - misc_engines engine_faults_test
 piece misc first_use 10 - misc_engines first_use_test

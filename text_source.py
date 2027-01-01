@@ -42,7 +42,7 @@ def normalize_md(md):
     """Markdown -> reading file Markdown. Returns (text, document title or None)."""
     md = md.replace("\r\n", "\n").replace("\r", "\n")
     md, title = front_matter(md)
-    lines, out, code, prev_blank = md.split("\n"), [], False, True
+    lines, out, code, prev_blank, item = md.split("\n"), [], False, True, False
     i = 0
     while i < len(lines):
         s = lines[i]
@@ -68,7 +68,7 @@ def normalize_md(md):
             continue
         if is_table_row(s):
             while i < len(lines) and is_table_row(lines[i]):
-                cells = [c.strip() for c in lines[i].strip().strip("|").split("|")]
+                cells = [c.strip() for c in re.split(r"(?<!\\)\|", lines[i].strip().strip("|"))]
                 if not all(re.fullmatch(r":?-{2,}:?", c) for c in cells if c):
                     out.append("- " + clean_line(" · ".join(c for c in cells if c)))
                 i += 1
@@ -84,12 +84,17 @@ def normalize_md(md):
             out += ["", m.group(1) + " " + clean_line(m.group(2)), ""]
         elif m := re.match(r"^(\s*)(?:[-*+•])\s+(.*)", s):
             out.append("- " + clean_line(m.group(2)))
+            item = True
         elif m := re.match(r"^\s*(\d{1,3}[.)])\s+(.*)", s):           # numbered list: every item a separate paragraph
-            out += ["", m.group(1) + " " + clean_line(m.group(2)), ""]
+            out += ["", m.group(1) + " " + clean_line(m.group(2))] + ([""] if not m.group(2).endswith("\\") else [])
+            item = True
         elif t.startswith(">"):
             out.append(clean_line(re.sub(r"^(>\s?)+", "", t)))
         else:
             out.append(clean_line(s) if t else "")
+        if item:                                           # a line break inside a list item (\ at the line's end): the page knows it in paragraphs only
+            item = out[-1].endswith("\\")
+            out[-1] = out[-1].removesuffix("\\")
         prev_blank = not t
         i += 1
     if code:

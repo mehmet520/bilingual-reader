@@ -60,7 +60,7 @@ cp "$K/bin/apple-text" "$K/bin/apple-model" "$K/bin/ocr" "$S/bin/"
 cp "$K/LICENSE" "$K/THIRD_PARTY_LICENSES" "$R/"
 # the skills beside one another as in ~/.agent-skills; not what only the tests and the build use
 for m in "$V"/*/; do m="$(basename "$m")"; case "$m" in arac-gelistirme) continue;; esac
-  /usr/bin/rsync -a --exclude __pycache__ --exclude tests --exclude address_check.py --exclude '*.swift' --exclude testing.py "$V/$m/" "$S/$m/"; done
+  /usr/bin/rsync -a --exclude __pycache__ --exclude tests --exclude address_check.py --exclude '*.swift' --exclude testing.py --exclude make_documents.py "$V/$m/" "$S/$m/"; done
 # .pyc made now: the app never writes __pycache__ into itself (that would break its signature)
 "$R/python/bin/python3" -m compileall -q "$S" >/dev/null
 cat > "$T/Contents/Info.plist" <<PL
@@ -91,7 +91,9 @@ cat > "$T/Contents/Info.plist" <<PL
     <dict><key>NSMenuItem</key><dict><key>default</key><string>Make Bilingual Reading File</string></dict>
       <key>NSMessage</key><string>makeReadingFile</string><key>NSPortName</key><string>Bilingual Reader</string>
       <key>NSSendFileTypes</key><array><string>net.daringfireball.markdown</string><string>public.plain-text</string>
-        <string>org.openxmlformats.wordprocessingml.document</string><string>com.adobe.pdf</string><string>public.image</string><string>public.html</string></array></dict>
+        <string>org.openxmlformats.wordprocessingml.document</string><string>org.openxmlformats.presentationml.presentation</string>
+        <string>org.oasis-open.opendocument.text</string><string>public.rtf</string><string>org.idpf.epub-container</string><string>org.idpf.epub-folder</string>
+        <string>com.adobe.pdf</string><string>public.image</string><string>public.html</string></array></dict>
     <dict><key>NSMenuItem</key><dict><key>default</key><string>Make Bilingual Reading File from Selection</string></dict>
       <key>NSMessage</key><string>makeReadingFileFromSelection</string><key>NSPortName</key><string>Bilingual Reader</string>
       <key>NSSendTypes</key><array><string>public.utf8-plain-text</string></array></dict>
@@ -101,7 +103,9 @@ cat > "$T/Contents/Info.plist" <<PL
   <key>CFBundleDocumentTypes</key><array><dict>
     <key>CFBundleTypeRole</key><string>Viewer</string>
     <key>LSItemContentTypes</key><array><string>public.plain-text</string><string>net.daringfireball.markdown</string>
-      <string>org.openxmlformats.wordprocessingml.document</string><string>com.adobe.pdf</string><string>public.image</string><string>public.html</string></array>
+      <string>org.openxmlformats.wordprocessingml.document</string><string>org.openxmlformats.presentationml.presentation</string>
+      <string>org.oasis-open.opendocument.text</string><string>public.rtf</string><string>org.idpf.epub-container</string><string>org.idpf.epub-folder</string>
+      <string>com.adobe.pdf</string><string>public.image</string><string>public.html</string></array>
   </dict></array>
 </dict></plist>
 PL

@@ -27,6 +27,25 @@ if let i = CommandLine.arguments.firstIndex(of: "--ocr") {
   let want = [false, false, false, false, true, true, true, false, false, false, false, false, false, true, true, true, false, false]
   print(seen == want ? "preview ok" : "preview \(seen)"); exit(0)
 }
+// --documents <folder of make_documents.py>: the preview of a book and a presentation comes from the worker's reader; a book with copy protection says so at once
+if let i = CommandLine.arguments.firstIndex(of: "--documents") {
+  let dir = URL(fileURLWithPath: CommandLine.arguments[i + 1]), m = Model()
+  func look(_ name: String) -> Bool {                                                   // -> was it said to be read meanwhile?
+    m.kind = .file; m.files = [dir.appendingPathComponent(name)]; m.analyse()
+    let loading = m.documentLoading, until = Date(timeIntervalSinceNow: 60)
+    while m.documentLoading && Date() < until { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1)) }
+    return loading && !m.documentLoading
+  }
+  var seen: [Bool] = []
+  seen += [look("book.epub"), m.sample.hasPrefix("Erster Teil"), m.detected == "de", m.words > 100, m.documentError.isEmpty, m.canStart]
+  seen += [look("slides.pptx"), m.sample.hasPrefix("A small garden"), m.detected == "en"]
+  seen += [look("text.rtf"), m.detected == "tr", look("text.odt"), m.detected == "es"]
+  seen += [look("book-drm.epub"), m.documentError.contains("DRM"), m.words == 0, !m.canStart, m.startNote.isEmpty]
+  seen += [["epub", "pptx", "odt", "rtf"].allSatisfy(sourceExts.contains)]
+  m.targets = ["en"]; m.words = 300; let short = m.durationEstimate; m.words = 9_000_000
+  seen += [short.hasSuffix("sec"), m.durationEstimate.contains("hr")]
+  print(seen.allSatisfy { $0 } ? "documents ok" : "documents \(seen) \(short) \(m.durationEstimate)"); exit(0)
+}
 // --script: the worker script the app's command path chooses (developer mode test), then nothing else
 if CommandLine.arguments.contains("--script") { print(Model().command()?.1.first ?? "-"); exit(0) }
 let m = Model()

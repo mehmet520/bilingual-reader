@@ -30,9 +30,9 @@
 "%@ is the language of the text" = "%@ metnin dilidir";
 "Removes %@ from the reading file" = "%@ dilini okuma dosyasından çıkarır";
 "Adds a %@ translation" = "%@ çeviri ekler";
-"The text is sent to Anthropic (Claude runs on %@). Best quality, slowest: about %d s." = "Metin Anthropic'e gider (Claude %@ üzerinde çalışır). En iyi kalite, en yavaş: yaklaşık %d sn.";
+"The text is sent to Anthropic (Claude runs on %@). Best quality, slowest: about %@." = "Metin Anthropic'e gider (Claude %@ üzerinde çalışır). En iyi kalite, en yavaş: yaklaşık %@.";
 "this Mac" = "bu Mac";
-"The text stays on this Mac. About %d s." = "Metin bu Mac'te kalır. Yaklaşık %d sn.";
+"The text stays on this Mac. About %@." = "Metin bu Mac'te kalır. Yaklaşık %@.";
 "Next to the Source File" = "Kaynak Dosyanın Yanında";
 "Next to the Source File (No File: %@)" = "Kaynak Dosyanın Yanında (dosya yoksa %@)";
 "Downloads" = "İndirilenler";
@@ -224,10 +224,10 @@
 "The Claude translation engine: translates with your Claude login, no API key." = "Claude çeviri motoru: Claude oturumunuzla çevirir, API anahtarı gerekmez.";
 "The Codex translation engine: translates with your ChatGPT login, no API key." = "Codex çeviri motoru: ChatGPT oturumunuzla çevirir, API anahtarı gerekmez.";
 "The computer can't be reached over SSH" = "Bilgisayara SSH ile ulaşılamıyor";
-"The text is sent to %@. About %d s." = "Metin şuraya gönderilir: %@. Yaklaşık %d sn.";
-"The text is sent to OpenAI with your ChatGPT login (Codex runs on %@). About %d s." = "Metin ChatGPT oturumunuzla OpenAI'a gönderilir (Codex %@ üzerinde çalışır). Yaklaşık %d sn.";
+"The text is sent to %@. About %@." = "Metin şuraya gönderilir: %@. Yaklaşık %@.";
+"The text is sent to OpenAI with your ChatGPT login (Codex runs on %@). About %@." = "Metin ChatGPT oturumunuzla OpenAI'a gönderilir (Codex %@ üzerinde çalışır). Yaklaşık %@.";
 "The text is sent to this provider. The key stays in the Keychain." = "Metin bu sağlayıcıya gönderilir. Anahtar Anahtar Zinciri'nde kalır.";
-"The text stays on this computer (%@). About %d s." = "Metin bu bilgisayarda kalır (%@). Yaklaşık %d sn.";
+"The text stays on this computer (%@). About %@." = "Metin bu bilgisayarda kalır (%@). Yaklaşık %@.";
 "The worker's Python could not be started" = "Arka plan betiğinin Python'u başlatılamadı";
 "Uses your ChatGPT login; no API key." = "ChatGPT oturumunuzu kullanır; API anahtarı gerekmez.";
 "Uses your Claude login; no API key." = "Claude oturumunuzu kullanır; API anahtarı gerekmez.";
@@ -402,7 +402,7 @@
 "Edit Text…" = "Metni Düzenle…";
 "Opens the text of the source language for fixing; Make Reading File then builds from it" = "Kaynak dilin metnini düzeltmek için açar; Okuma Dosyası Yap sonra ondan yapar";
 "Fixed text in use" = "Düzeltilmiş metin kullanılıyor";
-"Drop a file here (.docx .md .txt .pdf, an image or a reading file) or choose one." = "Bir dosyayı buraya bırakın (.docx .md .txt .pdf, bir resim ya da bir okuma dosyası) ya da seçin.";
+"Drop a file here (.pdf .docx .pptx .epub .odt .rtf .md .txt, an image or a reading file) or choose one." = "Bir dosyayı buraya bırakın (.pdf .docx .pptx .epub .odt .rtf .md .txt, bir resim ya da bir okuma dosyası) ya da seçin.";
 "A reading file is saved as" = "Okuma dosyası şöyle kaydedilir";
 "Reading File Only (.html)" = "Yalnız Okuma Dosyası (.html)";
 "Folder (HTML, Markdown and Settings)" = "Klasör (HTML, Markdown ve Ayarlar)";
@@ -524,7 +524,8 @@
 "No language under [[Translate into]]: a page with the source text only." = "[[Çevrilecek Diller]]'de dil seçilmezse yalnız kaynak metinli bir sayfa olur.";
 "The source file is never changed." = "Kaynak dosya hiç değiştirilmez.";
 "Sources" = "Kaynaklar";
-"[[File]]: PDF, Word (.docx), Markdown, text or a picture (PNG, JPEG, HEIC, TIFF, WebP). Drop it on the window or the Dock icon, or click [[Choose File…]]. Several files make one reading file each." = "[[Dosya]]: PDF, Word (.docx), Markdown, metin ya da resim (PNG, JPEG, HEIC, TIFF, WebP). Pencereye ya da Dock simgesine bırakın veya [[Dosya Seç…]]'e tıklayın. Birden çok dosyadan her biri ayrı bir okuma dosyası olur.";
+"[[File]]: PDF, Word (.docx), PowerPoint (.pptx), a book (EPUB), OpenDocument (.odt), RTF, Markdown, text or a picture (PNG, JPEG, HEIC, TIFF, WebP). Drop it on the window or the Dock icon, or click [[Choose File…]]. Several files make one reading file each." = "[[Dosya]]: PDF, Word (.docx), PowerPoint (.pptx), kitap (EPUB), OpenDocument (.odt), RTF, Markdown, metin ya da resim (PNG, JPEG, HEIC, TIFF, WebP). Pencereye ya da Dock simgesine bırakın veya [[Dosya Seç…]]'e tıklayın. Birden çok dosyadan her biri ayrı bir okuma dosyası olur.";
+"Books keep the chapters of their contents; cover, contents, copyright page, index and bibliography are left out. In presentations the speaker notes stand after each slide. Pictures in Word, PowerPoint, OpenDocument, RTF and EPUB files are not read; save the file as PDF to have their text read." = "Kitaplarda bölümler kitabın içindekiler listesindeki gibi gelir; kapak, içindekiler, künye, dizin ve kaynakça alınmaz. Sunularda konuşmacı notları her slaydın ardında durur. Word, PowerPoint, OpenDocument, RTF ve EPUB dosyalarındaki resimler okunmaz; resimlerdeki yazının okunması için dosyayı PDF olarak kaydedin.";
 "Scanned pages and pictures: the text is recognized on this Mac. [[Read text in pictures]] also reads pictures inside PDFs that have text." = "Taranmış sayfa ve resimlerde yazı bu Mac'te tanınır. [[Resimlerdeki yazıyı da oku]], metinli PDF'lerin içindeki resimleri de okur.";
 "[[Clipboard]]: copied text or a screenshot (⌃ ⇧ ⌘ 4). After copying something new, click [[Refresh]] in the window." = "[[Pano]]: kopyalanan metin ya da ekran resmi (⌃ ⇧ ⌘ 4). Yeni bir şey kopyaladıktan sonra uygulama penceresinde [[Yenile]]'ye tıklayın.";
 "[[Text]]: type or paste." = "[[Metin]]: yazın ya da yapıştırın.";
@@ -796,6 +797,8 @@
 "Missing from the reading file: page %@. macOS text recognition gave no answer; make the file again in a few minutes." = "Okuma dosyasında eksik sayfa: %@. macOS'un metin tanıması yanıt vermedi; dosyayı birkaç dakika sonra yeniden oluşturun.";
 "Some lines may be missing (page %@). Compare the reading file with the original." = "Bazı satırlar eksik olabilir (sayfa %@). Okuma dosyasını özgün belgeyle karşılaştırın.";
 "Some lines of the image may be missing. Compare the reading file with the original." = "Resmin bazı satırları eksik olabilir. Okuma dosyasını özgün resimle karşılaştırın.";
+"Not in the reading file: slide %@, because it shows only pictures. To have the text in the pictures read, save the presentation as PDF and choose the PDF." = "Okuma dosyasında olmayan slayt: %@ (yalnız resim var). Resimlerdeki yazının da okunması için sunuyu PDF olarak kaydedip o PDF'i seçin.";
+"The book file is damaged: %d of its parts are missing, in the reading file too." = "Kitap dosyası bozuk: %d bölümü eksik; bunlar okuma dosyasında da yok.";
 "The text in the pictures of page %@ could not be read; the page's own text is complete." = "Sayfadaki resimlerin yazısı okunamadı (sayfa %@); sayfanın kendi metni tamdır.";
 "The image could not be read for the preview: macOS text recognition gave no answer. It is read again when you make the reading file." = "Resim önizleme için okunamadı: macOS'un metin tanıması yanıt vermedi. Okuma dosyasını oluşturunca yeniden okunur.";
 "macOS is preparing its text recognition; this can take a few minutes." = "macOS metin tanımayı hazırlıyor; birkaç dakika sürebilir.";

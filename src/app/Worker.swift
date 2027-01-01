@@ -232,6 +232,11 @@ final class Worker: ObservableObject {
           : e["code"] as? String == "ocr_pages" ? LF("Missing from the reading file: page %@. macOS text recognition gave no answer; make the file again in a few minutes.", ps)
           : e["code"] as? String == "ocr_partial" ? LF("Some lines may be missing (page %@). Compare the reading file with the original.", ps)
           : LF("The text in the pictures of page %@ could not be read; the page's own text is complete.", ps))
+      case "missing_slides":                      // a presentation: what it shows there is a picture (document_source.py)
+        warnings.append(LF("Not in the reading file: slide %@, because it shows only pictures. To have the text in the pictures read, save the presentation as PDF and choose the PDF.",
+                           (e["pages"] as? [Int] ?? []).map(String.init).joined(separator: ", ")))
+      case "missing_parts":
+        warnings.append(LF("The book file is damaged: %d of its parts are missing, in the reading file too.", (e["pages"] as? [Int] ?? []).count))
       case "engine_slow":
         warnings.append(LF("%@: %@ was slow; %@ took over the rest.", lang, Worker.name(e), Worker.name(e, "next_")))
       default:

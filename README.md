@@ -17,7 +17,9 @@ A double-click on a word opens its meaning, the sentence it stands in and an exa
 
 ## Features
 
-- **Sources:** a file (`.md`, `.txt`, `.docx`, `.pdf`, an image), the clipboard, typed text, a YouTube link or a web page link.
+- **Sources:** a file (`.pdf`, `.docx`, `.pptx`, `.epub`, `.odt`, `.rtf`, `.md`, `.txt`, an image), the clipboard, typed text, a YouTube link or a web page link.
+- **Books and presentations:** an EPUB book keeps the chapters of its contents, with each chapter's notes at its end; cover, contents, copyright page, index and bibliography
+  are left out. A presentation gives its slides with titles, lists, tables and speaker notes. Books with copy protection (DRM) can't be opened.
 - **Text recognition on the Mac:** scanned PDFs, images and text inside PDF pictures are read with Apple Vision, including Arabic.
 - **PDF sentences kept whole:** paragraphs come from the page layout; **Join split sentences** (Settings > Translation)
   can also ask the first engine where a paragraph ends in the middle of a sentence, without changing the text.
