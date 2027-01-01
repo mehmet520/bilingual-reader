@@ -84,51 +84,20 @@ if (WEBF)
 // What the reader made (read marks, flags, text edits, palettes) is a record of the page core (PC.record): two open tabs are laid together before every write and
 // at once when the other one writes, what cannot be read is kept aside, a full storage is said. what: its name in the notices, copy: a button that saves it another way.
 // save(true): the page's own writing at its opening, which says nothing when it is not kept
-const KEPTN = {},
-  UNREAD = new Set();
-function notKept(what, copy) {
-  const w = what();
-  if (KEPTN[w] && KEPTN[w].el.isConnected) return;
-  KEPTN[w] = note(
-    T(
-      'Not kept in this browser (its storage is full or blocked): {what}. The change stays until this page is closed.',
-      { what: w }
-    ),
-    true,
-    copy ? { action: { label: T(copy[0]), run: () => byId(copy[1]).click() } } : {}
-  );
-}
 function kept(key, o) {
-  const rec = PC.record(
+  const rec = PC.kept(
     key,
-    Object.assign(
-      {
-        unreadable: () => {
-          UNREAD.add(o.what);
-          setTimeout(() => {
-            rec.save();
-            if (UNREAD.size)
-              note(
-                T('Some of what this browser had kept could not be read; it was kept aside: {what}.', {
-                  what: [...new Set([...UNREAD].map((f) => f()))].join(', '),
-                }),
-                true
-              );
-            UNREAD.clear();
-          }, 0);
+    Object.assign({}, o, {
+      copy: o.copy && {
+        get label() {
+          return T(o.copy[0]); // in the display language of the moment
         },
+        run: () => byId(o.copy[1]).click(),
       },
-      o
-    )
+      unreadable: () => setTimeout(() => rec.save(true), 0), // what is sound goes back at once: the next opening has nothing to report
+    })
   );
-  return {
-    load: rec.load,
-    save: (quiet) => {
-      const ok = rec.save();
-      if (!ok && !quiet) notKept(o.what, o.copy);
-      return ok;
-    },
-  };
+  return rec;
 }
 // Three states laid together by key: mine as this page has it, was as it last read or wrote it, theirs as it is stored now. What was changed or removed here stays
 // so, the rest is theirs; both(k, m, w, t): changed on both sides and not alike (mine stays, or what it returns)

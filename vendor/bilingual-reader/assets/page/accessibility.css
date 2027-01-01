@@ -53,9 +53,7 @@
   /* H-42 touch screens: 48 px targets and 16 px text (iPhone does not zoom) */
   @media (pointer: coarse) {
     :is(.tabs, .tabs2) button,
-    .readbtn,
-    #pHi :is(select, input, button),
-    #palbox button {
+    .readbtn {
       min-height: var(--hit-l);
       font-size: var(--fs-ui-l);
     }

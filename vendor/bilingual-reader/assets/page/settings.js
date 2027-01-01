@@ -6,34 +6,24 @@
 // and Clear This File's Browser Data…; the palettes, the voice and the sleep timer are its own controls mounted as custom rows (modules.js). key
 // 'reading-page': its values are stored as 'reading-page.<row>' (the theme edits already were 'reading-page.themes')
 // Light · Dark · System, the theme tiles and ✎ Edit Theme are the module's theme row (its value 'reading-page.theme'; edits 'reading-page.themes').
-// The editor's part that is this page's: the language colours and --err are re-derived with the theme, the sentence colours of the palette
-// are constraints (text and language colours keep 7.2:1 on them; Night and Quiet set text on them in a tone of its own, --cink); both read without the edit
+// The editor's part that is this page's: the language colours and --err are re-derived with the theme, read without the edit. The sentence colours are no part of
+// it: the palette follows the theme (colors.js)
 function themeEditor(id, preset) {
   const own = ['g-en', 'g-de', 'g-tr', 'g-es', 'g-nl', 'g-ar', 'err'],
-    hx = /^#[0-9a-f]{6}$/i,
     st = root.getAttribute('style'),
-    o = {},
-    x = {};
+    o = {};
   Object.keys(SET.themeEdit(id) || {}).forEach((k) => root.style.removeProperty('--' + k));
-  const cs = getComputedStyle(root),
-    v = (k) =>
-      cs
-        .getPropertyValue('--' + k)
-        .trim()
-        .toLowerCase();
+  const cs = getComputedStyle(root);
   own.forEach((k) => {
-    if (hx.test(v(k))) o[k] = v(k);
+    const v = cs
+      .getPropertyValue('--' + k)
+      .trim()
+      .toLowerCase();
+    if (/^#[0-9a-f]{6}$/.test(v)) o[k] = v;
   });
-  for (let i = 0; i < 12; i++) if (hx.test(v('c' + i))) x['c' + i] = v('c' + i);
   if (st === null) root.removeAttribute('style');
   else root.setAttribute('style', st);
-  return {
-    profile: 'reader',
-    preset: Object.assign({}, preset, o),
-    extra: x,
-    extraInk: v('cink'),
-    fileTokens: Object.keys(preset),
-  };
+  return { profile: 'reader', preset: Object.assign({}, preset, o), fileTokens: Object.keys(preset) };
 }
 const SET = SettingsPanel.create({
   key: 'reading-page',

@@ -56,14 +56,12 @@
   :is(.tabs, .tabs2) button,
   .readbtn,
   .pager button,
-  #player :is(button, select),
-  #pHi :is(select, input, button),
-  #palbox button {
+  #player :is(button, select) {
     min-height: var(--ctl-h);
     font-size: var(--ui-fs);
     line-height: 1.25;
   }
-  .brset :is(button, summary):not(.ctl button):not([role='tab']):not([role='radio']):not(.swon),
+  .brset :is(button, summary):not(.ctl button):not([role='tab']):not([role='radio']),
   :is(.tabs, .tabs2) button,
   .readbtn,
   .pager button,
@@ -77,8 +75,7 @@
     border-radius: var(--r-s);
   }
   label.sel,
-  .brset label.sel,
-  #pHi label.sel {
+  .brset label.sel {
     font-size: var(--ui-fs);
     min-height: var(--tb-h);
   }
@@ -145,8 +142,7 @@
     .brset label.sel {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
     }
-    .brset label.sel,
-    #pHi label.sel {
+    .brset label.sel {
       min-height: var(--hit);
     }
     input[type='range'] {

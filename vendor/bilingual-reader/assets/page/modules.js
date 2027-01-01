@@ -1,7 +1,7 @@
 // The shared page modules, made when the page's own code is there: Contents with its views, Find, Print…, Ask AI, sticky notes and the Scratchpad, the
 // timer; the page's own elements in Settings; the ⋯ entries whose text changes (moreSync). Must stay the last file.
 
-// ---- ⚙ Settings: the page's own elements in custom rows (#brset: the palettes, the voice, the sleep timer), the Words tab's content (the word meanings module's)
+// ---- ⚙ Settings: the page's own elements in custom rows (#brset: the voice, the sleep timer), the palettes' row, the Words tab's content (the word meanings module's)
 {
   const BS = {};
   document.querySelectorAll('#brset>.brset').forEach((e) => {
@@ -33,7 +33,7 @@
         "The palette you choose is saved for this reading file; changing a palette's colors applies to every reading file."
       ),
   });
-  put('pal', 'appearance:palette');
+  SET.row({ key: 'palette', type: 'custom', group: 'appearance:palette', render: PAL.mount });
   put('voice', 'audio:voice', {
     tip: 'Chooses the voice that reads this language aloud; each language has its own voice, and a reading file with recorded audio keeps its own choice',
   });

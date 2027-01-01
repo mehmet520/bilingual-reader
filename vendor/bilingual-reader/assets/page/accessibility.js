@@ -50,9 +50,6 @@ function macKeys() {
     const v = e.getAttribute('title');
     if (v.includes('Alt+')) e.setAttribute('title', MACK(v));
   });
-  document.querySelectorAll('#palbox .palin .muted').forEach((e) => {
-    if (e.textContent.includes('Alt+')) e.textContent = MACK(e.textContent);
-  });
 }
 macKeys();
 RELANG.push(macKeys);
@@ -104,7 +101,7 @@ function selMarks() {
   const on = document.body.classList.contains('marks');
   document
     .querySelectorAll(
-      '.tabs button,.tabs2 button,[role=radio]:not(.spm-tile):not(.prow):not(.aib-seg *):not(.pnt-colg *):not(.spm-seg *):not(.te-seg *)'
+      '.tabs button,.tabs2 button,[role=radio]:not(.spm-tile):not(.tp-row):not(.aib-seg *):not(.pnt-colg *):not(.spm-seg *):not(.te-seg *)'
     )
     .forEach((b) => {
       const sel = b.getAttribute('aria-pressed') === 'true' || b.getAttribute('aria-checked') === 'true';
@@ -141,8 +138,8 @@ selMarks();
 document.addEventListener(
   'keydown',
   (e) => {
-    const r = e.target.closest?.(':is(.tabs,.tabs2,#palList,#palmode,#pSleep) [role=radio]'),
-      g = r && r.closest('.tabs,.tabs2,#palList,#palmode,#pSleep');
+    const r = e.target.closest?.(':is(.tabs,.tabs2,#pSleep) [role=radio]'),
+      g = r && r.closest('.tabs,.tabs2,#pSleep');
     if (!g || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
     const all = [...g.querySelectorAll('[role=radio]')].filter((x) => x.offsetParent !== null && !x.disabled),
       i = all.indexOf(r),

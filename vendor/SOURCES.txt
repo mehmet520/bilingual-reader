@@ -1,4 +1,4 @@
-agent-skills 556be09 committed
+agent-skills 974c4c6 committed
 bilingual-reader/scripts
 bilingual-reader/assets
 bilingual-reader/tests
@@ -13,6 +13,7 @@ sayfa-cekirdegi/scripts/address_check.py
 sayfa-cekirdegi/VERSION
 tema-modulu/assets
 tema-modulu/scripts/theme_head.py
+tema-modulu/scripts/palettes.py
 tema-modulu/VERSION
 kelime-verisi/scripts/word_entry
 kelime-verisi/VERSION

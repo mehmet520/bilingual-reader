@@ -29,7 +29,7 @@
 ["Palette", "Renk listesi", "Farbliste"],
 ["Light Appearance", "Açık Görünüm", "Helles Erscheinungsbild"],
 ["Dark Appearance", "Koyu Görünüm", "Dunkles Erscheinungsbild"],
-["Changes the order when you drag a number (Alt+← → on a color); a switched-off color keeps its place and is skipped", "Bir numarayı sürükleyince sırayı değiştirir (renk üzerinde Alt+← →); kapatılan renk yerinde kalır, atlanır", "Ändert die Reihenfolge, wenn du eine Nummer ziehst (Alt+← → auf einer Farbe); eine ausgeschaltete Farbe bleibt an ihrem Platz und wird übersprungen"],
+["Changes the order when you drag a number ({k} on a color); a switched-off color keeps its place and is skipped", "Bir numarayı sürükleyince sırayı değiştirir (renk üzerinde {k}); kapatılan renk yerinde kalır, atlanır", "Ändert die Reihenfolge, wenn du eine Nummer ziehst ({k} auf einer Farbe); eine ausgeschaltete Farbe bleibt an ihrem Platz und wird übersprungen"],
 ["Color {n}", "Renk {n}", "Farbe {n}"],
 ["On", "Açık", "An"],
 ["Off", "Kapalı", "Aus"],

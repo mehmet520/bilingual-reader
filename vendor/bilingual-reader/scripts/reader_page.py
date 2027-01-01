@@ -269,6 +269,7 @@ def _module(skill, name):
 
 
 PCORE = _module("sayfa-cekirdegi", "page_core")
+PALETTES = _module("tema-modulu", "palettes")
 _PAGE_MODULES = (("ayarlar-modulu", "settings_panel"), ("icindekiler-modulu", "contents_panel"), ("bul-modulu", "page_find"),
                  ("yazdirma-modulu", "page_print"), ("notlar-modulu", "page_notes"), ("zamanlayici-modulu", "page_timer"))
 _sys.path.insert(0, str(HERE.parent.parent / "yapay-zeka-koprusu-modulu" / "scripts"))
@@ -315,9 +316,11 @@ JS = _joined(JS_FILES)
 LOCALE = {x["code"]: x["locale"] for x in LANG_TABLE}
 # the voices a language's list shows: its locale (English: British and American); Arabic: every Arabic voice
 VLOC = {c: ([l.lower()] + (["en-us"] if c == "en" else [])) for c, l in LOCALE.items() if c != "ar"}
+HIGHLIGHT = json.loads((PAGE_FILES / "highlight-fields.json").read_text(encoding="utf-8"))   # the values of the read-aloud highlight a palette holds
 AI_QUESTIONS = json.loads((HERE / "ai_questions.json").read_text(encoding="utf-8"))   # the ready questions of Ask AI
 JS = (JS.replace("__LNAME__", json.dumps(LANG_NAME, ensure_ascii=False)).replace("__AIQ__", json.dumps(AI_QUESTIONS, ensure_ascii=False, separators=(",", ":"))).replace("__NOVELTY__", json.dumps(sorted(NOVELTY))).replace("__KEY_OF__", json.dumps(KEY_OF))
-      .replace("__LOCALE__", json.dumps(LOCALE)).replace("__VLOC__", json.dumps(VLOC)).replace("__RTL__", json.dumps(RTL)))
+      .replace("__LOCALE__", json.dumps(LOCALE)).replace("__VLOC__", json.dumps(VLOC)).replace("__RTL__", json.dumps(RTL))
+      .replace("__HIGHLIGHT__", json.dumps(HIGHLIGHT, ensure_ascii=False, separators=(",", ":"))))
 # The comments and the formatter's spaces stay in those files, not in every page (about 120 of 370 KB). tests/ui_text_test.py looks for what would
 # break here: a text over several lines in the JavaScript
 def _tight(css):
@@ -409,9 +412,6 @@ ICONS = {
  "search": '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/>',
  "up": '<path d="M6 15l6-6 6 6"/>',
  "down": '<path d="M6 9l6 6 6-6"/>',
- "plus": '<path d="M12 5v14M5 12h14"/>',
- "minus": '<path d="M5 12h14"/>',
- "lock": '<rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8.5 11V7.5a3.5 3.5 0 0 1 7 0V11"/>',
  "info": '<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle fill="currentColor" stroke="none" cx="12" cy="7.6" r="1.2"/>',
 }
 SPRITE = ('<svg width="0" height="0" style="position:absolute" aria-hidden="true">'
@@ -461,103 +461,27 @@ def ui_json(langs):
 
 
 
-_HEX = re.compile(r"#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?")
-
-
-def _cfg():
+# The colours of a page: the theme module's palettes (tema-modulu, scripts/palettes.py), which write them as CSS and as the JSON blocks the page's script reads
+def _env(name, kind):
+    """A JSON value the Bilingual Reader app hands over in the environment (Settings > Reading Page); an empty one when it is missing or no JSON"""
     try:
-        c = json.loads(os.environ.get("READER_COLORS") or "{}")
+        v = json.loads(os.environ.get(name) or "null")
     except ValueError:
-        return {}
-    return c if isinstance(c, dict) else {}
+        v = None
+    return v if isinstance(v, kind) else kind()
 
 
-def color_defaults(cfg=None):
-    """The colours a page is made with, every key filled (the page's own values, overridden by READER_COLORS):
-    the reading page's colour settings start from them and Reset goes back to them (#colorDefaults)."""
-    cfg = _cfg() if cfg is None else cfg
-    ok = lambda c: isinstance(c, str) and _HEX.fullmatch(c)
-    light = re.search(r":root\{(--c0:[^}]*)", CSS).group(1)
-    dark = re.search(r"prefers-color-scheme: ?dark\)\{:root:not\(\[data-theme\]\)\{(--c0:[^}]*)", CSS).group(1)
+def factory_colors():
+    """The page's own sentence and paragraph colours, "Original", as colors.css has them: {"light": [12], "dark": [12]}"""
+    row = lambda rx: re.search(rx + r"\{(--c0:[^}]*)", CSS).group(1)
     pick = lambda s: [re.search(r"--c%d:(#[0-9a-fA-F]{6})" % i, s).group(1) for i in range(12)]
-    d = {"light": pick(light), "dark": pick(dark), "off": [], "fill": "auto", "frame": "auto", "width": 2, "style": "solid", "text": "auto", "anim": True}
-    # colours switched off (ÖNERİ-273): positions 0-11 skipped by the colouring; at least two stay on
-    off = sorted({i for i in (cfg.get("off") or []) if isinstance(i, int) and not isinstance(i, bool) and 0 <= i < 12})
-    if len(off) <= 10:
-        d["off"] = off
-    for k in ("light", "dark"):
-        for i, c in enumerate((cfg.get(k) or [])[:12]):
-            if ok(c):
-                d[k][i] = c
-    if ok(cfg.get("fill")):
-        d["fill"] = cfg["fill"] if len(cfg["fill"]) == 9 else cfg["fill"] + "ff"
-    if ok(cfg.get("frame")):
-        d["frame"] = cfg["frame"][:7]
-    if isinstance(cfg.get("width"), (int, float)) and 1 <= cfg["width"] <= 4:
-        d["width"] = int(cfg["width"])
-    if cfg.get("style") in ("solid", "dashed", "dotted", "none"):
-        d["style"] = cfg["style"]
-    d["text"] = cfg["text"][:7] if ok(cfg.get("text")) else "auto"
-    if cfg.get("anim") is False or cfg.get("anim") == "none":
-        d["anim"] = False
-    elif cfg.get("anim") in ("pulse", "sweep", "wipe", "glow"):
-        d["anim"] = cfg["anim"]
-    return d
+    return {"light": pick(row(r":root")), "dark": pick(row(r"prefers-color-scheme: ?dark\)\{:root:not\(\[data-theme\]\)"))}
 
 
-def colors_css(cfg=None):
-    """The reader's own colours (READER_COLORS, JSON; the Bilingual Reader app sets it from Settings > Reading Page):
-    {"light": [12 colours], "dark": [12 colours], "off": [positions switched off], "fill": "#rrggbbaa", "frame": "#rrggbb", "width": 2,
-    "style": "solid|dashed|dotted|none", "text": "auto|#rrggbb", "anim": true (fade in) | false (none) | "pulse" | "sweep" | "wipe" | "glow"}. The frame is an outline outside the highlight (the text
-    does not move); text "auto": dark or light text, whichever reaches 7:1 on the fill (the page computes it per theme). light / dark: the sentence and paragraph colours --c0..c11 in turn; fill, frame,
-    width, style: the sentence being read aloud (its counterpart in the second language gets about half the fill).
-    Every key is optional; a missing one keeps the page's own value. -> a <style> after the page CSS, or ""."""
-    cfg = _cfg() if cfg is None else cfg
-    if not isinstance(cfg, dict):
-        return ""
-    ok = lambda c: isinstance(c, str) and _HEX.fullmatch(c)
-    pal = lambda k: ";".join(f"--c{i}:{c}" for i, c in enumerate((cfg.get(k) or [])[:12]) if ok(c))
-    out = []
-    if pal("light"):
-        out.append(":root{" + pal("light") + "}")
-    if pal("dark"):
-        dark_sel = re.search(r'(:root:is\(\[data-theme="night"\][^{]*)\{--c0:', CSS).group(1)
-        out.append("@media (prefers-color-scheme:dark){:root:not([data-theme]){" + pal("dark") + "}}" + dark_sel + "{" + pal("dark") + "}")
-    v = []
-    if ok(cfg.get("fill")):
-        v += [f"--spf:{cfg['fill']}", f"--spf2:color-mix(in srgb,{cfg['fill']} 55%,transparent)"]
-    if ok(cfg.get("frame")):
-        v.append(f"--spb:{cfg['frame']}")
-    w = cfg.get("width")
-    if isinstance(w, (int, float)) and 0 <= w <= 8:
-        v.append(f"--spw:{w:g}px")
-    if cfg.get("style") in ("solid", "dashed", "dotted", "none"):
-        v.append(f"--sps:{cfg['style']}")
-    if ok(cfg.get("text")):                     # a chosen text colour on the highlight; "auto" is set by the page (spText)
-        v += [f"--spt:{cfg['text']}", f"--spt2:{cfg['text']}"]
-    if v:
-        out.append(":root{" + ";".join(v) + "}")
-    return f'<style id="reader-colors">@layer base{{{"".join(out)}}}</style>' if out else ""
-
-
-def palettes_json():
-    """The app's colour palettes (READER_PALETTES, JSON: [{"id", "name", and the keys of colors_css}], from Settings > Reading Page):
-    a browser without palettes of its own takes them once (ÖNERİ-290). -> a <script id="palettes"> or ""."""
-    try:
-        ps = json.loads(os.environ.get("READER_PALETTES") or "[]")
-    except ValueError:
-        return ""
-    out = []
-    for p in ps if isinstance(ps, list) else []:
-        if not isinstance(p, dict) or not isinstance(p.get("name"), str) or not p["name"].strip():
-            continue
-        pid = p.get("id") if isinstance(p.get("id"), str) and re.fullmatch(r"[\w.-]{1,64}", p.get("id") or "") else f"app{len(out)}"
-        if pid in ("file", "original"):
-            continue
-        out.append({"id": pid, "name": p["name"].strip()[:60], **color_defaults(p)})
-    if not out:
-        return ""
-    return '<script id="palettes" type="application/json">' + json.dumps(out[:50], ensure_ascii=False).replace("</", "<\\/") + "</script>"
+def color_head():
+    """For <head>: READER_COLORS, the colours this file is made with ({"light": [12 colours], "dark": [12 colours], "off": [positions switched off], and the
+    values of highlight-fields.json; every key optional), and READER_PALETTES, the app's palettes ([{"id", "name", and the same keys}]), which a browser takes once"""
+    return PALETTES.embed(_env("READER_COLORS", dict), _env("READER_PALETTES", list), factory_colors(), HIGHLIGHT, own_css=True, attr="data-theme", layer="base")
 
 
 # The page's lasting id: written when the file is made for the first time and kept when it is made, translated or edited again and in
@@ -589,9 +513,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
     if audio and ARTWORK.exists():
         art = '<script id="artwork" type="text/plain">data:image/png;base64,' + base64.b64encode(ARTWORK.read_bytes()).decode() + "</script>"
     head = ('<!doctype html>\n<html lang="' + lang + '" data-langs="' + " ".join(langs) + '"' + (' data-arabic' if has_ar else '') + '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
-            + (f'<meta name="page-id" content="{page_id}">\n' if page_id else '') + '<title>' + html.escape(title) + '</title><style>' + CSS + '</style>' + PCORE.dedupe(module_heads() + WMP.head() + (WCP.head() if WCP else '')) + theme_head() + colors_css()
-            + '<script id="colorDefaults" type="application/json">' + json.dumps(color_defaults()) + '</script><script id="colorFactory" type="application/json">' + json.dumps(color_defaults({})) + '</script>'
-            + palettes_json()
+            + (f'<meta name="page-id" content="{page_id}">\n' if page_id else '') + '<title>' + html.escape(title) + '</title><style>' + CSS + '</style>' + PCORE.dedupe(module_heads() + WMP.head() + (WCP.head() if WCP else '') + theme_head() + PALETTES.head()) + color_head()
             + ar_font + '<script id="ui18n" type="application/json">' + ui_json(langs) + '</script></head>\n')
     bar = ('<body>' + SPRITE + '<div id="prog" role="progressbar" aria-label="Position in the file" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div><header>'
            '<button id="navbtn" type="button"></button>\n'
@@ -619,10 +541,6 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
     # ⚙ Settings is the settings module's panel (ayarlar-modulu); the page's own controls stay these elements, kept here until the
     # panel mounts them in its rows (custom rows): their ids, handlers and stored keys do not change
     brset = ('<div id="brset" hidden>'
-             '<div class="brset" id="bs-pal"><div class="grp" id="palgrp"><span class="pgt" id="palL">Color Palettes</span><div id="palList" role="radiogroup" aria-labelledby="palL" title="Saves a change to the selected palette at once; it applies to every reading file that uses it"></div><div class="palbar"><button id="palAdd" type="button" aria-label="Add palette" title="Adds a copy of the selected palette: change only what you want">' + ic("plus") + '</button><button id="palDel" type="button" aria-label="Remove palette" title="Removes the selected palette after asking">' + ic("minus") + '</button><button id="palMore" type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false" aria-controls="palMenu" title="Duplicates or renames the selected palette">' + ic("ellipsis") + '</button><div id="palMenu" role="menu" aria-label="More" hidden><button id="palDup" type="button" role="menuitem">Duplicate Palette</button><button id="palRen" type="button" role="menuitem">Rename…</button></div></div></div>'
-              '<details id="palbox" class="box"><summary title="Changes the sentence and paragraph colors and the read-aloud highlight of the selected palette; a change is saved in it at once">Edit Colors</summary><div class="palin"><div class="spm-seg spm-seg3" id="palmode" role="radiogroup" aria-label="Palette"><button type="button" role="radio" data-k="light">Light Appearance</button><button type="button" role="radio" data-k="dark">Dark Appearance</button></div><div class="sws" id="sws" title="Changes the order when you drag a number (Alt+← → on a color); a switched-off color keeps its place and is skipped"></div>'
-                            '<div id="pHi"><span class="pgt">Read-Aloud Highlight</span><label class="sel">Background color <input id="hiFill" type="color"></label><label class="sel">Opacity <span class="opr"><input id="hiOp" type="range" min="10" max="100" step="5" aria-label="Background opacity in percent"><output id="hiOpV" for="hiOp"></output></span></label><label class="sel">Border color <input id="hiFrame" type="color"></label><label class="sel">Border width <select id="hiW"><option value="1">1 px</option><option value="2">2 px</option><option value="3">3 px</option><option value="4">4 px</option></select></label><label class="sel">Border style <select id="hiS"><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option><option value="none">None</option></select></label><label class="sel" title="Picks dark text on a light highlight, light text on a dark one (contrast at least 7:1)">Text color <select id="hiT"><option value="auto">Automatic</option><option value="custom">Custom</option></select></label><input id="hiTc" type="color" aria-label="Custom text color" hidden><label class="sel" title="Chooses how the highlight appears on the next sentence; only the sentence read moves, never when the device asks for reduced motion">Animation <select id="hiAn"><option value="fade">Fade In</option><option value="pulse">Pulse Once</option><option value="sweep">Underline Sweep</option><option value="wipe">Wipe</option><option value="glow">Glow</option><option value="none">None</option></select></label>'
-              '</div></div></details></div>'
              '<div class="brset" id="bs-voice"><label class="spm-l" id="pVoiceL" for="pVoice">Voice</label><select id="pVoice"></select><button id="pVreset" class="spm-sb" type="button" aria-label="Reload the voice list" title="Reloads the voice list and brings back voices hidden after failing twice">↺</button></div>'
              '<div class="brset" id="bs-sleep"><span class="spm-l">Sleep Timer</span><div class="spm-seg spm-seg3" id="pSleep" role="radiogroup" aria-label="Sleep timer"><button type="button" role="radio" data-m="0" title="Keeps reading until you stop it">Off</button><button type="button" role="radio" data-m="15" title="Pauses reading after 15 minutes, at the end of a sentence; ▶ goes on from there">15 min</button><button type="button" role="radio" data-m="30" title="Pauses reading after 30 minutes, at the end of a sentence; ▶ goes on from there">30 min</button><button type="button" role="radio" data-m="end" title="Pauses reading at the end of the text being read; ▶ goes on with the next text">End of Text</button></div><span id="pSleepT" class="muted" role="status"></span></div>'
              '</div>\n')

@@ -2,14 +2,8 @@
    This Page Works). */
 
 @layer base {
-  .brset .grp {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-    padding-top: 6px;
-  }
   /* setting groups as in macOS System Settings (ui-template.md §3): the rows of a group in a rounded box (group-box tone, thin border,
-   10 px corner) with thin dividers; a group's header (.pgt) bold in the text colour */
+   10 px corner) with thin dividers */
   .brset {
     display: flex;
     flex-direction: column;
@@ -37,46 +31,9 @@
     min-width: 10em;
     min-height: var(--ctl-h, 28px);
   }
-  #bs-pal > * {
-    padding-top: 6px;
-    padding-bottom: 6px;
-  }
-  #bs-pal > :not([hidden]) ~ :not([hidden]) {
-    border-top: 1px solid var(--line);
-  }
-  .brset .pgt {
-    font-weight: 600;
-    color: var(--fg);
-  }
   #brset,
   #brviews {
     display: none;
-  }
-  .brset .sbox > * {
-    padding-top: 6px;
-    padding-bottom: 6px;
-  }
-  .brset .sbox > :not([hidden]) ~ :not([hidden]) {
-    border-top: 1px solid var(--line);
-  }
-  .brset .sbox .grp {
-    border-top: 0;
-    padding-top: 6px;
-  }
-  .brset .sbox #palbox {
-    background: none;
-    border: 0;
-    box-shadow: none;
-    padding-left: 0;
-    padding-right: 0;
-  }
-  .brset .sbox .pgt {
-    font-weight: 600;
-    color: var(--fg);
-  }
-  .brset .sbox > .hint {
-    border-top: 0 !important;
-    padding-top: 0;
   }
   label.sel {
     display: flex;
@@ -89,26 +46,8 @@
   label.sel select {
     flex: 0 1 62%;
   }
-  .brset button,
-  .brset summary {
+  .brset button {
     text-align: left;
-  }
-  /* Opening group (two languages, PDF): its button and options in one box with its own background */
-  .brset .box {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-    border: 1px solid transparent;
-    border-radius: var(--r-m);
-  }
-  .brset details.box {
-    display: block;
-  }
-  .brset details.box[open] {
-    background: var(--code);
-    border-color: var(--line);
-    padding: 8px;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
   }
   .brset input[type='search'] {
     width: 100%;
@@ -228,7 +167,7 @@
 .spm-panel .brset #pVoice {
   height: auto;
 } /* a long voice name takes two lines */
-/* Font and the palette's appearance are the module's segmented control (.spm-seg): its look, round ends and
+/* Font is the module's segmented control (.spm-seg): its look, round ends and
    invisible 44 px touch areas; here only what the page's own button rules change and the room for the touch areas */
 .spm-panel .brset .spm-seg [role='radio'] {
   text-align: center;
@@ -245,7 +184,7 @@
     gap: 12px;
   }
 }
-/* the voice of the language being read with its ↺ on one line, the sleep timer under its name; Edit Colors, while closed, a row like the others (its line straight) */
+/* the voice of the language being read with its ↺ on one line, the sleep timer under its name */
 .spm-panel #bs-voice {
   flex-direction: row;
   align-items: center;
@@ -261,7 +200,4 @@
 .spm-panel #bs-sleep {
   gap: 8px;
   padding: 4px 0;
-}
-.spm-panel .brset details.box:not([open]) {
-  border-radius: 0;
 }

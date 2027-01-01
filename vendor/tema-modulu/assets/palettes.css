@@ -1,6 +1,6 @@
 /* The palette list and editor of ThemeEditor.palettes (palettes.js). Colours: the theme's tokens, or Bilingual Reader's names, else light and dark values of its own.
    A control is drawn 24 px high; on touch it is reached over 44 px (web-uygulama-standartlari.md §2). */
-.tp {
+.tp-palettes {
   --tp-bg: var(--paper, var(--bg, light-dark(#fbfaf7, #000)));
   --tp-fg: var(--ink, var(--fg, light-dark(#1d1d1f, #ececf1)));
   --tp-sel: var(--side, var(--tint, light-dark(#ededee, #2a2a2c)));
@@ -18,18 +18,18 @@
   font: 13px/1.4 var(--tp-font);
   text-align: left;
 }
-.tp *,
-.tp *::before {
+.tp-palettes *,
+.tp-palettes *::before {
   box-sizing: border-box;
 }
-.tp [hidden] {
+.tp-palettes [hidden] {
   display: none !important;
 }
-.tp :is(button, input, select) {
+.tp-palettes :is(button, input, select) {
   font: inherit;
   margin: 0;
 }
-.tp :focus-visible {
+.tp-palettes :focus-visible {
   outline: 2px solid var(--tp-focus);
   outline-offset: 2px;
 }
@@ -117,7 +117,7 @@
   box-shadow: inset 0 0 0 1px var(--tp-line);
   forced-color-adjust: none;
 }
-.tp .tp-ren {
+.tp-palettes .tp-ren {
   width: 100%;
   height: 24px;
   padding: 0 4px;
@@ -188,6 +188,7 @@
 
 /* Edit Colors */
 .tp-more summary {
+  position: relative;
   padding: 4px 0;
   font-weight: 600;
   cursor: pointer;
@@ -395,18 +396,22 @@
 @media (pointer: coarse) {
   .tp-row,
   .tp-menu button,
-  .tp-more summary,
   .tp-line {
     min-height: 44px;
   }
-  .tp-more summary {
-    padding: 11px 0;
+  .tp-more summary::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: 44px;
+    transform: translateY(-50%);
   }
   .tp-bar {
     gap: 20px;
-    margin-block: 10px;
+    margin-block: 10px 14px;
   }
-  .tp .tp-ren,
+  .tp-palettes .tp-ren,
   .tp-line select {
     font-size: 16px;
   }
@@ -436,11 +441,11 @@
   .tp-named .tp-slot b {
     margin-bottom: 0;
   }
-  .tp .tp-col {
+  .tp-palettes .tp-col {
     height: 44px;
     border: solid transparent;
-    border-width: 10px 0;
-    border-radius: 8px / 18px;
+    border-width: 10px 1px;
+    border-radius: 9px / 18px;
     background-clip: padding-box;
     box-shadow: inset 0 0 0 1px var(--tp-outline);
     outline-offset: -8px;
@@ -460,7 +465,7 @@
   }
 }
 @media print {
-  .tp {
+  .tp-palettes {
     display: none !important;
   }
 }

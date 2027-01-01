@@ -18,6 +18,7 @@
   // ---------------------------------------------------------------- colours
   const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const hexOf = (c) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+  const byte = (v) => Math.round(v).toString(16).padStart(2, '0');
   const alphaOf = (h) => (h.length > 7 ? parseInt(h.slice(7, 9), 16) / 255 : 1);
   // a colour with opacity laid over the page; share: a weaker copy of it (0.55: the counterpart in the second language)
   function over(fill, page, share) {
@@ -92,7 +93,9 @@
     fields.forEach((f) => {
       const v = p[f.key];
       values[f.key] = { chosen: v, value: v, ok: true };
-      if (f.type === 'color') values[f.key].color = v === 'auto' ? autoColor(f, look) : v;
+      if (f.type !== 'color') return;
+      if (v === 'auto') values[f.key].auto = autoColor(f, look);
+      values[f.key].color = v === 'auto' ? values[f.key].auto : v;
     });
     fields
       .filter((f) => f.type === 'ink')
@@ -105,45 +108,48 @@
             .concat(f.ink || [])
             .map((n) => look.vars[n])
             .find((x) => x && HEX.test(x)) || look.ink;
-        const under = (c) => shares.map((s) => over(c, look.page, s));
-        const texts = (c) =>
-          under(c).map((m, i) => {
-            if (own.chosen === 'auto') return textOn(c, look.page, ink, shares[i]);
-            return TE.contrast(own.chosen, m) >= MIN ? own.chosen : nearest(own.chosen, [[m, MIN]]);
-          });
-        const worst = (c, t) => Math.min(...under(c).map((m, i) => TE.contrast(t[i], m)));
-        own.ratio = own.chosen === 'auto' ? null : worst(fill.color, [].concat(...shares.map(() => [own.chosen])));
-        own.texts = texts(fill.color);
-        const now = worst(fill.color, own.texts);
-        if (now < MIN) {
-          // no text reads on this fill (a middle tone): the fill moves to the nearest tone that carries one
-          const best = (m) => Math.max(...[ink, '#000000', '#ffffff'].map((t) => TE.contrast(t, m)));
+        const textAt = (c, share) => {
+          if (own.chosen === 'auto') return textOn(c, look.page, ink, share);
+          const m = over(c, look.page, share);
+          return TE.contrast(own.chosen, m) >= MIN ? own.chosen : nearest(own.chosen, [[m, MIN]]);
+        };
+        const ratio = (c, t, share) => TE.contrast(t, over(c, look.page, share));
+        own.ratio = own.chosen === 'auto' ? null : Math.min(...shares.map((x) => ratio(fill.color, own.chosen, x)));
+        // each strength of the fill by itself: one on which no text reads (a middle tone) moves to the nearest tone that carries one, the others stay
+        fill.at = {};
+        own.texts = shares.map((share) => {
+          const t = textAt(fill.color, share);
+          const now = ratio(fill.color, t, share);
+          fill.at[share] = fill.color;
+          if (now >= MIN) return t;
+          const best = (c) => Math.max(...[ink, '#000000', '#ffffff'].map((x) => ratio(c, x, share)));
           const tail = fill.color.slice(7);
-          const r = TE.fit(
-            fill.color.slice(0, 7),
-            [],
-            null,
-            (x) => Math.min(...shares.map((s) => best(over(x + tail, look.page, s)))) / MIN
-          );
-          fill.ratio = now;
-          fill.ok = r.ok;
-          fill.color = fill.value = r.hex + tail;
-          own.texts = texts(fill.color);
-        }
+          const f = TE.fit(fill.color.slice(0, 7), [], null, (x) => best(x + tail) / MIN);
+          fill.at[share] = f.hex + tail;
+          if (share === shares[0]) fill.ratio = now;
+          fill.ok = fill.ok && f.ok;
+          return textAt(fill.at[share], share);
+        });
+        if (fill.at[shares[0]] !== fill.color) fill.color = fill.value = fill.at[shares[0]];
         own.value = own.texts[0];
       });
     return { colors, values };
   }
 
-  // the CSS of one value: ["--name:value"]. {v}: as chosen ('initial' while it is auto: the tool's own rule counts); {over} and {over:0.55}:
-  // the opaque colour that is seen, laid over the page in that strength, also while it is auto. What is measured is then what is drawn
+  // the CSS of one value: ["--name:value"]. {v}: the colour or the choice, {v:0.55}: the colour in that strength (its opacity times 0.55); both
+  // 'initial' while it is auto: the tool's own rule counts. {over}, {over:0.55}: the opaque colour that is seen, laid over the page in that
+  // strength, also while it is auto: what is measured is then what is drawn
   function cssOf(f, x, look) {
     return Object.keys(f.css || {}).map((n, i) => {
       if (f.type === 'ink') return n + ':' + x.texts[i];
       const t = String(f.css[n]);
-      const o = f.type === 'color' && /^\{over(?::([0-9.]+))?\}$/.exec(t);
-      if (o) return n + ':' + over(x.color, look.page, o[1] ? +o[1] : 1);
-      return n + ':' + (x.value === 'auto' ? 'initial' : t.split('{v}').join(String(x.value)));
+      const m = f.type === 'color' && /^\{(v|over)(?::([0-9.]+))?\}$/.exec(t);
+      if (!m) return n + ':' + (x.value === 'auto' ? 'initial' : t.split('{v}').join(String(x.value)));
+      const share = m[2] ? +m[2] : 1;
+      const c = (x.at && x.at[share]) || x.color;
+      if (m[1] === 'over') return n + ':' + over(c, look.page, share);
+      if (x.chosen === 'auto' && c === x.auto) return n + ':initial';
+      return n + ':' + (share === 1 ? c : c.slice(0, 7) + byte(alphaOf(c) * share * 255));
     });
   }
 
@@ -696,7 +702,7 @@
         lang = PC.lang();
         rows.clear();
         el.textContent = '';
-        el.classList.add('tp');
+        el.classList.add('tp-palettes');
         at = {};
         at.list = h('div', {
           class: 'tp-list',
@@ -789,7 +795,8 @@
         at.grid = h('div', {
           class: names ? 'tp-grid tp-named' : 'tp-grid',
           title: mt(
-            'Changes the order when you drag a number (Alt+← → on a color); a switched-off color keeps its place and is skipped'
+            'Changes the order when you drag a number ({k} on a color); a switched-off color keeps its place and is skipped',
+            { k: PC.MAC ? '⌥ ← →' : 'Alt+← →' }
           ),
         });
         at.slots = FACTORY.light.map((c, i) => slot(i));
@@ -1272,7 +1279,7 @@
         if (ren) ren.end(false, true);
         if (offDismiss) offDismiss();
         el.textContent = '';
-        el.classList.remove('tp');
+        el.classList.remove('tp-palettes');
       };
       return V;
     }

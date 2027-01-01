@@ -42,8 +42,6 @@ RELANG.push(() => {
   fillVoices(true);
   ui();
   showFlags();
-  palShow();
-  hiShow();
   if (typeof sleepUi === 'function') sleepUi();
   dispatchEvent(new Event('scroll'));
 });
