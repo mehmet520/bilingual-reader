@@ -159,12 +159,22 @@ var WordMeanings = (function () {
       segWords.delete(k);
       return e;
     };
+    // cfg.partsOf(el) -> [elements]: where a segment's text stands now, for a page that puts parts of it into another segment (a translation under each sentence);
+    // cfg.foreign: a selector of such parts, no text of the segment they stand in
+    var partsOf = function (p) {
+      var L = cfg.partsOf && cfg.partsOf(p);
+      return L && L.length ? L : [p];
+    };
     var textOf = function (k) {
       var p = elOf(k);
       if (!p) return '';
       var t = segText.get(k);
       if (t == null) {
-        t = window.PageCore.readText(p);
+        t = partsOf(p)
+          .map(function (e) {
+            return window.PageCore.readText(e);
+          })
+          .join(' ');
         segText.set(k, t);
       } // a formula once, without buttons and the page's own marks (PageCore.textRules)
       return t;
@@ -197,18 +207,22 @@ var WordMeanings = (function () {
       var n = segWords.get(k);
       if (n != null) return n;
       var buf = [],
-        tw = document.createTreeWalker(p, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+        from = partsOf(p),
+        t;
+      from.forEach(function (root) {
+        buf.push(' ');
+        var tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
           acceptNode: function (x) {
             if (x.nodeType === 3) return NodeFilter.FILTER_ACCEPT;
-            if (segs.has(x) || x.matches(cskip)) {
+            if (segs.has(x) || x.matches(cskip) || (cfg.foreign && x.matches(cfg.foreign))) {
               buf.push(' ');
               return NodeFilter.FILTER_REJECT;
             }
             return NodeFilter.FILTER_SKIP;
           },
-        }),
-        t;
-      while ((t = tw.nextNode())) buf.push(t.nodeValue);
+        });
+        while ((t = tw.nextNode())) buf.push(t.nodeValue);
+      });
       n = (buf.join('').match(/[\p{L}\p{N}]+/gu) || []).length;
       segWords.set(k, n);
       return n;
@@ -605,20 +619,23 @@ var WordMeanings = (function () {
         by[k].forEach(function (y) {
           var e = y.e;
           if (e.s) return; // it stands in a text a script writes (its own sentence): a mark there would be written over, or break that script's text
-          var tw = document.createTreeWalker(p, NodeFilter.SHOW_TEXT),
-            t;
-          while ((t = tw.nextNode())) {
-            if (t.parentElement.closest(skip)) continue;
-            if (p.contains(t.parentElement.closest('[lang]')) && langAt(t.parentElement) !== sl) continue; // a part in another language
-            var x = t.textContent,
-              i = x.indexOf(e.w);
-            while (i >= 0 && (LETTER.test(x[i - 1] || '') || LETTER.test(x[i + e.w.length] || '')))
-              i = x.indexOf(e.w, i + 1);
-            if (i < 0) continue;
-            wrap(t, i, e.w, y.id, e);
-            n++;
-            break;
-          }
+          partsOf(p).some(function (root) {
+            var tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT),
+              t;
+            while ((t = tw.nextNode())) {
+              if (t.parentElement.closest(skip)) continue;
+              if (root.contains(t.parentElement.closest('[lang]')) && langAt(t.parentElement) !== sl) continue; // a part in another language
+              var x = t.textContent,
+                i = x.indexOf(e.w);
+              while (i >= 0 && (LETTER.test(x[i - 1] || '') || LETTER.test(x[i + e.w.length] || '')))
+                i = x.indexOf(e.w, i + 1);
+              if (i < 0) continue;
+              wrap(t, i, e.w, y.id, e);
+              n++;
+              return true;
+            }
+            return false;
+          });
         });
         local[k] = matcher(
           by[k].filter(function (y) {
@@ -2182,7 +2199,12 @@ var WordMeanings = (function () {
       return ids.some(function (id) {
         var i = String(id).indexOf('|'),
           el = i > 0 && elOf(id.slice(0, i));
-        return !!el && el.textContent.indexOf(id.slice(i + 1)) >= 0;
+        return (
+          !!el &&
+          partsOf(el).some(function (e) {
+            return e.textContent.indexOf(id.slice(i + 1)) >= 0;
+          })
+        );
       });
     };
     function takeOver(name, key, ids) {

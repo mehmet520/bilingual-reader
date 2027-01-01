@@ -1,0 +1,146 @@
+/* folder-document.css - the windows of the folder document module, inside the page core's dialog (pc-dlg): its colours and sizes. Text 7.2:1, borders 4.5:1 */
+.pc-dlg .fd-primary,
+.pc-dlgb .fd-primary {
+  background: var(--pc-accent);
+  border-color: var(--pc-accent);
+  color: var(--paper, light-dark(#fff, #111));
+}
+.pc-dlg.fd {
+  box-sizing: border-box;
+  max-width: min(560px, 94vw);
+  width: 560px;
+}
+.pc-dlg.fd-wide {
+  max-width: min(900px, 94vw);
+  width: 900px;
+}
+.pc-dlg.fd .pc-dlgbody {
+  max-height: min(70vh, 640px);
+  overflow: auto;
+  padding: 2px 4px;
+  margin: 0 -4px;
+}
+.pc-dlg.fd section + section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--pc-line);
+}
+.pc-dlg.fd h3 {
+  margin: 0 0 4px;
+  font: 700 13px/1.4 var(--pc-font);
+}
+.pc-dlg.fd h4 {
+  margin: 0 0 4px;
+  font: 600 12px/1.4 var(--pc-font);
+}
+.fd-b {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fd-b button,
+.fd-side button {
+  min-height: 28px;
+  padding: 0 12px;
+  font-weight: 600;
+  color: var(--pc-fg);
+  background: var(--pc-page);
+  border: 1px solid var(--pc-outline);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.fd-files {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.fd-files li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  justify-content: space-between;
+  padding: 4px 0;
+  border-top: 1px solid var(--pc-line);
+}
+.fd-files li:last-child {
+  border-bottom: 1px solid var(--pc-line);
+}
+.fd-path {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fd-n {
+  color: var(--pc-muted);
+  font-size: 12px;
+}
+.fd-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+}
+.fd-side {
+  /* heading, text, where it comes from, button: the same four rows in both columns */
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  justify-items: start;
+}
+.pc-dlg.fd .fd-side h4,
+.pc-dlg.fd .fd-side .pc-hint {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.fd-text {
+  width: 100%;
+  box-sizing: border-box;
+  max-height: 220px;
+  overflow: auto;
+  padding: 8px 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--pc-page);
+  border: 1px solid var(--pc-line);
+  border-radius: 8px;
+}
+.fd-o {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0 0 6px;
+  padding: 8px 10px;
+  min-height: 44px;
+  border: 1px solid var(--pc-outline);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.fd-o:has(input:checked) {
+  border-color: var(--pc-accent);
+  box-shadow: 0 0 0 1px var(--pc-accent);
+}
+.fd-o input {
+  margin: 2px 0 0;
+  flex: none;
+  accent-color: var(--pc-accent);
+}
+.fd-o b,
+.fd-o .pc-hint {
+  display: block;
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .fd-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fd-side + .fd-side {
+    margin-top: 14px;
+  }
+}
+/* touch: the buttons keep their size, their area is 44 px (the page core's pc-hit, pc-hits); two of them side by side keep their areas apart */
+@media (pointer: coarse) {
+  .fd-b {
+    column-gap: 16px;
+  }
+  .fd-side button {
+    margin: 4px 0;
+  }
+}

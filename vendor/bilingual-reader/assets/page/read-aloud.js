@@ -1,6 +1,6 @@
 // Read aloud, the reading itself: the units read one after another (unitsOf; audio_texts.mjs asks it for the sentences to record), the queue (TS.src, ttsStep),
-// start, pause, go on and stop, repeat, pause between sentences, both languages in turn, the place kept for the next time, the reading that follows a change of the column (TTSH).
-// Uses: sentences.js, two-languages.js; the other read-*.js files: voices, recorded audio, the highlight, the player.
+// start, pause, go on and stop, repeat, pause between sentences, both languages in turn, the place kept for the next time, the reading that follows a change of the languages (ttsColumn).
+// Uses: sentences.js, two-languages.js (TL: paragraphs, sentences and their counterparts); the other read-*.js files: voices, recorded audio, the highlight, the player.
 
 setRow('audio:on', {
   key: 'readAloud',
@@ -184,7 +184,7 @@ function partsOf(x, l) {
 }
 function unitsOf(b) {
   const l = langOf(b),
-    S = sp(b);
+    S = TL.cuts(b, true);
   if (ayWhole(b)) {
     const t = cleanText(b);
     return t ? [{ el: b, b, text: t, lang: l }] : [];
@@ -201,19 +201,23 @@ function unitsOf(b) {
     .filter(sayable)
     .map((text) => ({ el: b, b, text, lang: l }));
 }
-const blocksOf = (v) => [...v.querySelectorAll('[data-p]')];
-// Next/previous text: the same column (left = .v.on, right = .v.side); hidden texts (filtered out by search, empty) are skipped
-function nextCol(v, d) {
-  const role = v.classList.contains('side') ? 'side' : 'on',
+// A column: the paragraphs of a text in one language ({text, lang}: TL.textOf gives it)
+const blocksOf = (c) => TL.units(c.text, c.lang);
+// whether the second language stands under the first one (not beside it): its paragraphs and sentences are lines, read on their own
+const inLines = (a) => TL.shown(a)?.how !== 'side';
+const isLine = (w) => !!w && w.role === 'second' && inLines(w.text);
+// Next/previous text: the same column (the main or the second language); hidden texts (filtered out by search, empty) are skipped
+function nextCol(c, d) {
+  const second = TL.shown(c.text).second === c.lang,
     arts = [...document.querySelectorAll('main article')].filter((a) => !a.classList.contains('hidden'));
-  for (let i = arts.indexOf(v.closest('article')) + d; i >= 0 && i < arts.length; i += d) {
-    const w = arts[i].querySelector(':scope>.v.' + role) || arts[i].querySelector(':scope>.v.on');
-    if (w) return w;
+  for (let i = arts.indexOf(c.text) + d; i >= 0 && i < arts.length; i += d) {
+    const s = TL.shown(arts[i]);
+    if (s) return { text: arts[i], lang: (second && s.second) || s.main };
   }
   return null;
 }
 function blkStep(b, d) {
-  let v = b.closest('.v'),
+  let v = TL.textOf(b),
     L = blocksOf(v),
     i = L.indexOf(b) + d;
   for (;;) {
@@ -279,7 +283,7 @@ function stepBlk(d) {
   s.k = 0;
   return true;
 }
-const plLang = () => ttsCur()?.lang || root.dataset.lang || 'en',
+const plLang = () => ttsCur()?.lang || mainLang(),
   contOn = () => SET.get('continuous');
 const rateOf = (l) => {
   const r = parseFloat(store.get('ttsRate:' + l));
@@ -459,11 +463,8 @@ function advOne(s) {
 // Reading in both languages (Both languages): after the sentence group being read its counterpart in the other column (same
 // data-g; the whole paragraph in a paragraph whose sentences do not match), then the next group. The first column read is the column where reading started; X changes the order
 // too. Voice, Pause, Repeat (together with the unit's counterpart) follow the existing rules. s.alt: the counterpart is being read, s.P/s.pi the counterpart units.
-const bothOn = (s) => SET.get('bothLanguages') && !!root.dataset.side && !!s && !!(s.L ? s.L[0] && s.L[0].el : s.b);
-const grpOf = (u) =>
-  u && u.el && u.el.classList && u.el.classList.contains('s') && (u.el.closest('.sm') || u.el.classList.contains('ilc'))
-    ? u.el.dataset.g
-    : null;
+const bothOn = (s) => SET.get('bothLanguages') && !!TL.get().second && !!s && !!(s.L ? s.L[0] && s.L[0].el : s.b);
+const grpOf = (u) => (u && u.el && u.el.matches && u.el.matches('.s') && u.el.dataset.g) || null;
 const prim = (s) => (s.L ? [s.L, s.i] : [s.U || (s.U = unitsOf(s.b)), s.k]);
 function chunkEnd(s) {
   const [A, i] = prim(s),
@@ -479,39 +480,18 @@ function chunkStart(A, i) {
 }
 function partnerOf(s) {
   const [A, i] = prim(s),
-    x = A[i];
-  if (!x || !x.el) return null;
-  const a = x.el.closest('article');
-  if (!a) return null;
-  const ic = x.el.closest('.ilc'),
-    P = ic ? ic.dataset.ilp : (x.b || x.el.closest('[data-p]'))?.dataset.p,
-    g = grpOf(x);
-  if (P == null) return null;
-  let blk = null;
-  if (ic) blk = a.querySelector(':scope>.v.on [data-p="' + P + '"]');
-  else {
-    const w = x.el.closest('.v.side') ? a.querySelector(':scope>.v.on') : a.querySelector(':scope>.v.side');
-    if (w) blk = w.querySelector('[data-p="' + P + '"]');
-    else {
-      const ics = [...a.querySelectorAll('.ilc[data-ilp="' + P + '"]')],
-        one = (e) => ({ el: e, text: cleanText(e), lang: langOf(e) });
-      if (!ics.length) return null;
-      if (g != null) {
-        const t = ics.find((e) => e.classList.contains('s') && e.dataset.g === g);
-        if (t) return [one(t)];
-      }
-      blk = ics.find((e) => !e.classList.contains('s')) || null;
-      if (!blk) return ics.map(one).filter((u) => u.text);
-    }
+    x = A[i],
+    w = x && x.el && TL.textOf(x.el);
+  if (!w || !w.second) return null;
+  const lang = w.role === 'second' ? w.main : w.second;
+  if (grpOf(x) == null) {
+    const b = TL.unit(w.text, w.key, lang),
+      U = b ? unitsOf(b) : [];
+    return U.length ? U : null;
   }
-  if (!blk) return null;
-  const U = unitsOf(blk);
-  if (!U.length) return null;
-  if (g != null) {
-    const G = U.filter((u) => grpOf(u) === g);
-    return G.length ? G : null;
-  }
-  return U;
+  const P = TL.pair(x.el, { lang }),
+    G = P ? P.elements.flatMap(unitsOf).filter((u) => P.sentences.includes(u.el)) : [];
+  return G.length ? G : null;
 }
 function advBoth(s) {
   if (s.alt) {
@@ -695,42 +675,46 @@ function toggleSpeak() {
   else playOn();
 }
 // ⏮ ⏭ and arrows: in a new unit the repeat counter starts from zero (in a whole reading the pass count is kept)
-// Moving reading to the other column (X, ⇄): it goes on in the other language from the same sentence of the same paragraph (sentence group data-g);
-// while audio plays with that language's voice (with recorded audio that language's timing table), while paused only the reading position moves. On a narrow screen
-// the "other column" is the second-language line under the paragraph/sentence.
+// Moving reading to the other column (X, ⇄): it goes on in the other language from the same sentence of the same paragraph;
+// while audio plays with that language's voice (with recorded audio that language's timing table), while paused only the reading position moves. Where the second
+// language stands under the first one, the "other column" is its line there.
 // Follow does not change: X does not start playing; with Follow off the page does not scroll
 function ttsOther() {
   const s = TS.src,
-    x = ttsCur();
-  if (!s || !x || !x.el) {
+    x = ttsCur(),
+    w = x && x.el && TL.textOf(x.el);
+  if (!s || !w) {
     note(T('Nothing is being read.'));
     return;
   }
-  // Reading in both languages: while the counterpart is read X moves reading to the other column and the counterpart's column becomes the first column (the order changes); on a narrow screen
-  // (second-language line) only the position changes. While the first column is read X takes the path below: the other column becomes the first column.
+  const go = (ns) => {
+    if (ns) TS.src = ns;
+    if (TS.st === 'play') {
+      ttsPlay();
+      return;
+    }
+    if (TS.u) {
+      TS.gen++;
+      TS.u = null;
+      audStop();
+    }
+    ttsHi(ttsCur());
+    if (ns && !ns.alt) savePos(ttsCur());
+    ui();
+  };
+  // Reading in both languages: while the counterpart is read X moves reading to the other column and the counterpart's column becomes the first column (the order changes); on
+  // a second-language line only the position changes. While the first column is read X takes the path below: the other column becomes the first column.
   if (bothOn(s)) {
-    const go = () => {
-      if (TS.st === 'play') ttsPlay();
-      else {
-        if (TS.u) {
-          TS.gen++;
-          TS.u = null;
-          audStop();
-        }
-        ttsHi(ttsCur());
-        ui();
-      }
-    };
     if (s.alt) {
-      if (x.el.closest('.ilc')) {
+      if (isLine(w)) {
         s.alt = 0;
         s.P = null;
         go();
         return;
       }
-      const b = x.b || x.el.closest('[data-p]'),
-        U = b && unitsOf(b);
-      if (!U || !U.length) return;
+      const b = w.unit,
+        U = unitsOf(b);
+      if (!U.length) return;
       let k = Math.max(
         0,
         U.findIndex((u) => u.el === x.el)
@@ -744,11 +728,10 @@ function ttsOther() {
         ns.P = P;
         ns.pi = 0;
       }
-      TS.src = ns;
-      go();
+      go(ns);
       return;
     }
-    if (!x.el.closest('.v.side') && !document.querySelector('article.sbs')) {
+    if (w.role !== 'second' && inLines(w.text)) {
       const P = partnerOf(s);
       if (P && P.length) {
         s.alt = 1;
@@ -759,67 +742,51 @@ function ttsOther() {
       return;
     }
   }
-  const a = x.el.closest('article'),
-    ic = x.el.closest('.ilc');
-  if (!a) return;
-  const P = ic ? ic.dataset.ilp : s.b && s.b.dataset.p,
-    G = x.el.dataset && x.el.dataset.g;
-  const pickU = (b) => {
-    const U = b && unitsOf(b);
-    if (!U || !U.length) return null;
-    const k = G != null ? U.findIndex((u) => u.el.dataset && u.el.dataset.g === G) : -1;
-    return { b, U, k: Math.max(0, k) };
-  };
-  let ns = null;
-  if (ic) ns = pickU(a.querySelector(':scope>.v.on [data-p="' + P + '"]'));
-  else {
-    const w = s.b.closest('.v.side') ? a.querySelector(':scope>.v.on') : a.querySelector(':scope>.v.side');
-    if (w) ns = pickU(w.querySelector('[data-p="' + P + '"]'));
-    else {
-      const ics = [...a.querySelectorAll('.ilc[data-ilp="' + P + '"]')],
-        t =
-          ics.find((e) => e.classList.contains('s') && e.dataset.g === G) ||
-          ics.find((e) => !e.classList.contains('s')) ||
-          ics[0];
-      if (t) {
-        const l = langOf(t),
-          S = t.classList.contains('s') ? [] : sp(t);
-        let L,
-          i = 0;
-        if (S.length) {
-          L = S.map((e) => ({ el: e, text: cleanText(e), lang: l }));
-          const j = S.findIndex((e) => e.dataset.g === G);
-          if (j >= 0) i = j;
-        } else L = PC.sentences.cut(cleanText(t), l).map((text) => ({ el: t, text, lang: l }));
-        ns = { L, i };
-      }
-    }
-  }
+  const ns = placeIn(x.el, w.role === 'second' ? w.main : w.second);
   if (!ns) {
     note(T('Show a second language first (key V).'));
     return;
   }
-  if (ns.L) {
-    ns.lim = !contOn();
-    ns.st = { i: ns.i };
-  } else {
-    ns.lim = contOn() ? null : 's';
-    ns.st = { b: ns.b, k: ns.k };
-  }
+  ns.lim = ns.L ? !contOn() : contOn() ? null : 's';
   ns.unit = s.unit;
   ns.rep = s.rep;
-  TS.src = ns;
-  if (TS.st === 'play') ttsPlay();
-  else {
-    if (TS.u) {
-      TS.gen++;
-      TS.u = null;
-      audStop();
-    }
-    ttsHi(ttsCur());
-    savePos(ttsCur());
-    ui();
+  go(ns);
+}
+// The same sentence in another language, as a source to read from: {b, U, k} in its column, {L, i} where that language stands in lines
+function placeIn(el, lang) {
+  const w = TL.textOf(el),
+    P = lang && w && (TL.pair(el, { lang }) || TL.pair(w.unit, { lang }));
+  if (!P) return null;
+  const at = P.sentences[0] || P.el;
+  if (isLine(TL.textOf(at))) {
+    const q = lineList(at);
+    return { L: q.L, i: q.i, st: { i: q.i } };
   }
+  const U = unitsOf(P.el);
+  if (!U.length) return null;
+  const k = Math.max(
+    0,
+    U.findIndex((u) => P.sentences.includes(u.el))
+  );
+  return { b: P.el, U, k, st: { b: P.el, k } };
+}
+// A line of the second language as a list to read: under a sentence what stands there, under a paragraph its sentences, beginning with the one meant. one: a single
+// sentence was meant
+function lineList(el) {
+  const w = TL.textOf(el),
+    l = langOf(el),
+    item = (x) => ({ el: x, text: cleanText(x), lang: l });
+  if (el.matches('.tl-sub'))
+    return {
+      L: sp(w.unit)
+        .filter((x) => x.dataset.g === el.dataset.g)
+        .map(item),
+      i: 0,
+      one: false,
+    };
+  const S = TL.cuts(w.unit, true);
+  if (S.length) return { L: S.map(item), i: Math.max(0, S.indexOf(el)), one: el !== w.unit };
+  return { L: PC.sentences.cut(cleanText(w.unit), l).map((text) => ({ el: w.unit, text, lang: l })), i: 0, one: false };
 }
 function navSent(d, blk) {
   const s = TS.src;
@@ -841,41 +808,31 @@ function navSent(d, blk) {
     ui();
   }
 }
-// A second-language line (.ilc) is read on its own only; when reading to the end it moves to its counterpart in the main column
+// A line of the second language is read on its own only; when reading to the end it moves to its counterpart in the main language
 function toMain(el) {
-  const ic = el.closest('.ilc');
-  if (!ic) return el;
-  const a = el.closest('article'),
-    b = a && a.querySelector('.v.on [data-p="' + ic.dataset.ilp + '"]');
-  if (!b) return el;
-  const G = el.dataset.g;
-  return (G != null && b.querySelector(':scope>.s:not(.ilc)[data-g="' + G + '"]')) || b;
+  const w = TL.textOf(el);
+  if (!isLine(w)) return el;
+  const P = TL.pair(el, { lang: w.main });
+  return P ? P.sentences[0] || P.el : TL.unit(w.text, w.key, w.main) || el;
 }
 // click: started by a click; the repeat unit follows what was clicked (sentence or paragraph) and is remembered for the next ▶ / R / Alt+click
 function startAt(el, toEnd, click) {
-  needS();
-  if (!el || !el.isConnected) return;
+  TL.sentences(true);
+  const w = el && el.isConnected && TL.textOf(el);
+  if (!w) return;
   TS.follow = true;
-  const cont = toEnd || contOn(),
-    ic = el.closest('.ilc');
-  if (ic) {
+  const cont = toEnd || contOn();
+  if (isLine(w)) {
     if (toEnd) {
       const m = toMain(el);
       if (m !== el) return startAt(m, true, click);
     }
-    const l = langOf(ic),
-      S = ic.classList.contains('s') ? [] : sp(ic);
-    let L,
-      i = 0;
-    if (S.length) {
-      L = S.map((x) => ({ el: x, text: cleanText(x), lang: l }));
-      i = Math.max(0, S.indexOf(el));
-    } else L = PC.sentences.cut(cleanText(ic), l).map((text) => ({ el: ic, text, lang: l }));
-    TS.src = { L, i, lim: !cont && S.length && el !== ic };
-    if (click) TS.lastUnit = S.length && el !== ic ? 's' : 'b';
+    const q = lineList(el);
+    TS.src = { L: q.L, i: q.i, lim: !cont && q.one };
+    if (click) TS.lastUnit = q.one ? 's' : 'b';
   } else {
-    const s = el.classList.contains('s'),
-      b = s ? el.parentElement : el,
+    const s = el.matches('.s'),
+      b = w.unit,
       U = unitsOf(b);
     if (!U.length) return;
     TS.src = {
@@ -896,21 +853,22 @@ function startAt(el, toEnd, click) {
 }
 // R and the reading line: from the sentence on the line to the end
 function fromHere() {
-  needS();
-  const an = topAnchor();
-  if (!an) return;
-  let b = toMain(an.el);
-  b =
-    b.closest('.v [data-p]') || (an.a && [...an.a.querySelectorAll('.v.on [data-p]')].find((x) => x.tagName !== 'PRE'));
+  TL.sentences(true);
+  const at = PC.places.atLine();
+  if (!at) return;
+  const w = TL.textOf(at.range) || TL.textOf(at.el),
+    a = at.el.closest('article') || textOf(at.el),
+    b =
+      w && isLine(w) ? TL.unit(w.text, w.key, w.main) : w ? w.unit : a && TL.units(a).find((x) => x.tagName !== 'PRE');
   if (!b) return;
   const S = sp(b);
-  startAt(S.find((x) => x.getBoundingClientRect().bottom > an.line) || S[0] || b, true);
+  startAt(S.find((x) => x.getBoundingClientRect().bottom > at.line) || S[0] || b, true);
 }
 // ▶: if paused, always from where it stopped (scrolling does not change it; Follow turns on, the page goes back to the sentence being read). Else from the last
 // sentence read (the next one if it was finished; also after the page is reopened) if that sentence is on screen; if stopped with ■ (position cleared), if the sentence is not
 // on screen or nothing was read yet, from the sentence on the reading line (like R). It reads to the end.
 function playOn() {
-  needS();
+  TL.sentences(true);
   const c = TS.st === 'pause' && ttsCur();
   if (c) {
     TS.follow = true;
@@ -924,12 +882,9 @@ function playOn() {
   try {
     q = JSON.parse(store.get(FK('ttsPos')) || 'null');
   } catch (e) {}
-  const a = q && document.getElementById(q.a);
-  const v =
-      a &&
-      (a.querySelector(':scope>.v.on[data-v="' + q.l + '"],:scope>.v.side[data-v="' + q.l + '"]') ||
-        a.querySelector(':scope>.v.on')),
-    b = v && v.querySelector('[data-p="' + q.p + '"]');
+  const a = q && document.getElementById(q.a),
+    h = a && TL.shown(a),
+    b = h && TL.unit(a, q.p, h.how === 'side' && h.second === q.l ? q.l : h.main);
   let s = null;
   const U = b ? unitsOf(b) : [];
   if (U.length) {
@@ -1059,123 +1014,52 @@ addEventListener('pagehide', () => {
   if (hasTTS) speechSynthesis.cancel();
 });
 
-// On a language change reading follows the column: if the left column was being read, the left column's new language, if the right one, the right's new language;
-// the block with the same number, the same sentence group (data-g; else the paragraph start); if reading goes on it continues there in the new language (after the
-// language change is done). If the right column closed, the left column. Otherwise reading went on in a hidden language and the page scrolled up at every sentence;
-// and after T switched the left column to Turkish the old language moved to the right (still visible), so reading stayed in the old language.
-// If a second-language line (.ilc) was being read in the under-each-other mode: sideOf rebuilds the lines; reading moves to the new line of the same paragraph
-// (and sentence group), or to the paragraph in the left column if the second language closed (otherwise it went on in deleted lines, without highlight).
-TTSH = {
-  role(a) {
-    const s = TS.src;
-    if (!s) return null;
-    if (s.L) {
-      const e = s.L[s.i] && s.L[s.i].el,
-        ic = e && e.closest('.ilc');
-      if (!ic || !a.contains(ic)) return null;
-      TTSH.il = { p: ic.dataset.ilp, g: e.dataset.g };
-      return 'ilc';
-    }
-    if (!s.b || !a.contains(s.b)) return null;
-    return s.b.closest('.v.side') ? 'side' : 'on';
-  },
-  move(a, role) {
-    const s = TTSH.fix(a, role);
-    if (!s) return;
-    Promise.resolve().then(() => {
-      if (TS.src !== s) return;
-      if (TS.st === 'play') ttsPlay();
-      else if (TS.st === 'pause') {
-        if (TS.u) {
-          TS.gen++;
-          TS.u = null;
-          audStop();
+// On a change of the languages reading follows the column: of the left one its new language, of the right one the right's (the main one when that closed), from the same
+// sentence; if reading goes on it continues there. Otherwise it went on in a language that is hidden, or after T, which moves the old main language to the right, in
+// the old one. A change of the layout alone leaves it where it is: the sentence is the same element.
+function ttsColumn(x) {
+  const s = TS.src,
+    was = x.was || {};
+  PU.v = null;
+  if (!s) return;
+  const u = s.L ? s.L[s.i] : ttsPrim(s),
+    w = u && u.el && u.el.isConnected && TL.textOf(u.el);
+  if (w && (x.main !== was.main || x.second !== was.second)) {
+    const lang = TS.role === 'second' ? w.second || w.main : w.main,
+      ns = lang !== w.lang && placeIn(u.el, lang);
+    if (ns) {
+      if (s.b && s.st && s.st.b && s.st.b !== s.b && ns.b) {
+        const t = TL.textOf(s.st.b);
+        ns.st = { b: (t && TL.unit(t.text, t.key, lang)) || ns.b, k: 0 };
+      }
+      ['L', 'i', 'b', 'U', 'k', 'P'].forEach((k) => delete s[k]);
+      Object.assign(s, ns, { alt: 0 });
+      Promise.resolve().then(() => {
+        if (TS.src !== s) return;
+        if (TS.st === 'play') ttsPlay();
+        else if (TS.st === 'pause') {
+          if (TS.u) {
+            TS.gen++;
+            TS.u = null;
+            audStop();
+          }
+          ttsHi(ttsCur());
+          ui();
         }
-        ttsHi(ttsCur());
-        ui();
-      }
-    });
-  },
-  fix(a, role) {
-    const s = TS.src;
-    if (!s) return null;
-    if (s.alt) {
-      s.alt = 0;
-      s.P = null;
+      });
+      return;
     }
-    if (role === 'ilc') {
-      if (!s.L) return null;
-      const e = s.L[s.i] && s.L[s.i].el;
-      if (e && e.isConnected) return null;
-      const o = TTSH.il;
-      const ics = [...a.querySelectorAll('.ilc[data-ilp="' + o.p + '"]')],
-        ic =
-          ics.find((x) => x.classList.contains('s') && x.dataset.g === o.g) ||
-          ics.find((x) => !x.classList.contains('s')) ||
-          ics[0];
-      if (!ic) {
-        const b = a.querySelector(':scope>.v.on [data-p="' + o.p + '"]'),
-          U = b && unitsOf(b);
-        if (!U || !U.length) return null;
-        const k = Math.max(
-          0,
-          U.findIndex((u) => u.el.dataset && u.el.dataset.g === o.g)
-        );
-        delete s.L;
-        delete s.i;
-        s.b = b;
-        s.U = U;
-        s.k = k;
-        s.st = { b, k, i: 0 };
-        return s;
-      }
-      const l = langOf(ic),
-        S = ic.classList.contains('s') ? [] : sp(ic);
-      let L,
-        i = 0;
-      if (S.length) {
-        L = S.map((x) => ({ el: x, text: cleanText(x), lang: l }));
-        const j = S.findIndex((x) => x.dataset.g === o.g);
-        if (j >= 0) i = j;
-      } else L = PC.sentences.cut(cleanText(ic), l).map((text) => ({ el: ic, text, lang: l }));
-      s.L = L;
-      s.i = Math.min(i, L.length - 1);
-      s.st = { i: s.i };
-      return s;
-    }
-    if (s.L || !s.b || !a.contains(s.b)) return null;
-    const w = (role === 'side' && a.querySelector(':scope>.v.side')) || a.querySelector(':scope>.v.on');
-    if (!w || w.contains(s.b)) return null;
-    const b = w.querySelector('[data-p="' + s.b.dataset.p + '"]');
-    if (!b) return null;
-    const U = unitsOf(b);
-    if (!U.length) return null;
-    const x = ttsCur(),
-      G = x && x.el && x.el !== s.b ? x.el.dataset.g : null;
-    let k = 0;
-    if (G != null) {
-      const i = U.findIndex((u) => u.el.dataset.g === G);
-      if (i >= 0) k = i;
-    }
-    const old = s.b;
-    s.b = b;
-    s.U = U;
-    s.k = k;
-    if (s.st && s.st.b === old) {
-      s.st.b = b;
-      s.st.k = 0;
-    }
-    return s;
-  },
-};
+  }
+  hlMark();
+}
+const ttsPrim = (s) => (s.U || (s.U = unitsOf(s.b)))[s.k];
 
 function setTts(on) {
   ttsOn = on;
   SET.set('readAloud', on);
   document.body.classList.toggle('tts', on);
   if (!on) stopSpeak();
-  // Sentences are split so a sentence can be clicked; colours and the under-each-other sentence layout are rebuilt
-  if (on) needS();
+  if (on) TL.sentences(true); // a sentence can be clicked
   ui();
 }
 // Turning Read aloud off clears the reading position: the next ▶ starts from the reading line
@@ -1189,12 +1073,12 @@ SET.on('readAloud', (on) => {
 let clickT = 0;
 document.addEventListener('click', (e) => {
   if (e.target.closest('.cpm-panel')) manualScroll(e);
-  if (e.target.closest('a,button,header,.cpm-panel,.tabs,[data-rv],#player')) return;
+  if (e.target.closest('a,button,header,.cpm-panel,.tl-bar,[data-rv],#player')) return;
   if (e.detail > 1) {
     clearTimeout(clickT);
     return;
   }
-  const sel = 'main .s,main .ilc,main .v [data-p]';
+  const sel = 'main .s,main .v [data-p]';
   let el = e.target.closest(sel);
   if (!el) return;
   if ((!ttsOn && !e.altKey) || String(getSelection()).trim()) return;

@@ -11,7 +11,7 @@ var PageCore =
   window.PageCore ||
   (function () {
     'use strict';
-    var VERSION = '1.19.1';
+    var VERSION = '1.20.0';
     var TEXT = []; // the core's own strings [[en, tr, de]] (page-core-text.json, pushed by head())
     var MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
     var ICONS = { close: '<path d="M4 4l8 8M12 4l-8 8"/>' };

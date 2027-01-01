@@ -1,11 +1,11 @@
 // Edit Text: a sentence of the original changed, deleted, merged or split (EDITS, the record EDITREC), several at once (SEL), the change shown in the page
-// (drawEdit, paintEdits) and handed to the app or a copy (editPayload). Uses: storage.js, sentences.js, two-languages.js (blockOf), flags.js, copies.js, words.js (the word lists' changes).
+// (drawEdit, paintEdits) and handed to the app or a copy (editPayload). Uses: storage.js, sentences.js, two-languages.js (TL), flags.js, copies.js, words.js (the word lists' changes).
 
 let EDITING = false;
 function setEditing(on) {
   EDITING = on;
   if (on && REVIEW) setReview(false);
-  if (on) needS();
+  if (on) TL.sentences(true);
   document.body.classList.toggle('editing', on);
   swSet('edit', on);
   note(T(on ? 'Edit text is on: click a sentence of the original text.' : 'Edit text is off.'));
@@ -56,9 +56,7 @@ const EDITREC = kept(FK('edits'), {
 });
 refill(EDITS, EDITREC.load() || {});
 function srcEl(k) {
-  const [id, p] = k.split(':'),
-    a = document.getElementById(id);
-  return a && a.querySelector(':scope>.v[data-v="' + LANGS[0] + '"] [data-p="' + p + '"]');
+  return paraOf(k, LANGS[0]);
 }
 function sentsOf(e) {
   const s = sp(e);
@@ -70,24 +68,25 @@ function drawEdit(k) {
   if (!d) return;
   DRAWN[k] = JSON.stringify(d.new);
   if (!e) return;
-  e.textContent = '';
-  d.new.forEach((n, i) => {
-    const s = document.createElement('span');
-    s.className = 's';
-    s.dataset.s = i;
-    s.textContent = n.t + (i < d.new.length - 1 ? ' ' : '');
-    e.appendChild(s);
+  // the sentences are the reader's, not those the rule would cut: the module takes them as they are
+  TL.refresh(e, () => {
+    e.textContent = '';
+    d.new.forEach((n, i) => {
+      const s = document.createElement('span');
+      s.className = 's';
+      s.dataset.s = i;
+      s.textContent = n.t + (i < d.new.length - 1 ? ' ' : '');
+      e.appendChild(s);
+    });
+    if (!d.new.length) {
+      const s = document.createElement('span');
+      s.className = 'muted';
+      s.textContent = T('(paragraph deleted)');
+      e.appendChild(s);
+    }
+    e.classList.add('edited');
   });
-  if (!d.new.length) {
-    const s = document.createElement('span');
-    s.className = 'muted';
-    s.textContent = T('(paragraph deleted)');
-    e.appendChild(s);
-  }
-  e.classList.add('has-s', 'edited');
-  const a = e.closest('article');
-  if (a.classList.contains('il')) sideOf(a);
-} // the lines of the second language stand between these sentences, or are copies of them
+}
 function editList() {
   return Object.entries(EDITS).map(([k, d]) => ({
     k,
@@ -123,35 +122,31 @@ function paintEdits() {
   const ks = [...new Set([...Object.keys(DRAWN), ...Object.keys(EDITS)])].filter(
       (k) => (EDITS[k] ? JSON.stringify(EDITS[k].new) : undefined) !== DRAWN[k]
     ),
-    n = SEL.length,
-    A = new Set();
-  if (ks.length)
-    keep(
-      topAnchor(),
-      () => {
-        ks.forEach((k) => {
-          if (EDITS[k]) {
-            drawEdit(k);
-            return;
-          }
-          delete DRAWN[k];
-          const e = srcEl(k),
-            [id, p] = k.split(':'),
-            o = ORIG.querySelector('[id="' + id + '"]>.v[data-v="' + LANGS[0] + '"] [data-p="' + p + '"]');
-          if (!e || !o) return;
-          e.innerHTML = o.innerHTML;
-          e.classList.remove('has-s', 'edited');
-          if (sentDone) splitPar(e);
-          A.add(e.closest('article'));
-        });
-        if (A.size) {
-          markWords();
-          A.forEach(sideOf);
+    n = SEL.length;
+  if (ks.length) {
+    PC.places.keep(() => {
+      let back = false;
+      ks.forEach((k) => {
+        if (EDITS[k]) {
+          drawEdit(k);
+          return;
         }
-        PU.v = null;
-      },
-      true
-    );
+        delete DRAWN[k];
+        const e = srcEl(k),
+          [id, p] = k.split(':'),
+          o = ORIG.querySelector('[id="' + id + '"]>.v[data-v="' + LANGS[0] + '"] [data-p="' + p + '"]');
+        if (!e || !o) return;
+        TL.refresh(e, () => {
+          e.innerHTML = o.innerHTML;
+          e.classList.remove('edited');
+        });
+        back = true;
+      });
+      if (back) markWords();
+    });
+    PU.v = null;
+    drawFlags();
+  }
   showSel();
   if (SEL.length < n && byId('edbox').classList.contains('multi')) byId('edbox').close();
   showEdits();
@@ -209,39 +204,16 @@ let edK = null,
 // opens one dialog to delete them all or merge neighbours of one paragraph
 let SEL = [],
   selLast = null;
-// (a sentence of the original clicked in a line copy of the second language is the one in its own column, which is not on screen; null: a translation)
+// the sentence or paragraph of the original an element stands in; null: a translation
 function unitOf(el) {
-  const x = blockOf(el);
-  if (!x || x.v !== LANGS[0]) return null;
-  const s = el.closest('.s');
-  if (!x.ic) return s && s.dataset.s != null ? s : x.b;
-  const o = srcEl(x.a.id + ':' + x.p);
-  if (!o || !s) return o;
-  return (
-    o.querySelector(
-      s.dataset.s != null ? ':scope>.s[data-s="' + s.dataset.s + '"]' : ':scope>.s[data-g="' + s.dataset.g + '"]'
-    ) || o
-  );
-}
-// the line copies of a sentence or paragraph of the original on screen
-function copiesOf(u) {
-  const p = u.closest('[data-p]'),
-    a = u.closest('article'),
-    q = [...a.querySelectorAll('.ilc[data-ilp="' + p.dataset.p + '"]')].filter((c) => c.dataset.ilv === LANGS[0]);
-  if (u === p) return q;
-  return q.flatMap((c) =>
-    c.classList.contains('s')
-      ? c.dataset.g === u.dataset.g
-        ? [c]
-        : []
-      : [...c.querySelectorAll(':scope>.s[data-s="' + u.dataset.s + '"]')]
-  );
+  const x = TL.textOf(el),
+    s = el.closest('.s[data-s]');
+  return !x || x.lang !== LANGS[0] ? null : s || x.unit;
 }
 function units() {
-  return [...document.querySelectorAll('main article>.v[data-v="' + LANGS[0] + '"] [data-p]')].flatMap((p) => {
-    const s = [...p.querySelectorAll(':scope>.s[data-s]')];
-    return s.length ? s : [p];
-  });
+  return [...document.querySelectorAll('main article')]
+    .flatMap((a) => TL.units(a, LANGS[0]))
+    .flatMap((p) => (sp(p).length ? sp(p) : [p]));
 }
 function selPick(el, range) {
   const u = unitOf(el);
@@ -265,14 +237,14 @@ function selPick(el, range) {
 function showSel() {
   document.querySelectorAll('main .esel').forEach((x) => x.classList.remove('esel'));
   SEL = SEL.filter((x) => x.isConnected);
-  SEL.forEach((x) => [x, ...copiesOf(x)].forEach((e) => e.classList.add('esel')));
+  SEL.forEach((x) => x.classList.add('esel'));
   const b = byId('edsel');
   b.hidden = !SEL.length;
   byId('edseln').textContent = T('Selected: {n}', { n: SEL.length });
 }
 function edSelInfo() {
   const it = SEL.map((u) => {
-    const p = u.closest('[data-p]');
+    const p = TL.textOf(u).unit;
     return { u, k: flagKey(p), p, i: u.classList.contains('s') ? +u.dataset.s : 0 };
   });
   const one = new Set(it.map((x) => x.k)).size === 1,
@@ -363,7 +335,7 @@ byId('edbox').addEventListener('close', () => {
 }); // another tab's change that waited comes in now
 function openEdit(el) {
   const u = unitOf(el),
-    p = u && u.closest('[data-p]');
+    p = u && TL.textOf(u).unit;
   if (!p) {
     note(T('Edit the sentence in the original language; its translations follow.'));
     return;

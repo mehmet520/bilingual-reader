@@ -1,153 +1,32 @@
-/* Two columns or the second language under each paragraph or sentence (.sbs, .ilc), the language buttons. With two-languages.js. */
+/* This page's measures for the two-languages module (iki-dilli-duzen-modulu), whose own style lays the columns, the lines under the text and the language buttons
+   out. With two-languages.js. */
 
 @layer base {
-  article.sbs > .v:not([lang='ar']) [data-p] {
-    padding-top: var(--bt, 0px);
-  }
-  .v .ln > .s {
-    display: block;
-  }
-  .v .ln > .s > br {
+  /* until the page's script runs, the original language alone */
+  html:not([data-tl-layout]) .v ~ .v {
     display: none;
   }
-  /* One-language file: no second language, layout, language buttons, ⇄ or Both languages */
-  body.one-lang :is(#pOther, .tabs, .tabs2) {
+  /* One-language file: no ⇄ */
+  body.one-lang #pOther {
     display: none;
   }
-  /* Side by side: two languages in two columns, the title and language buttons above both */
-  body.sbs main {
+  html[data-tl-layout='side'] main {
     max-width: 1500px;
   }
-  article.sbs {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    column-gap: 28px;
-  }
-  article.sbs > h3 {
-    grid-column: 1/-1;
-  }
-  article.sbs > .tabs {
-    grid-column: 1;
-    grid-row: 2;
-  }
-  .tabs.tabs2 {
-    display: none;
-  }
-  article.sbs > .tabs.tabs2 {
-    display: flex;
-    grid-column: 2;
-    grid-row: 2;
-    padding-left: 21px;
-  }
-  article.sbs > .v.on {
-    grid-column: 1;
-    grid-row: 3;
-  }
-  article.sbs > .v.side {
-    display: block;
-    grid-column: 2;
-    grid-row: 3;
-    border-left: 1px solid var(--line);
-    padding-left: 20px;
-  }
   @media (min-width: 700px) and (max-width: 1199px) {
-    body.sbs article.sbs > .v.side,
-    body.sbs article.sbs > .tabs2 {
-      padding-left: 9px;
+    main {
+      --tl-columns: 24px;
     }
   }
-  /* Under each other: the second language under each paragraph (each sentence in sentence mode), indented and slightly smaller */
-  .ilc {
-    display: block;
-    margin: -0.4em 0 1em;
-    padding-left: 12px;
-    border-left: 3px solid var(--line);
-    font-size: 0.92em;
-  }
-  [lang='ar'] .ilc:not([lang='ar']) {
-    direction: ltr;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    font-size: calc(var(--fs, 17px) * 0.92);
+  /* each script in its own size under the other one */
+  [lang='ar'] :is(.tl-under, .tl-sub):not([lang='ar']) {
+    --tl-small: calc(var(--fs, 17px) * 0.92);
     line-height: calc(1.65 * var(--ls, 1));
   }
-  .ilc[lang='ar'] {
-    padding-left: 0;
-    padding-right: 12px;
-    border-left: 0;
-    border-right: 3px solid var(--line);
+  :is(.tl-under, .tl-sub)[lang='ar'] {
+    --tl-small: var(--fs-ar, calc(var(--fs, 17px) * 1.3));
   }
-  li.ilc {
-    list-style: none;
-    margin-left: -12px;
-  }
-  article.il-s .v.on .sm > .s {
-    display: block;
-  }
-  article.il-s .v.on .sm > .s.ilc {
-    margin: 0.15em 0 0.6em;
-  }
-  .tabs {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-    margin: 4px 0 8px;
-  }
-  .tabs button {
-    min-height: var(--hit);
-    padding: 6px 16px;
-    border: 1px solid var(--line);
-    border-radius: 22px;
-    background: transparent;
-    color: var(--fg);
-    font-size: var(--fs-title3);
-    cursor: pointer;
-  }
-  .tabs button:is([aria-pressed='true'], [aria-checked='true']) {
-    background: var(--accent);
-    color: var(--bg);
-    border-color: var(--accent);
-  }
-  .v {
-    display: none;
-  }
-  .v.on {
-    display: block;
-  }
-  .tabs button {
-    border-color: var(--outline);
-  }
-  @media (min-width: 700px) and (max-width: 1199px) {
-    article.sbs {
-      column-gap: 24px;
-    }
-  }
-  /* H-36 language names in their own script: Arabic a bit larger */
-  :is(.tabs, .tabs2) button:lang(ar) {
-    font-size: 1.15em;
-  }
-  /* ÖNERİ-254 "All texts" next to the language buttons; ÖNERİ-255 the second language's name on its first line */
-  .tall {
-    align-self: center;
-    font-size: var(--fs-body);
-    color: var(--muted);
-  }
-  .ilc[data-lab]::before {
-    content: attr(data-lab);
-    display: inline-block;
-    margin-inline-end: 6px;
-    padding: 0 5px;
-    border: 1px solid var(--outline);
-    border-radius: 4px;
-    font-size: var(--fs-caption);
-    font-weight: 700;
-    font-style: normal;
-    color: var(--muted);
-    vertical-align: 0.1em;
-  }
-}
-
-@layer sizes {
-  :is(.tabs, .tabs2) button {
-    border-radius: var(--r-xl);
+  .v blockquote > .tl-under {
+    margin: 0 !important;
   }
 }

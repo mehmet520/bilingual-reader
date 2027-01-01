@@ -87,7 +87,7 @@ const listed = await t.run((names) => {
 }, names)
 check('keys', 'Keyboard Shortcuts uses the template’s names: Find and Word box, not Search or Word window', listed, ['Find', 'Word box'])
 const texts = await t.run(() => {
-  const p = document.querySelector('main .v.on [data-p="0"]')
+  const p = document.querySelector('main [data-tl=main] [data-p="0"]')
   const gloss = document.createElement('span')
   gloss.className = 'gl'
   gloss.textContent = ' (zor)'
@@ -125,7 +125,7 @@ await t.run(() => void setEditing(false))
 check('edit', 'Edit Text opens as a window, and after Cancel the focus is where it was', edit, [true, true])
 
 // -- on paper
-await t.run(() => void NOTES.addAt(document.querySelector('main .v.on [data-p]')))
+await t.run(() => void NOTES.addAt(document.querySelector('main [data-tl=main] [data-p]')))
 await t.when(() => !!document.querySelector('.pnt-colg'))
 const colorTicks = await t.run(() => document.querySelectorAll('.pnt-colg .ck').length)
 await t.key('Escape')
@@ -175,7 +175,7 @@ for (const [width, lang, marked] of ROWS) {
     (lang, marked) => {
       SET.set('uiLang', lang)
       getSelection().removeAllRanges()
-      if (marked) getSelection().selectAllChildren(document.querySelector('main .v.on [data-p]'))
+      if (marked) getSelection().selectAllChildren(document.querySelector('main [data-tl=main] [data-p]'))
     },
     lang,
     !!marked

@@ -15,7 +15,6 @@ const LANGS = (root.dataset.langs || 'en de tr').split(' ');
 }
 // One-language file: two-language controls are hidden, the key hint shows only keys that work
 if (LANGS.length < 2) document.body.classList.add('one-lang');
-const KEY_OF = __KEY_OF__;
 const LNAME = __LNAME__;
 const LOCALE = __LOCALE__,
   RTL = new Set(__RTL__);

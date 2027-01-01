@@ -1,29 +1,10 @@
 // Read aloud, what shows the sentence being read: the highlight as one shape over its lines (hlDraw, polyOf), its counterpart in the other language (mates,
-// matchDraw) and the page that follows it until the reader scrolls (ttsFollow, userScrolled, refocus). Uses: read-aloud.js (TS), reading-place.js, colors.js's --sp… values.
+// matchDraw) and the page that follows it until the reader scrolls (ttsFollow, userScrolled, refocus). Uses: read-aloud.js (TS), two-languages.js (TL), colors.js's --sp… values.
 
-// Highlight: the sentence being read; with two languages visible its counterpart (same paragraph, same sentence group data-g; the paragraph if the sentences did not match)
+// Highlight: the sentence being read; with two languages visible its counterpart (the paragraph where the sentences do not match)
 function mates(el) {
-  const a = el.closest('article');
-  if (!a) return [];
-  const vis = (e) => e !== el && !e.closest('.v:not(.on):not(.side)');
-  if (el.classList.contains('s')) {
-    const b = el.parentElement,
-      P = b.dataset.p,
-      G = el.dataset.g;
-    if (P == null || G == null || !b.classList.contains('sm')) return [];
-    const q = '[data-p="' + P + '"]>.s[data-g="' + G + '"]',
-      v = el.closest('.v');
-    return [
-      ...a.querySelectorAll(
-        '.v.on ' + q + ',.v.side ' + q + ',.v.on .ilc[data-ilp="' + P + '"]>.s[data-g="' + G + '"]'
-      ),
-    ].filter((e) => vis(e) && (e.closest('.v') !== v || e.closest('.ilc')));
-  }
-  const P = el.dataset.p;
-  if (P == null) return [];
-  return [
-    ...a.querySelectorAll('.v.on [data-p="' + P + '"],.v.side [data-p="' + P + '"],.v.on .ilc[data-ilp="' + P + '"]'),
-  ].filter(vis);
+  const l = TL.textOf(el)?.lang;
+  return TL.mates(el).filter((e) => e !== el && TL.textOf(e)?.lang !== l);
 }
 // With Follow off it is stored whether the new sentence is on screen: when the user brings it onto the screen Follow turns on; when this was
 // measured only at the moment of scrolling, bringing the sentence back with the scroll bar after it left the screen did not turn Follow on
@@ -48,7 +29,7 @@ function inkOf(x) {
     t;
   const rg = document.createRange();
   while ((t = t0.nextNode())) {
-    if (t.parentElement.closest('.ilc') !== x.closest('.ilc')) continue;
+    if (t.parentElement.closest(TwoLanguages.SKIP) !== x.closest(TwoLanguages.SKIP)) continue;
     const v = t.nodeValue,
       a = v.search(/\S/);
     if (a < 0) continue;
@@ -65,7 +46,7 @@ function inkOf(x) {
   return f && l ? { f, l } : null;
 }
 function polyOf(e, w) {
-  const p = e.closest('.ilc:not(.s),[data-p]');
+  const p = e.closest('[data-p]');
   if (!p) return null;
   w = w || 0;
   const o = w / 2;
@@ -96,7 +77,8 @@ function polyOf(e, w) {
     sameLine = (a, b) => a && b && Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) < 4;
   const sib = (d) => {
     let x = e;
-    while ((x = d < 0 ? x.previousElementSibling : x.nextElementSibling)) if (x.matches('span.s:not(.ilc)')) return x;
+    while ((x = d < 0 ? x.previousElementSibling : x.nextElementSibling))
+      if (x.matches('span.s:not(.tl-sub)')) return x;
     return null;
   };
   const pv = sib(-1),
@@ -237,19 +219,20 @@ addEventListener('resize', () =>
     if (hlBox.length) hlDraw();
   })
 );
-function ttsHi(x) {
+// the sentence being read and its counterparts on the screen get their look (again after a change of the layout)
+function hlMark() {
   hlEls.forEach((e) => e.classList.remove('speaking', 'speaking2', 'boxed'));
-  hlEls = [];
-  speakingEl = (x && x.el) || null;
-  if (!speakingEl) {
-    hlDraw();
-    return;
-  }
-  readingInto(speakingEl);
-  speakingEl.classList.add('speaking');
-  hlEls = [speakingEl, ...mates(speakingEl)];
-  hlEls.slice(1).forEach((e) => e.classList.add('speaking2'));
+  hlEls = speakingEl ? [speakingEl, ...mates(speakingEl)] : [];
+  hlEls.forEach((e, i) => e.classList.add(i ? 'speaking2' : 'speaking'));
   hlDraw();
+}
+function ttsHi(x) {
+  speakingEl = (x && x.el) || null;
+  // the column read: the main or the second language (not the counterpart read in between)
+  if (speakingEl && !(TS.src && TS.src.alt)) TS.role = TL.textOf(speakingEl)?.role;
+  if (speakingEl) readingInto(speakingEl);
+  hlMark();
+  if (!speakingEl) return;
   if (TS.follow) ttsFollow(speakingEl);
   else TS.wasVis = onScreen(speakingEl);
 }
@@ -319,17 +302,15 @@ addEventListener(
 // The button/key of the language already shown in the column while playing: go to the paragraph being read, flash in both columns, Follow on. Does nothing when nothing is being read.
 function refocus() {
   if (TS.st !== 'play' || !speakingEl) return;
-  const ic = speakingEl.closest('.ilc'),
-    b = ic || speakingEl.closest('[data-p]');
-  if (!b) return;
-  const a = b.closest('article'),
-    p = ic ? ic.dataset.ilp : b.dataset.p,
+  const x = TL.textOf(speakingEl);
+  if (!x) return;
+  const b = TL.parts(x.unit)[0],
     hb = Math.max(0, document.querySelector('header').getBoundingClientRect().bottom);
   PC.places.ownScroll(500);
   window.scrollBy(0, b.getBoundingClientRect().top - (hb + (innerHeight - hb) / 3));
   TS.follow = true;
   TS.wasVis = true;
-  flashPair(a, p);
+  TL.flash(speakingEl);
   ui();
 }
 addEventListener(

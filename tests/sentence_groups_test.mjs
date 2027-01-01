@@ -10,7 +10,7 @@ for (const mode of ['light', 'dark']) {
     setCol('s')
   }, mode)
   const groups = () =>
-    [...document.querySelectorAll('article')].map((a) => ['.v.on p.has-s', '.v.on .sm', '.v.on span.s[data-g]'].map((sel) => a.querySelectorAll(sel).length))
+    [...document.querySelectorAll('article')].map((a) => ['[data-tl=main] p.tl-has-s', '[data-tl=main] .tl-split', '[data-tl=main] span.s[data-g]'].map((sel) => a.querySelectorAll(sel).length))
   const whole = (v) => v.length > 1 && v.every(([wrapped, grouped, sentences]) => wrapped === 0 || (grouped === wrapped && sentences > 0))
   check(
     mode,
@@ -20,7 +20,7 @@ for (const mode of ['light', 'dark']) {
   )
   await t.shot(`colours-by-sentence-${mode}`)
   const frames = await t.run(() => {
-    const e = document.querySelector('article .v.on p.sm span.s[data-g="1"]')
+    const e = document.querySelector('article [data-tl=main] p.tl-split span.s[data-g="1"]')
     e.scrollIntoView({ block: 'center' })
     ttsHi({ el: e })
     const all = hlBox.filter((b) => b.classList.contains('hlf'))

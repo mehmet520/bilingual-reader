@@ -49,10 +49,10 @@ const shownRows = () =>
   [...document.querySelectorAll('.spm-item')].filter((e) => /^(view|layout|toolbar)$/.test(e.dataset.key) && e.offsetHeight).map((e) => e.dataset.key)
 await t.run(() => void SET.open('appearance'))
 const rows = [await t.soon(shownRows, ['toolbar', 'layout'])]
-await t.run(() => void setSide(''))
-rows.push(await t.soon(shownRows, ['toolbar']), await t.run(() => !!document.querySelector('#lay').offsetHeight))
+await t.run(() => void TL.set({ second: null }))
+rows.push(await t.soon(shownRows, ['toolbar']), await t.run(() => !!document.querySelector('#layout').offsetHeight))
 await t.run(() => {
-  setSide('tr')
+  TL.set({ second: 'tr' })
   SET.close()
 })
 check('rows', 'one text has no View row, one language no Layout row', rows, [['toolbar', 'layout'], ['toolbar'], false])
@@ -64,7 +64,7 @@ const inForce = (colors) => {
   const b = document.body.classList
   const R = document.documentElement
   return {
-    layout: effLay(),
+    layout: TL.get().shown,
     size: getComputedStyle(R).getPropertyValue('--fs').trim(),
     spacing: R.style.getPropertyValue('--ls'),
     colors: b.contains(colors),
@@ -72,7 +72,7 @@ const inForce = (colors) => {
     marks: b.contains('marks'),
     reading: [SET.get('toolbar'), ttsOn, contOn(), gapS(), repN()],
     lookup: LOOKUP,
-    langs: R.dataset.lang + '/' + R.dataset.side
+    langs: TL.get().main + '/' + TL.get().second
   }
 }
 check(
@@ -81,7 +81,7 @@ check(
   [await t.run(inForce, 'col-s'), await t.run(() => SET.values().repeatWhat)],
   [
     {
-      layout: 'p',
+      layout: 'paragraph',
       size: '21px',
       spacing: '1.3',
       colors: true,
@@ -96,7 +96,7 @@ check(
 )
 await t.run(() => void SET.reset())
 const DEFAULTS = {
-  layout: 'sbs',
+  layout: 'side',
   size: '',
   spacing: '',
   colors: true,
@@ -114,7 +114,7 @@ const pick = (id, lang) => {
   s.selectedIndex = LANGS.indexOf(lang)
   s.dispatchEvent(new Event('change', { bubbles: true }))
 }
-const langs = () => document.documentElement.dataset.lang + (document.documentElement.dataset.side || '-')
+const langs = () => TL.get().main + (TL.get().second || '-')
 const shown = (key) => !!document.querySelector(`.spm-item[data-key="${key}"]`).offsetHeight
 const click = (id) => byId(id).click()
 await t.run(() => void SET.open('languages'))
@@ -132,9 +132,9 @@ await t.run(click, 'pGapOn')
 bound.push(await t.soon(shown, true, 'pauseLength'))
 await t.run(() => {
   SET.close()
-  cycleLay()
+  TL.cycle()
 })
-bound.push(await t.soon(() => SET.get('layout'), 'p'))
+bound.push(await t.soon(() => SET.get('layout'), 'paragraph'))
 await t.run(() => void fontStep(2))
 bound.push(await t.soon(() => [SET.get('textSize'), byId('fsin').value], [19, '19']))
 await t.run(() => void SET.reset())
@@ -142,7 +142,7 @@ check(
   'bound',
   'a language chosen twice swaps the two; Second language and Pause length are there only when they have an effect; V and ⌘ + change their rows',
   bound,
-  ['trde', 'Türkçe/Deutsch', 'tr-', false, 'trde', false, true, 'p', [19, '19']]
+  ['trde', 'Türkçe/Deutsch', 'tr-', false, 'trde', false, true, 'paragraph', [19, '19']]
 )
 
 // -- the look of the page's own controls in the panel

@@ -1,7 +1,7 @@
 // second_language_test.mjs - the second language of the reading page in its three layouts (Side by Side, Under Each Paragraph, Under Each Sentence) and both
 // orders of the two languages (the Turkish text is a real one, sentence for sentence): a word of the German original gives the same in all six: the paragraph's
 // key, the meaning, its sentence and translation, the card, a request for a word without a meaning, what Ask AI is told, the flag, Edit Text (a click on the
-// original in a line copy edits the original, one on a translation does not). A text's own tab may show another second language than the menu.
+// original in a line under the translation edits the original, one on a translation does not). With three languages the translation is that of the one shown.
 // Usage: node second_language_test.mjs <repo> [folder for screenshots]   -> page_test.mjs
 import { check, done, openPage } from './page_test.mjs'
 
@@ -15,7 +15,9 @@ const t = await openPage({
     'Heute lernen wir eine schwierige Sprache. Das braucht vor allem Geduld.\n\nWir spielen gemeinsam im Garten. Die schwierige Arbeit kommt danach.\n\n- Der Lehrer fragt.\n- Niemand antwortet.\n',
   translation: {
     tr: () =>
-      'Bugün zor bir dil öğreniyoruz. Bu her şeyden önce sabır ister.\n\nBahçede birlikte oynuyoruz. Zor iş ondan sonra geliyor.\n\n- Öğretmen soruyor.\n- Kimse cevap vermiyor.\n'
+      'Bugün zor bir dil öğreniyoruz. Bu her şeyden önce sabır ister.\n\nBahçede birlikte oynuyoruz. Zor iş ondan sonra geliyor.\n\n- Öğretmen soruyor.\n- Kimse cevap vermiyor.\n',
+    en: () =>
+      'Today we learn a difficult language. Above all that needs patience.\n\nWe play together in the garden. The difficult work comes after that.\n\n- The teacher asks.\n- Nobody answers.\n'
   }
 })
 await t.run(() => {
@@ -29,7 +31,7 @@ await t.run(() => {
   // the n-th place of a word on screen: [the element it stands in, its range]
   window.word = (w, nth = 0) => {
     const places = []
-    for (const column of document.querySelectorAll('main .v.on,main .v.side')) {
+    for (const column of document.querySelectorAll('main [data-tl=main],main [data-tl=second]')) {
       const walk = document.createTreeWalker(column, NodeFilter.SHOW_TEXT)
       for (let n; (n = walk.nextNode());) {
         const i = n.nodeValue.indexOf(w)
@@ -63,7 +65,7 @@ const GIVES = {
     WC.clear()
     const e = await openAt('schwierige', 1)
     const box = [wmKey(e), WM.part('w').textContent, WM.part('m')?.textContent || '', /Add Meaning/.test(document.querySelector('.wpop').innerText)]
-    const sentence = sentOf(e.closest('.ilc,.s[data-s],[data-p]'), 'schwierige')
+    const sentence = sentOf(e.closest('.s[data-s],[data-p]'), 'schwierige')
     byId('wadd').click()
     await waitFor(() => WC.items.length > 0)
     const card = WC.items[0] || {}
@@ -117,7 +119,7 @@ const GIVES = {
     }
     setEditing(true)
     const was = await change(word('schwierige', 1)[0], 'Die schwere Arbeit kommt danach.')
-    const shown = [...document.querySelectorAll('main .v.on,main .v.side')].map((x) => x.innerText).join(' ')
+    const shown = [...document.querySelectorAll('main [data-tl=main],main [data-tl=second]')].map((x) => x.innerText).join(' ')
     const out = {
       was,
       'new sentence shown': /schwere Arbeit/.test(shown),
@@ -137,43 +139,43 @@ const GIVES = {
     return out
   }
 }
-const copies = {}
+const lines = {}
 const given = {} // place -> what each of GIVES gave there
 for (const [main, side] of [
   ['de', 'tr'],
   ['tr', 'de']
 ])
-  for (const layout of ['sbs', 'p', 's']) {
+  for (const layout of ['side', 'paragraph', 'sentence']) {
     const place = `${main}-${side} ${layout}`
     await t.run(
       (main, side, layout) => {
-        setLang(main)
-        setSide(side)
+        TL.set({ main: main })
+        TL.set({ second: side })
         SET.set('layout', layout)
       },
       main,
       side,
       layout
     )
-    await t.when((main, side, layout) => root.dataset.lang === main && root.dataset.side === side && effLay() === layout, main, side, layout)
+    await t.when((main, side, layout) => TL.get().main === main && TL.get().second === side && TL.get().shown === layout, main, side, layout)
     await t.run(async () => void (await settled()))
-    // which lines are copies: none side by side, the second language's under a paragraph or a sentence
-    copies[place] = await t.run(() =>
-      [...new Set([...document.querySelectorAll('main .ilc')].map((x) => x.dataset.ilv + (x.matches('.s') ? ' sentence' : ' block')))].join()
+    // what stands under the main language: nothing side by side, the second language's paragraphs or sentences
+    lines[place] = await t.run(() =>
+      [...new Set([...document.querySelectorAll('main .tl-sub,main .tl-under')].map((x) => TL.textOf(x).lang + (x.matches('.s') ? ' sentence' : ' block')))].join()
     )
     given[place] = {}
     for (const [name, f] of Object.entries(GIVES)) given[place][name] = await t.run(f)
     await t.shot(`second-${main}-${side}-${layout}`)
   }
-check('layouts', 'which lines are copies of the second language: none side by side, blocks under a paragraph, sentences under a sentence', copies, {
-  'de-tr sbs': '',
-  'de-tr p': 'tr block',
-  'de-tr s': 'tr sentence,tr block',
-  'tr-de sbs': '',
-  'tr-de p': 'de block',
-  'tr-de s': 'de sentence,de block'
+check('layouts', 'what stands under the main language: nothing side by side, paragraphs under a paragraph, sentences under a sentence', lines, {
+  'de-tr side': '',
+  'de-tr paragraph': 'tr block',
+  'de-tr sentence': 'tr sentence,tr block',
+  'tr-de side': '',
+  'tr-de paragraph': 'de block',
+  'tr-de sentence': 'de sentence,de block'
 })
-const first = given['de-tr sbs']
+const first = given['de-tr side']
 const differs = {}
 for (const [place, all] of Object.entries(given))
   for (const [name, v] of Object.entries(all)) if (JSON.stringify(v) !== JSON.stringify(first[name])) differs[place + ', ' + name] = v
@@ -218,26 +220,14 @@ check(
   }
 )
 
-// main Turkish, second German; the text's own tab shows German: its second language is Turkish then, whatever the menu says
-await t.run(() => {
-  setLang('tr')
-  setSide('de')
-  SET.set('layout', 'p')
+// with three languages: the translation of a word's sentence is that of the language shown beside it; with one language on the screen the meaning's language
+const beside = await t.run(() => {
+  TL.set({ main: 'de', second: 'en', layout: 'paragraph' })
+  const sentence = () => TL.cuts(TL.unit(document.querySelector('main article'), 1, 'de'))[1]
+  const [, english, l] = sentOf(sentence(), 'schwierige')
+  TL.set({ second: null })
+  const alone = sentOf(sentence(), 'schwierige').slice(1)
+  return [l, english, alone]
 })
-await t.when(() => root.dataset.lang === 'tr' && effLay() === 'p')
-await t.run(async () => void (await settled()))
-const tab = await t.run(() => {
-  const a = document.querySelector('main article')
-  show(a, 'de')
-  const copy = a.querySelector('.ilc')
-  const s = copy.querySelector('.s') || copy
-  const pair = pairOf(s)
-  return { menu: root.dataset.side, copy: copy.dataset.ilv, key: wmKey(s), 'opposite it': [pair.l, pair.t.slice(0, 12)] }
-})
-check('tab', 'a text whose own tab shows the menu’s second language has the other one under it', tab, {
-  menu: 'de',
-  copy: 'tr',
-  key: 'a0-0:0@tr',
-  'opposite it': ['de', 'Heute lernen']
-})
+check('beside', 'the translation is that of the language shown beside the word; with one language on the screen the meaning’s', beside, ['en', 'The difficult work comes after that.', [ITS_TRANSLATION, 'tr']])
 done()

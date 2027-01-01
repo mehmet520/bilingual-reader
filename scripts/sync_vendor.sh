@@ -23,7 +23,9 @@ TAKE=(
   "notlar-modulu assets scripts/page_notes.py"                               # sticky notes and the Scratchpad
   "zamanlayici-modulu assets scripts/page_timer.py"
   "okuma-duzeni-modulu assets scripts/reading_view.py"                       # one text or all, the place read last, read marks, the toolbar
+  "iki-dilli-duzen-modulu assets scripts/two_languages.py"                    # two languages side by side or one under the other, language buttons and keys
   "klasor-secimi-modulu assets scripts/folder_choice.py"
+  "klasordeki-belge-modulu assets scripts/folder_document.py"                 # Saving and Backup: keeps the notes file; the notes module brings it
   "yapay-zeka-koprusu-modulu assets scripts/ai_bridge templates"             # the AI bridge, without KaTeX: an answer file with formulas loads it
 )
 # never taken: the term tools and the Shaikh Hamdullah Mushaf font (its license allows no redistribution; the user adds it in Components), KaTeX, build leftovers

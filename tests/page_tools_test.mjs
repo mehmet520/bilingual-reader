@@ -17,7 +17,7 @@ check(
   'keys',
   'no key does two things, no key of a fixed meaning is used otherwise, and the tools have their keys',
   await t.run(() => {
-    const tools = ['reader.layout', 'stickyNote', 'scratchpad', 'find', 'contents', 'timer', 'reader.read']
+    const tools = ['languages.layout', 'stickyNote', 'scratchpad', 'find', 'contents', 'timer', 'reader.read']
     return [PC.keys.conflicts(), PC.keys.misused(), ...tools.map((id) => PC.keys.key(id))]
   }),
   [[], [], 'v', 's', 'S', '/', 'c', 'z', 'r']
@@ -184,9 +184,9 @@ await t.view(1280, 860)
 side.push(await t.soon(state, 'kept'))
 await t.view(1100, 860)
 side.push(await t.soon(state, ''))
-await t.run(() => void setLay('p'))
+await t.run(() => void TL.set({ layout: 'paragraph' }))
 side.push(await t.soon(state, 'kept'))
-await t.run(() => void setLay('sbs'))
+await t.run(() => void TL.set({ layout: 'side' }))
 side.push(await t.soon(state, ''))
 await t.run(() => byId('navbtn').click())
 side.push(await t.soon(state, 'peek'))

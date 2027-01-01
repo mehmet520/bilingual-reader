@@ -19,7 +19,7 @@ async function desktop() {
     FIND.search('sabır')
     let inSecond = 0
     const n = FIND.hits()
-    for (let i = 0; i < n; i++, FIND.next()) inSecond += !!FIND.currentRange()?.startContainer.parentElement.closest('.v.side')
+    for (let i = 0; i < n; i++, FIND.next()) inSecond += !!FIND.currentRange()?.startContainer.parentElement.closest('[data-tl=second]')
     FIND.close()
     return [n, inSecond]
   })
@@ -44,25 +44,25 @@ async function desktop() {
 
   const layout = await t.run(() => {
     const press = (target) => target.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', bubbles: true, cancelable: true }))
-    const was = effLay()
+    const was = TL.get().shown
     SET.set('keys', false)
     document.body.focus()
     press(document)
-    const off = effLay() === was
+    const off = TL.get().shown === was
     SET.set('keys', true)
     SET.open('appearance')
     byId('two').focus()
     press(byId('two'))
     SET.close()
-    return [off, effLay() === was]
+    return [off, TL.get().shown === was]
   })
   check('keysOff', 'single-key shortcuts do nothing when they are off, nor while a control in Settings has the focus', layout, [true, true])
-  await t.run(() => void setLay('sbs'))
-  const cycle = [await t.soon(() => effLay(), 'sbs')]
-  for (const next of ['p', 's', 'sbs']) {
+  await t.run(() => void TL.set({ layout: 'side' }))
+  const cycle = [await t.soon(() => TL.get().shown, 'side')]
+  for (const next of ['paragraph', 'sentence', 'side']) {
     await t.run(() => document.activeElement?.blur?.())
     await t.key('v')
-    cycle.push(await t.soon(() => effLay(), next))
+    cycle.push(await t.soon(() => TL.get().shown, next))
   }
   const owners = await t.run(() => ['a', 's', 'v'].map((c) => PC.keys.all().find((x) => x.key === c && !x.scope)?.id))
   const clashes = await t.run(() => [PC.keys.conflicts(), PC.keys.misused()])
@@ -71,8 +71,8 @@ async function desktop() {
     'V goes through the three layouts; A is Ask AI’s, S the sticky note’s key; no key does two things',
     [cycle, owners, clashes],
     [
-      ['sbs', 'p', 's', 'sbs'],
-      ['reader.ask', 'stickyNote', 'reader.layout'],
+      ['side', 'paragraph', 'sentence', 'side'],
+      ['reader.ask', 'stickyNote', 'languages.layout'],
       [[], []]
     ]
   )

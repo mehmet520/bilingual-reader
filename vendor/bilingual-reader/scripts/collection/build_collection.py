@@ -161,9 +161,6 @@ def main():
             return f"[{m.group(1) or 'image'}]({u})"
         return [IMG.sub(one, t) if t else t for t in texts]
 
-    def tabs_html(tabs):
-        return f'<div class="tabs" role="group" aria-label="Language">{"".join(tabs)}</div>'
-
     toc, main_, cur_mod, cur_les = [], [], None, None
     for it in doc["items"]:
         mod = it.get("module")
@@ -192,14 +189,13 @@ def main():
             blks = blocks_of(body)
             heads = {i for i, b in enumerate(blks) if b["t"] in ("h", "pre") or NOTE.match(b["s"])
                      or re.fullmatch(r"\*\*[^*]{1,80}\*\*", b["s"].strip())}
-            tabs, divs = [], []
+            divs = []
             for l in langs:
                 texts = [b["s"] for b in blks] if l == sl else translation(f.stem, l, blks)
                 if texts is None:
                     continue
-                tabs.append(f'<button type="button" data-v="{l}" aria-pressed="false">{LANG_NAME[l]}</button>')
                 divs.append(f'<div class="v" data-v="{l}" lang="{l}">{render_blocks(blks, images(glossed(texts, l, heads)), NOTE)}</div>')
-            content = tabs_html(tabs) + "".join(divs)
+            content = "".join(divs)
             count["page"] += 1
         elif f:
             vers = [(sl, sl, LANG_NAME[sl], f)]
@@ -218,15 +214,16 @@ def main():
             fractions = break_fractions(ref_text)
             parts = split_aligned(ref_text, fractions, lang=ref_lang)
             ref = (len(sentences(ref_text, ref_lang)), [sum(len(sentences(x, ref_lang)) for x in parts[:k]) for k in range(1, len(parts))])
-            tabs, divs, n_par = [], [], set()
+            divs, n_par = [], set()
             for code, lang, name, _ in vers:
                 parts = split_aligned(glossed([texts[code]], lang)[0], fractions, ref, lang)
                 n_par.add(len(parts))
-                tabs.append(f'<button type="button" data-v="{code}" aria-pressed="false">{html.escape(name)}</button>')
-                divs.append(f'<div class="v" data-v="{code}" lang="{lang}">{paragraphs(parts)}</div>')
+                # a version beside the file's languages (the original subtitles) brings its name along (two-languages.js)
+                own = f' data-name="{html.escape(name)}"' if code != lang else ""
+                divs.append(f'<div class="v" data-v="{code}"{own} lang="{lang}">{paragraphs(parts)}</div>')
             if len(n_par) > 1:
                 uneven.append(f.name)
-            content = tabs_html(tabs) + "".join(divs)
+            content = "".join(divs)
             count["video"] += 1
         else:
             content = '<p class="muted">No text collected for this item.</p>'

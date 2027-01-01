@@ -1,4 +1,4 @@
-agent-skills b291c9a committed
+agent-skills fa14b1d committed
 bilingual-reader/scripts
 bilingual-reader/assets
 bilingual-reader/tests
@@ -46,9 +46,15 @@ zamanlayici-modulu/VERSION
 okuma-duzeni-modulu/assets
 okuma-duzeni-modulu/scripts/reading_view.py
 okuma-duzeni-modulu/VERSION
+iki-dilli-duzen-modulu/assets
+iki-dilli-duzen-modulu/scripts/two_languages.py
+iki-dilli-duzen-modulu/VERSION
 klasor-secimi-modulu/assets
 klasor-secimi-modulu/scripts/folder_choice.py
 klasor-secimi-modulu/VERSION
+klasordeki-belge-modulu/assets
+klasordeki-belge-modulu/scripts/folder_document.py
+klasordeki-belge-modulu/VERSION
 yapay-zeka-koprusu-modulu/assets
 yapay-zeka-koprusu-modulu/scripts/ai_bridge
 yapay-zeka-koprusu-modulu/templates

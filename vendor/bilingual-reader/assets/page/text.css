@@ -200,12 +200,12 @@
   main .v:not([lang='ar']) {
     font-family: var(--tf);
   }
-  [lang='ar'] .ilc:not([lang='ar']),
+  [lang='ar'] :is(.tl-under, .tl-sub):not([lang='ar']),
   .v[lang='ar'] [data-p][lang]:not([lang='ar']),
   [lang='ar'] span.ol {
     font-family: var(--tf);
   }
-  article:not(.sbs) > .v.on {
+  article:not(.tl-side) > .v {
     max-width: 68ch;
   }
   /* ÖNERİ-263 the mushaf script only in verses; other Arabic in Naskh */

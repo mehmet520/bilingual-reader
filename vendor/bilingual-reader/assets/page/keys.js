@@ -1,16 +1,15 @@
 // Keys: the keys that are no single keys (the listener here), what Esc closes first (anyOpen) and the list in Keyboard Shortcuts (keyGroups). A single key is
 // registered in the file of its topic (setKey, settings.js), as 'reader.<name>' in the page core's registry.
-// Uses: two-languages.js (langKey, KEYS), reading-view.js, read-aloud.js, read-player.js (ttsKey).
+// Uses: reading-view.js, read-aloud.js, read-player.js (ttsKey).
 
 // Shortcuts (ÖNERİ-254): a language's letter (T, D, E, I Spanish, L Dutch, B Arabic) or its number (1-9, menu order) makes it the main
 // language of all texts; ⇧ + the letter or number makes it the second language (on if it was off). Choosing the other column's
 // language swaps the two. Every change is said in a note. V the layout of the second language (side by side → under each paragraph →
 // under each sentence), N/P next/previous text, R read aloud from the reading line (with text selected: the selection), F wrong
 // translation flag, X the other column, H the toolbar, + / - text size, < > speech speed (ÖNERİ-304), A / G Ask AI. They are names in
-// the page core's registry (setKey, in the file of their topic); the shared modules bring / Find, ? Keyboard Shortcuts, "," Settings,
+// the page core's registry (setKey, in the file of their topic); the shared modules bring the language keys and V, / Find, ? Keyboard Shortcuts, "," Settings,
 // C Contents, S / ⇧ S sticky note / Scratchpad, Z / ⇧ Z the timer. Here only the keys that are not single keys of the registry: with
-// reading on (playing or paused) space play/pause, ← → sentence; ↑ ↓ paragraph while playing (ttsKey); ⇧ + a digit
-// (its character depends on the keyboard layout: matched by the key's code); Esc stops reading when nothing else was open.
+// reading on (playing or paused) space play/pause, ← → sentence; ↑ ↓ paragraph while playing (ttsKey); Esc stops reading when nothing else was open.
 let escOpen = false;
 addEventListener(
   'keydown',
@@ -32,15 +31,7 @@ document.addEventListener('keydown', (e) => {
   )
     return;
   const k = e.key.toLowerCase();
-  if (ttsKey(e, k)) return;
-  const dig = e.shiftKey && /^Digit[1-9]$/.test(e.code || '') ? e.code.slice(5) : null;
-  if (dig && LANGS.length > 1 && PC.keys.enabled() !== false) {
-    const v = KEYS[dig];
-    if (v && LANGS.includes(v)) {
-      e.preventDefault();
-      langKey(v, true);
-    }
-  }
+  ttsKey(e, k);
 });
 // something open takes Esc first (ui-template.md 10.8): a panel, the menu, a dialog, a popover, the find bar
 function anyOpen() {
@@ -72,20 +63,20 @@ function keyGroups() {
     many = TEXTS.length > 1,
     W = (k) => ({ key: k }),
     G = [];
-  const ids = (p) => LANGS.map((l) => 'reader.' + p + '.' + l),
-    digits = LANGS.map((l, i) => 'reader.lang' + (i + 1)),
+  const ids = (p) => LANGS.map((l) => 'languages.' + p + '.' + l),
+    digits = LANGS.slice(0, 9).map((l, i) => 'languages.main' + (i + 1)),
     n = LANGS.length;
   if (two)
     G.push({
       title: T('Languages'),
       rows: [
-        [T('Main language'), [...ids('lang'), ...digits], T('shows that language in the left column of all texts')],
+        [T('Main language'), [...ids('main'), ...digits], T('shows that language in the left column of all texts')],
         [
           T('Second language'),
-          [...ids('side'), ...(PC.keys.shown('reader.lang1') ? [W('⇧ 1' + (n > 1 ? ' – ' + n : ''))] : [])],
+          [...ids('second'), ...(PC.keys.shown('languages.main1') ? [W('⇧ 1' + (n > 1 ? ' – ' + n : ''))] : [])],
           T('shows that language next to or under all texts'),
         ],
-        [T('Layout'), 'reader.layout', T('side by side, under each paragraph, under each sentence in turn')],
+        [T('Layout'), 'languages.layout', T('side by side, under each paragraph, under each sentence in turn')],
       ],
     });
   G.push({

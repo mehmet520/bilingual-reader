@@ -136,12 +136,12 @@ const send = (method, params = {}) =>
 await sleep(1500);
 const r = await send('Runtime.evaluate', {
   returnByValue: true,
-  expression: `(()=>{window.AYAH_WHOLE=true;needS();const out={},TABS=${JSON.stringify(TABS)};
+  expression: `(()=>{window.AYAH_WHOLE=true;const out={},TABS=${JSON.stringify(TABS)};
   for(const l of LANGS){if(TABS&&!TABS.includes(l))continue;out[l]=out[l]||[];
-   [...document.querySelectorAll('main article .v[data-v="'+l+'"] [data-p]')].filter(b=>b.tagName!=='PRE'&&!b.closest('.ilc'))
+   [...document.querySelectorAll('main article')].flatMap(a=>TL.units(a,l)).filter(b=>b.tagName!=='PRE')
     .forEach(b=>unitsOf(b).forEach(u=>(out[u.lang]=out[u.lang]||[]).push(u.text)));}
-  out._ayah={};document.querySelectorAll('main article .v[data-v] p[data-ayah]').forEach(b=>{if(b.closest('.ilc'))return;
-   const l=langOf(b);(out._ayah[l]=out._ayah[l]||{})[cleanText(b)]=b.dataset.ayah;});return out})()`,
+  out._ayah={};[...document.querySelectorAll('main article')].flatMap(a=>LANGS.flatMap(l=>TL.units(a,l))).filter(b=>b.matches('p[data-ayah]')).forEach(b=>{
+   const l=langOf(b);(out._ayah[l]=out._ayah[l]||{})[paraText(b)]=b.dataset.ayah;});return out})()`,
 });
 const v = r.result?.result?.value;
 if (!v) {

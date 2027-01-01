@@ -17,13 +17,10 @@
 ["Place not found ({n})", "Yeri bulunamayanlar ({n})", "Stelle nicht gefunden ({n})"],
 ["The text of these places has changed; the notes stay here.", "Bu yerlerin metni değişti; notlar burada kalır.", "Der Text dieser Stellen hat sich geändert; die Notizen bleiben hier."],
 ["Kept in this browser only.", "Yalnız bu tarayıcıda tutuluyor.", "Nur in diesem Browser gespeichert."],
-["Save to Folder…", "Klasöre Kaydet…", "In Ordner speichern …"],
-["Keeps the notes also as a Markdown file in a folder you choose, where an AI or another app can read them", "Notları seçtiğiniz bir klasörde Markdown dosyası olarak da tutar; yapay zekâ ya da başka bir uygulama oradan okuyabilir", "Speichert die Notizen auch als Markdown-Datei in einem Ordner deiner Wahl, wo eine KI oder eine andere App sie lesen kann"],
 ["Saved in {name}", "{name} içine kaydedildi", "Gespeichert in {name}"],
 ["Saving to {name} paused: the browser asks again for access.", "{name} klasörüne kaydetme duraklatıldı: tarayıcı erişimi yeniden soruyor.", "Speichern in {name} pausiert: Der Browser fragt erneut nach Zugriff."],
 ["Resume Saving…", "Kaydetmeye Devam Et…", "Speichern fortsetzen …"],
 ["Where should the notes be kept?", "Notlar nerede tutulsun?", "Wo sollen die Notizen gespeichert werden?"],
-["Notes saved in {name}", "Notlar {name} içine kaydedildi", "Notizen in {name} gespeichert"],
 ["Page", "Sayfa", "Seite"],
 ["{n} notes", "{n} not", "{n} Notizen"],
 ["1 note", "1 not", "1 Notiz"],
@@ -35,7 +32,6 @@
 ["{name} holds no notes of a page.", "{name} bir sayfanın notlarını içermiyor.", "{name} enthält keine Notizen einer Seite."],
 ["Notes loaded: {a} added, {s} already here.", "Notlar yüklendi: {a} eklendi, {s} zaten vardı.", "Notizen geladen: {a} hinzugefügt, {s} schon vorhanden."],
 ["The folder {name} is no longer there; the notes are kept in this browser.", "{name} klasörü artık yok; notlar bu tarayıcıda tutuluyor.", "Der Ordner {name} ist nicht mehr da; die Notizen bleiben in diesem Browser."],
-["Choose Folder…", "Klasör Seç…", "Ordner wählen …"],
 ["The notes file could not be written ({why}); the notes are kept in this browser.", "Not dosyası yazılamadı ({why}); notlar bu tarayıcıda tutuluyor.", "Die Notizdatei konnte nicht geschrieben werden ({why}); die Notizen bleiben in diesem Browser."],
 ["Try Again", "Yeniden Dene", "Erneut versuchen"],
 ["More", "Diğer", "Mehr"],
@@ -134,6 +130,7 @@
 ["Put Window Under the Paragraph", "Pencereyi Paragrafın Altına Al", "Fenster unter den Absatz setzen"],
 ["Put Window Beside the Paragraph", "Pencereyi Paragrafın Yanına Al", "Fenster neben den Absatz setzen"],
 ["Prints your sticky notes with the text they stand at", "Yapışkan notlarınızı, bağlı oldukları metinle birlikte yazdırır", "Druckt deine Haftnotizen mit dem Text, bei dem sie stehen"],
-["Saved in Downloads as {name}. Later notes are kept in this browser only, until you save again.", "İndirilenler'e {name} olarak kaydedildi. Sonraki notlar, yeniden kaydedene kadar yalnız bu tarayıcıda durur.", "Im Download-Ordner als {name} gespeichert. Spätere Notizen bleiben nur in diesem Browser, bis du erneut speicherst."],
-["A note was changed here and in another browser or tab. Both texts are kept; the other one is now a note of its own: {names}", "Bir not hem burada hem başka bir tarayıcıda ya da sekmede değiştirildi. İki metin de duruyor; öteki artık ayrı bir not: {names}", "Eine Notiz wurde hier und in einem anderen Browser oder Tab geändert. Beide Texte bleiben; der andere ist jetzt eine eigene Notiz: {names}"]
+["Saving and Backup…", "Kaydetme ve Yedekleme…", "Speichern und Backup …"],
+["Where your notes are kept as files, a backup and the way back", "Notlarınızın dosya olarak nerede durduğu, yedeği ve geri yükleme", "Wo deine Notizen als Dateien liegen, ein Backup und der Weg zurück"],
+["A note was changed here and in another tab. Both texts are kept; the other one is now a note of its own: {names}", "Bir not hem burada hem başka bir sekmede değiştirildi. İki metin de duruyor; öteki artık ayrı bir not: {names}", "Eine Notiz wurde hier und in einem anderen Tab geändert. Beide Texte bleiben; der andere ist jetzt eine eigene Notiz: {names}"]
 ]

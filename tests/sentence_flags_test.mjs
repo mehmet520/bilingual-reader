@@ -19,7 +19,7 @@ const open = async (kept) => {
   }, kept)
   await t.anew()
   return t.run(() => {
-    needS()
+    TL.sentences(true)
     drawFlags()
     const shown = [...document.querySelectorAll('main .v[data-v="de"] .flagged')].map((e) => cleanText(e))
     return { keys: [...flags], shown, stored: JSON.parse(localStorage.getItem(FK('flags'))) }
@@ -64,7 +64,7 @@ check('edited', 'a flag on a sentence written with Edit Text stays where it is',
 const copy = await t.run(async () => {
   localStorage.clear()
   flags.clear()
-  flipFlag('a0-0:0.1', (needS(), sp(srcEl('a0-0:0'))[1]))
+  flipFlag('a0-0:0.1', (TL.sentences(true), sp(srcEl('a0-0:0'))[1]))
   let saved = null
   const was = FolderChoice.save
   FolderChoice.save = (o, html) => ((saved = html), Promise.resolve(null))

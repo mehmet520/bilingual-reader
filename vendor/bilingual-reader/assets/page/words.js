@@ -1,5 +1,5 @@
 // Words: looking up a word, its sentence and the sentence's translation (sentOf, pairOf) for the word meanings module (WM) and the word cards module (WC).
-// Uses: two-languages.js (blockOf), sentences.js, edit-text.js (srcEl, showEdits), buildinfo "words".
+// Uses: two-languages.js (TL), sentences.js, edit-text.js (srcEl, showEdits), buildinfo "words".
 
 setRow('words:lookup', {
   key: 'lookUpWords',
@@ -66,46 +66,20 @@ SET.on('lookUpWords', (on) => {
   if (on !== LOOKUP) setLookup(on);
 });
 document.body.classList.toggle('lookup', LOOKUP);
-// The translation of a word's sentence comes from the column the reader sees opposite the word: the second language on screen when
-// the word is in the main one, the main language when it is in the second (an inline copy under a paragraph is the second); with
-// one language on screen the meaning language, else the next column. -> {t: the text, l: its language code}
+// The translation of a word's sentence comes from the language the reader sees beside the word's own: the second one when the word is in the main one and the other
+// way round; with one language on screen the meaning language, else the first other one of the text. -> {t: the text, l: its language code}
 function pairOf(el) {
-  const s = el.closest('.s[data-s]'),
-    x = blockOf(el),
+  const x = TL.textOf(el),
     no = { t: '', l: '' };
-  if (!x || !x.v) return no;
-  const { a, ic, p: pk, v: mine } = x,
-    main = a.querySelector(':scope>.v.on')?.dataset.v || root.dataset.lang,
-    side = a.querySelector(':scope>.v.side')?.dataset.v || a.querySelector('.ilc')?.dataset.ilv || '',
-    cols = [...a.querySelectorAll(':scope>.v')].map((x) => x.dataset.v);
-  const ml = typeof WORDS !== 'undefined' && WORDS && WORDS.lang,
-    want =
-      mine === main && side && side !== mine
-        ? side
-        : mine === side && main !== mine
-          ? main
-          : ml && ml !== mine && cols.includes(ml)
-            ? ml
-            : cols.find((c) => c !== mine);
-  const other = want && a.querySelector(':scope>.v[data-v="' + want + '"]'),
-    op = other && other.querySelector('[data-p="' + pk + '"]');
-  if (!op) return no;
-  const out = (t) => ({ t, l: want }),
-    sk = s && s.dataset.s,
-    cg = ic && ic.classList.contains('s') ? ic.dataset.g : null;
-  // a line under a sentence: the sentences of the other column it stands with
-  if (cg != null) {
-    const g = sp(op).filter((x) => x.dataset.g === cg);
-    if (g.length) return out(g.map((x) => cleanText(x).trim()).join(' '));
-  }
-  if (sk == null) return out(cleanText(op).trim());
-  const os = op.querySelector(':scope>.s[data-s="' + sk + '"]');
-  if (os) return out(cleanText(os).trim());
-  // the other paragraph is not split: its sentence at the same place when both have as many sentences, never the whole paragraph
-  const host = ic || el.closest('[data-p]'),
-    mn = [...host.querySelectorAll(':scope>.s[data-s]')],
-    P = PC.sentences.cut(cleanText(op), langOf(op));
-  return out(P.length === mn.length ? P[mn.indexOf(s)] || '' : '');
+  if (!x) return no;
+  const has = (l) => l && l !== x.lang && TL.unit(x.text, x.key, l),
+    ml = typeof WORDS !== 'undefined' && WORDS && WORDS.lang,
+    want = [x.role === 'second' ? x.main : x.role === 'main' ? x.second : '', ml, ...LANGS].find(has),
+    one = el.closest('.s[data-s]'),
+    p = want && TL.pair(one || x.unit, { lang: want });
+  if (!p) return no;
+  // a sentence whose counterpart is not cut has no translation of its own: never the whole paragraph
+  return { t: one && !TL.cuts(p.el, true).length ? '' : tidy(p.text), l: want };
 }
 // A word as a whole word in a text ("Haus" not in "Krankenhaus")
 const hasWord = WordMeanings.hasWord;
@@ -123,17 +97,12 @@ const WORDS = (() => {
   }
 })();
 function wmEl(k) {
-  const i = k.indexOf('@');
-  if (i < 0) return srcEl(k);
-  const [id, p] = k.slice(0, i).split(':'),
-    a = document.getElementById(id);
-  return a && a.querySelector(':scope>.v[data-v="' + k.slice(i + 1) + '"] [data-p="' + p + '"]');
+  const [key, l] = k.split('@');
+  return paraOf(key, l || LANGS[0]);
 }
 function wmKey(el) {
-  const x = blockOf(el);
-  if (!x) return null;
-  const k = x.a.id + ':' + x.p;
-  return !x.v || x.v === LANGS[0] ? k : k + '@' + x.v;
+  const x = TL.textOf(el);
+  return x && x.section + ':' + x.key + (x.lang === LANGS[0] ? '' : '@' + x.lang);
 }
 var WM = WordMeanings.create({
   // var: Edit Text asks for the list edits before this line runs
@@ -146,10 +115,13 @@ var WM = WordMeanings.create({
   store,
   scope: 'main .v',
   // any word opens the box (requests): a marked one with its entry, another one with its term gloss or Add Meaning; the sentences are split first, a waiting click does not read
-  segment: 'main .v [data-p],main .ilc',
+  segment: 'main .v [data-p],main ' + TwoLanguages.SKIP,
+  // under each sentence a paragraph of the second language stands in parts in the other one
+  partsOf: (el) => TL.parts(el),
+  foreign: TwoLanguages.SKIP,
   canOpen: () => {
     if (!LOOKUP || REVIEW || EDITING) return false;
-    needS();
+    TL.sentences(true);
     clearTimeout(clickT);
     return true;
   },
@@ -167,7 +139,7 @@ var WM = WordMeanings.create({
   reveal: (el) => {
     openText(el);
   },
-  place: (p, w) => [...p.querySelectorAll('.s[data-s]')].find((x) => hasWord(cleanText(x), w)) || p,
+  place: (p, w) => sp(p).find((x) => hasWord(cleanText(x), w)) || TL.parts(p)[0] || p,
   foundClass: 'flash',
   // one Apply in Bilingual Reader for every list edit together (removals, moves between a list and its off-list, new places)
   listActions: () =>
@@ -198,8 +170,8 @@ function sentOf(unit, w) {
     return [cleanText(x).trim(), p.t, p.l];
   };
   if (unit.matches?.('.s[data-s]')) return one(unit);
-  const sp = [...unit.querySelectorAll(':scope>.s[data-s]')].find((x) => hasWord(cleanText(x), w));
-  if (sp) return one(sp);
+  const s = sp(unit).find((x) => hasWord(cleanText(x), w));
+  if (s) return one(s);
   const S = PC.sentences.cut(cleanText(unit), langOf(unit)),
     i = S.findIndex((x) => hasWord(x, w));
   if (i < 0) return ['', '', ''];

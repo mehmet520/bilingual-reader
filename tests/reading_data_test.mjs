@@ -226,9 +226,10 @@ const focusIn = (group, type) => {
   g.addEventListener(type, () => COUNT++)
   g.querySelector('[aria-checked="true"]').focus()
 }
-await t.run(focusIn, '.tabs', 'click')
+await t.run(focusIn, '.tl-m', '')
+await t.run(() => void TL.on('change', () => COUNT++))
 await t.key('ArrowRight')
-const arrows = [await t.soon(() => [COUNT, document.querySelector('.tabs [aria-checked="true"]').dataset.v], [1, 'tr'])]
+const arrows = [await t.soon(() => [COUNT, document.querySelector('.tl-m [aria-checked="true"]').dataset.l], [1, 'tr'])]
 await t.run(() => void TMR.open())
 await t.when(() => !!document.querySelector('.ptm-modes [aria-checked="true"]'))
 await t.run(focusIn, '.ptm-modes', 'keydown')
@@ -281,16 +282,16 @@ check(
 // quotes in Under Each Sentence, and the notes in the other layouts
 await fresh()
 await t.run(() => {
-  setLang('de')
-  setSide('tr')
-  SET.set('layout', 's')
+  TL.set({ main: 'de' })
+  TL.set({ second: 'tr' })
+  SET.set('layout', 'sentence')
 })
-await t.when(() => !!document.querySelector('main .v.on [data-p="0"] .ilc'))
+await t.when(() => !!document.querySelector('main [data-tl=main] [data-p="0"] .tl-sub'))
 const noteOn = async (name, from, to) => {
   await t.run(
     (from, to) => {
-      const p = document.querySelector('main .v.on [data-p="0"]')
-      const pick = (x) => (x === 'translation' ? p.querySelector('.ilc') : p.querySelectorAll(':scope>.s:not(.ilc)')[x])
+      const p = document.querySelector('main [data-tl=main] [data-p="0"]')
+      const pick = (x) => (x === 'translation' ? p.querySelector('.tl-sub') : p.querySelectorAll(':scope>.s:not(.tl-sub)')[x])
       const r = document.createRange()
       r.setStart(pick(from), 0)
       r.setEnd(pick(to), pick(to).childNodes.length)
@@ -313,7 +314,7 @@ const noteOn = async (name, from, to) => {
 }
 const quotes = { 'two sentences': await noteOn('two', 0, 1), 'a translation': await noteOn('line', 'translation', 'translation') }
 quotes['Ask AI'] = await t.run(() => {
-  const p = document.querySelector('main .v.on [data-p="0"]')
+  const p = document.querySelector('main [data-tl=main] [data-p="0"]')
   const r = document.createRange()
   r.selectNodeContents(p)
   return AI.record({ el: p, range: r, text: String(r) }, 'q', '')
@@ -327,13 +328,13 @@ check('quote', 'a quote taken in Under Each Sentence holds no line of the other 
   'Ask AI': '> ' + HEUTE
 })
 const lost = {}
-for (const layout of ['sbs', 'p', 's']) {
+for (const layout of ['side', 'paragraph', 'sentence']) {
   await t.run((layout) => void SET.set('layout', layout), layout)
-  await t.when((layout) => effLay() === layout, layout)
+  await t.when((layout) => TL.get().shown === layout, layout)
   await t.sleep(600) // a note that is not found is looked for again before it counts as lost
   lost[layout] = await t.run(() => NOTES.notes().filter((n) => n.lost).length)
 }
-check('quoteFound', 'both notes are found in every layout (the lost ones)', lost, { sbs: 0, p: 0, s: 0 })
+check('quoteFound', 'both notes are found in every layout (the lost ones)', lost, { side: 0, paragraph: 0, sentence: 0 })
 
 // -- a full storage, with a file of three texts
 const LESSON = lesson()

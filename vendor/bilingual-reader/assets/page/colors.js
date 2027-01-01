@@ -1,6 +1,6 @@
 // Coloring: the 12 sentence and paragraph colours on the text (cSet, cRecolor, setCol), and the colour palettes: the theme module's (tema-modulu, palettes.js), which
 // keeps them, draws the list and Edit Colors in Settings, and writes --c0 … --c11 and the values of the read-aloud highlight (--spf … --spt2, hla-… on <body>).
-// Uses: storage.js, settings.js, sentences.js (coloring by sentence), read-highlight.js (drawn again after a change).
+// Uses: storage.js, settings.js, two-languages.js (coloring by sentence; it says which ones belong together), read-highlight.js (drawn again after a change).
 
 setRow('appearance:color', {
   key: 'coloring',
@@ -62,13 +62,12 @@ function cRecolor() {
   document.querySelectorAll('[data-cn]').forEach((e) => (e.dataset.c = PAL.slot(+e.dataset.cn)));
 }
 function setCol(v) {
-  const fresh = v === 's' && ensureSentences();
   col = v;
   const b = document.body.classList;
-  keep(topAnchor(), () => {
+  hold(() => {
     b.toggle('col-p', v === 'p');
     b.toggle('col-s', v === 's');
-    if (fresh) document.querySelectorAll('article').forEach(sideOf);
+    if (v === 's') TL.sentences(true);
   });
   SET.set('coloring', v);
 }
