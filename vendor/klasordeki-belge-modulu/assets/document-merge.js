@@ -185,7 +185,12 @@ var DocumentMerge = (function () {
         r.m = kind(M, b && b.v);
         if (!P.kind && !(b && b.h === mh)) r.m.v = touched(r.m.v);
       }
-      if (r.f && !r.f.v && b && b.v && fh !== b.h) r.f.v = join(b.v, { '~': Math.max(o.saved || 0, 1) }); // changed without the module: '~' stands for whoever did
+      // changed without the module: '~' stands for whoever did, its time is the file's. A text this copy has never seen is a change whatever time the file says
+      if (r.f && !r.f.v && b && b.v && fh !== b.h) {
+        const last = b.v['~'] || 0;
+        const at = Math.max(o.saved || 0, 1);
+        r.f.v = join(b.v, { '~': at > last || r.past.includes(r.f.h) ? at : last + 1 });
+      }
 
       let was = b ? b.h : undefined;
       let theirs = fh;
