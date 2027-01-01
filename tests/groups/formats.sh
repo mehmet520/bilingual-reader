@@ -180,7 +180,7 @@ formats_missing_components() {
 formats_narrow_path() {
   echo "5) narrow PATH (Finder environment)"
   if need_pdf "narrow PATH" && need_ocr "narrow PATH (the scanned PDF)"; then
-    env -i HOME="$HOME" PATH=/usr/bin:/bin TMPDIR="$TMPDIR" OKUMA_SESSIZ=1 OKUMA_NO_LOG=1 OKUMA_LAYOUT=folder OKUMA_HEDEF="$T/dar" "$PY" "$K/make_reader.py" \
+    env -i HOME="$HOME" PATH=/usr/bin:/bin TMPDIR="$TMPDIR" OKUMA_SESSIZ=1 OKUMA_NO_LOG=1 OKUMA_LAYOUT=folder OKUMA_READER="$OKUMA_READER" OKUMA_HEDEF="$T/dar" "$PY" "$K/make_reader.py" \
         "$T/o/belge.docx" "$T/o/metin.pdf" "$T/o/taranmis.pdf" >/dev/null \
       && [ -s "$T/dar/belge/belge.html" ] && [ -s "$T/dar/metin/metin.html" ] && [ -s "$T/dar/taranmis/taranmis.html" ] \
       && pass "docx, pdf and OCR work with a narrow PATH" || fail "narrow PATH"

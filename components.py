@@ -25,6 +25,8 @@ OKUMA_COMPONENTS_DRY=1 (tests): brew and the .pkg are not run or opened; the com
 import hashlib, json, os, re, shutil, subprocess, sys, tarfile, tempfile, urllib.parse, urllib.request
 
 import app_paths as P
+sys.path.insert(0, P.CORE)
+from whole_file import whole  # noqa: E402
 
 DRY = os.environ.get("OKUMA_COMPONENTS_DRY") == "1"
 UA = {"User-Agent": "BilingualReader-components"}
@@ -298,11 +300,12 @@ def add_font(path, confirmed):
     if c["family"] != "Shaikh Hamdullah Mushaf" and not confirmed:
         say("confirm", family=c["family"] or "", arabic=c["arabic"]); return 0
     os.makedirs(P.FONTS, exist_ok=True)
-    for f in os.listdir(P.FONTS):                         # one font in use
-        if f.lower().endswith(P.FONT_EXTS) or f.endswith(".chars.txt"):
-            subprocess.run(["/usr/bin/trash", os.path.join(P.FONTS, f)], capture_output=True)
     dest = os.path.join(P.FONTS, os.path.basename(path))
-    shutil.copyfile(path, dest)                          # contents only: a system font carries flags copy2 may not set
+    with whole(dest) as tmp:                              # the font in use goes only when the new one is there
+        shutil.copyfile(path, tmp)                       # contents only: a system font carries flags copy2 may not set
+        for f in os.listdir(P.FONTS):                     # one font in use
+            if f.lower().endswith(P.FONT_EXTS) or f.endswith(".chars.txt"):
+                subprocess.run(["/usr/bin/trash", os.path.join(P.FONTS, f)], capture_output=True)
     os.chmod(dest, 0o644)
     say("done", path=dest)
     return 0
