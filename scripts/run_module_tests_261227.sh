@@ -7,6 +7,8 @@
 #   --only     only the suites whose names contain one of the words (e.g. --only notlar,sayfa-cekirdegi)
 #   --shots    the screenshots go into docs/shots-TAG-<module>/ (default: today, yymmdd)
 #   --with-br  then Bilingual Reader's test_all.sh, alone (it is not parallel-safe yet: see DURUM.md)
+#   ENGINE=webkit   every browser suite in the engine of Safari (sayfa-cekirdegi/tests/webkit.mjs): for a look at one; what that engine cannot do on a Mac (touch events,
+#                   Reduce Motion, the accessibility tree, a folder chosen) fails there and is no fault of the module
 #   SKILLS=<folder>  the modules of another tree (a git worktree) instead of ~/.agent-skills
 # A test file of the modules that is not in the list below is named at the end.
 # Output: docs/test-runs/<yymmdd-HHMMSS>/<suite>.log and summary.log (also printed). Exit code 77 of a suite: SKIPPED, never passed.
@@ -45,6 +47,8 @@ printf '%s\t%s\t%s\n' quiz-print "$S/quiz-modulu" "\"$N\" tests/test_quiz_print.
 printf '%s\t%s\t%s\n' quiz-py "$S/quiz-modulu" "\"$P\" tests/test_page_quiz.py"
 printf '%s\t%s\t%s\n' quiz-document "$S/quiz-modulu" "\"$N\" tests/test_quiz_document.mjs"
 printf '%s\t%s\t%s\n' tema-palettes "$S/tema-modulu" "\"$N\" tests/test_palettes.mjs"
+printf '%s\t%s\t%s\n' basics-edge "$S/sayfa-cekirdegi" "\"$N\" tests/test_basics.mjs"   # a few checks of every module, the same in two engines
+printf '%s\t%s\t%s\n' basics-webkit "$S/sayfa-cekirdegi" "ENGINE=webkit \"$N\" tests/test_basics.mjs"   # the engine of Safari: what fails there and is known stands in its last line
 printf '%s\t%s\t%s\n' cekirdek-browser "$S/sayfa-cekirdegi" "\"$N\" tests/test_browser.mjs"
 printf '%s\t%s\t%s\n' cekirdek-places "$S/sayfa-cekirdegi" "\"$N\" tests/test_places.mjs"
 printf '%s\t%s\t%s\n' cekirdek-sentences "$S/sayfa-cekirdegi" "\"$N\" tests/test_sentences.mjs"
@@ -53,6 +57,7 @@ printf '%s\t%s\t%s\n' klasor-secimi "$S/klasor-secimi-modulu" "\"$P\" tests/test
 printf '%s\t%s\t%s\n' klasor-secimi-file "$S/klasor-secimi-modulu" "\"$N\" tests/test_folder_file.mjs"
 printf '%s\t%s\t%s\n' klasor-secimi-chosen "$S/klasor-secimi-modulu" "\"$N\" tests/test_chosen_folder.mjs"
 printf '%s\t%s\t%s\n' notlar-data "$S/notlar-modulu" "\"$N\" tests/test_notes_data.mjs"
+printf '%s\t%s\t%s\n' notlar-earlier "$S/notlar-modulu" "\"$N\" tests/test_notes_earlier.mjs"
 printf '%s\t%s\t%s\n' notlar-look "$S/notlar-modulu" "\"$N\" tests/test_notes_look.mjs"
 printf '%s\t%s\t%s\n' kopru-test_ai_bridge "$S/yapay-zeka-koprusu-modulu" "\"$P\" tests/test_ai_bridge.py"
 printf '%s\t%s\t%s\n' kopru-test_ai_bridge_page "$S/yapay-zeka-koprusu-modulu" "\"$P\" tests/test_ai_bridge_page.py"
@@ -63,6 +68,7 @@ printf '%s\t%s\t%s\n' kelime-verisi "$S/kelime-verisi" "\"$P\" tests/test_word_e
 printf '%s\t%s\t%s\n' kelime-karti "$S/kelime-karti-modulu" "\"$P\" tests/test_word_cards.py"
 printf '%s\t%s\t%s\n' kelime-karti-list "$S/kelime-karti-modulu" "\"$N\" tests/test_word_cards_list.mjs"
 printf '%s\t%s\t%s\n' kelime-karti-storage "$S/kelime-karti-modulu" "\"$N\" tests/test_word_cards_storage.mjs"
+printf '%s\t%s\t%s\n' whole-file "$S/sayfa-cekirdegi" "\"$P\" tests/test_whole_file.py"
 printf '%s\t%s\t%s\n' module-versions "$S/sayfa-cekirdegi" "\"$P\" tests/test_versions.py"
 printf '%s\t%s\t%s\n' module-address "$S/sayfa-cekirdegi" "\"$P\" tests/test_address.py"
 printf '%s\t%s\t%s\n' module-touch "$S/sayfa-cekirdegi" "\"$N\" tests/test_touch.mjs"
