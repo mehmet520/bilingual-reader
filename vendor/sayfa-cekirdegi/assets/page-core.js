@@ -9,7 +9,7 @@
 // API: the skill's README.md; the rules: arayuz-tasarimi skill, references/ui-template.md (§10.8, §10.9, §10.10, §10.13).
 var PageCore = window.PageCore || (function () {
   'use strict';
-  var VERSION = '1.15.1';
+  var VERSION = '1.16.1';
   var TEXT = [];                           // the core's own strings [[en, tr, de]] (page-core-text.json, pushed by head())
   var MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   var ICONS = {close: '<path d="M4 4l8 8M12 4l-8 8"/>'};
@@ -434,6 +434,12 @@ var PageCore = window.PageCore || (function () {
   // Three kinds keep their places apart: a notice with Undo (at most three; ⌘ Z takes the newest), one with another button (Open in a
   // New Tab, Download; at most three; ⌘ Z never presses it, Gemini 5), and a plain one (a new plain notice takes the place of the last
   // short one; a plain notice that stays, an error, is not replaced by a short one, Gemini 23)
+  // a notice whose buttons leave its text a column under 200 px, on more than one line, has them under the text (class pc-low); one that fits stays on its line.
+  // Asked again when its width or its buttons change (the phone turned, a host that adds a second button)
+  function fit(n) {
+    var t = n.querySelector('.pc-nt'); n.classList.remove('pc-low');
+    if (n.querySelector('.pc-na') && t.offsetWidth < 200 && t.offsetHeight > 28) n.classList.add('pc-low');
+  }
   function notify(text, o) {
     o = o || {};
     var box = nsEl(), n = document.createElement('div'), l = o.lang || lang();
@@ -453,6 +459,7 @@ var PageCore = window.PageCore || (function () {
       if (!n.isConnected) { if (h) h.stop(); return; }
       if (h) h.stop();
       var hadFocus = n.contains(document.activeElement);
+      if (ro) ro.disconnect();
       n.remove();
       if (hadFocus && o.returnFocus && o.returnFocus.focus) o.returnFocus.focus();
       if (o.onClose) try { o.onClose(why || 'closed'); } catch (e) { console.error(e); }
@@ -465,7 +472,8 @@ var PageCore = window.PageCore || (function () {
     else if (act || ms === Infinity) { others.push(handle); while (others.length > 3) others[0].close('replaced'); }
     else { if (plain) plain.close('replaced'); plain = handle; }
     n.classList.toggle('stay', ms === Infinity);
-    box.appendChild(n); say(String(text));
+    box.appendChild(n); say(String(text)); fit(n);
+    var ro = act && window.ResizeObserver ? new ResizeObserver(function () { fit(n); }) : null; if (ro) ro.observe(n.querySelector('.pc-nt'));
     h = timer(n, ms, function () { done('timeout'); });
     // o.focus: a notice that asks for something (Resume Saving…) takes the focus to its button; Esc in it closes it
     n.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done('closed'); } });
@@ -615,8 +623,12 @@ var PageCore = window.PageCore || (function () {
   //     a save that failed still the one before); live: it came while the reader may be writing here; return false to hold it back, the next
   //     save() gives it again
   //   clear(was) the key is gone since (Clear This File's Browser Data… in another open page): empty memory, but for what was changed since was
-  //   valid(v) -> false for a value of another shape (default: any); changed(why) draw again, 'merged' or 'cleared'; failed() the storage is
-  //     full or blocked, told once until a save works again; unreadable() the stored text could not be read and stands at <key>.unreadable
+  //   valid(v) -> false for a value of another shape (default: any)
+  //   mend(v, lost) takes out of v (it may change it) the members that are broken, calls lost() for each and returns v: the sound ones are used and
+  //     the text as it was is kept aside, so that one broken note never stops the page nor takes the others with it. Every value read goes through it
+  //   changed(why) draw again, 'merged' or 'cleared'; failed() the storage is
+  //     full or blocked, told once until a save works again; unreadable(v) the stored text could not be read, or not all of it (v: what could, else null),
+  //     and stands at <key>.unreadable: told once for a text
   //   store: {get, set, remove} instead of localStorage (without remove a value goes as '', and '' counts as none)
   //   page: true: the key belongs to this page alone: Clear This File's Browser Data… removes it and its .unreadable copy
   // keys() -> the key and the names its copies may have, for a store with a prefix (PageCore.pageKeys wants the names in localStorage). load() -> the stored value or null. save() -> true, or false when nothing was written: the storage is read again first and another page's
@@ -625,25 +637,30 @@ var PageCore = window.PageCore || (function () {
   function record(key, o) {
     var S = o.store || {get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
       remove: function (k) { try { localStorage.removeItem(k); } catch (e) {} }};
-    var raw = null, stuck = null, bad = false;   // raw: the text this page last read or wrote; stuck: an unreadable text without a copy yet
+    var raw = null, stuck = null, bad = false, hurt = false, told = null;   // raw: the text this page last read or wrote; stuck: an unreadable text without a copy yet
     var get = function (k) { var v = S.get(k); return v == null || v === '' ? null : v; };
     var put = function (k, t) { if (t != null) S.set(k, t); else if (S.remove) S.remove(k); else S.set(k, ''); return get(k) === t; };   // read back: a store need not say that it failed
     var copies = function () { var out = []; for (var i = 1; i < 10; i++) out.push(key + '.unreadable' + (i > 1 ? i : '')); return out; };
-    function parse(t) { try { var v = JSON.parse(t); return v === null || !o.valid || o.valid(v) ? v : undefined; } catch (e) { return undefined; } }
+    function parse(t) {   // -> the value, undefined: none could be read; hurt: a part of it was broken
+      hurt = false;
+      try { var v = JSON.parse(t); if (v === null) return v; if (o.valid && !o.valid(v)) return undefined; return o.mend ? o.mend(v, function () { hurt = true; }) : v; } catch (e) { return undefined; }
+    }
     function aside(t) { for (var i = 0, ks = copies(); i < ks.length; i++) { var was = get(ks[i]); if (was === t) return true; if (was === null) return put(ks[i], t); } return false; }
-    function unread(t) { stuck = aside(t) ? null : t; if (o.unreadable) try { o.unreadable(); } catch (e) { console.error(e); } }
+    function unread(t, v) { stuck = aside(t) ? null : t; if (t === told) return; told = t; if (o.unreadable) try { o.unreadable(v === undefined ? null : v); } catch (e) { console.error(e); } }
     function fail() { if (!bad) { bad = true; if (o.failed) o.failed(); } return false; }
     function take(now, live) {   // -> 'merged', 'cleared' or '' (nothing to take)
       var was = raw === null ? null : parse(raw); if (was === undefined) was = null;
       if (now === null) { raw = null; stuck = null; if (o.clear) o.clear(was); return 'cleared'; }
       var v = parse(now);
       if (v === undefined) { unread(now); raw = now; return ''; }
+      if (hurt) unread(now, v);
       if (v !== null && o.merge && o.merge(v, was, !!live) === false) return 'merged';
       raw = now; return 'merged';
     }
     function load() {
       raw = get(key); stuck = null; if (raw === null) return null;
       var v = parse(raw); if (v === undefined) { unread(raw); return null; }
+      if (hurt) unread(raw, v);
       return v;
     }
     function save() {

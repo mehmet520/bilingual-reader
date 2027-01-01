@@ -6,7 +6,7 @@
 // One global: WordCards. Needs PageCore for the list (notices, dialog, copy). No network. README.md of the skill: API and embedding.
 var WordCards = (function () {
   'use strict';
-  var VERSION = '1.8.1';
+  var VERSION = '1.9.0';
   var KEY = 'cards';
   var TEXT = [];                         // [[en, tr, de]] (word-cards-text.json, pushed by head(); Gemini 33: the buttons in the page's language)
   var PC = window.PageCore || null;
@@ -23,7 +23,11 @@ var WordCards = (function () {
     var key = cfg.key || KEY + '@' + (PC ? PC.pagePath() : location.pathname || ''), old = cfg.key || !PC || !PC.oldPath() ? '' : KEY + '@' + PC.oldPath();   // old: the key as an older version wrote it, read once
     // the host's translator, else the module's own table in the page's language (the page core's), else the English text
     var T = cfg.t || function (s, o) { return PC ? PC.T(TEXT, s, o) : String(s).replace(/\{(\w+)\}/g, function (m, k) { return o && k in o ? o[k] : m; }); };
-    var good = function (a) { return Array.isArray(a) ? a.filter(function (x) { return x && typeof x.w === 'string' && x.w; }) : []; }, idOf = function (a) { return a.w.toLowerCase() + '|' + (a.lang || ''); };
+    // a stored list without its broken words (null, no word): the sound ones stay, a field that is no text goes
+    var mend = function (a, lost) { return a.filter(function (x) {
+      if (!x || typeof x.w !== 'string' || !x.w.trim()) { lost(); return false; }
+      ['lang', 's', 't', 'tl', 'l', 'm', 'k', 'x'].forEach(function (f) { if (x[f] != null && typeof x[f] !== 'string') { lost(); delete x[f]; } }); return true; }); };
+    var broken = false, good = function (a) { broken = false; return Array.isArray(a) ? mend(a, function () { broken = true; }) : []; }, idOf = function (a) { return a.w.toLowerCase() + '|' + (a.lang || ''); };
     var items = [], wc = {items: items}, bad = null;
     var setItems = function (a) { items.length = 0; a.forEach(function (x) { items.push(x); }); };
     // the list as a record of the page core: read again before every write. Another open copy of this page may have changed it: a word only here is new and
@@ -32,13 +36,14 @@ var WordCards = (function () {
       var W = new Set(good(was).map(idOf)), M = new Set(items.map(idOf)), A = good(theirs), T = new Set(A.map(idOf));
       setItems(A.filter(function (x) { return M.has(idOf(x)) || !W.has(idOf(x)); }).concat(items.filter(function (x) { return !W.has(idOf(x)) && !T.has(idOf(x)); })));
     }
-    var rec = PC && PC.record ? PC.record(key, {store: cfg.store, page: true, valid: Array.isArray, value: function () { return items; }, merge: merge, clear: function (was) { merge([], was); },
-      changed: function () { changed(); }, failed: notKept})
+    var rec = PC && PC.record ? PC.record(key, {store: cfg.store, page: true, valid: Array.isArray, mend: mend, value: function () { return items; }, merge: merge, clear: function (was) { merge([], was); },
+      changed: function () { changed(); }, failed: notKept,
+      unreadable: function () { setTimeout(function () { if (PC.notify) PC.notify(T('Some Word Cards stored in this browser could not be read; they were kept aside.'), {stay: true}); }, 0); }})
       : {load: function () { try { return JSON.parse(store.get(key)); } catch (e) { return null; } }, save: function () { store.set(key, JSON.stringify(items)); return true; }};   // without the page core
     (function () {
       var a = rec.load(); if (a || !old) { setItems(good(a)); return; }
       try { setItems(good(JSON.parse(store.get(old)))); } catch (e) {}
-      if (items.length && rec.save() && !cfg.store) try { localStorage.removeItem(old); } catch (e) {}   // moved once to the key of today; without room for it the old one stays
+      if (items.length && !broken && rec.save() && !cfg.store) try { localStorage.removeItem(old); } catch (e) {}   // moved once to the key of today; without room for it, or with a broken word in it, the old one stays
     })();
     var same = function (a, w, lang) { return a.w.toLowerCase() === String(w).toLowerCase() && (a.lang || '') === (lang || ''); };
     wc.has = function (w, lang) { return items.some(function (a) { return same(a, w, lang); }); };
@@ -54,6 +59,9 @@ var WordCards = (function () {
     // Clear This File's Browser Data… (the page core's 'clear' event): the picked words of this page go from memory too
     if (PC && PC.pageKeys) { PC.pageKeys.add(key); if (old) PC.pageKeys.add(old); }   // removed by Clear This File's Browser Data… with the page's own keys
     if (PC && PC.onClear) PC.onClear(function (info) { if (info.keys && info.keys.indexOf(key) < 0) return; items.length = 0; changed(); });
+    // Clear This File's Browser Data… names the picked words with their number (the settings module's pageData; cfg.settings)
+    if (cfg.settings && cfg.settings.pageData) cfg.settings.pageData({keys: function () { return items.length ? [key] : []; },
+      label: function () { return T(items.length === 1 ? '1 word picked for Word Cards' : '{n} words picked for Word Cards', {n: items.length}); }});
     // an item: {w: the word as it stands, lang, s: its sentence, t: the sentence's translation, tl: its language, l: dictionary
     // form, m: the meaning the page has, k: "term" for a term, x: the page's example}; false when it is already there
     wc.add = function (it) {

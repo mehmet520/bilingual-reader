@@ -157,7 +157,7 @@ out.undo = await js(`(()=>{const L=()=>byId('wall-word-l'),u=()=>byId('wall-word
   L().querySelector('[data-id="a0-0:0|schwierige"] .wmv').click();r.push(document.querySelectorAll('main .wm[data-k="word"]').length,u().textContent.startsWith('Undo Move of “'));
   u().click();r.push(document.querySelectorAll('main .wm[data-k="word"]').length);return r})()`)
 // Clear This File's Browser Data… (the RESET list): the lists and the marks follow at once
-out.reset = await js(`(()=>{store.set(FK('wordEdits'),'');RESET.forEach(f=>{try{f()}catch(e){}});
+out.reset = await js(`(()=>{store.set(FK('wordEdits'),'');RESET.forEach(f=>{try{f(true)}catch(e){}});
   return [!!document.querySelector('.wallbtn[data-list="word"]'),!document.querySelector('.wallbtn[data-kind="word"]'),document.querySelectorAll('main .wm[data-k="word"]').length]})()`)
 // a new display language draws the open lists again (the move button's name)
 out.relang = await js(`(()=>{const c=document.querySelector('.wallbtn[data-list="word"]');if(c.getAttribute('aria-expanded')!=='true')c.click();setUIL('de');const t=document.querySelector('#wl-word-p .wmv')?.getAttribute('aria-label');setUIL('en');return t})()`)

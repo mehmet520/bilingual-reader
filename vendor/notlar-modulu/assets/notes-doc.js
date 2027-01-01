@@ -119,12 +119,14 @@ var NotesDoc = window.NotesDoc || (function () {
       return sections.some(function (s) { var there = got && got.sections[s.id]; return there ? JSON.stringify(s.data()) !== JSON.stringify(there) : !!s.md(lang()).trim(); });
     }
     // the AI bridge's folder changed (chosen, paused, resumed, left; AI.onFolder): the notes follow at once (Gemini 31)
+    var held = false;   // the AI bridge's folder was paused: what was written since goes into the file when it goes on
     function follow() {
       var a = opt('active'); if (a && !a()) return Promise.resolve();
       var f = aiInfo(), h = folder();
       if (!f) { if (last && last !== hostFolder() && last !== chosen) { last = null; checked = null; set('none'); } return Promise.resolve(); }
-      if (f.state === 'paused' || !h) { emit(); return Promise.resolve(); }
-      return h === checked && state === 'live' ? Promise.resolve() : sync(h);
+      if (f.state === 'paused' || !h) { held = true; emit(); return Promise.resolve(); }
+      if (h === checked && state === 'live' && !held) return Promise.resolve();
+      held = false; return sync(h);
     }
     function lang() { var l = opt('lang'); return typeof l === 'function' ? PageCore.norm(l()) : l ? PageCore.norm(l) : PageCore.lang(); }
     function schedule() { clearTimeout(writeT); writeT = setTimeout(write, 400); }
@@ -136,7 +138,7 @@ var NotesDoc = window.NotesDoc || (function () {
     function choose() {
       if (!window.FolderChoice) return Promise.resolve(null);
       var mt = function (s, v) { return PageCore.T(TEXT, s, v, lang()); };
-      return FolderChoice.choose({key: FKEY, ongoing: true, title: mt('Where should the notes be kept?'), file: 'notes/' + fileName(), lang: lang()}).then(function (pl) {
+      return FolderChoice.choose({key: FKEY, ongoing: true, title: function () { return mt('Where should the notes be kept?'); }, file: 'notes/' + fileName(), lang: lang}).then(function (pl) {
         if (!pl) return null;
         if (pl.kind !== 'folder') {   // one copy now: the page cannot write into Downloads by itself, so the notes go on being kept in the browser
           FolderChoice.write(pl, fileName(), markdown(lang())); if (!folder()) set('none');

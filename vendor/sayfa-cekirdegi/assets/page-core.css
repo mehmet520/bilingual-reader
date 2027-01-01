@@ -32,6 +32,8 @@
 .pc-nx{flex:none;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;padding:0;color:inherit;background:none;
   border:1px solid currentColor;border-radius:12px;cursor:pointer;opacity:.85;position:relative}
 .pc-n.stay .pc-nx{opacity:1}
+/* the buttons leave the text less than 200 px (page-core.js fit): they stand under it, at the right */
+.pc-n.pc-low{flex-wrap:wrap;justify-content:flex-end;row-gap:6px}.pc-low .pc-nt{flex:1 1 100%;padding-right:8px}
 @media (prefers-reduced-motion:no-preference){.pc-n{animation:pc-in .2s ease-out}}
 @keyframes pc-in{from{opacity:0;transform:translateY(6px)}}
 /* touch, for every module (web-uygulama-standartlari.md §2): a control keeps its drawn size and gets an invisible area of 44 × 44 px. pc-hit: on the control itself (a button, a link; not a
@@ -42,7 +44,7 @@
   :is(.pc-hit,.pc-na,.pc-nx,.pc-dlgb button)::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
   .pc-hits.pc-hits,.pc-dlgb{row-gap:16px}
   /* 20 px apart in a notice; stacked notices 10 px apart, so the areas (4 px above and below a 36 px notice) never meet */
-  .pc-ns{gap:10px}.pc-n{gap:20px}
+  .pc-ns{gap:10px}.pc-n{gap:20px}.pc-n.pc-low{row-gap:20px}.pc-low .pc-nt{margin-bottom:-10px}
 }
 /* a small dialog (PageCore.dialog): name, text, buttons at the right */
 .pc-dlg{max-width:min(420px,92vw);padding:18px 20px;color:var(--pc-fg);background:var(--pc-bg);border:1px solid var(--pc-line);border-radius:10px;

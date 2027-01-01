@@ -81,7 +81,11 @@
   border-left:1px solid var(--spm-accent);cursor:pointer;white-space:nowrap;position:relative}
 .spm-seg [role=radio]:first-child{border-left:0}
 .spm-seg [role=radio][aria-checked="true"]{background:var(--spm-accent);color:var(--spm-on)}
-.spm-seg3{display:flex}.spm-seg3 [role=radio]{flex:1 1 0}
+.spm-seg3{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(min-content,1fr)}   /* equal parts; a long name takes what it needs from the others (as flex:1 1 0 it ran over its neighbour on touch, where min-width is 44 px) */
+/* Differentiate without color on (cfg.marks): the chosen part carries ✓ beside its text. ✓ stands in the padding every part has anyway (10 + 10 = 16 + 4), so neither the switch
+   nor another choice changes a width; the module's own controls, one a tool puts into a row of its own (.spm-seg) and the theme editor's (.te-seg) */
+.spm-marks :is(.spm-seg,.te-seg) [role=radio][aria-checked="true"]{display:inline-flex;align-items:center;justify-content:center;padding-inline:16px 4px}
+.spm-marks :is(.spm-seg,.te-seg) [role=radio][aria-checked="true"]::after{content:"✓";content:"✓"/"";order:-1;flex:none;width:9px;margin-inline:-12px 3px;font:700 11px/1 var(--spm-font);text-align:center}
 .spm-panel select{height:24px;max-width:14em;padding:0 6px;font-size:13px;color:var(--spm-fg);background:var(--spm-page);border:1px solid var(--spm-outline);border-radius:8px}
 /* number: − [ value unit ] + (the unit inside the value's box) */
 .spm-num{display:inline-flex;align-items:center;gap:6px;flex:none}
@@ -150,18 +154,19 @@
 }
 /* touch: every control keeps an invisible area of at least 44 px, 20 px apart from its neighbour's (24 + 20 = 44:
    web-uygulama-standartlari §2); a switch, list, colour or text field: its label fills the 44 px row and works the control;
-   text fields 16 px (iPhone zooms into smaller ones) */
+   text fields 16 px (iPhone zooms into smaller ones). With an ⓘ the label ends there, so a switch and a colour have an area of their own */
 @media (pointer:coarse){
   .spm-panel :is(.spm-x,.spm-btn,.spm-tabs [role=tab],.spm-seg [role=radio])::before{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
-  .spm-panel :is(.spm-sb,.spm-ib,.spm-tipb)::before{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}
+  .spm-panel :is(.spm-sb,.spm-ib,.spm-tipb,.spm-sw)::before{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}
   .spm-tabs [role=tab],.spm-seg [role=radio]{min-width:44px}
   .spm-hd{row-gap:17px}   /* Close and the tabs under it: 28/2 + 17 + 26/2 = 44 px between their middles */
-  /* a row on two lines: 28/2 + 18 + 24/2 = 44 px between the middles of its ⓘ and of the control under it, so neither area takes the other's */
-  .spm-row{min-height:44px;padding-block:10px;row-gap:18px}.spm-num{gap:20px}.spm-theme{gap:12px}.spm-segrow{gap:12px}
+  /* a row on two lines: 28/2 + 18 + 24/2 = 44 px between the middles of its ⓘ and of the control under it, so neither area takes the other's; on one line 24/2 + 20 + 24/2, else the control goes to a line of its own */
+  .spm-row{min-height:44px;padding-block:10px;gap:18px 20px}.spm-num{gap:20px}.spm-theme{gap:12px}.spm-segrow{gap:12px}
   .spm-row>label.spm-l{align-self:stretch;display:flex;align-items:center;min-height:44px;max-width:none;cursor:pointer}
   .spm-panel :is(select,.spm-txt,.spm-val input,.te .te-hex){font-size:16px}
   /* a list and a text field: ::before does not work on them; the field itself is 44 px, 8 px of it above and below are an invisible border */
   .spm-panel :is(select,.spm-txt){height:44px;border-width:8px 1px;border-style:solid;border-color:transparent;border-radius:9px/16px;background-clip:padding-box;box-shadow:inset 0 0 0 1px var(--spm-outline);outline-offset:-6px;margin-block:-10px}
+  .spm-col{width:44px;height:44px;border:solid transparent;border-width:10px 2px;border-radius:10px/18px;background-clip:padding-box;box-shadow:inset 0 0 0 1px var(--spm-outline);outline-offset:-8px;margin-block:-10px}
   .spm-val input{height:44px;margin-block:-13px}.spm-rng input[type=range]{height:44px;margin-block:-10px}   /* the fields' own areas; what is drawn stays 24 px high */
   .spm-panel .te-row{grid-template-columns:1fr 44px 84px 34px;gap:10px}
 }

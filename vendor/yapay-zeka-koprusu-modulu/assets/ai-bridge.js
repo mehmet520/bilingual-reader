@@ -9,7 +9,7 @@
 // (klasor-secimi-modulu) for the folder; both come with its head(); no network. README.md of the skill: API and hooks.
 var AiBridge = (function () {
   'use strict';
-  var VERSION = '1.15.0';
+  var VERSION = '1.15.1';
   var TEXT = [];          // [[en, tr, de]] interface strings (ai-bridge-text.json)
   var PROMPTS = {};       // {en: {preamble, chatintro, ...}, tr, de} (ai-bridge-prompts.json)
   var SETS = {};          // the question sets of the page: {general, shared, science …} (question-sets/*.json; head() puts in general and the ones the page asks for)
@@ -487,9 +487,11 @@ var AiBridge = (function () {
       if (!FC) return Promise.resolve(false);
       o = o && typeof o === 'object' && !o.target ? o : {};   // a click handler's event is no option
       var hf = cfg.folder || {};
-      var title = val(o.title) || val(hf.title) || T('Where should this page keep its files?');
-      var desc = val(o.description) || val(hf.description) || T('The page keeps its files in sub-folders here: {list}.', {list: SUBS.join(', ')});
-      return FC.choose({key: key, title: title, description: desc, ongoing: true, lang: lang(), page: cfg.folderPage ? cfg.folderPage() : undefined}).then(function (t) {
+      // functions, so that the open window follows the display language; a host's plain text stays one
+      var say = function (n, dflt) { var x = o[n] || hf[n]; return typeof x === 'string' ? x : function () { return val(x) || dflt(); }; };
+      var title = say('title', function () { return T('Where should this page keep its files?'); });
+      var desc = say('description', function () { return T('The page keeps its files in sub-folders here: {list}.', {list: SUBS.join(', ')}); });
+      return FC.choose({key: key, title: title, description: desc, ongoing: true, lang: lang, page: cfg.folderPage ? cfg.folderPage() : undefined}).then(function (t) {
         if (!t) return false;
         if (t.kind === 'downloads') { store.set('downloads:' + key, '1'); F.state = 'downloads'; F.dir = null; emit(); return true; }
         if (SUBS.indexOf(t.name) >= 0) {   // a sub-folder of an earlier choice: the page wants the folder above it
@@ -1447,7 +1449,9 @@ var AiBridge = (function () {
       return w;
     }
     B.settings = function (el) { if (mounted.settings.indexOf(el) < 0) mounted.settings.push(el); el.innerHTML = ''; el.appendChild(settingsEl()); return el; };
-    B.languageSetting = function (el) { if (mounted.language.indexOf(el) < 0) mounted.language.push(el); el.innerHTML = ''; el.appendChild(languageEl()); return el; };
+    B.languageSetting = function (el) { if (mounted.language.indexOf(el) < 0) mounted.language.push(el); el.innerHTML = ''; el.appendChild(languageEl());
+      var row = el.closest('.spm-row'); if (row && !row.title) row.title = el.querySelector('.aib-srow').title;   // the settings module makes its ⓘ of the row's title on a touch screen
+      return el; };
     var later = false;
     function renderSettings() {
       mounted.settings = mounted.settings.filter(function (e) { return e.isConnected; }); mounted.language = mounted.language.filter(function (e) { return e.isConnected; });
@@ -1457,7 +1461,10 @@ var AiBridge = (function () {
         return;
       }
       mounted.settings.forEach(function (e) { e.innerHTML = ''; e.appendChild(settingsEl()); });
-      mounted.language.forEach(function (e) { e.innerHTML = ''; e.appendChild(languageEl()); });
+      mounted.language.forEach(function (e) {   // on a touch screen the settings module put the row's ⓘ beside its name: it stays
+        var i = e.querySelector('.spm-lw>.spm-tipb'), l; e.innerHTML = ''; e.appendChild(languageEl());
+        if (i && (l = e.querySelector('.spm-l'))) { var w = document.createElement('span'); w.className = 'spm-lw'; l.before(w); w.appendChild(l); w.appendChild(i); }
+      });
       // the focus back on the same control (a stable key each control carries; Codex 21), else on the first of its class
       // a control that is gone after its own click (Restore Default, a removed service) gives the focus to the one beside it (Gemini 24)
       var gone = {'x:service': '[data-k="sel:service"]'};

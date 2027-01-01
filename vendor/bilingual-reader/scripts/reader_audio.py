@@ -229,6 +229,13 @@ def _frame(b, i):
     return br, sr, 144000 * br // sr + pad
 
 
+def _whole(path, data):
+    """Writes a cache file whole or not at all: a build stopped while it writes leaves no cut-off file that later builds would take for a good one"""
+    part = path.with_name(path.name + ".part")
+    part.write_bytes(data)
+    os.replace(part, path)
+
+
 def qdc_part(s, a, w0, w1, reciter, adir, td):
     """Words w0..w1 of the verse (w1 None: to the end) -> PCM or None."""
     rid = QDC.get(reciter)
@@ -245,8 +252,8 @@ def qdc_part(s, a, w0, w1, reciter, adir, td):
             i += 1
         if i >= len(b):
             return None
-        j.write_text(json.dumps({"url": f["audio_url"], "start": i, "br": _frame(b, i)[0],
-                                 "v": {v["verse_key"]: [x[1:] for x in v["segments"]] for v in f["verse_timings"]}}))
+        _whole(j, json.dumps({"url": f["audio_url"], "start": i, "br": _frame(b, i)[0],
+                              "v": {v["verse_key"]: [x[1:] for x in v["segments"]] for v in f["verse_timings"]}}).encode())
     info = json.loads(j.read_text())
     seg = info["v"].get(f"{s}:{a}")
     if not seg or w0 < 1 or w0 > len(seg) or (w1 or len(seg)) < w0:
@@ -312,7 +319,7 @@ def _ayahs(s, a, reciter, d, td):
                 except Exception:
                     continue
                 if len(b) > 1000 and (b[:3] == b"ID3" or b[0] == 0xFF):
-                    p.write_bytes(b)
+                    _whole(p, b)
                     break
             else:
                 return None
@@ -353,7 +360,7 @@ def edge_fetch(mod, voice, items, adir, td, stat, net=True, jobs=None):
                 os.link(o, mp3)
             except OSError:
                 try:
-                    shutil.copyfile(o, mp3)
+                    _whole(mp3, o.read_bytes())
                 except OSError:
                     pass
         if mp3.exists() and mp3.stat().st_size:

@@ -354,10 +354,7 @@ var WordMeanings = (function () {
         hoverTarget: function (t) { return t && t.closest ? t.closest(cfg.hoverScope || (scope + ' .wm')) : null; },
         keyTarget: function (t) { return t && t.closest ? t.closest(scope + ' .wm') : null; },
         keyboard: trig.keyboard ? 'activate' : false, touch: !!trig.touch, dblclick: trig.dblclick === 'open' || trig.dblclick === true,
-        open: function (how, target, x, y) {
-          opening = how; openingAt = target;
-          try { return !!wm.open(x, y, target, how === 'hover' || how === 'alt', how === 'key' ? wm.wordOf(target) : undefined); } finally { opening = null; openingAt = null; }
-        }});
+        open: triggered});
       (cfg.actions || []).forEach(function (a) { var e = b.querySelector('[data-act="' + a.id + '"]'); if (!e) return; if (a.onClick) e.addEventListener('click', function () { a.onClick(wm.current); }); if (a.title) e.title = T(a.title); });
       syncActs();
       b.querySelector('.wpop-close').addEventListener('click', function () { wm.close('close'); });
@@ -365,6 +362,14 @@ var WordMeanings = (function () {
       if (window.ResizeObserver) { var ro = new ResizeObserver(scr); ro.observe(In); [].forEach.call(In.children, function (c) { ro.observe(c); }); }
       return b;
     };
+    function triggered(how, target, x, y) {
+      var b = how === 'dblclick' || how === 'touch' ? control(target) : null, p = b && pressed(b), wd = p ? p.w : undefined;
+      if (b && !p) return false;
+      opening = how; openingAt = target;
+      try { if (!wm.open(x, y, target, how === 'hover' || how === 'alt', how === 'key' ? wm.wordOf(target) : wd)) return false; } finally { opening = null; openingAt = null; }
+      if (b) tellPage(b, how, x, y, p);
+      return true;
+    }
     // The box's buttons for the word shown (an action's when(current): shown only while true, e.g. Add to Word Cards only for a word
     // with a meaning; state(current) -> {disabled, label}: e.g. Meaning Requested); the button row goes when none is shown
     var syncActs = function () {
@@ -576,6 +581,45 @@ var WordMeanings = (function () {
       if (w && drawnAt(n, w.i, w.i + w.w.length, x, y, 6)) return Object.assign(w, {node: n, lang: langAt(n.parentElement)});
       return wordUnder(x, y);
     };
+    // the word of an element drawn at a point, not one of a formula or code. For a button: the browser may give no text caret in it
+    function wordDrawn(el, x, y) {
+      var tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), t;
+      while ((t = tw.nextNode())) {
+        var q = t.parentElement.closest(cskip); if (!t.nodeValue.trim() || (q && q !== el && el.contains(q)) || !drawnAt(t, 0, t.nodeValue.length, x, y, 2)) continue;
+        var w = wordsIn(t).filter(function (g) { return drawnAt(t, g.i, g.i + g.w.length, x, y, 2); })[0]; if (w) return Object.assign(w, {node: t, lang: langAt(t.parentElement)});
+      }
+      return null;
+    }
+    // ---- a control whose text is the page's: a button that is a segment (data-wm-key: an answer of a quiz) and the line of an explanation (summary). It does its own work at every click, and
+    // a double-click or double tap on a word in it opens the box. Then it gets the event 'word-box-open' (it bubbles; detail {word, lang, key, pointer: 'mouse' | 'touch'}): the page takes back
+    // what the clicks did; an explanation is put back here. Any other button is none of ours
+    function control(t) {
+      var b = t && t.closest ? t.closest('a,label,input,select,textarea,button,summary') : null;
+      return b && (b.localName === 'summary' ? !b.matches(cskip) : b.localName === 'button' && b.matches(segment)) && !b.parentElement.closest(NOWORD) ? b : null;
+    }
+    // both presses were on this control (two answers one after the other are two choices); the word as it stood at the first one: the click between them may move the text (a ✓ in front)
+    var presses = [], tapped = false;
+    document.addEventListener('pointerdown', function (e) {
+      tapped = false; var b = trig.dblclick === 'open' || trig.dblclick === true || trig.touch ? control(e.target) : null;
+      presses = presses.slice(-1).concat({b: b, w: b && wordDrawn(b, e.clientX, e.clientY), open: !!b && b.parentElement.open, touch: e.pointerType === 'touch'});
+    }, true);
+    function pressed(b) {
+      var p = presses[0], q = presses[1]; presses = [];
+      return q && p.w && p.b === b && q.b === b && b.contains(p.w.node) ? p : null;   // the last: the page did not draw the control anew
+    }
+    // the page core opens nothing at a double-click while several words are marked, because it may have drawn them. A button whose text cannot be marked leaves those marked before in other text
+    if (trig.dblclick === 'open' || trig.dblclick === true) document.addEventListener('dblclick', function (e) {
+      var b = control(e.target), s = getSelection(); if (!b || !PP || !presses[1] || presses[1].touch || (s.rangeCount && s.getRangeAt(0).intersectsNode(b))) return;
+      triggered('dblclick', e.target, e.clientX, e.clientY);
+    });
+    // a finger's second click has not come yet and must not (it would answer again): the end of the touch is ours. The box is placed again, the page may have moved the text back
+    document.addEventListener('touchend', function (e) { if (tapped && e.cancelable) e.preventDefault(); tapped = false; }, {capture: true, passive: false});
+    function tellPage(b, how, x, y, p) {
+      tapped = how === 'touch';
+      if (b.localName === 'summary' && b.parentElement.open !== p.open) b.parentElement.open = p.open;   // as it was before the first click
+      b.dispatchEvent(new CustomEvent('word-box-open', {bubbles: true, detail: {word: wm.current.word, lang: p.w.lang || '', key: wm.current.key, pointer: how === 'touch' ? 'touch' : 'mouse'}}));
+      if (PP.isOpen()) wm.place(PP.el, x, y, b, p.w);
+    }
     function wordsIn(n) {   // the words of a text node: [{w, i}] (Intl.Segmenter in the text's language)
       var t = n.nodeValue, out = [], m, L = /[\p{L}\p{M}\p{N}'’-]+/gu;
       try { if (window.Intl && Intl.Segmenter) { for (var g of new Intl.Segmenter(langAt(n.parentElement) || undefined, {granularity: 'word'}).segment(t)) if (g.isWordLike) out.push({w: g.segment, i: g.index}); return out.filter(letter); } } catch (e) { out = []; }
@@ -600,15 +644,15 @@ var WordMeanings = (function () {
     var segment = cfg.segment || '[data-wm-key]', CAPTION = 'figcaption,.fig-label', NOWORD = 'a,label,summary,[contenteditable="true"],.wpop,.wpan,' + (window.PageCore.FURNITURE || 'button') + ',' + cskip.split(',').filter(function (s) { return CAPTION.split(',').indexOf(s) < 0; }).join(',');
     var NOMARK = NOWORD + ',' + skip;
     // a caption is no segment (nothing is marked in it), but its words are read: a double-click opens them too
-    function wordHost(t) { var h = t && t.closest && !t.closest(NOWORD) ? t.closest(segment) || t.closest(CAPTION) : null; return h && h.closest(scope) ? h : null; }
+    function wordHost(t) { var h = control(t) || (t && t.closest && !t.closest(NOWORD) ? t.closest(segment) || t.closest(CAPTION) : null); return h && h.closest(scope) ? h : null; }
     // the key of a place that is no segment: ~ and the nearest id around it
     function placeKey(el) { var k = keyOf(el); if (k) return k; var i = el && el.closest && el.closest('[id]'); return '~' + (i && i.closest(scope) ? i.id : ''); }
     // The module's opener: a marked word with its entry; with cfg.requests any other word too, its meanings from the host (cfg.gloss) or none (Add Meaning)
     wm.openWord = function (x, y, target, hov, wd) {
       if (target && target.closest && target.closest(scope + ' .wm')) return wm.openMarked(x, y, target, hov, wd);
       // on purpose only (a double-click, a double tap, the host): resting the pointer and ⌥ open marked words alone, whatever Show meaning says
-      var host = reqOn && !hov ? wordHost(target) : null; if (!host || (cfg.canOpen && !cfg.canOpen(target))) return false;
-      var w = wd || wm.wordAt(x, y); if (!w) return false;
+      var host = !hov && (reqOn || control(target)) ? wordHost(target) : null; if (!host || (cfg.canOpen && !cfg.canOpen(target))) return false;
+      var w = wd || wm.wordAt(x, y); if (!w || (!reqOn && !wm.entry(w.w, host))) return false;   // without requests a word in a control (nothing is marked there) opens only with a meaning
       var p = w.node.parentElement, m = p.closest('.wm'); if (m) return wm.openMarked(x, y, m, hov);
       var unit = p.closest('.s[data-s]') || host, st = sentAt(unit, w.w, p, w);
       wm.fill({word: w.w, wordLang: w.lang, entry: wm.entry(w.w, host), plain: cfg.gloss ? cfg.gloss(w, unit) || '' : '', sentence: st[0], translation: clean(st[1]), translationLang: st[2]});
@@ -890,11 +934,11 @@ var WordMeanings = (function () {
       return true;
     };
 
-    // The list edits ({order: {kind: [id]}, removed: [id], count: {kind: n}}, an id "<segment key>|<word>") stay where cfg.edits
-    // keeps them (default: the store's "wordEdits@<this page's path>": they belong to this page; an earlier page-less "wordEdits"
+    // The list edits ({order: {kind: [id]}, removed: [id], count: {kind: n}}, an id "<segment key>|<word>") stay in the store under the key
+    // cfg.edits (a text; default: "wordEdits@<this page's path>": they belong to this page; an earlier page-less "wordEdits"
     // that names this page's segments is taken over once)
     // cfg.page: what tells this page from others where the address does not (as in the other modules; default: the page core's path)
-    var PAGE = cfg.page || PageCore.pagePath(), EDK = 'wordEdits@' + PAGE, REQK = 'wordReqSaved@' + PAGE, FILEK = 'wordReqFile@' + PAGE;
+    var PAGE = cfg.page || PageCore.pagePath(), EDK = cfg.edits || 'wordEdits@' + PAGE, REQK = 'wordReqSaved@' + PAGE, FILEK = 'wordReqFile@' + PAGE;
     // what an earlier version kept under another key: this page's path in its older form; the path alone, where the host gives a page name now; no page at
     // all. Copied once to the key of today (the old one may be another page's too), the last two only when it names a word of this page; "taken:<key>" keeps
     // it from coming back after the edits were undone or this page's data cleared
@@ -913,9 +957,21 @@ var WordMeanings = (function () {
       return got;
     }
     function noTakeOver(name, key) { if (olds(name).some(function (o) { return store.get(o); })) store.set('taken:' + key, '1'); }
+    // the edits without their broken members, wherever they were read (this browser, an older key, the requests file): lists of ids, orders of ids, numbers,
+    // requests with a segment and a word
+    function mendEd(o, lost) {
+      var miss = lost || function () {}, obj = function (x) { return !!x && typeof x === 'object' && !Array.isArray(x); }, text = function (x) { return typeof x === 'string'; };
+      var part = function (at, n, ok) { if (at[n] == null) { delete at[n]; return; } if (!Array.isArray(at[n])) { miss(); delete at[n]; return; } at[n] = at[n].filter(function (x) { if (ok(x)) return true; miss(); return false; }); };
+      part(o, 'removed', text); part(o, 'dropped', text); part(o, 'requested', function (r) { return obj(r) && text(r.k) && text(r.w) && !!r.k && !!r.w; });
+      (o.requested || []).forEach(function (r) { ['lang', 's'].forEach(function (f) { if (r[f] != null && !text(r[f])) { miss(); delete r[f]; } }); });
+      ['order', 'count'].forEach(function (n) { if (o[n] != null && !obj(o[n])) miss(); if (!obj(o[n])) o[n] = {}; });
+      Object.keys(o.order).forEach(function (k) { part(o.order, k, text); });
+      Object.keys(o.count).forEach(function (k) { if (typeof o.count[k] !== 'number' || !isFinite(o.count[k])) { if (o.count[k] != null) miss(); delete o.count[k]; } });
+      return o;
+    }
     var edIds = function (o) { return [].concat.apply(o.removed || [], Object.keys(o.order || {}).map(function (k) { return o.order[k]; })).concat((o.requested || []).map(function (r) { return r.k + '|' + r.w; })); };
     // the keys are this page's (the page core's register): Clear This File's Browser Data… removes them with the page's own keys and names them in the 'clear'
-    // event (a host with cfg.edits keeps the edits under its own keys and clears them itself)
+    // event (a host with cfg.edits gives a key of its own and clears it itself)
     var pkey = function (k) { return cfg.store ? k : 'wm.' + k; };
     // The data's own "edits": the reader's edits a rebuild took from the requests file (word_meanings requests). The entries stay in the data, the lists are shown
     // with these edits; this browser's own state, once there is one, is the whole state and replaces them (an edit it has not was undone)
@@ -940,14 +996,14 @@ var WordMeanings = (function () {
     var moved = false;   // the merge changed the lists, not only the requests: the marks are made again
     function take(ed) { if (listsOf(ed) !== listsOf(wm.ed)) moved = true; wm.ed = ed; ver++; fresh = false; }
     var EMPTY = function () { return Object.assign(fileEd(), {requested: [], dropped: []}); };
-    // the reader's edits in this browser (cfg.edits: where the host keeps them), as a record of the page core: read again before every write
-    var edStore = cfg.edits ? {get: function () { var v = cfg.edits.get(); return v ? JSON.stringify(v) : null; }, set: function (k, v) { return cfg.edits.set(v ? JSON.parse(v) : null); }} : store;
-    var edRec = PageCore.record(EDK, {store: edStore, valid: function (v) { return !!v && typeof v === 'object' && !Array.isArray(v); },
+    // the reader's edits in this browser (cfg.edits: the host's own key), as a record of the page core: read again before every write
+    var edRec = PageCore.record(EDK, {store: store, valid: function (v) { return !!v && typeof v === 'object' && !Array.isArray(v); }, mend: mendEd,
+      unreadable: function () { setTimeout(function () { PageCore.notify(T('Some requested words or list changes stored in this browser could not be read; they were kept aside.'), {stay: true, lang: uiLang()}); }, 0); },
       value: function () { return wm.editCount() || written() || reqSaved() ? wm.ed : null; },   // written: the file may be in the page already, so an undone edit is kept as undone
       merge: function (theirs, was) { take(mergeEd(wm.ed, was || EMPTY(), theirs)); }, clear: function (was) { take(mergeEd(wm.ed, was || EMPTY(), EMPTY())); },
       changed: function () { redrawEd(); if (cfg.onEdit) cfg.onEdit(); }, failed: notKept});
     if (!cfg.edits) PageCore.pageKeys.add(function () { return edRec.keys().concat(OLDP ? 'wordEdits' + OLDP : []).map(pkey); });
-    var tookEd = cfg.edits ? null : takeOver('wordEdits', EDK, edIds);
+    var tookEd = cfg.edits ? null : takeOver('wordEdits', EDK, function (o) { return edIds(mendEd(o)); });
     wm.ed = edRec.load() || tookEd || fileEd();
     var keepEd = function () { var ok = edRec.save(); if (moved) redrawEd(); return ok; };
     // what another copy or the file brought: the marks and lists again only when they changed
@@ -965,6 +1021,18 @@ var WordMeanings = (function () {
     // requested / dropped: the words the reader asked a meaning for and the file's open requests taken off the list (Add Meaning, below)
     wm.editCount = function () { return (listsOf(wm.ed) === listsOf(fileEd()) ? 0 : Math.max(1, (wm.ed.removed || []).length + Object.keys(wm.ed.order || {}).length + Object.keys(wm.ed.count || {}).length)) +
       (wm.ed.requested || []).length + (wm.ed.dropped || []).length; };
+    // how many words the reader changed in the lists, as the reader counts: removed ones, ones moved over the border of a list, a list only put in another order as one
+    function listChanges() {
+      var ed = wm.ed, was = {}, now = {}, K = ['abbr', 'word', 'term'], look = function (o) { wm.invalidate(); K.forEach(function (k) { o[k] = [ranked(k), shown(k).length]; }); };
+      look(now); wm.ed = Object.assign(fileEd(), {requested: [], dropped: []}); look(was); wm.ed = ed; wm.invalidate();
+      var old = new Set(fileEd().removed), cur = ed.removed || [], n = (ed.dropped || []).length + cur.filter(function (id) { return !old.has(id); }).length + fileEd().removed.filter(function (id) { return cur.indexOf(id) < 0; }).length;
+      K.forEach(function (k) {
+        var gone = new Set(cur.concat(fileEd().removed)), A = was[k][0].filter(function (id) { return !gone.has(id); }), B = now[k][0].filter(function (id) { return !gone.has(id); });
+        var a = new Set(was[k][0].slice(0, was[k][1])), b = new Set(now[k][0].slice(0, now[k][1])), m = B.filter(function (id) { return a.has(id) !== b.has(id); }).length;
+        n += m || (A.join() !== B.join() ? 1 : 0);
+      });
+      return n;
+    }
     wm.editPayload = function () {
       if (!wm.editCount()) return null;
       var o = {order: wm.ed.order || {}, removed: wm.ed.removed || [], count: wm.ed.count || {}};
@@ -1040,13 +1108,13 @@ var WordMeanings = (function () {
     // and is not in it was made in another browser, or before this browser's data was cleared: it is taken over, never written away
     var baseMem = null;
     function edState() { var e = wm.ed; return {requested: (e.requested || []).map(function (r) { return {k: r.k, w: r.w}; }), dropped: e.dropped || [], removed: e.removed || [], order: e.order || {}, count: e.count || {}}; }
-    function fileBase() { try { return JSON.parse(store.get(FILEK) || 'null') || baseMem; } catch (e) { return baseMem; } }
+    function fileBase() { try { var b = JSON.parse(store.get(FILEK) || 'null'); return b && typeof b === 'object' ? mendEd(b) : baseMem; } catch (e) { return baseMem; } }
     function setBase(b) { baseMem = b; store.set(FILEK, JSON.stringify(b)); }
     function written() { return wrote || !!(fileBase() || {}).w; }
     function fromFile(t) {
-      var f = null; try { f = JSON.parse(t); } catch (e) {} if (!f || typeof f !== 'object') return;
-      var L = function (a) { return Array.isArray(a) ? a : []; }, O = function (o) { return o && typeof o === 'object' ? o : {}; }, was = JSON.stringify(wm.ed);
-      take(mergeEd(wm.ed, fileBase() || EMPTY(), {requested: L(f.requested).filter(function (r) { return r && r.k && r.w; }), dropped: L(f.dropped), removed: L(f.removed), order: O(f.order), count: O(f.count)}));
+      var f = null; try { f = JSON.parse(t); } catch (e) {} if (!f || typeof f !== 'object' || Array.isArray(f)) return;
+      mendEd(f); var was = JSON.stringify(wm.ed);
+      take(mergeEd(wm.ed, fileBase() || EMPTY(), {requested: f.requested || [], dropped: f.dropped || [], removed: f.removed || [], order: f.order, count: f.count}));
       if (JSON.stringify(wm.ed) === was) return;
       settleRequests(); keepEd(); redrawEd(); if (cfg.onEdit) cfg.onEdit();
     }
@@ -1070,7 +1138,13 @@ var WordMeanings = (function () {
     // Downloads chosen, or a browser without the folder window: the page cannot write there by itself, the reader saves the file with a button. What was in
     // the last one ({f: its name, ids, sig}) is kept, so that the line under the list says what is not in it yet
     if (reqOn) PageCore.pageKeys.add(pkey(REQK)).add(pkey(FILEK));
-    if (reqOn && cfg.page) takeOver('wordReqSaved', REQK, function (o) { return o.ids || []; });
+    // Clear This File's Browser Data… names what the reader made, with its number (the settings module's pageData; cfg.settings): the requested words and the changes of the lists, both in one record
+    if (cfg.settings && cfg.settings.pageData) {
+      var ek = cfg.edits || pkey(EDK), asked = function () { return (wm.ed.requested || []).length; };
+      cfg.settings.pageData({keys: function () { return asked() ? [ek, ek + '.unreadable', pkey(REQK), pkey(FILEK)] : []; }, label: function () { return T(asked() === 1 ? '1 requested word' : '{n} requested words', {n: asked()}); }});
+      cfg.settings.pageData({keys: function () { return listChanges() ? [ek, ek + '.unreadable'].concat(asked() ? [] : [pkey(REQK), pkey(FILEK)]) : []; }, label: function () { var n = listChanges(); return T(n === 1 ? '1 change to the word lists' : '{n} changes to the word lists', {n: n}); }});
+    }
+    if (reqOn && cfg.page) takeOver('wordReqSaved', REQK, function (o) { return Array.isArray(o.ids) ? o.ids : []; });
     function reqSaved() { try { return reqOn && JSON.parse(store.get(REQK) || 'null'); } catch (e) { return null; } }
     function reqSig() { var o = JSON.parse(requestsText()); delete o.written; return JSON.stringify(o); }
     function saveDown() {

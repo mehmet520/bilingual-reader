@@ -8,7 +8,7 @@
 // arayuz-tasarimi skill, references/ui-template.md (§3 Settings, §4 Reset, §10.8 ⓘ box, §10.10 notices, §10.13 keyboard).
 var SettingsPanel = (function () {
   'use strict';
-  var VERSION = '2.8.0';
+  var VERSION = '2.9.0';
   var PC = window.PageCore;
   var TEXT = [];                           // [[en, tr, de]] (settings-panel-text.json, pushed by head() or the host)
   // the shared theme set (tema-modulu): the ids of each appearance, in the set's order
@@ -163,9 +163,11 @@ var SettingsPanel = (function () {
     function changed(r, old, src) {
       var v = get(r.key);
       if (r.type === 'theme') applyTheme();
-      if (built) { syncRow(r); rows.forEach(function (x) { if (x !== r && (typeof x.default === 'function' || x.display)) syncRow(x); }); shown(); }
+      if (built) { syncRow(r); marks(); rows.forEach(function (x) { if (x !== r && (typeof x.default === 'function' || x.display)) syncRow(x); }); shown(); }
       if (!same(old, v)) emit(r.key, v, src, old);
     }
+    // Differentiate without color: while the tool's switch row of that name (cfg.marks, default 'marks') is on, the chosen part of a segmented control carries ✓ (settings-panel.css)
+    function marks() { var r = cfg.marks === false ? null : byKey[cfg.marks || 'marks']; if (el) el.classList.toggle('spm-marks', !!r && r.type === 'switch' && get(r.key) === true); }
     function emit(key, v, src, old) {
       var info = {source: src, old: old, row: byKey[key]};
       listeners.forEach(function (l) { if (l[0] === '*' || l[0] === key) try { l[1](v, key, info); } catch (e) { console.error(e); } });
@@ -201,7 +203,7 @@ var SettingsPanel = (function () {
       var old = byKey[r.key];
       if (old) { rows.splice(rows.indexOf(old), 1); var og = find(groups, old.group); og.rows.splice(og.rows.indexOf(old), 1); }
       rows.push(r); g.rows.push(r); byKey[r.key] = r;
-      if (r.type === 'theme') { applyTheme(); if (mq && mq.addEventListener && !r._mq) { r._mq = 1; mq.addEventListener('change', function () { applyTheme(); if (built) syncRow(r); }); } }
+      if (r.type === 'theme') { applyTheme(); if (mq && mq.addEventListener && !r._mq) { r._mq = 1; followDevice(r); } }
       dirty(); return api;
     }
 
@@ -251,6 +253,14 @@ var SettingsPanel = (function () {
     function themeRow() { for (var i = 0; i < rows.length; i++) if (rows[i].type === 'theme') return rows[i]; return null; }
     function themeKey(r) { return r.editKey || P + '.themes'; }
     function darkNow(v) { return v.mode === 'dark' || (v.mode === 'system' && !!(mq && mq.matches)); }
+    // the device turns dark or light. For the paper the browser says "light" too, after 'beforeprint', where the print module has set its light theme: that one stays (the reader's own
+    // Dark came back over it and was printed). Without a print module System goes light with the device. After printing the theme is the reader's again
+    function followDevice(r) {
+      var printing = false, go = function () { applyTheme(); if (built) syncRow(r); };
+      mq.addEventListener('change', function () { if (!printing || (get(r.key).mode === 'system' && root.getAttribute('data-appearance') !== 'light')) go(); });
+      addEventListener('beforeprint', function () { printing = true; });
+      addEventListener('afterprint', function () { printing = false; setTimeout(go, 0); });   // after the print module has put its own back
+    }
     function applyTheme() {
       var r = themeRow(); if (!r) return;
       var v = get(r.key), dk = darkNow(v), id = dk ? v.dark : v.light;
@@ -376,7 +386,7 @@ var SettingsPanel = (function () {
       });
       // the tooltip's text is the control's description for a screen reader too (it reads a row's title on no control; Claude M9)
       el.querySelectorAll('.spm-desc').forEach(function (d) { var c = document.getElementById(d.dataset.for); if (!c) return; var was = c.getAttribute('aria-describedby'); c.setAttribute('aria-describedby', (was ? was + ' ' : '') + d.id); });
-      rows.forEach(syncRow); shown(); touchTips();
+      rows.forEach(syncRow); marks(); shown(); touchTips();
       var strip = el.querySelector('.spm-tabsw'); strip.addEventListener('scroll', edges, {passive: true});
       // ‹ › scroll the strip by a pointer (ui-template §10.15); the arrow keys walk the tabs, a finger draws the strip
       el.querySelectorAll('.spm-more').forEach(function (b) { b.addEventListener('click', function () { strip.scrollBy({left: (b.classList.contains('spm-ml') ? -0.7 : 0.7) * strip.clientWidth, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'}); }); });

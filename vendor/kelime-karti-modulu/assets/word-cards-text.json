@@ -10,6 +10,8 @@
  ["{n} already in Word Cards", "{n} tanesi Kelime Kartları'nda zaten var", "{n} schon in den Wortkarten"],
  ["In Word Cards", "Kelime Kartları'nda", "In den Wortkarten"],
  ["Word Cards", "Kelime Kartları", "Wortkarten"],
+ ["1 word picked for Word Cards", "Kelime Kartları için seçilen 1 kelime", "1 für Wortkarten ausgewähltes Wort"],
+ ["{n} words picked for Word Cards", "Kelime Kartları için seçilen {n} kelime", "{n} für Wortkarten ausgewählte Wörter"],
  ["Word Cards ({n})", "Kelime Kartları ({n})", "Wortkarten ({n})"],
  ["Remove", "Kaldır", "Entfernen"],
  ["Remove {w}", "Kaldır: {w}", "{w} entfernen"],
@@ -26,5 +28,6 @@
  ["Copied: 1 word. Paste it into the chat with the AI.", "Kopyalandı: 1 kelime. Yapay zekâ ile sohbete yapıştırın.", "Kopiert: 1 Wort. Im Chat mit der KI einfügen."],
  ["Remove “{w}” from the list?", "“{w}” listeden kaldırılsın mı?", "„{w}“ aus der Liste entfernen?"],
  ["The Word Cards could not be kept in this browser (its storage is full or blocked). They stay until this page is closed: copy them first.", "Kelime Kartları bu tarayıcıda tutulamadı (deposu dolu ya da engelli). Bu sayfa kapanana kadar durur: önce kopyalayın.", "Die Wortkarten konnten in diesem Browser nicht gespeichert werden (sein Speicher ist voll oder gesperrt). Bis diese Seite geschlossen wird, bleiben sie erhalten: Kopiere sie vorher."],
+ ["Some Word Cards stored in this browser could not be read; they were kept aside.", "Bu tarayıcıda saklanan bazı Kelime Kartları okunamadı; bir kenara alındı.", "Einige in diesem Browser gespeicherte Wortkarten konnten nicht gelesen werden; sie wurden beiseitegelegt."],
  ["Word Cards list cleared", "Kelime Kartları listesi temizlendi", "Wortkarten-Liste geleert"]
 ]

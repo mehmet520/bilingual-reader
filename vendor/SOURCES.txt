@@ -1,4 +1,4 @@
-agent-skills 289f6cc committed
+agent-skills 34ab3b5 committed
 bilingual-reader/scripts
 tema-modulu/assets
 tema-modulu/scripts/theme_head.py

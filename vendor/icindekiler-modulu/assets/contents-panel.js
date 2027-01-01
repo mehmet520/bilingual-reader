@@ -8,12 +8,13 @@
 // API and embedding: the skill's README.md; the rules: arayuz-tasarimi skill, references/ui-template.md §2.
 var ContentsPanel = (function () {
   'use strict';
-  var VERSION = '1.7.0';
+  var VERSION = '1.7.1';
   var TEXT = [];                           // [[en, tr, de]] (contents-panel-text.json, pushed by head() or the host)
   var ICONS = {
     list: '<path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><path d="M2.5 4h.1M2.5 8h.1M2.5 12h.1" stroke-width="2"/>',
     down: '<path d="M4 6l4 4 4-4"/>',
     close: '<path d="M4 4l8 8M12 4l-8 8"/>',
+    collapse: '<path d="M4 2.5l4 4 4-4M4 13.5l4-4 4 4"/>', expand: '<path d="M4 6l4-4 4 4M4 10l4 4 4-4"/>',
     pin: '<path class="cpm-pinhead" d="M5.5 2.5h5l-.8 4 2.3 2.2H4l2.3-2.2z"/><path d="M8 8.7v4.8"/>'
   };
   function icon(n) {
@@ -144,14 +145,18 @@ var ContentsPanel = (function () {
       else { var v = views[view]; try { if (v && v.render) v.render(body, api); } catch (e) { console.error(e); } scrollPanel(0); }
       drawn = view; tight();
     }
-    // the head on one line: where the names do not fit beside the title (a longer title, German, a narrow panel), 📌 shows without its name (tooltip and accessible name stay)
+    // the head on one line: where the names do not fit beside the title (a longer title, German, a narrow panel), 📌 shows without its name, then Collapse All, then ✕
+    // (tooltip and accessible name stay); where even that is too wide, all names stay, on two lines
+    var TIGHT = ['cpm-tight', 'cpm-tight2', 'cpm-tight3'];
     function tight() {
-      var r = el && el.querySelector('.cpm-hrow'); if (!r) return; r.classList.remove('cpm-tight');
+      var r = el && el.querySelector('.cpm-hrow'); if (!r) return;
+      var none = function () { TIGHT.forEach(function (c) { r.classList.remove(c); }); }; none();
       var h = r.querySelector('h2'), x = r.querySelector('.cpm-right'), two = function () { return !!h && !!x && h.offsetHeight > 0 && x.offsetTop >= h.offsetTop + h.offsetHeight - 4; };
-      if (two()) { r.classList.add('cpm-tight'); if (two()) r.classList.remove('cpm-tight'); }   // still two lines: the names stay
+      for (var i = 0; i < TIGHT.length && two(); i++) r.classList.add(TIGHT[i]);
+      if (two()) none();
     }
     function allLabel() { var b = el && el.querySelector('.cpm-all'); if (!b) return; var open = [].some.call(el.querySelectorAll('.cpm-fold'), function (f) { return f.getAttribute('aria-expanded') === 'true'; });
-      b.textContent = mt(open ? 'Collapse All' : 'Expand All'); b.title = mt(open ? 'Hides the sub-headings of every part' : 'Shows the sub-headings of every part'); }
+      b.innerHTML = icon(open ? 'collapse' : 'expand') + '<span>' + esc(mt(open ? 'Collapse All' : 'Expand All')) + '</span>'; b.title = mt(open ? 'Hides the sub-headings of every part' : 'Shows the sub-headings of every part'); tight(); }
     function fold(id, close) {
       var f = el.querySelector('.cpm-fold[data-id="' + cssq(id) + '"]'); if (!f) return;
       var ol = document.getElementById(f.getAttribute('aria-controls')), a = f.parentNode.querySelector('.cpm-a'), it = flat(null, []).filter(function (x) { return x.id === id; })[0];

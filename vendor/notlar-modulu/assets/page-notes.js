@@ -15,7 +15,7 @@
 // a time are the page core's (sayfa-cekirdegi). One global: PageNotes; needs PageCore and NotesDoc (head() brings both). No network.
 var PageNotes = (function () {
   'use strict';
-  var VERSION = '2.15.0';
+  var VERSION = '2.15.2';
   var PC = window.PageCore, TEXT = NotesDoc.TEXT;
   // the sticky note of note apps: a square with a folded corner and lines; the same picture in light and dark. The note colours (Apple
   // Notes, Acrobat's note colours): [fill, fold, outline]; the outline keeps 3:1 on every light page, the fill on every dark one (the
@@ -62,6 +62,12 @@ var PageNotes = (function () {
     // ---- in the browser: {v: 2, notes, deleted: {id: time}} (an array of version 1 is read too), kept by the page core's record: another open
     // copy's change is merged before a write, a full storage is said once with the notes to download (Codex 1), stored text that cannot be
     // read is kept aside, not overwritten
+    // a stored value without its broken notes (null, no quoted text): the sound ones stay
+    function mend(o, lost) {
+      var a = (Array.isArray(o) ? o : o.notes).filter(function (n) { if (n && (typeof n.quote === 'string' || typeof n.quote === 'number') && sane(n)) return true; lost(); return false; });
+      if (Array.isArray(o)) return a;
+      o.notes = a; if (o.deleted != null && (typeof o.deleted !== 'object' || Array.isArray(o.deleted))) delete o.deleted; return o;
+    }
     // a note from outside (the storage, a file) in the form the page works with: its id goes into the page's HTML and selectors (Gemini 46)
     function sane(n) {
       if (!n || typeof n !== 'object') return null;
@@ -73,7 +79,8 @@ var PageNotes = (function () {
       return n;
     }
     var rec = PC.record(KEY, {store: store, page: true,
-      valid: function (o) { return typeof o === 'object' && (Array.isArray(o) || o.notes == null || Array.isArray(o.notes)); },
+      valid: function (o) { return typeof o === 'object' && (Array.isArray(o) || Array.isArray(o.notes)); }, mend: mend,
+      unreadable: function () { setTimeout(function () { PC.notify(mt('Some sticky notes stored in this browser could not be read; they were kept aside.'), {stay: true, lang: lang()}); }, 0); },
       value: function () { return notes.length || Object.keys(deleted).length ? {v: 2, notes: notes, deleted: deleted} : null; },
       merge: function (o) { mergeIn(Array.isArray(o) ? o : o.notes, Array.isArray(o) ? {} : o.deleted); },
       clear: function (was) { var w = {}; (Array.isArray(was) ? was : was && was.notes || []).forEach(function (n) { w[n.id] = n.updated || 0; }); emptied(function (n) { return w[n.id] !== (n.updated || 0); }); },
@@ -946,7 +953,17 @@ var PageNotes = (function () {
       PC.keys.info(ALT + ' ← ↑ → ↓', function () { return mt('Move the note icon'); }, {owner: 'notlar-modulu'});
       PC.keys.info(ALT, function () { return mt('Show the first lines of the note icon under the pointer or with the focus'); }, {owner: 'notlar-modulu'});
     }
-    PC.onLang(function () { drawLists(); drawMarks(); });
+    PC.onLang(function () { drawLists(); drawMarks(); relabelWin(); });
+    // the display language changed while a note's window is open (in another open page): its words are written again; what is typed (kept at every
+    // key), the caret, the focus and the window's place and size stay
+    function relabelWin() {
+      if (!dlg || !dlg.open || !cur || doneT) return;
+      var ta = dlg.querySelector('textarea'), a = document.activeElement, inside = dlg.contains(a), all = function () { return Array.prototype.slice.call(dlg.querySelectorAll('button, textarea')); }, at = inside ? all().indexOf(a) : -1;
+      var sel = [ta.selectionStart, ta.selectionEnd, ta.scrollTop], css = dlg.style.cssText, side = winSide, manual = winManual, y = scrollY;
+      edit(cur.id); dlg.style.cssText = css; winSide = side; winManual = manual; sideLabel(); window.scrollTo({top: y, behavior: 'instant'});
+      ta = dlg.querySelector('textarea'); ta.setSelectionRange(sel[0], sel[1]); ta.scrollTop = sel[2];
+      var f = inside ? all()[at] : a; if (f && f !== ta) { if (f === document.body || !f.focus) ta.blur(); else f.focus({preventScroll: true}); }
+    }
     // Clear This File's Browser Data… (the page core's 'clear' event); the notes file in a chosen folder stays as it is and is read again before
     // the next write (NotesDoc)
     if (PC.onClear) PC.onClear(function (info) {

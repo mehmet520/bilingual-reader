@@ -14,7 +14,7 @@
 // brings both). No network.
 var PageScratch = (function () {
   'use strict';
-  var VERSION = '1.6.1';
+  var VERSION = '1.6.3';
   var PC = window.PageCore, TEXT = NotesDoc.TEXT, esc = PC.esc;
   var NARROW = 720;
   // 🗑 of Delete Note: a boxed icon button, its name in the tooltip and the aria-label (ui-template §10.2), drawn like the page core's icons
@@ -159,17 +159,33 @@ var PageScratch = (function () {
     }
     function trimmed(n) { return String(n.md || '').trim(); }
 
+    // a stored pad without its broken notes (null, no text): what is sound stays, a note without a number or a name of its own gets one
+    function mendPad(o, lost) {
+      var ids = {}, max = 0, obj = function (x) { return !!x && typeof x === 'object' && !Array.isArray(x); }, num = function (x) { return typeof x === 'number' && isFinite(x); };
+      o.notes = o.notes.filter(function (n) { if (obj(n) && typeof n.md === 'string') return true; lost(); return false; });
+      o.notes.forEach(function (n) { if (!(num(n.id) && n.id > 0 && n.id % 1 === 0) || ids[n.id]) n.id = 0; else { ids[n.id] = 1; max = Math.max(max, n.id); } });
+      o.notes.forEach(function (n) {
+        if (!n.id) n.id = ++max;
+        if (typeof n.name !== 'string' || !n.name) { if (obj(n.name)) lost(); n.name = mt('Note {n}', {n: n.id}); }
+        if (n.uid != null && typeof n.uid !== 'string') delete n.uid; if (n.was != null && typeof n.was !== 'string') delete n.was; if (n.v != null) { if (obj(n.v)) n.v = join(n.v); else delete n.v; }
+      });
+      ['deleted', 'gone'].forEach(function (k) { if (o[k] != null && !obj(o[k])) delete o[k]; }); Object.keys(o.gone || {}).forEach(function (k) { if (!obj(o.gone[k])) delete o.gone[k]; });
+      if (o.box != null && !(obj(o.box) && ['x', 'y', 'w', 'h'].every(function (k) { return num(o.box[k]); }))) delete o.box;
+      if (o.notes.length && !o.notes.some(function (n) { return n.id === o.cur; })) o.cur = o.notes[0].id;
+      return o;
+    }
+
     // ---- the two pads, this page's and the folder's: each its notes (st), what the storage last had (base, for two open copies) and its file
     var pads = {page: pad(PK, pageDoc, true), folder: pad(P + '@' + FOLDER + '.scratch', folderDoc, false)}, at = pads[scope()], st = at.st;
     function pad(key, d, own) {
       var p = {doc: d, st: null, base: {}, held: false};
       var told = function (t, dl) { setTimeout(function () { PC.notify(mt(t), dl ? {stay: true, lang: lang(), action: {label: mt('Download'), run: function () { PC.download(d.fileName(), d.markdown()); }}} : {stay: true, lang: lang()}); }, 0); };
-      p.rec = PC.record(key, {page: own, valid: function (o) { return typeof o === 'object' && Array.isArray(o.notes); }, value: function () { return p.st; },
+      p.rec = PC.record(key, {page: own, valid: function (o) { return typeof o === 'object' && Array.isArray(o.notes); }, mend: mendPad, value: function () { return p.st; },
         merge: function (o, was, live) { p.held = false; merge(p, o, live && p === at && writing()); return !p.held; },   // a text held back is merged again at the next save: both kept
         clear: function () { p.doc.recheck(); empty1(p, true); },
         changed: function (why) { if (p === at) { render(why === 'merged' && writing()); if (CP && CP.refresh) CP.refresh(); } },
         // stored text that cannot be read is kept aside and said once, never overwritten by an empty pad (Gemini 6)
-        unreadable: function () { told('The Scratchpad stored in this browser could not be read; it was kept aside and a new one started.'); },
+        unreadable: function (o) { told(o && o.notes.length ? 'Some notes of the Scratchpad stored in this browser could not be read; they were kept aside.' : 'The Scratchpad stored in this browser could not be read; it was kept aside and a new one started.'); },
         failed: function () { told('The Scratchpad could not be kept in this browser (its storage is full or blocked). Download it, or choose a folder.', true); }});
       var o = p.rec.load(); p.st = o && o.notes.length ? o : Object.assign(o || {}, fresh()); setBase(p); return p;
     }
@@ -297,8 +313,15 @@ var PageScratch = (function () {
       tabs.querySelectorAll('.psc-tab').forEach(function (b) { var on = +b.dataset.id === st.cur; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
       if (!acts.children.length) { var x = document.createElement('button'); x.type = 'button'; x.className = 'psc-b pc-hit psc-add'; x.textContent = '+'; x.setAttribute('aria-label', mt('New Note')); x.title = mt('Adds another Scratchpad note'); acts.appendChild(x); }
       ed = h.querySelector('.psc-ed'); if (!keepEd) ed.innerHTML = toHtml(cur().md, mt('Done')); empty();
-      h.querySelector('.psc-where').innerHTML = where();
+      place();
       pressed();
+    }
+    // the place line alone, also when the folder's state changes by itself (paused, resumed, left): the text being written stays as it is; a button of the line that had the focus hands it on
+    function place() {
+      var h = host(), w = h && h.querySelector('.psc-where'); if (!w || (h === panel && panel.hidden)) return;
+      var t = where(); if (w._t === t) return;
+      var had = w.contains(document.activeElement); w.innerHTML = t; w._t = t;
+      if (had) (w.querySelector('button') || h.querySelector('.psc-ed')).focus({preventScroll: true});
     }
     function empty() { if (ed) ed.classList.toggle('psc-empty', !ed.textContent.trim() && !ed.querySelector('li')); }   // the placeholder line (Claude L10)
     // B, I, S: pressed while the marked text has them (APG Toolbar; Gemini 18)
@@ -626,6 +649,7 @@ var PageScratch = (function () {
     var api = {open: open, close: close, toggle: function () { return panel && !panel.hidden ? close() : open(); }, isOpen: function () { return !!(panel && !panel.hidden) || !!(view && view.isConnected && CP && CP.state && CP.state() && CP.view && CP.view() === 'scratch'); },
       addQuote: addQuote, notes: function () { return st.notes.slice(); }, markdown: allMd, scope: function () { return at === pads.folder ? 'folder' : 'page'; }, toHtml: function (md) { return toHtml(md, mt('Done')); }, toMd: toMd, element: function () { return ensure(); }, editor: function () { return ed; }, text: mt, version: VERSION};
     section(pads.page); section(pads.folder);
+    [pads.page, pads.folder].forEach(function (p) { p.doc.onState(function () { if (p === at) place(); }); });
     doc().restore().then(render);   // a folder chosen before: its notes file is read and merged
     return api;
   }
