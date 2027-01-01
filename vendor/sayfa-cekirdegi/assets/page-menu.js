@@ -20,7 +20,7 @@
       .trim();
   }
 
-  // menu(button, o) -> M. o: items [{id, group, order, label, title, key, shortcut, run(), hidden, disabled, checked, radio}], label (the
+  // menu(button, o) -> M. o: items [{id, group, order, label, title, key, shortcut, run(), hidden, disabled, checked, radio, from}], label (the
   // button's and the menu's name), title (the button's tooltip), id (the menu element's), before() (told before the menu takes the focus,
   // also at the press on the button: the marked text is still there), onToggle(open). A text is {en, tr, de}, a function or a string;
   // hidden, disabled and checked may be functions, asked each time the menu opens
@@ -87,6 +87,7 @@
         b.tabIndex = -1;
         b.id = el.id + '-' + it.id;
         b.setAttribute('data-id', it.id);
+        if (it.from) b.setAttribute('data-from', it.from);
         checked = asked(it.checked);
         b.setAttribute('role', checked == null ? 'menuitem' : it.radio ? 'menuitemradio' : 'menuitemcheckbox');
         if (checked != null) b.setAttribute('aria-checked', String(!!checked));

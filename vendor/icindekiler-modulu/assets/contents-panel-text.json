@@ -21,5 +21,6 @@
 ["Goes back to where you were before the link", "Bağlantıdan önce bulunduğunuz yere döner", "Geht dorthin zurück, wo du vor dem Link warst"],
 ["Contents width", "İçindekiler genişliği", "Breite des Inhalts"],
 ["Drag to change the width of the contents; double-click: the default width (← →)", "Sürükleyerek içindekilerin genişliğini değiştirir; çift tıklama: varsayılan genişlik (← →)", "Ziehen ändert die Breite des Inhalts; Doppelklick: Standardbreite (← →)"],
+["☰ opens the contents; 📌 Keep Sidebar Open holds them beside the text. ↩ Back returns to where you were before a link.", "☰ içindekileri açar; 📌 Kenar Çubuğunu Açık Tut onları metnin yanında tutar. ↩ Geri, bir bağlantıdan önce bulunduğunuz yere döner.", "☰ öffnet den Inhalt; 📌 Seitenleiste geöffnet lassen hält ihn neben dem Text. ↩ Zurück führt dorthin, wo du vor einem Link warst."],
 ["Move through the contents; → ← open or close a part", "İçindekilerde gezinir; → ← bir bölümü açar ya da kapatır", "Durch den Inhalt gehen; → ← öffnet oder schließt einen Teil"]
 ]

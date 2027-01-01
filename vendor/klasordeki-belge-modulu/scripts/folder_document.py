@@ -1,5 +1,5 @@
 """folder_document.py - for a Python page builder: the folder document module inlined into a page's <head> (the folder choice module with the page core first,
-then its CSS, DocumentMerge, DocumentFormats, FolderDocument, PageBackup, SavedFiles and its interface strings).
+then its CSS, the files of FILES in this order and its interface strings).
 Usage: sys.path.insert(0, "<skills>/klasordeki-belge-modulu/scripts"); import folder_document; folder_document.head()"""
 import json, pathlib, re, sys
 
@@ -9,7 +9,8 @@ sys.path.insert(0, str(ASSETS.parents[1] / "klasor-secimi-modulu" / "scripts"))
 import folder_choice  # noqa: E402
 import page_core  # noqa: E402
 
-FILES = ("document-merge.js", "document-formats.js", "folder-document.js", "page-backup.js", "saved-files.js")
+FILES = ("document-merge.js", "document-text.js", "document-marks.js", "document-formats.js", "folder-search.js", "folder-document.js", "page-backup.js",
+         "saved-files.js")
 
 
 def text_rows():

@@ -372,7 +372,7 @@ var FolderChoice = (function () {
         return { where: 'downloads', name: name };
       });
     }
-    return inTurn('folder-choice:' + (t.name || '') + '/' + name, function () {
+    return inTurn(turnOf(t.handle, name), function () {
       return (o.keep && !o.append ? freeName(t.handle, name) : Promise.resolve(name)).then(function (n) {
         return (o.append ? read(t.handle, n) : Promise.resolve(null))
           .then(function (f) {
@@ -411,6 +411,10 @@ var FolderChoice = (function () {
     var p = (queues[name] || Promise.resolve()).then(run, run);
     queues[name] = p.catch(function () {});
     return p;
+  }
+  // the name of the turn for one file, for everything that writes it: from the folder itself, never from a name a caller shows for it
+  function turnOf(dir, name) {
+    return 'folder-choice:' + dir.name + '/' + name;
   }
   // read(dir, name) -> {text, modified}, or null when there is no such file; any other error rejects (a file that cannot be read is not an empty one)
   function read(dir, name) {
@@ -472,7 +476,7 @@ var FolderChoice = (function () {
   // change(old) -> the new text (or a promise of it) from the text there now, null when there is no file; null or the same text: nothing is
   // written. A file that cannot be read is never written over, a failed write leaves the old one; both reject with the browser's error (kindOf)
   function update(dir, name, change, o) {
-    return inTurn((o && o.lock) || 'folder-choice:' + dir.name + '/' + name, function () {
+    return inTurn((o && o.lock) || turnOf(dir, name), function () {
       return read(dir, name).then(function (f) {
         return Promise.resolve(change(f ? f.text : null)).then(function (t) {
           if (t == null || (f && t === f.text))

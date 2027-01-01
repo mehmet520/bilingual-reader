@@ -33,6 +33,7 @@ var WordMeanings = (function () {
     // @part word-meanings/requests-save.js  the requests by hand: a download, a copy for an AI
     // @part word-meanings/request.js        a request made and taken back; the list
     // @part word-meanings/undo.js           undo for the lists; the changes read again, cleared
+    // @part word-meanings/document.js       the requests and the list changes as a part of the page's document in a folder and of its backup
     // @part word-meanings/move.js           an entry moved, removed, put in another order
     // @part word-meanings/list-input.js     what the reader does in a list
     // @part word-meanings/lists.js          the chips, the panels and their numbers

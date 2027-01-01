@@ -8,8 +8,7 @@
 ai-bridge answers: the answer file of one page (template of the yapay-zeka-koprusu-modulu skill)
 For the AI that adds an answer:
 - Insert ONE new <article> directly before the line with "ai-answers:end" at the end of <main>. Never change or remove earlier
-  articles; keep the rest of this file as it is. An article with the attribute hidden was hidden by the reader on the page:
-  leave it as it is.
+  articles; keep the rest of this file as it is.
 - <article class="ai-answer" data-id="ID" data-anchor="ANCHOR" data-asked="ASKED">: ID, ANCHOR and ASKED are the values "id",
   "anchor" and "asked" of the question record. The page shows the article at that place.
 - Inside: <h2> with the place (the last part of "place"), <p class="q"> with the question (a ready question: its question_name; and the answer style), <p class="where">
@@ -18,8 +17,8 @@ For the AI that adds an answer:
   drawing", "as you said") also the last articles of the file wherever they are; build on them, do not repeat them.
 - Formulas: $...$ inline, $$...$$ on their own line (LaTeX). This is HTML: in formulas write \lt for <, \gt for > and &amp; for &
   (also the & of aligned). Drawings: inline <svg viewBox="..."> with labels, colours from the variables below (var(--c1) ...
-  var(--c4)); labels in an SVG are plain text with Unicode (α, Φ₀), never $...$. Lists, tables and <details> are fine; a <script>
-  only for an interactive drawing, inside the article.
+  var(--c4)); labels in an SVG are plain text with Unicode (α, Φ₀), never $...$. Lists, tables and <details> are fine. No <script>,
+  no on... attributes, no pictures or styles from another address: the page shows an answer without them (a picture as data: is shown).
 - Write in the answer language of the question record (answer_language).
 -->
 <style>

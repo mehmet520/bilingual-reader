@@ -20,53 +20,53 @@ function readQuestions() {
       return [];
     });
 }
-// hide or show answers in the answer file: only the article's opening tag (Markdown: its comment) changes, the rest stays byte for byte
+// Answers hidden and shown. The answer file belongs to the AI, which adds to it at any moment: the page never writes into it, so that no answer is lost. What the
+// reader hid stands in a small file of the page's own beside the questions, ai/ai-hidden-answers.json: {"version": 1, "hidden": {question id: {"n": how many of its
+// answers, the first ones, "at": when}}}; n 0: shown again, whatever an answer file of an earlier version says. An answer added later to the same question is new: it shows
+var HIDDEN = 'ai-hidden-answers.json';
+function hiddenIn(t) {
+  try {
+    var o = JSON.parse(t).hidden,
+      r = {};
+    Object.keys(o).forEach(function (id) {
+      if (o[id] && o[id].n >= 0) r[id] = o[id];
+    });
+    return r;
+  } catch (e) {
+    return {};
+  }
+}
+function hiddenAnswers() {
+  return sub('ai')
+    .then(function (d) {
+      return readIn(d, HIDDEN);
+    })
+    .then(hiddenIn, function () {
+      return {};
+    });
+}
 function hide(ids, on) {
   if (F.state !== 'live' || !ids.length) return Promise.resolve(false);
-  var want = {};
-  ids.forEach(function (i) {
-    want[i] = 1;
-  });
-  // one write after the other with the question writes (the queue here, Web Locks across pages; Codex 17): read just before writing
-  var job = function () {
-    return sub('output').then(function (o) {
-      return Promise.all(
-        readNames('html')
-          .concat(readNames('md'))
-          .map(function (n) {
-            return readIn(o, n).then(function (t) {
-              if (!t) return;
-              var t2 = t;
-              if (/\.html$/.test(n))
-                t2 = t.replace(/<article\b[^>]*>/g, function (tag) {
-                  var id = (tag.match(/\bdata-id="([^"]+)"/) || [])[1];
-                  if (!id || !want[id]) return tag;
-                  var bare = tag.replace(/\s+hidden(="[^"]*")?(?=[\s>])/, '');
-                  return on ? bare.replace(/^<article\b/, '<article hidden') : bare;
-                });
-              else
-                t2 = t.replace(/<!-- ai-answer\b[^>]*-->/g, function (c) {
-                  var id = (c.match(/\bid="([^"]+)"/) || [])[1];
-                  if (!id || !want[id]) return c;
-                  var bare = c.replace(/\s+hidden="1"/, '');
-                  return on ? bare.replace(/\s*-->$/, ' hidden="1" -->') : bare;
-                });
-              if (t2 !== t) return putIn(o, n, t2);
-            });
-          })
-      );
-    });
-  };
   var dir = F.dir;
-  return inTurn(job).then(
-    function () {
-      return true;
-    },
-    function (e) {
-      denied(e, dir);
-      return false;
-    }
-  );
+  return sub('ai', true)
+    .then(function (d) {
+      return FC.update(d, HIDDEN, function (t) {
+        var o = hiddenIn(t);
+        ids.forEach(function (id) {
+          o[id] = { n: on ? counts[id] || 1 : 0, at: new Date().toISOString() };
+        });
+        return JSON.stringify({ version: 1, hidden: o }, null, 1) + '\n';
+      });
+    })
+    .then(
+      function () {
+        return true;
+      },
+      function (e) {
+        denied(e, dir);
+        return false;
+      }
+    );
 }
 B.readAnswers = readAnswers;
 B.readQuestions = readQuestions;

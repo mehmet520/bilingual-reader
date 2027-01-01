@@ -45,19 +45,25 @@ function other() {
     note(mt('Nothing is being read.'));
     return;
   }
-  const P = s.alt ? s.P.slice(s.pi) : pairItems(pairOf(x) || {});
-  if (!P.length || !P[0].b) {
+  const to = across(s, x);
+  if (!to) {
     note(mt('This sentence has no other language here.'));
     return;
   }
-  const b = P[0].b,
-    k = Math.max(0, itemsOf(b).indexOf(P[0]));
+  const { b, k } = to;
   S.src = { b, k, lim: s.lim, rep: s.rep, st: { b, k } };
   moved();
 }
-// the language ⇄ goes on in
-function otherLang(s, x) {
-  if (s.alt) return U(s)[s.k].lang;
-  const p = pairOf(x);
-  return p ? two(p.lang) || pairItems(p)[0]?.lang || '' : '';
+// where ⇄ goes on, and in which language: at the counterpart; while that is being read, at the sentence it belongs to (the first of two that share it)
+function across(s, x) {
+  if (s.alt) {
+    const A = U(s),
+      p = pairOf(A[s.k]);
+    let k = s.k;
+    while (k > 0 && samePair(p, pairOf(A[k - 1]))) k--;
+    return { b: s.b, k: sentenceStart(A, k), lang: A[k].lang };
+  }
+  const p = pairOf(x),
+    [q] = p ? pairItems(p) : [];
+  return q && q.b ? { b: q.b, k: Math.max(0, itemsOf(q.b).indexOf(q)), lang: two(p.lang) || q.lang } : null;
 }

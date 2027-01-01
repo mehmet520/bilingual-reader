@@ -1,7 +1,10 @@
 // index.js - the searchable text, built once and again after the page changed
 
-var revealable = cfg.revealable || '';
-function hiddenOk(el, memo) {
+// the hidden places that can be opened: a selector, or a function giving it
+function revealable() {
+  return (typeof cfg.revealable === 'function' ? cfg.revealable() : cfg.revealable) || '';
+}
+function hiddenOk(el, memo, places) {
   // shown, or hidden only in a way search can open (closed <details>, a part the host can show)
   if (memo.has(el)) return memo.get(el);
   var ok = true;
@@ -11,7 +14,7 @@ function hiddenOk(el, memo) {
       break;
     }
     if (e.hidden || getComputedStyle(e).display === 'none') {
-      if (!(revealable && e.matches(revealable)) && !(e.parentElement && e.parentElement.tagName === 'DETAILS')) {
+      if (!(places && e.matches(places)) && !(e.parentElement && e.parentElement.tagName === 'DETAILS')) {
         ok = false;
         break;
       }
@@ -27,6 +30,7 @@ function build_index() {
     lmemo = new Map(),
     bmemo = new Map(),
     g = 0,
+    places = revealable(),
     lastBlock = null;
   scopes().forEach(function (sc) {
     // the text the reader sees, a formula by its drawn part (the page core's list of what is no text)
@@ -34,7 +38,7 @@ function build_index() {
       base: cfg.skipBase,
       skip: '[data-find-skip]' + (cfg.skip ? ', ' + cfg.skip : ''),
       accept: function (t) {
-        return hiddenOk(t.parentElement, memo);
+        return hiddenOk(t.parentElement, memo, places);
       },
     }).forEach(function (t) {
       var p = t.parentElement,

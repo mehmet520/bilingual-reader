@@ -52,6 +52,8 @@ const RV = ReadingView.create({
   footBefore: (el) => el.querySelector(':scope>#wm-lists'),
   pagerTop: TEXTS.length > 1,
   swipe: true,
+  // while a text is read aloud, or paused, ← → go to its previous and next sentence
+  arrowsTaken: () => RA.state().status !== 'idle',
   said: (s, at) => T('Text {i} / {n}', { i: at.index, n: at.count }) + ': ' + titleOf(s.el),
   keyOf: placeKey,
   byKey: placeEl,

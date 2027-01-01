@@ -107,5 +107,8 @@
 ["1 requested word", "1 istenen kelime", "1 angefragtes Wort"],
 ["{n} requested words", "{n} istenen kelime", "{n} angefragte Wörter"],
 ["1 change to the word lists", "Kelime listelerinde 1 değişiklik", "1 Änderung an den Wortlisten"],
-["{n} changes to the word lists", "Kelime listelerinde {n} değişiklik", "{n} Änderungen an den Wortlisten"]
+["{n} changes to the word lists", "Kelime listelerinde {n} değişiklik", "{n} Änderungen an den Wortlisten"],
+["Word lists", "Kelime listeleri", "Wortlisten"],
+["1 requested word or list change", "1 istenen kelime ya da liste değişikliği", "1 angefragtes Wort oder Listenänderung"],
+["{n} requested words and list changes", "{n} istenen kelime ve liste değişikliği", "{n} angefragte Wörter und Listenänderungen"]
 ]

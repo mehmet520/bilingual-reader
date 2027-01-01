@@ -36,7 +36,7 @@ function run(q, keepPlace) {
   paint();
   status();
   if (hi >= 0 && !keepPlace) show(false);
-  if (CP && CP.refresh) CP.refresh();
+  refreshContents();
   if (cfg.onResults)
     try {
       cfg.onResults(hits.length, counts);

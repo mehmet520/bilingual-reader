@@ -9,6 +9,7 @@ var NotesFile = (function () {
   const PC = window.PageCore;
   const DM = window.DocumentMerge;
   const V = DM.version;
+  const MK = window.DocumentText;
   const TEXT = []; // the strings of the whole module (page-notes-text.json, pushed by head())
   // the trash can of a button that deletes data (ui-template §10.2: never an unboxed "×"; ÖNERİ-530), drawn like the other icons
   const TRASH = '<path d="M2.5 4.5h11M6.3 4.5V2.8h3.4v1.7M4 4.5l.7 8.7h6.6l.7-8.7M6.7 6.8v4.4M9.3 6.8v4.4"/>';
@@ -76,7 +77,8 @@ var NotesFile = (function () {
       return d;
     }
 
-    // what an earlier version kept in the browser: the file's own name, the deleted notes {name: {at, v, h, w}}. The document takes it once
+    // what an earlier version kept in the browser: the file's own name, the deleted notes {name: {at, v, h, w}}. The document takes it once; it stays where it
+    // is, for a page of that version in the same browser
     function adopt(d, part, gone) {
       const K = P + '@' + PAGE + '.notesFile';
       let file = null;
@@ -91,9 +93,7 @@ var NotesFile = (function () {
         if (g && (g.v || g.h) && !g.draft) known[u] = { at: g.at, v: g.v, h: g.h, w: g.w };
       });
       if (!file && !Object.keys(known).length) return true;
-      const kept = d.adopt({ file: file || undefined, known: { [part]: known } });
-      if (kept && file) localStorage.removeItem(K);
-      return kept; // false: the browser's storage has no room for it yet
+      return d.adopt({ file: file || undefined, known: { [part]: known } });
     }
 
     // ---- Saving and Backup…: the tool's window (o.files, with all the files of its page), else one for the notes alone
@@ -218,6 +218,25 @@ var NotesFile = (function () {
     return api;
   }
 
+  // ---- a text changed by hand, in the form the page has: a formatter puts a \\ before a star or a line below; Markdown has two signs for bold and italic
+  // and three for a list, the Scratchpad has one of each. Not inside `code`
+  const unescape = (t) => t.replace(/\\([*_])/g, '$1');
+  const markdown = (t) =>
+    t
+      .split(/(```[\s\S]*?```|`[^`\n]+`)/)
+      .map((x, i) =>
+        i % 2
+          ? x
+          : x
+              .replace(/^(\s*)[+*](?=\s)/gm, '$1-')
+              .replace(
+                /(^|[^\p{L}\p{N}_\\])(__?)(?=[^\s_])(.+?)(?<=[^\s_])\2(?![\p{L}\p{N}_])/gmu,
+                (m, a, s, y) => a + s.replace(/_/g, '*') + y + s.replace(/_/g, '*')
+              )
+              .replace(/\\_/g, '_')
+      )
+      .join('');
+
   // both texts of a note changed in two tabs were kept: said once, with the names of the added ones (from a file the document says it)
   function bothKept(names, l) {
     setTimeout(
@@ -235,5 +254,15 @@ var NotesFile = (function () {
     );
   }
 
-  return { of: of, TEXT: TEXT, TRASH: TRASH, bothKept: bothKept, version: V, hash: DM.hash };
+  return {
+    of: of,
+    TEXT: TEXT,
+    TRASH: TRASH,
+    bothKept: bothKept,
+    version: V,
+    hash: DM.hash,
+    unescape: unescape,
+    markdown: markdown,
+    textHash: (t) => DM.hash(MK.exact(t)),
+  };
 })();

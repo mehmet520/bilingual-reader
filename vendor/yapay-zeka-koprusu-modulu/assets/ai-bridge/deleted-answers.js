@@ -1,7 +1,7 @@
-// deleted-answers.js - deletions the answer file does not have yet
+// deleted-answers.js - deletions the folder does not have yet
 
-// A deletion the answer file does not have yet (its Undo still offered, the page closed meanwhile, the access ended, a write that failed) is
-// kept in the browser: the answer stays out of the list and the file gets it at the next reading (Gemini 37). pend: its Undo is offered here
+// A deletion the folder does not have yet (its Undo still offered, the page closed meanwhile, the access ended, a write that failed) is
+// kept in the browser: the answer stays out of the list and the folder's file (hide-answers.js) gets it at the next reading (Gemini 37). pend: its Undo is offered here
 function owed() {
   try {
     var o = JSON.parse(store.get(OWED) || '{}');

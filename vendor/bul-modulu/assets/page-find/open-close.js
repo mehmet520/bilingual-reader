@@ -29,7 +29,7 @@ function close() {
   paint();
   status(); // the query stays in the field: opened again, it is there, selected (Claude L4)
   if (!HL) getSelection().removeAllRanges();
-  if (CP && CP.refresh) CP.refresh();
+  refreshContents();
   if (btn) btn.setAttribute('aria-expanded', 'false');
   var f = back && back.isConnected ? back : btn;
   if (f && f.focus) f.focus();
@@ -44,6 +44,7 @@ function close() {
 // Esc with the focus outside the bar (on the page) closes it too; with a panel or dialog open that one goes first
 document.addEventListener('keydown', function (e) {
   if (e.key !== 'Escape' || !open || e.defaultPrevented || (bar && bar.contains(e.target))) return;
+  var CP = contents();
   if (
     (PC.modalOpen ? PC.modalOpen() : document.querySelector('dialog[open]')) ||
     root.classList.contains('spm-open') ||

@@ -92,5 +92,11 @@
 ["{name} is no backup of this page and none of its files.", "{name} bu sayfanın yedeği ya da dosyası değil.", "{name} ist weder ein Backup dieser Seite noch eine ihrer Dateien."],
 ["{name} was written by a newer version of this page. Open the newer page to restore it.", "{name} dosyasını bu sayfanın daha yeni bir sürümü yazmış. Geri yüklemek için yeni sayfayı açın.", "{name} stammt von einer neueren Version dieser Seite. Öffne zum Wiederherstellen die neuere Seite."],
 ["{name} belongs to another page: “{title}”.", "{name} başka bir sayfaya ait: “{title}”.", "{name} gehört zu einer anderen Seite: „{title}“."],
-["The other text is on this page now: {what}", "Öteki metin şimdi bu sayfada: {what}", "Der andere Text steht jetzt auf dieser Seite: {what}"]
+["The other text is on this page now: {what}", "Öteki metin şimdi bu sayfada: {what}", "Der andere Text steht jetzt auf dieser Seite: {what}"],
+["You can change, add and delete text in this file; the page takes it over. Leave the lines that begin with {mark} and the last line as they are.", "Bu dosyadaki metni değiştirebilir, ekleyebilir ve silebilirsiniz; sayfa onu alır. {mark} ile başlayan satırlara ve son satıra dokunmayın.", "Du kannst den Text in dieser Datei ändern, ergänzen und löschen; die Seite übernimmt es. Lass die Zeilen, die mit {mark} beginnen, und die letzte Zeile, wie sie sind."],
+["The other text ({date})", "Öteki metin ({date})", "Der andere Text ({date})"],
+["In “{file}”, under the text of this page", "“{file}” dosyasında, bu sayfadaki metnin altında", "In „{file}“, unter dem Text dieser Seite"],
+["Changed in the file {file} and now on this page: {what}", "{file} dosyasında değiştirildi ve sayfaya alındı: {what}", "In der Datei {file} geändert und jetzt auf dieser Seite: {what}"],
+["Deleted in the file {file} and now here too: {what}", "{file} dosyasında silindi, burada da silindi: {what}", "In der Datei {file} gelöscht und jetzt auch hier: {what}"],
+["This page goes on with {file}. Other files of it in this folder are left as they are: {list}", "Bu sayfa {file} dosyasıyla sürüyor. Bu klasördeki öteki dosyaları olduğu gibi kaldı: {list}", "Diese Seite macht mit {file} weiter. Andere Dateien von ihr in diesem Ordner bleiben, wie sie sind: {list}"]
 ]

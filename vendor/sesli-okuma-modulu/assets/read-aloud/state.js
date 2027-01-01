@@ -9,6 +9,7 @@ const S = {
   gen: 0,
   timer: 0,
   vt: 0,
+  w: null, // the watch over the sentence the voice says (utterance.js)
   cx: 0,
   follow: true,
   was: true,
