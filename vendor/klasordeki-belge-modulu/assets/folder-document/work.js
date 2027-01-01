@@ -1,7 +1,8 @@
 // work.js - the work itself: one step under way, one waiting; a second file of the page; files made from the parts
 
-// a file of the same page beside the document's own (two copies that had taken a name each): laid into the page once, then kept under a dated name
-async function takeIn(dir, names, now) {
+// a file of the same page beside the document's own (two copies that had taken a name each): laid into the page once, then kept under a dated name. What
+// came of it goes into second {plans, came, entries}, and is said with the step (after-step.js)
+async function takeIn(dir, names, now, second) {
   for (const n of names) {
     const text = ((await FC.read(dir, n)) || {}).text;
     const D = parse(text);
@@ -11,12 +12,15 @@ async function takeIn(dir, names, now) {
     const plan = lay(D, now);
     Object.assign(st, was);
     const c = await copy(dir, n, text);
-    take(plan, 'file');
+    const came = take(plan, 'file');
+    Object.keys(came).forEach((id) => (second.came[id] = (second.came[id] || []).concat(came[id])));
+    second.plans.push(plan);
     parts.forEach((p) =>
-      plan[p.id].clash.forEach((x) => {
-        st.clash = st.clash.concat({ p: p.id, u: x.unit, x: x.theirs, at: now, copy: c });
-      })
+      plan[p.id].clash.forEach((x) =>
+        second.entries.push({ p: p.id, u: x.unit, x: x.theirs, at: now, copy: c, quiet: x.quiet })
+      )
     );
+    st.clash = st.clash.concat(second.entries.filter((e) => !st.clash.includes(e)));
     keep();
     if (dir.removeEntry && ((await FC.read(dir, c)) || {}).text === text) await dir.removeEntry(n);
   }
@@ -44,6 +48,7 @@ async function work() {
   try {
     let dir = await home();
     const now = Date.now();
+    const second = { plans: [], came: {}, entries: [] };
     await FC.inTurn('folder-document:' + cfg.sub + '/' + usual(), async () => {
       read();
       if (g !== gen) return;
@@ -52,8 +57,8 @@ async function work() {
         const others = own.others;
         dir = own.dir;
         if (g !== gen) return;
-        if (others.length) await takeIn(dir, others, now);
-        job = {};
+        if (others.length) await takeIn(dir, others, now, second);
+        job = { second: second };
         try {
           const r = await FC.update(dir, st.file, (old) => change(dir, old, now, g, job));
           if (g === gen) settle(r, job, now);

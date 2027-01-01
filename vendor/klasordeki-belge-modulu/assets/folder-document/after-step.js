@@ -23,18 +23,22 @@ function settle(r, job, now) {
   seen = JSON.stringify(collect());
   heldBack = parts.some((p) => plan[p.id].held.length > 0);
 
-  const loud = job.entries.filter((c) => !c.quiet);
+  // from the document's file, and from a second file of this page
+  const second = job.second;
+  Object.keys(second.came).forEach((id) => (job.came[id] = [...new Set((job.came[id] || []).concat(second.came[id]))]));
+  const loud = job.entries.concat(second.entries.filter((c) => st.clash.includes(c))).filter((c) => !c.quiet);
   const copyName = job.copied.file;
+  const where = [...new Set(loud.map((c) => c.copy || st.file))].join(', ');
   if (loud.length)
     PC.notify(
       loud.length === 1
         ? T('Changed here and elsewhere: {what}. This page keeps its own text; the other one is in {copy}.', {
             what: labelOf(loud[0]),
-            copy: copyName || st.file,
+            copy: where,
           })
         : T('{n} places were changed here and elsewhere. This page keeps its own texts; the others are in {copy}.', {
             n: loud.length,
-            copy: copyName || st.file,
+            copy: where,
           }),
       {
         stay: true,
@@ -68,7 +72,9 @@ function settle(r, job, now) {
       { stay: true, lang: lang() }
     );
   parts.forEach((p) => {
-    const s = plan[p.id].stays;
+    const plans = [plan].concat(second.plans);
+    const s = [...new Set(plans.flatMap((x) => x[p.id].stays))];
+    const both = plans.reduce((n, x) => n + (x[p.id].beside || 0), 0);
     if (s.length)
       PC.notify(
         T('Deleted elsewhere but changed here, so it stays: {what}', {
@@ -76,10 +82,10 @@ function settle(r, job, now) {
         }),
         { stay: true, lang: lang() }
       );
-    if (plan[p.id].beside)
+    if (both)
       PC.notify(
         T('Changed here and elsewhere: {what}. Both texts are on the page.', {
-          what: named(p, plan[p.id].beside),
+          what: named(p, both),
         }),
         { stay: true, lang: lang() }
       );

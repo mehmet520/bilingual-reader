@@ -100,16 +100,37 @@ function reqFoot() {
     b('Copy for an AI', 'Copies the requested words with their sentences, to paste into the chat with the AI', copyReq);
   });
 }
-function copyReq() {
-  window.PageCore.copy(
+// what is copied says by itself what is wanted, for any AI chat: the reader has the meanings there (the page takes none back). The agent that makes the page again finds its file at the end
+function requestsAsked() {
+  var page = AIB && AIB.page ? AIB.page().title : document.title;
+  return [
     T(
-      "A reader asked for the meaning of these words on the page “{t}”. Add them to the page's word data and make the page again: python3 -m word_meanings requests (skill kelime-anlamlari-modulu).",
-      { t: AIB && AIB.page ? AIB.page().title : document.title }
-    ) +
-      '\n\n```json\n' +
-      requestsText() +
-      '```\n'
-  ).then(function (ok) {
+      'Please explain the words in this list to me, each as it is used in its sentence. I read your answer here in the chat.'
+    ),
+    T(
+      'Write a short paragraph for each word that begins with the word in bold: its dictionary form (a noun with article and plural, a verb in the infinitive), its meaning in this sentence, and a short example sentence of your own with its translation. For a technical term add a short explanation, for an abbreviation its full form. Write the meanings, explanations and translations in this language: {m}.',
+      { m: langName(langsOf(D)[0] || uiLang()) }
+    ),
+    '',
+    T('The words, from the page “{t}”:', { t: page }),
+  ]
+    .concat(
+      wm.requests().map(function (r) {
+        return '- ' + r.w + (r.lang ? ' (' + langName(r.lang) + ')' : '') + (r.s ? ' — ' + r.s : '');
+      }),
+      '',
+      T(
+        '(For an agent with the skill kelime-anlamlari-modulu: python3 -m word_meanings requests puts these words into the page; its file:)'
+      ),
+      '',
+      '```json',
+      requestsText() + '```',
+      ''
+    )
+    .join('\n');
+}
+function copyReq() {
+  window.PageCore.copy(requestsAsked()).then(function (ok) {
     window.PageCore.notify(
       ok ? T('Copied. Paste it into the chat with the AI.') : T('Not copied: the browser did not allow the clipboard.'),
       { stay: !ok, lang: uiLang() }
