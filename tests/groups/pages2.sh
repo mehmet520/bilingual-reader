@@ -11,6 +11,8 @@ piece pages2 old_version 7 - page old_version "a file of version 1.2 and a new o
 same in both and stay"
 piece pages2 sentence_flags 8 - page sentence_flags "flags and edits of earlier versions are taken over once: found by the sentence's words when its number changed; copies with them inside, a full storage, \
 the second engine's corrections"
+piece pages2 take_over 14 - page take_over "a file made again goes on with what the reader made in the earlier one, of this version or 1.2, through a file nobody opened, renamed or moved, \
+with a folder and without; Undo, Clear, a full storage, a reader page; the earlier file keeps its own"
 piece pages2 collection 12 - page collection "a reading file of many pages (build_collection.py): contents, a transcript cut alike in every language, one text's language and all, Find \
 in every text, items without text"
 piece pages2 window_language 11 - page window_language "display language: ten open windows show after a change what they show when they are opened in that language"

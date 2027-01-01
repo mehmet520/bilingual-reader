@@ -79,7 +79,7 @@ function voicesDraw() {
         else delete c.voice;
         if (Object.keys(c).length) CHOICE[l] = c;
         else delete CHOICE[l];
-        recV.save();
+        keepChoice();
       }
       S.skip.clear();
       const x = cur();

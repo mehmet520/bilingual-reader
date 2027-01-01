@@ -4,16 +4,19 @@
 # Araclar"), and packs Bilingual-Reader-<version>.dmg (drag-to-install window, LICENSE and THIRD_PARTY_LICENSES) with a
 # .sha256 file and, when Sparkle's key is set up, the update feed entry (scripts/make_appcast.sh). Uploading to GitHub
 # Releases is a separate step.
-#   bash scripts/make_release.sh [version]     -> dist/Bilingual-Reader-1.1.dmg, .sha256, dist/appcast.xml
+#   bash scripts/make_release.sh 1.3     -> dist/Bilingual-Reader-1.3.dmg, .sha256, dist/appcast.xml
+# The version has to be named, and release-notes/<version>.html has to be there (what the update window shows).
 # It stops on: uncommitted changes (the release must be a commit; vendor/ is refreshed with build_app.sh --sync-vendor and
-# committed before), a missing identity (set it up once in Terminal: bash ~/Agent-Works/00_Ortak/imza-kur.sh --identity
-# "Mehmet Yilmaz (mehmet520)"), signing that fails (the login keychain: run it in Terminal, not over SSH).
+# committed before), a missing identity (BR_RELEASE_IDENTITY names another code-signing
+# identity of your keychain), signing that fails (the login keychain: run it in Terminal, not over SSH).
 # The build number is the number of commits, so every release built from a newer commit has a higher one.
 set -euo pipefail
-K="$(cd "$(dirname "$0")/.." && pwd)"; VERSION="${1:-1.1}"
+K="$(cd "$(dirname "$0")/.." && pwd)"; VERSION="${1:-}"
+[ -n "$VERSION" ] || { echo "make_release.sh: name the version: bash scripts/make_release.sh 1.3" >&2; exit 2; }
+[ -s "$K/release-notes/$VERSION.html" ] || { echo "make_release.sh: no release-notes/$VERSION.html (what the update window shows)" >&2; exit 2; }
 ID="${BR_RELEASE_IDENTITY:-Mehmet Yilmaz (mehmet520)}"
 security find-identity -v -p codesigning 2>/dev/null | grep -qF "\"$ID\"" || {
-  echo "make_release.sh: no code-signing identity \"$ID\". Set it up in Terminal: bash ~/Agent-Works/00_Ortak/imza-kur.sh --identity \"$ID\"" >&2; exit 4; }
+  echo "make_release.sh: no code-signing identity \"$ID\" in your keychain. Set BR_RELEASE_IDENTITY to the name of one that is there (security find-identity -v -p codesigning)." >&2; exit 4; }
 if [ -n "$(git -C "$K" status --porcelain)" ]; then
   echo "make_release.sh: uncommitted changes; commit them first (the release is built from a commit):" >&2
   git -C "$K" status --short >&2; exit 4

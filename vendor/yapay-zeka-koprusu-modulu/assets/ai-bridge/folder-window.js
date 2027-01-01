@@ -36,6 +36,13 @@ if (PL)
 var val = function (x) {
   return typeof x === 'function' ? x() : x;
 };
+function inSubs() {
+  return T('The page keeps its files in sub-folders here: {list}.', { list: SUBS.join(', ') });
+}
+// what the chosen folder holds, for the line of the setting: the host's words (the folder may have notes and answers too), else the sub-folders' names
+function folderHolds() {
+  return val((cfg.folder || {}).description) || inSubs();
+}
 function chooseFolder(o) {
   if (!FC) return Promise.resolve(false);
   o = o && typeof o === 'object' && !o.target ? o : {}; // a click handler's event is no option
@@ -52,9 +59,7 @@ function chooseFolder(o) {
   var title = say('title', function () {
     return T('Where should this page keep its files?');
   });
-  var desc = say('description', function () {
-    return T('The page keeps its files in sub-folders here: {list}.', { list: SUBS.join(', ') });
-  });
+  var desc = say('description', inSubs);
   return PL.choose({ title: title, description: desc });
 }
 function resume() {

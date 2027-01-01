@@ -617,6 +617,7 @@
   color: var(--spm-on);
 }
 .spm-teditor {
+  min-width: 0; /* its table of values scrolls in itself, the panel keeps its width */
   border-top: 1px solid var(--spm-line);
   padding-top: 4px;
 }

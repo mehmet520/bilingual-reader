@@ -45,7 +45,7 @@ struct MacVoiceWarning: View {
         }
         HStack(spacing: 12) {
           Button(L("Download a Better Voice…")) { openVoiceDownload() }
-            .help(L("Opens System Settings > Accessibility > Read and Speak"))
+            .help(L("Opens System Settings > Accessibility > Read & Speak"))
           Button(L("Use Microsoft Voice")) { m.audio = "microsoft" }.help(L("The text is sent to Microsoft to create the audio"))
         }.controlSize(.small)
         Text(voiceDownloadPath(ps.map { $0.lang })).font(.caption).foregroundStyle(Color.subtle).textSelection(.enabled)
@@ -57,7 +57,7 @@ struct MacVoiceWarning: View {
 /// Where to click after the page opens; names as System Settings shows them (English macOS).
 func voiceDownloadPath(_ langs: [String]) -> String {
   let names = langs.map { Locale(identifier: "en").localizedString(forLanguageCode: $0) ?? $0 }.joined(separator: " / ")
-  return LF("In System Settings: Read and Speak > System voice > ⓘ > %@ > a Premium or Enhanced voice", names)
+  return LF("In System Settings: Read & Speak > System voice > ⓘ > %@ > a Premium or Enhanced voice", names)
 }
 
 func openVoiceDownload() {

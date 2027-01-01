@@ -38,6 +38,7 @@ for m in notlar-modulu:test_page_notes sayfa-cekirdegi:test_page_core ayarlar-mo
   mod=${m%%:*}; t=${m##*:}; printf '%s\t%s\t%s\n' "$mod" "$S/$mod" "\"$N\" tests/$t.mjs \"$(shotdir "${mod%-modulu}")\""
 done
 printf '%s\t%s\t%s\n' sesli-okuma "$S/sesli-okuma-modulu" "\"$N\" tests/test_read_aloud.mjs"
+printf '%s\t%s\t%s\n' sesli-okuma-messages "$S/sesli-okuma-modulu" "\"$P\" tests/test_messages.py"
 printf '%s\t%s\t%s\n' iki-dilli-duzen "$S/iki-dilli-duzen-modulu" "\"$N\" tests/test_two_languages.mjs"
 printf '%s\t%s\t%s\n' sohbet-layout "$S/sohbet-okuma-dosyasi" "\"$N\" tests/test_layout.mjs"
 printf '%s\t%s\t%s\n' metin-duzeltme "$S/metin-duzeltme-modulu" "\"$N\" tests/test_corrections.mjs"
@@ -91,6 +92,7 @@ printf '%s\t%s\t%s\n' sayfa-kurulumu-py "$S/sayfa-kurulumu-modulu" "\"$P\" tests
 printf '%s\t%s\t%s\n' cekirdek-records "$S/sayfa-cekirdegi" "\"$N\" tests/test_records.mjs"
 printf '%s\t%s\t%s\n' cekirdek-reveal "$S/sayfa-cekirdegi" "\"$N\" tests/test_reveal.mjs"
 printf '%s\t%s\t%s\n' cekirdek-selection "$S/sayfa-cekirdegi" "\"$N\" tests/test_selection.mjs"
+printf '%s\t%s\t%s\n' klasordeki-windows "$S/klasordeki-belge-modulu" "\"$N\" tests/test_windows.mjs"
 printf '%s\t%s\t%s\n' klasordeki-marks "$S/klasordeki-belge-modulu" "\"$N\" tests/test_marks.mjs"
 printf '%s\t%s\t%s\n' notlar-by-hand "$S/notlar-modulu" "\"$N\" tests/test_by_hand.mjs"
 printf '%s\t%s\t%s\n' module-names "$S/sayfa-cekirdegi" "\"$N\" scripts/check_script.mjs names"   # a name nobody declares, in the joined script of every module (ESLint)

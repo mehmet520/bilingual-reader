@@ -1,5 +1,5 @@
 """page_history.py - what made a page, step by step (buildinfo "history"): its translation, checks, retranslations and edits."""
-import datetime
+import datetime, os
 
 
 def _engine_names(es):
@@ -22,6 +22,16 @@ def history_of(settings):
                     "checked": ck.get("checked", 0), "corrected": ck.get("corrected", 0), "names": ck.get("names") or {},
                     "main": True})
     return out
+
+
+def previous_files(page, old, langs):
+    """buildinfo "previous": the files this one is made from, the latest first: the reading file at `page` and those that one was made from (old: its settings; langs: its languages). The page looks
+    in its browser for what the reader made in them (bilingual-reader assets/page/earlier-file.js). at: numbers of its path, not the path itself, which names the user"""
+    import unicodedata
+    from reading_stamps import stamp
+    at = list(dict.fromkeys(stamp(unicodedata.normalize("NFC", p)) for p in (os.path.abspath(page), os.path.realpath(page))))
+    before = [x for x in old.get("previous") or [] if isinstance(x, dict) and isinstance(x.get("file"), str)] if isinstance(old.get("previous"), list) else []
+    return ([{"file": os.path.basename(page), "at": at, "langs": langs}] + before)[:8]
 
 
 def history_add(tl, report, new_langs, engines):

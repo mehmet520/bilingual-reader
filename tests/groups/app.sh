@@ -2,13 +2,13 @@
 
 # the app, built once for the tests that need it
 A11="$MADE/Bilingual-Reader.app"; R11="$A11/Contents/Resources"
-SDK11="$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.*.sdk 2>/dev/null | sort -V | tail -1)"
-[ -n "$SDK11" ] || SDK11="$(xcrun --show-sdk-path)"
+SDK11="$(macos_sdk)"
 
 app_build() {
-  bash "$K/build_app.sh" "$MADE" >/dev/null 2>&1 && [ -x "$A11/Contents/MacOS/Bilingual-Reader" ] \
-    && pass "app built (Command Line Tools, SDK $(basename "$SDK11"))" || fail "app not built"
-  [ -s "$R11/THIRD_PARTY_LICENSES" ] && ! ls "$R11/scripts/bilingual-reader/scripts/fonts" | grep -qi hamdullah \
+  bash "$K/build_app.sh" "$MADE" > "$T/build.log" 2>&1 && [ -x "$A11/Contents/MacOS/Bilingual-Reader" ] \
+    && pass "app built (Command Line Tools, SDK $(basename "$SDK11"))" || fail "app not built: $(tail -c 700 "$T/build.log")"
+  [ -s "$R11/THIRD_PARTY_LICENSES" ] && [ -s "$R11/scripts/bilingual-reader/scripts/fonts/amiri-arabic-400.woff2" ] \
+    && ! ls "$R11/scripts/bilingual-reader/scripts/fonts" | grep -qi hamdullah \
     && [ -e "$R11/scripts/bilingual-reader/scripts/from_html.py" ] \
     && [ -s "$R11/scripts/tema-modulu/assets/themes.css" ] && [ -s "$R11/scripts/tema-modulu/assets/theme-editor.js" ] \
     && [ -s "$R11/scripts/tema-modulu/assets/language-colors.css" ] \
@@ -20,6 +20,8 @@ app_build() {
     && [ "$(find "$WM11/assets/levels" -name '*.tsv' | wc -l | tr -d ' ')" = 1 ] && grep -q "simplemma" "$R11/THIRD_PARTY_LICENSES" \
     && grep -q "CEFR-J" "$R11/THIRD_PARTY_LICENSES" \
     && pass "the app carries simplemma and the CEFR-J list with their licences, no Oxford or Goethe list" || fail "level lists in the bundle"
+  r=$("$PY" "$K/tests/licenses_test.py" "$A11" 2>&1) \
+    && pass "every part of the app that somebody else made has its license in THIRD_PARTY_LICENSES ($r)" || fail "a license is missing: $r"
   /usr/bin/codesign --verify --deep --strict "$A11" 2>/dev/null && [ -x "$R11/python/bin/python3" ] && [ -x "$R11/scripts/bin/ocr" ] \
     && [ -x "$R11/scripts/bin/apple-text" ] && [ -x "$R11/scripts/bin/apple-model" ] \
     && [ -s "$R11/scripts/bilingual-reader/scripts/build_reader.py" ] && [ -s "$R11/scripts/components.py" ] && [ -s "$R11/AppIcon.icns" ] \
@@ -31,6 +33,14 @@ app_build() {
     || fail "app contents or signature"
   r=$("$PY" "$K/tests/bundle_modules_test.py" "$K" "$R11/scripts") \
     && pass "the app carries every Python file the worker imports ($r)" || fail "a Python file of the worker is not in the app: $r"
+}
+
+app_sdk() {
+  # a Mac that has only Xcode: no SDK 26 of the Command Line Tools, and the build goes on with the one xcode-select names
+  r=$(CLT_SDKS="$T/none" /bin/bash -euo pipefail -c '. "$1/scripts/sdk.sh"; SDK="$(macos_sdk)"; echo "$SDK"' _ "$K" 2>&1)
+  own=$(grep -rl "SDKs/MacOSX26" "$K/build_app.sh" "$K/install.sh" "$K/scripts" "$K/tests/render.sh" "$K/tests/groups" | grep -v "groups/app.sh")
+  [ -n "$r" ] && [ -d "$r" ] && [ "$r" = "$(xcrun --show-sdk-path)" ] && [ -z "$own" ] \
+    && pass "without the Command Line Tools' SDK 26 the build takes Xcode's; every script asks scripts/sdk.sh" || fail "SDK: '$r'; scripts with a search of their own: $own"
 }
 
 app_alone() {
@@ -77,7 +87,7 @@ app_texts() {
   for l in de tr; do plutil -lint "$K/src/app/Resources/$l.lproj/Localizable.strings" >/dev/null && pass "$l interface texts valid" || fail "$l .strings"; done
   missing=$("$PY" "$K/tests/app_texts_test.py" "$K")
   [ "${missing%% *}" = checked ] && [ "${missing#checked }" -gt 100 ] 2>/dev/null \
-    && pass "every interface text has German and Turkish (${missing#checked } texts)" || fail "translation missing: $missing"
+    && pass "every interface text has German and Turkish, every row of the tables is used (${missing#checked } texts)" || fail "interface texts: $missing"
 }
 
 app_window_commands() {
@@ -87,14 +97,15 @@ app_window_commands() {
   swift_program "$T11/ct" "$T11"/c/*.swift
   r=$(OKUMA_DEV_SCRIPTS="$K" OKUMA_PYTHON="$PY" OKUMA_SETTINGS="$T11/s.json" OKUMA_BR_FOLDER="$T11/br" "$T11/ct" 2>/dev/null)
   [ "$r" = "de tr ui skip defaults keep notify migrate api hotkey sourceonly settingssize chain handoff shortcuts automodel languages recent round1 rebuild \
-handtest chips colors audiolangs outweb" ] \
+handtest chips colors audiolangs outweb firstuse" ] \
   && pass "the window passes the source language (detected de, chosen tr) and its interface language; a skipped component is remembered; a service uses the \
 saved defaults; \"Use these settings for the shortcuts\" saves them without a job and its line goes with the next change; the notification payload (Open, Show \
 in Finder, Open Log); the first version's folders move to the new bundle id; the API engine passes preset, URL and model, an older \"groq\" choice becomes it; \
 the ⌃⌥⇧T option restores the pasteboard and takes the Services key away and back; no target means source only; Settings opens each tab at its measured content \
 height, clamped to the screen's visible frame; the fallback chain follows the dragged order and switches, the result names the engines (Groq 40 · Claude 5 · \
 Apple 1); a command-line result becomes a Ready row; each shortcut's state and a service on the same key; Auto's model order and names; audio languages: every \
-language recorded unless switched off, source only records its language" || fail "source language command: $r"
+language recorded unless switched off, source only records its language; a new user without a key and a language pack sees who will translate and what is missing; \
+Ollama's cloud models and another computer's server are not called local; the permission has the name of this macOS" || fail "source language command: $r"
   # the preview of an image that takes long to read, with a stand-in for ocr where the app has its own (<resources>/scripts/bin/ocr)
   mkdir -p "$T11/scripts/bin" "$T11/pics"; touch "$T11/pics/slow.png" "$T11/pics/quick.png"
   printf '#!/bin/bash\ncase "$2" in *slow.png) sleep 4;; esac\necho %s\n' "'{\"pages\":[{\"lines\":[{\"t\":\"Ein kurzer Satz.\"}]}]}'" > "$T11/scripts/bin/ocr"
@@ -140,6 +151,9 @@ app_worker() {
   r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o7" ocrwait) \
     && pass "text recognition that takes long: the line without buttons, gone with the next progress ($r)" \
     || fail "line while macOS prepares its text recognition: $r"
+  r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/tests/first_use_worker.py" "$T11/a.md" "$T11/o10" firstuse) \
+    && pass "an engine that can't translate: the window names it as the screen does, with the reason; the error has its kind for the button to the settings" \
+    || fail "what the window says when an engine can't translate: $r"
   r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o5" runfail) \
     && pass "a worker that can't start: failed with the reason, one end ($r)" || fail "run failure: $r"
 }
@@ -207,6 +221,7 @@ app_window() {
 group app "11) window app (build, worker link, Stop, texts in three languages)"
 piece app app_build 55 - app_build
 piece app app_alone 16 app_build,probe_browser,probe_ocr app_alone
+piece app app_sdk 1 - app_sdk
 piece app app_minimum 1 app_build app_minimum
 piece app app_texts 1 - app_texts
 piece app app_window 22 - app_window

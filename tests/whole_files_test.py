@@ -1,6 +1,6 @@
 """whole_files_test.py - files of the app that stand for longer than a job stay as they were when the new one can not be written to its end: the user's Codex
 login (only the user may read it), the models an automatic choice remembers, the Arabic font in use. Usage: python3 whole_files_test.py <repo>"""
-import os, shutil, stat, sys, tempfile
+import json, os, shutil, stat, sys, tempfile
 
 T = os.path.realpath(tempfile.mkdtemp(prefix="whole-files-"))
 os.environ.update(OKUMA_REAL_CODEX_HOME=T + "/codex", OKUMA_CODEX_HOME=T + "/ours", OKUMA_FONTS=T + "/fonts")
@@ -66,16 +66,16 @@ try:
     # the models of an automatic choice
     f = T + "/auto.json"
     os.environ.update(OKUMA_AUTO_CACHE=f, OKUMA_API_KEY="none")
-    E.forget(); e = E.engine("api:gemini"); auto = sys.modules["ai_engines.auto"]
+    E.forget(); e = E.engine("api:gemini")
     e.chain = ["m1"]; e.remember()
-    was, dumps = text(f), auto.json.dumps
-    auto.json.dumps = lambda d, **k: dumps(d) + "\ud800"          # a text that can not be written to its end
+    was, dumps = text(f), json.dumps
+    json.dumps = lambda d, **k: dumps(d) + "\ud800"          # a text that can not be written to its end
     try:
         e.chain = ["m2"]; e.remember()
     except UnicodeError:
         pass
     finally:
-        auto.json.dumps = dumps
+        json.dumps = dumps
     check("the remembered models", text(f) == was and '"m1"' in was and not [x for x in os.listdir(T) if x.startswith((".auto", "auto.json."))], os.listdir(T))
 
     # the font in use; what would go to the Trash is only noted here

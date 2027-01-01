@@ -153,7 +153,7 @@
  },
  "needed for YouTube links": {
   "de": "nötig für YouTube-Links",
-  "tr": "YouTube linkleri için gerekli"
+  "tr": "YouTube bağlantıları için gerekli"
  },
  "needed for Microsoft voices": {
   "de": "nötig für Microsoft-Stimmen",
@@ -258,5 +258,101 @@
  "Flagged texts that are not in the file any more, because it was made again since: %d. Flag them again on the new page": {
   "de": "Markierte Texte, die nicht mehr in der Datei stehen, weil sie inzwischen neu erstellt wurde: %d. Markiere sie auf der neuen Seite noch einmal",
   "tr": "Dosya sonradan yeniden yapıldığı için artık içinde olmayan işaretli metin sayısı: %d. Yeni sayfada yeniden işaretleyin"
+ },
+ "No engine could translate the text (%s → %s).": {
+  "de": "Keine Engine konnte den Text übersetzen (%s → %s).",
+  "tr": "Hiçbir motor metni çeviremedi (%s → %s)."
+ },
+ "Set up an engine in Settings > Translation, then try again.": {
+  "de": "Richte unter Einstellungen > Übersetzung eine Engine ein und versuche es dann erneut.",
+  "tr": "Ayarlar > Çeviri'de bir motor kurun, sonra yeniden deneyin."
+ },
+ "Try again in a few minutes, or set up another engine in Settings > Translation.": {
+  "de": "Versuche es in einigen Minuten erneut oder richte unter Einstellungen > Übersetzung eine andere Engine ein.",
+  "tr": "Birkaç dakika sonra yeniden deneyin ya da Ayarlar > Çeviri'de başka bir motor kurun."
+ },
+ "no key is saved": {
+  "de": "kein Schlüssel gesichert",
+  "tr": "kayıtlı anahtar yok"
+ },
+ "the provider refused the key": {
+  "de": "der Anbieter hat den Schlüssel abgelehnt",
+  "tr": "sağlayıcı anahtarı reddetti"
+ },
+ "you are not signed in": {
+  "de": "du bist nicht angemeldet",
+  "tr": "oturum açmadınız"
+ },
+ "the Keychain did not give its key": {
+  "de": "der Schlüsselbund hat den Schlüssel nicht herausgegeben",
+  "tr": "Anahtar Zinciri anahtarını vermedi"
+ },
+ "not installed": {
+  "de": "nicht installiert",
+  "tr": "kurulu değil"
+ },
+ "the installed version is too old": {
+  "de": "die installierte Version ist zu alt",
+  "tr": "kurulu sürüm çok eski"
+ },
+ "no program answers at its address; start it": {
+  "de": "unter der Adresse antwortet kein Programm; starte es",
+  "tr": "adresinde cevap veren program yok; programı başlatın"
+ },
+ "no server address is set": {
+  "de": "keine Serveradresse eingetragen",
+  "tr": "sunucu adresi girilmemiş"
+ },
+ "the computer it runs on can't be reached over SSH": {
+  "de": "der Computer, auf dem die Engine läuft, ist über SSH nicht erreichbar",
+  "tr": "çalıştığı bilgisayara SSH ile ulaşılamıyor"
+ },
+ "no usable model is chosen": {
+  "de": "kein verfügbares Modell gewählt",
+  "tr": "kullanılabilir bir model seçilmemiş"
+ },
+ "its limit is reached": {
+  "de": "das Limit ist erreicht",
+  "tr": "kullanım sınırına ulaşıldı"
+ },
+ "no internet connection to it": {
+  "de": "keine Internetverbindung dorthin",
+  "tr": "internet üzerinden ulaşılamıyor"
+ },
+ "no answer in time": {
+  "de": "keine Antwort in der vorgesehenen Zeit",
+  "tr": "zamanında cevap vermedi"
+ },
+ "overloaded at the moment": {
+  "de": "im Moment überlastet",
+  "tr": "şu anda aşırı yoğun"
+ },
+ "it declined to translate the text": {
+  "de": "hat die Übersetzung des Textes abgelehnt",
+  "tr": "metni çevirmeyi reddetti"
+ },
+ "the text is too long for its model": {
+  "de": "der Text ist zu lang für das Modell",
+  "tr": "metin, modeli için çok uzun"
+ },
+ "the language pack %s → %s is not downloaded": {
+  "de": "das Sprachpaket %s → %s ist nicht geladen",
+  "tr": "%s → %s dil paketi indirilmemiş"
+ },
+ "it does not translate %s → %s": {
+  "de": "übersetzt %s → %s nicht",
+  "tr": "%s → %s çevirisi yapamıyor"
+ },
+ "its answers could not be used": {
+  "de": "die Antworten waren nicht brauchbar",
+  "tr": "cevapları kullanılamadı"
+ },
+ "error: %s": {
+  "de": "Fehler: %s",
+  "tr": "hata: %s"
+ },
+ "Custom": {
+  "de": "Eigene",
+  "tr": "Özel"
  }
 }

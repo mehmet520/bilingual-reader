@@ -1,22 +1,24 @@
 // voices.js - the browser's voices and the one that reads
 
 // The browser's voices. Quality: 2 high quality on the device (Premium, Enhanced, Siri), 1 online natural
-// (Edge "Online (Natural)", Google), 0 ordinary. Automatic: the system's voice when it is of high quality, a high-quality one of the device, an online one, any
+// (Edge "Online (Natural)", Google), 0 ordinary. macOS and iOS translate the quality in a voice's name into the language of the browser ("Cem (erweitert)", "Cem
+// (Geliştirilmiş)"), and Edge and Chrome give nothing else. So: the voice's id where the browser has it (Safari, Firefox), else one pair of brackets at the end of
+// a Mac's voice, in every language; the brackets of an Eloquence voice hold a second pair. Automatic: the system's voice when it is of high quality, a high-quality one of the device, an online one, any
 const AUD = (typeof cfg.audio === 'function' ? cfg.audio() : cfg.audio) || {};
 const NOVELTY = new Set(VOICES.novelty || []),
   LOC = Object.assign({}, VOICES.locales, cfg.locales);
+const HIGH_ID = /\.(premium|enhanced)\./i,
+  MAC_HIGH = /^(?!Microsoft |Google )[^(（]+[(（][^()（）]+[)）]$/;
+const high = (v) =>
+  HIGH_ID.test(v.voiceURI) || /premium|enhanced|siri|neural/i.test(v.name) || (PC.MAC && MAC_HIGH.test(v.name.trim()));
 const quality = (v) =>
-  /premium|enhanced|siri|neural/i.test(v.name) && v.localService
-    ? 2
-    : !v.localService && /natural|neural|google/i.test(v.name)
-      ? 1
-      : 0;
+  v.localService && high(v) ? 2 : !v.localService && /natural|neural|google/i.test(v.name) ? 1 : 0;
 const tag = (v) => v.lang.replace('_', '-').toLowerCase();
 const fits = (v, l) =>
   (LOC[l] ? LOC[l].some((x) => x.toLowerCase() === tag(v)) : tag(v).slice(0, 2) === l) &&
   (v.localService !== false || quality(v) === 1) &&
   !NOVELTY.has(v.name) &&
-  !/\([^()]*\(/.test(v.name);
+  !/[(（][^()（）]*[(（]/.test(v.name);
 // a voice that failed twice is left out for seven days, or until the browser's next version
 const broken = (uri) => {
   const b = BROKEN[uri];
@@ -80,7 +82,7 @@ function short(v) {
     m = n.match(/^Microsoft (\S+)(?: Online)?/);
   if (m) return m[1] + ' · Microsoft';
   if (/^Google /.test(n)) return n.replace(/^Google\s*/, '') + ' · Google';
-  const b = n.replace(/\s*\((Enhanced|Premium|Siri)\)/i, '').replace(/\s*\(.*\)$/, '');
+  const b = n.replace(/\s*[(（].*[)）]$/, '');
   return quality(v) === 2 ? b + ' · ' + mt('high quality') : b;
 }
 function noVoice(l) {

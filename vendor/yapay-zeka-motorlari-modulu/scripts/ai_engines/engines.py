@@ -26,11 +26,14 @@ class Run:
         self.on_event, self.stop, self.leave, self.log = on_event, stop, leave, log
         self.max_wait, self.local_only, self.find_cli, self.auto_cache = max_wait, local_only, find_cli, auto_cache
         self.down = {}                                       # identity -> the error that ended its use in this run
+        self.refused = {}                                    # a provider's model -> the fields of a request it does not take
         self.rest = {}                                       # identity -> time.monotonic() from which its quota is there again
 
     def silent(self):
         """The same run for Auto's tries: no events, nothing remembered"""
-        return Run(self.app, (), False, None, self.stop, None, None, self.max_wait, self.local_only, self.find_cli, self.auto_cache)
+        r = Run(self.app, (), False, None, self.stop, None, None, self.max_wait, self.local_only, self.find_cli, self.auto_cache)
+        r.refused = self.refused                             # the one thing a try may teach: it saves a request
+        return r
 
     def tell(self, event):
         if self.log and event["event"] in ("answer", "error"):

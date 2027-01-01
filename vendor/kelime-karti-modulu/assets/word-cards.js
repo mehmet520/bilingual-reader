@@ -6,7 +6,7 @@
 // One global: WordCards. Needs PageCore for the list (notices, dialog, copy). No network. README.md of the skill: API and embedding.
 var WordCards = (function () {
   'use strict';
-  var VERSION = '1.10.1';
+  var VERSION = '1.10.2';
   // @part word-cards/module.js        what the module shares: the key, the texts, the page core, small helpers
 
   // cfg: {store: {get(k), set(k, v)} (default localStorage), key (default 'cards@<this page's path>': each page its own list; a key

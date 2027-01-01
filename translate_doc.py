@@ -21,6 +21,7 @@ Progress is reported through emit(dict) (NDJSON events in make_reader.py --event
 """
 import hashlib, json, os, re, sqlite3, subprocess, sys, time
 
+import engine_messages as M
 import translate_engines as E
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -184,12 +185,21 @@ class Cache:
 
 # ---------------------------------------------------------------------------------------------------------------------
 
-def translate_items(items, src, tgt, engines, cache, emit, label, detected=None):
+def translate_items(items, src, tgt, engines, cache, emit, label, detected=None, why=None):
     """items [{id, t}] -> ({id: text}, {id: engine name}, untranslated ids). engines: list in fallback order.
     detected: {id: (lang, p)} for sentences ("u3s2") and paragraphs ("u3"). A sentence's language: its own when the
     recognizer is sure, else its paragraph's, else src. Already in tgt: kept (engine name "kept"); the others are sent
-    in batches of one source language each."""
+    in batches of one source language each. why: a list that gets what stopped each engine (engine_messages.reason).
+    An engine's failure is told when the next one has translated something, or at the end when sentences stay untranslated; an engine that is not set up is
+    passed over silently while another one does the work (without a key, Groq before Apple is no fault). Nothing at all translated: the caller tells it."""
     done, by, own = {}, {}, {}
+    why, open_ = [] if why is None else why, []                # open_: failures not told yet
+
+    def tell(nxt):
+        for f in [f for f in open_ if nxt is None or f["engine"] != nxt.name]:
+            if nxt is None or f["code"] not in M.NOT_SET_UP:
+                open_.remove(f)
+                emit({"event": "warning", "code": "engine_failed", "lang": tgt, **M.told(f), "next": nxt.name if nxt else "", "next_label": M.name(nxt.name) if nxt else ""})
     todo = []
     first = engines[0]
     for it in items:
@@ -206,15 +216,16 @@ def translate_items(items, src, tgt, engines, cache, emit, label, detected=None)
         else:
             todo.append(it)
     total, pos = len(items), {it["id"]: n for n, it in enumerate(items)}
-    emit({"event": "progress", "stage": "translate", "lang": tgt, "done": len(done), "total": total, "engine": first.name})
+    emit({"event": "progress", "stage": "translate", "lang": tgt, "done": len(done), "total": total, "engine": first.name, "label": M.name(first.name)})
     jump = None                                        # ÖNERİ-275: the engine the user sent the rest to while waiting
     for n_eng, eng in enumerate(engines):
         if not todo:
             break
         if eng.name in E.SKIPPED or (jump and eng.name != jump):
+            why.append({"engine": eng.name, "code": "skip"})
             continue
         jump = None
-        E.NEXT[:] = [{"name": x.name, "label": getattr(x, "label", x.name)} for x in engines[n_eng + 1:] if x.name not in E.SKIPPED]
+        E.NEXT[:] = [{"name": x.name, "label": M.name(x.name)} for x in engines[n_eng + 1:] if x.name not in E.SKIPPED]
         model = getattr(eng, "cache_model", getattr(eng, "model", ""))
         pending, failed = todo, set()                  # failed: source languages this engine cannot do
         slow = False                                   # a chunk took longer than SLOW: the rest goes to the next engine
@@ -242,7 +253,8 @@ def translate_items(items, src, tgt, engines, cache, emit, label, detected=None)
                             # (this language and the next ones) goes to it at once
                             E.SKIPPED.add(eng.name)
                             jump = getattr(e, "target", None)
-                            emit({"event": "warning", "code": "engine_skipped", "engine": eng.name, "lang": tgt, "next": jump or ""})
+                            emit({"event": "warning", "code": "engine_skipped", "engine": eng.name, "label": M.name(eng.name), "lang": tgt, "next": jump or "", "next_label": M.name(jump) if jump else ""})
+                            why.append({"engine": eng.name, "code": "skip"})
                             failed.update(own.values())
                             break
                         if getattr(e, "code", "") in E.AI.BAD_REPLY:
@@ -256,8 +268,8 @@ def translate_items(items, src, tgt, engines, cache, emit, label, detected=None)
                                 except (E.EngineError, ValueError, KeyError, TypeError):
                                     pass
                         else:
-                            emit({"event": "warning", "code": "engine_failed", "engine": eng.name, "lang": tgt, "detail": str(e),
-                                  "next": engines[n_eng + 1].name if n_eng + 1 < len(engines) else ""})
+                            why.append({"engine": eng.name, "code": e.code, "detail": str(e), "src": s, "tgt": tgt})
+                            open_.append(why[-1])
                             failed.add(s)
                             break
                     except (ValueError, KeyError, TypeError):
@@ -269,15 +281,21 @@ def translate_items(items, src, tgt, engines, cache, emit, label, detected=None)
                             done[it["id"]] = got[it["id"]].strip().replace("\n", " ")
                             by[it["id"]] = getattr(eng, "report_name", eng.name)
                             cache.put(Cache.key(getattr(eng, "cache_name", eng.name), model, s, tgt, it["t"]), done[it["id"]], eng.name)
+                    if any(it["id"] in done for it in batch):
+                        tell(eng)
                     emit({"event": "progress", "stage": "translate", "lang": tgt, "done": len(done), "total": total,
-                          "engine": eng.name})
+                          "engine": eng.name, "label": M.name(eng.name)})
                     if time.monotonic() - t0 > SLOW and n_eng < len(engines) - 1:
                         slow = True
-                        emit({"event": "warning", "code": "engine_slow", "engine": eng.name, "lang": tgt, "next": engines[n_eng + 1].name,
-                              "detail": "a part took %d s; the rest goes to %s" % (time.monotonic() - t0, engines[n_eng + 1].name)})
+                        emit({"event": "warning", "code": "engine_slow", "engine": eng.name, "label": M.name(eng.name), "lang": tgt,
+                              "next": engines[n_eng + 1].name, "next_label": M.name(engines[n_eng + 1].name), "detail": "a part took %d s; the rest goes to %s" % (time.monotonic() - t0, engines[n_eng + 1].name)})
             pending = [] if slow else [it for it in bad if own[it["id"]] not in failed]
+        if not any(f["engine"] == eng.name for f in why) and not any(it["id"] in done for it in todo):
+            why.append({"engine": eng.name, "code": "bad_json"})         # it answered, and nothing of it was a translation
         todo = [it for it in todo if it["id"] not in done]     # left for the next engine
     missing = [it["id"] for it in items if it["id"] not in done]
+    if missing and done:
+        tell(None)
     return done, by, missing
 
 
@@ -309,13 +327,14 @@ def translate_markdown(md, src, targets, engine_names, emit=lambda e: None, cach
         for n in engine_names:
             kw = engine_kw.get(n, {})
             engines.append(E.make(n, **kw))
+        why = []
         try:
-            done, by, missing = translate_items(items, src, tgt, engines, cache, emit, tgt, detected)
+            done, by, missing = translate_items(items, src, tgt, engines, cache, emit, tgt, detected, why)
         finally:
             for e in engines:
                 e.close()
         if missing and len(missing) == len(items):
-            raise E.EngineError(f"no engine could translate into {tgt} ({', '.join(engine_names)})")
+            raise M.NoEngine(src, tgt, why)
         if missing:
             emit({"event": "warning", "code": "untranslated_sentences", "lang": tgt, "count": len(missing)})
         index = {id(u): n for n, u in enumerate(trans_units)}

@@ -112,11 +112,12 @@ function saveCorrected() {
     new URLSearchParams(location.search).get('f') || PC.safeDecode(location.pathname.split('/').pop()) || 'reader.html';
   saveCopy(f.replace(/\.html?$/i, '') + '-corrections.html', correctedHtml());
 }
-// Copy for the AI: each place in all its languages; the first line names the skill, "(source)" the original language: whichever agent the list is pasted
-// into understands what to do
+// Copy for the AI: each place in all its languages; the first line says what to do, for any AI chat and for an agent
+// with the skill; "(source)": the original language
 function correctionsText() {
   const out = [
-    'Flagged translations and corrections — ' + document.title + ' (fix with the bilingual-reader skill)',
+    'These places of a text and its translation were corrected by the reader or flagged as wrong. For each one check what the reader says and give the corrected sentence in the language named, with one line on what was wrong. (With the bilingual-reader skill: correct them in the file.)',
+    'Text: ' + document.title,
     'File: ' + PC.safeDecode(location.pathname + (new URLSearchParams(location.search).get('f') || '')),
     '',
   ];

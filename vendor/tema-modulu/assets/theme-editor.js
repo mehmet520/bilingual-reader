@@ -4,8 +4,8 @@
    lines and borders 3:1, focus ring 4.5:1. Derivation: OKLCH, hue and chroma of each token kept, only its lightness searched for the
    value nearest to its original relation that meets its targets (the idea of Adobe Leonardo: contrast ratio -> tone). When no text
    colour can reach the target the editor says so, stores nothing and offers the nearest valid tone.
-   Presets never change here: edits live in the browser (localStorage); "Save Permanently" hands a Terminal command to
-   scripts/apply_theme.py, which writes the values into themes.css. README.md: embedding and API. */
+   Presets never change here: edits live in the browser (localStorage). Where the page offers it (permanent), "Save Permanently" hands a
+   Terminal command to scripts/apply_theme.py, which writes the values into themes.css. README.md: embedding and API. */
 (function (root) {
   'use strict';
   // @part theme-editor/spec.js         the roles and pairs of every profile (strict JSON, read by scripts/apply_theme.py too), the targets, the default themes
@@ -16,8 +16,8 @@
   // @part theme-editor/texts.js        the interface texts and the names the window has for them
   // @part theme-editor/store.js        the reader's edits in the browser
 
-  // cfg: {el, preset, themeId, lang, storageKey, onChange(tokens|null), themesFile, script, toolsNote (which tools the saved file changes;
-  // without it the sentence names the shared file's tools only when the file is the shared one)}
+  // cfg: {el, preset, themeId, lang, storageKey, onChange(tokens|null), onDone() (makes the button Done; the host closes the editor),
+  // permanent: {command, file, note} (Save Permanently: window.js; default ThemeEditor.permanent, which theme_head.py sets)}
   function mount(cfg) {
     // @part theme-editor/window.js       the window: its texts, its controls as HTML
     // @part theme-editor/paint.js        the window shows the theme as it stands
@@ -56,8 +56,8 @@
     contrast: ratio,
     oklch: lch,
     fit: fit,
-    VERSION: '1.7.0',
-    version: '1.7.0',
+    VERSION: '1.8.0',
+    version: '1.8.0',
   };
 })(typeof window !== 'undefined' ? window : this);
 // @part theme-editor/declaration.js  what the page set-up (sayfa-kurulumu-modulu) has to know

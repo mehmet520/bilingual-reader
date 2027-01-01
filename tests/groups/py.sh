@@ -122,6 +122,10 @@ py_several_sources() {
   r=$("$PY" "$K/tests/several_sources_test.py" "$K" "$1" 2>&1) \
     && pass "a job with several sources: word lists, check, history, level and structure of one do not reach the next one's page ($r)" || fail "several sources: $r"
 }
+py_pieces() {
+  r=$("$PY" "$K/tests/pieces_test.py" "$K" 2>&1) \
+    && pass "test_all.sh: a piece without a check, a misspelt command and a failed preparation are failures, a skip is not ($r)" || fail "test_all.sh itself: $r"
+}
 # word meanings: word_meanings <file without _test.py> <what it shows>
 py_word_meanings() {
   r=$("$PY" "$K/tests/$1_test.py" "$K" 2>&1) && pass "$2 ($r)" || fail "$1: $r"
@@ -129,6 +133,7 @@ py_word_meanings() {
 
 group py "12) the Python tests of tests/ (mock engine, fake programs)"
 piece py rebuild 12 - py_rebuild
+piece py pieces 2 - py_pieces
 piece py old_audio 23 probe_browser py_old_audio
 piece py slow_engine 1 - py_slow_engine
 piece py ytdlp_path 1 - py_ytdlp_path

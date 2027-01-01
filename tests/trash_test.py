@@ -6,8 +6,8 @@ import collections, os, re, struct, sys
 ROOT = os.path.realpath(sys.argv[1]).strip("/") + "/"
 PIECES = sys.argv[2].split(",")
 # What may go there: the folder of a job that failed or was stopped with its page in it, a half copy in the output folder, the handed file of a failed job
-# (formats.sh: selected text without a word in it). The Trash adds the time to a name it has already
-ALLOWED = re.compile(r"okuma-out-|okuma-empty\.txt|.*\.part\b")
+# (formats.sh: selected text without a word in it), the level lists that Settings > Components > Level Lists > Remove takes away (formats.sh, online only). The Trash adds the time to a name it has already
+ALLOWED = re.compile(r"okuma-out-|okuma-empty\.txt|(?:oxford|goethe)\b.*\.tsv|.*\.part\b")
 
 
 def skip(why):
@@ -40,4 +40,4 @@ if bad:
     sys.exit(1)
 if not mine and "stop" in PIECES:                  # stop_test.py stops jobs with a page in them: without them in the notes this check sees nothing
     skip("the Trash does not note where things came from")
-print("%d folders and half copies of those" % len(mine))
+print("%d things of those" % len(mine))

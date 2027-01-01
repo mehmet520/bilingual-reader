@@ -73,7 +73,9 @@ function draw(l) {
   });
   var cp = button(
     T('Copy for an AI'),
-    T('Copies the words with their sentences, to paste into an AI chat that writes the cards')
+    T(
+      'Copies the words and the request for cards, to paste into an AI chat; save its answer as a .md file and open it in Kelime Kartı'
+    )
   );
   cp.classList.add('wcl-copy');
   cp.disabled = !n;

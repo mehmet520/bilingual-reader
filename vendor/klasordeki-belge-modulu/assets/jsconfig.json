@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "lib": [
+      "ESNext",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "checkJs": false
+  },
+  "include": [
+    "*.js",
+    "document-marks",
+    "folder-document",
+    "page-backup",
+    "saved-files"
+  ]
+}

@@ -16,12 +16,14 @@ const ownPara = (k, lang) => {
 };
 // What a flag hangs on: the paragraph in all languages (FNV-1a): translated again it is another one, and the flag is done. Without the term glosses.
 // Bilingual Reader works out the same number from the file (its reading_stamps.py)
-function flagHash(k) {
+// langs: only these languages (the page may have got one more since the flag was set)
+function flagHash(k, langs) {
   const i = k.lastIndexOf(':'),
     a = ORIG.querySelector(`[id="${CSS.escape(k.slice(0, i))}"]`);
   if (!a) return '';
   let h = 0x811c9dc5;
   const t = [...a.querySelectorAll(':scope>.v')]
+    .filter((v) => !langs || langs.includes(v.dataset.v))
     .map((v) => {
       const e = v.querySelector(`[data-p="${CSS.escape(k.slice(i + 1))}"]`);
       if (!e) return '';
@@ -43,6 +45,15 @@ const BUILT = (() => {
     return {};
   }
 })();
+// The paragraph's stamp, or the one a flag has (was) while it says the same: of today, or with the languages of a file this one was made from: another language beside them
+// does not answer the flag
+function flagStamp(k, was) {
+  const now = flagHash(k);
+  const before = Array.isArray(BUILT.previous) ? BUILT.previous : [];
+  return was && was !== now && before.some((x) => x && Array.isArray(x.langs) && flagHash(k, x.langs) === was)
+    ? was
+    : now;
+}
 // the name of a place: its text's title, with the language when it is a translation
 const placeName = (el) => {
   const x = TL.textOf(el);
@@ -79,7 +90,7 @@ function startCorrections() {
       const x = TL.textOf(e);
       return x && ownPara(x.section + ':' + x.key, x.lang);
     },
-    stamp: (e) => flagHash(flagKey(e)),
+    stamp: (e, was) => flagStamp(flagKey(e), was),
     // sentences: the two-languages module's, wherever they stand (under each sentence those of the translation stand in the source's paragraph)
     parts: true,
     sentenceClass: 's',

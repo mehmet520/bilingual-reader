@@ -20,9 +20,10 @@
 // take (600). The browser and the folders go with the test, however it ends (an error, the limit, Ctrl C, SIGTERM, SIGKILL): keeper().
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdtempSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
-export const PYTHON = process.env.PYTHON || (existsSync('/Users/myilm/Agent-Works/00_Ortak/python3') ? '/Users/myilm/Agent-Works/00_Ortak/python3' : 'python3')
+const OWN = join(homedir(), 'Agent-Works/00_Ortak/python3')
+export const PYTHON = process.env.PYTHON || process.env.OKUMA_PYTHON || (existsSync(OWN) ? OWN : 'python3')
 export const RATE = +(process.env.EDGE_RATE || 1)   // a limit for how long something may really take (realNow) is multiplied by it
 export const WEBKIT = process.env.ENGINE === 'webkit'
 // Safari's Tab goes to a link only with ⌥ (or with its setting “Press Tab to highlight each item on a webpage”): the modifier for a Tab that a link is to get

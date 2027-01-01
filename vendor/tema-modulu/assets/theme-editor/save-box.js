@@ -48,16 +48,18 @@ function saveBox(copy) {
       );
     })
     .join('');
-  var cmd = command();
+  var cmd = command(),
+    own = /(\S+)\/scripts\/apply_theme\.py$/.exec(PERM.command), // the script's own theme file
+    file = PERM.file || (own ? own[1] + '/assets/themes.css' : '');
   box.innerHTML =
     '<div class="te-sbh"><b>' +
     L.saveTitle +
     '</b><button type="button" class="te-x" aria-label="' +
     esc(L.close) +
     '">×</button></div>' +
-    (cfg.toolsNote
-      ? '<p class="te-every">' + esc(cfg.toolsNote) + '</p>'
-      : cfg.themesFile
+    (PERM.note
+      ? '<p class="te-every">' + esc(PERM.note) + '</p>'
+      : PERM.file
         ? ''
         : '<p class="te-every">' + L.everyTool + '</p>') +
     (ks.length
@@ -82,11 +84,9 @@ function saveBox(copy) {
         rows +
         '</tbody></table></div>'
       : '<p>' + L.nothing + '</p>') +
-    '<dl class="te-dl"><dt>' +
-    L.file +
-    '</dt><dd><code>' +
-    esc(file) +
-    '</code></dd><dt>' +
+    '<dl class="te-dl">' +
+    (file ? '<dt>' + L.file + '</dt><dd><code>' + esc(file) + '</code></dd>' : '') +
+    '<dt>' +
     L.section +
     '</dt><dd><code>[data-theme-name="' +
     esc(id) +
@@ -94,7 +94,7 @@ function saveBox(copy) {
     '<dt>' +
     L.check +
     '</dt><dd><code>' +
-    esc('python3 ' + sq(script) + (cfg.themesFile ? ' --file ' + qp(cfg.themesFile) : '') + ' --check') +
+    esc(PERM.command + fileOption() + ' --check') +
     '</code></dd></dl><p class="te-hint">' +
     L.after +
     '</p>';

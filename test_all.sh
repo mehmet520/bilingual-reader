@@ -63,11 +63,17 @@ build_helpers
 
 # the list of the pieces, then the run (in the background and waited for: so a signal is heard at once)
 export K PY TROOT MADE OFFLINE NCPU GROUP_ORDER
+# a group file that cannot be read to its end, or names no piece, stops the run: its checks would be missing without a word
 (
+  set -E; trap 'echo "tests/groups/$g.sh: stopped at: $BASH_COMMAND" >&2; exit 3' ERR
   group() { printf 'group\t%s\t%s\n' "$1" "$2"; }
   piece() { NUMBER=$((${NUMBER:-0} + 1)); printf 'piece\t%s\t%s\t%s\t%s\t%s\n' "$NUMBER" "$1" "$2" "$3" "$4"; }
-  for g in $GROUP_ORDER; do . "$K/tests/groups/$g.sh"; done
-) > "$TROOT/list"
+  for g in $GROUP_ORDER; do
+    /bin/bash -n "$K/tests/groups/$g.sh" || exit 3
+    before=${NUMBER:-0}; . "$K/tests/groups/$g.sh"
+    [ "${NUMBER:-0}" -gt "$before" ] || { echo "tests/groups/$g.sh names no piece" >&2; exit 3; }
+  done
+) > "$TROOT/list" || { rm -rf "$TROOT"; exit 2; }
 "$PY" "$K/tests/run_pieces.py" "$K" "$TROOT" "$TROOT/list" ${JOBS:+-j "$JOBS"} ${ONLY:+--only "$ONLY"} & RUNNER=$!
 wait "$RUNNER"; [ -s "$TROOT/total" ] || { rm -rf "$TROOT"; exit 2; }
 read -r p f s RAN < "$TROOT/total"; PASSED=$((PASSED+p)); FAILED=$((FAILED+f)); SKIPPED=$((SKIPPED+s)); RUNNER=""
@@ -77,9 +83,9 @@ read -r p f s RAN < "$TROOT/total"; PASSED=$((PASSED+p)); FAILED=$((FAILED+f)); 
 n=$(/usr/bin/grep -cF "$TROOT/" "$K/gunluk.tsv" 2>/dev/null); n=${n:-0}
 [ "$n" = 0 ] && pass "test runs write no line into the job log (gunluk.tsv)" || fail "the tests wrote $n lines into the job log (gunluk.tsv)"
 
-# the Trash keeps where each thing came from: nothing of this run may be in it but the folders of the jobs that failed or were stopped with a page in them
+# the Trash keeps where each thing came from: nothing of this run may be in it but the folders of the jobs that failed or were stopped with a page in them, and the level lists a test removed
 r=$("$PY" "$K/tests/trash_test.py" "$TROOT" "$RAN" 2>&1); c=$?
-could_not_run $c "$r" "what the run put into the Trash" || { [ $c = 0 ] && pass "the run put nothing into the Trash but the work of jobs that failed ($r)" || fail "the run put into the Trash: $r"; }
+could_not_run $c "$r" "what the run put into the Trash" || { [ $c = 0 ] && pass "the run put nothing into the Trash but the work of jobs that failed and removed level lists ($r)" || fail "the run put into the Trash: $r"; }
 
 rm -rf "$TROOT" 2>/dev/null || { chmod -R u+w "$TROOT"; rm -rf "$TROOT"; }
 echo; echo "Passed: $PASSED   Failed: $FAILED   Skipped: $SKIPPED"; [ "$FAILED" = 0 ]

@@ -23,8 +23,7 @@ case "${1:-}" in --sync-vendor) SYNC=1; shift;; --sync-vendor-worktree) SYNC=1; 
 K="$(cd "$(dirname "$0")" && pwd)"; OUT="${1:-$(mktemp -d -t bilingual-reader-build)}"; SRC="$K/src/app"
 # SDK 27 (CLT 27.2): SwiftUI @State is a macro whose plugin ships only with Xcode; the 26.x SDK has the property wrapper
 # (Xcode brings that plugin: without a 26.x SDK the build uses Xcode's SDK)
-SDK="$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.*.sdk 2>/dev/null | sort -V | tail -1)"
-[ -n "$SDK" ] || SDK="$(xcrun --show-sdk-path)"
+. "$K/scripts/sdk.sh"; SDK="$(macos_sdk)"
 APP="$OUT/Bilingual-Reader.app"; T="$(mktemp -d)/Bilingual-Reader.app"
 mkdir -p "$T/Contents/MacOS" "$T/Contents/Resources" "$T/Contents/Frameworks"
 # Sparkle (in-app updates, scripts/sparkle.sh): the framework goes into Contents/Frameworks, the app links it there
@@ -51,7 +50,7 @@ bash "$V/arac-gelistirme/bundle_python.sh" "$R" "$HOME/Library/Caches/io.github.
 S="$R/scripts"; mkdir -p "$S/bin" "$K/bin"
 # the worker: make_reader.py and its parts (docs: each file's first lines), then the engines, sources and lists they use
 cp "$K"/{make_reader,job_options,job_sources,reading_file,rebuild_file,word_lists,page_history,output_place,source_language,document_source,text_source,worker_base}.py \
-  "$K"/{app_paths,components,translate_doc,translate_engines,punctuate,boundaries,retranslate,reading_stamps,translation_check,page_edits,level_source,reader_cards,reader_words,web_source,browser_page,youtube_source,voice_catalog}.py \
+  "$K"/{app_paths,components,translate_doc,translate_engines,engine_messages,punctuate,boundaries,retranslate,reading_stamps,translation_check,page_edits,level_source,reader_cards,reader_words,web_source,browser_page,youtube_source,voice_catalog}.py \
   "$K/messages.json" "$K/downloads.json" "$S/"
 [ "$K/bin/apple-text" -nt "$K/apple_text.swift" ] || /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK" -o "$K/bin/apple-text" "$K/apple_text.swift"
 bash "$K/scripts/build_ocr.sh"

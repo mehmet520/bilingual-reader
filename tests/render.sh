@@ -2,7 +2,7 @@
 # render.sh - off-screen PNGs of the window (light and dark). Usage: bash render.sh <out dir>
 set -euo pipefail
 K="$(cd "$(dirname "$0")/.." && pwd)"; OUT="${1:-$(mktemp -d)}"; T="$(mktemp -d)"; mkdir -p "$OUT"
-SDK="$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.*.sdk 2>/dev/null | sort -V | tail -1)"; [ -n "$SDK" ] || SDK="$(xcrun --show-sdk-path)"
+. "$K/scripts/sdk.sh"; SDK="$(macos_sdk)"
 for f in "$K"/src/app/*.swift; do sed 's/^@main$//' "$f" > "$T/$(basename "$f")"; done
 cp "$K/tests/render_main.swift" "$T/main.swift"
 /usr/bin/swiftc -O -wmo -num-threads "$(sysctl -n hw.ncpu)" -target arm64-apple-macos26.0 -sdk "$SDK" -o "$T/render" "$T"/*.swift

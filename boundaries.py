@@ -12,6 +12,7 @@
 import json, os, re
 
 import translate_engines as E
+from engine_messages import NOT_SET_UP
 
 END = re.compile(r'[.!?:;…"”»)\]]\s*$')
 NOT_PLAIN = re.compile(r"^(#{1,6}\s|[-*+]\s|\d{1,3}[.)]\s|```|\||>|!\[|<|\u200b)")
@@ -75,19 +76,21 @@ def check(md, lang, engines, emit=lambda e: None, claude_host=None):
     if not cands:
         return md, [], report
     emit({"event": "progress", "stage": "breaks", "total": len(cands)})
-    text = prompt(lang, cands)
+    text, fault = prompt(lang, cands), False          # fault: an engine the user has set up failed (without one the check is left out, no warning)
     for name in engines:
         try:
             picked = parse(E.ask(name, text, claude_host, lambda _: mock_answer(cands)), len(cands))
         except (E.EngineError, ValueError, OSError) as e:
             report["failed"].append(f"{name}: {e}"[:200])
+            fault = fault or getattr(e, "code", "") not in NOT_SET_UP
             continue
         idx = [cands[k][0] for k in picked]
         new = join(md, idx)
         if re.sub(r"\s+", "", new) != re.sub(r"\s+", "", md):     # only regrouped, never rewritten
-            report["failed"].append(f"{name}: the text changed"); continue
+            report["failed"].append(f"{name}: the text changed"); fault = True; continue
         report.update(engine=name, joined=len(idx))
         emit({"event": "progress", "stage": "breaks", "done": len(cands), "total": len(cands), "joined": len(idx), "engine": name})
         return new, idx, report
-    emit({"event": "warning", "code": "breaks_check_failed", "detail": "; ".join(report["failed"])[:300]})
+    if fault:
+        emit({"event": "warning", "code": "breaks_check_failed", "detail": "; ".join(report["failed"])[:300]})
     return md, [], report

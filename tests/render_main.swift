@@ -40,6 +40,7 @@ var levelSources: [[String: Any]] = [
   ["id": "goethe", "lang": "de", "name": "Goethe-Zertifikat Wortlisten", "levels": ["A1", "A2", "B1"], "ships": false, "installed": false,
    "page": "https://www.goethe.de/de/spr/kup/prf/prf.html"]]
 comps.levels = ["dir": "/Users/sample/Library/Application Support/word-meanings/levels", "poppler": true, "sources": levelSources]
+Keychain.fixed = ["bilingual-reader-groq", "bilingual-reader-gemini"]      // the entries that are there; the Keychain is not asked
 let m = Model()
 m.kind = .text
 m.typed = "Eine neue Sprache lernen\nWer eine neue Sprache lernt, braucht vor allem Geduld. Es hilft, jeden Tag ein wenig zu lesen; Dr. Weber empfiehlt kurze Texte über bekannte Themen."
@@ -244,10 +245,10 @@ w.phase = .running; w.source = "Mitarbeiter gesucht für unser Team in Jena …"
 w.stage = "translate"; w.langOrder = ["tr"]; w.langs = ["tr": LangProgress(id: "tr", done: 20, total: 40, engine: "Groq")]
 w.waiting = "Groq limit: waiting 40 s"; m.targets = ["tr"]
 for dark in [false, true] { shot(MainView(m: m, w: w), "25-progress-waiting", dark: dark, size: NSSize(width: 720, height: 520)) }
-w.waiting = ""; w.phase = .failed; w.missing = []; w.warnings = ["Turkish: Groq failed (limit reached (HTTP 429): Rate limit reached); no other engine was left."]
-w.error = "no engine could translate into tr (groq)"
+w.waiting = ""; w.phase = .failed; w.missing = []; w.warnings = []; w.errorCode = "no_engine"
+w.error = "No engine could translate the text (German → Turkish).\nGroq: its limit is reached.\nTry again in a few minutes, or set up another engine in Settings > Translation."
 for dark in [false, true] { shot(MainView(m: m, w: w), "26-error-try-again", dark: dark, size: NSSize(width: 720, height: 420)) }
-w.phase = .idle; w.warnings = []; w.error = ""
+w.phase = .idle; w.warnings = []; w.error = ""; w.errorCode = ""
 // A reading file given again: its languages, Edit Text…
 // (RENDER_READING_FILE=<page.html>: a real reading file instead; its settings show as the window takes them)
 let rfp = ProcessInfo.processInfo.environment["RENDER_READING_FILE"].map { URL(fileURLWithPath: $0) } ?? rdir.appendingPathComponent("eine-neue-sprache.html")
@@ -376,6 +377,57 @@ cs.palettes = keepPal; cs.selectPalette(Palette.originalID)
 cs.selectPalette("bright")
 for dark in [false, true] { shot(SettingsView.content("readingPage"), "30b-reading-page-bright", dark: dark, size: NSSize(width: 680, height: SettingsWindowSizer.contentHeight("readingPage", width: 680))) }
 cs.selectPalette(Palette.originalID)
+// A new user (Groq first, Apple next; no key, no language pack): the form says who translates and what is missing; then what a job tells. The worker is the
+// real one, only its engines are stand-ins (first_use_worker.py)
+do {
+  let keys = Keychain.fixed
+  cs.fallback = ["api:groq", "apple"]; cs.engineOrder = ["api:groq"] + Store.cliEngines
+  let u = Model(); u.kind = .text; u.audio = "none"; u.applePairsFixed = true
+  func packs(_ there: Bool) { u.applePairs = ["tr": there ? .installed : .supported] }
+  u.typed = "Eine neue Sprache lernen. Wer eine neue Sprache lernt, braucht vor allem Geduld."; u.targets = ["tr"]; u.engine = "api:groq"
+  func form(_ name: String, key: Bool, pack: Bool) {
+    Keychain.fixed = key ? ["bilingual-reader-groq"] : []; packs(pack); RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.5)); packs(pack)
+    for dark in [false, true] { shot(MainView(m: u, w: Worker()), name, dark: dark, size: NSSize(width: 720, height: 640)) }
+    shot(EngineHelp(m: u), name + "-info", dark: false, size: NSSize(width: 400, height: 260))
+  }
+  form("50-first-use-nothing-set-up", key: false, pack: false)
+  form("51-first-use-apple-translates", key: false, pack: true)
+  form("52-groq-translates-apple-pack-missing", key: true, pack: false)
+  let text = FileManager.default.temporaryDirectory.appendingPathComponent("render-first-use.md"), out = NSTemporaryDirectory() + "render-first-use-out"
+  try? "Erster Satz hier ist lang genug. Zweiter Satz ist auch lang genug.\n".write(to: text, atomically: true, encoding: .utf8)
+  func job(_ plan: String, _ name: String) {
+    setenv("FIRST_USE", plan, 1); setenv("OKUMA_LAYOUT", "file", 1)
+    let jw = Worker(); var ended = false; jw.onFinish = { _ in ended = true }
+    jw.start(python: cs.workerPython, arguments: [(cs.workerScript as NSString).deletingLastPathComponent + "/tests/first_use_worker.py", text.path, "--hedef", out, "--langs", "tr", "--engine", "api:groq",
+                                                   "--fallback", "apple", "--source-lang", "de", "--ui-lang", Model.uiLanguage], targets: ["tr"])
+    let until = Date(timeIntervalSinceNow: 60); while !ended && Date() < until { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1)) }
+    jw.resultFolder = "/Users/sample/Downloads"; jw.seconds = 4
+    for dark in [false, true] { shot(MainView(m: u, w: jw), name, dark: dark, size: NSSize(width: 720, height: 420)) }
+    let pq = JobQueue(); pq.launch = { _ in }; pq.addFinished(label: "vertrag.md", worker: jw)
+    shot(JobPanelView(q: pq, close: {}), name + "-panel", dark: false, size: NSSize(width: 400, height: 260))
+  }
+  job("groq=no_key apple=no_pack", "53-error-nothing-set-up")
+  job("groq=limit apple=no_pack", "53b-error-limit")
+  job("groq=no_key apple=ok", "54-result-apple-translated")
+  job("groq=limit apple=ok", "54b-result-groq-limit")
+  // Ollama: a model on this Mac, a model on Ollama's servers ("-cloud"); ⌃ ⌥ ⇧ T: the key taken by another app, the permission's name
+  cs.apiPreset = "ollama"
+  for (model, name) in [("qwen3:8b", "55-ollama-on-this-mac"), ("gpt-oss:120b-cloud", "55b-ollama-cloud")] {
+    cs.apiModels["ollama"] = model
+    shot(Form { APIProviderSection(s: cs) }.formStyle(.grouped), name, dark: false, size: NSSize(width: 560, height: 360))
+    shot(Form { APIProviderList(s: cs) }.formStyle(.grouped), name + "-list", dark: false, size: NSSize(width: 560, height: 400))
+  }
+  cs.apiPreset = "groq"; cs.apiModels = [:]
+  let hot = SelectionHotKey.shared, on = cs.globalHotkey
+  cs.globalHotkey = true; hot.note = LF("%@ is already used by another app; the option can't work until that app gives it up or you choose another key (Settings > Shortcuts > Change…).", "⌃ ⌥ ⇧ T")
+  shot(Form { GlobalHotkeyRow() }.formStyle(.grouped), "56-shortcut-key-taken", dark: false, size: NSSize(width: 680, height: 300))
+  cs.globalHotkey = on; hot.note = ""
+  let nm = Model(); nm.kind = .text; nm.typed = ""; nm.targets = ["tr"]; nm.analyse()
+  nm.selectionNote = LF("Text selected in %@ can't be read: allow Bilingual Reader in System Settings > Privacy & Security > %@.", "Notes", SelectionHotKey.permission)
+  shot(MainView(m: nm, w: Worker()), "57-form-selection-not-readable", dark: false, size: NSSize(width: 720, height: 560))
+  Keychain.fixed = keys; cs.fallback = keepFallback; cs.engineOrder = keepOrder
+  try? FileManager.default.removeItem(at: text); try? FileManager.default.removeItem(atPath: out)
+}
 UserDefaults.standard.set("general", forKey: "settingsTab")
 print("ok \(outDir)")
 exit(0)

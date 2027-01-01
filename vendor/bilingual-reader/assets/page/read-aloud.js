@@ -60,6 +60,7 @@ const RA = ReadAloud.create({
   parts: (b) => TL.parts(b),
   keyOf: placeKey,
   lang: langOf,
+  textLang: (b) => TL.textOf(b)?.lang,
   languages: () => [...new Set([...LANGS, ...Object.keys(AUD)])],
   locales: __LOCALES__, // the countries whose voices a language offers
   prefer: isMan,
@@ -97,11 +98,11 @@ const RA = ReadAloud.create({
     },
   ],
   busy: anyOpen,
-  // what earlier versions kept; it stays there for the older reading files in this browser
+  // what earlier versions kept; it stays there for the older reading files in this browser. Voice and speed are for all files, older ones too (both)
   migrate: [
     ...LANGS.flatMap((lang) => [
-      { from: 'ttsVoice:' + lang, to: 'voice', lang },
-      { from: 'ttsRate:' + lang, to: 'rate', lang },
+      { from: 'ttsVoice:' + lang, to: 'voice', lang, both: true },
+      { from: 'ttsRate:' + lang, to: 'rate', lang, both: true },
       { from: FK('voice:' + lang), to: 'recorded', lang, read: (v) => (v === 'rec' ? '' : v) },
     ]),
     {

@@ -17,8 +17,9 @@
 .pc-dlg.fd .pc-dlgbody {
   max-height: min(70vh, 640px);
   overflow: auto;
-  padding: 2px 4px;
-  margin: 0 -4px;
+  /* 12 px to the scroll bar; 8 px above and below, where a finger's area of the last button would be cut off. The margins take both back: nothing moves */
+  padding: 8px 12px 8px 4px;
+  margin: -8px -12px -8px -4px;
 }
 .pc-dlg.fd section + section {
   margin-top: 14px;
@@ -99,7 +100,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   background: var(--pc-page);
-  border: 1px solid var(--pc-line);
+  border: 1px solid var(--pc-outline); /* it takes the focus: 3:1 on every ground */
   border-radius: 8px;
 }
 .fd-o {
@@ -126,6 +127,12 @@
 .fd-o .pc-hint {
   display: block;
   margin: 0;
+}
+/* beside the two ways of restoring, a box of its own */
+.fd-also {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--pc-line);
 }
 @media (max-width: 600px) {
   .fd-pair {

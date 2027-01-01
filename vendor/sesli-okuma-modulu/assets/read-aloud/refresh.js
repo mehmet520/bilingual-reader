@@ -7,7 +7,6 @@ PC.onClear(() => {
 });
 if (SP && SP.pageData)
   SP.pageData({ keys: () => recP.keys(), label: () => mt('The place where reading aloud stopped') });
-if (SP && SP.resetKeys) SP.resetKeys(['read-aloud.voices', 'read-aloud.broken']);
 function redraw() {
   if (FR) FR.again();
   if (button) {
@@ -21,6 +20,13 @@ function redraw() {
   ui();
 }
 PC.onLang(() => redraw());
+if (BOTH.length) {
+  setTimeout(() => shareChoices(), 0); // the player and the rows are there
+  PC.onStored((e) => {
+    if (!e || !e.key || /read-aloud\.voices$/.test(e.key) || BOTH.some((m) => e.key.endsWith(m.from)))
+      shareChoices(false);
+  });
+}
 // the page's text or layout changed (another language, an edit): the items are made anew and reading goes on at the same sentence, in the other language when its
 // own is gone; what is being heard (the counterpart too) is not begun again as long as its whole text is the same. to(block, range): where it goes on instead (its
 // column shows another language now), as pair gives it

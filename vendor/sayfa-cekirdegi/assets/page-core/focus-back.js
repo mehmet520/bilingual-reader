@@ -10,21 +10,35 @@ function seen(e) {
 function canFocus(e) {
   return !!e && e.isConnected && !e.disabled && !!e.focus && seen(e) && !e.closest('[inert]');
 }
-// around(e) -> a function giving e while the focus can go there, else the control that stood after it, else the one before it (a deleted row of a list: the next row), else what stands
+function nameIn(e) {
+  return (e.getAttribute('aria-label') || e.textContent || '').trim();
+}
+// around(e) -> a function giving e while the focus can go there, else the same control drawn again (one of its name in the same window or section), else the control that stood after it, else the one before it (a deleted row of a list: the next row), else what stands
 // in its place now (a list drawn again)
 function around(e) {
   if (!e || e === document.body || !e.closest) return function () {};
-  var box = e.closest('dialog, [role="dialog"], aside, nav, section, main') || document.body,
+  var win = e.closest('dialog, [role="dialog"]'),
+    box = e.closest('dialog, [role="dialog"], aside, nav, section, main') || document.body,
     all = Array.prototype.slice.call(box.querySelectorAll(CONTROLS)),
     i = all.indexOf(e),
     near = [e].concat(all.slice(i + 1, i + 9), i > 0 ? all.slice(Math.max(0, i - 8), i).reverse() : []),
+    name = nameIn(e),
     path = [];
-  for (var p = e.parentElement; p && p !== document.body; p = p === box ? null : p.parentElement) path.push(p);
+  for (var p = e.parentElement; p && p !== document.body; p = p === (win || box) ? null : p.parentElement) path.push(p);
   return function () {
     if (canFocus(e)) return e;
-    var b = near.find(canFocus);
-    for (var k = 0; !b && k < path.length; k++)
-      if (path[k].isConnected) b = [].find.call(path[k].querySelectorAll(CONTROLS), canFocus);
+    // what of its surroundings is still on the page, the nearest first
+    var left = path.filter(function (p) {
+      return p.isConnected;
+    });
+    var again =
+      e.isConnected || !name || !left[0]
+        ? []
+        : [].filter.call(left[0].querySelectorAll(e.tagName), function (x) {
+            return nameIn(x) === name;
+          });
+    var b = again.length === 1 && canFocus(again[0]) ? again[0] : near.find(canFocus);
+    for (var k = 0; !b && k < left.length; k++) b = [].find.call(left[k].querySelectorAll(CONTROLS), canFocus);
     return b;
   };
 }

@@ -36,7 +36,16 @@ function part() {
       return x && x.done && Date.now() - Date.parse(x.done.at) > KEEP_DONE ? undefined : x;
     },
     busy: (id) => open() && !!cur && cur.x.id === id,
-    label: (id) => (items[id] && items[id].place) || id,
+    // Compare… and the notices of the document: the section alone names two corrections in it alike
+    label: (id) => {
+      const x = items[id];
+      if (!x) return id;
+      const at = placeNow(x);
+      return (at ? at + ' · ' : '') + short(quoteOf(x), 50);
+    },
+    // what Compare… shows of a record: the text as corrected or the flagged words, then the reason and the note
+    show: (x) =>
+      [x.kind === 'edit' ? x.new : '⚑ ' + (x.quote || x.old), reasonText(x), x.note].filter(Boolean).join('\n'),
     newer: (mine, theirs) =>
       mine.updated > theirs.updated ? 'mine' : mine.updated < theirs.updated ? 'theirs' : 'both',
   };

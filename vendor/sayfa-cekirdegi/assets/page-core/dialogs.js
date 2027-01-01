@@ -130,9 +130,13 @@ function isAbove(d) {
 function firstFocus(d, sel) {
   var body = d.querySelector('.pc-dlgbody'),
     e = [].find.call(sel ? d.querySelectorAll(sel) : body.querySelectorAll(CONTROLS), canFocus);
-  if (!sel && e && e.type === 'radio') e = [].find.call(body.querySelectorAll('input[type="radio"]:checked'), canFocus) || e;
+  if (!sel && e && e.type === 'radio')
+    e = [].find.call(body.querySelectorAll('input[type="radio"]:checked'), canFocus) || e;
   e = e || d.querySelector('.pc-dlgb [type="submit"]');
-  var low = Math.min(d.getBoundingClientRect().bottom, body.contains(e) ? body.getBoundingClientRect().bottom : Infinity);
+  var low = Math.min(
+    d.getBoundingClientRect().bottom,
+    body.contains(e) ? body.getBoundingClientRect().bottom : Infinity
+  );
   if (!e || (!sel && e.getBoundingClientRect().bottom > low + 1)) e = d.querySelector('h2');
   if (e.matches(':not(' + CONTROLS + ')')) e.tabIndex = -1;
   e.focus({ preventScroll: true });

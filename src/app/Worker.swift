@@ -32,6 +32,7 @@ final class Worker: ObservableObject {
   @Published var langOrder: [String] = []
   @Published var warnings: [String] = []
   @Published var error = ""
+  @Published var errorCode = ""                 // an engine's error has one (no_engine, limit …): the window shows the button to the engines' settings
   @Published var resultHTML = ""
   @Published var resultFolder = ""
   @Published var report: [String: Any] = [:]
@@ -53,7 +54,7 @@ final class Worker: ObservableObject {
 
   func start(python: String, arguments: [String], targets: [String]) {
     phase = .running; stage = ""; step = ""; steps = []; missing = []; results = []; fileErrors = []
-    ended = false; stopRequested = false; stopping = false; waiting = ""; startedAt = Date(); finished = nil; seconds = 0; runID = UUID(); let id = runID; punctDone = 0; punctTotal = 0; punctSkipped = false; warnings = []; error = ""; resultHTML = ""; resultFolder = ""; report = [:]
+    ended = false; stopRequested = false; stopping = false; waiting = ""; startedAt = Date(); finished = nil; seconds = 0; runID = UUID(); let id = runID; punctDone = 0; punctTotal = 0; punctSkipped = false; warnings = []; error = ""; errorCode = ""; resultHTML = ""; resultFolder = ""; report = [:]
     langOrder = targets; langs = Dictionary(uniqueKeysWithValues: targets.map { ($0, LangProgress(id: $0)) })
     buffer = Data()
     let p = Process()
@@ -167,6 +168,11 @@ final class Worker: ObservableObject {
     }
   }
 
+  /// The engine an event names, as the screen names it (the worker sends both: "groq" and "Groq"); prefix "next_": the one that took over
+  private static func name(_ e: [String: Any], _ prefix: String = "") -> String {
+    e[prefix + "label"] as? String ?? e[prefix.isEmpty ? "engine" : "next"] as? String ?? ""
+  }
+
   private func handle(_ e: [String: Any]) {
     switch e["event"] as? String {
     case "waiting" where e["reason"] as? String == "ocr":   // one picture takes longer than 10 s to read (make_reader.py read_picture)
@@ -184,27 +190,27 @@ final class Worker: ObservableObject {
       if stage == "punctuate" { punctDone = e["done"] as? Int ?? punctDone; punctTotal = e["total"] as? Int ?? punctTotal }
       if stage == "translate", let l = e["lang"] as? String {
         var p = langs[l] ?? LangProgress(id: l)
-        p.done = e["done"] as? Int ?? p.done; p.total = e["total"] as? Int ?? p.total; p.engine = e["engine"] as? String ?? p.engine
+        p.done = e["done"] as? Int ?? p.done; p.total = e["total"] as? Int ?? p.total; p.engine = Worker.name(e).isEmpty ? p.engine : Worker.name(e)
         langs[l] = p
       }
     case "warning":
-      let lang = (e["lang"] as? String).map { langName($0) } ?? ""
+      let lang = (e["lang"] as? String).map { langName($0) } ?? "", why = e["reason"] as? String ?? e["detail"] as? String ?? ""
       switch e["code"] as? String {
       case "untranslated_sentences":
         warnings.append(LF("%@: %d sentences stayed in the source language.", lang, e["count"] as? Int ?? 0))
       case "punctuation_engine_failed":
-        warnings.append(LF("Punctuation: %@ failed (%@); trying the next model.", e["engine"] as? String ?? "", e["detail"] as? String ?? ""))
+        warnings.append(LF("Punctuation: %@ failed (%@); trying the next model.", Worker.name(e), why))
       case "punctuation_skipped":
         warnings.append(L("Punctuation could not be fixed; the captions are used as they are."))
       case "audio_skipped":
         let ls = (e["langs"] as? [String] ?? []).map { langName($0) }.joined(separator: ", ")
         warnings.append(LF("No recorded audio for %@; the page reads it with the browser's voice.", ls))
       case "engine_failed":
-        let next = e["next"] as? String ?? ""
-        warnings.append(next.isEmpty ? LF("%@: %@ failed (%@); no other engine was left.", lang, e["engine"] as? String ?? "", e["detail"] as? String ?? "")
-                                     : LF("%@: %@ failed (%@); %@ took over.", lang, e["engine"] as? String ?? "", e["detail"] as? String ?? "", next))
+        let next = Worker.name(e, "next_")
+        warnings.append(next.isEmpty ? LF("%@: %@ failed (%@); no other engine was left.", lang, Worker.name(e), why)
+                                     : LF("%@: %@ failed (%@); %@ took over.", lang, Worker.name(e), why, next))
       case "engine_skipped":
-        warnings.append(LF("%@: %@ was not waited for (its limit); %@ took over.", lang, e["engine"] as? String ?? "", e["next"] as? String ?? ""))
+        warnings.append(LF("%@: %@ was not waited for (its limit); %@ took over.", lang, Worker.name(e), Worker.name(e, "next_")))
       case "words_failed":                        // one message however many parts failed; the engine's text is in the log
         let t = L("Some word meanings could not be added. Check the engine in Settings > Translation and make the file again.")
         if !warnings.contains(t) { warnings.append(t) }
@@ -227,7 +233,7 @@ final class Worker: ObservableObject {
           : e["code"] as? String == "ocr_partial" ? LF("Some lines may be missing (page %@). Compare the reading file with the original.", ps)
           : LF("The text in the pictures of page %@ could not be read; the page's own text is complete.", ps))
       case "engine_slow":
-        warnings.append(LF("%@: %@ was slow; %@ took over the rest.", lang, e["engine"] as? String ?? "", e["next"] as? String ?? ""))
+        warnings.append(LF("%@: %@ was slow; %@ took over the rest.", lang, Worker.name(e), Worker.name(e, "next_")))
       default:
         warnings.append(e["detail"] as? String ?? "\(e)")
       }
@@ -240,7 +246,7 @@ final class Worker: ObservableObject {
     case "file_error", "error":
       let d = e["detail"] as? String ?? ""
       fileErrors.append(FileError(source: e["source"] as? String ?? "", detail: d))
-      if error.isEmpty { error = d }
+      if error.isEmpty { error = d; errorCode = e["code"] as? String ?? "" }
     case "finished":
       finished = (e["ok"] as? Int ?? 0, e["failed"] as? Int ?? 0)
     case "missing":

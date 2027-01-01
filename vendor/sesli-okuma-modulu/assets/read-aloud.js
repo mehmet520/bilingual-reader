@@ -6,7 +6,7 @@
 // reads to that voice's service. API and behaviour: README.md.
 var ReadAloud = (function () {
   'use strict';
-  const VERSION = '1.2.0';
+  const VERSION = '1.2.2';
   // @part read-aloud/module.js             the page core, the texts, what is never read, small questions about the page
   // @part read-aloud/icons.js              the pictures of the buttons
   function create(cfg) {

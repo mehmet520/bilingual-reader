@@ -117,10 +117,10 @@ The result shows **Open**, **Show in Finder** and **Share…**; nothing opens by
 | ⌃⌥⇧R | makes a reading file from the files selected in Finder, without the window |
 | ⌃⌥⇧T | makes a reading file from the text selected in an app that supports Services; in Safari, Edge or Chrome with nothing selected, the page in the front tab (with your login) |
 
-The two keys without the window use the choices saved with **Use these settings for the shortcuts**. Their jobs appear
+The two keys without the window use the choices saved with **Use These Settings for the Shortcuts**. Their jobs appear
 in a small job list at the top right of the screen. **Settings > Shortcuts** shows each key's state, lets you change it
-and has the option to use ⌃⌥⇧T in every app (it needs the Accessibility permission, shown in System Settings as
-Device Control and Data Access).
+and has the option to use ⌃⌥⇧T in every app (it needs the permission that System Settings > Privacy & Security calls
+Device Control and Data Access, on macOS 26 Accessibility).
 
 **Output:** `<name>.html` in `~/Downloads/00 BR Files` (the default, created at launch when missing), next to the source file,
 in Downloads or in a folder you choose; text, clipboard, web page and YouTube sources go to `00 BR Files` unless a
@@ -166,15 +166,24 @@ one named in `BR_RELEASE_IDENTITY`; both stop if the identity is not in your key
 ad hoc instead (macOS then asks for privacy permissions again after each install). Signing needs the unlocked login
 keychain, so run these in Terminal.
 
-Tests (temporary folders only, no API key; needs pandoc, Poppler, yt-dlp, Node.js, edge-tts and Microsoft Edge):
+Tests (temporary folders only, no API key) need:
+
+- **Programs:** pandoc, Poppler, yt-dlp, Node.js, typst and Ghostscript (the sample PDFs), img2pdf and qpdf (damaged and protected PDFs), all from Homebrew;
+  Microsoft Edge.
+- **Python 3.14** with edge-tts, named in `OKUMA_PYTHON`. Without it `test_all.sh` takes `~/Agent-Works/00_Ortak/python3`, and stops when that is not there.
 
 ```bash
-bash test_all.sh             # prints a time per group and "Passed: N   Failed: 0"
+brew install pandoc poppler yt-dlp node python@3.14 typst ghostscript img2pdf qpdf
+export OKUMA_PYTHON="$(brew --prefix python@3.14)/bin/python3.14"
+"$OKUMA_PYTHON" -m pip install --break-system-packages edge-tts
+
+bash test_all.sh             # prints a time per group and "Passed: N   Failed: 0   Skipped: N"
 bash test_all.sh --offline   # skips the tests that need the internet
 bash test_all.sh --serial    # one test after another (default: as many side by side as this Mac's cores and memory allow; -j N for another number)
-bash test_all.sh --only pages1,py   # only these groups
+bash test_all.sh --only pages1,py   # only these groups, or single tests of them
 ```
 
+What this Mac lacks is printed as "skipped" with the reason and counted; a skipped test never counts as passed, and a test that checks nothing has failed.
 The suite has eight groups (formats, misc, pipeline, pages1, pages2, webkit, app, py) of about a hundred tests that run by themselves. Each has its own temporary
 folder, browser profile and browser port, so they run side by side; the log is printed group by group. The group webkit opens the page in the engine of Safari;
 `ENGINE=webkit bash test_all.sh --only pages1,pages2` runs all page tests there.

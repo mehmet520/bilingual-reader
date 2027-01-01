@@ -5,8 +5,9 @@ import os
 import re
 import urllib.parse
 
-from . import http, images, keys
+from . import http, images, keys, learnt
 from .auto import Auto
+from .bounds import Bounds
 from .engine import Engine, Reply, Request, Usage
 from .errors import AuthenticationError, BadReplyError, EngineError, NotFoundError, NotInstalledError
 
@@ -18,6 +19,12 @@ with open(os.path.join(HERE, "providers.json"), encoding="utf-8") as _f:
 # How an answer ends when it is whole (OpenAI: stop, Anthropic: end_turn, stop_sequence; other servers: eos, nothing). Any other end (length, max_tokens,
 # model_context_window_exceeded …) means that something is missing
 WHOLE = (None, "", "stop", "eos", "eos_token", "stop_sequence", "end_turn")
+
+# A 400 that says the model never takes the field, and one that is about the schema of this question only
+NEVER = re.compile(r"not support|unsupported|not (allowed|permitted|available)|unknown (field|name|param)|unrecognized|extra inputs|unexpected", re.I)
+ONE_SCHEMA = re.compile(r"invalid schema|propert|keyword|schema for|in (the|your) schema|schema (is|must)", re.I)
+FORMS = ("response_format", "format", "output_config")       # the fields that carry the schema
+STATUS_SECONDS = 5
 
 
 class APIEngine(Auto, Engine):
@@ -136,16 +143,65 @@ class APIEngine(Auto, Engine):
     def _one(self, req):
         raise NotImplementedError
 
+    def _refused(self):
+        """The fields this model does not take, from this run and from the runs of a day: they are not sent again. Each would cost a request of the quota"""
+        k = "|".join(("refused", self.p["id"], self.url, self.model))
+        if k not in self.run.refused:
+            self.run.refused[k] = set(learnt.get(self.run.auto_cache, k).get("fields", []))
+        return k, self.run.refused[k]
+
     def _adapted(self, req, path, body, optional):
-        """Sends the body; a field the server names in a 400 is left out and the question asked again. optional: [(field, words of the message)]"""
+        """Sends the body; a field the server names in a 400 is left out and the question asked again. optional: [(field, words of the message)]. A field the
+        model never takes is remembered; a fault of this one schema is not: the next one may be fine"""
+        place, refused = self._refused()
+        for f in refused:
+            body.pop(f, None)
+        maybe = []                                           # left out, but the message did not say that the model never takes it
         while True:
             try:
-                return self._post(req, path, body)
+                d = self._post(req, path, body)
+                break
             except http.HTTPFailure as e:
                 gone = [f for f, rx in optional if f in body and e.status == 400 and re.search(rx, e.text, re.I)]
                 if not gone:
                     raise
                 body.pop(gone[0])
+                said = http.provider_message(e.text)
+                if NEVER.search(said) and not (gone[0] in FORMS and ONE_SCHEMA.search(said)):
+                    self._remember(place, refused, gone[0])
+                elif gone[0] not in FORMS:
+                    maybe.append(gone[0])
+        for f in maybe:                                      # without it the question went through
+            self._remember(place, refused, f)
+        return d
+
+    def _remember(self, place, refused, field):
+        refused.add(field)
+        learnt.put(self.run.auto_cache, place, {"fields": sorted(refused)})
+
+    def status(self):
+        """Could it be asked now? Without a question to the model: an address, a key, a chosen model; of a server on this Mac also whether it answers and has
+        the model. Whether a provider accepts the key is told only by test()"""
+        try:
+            self._stays_here()
+            if not self.url:
+                raise NotInstalledError(f"No address for {self.label}", "no_url", engine=self.name)
+            self.key()
+            if not self.model:
+                raise NotFoundError(f"No model chosen for {self.label}", "no_model", engine=self.name)
+            if http.is_local(self.url):
+                try:
+                    names = self.models(Request("", bounds=Bounds(STATUS_SECONDS)))
+                except EngineError as e:
+                    if e.status and e.status not in (401, 403):      # it answers, only not with a list
+                        return super().status()
+                    raise
+                if self.model != "auto" and not cloud_model(self.model) and not {self.model, self.model + ":latest"} & set(names):
+                    raise NotFoundError(f"{self.label} has no model {self.model}; it has: {', '.join(names[:15]) or 'none'}", "no_model", engine=self.name)
+        except EngineError as e:
+            self._clean(e)
+            return {"state": e.code, "detail": str(e)}
+        return super().status()
 
 
 class OpenAICompatible(APIEngine):

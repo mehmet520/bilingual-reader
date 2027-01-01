@@ -393,7 +393,7 @@ def theme_head():
              "var l={classic:'ivory',light:'fresh'}[g('rlight')]||g('rlight'),d={dark:'slate',paper:'gray'}[g('rdark')]||g('rdark');"
              "s('reading-page.theme',JSON.stringify({mode:g('rmode'),light:T.light.indexOf(l)<0?'ivory':l,dark:T.dark.indexOf(d)<0?'night':d}));}}}catch(e){}"
              "SettingsPanel.paintTheme({key:'reading-page',attr:'data-theme'});})();</script>")
-    return _module("tema-modulu", "theme_head").head(attr="data-theme", fallback=("ivory", "night"), layer="te", plain_langs=True) + first
+    return _module("tema-modulu", "theme_head").head(attr="data-theme", fallback=("ivory", "night"), layer="te", plain_langs=True, permanent=True) + first
 
 
 ARTWORK = HERE / "artwork-256.png"            # the app icon, 256 px, on the lock screen while recorded audio plays

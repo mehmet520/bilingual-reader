@@ -41,11 +41,13 @@ const api = {
   voices: (l) => voicesOf(two(l)),
   voice: (l) => voiceFor(two(l)),
   text: (s, v) => mt(s, v),
-  // what there is to record: {language: [the texts said, in the page's order, each once]}; blocks(block), langs: which ones (hidden ones too)
+  // what there is to record: {language: [the texts said, in the page's order, each once]}; blocks(block), langs: which ones (hidden ones too). langs are the languages
+  // the page shows its text in (cfg.textLang), not the block's own: an Arabic paragraph in the Turkish text belongs to "tr" and comes under "ar"
   script: (o) => {
-    const out = {};
+    const out = {},
+      shown = (b) => two((cfg.textLang && cfg.textLang(b)) || langOf(b));
     allBlocks()
-      .filter((b) => allowed(b) && (!o || ((!o.blocks || o.blocks(b)) && (!o.langs || o.langs.includes(langOf(b))))))
+      .filter((b) => allowed(b) && (!o || ((!o.blocks || o.blocks(b)) && (!o.langs || o.langs.includes(shown(b))))))
       .forEach((b) =>
         itemsOf(b).forEach((x) => {
           const A = (out[x.lang] = out[x.lang] || new Set());

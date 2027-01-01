@@ -47,6 +47,8 @@ struct MainView: View {
       }
     }
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Components.shared.refresh() }
+    // back from Settings: a key was saved, a language pack downloaded
+    .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in m.objectWillChange.send(); m.checkApple() }
     .sheet(isPresented: $firstLaunch) { FirstLaunchSheet { firstLaunch = false } }
     .background(DropCatcher(
       files: { urls in for u in urls where !m.files.contains(u) { m.files.append(u) }; m.kind = .file },

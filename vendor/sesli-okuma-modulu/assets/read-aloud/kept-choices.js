@@ -30,6 +30,7 @@ const recV = keep('read-aloud.voices', {
     CHOICE = lay(CHOICE, w, {});
   },
   changed: () => {
+    shareChoices();
     voicesDraw();
     ui();
   },

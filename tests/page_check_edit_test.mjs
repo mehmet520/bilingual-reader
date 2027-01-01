@@ -132,6 +132,7 @@ await opened()
 await t.run(() => void (byId('tc-reason').value = 'later'))
 await press('save')
 check('later', 'Look at it later: in the list, but not in what the app, the AI and a copy for the app get', await t.run(() => [TC.later(), TC.count(), sent().flags, correctionsText().includes('TR should be: Dördüncü'), (correctionsText().match(/^## /gm) || []).length]), [1, 5, ['a0-0:4'], true, 5])
+check('copied', 'the copied list begins with what to do, understood in a chat that does not know the skill', await t.run(() => correctionsText().split('\n').slice(0, 2)), (v) => /give the corrected sentence in the language named/.test(v[0]) && v[1].startsWith('Text: '))
 await t.run(() => TC.remove(TC.items().find(PageCorrections.isLater).id))
 check('edits', 'three paragraphs and a translation are corrected, one is flagged', [was, await t.run(list)], [
   '[tr] Vierter Absatz bleibt.',

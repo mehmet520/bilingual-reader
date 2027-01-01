@@ -18,7 +18,7 @@ from recording.microsoft import RETRY_JOBS, RETRY_WAIT, edge_fetch, edge_mod, pa
 from recording.mp3 import mp3_build
 from recording.quran import RECITER, ayah_words, quran_fetch
 from recording.sound import BITRATE, CODEC, MARGIN, RATE, SIL, clip, natural, pad_for, to_pcm
-from recording.voices import EDGE_ALT, EDGE_VOICE, genders, mac_candidates, synth, user_voices, voices
+from recording.voices import EDGE_ALT, EDGE_VOICE, genders, mac_candidates, synth, user_voices, voice_setting, voices
 
 
 UTF16 = {"wu": 16}   # in the table: the places of its words are counted in UTF-16 units; a page without it counted Python's characters
@@ -168,9 +168,9 @@ def make(texts, want_voices=None, mode="online", log=print, html_path=None, old_
                             nat.append(n2)
             if miss():
                 log(msg("WARNING: no recording for %s (%d sentences without audio; %s). No mechanical voice is used. Download a high-quality "
-                        "voice: System Settings › Accessibility › Spoken Content › System Voice › Manage Voices… › %s › Enhanced/Premium "
-                        "voice; then build again. The page uses the device's voice for this language.")
-                    % (lang_name(lang), len(miss()), why, lang_name(lang)))
+                        "voice: System Settings › Accessibility › %s › System voice › ⓘ › %s › a Premium or Enhanced voice; "
+                        "then build again. The page uses the device's voice for this language.")
+                    % (lang_name(lang), len(miss()), why, voice_setting(), lang_name(lang)))
                 continue
             count = {}
             for g in got.values():

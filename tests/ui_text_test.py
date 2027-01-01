@@ -2,6 +2,7 @@
 """ui_text_test.py - the interface texts of the reading page and of the app, all three languages in one place. Usage: python3 ui_text_test.py <repo>
 Last line "N texts, M page keys"; a "FAIL …" line and exit 1 for each text that
 - is used by the page (T('…') in the page's JavaScript, bilingual-reader/assets/page, a label or tip of a Settings row) and has no row in ui_text.json (or a shared module's table): it would stay English;
+- stands in ui_text.json and nowhere in the code of the page or its builder;
 - lacks a language, or has other placeholders ({n}, %s, %@) in German or Turkish than in English;
 - says Sie to the reader in German: the rule is address_check.py's (sayfa-cekirdegi; vendor/ carries a copy). A capital "Sie" that means they or she stands
   with its reason in address_ok.json beside this file;
@@ -116,6 +117,13 @@ known = {r[0] for r in tables["ui_text.json"] + reader_page.WMP.text_rows() + (r
 for k, where in used.items():
     if k not in known:
         fail("%s without a row in ui_text.json" % where, k)
+# the other way round: a row whose text stands nowhere in the page's code (its comments aside) or in the page builder's: it would be translated on and mislead
+# whoever looks for it. A text may also stand inside longer HTML, so the whole code is looked through, not only its strings
+written = "\n".join(re.sub(r"^\s*(?://|#).*$", "", f.read_text(encoding="utf-8"), flags=re.M)
+                    for f in [*PAGE.rglob("*.js"), *(p for p in READER.rglob("*.py") if "tests" not in p.parts)]).replace("\\'", "'").replace('\\"', '"')
+for r in tables["ui_text.json"]:
+    if not re.search(r"(?<!\w)%s(?!\w)" % re.escape(r[0]), written):
+        fail("ui_text.json has a row nothing asks for", r[0])
 if len(used) < 100:                             # the reading above found nothing: the check would pass empty
     fail("assets/page", "only %d texts found" % len(used))
 

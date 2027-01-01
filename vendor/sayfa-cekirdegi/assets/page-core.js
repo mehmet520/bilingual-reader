@@ -11,7 +11,7 @@ var PageCore =
   window.PageCore ||
   (function () {
     'use strict';
-    var VERSION = '1.33.0';
+    var VERSION = '1.34.0';
     // @part page-core/text-pieces.js           symbols, escaping, {name} filled in
     // @part page-core/page-address.js          the page's path in the storage keys, the name of its file
     // @part page-core/formula-text.js          a formula as one line of text
