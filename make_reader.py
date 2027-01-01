@@ -163,12 +163,19 @@ def tell_done(r, job, ev):
             r["html"], r["dil"], r["dil_yontemi"], r["blok"], r["ocr_sayfa"], ",".join(r["diller"])))
 
 
+def error_code(error):
+    """An engine's error has a code (ai_engines errors.py, engine_messages.py): the window then shows the button to the engines' settings"""
+    from translate_engines import EngineError
+    return error.code if isinstance(error, EngineError) else ""
+
+
 def tell_failed(name, error, job, ev):
-    log("error", name, str(error), ev.steps())
+    log("error", name, " ".join(str(error).split("\n")), ev.steps())
+    code = error_code(error)
     for c in getattr(error, "components", []):
         ev.emit({"event": "missing", "component": c})
     if job.events:
-        ev.emit({"event": "file_error", "source": name, "detail": str(error)})
+        ev.emit({"event": "file_error", "source": name, "detail": str(error), **({"code": code} if code else {})})
     elif job.as_json:
         print(json.dumps({"kaynak": name, "hata": str(error)}, ensure_ascii=False))
     else:
@@ -204,7 +211,7 @@ def run_job(job, translation, ev):
             ev.emit({"event": "stopped", "source": name})
             return None
         except Exception as e:
-            failed.append((name, str(e)))
+            failed.append((name, e))
             tell_failed(name, e, job, ev)
     return done, failed
 
@@ -259,7 +266,7 @@ def hand_to_app(done, failed):
     open -g bilingual-reader://finished?d=… starts or reaches the app in the background without taking the focus.
     False if no app takes the URL (not installed): the caller notifies instead."""
     d = {"results": [{"source": r["source"], "html": r["html"], "folder": r["klasor"], "langs": ",".join(r["diller"])} for r in done],
-         "errors": [{"source": k, "detail": str(e)[:500]} for k, e in failed]}
+         "errors": [{"source": k, "detail": str(e)[:500], "code": error_code(e)} for k, e in failed]}
     url = "bilingual-reader://finished?d=" + base64.urlsafe_b64encode(json.dumps(d, ensure_ascii=False).encode()).decode()
     if os.environ.get("OKUMA_HANDOFF_FILE"):          # tests: the URL is written, no app is reached
         with open(os.environ["OKUMA_HANDOFF_FILE"], "w") as f:

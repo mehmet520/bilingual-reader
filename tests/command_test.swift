@@ -9,6 +9,7 @@ import Carbon.HIToolbox
 import Foundation
 import AppKit
 import SwiftUI
+import Translation
 // --ocr <folder>: the preview of an image that takes long to read (the test puts a stand-in for ocr beside this program: slow.png 4 s, else at once;
 // OKUMA_OCR_SLOW=1.5): the line comes, stays with its own image and goes when the image is read
 if let i = CommandLine.arguments.firstIndex(of: "--ocr") {
@@ -372,5 +373,25 @@ let openOK = AppDelegate.openFile(URL(string: "bilingual-reader://open?file=" + 
   && AppDelegate.openFile(URL(string: "bilingual-reader://retranslate?file=" + oq + "&paras=a0-0:1")!) == nil
 try? FileManager.default.removeItem(at: opage)
 let outweb = brOK && webOK && seenOK && openOK && addrOK ? "outweb" : "no-outweb \(brOK) \(webOK) \(seenOK) \(openOK) \(addrOK) \(hedef(owA)) \(ids1) \(ids2)"
-print(auto, src(), ui, Store().skippedComponents.contains("node") ? "skip" : "no-skip", defaults, kept ? "keep" : "no-keep", notified ? "notify" : "no-notify", migrated ? "migrate" : "no-migrate", api, hotkey, sourceOnly, sizing, chain, handoff, shortcuts, autoOK, langs, recent, round1, rebuildAll, hand, chips, colors, audioL, outweb)
+// A new user: who translates is known before the job starts, by the engine's name on the screen; the order itself does not change
+let fu = Store.shared; fu.engineOrder = ["api:groq"] + Store.cliEngines; fu.fallback = ["api:groq", "apple"]
+let fm1 = Model(); fm1.kind = .text; fm1.applePairsFixed = true; fm1.typed = "Wer eine neue Sprache lernt, braucht Geduld."; fm1.analyse(); fm1.targets = ["tr", "en"]; fm1.engine = "api:groq"; fm1.level = ""
+func known(_ key: Bool, _ tr: LanguageAvailability.Status, _ en: LanguageAvailability.Status) -> [String] {
+  Keychain.fixed = key ? ["bilingual-reader-groq"] : []; fm1.applePairs = ["tr": tr, "en": en]
+  return [fm1.translator("tr") ?? "-", fm1.translator("en") ?? "-", fm1.obstacles(["tr", "en"]), EngineNote.routing(fm1).contains("Groq") ? "Groq" : "here"]
+}
+var firsts = [known(false, .supported, .supported), known(false, .installed, .supported), known(true, .supported, .unsupported)]
+fm1.level = "B1"; firsts.append(known(false, .installed, .installed))           // a level: the worker leaves Apple out
+let fuArgs = fm1.command()?.1 ?? []; fm1.level = ""
+fu.apiPreset = "ollama"; fu.apiModels["ollama"] = "qwen3:8b"; var goes = [fu.whereTextGoes]; fu.apiModels["ollama"] = "gpt-oss:120b-cloud"; goes.append(fu.whereTextGoes)
+fu.apiURLs["ollama"] = "http://studio.local:11434/v1"; fu.apiModels["ollama"] = "qwen3:8b"; goes.append(fu.whereTextGoes)
+fu.apiURLs["ollama"] = nil; fu.apiModels["ollama"] = nil; fu.apiPreset = "groq"; Keychain.fixed = nil
+let perm = [(26, 1), (27, 2), (27, 3), (28, 0)].map { SelectionHotKey.permission(OperatingSystemVersion(majorVersion: $0.0, minorVersion: $0.1, patchVersion: 0)) }
+let firstWant = [["-", "-", "Groq: no key saved. Apple: language pack not downloaded.", "Groq"], ["apple", "-", "Groq: no key saved. Apple: language pack not downloaded.", "here"],
+                 ["api:groq", "api:groq", "", "Groq"], ["-", "-", "Groq: no key saved.", "Groq"]]
+let firstOK = firsts == firstWant && fuArgs.firstIndex(of: "--engine").map { fuArgs[$0 + 1] } == "api:groq"
+  && goes[0].contains("stays here") && !goes[1].contains("stays") && goes[1].contains("Ollama's servers") && goes[2].contains("studio.local") && !goes[2].contains("stays")
+  && perm == ["Accessibility", "Device Control and Data Access", "Accessibility or System & App Protection Override", "Accessibility or System & App Protection Override"]
+let firstUse = firstOK ? "firstuse" : "no-firstuse \(firsts) \(goes) \(perm)"
+print(auto, src(), ui, Store().skippedComponents.contains("node") ? "skip" : "no-skip", defaults, kept ? "keep" : "no-keep", notified ? "notify" : "no-notify", migrated ? "migrate" : "no-migrate", api, hotkey, sourceOnly, sizing, chain, handoff, shortcuts, autoOK, langs, recent, round1, rebuildAll, hand, chips, colors, audioL, outweb, firstUse)
 exit(0)

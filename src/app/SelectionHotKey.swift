@@ -43,7 +43,14 @@ final class SelectionHotKey: ObservableObject {
   static let log = Logger(subsystem: AppPaths.appID, category: "hotkey")
   @Published var note = ""                         // a problem the user can fix (key taken, login item not allowed)
   @Published var loginNeedsApproval = false
-  /// Device Control and Data Access, read again on every activation and while the option is shown (never cached:
+  /// The permission's name in System Settings > Privacy & Security: Apple has changed it twice. macOS 26: Accessibility; 27.0 to 27.2: Device Control and Data
+  /// Access; from 27.3 on that is two settings (support.apple.com/149699), and Apple does not say which of them lists an app that only reads the selection
+  static func permission(_ v: OperatingSystemVersion) -> String {
+    if v.majorVersion < 27 { return L("Accessibility") }
+    return v.majorVersion == 27 && v.minorVersion < 3 ? L("Device Control and Data Access") : L("Accessibility or System & App Protection Override")
+  }
+  static var permission: String { permission(ProcessInfo.processInfo.operatingSystemVersion) }
+  /// That permission, read again on every activation and while the option is shown (never cached:
   /// the user switches it in System Settings while the app runs)
   @Published var trusted = AXIsProcessTrusted()
   func refreshTrust() { let t = AXIsProcessTrusted(); if t != trusted { trusted = t } }
@@ -63,7 +70,7 @@ final class SelectionHotKey: ObservableObject {
       return noErr
     }, 1, &spec, nil, &handler)
     let r = register(Store.shared.hotkeyKey)
-    if r != noErr { note = LF("%@ is already used by another app; the option can't work until that app gives it up or you choose another key (Components > Shortcuts > Change…).", ShortcutState.symbols(Store.shared.hotkeyKey)) }
+    if r != noErr { note = LF("%@ is already used by another app; the option can't work until that app gives it up or you choose another key (Settings > Shortcuts > Change…).", ShortcutState.symbols(Store.shared.hotkeyKey)) }
     setServicesKey(on: false)
     statusIcon(true)
     login(true)
@@ -261,8 +268,8 @@ final class SelectionHotKey: ObservableObject {
   func askPermission() {
     NSApp.activate()
     let a = NSAlert()
-    a.messageText = L("To make reading files from any app, Bilingual Reader needs Device Control and Data Access")
-    a.informativeText = L("Turn on Bilingual Reader in System Settings > Privacy & Security > Device Control and Data Access, then select the text and press ⌃ ⌥ ⇧ T again.")
+    a.messageText = LF("To make reading files from any app, Bilingual Reader needs the permission “%@”", SelectionHotKey.permission)
+    a.informativeText = LF("Turn on Bilingual Reader in System Settings > Privacy & Security > %@, then select the text and press ⌃ ⌥ ⇧ T again.", SelectionHotKey.permission)
     a.addButton(withTitle: L("Open System Settings")); a.addButton(withTitle: L("Cancel"))
     SelectionHotKey.log.notice("pressed without permission")
     // The press comes while another app is in front; activation may be refused, so the alert floats above it
@@ -283,16 +290,16 @@ struct GlobalHotkeyRow: View {
     VStack(alignment: .leading, spacing: 4) {
       Toggle(L("Make reading files from selected text in every app (⌃ ⌥ ⇧ T)"), isOn: Binding(get: { s.globalHotkey },
                                                                                       set: { s.globalHotkey = $0; s.save(); h.apply($0) })).toggleStyle(.checkbox)
-      Text(L("Needs Device Control and Data Access to read the selection; while on, a small icon stays in the menu bar and the app starts at login."))
+      Text(LF("Needs the permission “%@” to read the selection; while on, a small icon stays in the menu bar and the app starts at login.", SelectionHotKey.permission))
         .font(.callout).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
       Text(L("Without it, ⌃ ⌥ ⇧ T works only in apps that support macOS Services (Safari, TextEdit, Mail…)."))
         .font(.callout).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
       if s.globalHotkey {
         HStack(spacing: 8) {
           if h.trusted {
-            Label(L("Device Control and Data Access: on"), systemImage: "checkmark.circle.fill").foregroundStyle(Color.okGreen)
+            Label(LF("%@: on", SelectionHotKey.permission), systemImage: "checkmark.circle.fill").foregroundStyle(Color.okGreen)
           } else {
-            WarnLabel(L("Device Control and Data Access: off"))
+            WarnLabel(LF("%@: off", SelectionHotKey.permission))
             Button(L("Open System Settings")) {
               _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: false] as CFDictionary)
               NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)

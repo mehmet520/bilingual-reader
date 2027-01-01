@@ -12,7 +12,7 @@ struct LangChip: View {
         if on && !isSource && m.store.showMarks { Image(systemName: "checkmark").font(.caption.weight(.bold)) }
         Text(code.uppercased()).fontWeight(.semibold)
         if isSource { Text(L("source")).font(.caption2) }
-        else if on && m.engine == "apple" && m.appleReady[code] == false { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.warnYellow) }
+        else if on && m.translator(code) == nil { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.warnYellow) }
       }
       .fixedSize()
       .padding(.horizontal, 10).padding(.vertical, 6)

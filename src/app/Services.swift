@@ -63,7 +63,7 @@ final class ServiceProvider: NSObject {
     if let f = from, f != "com.apple.finder", f != Bundle.main.bundleIdentifier, selected == nil, page == nil, failure == nil {
       let name = NSRunningApplication.runningApplications(withBundleIdentifier: f).first?.localizedName ?? f
       let note = AXIsProcessTrusted() ? LF("Nothing was selected in %@.", name)
-        : LF("Text selected in %@ can't be read: allow Bilingual Reader in System Settings > Privacy & Security > Accessibility.", name)
+        : LF("Text selected in %@ can't be read: allow Bilingual Reader in System Settings > Privacy & Security > %@.", name, SelectionHotKey.permission)
       if let m = AppDelegate.model { m.selectionNote = note } else { AppDelegate.pendingNote = note }
     }
     if let p = page { if let m = AppDelegate.model { m.takeBrowserPage(p) } else { AppDelegate.pendingPage = p } }
@@ -160,7 +160,7 @@ final class ServiceProvider: NSObject {
     w.fileErrors = (o["errors"] as? [[String: String]] ?? []).map { FileError(source: $0["source"] ?? "", detail: $0["detail"] ?? "") }
     guard !w.results.isEmpty || !w.fileErrors.isEmpty else { return nil }
     w.resultHTML = w.results.first?.html ?? ""; w.resultFolder = w.results.first?.folder ?? ""
-    w.error = w.fileErrors.first?.detail ?? ""
+    w.error = w.fileErrors.first?.detail ?? ""; w.errorCode = (o["errors"] as? [[String: String]])?.first?["code"] ?? ""
     w.phase = w.results.isEmpty ? .failed : .done
     return w
   }

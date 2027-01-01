@@ -50,7 +50,7 @@ bash "$V/arac-gelistirme/bundle_python.sh" "$R" "$HOME/Library/Caches/io.github.
 S="$R/scripts"; mkdir -p "$S/bin" "$K/bin"
 # the worker: make_reader.py and its parts (docs: each file's first lines), then the engines, sources and lists they use
 cp "$K"/{make_reader,job_options,job_sources,reading_file,rebuild_file,word_lists,page_history,output_place,source_language,document_source,text_source,worker_base}.py \
-  "$K"/{app_paths,components,translate_doc,translate_engines,punctuate,boundaries,retranslate,reading_stamps,translation_check,page_edits,level_source,reader_cards,reader_words,web_source,browser_page,youtube_source,voice_catalog}.py \
+  "$K"/{app_paths,components,translate_doc,translate_engines,engine_messages,punctuate,boundaries,retranslate,reading_stamps,translation_check,page_edits,level_source,reader_cards,reader_words,web_source,browser_page,youtube_source,voice_catalog}.py \
   "$K/messages.json" "$K/downloads.json" "$S/"
 [ "$K/bin/apple-text" -nt "$K/apple_text.swift" ] || /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK" -o "$K/bin/apple-text" "$K/apple_text.swift"
 bash "$K/scripts/build_ocr.sh"

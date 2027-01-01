@@ -119,7 +119,7 @@
 ["Before", "Önce", "Vorher"],
 ["Now", "Şimdi", "Jetzt"],
 ["unchanged", "değişmedi", "unverändert"],
-["Your translation (it stays)", "Sizin çeviriniz (değişmedi)", "Deine Übersetzung (sie bleibt)"],
+["Your translation (it stays)", "Sizin çeviriniz (olduğu gibi kalır)", "Deine Übersetzung (sie bleibt)"],
 ["Suggestion", "Öneri", "Vorschlag"],
 ["Translated by {e}.", "{e} çevirdi.", "Übersetzt von {e}."],
 ["Translated by {e} and checked by {c} ({d}).", "{e} çevirdi, {c} kontrol etti ({d}).", "Übersetzt von {e}, geprüft von {c} ({d})."],

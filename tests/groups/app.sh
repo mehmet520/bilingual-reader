@@ -97,14 +97,15 @@ app_window_commands() {
   swift_program "$T11/ct" "$T11"/c/*.swift
   r=$(OKUMA_DEV_SCRIPTS="$K" OKUMA_PYTHON="$PY" OKUMA_SETTINGS="$T11/s.json" OKUMA_BR_FOLDER="$T11/br" "$T11/ct" 2>/dev/null)
   [ "$r" = "de tr ui skip defaults keep notify migrate api hotkey sourceonly settingssize chain handoff shortcuts automodel languages recent round1 rebuild \
-handtest chips colors audiolangs outweb" ] \
+handtest chips colors audiolangs outweb firstuse" ] \
   && pass "the window passes the source language (detected de, chosen tr) and its interface language; a skipped component is remembered; a service uses the \
 saved defaults; \"Use these settings for the shortcuts\" saves them without a job and its line goes with the next change; the notification payload (Open, Show \
 in Finder, Open Log); the first version's folders move to the new bundle id; the API engine passes preset, URL and model, an older \"groq\" choice becomes it; \
 the ⌃⌥⇧T option restores the pasteboard and takes the Services key away and back; no target means source only; Settings opens each tab at its measured content \
 height, clamped to the screen's visible frame; the fallback chain follows the dragged order and switches, the result names the engines (Groq 40 · Claude 5 · \
 Apple 1); a command-line result becomes a Ready row; each shortcut's state and a service on the same key; Auto's model order and names; audio languages: every \
-language recorded unless switched off, source only records its language" || fail "source language command: $r"
+language recorded unless switched off, source only records its language; a new user without a key and a language pack sees who will translate and what is missing; \
+Ollama's cloud models and another computer's server are not called local; the permission has the name of this macOS" || fail "source language command: $r"
   # the preview of an image that takes long to read, with a stand-in for ocr where the app has its own (<resources>/scripts/bin/ocr)
   mkdir -p "$T11/scripts/bin" "$T11/pics"; touch "$T11/pics/slow.png" "$T11/pics/quick.png"
   printf '#!/bin/bash\ncase "$2" in *slow.png) sleep 4;; esac\necho %s\n' "'{\"pages\":[{\"lines\":[{\"t\":\"Ein kurzer Satz.\"}]}]}'" > "$T11/scripts/bin/ocr"
@@ -150,6 +151,9 @@ app_worker() {
   r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o7" ocrwait) \
     && pass "text recognition that takes long: the line without buttons, gone with the next progress ($r)" \
     || fail "line while macOS prepares its text recognition: $r"
+  r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/tests/first_use_worker.py" "$T11/a.md" "$T11/o10" firstuse) \
+    && pass "an engine that can't translate: the window names it as the screen does, with the reason; the error has its kind for the button to the settings" \
+    || fail "what the window says when an engine can't translate: $r"
   r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o5" runfail) \
     && pass "a worker that can't start: failed with the reason, one end ($r)" || fail "run failure: $r"
 }

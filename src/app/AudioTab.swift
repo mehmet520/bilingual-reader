@@ -17,7 +17,7 @@ struct AudioTab: View {
       }
       Section {
         Button(L("Mac Voices in System Settings…")) { openVoiceDownload() }
-          .help(L("Opens System Settings > Accessibility > Read and Speak"))
+          .help(L("Opens System Settings > Accessibility > Read & Speak"))
       } footer: {
         Notes([voiceDownloadPath([L("the language")]), L("Siri voices cannot be used: macOS does not give them to other apps.")])
       }

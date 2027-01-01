@@ -81,8 +81,9 @@ extension Store {
   /// The text stays on this computer: a server at this address, and not a model that Ollama runs on its own servers ("gpt-oss:120b-cloud")
   func apiIsLocal(for id: String) -> Bool {
     ["localhost", "127.0.0.1", "::1"].contains(URL(string: apiURL(for: id))?.host?.lowercased() ?? "")
-      && apiModel(for: id).range(of: "[:-]cloud$", options: .regularExpression) == nil
+      && !apiModelInCloud(for: id)
   }
+  func apiModelInCloud(for id: String) -> Bool { apiModel(for: id).range(of: "[:-]cloud$", options: .regularExpression) != nil }
   func apiReady(for id: String) -> Bool {
     let p = APIPreset.get(id)
     return (!p.key || Keychain.hasKey(service: p.service)) && !apiURL(for: id).isEmpty && !apiModel(for: id).isEmpty
