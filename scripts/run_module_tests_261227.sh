@@ -89,6 +89,7 @@ printf '%s\t%s\t%s\n' sayfa-kurulumu-py "$S/sayfa-kurulumu-modulu" "\"$P\" tests
 printf '%s\t%s\t%s\n' cekirdek-records "$S/sayfa-cekirdegi" "\"$N\" tests/test_records.mjs"
 printf '%s\t%s\t%s\n' cekirdek-reveal "$S/sayfa-cekirdegi" "\"$N\" tests/test_reveal.mjs"
 printf '%s\t%s\t%s\n' cekirdek-selection "$S/sayfa-cekirdegi" "\"$N\" tests/test_selection.mjs"
+printf '%s\t%s\t%s\n' klasordeki-windows "$S/klasordeki-belge-modulu" "\"$N\" tests/test_windows.mjs"
 printf '%s\t%s\t%s\n' klasordeki-marks "$S/klasordeki-belge-modulu" "\"$N\" tests/test_marks.mjs"
 printf '%s\t%s\t%s\n' notlar-by-hand "$S/notlar-modulu" "\"$N\" tests/test_by_hand.mjs"
 printf '%s\t%s\t%s\n' module-names "$S/sayfa-cekirdegi" "\"$N\" scripts/check_script.mjs names"   # a name nobody declares, in the joined script of every module (ESLint)
