@@ -1,0 +1,109 @@
+# misc.sh - a failed build, YouTube transcripts and links, pictures as a source, the engines, the Arabic font
+# (test_all.sh runs g_misc)
+
+misc_failed_build() {
+  echo "9) a failed build leaves no empty folder"
+  mkdir -p "$T/k9/fake" "$T/k9/out"
+  printf 'import sys\nif __name__ == "__main__":\n    sys.exit(1)\n' > "$T/k9/fake/build_reader.py"
+  printf '# Baslik\n\nBir iki uc dort bes alti.\n' > "$T/k9/deneme.md"
+  "$PY" "$K/tests/failed_build_test.py" "$K" "$T/k9" && pass "build_reader failed: the new empty folder was removed" || fail "empty folder left"
+}
+
+misc_transcript() {
+  echo "9b) copied YouTube transcript"
+  "$PY" "$K/tests/transcript_test.py" "$K" \
+    && pass "transcript: times and their readings dropped, lines became sentences (joined, multi-line, Turkish); agenda unchanged" \
+    || fail "YouTube transcript not cleaned"
+}
+
+misc_youtube() {
+  echo "9c) YouTube link and punctuation"
+  "$PY" "$K/tests/punctuation_test.py" "$K" \
+    && pass "YouTube link recognized; punctuation moves only marks and capitals, changed words stay; punctuated captions skipped" \
+    || fail "YouTube/punctuation unit test"
+  r=$("$PY" "$K/youtube_source.py" info "https://youtu.be/jNQXAC9IVRw" 2>/dev/null)
+  if [[ "$r" == *'"captions": "manual"'* && "$r" == *'"title": "Me at the zoo"'* ]]; then pass "YouTube info read (title, caption type)"
+  else skip "no answer from YouTube: ${r:0:120}" "YouTube info (title, caption type)"; fi
+  r=$("$PY" "$K/tests/ocr_wait_test.py" "$K" 2>&1) \
+    && pass "a picture that takes long to read: one line while macOS prepares its text recognition, gone with the next step; Stop ends the job and the reading \
+program ($r)" || fail "line and Stop while a picture is read: $r"
+}
+
+misc_pictures() {
+  echo "9d) image source (Apple Vision; images drawn by tests/make_ocr_image.swift)"
+  if need_ocr "image sources: PNG, Arabic/HEIC, clipboard image, PDF picture text"; then
+    T9="$(mktemp -d)"; export OKUMA_CACHE=off   # this block only
+    swift "$K/tests/make_ocr_image.swift" "$T9/es.png" "Cómo escribir una carta" "La carta de presentación debe ser breve y clara. Menciona el puesto en la \
+primera frase y explica por qué te interesa la empresa." "Al final, revisa la ortografía. Un error pequeño puede causar una mala impresión en el \
+lector." 2>/dev/null
+    swift "$K/tests/make_ocr_image.swift" "$T9/ar.png" "دعاء" "اللهم إنا نستعينك ونستغفرك ونستهديك ونؤمن بك ونتوب إليك" "Allah'ım! Senden yardım dileriz, \
+bağışlanma dileriz." 2>/dev/null
+    sips -s format heic "$T9/es.png" --out "$T9/es-kopya.heic" >/dev/null 2>&1
+    "$PY" "$K/make_reader.py" "$T9/es.png" --hedef "$T9/o1" --langs de --engine mock --fallback none --events >/dev/null 2>&1
+    d=$(ls -d "$T9"/o1/*/ 2>/dev/null | head -1)
+    [ -s "$d/es.md" ] && [ "$(awk 'BEGIN{RS=""}END{print NR}' "$d/es.md")" = 3 ] && grep -q '^Cómo escribir una carta$' "$d/es.md" \
+      && pass "PNG: Spanish detected, a heading and two paragraphs" || fail "PNG: $(ls "$d" 2>&1 | head -3)"
+    "$PY" "$K/tests/image_text_test.py" "$K" "$T9" \
+      && pass "Arabic and Turkish lines in one image: both in the right script, separate paragraphs; HEIC read" || fail "Arabic/HEIC OCR"
+    cp "$T9/es.png" "$T9/pano.png"
+    "$PY" "$K/make_reader.py" --pano-resim "$T9/pano.png" --hedef "$T9/o2" --langs de --engine mock --fallback none --events >/dev/null 2>&1
+    [ -d "$T9/o2/como-escribir-una-carta" ] && [ ! -e "$T9/pano.png" ] \
+      && pass "clipboard image: name from the first line, temporary file in the Trash" || fail "clipboard image: $(ls "$T9/o2" 2>&1)"
+    swift "$K/tests/make_pdf_with_image.swift" "$T9/afis.pdf" "$T9/ar.png" "Allah'ım! Senden yardım dileriz." "Sana inanır, sana döneriz." 2>/dev/null
+    "$PY" "$K/make_reader.py" "$T9/afis.pdf" --hedef "$T9/o3" --langs de --engine mock --fallback none --events >/dev/null 2>&1
+    d=$(ls -d "$T9"/o3/*/ 2>/dev/null | head -1); m="$d/$(J "$(cat "$d/meta.json" 2>/dev/null)" source_lang).md"
+    o=$(awk 'BEGIN{RS=""} /نستعينك/{a=NR} /Senden yardım/{b=NR} /Sana inanır/{c=NR} END{print (a&&b&&c&&a<b&&b<c)?"ok":a" "b" "c}' "$m" 2>/dev/null)
+    [ "$o" = ok ] \
+      && pass "PDF: Arabic text in a picture read and placed between the text layer lines" || fail "PDF picture text: $o $(head -c 300 "$m" 2>/dev/null)"
+    /usr/bin/trash "$T9"; export OKUMA_CACHE="$T/cache.sqlite"
+  fi
+}
+
+misc_engines() {
+  echo "10a) engines: OpenAI-compatible against a mock server, Claude and Codex with fake programs (no internet, no quota)"
+  eo=$("$PY" "$K/tests/engines_test.py" 2>/dev/null); erc=$?
+  while IFS= read -r l; do case "$l" in "ok "*) pass "${l#ok }";; "FAIL "*) fail "${l#FAIL }";; esac; done <<<"$eo"
+  # a checker that ended early (crash, exception) is a failure, not fewer passes
+  [ $erc = 0 ] && grep -q '^ok ' <<<"$eo" \
+    && pass "engines_test.py ran to its end ($(grep -c '^ok ' <<<"$eo") checks)" || fail "engines_test.py ended early (exit $erc): $(tail -3 <<<"$eo")"
+  if command -v node >/dev/null && [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ]; then
+    T133="$(mktemp -d)"; printf 'Ein kurzer Satz.\n' > "$T133/w.txt"
+    r=$("$PY" "$K/make_reader.py" --metin "$T133/w.txt" --hedef "$T133/o" --langs "" --audio mac --events 2>/dev/null)
+    rep=$(grep -o '"event": "warning", "code": "audio_skipped"' <<<"$r" | head -1)
+    h=$(html_of "$r")
+    { [ -s "$h" ] && grep -q 'id="audmap"' "$h" && [ -z "$rep" ]; } || { [ -n "$rep" ]; } \
+      && pass "recorded audio: made, or a warning names the languages without it (${rep:+warning}${rep:-recorded})" || fail "audio report: $r"
+    /usr/bin/trash "$T133"
+  fi
+}
+
+misc_arabic_font() {
+  echo "10b) Arabic font: the user's font or Amiri (no download)"
+  F10="$(mktemp -d)"; FC() { OKUMA_FONTS="$F10/fonts" "$PY" "$K/components.py" "$@" 2>&1 | tail -1; }
+  r=$(FC add-font /System/Library/Fonts/Supplemental/Times\ New\ Roman.ttf)
+  grep -q '"confirm"' <<<"$r" && pass "another family with Arabic letters is asked first (add-font)" || fail "add-font, other family: $r"
+  r=$(FC add-font /System/Library/Fonts/Supplemental/Courier\ New.ttf --confirm)
+  grep -q '"done"' <<<"$r" \
+    && [ "$(OKUMA_FONTS="$F10/fonts" "$PY" -c 'import app_paths; print(app_paths.arabic_font() or "")')" = "$F10/fonts/Courier New.ttf" ] \
+    && pass "a confirmed font is copied into the fonts folder and found" || fail "add-font --confirm: $r"
+  r=$(FC add-font "$K/README.md"); grep -q '"error"' <<<"$r" && pass "a file that is not a font is refused" || fail "add-font, not a font: $r"
+  # a verse ([1:2]) gets the mushaf font (the user's), the prose next to it Amiri (ÖNERİ-263)
+  printf '# دعاء\n\n[1:2] الحمد لله رب العالمين.\n\nهذا الكتاب في المسجد.\n' > "$F10/ar.md"
+  OKUMA_SESSIZ=1 OKUMA_FONTS="$F10/none" "$PY" "$K/make_reader.py" "$F10/ar.md" --hedef "$F10/o1" >/dev/null 2>&1
+  OKUMA_SESSIZ=1 OKUMA_FONTS="$F10/fonts" "$PY" "$K/make_reader.py" "$F10/ar.md" --hedef "$F10/o2" >/dev/null 2>&1
+  # without a user font: Amiri, or on this Mac the skill's own copy of the font (a woff2); never the user's .ttf
+  grep -q '@font-face' "$F10/o1/ar/ar.html" && ! grep -q 'src:url(data:font/ttf' "$F10/o1/ar/ar.html" \
+    && grep -q 'font-family:"Shaikh Hamdullah Mushaf";font-weight:400;font-display:swap;src:url(data:font/ttf' "$F10/o2/ar/ar.html" \
+    && grep -q 'font-family:"Amiri"' "$F10/o2/ar/ar.html" \
+    && pass "the reading page embeds the user's font (a .ttf) for verses and Amiri for other Arabic" || fail "Arabic font in the page"
+  /usr/bin/trash "$F10"
+}
+
+g_misc() {
+  misc_failed_build
+  misc_transcript
+  misc_youtube
+  misc_pictures
+  misc_engines
+  misc_arabic_font
+}
