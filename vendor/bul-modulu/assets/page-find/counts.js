@@ -2,7 +2,8 @@
 
 // the parts of the Contents panel (or the page's headings): each match counts for its sub-part and for its top part
 function heads() {
-  var ids = [];
+  var ids = [],
+    CP = contents();
   if (CP && CP.tree) {
     (function walk(list, top) {
       list.forEach(function (x) {
@@ -36,4 +37,9 @@ function countAll() {
     counts[H[j].id] = (counts[H[j].id] || 0) + 1;
     if (H[j].top !== H[j].id) counts[H[j].top] = (counts[H[j].top] || 0) + 1;
   });
+}
+// the counts stand in its rows
+function refreshContents() {
+  var CP = contents();
+  if (CP && CP.refresh) CP.refresh();
 }

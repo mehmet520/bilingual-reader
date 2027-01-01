@@ -5,7 +5,7 @@ import SwiftUI
 /// - check?file=…&keys=…         a second engine checks the flagged paragraphs, or the whole file without keys (translation_check.py)
 /// - edit?file=…&edits=<JSON>    the page's corrections applied; only changed sentences are translated (page_edits.py); the JSON is the list, or
 ///                                {"edits": list, "translations": [{k, lang, old, new}], "notes": {key: what is wrong}, "words": …} with the word
-///                                lists' changes (removed, order, count)
+///                                lists' changes (removed, order, count); "flags": {key: what stood there when it was flagged} goes with all three
 /// The rest of the file and its recorded audio stay; a new reading file is saved next to the page.
 struct RetranslateRequest: Identifiable, Equatable {
   enum Mode: String { case retranslate, check, edit }
@@ -18,13 +18,13 @@ struct RetranslateRequest: Identifiable, Equatable {
   static func from(_ u: URL) -> RetranslateRequest? {
     guard u.scheme == "bilingual-reader", let mode = Mode(rawValue: u.host ?? ""),
           let q = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems,
-          let f = q.first(where: { $0.name == "file" })?.value, FileManager.default.fileExists(atPath: f) else { return nil }
+          let page = AppDelegate.readingFile(q.first { $0.name == "file" }?.value) else { return nil }
     let keys = (q.first { $0.name == "paras" || $0.name == "keys" }?.value ?? "").split(separator: ",").map(String.init)
     let edits = q.first { $0.name == "edits" }?.value ?? ""
     switch mode {
     case .retranslate where keys.isEmpty: return nil
     case .edit where !PageEdit.any(edits): return nil
-    default: return RetranslateRequest(page: URL(fileURLWithPath: f), keys: keys, mode: mode, edits: edits)
+    default: return RetranslateRequest(page: page, keys: keys, mode: mode, edits: edits)
     }
   }
 }
@@ -75,7 +75,8 @@ struct PageEdit: Decodable, Identifiable {
 
 /// retranslate.py --paragraphs: the flagged paragraphs in every language, the page's languages and engines
 struct FlaggedParagraphs: Decodable {
-  struct Para: Decodable, Identifiable { let key: String; let texts: [String: String]; var id: String { key } }
+  /// flag: its key on the page that sent it (the file may have been made again since; the job looks for it once more by what the page sent)
+  struct Para: Decodable, Identifiable { let key: String; var flag: String?; let texts: [String: String]; var id: String { key } }
   let source: String
   let langs: [String]
   let engines: [String]
@@ -85,7 +86,7 @@ struct FlaggedParagraphs: Decodable {
     let p = Process(); let o = Pipe(); p.standardOutput = o; p.standardError = Pipe()
     p.executableURL = URL(fileURLWithPath: Store.shared.workerPython)
     p.arguments = ["-B", (Store.shared.workerScript as NSString).deletingLastPathComponent + "/retranslate.py", "--paragraphs",
-                   r.page.path, r.keys.joined(separator: ",")]
+                   r.page.path, r.keys.joined(separator: ",")] + (r.edits.hasPrefix("{") ? [r.edits] : [])   // never the name of a file
     guard (try? p.run()) != nil else { return nil }
     let d = o.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
     return try? JSONDecoder().decode(FlaggedParagraphs.self, from: d)
@@ -151,7 +152,7 @@ struct RetranslateSheet: View {
       Text(title).font(.headline)
       Text(request.page.lastPathComponent).font(.callout).foregroundStyle(Color.subtle).lineLimit(1).truncationMode(.middle)
       if loading { ProgressView().controlSize(.small) }
-      else if let info {
+      else if let info, request.mode != .retranslate || !info.paragraphs.isEmpty {   // none left: the file was made again since they were flagged
         switch request.mode {
         case .retranslate:
           paragraphs(info)
@@ -328,16 +329,19 @@ struct RetranslateSheet: View {
     m.engine = engines.first ?? m.engine; m.engineChain = engines
     switch request.mode {
     case .retranslate:
-      m.retranslateKeys = info.paragraphs.map(\.key).joined(separator: ",")
+      m.retranslateKeys = info.paragraphs.map { $0.flag ?? $0.key }.joined(separator: ",")
       if !request.edits.isEmpty, let f = editsFile() { m.editsFile = f }   // the changes, or only the notes on the flagged paragraphs
       if check { m.checkWith = checker }
     case .check:
       m.checkWith = checker
-      if !wholeFile { m.checkKeys = request.keys.joined(separator: ",") }
+      if !wholeFile {
+        m.checkKeys = request.keys.joined(separator: ",")
+        if !request.edits.isEmpty, let f = editsFile() { m.editsFile = f }   // what the flags were set on
+      }
     case .edit:
       guard let f = editsFile() else { return }
       m.editsFile = f
-      if both { m.retranslateKeys = info.paragraphs.map(\.key).joined(separator: ",") }
+      if both { m.retranslateKeys = info.paragraphs.map { $0.flag ?? $0.key }.joined(separator: ",") }
       if check { m.checkWith = checker }
     }
     ServiceProvider.runWithoutWindow(m)

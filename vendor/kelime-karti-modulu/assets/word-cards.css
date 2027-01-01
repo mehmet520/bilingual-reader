@@ -4,7 +4,7 @@
 .wcl {
   --wcl-fg: var(--ink, var(--fg, light-dark(#1d1d1f, #ececf1)));
   --wcl-muted: var(--muted, light-dark(#43443f, #b9b9c0));
-  --wcl-line: var(--line, var(--rule, light-dark(#949495, #77777c)));
+  --wcl-line: var(--line, var(--rule, light-dark(#8d8d8e, #77777c)));
   --wcl-outline: var(--outline, var(--accent, light-dark(#646466, #a4a4aa)));
   --wcl-bg: var(--paper, var(--bg, light-dark(#fbfaf7, #000)));
 }

@@ -31,7 +31,7 @@ function draw(full) {
   var cl = chipLabel(s, sec);
   if (chip.getAttribute('aria-label') !== cl) chip.setAttribute('aria-label', cl);
   var tip =
-    PC.fill(mt('Shows the timer ({key:timer})')) +
+    mt('Shows the timer') +
     (s === 'running' && c ? ' · ' + mt('Ends at {t}', { t: clock(endWall()) }) : '');
   if (chip.title !== tip) chip.title = tip;
   if (chip.hidden !== chipWas) {
@@ -105,15 +105,14 @@ function draw(full) {
               : '';
   mb.hidden = !main;
   mb.textContent = main;
-  mb.title = PC.fill(
+  mb.title =
     s === 'idle'
-      ? mt('Starts the timer ({key:timer.startPause})')
+      ? mt('Starts the timer')
       : s === 'running'
-        ? mt('Stops the time for now; Resume goes on from here ({key:timer.startPause})')
+        ? mt('Stops the time for now; Resume goes on from here')
         : s === 'paused'
-          ? mt('Goes on from where it stopped ({key:timer.startPause})')
-          : mt('Starts the next part of the Pomodoro round ({key:timer.startPause})')
-  );
+          ? mt('Goes on from where it stopped')
+          : mt('Starts the next part of the Pomodoro round');
   var rb = $('[data-act="reset"]');
   rb.textContent = mt('Reset');
   rb.disabled = idle;
@@ -130,11 +129,10 @@ function draw(full) {
   lb.hidden = !lapOk;
   lb.textContent = st.mode === 'exam' || st.plan ? mt('Next Task') : mt('Lap');
   lb.disabled = !!(st.plan && st.laps.length >= st.plan.length);
-  lb.title = PC.fill(
+  lb.title =
     st.mode === 'exam' || st.plan
-      ? mt('Marks the task as done and starts the next one; keeps its time against the plan ({key:timer.lap})')
-      : mt('Keeps the time of this lap without stopping ({key:timer.lap})')
-  );
+      ? mt('Marks the task as done and starts the next one; keeps its time against the plan')
+      : mt('Keeps the time of this lap without stopping');
   more.hidden = !addOk && !lapOk;
   var tk = $('.ptm-task'),
     tt = taskText(s);

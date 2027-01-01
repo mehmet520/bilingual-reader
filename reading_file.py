@@ -226,7 +226,7 @@ class Translation:
         tl = self.tl
         try:
             info = translation_check.check(self.folder, self.s.lang, self.targets, self.engines, tl["check_with"], tl.get("check_keys"), self.emit,
-                                           tl.get("claude_host"))
+                                           tl.get("claude_host"), tl.get("hand"))
         except (OSError, ValueError, RuntimeError) as e:
             log("check", repr(e)); info = None
             self.emit({"event": "warning", "code": "check_failed", "detail": str(e)[:300]})

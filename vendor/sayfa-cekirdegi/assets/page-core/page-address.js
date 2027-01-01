@@ -20,7 +20,7 @@ function safeDecode(s) {
     })
   );
 }
-// the page's path as the modules' storage keys use it ("<key>@<path>."), and the keys of an older form (not NFC) carried over once
+// the page's path as the modules' storage keys use it ("<key>@<path>."), and the keys of an older form (not NFC) carried over
 function pagePath() {
   return safeDecode(location.pathname || '');
 }
@@ -34,25 +34,38 @@ function oldPath() {
   }
   return raw === pagePath() ? '' : raw;
 }
+// the tool's keys of this page (P@<path>.…) from the older form into the one of today, each state once (PageCore.former); the older ones stay for a page of that version.
+// Where both are there, today's counts and the older one is left as it is: a record (record.js) lays the two together when it is loaded, because it knows what they
+// hold. -> how many were copied
 function carryPageKeys(P) {
   var raw = oldPath();
   if (!raw) return 0;
   var a = P + '@' + raw + '.',
-    b = P + '@' + pagePath() + '.';
-  var n = 0;
+    b = P + '@' + pagePath() + '.',
+    ks = [],
+    n = 0;
   try {
-    var ks = [];
     for (var i = 0; i < localStorage.length; i++) {
       var k = localStorage.key(i);
       if (k.indexOf(a) === 0) ks.push(k);
     }
-    ks.forEach(function (k) {
-      var to = b + k.slice(a.length);
-      if (localStorage.getItem(to) == null) localStorage.setItem(to, localStorage.getItem(k));
-      localStorage.removeItem(k);
-      n++;
-    });
   } catch (e) {}
+  ks.forEach(function (k) {
+    var to = b + k.slice(a.length),
+      f = window.PageCore.former(k, { by: to, page: true }),
+      now = null;
+    if (!f) return;
+    try {
+      now = localStorage.getItem(to);
+      if (now === null) {
+        localStorage.setItem(to, f.text);
+        now = localStorage.getItem(to);
+        if (now === f.text) n++;
+      }
+    } catch (e) {}
+    // a plain setting (a word, a number, on or off) has nothing to lay together
+    if (now === f.text || (now !== null && /^(?:"[^"]*"|-?[\d.]+|true|false)$/.test(f.text))) f.took();
+  });
   return n;
 }
 // ownName(o) -> Promise of a name: the file a page keeps in a folder it may share with other pages. The name comes from the page's title, so

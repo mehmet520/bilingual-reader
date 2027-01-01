@@ -4,16 +4,27 @@
 # translated again, with the chosen engines and without the translation cache (the cache would give the flagged
 # translation back); every other paragraph and its recorded audio stay as they are (rebuild_file.rebuild, old_audio).
 #   python3 retranslate.py --paragraphs <page.html> <a0-0:2,a0-1:5>   -> JSON: source language, languages, engines, paragraphs
-#   splice(folder, keys, src, langs, engines, emit, claude_host, notes) -> folder's <lang>.md with the new translations; notes: {key: what the
+#   splice(folder, keys, src, langs, engines, emit, claude_host, notes, hand) -> folder's <lang>.md with the new translations; notes: {key: what the
 #                                    reader says is wrong}: an engine with a free prompt is told it with the earlier translation
 import html, json, os, re, sys
 
 import app_paths
-import text_patch as P
 
-sys.path.insert(0, app_paths.READER)
+sys.path[:0] = [app_paths.READER, app_paths.CORRECTIONS]
+from text_corrections import patch as P  # noqa: E402
 
 KEY = re.compile(r"^a(\d+)-(\d+):(\d+)(?:\.(\d+))?$")   # a sentence flag (".<n>", the page's Check Translations) counts as its paragraph
+
+
+LANG = r"[a-z]{2,3}"                                 # a language as the page names it (data-v)
+
+
+def md_file(folder, lang):
+    """The Markdown of a language in this folder. The name comes from a page or an address anybody can write: it is a language's, and the file lies in the folder"""
+    p = os.path.join(folder, str(lang) + ".md")
+    if not re.fullmatch(LANG, str(lang)) or os.path.dirname(os.path.realpath(p)) != os.path.realpath(folder):
+        raise ValueError("not a language of the file: %r" % (lang,))
+    return p
 
 
 def keys_of(s):
@@ -33,13 +44,17 @@ def _plain(h):
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", h))).strip()
 
 
-def paragraphs(page, keys):
-    """{"source", "langs", "engines", "paragraphs": [{"key", "texts": {lang: text}}]} for the flags found on the page"""
+def paragraphs(page, keys, edits=""):
+    """{"source", "langs", "engines", "paragraphs": [{"key", "flag", "texts": {lang: text}}]} for the flags found in the file; edits: what the page sent with them (the
+    stamps: a paragraph that moved since is found, one that is gone is left out); flag: its key on the page that sent it"""
     text = open(page, encoding="utf-8").read()
     info = buildinfo(text)
     langs = list(dict.fromkeys(re.findall(r'<div class="v" data-v="([a-z]{2,3})"', text)))
     out = []
-    for k in keys:
+    import page_edits, reading_stamps
+    flagged = page_edits.flags(edits) if edits else {}
+    there = page_edits.placed(keys, flagged, reading_stamps.stamps(page))[0] if flagged else {k: k for k in keys}
+    for flag, k in there.items():
         aid, p = k.split(":")
         m = re.search(r'<article[^>]*\bid="%s"[^>]*>(.*?)</article>' % re.escape(aid), text, re.S)
         if not m:
@@ -50,7 +65,7 @@ def paragraphs(page, keys):
             if e:
                 texts[v.group(1)] = _plain(e.group(2))
         if texts:
-            out.append({"key": k, "texts": texts})
+            out.append({"key": k, "flag": flag, "texts": texts})
     return {"source": langs[0] if langs else "", "langs": langs, "engines": info.get("engines", []), "paragraphs": out}
 
 
@@ -155,64 +170,99 @@ def write(md, texts):
     want = [(texts.get(k), b["s"]) for k, b, _, _ in all_ if texts.get(k) != ""]
     now = [b["s"] for _, b, _, _ in blocks(done)]
     # an untouched block is as it was (the last line left of a numbered list is a paragraph "1. …"), a written one shows its text
-    fits = lambda s, t, old: P.squeeze(P.shown(s)) == P.squeeze(P.shown(t)) if t else s == old or s.endswith(old)
+    fits = lambda s, t, old: P.same_text(P.shown(s), P.shown(t)) if t else s == old or s.endswith(old)
     return done if len(now) == len(want) and all(fits(s, *w) for s, w in zip(now, want)) else None
 
 
-def _noted(picked, notes, src, l, olds, engine, claude_host):
-    """The flagged paragraphs with a note, translated by the first engine that is told what was wrong -> {key: text}; {} when it cannot or does not answer
-    as asked: then they are translated as the others"""
+def _noted(units, notes, src, l, engine, claude_host):
+    """The units with a note, translated by the first engine that is told what was wrong -> {unit: text}; {} when it cannot or does not answer
+    as asked: then they are translated as the others. units: {(key, sentence or None): (source, {language: the translation so far})}"""
     import translate_engines as E
     import translation_check as C
-    items = [{"id": str(i + 1), "source": s, "earlier": P.plain(olds.get(k, ""), True), "note": notes[k]} for i, (k, s) in enumerate(picked) if k in notes]
+    mine = [u for u in units if u[0] in notes and l in units[u][1]]
+    items = [{"id": str(i + 1), "source": units[u][0], "earlier": P.plain(units[u][1][l], True), "note": notes[u[0]]} for i, u in enumerate(mine)]
     if not items or not engine or engine == "apple":             # it takes no instructions
         return {}
     try:
         got = E.parse_reply(C._ask(engine, C.fix_prompt(src, l, items), claude_host), [x["id"] for x in items])
     except (E.EngineError, ValueError, OSError, KeyError, TypeError):
         return {}
-    return {picked[int(i) - 1][0]: t.strip() for i, t in got.items() if t.strip()}
+    return {mine[int(i) - 1]: t.strip() for i, t in got.items() if t.strip()}
 
 
-def splice(folder, keys, src, langs, engines, emit=lambda e: None, claude_host=None, notes=None):
+def _units(picked, src_md, mds, src, hand):
+    """What is to be translated: a flagged paragraph whole, or, where the reader corrected some sentences of its translation, the others of it one by one -> (units,
+    {language: [key]} that stay as the reader wrote them because their sentences do not stand beside the source's)"""
+    from translation_check import _sentences
+    units, kept = {}, {}
+    for k, s in picked:
+        for l, old in mds.items():
+            by = hand.get((l, k), ())
+            if by is None:                            # the whole translation is the reader's
+                continue
+            if not by:
+                units.setdefault((k, None), (s, {}))[1][l] = old.get(k, ""); continue
+            ss, ts = _sentences([src_md[k]], src)[0], _sentences([old[k]], l)[0]
+            if len(ss) != len(ts) or not P.same(old[k], [P.shown(t) for t in ts]):
+                kept.setdefault(l, []).append(k); continue
+            for i, x in enumerate(ss):
+                if i not in by:
+                    units.setdefault((k, i), (P.plain(x), {}))[1][l] = ts[i]
+    return units, kept
+
+
+def splice(folder, keys, src, langs, engines, emit=lambda e: None, claude_host=None, notes=None, hand=None):
     """The flagged blocks of <src>.md translated again into each language of langs whose <lang>.md is in folder; each goes into the block with
-    its key, also when another block reads the same. -> number of paragraphs replaced. Raises RuntimeError if a paragraph can't be found or placed."""
+    its key, also when another block reads the same. hand {(lang, key): the sentences the reader wrote, None: all}: they stay. -> number of paragraphs replaced. Raises
+    RuntimeError if a paragraph can't be found or placed."""
     import translate_doc
-    rd = lambda l: open(os.path.join(folder, l + ".md"), encoding="utf-8").read()
-    all_ = {k: b for k, b, _, _ in blocks(rd(src))}
+    from translation_check import _sentences
+    from youtube_source import _
+    hand, notes = hand or {}, notes or {}
+    rd = lambda l: open(md_file(folder, l), encoding="utf-8").read()
+    all_ = {k: b for k, b, _x, _y in blocks(rd(src))}
     picked = []
     for k in keys:
         if k not in all_:
             raise RuntimeError("flagged paragraph %s is not in the file" % k)
         if all_[k]["t"] != "pre":                     # code is the same in every language
             picked.append((k, P.plain(all_[k]["s"], True)))
-    langs = [l for l in langs if l != src and os.path.isfile(os.path.join(folder, l + ".md"))]
+    langs = [l for l in langs if l != src and os.path.isfile(md_file(folder, l))]
     if not picked or not langs:
         return 0
     kw = {"claude": {"host": claude_host}} if claude_host is not None else {}
-    olds = {l: {k: b["s"] for k, b, _, _ in blocks(rd(l))} for l in langs}
-    told = {l: _noted(picked, notes or {}, src, l, olds[l], (engines or [None])[0], claude_host) for l in langs}
-    rest = [(k, s) for k, s in picked if any(k not in told[l] for l in langs)]
-    result = translate_doc.translate_markdown("\n\n".join(s for _, s in rest), src, langs, engines, emit, cache_path="off", **kw)[0] if rest else {}
+    olds = {l: {k: b["s"] for k, b, _x, _y in blocks(rd(l))} for l in langs}
+    units, kept = _units(picked, {k: b["s"] for k, b in all_.items()}, olds, src, hand)
+    told = {l: _noted(units, notes, src, l, (engines or [None])[0], claude_host) for l in langs}
+    rest = [u for u, (_s, by) in units.items() if any(u not in told[l] for l in by)]
+    result = translate_doc.translate_markdown("\n\n".join(units[u][0] for u in rest), src, langs, engines, emit, cache_path="off", **kw)[0] if rest else {}
     done = 0
     for l in langs:
         new = [x.strip() for x in result.get(l, "").split("\n\n") if x.strip()]
         if len(new) != len(rest):
             raise RuntimeError("the new translation into %s has %d paragraphs, not %d" % (l, len(new), len(rest)))
         t, old = rd(l), olds[l]
-        texts = {k: P.lead(old.get(k, "")) + n.replace("\\\n", "\n") for k, n in [*zip((k for k, _ in rest), new), *told[l].items()]}
-        out = write(t, texts)
+        got = {u: n for u, n in [*zip(rest, new), *told[l].items()] if l in units[u][1]}
+        texts = {k: P.lead(old.get(k, "")) + n.replace("\\\n", "\n") for (k, i), n in got.items() if i is None}
+        for k in dict.fromkeys(k for k, i in got if i is not None):
+            ts = _sentences([old[k]], l)[0]
+            texts[k] = P.put(old[k], ts, [{"t": "", "from": [n]} for n in range(len(ts))], {i: n for (x, i), n in got.items() if x == k})
+        out = write(t, texts) if texts else t
         if out is None:
             bad = next((k for k in texts if write(t, {k: texts[k]}) is None), picked[0][0])
             raise RuntimeError("flagged paragraph %s could not be placed in %s" % (bad, l))
         done += len(texts)
-        with open(os.path.join(folder, l + ".md"), "w", encoding="utf-8") as f:
+        with open(md_file(folder, l), "w", encoding="utf-8") as f:
             f.write(out)
+    if kept:
+        emit({"event": "warning", "code": "flags_kept", "count": sum(map(len, kept.values())),
+              "detail": _("Flagged, but not translated again, because you corrected the translation and its sentences do not stand beside those of the original: %s")
+              % " · ".join("“%s”" % P.shown(olds[l][k])[:80] for l, ks in kept.items() for k in ks[:5])})
     return done
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 4 and sys.argv[1] == "--paragraphs":
-        print(json.dumps(paragraphs(sys.argv[2], keys_of(sys.argv[3])), ensure_ascii=False))
+    if len(sys.argv) in (4, 5) and sys.argv[1] == "--paragraphs":
+        print(json.dumps(paragraphs(sys.argv[2], keys_of(sys.argv[3]), *sys.argv[4:]), ensure_ascii=False))
     else:
-        sys.exit("usage: retranslate.py --paragraphs <page.html> <keys>")
+        sys.exit("usage: retranslate.py --paragraphs <page.html> <keys> [the page's edits: JSON or its file]")

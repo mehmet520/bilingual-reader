@@ -9,7 +9,7 @@ if (PC.keys.info)
     function () {
       return mt('Keep Sidebar Open');
     },
-    { owner: 'icindekiler-modulu' }
+    { id: 'contents.keep', owner: 'icindekiler-modulu' }
   );
 if (PC.keys.info)
   PC.keys.info(
@@ -17,7 +17,7 @@ if (PC.keys.info)
     function () {
       return mt('Move through the contents; → ← open or close a part');
     },
-    { owner: 'icindekiler-modulu' }
+    { id: 'contents.move', owner: 'icindekiler-modulu' }
   ); // Claude L2
 // the phone's Peek is modal (the page behind it inert): no single key runs behind it (§10.13; Gemini 17)
 PC.keys.pause(function () {

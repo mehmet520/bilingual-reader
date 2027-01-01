@@ -31,6 +31,7 @@ function build() {
       save();
       refresh();
     }
+    back();
   });
   return dlg;
 }

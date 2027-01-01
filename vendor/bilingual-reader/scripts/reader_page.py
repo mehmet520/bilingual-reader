@@ -9,20 +9,11 @@ HERE = pathlib.Path(__file__).resolve().parent
 # language list and this page read the same table
 LANG_TABLE = json.loads((HERE / "languages.json").read_text(encoding="utf-8"))
 LANG_NAME = {x["code"]: x["native"] for x in LANG_TABLE}
-LANG_NAMES = {x["code"]: x.get("name", {}) for x in LANG_TABLE}
 RTL = [x["code"] for x in LANG_TABLE if x["script"] == "Arab"]      # right to left, Arabic script (Arabic, Persian, Urdu, Pashto)
 RTL_SEL = ":is(" + ",".join(f'[lang="{c}"]' for c in RTL) + ")"
 # The page's languages come from the translations that exist (any of languages.json).
 # Term equivalents only in en/de/tr (glossary.tsv); the other languages get translations only.
 DEFAULT_LANGS = ("en", "de", "tr")
-# Language keys: T, D, E; Spanish I, Dutch L, Arabic B; the digits follow the menu order in every language (the other
-# languages have their digit only)
-KEY_OF = {"tr": "T", "de": "D", "en": "E", "es": "I", "nl": "L", "ar": "B"}
-
-
-def key_of(l, i):
-    """The keys of the page's i-th language: "T or 1", or only "1" """
-    return KEY_OF.get(l, str(i + 1))
 GL = re.compile(r"\{\{((?:en|tr|de):[^{}|]+(?:\|(?:en|tr|de):[^{}|]+)*)\}\}")
 
 
@@ -409,26 +400,12 @@ ARTWORK = HERE / "artwork-256.png"            # the app icon, 256 px, on the loc
 
 
 UI_TEXT = json.loads((pathlib.Path(__file__).parent / "ui_text.json").read_text(encoding="utf-8"))
-_OR = {"en": "or", "tr": "ya da", "de": "oder"}
 
 
-def ui_json(langs):
-    """Interface dictionary: English text shown on this page -> {"tr": ..., "de": ...}. {letters}, {names}, {nl} are filled
-    with the page's languages (as in the template); on a one-language page the shortened key hint is added too."""
-    letters = " · ".join(key_of(l, i) for i, l in enumerate(langs))
-
-    def fill(s, ul):
-        # the languages named in the interface language of the text (languages.json "name"), not in their own
-        names = ", ".join((f"{KEY_OF[l]} {_OR[ul]} {i + 1}" if l in KEY_OF else str(i + 1)) + f" = {LANG_NAMES.get(l, {}).get(ul, LANG_NAME[l])}" for i, l in enumerate(langs))
-        return s.replace("{letters}", letters).replace("{names}", names).replace("{nl}", str(len(langs)))
-    m = {}
-    for en, tr, de in WMP.text_rows() + (WCP.text_rows() if WCP else []) + UI_TEXT:
-        m[fill(en, "en")] = {"tr": fill(tr, "tr"), "de": fill(de, "de")}
-        if en.startswith("Keys: "):
-            cut = lambda s: re.sub(r"^(\S+: ).*?· V · ", r"\1", s)
-            m[cut(fill(en, "en"))] = {"tr": cut(fill(tr, "tr")), "de": cut(fill(de, "de"))}
+def ui_json():
+    """Interface dictionary: English text shown on this page -> {"tr": ..., "de": ...}"""
+    m = {en: {"tr": tr, "de": de} for en, tr, de in WMP.text_rows() + (WCP.text_rows() if WCP else []) + UI_TEXT}
     return json.dumps(m, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-
 
 
 # The colours of a page: the theme module's palettes (tema-modulu, scripts/palettes.py), which write them as CSS and as the JSON blocks the page's script reads
@@ -472,10 +449,9 @@ def new_page_id():
 def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, audio="", page_id=""):
     """The whole page: top bar (side panel, file name and position, search, ⚙ settings), contents, text. toc and main are ready HTML.
     audio: output of reader_audio.html_of() (recorded audio and time table), else empty.
-    langs: the page's languages in menu order (language keys 1, 2, 3 ... follow this order).
+    langs: the page's languages in menu order (the keys 1, 2, 3 ... follow this order).
     page_id: its lasting id (page_id_of, new_page_id)."""
     opts = "".join(f'<option value="{l}">{LANG_NAME[l]}</option>' for l in langs)
-    letters = " · ".join(key_of(l, i) for i, l in enumerate(langs))
     has_ar = any(l in RTL for l in langs) or any(f'lang="{c}"' in main for c in RTL)   # an Arabic-script tab, block or run
     ar_font = arabic_fonts(main) if has_ar else ""
     # lock-screen picture of recorded audio (Media Session artwork, ÖNERİ-260): the app icon, only in a file with audio
@@ -484,7 +460,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
         art = '<script id="artwork" type="text/plain">data:image/png;base64,' + base64.b64encode(ARTWORK.read_bytes()).decode() + "</script>"
     head = ('<!doctype html>\n<html lang="' + lang + '" data-langs="' + " ".join(langs) + '"' + (' data-arabic' if has_ar else '') + '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
             + (f'<meta name="page-id" content="{page_id}">\n' if page_id else '') + '<title>' + html.escape(title) + '</title><style>' + CSS + '</style>' + PCORE.dedupe(module_heads() + WMP.head() + (WCP.head() if WCP else '') + theme_head() + PALETTES.head()) + color_head()
-            + ar_font + '<script id="ui18n" type="application/json">' + ui_json(langs) + '</script></head>\n')
+            + ar_font + '<script id="ui18n" type="application/json">' + ui_json() + '</script></head>\n')
     bar = ('<body>' + SPRITE + '<header>'
            '<button id="navbtn" type="button"></button>\n'
            '<div class="ttl"><strong>' + html.escape(heading) + '</strong><span id="hpos" class="muted" aria-live="off"></span></div>\n'

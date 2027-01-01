@@ -21,7 +21,7 @@ piece pages1 contents_panel 5 - page contents_panel "page contents panel (the co
 Keep Open carried over"
 piece pages1 reading_view 20 - page reading_view "reading view: the line read last after a reload, a new visit and Back, in both views; the toolbar goes and rests; Mark as Read in both views; \
 Skip to Text, Tab in ⋯; the line stays when the text, its layout or the language changes; what earlier versions kept is taken over"
-piece pages1 page_tools 6 german page page_tools "page tools (the shared modules): Find opens a closed word list, S and ⇧ S, no key conflict, the timer's + stays in its panel, the views of the \
+piece pages1 page_tools 6 german page page_tools "page tools (the shared modules): Find opens a closed word list, S and ⇧ S, the single keys are those of the plan and no other, the views of the \
 side panel, a % in the file's name"
 piece pages1 page_settings 7 german page page_settings "page settings: old settings carried over once, rows without an effect hidden, Reset All Settings, the language level, the page's own controls \
 in the panel's look"

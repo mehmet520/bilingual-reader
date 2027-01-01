@@ -125,7 +125,7 @@ function texts() {
     '</span>';
   $('[data-act="add1"]').textContent = mt('+{n} min', { n: 1 });
   $('[data-act="add5"]').textContent = mt('+{n} min', { n: 5 });
-  $('[data-act="add1"]').title = PC.fill(mt('Adds a minute; the end moves with it ({key:timer.addMinute})'));
+  $('[data-act="add1"]').title = mt('Adds a minute; the end moves with it');
   $('[data-act="add5"]').title = mt('Adds five minutes; when the time is up, it starts again with five minutes');
   $('.ptm-note').textContent = mt('Keeps running in the background, also after a reload.');
   draw(true);

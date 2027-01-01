@@ -11,7 +11,7 @@ var PageCore =
   window.PageCore ||
   (function () {
     'use strict';
-    var VERSION = '1.27.3';
+    var VERSION = '1.32.0';
     // @part page-core/text-pieces.js           symbols, escaping, {name} filled in
     // @part page-core/page-address.js          the page's path in the storage keys, the name of its file
     // @part page-core/formula-text.js          a formula as one line of text
@@ -21,6 +21,7 @@ var PageCore =
     // @part page-core/download.js              files into Downloads, one after the other
     // @part page-core/copy.js                  a text to the clipboard
     // @part page-core/modal.js                 which window is in front, the page behind it at rest
+    // @part page-core/focus-back.js            where the focus goes when what had it is gone
     // @part page-core/drag-window.js           a window moved and resized
     // @part page-core/language.js              the display language, a text in it
     // @part page-core/retell-texts.js          what stands on the page, in the new language

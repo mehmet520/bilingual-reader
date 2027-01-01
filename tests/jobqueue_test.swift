@@ -61,7 +61,7 @@ func cmd(_ out: String) -> Job.Command {
   { (python: a[1], arguments: [a[2], a[3], "--hedef", out, "--langs", "tr", "--engine", "mock", "--fallback", "none"], targets: ["tr"]) }
 }
 let one = q.add(label: "one", command: cmd(a[4] + "/one")); q.pump()
-let until = Date(timeIntervalSinceNow: 20)
+let until = Date(timeIntervalSinceNow: 90)   // on a Mac that is very busy the worker needs more than 20 s to start
 while one.state != .running && Date() < until { spin(0.1) }
 q.stop(one)
 let stoppingAtOnce = one.state == .stopping

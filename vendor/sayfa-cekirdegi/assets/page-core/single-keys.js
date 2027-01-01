@@ -5,7 +5,7 @@
 // shortcuts switch is on: the settings module owns the switch (setEnabled); a page without it has none, so its keys stay off
 // unless the host registered them with {standalone: true}. Paused while the focus is in a text field, a menu, panel or dialog is
 // open (pause() hooks) or the host is busy
-// Every key has a name (o.id: stickyNote, scratchpad, find, contents, settings, shortcutList, noteWindow.goTo …): the host changes or
+// Every key has a name (o.id: stickyNote, scratchpad, find, contents, shortcutList, noteWindow.goTo …): the host changes or
 // turns off any of them in one place at setup, keys.configure({stickyNote: 'x', scratchpad: false}); only the host does (the reader
 // has no such setting). System keys never change: Esc, Tab, Enter, the arrows and anything with ⌘ / Ctrl / ⌥. A key taken twice is
 // a conflict: the second is refused, kept in keys.conflicts(), said in the console, and on a page in development (keys.configure(map,
@@ -14,7 +14,7 @@
 // ⌘ / Ctrl / ⌥, Esc, Tab (⇧ Tab), the arrows, Enter, Space (it scrolls the page; play / pause only inside a player, a scoped key), Home,
 // End, Page Up, Page Down. FIXED keys keep one meaning everywhere: a page offering that function uses this key, and a page key of
 // another meaning on it is said at startup (console, the dev notice): / find, ? shortcutList, J / K next / previous item of a list,
-// N / P next / previous section or text, < / > slower / faster, "," settings. The meaning is the key's name (or its last part:
+// N / P next / previous section or text, < / > slower / faster. The meaning is the key's name (or its last part:
 // study.next); keys scoped to a window (the note window's P) are that window's
 var KEYS = [],
   INFO = [],
@@ -33,7 +33,6 @@ var FIXED = {
   p: 'previous',
   '<': 'slower',
   '>': 'faster',
-  ',': 'settings',
 };
 function sysKey(k) {
   return (
@@ -73,7 +72,11 @@ function byId(id) {
 }
 function keyShownId(id) {
   var x = byId(id);
-  return x && !x.off ? (x.shown && x.key === x.key0 ? x.shown : shownOf(x.key)) : '';
+  if (!x)
+    return INFO.reduce(function (was, y) {
+      return y.id === id ? y.key : was;
+    }, '');
+  return !x.off ? (x.shown && x.key === x.key0 ? x.shown : shownOf(x.key)) : '';
 }
 function taken(k, x) {
   return (
@@ -110,7 +113,8 @@ var keys = {
   add: function (k, fn, o) {
     o = o || {};
     // o.scope (an element or a function giving one): the key runs only while the focus is inside it (a window's own keys, ÖNERİ-524);
-    // a scoped key may share its letter with a page key, it wins inside its scope. o.shown: how "?" shows the default key ("⌫")
+    // a scoped key may share its letter with a page key, it wins inside its scope. o.shown: how "?" shows the default key ("⌫").
+    // o.when(): the key runs only while it is true (the player is open), else it is left to the browser
     var x = {
       key: k,
       key0: k,
@@ -121,6 +125,7 @@ var keys = {
       owner: o.owner,
       standalone: !!o.standalone,
       scope: o.scope || null,
+      when: o.when || null,
       shown: o.shown,
       off: false,
     };
@@ -234,7 +239,7 @@ var keys = {
     INFO = INFO.filter(function (x) {
       return x.key !== shown;
     });
-    INFO.push({ key: shown, label: label, owner: o.owner, info: true });
+    INFO.push({ key: shown, label: label, owner: o.owner, id: o.id || '', info: true });
     keyHooks.slice().forEach(function (f) {
       try {
         f();
@@ -313,6 +318,7 @@ document.addEventListener('keydown', function (e) {
     KEYS.filter(function (x) {
       return !x.off && x.key === k && !x.scope;
     })[0];
+  if (hit && hit.when && !hit.when()) return;
   if (!hit || !keys.works(hit)) return;
   e.preventDefault();
   try {

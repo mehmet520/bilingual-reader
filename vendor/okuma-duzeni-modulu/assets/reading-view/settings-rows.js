@@ -9,13 +9,12 @@ function rows() {
       key: 'view',
       type: 'segmented',
       default: cfg.view,
-      wrap: true,
       options: [
         ['single', () => mt('Single Page')],
         ['scroll', () => mt('Continuous Scroll')],
       ],
       label: () => mt('View'),
-      tip: () => mt('Shows one section at a time or all of them one after the other{key}', { key: keyIn('view') }),
+      tip: () => mt('Shows one section at a time or all of them one after the other'),
       showIf: () => secs.length > 1,
     })
   );
@@ -26,7 +25,7 @@ function rows() {
         type: 'switch',
         default: false,
         label: () => mt('Always show toolbar'),
-        tip: () => mt('Stops the toolbar from hiding while you scroll down{key}', { key: keyIn('toolbar') }),
+        tip: () => mt('Stops the toolbar from hiding while you scroll down'),
       })
     );
   SP.on('view', function (v, key, info) {
@@ -49,8 +48,4 @@ function rows() {
     });
     SP.pageData({ keys: () => REC.keys(), label: () => mt('the reading position') });
   }
-}
-function keyIn(name) {
-  var k = PC.keys.shown(name);
-  return k ? ' (' + k + ')' : '';
 }

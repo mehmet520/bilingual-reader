@@ -32,7 +32,7 @@ def info(page):
 
 T = tempfile.mkdtemp(prefix="check-edit-test-")
 try:
-    base = dict(os.environ, OKUMA_CACHE="off", OKUMA_SESSIZ="1")
+    base = dict(os.environ, OKUMA_CACHE="off", OKUMA_SESSIZ="1", OKUMA_UI_LANG="en")
     run = lambda *a, env=None: subprocess.run([sys.executable, os.path.join(K, "make_reader.py")] + list(a), env=env or base,
                                               capture_output=True, text=True, timeout=300)
     MOCK = ["--langs", "tr", "--engine", "mock", "--fallback", "none"]
@@ -101,6 +101,35 @@ try:
     ok([h["a"] for h in h3] == ["translate", "retranslate", "edit", "check"] and h3[-1]["main"] is False,
        "one job: retranslate, edit, check (not the main translation's): %r" % (h3 or (r.stdout + r.stderr)[-300:]))
     ok(h3[-1]["checked"] <= 3, "the check covered only the changed paragraphs: %r" % h3[-1].get("checked"))
+    # a translation corrected by hand and a check of it in one job: the text stays, the suggestion is on the page's list (Codex 6)
+    byhand = lambda k, old, new: {"k": k, "lang": "tr", "old": old, "new": new}
+    def rebuilt(name, sent, *more, page=pe):
+        f = os.path.join(T, name + ".json"); open(f, "w").write(json.dumps(sent))
+        r = run(page, "--hedef", os.path.join(T, name), "--edits", f, "--events", *more, *MOCK)
+        return html_in(os.path.join(T, name)), r.stdout
+    ph, said = rebuilt("h1", {"edits": [], "translations": [byhand("a0-0:1", "[tr] Vier bleibt.", "Dört WRONG kalır.")]}, "--check-with", "mock")
+    ok(ph and paras(ph, "a0-0:1")["a0-0:1"]["tr"] == "Dört WRONG kalır.", "the translation by hand is as the reader wrote it: %s" % said[-300:])
+    hc = info(ph).get("check") or {}
+    ok([(x["k"], x["suggestion"], x["after"]) for x in hc.get("items", [])] == [("a0-0:1", "Dört right kalır.", "")] and hc["checked"] == 1, "only it was checked, the suggestion is noted: %r" % hc)
+    # flags set on an older page of the file: found where the paragraph stands now, its note goes along; gone: an error, no file (Codex 5)
+    stamp = json.loads(subprocess.run([sys.executable, os.path.join(K, "reading_stamps.py"), pe], capture_output=True, text=True).stdout)
+    ok(sorted(stamp) == ["a0-0:0", "a0-0:1", "a0-0:2"] and len(set(stamp.values())) == 3, "a stamp for every paragraph: %r" % stamp)
+    newer, text = os.path.join(T, "newer.html"), open(pe, encoding="utf-8").read()
+    for l, t in (("de", "Null."), ("tr", "Sıfır.")):                 # the file was made again with a paragraph more at the front
+        a = text.index('<div class="v" data-v="%s"' % l); b = text.find('<div class="v"', a + 1); b = b if b > 0 else text.index("</article>", a)
+        part = re.sub(r'data-p="(\d+)"', lambda m: 'data-p="%d"' % (int(m.group(1)) + 1), text[a:b])
+        i = part.index("<p"); text = text[:a] + part[:i] + '<p data-p="0">%s</p>' % t + part[i:] + text[b:]
+    open(newer, "w", encoding="utf-8").write(text.replace("[tr] Vier bleibt.", "FALSCH."))
+    stamp2 = json.loads(subprocess.run([sys.executable, os.path.join(K, "reading_stamps.py"), newer], capture_output=True, text=True).stdout)
+    ok(stamp2["a0-0:1"] == stamp["a0-0:0"] and stamp2["a0-0:3"] == stamp["a0-0:2"], "the same paragraphs have the same stamps, one further on")
+    pf, said = rebuilt("f1", {"edits": [], "flags": {"a0-0:2": stamp["a0-0:2"], "a0-0:1": stamp["a0-0:1"]}, "notes": {"a0-0:2": "too short"}}, "--retranslate", "a0-0:2,a0-0:1", page=newer)
+    got = paras(pf, "a0-0:0,a0-0:1,a0-0:2,a0-0:3") if pf else {}
+    ok(got and got["a0-0:2"]["tr"] == "FALSCH." and got["a0-0:3"]["tr"] == "[tr] Fünf geht weg.", "the one that changed since is not touched: %r %s" % (got, said[-300:]))
+    ok("flags_not_found" in said, "and that is said")
+    pf, said = rebuilt("f2", {"edits": [], "flags": {"a0-0:1": stamp["a0-0:1"]}}, "--retranslate", "a0-0:1", page=newer)
+    ok(pf is None and "flag them again" in said, "none of them there: an error, no file: %r" % said[-300:])
+    pf, said = rebuilt("f3", {"edits": [], "flags": {"a0-0:1": stamp["a0-0:1"]}}, "--check-with", "mock", "--check-keys", "a0-0:1", page=newer)
+    ok(pf is None and "flag them again" in said, "the same for a check: %r" % said[-300:])
     bad = os.path.join(T, "bad.json"); open(bad, "w").write('[{"k": "x", "old": [], "new": []}]')
     r = run(pe, "--hedef", os.path.join(T, "e2"), "--edits", bad, "--events", *MOCK)
     ok(html_in(os.path.join(T, "e2")) is None and "error" in r.stdout, "malformed edits: an error, no file")

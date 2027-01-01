@@ -8,7 +8,7 @@
   --ptm-page: var(--paper, var(--bg, light-dark(#fbfaf7, #000)));
   --ptm-fg: var(--ink, var(--fg, light-dark(#1d1d1f, #ececf1)));
   --ptm-muted: var(--muted, light-dark(#43443f, #b9b9c0));
-  --ptm-line: var(--line, var(--rule, light-dark(#949495, #77777c)));
+  --ptm-line: var(--line, var(--rule, light-dark(#8d8d8e, #77777c)));
   --ptm-outline: var(--outline, var(--accent, light-dark(#646466, #a4a4aa)));
   --ptm-accent: var(--accent, light-dark(#1b4780, #a9c7f5));
   --ptm-on: var(--paper, var(--bg, light-dark(#fff, #000)));

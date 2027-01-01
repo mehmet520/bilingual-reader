@@ -31,6 +31,8 @@ function markRead(id, on) {
   read = on ? read.concat(id) : without(read, [id]);
   MARKS.save();
   drawMarks();
+  // said both ways: the sign beside the button goes away with the mark, and a screen reader heard nothing then
+  PC.say(mt(on ? 'Marked as read' : 'Marked as unread'));
   fire('read', { id: id, on: on });
 }
 function drawMarks() {

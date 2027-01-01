@@ -10,6 +10,7 @@
   --rv-bg: var(--surface, var(--bg, light-dark(#fff, #1c1c1e)));
   --rv-fg: var(--ink, var(--fg, light-dark(#1d1d1f, #ececf1)));
   --rv-muted: var(--muted, light-dark(#43443f, #b9b9c0));
+  --rv-rule: var(--line, var(--rule, light-dark(#8d8d8e, #77777c)));
   --rv-outline: var(--outline, var(--accent, light-dark(#646466, #a4a4aa)));
   --rv-accent: var(--accent, light-dark(#1b4780, #a9c7f5));
   --rv-focus: var(--focus, var(--rv-accent));
@@ -56,6 +57,13 @@
   font: 13px/1.35 var(--rv-font);
   color: var(--rv-fg);
 }
+/* a thin line ends the section; what stands under it belongs to the section above, also where the next one follows at once */
+.rv-read,
+.rv-pager:not(.rv-topnav, .rv-read + .rv-pager) {
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rv-rule);
+}
 .rv-state:empty {
   display: none;
 }
@@ -92,7 +100,7 @@
   min-height: 28px;
   /* side by side; where less than 11 letters' width is left for each (a phone with a large text), one under the other */
   max-width: min(100%, max(45%, 11em));
-  color: var(--link, var(--rv-accent));
+  color: var(--rv-accent);
   font-weight: 600;
   text-decoration: none;
   gap: 0.3em;
@@ -104,7 +112,7 @@
   display: none;
 }
 .rv-next {
-  margin-inline-start: auto;
+  margin-inline: auto var(--rv-clear, 0px);
   text-align: end;
 }
 .rv-count {

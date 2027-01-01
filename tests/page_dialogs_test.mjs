@@ -154,7 +154,7 @@ await t.run(() => {
     info.textContent = JSON.stringify({ ...JSON.parse(info.textContent), ...more }).replace(/<\//g, '<\\/')
     return `<!doctype ${document.doctype.name}>\n` + c.outerHTML
   }
-  window.WHOLE = { 'no-audio': () => noAudioHtml(), save: () => withEntries({ flags: sent().flags, corrections: TC.records() }) }
+  window.WHOLE = { 'no-audio': () => noAudioHtml(), save: () => withEntries({ flags: sent().flags, edits: sent().payload, corrections: TC.records() }) }
   window.command = (id) => document.querySelector(`.tc-list [data-s="${id}"]`) || more(id)
   window.notice = () => [...document.querySelectorAll('.pc-n .pc-nt')].pop()?.textContent || ''
 })

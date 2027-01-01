@@ -21,7 +21,7 @@ function showShortcuts() {
 }
 // the list itself, for the window above and for a host's own place (a view of the side panel, ui-template §2): SP.shortcutsList(el, {groups, rest}).
 // groups: [{title, rows: [[label, keys, text]]}], what the host sorts and explains itself: keys is a list of key names of the registry ('find',
-// 'reader.next': shown as they are now, a key turned off goes) and of keys written out ({key: 'Space'}); a row without a key left goes. Every other key of the
+// 'readAloud.space', also a shortcut a module only lists: shown as they are now, a key turned off goes) and of keys written out ({key: 'Space'}); a row without a key left goes. Every other key of the
 // page follows under rest (a title). Drawn again when a key or the display language changes, while el is in the page
 var KL = [];
 function keysHtml(o) {
@@ -29,7 +29,6 @@ function keysHtml(o) {
     all = PC.keys.all().filter(function (x) {
       return !x.scope || !o.groups;
     }),
-    info = PC.keys.infos ? PC.keys.infos() : [],
     used = {},
     h = '';
   var kb = function (s) {
@@ -68,7 +67,9 @@ function keysHtml(o) {
         return x.key !== '?' && x.label && !used[x.id];
       })
       .concat(
-        info,
+        PC.keys.infos().filter(function (x) {
+          return !used[x.id];
+        }),
         all.filter(function (x) {
           return x.key === '?' && !used[x.id];
         })

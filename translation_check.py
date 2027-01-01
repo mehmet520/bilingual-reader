@@ -12,7 +12,7 @@ import datetime, json, os, re
 
 import translate_engines as E
 import retranslate as R
-import text_patch as P
+from retranslate import P
 
 BATCH = 30
 
@@ -100,14 +100,17 @@ def _sentences(texts, lang):
     return translate_doc.split_sentences(texts, lang)
 
 
-def check(folder, src, langs, translators, checker, keys=None, emit=lambda e: None, claude_host=None):
+def check(folder, src, langs, translators, checker, keys=None, emit=lambda e: None, claude_host=None, hand=None):
     """Checks <folder>/<lang>.md against <src>.md for every lang in langs; fixes what the checker reports; returns the info for
-    buildinfo "check" or None when nothing could be checked. keys: only these blocks (sentence keys count as their block)."""
-    want = {k.split(".")[0] for k in keys} if keys else None
-    with open(os.path.join(folder, src + ".md"), encoding="utf-8") as f:
+    buildinfo "check" or None when nothing could be checked. keys: only these blocks (sentence keys count as their block);
+    None: all, an empty list: none. hand {(lang, key): the sentences the reader wrote, None: all}: what the checker says about them is noted with its suggestion,
+    the text stays."""
+    want = {k.split(".")[0] for k in keys} if keys is not None else None
+    hand = hand or {}
+    with open(R.md_file(folder, src), encoding="utf-8") as f:
         smd = f.read()
     sblocks = [(k, t) for k, t in _blocks(smd, True) if want is None or k in want]
-    langs = [l for l in langs if l != src and os.path.isfile(os.path.join(folder, l + ".md"))]
+    langs = [l for l in langs if l != src and os.path.isfile(R.md_file(folder, l))]
     fixer = next((e for e in translators if e != "apple"), None)
     info = {"translator": translators[0] if translators else "", "checker": checker, "date": datetime.date.today().isoformat(),
             "langs": langs, "checked": 0, "corrected": 0, "open": 0, "failed": [], "items": []}
@@ -116,7 +119,7 @@ def check(folder, src, langs, translators, checker, keys=None, emit=lambda e: No
         return None
     ssent = _sentences([t for _, t in sblocks], src)
     for l in langs:
-        p_md = os.path.join(folder, l + ".md")
+        p_md = R.md_file(folder, l)
         with open(p_md, encoding="utf-8") as f:
             tmd = f.read()
         tmap = dict(_blocks(tmd, True))
@@ -146,6 +149,13 @@ def check(folder, src, langs, translators, checker, keys=None, emit=lambda e: No
                 if x:
                     found[int(i) - 1] = x
             emit({"event": "progress", "stage": "check", "done": min(b0 + BATCH, len(units)), "total": len(units), "lang": l})
+        if not found:
+            continue
+        # the reader's own sentences stay; a paragraph that is one unit stays whole when one of them is his
+        for i in [i for i in found if (by := hand.get((l, units[i][3]), ())) is None or (by if units[i][4] is None else units[i][4] in by)]:
+            p, s = found.pop(i)
+            info["items"].append({"k": units[i][0], "lang": l, "problem": p, "before": units[i][2], "after": "", "suggestion": s, "hand": True})
+            info["open"] += 1
         if not found:
             continue
         # engine 1 translates the reported units again with the checker's note; without a free prompt: the suggestion

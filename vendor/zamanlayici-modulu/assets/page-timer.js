@@ -12,7 +12,7 @@
 // API: the skill's README.md. Rules: arayuz-tasarimi skill, references/ui-template.md §1, §10.2, §10.8, §10.10, §10.13, §10.16.
 var PageTimer = (function () {
   'use strict';
-  var VERSION = '1.3.2';
+  var VERSION = '1.4.0';
   // @part page-timer/module.js             the page core, the four kinds, small helpers
   // @part page-timer/time-text.js          seconds and times of day as text
 
@@ -34,7 +34,6 @@ var PageTimer = (function () {
     // @part page-timer/tick.js               the display, second by second
     // @part page-timer/other-tab.js          another tab changed the timer
     // @part page-timer/clear-data.js         Clear This File's Browser Data…
-    // @part page-timer/keys.js               the named keys
     // @part page-timer/menu-and-language.js  the entry in ⋯, a new display language
     // @part page-timer/api.js                T
     function boot() {

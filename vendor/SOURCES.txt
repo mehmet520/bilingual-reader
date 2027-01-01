@@ -1,4 +1,4 @@
-agent-skills 124634e committed
+agent-skills 089ca03 committed
 yapay-zeka-motorlari-modulu/scripts/ai_engines
 yapay-zeka-motorlari-modulu/scripts/apple_model.swift
 yapay-zeka-motorlari-modulu/VERSION
@@ -59,7 +59,7 @@ sesli-okuma-modulu/assets
 sesli-okuma-modulu/scripts
 sesli-okuma-modulu/VERSION
 metin-duzeltme-modulu/assets
-metin-duzeltme-modulu/scripts/page_corrections.py
+metin-duzeltme-modulu/scripts
 metin-duzeltme-modulu/VERSION
 klasor-secimi-modulu/assets
 klasor-secimi-modulu/scripts/folder_choice.py

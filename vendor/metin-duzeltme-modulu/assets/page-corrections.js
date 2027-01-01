@@ -1,6 +1,6 @@
 // page-corrections.js - the reader corrects a text of the page or flags it as wrong (metin-duzeltme-modulu skill). A correction and a flag are one
 // kind of record: with a new text it is a correction, without one a flag; both may carry a reason and a note. A record belongs to a text the host
-// has a key for, and carries the old text: it is shown only where that text still is, and who writes it into the source (text_patch.py) finds
+// has a key for, and carries the old text: it is shown only where that text still is, and who writes it into the source (text_corrections) finds
 // the same text or writes nothing. It waits until the page is made again with it, then it is done: hidden, not deleted, because an older
 // copy of the page may still be open. Where the records go (an app, the chosen folder, the clipboard) the host decides. One global:
 // PageCorrections. Needs PageCore (record, places, popover, dialogs) and corrections-text.js. API and decisions: the skill's README.md
@@ -9,7 +9,7 @@ var PageCorrections =
   window.PageCorrections ||
   (function () {
     'use strict';
-    const VERSION = '1.1.1';
+    const VERSION = '1.2.1';
     // @part page-corrections/module.js        the version, the signs, the reasons of a flag
     // @part page-corrections/sound.js         checks a record that comes from the storage or a file
 
@@ -29,6 +29,7 @@ var PageCorrections =
       // @part page-corrections/window-save.js   what Save, Split, Merge and Delete Sentence make of the record
       // @part page-corrections/before-after.js  the box of a mark: the text before and after
       // @part page-corrections/modes.js         a click corrects or flags; the bar; sentences picked
+      // @part page-corrections/keyboard.js      a mode without a pointer: the marked sentence and its keys
       // @part page-corrections/several.js       several sentences deleted or merged at once
       // @part page-corrections/list.js          the list, and going to a place
       // @part page-corrections/cards.js         a record in the list, and the buttons that send

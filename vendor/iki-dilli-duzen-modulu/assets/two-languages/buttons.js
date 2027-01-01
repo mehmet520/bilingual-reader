@@ -56,8 +56,8 @@ function radios(o) {
   };
   return box;
 }
-function keyTip(s, l, id) {
-  return tip(mt(s, { l: sayName(l), k: '{k}' }), PC.keys.shown(id + l));
+function keyTip(s, l, second) {
+  return tip(mt(s, { l: sayName(l), k: '{k}' }), keyOf(l, second));
 }
 function makeBars() {
   bars.forEach(function (b) {
@@ -87,8 +87,8 @@ function makeBars() {
                   text: langName(l),
                   lang: l,
                   tip: second
-                    ? keyTip('Shows {l} as the second language of all texts ({k})', l, 'languages.second.')
-                    : keyTip('Shows all texts in {l} ({k})', l, 'languages.main.'),
+                    ? keyTip('Shows {l} as the second language of all texts ({k})', l, true)
+                    : keyTip('Shows all texts in {l} ({k})', l),
                 };
               });
           },
@@ -149,7 +149,7 @@ function control(el, o) {
           text: o.short ? l.toUpperCase() : n,
           name: o.short ? n : '',
           lang: l,
-          tip: keyTip('Shows only {l} ({k})', l, 'languages.main.'),
+          tip: keyTip('Shows only {l} ({k})', l),
         };
       });
       if (L.length > 1)

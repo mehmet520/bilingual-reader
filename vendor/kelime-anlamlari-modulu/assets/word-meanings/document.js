@@ -157,12 +157,7 @@ function docText(l) {
   if ((wm.ed.dropped || []).length) out.push(L('Removed from Requested: {w}', { w: names(wm.ed.dropped) }), '');
   return out.join('\n').trim();
 }
-// WM.part(name) with a name is the word box's part of that name (word-box.js)
-var boxPart = wm.part;
-wm.part = function (name) {
-  return name ? boxPart(name) : documentPart();
-};
-function documentPart() {
+wm.part = function () {
   docked = true;
   return {
     id: 'word-lists',
@@ -188,4 +183,4 @@ function documentPart() {
     md: docText,
     apply: docApply,
   };
-}
+};

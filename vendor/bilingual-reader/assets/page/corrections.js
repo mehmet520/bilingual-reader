@@ -14,7 +14,8 @@ const ownPara = (k, lang) => {
     `[id="${CSS.escape(k.slice(0, i))}"]>.v[data-v="${lang || LANGS[0]}"] [data-p="${CSS.escape(k.slice(i + 1))}"]`
   );
 };
-// What a flag hangs on: the paragraph in all languages (FNV-1a): translated again it is another one, and the flag is done. Without the term glosses
+// What a flag hangs on: the paragraph in all languages (FNV-1a): translated again it is another one, and the flag is done. Without the term glosses.
+// Bilingual Reader works out the same number from the file (its reading_stamps.py)
 function flagHash(k) {
   const i = k.lastIndexOf(':'),
     a = ORIG.querySelector(`[id="${CSS.escape(k.slice(0, i))}"]`);
@@ -178,7 +179,7 @@ function correctionsExtra(el) {
     'checkapp',
     'Check in Bilingual Reader',
     'Opens Bilingual Reader on this Mac: a second engine checks the flagged paragraphs (nothing flagged: the whole file) and what it reports is translated again',
-    () => inApp('check', { keys: sent().flags.join(',') }),
+    checkInApp,
     !ONDISK
   );
   const box = document.createElement('div');

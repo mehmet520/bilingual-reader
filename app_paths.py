@@ -26,6 +26,8 @@ READER = os.environ.get("OKUMA_READER") or _first(os.path.join(HERE, "bilingual-
 CORE = os.path.normpath(os.path.join(READER, "..", "..", "sayfa-cekirdegi", "scripts"))
 # The recording of the page's audio (reader_audio.py, the read-aloud module)
 AUDIO = os.path.normpath(os.path.join(READER, "..", "..", "sesli-okuma-modulu", "scripts"))
+# A corrected text written into its source: the corrections module beside it (text_corrections)
+CORRECTIONS = os.path.normpath(os.path.join(READER, "..", "..", "metin-duzeltme-modulu", "scripts"))
 # How an AI engine is asked: the module ai_engines beside it (translate_engines.py), and its program for Apple's model on this Mac
 ENGINES = _first(os.path.normpath(os.path.join(READER, "..", "..", "yapay-zeka-motorlari-modulu", "scripts")), os.path.join(HERE, "vendor", "yapay-zeka-motorlari-modulu", "scripts"))
 APPLE_MODEL = _first(os.path.join(HERE, "bin", "apple-model"), os.path.join(ENGINES, "apple-model"))

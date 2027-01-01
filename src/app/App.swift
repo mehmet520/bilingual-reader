@@ -55,12 +55,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       if (n.object as? NSWindow)?.identifier?.rawValue.hasPrefix("main") == true { NSApp.setActivationPolicy(.regular); JobQueue.shared.removeNotices() }
     }
   }
+  /// A path from an address of this app (any web page can open one): only an HTML file that exists
+  static func readingFile(_ path: String?) -> URL? {
+    guard let path, ["html", "htm"].contains((path as NSString).pathExtension.lowercased()) else { return nil }
+    var folder: ObjCBool = false
+    guard FileManager.default.fileExists(atPath: path, isDirectory: &folder), !folder.boolValue else { return nil }
+    return URL(fileURLWithPath: path)
+  }
   /// bilingual-reader://open?file=<path of a reading file that exists> -> the file
   static func openFile(_ u: URL) -> URL? {
     guard u.scheme == "bilingual-reader", u.host == "open",
-          let f = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "file" })?.value,
-          f.lowercased().hasSuffix(".html"), FileManager.default.fileExists(atPath: f) else { return nil }
-    return URL(fileURLWithPath: f)
+          let q = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems else { return nil }
+    return readingFile(q.first { $0.name == "file" }?.value)
   }
   func application(_ sender: NSApplication, open urls: [URL]) {
     // bilingual-reader://finished?d=…: a job run from the command line ended; its row goes to the job list

@@ -33,16 +33,17 @@ wm.openWord = function (x, y, target, hov, wd) {
   var host = !hov && (reqOn || control(target)) ? wordHost(target) : null;
   if (!host || (cfg.canOpen && !cfg.canOpen(target))) return false;
   var w = wd || wm.wordAt(x, y);
-  if (!w || (!reqOn && !wm.entry(w.w, host))) return false; // without requests a word in a control (nothing is marked there) opens only with a meaning
+  var found = w && wm.entryAt(w, host);
+  if (!w || (!reqOn && !found.entry)) return false; // without requests a word in a control (nothing is marked there) opens only with a meaning
   var p = w.node.parentElement,
     m = p.closest('.wm');
   if (m) return wm.openMarked(x, y, m, hov);
   var unit = p.closest('.s[data-s]') || host,
     st = sentAt(unit, w.w, p, w);
   wm.fill({
-    word: w.w,
+    word: found.word,
     wordLang: w.lang,
-    entry: wm.entry(w.w, host),
+    entry: found.entry,
     plain: cfg.gloss ? cfg.gloss(w, unit) || '' : '',
     sentence: st[0],
     translation: clean(st[1]),

@@ -8,6 +8,7 @@
 ["Next Match", "Sonraki Sonuç", "Nächster Treffer"],
 ["Goes to the match before this one (⇧ Enter, {k})", "Bundan önceki sonuca gider (⇧ Enter, {k})", "Geht zum Treffer davor (⇧ Enter, {k})"],
 ["Goes to the next match (Enter, {k})", "Sonraki sonuca gider (Enter, {k})", "Geht zum nächsten Treffer (Enter, {k})"],
+["Find also finds words in closed parts and opens them; a letter without a mark finds the marked ones too (uber: über).", "Bul, kapalı bölümlerdeki kelimeleri de bulur ve o bölümü açar; işaretsiz yazılan harf işaretlisini de bulur (sogus: soğuş).", "Suchen findet auch Wörter in geschlossenen Teilen und öffnet sie; ein Buchstabe ohne Zeichen findet auch den mit Zeichen (uber: über)."],
 ["Close", "Kapat", "Schließen"],
 ["Closes the find bar and removes the marks (Esc)", "Bulma çubuğunu kapatır ve işaretleri kaldırır (Esc)", "Schließt die Suchleiste und entfernt die Markierungen (Esc)"]
 ]

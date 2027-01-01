@@ -63,6 +63,7 @@ function act(what) {
   for (const k of ['reason', 'note']) if (!x[k]) delete x[k];
   const el = cur.el;
   take(el, x, p, !p && canEdit && (value !== cur.line || x.kind === 'edit') ? value : null);
+  if (picked.length) pick(null);
   dlg.close();
 }
 // a record after the window: its new text, or the plain flag it is without one

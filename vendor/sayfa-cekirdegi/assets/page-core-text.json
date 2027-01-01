@@ -2,6 +2,7 @@
  ["Close", "Kapat", "Schließen"],
  ["Undo", "Geri Al", "Widerrufen"],
  ["Close notice", "Bildirimi kapat", "Hinweis schließen"],
+ ["Marked text", "İşaretli metin", "Markierter Text"],
  ["Closes the notice", "Bildirimi kapatır", "Schließt den Hinweis"],
  ["Takes back what was just done ({k})", "Az önce yapılanı geri alır ({k})", "Nimmt das gerade Getane zurück ({k})"],
  ["Not kept in this browser (its storage is full or blocked): {what}. The change stays until this page is closed.", "Bu tarayıcıda saklanamadı (deposu dolu ya da engelli): {what}. Değişiklik bu sayfa kapanana kadar durur.", "In diesem Browser nicht gespeichert (sein Speicher ist voll oder gesperrt): {what}. Die Änderung bleibt, bis diese Seite geschlossen wird."],

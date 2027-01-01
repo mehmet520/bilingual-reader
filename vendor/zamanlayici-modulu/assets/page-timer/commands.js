@@ -143,7 +143,7 @@ function resume() {
   emit('resume');
   return api;
 }
-// by: who resets ('host', 'panel', 'notice', 'key'); the event also says who had started it (startedBy, id, label): a host clears its own
+// by: who resets ('host', 'panel', 'notice'); the event also says who had started it (startedBy, id, label): a host clears its own
 // start field only for a timer it started
 function reset(o, by) {
   o = o || {};
@@ -262,26 +262,13 @@ function setStart(ts) {
   check(); // an end it moved into the past is handled at once ("Time was up at …")
   return api;
 }
-// Start / Pause / Resume in one (the panel's first button and ⇧ Z)
+// Start / Pause / Resume in one (the panel's first button)
 function startPause(by) {
-  var s = status(),
-    quiet = by !== 'key' || isOpen();
-  if (s === 'idle') {
-    start(null, by);
-    if (!quiet)
-      PC.notify(counts() ? mt('Timer started; ends at {t}', { t: clock(endWall()) }) : mt('Stopwatch started'), {
-        lang: lang(),
-      });
-  } else if (s === 'running') {
-    pause();
-    if (!quiet) PC.notify(mt('Timer paused'), { lang: lang() });
-  } else if (s === 'paused') {
-    resume();
-    if (!quiet)
-      PC.notify(counts() ? mt('Timer resumed; ends at {t}', { t: clock(endWall()) }) : mt('Stopwatch resumed'), {
-        lang: lang(),
-      });
-  } else if (st.mode === 'pomo') {
+  var s = status();
+  if (s === 'idle') start(null, by);
+  else if (s === 'running') pause();
+  else if (s === 'paused') resume();
+  else if (st.mode === 'pomo') {
     gesture();
     goNext();
   } else open();

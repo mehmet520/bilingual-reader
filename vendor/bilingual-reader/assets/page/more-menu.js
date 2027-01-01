@@ -86,9 +86,9 @@ const MORE = PC.menu('#morebtn', {
       title: () =>
         T(
           'Saves the marked text (or the paragraph being read) with your question for the AI: ai-question.md in the chosen folder and the clipboard ({k})',
-          { k: PC.keys.shown('reader.ask') }
+          { k: PC.keys.shown('ai.ask') }
         ),
-      key: 'reader.ask',
+      key: 'ai.ask',
       run: () => AI.ask('save'),
     },
     {
@@ -96,11 +96,9 @@ const MORE = PC.menu('#morebtn', {
       group: 2,
       label: () => T('Ask {name}…', { name: svcName() }),
       title: () =>
-        T('Puts your question, the place and the marked text into the input field of {name}; you send it ({k})', {
+        T('Puts your question, the place and the marked text into the input field of {name}; you send it', {
           name: svcName(),
-          k: PC.keys.shown('reader.send'),
         }),
-      key: 'reader.send',
       run: () => AI.ask('send'),
     },
     {

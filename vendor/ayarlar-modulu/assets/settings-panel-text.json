@@ -1,6 +1,6 @@
 [
 ["Settings", "Ayarlar", "Einstellungen"],
-["Changes how the page looks and behaves ({key:settings})", "Sayfanın görünümünü ve davranışını değiştirir ({key:settings})", "Ändert, wie die Seite aussieht und sich verhält ({key:settings})"],
+["Changes how the page looks and behaves", "Sayfanın görünümünü ve davranışını değiştirir", "Ändert, wie die Seite aussieht und sich verhält"],
 ["Page Language", "Sayfanın dili", "Sprache der Seite"],
 ["Close", "Kapat", "Schließen"],
 ["Closes the settings (Esc)", "Ayarları kapatır (Esc)", "Schließt die Einstellungen (Esc)"],

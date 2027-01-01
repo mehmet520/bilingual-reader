@@ -8,7 +8,7 @@
 // arayuz-tasarimi skill, references/ui-template.md (§3 Settings, §4 Reset, §10.8 ⓘ box, §10.10 notices, §10.13 keyboard).
 var SettingsPanel = (function () {
   'use strict';
-  var VERSION = '2.12.0';
+  var VERSION = '2.14.0';
   // @part settings-panel/module.js         what the module shares: the page core, the texts, the theme set's names, the order of the tabs, icons, small helpers
   // @part settings-panel/paint-theme.js    a theme on the page: its attribute, light or dark, the reader's edit of it; also before the first paint
 
@@ -52,3 +52,4 @@ var SettingsPanel = (function () {
     version: VERSION,
   };
 })();
+// @part settings-panel/declaration.js  what the page set-up (sayfa-kurulumu-modulu) has to know

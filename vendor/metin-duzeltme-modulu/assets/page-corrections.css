@@ -9,7 +9,7 @@
   --tc-page: var(--paper, var(--bg, light-dark(#fbfaf7, #000)));
   --tc-fg: var(--ink, var(--fg, light-dark(#1d1d1f, #ececf1)));
   --tc-muted: var(--muted, light-dark(#43443f, #b9b9c0));
-  --tc-line: var(--line, var(--rule, light-dark(#949495, #77777c)));
+  --tc-line: var(--line, var(--rule, light-dark(#8d8d8e, #77777c)));
   --tc-outline: var(--outline, var(--accent, light-dark(#646466, #a4a4aa)));
   --tc-accent: var(--accent, light-dark(#1b4780, #a9c7f5));
   --tc-focus: var(--focus, var(--tc-accent));
@@ -84,6 +84,17 @@
   color: inherit;
   text-decoration: underline 2px; /* not by colour alone */
 }
+/* the sentence the keys are at: a frame around it, or around its text and a colour on it where it is no element of its own */
+::highlight(tc-at) {
+  background: light-dark(#ffefb3, #4f4216);
+  color: inherit;
+}
+[data-tc-at],
+[data-tc-at]:focus {
+  outline: 2px solid var(--focus, var(--accent, light-dark(#1b4780, #a9c7f5)));
+  outline-offset: 2px;
+  border-radius: 3px;
+}
 .tc-glow {
   outline: 2px solid var(--focus, var(--accent, light-dark(#1b4780, #a9c7f5)));
   outline-offset: 4px;
@@ -112,7 +123,8 @@
 .tc-dlg button:disabled,
 .tc-list button:disabled {
   color: var(--tc-muted);
-  border-style: dashed;
+  border-color: color-mix(in srgb, var(--tc-outline) 45%, transparent);
+  background: none;
   cursor: default;
 }
 .tc-dlg button.tc-main {
@@ -174,7 +186,7 @@ dialog.tc-dlg {
 .tc-dlg select {
   width: auto;
   max-width: 100%;
-  min-height: 28px;
+  height: calc(1lh + 14px); /* Safari leaves the padding of a list out: it was 22 px high beside fields of 33 */
 }
 .tc-dlg #tc-text {
   font-size: 15px;
@@ -412,11 +424,13 @@ dialog.tc-dlg {
   }
   ::highlight(tc-flag),
   ::highlight(tc-later),
+  ::highlight(tc-at),
   ::highlight(tc-picked) {
     text-decoration: none;
     background: none;
   }
-  .tc-glow {
+  .tc-glow,
+  [data-tc-at] {
     outline: none;
   }
   .tc-paper {

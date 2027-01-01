@@ -2,7 +2,7 @@
 
 function label() {
   btn.setAttribute('aria-label', mt('Settings'));
-  btn.title = mt('Changes how the page looks and behaves ({key:settings})');
+  btn.title = mt('Changes how the page looks and behaves');
 }
 function wireButton() {
   var b = typeof cfg.button === 'string' ? document.querySelector(cfg.button) : cfg.button;
@@ -38,24 +38,7 @@ function build() {
   render();
   return true;
 }
-// "," opens the settings (as ⌘ , in a Mac app; the user's decision 28.12.2026); the host's keys map may change or turn it off
-if (cfg.keySettings !== false)
-  PC.keys.add(
-    ',',
-    function () {
-      if (isOpen) close(false);
-      else open();
-    },
-    {
-      id: 'settings',
-      label: function () {
-        return mt('Settings');
-      },
-      owner: 'ayarlar-modulu',
-    }
-  );
 PC.keys.onChange(function () {
-  if (btn) label();
   redrawKeys();
 });
 if (document.readyState === 'loading')

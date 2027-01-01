@@ -53,6 +53,67 @@ function generalEntry(w, lang) {
     x = m && m.of(flat1(w));
   return x ? x.e : null;
 }
+// The entry for a word at its place on the page, w {w, node, i}: the word's own, else the one of a phrase the text has at this very place with the word in it
+// (with an entry "lokalen Realismus" a click on "lokalen" or "Realismus" there opens it, on "lokalen Zug" it does not). -> {entry (or null), word: the word, or the phrase as it stands}
+wm.entryAt = function (w, el) {
+  var e = wm.entry(w.w, el);
+  return (!e && w.node && phraseAt(w, el)) || { entry: e, word: w.w };
+};
+function phraseAt(w, el) {
+  var k = keyOf(el),
+    lang = (k && segLang(k)) || langAt(el);
+  if (!D || !D.items || !langShown(lang)) return null;
+  var all = shownAll().filter(function (x) {
+      return !x.e.s && /\s/.test(x.e.w) && short(segLang(x.k) || D.src) === short(lang);
+    }),
+    here = all.filter(function (x) {
+      return x.k === k;
+    }),
+    t = null,
+    hit = null;
+  [here, all].some(function (L) {
+    var m = L.length && matcher(L);
+    if (!m) return false;
+    t = t || textAround(w.node, el);
+    var at = t.at + w.i;
+    hit = m.find(t.text).filter(function (h) {
+      return h[0] <= at && at + w.w.length <= h[0] + h[1].length;
+    })[0];
+    return !!hit;
+  });
+  return hit ? { entry: hit[2].e, word: flat1(hit[1]) } : null;
+}
+// a segment's text as it stands, and where a text node begins in it; what is no text of it (a formula, code, a button, a segment of its own, another language) and
+// the edge of a block stand as one character that no phrase has
+function textAround(node, el) {
+  var tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT),
+    out = '',
+    at = -1,
+    block = null,
+    off = cskip + ',' + (PageCore.FURNITURE || 'button'),
+    n;
+  var inside = function (x) {
+    return !!x && x !== el && el.contains(x);
+  };
+  while ((n = tw.nextNode())) {
+    if (n.nodeType !== 3) {
+      if (n.localName === 'br') out += ' ';
+      continue;
+    }
+    var p = n.parentElement,
+      b = p;
+    if (inside(p.closest(off)) || inside(p.closest(segment)) || langAt(p) !== langAt(node.parentElement)) {
+      out += '\ue100';
+      continue;
+    }
+    while (b !== el && /^(inline|contents)/.test(getComputedStyle(b).display)) b = b.parentElement;
+    if (block && b !== block) out += '\ue100';
+    block = b;
+    if (n === node) at = out.length;
+    out += n.nodeValue;
+  }
+  return { text: out, at: at < 0 ? -1e9 : at };
+}
 // the entry a mark belongs to
 function markEntry(m) {
   var id = m.dataset.id || '',

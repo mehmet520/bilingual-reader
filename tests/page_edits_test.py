@@ -1,4 +1,4 @@
-"""page_edits_test.py - the page's sentence edits written into the Markdown (page_edits.py, text_patch.py): only the changed words change, in
+"""page_edits_test.py - the page's sentence edits written into the Markdown (page_edits.py): only the changed words change, in
 every kind of block and with every kind of mark; an edit whose text is not there any more is not written somewhere else, it is found at the
 one other place with its text, or reported. The same for a flagged paragraph translated again (retranslate.py) and a sentence the second engine
 corrects (translation_check.py): it goes into its own paragraph, also when an earlier one reads the same. The mock engine translates. Usage: python3 page_edits_test.py <repo>"""
@@ -100,7 +100,14 @@ eq(one("> A **quote** is here. Yes.", ["A quote is here.", "Yes."], ("A quote is
 TAB = "| **Name** | Wert |\n| --- | --- |\n| a | [b](u) |"
 told = "| Name | Wert | | --- | --- | | a | b |"
 eq(one(TAB, [told], (told.replace("a | b", "c | b"), [0], 1)).replace("\n", " "), TAB.replace("| a", "| c").replace("\n", " "), "a table line")
-eq(one("```\nx = 1  # a\ny  = 2\n```", ["x = 1 # a y = 2"], ("x = 1 # a y = 3", [0], 1)), "```\nx = 1  # a\ny  = 3\n```", "code keeps its lines and spaces")
+eq(one("```\nx = 1  # a\ny  = 2\n```", ["x = 1 # a y = 2"], ("x = 1 # a y = 3", [0], 1)), "```\nx = 1  # a\ny  = 3\n```", "code keeps its lines and spaces, also from a page that sent it as one line")
+CODE = "x = 1  # a\ny  = 2"
+eq(one("```\n" + CODE + "\n```", [CODE], (CODE + "\nz_1 = 3", [0], 1)), "```\n" + CODE + "\nz_1 = 3\n```", "a new line of code")
+eq(one("```\nif a_b:\n  c\n```", ["if ab:\n  c"], ("if ab:\n  d", [0], 1)), "```\nif a_b:\n  c\n```", "other code: nothing is written")
+# --- the same text means the same words and signs (Codex 4)
+for source, old, why in (("The rapist left.", "Therapist left.", "two words for one"), ("If x > y, stop.", "If x < y, stop.", "another sign"), ("It is not safe!", "It is not safe.", "another end"),
+                         ("Die Strecke a_b ist lang.", "Die Strecke ab ist lang.", "a sign that can be a mark")):
+    eq(one(source, [old], (old.replace("left", "stayed").replace("stop", "wait").replace("safe", "here").replace("lang", "kurz"), [0], 1)), source, why + ": another text, nothing is written")
 AR = "هذا **كتاب** جديد. [القلم](u) أحمر. «نعم»، قال."
 ARO = ["هذا كتاب جديد.", "القلم أحمر.", "«نعم»، قال."]
 eq(one(AR, ARO, (ARO[0], [0]), ("القلم أزرق.", [1], 1), (ARO[2], [2])), AR.replace("أحمر", "أزرق"), "an Arabic line")
@@ -195,11 +202,9 @@ def hand(items, edits=(), flagged="", de=DE, tr=TR, notes=None, ask=None):
             open(os.path.join(d, l + ".md"), "w", encoding="utf-8").write(x)
         s = json.dumps({"edits": list(edits), "translations": items, "notes": notes or {}})
         try:
-            done = E.by_hand(d, E.translations(s), "de")
+            done = E.by_hand(d, E.translations(s), "de", ["de", "tr"])
             if flagged:
-                kept = E.texts_by_hand(d, done)
-                R.splice(d, R.keys_of(flagged), "de", ["tr"], ["mock"], notes=E.notes(s))
-                E.put_back(d, kept)
+                R.splice(d, R.keys_of(flagged), "de", ["tr"], ["mock"], EV.append, notes=E.notes(s), hand=done)
             if edits:
                 E.apply(d, E.load(s), "de", ["tr"], ["mock"], hand=done)
         except RuntimeError as e:
@@ -210,12 +215,23 @@ def hand(items, edits=(), flagged="", de=DE, tr=TR, notes=None, ask=None):
         shutil.rmtree(d)
 
 
+EV = []
 T2 = ["Kedi oturuyor.", "O kırmızıdır."]
 parts = lambda *new: {"k": "a0-0:0", "lang": "tr", "old": " ".join(T2), "new": " ".join(x[0] for x in new), "parts": edit("a0-0:0", T2, *new)}
 RED = parts((T2[0], [0]), ("O kızıldır.", [1], 1))
 eq(hand([RED])[:2], ([DE, TR.replace("kırmızıdır", "kızıldır")], {("tr", "a0-0:0"): {1}}), "only the changed word of the translation, bold stays")
-eq(hand([RED], flagged="a0-0:0")[0][1], TR.replace("kırmızıdır", "kızıldır"), "also when the paragraph was flagged")
-eq(hand([RED], flagged="a0-0:0,a0-0:1")[0][1], TR.replace("kırmızıdır", "kızıldır").replace("Son.", "[tr] Ende."), "another flagged paragraph is translated")
+AGAIN = TR.replace("**Kedi** oturuyor.", "[tr] Die **Katze** sitzt.").replace("kırmızıdır", "kızıldır")
+eq(hand([RED], flagged="a0-0:0")[0][1], AGAIN, "the paragraph was flagged too: its other sentence is translated again, the one by hand stays (Codex 7)")
+eq(hand([RED], flagged="a0-0:0,a0-0:1")[0][1], AGAIN.replace("Son.", "[tr] Ende."), "another flagged paragraph is translated")
+(_, out), _, asked = hand([RED], flagged="a0-0:0", notes={"a0-0:0": "Wrong meaning"})
+eq((out, json.loads(asked[0].splitlines()[-1])["fix"]), (AGAIN, [{"id": "1", "source": "Die **Katze** sitzt.", "earlier": "**Kedi** oturuyor.", "note": "Wrong meaning"}]),
+   "with a note: the engine is asked for that sentence alone")
+THREE = TR.replace("**Kedi** oturuyor. O kırmızıdır.", "Kedi oturuyor. O kırmızıdır. Çok.")
+TH = ["Kedi oturuyor.", "O kırmızıdır.", "Çok."]
+EV.clear()
+eq(hand([dict(RED, old=" ".join(TH), parts=edit("a0-0:0", TH, (TH[0], [0]), ("O kızıldır.", [1], 1), (TH[2], [2])))], flagged="a0-0:0,a0-0:1", tr=THREE)[0][1],
+   THREE.replace("kırmızıdır", "kızıldır").replace("Son.", "[tr] Ende."), "its sentences do not stand beside the source's: it stays as the reader wrote it")
+eq([(e["code"], e["count"]) for e in EV if e.get("code")], [("flags_kept", 1)], "and that is said")
 cat = ["Die Katze sitzt.", "Sie ist rot."]
 eq(hand([RED], [edit("a0-0:0", cat, (cat[0], [0]), ("Sie ist rötlich.", [1], 1))])[0][1], TR.replace("kırmızıdır", "kızıldır"), "its source sentence changed too: by hand wins")
 eq(hand([RED], [edit("a0-0:0", cat, ("Die Katze liegt.", [0], 1), (cat[1], [1]))])[0][1], TR.replace("**Kedi** oturuyor.", "[tr] Die **Katze** liegt.").replace("kırmızıdır", "kızıldır"),
@@ -227,6 +243,52 @@ eq(hand([whole], [edit("a0-0:0", cat, (cat[0], [0]), ("Sie ist rötlich.", [1], 
    "one sentence for two: the paragraph stays as the reader wrote it")
 eq(hand([dict(RED, k="a0-0:1")])[0][1], TR.replace("kırmızıdır", "kızıldır"), "another number: where its text stands")
 eq(hand([RED], tr=TR.replace("oturuyor", "yatıyor"))[0][1], TR.replace("oturuyor", "yatıyor"), "its text is not there: nothing is written")
+# --- the second engine does not change what the reader wrote; what it says about it is noted (Codex 6)
+def second(by, keys=None, tr=TR):
+    import translation_check as C
+    d = tempfile.mkdtemp(prefix="page-edits-test-")
+    try:
+        for l, x in (("de", DE), ("tr", tr)):
+            open(os.path.join(d, l + ".md"), "w", encoding="utf-8").write(x)
+        r = C.check(d, "de", ["tr"], ["mock"], "mock", keys, hand=by)
+        return open(os.path.join(d, "tr.md"), encoding="utf-8").read(), r
+    finally:
+        shutil.rmtree(d)
+
+
+W = TR.replace("oturuyor", "WRONG").replace("kırmızıdır", "WRONG")
+out, r = second({("tr", "a0-0:0"): {1}}, tr=W)
+eq((out, r["corrected"], r["open"]), (W.replace("**Kedi** WRONG.", "[tr] Die **Katze** sitzt."), 1, 1), "the sentence by hand stays, the one beside it is corrected")
+eq([(x["k"], x["before"], x["after"], x["suggestion"]) for x in r["items"] if x.get("hand")], [("a0-0:0.1", "O WRONG.", "", "O right.")], "its suggestion is noted")
+eq(second({("tr", "a0-0:0"): None}, tr=W)[0], W, "the whole paragraph by hand")
+eq(second({}, [], tr=W), (W, None), "an empty list of keys: nothing is checked")
+# --- a language that is none of the page's, a path, a link out of the folder: nothing is written outside (Codex 1)
+def outside(lang, langs=("de", "tr"), link=False):
+    top = tempfile.mkdtemp(prefix="page-edits-test-"); d = os.path.join(top, "job"); os.mkdir(d)
+    try:
+        for p in ("outside.md", "job/de.md"):
+            open(os.path.join(top, p), "w", encoding="utf-8").write(TR)
+        if link:
+            os.symlink(os.path.join(top, "outside.md"), os.path.join(d, "tr.md"))
+        try:
+            E.by_hand(d, E.translations(json.dumps({"edits": [], "translations": [dict(RED, lang=lang.replace("TOP", top))]})), "de", list(langs)); said = "written"
+        except (ValueError, RuntimeError) as e:
+            said = type(e).__name__
+        return said, open(os.path.join(top, "outside.md"), encoding="utf-8").read() == TR
+    finally:
+        shutil.rmtree(top)
+
+
+eq(outside("../outside"), ("ValueError", True), "a path for a language")
+eq(outside("TOP/outside"), ("ValueError", True), "an absolute path")
+eq(outside("../outside", ("de", "../outside")), ("ValueError", True), "also when the page names it as its language")
+eq(outside("es"), ("RuntimeError", True), "a language the page does not have")
+eq(outside("tr", link=True), ("ValueError", True), "a link that leads out of the folder")
+# --- a flag comes with what it was set on (Codex 5)
+was = {"a0-0:1": "x", "a0-0:2": "y", "a0-0:3": "z"}
+eq(E.placed(["a0-0:1", "a0-0:2"], was, {"a0-0:1": "n", "a0-0:2": "x", "a0-0:3": "y"}), ({"a0-0:1": "a0-0:2", "a0-0:2": "a0-0:3"}, []), "a paragraph was put before them: found by their stamps")
+eq(E.placed(["a0-0:1", "a0-0:2"], was, {"a0-0:1": "n", "a0-0:2": "x", "a0-0:3": "x"}), ({}, ["a0-0:1", "a0-0:2"]), "twice, or not at all: not guessed")
+eq(E.placed(["a0-0:1"], {}, {"a0-0:1": "n"}), ({"a0-0:1": "a0-0:1"}, []), "a page that sends no stamps")
 # --- what the reader says is wrong is told the engine with the earlier translation; without an answer the paragraph is translated as the others
 (_, out), _, asked = hand([], flagged="a0-0:0,a0-0:1", notes={"a0-0:0.1": "Wrong meaning. kızıl"})
 eq(out, TR.replace("**Kedi** oturuyor. O kırmızıdır.", "[tr] Die **Katze** sitzt. Sie ist rot.").replace("Son.", "[tr] Ende."), "flagged with a note")

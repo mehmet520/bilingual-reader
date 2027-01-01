@@ -48,7 +48,7 @@ var hooks = {},
 function name(x) {
   return typeof x === 'string' ? x : x ? x[lang()] || x.en || '' : '';
 }
-// every event says who started the timer (startedBy: 'host' | 'panel' | 'key') and the id and label given to start()
+// every event says who started the timer (startedBy: 'host' | 'panel') and the id and label given to start()
 function emit(n, d) {
   d = d || {};
   if (d.startedBy === undefined) d.startedBy = st.startedBy || null;

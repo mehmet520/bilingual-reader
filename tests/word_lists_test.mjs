@@ -265,7 +265,7 @@ const every = await t.run(async () => {
     await waitFor(() => !byId('wadd').hidden)
     byId('wadd').click()
     await waitFor(() => WC.items.length === 1)
-    out.push([WM.part('w').textContent, WC.items[0].s])
+    out.push([WM.boxPart('w').textContent, WC.items[0].s])
     WM.close()
     WC.clear()
   }

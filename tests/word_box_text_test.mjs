@@ -20,7 +20,7 @@ await t.run(() => {
   ;(WORDS.items[k] = WORDS.items[k] || []).unshift({ w: 'Garten', m: 'Ort mit Pflanzen', t: 'bahçe', k: 'term' })
 })
 await openWord(t, 'Garten', 1)
-const term = await t.run(() => [WM.part('m').textContent, WM.part('o').textContent])
+const term = await t.run(() => [WM.boxPart('m').textContent, WM.boxPart('o').textContent])
 check('term', 'a technical term: its equivalent in the translation’s language, then its explanation', term, ['bahçe', 'Ort mit Pflanzen'])
 await t.shot('word-window-term')
 await openWord(t, 'Geduld')
@@ -36,7 +36,7 @@ const parts = await t.run(() => {
   const all = [...WM.box().children].flatMap((c) => (c.matches('.wpin') ? [...c.children] : [c]))
   return {
     parts: all.map((c) => [...c.classList].find((x) => x.startsWith('wpop-')) || c.className).join(),
-    'line over the example': getComputedStyle(WM.part('x')).borderTopStyle,
+    'line over the example': getComputedStyle(WM.boxPart('x')).borderTopStyle,
     overflow: getComputedStyle(WM.box()).overflow,
     popover: WM.box().matches('[popover]'),
     'ids of its own': document.querySelectorAll('#wpop,#wpopW,#wclose').length
@@ -78,7 +78,7 @@ await checkSoon(
 // the app's side: reader_cards.py with this list into the page's card file beside the reading file
 const request = join(FOLDER, 'request.json')
 const items = await t.run(() => CARDS)
-writeFileSync(request, JSON.stringify({ page: join(FOLDER, 'a.html'), title: 'a', native: 'tr', engines: ['mock'], items }))
+writeFileSync(request, JSON.stringify({ page: t.file, title: 'a', native: 'tr', engines: ['mock'], items }))
 const answer = python(join(REPO, 'reader_cards.py'), request)
 const written = (JSON.parse(answer.stdout || '{}').added || []).map((x) => x.split(' ').pop())
 check('cards', 'the worker writes the card from the page’s list', written, ['schwierige'])

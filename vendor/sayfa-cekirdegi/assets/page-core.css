@@ -10,9 +10,10 @@
   --pc-page: var(--paper, var(--bg, light-dark(#fbfaf7, #000)));
   --pc-fg: var(--ink, var(--fg, light-dark(#1d1d1f, #ececf1)));
   --pc-muted: var(--muted, light-dark(#43443f, #b9b9c0));
-  --pc-line: var(--line, var(--rule, light-dark(#949495, #77777c)));
+  --pc-line: var(--line, var(--rule, light-dark(#8d8d8e, #77777c)));
   --pc-outline: var(--outline, var(--accent, light-dark(#646466, #a4a4aa)));
   --pc-accent: var(--accent, light-dark(#1b4780, #a9c7f5));
+  --pc-on: var(--paper, var(--bg, light-dark(#fff, #000)));
   --pc-focus: var(--focus, var(--pc-accent));
   --pc-bad: var(--bad, light-dark(#8a1c1c, #ffb4a8));
   --pc-shadow: var(--shadow, #0003);
@@ -218,6 +219,16 @@
   border-radius: 8px;
   cursor: pointer;
 }
+/* the button Enter presses, where a window names one (ui-template 10.2) */
+.pc-dlgb .pc-main {
+  color: var(--pc-on);
+  background: var(--pc-accent);
+  border-color: var(--pc-accent);
+}
+/* the heading gets the focus by the script only: it is no control, and no ring says it was one */
+.pc-dlg h2:focus {
+  outline: none;
+}
 .pc-dlgb .pc-danger {
   color: var(--pc-bad);
   border-color: var(--pc-bad);
@@ -285,6 +296,17 @@
   font: 700 12px/1.5 var(--pc-font);
   background: var(--pc-page);
   color: var(--pc-fg);
+}
+/* High Contrast (forced colours): the browser draws every ground and frame alike, and what is chosen looked like the rest. For every module's tabs and choices, and the tool's own; a native
+   radio button or checkbox keeps its dot or tick */
+@media (forced-colors: active) {
+  :is([role='radio'], [role='checkbox'])[aria-checked='true']:not(input),
+  [role='tab'][aria-selected='true'],
+  [aria-pressed='true'] {
+    forced-color-adjust: none;
+    background: SelectedItem !important;
+    color: SelectedItemText !important;
+  }
 }
 @media print {
   .pc-ns,

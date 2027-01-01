@@ -2,7 +2,7 @@
 # applied to the file's Markdown before it is rebuilt. The page sends, per changed paragraph, its sentences as the page
 # split them ("old") and the new list ("new": [{"t", "from": [old indexes], "changed"}]). A paragraph is changed only where its text
 # is still "old" (the file may have been made again since): at its key, else at the one other place with exactly this text; otherwise
-# nothing is written for it and it is reported. In the source only the changed words are replaced (text_patch.py: bold, links and the
+# nothing is written for it and it is reported. In the source only the changed words are replaced (the corrections module's patch.py: bold, links and the
 # other sentences stay); in each translation an unchanged sentence keeps its translation, a merged one joins its translations, and only
 # changed (edited or split) sentences are translated (cache off). When a translation does not have as many sentences as the
 # page's source paragraph, or the page cut that paragraph otherwise than it is cut today (a page made by an earlier version: its numbers
@@ -10,13 +10,15 @@
 # language. Recorded audio of unchanged text is kept by the rebuild (old_audio: matched by text).
 # A translation the reader corrected ("translations": [{"k", "lang", "old", "new", "parts"?}]) is written as it is, without an engine, and wins: it stays
 # when its paragraph was flagged too, and where its source sentence was changed as well.
-#   by_hand(folder, translations, src, emit)   writes them -> {(lang, key): the sentences written by hand, None: all}
+#   by_hand(folder, translations, src, langs, emit)   writes them -> {(lang, key): the sentences written by hand, None: all}; langs: the page's languages. apply()
+#                                                     keeps it right when it joins or splits sentences
+# A flag comes with the stamp of what it was set on ("flags": {key: stamp}): placed() finds the paragraph in the file as it is now, or says that it is gone
 #   apply(folder, edits, src, langs, engines, emit, claude_host, hand) -> {"paragraphs", "translated", "removed", "moved", "skipped"}
 #   edits afterwards: only those applied, each with the key it was applied at
-import json, os
+import json, os, re
 
 import retranslate as R
-import text_patch as P
+from retranslate import P
 
 
 def word_changes(s):
@@ -66,19 +68,19 @@ def translations(s):
     out = []
     for e in _json(s).get("translations") or []:
         p = e.get("parts") or {"old": [e.get("old")], "new": [{"t": e.get("new"), "from": [0], "changed": True}]}
-        if not isinstance(e.get("lang"), str) or not e.get("new"):
+        if not re.fullmatch(R.LANG, str(e.get("lang"))) or not isinstance(e.get("new"), str) or not e["new"]:
             raise ValueError("translations: bad entry %r" % (e,)[:100])
         out.append(dict(load(json.dumps([{"k": e.get("k"), "old": p["old"], "new": p["new"]}]))[0], lang=e["lang"]))
     return out
 
 
-def by_hand(folder, items, src, emit=lambda e: None):
+def by_hand(folder, items, src, langs, emit=lambda e: None):
     from youtube_source import _
     done, lost = {}, []
     for l in dict.fromkeys(e["lang"] for e in items):
-        p = os.path.join(folder, l + ".md")
         mine = [e for e in items if e["lang"] == l]
-        if l == src or not os.path.isfile(p):
+        p = R.md_file(folder, l) if l in langs and l != src else ""
+        if not os.path.isfile(p):
             lost += mine; continue
         md = open(p, encoding="utf-8").read()
         found, gone = _find(mine, md)
@@ -102,23 +104,26 @@ def by_hand(folder, items, src, emit=lambda e: None):
     return done
 
 
-def texts_by_hand(folder, hand):
-    """{lang: {key: Markdown}} of what by_hand wrote, to put it back after the flagged paragraphs were translated again (put_back)"""
-    out = {}
-    for l in {l for l, _k in hand}:
-        md = open(os.path.join(folder, l + ".md"), encoding="utf-8").read()
-        out[l] = {k: b["s"] for k, b, _i, _x in R.blocks(md) if (l, k) in hand}
-    return out
+def flags(s):
+    """What stood at each flagged place when the reader flagged it: {"a0-0:2": stamp of the paragraph in every language (reading_stamps.py)}; {}: a page before 1.3"""
+    d = _json(s).get("flags") or {}
+    if not isinstance(d, dict) or not all(R.KEY.match(k) and isinstance(v, str) for k, v in d.items()):
+        raise ValueError("flags: bad entry")
+    return {k.split(".")[0]: v for k, v in d.items()}
 
 
-def put_back(folder, texts):
-    for l, t in texts.items():
-        p = os.path.join(folder, l + ".md")
-        md = R.write(open(p, encoding="utf-8").read(), t)
-        if md is None:
-            raise RuntimeError("the corrected translation could not be placed in %s" % l)
-        with open(p, "w", encoding="utf-8") as f:
-            f.write(md)
+def placed(keys, flagged, now):
+    """The flagged paragraphs in the file as it is: now {key: stamp}. A paragraph that moved is found by its stamp when only one has it -> ({key: its key now}, those
+    that are not there any more). A key without a stamp (a page before 1.3) is taken as it is"""
+    out, gone = {}, []
+    for k in keys:
+        want = flagged.get(k)
+        there = [k] if want is None or now.get(k) == want else [x for x, s in now.items() if s == want]
+        if len(there) == 1:
+            out[k] = there[0]
+        else:
+            gone.append(k)
+    return out, gone
 
 
 KEEP = object()                                       # a translation that stays as the reader wrote it
@@ -127,11 +132,11 @@ KEEP = object()                                       # a translation that stays
 def _find(edits, md):
     """Each edit's key in this text: [(edit, key)] and the edits whose text is not there, or in several places"""
     all_ = R.blocks(md)
-    ok = [(k, b, P.Shown(b["s"], b["t"] == "pre")) for k, b, i, _ in all_ if i is not None]
+    ok = [(k, b) for k, b, i, _ in all_ if i is not None]
     found, lost, taken = [], [], set()
     for e in edits:
         k = e["k"].split(".")[0]
-        here = [x for x, _, s in ok if s.spans(e["old"])] if e["old"] else []
+        here = [x for x, b in ok if P.same(b["s"], e["old"], b["t"] == "pre")] if e["old"] else []
         key = k if k in here else here[0] if len(here) == 1 else None
         if key is None or key in taken:
             lost.append(e)
@@ -152,8 +157,8 @@ def apply(folder, edits, src, langs, engines, emit=lambda e: None, claude_host=N
     import translate_doc
     from translation_check import _sentences
     from youtube_source import _                      # the message in the interface language (messages.json)
-    rd = lambda l: open(os.path.join(folder, l + ".md"), encoding="utf-8").read()
-    mds = {l: rd(l) for l in [src] + [l for l in langs if l != src and os.path.isfile(os.path.join(folder, l + ".md"))]}
+    rd = lambda l: open(R.md_file(folder, l), encoding="utf-8").read()
+    mds = {l: rd(l) for l in [src] + [l for l in langs if l != src and os.path.isfile(R.md_file(folder, l))]}
     targets = [l for l in mds if l != src]
     found, lost = _find(edits, mds[src])
     texts = {l: {k: b for k, b, i, _ in R.blocks(t) if i is not None} for l, t in mds.items()}
@@ -172,7 +177,8 @@ def apply(folder, edits, src, langs, engines, emit=lambda e: None, claude_host=N
             cut = P.pieces(b["s"], e["old"], e["new"])
             tr = {i: cut[i] or n["t"].strip() for i, n in enumerate(e["new"]) if n.get("changed") or not n.get("from")}
             full = P.plain(text, True)
-            today = [P.squeeze(P.shown(x)) for x in _sentences([b["s"]], src)[0]] == [P.squeeze(x) for x in e["old"]]
+            now = _sentences([b["s"]], src)[0]
+            today = len(now) == len(e["old"]) and all(P.same_text(P.shown(x), y) for x, y in zip(now, e["old"]))
             for l in targets:
                 ts = _sentences([texts[l][k]["s"]], l)[0]
                 fits = today and len(ts) == len(e["old"]) and P.same(texts[l][k]["s"], [P.shown(t) for t in ts])
@@ -182,8 +188,9 @@ def apply(folder, edits, src, langs, engines, emit=lambda e: None, claude_host=N
                     plan[l] = KEEP
                 else:                                 # only the sentences the reader did not translate; a split one is translated in its parts
                     mine, uses = hand[(l, k)], [j for n in e["new"] for j in n.get("from") or []]
-                    plan[l] = (ts, {i: t for i, t in tr.items() if not (e["new"][i].get("from") and all(
-                        (mine is None or j in mine) and uses.count(j) == 1 for j in e["new"][i]["from"]))})
+                    his = {i for i, n in enumerate(e["new"]) if n.get("from") and all((mine is None or j in mine) and uses.count(j) == 1 for j in n["from"])}
+                    plan[l] = (ts, {i: t for i, t in tr.items() if i not in his})
+                    hand[(l, k)] = his                # the sentences as they stand now
         jobs.append((e, k, text, plan))
     if lost and not jobs and not hand:
         raise RuntimeError(_("The text to correct was not found in the file, or it stands there more than once. Nothing was changed: %s") % _names(lost))
@@ -227,6 +234,6 @@ def apply(folder, edits, src, langs, engines, emit=lambda e: None, claude_host=N
     rep["translated"], rep["skipped"] = len(todo), len(lost)
     edits[:] = [e for e in edits if not any(e is x for x in lost)]
     for l, t in mds.items():
-        with open(os.path.join(folder, l + ".md"), "w", encoding="utf-8") as f:
+        with open(R.md_file(folder, l), "w", encoding="utf-8") as f:
             f.write(t)
     return rep

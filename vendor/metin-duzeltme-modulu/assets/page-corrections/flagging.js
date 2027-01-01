@@ -12,8 +12,10 @@ function here() {
   const y = top.bottom > 0 && top.bottom < innerHeight / 2 ? top.bottom : 0;
   return units().find((u) => u.getClientRects().length && u.getBoundingClientRect().bottom > y + 4) || null;
 }
+// {el, sentence, quote}; x may be one already
 function target(x) {
   x = x || here();
+  if (x && x.el) return { el: x.el, sentence: x.sentence, quote: '' };
   const range = x && typeof x.cloneRange === 'function' ? x : null;
   const el = x && unitOf(range ? range.startContainer : x);
   if (!el) return null;

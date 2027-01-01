@@ -2,8 +2,11 @@
 
 cfg = cfg || {};
 var root = document.documentElement,
-  SP = cfg.settings || null,
-  CP = cfg.contents || null;
+  SP = cfg.settings || null;
+// the Contents panel, or a function giving it: asked each time, it may be made after this module
+function contents() {
+  return (typeof cfg.contents === 'function' ? cfg.contents() : cfg.contents) || null;
+}
 var bar = null,
   input = null,
   out = null,
