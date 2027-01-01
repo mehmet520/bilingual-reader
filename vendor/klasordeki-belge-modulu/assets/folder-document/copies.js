@@ -22,3 +22,5 @@ async function copy(dir, name, text) {
   const r = await FC.write({ kind: 'folder', handle: dir, name: dir.name }, dated(name), text, { keep: true });
   return r.name;
 }
+// the file has exactly this text
+const holds = async (dir, name, text) => ((await FC.read(dir, name)) || {}).text === text;

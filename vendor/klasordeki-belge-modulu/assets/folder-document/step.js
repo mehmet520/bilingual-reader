@@ -97,13 +97,14 @@ async function change(dir, old, now, g, job) {
   const hand = !!(D && D.md && D.md !== DF.readableHash(D.readable));
   for (;;) {
     const writes = !sameData(whole(plan, D), D);
-    // in a file a person may edit the other text stands under the page's own: a copy is made only of what cannot be read
+    // in a file a person may edit the other text stands under the page's own: a copy is made only of what cannot be read, and before Start Empty
     const copies = FORMAT.marked
-      ? Object.values(plan).some((r) => r.copyFile && r.broken.length)
+      ? Object.values(plan).some((r) => r.copyFile && (st.empty || r.broken.length))
       : any(plan, 'copyFile');
     if ((copies || (hand && writes)) && !copied.file) {
       copied.file = await copy(dir, st.file, old);
       copied.hand = hand && !any(plan, 'copyFile');
+      if (!(await holds(dir, copied.file, old))) throw new Error('the copy of ' + st.file + ' is not whole');
     } else if (any(plan, 'copyPage') && !copied.page && !FORMAT.marked)
       copied.page = await copy(dir, st.file, compose({ parts: collect(), versions: {}, deleted: {} }, now));
     else break;

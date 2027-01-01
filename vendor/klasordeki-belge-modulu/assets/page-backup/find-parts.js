@@ -24,10 +24,7 @@ function sideBySide(all) {
   };
 }
 // the same note, when only its version differs (it was written here again)
-const alike = (p, a, b) => {
-  const bare = (x) => (p.kind && obj(x) === x ? Object.assign({}, x, { v: 0, h: 0, was: 0, updated: 0 }) : x);
-  return PC.laid.alike(bare(a), bare(b));
-};
+const alike = (...x) => window.FolderDocument.alike(...x);
 function found(from, page, set) {
   const list = parts()
     .map((x) => Object.assign({}, x, { from: from(x) }))

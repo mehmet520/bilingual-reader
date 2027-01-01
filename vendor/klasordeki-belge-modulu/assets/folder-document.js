@@ -52,6 +52,14 @@ var FolderDocument = (function () {
     return api;
   }
 
-  // @part folder-document/record-part.js  a part made from a value the page core keeps; a second unit beside the first
-  return { of: of, recordPart: recordPart, beside: beside, TEXT: TEXT, documents: () => [...DOCS.values()] };
+  // @part folder-document/record-part.js  a part made from a value the page core keeps; a second unit beside the first; what Undo takes back
+  return {
+    of: of,
+    recordPart: recordPart,
+    beside: beside,
+    alike: alike,
+    takeBack: takeBack,
+    TEXT: TEXT,
+    documents: () => [...DOCS.values()],
+  };
 })();

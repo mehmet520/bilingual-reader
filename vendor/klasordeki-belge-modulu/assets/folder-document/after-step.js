@@ -123,8 +123,14 @@ function listed(plan, copyName, now) {
       copy: copyName || undefined,
     }))
   );
+  // a text stays in the list until the reader has decided. Only the same one is not listed twice, and of the texts a page of an earlier version writes while
+  // its reader is typing, one that stands whole in another of them
+  const within = (a, b) =>
+    a.quiet && b.quiet && typeof a.x === 'string' && typeof b.x === 'string' && b.x.includes(a.x);
   entries.forEach((c) => {
-    st.clash = st.clash.filter((x) => !(x.p === c.p && x.u === c.u && (c.quiet || PC.laid.alike(x.x, c.x)))).concat(c);
+    const there = st.clash.filter((x) => x.p === c.p && x.u === c.u);
+    if (c.quiet && there.some((x) => PC.laid.alike(x.x, c.x) || within(c, x))) return;
+    st.clash = st.clash.filter((x) => !(there.includes(x) && (PC.laid.alike(x.x, c.x) || within(x, c)))).concat(c);
   });
   if (entries.length) keep();
   return entries;
@@ -146,5 +152,5 @@ const labelOf = (c) => {
 // an entry of Compare… whose other text stands on the page by now is settled
 function tidyClash() {
   const now = collect();
-  st.clash = st.clash.filter((c) => !P(c.p) || !PC.laid.alike(obj(now[c.p])[c.u], c.x)).slice(-100);
+  st.clash = st.clash.filter((c) => !P(c.p) || !PC.laid.alike(obj(now[c.p])[c.u], c.x));
 }

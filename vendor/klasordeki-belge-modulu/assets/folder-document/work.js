@@ -3,27 +3,33 @@
 // a file of the same page beside the document's own (two copies that had taken a name each): laid into the page once, then kept under a dated name. What
 // came of it goes into second {plans, came, entries}, and is said with the step (after-step.js)
 async function takeIn(dir, names, now, second) {
-  for (const n of names) {
-    const text = ((await FC.read(dir, n)) || {}).text;
-    const D = parse(text);
-    if (!D || D.other || D.newer) continue;
-    const was = { base: st.base, known: st.known, old: st.old };
-    Object.assign(st, { base: {}, known: {}, old: undefined });
-    const plan = lay(D, now);
-    Object.assign(st, was);
-    const c = await copy(dir, n, text);
-    const came = take(plan, 'file');
-    Object.keys(came).forEach((id) => (second.came[id] = (second.came[id] || []).concat(came[id])));
-    second.plans.push(plan);
-    parts.forEach((p) =>
-      plan[p.id].clash.forEach((x) =>
-        second.entries.push({ p: p.id, u: x.unit, x: x.theirs, at: now, copy: c, quiet: x.quiet })
-      )
-    );
-    st.clash = st.clash.concat(second.entries.filter((e) => !st.clash.includes(e)));
-    keep();
-    if (dir.removeEntry && ((await FC.read(dir, c)) || {}).text === text) await dir.removeEntry(n);
-  }
+  // an editor or another computer may write the file while its copy is made: then it is read once more, and deleted only when a copy has what stands in it
+  for (const n of names) for (let k = 0; k < 3 && (await takeOne(dir, n, now, second)); k++);
+}
+// -> true when the file is another one by now
+async function takeOne(dir, n, now, second) {
+  const text = ((await FC.read(dir, n)) || {}).text;
+  const D = parse(text);
+  if (!D || D.other || D.newer) return false;
+  const was = { base: st.base, known: st.known, old: st.old };
+  Object.assign(st, { base: {}, known: {}, old: undefined });
+  const plan = lay(D, now);
+  Object.assign(st, was);
+  const c = await copy(dir, n, text);
+  const came = take(plan, 'file');
+  Object.keys(came).forEach((id) => (second.came[id] = (second.came[id] || []).concat(came[id])));
+  second.plans.push(plan);
+  parts.forEach((p) =>
+    plan[p.id].clash.forEach((x) =>
+      second.entries.push({ p: p.id, u: x.unit, x: x.theirs, at: now, copy: c, quiet: x.quiet })
+    )
+  );
+  st.clash = st.clash.concat(second.entries.filter((e) => !st.clash.includes(e)));
+  keep();
+  if (!dir.removeEntry || !(await holds(dir, c, text))) return false;
+  if (!(await holds(dir, n, text))) return true;
+  await dir.removeEntry(n);
+  return false;
 }
 
 let carried = null; // {plans, came, entries, …} of a step that could not write because somebody else goes on changing the file: said when a later one has written

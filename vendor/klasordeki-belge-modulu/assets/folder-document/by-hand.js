@@ -1,6 +1,6 @@
 // by-hand.js - what a person changed in the file, said with Undo
 
-// what was changed in the file by hand and is now on the page: {part: {unit: what stood on the page before, null: nothing}}, apart from what was deleted
+// what was changed in the file by hand and is now on the page: {part: {unit: {was, now}}} (undefined: nothing stood there), apart from what was deleted
 const handLater = {}; // {part: {unit: true}}: changed by hand, and the reader is writing in it here: it comes when he leaves it, and is said then
 function byHand(D, plan, before) {
   const out = { changed: {}, gone: {} };
@@ -15,21 +15,26 @@ function byHand(D, plan, before) {
           return; // the page had it already, or keeps its own
         }
         delete wait[u];
-        (to[p.id] = to[p.id] || {})[u] = was[u] === undefined ? null : was[u];
+        (to[p.id] = to[p.id] || {})[u] = { was: was[u], now: obj(now[p.id])[u] };
       });
     add(Object.assign({}, handLater[p.id], D.hand[p.id]), out.changed);
     add(D.gone[p.id], out.gone);
   });
   return out;
 }
-// two rounds of one step: what stood on the page before the first of them counts
+// two rounds of one step: what stood on the page before the first of them, and after the second
 function bothHands(a, b) {
   if (!a) return b;
   const both = (k) =>
     Object.fromEntries(
       [...new Set([...Object.keys(a[k]), ...Object.keys(b[k])])].map((id) => [
         id,
-        Object.assign({}, b[k][id], a[k][id]),
+        Object.fromEntries(
+          DM.unitNames(a[k][id], b[k][id]).map((u) => [
+            u,
+            Object.assign({}, obj(a[k][id])[u], obj(b[k][id])[u], obj(a[k][id])[u] ? { was: a[k][id][u].was } : {}),
+          ])
+        ),
       ])
     );
   return { changed: both('changed'), gone: both('gone'), names: [a.names, b.names].filter(Boolean).join(', ') };
@@ -37,10 +42,14 @@ function bothHands(a, b) {
 function tellByHand(hand) {
   const back = (part) => () => {
     Object.keys(part).forEach((id) => {
-      P(id).apply(Object.assign({}, part[id]), 'undo');
+      const units = Object.keys(part[id]);
+      const all = (k) => Object.fromEntries(units.map((u) => [u, part[id][u][k]]));
+      const changes = takeBack(P(id), api, units, all('was'), all('now'));
+      if (!Object.keys(changes).length) return;
+      P(id).apply(Object.assign({}, changes), 'undo');
       api.renew(
         id,
-        Object.keys(part[id]).filter((u) => part[id][u] !== null)
+        Object.keys(changes).filter((u) => changes[u] !== null)
       );
     });
     changed();

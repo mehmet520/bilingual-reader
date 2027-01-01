@@ -62,15 +62,7 @@ function restore(f, how, o) {
   // only that goes back. What the reader has written there since stays, and the text from before is beside it or in Compare…
   sum.undo = () => {
     done.forEach(([x, was, then, units]) => {
-      const now = obj(x.part.units());
-      const changes = {};
-      units.forEach((u) => {
-        if (alike(x.part, now[u], then[u])) changes[u] = was[u] === undefined ? null : was[u];
-        else if (was[u] === undefined || now[u] === undefined || alike(x.part, now[u], was[u]) || x.part.join) return;
-        else if (x.part.second) window.FolderDocument.beside(x.part, u, was[u]);
-        else if (x.doc) x.doc.differs(x.part.id, u, was[u]);
-      });
-      put(x, changes, 'undo');
+      put(x, window.FolderDocument.takeBack(x.part, x.doc, units, was, then), 'undo');
     });
     listed.forEach(([doc, entry]) => doc.settle(entry, 'mine'));
     if (rows) setSettings(rows);
