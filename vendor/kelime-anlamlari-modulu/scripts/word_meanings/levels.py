@@ -8,6 +8,7 @@
 # is read first. README.md "Level lists".
 import datetime, hashlib, html, json, os, pathlib, re, shutil, subprocess, sys, tempfile, urllib.request, zipfile
 
+from whole_file import write_whole  # a file written whole or not at all: sayfa-cekirdegi
 from word_entry import ARTICLES, forms, lemmatize  # noqa: F401  (dictionary forms: kelime-verisi)
 
 from .sentences import kept as kept_sentences
@@ -416,20 +417,8 @@ def write_list(sid, rows, inputs, dest=None):
     head = {"id": sid, "name": src["name"], "version": src.get("version", ""), "lang": src["lang"], "forms": len(best),
             "levels": {lv: sum(1 for v in best.values() if v[0] == lv) for lv in LEVELS if any(v[0] == lv for v in best.values())},
             "made": datetime.date.today().isoformat(), "from": inputs, "licence": src.get("licence", "")}
-    fd, tmp = tempfile.mkstemp(prefix="." + sid + ".", suffix=".tsv.part", dir=str(d))   # a temporary file of its own, gone on an error
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write("# " + json.dumps(head, ensure_ascii=False) + "\n")
-            for form in sorted(best):
-                f.write("%s\t%s\t%s\n" % (form, best[form][0], best[form][1]))
-        os.replace(tmp, d / (sid + ".tsv"))
-    except BaseException:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
-    _CACHE.pop(src["lang"], None)
+    lines = ["# " + json.dumps(head, ensure_ascii=False)] + ["%s\t%s\t%s" % (form, best[form][0], best[form][1]) for form in sorted(best)]
+    write_whole(d / (sid + ".tsv"), "\n".join(lines) + "\n")
     return d / (sid + ".tsv")
 
 

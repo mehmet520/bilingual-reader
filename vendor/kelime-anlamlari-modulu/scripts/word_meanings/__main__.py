@@ -31,6 +31,8 @@ Run with the scripts folder on the path: cd ~/.agent-skills/kelime-anlamlari-mod
 """
 import argparse, json, os, re, sys, unicodedata
 
+from whole_file import write_whole                       # the page core's (its folder is put on the path by this package)
+
 from . import levels as L
 from . import (KINDS, POSITIONS, TEXT_TYPES, TRIGGERS, WORD_LEVELS, cands_of, command_engine, drop_invalid, format_problems, hashes,
                level_ok, norm_ranges, rebuild_plan, renews,
@@ -138,8 +140,7 @@ def fill(a):
         return 1
     out = json.dumps(data, ensure_ascii=False, indent=1)
     if a.out:
-        with open(a.out, "w", encoding="utf-8") as f:
-            f.write(out + "\n")
+        write_whole(a.out, out + "\n")
     else:
         print(out)
     print(json.dumps({"report": reports}, ensure_ascii=False), file=sys.stderr)
@@ -157,8 +158,7 @@ def filter_cmd(a):
         print("word_meanings: the page has several text languages (%s): give --segments" % ", ".join(data["text_langs"]), file=sys.stderr)
         return 2
     data, rep = L.filter_levels(data, level, segs)
-    with open(a.out or a.data, "w", encoding="utf-8") as f:
-        f.write(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
+    write_whole(a.out or a.data, json.dumps(data, ensure_ascii=False, indent=1) + "\n")
     print(json.dumps(rep, ensure_ascii=False) if a.json else (L.format_report(rep) or "no words to filter"))
     return 0
 
@@ -197,7 +197,7 @@ def requests_cmd(a):
     data, segs = normalize(load(a.data)), load(a.segments)
     path, req, older = requests_file(a.folder, a.page_file, a.page_title)
     ch, edits = word_changes(req) or {}, list_edits(req)       # the file is the reader's whole state: an edit it no longer has was undone
-    write = lambda d: open(a.out or a.data, "w", encoding="utf-8").write(json.dumps(d, ensure_ascii=False, indent=1) + "\n")
+    write = lambda d: write_whole(a.out or a.data, json.dumps(d, ensure_ascii=False, indent=1) + "\n")
     dropped = set(ch.get("dropped") or [])
     rid = lambda r: "%s|%s" % (r.get("k"), r.get("w"))
     done = {"%s|%s" % (k, e["w"]) for k, v in (data.get("items") or {}).items() for e in v if isinstance(e, dict) and e.get("q") and e.get("w")}   # filled by an earlier run
@@ -280,8 +280,7 @@ def sentences_cmd(a):
     if probs:
         print(format_problems(probs), file=sys.stderr)
         return 1
-    with open(a.out or a.data, "w", encoding="utf-8") as f:
-        f.write(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
+    write_whole(a.out or a.data, json.dumps(data, ensure_ascii=False, indent=1) + "\n")
     print(json.dumps(rep, ensure_ascii=False))
     return 0
 
