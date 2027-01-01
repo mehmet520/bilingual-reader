@@ -15,7 +15,7 @@ r0 = subprocess.run([sys.executable, R + "/build_reader.py", T + "/s", "--out-di
 page = T + "/o/probe.html"
 aud = lambda p: dict(re.findall(r'<script type="text/plain" id="aud-([a-z]+)">([^<]*)</script>', open(p).read())) if os.path.exists(p) else {}
 if "de" not in aud(page):
-    subprocess.run(["/usr/bin/trash", T]); print("skipped: no Mac voice recorded German here"); sys.exit(0)
+    subprocess.run(["/usr/bin/trash", T]); print("skipped: no Mac voice recorded German here"); sys.exit(77)   # 77: it could not run here (test_all.sh counts it as skipped)
 mr = lambda *a: subprocess.run([sys.executable, os.path.join(K, "make_reader.py"), page, "--langs", "tr", "--engine", "mock", "--fallback", "none",
                                 "--json", *a], capture_output=True, text=True, env=env, timeout=600)
 r1 = mr("--audio", "mac", "--audio-langs", "de"); r2 = mr()

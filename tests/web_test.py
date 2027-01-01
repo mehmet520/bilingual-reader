@@ -114,7 +114,7 @@ ok(W.normalize("https://www.msn.com/de-de/x/jetzt-erkla\u0308rt-er/ar-AA2jQXQs?q
 ok(W.normalize("https://de.wikipedia.org/wiki/Fu%C3%9Fball") == "https://de.wikipedia.org/wiki/Fu%C3%9Fball", "normalize keeps %XX")
 d = app_paths.module_dir("trafilatura")
 if d is None:
-    print("skipped: trafilatura is not installed (Settings > Components)"); sys.exit(0)
+    print("skipped: trafilatura is not installed (Settings > Components)"); sys.exit(77)   # 77: it could not run here (test_all.sh counts it as skipped)
 if d:
     sys.path.insert(0, d)
 

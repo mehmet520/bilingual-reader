@@ -121,7 +121,7 @@ for (const lay of ['sbs', 'p']) for (const w of [1, 2, 4]) {
 out.animOne = await js(`(()=>{setLay('sbs');setCol('s');__set({});const e=document.querySelector('.v.on p.sm span.s');ttsHi({el:e});const a=hlBox.find(b=>b.classList.contains('hlf')&&!b.classList.contains('hlf2')),b=hlBox.find(b=>b.classList.contains('hlf2'));
   return !!a&&!!b&&getComputedStyle(a).animationName==='hlIn'&&getComputedStyle(b).animationName==='none'})()`)
 await js(`ttsHi(null);__set({});setLay('sbs');1`)
-const bad = Object.entries(out.frame).filter(([, r]) => !(r?.missing || (r?.frames >= 1 && r.shapes.every((n) => n === 1) && r.neighbourOverlap === 0 && r.mates.every((n) => n === 1))))
+const bad = Object.entries(out.frame).filter(([, r]) => !(r?.frames >= 1 && r.shapes.every((n) => n === 1) && r.neighbourOverlap === 0 && r.mates.every((n) => n === 1)))
 out.frameOk = !bad.length || bad   // the frames that are not right, with what was measured
 // 267 the matching sentence: 1.5 px, one shape
 out.match = await js(`(()=>{setTts(false);setCol('s');const e=document.querySelector('.v.on p[data-p] span.s');e.click();const m=[...document.querySelectorAll('svg.mtf .hfr')];return m.length>0&&m.every(p=>p.getAttribute('stroke-width')==='1.5')})()`)

@@ -47,11 +47,14 @@ if [ -n "$ONLY" ]; then
 fi
 # a short path: TMPDIR of a group lies in it and the browser's socket path must stay under 104 characters
 TROOT="$(mktemp -d /tmp/br-tests.XXXXXX)"; T="$TROOT"
-online() { [ $OFFLINE = 0 ] && return 0; info "skipped (--offline): $1"; return 1; }
+online() { [ $OFFLINE = 0 ] && return 0; skip "--offline" "$1"; return 1; }
 pass() { PASSED=$((PASSED+1)); echo "  ✓ $1"; }; fail() { FAILED=$((FAILED+1)); echo "  ✗ $1"; annotate "$1"; }; info() { echo "  · $1"; }
 # on GitHub a failed check also becomes an annotation of the run: it is shown on the run's page and can be read without signing in (the log cannot)
 annotate() { [ -n "${GITHUB_ACTIONS:-}" ] || return 0; local m="${1:0:900}"; m="${m//%/%25}"; m="${m//$'\n'/%0A}"; echo "::error title=Failed check::$m"; }
 skip() { SKIPPED=$((SKIPPED+1)); echo "  · skipped ($1): $2"; }
+# a test program that could not run here ends with 77 (the exit status Automake uses for it) and its last line says why: counted as skipped; a caller that does
+# not ask takes it for a failure, never for a pass. $1 its exit status, $2 its output, $3 what it would have tested
+could_not_run() { [ "$1" = 77 ] || return 1; local w="${2##*$'\n'}"; skip "${w#skipped: }" "$3"; }
 export OKUMA_SESSIZ=1 OKUMA_UI_LANG=en                 # English messages, whatever the Mac or app language
 export OKUMA_LAYOUT=folder                             # most checks read the Markdown next to the page; "file" is tested on its own
 B() { "$PY" "$K/make_reader.py" "$@"; }
@@ -317,7 +320,7 @@ for l in ("de", "tr"):
     ok &= all(('"%s" =' % n) in t for n in names)
 sys.exit(0 if ok and len(names) == 3 else 1)
 PY
-"$PY" - <<'PY' && pass "this Mac: ⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T and ⌃ ⌥ ⌘ R each bound to one Bilingual Reader service only" || info "the default keys are not (yet) written on this Mac: open the app once"
+"$PY" - <<'PY' && pass "this Mac: ⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T and ⌃ ⌥ ⌘ R each bound to one Bilingual Reader service only" || skip "the default keys are not written on this Mac yet: open the app once" "the keys of the three services"
 import plistlib, subprocess, sys
 st = plistlib.loads(subprocess.run(["/usr/bin/defaults", "export", "pbs", "-"], capture_output=True).stdout).get("NSServicesStatus", {})
 want = {"^~$r": "Make Bilingual Reading File - makeReadingFile", "^~$t": "Make Bilingual Reading File from Selection - makeReadingFileFromSelection",
@@ -386,7 +389,7 @@ ok &= rep.get("skipped") == "already punctuated" and r == ["Bu bir cümle. Bu da
 sys.exit(0 if ok else 1)
 PY
 r=$("$PY" "$K/youtube_source.py" info "https://youtu.be/jNQXAC9IVRw" 2>/dev/null)
-if [[ "$r" == *'"captions": "manual"'* && "$r" == *'"title": "Me at the zoo"'* ]]; then pass "YouTube info read (title, caption type)"; else info "YouTube info not read (internet?): ${r:0:120}"; fi
+if [[ "$r" == *'"captions": "manual"'* && "$r" == *'"title": "Me at the zoo"'* ]]; then pass "YouTube info read (title, caption type)"; else skip "no answer from YouTube: ${r:0:120}" "YouTube info (title, caption type)"; fi
 r=$("$PY" "$K/tests/ocr_wait_test.py" "$K" 2>&1) && pass "a picture that takes long to read: one line while macOS prepares its text recognition, gone with the next step; Stop ends the job and the reading program ($r)" || fail "line and Stop while a picture is read: $r"
 echo "9d) image source (Apple Vision; images drawn by tests/make_ocr_image.swift)"
 if need_ocr "image sources: PNG, Arabic/HEIC, clipboard image, PDF picture text"; then
@@ -753,6 +756,7 @@ printf 'Erster Satz hier ist lang genug. Zweiter Satz ist auch lang genug.\n\nDr
 r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o1") && pass "the window ran the worker and read the result ($r)" || fail "worker link: $r"
 r=$(OKUMA_MOCK_DELAY=1.5 OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o2" stop) && pass "Stop: process group stopped, no folder left" || fail "Stop: $r"
 r=$(OKUMA_MOCK_DELAY=1.5 OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o3" stop-next) && pass "Stop, then a new job on the same worker: its own result, one end per job ($r)" || fail "stop then next: $r"
+r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o8" stop-late) && pass "Stop when the last file is already in its place: the window shows the result ($r)" || fail "late Stop: $r"
 r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o4" multi) && pass "two sources, one missing: done with one file and the error listed, one end ($r)" || fail "multi: $r"
 r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o6" skipwait) && pass "a limit wait shows Continue with the next engines; the choice reaches the worker ($r)" || fail "continue while waiting: $r"
 r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o7" ocrwait) && pass "text recognition that takes long: the line without buttons, gone with the next progress ($r)" || fail "line while macOS prepares its text recognition: $r"
@@ -803,7 +807,7 @@ r=$(OKUMA_MOCK_DELAY=1.5 OKUMA_SETTINGS="$T11/s.json" "$T11/jq" "$PY" "$K/make_r
 g_py() {
 echo "12) the Python tests of tests/ (mock engine, fake programs)"
 r=$("$PY" "$K/tests/rebuild_test.py" "$K" 2>&1) && pass "$r" || fail "reading file only / rebuild: $r"
-if need_browser "recorded audio of a rebuilt reading file"; then r=$("$PY" "$K/tests/old_audio_test.py" "$K" 2>&1) && pass "$r" || fail "old audio: $r"; fi
+if need_browser "recorded audio of a rebuilt reading file"; then r=$("$PY" "$K/tests/old_audio_test.py" "$K" 2>&1); c=$?; could_not_run $c "$r" "recorded audio of a rebuilt reading file" || { [ $c = 0 ] && pass "$r" || fail "old audio: $r"; }; fi
 r=$("$PY" "$K/tests/slow_engine_test.py" "$K" 2>&1) && pass "a translation part slower than 90 s hands the rest to the next engine of the fallback order ($r)" || fail "slow engine: $r"
 r=$("$PY" "$K/tests/ytdlp_path_test.py" "$K" 2>&1) && pass "yt-dlp in the app's tools folder or \$TMPDIR: the child process (python -m yt_dlp) imports it too" || fail "yt-dlp path: $r"
 r=$("$PY" "$K/tests/components_order_test.py" "$K" 2>&1) && pass "components: Homebrew and system copies before the app's own download; status shows version and path; Check for Updates compares only the app's copies (3.1.2 < 3.15)" || fail "components order: $r"
@@ -812,7 +816,7 @@ if need_browser "own-language sentences (read in parts in the page)"; then r=$("
 # German abbreviations followed by a capital ("z. B. unter", "Fr. Cordes") are not sentence ends, in the page (segCuts, node:
 # the same ICU sentence rules as Chrome) and in the translation (translate_doc.repair); both read the list from languages.json
 r=$("$PY" "$K/tests/breaks_test.py" "$K" 2>&1) && pass "PDF paragraphs from the layout keep sentences whole; the paragraph break check joins only suspicious breaks, never changes the text; glossary \"!\" forms; buildinfo terms ($r)" || fail "paragraph breaks: $r"
-r=$(OKUMA_LAYOUT=file "$PY" -W ignore "$K/tests/web_test.py" "$K" 2>&1); case "$r" in skipped*) info "web pages: $r";; *checks) pass "web pages as a source (local pages): main text with title, headings and lists; menu, advert, footer, comments removed; blocks of a list or topic page in order; MSN from its JSON; author, date and address none, at the top or the end; a login page and a 403 say to open the page in the browser; a missing trafilatura asks to install it ($r)";; *) fail "web pages: $r";; esac
+r=$(OKUMA_LAYOUT=file "$PY" -W ignore "$K/tests/web_test.py" "$K" 2>&1); c=$?; case "$c:$r" in 77:*) could_not_run $c "$r" "web pages as a source";; 0:*checks) pass "web pages as a source (local pages): main text with title, headings and lists; menu, advert, footer, comments removed; blocks of a list or topic page in order; MSN from its JSON; author, date and address none, at the top or the end; a login page and a 403 say to open the page in the browser; a missing trafilatura asks to install it ($r)";; *) fail "web pages: $r";; esac
 r=$("$PY" "$K/tests/retranslate_test.py" "$K" 2>&1) && pass "flagged paragraphs translated again: only the flagged one changes, a copy's flags do not reach the rebuilt page ($r)" || fail "retranslate: $r"
 r=$("$PY" "$K/tests/level_test.py" "$K" 2>&1) && pass "language levels with the mock engine: translation at a level, simplified source as one sentence unit, malformed answers keep the source, rebuild keeps the level ($r)" || fail "levels: $r"
 r=$("$PY" "$K/tests/word_meanings_test.py" "$K" 2>&1) && pass "word meanings with the mock engine: per paragraph, only words that stand in it, kept on rebuild, new for an edited paragraph, the reader's requested meanings filed by kind ($r)" || fail "word meanings: $r"
@@ -822,7 +826,7 @@ r=$("$PY" "$K/tests/sentence_split_test.py" "$K" 2>&1) && pass "abbreviations: t
 # The interface texts of the page and of the app: every text the page asks for has its row, three languages, the same placeholders; German says du
 r=$("$PY" "$K/tests/ui_text_test.py" "$K" 2>&1) && pass "interface texts: every key of the page translated, German says du to the reader, no Turkish ending on a placeholder ($r)" || fail "interface texts: $r"
 r=$("$PY" "$K/tests/page_review_py_test.py" "$OKUMA_READER" 2>&1) && pass "reading page review (Python): a fresh audio cache without its page is kept, German Tag (day) is not glossed" || fail "reading page review (Python): $r"
-r=$("$PY" "$K/tests/stop_test.py" "$K/make_reader.py" 2>&1) && pass "Stop at each of the first steps (read, language, split): a stopped event, nothing left" || fail "Stop at each step: $r"
+r=$("$PY" "$K/tests/stop_test.py" "$K/make_reader.py" 2>&1) && pass "Stop at each of the first steps, while the page is built, its audio recorded and the file put in its place: nothing left, or a whole file" || fail "Stop at each step: $r"
 r=$("$PY" "$K/voice_catalog.py" list | "$PY" -c 'import json,sys; d=json.load(sys.stdin); L=[x["code"] for x in json.load(open(sys.argv[1]))]; ok=set(d)==set(L) and len(L)>=40 and all(v["auto_microsoft"] for v in d.values()) and all((v["auto_mac"] is None) == (not v["mac_good"]) for v in d.values()); print(sum(len(v["mac"]) for v in d.values()), sum(len(v["microsoft"]) for v in d.values()), len(L)) if ok else sys.exit(1)' "$OKUMA_READER/languages.json") && pass "voice list: $(cut -d" " -f3 <<<"$r") languages of languages.json, Mac $(cut -d" " -f1 <<<"$r"), Microsoft $(cut -d" " -f2 <<<"$r") voices; Auto set in every language" || fail "voice list"
 }
 

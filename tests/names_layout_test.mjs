@@ -37,7 +37,7 @@ out.names = await js(`(()=>{const t=s=>document.querySelector(s)?.textContent.tr
   &&t('#mPrint')==='Print…'&&t('#mScratch')==='Scratchpad'&&t('.spm-item[data-key="keys"] .spm-hint').length>20})()`)
 // 2 switch rows: name on one line on the left, switch at the right edge of the row
 await openTab('look')
-out.swrow = await js(`[...document.querySelectorAll('.spm-panel .spm-row:has(#pin,#marks)')].filter(l=>l.offsetParent).every(l=>{const s=l.querySelector('label'),i=l.querySelector('input'),L=l.getBoundingClientRect(),S=s.getBoundingClientRect(),I=i.getBoundingClientRect();
+out.swrow = await js(`[...document.querySelectorAll('.spm-panel .spm-row:has(#pin,#marks)')].some(l=>l.offsetParent)&&[...document.querySelectorAll('.spm-panel .spm-row:has(#pin,#marks)')].filter(l=>l.offsetParent).every(l=>{const s=l.querySelector('label'),i=l.querySelector('input'),L=l.getBoundingClientRect(),S=s.getBoundingClientRect(),I=i.getBoundingClientRect();
   const lh=parseFloat(getComputedStyle(s).lineHeight)||parseFloat(getComputedStyle(s).fontSize)*1.4;return S.height<=lh*1.5&&S.left<I.left&&Math.abs(I.right-(L.right-parseFloat(getComputedStyle(l).paddingRight)))<=2})`)
 await shot(`n-general-${W}-${TH}${TOUCH ? '-touch' : ''}`)
 // 3 sizes: compact like the app on a desktop, touch sizes on a touch screen
