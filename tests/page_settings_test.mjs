@@ -1,7 +1,10 @@
 // page_settings_test.mjs - ⚙ Settings of the reading page (the settings module's rows): the reader's choices of earlier versions are carried over once, a row
 // works the page and a key the row, what has no effect is hidden, Reset All Settings… applies every default; the page's own controls have the panel's look.
 // Usage: node page_settings_test.mjs <repo> [folder for screenshots]   -> page_test.mjs
-import { GERMAN, check, checkSoon, done, makePage, openPage } from './page_test.mjs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { ENV, GERMAN, check, checkSoon, done, makePage, openPage } from './page_test.mjs'
 
 const t = await openPage({ source: GERMAN, name: 'a.txt', words: true })
 // starts the page again with this in the browser's storage and nothing else; of: entries of this file only
@@ -277,4 +280,33 @@ check(
   level,
   [[unset('German'), unset('Turkish')], true, '"B1"', 'reader_level: B1', ['B1', ''], ['', null, null], '']
 )
+// -- ✎ Edit Theme offers Save Permanently only in a page made on a computer that has the script of the themes' owner
+const folder = mkdtempSync(join(tmpdir(), 'theme-save-'))
+const script = join(folder, 'apply_theme.py')
+writeFileSync(script, '')
+const offered = []
+for (const path of [join(folder, 'gone.py'), script]) {
+  ENV.THEME_SAVE_SCRIPT = path
+  await t.go(makePage({ source: '# Eins\n\nDie Farben gehören zum Thema.\n', name: 'theme.md' }))
+  offered.push(
+    await t.run(() => {
+      SET.open('appearance')
+      document.querySelector('.spm-tedit').click()
+      const buttons = [...document.querySelectorAll('.te-foot button')].map((b) => b.textContent)
+      document.querySelector('.te-save')?.click()
+      const box = (document.querySelector('.te-savebox')?.textContent || '').includes('apply_theme.py')
+      const wide = document.querySelector('.spm-panel')
+      const fits = wide.scrollWidth <= wide.clientWidth
+      document.querySelector('.te-done')?.click()
+      return [buttons, box && fits, /\.agent-skills|Agent-Works/.test(document.documentElement.outerHTML), !!document.querySelector('.spm-teditor').hidden]
+    })
+  )
+}
+delete ENV.THEME_SAVE_SCRIPT
+rmSync(folder, { recursive: true })
+const offer = [
+  [['Restore This Theme', 'Done'], false, false, true],
+  [['Restore This Theme', 'Save Permanently'], true, false, false]
+]
+check('save', 'Save Permanently only where its script is, its box inside the panel; else Done, which closes the editor, and no path of the maker in the page', offered, offer)
 done()
