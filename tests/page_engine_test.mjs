@@ -65,7 +65,7 @@ if (!TOUCH) {
   await t.doubleClick(...(await t.still(wordAt, 'schwierige')))
 } else if (can('touch', 'a double tap opens the word’s box')) await t.tap(...(await t.still(wordAt, 'schwierige')), 2)
 else await openWord(t, 'schwierige')
-await checkSoon(t, 'word', 'a double-click or double tap opens the word’s box with its meaning', () => [WM.isOpen(), WM.part('w')?.textContent], [true, 'schwierige'])
+await checkSoon(t, 'word', 'a double-click or double tap opens the word’s box with its meaning', () => [WM.isOpen(), WM.boxPart('w')?.textContent], [true, 'schwierige'])
 await settle()
 await shot('word')
 check('wordInside', 'the box stands inside the window', await t.run((f) => (0, eval)(f)('[data-wm-box], .wm-box, .wm'), `(${outside})`), (v) => v === 0 || v === 'not there')

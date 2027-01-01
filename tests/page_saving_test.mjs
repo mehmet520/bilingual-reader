@@ -53,21 +53,51 @@ const mine = () => ({
 })
 const ALL = { notes: ['first note'], read: ['a0-1'], words: ['Geduld', 'Sprache'], corrections: 2, text: 'Heute ist alles neu.' }
 
+// what the reader makes beside a note: a read mark, a word asked for and one for the cards, a corrected sentence, a flag
+const markings = async () => {
+  await t.run(() => RV.markRead('a0-1', true))
+  await t.run(() => {
+    WM.request({ k: 'a0-0:0', w: 'Geduld', lang: 'de', s: 'Das braucht vor allem Geduld.' })
+    WC.add({ w: 'Sprache', lang: 'de', s: 'Heute lernen wir eine neue Sprache.' })
+  })
+  await t.run(editText, 'a0-0:0')
+  await t.run(saveEdit, 'Heute ist alles neu.')
+  await t.run(() => void (TC.mode(null), TC.flag(paraOf('a0-1:0', 'de'))))
+}
+// a backup of this page, restored in a browser without the folder; now: what differs from ALL
+const backupAndBack = async (now = {}) => {
+  const backup = await t.run(() => PageBackup.create({ key: 'x', documents: FolderDocument.documents(), settings: SET }).text())
+  await newBrowser('c.html', false)
+  await t.run((text) => void saving().restore(PageBackup.create({ key: 'x', documents: FolderDocument.documents(), settings: SET }).read(text), 'b.json'), backup)
+  await t.frames()
+  await t.shot('restore-window')
+  await t.run(() => [...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent === 'Restore').click())
+  await checkSoon(t, 'backup', 'a backup restored in a browser without the folder brings back notes, read marks, words, the corrected text and the flag', mine, { ...ALL, ...now })
+}
+const clearOffers = async () => {
+  await t.run(() => void SET.confirmClearPage())
+  await checkSoon(t, 'clear', 'Clear This File’s Browser Data… has Back Up First… beside Cancel', () => [...document.querySelectorAll('dialog[open] button')].map((b) => b.textContent), (b) =>
+    b.includes('Back Up First…') && b.includes('Cancel')
+  )
+}
+
 await t.cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] })
 await open('a.html')
+// a browser without a window to choose a folder (Safari, an iPhone): the backup is the way to keep it all
+if (!(await t.run(() => !!window.showDirectoryPicker))) {
+  await newBrowser('a.html', false)
+  await addNote(t, 'first note')
+  await markings()
+  await backupAndBack()
+  await clearOffers()
+  done()
+}
 await newBrowser('a.html', true)
 await addNote(t, 'first note')
 await t.sleep(1500)
 await saved()
 check('only notes', 'a folder with a note alone has the notes file alone', (await names()).map((n) => n.replace(/\/.*/, '')), ['notes'])
-await t.run(() => RV.markRead('a0-1', true))
-await t.run(() => {
-  WM.request({ k: 'a0-0:0', w: 'Geduld', lang: 'de', s: 'Das braucht vor allem Geduld.' })
-  WC.add({ w: 'Sprache', lang: 'de', s: 'Heute lernen wir eine neue Sprache.' })
-})
-await t.run(editText, 'a0-0:0')
-await t.run(saveEdit, 'Heute ist alles neu.')
-await t.run(() => void (TC.mode(null), TC.flag(paraOf('a0-1:0', 'de'))))
+await markings()
 await t.sleep(1500)
 await saved()
 const first = await names()
@@ -112,17 +142,7 @@ await checkSoon(t, 'window', '⋯ More opens Saving and Backup…, which names b
 }, [true, true, true])
 await t.shot('saving-window')
 await t.run(() => document.querySelector('dialog[open]').close())
-const backup = await t.run(() => PageBackup.create({ key: 'x', documents: FolderDocument.documents(), settings: SET }).text())
-await newBrowser('c.html', false)
-await t.run((text) => void saving().restore(PageBackup.create({ key: 'x', documents: FolderDocument.documents(), settings: SET }).read(text), 'b.json'), backup)
-await t.frames()
-await t.shot('restore-window')
-await t.run(() => [...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent === 'Restore').click())
-await checkSoon(t, 'backup', 'a backup restored in a browser without the folder brings back notes, read marks, words, the corrected text and the flag', mine, {
-  ...ALL,
-  notes: ['first note, in the editor'],
-  read: ['a0-1', 'a0-2']
-})
+await backupAndBack({ notes: ['first note, in the editor'], read: ['a0-1', 'a0-2'] })
 
 // -- deleted here, gone in the folder; Clear offers the backup first and leaves the folder
 await newBrowser('a.html', true)
@@ -132,10 +152,7 @@ await t.sleep(1500)
 await saved()
 await newBrowser('a.html', true)
 await checkSoon(t, 'deleted', 'a mark taken off stays off in every browser', () => TEXTS.map((a) => a.id).filter(RV.isRead), ['a0-2'])
-await t.run(() => void SET.confirmClearPage())
-await checkSoon(t, 'clear', 'Clear This File’s Browser Data… has Back Up First… beside Cancel', () => [...document.querySelectorAll('dialog[open] button')].map((b) => b.textContent), (b) =>
-  b.includes('Back Up First…') && b.includes('Cancel')
-)
+await clearOffers()
 await t.shot('clear-window')
 await t.run(() => document.querySelector('dialog[open] .pc-danger').click())
 await checkSoon(t, 'left', 'cleared: the page is empty and has left the folder', () => [NOTES.notes().length, TEXTS.filter((a) => RV.isRead(a.id)).length, TC.count(), AI.folder().state], [0, 0, 0, 'none'])
