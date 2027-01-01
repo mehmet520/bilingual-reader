@@ -134,12 +134,15 @@ let chain = reread.engineOrder == ["claude", "api:groq", "apple", "codex"] && re
   && fb == "claude,apple,codex" && ca.contains("--codex-host") && summary == "Translated by: Groq 40 · Claude 5 · Apple 1" ? "chain" : "no-chain \(fb) \(reread.fallback) \(summary)"
 st0.codexHost = ""; st0.fallback = ["apple"]; st0.save()
 // A command-line job's result (bilingual-reader://finished?d=…) becomes a Ready row with its files and errors
-let hd = try! JSONSerialization.data(withJSONObject: ["results": [["source": "/tmp/a.md", "html": "/tmp/o/a/a.html", "folder": "/tmp/o/a"]],
+let hpage = FileManager.default.temporaryDirectory.appendingPathComponent("handoff-\(UUID().uuidString).html")
+try? "<html></html>".write(to: hpage, atomically: true, encoding: .utf8)
+let hd = try! JSONSerialization.data(withJSONObject: ["results": [["source": "/tmp/a.md", "html": hpage.path, "folder": hpage.deletingLastPathComponent().path]],
                                                      "errors": [["source": "/tmp/b.md", "detail": "file not found"]]])
 let hw = ServiceProvider.finishedWorker(hd.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: ""))
 let hq = JobQueue(); let hj = hw.map { hq.addFinished(label: "a.md", worker: $0) }
-let handoff = hw?.phase == .done && hw?.resultHTML == "/tmp/o/a/a.html" && hw?.fileErrors.first?.detail == "file not found"
+let handoff = hw?.phase == .done && hw?.resultHTML == hpage.path && hw?.fileErrors.first?.detail == "file not found"
   && hj?.state == .ready && hq.busy.isEmpty && ServiceProvider.finishedWorker("bm90IGpzb24") == nil ? "handoff" : "no-handoff"
+try? FileManager.default.removeItem(at: hpage)
 // Shortcuts (Components): each key's state from NSServicesStatus, another service on the same key named
 let sid2 = "io.github.mehmet520.bilingual-reader"
 let sst: [String: Any] = ["\(sid2) - Make Bilingual Reading File - makeReadingFile": ["key_equivalent": "^~$r"],
@@ -354,10 +357,20 @@ Store.shared.palettes = Palette.shipped; Store.shared.save()
 let opage = FileManager.default.temporaryDirectory.appendingPathComponent("Über die Stadt \(UUID().uuidString).html")
 try? "<html></html>".write(to: opage, atomically: true, encoding: .utf8)
 let oq = opage.path.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+// an address of this app can be written by any page: only an HTML file that exists is taken from it
+let addr = { (s: String) in URL(string: "bilingual-reader://" + s)! }
+let words1 = "&words=%5B%7B%22w%22:%22a%22,%22lang%22:%22de%22,%22s%22:%22%22,%22t%22:%22%22%7D%5D"
+let other = "/bin/ls"
+let evil = try! JSONSerialization.data(withJSONObject: ["results": [["html": "/System/Applications/Calculator.app", "folder": "/System/Applications/Calculator.app"]]])
+let mixed = try! JSONSerialization.data(withJSONObject: ["results": [["html": opage.path, "folder": "/System/Applications/Calculator.app"]]])
+let addrOK = RetranslateRequest.from(addr("retranslate?paras=a0-0:1&file=" + other)) == nil && RetranslateRequest.from(addr("retranslate?paras=a0-0:1&file=" + oq))?.page.path == opage.path
+  && WordCardsRequest.from(addr("cards?file=" + other + words1)) == nil && WordCardsRequest.from(addr("cards?file=" + oq + words1))?.page.path == opage.path
+  && ServiceProvider.finishedWorker(evil.base64EncodedString()) == nil
+  && ServiceProvider.finishedWorker(mixed.base64EncodedString())?.resultFolder == opage.deletingLastPathComponent().path
 let openOK = AppDelegate.openFile(URL(string: "bilingual-reader://open?file=" + oq)!)?.path == opage.path
   && AppDelegate.openFile(URL(string: "bilingual-reader://open?file=%2Ftmp%2Fno-such-file.html")!) == nil
   && AppDelegate.openFile(URL(string: "bilingual-reader://retranslate?file=" + oq + "&paras=a0-0:1")!) == nil
 try? FileManager.default.removeItem(at: opage)
-let outweb = brOK && webOK && seenOK && openOK ? "outweb" : "no-outweb \(brOK) \(webOK) \(seenOK) \(openOK) \(hedef(owA)) \(ids1) \(ids2)"
+let outweb = brOK && webOK && seenOK && openOK && addrOK ? "outweb" : "no-outweb \(brOK) \(webOK) \(seenOK) \(openOK) \(addrOK) \(hedef(owA)) \(ids1) \(ids2)"
 print(auto, src(), ui, Store().skippedComponents.contains("node") ? "skip" : "no-skip", defaults, kept ? "keep" : "no-keep", notified ? "notify" : "no-notify", migrated ? "migrate" : "no-migrate", api, hotkey, sourceOnly, sizing, chain, handoff, shortcuts, autoOK, langs, recent, round1, rebuildAll, hand, chips, colors, audioL, outweb)
 exit(0)

@@ -3,13 +3,19 @@
 // "am 16. | Dezember" and kept no words); the same for a sentence of the translation and for a correction of the second engine's check. The old
 // keys stay, because a page of an earlier version goes on with them: what it adds later comes over too, what is removed here does not come back. Usage: node sentence_flags_test.mjs <repo>   -> page_test.mjs
 import { readFileSync, writeFileSync } from 'node:fs'
-import { check, done, emptyStorage, fillStorage, openPage } from './page_test.mjs'
+import { REPO, check, done, emptyStorage, fillStorage, openPage, python } from './page_test.mjs'
 
 const source =
   '# Bericht\n\nDer Termin ist am 16. Dezember im Amt. Danach gehen wir essen. Zum Schluss lesen wir.\n\nDie erste Zeile. Noch ein Satz.\\\nDie zweite Zeile.\n\nWir warten hier. Dann kommt der Bus.\n\n① Öffnen Sie **die Tür**. ② Gehen Sie hinein.\n'
 const tr = () =>
   '# Rapor\n\nRandevu 16 Aralık’ta dairede. Sonra yemeğe gidiyoruz. En sonda okuyoruz.\n\nİlk satır. Bir cümle daha.\\\nİkinci satır.\n\nBurada bekliyoruz. Sonra otobüs geliyor.\n\n① Kapıyı açın. ② İçeri girin.\n'
 const t = await openPage({ source, name: 'bericht.md', translation: { tr } })
+
+// what a flag hangs on is the same number on the page and in the app (reading_stamps.py): bold words, line breaks, circled numbers, two languages
+const onPage = await t.run(() =>
+  Object.fromEntries([...document.querySelectorAll('article .v[data-v="de"] [data-p]')].map((e) => [flagKey(e), flagHash(flagKey(e))]))
+)
+check('stamps', 'the app finds the same stamp for every paragraph', JSON.parse(python(REPO + '/reading_stamps.py', t.file).stdout), onPage)
 
 // what the page has now: each record as "key.sentence@language", the flagged words as they are underlined
 const state = () =>

@@ -78,7 +78,7 @@ await checkSoon(
 // the app's side: reader_cards.py with this list into the page's card file beside the reading file
 const request = join(FOLDER, 'request.json')
 const items = await t.run(() => CARDS)
-writeFileSync(request, JSON.stringify({ page: join(FOLDER, 'a.html'), title: 'a', native: 'tr', engines: ['mock'], items }))
+writeFileSync(request, JSON.stringify({ page: t.file, title: 'a', native: 'tr', engines: ['mock'], items }))
 const answer = python(join(REPO, 'reader_cards.py'), request)
 const written = (JSON.parse(answer.stdout || '{}').added || []).map((x) => x.split(' ').pop())
 check('cards', 'the worker writes the card from the page’s list', written, ['schwierige'])

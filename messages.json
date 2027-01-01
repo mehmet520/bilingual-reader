@@ -246,5 +246,17 @@
  "the file can't be read; it may be damaged or not complete (%s)": {
   "de": "Die Datei lässt sich nicht lesen; sie ist vielleicht beschädigt oder unvollständig (%s)",
   "tr": "Dosya okunamıyor; bozuk ya da eksik olabilir (%s)"
+ },
+ "Flagged, but not translated again, because you corrected the translation and its sentences do not stand beside those of the original: %s": {
+  "de": "Markiert, aber nicht neu übersetzt, weil du die Übersetzung korrigiert hast und ihre Sätze nicht neben denen des Originals stehen: %s",
+  "tr": "İşaretli, ama yeniden çevrilmedi, çünkü çevirisini siz düzelttiniz ve cümleleri aslının cümleleriyle eşleşmiyor: %s"
+ },
+ "The flagged texts are not in the file any more: it was made again since. Nothing was changed; flag them again on the new page": {
+  "de": "Die markierten Texte stehen nicht mehr in der Datei, weil sie inzwischen neu erstellt wurde. Es wurde nichts geändert; markiere sie auf der neuen Seite noch einmal",
+  "tr": "İşaretlenen metinler artık dosyada değil: dosya sonradan yeniden yapılmış. Hiçbir şey değiştirilmedi; yeni sayfada yeniden işaretleyin"
+ },
+ "Flagged texts that are not in the file any more, because it was made again since: %d. Flag them again on the new page": {
+  "de": "Markierte Texte, die nicht mehr in der Datei stehen, weil sie inzwischen neu erstellt wurde: %d. Markiere sie auf der neuen Seite noch einmal",
+  "tr": "Dosya sonradan yeniden yapıldığı için artık içinde olmayan işaretli metin sayısı: %d. Yeni sayfada yeniden işaretleyin"
  }
 }
