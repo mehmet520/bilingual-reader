@@ -1,4 +1,4 @@
-agent-skills b2d9a85 committed
+agent-skills 9552830 committed
 yapay-zeka-motorlari-modulu/scripts/ai_engines
 yapay-zeka-motorlari-modulu/scripts/apple_model.swift
 yapay-zeka-motorlari-modulu/VERSION

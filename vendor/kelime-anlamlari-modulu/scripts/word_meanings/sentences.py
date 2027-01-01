@@ -88,7 +88,7 @@ class _Read(HTMLParser):
 
     @staticmethod
     def behind(f):
-        """The punctuation the page set right behind the formula into its drawn part (page-core.js formulaText, the same count)"""
+        """The punctuation the page set right behind the formula into its drawn part (page-core/formula-text.js formulaText, the same count)"""
         dr = f["html"].replace("\u200b", ""); run = (re.search(r"[.,;:!?…)\]“”\"»]+$", dr) or [""])[0]; more = ""
         while run and more.count(run[-1]) < dr.count(run[-1]) - f["math"].count(run[-1]):
             more = run[-1] + more; run = run[:-1]

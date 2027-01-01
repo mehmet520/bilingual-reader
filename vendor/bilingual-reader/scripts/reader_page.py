@@ -295,24 +295,10 @@ def paragraphs(parts):
 
 
 
-# The page's own style and JavaScript: one file a topic in assets/page/ (what each holds, who uses whom: references/page-structure.md), joined
-# here in this order. The JavaScript is one script: a function may be used before its file, a const or let only after it; what runs at once runs in this order
+# The page's own style and JavaScript: one file a topic in assets/page/, joined in the order assets/page.css and page.js name them
 PAGE_FILES = HERE.parent / "assets" / "page"
-CSS_FILES = ("base.css", "controls.css", "colors.css", "two-languages.css", "text.css", "top-bar.css", "panels.css",
-             "words.css", "read-aloud.css", "accessibility.css", "print.css")
-JS_FILES = ("copies.js", "base.js", "storage.js", "display-language.js", "settings.js", "reading-view.js", "sentences.js",
-            "colors.js", "two-languages.js", "text-look.js", "top-bar.js", "keys.js", "print.js",
-            "more-menu.js", "read-aloud.js",
-            "about.js", "words.js", "opening.js", "accessibility.js", "reset.js",
-            "corrections.js", "modules.js")
-
-
-def _joined(names):
-    return "\n" + "".join((PAGE_FILES / n).read_text(encoding="utf-8") for n in names)
-
-
-CSS = _joined(CSS_FILES)
-JS = _joined(JS_FILES)
+CSS = PCORE.joined(PAGE_FILES.with_suffix(".css"))
+JS = PCORE.joined(PAGE_FILES.with_suffix(".js"))
 # the voices a language's list shows: its locale (English: British and American); Arabic: every Arabic voice
 LOCALES = {x["code"]: [x["locale"]] + (["en-US"] if x["code"] == "en" else []) for x in LANG_TABLE if x["code"] != "ar"}
 HIGHLIGHT = json.loads((HERE.parent.parent / "sesli-okuma-modulu" / "assets" / "read-aloud-highlight.json").read_text(encoding="utf-8"))   # the values of the read-aloud highlight a palette holds
@@ -332,7 +318,7 @@ def _tight(css):
 
 
 CSS = _tight(CSS).replace('[lang="ar"]', RTL_SEL)               # Persian, Urdu and Pashto read right to left like Arabic
-JS = "\n".join(s for s in map(str.strip, JS.split("\n")) if s and not s.startswith("//"))
+JS = PCORE.tight_js(JS)
 
 
 # Arabic fonts: first Shaikh Hamdullah Mushaf (Muhammet Abay, Turkish mushaf naskh; Quran letters only; its license

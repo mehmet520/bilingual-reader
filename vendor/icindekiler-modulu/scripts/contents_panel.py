@@ -20,8 +20,8 @@ def version():
 
 def head():
     """<style> and <script> for a page's <head>: code comments left out, "</script" escaped"""
-    js = page_core.tight_js((ASSETS / "contents-panel.js").read_text(encoding="utf-8"))
+    js = page_core.tight_js(page_core.joined(ASSETS / "contents-panel.js"))
     js += "\nContentsPanel.TEXT.push.apply(ContentsPanel.TEXT," + json.dumps(text_rows(), ensure_ascii=False, separators=(",", ":")) + ");"
     js = re.sub(r"</(script)", r"<\\/\1", js, flags=re.I)
-    css = page_core.tight_css((ASSETS / "contents-panel.css").read_text(encoding="utf-8"))
+    css = page_core.tight_css(page_core.joined(ASSETS / "contents-panel.css"))
     return page_core.head() + "<style>" + css + "</style><script>" + js + "</script>"
