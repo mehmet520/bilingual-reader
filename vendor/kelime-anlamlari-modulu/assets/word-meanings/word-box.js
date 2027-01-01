@@ -10,7 +10,7 @@ var part = function (c) {
   var b = wm.box();
   return b.querySelector('.wpop-' + c);
 };
-wm.part = part; // the popover's parts: 'w' word, 'm' meanings, 'o' explanation, 's' sentence, 't' translation, 'x' examples, 'close'
+wm.boxPart = part; // the popover's parts: 'w' word, 'm' meanings, 'o' explanation, 's' sentence, 't' translation, 'x' examples, 'close'
 wm.box = function () {
   if (PP) return PP.el;
   var d = document.createElement('div');
