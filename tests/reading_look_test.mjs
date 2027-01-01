@@ -1,79 +1,236 @@
-// reading_look_test.mjs - small things of the reading page's look and housekeeping (headless Edge, network blocked, mock engine): one ✓ on a chosen part in Settings (the settings module's) and none with Differentiate without color off,
-// the player's row on a phone, Mark as Read right under the text and ✓ Read, the source line last in print, a range (This Text, Selected Texts) as the PDF's own text shows it, names and order the interface template sets, no timer that
-// runs all the time, nothing watched for parts that are not lent, colour swatches without ✓, a selection read aloud and titles without glosses and source links, the
-// palette menu and the Edit Text window; the error text in all 16 themes (at least 7.2:1 on the player and on the page), the ⓘ of Font, What is repeated and Voice on a touch screen. Usage: node reading_look_test.mjs <repo> [folder for screenshots]   -> last line JSON {"ok": bool, "failed": [...]}
-import { spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, readFileSync, readdirSync, existsSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
-import { openEdge, report } from './edge.mjs'
-const K = resolve(process.argv[2]), SHOTS = process.argv[3], T = mkdtempSync(join(tmpdir(), 'reading-look-')), LV = mkdtempSync(join(tmpdir(), 'look-levels-'))
-const PY = process.env.OKUMA_PYTHON || join(process.env.HOME, 'Agent-Works/00_Ortak/python3')
-writeFileSync(join(T, 'a.md'), '# Eins\n\nHeute lernen wir eine schwierige Sprache. Das braucht Geduld.\n\n# Zwei\n\nWir spielen gemeinsam im Garten.\n')
-spawnSync(PY, [join(K, 'make_reader.py'), join(T, 'a.md'), '--hedef', join(T, 'o'), '--langs', 'tr', '--engine', 'mock', '--fallback', 'none', '--word-meanings', '--word-range', '100-150'], { env: { ...process.env, OKUMA_CACHE: 'off', OKUMA_SESSIZ: '1', OKUMA_UI_LANG: 'en', OKUMA_LAYOUT: 'file', WORD_LEVELS_DIR: LV }, encoding: 'utf8', timeout: 300000 })
-const FILE = join(T, 'o', readdirSync(join(T, 'o')).find((f) => f.endsWith('.html'))), errors = []
-// three texts, the last one carries the word lists; a word of each text and language of its own finds it in a PDF
-const RNG = {}; for (const [n, l] of [['two', 'tr'], ['one', '']]) { writeFileSync(join(T, n + '.md'), '# Erster\n\nHeute lernen wir Alphawort und eine schwierige Sprache.\n\n# Zweiter\n\nWir spielen gemeinsam Betawort im Garten.\n\n# Dritter\n\nDie Arbeit mit Gammawort kommt danach.\n\nDie Frage nach Deltawort ist schwierig.\n')
-  spawnSync(PY, [join(K, 'make_reader.py'), join(T, n + '.md'), '--hedef', join(T, 'r' + n), '--langs', l || 'de', '--engine', 'mock', '--fallback', 'none', '--word-meanings', '--word-range', '100-150'], { env: { ...process.env, OKUMA_CACHE: 'off', OKUMA_SESSIZ: '1', OKUMA_UI_LANG: 'en', OKUMA_LAYOUT: 'file', WORD_LEVELS_DIR: LV }, encoding: 'utf8', timeout: 300000 })
-  RNG[n] = existsSync(join(T, 'r' + n)) && join(T, 'r' + n, readdirSync(join(T, 'r' + n)).find((f) => f.endsWith('.html')) || '') }
-const { cdp, js, view, sleep, go } = await openEdge({ width: 1280, height: 900, clean: [T, LV], args: ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'],
-  onEvent: (d) => { if (d.method === 'Runtime.exceptionThrown') errors.push((d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text).slice(0, 200)) } })
-const shot = async (n) => { if (SHOTS) writeFileSync(join(SHOTS, n + '.png'), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
-await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `window.TICKS=[];{const s=setInterval;window.setInterval=(f,ms,...a)=>{TICKS.push(ms+' '+String(f).slice(0,60));return s(f,ms,...a)}}
-  window.WATCH=0;{const o=MutationObserver.prototype.observe,d=MutationObserver.prototype.disconnect,on=new Set();MutationObserver.prototype.observe=function(t,c){if(t===document.body&&c.childList&&c.subtree){on.add(this);WATCH=on.size}return o.call(this,t,c)};MutationObserver.prototype.disconnect=function(){on.delete(this);WATCH=on.size;return d.call(this)}}` })
-await go(FILE); await js(`SET.set('uiLang','en');document.querySelector('.wm-tip button')?.click();window.W=ms=>new Promise(r=>setTimeout(r,ms));1`); const out = {}
-out.ticks = await js(`TICKS.filter(t=>/hiOp|textContent!==/.test(t)).length`); const w0 = await js(`WATCH`)
-out.tick = await js(`(async()=>{SET.open('audio');await W(300);const b=document.querySelector('#pSleep [aria-checked="true"]'),s=getComputedStyle(b,'::after').content;SET.set('marks',false);await W(100);const n=getComputedStyle(b,'::after').content;SET.set('marks',true);await W(100);return [/✓/.test(s),/✓/.test(n),document.querySelectorAll('.spm-panel .ck').length]})()`); await shot('sleep-timer')
-out.view = await js(`(async()=>{SET.open('appearance');await W(200);const o=[...byId('view').querySelectorAll('[role=radio]')].map(b=>b.textContent.replace('✓ ','')).join();SET.close();return [o,SET.get('view')]})()`)
-out.opacity = await js(`(async()=>{byId('hiOp').value=40;byId('hiOp').dispatchEvent(new Event('input',{bubbles:true}));const a=byId('hiOpV').textContent;palSelect('original');await W(50);return [a,byId('hiOpV').textContent===byId('hiOp').value+' %']})()`)
-out.read = await js(`(()=>{const a=[...document.querySelectorAll('main article')].pop(),k=[...a.children].map(x=>x.id||x.className.split(' ')[0]);markRead(a.id,true);const t=a.querySelector('.readst').textContent;return [k.indexOf('readrow')<k.indexOf('wm-lists'),k[k.indexOf('readrow')-1],t]})()`); await js(`document.querySelector('#wm-lists').scrollIntoView({block:'end'});1`); await sleep(300); await shot('mark-as-read-1280'); await js(`markRead([...document.querySelectorAll('main article')].pop().id,false);1`)
-out.print = await js(`(async()=>{NOTES.addAt(document.querySelector('main .v.on [data-p]'));await W(300);const t=document.querySelector('dialog.pnt-dlg textarea');t.value='n';t.dispatchEvent(new Event('input',{bubbles:true}));const ck=document.querySelectorAll('.pnt-colg .ck').length;document.querySelector('.pnt-done').click();await W(600);PRN.prepare();const m=[...document.querySelector('main').children].filter(x=>!x.matches('script')).map(x=>x.className||x.localName);PRN.restore();return [m.indexOf('pnt-print')>=0,m[m.length-1],ck]})()`)
-out.keys = await js(`(()=>{const r=keyGroups().flatMap(g=>g.rows.map(x=>x[0]));return ['Find','Word box','Search','Word window'].map(n=>r.includes(n))})()`)
-out.watch = await js(`(async()=>{const a=WATCH;CP.show('flags');await W(200);const b=WATCH;CP.show('toc');await W(200);const c=[WATCH,byId('sv-flags').parentElement.id];PRN.open();await W(200);const d=!!document.querySelector('dialog[open] #brprint');PRN.close();await W(200);PRN.open();await W(200);const e=!!document.querySelector('dialog[open] #brprint');PRN.close();await W(200);return [b-a,c[0]-a,c[1],d,e,WATCH-a]})()`)
-out.texts = await js(`(()=>{const p=document.querySelector('main .v.on [data-p="0"]'),g=document.createElement('span');g.className='gl';g.textContent=' (zor)';p.append(g);const r=document.createRange();r.selectNodeContents(p);getSelection().removeAllRanges();getSelection().addRange(r);const s=selInfo().t;g.remove();getSelection().removeAllRanges();
-  const a=document.querySelector('main article'),h=a.querySelector('h2,h3'),x=document.createElement('a');x.className='src';x.textContent='link';h.append(x);const k=flagKey(p);flags.add(k);const f=flagText().split('\\n').find(l=>l.startsWith('## '));flags.delete(k);x.remove();return [s,f]})()`)
-out.menu = await js(`(async()=>{SET.open('appearance');await W(200);byId('palMore').click();await W(50);const a=!byId('palMenu').hidden;byId('palMore').click();await W(50);return [a,byId('palMenu').hidden]})()`)
-const at = await js(`(()=>{byId('palMore').scrollIntoView({block:'center'});byId('palMore').click();const r=document.querySelector('.spm-panel h2').getBoundingClientRect();return [r.left+5,r.top+5]})()`); for (const t of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type: t, x: at[0], y: at[1], button: 'left', clickCount: 1 }); await sleep(150); out.menu.push(await js(`[byId('palMenu').hidden,byId('palMore').getAttribute('aria-expanded'),SET.isOpen()].join()`)); await js(`SET.close();1`)
-out.edit = await js(`(async()=>{setEditing(true);const f=byId('findbtn');f.focus();openEdit(document.querySelector('main .v[data-v="de"] [data-p]'));await W(80);const o=byId('edbox').open;byId('edcancel').click();await W(80);setEditing(false);return [o,document.activeElement===f]})()`)
-// the player on a phone: Speed, its box and the flag do not touch, the row does not run out of the screen
-out.phone = []; await js(`CP.close();SET.set('theme',{mode:'light',light:'ivory',dark:'night'});1`)
-for (const [w, l, sel] of [[390, 'en'], [390, 'de'], [390, 'tr'], [360, 'de'], [320, 'de'], [390, 'de', 1], [320, 'de', 1], [320, 'en', 1]]) { await view(w, 844, true, 2); await js(`(()=>{SET.set('uiLang','${l}');getSelection().removeAllRanges();if(${!!sel})getSelection().selectAllChildren(document.querySelector('main .v.on [data-p]'));return 1})()`); await sleep(350)
-  out.phone.push(await js(`(()=>{const R=e=>e.getBoundingClientRect(),V=[...document.querySelectorAll('#player .pr *')].filter(e=>e.checkVisibility()&&(e.matches('button,select,input,.val')||(!e.children.length&&e.textContent.trim()&&!e.closest('button,.val,select')))),B=V.filter(e=>!V.some(o=>o!==e&&o.contains(e))).map(R).sort((a,b)=>a.top-b.top||a.left-b.left);let g=99;for(const a of B)for(const b of B)if(a!==b&&a.top<b.bottom-2&&b.top<a.bottom-2&&b.left>=a.left+1)g=Math.min(g,b.left-a.right);return ['${w} ${l}',Math.round(g*10)/10,Math.round(Math.max(...B.map(b=>b.right))),document.documentElement.scrollWidth<=innerWidth]})()`)); if (w === 390 && !sel) await shot('player-390-' + l) }
-// the player's error text in each of the 16 themes: our own target 7.2:1 on the player and on the page; ⚑ in the same colour on every sentence colour at least 4.5:1
-out.err = await js(`(async()=>{const cv=document.createElement('canvas').getContext('2d',{willReadFrequently:true}),rgb=c=>{cv.clearRect(0,0,1,1);cv.fillStyle=c;cv.fillRect(0,0,1,1);return [...cv.getImageData(0,0,1,1).data].slice(0,3)},
-  L=c=>{const v=rgb(c).map(x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4});return .2126*v[0]+.7152*v[1]+.0722*v[2]},K=(a,b)=>{const x=L(a),y=L(b);return Math.floor((Math.max(x,y)+.05)/(Math.min(x,y)+.05)*100)/100};
-  const o=[];for(const m of ['light','dark'])for(const id of PageCore.THEMES[m]){SET.set('theme',Object.assign({},SET.get('theme'),{mode:m,[m]:id}));await W(60);const s=getComputedStyle(root),e=getComputedStyle(byId('pErr')).color,v=n=>s.getPropertyValue(n).trim();
-   let b=byId('pErr');while(b&&/^(transparent|rgba\\(0, 0, 0, 0\\))$/.test(getComputedStyle(b).backgroundColor))b=b.parentElement;
-   o.push([root.dataset.theme===id?id:id+' not shown',Math.min(K(e,getComputedStyle(b).backgroundColor),K(e,v('--side'))),K(e,getComputedStyle(document.body).backgroundColor),Math.min(...[...Array(12).keys()].map(i=>K(e,v('--c'+i))))])}return o})()`)
-// touch: a row's explanation is behind its ⓘ; drawn again (another tab, another language) the voice's row still has one
-await cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); await view(390, 844, true, 2); await go(FILE); await js(`window.W=ms=>new Promise(r=>setTimeout(r,ms));SET.set('uiLang','en');SET.set('repeat',true);SET.set('continuous',true);1`)
-out.tips = await js(`(async()=>{const o=[];const see=async(tab,k)=>{SET.open(tab);await W(250);const i=document.querySelector('.spm-item[data-key="'+k+'"]'),b=i?[...i.querySelectorAll('.spm-tipb')]:[];if(b.length!==1){o.push([k,b.length]);return}b[0].click();await W(60);const p=i.querySelector('.spm-tip');o.push([k,1,!p.hidden,p.textContent.length>40,b[0].getAttribute('aria-label')]);};
-  await see('appearance','font');await see('audio','repeatWhat');await see('audio','br.voice');SET.set('uiLang','de');await W(200);const now=document.querySelector('.spm-item[data-key="br.voice"] .spm-tipb')?.getAttribute('aria-label');await see('audio','br.voice');o[3].push(now);SET.set('uiLang','en');await W(200);return o})()`)
-await js(`document.querySelector('.spm-item[data-key="br.voice"] .spm-tipb')?.click();document.querySelector('.spm-item[data-key="br.voice"]')?.scrollIntoView({block:'center'});1`); await sleep(200); await shot('voice-tip-390')
-// the ⓘ of AI answer language, also after a choice; the palettes' and the voice's controls on a touch screen: drawn as on a computer, areas of 44 px that do not meet
-out.aiTip = await js(`(async()=>{SET.open('languages');await W(300);const q=()=>[...document.querySelectorAll('.spm-item[data-key="aiLanguage"] .spm-tipb')],a=q().length,s=document.querySelector('.spm-item[data-key="aiLanguage"] select');s.value='tr';s.dispatchEvent(new Event('change',{bubbles:true}));await W(300);q()[0]?.click();const p=document.querySelector('.spm-item[data-key="aiLanguage"] .spm-tip');return [a,q().length,!!p&&!p.hidden&&p.textContent.length>40]})()`)
-const AREAS = (sel) => js(`(()=>{const E=[...document.querySelectorAll('${sel}')].filter(e=>e.checkVisibility()),A=E.map(e=>{const r=e.getBoundingClientRect(),b=getComputedStyle(e,'::before'),t=e.matches('button,summary'),w=t?Math.max(r.width,parseFloat(b.width)||0):r.width,h=t?Math.max(r.height,parseFloat(b.height)||0):r.height,x=(r.left+r.right)/2,y=(r.top+r.bottom)/2;return {n:e.id||e.className||e.localName,b:t&&r.height>28,s:w<43.5||h<43.5,a:[x-w/2,y-h/2,x+w/2,y+h/2]}}),o=[];
-  A.forEach((a,i)=>{if(a.b)o.push(a.n+' drawn large');if(a.s)o.push(a.n+' area small');A.forEach((b,j)=>{if(j>i&&a.a[0]<b.a[2]-.5&&b.a[0]<a.a[2]-.5&&a.a[1]<b.a[3]-.5&&b.a[1]<a.a[3]-.5)o.push(a.n+' meets '+b.n)})});return [A.length,...new Set(o)].join()})()`)
-await js(`(async()=>{SET.open('appearance');await W(200);byId('palbox').open=true;await W(200);return 1})()`); out.touch = [await AREAS('.palbar>button,#palbox .swon,#palbox .sw input,#palbox summary,#palbox select')]; await js(`(async()=>{byId('palbox').open=false;SET.open('audio');await W(300);return 1})()`); out.touch.push(await AREAS('#pVoice,#pVreset'))
-// On / Off under the colours of Edit Colors: the text in the middle and inside its button, in every language, on a touch screen and on a computer
-out.on = []; for (const w of [390, 1280]) { await cdp('Emulation.setTouchEmulationEnabled', w === 390 ? { enabled: true, maxTouchPoints: 5 } : { enabled: false }); await view(w, w === 390 ? 844 : 900, w === 390, w === 390 ? 2 : 1); for (const l of ['en', 'tr', 'de']) out.on.push(await js(`(async()=>{SET.set('uiLang','${l}');SET.set('marks',true);SET.open('appearance');await W(250);byId('palbox').open=true;await W(150);if(document.querySelectorAll('.swon')[1].getAttribute('aria-checked')==='true')document.querySelectorAll('.swon')[1].click();await W(100);
-  const B=[...document.querySelectorAll('#palbox .swon')].map(b=>{const r=document.createRange();r.selectNodeContents(b);const t=r.getBoundingClientRect(),x=b.getBoundingClientRect();return [Math.abs((t.left+t.right)/2-(x.left+x.right)/2),t.left>=x.left&&t.right<=x.right&&t.height<x.height]});return [B.length,Math.max(...B.map(b=>b[0]))<=1,B.every(b=>b[1])].join()})()`)) }
-await js(`SET.set('uiLang','en');SET.close();1`); await cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); await view(390, 844, true, 2)
-out.arrow = await js(`getComputedStyle(byId('pVoice'),'::picker-icon').content`)
-// a range in print, read from the PDF itself (pdftotext): the text chosen is there in each language shown, once; no paragraph of the others, though the last one carries the word lists
-await cdp('Emulation.setTouchEmulationEnabled', { enabled: false }); await view(1280, 900); out.range = []; let pdfs = 0
-const PDF = async () => { const f = join(T, 'range' + (++pdfs) + '.pdf'); writeFileSync(f, Buffer.from((await cdp('Page.printToPDF', { printBackground: true })).result.data, 'base64')); return spawnSync('pdftotext', ['-layout', f, '-'], { encoding: 'utf8' }).stdout || '' }
-for (const [n, two, layouts] of [['two', true, ['sbs', 'p', 's']], ['two', false, ['p']], ['one', false, ['p']]]) { await go(RNG[n]); await js(`(async()=>{SET.set('uiLang','en');document.querySelector('.wm-tip button')?.click();if(${two}!==!!SET.get('two')&&LANGS.length>1)SET.set('two',${two});await new Promise(r=>setTimeout(r,300));return 1})()`)
-  const ids = await js(`TEXTS.map(a=>a.id)`), kinds = await js(`PRN.parts().map(p=>p.id).filter(i=>i.startsWith('words'))`)
-  for (const l of layouts) for (const lists of [true, false]) for (const [name, pick] of [['this', `'this'`], ['first', `['${ids[0]}']`], ['last', `['${ids[2]}']`], ['two', `['${ids[0]}','${ids[1]}']`], ['all', `'all'`]]) {
-    await js(`(async()=>{if(LANGS.length>1)SET.set('layout','${l}');${JSON.stringify(kinds)}.forEach(k=>PRN.set(k,${lists}));PRN.setRange(${pick});await new Promise(r=>setTimeout(r,250));return 1})()`); const here = await js(`TEXTS.indexOf(SP.on?SP.cur:textAt())`)
-    const t = await PDF(), nr = (w) => t.split(w).length - 1, want = { this: [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 1]][here], first: [1, 0, 0, 0], last: [0, 0, 1, 1], two: [1, 1, 0, 0], all: [1, 1, 1, 1] }[name], got = ['Alphawort', 'Betawort', 'Gammawort', 'Deltawort'].map(nr), k = two ? 2 : 1   // the mock translation carries the original's words
-    if (got.some((x, i) => (want[i] ? x < k : x > 0))) out.range.push([n, two ? 'two languages' : 'one language', l, lists ? 'lists' : 'no lists', name, got.join()].join(' ')) } }
-out.pdfs = pdfs; out.errors = errors.slice(0, 3); out.w0 = w0
-const checks = { on: out.on.length === 6 && out.on.every((x) => x === '12,true,true'), aiTip: JSON.stringify(out.aiTip) === '[1,1,true]', touch: JSON.stringify(out.touch) === '["32","2"]', arrow: out.arrow === '""', range: out.pdfs === 50 && !out.range.length, err: Array.isArray(out.err) && out.err.length === 16 && out.err.every((x) => !/ /.test(x[0]) && x[1] >= 7.2 && x[2] >= 7.2 && x[3] >= 4.5),
-  tips: Array.isArray(out.tips) && out.tips.length === 4 && out.tips.every((x) => x[1] === 1 && x[2] && x[3]) && /^About Voice/.test(out.tips[2][4]) && /Stimme/.test(out.tips[3][4]) && out.tips[3][5] === out.tips[3][4],
-  ticks: out.ticks === 0, tick: JSON.stringify(out.tick) === '[true,false,0]', view: JSON.stringify(out.view) === JSON.stringify(['Single Page,Continuous Scroll', 'seamless']), opacity: JSON.stringify(out.opacity) === '["40 %",true]',
-  read: JSON.stringify(out.read) === JSON.stringify([true, 'v', '✓ Read']) || JSON.stringify(out.read) === JSON.stringify([true, out.read[1], '✓ Read']), print: JSON.stringify(out.print) === JSON.stringify([true, 'muted', 0]), keys: JSON.stringify(out.keys) === '[true,true,false,false]',
-  watch: JSON.stringify(out.watch) === JSON.stringify([1, 0, 'brviews', true, true, 0]), texts: JSON.stringify(out.texts) === JSON.stringify(['Heute lernen wir eine schwierige Sprache. Das braucht Geduld.', '## Eins · block 1']),
-  menu: JSON.stringify(out.menu) === JSON.stringify([true, true, 'true,false,true']), edit: JSON.stringify(out.edit) === '[true,true]', phone: out.phone.every((p, i) => p[1] >= (i < 5 ? 6 : 2) && p[2] <= +p[0].split(' ')[0] && p[3]), errors: errors.length === 0 }
-report(out, Object.keys(checks).filter((k) => !checks[k]))
+// reading_look_test.mjs - small things of the reading page's look and housekeeping: nothing runs or watches all the time, Mark as Read under the text, the
+// source line last on paper, names the interface template sets, titles and selections without glosses and links, the focus after Edit Text, the player's row on
+// a phone, the player's error text in all 16 themes. Usage: node reading_look_test.mjs <repo> [folder for screenshots]   -> page_test.mjs
+import { addNote, check, checkSoon, done, openPage } from './page_test.mjs'
+
+const source = '# Eins\n\nHeute lernen wir eine schwierige Sprache. Das braucht Geduld.\n\n# Zwei\n\nWir spielen gemeinsam im Garten.\n'
+const t = await openPage({ source, words: true, width: 1280, height: 900 })
+
+// counts the timers that run all the time and the observers of the whole page, from the first line of the page on
+await t.cdp('Page.addScriptToEvaluateOnNewDocument', {
+  source: `(${() => {
+    window.TICKS = []
+    const set = setInterval
+    window.setInterval = (f, ms, ...more) => {
+      TICKS.push(ms + ' ' + String(f).slice(0, 60))
+      return set(f, ms, ...more)
+    }
+    window.WATCHING = 0
+    const on = new Set()
+    const { observe, disconnect } = MutationObserver.prototype
+    MutationObserver.prototype.observe = function (target, how) {
+      if (target === document.body && how.childList && how.subtree) WATCHING = on.add(this).size
+      return observe.call(this, target, how)
+    }
+    MutationObserver.prototype.disconnect = function () {
+      on.delete(this)
+      WATCHING = on.size
+      return disconnect.call(this)
+    }
+  }})()`
+})
+await t.reload()
+await t.run(() => {
+  SET.set('uiLang', 'en')
+  document.querySelector('.wm-tip button')?.click()
+})
+const ticks = await t.run(() => TICKS.filter((x) => /hiOp|textContent!==/.test(x)))
+check('ticks', 'no timer of the page runs all the time to compare its own numbers', ticks, [])
+
+// the whole page is watched only while a part of it is lent to the side panel or to Print…
+const watching = () => WATCHING
+const before = await t.run(watching)
+const watch = {}
+await t.run(() => void CP.show('flags'))
+watch.lent = await t.soon(watching, before + 1)
+await t.run(() => void CP.show('toc'))
+watch.back = [await t.soon(watching, before), await t.run(() => byId('sv-flags').parentElement.id)]
+const pageBlock = () => !!document.querySelector('dialog[open] #brprint')
+for (const time of ['first', 'second']) {
+  await t.run(() => void PRN.open())
+  watch[time] = await t.soon(pageBlock, true)
+  await t.run(() => void PRN.close())
+  await t.when(() => !PRN.isOpen())
+  await t.frames()
+}
+watch.end = await t.soon(watching, before)
+check('watch', 'the page is watched only while Translation Issues or the print block is lent; each comes back and can be lent again', watch, {
+  lent: before + 1,
+  back: [before, 'brviews'],
+  first: true,
+  second: true,
+  end: before
+})
+
+// -- the text
+const read = await t.run(() => {
+  const a = [...document.querySelectorAll('main article')].pop()
+  const parts = [...a.children].map((x) => x.id || x.className.split(' ')[0])
+  markRead(a.id, true)
+  const at = (name) => parts.indexOf(name)
+  return [at('readrow') < at('wm-lists'), parts[at('readrow') - 1], a.querySelector('.readst').textContent]
+})
+await t.run(() => document.querySelector('#wm-lists').scrollIntoView({ block: 'end' }))
+await t.frames()
+await t.shot('mark-as-read-1280')
+await t.run(() => void markRead([...document.querySelectorAll('main article')].pop().id, false))
+check(
+  'read',
+  'Mark as Read stands right under the text, before the word lists; a read text says ✓ Read',
+  read,
+  ([above, , said]) => above === true && said === '✓ Read'
+)
+const names = ['Find', 'Word box', 'Search', 'Word window']
+const listed = await t.run((names) => {
+  const rows = keyGroups().flatMap((g) => g.rows.map((x) => x[0]))
+  return names.filter((n) => rows.includes(n))
+}, names)
+check('keys', 'Keyboard Shortcuts uses the template’s names: Find and Word box, not Search or Word window', listed, ['Find', 'Word box'])
+const texts = await t.run(() => {
+  const p = document.querySelector('main .v.on [data-p="0"]')
+  const gloss = document.createElement('span')
+  gloss.className = 'gl'
+  gloss.textContent = ' (zor)'
+  p.append(gloss)
+  getSelection().selectAllChildren(p)
+  const spoken = selInfo().t
+  gloss.remove()
+  getSelection().removeAllRanges()
+  const link = document.createElement('a')
+  link.className = 'src'
+  link.textContent = 'link'
+  document.querySelector('main article :is(h2,h3)').append(link)
+  const k = flagKey(p)
+  flags.add(k)
+  const title = flagText()
+    .split('\n')
+    .find((l) => l.startsWith('## '))
+  flags.delete(k)
+  link.remove()
+  return [spoken, title]
+})
+check('texts', 'a selection is read aloud without the glosses in it, and the list of flags has the title without its link', texts, [
+  'Heute lernen wir eine schwierige Sprache. Das braucht Geduld.',
+  '## Eins · block 1'
+])
+await t.run(() => {
+  setEditing(true)
+  byId('findbtn').focus()
+  openEdit(document.querySelector('main .v[data-v="de"] [data-p]'))
+})
+const edit = [await t.soon(() => byId('edbox').open, true)]
+await t.run(() => byId('edcancel').click())
+edit.push(await t.soon(() => document.activeElement === byId('findbtn'), true))
+await t.run(() => void setEditing(false))
+check('edit', 'Edit Text opens as a window, and after Cancel the focus is where it was', edit, [true, true])
+
+// -- on paper
+await t.run(() => void NOTES.addAt(document.querySelector('main .v.on [data-p]')))
+await t.when(() => !!document.querySelector('.pnt-colg'))
+const colorTicks = await t.run(() => document.querySelectorAll('.pnt-colg .ck').length)
+await t.key('Escape')
+await t.when(() => !document.querySelector('dialog[open]'))
+await addNote(t, 'n')
+const paper = await t.run(() => {
+  PRN.prepare()
+  const parts = [...document.querySelector('main').children].filter((x) => !x.matches('script')).map((x) => x.className || x.localName)
+  PRN.restore()
+  return [parts.includes('pnt-print'), parts[parts.length - 1]]
+})
+check('print', 'the source line is the last on paper, after the notes; the note’s colour swatches have no ✓', [...paper, colorTicks], [true, 'muted', 0])
+
+// -- the player on a phone: Speed, its box and the flag do not touch, the row does not run out of the screen (with text marked the row has one button more)
+await t.run(() => {
+  CP.close()
+  SET.set('theme', { mode: 'light', light: 'ivory', dark: 'night' })
+})
+const playerRow = () => {
+  const shown = [...document.querySelectorAll('#player .pr *')].filter(
+    (e) => e.checkVisibility() && (e.matches('button,select,input,.val') || (!e.children.length && e.textContent.trim() && !e.closest('button,.val,select')))
+  )
+  const boxes = shown.filter((e) => !shown.some((o) => o !== e && o.contains(e))).map((e) => e.getBoundingClientRect())
+  let gap = 99
+  for (const a of boxes)
+    for (const b of boxes) if (a !== b && a.top < b.bottom - 2 && b.top < a.bottom - 2 && b.left >= a.left + 1) gap = Math.min(gap, b.left - a.right)
+  return {
+    gap: Math.round(gap * 10) / 10,
+    right: Math.round(Math.max(...boxes.map((b) => b.right))),
+    scrolls: document.documentElement.scrollWidth > innerWidth
+  }
+}
+const phone = {}
+const ROWS = [
+  [390, 'en'],
+  [390, 'de'],
+  [390, 'tr'],
+  [360, 'de'],
+  [320, 'de'],
+  [390, 'de', 'marked'],
+  [320, 'de', 'marked'],
+  [320, 'en', 'marked']
+]
+for (const [width, lang, marked] of ROWS) {
+  await t.view(width, 844, true, 2)
+  await t.run(
+    (lang, marked) => {
+      SET.set('uiLang', lang)
+      getSelection().removeAllRanges()
+      if (marked) getSelection().selectAllChildren(document.querySelector('main .v.on [data-p]'))
+    },
+    lang,
+    !!marked
+  )
+  await t.when((width, lang) => innerWidth === width && UIL === lang, width, lang)
+  await t.run(async () => void (await settled()))
+  const row = await t.still(playerRow)
+  if (row.gap < (marked ? 2 : 6) || row.right > width || row.scrolls) phone[[width, lang, marked].filter(Boolean).join(' ')] = row
+  if (width === 390 && !marked) await t.shot('player-390-' + lang)
+}
+check(
+  'phone',
+  'the player’s row on a phone: at least 6 px between its parts (2 px with text marked), inside the screen, in three widths and languages',
+  phone,
+  {}
+)
+
+// -- the player's error text in each of the 16 themes: our own target 7.2:1 on the player and on the page; ⚑ in the same colour on every sentence colour at least 4.5:1
+await t.view()
+const errorText = await t.run(async () => {
+  const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+  const light = (css) => {
+    canvas.clearRect(0, 0, 1, 1)
+    canvas.fillStyle = css
+    canvas.fillRect(0, 0, 1, 1)
+    const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((x) => (x / 255 <= 0.04045 ? x / 255 / 12.92 : ((x / 255 + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const contrast = (a, b) => Math.floor(((Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05)) * 100) / 100
+  const ground = (e) => {
+    while (e && /^(transparent|rgba\(0, 0, 0, 0\))$/.test(getComputedStyle(e).backgroundColor)) e = e.parentElement
+    return getComputedStyle(e).backgroundColor
+  }
+  const out = {}
+  for (const mode of ['light', 'dark'])
+    for (const id of PageCore.THEMES[mode]) {
+      SET.set('theme', Object.assign({}, SET.get('theme'), { mode, [mode]: id }))
+      await settled()
+      const color = getComputedStyle(byId('pErr')).color
+      const value = (name) => getComputedStyle(root).getPropertyValue(name).trim()
+      const sentences = [...Array(12).keys()].map((i) => contrast(color, value('--c' + i)))
+      out[id] = {
+        shown: root.dataset.theme === id,
+        player: Math.min(contrast(color, ground(byId('pErr'))), contrast(color, value('--side'))),
+        page: contrast(color, getComputedStyle(document.body).backgroundColor),
+        sentences: Math.min(...sentences)
+      }
+    }
+  return out
+})
+const low = Object.fromEntries(Object.entries(errorText).filter(([, x]) => !(x.shown && x.player >= 7.2 && x.page >= 7.2 && x.sentences >= 4.5)))
+check(
+  'err',
+  'the error text in all 16 themes: 7.2:1 on the player and the page, ⚑ 4.5:1 on every sentence colour (themes measured, the ones too low)',
+  [Object.keys(errorText).length, low],
+  [16, {}]
+)
+done()

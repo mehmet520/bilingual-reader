@@ -224,8 +224,9 @@ formats_pages_in_browser() {
     for x in "kaynak 1280" "belge 1280" "taranmis 1280" "dias 1280" "notlar 414"; do
       set -- $x
       [ "$1" = taranmis ] && ! need_ocr "taranmis.html @1280" && continue
-      r=$(node "$K/single_lang_test.mjs" "$O/$1/$1.html" "$2" 2>&1); c=$?
-      ok=$(echo "$r" | grep -c '^OK'); [ $c = 0 ] && pass "$1.html @$2: $ok checks" || fail "$1.html @$2: $(echo "$r" | grep -v '^OK' | head -c 700)"
+      r=$(PAGE="$O/$1/$1.html" SIZE="$2,900" node "$K/tests/single_lang_test.mjs" "$K" 2>&1)
+      ok=$(grep -o '"passed":.*' <<<"$r" | tr ',' '\n' | wc -l | tr -d ' ')
+      grep -q '"ok":true' <<<"${r##*$'\n'}" && pass "$1.html @$2: $ok checks" || fail "$1.html @$2: $(head -c 700 <<<"$r")"
     done
     # 36_HTML-Okuma-Dosyasi/smoke_test.mjs expects two languages; it is expected to crash on a one-language page (info, not counted)
     S36="$HOME/Agent-Works/36_HTML-Okuma-Dosyasi/smoke_test.mjs"
