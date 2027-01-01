@@ -24,6 +24,7 @@ from build_reader import out_dir  # noqa: E402
 from prepare_source import slug  # noqa: E402
 import page_sentences  # noqa: E402  (prepare_source puts its folder on the path)
 from reader_messages import msg  # noqa: E402
+from whole_file import stoppable, write_whole  # noqa: E402
 
 ORDER = ("de", "tr", "en", "es", "nl", "ar")  # order in the menu; source language first
 # item kinds of the platform -> label (Coursera names); "page" and unknown kinds get no label
@@ -107,7 +108,7 @@ def main():
         files = sorted(P.glob("*.md"))
         for f in files:
             blks = blocks_of(body_of(f)[0])
-            (out / f"{f.stem}.json").write_text(json.dumps(
+            write_whole(out / f"{f.stem}.json", json.dumps(
                 {"source": source_hash(blks), "blocks": [None if b["t"] == "pre" else b["s"] for b in blks]},
                 ensure_ascii=False, indent=1))
         print(msg("%d pages -> %s") % (len(files), out))
@@ -269,9 +270,10 @@ def main():
     od.mkdir(parents=True, exist_ok=True)
     out = od / f"{a.name or slug(title)}.html"
     pid = (page_id_of(out.read_text(encoding="utf-8")) if out.is_file() else None) or new_page_id()      # made again in its place, it stays the same page
-    out.write_text(page(title, title, "".join(toc), "".join(main_), foot, sl, langs, page_id=pid))
+    write_whole(out, page(title, title, "".join(toc), "".join(main_), foot, sl, langs, page_id=pid))
     print(msg("%s  %s size=%dKB") % (out, summary, out.stat().st_size // 1024))
 
 
 if __name__ == "__main__":
+    stoppable()
     main()

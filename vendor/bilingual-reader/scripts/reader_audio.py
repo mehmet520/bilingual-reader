@@ -16,6 +16,8 @@ LANG_TABLE = json.loads((HERE / "languages.json").read_text(encoding="utf-8"))  
 LOCALE = {x["code"]: x["locale"].replace("-", "_") for x in LANG_TABLE}
 sys.path.insert(0, str(HERE))
 from reader_messages import lang_name, msg  # noqa: E402
+sys.path.insert(0, str(HERE.parent.parent / "sayfa-cekirdegi" / "scripts"))
+from whole_file import whole, write_whole  # noqa: E402
 from reader_page import NOVELTY  # noqa: E402  novelty voices; shared with the page's voice list
 # Microsoft neural male voices (edge-tts --list-voices); the Multilingual voices guess the language from the sentence, so
 # single-language ones were chosen (German Florian/Killian or English en-GB-RyanNeural can be chosen with --voice)
@@ -231,9 +233,8 @@ def _frame(b, i):
 
 def _whole(path, data):
     """Writes a cache file whole or not at all: a build stopped while it writes leaves no cut-off file that later builds would take for a good one"""
-    part = path.with_name(path.name + ".part")
-    part.write_bytes(data)
-    os.replace(part, path)
+    with whole(path) as part:
+        pathlib.Path(part).write_bytes(data)
 
 
 def qdc_part(s, a, w0, w1, reciter, adir, td):
@@ -368,12 +369,11 @@ def edge_fetch(mod, voice, items, adir, td, stat, net=True, jobs=None):
             return t, (await asyncio.to_thread(to_pcm, mp3, td / f"c{i}.wav"), mp3)
         if not net:
             return t, None
-        part = mp3.with_suffix(".part")
         async with sem:
             for k in range(4):
                 try:
-                    await mod.Communicate(t, voice).save(str(part))
-                    os.replace(part, mp3)
+                    with whole(mp3) as part:
+                        await mod.Communicate(t, voice).save(part)
                     stat["net"] += 1
                     return t, (await asyncio.to_thread(to_pcm, mp3, td / f"e{i}.wav"), mp3)
                 except Exception:
@@ -420,9 +420,7 @@ def _index(d):
 
 
 def _save_index(d, idx):
-    tmp = d / "index.json.part"
-    tmp.write_text(json.dumps(idx, ensure_ascii=False, indent=1))
-    os.replace(tmp, d / "index.json")
+    write_whole(d / "index.json", json.dumps(idx, ensure_ascii=False, indent=1))
 
 
 def _size(d):

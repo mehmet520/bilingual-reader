@@ -20,13 +20,14 @@
 #             own choice is then kept for this page alone (without it: side by side, one choice for every reading file)
 #   block_langs (optional): blocks in another language in the source tab (l) and such sentences inside a paragraph (s)
 #     an "s" entry may be a run inside a sentence (as written, with ** or ` marks): the page reads that sentence in parts
-import argparse, datetime, html, json, os, pathlib, re, shutil, sys
+import argparse, datetime, html, json, os, pathlib, re, shutil, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from reader_page import LANG_NAME, LANG_TABLE, blocks_of, new_page_id, page, page_id_of, render_blocks, word_lists  # noqa: E402
 from prepare_source import slug  # noqa: E402
 from reader_messages import msg  # noqa: E402
+from whole_file import stoppable, write_whole  # noqa: E402  (the page core's; prepare_source puts its folder on the path)
 
 # Order in the menus (number keys): the source language first, then this order; the page shows only languages with a <lang>.md
 LANGS = {x["code"]: LANG_NAME[x["code"]] for x in LANG_TABLE}   # tab order: the source language first, then languages.json's order
@@ -186,7 +187,7 @@ def main():
     pid = meta.get("page_id") or (page_id_of(out.read_text(encoding="utf-8")) if out.is_file() else None) or new_page_id()
     info["page_id"] = pid
     if meta.get("page_id") != pid:
-        (src / "meta.json").write_text(json.dumps({**meta, "page_id": pid}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        write_whole(src / "meta.json", json.dumps({**meta, "page_id": pid}, ensure_ascii=False, indent=1) + "\n")
     if "terms" in info or gloss:
         info["terms"] = gloss is not None        # what the page really has: settings carried over from an older page may say otherwise
 
@@ -203,11 +204,15 @@ def main():
     oa = a.old_audio.expanduser() if a.old_audio else out
     old = oa.read_text() if a.audio and oa.exists() else None   # previously embedded audio (reader_audio.old_clips)
     args = (title, title, "".join(toc), (line if top else "") + "".join(body), foot, sl, langs)
-    out.write_text(page(*args, page_id=pid))
+    done = page(*args, page_id=pid)
     if a.audio:
-        # Sentences come from the page itself (as read-aloud splits them); the page is written again with the audio
+        # Sentences come from the page itself (as read-aloud splits them): a page without audio in a temporary folder. The file of the last run, with its
+        # recordings, stays until the new one is whole: recording takes minutes and can be stopped
         from reader_audio import html_of, make, texts_of
-        t = texts_of(out, a.audio_langs)   # --audio-langs: tabs to record; a tab not chosen is read with the browser's voice
+        with tempfile.TemporaryDirectory(prefix="reader-") as td:
+            draft = pathlib.Path(td) / out.name
+            draft.write_text(done, encoding="utf-8")
+            t = texts_of(draft, a.audio_langs)   # --audio-langs: tabs to record; a tab not chosen is read with the browser's voice
         res = make(t, dict(v.split("=", 1) for v in a.voice), a.audio, html_path=out, old_html=old, fmt=a.audio_format, reciter=a.reciter) if t else {}
         if res:
             aud = html_of(res)
@@ -215,7 +220,7 @@ def main():
             amap = json.loads(m.group(1)) if m else {}
             info.update(audio="mac" if a.audio == "local" else "microsoft", audio_langs=[l for l in langs if l in amap],
                         voices={l: amap[l].get("voice", "") for l in langs if l in amap})
-            out.write_text(page(*args[:4], foot_of(info), *args[5:], audio=aud, page_id=pid))
+            done = page(*args[:4], foot_of(info), *args[5:], audio=aud, page_id=pid)
         # Which languages got recorded audio and which did not (no voice, no browser, an engine error): one JSON line
         # the caller (the Bilingual Reader app) turns into a warning; nothing silently missing
         asked = [l for l in langs if l in t] if t else list(a.audio_langs.split(",") if a.audio_langs else langs)
@@ -224,8 +229,10 @@ def main():
                       and f'id="aud-{k}">{v["b64"]}</script>' in old)
         print("AUDIO_REPORT " + json.dumps({"recorded": sorted(k for k in (res or {}) if not k.startswith("_")), "kept": kept,
                                             "skipped": sorted(l for l in asked if l not in (res or {}))}))
+    write_whole(out, done)
     print(msg("%s  langs=%s texts=%d mismatches=%d size=%dKB") % (out, langs, n, len(problems), out.stat().st_size // 1024))
 
 
 if __name__ == "__main__":
+    stoppable()
     main()
