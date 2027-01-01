@@ -26,9 +26,9 @@ const pdfText = async () => {
 }
 const wrong = []
 for (const [page, two, layouts] of [
-  [both, true, ['sbs', 'p', 's']],
-  [both, false, ['p']],
-  [single, false, ['p']]
+  [both, true, ['side', 'paragraph', 'sentence']],
+  [both, false, ['paragraph']],
+  [single, false, ['paragraph']]
 ]) {
   await t.go(page)
   await t.run((two) => {

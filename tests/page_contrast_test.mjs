@@ -45,7 +45,7 @@ check('dark', 'text on the paragraph colours of Night and Quiet: at least 7.2:1'
 const edited = async (themes) => {
   const out = []
   const colored = () => {
-    const all = [...document.querySelectorAll('main .v.on [data-p][data-c]')].map((p) => getComputedStyle(p))
+    const all = [...document.querySelectorAll('main [data-tl=main] [data-p][data-c]')].map((p) => getComputedStyle(p))
     return Math.min(...all.map((c) => contrastOf(c.color, c.backgroundColor)))
   }
   SET.set('coloring', 'p')
@@ -84,7 +84,7 @@ const fading = () => {
     return grounds.reduce((o, c) => o.map((p, i) => c[i] * c[3] + p * (1 - c[3])), [255, 255, 255])
   }
   let worst = 99
-  document.querySelectorAll('.v.on [data-p="1"],.v.side [data-p="1"]').forEach((e) => {
+  document.querySelectorAll('[data-tl=main] [data-p="1"],[data-tl=second] [data-p="1"]').forEach((e) => {
     e.classList.add('flash')
     const sentence = e.querySelector('.s') || e
     const a = e.getAnimations()[0]
@@ -122,8 +122,8 @@ check(
 await t.cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
 await t.when(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
 const still = await t.run(() => {
-  flashPair(document.querySelector('main article'), 1)
-  return [...document.querySelectorAll('.flash')].map((e) => {
+  TL.flash(TL.unit(document.querySelector('main article'), 1))
+  return [...document.querySelectorAll('.tl-flash')].map((e) => {
     const look = () => {
       const c = getComputedStyle(e)
       return [c.outlineStyle, c.outlineWidth, c.outlineColor, c.backgroundColor].join()
@@ -136,9 +136,9 @@ const still = await t.run(() => {
       return look()
     })
     a.play()
-    return (new Set(looks).size === 1 && /^solid,3px/.test(looks[0])) || looks
+    return (new Set(looks).size === 1 && /^solid,2px/.test(looks[0])) || looks
   })
 })
-const left = await t.soon(() => document.querySelectorAll('.flash').length, 0)
+const left = await t.soon(() => document.querySelectorAll('.tl-flash').length, 0)
 check('flashStill', 'with Reduce Motion the mark is a still frame in both languages and goes away', [still, left], [[true, true], 0])
 done()

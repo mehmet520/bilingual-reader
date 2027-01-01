@@ -86,7 +86,7 @@ await t.run(() => {
 await t.paper(true)
 const light = (v) => JSON.stringify(v.slice(0, 4)) === JSON.stringify(['sepia', '#fff6e0', '', ''])
 const onPaper = await t.soon(theme, light)
-const textAndLists = () => [document.querySelector('.rows').getBoundingClientRect().bottom, document.querySelector('#wm-lists').getBoundingClientRect().top]
+const textAndLists = () => [document.querySelector('.tl-side > [data-tl=main]').getBoundingClientRect().bottom, document.querySelector('#wm-lists').getBoundingClientRect().top]
 check('printOrder', 'side by side: the text ends above the word lists', await t.run(textAndLists), ([bottom, top]) => bottom <= top + 1)
 await t.shot('print-from-night')
 const fixedOrButton = () =>
@@ -141,7 +141,7 @@ range.push(
 )
 await t.reload()
 const carried = await t.run(() => [PRN.rangeValue(), localStorage.getItem(FK('pdfwhat'))])
-for (const i of [0, 1]) await addNote(t, 'Notiz ' + i, `#${await t.run((i) => TEXTS[i].id, i)} .v.on [data-p]`)
+for (const i of [0, 1]) await addNote(t, 'Notiz ' + i, `#${await t.run((i) => TEXTS[i].id, i)} [data-tl=main] [data-p]`)
 await t.run(() => void PRN.open())
 await t.when(() => !!document.querySelector('.prn-dlg [data-range]'))
 carried.push(

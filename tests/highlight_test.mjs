@@ -5,7 +5,15 @@
 import { SHOTS, check, done, openPage } from './page_test.mjs'
 
 const line = 'Heute lernen wir eine neue Sprache. Das braucht vor allem Geduld. Jeden Tag lesen wir ein wenig.'
-const t = await openPage({ source: Array(14).fill(line).join('\n\n'), name: 'hl.md', width: 1100, height: 900 })
+// (a real translation: each sentence has its counterpart, and so its colour)
+const satir = 'Bugün yeni bir dil öğreniyoruz. Bunun için her şeyden önce sabır gerekir. Her gün biraz okuyoruz.'
+const t = await openPage({
+  source: Array(14).fill(line).join('\n\n'),
+  name: 'hl.md',
+  translation: { tr: () => Array(14).fill(satir).join('\n\n') + '\n' },
+  width: 1100,
+  height: 900
+})
 // the contents closed: at 1100 px the text has the whole width, as in the measurements this test was made with
 await t.run(() => void CP.close())
 await t.when(() => CP.state() === '')
@@ -22,7 +30,7 @@ const choose = (values) => t.run((values) => void choosePalette(values), values)
 // one sentence of colour c (several sentences in its paragraph: drawn as boxes) highlighted: its fill, contrast and frame
 const measure = async (c) => {
   const there = await t.run((c) => {
-    const e = [...document.querySelectorAll(`.v.on span.s[data-c="${c}"]`)].find((x) => x.parentElement.querySelectorAll('span.s').length > 1)
+    const e = [...document.querySelectorAll(`[data-tl=main] span.s[data-c="${c}"]`)].find((x) => x.parentElement.querySelectorAll('span.s').length > 1)
     if (!e) return false
     e.scrollIntoView({ block: 'center', behavior: 'instant' })
     ttsHi({ el: e })
@@ -176,7 +184,7 @@ if (SHOTS) {
   await t.shot('page-edit-colours')
   await t.run(() => {
     document.body.classList.add('player')
-    const e = [...document.querySelectorAll('.v.on span.s[data-c="3"]')][1]
+    const e = [...document.querySelectorAll('[data-tl=main] span.s[data-c="3"]')][1]
     e.scrollIntoView({ block: 'center' })
     ttsHi({ el: e })
     document.querySelector('.tp-fields').scrollIntoView({ block: 'center' })
@@ -215,7 +223,7 @@ const marks = await t.run(() => {
   SET.set('two', true)
   setCol('s')
   const press = () => {
-    document.querySelector('.v.on p[data-p] span.s').click()
+    document.querySelector('[data-tl=main] p[data-p] span.s').click()
     return [document.body.classList.contains('marks'), document.querySelectorAll('.match').length]
   }
   const on = press()
@@ -233,7 +241,7 @@ check(
 const themes = await t.run(() => {
   PAL.select('original')
   const was = root.dataset.theme
-  const e = document.querySelector('.v.on p[data-p] span.s[data-c]')
+  const e = document.querySelector('[data-tl=main] p[data-p] span.s[data-c]')
   const out = {}
   for (const theme of [...PageCore.THEMES.light, ...PageCore.THEMES.dark]) {
     root.dataset.theme = theme
