@@ -89,6 +89,9 @@ mv "$NEW" "$DEST" && ok "installed: $DEST"
 old_workflows
 /System/Library/CoreServices/pbs -flush; /System/Library/CoreServices/pbs -update
 /System/Library/CoreServices/pbs -dump 2>/dev/null | grep -c "NSBundlePath = \"$DEST\"" | sed 's/^/  ✓ services registered: /' || true
+# a new build of the text recognition: macOS prepares its models once, 2 to 6 minutes. It starts now and goes on by itself, so that the first picture need not wait
+# (ocr.swift "Models"; after one second the program says that it is preparing, and leaves the work behind)
+"$DEST/Contents/Resources/scripts/bin/ocr" --sure 1 "$DEST/Contents/Resources/MenuBarIcon.png" >/dev/null 2>&1 || ok "text recognition: macOS is preparing it in the background"
 # the temporary build goes; Launch Services forgets it, so Spotlight lists only /Applications
 if [ -n "$BUILT" ]; then "$LSREG" -u "$SRC" 2>/dev/null || true; /usr/bin/trash "$BUILT" && ok "temporary build to the Trash"; fi
 # an app that is open keeps running the version it was started with, however often a new one is installed
