@@ -1,4 +1,4 @@
-"""sentence_split_test.py - the page's sentence splitter (reader_page.py segCuts, run in node: the same ICU sentence rules as
+"""sentence_split_test.py - the page's sentence splitter (bilingual-reader assets/page/sentences.js segCuts, run in node: the same ICU sentence rules as
 Chrome) and the translation's (translate_doc.split_sentences + repair) split abbreviations alike: "z. B.", "Fr. Cordes" are
 not sentence ends, a sentence after "usw." or "d. h." in the middle stays one sentence. Usage: python3 sentence_split_test.py <repo>"""
 import json, os, re, subprocess, sys

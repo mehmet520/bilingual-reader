@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 """ui_text_test.py - the interface texts of the reading page and of the app, all three languages in one place. Usage: python3 ui_text_test.py <repo>
 Last line "N texts, M page keys"; a "FAIL …" line and exit 1 for each text that
-- is used by the page (T('…') in reader_page.py, a label or tip of a Settings row) and has no row in ui_text.json (or a shared module's table): it would stay English;
+- is used by the page (T('…') in the page's JavaScript, bilingual-reader/assets/page, a label or tip of a Settings row) and has no row in ui_text.json (or a shared module's table): it would stay English;
 - lacks a language, or has other placeholders ({n}, %s, %@) in German or Turkish than in English;
 - says Sie to the reader in German: the rule is address_check.py's (sayfa-cekirdegi; vendor/ carries a copy). A capital "Sie" that means they or she stands
   with its reason in address_ok.json beside this file;
 - puts a Turkish ending on a placeholder ("{name}'a": the ending depends on the name) or German quotation marks („) into a Turkish text."""
-import ast
 import json
 import os
 import pathlib
@@ -16,6 +15,7 @@ import sys
 K = pathlib.Path(sys.argv[1]).resolve()
 READER = pathlib.Path(os.environ.get("OKUMA_READER") or K / "vendor/bilingual-reader/scripts")
 SKILLS = READER.parents[1]                      # vendor/ or ~/.agent-skills: the shared modules stand beside bilingual-reader
+PAGE = READER.parent / "assets/page"           # the page's own JavaScript, one file a topic (reader_page.py joins them)
 sys.path[:0] = [str(READER), str(SKILLS / "sayfa-cekirdegi/scripts")]
 import address_check
 import reader_page
@@ -66,7 +66,7 @@ for name, rows in tables.items():
 
 # the German texts say du; those written in the page builder's own code too
 ok = load(pathlib.Path(__file__).parent / "address_ok.json")
-code = [r for f in address_check.files([READER]) if f.suffix != ".json" for r in address_check.rows_of(f)]
+code = [r for f in address_check.files([READER, PAGE]) if f.suffix != ".json" for r in address_check.rows_of(f)]
 every = [r for rows in tables.values() for r in rows if len(r) == 3]
 for de, words, en in address_check.problems(every + code, ok):
     fail("German says " + words, de)
@@ -101,20 +101,21 @@ def literals(s, i):
 
 
 used = {}
-source = (READER / "reader_page.py").read_text(encoding="utf-8")
-for node in ast.walk(ast.parse(source)):
-    if isinstance(node, ast.Constant) and isinstance(node.value, str):
-        for m in re.finditer(r"(?<![\w.$])T\(", node.value):
-            for x in literals(node.value, m.end()):
-                used.setdefault(address_check._text(x), "T(…)")
-        for m in re.finditer(r"\b(label|tip|resetNote):(%s)" % STR, node.value):
-            used.setdefault(address_check._text(m[2]), m[1])
+scripts = {f.name: f.read_text(encoding="utf-8") for f in sorted(PAGE.glob("*.js"))}
+if set(scripts) != set(reader_page.JS_FILES):
+    fail("assets/page", "files that reader_page.JS_FILES does not join, or the other way round: %s" % sorted(set(scripts) ^ set(reader_page.JS_FILES)))
+for file, source in scripts.items():
+    for m in re.finditer(r"(?<![\w.$])T\(", source):
+        for x in literals(source, m.end()):
+            used.setdefault(address_check._text(x), file + ", T(…)")
+    for m in re.finditer(r"\b(label|tip|resetNote):(%s)" % STR, source):
+        used.setdefault(address_check._text(m[2]), file + ", " + m[1])
 known = {r[0] for r in tables["ui_text.json"] + reader_page.WMP.text_rows() + (reader_page.WCP.text_rows() if reader_page.WCP else [])}
 for k, where in used.items():
     if k not in known:
-        fail("reader_page.py, %s without a row in ui_text.json" % where, k)
+        fail("%s without a row in ui_text.json" % where, k)
 if len(used) < 200:                             # the reading above found nothing: the check would pass empty
-    fail("reader_page.py", "only %d texts found" % len(used))
+    fail("assets/page", "only %d texts found" % len(used))
 
 print("\n".join(failed + ["%d texts, %d page keys" % (sum(map(len, tables.values())), len(used))]))
 sys.exit(1 if failed else 0)

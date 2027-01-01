@@ -4,7 +4,7 @@
 import Foundation
 
 struct PageColors: Codable, Equatable {
-  // the page's own values (reader_page.py CSS --c0..c11, --hl); test_all checks they are the same
+  // the page's own values (the skill's assets/page/colors.css --c0..c11, --hl); test_all checks they are the same
   static let defaultLight = ["#c6e6e1", "#f5cba3", "#d9f2df", "#ffcccc", "#cceeff", "#e5d8bd", "#cdebc6", "#fce1e8", "#c6dbe6", "#fde3cc", "#ccddaa", "#fbe4f8"]
   static let defaultDark = ["#39413f", "#483e34", "#3b413c", "#493d3c", "#394145", "#423f38", "#3a4238", "#443e3f", "#3b4043", "#443f38", "#3d4134", "#433e42"]
   static let styles = ["solid", "dashed", "dotted", "none"]
