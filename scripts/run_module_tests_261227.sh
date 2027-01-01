@@ -30,6 +30,7 @@ LIST="$RUN/suites.tsv"
 printf '%s\t%s\t%s\n' klasordeki-two-browsers "$S/klasordeki-belge-modulu" "\"$N\" tests/test_two_browsers.mjs"   # the longest first
 printf '%s\t%s\t%s\n' klasordeki-document "$S/klasordeki-belge-modulu" "\"$N\" tests/test_folder_document.mjs"
 printf '%s\t%s\t%s\n' okuma-duzeni "$S/okuma-duzeni-modulu" "\"$N\" tests/test_reading_view.mjs"
+printf '%s\t%s\t%s\n' okuma-duzeni-kept "$S/okuma-duzeni-modulu" "\"$N\" tests/test_kept.mjs"
 printf '%s\t%s\t%s\n' notlar-two-browsers "$S/notlar-modulu" "\"$N\" tests/test_notes_two_browsers.mjs"
 printf '%s\t%s\t%s\n' klasordeki-rules "$S/klasordeki-belge-modulu" "\"$N\" tests/test_rules.mjs"
 printf '%s\t%s\t%s\n' tema-palette_colors "$S/tema-modulu" "\"$N\" tests/test_palette_colors.mjs"
@@ -43,6 +44,7 @@ printf '%s\t%s\t%s\n' metin-duzeltme "$S/metin-duzeltme-modulu" "\"$N\" tests/te
 printf '%s\t%s\t%s\n' metin-duzeltme-py "$S/metin-duzeltme-modulu" "\"$P\" tests/test_text_corrections.py"
 printf '%s\t%s\t%s\n' quiz-page "$S/quiz-modulu" "\"$N\" tests/test_page_quiz.mjs"
 printf '%s\t%s\t%s\n' quiz-storage "$S/quiz-modulu" "\"$N\" tests/test_quiz_storage.mjs"
+printf '%s\t%s\t%s\n' quiz-guards "$S/quiz-modulu" "\"$N\" tests/test_quiz_guards.mjs"
 printf '%s\t%s\t%s\n' quiz-print "$S/quiz-modulu" "\"$N\" tests/test_quiz_print.mjs"
 printf '%s\t%s\t%s\n' quiz-judging "$S/quiz-modulu" "\"$N\" tests/test_judging.mjs"   # no browser
 printf '%s\t%s\t%s\n' quiz-py "$S/quiz-modulu" "\"$P\" tests/test_page_quiz.py"
