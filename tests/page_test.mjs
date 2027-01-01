@@ -226,9 +226,10 @@ const talk = (t) => {
     }
   }
 }
+const INIT = `window.FRAME_TIME=${FRAME_TIME};(${IN_PAGE})()` // the test's own functions, in every document of every tab
 // another tab of the same browser with this page: run, when, soon, still as above, front, close
 export async function openTab(t, file) {
-  const other = await t.browser.tab('file://' + encodeURI(file))
+  const other = await t.browser.tab('file://' + encodeURI(file), { init: INIT })
   const tab = { ...other, ...talk(other), front: () => other.cdp('Page.bringToFront') }
   await tab.loaded()
   return tab
@@ -245,7 +246,7 @@ export async function openPage({ file, source, name, langs, words, args, transla
     const x = d.method === 'Runtime.exceptionThrown' && d.params.exceptionDetails
     if (x) errors.push((x.exception?.description || x.text).slice(0, 200))
   }
-  const t = await B.tab('', { init: `window.FRAME_TIME=${FRAME_TIME};(${IN_PAGE})()`, onEvent })
+  const t = await B.tab('', { init: INIT, onEvent })
   t.browser = B
   if (process.env.PAGE_TEST_SLOW)
     for (const name of ['js', 'until', 'tick', 'go', 'reload', 'cdp']) {
