@@ -35,7 +35,7 @@ function progress() {
     line.setAttribute('aria-valuenow', state.percent);
     line.setAttribute(
       'aria-valuetext',
-      mt('{n} %', { n: state.percent }) +
+      mt('{n}%', { n: state.percent }) +
         (L.length > 1 ? ', ' + mt('{i} of {n}', { i: state.index, n: state.count }) : '')
     );
   }

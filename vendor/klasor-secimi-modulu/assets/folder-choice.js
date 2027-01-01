@@ -6,7 +6,7 @@
 // needs PageCore (its head() brings it). No network. README.md of the skill: API and embedding; the pattern: arayuz-tasarimi ui-template.md ("Kaydetme yeri").
 var FolderChoice = (function () {
   'use strict';
-  var VERSION = '1.12.0';
+  var VERSION = '1.13.0';
   var TEXT = []; // [[en, tr, de]] (folder-choice-text.json, set by the host or by head())
   var PC = window.PageCore,
     N = 0;
@@ -142,7 +142,8 @@ var FolderChoice = (function () {
             id: 'page',
             text: function () {
               return [
-                T("This page's folder: {name}", { name: pg.folder || '…' }),
+                // a page at the top of a disk or a server has no folder name
+                pg.folder ? T("This page's folder: {name}", { name: pg.folder }) : T("This page's folder"),
                 T('Choose this folder in the next window and allow the access.'),
               ];
             },
@@ -231,8 +232,11 @@ var FolderChoice = (function () {
             });
           });
           q('.fc-c').textContent = T('Cancel');
-          q('.fc-ok').textContent = T('Save');
-          q('.fc-c').title = T('Closes this window without saving');
+          // the page's own place is chosen, nothing is saved yet
+          q('.fc-ok').textContent = T(o.ongoing ? 'Choose' : 'Save');
+          q('.fc-c').title = T(
+            o.ongoing ? 'Closes this window without changing the folder' : 'Closes this window without saving'
+          );
           q('.fc-ok').title = o.ongoing
             ? T('Uses the chosen place for this page')
             : T('Saves the file into the chosen place');
@@ -275,7 +279,7 @@ var FolderChoice = (function () {
               ok
                 ? end({ kind: 'folder', handle: prev, name: prev.name })
                 : err(function () {
-                    return T('The access to {name} was not allowed. Choose it again with "Another folder…".', {
+                    return T('The access to {name} was not allowed. Choose it again with “Another folder…”.', {
                       name: prev.name,
                     });
                   });

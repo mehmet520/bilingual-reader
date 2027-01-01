@@ -198,7 +198,7 @@ function notify(text, o) {
     var hadFocus = n.contains(document.activeElement);
     if (ro) ro.disconnect();
     n.remove();
-    if (hadFocus && o.returnFocus && o.returnFocus.focus) o.returnFocus.focus();
+    if (hadFocus) o.returnFocus && o.returnFocus.focus ? o.returnFocus.focus() : toSeat();
     if (o.onClose)
       try {
         o.onClose(why || 'closed');

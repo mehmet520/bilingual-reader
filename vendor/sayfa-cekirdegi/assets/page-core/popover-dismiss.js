@@ -15,9 +15,7 @@ el.addEventListener('keydown', function (e) {
     el.querySelectorAll(
       'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])'
     ),
-    function (x) {
-      return x.getClientRects().length;
-    }
+    seen
   );
   var a = document.activeElement,
     first = f[0] || el,

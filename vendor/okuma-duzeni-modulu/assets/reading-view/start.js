@@ -67,6 +67,7 @@ var begun = false;
 addEventListener('resize', function () {
   if (Date.now() - heardAt > 500) calmUntil = Date.now() + 500;
   flowHeight();
+  keepClear();
   onScroll();
 });
 // a tap on Home, another tab, the window closed: the 400 ms may not pass any more

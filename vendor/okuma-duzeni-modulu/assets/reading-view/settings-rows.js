@@ -9,7 +9,6 @@ function rows() {
       key: 'view',
       type: 'segmented',
       default: cfg.view,
-      wrap: true,
       options: [
         ['single', () => mt('Single Page')],
         ['scroll', () => mt('Continuous Scroll')],

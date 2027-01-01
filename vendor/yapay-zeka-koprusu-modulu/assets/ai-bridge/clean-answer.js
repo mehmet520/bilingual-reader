@@ -82,7 +82,7 @@ function cleanStyle(v) {
 // a style sheet, rule by rule
 function cleanSheet(css) {
   try {
-    var s = new CSSStyleSheet();
+    var s = new window.CSSStyleSheet();
     s.replaceSync(css);
     return [].map
       .call(s.cssRules, function (r) {
