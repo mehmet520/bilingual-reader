@@ -3,7 +3,7 @@ go on writing, for example into a profile folder that is just being deleted.
   run_group(command)      subprocess.run(command, capture_output=True, text=True, check=True); when it returns, fails or the script is stopped, every process of the
                           command has ended
   with Group(command) as g: ...      for a program one talks with, or that has a time limit: g.write(text), g.end_input(), for line in g.output(check), g.error_text();
-                          when the block ends, in whatever way, every process of the command has ended
+                          when the block ends, in whatever way, every process of the command has ended; also when the script itself is killed (SIGKILL)
 No module or tool of its own is needed: sys.path.insert(0, "<skills>/sayfa-cekirdegi/scripts"); from run_group import Group, run_group"""
 import contextlib
 import os
@@ -31,22 +31,31 @@ def _signals_later():
             signal.raise_signal(s)
 
 
+# Waits for the end of its input. A line more says that all is over; an end without it, that the script was killed: nobody else is left to end the group then.
+# It stands in a session of its own, so that whoever kills the script's own process group does not hit it too.
+WATCH = ["/bin/sh", "-c", 'read group && { read over || kill -9 "-$group"; }']
+
+
 class Group:
     """A command in a process group of its own. Nothing here waits without an end: writing is done beside the caller, so a program that does not read its input holds
     nobody up, and output() gives the caller a turn at least ten times a second. process: the subprocess.Popen of the command itself."""
 
     def __init__(self, command, *, cwd=None, env=None):
         pipes = {"stdin": subprocess.PIPE, "stdout": subprocess.PIPE, "stderr": subprocess.PIPE, "encoding": "utf-8", "errors": "replace"}
-        self._lines, self._texts, self._error, self._threads, self._over, self.process = queue.Queue(), queue.Queue(), [], [], False, None
+        self._lines, self._texts, self._error, self._threads, self._over, self.process, self._watch = queue.Queue(), queue.Queue(), [], [], False, None, None
         try:
             with _signals_later():
+                self._watch = subprocess.Popen(WATCH, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
                 self.process = subprocess.Popen(command, cwd=cwd, env=env, start_new_session=True, **pipes)
+                self._tell("%d" % self.process.pid)
             for work, stream in ((self._send, self.process.stdin), (self._receive, self.process.stdout), (self._complain, self.process.stderr)):
                 self._threads.append((threading.Thread(target=work, daemon=True), stream))
                 self._threads[-1][0].start()
         except BaseException:
             if self.process:
                 self.end()
+            elif self._watch:                                # the program could not be started
+                self._watched()
             raise
 
     def __enter__(self):
@@ -132,6 +141,22 @@ class Group:
         finally:
             self._kill()
 
+    def _tell(self, line):
+        try:
+            self._watch.stdin.write(line.encode() + b"\n")
+            self._watch.stdin.flush()
+        except OSError:                                      # somebody ended it
+            pass
+
+    def _watched(self):
+        """The watch is over"""
+        self._tell("")
+        try:
+            self._watch.stdin.close()
+        except OSError:
+            pass
+        self._watch.wait()
+
     def _kill(self):
         for _ in range(200):  # a killed process is gone a moment later: up to 2 s
             try:
@@ -141,6 +166,7 @@ class Group:
             self.process.poll()
             time.sleep(0.01)
         self.process.wait()
+        self._watched()
         for t, stream in self._threads:  # a stream is closed only when nobody reads it: a process that left the group could hold it open, and close() would wait for it
             t.join(1)
             if not t.is_alive():
