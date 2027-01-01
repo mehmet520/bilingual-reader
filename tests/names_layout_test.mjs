@@ -40,12 +40,13 @@ const NAMES = {
   '#moremenu-flags .pc-mname': 'Translation Issues (0)',
   '.spm-reset': 'Reset All Settings…',
   '.tp-palettes > .tp-h': 'Color Palettes',
-  '.tp-palettes [data-act=duplicate]': 'Duplicate Palette',
-  '.tp-palettes [data-act=rename]': 'Rename…',
+  '.tp-menu [data-id=duplicate]': 'Duplicate Palette',
+  '.tp-menu [data-id=rename]': 'Rename…',
   '#moremenu-print .pc-mname': 'Print…',
   '#moremenu-scratch .pc-mname': 'Scratchpad'
 }
 const textOf = (sels) => {
+  for (let i = 0; i < 2; i++) document.querySelector('.tp-palettes [data-act=more]').click() // opened and closed: the palettes' menu is drawn too
   MORE.open() // its commands are drawn when it opens; the rows of Settings stay in the page
   const names = Object.fromEntries(sels.map((s) => [s, document.querySelector(s)?.textContent.trim()]))
   MORE.close()

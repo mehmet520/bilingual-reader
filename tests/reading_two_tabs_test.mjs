@@ -246,7 +246,8 @@ await deaf(false)
 await B.front()
 await B.run((id) => {
   PAL.select(id)
-  document.querySelector('.tp-palettes [data-act=rename]').click()
+  document.querySelector('.tp-palettes [data-act=more]').click()
+  document.querySelector('.tp-menu [data-id=rename]').click()
   document.querySelector('.tp-ren').value = 'Getippt'
 }, id)
 await A.run(duplicate, 'Aus A 2')

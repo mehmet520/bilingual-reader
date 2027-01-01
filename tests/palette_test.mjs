@@ -48,7 +48,7 @@ const start = await t.run(() => ({
   taken: JSON.parse(localStorage.getItem('palettesSeen')).length,
   kept: JSON.parse(localStorage.getItem('palettes')).map((p) => p.id).join() === localStorage.getItem('palettesSeen').replace(/["[\]]/g, ''),
   'name under it': PAL.list()[0].sub,
-  locked: ['remove', 'rename'].every((act) => document.querySelector(`.tp-palettes [data-act=${act}]`).disabled)
+  locked: document.querySelector('.tp-palettes [data-act=remove]').disabled
 }))
 check('appStart', 'a file made in the app opens with File Colors, locked, and this browser takes the app’s palettes once', start, {
   selected: 'file',
@@ -178,7 +178,7 @@ await checkSoon(
   [false, 'true']
 )
 await shot('menu')
-await click('.tp-palettes [data-act=rename]')
+await click('.tp-menu [data-id=rename]')
 await t.when(renaming)
 await type('Original')
 const refusal = () => [...document.querySelectorAll('.pc-n .pc-nt')].some((x) => x.textContent === 'A color palette with that name already exists.')
@@ -204,10 +204,14 @@ const left = all.filter((id) => id !== mine)
 const nextId = left[Math.min(all.indexOf(mine), left.length - 1)]
 await checkSoon(t, 'removed', 'it is gone and the next palette is selected', () => [PAL.list().map((p) => p.id), PAL.current().id], [left, nextId])
 await click('.tp-list [data-id=original]')
-const lock = () => [
-  ...['remove', 'rename'].map((act) => document.querySelector(`.tp-palettes [data-act=${act}]`).disabled),
-  document.querySelector('.tp-list [data-id=original] .tp-lock').checkVisibility()
-]
+const lock = () => {
+  const more = document.querySelector('.tp-palettes [data-act=more]')
+  more.click() // a command that cannot run is marked when the menu opens
+  const rename = document.querySelector('.tp-menu [data-id=rename]').getAttribute('aria-disabled') === 'true'
+  more.click()
+  const lock = document.querySelector('.tp-list [data-id=original] .tp-lock')
+  return [document.querySelector('.tp-palettes [data-act=remove]').disabled, rename, lock.checkVisibility()]
+}
 await checkSoon(t, 'locked', 'Original can be neither removed nor renamed and shows a lock', lock, [true, true, true])
 await shot('plain')
 const rowHeight = await t.run(() => Math.round(document.querySelector('.tp-row').getBoundingClientRect().height))
