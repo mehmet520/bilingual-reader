@@ -25,9 +25,11 @@ const t = await openPage({
 })
 const HEUTE = 'Heute lernen wir eine schwierige Sprache. Das braucht vor allem Geduld.'
 const html = readFileSync(t.file, 'utf8')
-const server = createServer((_, r) => {
+const ID = html.match(/<meta name="page-id" content="([^"]+)">/)[1]
+const server = createServer((q, r) => {
+  const file = new URL(q.url, 'http://x').searchParams.get('f') // each is a file of its own, with a lasting id of its own
   r.setHeader('content-type', 'text/html; charset=utf-8')
-  r.end(html)
+  r.end(file ? html.replaceAll(ID, ID.slice(0, 8) + file[0].repeat(2)) : html)
 })
 await new Promise((r) => server.listen(0, '127.0.0.1', r))
 const web = (path) => t.go(`http://127.0.0.1:${server.address().port}/web/${path}`)
