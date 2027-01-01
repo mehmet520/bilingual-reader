@@ -10,6 +10,7 @@ Intelligence turned Turkish "once" into "Oncelikle" in 3 of 3 tries although tol
 """
 import difflib, re, unicodedata
 
+import engine_messages as M
 import translate_engines as E
 
 INSTRUCTIONS = ("Add punctuation and capital letters to this {lang} speech transcript. Do not change, add, remove or "
@@ -115,7 +116,9 @@ def punctuate(paras, lang, engine, emit=lambda e: None, claude_host=None):
             return [" ".join(x) for x in out], report
         except (E.EngineError, OSError) as e:
             report["failed"].append(f"{name}: {e}"[:200]); report["fixed"] = report["kept"] = 0
-            emit({"event": "warning", "code": "punctuation_engine_failed", "engine": name, "detail": str(e)[:200]})
+            f = {"engine": name, "code": getattr(e, "code", "error"), "detail": str(e)[:200]}
+            if f["code"] not in M.NOT_SET_UP:
+                emit({"event": "warning", "code": "punctuation_engine_failed", **M.told(f)})
         finally:
             try:
                 eng.close()

@@ -38,6 +38,7 @@ case "translate":
   guard let req = try? JSONDecoder().decode(TranslateIn.self, from: stdinData()) else { fail("bad translate input") }
   let src = Locale.Language(identifier: req.src), tgt = Locale.Language(identifier: req.tgt)
   let st = await LanguageAvailability().status(from: src, to: tgt)
+  guard st != .unsupported else { fail("not supported: \(req.src)>\(req.tgt)") }
   guard st == .installed else { fail("not installed: \(req.src)>\(req.tgt)") }
   do {
     let ses = TranslationSession(installedSource: src, target: tgt)

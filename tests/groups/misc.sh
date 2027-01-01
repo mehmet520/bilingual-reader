@@ -137,6 +137,7 @@ piece misc pictures 15 probe_ocr misc_pictures
 piece misc documents 10 probe_ocr misc_documents
 piece misc engines 15 - misc_engines engines_test
 piece misc engine_faults 15 - misc_engines engine_faults_test
+piece misc first_use 10 - misc_engines first_use_test
 piece misc audio_report 8 probe_browser misc_audio_report
 piece misc arabic_font 8 - misc_arabic_font
 piece misc release_scripts 4 - misc_release_scripts

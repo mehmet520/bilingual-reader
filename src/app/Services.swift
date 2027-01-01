@@ -160,7 +160,7 @@ final class ServiceProvider: NSObject {
     w.fileErrors = (o["errors"] as? [[String: String]] ?? []).map { FileError(source: $0["source"] ?? "", detail: $0["detail"] ?? "") }
     guard !w.results.isEmpty || !w.fileErrors.isEmpty else { return nil }
     w.resultHTML = w.results.first?.html ?? ""; w.resultFolder = w.results.first?.folder ?? ""
-    w.error = w.fileErrors.first?.detail ?? ""
+    w.error = w.fileErrors.first?.detail ?? ""; w.errorCode = (o["errors"] as? [[String: String]])?.first?["code"] ?? ""
     w.phase = w.results.isEmpty ? .failed : .done
     return w
   }

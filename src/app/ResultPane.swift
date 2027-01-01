@@ -58,7 +58,7 @@ struct ResultPane: View {
     HStack {
       Button(L("Try Again")) { rerun() }.buttonStyle(.borderedProminent).help(L("Runs the job again with the same choices"))
       // an engine's problem (key, model, limit, no engine left): its settings are one click away
-      if !m.targets.isEmpty && w.error.range(of: "key|model|limit|engine|translate|answer|busy", options: [.regularExpression, .caseInsensitive]) != nil {
+      if !w.errorCode.isEmpty {
         Button(L("Open Translation Settings…")) { UserDefaults.standard.set("translation", forKey: "settingsTab"); openSettings() }
       }
     }

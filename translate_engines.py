@@ -353,7 +353,8 @@ class Apple:
         except ValueError:
             raise EngineError("Apple helper: " + (r.stderr or r.stdout)[:200])
         if "error" in d:
-            raise EngineError("Apple Translation: " + d["error"])
+            code = "no_pack" if d["error"].startswith("not installed") else "unsupported" if d["error"].startswith("not supported") else "error"
+            raise EngineError("Apple Translation: " + d["error"], code)
         return {x["id"]: x["t"] for x in d.get("items", [])}
 
     def close(self):

@@ -121,6 +121,18 @@ case "multi":
   waitEnd(w)
   print("phase=\(w.phase) ends=\(ends) results=\(w.results.count) errors=\(w.fileErrors.count) warnings=\(w.warnings.count)")
   exit(w.phase == .done && ends == 1 && w.results.count == 1 && w.fileErrors.count == 1 && !w.warnings.isEmpty ? 0 : 1)
+case "firstuse":
+  // the real worker with engines that can't (first_use_worker.py): Groq at its limit, Apple goes on; then no key and no language pack
+  func run(_ plan: String) -> Worker {
+    setenv("FIRST_USE", plan, 1); ends = 0
+    let x = Worker(); x.onFinish = { _ in ends += 1 }
+    x.start(python: a[1], arguments: [a[2], a[3], "--hedef", a[4], "--langs", "tr", "--engine", "api:groq", "--fallback", "apple", "--source-lang", "de", "--ui-lang", "en"], targets: ["tr"])
+    waitEnd(x); return x
+  }
+  let one = run("groq=limit apple=ok"), two = run("groq=no_key apple=no_pack"), three = run("groq=no_key apple=ok")
+  print("\(one.warnings) | \(two.error) | \(two.errorCode) \(two.warnings) | \(three.phase) \(three.warnings) \(three.langs["tr"]?.engine ?? "-")")
+  exit(one.warnings == ["Turkish: Groq failed (its limit is reached); Apple took over."] && two.phase == .failed && two.errorCode == "no_engine" && two.warnings.isEmpty
+       && two.error.contains("Groq: no key is saved.") && !two.error.contains("api:") && three.phase == .done && three.warnings.isEmpty && three.langs["tr"]?.engine == "Apple" ? 0 : 1)
 case "runfail":
   job(w, inputs: [a[3]], out: a[4], python: "/nonexistent/python3")
   RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.5))

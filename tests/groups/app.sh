@@ -150,6 +150,9 @@ app_worker() {
   r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o7" ocrwait) \
     && pass "text recognition that takes long: the line without buttons, gone with the next progress ($r)" \
     || fail "line while macOS prepares its text recognition: $r"
+  r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/tests/first_use_worker.py" "$T11/a.md" "$T11/o10" firstuse) \
+    && pass "an engine that can't translate: the window names it as the screen does, with the reason; the error has its kind for the button to the settings" \
+    || fail "what the window says when an engine can't translate: $r"
   r=$(OKUMA_SETTINGS="$T11/s.json" "$T11/wt" "$PY" "$K/make_reader.py" "$T11/a.md" "$T11/o5" runfail) \
     && pass "a worker that can't start: failed with the reason, one end ($r)" || fail "run failure: $r"
 }
