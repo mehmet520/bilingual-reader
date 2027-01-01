@@ -46,7 +46,7 @@ def text_rows():
 
 
 def services():
-    """The built-in AI services: id, name, url ({q} = where the question goes), fills (input | sends | unknown | copy), max, checked"""
+    """The built-in AI services: id, name, url ({q} = where the question goes), fills (input | sends | unknown | copy), open (its page without a question, when that is another address), max, checked"""
     return json.loads((ASSETS / "ai-services.json").read_text(encoding="utf-8"))
 
 
