@@ -1575,7 +1575,7 @@
     contrast: ratio,
     oklch: lch,
     fit: fit,
-    VERSION: '1.6.1',
+    VERSION: '1.6.2',
     version: '1.6.1',
   };
 })(typeof window !== 'undefined' ? window : this);

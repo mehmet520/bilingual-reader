@@ -9,7 +9,7 @@
 // PageCore (its head() brings it). No network. API: the skill's README.md; rules: arayuz-tasarimi ui-template.md §2, §10.9.
 var PagePrint = (function () {
   'use strict';
-  var VERSION = '1.10.1';
+  var VERSION = '1.11.0';
   var TEXT = []; // [[en, tr, de]] (page-print-text.json, pushed by head() or the host)
   var PC = window.PageCore,
     esc = PC.esc,
@@ -579,6 +579,7 @@ var PagePrint = (function () {
       rdraft = kept != null ? kept : null;
       refit = null;
       dlg.setAttribute('lang', lang());
+      dlg.classList.toggle('prn-marks', !!(SP && SP.get) && SP.get(cfg.marks || 'marks') === true); // Differentiate without color: the host's row
       dlg.innerHTML =
         '<form method="dialog"><h2 id="' +
         uid +

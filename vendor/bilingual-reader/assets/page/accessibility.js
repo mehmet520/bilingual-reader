@@ -80,7 +80,7 @@ function selMarks() {
   const on = document.body.classList.contains('marks');
   document
     .querySelectorAll(
-      '[role=radio]:not(.tl-b):not(.spm-tile):not(.tp-row):not(.aib-seg *):not(.pnt-colg *):not(.spm-seg *):not(.te-seg *)'
+      '[role=radio]:not(.tl-b):not(.spm-tile):not(.tp-row):not(.aib-seg *):not(.pnt-colg *):not(.spm-seg *):not(.te-seg *):not(.prn-seg *):not(.ptm-modes *)'
     )
     .forEach((b) => {
       const sel = b.getAttribute('aria-pressed') === 'true' || b.getAttribute('aria-checked') === 'true';

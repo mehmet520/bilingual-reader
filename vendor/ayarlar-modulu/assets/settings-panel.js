@@ -8,7 +8,7 @@
 // arayuz-tasarimi skill, references/ui-template.md (§3 Settings, §4 Reset, §10.8 ⓘ box, §10.10 notices, §10.13 keyboard).
 var SettingsPanel = (function () {
   'use strict';
-  var VERSION = '2.9.0';
+  var VERSION = '2.9.1';
   var PC = window.PageCore;
   var TEXT = []; // [[en, tr, de]] (settings-panel-text.json, pushed by head() or the host)
   // the shared theme set (tema-modulu): the ids of each appearance, in the set's order
@@ -57,7 +57,6 @@ var SettingsPanel = (function () {
 
   // ---- small helpers
   var esc = PC.esc,
-    fillv = PC.fill,
     norm = PC.norm; // the page core's (no copies; Gemini 34)
   function browserLang() {
     return norm(navigator.language || 'en');
@@ -185,26 +184,13 @@ var SettingsPanel = (function () {
         .toLowerCase();
       return l === 'en' || l === 'de' || l === 'tr' ? l : cfg.fallbackLang ? norm(cfg.fallbackLang) : browserLang();
     }
+    // the module's strings (mt) and the host's (ht) through the page core: a notice or a window that is open follows a new display language
+    var words = PC.texts(TEXT, { lang: lang, t: cfg.t, texts: cfg.texts });
     function mt(s, v) {
-      var i = { tr: 1, de: 2 }[lang()] || 0,
-        r = null;
-      for (var k = 0; k < TEXT.length; k++)
-        if (TEXT[k][0] === s) {
-          r = TEXT[k];
-          break;
-        }
-      return fillv(r && r[i] ? r[i] : s, v);
+      return words(s, v);
     }
     function ht(x, v) {
-      if (x == null || x === false) return '';
-      if (typeof x === 'function') return String(x(lang()));
-      if (typeof x === 'object') return fillv(x[lang()] != null ? x[lang()] : x.en != null ? x.en : '', v);
-      if (cfg.t) return String(cfg.t(x, v));
-      if (cfg.texts) {
-        var i = { tr: 1, de: 2 }[lang()] || 0;
-        for (var k = 0; k < cfg.texts.length; k++) if (cfg.texts[k][0] === x) return fillv(cfg.texts[k][i] || x, v);
-      }
-      return fillv(x, v);
+      return words.host(x, v);
     }
     // a topic text of the ⓘ box: [[name]] is a setting's or option's name, bold and blue (§10.8)
     function rich(x) {

@@ -11,7 +11,7 @@ var PageCore =
   window.PageCore ||
   (function () {
     'use strict';
-    var VERSION = '1.20.0';
+    var VERSION = '1.22.0';
     var TEXT = []; // the core's own strings [[en, tr, de]] (page-core-text.json, pushed by head())
     var MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
     var ICONS = { close: '<path d="M4 4l8 8M12 4l-8 8"/>' };
@@ -649,6 +649,7 @@ var PageCore =
             console.error(e);
           }
         });
+      if (lang() !== was) openTexts(was);
     }
     function onLang(f) {
       langHooks.push(f);
@@ -659,9 +660,97 @@ var PageCore =
     }
     // a string of a table [[en, tr, de]] in a language (the English text is the key), {name} filled from vars
     function T(table, s, vars, l) {
-      var i = { tr: 1, de: 2 }[norm(l || lang())] || 0;
+      return said(
+        find(table, s, vars, l || lang()),
+        l && norm(l) !== lang()
+          ? null
+          : function (x, v) {
+              return find(table, s, v, x);
+            },
+        vars
+      );
+    }
+    function find(table, s, vars, l) {
+      var i = { tr: 1, de: 2 }[norm(l)] || 0;
       for (var k = 0; k < (table || []).length; k++) if (table[k][0] === s) return fill(table[k][i] || s, vars);
       return fill(s, vars);
+    }
+
+    // What the modules and the host said last, and how each text reads in another language: a notice or a dialog gets finished texts and is still open when the
+    // display language changes. said(text, f, vars): f(language, vars, live) gives it again, vars with their own texts in that language; live: the display
+    // language has changed, a module with a language of its own keeps to it. inLang(text, language): null when no table gave the text
+    var SAID = new Map();
+    function said(text, f, vars) {
+      SAID.delete(text);
+      if (!f || !text) return text;
+      var own = {};
+      Object.keys(vars || {}).forEach(function (k) {
+        if (typeof vars[k] === 'string' && SAID.has(vars[k])) own[k] = SAID.get(vars[k]);
+      });
+      SAID.set(text, function (l, live) {
+        var v = vars && Object.assign({}, vars);
+        Object.keys(own).forEach(function (k) {
+          v[k] = own[k](l, live);
+        });
+        return f(l, v, live);
+      });
+      if (SAID.size > 500) SAID.delete(SAID.keys().next().value);
+      return text;
+    }
+    function inLang(text, l) {
+      var f = SAID.get(text);
+      return f ? f(norm(l)) : null;
+    }
+    // keepTexts(el): the texts standing in el (and its tooltips and names) are told again in a new display language while el is in the page; what a module
+    // has changed since is left alone. Looked at again after the running step: a caller may still add a button
+    var OPEN = [];
+    function keepTexts(e) {
+      var x = { el: e, parts: [] },
+        add = function (node, attr) {
+          var t = attr ? node.getAttribute(attr) : node.data,
+            f = t && SAID.get(t.trim());
+          if (
+            f &&
+            !x.parts.some(function (p) {
+              return p.node === node && p.attr === attr;
+            })
+          )
+            x.parts.push({ node: node, attr: attr, was: t, f: f });
+        };
+      OPEN = OPEN.filter(shownStill).concat(x);
+      var look = function () {
+        var w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+        for (var n = w.nextNode(); n; n = w.nextNode())
+          if (n.nodeType === 3) add(n);
+          else
+            ['title', 'aria-label', 'placeholder'].forEach(function (a) {
+              if (n.hasAttribute(a)) add(n, a);
+            });
+      };
+      look();
+      Promise.resolve().then(look);
+    }
+    function shownStill(x) {
+      return x.el.isConnected;
+    }
+    function openTexts(was) {
+      OPEN = OPEN.filter(shownStill);
+      OPEN.forEach(function (x) {
+        x.parts.forEach(function (p) {
+          if ((p.attr ? p.node.getAttribute(p.attr) : p.node.data) !== p.was) return;
+          var t = p.was.trim(),
+            s = p.f(lang(), true);
+          SAID.set(s, p.f);
+          p.was = p.was.replace(t, function () {
+            return s;
+          });
+          if (p.attr) p.node.setAttribute(p.attr, p.was);
+          else p.node.data = p.was;
+        });
+        if (x.parts.length && norm(x.el.getAttribute('lang') || was) === was && x.el.hasAttribute('lang'))
+          x.el.setAttribute('lang', lang());
+        if (x.el.classList.contains('pc-n')) fit(x.el);
+      });
     }
     // a module's translator: its own table, the language from its cfg (a function or a code) or the page's
     function texts(table, cfg) {
@@ -670,16 +759,29 @@ var PageCore =
         return typeof cfg.lang === 'function' ? norm(cfg.lang()) : cfg.lang ? norm(cfg.lang) : lang();
       };
       var mt = function (s, v) {
-        return T(table, s, v, L());
+        return own(table, s, v);
       };
+      function own(tb, s, v) {
+        return said(
+          find(tb, s, v, L()),
+          function (l, v, live) {
+            return find(tb, s, v, live ? L() : l);
+          },
+          v
+        );
+      }
       // a host's text: {en, tr, de}, a function of the language, a key of cfg.t or of cfg.texts ([[en, tr, de]]), else as it is
       mt.host = function (x, v) {
         if (x == null || x === false) return '';
-        if (typeof x === 'function') return String(x(L()));
-        if (typeof x === 'object') return fill(x[L()] != null ? x[L()] : x.en != null ? x.en : '', v);
-        if (cfg.t) return String(cfg.t(x, v));
-        if (cfg.texts) return T(cfg.texts, x, v, L());
-        return fill(x, v);
+        var k = typeof x;
+        if (k !== 'function' && k !== 'object' && !cfg.t) return cfg.texts ? own(cfg.texts, x, v) : fill(x, v);
+        var give = function (l, v, live) {
+          if (live) l = L();
+          if (k === 'function') return String(x(l));
+          if (k === 'object') return fill(x[l] != null ? x[l] : x.en != null ? x.en : '', v);
+          return String(cfg.t(x, v));
+        };
+        return said(give(L(), v), give, v);
       };
       mt.lang = L;
       return mt;
@@ -865,6 +967,7 @@ var PageCore =
       d.querySelector('h2').textContent = o.title || '';
       d.querySelector('.pc-dlgbody').innerHTML = o.html || '';
       document.body.appendChild(d);
+      keepTexts(d);
       wireDialog(d, {
         kind: o.kind || 'choice',
         onCancel: function () {
@@ -1135,6 +1238,7 @@ var PageCore =
       }
       n.classList.toggle('stay', ms === Infinity);
       box.appendChild(n);
+      keepTexts(n);
       say(String(text));
       fit(n);
       var ro =
@@ -2600,6 +2704,9 @@ var PageCore =
       lang: lang,
       setLang: setLang,
       onLang: onLang,
+      said: said,
+      inLang: inLang,
+      keepTexts: keepTexts,
       T: T,
       texts: texts,
       onClear: onClear,

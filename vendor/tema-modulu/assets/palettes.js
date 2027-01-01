@@ -394,12 +394,19 @@
         changed = true;
         return x.id;
       };
-      const before = (k) => {
-        const v = k && stored(k);
+      // each state once; the older keys stay: a page of that version in this browser goes on with them
+      const by = o.storageKey || 'palettes';
+      const allF = old.all && PC.former(old.all, { by, store: o.store });
+      const fileF = old.file && PC.former(old.file, { by, page: true, store: o.store });
+      const before = (f) => {
+        let v = null;
+        try {
+          v = f && JSON.parse(f.text);
+        } catch (e) {}
         return isRec(v) && Object.keys(v).length ? v : null;
       };
-      const all1 = before(old.all);
-      const file1 = before(old.file);
+      const all1 = before(allF);
+      const file1 = before(fileF);
       let chosen = null;
       let last = null;
       if (all1) last = add(full(all1, FACTORY), mt('My Default Colors'));
@@ -412,7 +419,7 @@
               .slice(0, 40),
           })
         );
-      if (changed && !save(true)) return; // without room the older keys stay for the next opening
+      if (changed && !save(true)) return; // without room the older keys are read again at the next opening
       if (SHIPPED.length) {
         const list = [...new Set(seen.concat(SHIPPED.map((x) => x.id)))];
         seen = list;
@@ -420,8 +427,8 @@
       }
       if (last && lastKey && !store.get(lastKey)) store.set(lastKey, last);
       if (chosen && !store.get(choiceKey)) store.set(choiceKey, chosen);
-      if (old.all) store.remove(old.all);
-      if (old.file) store.remove(old.file);
+      if (allF) allF.took();
+      if (fileF) fileF.took();
     })();
     choose();
 
