@@ -3,7 +3,13 @@
 // {section, place: PageCore.places.make(), d: its line's distance from the bar, r: the line's part of the block}. It is kept in the
 // browser for the next visit and, with the address the page writes itself, in the entry of the browser's history: an entry with it
 // is this page's own and brings its place back (Back, Forward, a reload); an address without it came from outside and is followed
+// Several open copies share the record: the one the reader moved in last has it. moved: this copy has heard the reader at all; fresh: the reader has come to
+// another place in it since it was last written. Only then it writes: a copy that is looked at, left or made narrower keeps quiet
 var moved = false;
+var fresh = false;
+var heardAt = 0; // the reader's last key, wheel or finger
+var calmUntil = 0; // after another width the line is brought back to its height (places.keep): the page scrolls, the reader has not moved
+var seenY = 0;
 var placeT = 0;
 var place = null;
 var PLACE = { scope: scope, keyOf: cfg.keyOf, byKey: cfg.byKey };
@@ -30,16 +36,20 @@ var REC = PC.record(cfg.key + '@' + page + '.place', {
   merge: function () {}, // the page the reader moved in last says where they are
   clear: function () {
     place = null;
-    moved = false;
+    moved = fresh = false;
   },
 });
 function keepPlace() {
   clearTimeout(placeT);
   placeT = 0;
+  scrolled(); // left at once: the event of the last movement may not have come
   if (!moved || pin) return;
-  place = here();
-  if (place) REC.save();
-  stamp(place);
+  var now = here();
+  if (fresh && now) {
+    place = now;
+    if (REC.save()) fresh = false;
+  }
+  stamp(now);
   leaveAddress();
 }
 // Continuous Scroll: the address names a place the reader has scrolled away from: it goes, a copied or reopened address would lead back there
@@ -50,6 +60,11 @@ function leaveAddress() {
   try {
     history.replaceState(history.state, '', location.pathname + location.search);
   } catch (e) {}
+}
+function scrolled() {
+  if (scrollY === seenY) return;
+  seenY = scrollY;
+  if (moved && Date.now() >= calmUntil) fresh = true;
 }
 function soon() {
   clearTimeout(placeT);
@@ -142,6 +157,8 @@ function restore(p) {
     function () {
       unpin();
       moved = true;
+      heardAt = Date.now();
+      calmUntil = 0;
     },
     { passive: true, capture: true }
   );

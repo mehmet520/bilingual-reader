@@ -12,6 +12,7 @@ document.addEventListener('keydown', function (e) {
   if (!d || !single() || cfg.arrows === false || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey)
     return;
   if (PC.editable(a) || PC.modalOpen()) return;
+  if (cfg.arrowsTaken && cfg.arrowsTaken()) return; // another part of the tool uses them now: a player that reads aloud
   if (
     a.closest &&
     a.closest(

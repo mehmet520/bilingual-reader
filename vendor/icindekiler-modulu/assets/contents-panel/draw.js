@@ -19,12 +19,33 @@ function countHtml(x) {
     '</span></span>'
   );
 }
+// what stands in a row's link: the name, ✓, the number
+function nameHtml(x) {
+  var read = !x.module && cfg.read && cfg.read(x.id, x);
+  return (
+    '<span class="cpm-t pc-name"' +
+    langOf(x) +
+    '>' +
+    esc(ht(x.title)) +
+    '</span>' +
+    (read
+      ? '<span class="cpm-read" title="' +
+        esc(mt('Already read')) +
+        '">✓<span class="cpm-sr"> ' +
+        esc(mt('read')) +
+        '</span></span>'
+      : '') +
+    countHtml(x)
+  );
+}
+function foldLabel(x, closed) {
+  return mt(closed ? 'Expand: {name}' : 'Collapse: {name}', { name: ht(x.title) });
+}
 function rowsHtml(list, depth) {
   return list
     .map(function (x) {
       var kids = x.children && x.children.length,
-        f = kids && folded[x.id],
-        read = !x.module && cfg.read && cfg.read(x.id, x);
+        f = kids && folded[x.id];
       return (
         '<li class="cpm-li' +
         (depth ? '' : ' cpm-top') +
@@ -36,19 +57,8 @@ function rowsHtml(list, depth) {
         esc(x.id) +
         '" data-id="' +
         esc(x.id) +
-        '"><span class="cpm-t pc-name"' +
-        langOf(x) +
-        '>' +
-        esc(ht(x.title)) +
-        '</span>' +
-        (read
-          ? '<span class="cpm-read" title="' +
-            esc(mt('Already read')) +
-            '">✓<span class="cpm-sr"> ' +
-            esc(mt('read')) +
-            '</span></span>'
-          : '') +
-        countHtml(x) +
+        '">' +
+        nameHtml(x) +
         '</a>' +
         (kids
           ? '<button type="button" class="cpm-fold" tabindex="-1" data-id="' +
@@ -60,7 +70,7 @@ function rowsHtml(list, depth) {
             '-c-' +
             esc(x.id) +
             '" aria-label="' +
-            esc(mt(f ? 'Expand: {name}' : 'Collapse: {name}', { name: ht(x.title) })) +
+            esc(foldLabel(x, f)) +
             '">' +
             icon('down') +
             '</button>'
@@ -154,18 +164,67 @@ function scrollPanel(y) {
   el.scrollTop = y;
   setAt = el.scrollTop;
 }
+// the same rows under the same head, but for names, ✓ and numbers: they are written into the rows that stand there, nothing moves and the keyboard stays where it is
+var shape = '';
+function shapeOf() {
+  return head() + rowsShape(tree);
+}
+function rowsShape(list) {
+  return list
+    .map(function (x) {
+      return JSON.stringify([x.id, !!x.module]) + '[' + rowsShape(x.children || []) + ']';
+    })
+    .join();
+}
+function refresh() {
+  if (!state || view !== 'toc') return;
+  build_tree();
+  if (drawn !== 'toc' || shapeOf() !== shape) return render();
+  var rows = flat(null, []);
+  el.querySelectorAll('.cpm-a').forEach(function (a, i) {
+    var html = nameHtml(rows[i]),
+      t = document.createElement('template'),
+      f = a.parentNode.querySelector('.cpm-fold');
+    t.innerHTML = html;
+    if (a.innerHTML !== t.innerHTML) a.innerHTML = html;
+    if (f) f.setAttribute('aria-label', foldLabel(rows[i], f.getAttribute('aria-expanded') === 'false'));
+  });
+  mark(true);
+}
+// what has the keyboard's focus in the panel, as a selector that finds it when it is drawn again; in another view its number among what can have it
+var STOPS = 'a[href],button,input,select,textarea,[tabindex]';
+function focusAt() {
+  var a = document.activeElement,
+    id = a && a.getAttribute('data-id'),
+    c = a && el.contains(a) && /(?:^| )(cpm-(?:a|fold|all|keep|x|back))(?: |$)/.exec(a.className);
+  if (!a || !el.contains(a) || a === el) return null;
+  if (c) return { find: '.' + c[1] + (id ? '[data-id="' + cssq(id) + '"]' : '') };
+  if (a.tagName === 'H2') return { find: 'h2' };
+  return { find: a.id ? '#' + CSS.escape(a.id) : '', n: [].indexOf.call(el.querySelectorAll(STOPS), a) };
+}
+function focusAgain(was) {
+  if (!was || el.contains(document.activeElement)) return;
+  var a = (was.find && el.querySelector(was.find)) || (was.n >= 0 && el.querySelectorAll(STOPS)[was.n]);
+  if (!a || !a.getClientRects().length)
+    a = (view === 'toc' && el.querySelector('.cpm-a.cur')) || el.querySelector('h2'); // gone with its part
+  var y = el.scrollTop;
+  if (a) a.focus({ preventScroll: true });
+  if (el.scrollTop !== y) scrollPanel(y); // Safari scrolls all the same
+}
 function render() {
   if (!el) return;
+  var at = drawn === view ? el.scrollTop : 0,
+    was = focusAt();
   if (drawn === 'toc') tocTop = el.scrollTop;
-  var inside = el.contains(document.activeElement); // the keyboard is in the panel: it is not moved under the reader
   el.setAttribute('lang', lang());
   if (view === 'toc') build_tree(); // the tree first: the head's Collapse All depends on it (Codex 43)
   el.innerHTML = head() + '<div class="cpm-body"></div>';
   body = el.querySelector('.cpm-body');
   if (view === 'toc') {
+    shape = shapeOf();
     body.innerHTML = '<ol class="cpm-list">' + rowsHtml(tree, 0) + '</ol>';
     scrollPanel(tocTop);
-    mark(true, inside);
+    mark(true, !!was); // the keyboard is in the panel: it is not moved under the reader
     allLabel();
   } else {
     var v = views[view];
@@ -174,10 +233,11 @@ function render() {
     } catch (e) {
       console.error(e);
     }
-    scrollPanel(0);
+    scrollPanel(at);
   }
   drawn = view;
   tight();
+  focusAgain(was);
 }
 // the head on one line: where the names do not fit beside the title (a longer title, German, a narrow panel), 📌 shows without its name, then Collapse All, then ✕
 // (tooltip and accessible name stay); where even that is too wide, all names stay, on two lines

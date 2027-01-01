@@ -2,17 +2,22 @@
 
 // a double-click drawn on over more words selects them (the system's way): no box; the word it marked stays marked, the box opens beside it; a finger's
 // double tap has its own path below
-var ptype = '';
+var ptype = '',
+  pX = 0,
+  pY = 0;
 document.addEventListener(
   'pointerdown',
   function (e) {
     ptype = e.pointerType;
+    pX = e.clientX;
+    pY = e.clientY;
   },
   true
 );
 if (o.open && o.dblclick)
   document.addEventListener('dblclick', function (e) {
     if (/\S\s+\S/.test(String(getSelection() || '')) || (o.touch && ptype === 'touch')) return;
+    if (Math.hypot(e.clientX - pX, e.clientY - pY) > 6) return; // drawn on, over text that cannot be marked (Safari: the text of a button)
     o.open('dblclick', e.target, e.clientX, e.clientY);
   });
 if (o.open && o.touch) {
