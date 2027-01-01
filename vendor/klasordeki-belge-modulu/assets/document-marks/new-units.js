@@ -21,7 +21,7 @@ function fresh(s, D, c, at) {
     D.stale = true;
     return;
   }
-  D.loose.push({ after: s.after, text: (title ? '### ' + title + '\n\n' : '') + body });
+  D.loose.push({ after: s.after, text: exact((title ? '### ' + title + '\n\n' : '') + body) });
 }
 // the quotation at the start of a unit's text (the last line of it is a date in italics) and the text after it
 function lead(p, lines) {

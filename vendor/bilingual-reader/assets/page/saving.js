@@ -55,6 +55,6 @@ function saving() {
     onShared: () => SettingsPanel.paintTheme({ key: 'reading-page' }),
     lang: () => UIL,
   });
-  savingMade = { n: all.length, files: SavedFiles.create({ documents: all, backup: backup }) };
+  savingMade = { n: all.length, backup, files: SavedFiles.create({ documents: all, backup: backup }) };
   return savingMade.files;
 }

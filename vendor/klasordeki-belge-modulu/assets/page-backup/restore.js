@@ -69,6 +69,37 @@ function restore(f, how, o) {
   };
   return sum;
 }
+// Everything as it stands at this moment, for an Undo that empties the page: around(clear) calls clear() and puts back what the reader has added or changed after the moment. -> [{what: the
+// part's name, n}] of what stays. What came from the folder's file in between is not his: it is taken along
+function moment() {
+  const copy = (v) => JSON.parse(JSON.stringify(v));
+  const seen = new Map(parts().map((x) => [x.part, copy(obj(x.part.units()))]));
+  docs.forEach((d) =>
+    d.on('news', (e) => {
+      const p = d.parts().find((y) => y.id === e.part);
+      const was = seen.get(p);
+      if (!was || e.why !== 'file') return;
+      const now = obj(p.units());
+      (e.units || []).forEach((u) => {
+        if (now[u] === undefined) delete was[u];
+        else was[u] = copy(now[u]);
+      });
+    })
+  );
+  return {
+    around: (clear) => {
+      const made = parts().map((x) => {
+        const now = obj(x.part.units());
+        const was = seen.get(x.part) || {};
+        const names = Object.keys(now).filter((u) => was[u] === undefined || !alike(x.part, now[u], was[u]));
+        return [x, Object.fromEntries(names.map((u) => [u, copy(now[u])]))];
+      });
+      clear();
+      made.forEach(([x, units]) => put(x, units, 'undo'));
+      return made.map(([x, units]) => ({ what: nameOf(x.part), n: Object.keys(units).length })).filter((x) => x.n);
+    },
+  };
+}
 function put(x, changes, why) {
   const names = Object.keys(changes);
   if (!names.length) return;

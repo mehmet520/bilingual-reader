@@ -5,7 +5,9 @@ function read(text, c) {
   const data = l && l.v >= 3 ? l.data : null;
   if (l && l.v > o.v) return { newer: true };
   if (l && !data) return byOldText(o.old(text), l.readable, c);
-  const S = segments((l ? l.readable : String(text)).split('\n'), c);
+  const named = data ? obj(data.units) : obj(c.mine);
+  const known = (p, u) => (u === undefined ? !!named[p] || c.parts.some((x) => x.id === p) : u in obj(named[p]));
+  const S = segments((l ? l.readable : String(text)).split(/\r\n?|\n/), c, known);
   if (!data && !S.units.length) {
     const old = o.old(text);
     if (old) return old;
@@ -35,9 +37,9 @@ function read(text, c) {
 
   // one unit of the file: its value, its version
   function take(p, u, title, quote, body, h) {
-    const known = !!obj(block[p.id])[u];
+    const listed = !!obj(block[p.id])[u];
     const M = obj(c.mine[p.id])[u];
-    const e = known ? entry(p, u) : { rest: M === undefined ? {} : restOf(p, M), v: null };
+    const e = listed ? entry(p, u) : { rest: M === undefined ? {} : restOf(p, M), v: null };
     let t = decode(body, !!p.file.markdown);
     let rest = Object.assign({}, e.rest);
     if (p.file.lead && quote !== null) {
@@ -53,12 +55,17 @@ function read(text, c) {
             t
         ); // the quotation is the page's: what was made of it stays as text
     }
-    let changed = h === null || print(t) !== h;
+    // The hash in the mark is short: another text can have the same one (Aa, B@), and the former hash of version 1.5 is the same for texts that differ in code only.
+    // So the texts themselves are compared when the page still has the one the file had; the hash decides only without it
+    const fits = (x) => print(x) === h || formerPrint(x) === h;
+    const mine = M === undefined ? null : textOf(p, M);
+    const alike = mine !== null && simple(mine) === simple(t);
+    let changed = h === null || !fits(t) || (mine !== null && !alike && c.same(p.id, u) && fits(mine));
     const key = p.file.title;
     if (
       key &&
       title &&
-      title !== exact(call(p.file.heading, u, rest, c.lang)) &&
+      title !== bare('### ' + exact(call(p.file.heading, u, rest, c.lang)).replace(/\n+/g, ' ')) &&
       !(!rest[key] && usual(p, rest).includes(title))
     ) {
       rest[key] = title;
@@ -66,7 +73,7 @@ function read(text, c) {
     }
     let x = withText(p, rest, t);
     let version = e.v;
-    if (!known && M !== undefined) {
+    if (!listed && M !== undefined) {
       // the last line is gone: what the page knows of the unit says whether the text is a later one
       const mv = p.kind ? obj(M).v : undefined;
       version = changed ? (c.same(p.id, u) && mv ? mv : { [FILE]: 0 }) : {};
@@ -76,8 +83,8 @@ function read(text, c) {
       version = V.join(version, { [FILE]: at });
       put(D.hand, p.id, u, true);
       D.stale = true;
-    } else if (M !== undefined && textOf(p, x) !== exact(textOf(p, M)) && print(textOf(p, M)) === h) {
-      x = withText(p, x, exact(textOf(p, M))); // only formatted anew
+    } else if (mine !== null && textOf(p, x) !== exact(mine) && alike) {
+      x = withText(p, x, exact(mine)); // only formatted anew
       put(D.alike, p.id, u, true);
     }
     if (p.stamp && version) x = p.stamp(u, x, version);
@@ -117,7 +124,9 @@ function read(text, c) {
   });
 
   // units without their mark: the heading or the quotation says which one a text is
-  const marked = S.units.length > 0;
+  // (a file without a single unit is a whole one all the same when its own marks stand, the page's under the title or those of its sections: the last note, or every
+  // one of them, was taken out)
+  const marked = S.units.length > 0 || S.page || Object.keys(S.titles).length > 0;
   const missing = [];
   c.parts
     .filter((p) => p.file)
@@ -142,7 +151,7 @@ function read(text, c) {
       m.found = true;
     }
   });
-  // taken out by hand: only in a file that has its last line and other marks, else it is half a file or one written anew, and nothing is deleted
+  // taken out by hand: only in a file that has its last line and its marks, else it is half a file or one written anew, and nothing is deleted
   if (data && marked)
     missing
       .filter((m) => !m.found && !obj(D.deleted[m.p.id])[m.u])

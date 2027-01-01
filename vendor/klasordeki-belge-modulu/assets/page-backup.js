@@ -8,6 +8,7 @@
 //   read(text)  -> {page: {title, saved}, parts: [{part, units, n, add, differ, gone}], left: [{what, n}]: what has no place on this page, missing:
 //     [{what, n}]: what stands here and the backup says nothing of, others: the other texts of Compare…, settings, other: the file is another page's, none: no backup, newer}
 //   restore(found, 'add' | 'replace', {settings}) -> {added, changed, removed, differ, left, undo()}
+//   moment() -> {around(clear)}: clear() empties the page, and what the reader has added or changed since the moment stands there again
 // A file of a document of this page (_my answers.md, _my notes.md, also of earlier versions) is read like a backup of its parts. API: README.md.
 // One global: PageBackup; needs PageCore, FolderChoice, DocumentMerge, FolderDocument
 var PageBackup = (function () {
@@ -29,6 +30,7 @@ var PageBackup = (function () {
       save: save,
       read: read,
       restore: restore,
+      moment: moment,
       fileName: fileName,
       lang: lang,
       last: () => last,

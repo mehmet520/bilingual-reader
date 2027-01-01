@@ -13,7 +13,7 @@ var DocumentMarks = (function () {
   'use strict';
   const DM = window.DocumentMerge;
   const V = DM.version;
-  const { exact, simple, print, encode, decode } = window.DocumentText;
+  const { exact, simple, print, formerPrint, encode, decode, comment, level, code } = window.DocumentText;
   const obj = DM.obj;
   const LANGS = ['en', 'tr', 'de'];
   const FILE = 'file'; // the writer a change by hand has in the versions
@@ -24,7 +24,7 @@ var DocumentMarks = (function () {
   // @part document-marks/values.js        a unit's value without its text, and with it
   function format(o) {
     const lastLine = o.lastLine;
-    const LAST = new RegExp('^\\s*<!-- ' + o.name + ' v\\d');
+    const LAST = new RegExp('^<!-- ' + o.name + ' v\\d');
 
     // @part document-marks/write.js         the file written
     // @part document-marks/read.js          the file read: each unit, its version, what was changed or taken out by hand

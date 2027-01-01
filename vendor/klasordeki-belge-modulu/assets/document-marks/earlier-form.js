@@ -8,8 +8,9 @@ function byOldText(D, readable, c) {
   D.md = null;
   if (md && md === o.readableHash(readable)) return D; // as the page wrote it
   const sections = segments(
-    readable.split('\n').filter((l) => !/^<sub>.*<\/sub>\s*$/.test(l) && !o.oldTop.test(l)),
+    readable.split(/\r\n?|\n/).filter((l) => !/^<sub>.*<\/sub>\s*$/.test(l) && !o.oldTop.test(l)),
     c,
+    () => false,
     true
   ).loose;
   const is = (p, u, x) => (s) => {
