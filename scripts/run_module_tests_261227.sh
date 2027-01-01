@@ -25,8 +25,11 @@ shotdir() { local d="$D/shots-$TAG-$1"; mkdir -p "$d"; echo "$d"; }
 # name | folder | command (run in that folder)
 LIST="$RUN/suites.tsv"
 {
-printf '%s\t%s\t%s\n' okuma-duzeni "$S/okuma-duzeni-modulu" "\"$N\" tests/test_reading_view.mjs"   # the longest first
+printf '%s\t%s\t%s\n' klasordeki-two-browsers "$S/klasordeki-belge-modulu" "\"$N\" tests/test_two_browsers.mjs"   # the longest first
+printf '%s\t%s\t%s\n' klasordeki-document "$S/klasordeki-belge-modulu" "\"$N\" tests/test_folder_document.mjs"
+printf '%s\t%s\t%s\n' okuma-duzeni "$S/okuma-duzeni-modulu" "\"$N\" tests/test_reading_view.mjs"
 printf '%s\t%s\t%s\n' notlar-two-browsers "$S/notlar-modulu" "\"$N\" tests/test_notes_two_browsers.mjs"
+printf '%s\t%s\t%s\n' klasordeki-rules "$S/klasordeki-belge-modulu" "\"$N\" tests/test_rules.mjs"
 printf '%s\t%s\t%s\n' tema-palette_colors "$S/tema-modulu" "\"$N\" tests/test_palette_colors.mjs"
 for m in notlar-modulu:test_page_notes sayfa-cekirdegi:test_page_core ayarlar-modulu:test_settings_panel icindekiler-modulu:test_contents_panel bul-modulu:test_page_find yazdirma-modulu:test_page_print; do
   mod=${m%%:*}; t=${m##*:}; printf '%s\t%s\t%s\n' "$mod" "$S/$mod" "\"$N\" tests/$t.mjs \"$(shotdir "${mod%-modulu}")\""
@@ -40,7 +43,7 @@ printf '%s\t%s\t%s\n' quiz-page "$S/quiz-modulu" "\"$N\" tests/test_page_quiz.mj
 printf '%s\t%s\t%s\n' quiz-storage "$S/quiz-modulu" "\"$N\" tests/test_quiz_storage.mjs"
 printf '%s\t%s\t%s\n' quiz-print "$S/quiz-modulu" "\"$N\" tests/test_quiz_print.mjs"
 printf '%s\t%s\t%s\n' quiz-py "$S/quiz-modulu" "\"$P\" tests/test_page_quiz.py"
-[ ! -d "$S/klasordeki-belge-modulu" ] || printf '%s\t%s\t%s\n' quiz-document "$S/quiz-modulu" "\"$N\" tests/test_quiz_document.mjs"   # it needs that module
+printf '%s\t%s\t%s\n' quiz-document "$S/quiz-modulu" "\"$N\" tests/test_quiz_document.mjs"
 printf '%s\t%s\t%s\n' tema-palettes "$S/tema-modulu" "\"$N\" tests/test_palettes.mjs"
 printf '%s\t%s\t%s\n' cekirdek-browser "$S/sayfa-cekirdegi" "\"$N\" tests/test_browser.mjs"
 printf '%s\t%s\t%s\n' cekirdek-places "$S/sayfa-cekirdegi" "\"$N\" tests/test_places.mjs"
@@ -48,6 +51,7 @@ printf '%s\t%s\t%s\n' cekirdek-sentences "$S/sayfa-cekirdegi" "\"$N\" tests/test
 printf '%s\t%s\t%s\n' cekirdek-menu "$S/sayfa-cekirdegi" "\"$N\" tests/test_menu.mjs"
 printf '%s\t%s\t%s\n' klasor-secimi "$S/klasor-secimi-modulu" "\"$P\" tests/test_folder_choice.py"
 printf '%s\t%s\t%s\n' klasor-secimi-file "$S/klasor-secimi-modulu" "\"$N\" tests/test_folder_file.mjs"
+printf '%s\t%s\t%s\n' klasor-secimi-chosen "$S/klasor-secimi-modulu" "\"$N\" tests/test_chosen_folder.mjs"
 printf '%s\t%s\t%s\n' notlar-data "$S/notlar-modulu" "\"$N\" tests/test_notes_data.mjs"
 printf '%s\t%s\t%s\n' notlar-look "$S/notlar-modulu" "\"$N\" tests/test_notes_look.mjs"
 printf '%s\t%s\t%s\n' kopru-test_ai_bridge "$S/yapay-zeka-koprusu-modulu" "\"$P\" tests/test_ai_bridge.py"
@@ -73,8 +77,10 @@ printf '%s\t%s\t%s\n' tema-test_theme_editor "$S/tema-modulu" "\"$P\" tests/test
 printf '%s\t%s\t%s\n' tema-apply_theme-check "$S/tema-modulu" "\"$P\" scripts/apply_theme.py --check"
 printf '%s\t%s\t%s\n' zamanlayici-modulu "$S/zamanlayici-modulu" "\"$N\" tests/test_page_timer.mjs \"$(shotdir timer)\""   # its screenshots: docs/shots-TAG-timer/
 } > "$RUN/all.tsv"
-# test_former_engine.mjs wants a study page on its command line
-UNLISTED="$(cd "$S" && ls -- *-modulu/tests/*test*.mjs *-modulu/tests/test_*.py sayfa-cekirdegi/tests/test_*.* kelime-verisi/tests/test_*.py 2>/dev/null | grep -v /test_former_engine.mjs | while read -r t; do awk -F'\t' -v d="$S/${t%%/*}" -v f="tests/${t##*/}" '$2==d && index($3,f) {x=1} END {exit !x}' "$RUN/all.tsv" || printf '%s ' "$t"; done)"
+# Not in the list on purpose, both want the reader's own study pages on their command line, which are not in this repository:
+#   quiz-modulu/tests/test_former_engine.mjs BODY.html            the former engine and the module side by side, before the module's rules change
+#   klasordeki-belge-modulu/tests/test_old_pages.mjs PAGE.html …  files and pages of earlier versions, before the format of a file changes
+UNLISTED="$(cd "$S" && ls -- *-modulu/tests/*test*.mjs *-modulu/tests/test_*.py sayfa-cekirdegi/tests/test_*.* kelime-verisi/tests/test_*.py 2>/dev/null | grep -v -e /test_former_engine.mjs -e /test_old_pages.mjs | while read -r t; do awk -F'\t' -v d="$S/${t%%/*}" -v f="tests/${t##*/}" '$2==d && index($3,f) {x=1} END {exit !x}' "$RUN/all.tsv" || printf '%s ' "$t"; done)"
 awk -F'\t' -v only="$ONLY" 'only=="" {print; next} {n=split(only,w,","); for(i=1;i<=n;i++) if (index($1,w[i])) {print; next}}' "$RUN/all.tsv" > "$LIST"
 T0=$(date +%s)
 tr '\n' '\0' < "$LIST" | xargs -0 -S 8192 -P "$J" -I{} bash -c 'IFS=$(printf "\t") read -r n d c <<< "$1"; bash "$0" --one "$n" "$d" "$c"' "$0" {}
