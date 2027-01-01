@@ -90,7 +90,7 @@ CP.addView({
     const d = document.createElement('div');
     d.id = 'keylist';
     el.appendChild(d);
-    SET.shortcutsList(d, { groups: keyGroups, rest: () => T('More Keys') });
+    SET.shortcutsList(d, { groups: keyGroups, rest: () => T('Other Keys') });
   },
 });
 RV.on('view', () => CP.state() && CP.view() === 'keys' && CP.show('keys')); // ← → only in Single Page

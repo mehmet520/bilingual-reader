@@ -202,7 +202,7 @@
 ["Puts your question, the place and the marked text into the input field of {name}; you send it", "Sorunuzu, yeri ve seçili metni {name} yazma alanına koyar; siz gönderirsiniz", "Setzt deine Frage, die Stelle und den markierten Text ins Eingabefeld von {name}; du sendest sie selbst"],
 ["Saves the marked text (or the paragraph being read) with your question for the AI: ai-question.md in the chosen folder and the clipboard ({k})", "Seçili metni (ya da okunan paragrafı) sorunuzla yapay zekâ (YZ) için kaydeder: seçilen klasörde ai-question.md ve pano ({k})", "Speichert den markierten Text (oder den gelesenen Absatz) mit deiner Frage für die KI: ai-question.md im gewählten Ordner und die Zwischenablage ({k})"],
 ["Copies the marked text (or the paragraph being read) with its place, for pasting into any chat", "Seçili metni (ya da okunan paragrafı) yeriyle kopyalar; her sohbete yapıştırılabilir", "Kopiert den markierten Text (oder den gelesenen Absatz) mit der Stelle, zum Einfügen in jeden Chat"],
-["More Keys", "Öteki Tuşlar", "Weitere Tasten"],
+["Other Keys", "Öteki Tuşlar", "Weitere Tasten"],
 ["Flags and Notes", "İşaretler ve Notlar", "Markierungen und Notizen"],
 ["AI", "YZ", "KI"],
 ["Sticky Note", "Yapışkan Not", "Haftnotiz"],
