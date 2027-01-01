@@ -11,6 +11,8 @@ import { ENV, FOLDER, REPO, addNote, check, checkSoon, done, editText, emptyStor
 
 const lines = (n) => Array.from({ length: n }, (_, i) => `Im Garten ${i + 1} wächst ein Baum. Er trägt im Herbst viele Äpfel.`).join('\n\n')
 const SOURCE = `# Lesetexte\n\n## Erster Text\n\nHeute lernen wir eine schwierige Sprache. Das braucht vor allem Geduld.\n\nDieser Absatz geht weg.\n\nWir spielen gemeinsam im Garten. Danach essen wir.\n\n## Zweiter Text\n\n${lines(14)}\n\nAm Abend ist es still. Alle sind müde.\n`
+delete ENV.OKUMA_HEDEF // the new file goes beside the earlier one, as in the app; the whole suite sets a folder of its own for what is made
+ENV.OKUMA_LAYOUT = 'file'
 ENV.READER_PALETTES = python(join(REPO, 'tests/app_palettes.py'), 'all', join(REPO, 'src/app/PageColors.swift')).stdout.trim()
 const t = await openPage({ source: SOURCE, name: 'Über uns.md', words: true, width: 1000, height: 800 })
 const lang = () => t.run(() => void SET.set('uiLang', 'en'))
