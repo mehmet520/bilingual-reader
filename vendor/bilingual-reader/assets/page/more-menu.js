@@ -6,7 +6,7 @@ const MORE = PC.menu('#morebtn', {
   id: 'moremenu',
   label: inUI('More'),
   title: inUI(
-    "Opens Print, Translation Issues, Word Cards, the Scratchpad, Ask AI, the timer, Keyboard Shortcuts, How This Page Works and Clear This File's Browser Data"
+    "Opens Print, Corrections, Word Cards, the Scratchpad, Ask AI, the timer, Keyboard Shortcuts, How This Page Works and Clear This File's Browser Data"
   ),
   before: () => AI && AI.capture(), // the marked text, before the click may take it away
   items: [
@@ -42,13 +42,13 @@ const MORE = PC.menu('#morebtn', {
       run: saveWithoutAudio,
     },
     {
-      id: 'flags',
+      id: 'corrections',
       group: 1,
-      label: () => T('Translation Issues') + ' (' + flags.size + ')',
+      label: () => T('Corrections') + ' (' + TC.count() + ')',
       title: inUI(
-        'Collects the paragraphs you flagged as badly translated, so you can copy them for an AI to fix (F flags a paragraph)'
+        'Lists what you corrected or flagged in the text and its translations, and sends it to Bilingual Reader or an AI (F flags a paragraph)'
       ),
-      run: () => CP.show('flags'),
+      run: () => CP.show('corrections'),
     },
     {
       id: 'cards',
@@ -131,7 +131,7 @@ const MORE = PC.menu('#morebtn', {
       group: 4,
       label: inUI("Clear This File's Browser Data…"),
       title: inUI(
-        'Removes everything this browser keeps for this reading file: settings for this file, palette choice, read marks, reading position, flags, word cards, text edits, list changes, sticky notes and the Scratchpad. The file itself does not change'
+        'Removes everything this browser keeps for this reading file: settings for this file, palette choice, read marks, reading position, corrections and flags, word cards, list changes, sticky notes and the Scratchpad. The file itself does not change'
       ),
       run: () => SET.confirmClearPage(),
     },

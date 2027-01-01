@@ -17,7 +17,7 @@
 
 // Contents is the contents module (icindekiler-modulu): one ☰ opens it in its last state, 📌 Keep Sidebar Open in
 // its head switches between Keep Open (beside the text, ⌃ ⌘ S) and Peek (over the text, C); Collapse All, the text being read, ✓ read,
-// the matches of Find per text, ↩ Back after a link inside the page. Translation Issues, Word Cards, Keyboard Shortcuts, How This Page
+// the matches of Find per text, ↩ Back after a link inside the page. Corrections, Word Cards, Keyboard Shortcuts, How This Page
 // Works and AI Answers open in the same panel (its views, "‹ Contents" back).
 // ---- Contents (icindekiler-modulu): the tree is the page's list of texts (<ol id="toc">: texts, and the sections of a collection
 // with their texts), then the word lists the page shows (WLISTS, from the word meanings module's contents hook)
@@ -81,28 +81,8 @@ CP = ContentsPanel.create({
 });
 // Keep Open was this page's own key: carried over once
 SET.migrate({ navKeep: (raw) => (raw === '0' ? { contentsKeep: false } : raw === '1' ? { contentsKeep: true } : {}) });
-// the panel's other views: Translation Issues is this page's own section (its buttons and counters are found by id: it goes back to its holder when the panel draws
-// something else), Keyboard Shortcuts the settings module's list, Word Cards, AI Answers and Sticky Notes the views of their modules
-{
-  const s = byId('sv-flags'),
-    home = byId('brviews'),
-    mo = new MutationObserver(() => {
-      if (s.isConnected) return;
-      s.hidden = true;
-      home.appendChild(s);
-      mo.disconnect();
-    }); // the page is watched only while the panel shows the section
-  CP.addView({
-    id: 'flags',
-    title: () => T('Translation Issues'),
-    render: (el) => {
-      s.hidden = false;
-      el.appendChild(s);
-      mo.observe(document.body, { childList: true, subtree: true });
-      showFlags();
-    },
-  });
-}
+// the panel's other views: Keyboard Shortcuts is the settings module's list; Corrections, Word Cards, AI Answers and Sticky Notes are the views of their
+// modules
 CP.addView({
   id: 'keys',
   title: () => T('Keyboard Shortcuts'),
@@ -308,8 +288,8 @@ AI = AiBridge.create({
   placeOf: aiPlace,
   beforeOpen: () => PC.panels.closeOthers(null),
   topInset: () => Math.max(0, document.querySelector('header').getBoundingClientRect().bottom),
-  // one row near the marked text: → Sticky Note and → Scratchpad (notlar-modulu, each with its switch in Settings > General) and ✦ Ask AI
-  barExtras: () => (NOTES ? NOTES.barExtras() : []),
+  // one row near the marked text: → Sticky Note and → Scratchpad (notlar-modulu, each with its switch in Settings > General), ⚑ (corrections.js) and ✦ Ask AI
+  barExtras: () => (NOTES ? [...NOTES.barExtras(), TC.barExtra()] : []),
   showAnswer: (anchor, doc, title) => {
     CP.addView({
       id: 'ai-answer',
@@ -383,6 +363,9 @@ SCR = PageScratch.create({
   contents: CP,
   ai: AI,
 });
+
+// ---- Corrections (metin-duzeltme-modulu): its list is a view of this panel, its words on paper a part of Print…
+startCorrections();
 
 // ---- the timer (zamanlayici-modulu): Countdown, Stopwatch and Pomodoro (Exam divides its time among tasks, a reading file has none); its chip left of 🔍 while it runs, Timer in ⋯ More
 TMR = PageTimer.create({

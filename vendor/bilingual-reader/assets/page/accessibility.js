@@ -53,19 +53,7 @@ macKeys();
 RELANG.push(macKeys);
 // H-32: the interface is marked with the interface language (each text and language button with its own: the two-languages module)
 {
-  const ui = [
-      'header',
-      '#brset',
-      '#brprint',
-      '#sv-flags',
-      '#sv-cards',
-      '#sv-keys',
-      '#sv-how',
-      '#sv-answers',
-      '#edbox',
-      '#edsel',
-      '.wpop',
-    ],
+  const ui = ['header', '#brset', '#brprint', '#sv-cards', '#sv-keys', '#sv-how', '#sv-answers', '.wpop'],
     mark = () => document.querySelectorAll(ui.join(',')).forEach((e) => e.setAttribute('lang', UIL));
   mark();
   RELANG.push(mark);

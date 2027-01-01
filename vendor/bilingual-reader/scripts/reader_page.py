@@ -269,7 +269,8 @@ PCORE = _module("sayfa-cekirdegi", "page_core")
 PALETTES = _module("tema-modulu", "palettes")
 _PAGE_MODULES = (("ayarlar-modulu", "settings_panel"), ("icindekiler-modulu", "contents_panel"), ("bul-modulu", "page_find"),
                  ("yazdirma-modulu", "page_print"), ("notlar-modulu", "page_notes"), ("zamanlayici-modulu", "page_timer"),
-                 ("okuma-duzeni-modulu", "reading_view"), ("iki-dilli-duzen-modulu", "two_languages"))
+                 ("okuma-duzeni-modulu", "reading_view"), ("iki-dilli-duzen-modulu", "two_languages"),
+                 ("metin-duzeltme-modulu", "page_corrections"))
 _READ = lambda: _module("sesli-okuma-modulu", "read_aloud").head(frame=True)   # reading aloud, the sentence in a frame
 _sys.path.insert(0, str(HERE.parent.parent / "yapay-zeka-koprusu-modulu" / "scripts"))
 from ai_bridge import page as AIB  # noqa: E402
@@ -298,12 +299,12 @@ def paragraphs(parts):
 # here in this order. The JavaScript is one script: a function may be used before its file, a const or let only after it; what runs at once runs in this order
 PAGE_FILES = HERE.parent / "assets" / "page"
 CSS_FILES = ("base.css", "controls.css", "colors.css", "two-languages.css", "text.css", "top-bar.css", "panels.css",
-             "words.css", "flags.css", "edit-text.css", "read-aloud.css", "accessibility.css", "print.css")
+             "words.css", "read-aloud.css", "accessibility.css", "print.css")
 JS_FILES = ("copies.js", "base.js", "storage.js", "display-language.js", "settings.js", "reading-view.js", "sentences.js",
             "colors.js", "two-languages.js", "text-look.js", "top-bar.js", "keys.js", "print.js",
             "more-menu.js", "read-aloud.js",
-            "flags.js", "about.js", "edit-text.js", "words.js", "opening.js", "accessibility.js", "reset.js",
-            "modules.js")
+            "about.js", "words.js", "opening.js", "accessibility.js", "reset.js",
+            "corrections.js", "modules.js")
 
 
 def _joined(names):
@@ -508,29 +509,9 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
             '<label>Paper size <select id="pdfsize"><option value="A4">A4</option><option value="A5">A5</option></select></label>'
             '</div>\n')
     tools = prows + '</header>\n'
-    # the Contents panel is the contents module's (icindekiler-modulu): its tree is read from this list; Translation Issues, Word
-    # Cards, Keyboard Shortcuts and How This Page Works are its other views (these sections, mounted when shown)
+    # the Contents panel is the contents module's (icindekiler-modulu): its tree is read from this list; Corrections, Word
+    # Cards, Keyboard Shortcuts and How This Page Works are its other views
     body = ('<div class="wrap"><div id="brviews" hidden><ol id="toc">' + toc + '</ol>'
-            '<section id="sv-flags" class="sv" hidden><p class="muted">Paragraphs flagged as badly translated in this file. Copy them and paste them to the AI to fix; a flag clears itself when the text changes.</p>'
-            '<div class="lv"><button id="review" class="sw" type="button" role="switch" aria-checked="false" title="Flags a clicked or tapped sentence instead of reading it aloud; ⚑ in the player flags the sentence being read">Check translations</button>'
-            '<button id="flagtext" type="button" title="Flags every paragraph of the text on screen">Flag This Text</button><button id="flagall" type="button" title="Flags every paragraph of the document">Flag All</button></div>'
-            '<div class="lv"><button id="flag" type="button" title="Marks the selected paragraph, or the one at the reading line, as badly translated; again to remove (F)">Flag Translation</button>'
-            '<button id="flagcopy" type="button" title="Copies every flagged paragraph in all languages; paste it to the AI to fix">Copy Flagged (0)</button><button id="flagclear" type="button">Remove All Flags</button></div>'
-            '<div class="lv"><button id="flagapp" type="button" title="Opens Bilingual Reader on this Mac with the flagged paragraphs to translate them again; needs the app on this Mac">Retranslate in Bilingual Reader</button>'
-            '<button id="flagsave" type="button" title="Saves a copy of this file with its flags inside; open it in Bilingual Reader on any Mac to translate them again">Save Copy with Flags…</button>'
-            '<button id="checkapp" type="button" title="Opens Bilingual Reader on this Mac: a second engine checks the flagged paragraphs (nothing flagged: the whole file) and what it reports is translated again">Check in Bilingual Reader</button></div><ol id="flaglist"></ol>'
-            '<details id="ckinfo" hidden><summary>Second-Engine Check</summary><p id="cksum" class="muted"></p><ol id="cklist"></ol></details>'
-            '<h3 class="svh" data-ui>Edit Text</h3><p class="muted">Correct the original text: with Edit text on, a click on a sentence opens it; ⌘ click or ⇧ click (a tap on a touch screen) selects several to delete or merge at once. Bilingual Reader translates and voices only the changed sentences again.</p>'
-            '<div class="lv"><button id="edit" class="sw" type="button" role="switch" aria-checked="false" title="Opens a clicked sentence of the original language for editing">Edit text</button></div><p id="edcount" class="muted"></p>'
-            '<div class="lv"><button id="edapp" type="button" title="Opens Bilingual Reader on this Mac with the changes; it makes a new reading file">Apply in Bilingual Reader</button>'
-            '<button id="edsave" type="button" title="Saves a copy of this file with the changes inside; open it in Bilingual Reader on any Mac to apply them">Save Copy with Changes…</button><button id="edclear" type="button">Discard Changes</button></div></section>'
             '</div><main id="main">' + main + '\n'
-            + footer + '\n</main></div>'
-            '<dialog id="edbox" aria-labelledby="edT"><h2 id="edT">Edit Sentence</h2><textarea id="edtext" rows="4" aria-labelledby="edT"></textarea>'
-            '<ol id="edlist"></ol><p class="muted edone">Split at Cursor makes two sentences where the cursor is (a period is added when the first part has no end mark).</p>'
-            '<div class="lv edmany"><button id="eddelall" type="button">Delete Selected</button><button id="edmergeall" type="button" title="Joins the selected sentences of one paragraph that follow each other">Merge Selected</button><button id="edcancel2" type="button">Cancel</button></div>'
-            '<div class="lv edone"><button id="edok" type="button">Save</button>'
-            '<button id="edsplit" type="button">Split at Cursor</button><button id="edmerge" type="button">Merge with Next</button><button id="eddel" type="button">Delete Sentence</button>'
-            '<button id="edcancel" type="button">Cancel</button></div></dialog>'
-            '<div id="edsel" hidden role="status"><span id="edseln"></span><button id="edselgo" type="button">Edit Selected…</button><button id="edselx" type="button">Clear Selection</button></div>')
+            + footer + '\n</main></div>')
     return head + bar + tools + body + audio + art + '<script>' + JS + '</script></body></html>'

@@ -58,24 +58,17 @@
   #keylist h3 {
     font-size: var(--ui-fs);
   }
-  /* side panel views (ÖNERİ-288): Translation Issues, Keyboard Shortcuts, How This Page Works in the contents' place */
+  /* the page's own part under the list of Corrections */
   .sv {
     padding: 8px 2px 24px;
     font-size: var(--ui-fs);
     line-height: 1.4;
-  }
-  .sv[hidden] {
-    display: none;
   }
   .sv .lv {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
     margin: 8px 0;
-  }
-  .sv h3.svh {
-    font-size: var(--ui-fs);
-    margin: 18px 0 4px;
   }
   .sv details {
     margin: 10px 0;

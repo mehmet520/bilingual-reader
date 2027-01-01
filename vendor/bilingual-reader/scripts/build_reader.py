@@ -171,7 +171,7 @@ def main():
         ([note] if note else []) + ([f"<span>Translations:</span> <time datetime=\"{datetime.date.today():%Y-%m-%d}\">{datetime.date.today():%d.%m.%Y}</time>"] if len(langs) > 1 else [])  # one language: no translations
     # buildinfo: how the page was made (languages, engines, audio type, voices, recorded languages, terms; meta.json "settings"
     # without its report); from_html.py writes it back to meta.json, the Bilingual Reader app shows it when the page is given again
-    info = {k: v for k, v in (meta.get("settings") or {}).items() if k not in ("report", "flags")}   # a rebuilt page has no flags
+    info = {k: v for k, v in (meta.get("settings") or {}).items() if k not in ("report", "flags", "flagWords", "edits", "corrections")}   # a rebuilt page has no corrections
     if info.get("layout") not in (None, "side", "paragraph", "sentence"):
         raise SystemExit(msg("meta.json, settings, layout: %s is not side, paragraph or sentence") % info["layout"])
     info.update(langs=langs, audio="none", audio_langs=[], voices={})
@@ -185,6 +185,7 @@ def main():
     # again from its source), else a new one. The source gets it too: the page made again from it stays the same page
     pid = meta.get("page_id") or (page_id_of(out.read_text(encoding="utf-8")) if out.is_file() else None) or new_page_id()
     info["page_id"] = pid
+    info["made"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")   # a correction made before it that is in the text is done
     if meta.get("page_id") != pid:
         write_whole(src / "meta.json", json.dumps({**meta, "page_id": pid}, ensure_ascii=False, indent=1) + "\n")
     if "terms" in info or gloss:
