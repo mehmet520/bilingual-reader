@@ -117,8 +117,8 @@ formats_errors() {
   B "$T/o/eski.txt" >/dev/null && [ -s "$O/eski/eski.html" ] && pass "non-UTF-8 txt (cp1252) read" || fail "cp1252 txt"
 
   SK="$K/vendor/bilingual-reader/scripts"        # the repository's own copy: the tests run without ~/.agent-skills
-  "$PY" "$K/tests/page_messages_test.py" "$SK" \
-    && pass "every message of the bilingual-reader skill has German and Turkish in its messages.json" || fail "skill messages.json incomplete"
+  "$PY" "$K/tests/page_messages_test.py" "$SK" && "$PY" "$K/tests/page_messages_test.py" "$SK/../../sesli-okuma-modulu/scripts" \
+    && pass "every message of the bilingual-reader skill and of the recording has German and Turkish in messages.json" || fail "skill messages.json incomplete"
   printf '<!doctype html><title>x</title><p>x</p>\n' > "$T/noaudio.html"
   r_de=$(READER_UI_LANG=de "$PY" "$SK/strip_audio.py" "$T/noaudio.html"); r_en=$(env -u READER_UI_LANG "$PY" "$SK/strip_audio.py" "$T/noaudio.html")
   [[ "$r_de" == *"keine aufgenommene Audiospur, Datei unverändert."* && "$r_en" == *"no recorded audio, file unchanged."* ]] \

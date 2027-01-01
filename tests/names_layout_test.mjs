@@ -36,7 +36,7 @@ const NAMES = {
   '.spm-item[data-key="uiLang"] .spm-l': 'Display language',
   '.spm-item[data-key="uiLang"] select option': 'Browser Language',
   '#moremenu-clear .pc-mname': "Clear This File's Browser Data…",
-  '#pSleep [data-m=end]': 'End of Text',
+  '[data-key=raSleep] [role=radio]:last-child': 'End of Section',
   '#moremenu-flags .pc-mname': 'Translation Issues (0)',
   '.spm-reset': 'Reset All Settings…',
   '.tp-palettes > .tp-h': 'Color Palettes',
@@ -131,11 +131,11 @@ const fingers = (sels) =>
 const reached = await t.run(fingers, ['.tp-palettes [data-act=add]']) // the controls in Settings with the panel open, the others with it closed
 await t.run(() => {
   SET.close()
-  setTts(true)
+  readOn(document.querySelector('[data-tl=main] .s'))
 })
 await t.when(() => !SET.isOpen())
 await settle()
-Object.assign(reached, await t.run(fingers, ['#menubtn', '#morebtn', '#navbtn', '#findbtn', '#pPlay', '#pSet', 'article>.tl-bar button', '.rv-mark']))
+Object.assign(reached, await t.run(fingers, ['#menubtn', '#morebtn', '#navbtn', '#findbtn', '#readbtn', '.ra-play', '.ra-set', '.ra-close', 'article>.tl-bar button', '.rv-mark']))
 if (TOUCH)
   check(
     'sizeOk',
@@ -202,7 +202,7 @@ await checkSoon(
     window.SAME,
     byId('fsin').value,
     col,
-    byId('pBoth').checked,
+    document.querySelector('.spm-item[data-key=bothLanguages] input').checked,
     SET.get('textSize'),
     localStorage.getItem('reading-page.textSize'),
     RV.isRead(TEXTS[0].id)
@@ -231,7 +231,7 @@ check('levels', 'palettes in place of Set as Default and Restore Original; Origi
 const animation = await t.run(() => {
   const choice = document.querySelector('.tp-fields [id$="f-anim"]')
   const names = [...choice.options].map((o) => o.textContent)
-  return [choice.localName, names.join(), names[choice.selectedIndex], document.body.classList.contains('hla-fade')]
+  return [choice.localName, names.join(), names[choice.selectedIndex], document.body.classList.contains('ra-an-fade')]
 })
 check('anim', 'the highlight’s animation is a choice of six, Fade In at first', animation, [
   'select',
@@ -258,8 +258,8 @@ await t.run(() => void SET.close())
 // -- the display language in place: the texts equal a fresh page's in that language
 const texts = () => {
   const out = []
-  const counters = '#brprint,.fnd-bar,.pc-ns,.ptm-chip,.pcount,#hpos,#pSleepT,#keylist,#howlist,script,style'
-  for (const part of document.querySelectorAll('header,.spm-panel .brset,#player,article>.tl-bar,.rv-read,.rv-skip')) {
+  const counters = '#brprint,.fnd-bar,.pc-ns,.ptm-chip,.ra-count,#hpos,.ra-when,#keylist,#howlist,script,style'
+  for (const part of document.querySelectorAll('header,[data-key=raVoice],[data-key=raSleep],article>.tl-bar,.rv-read,.rv-skip')) {
     const walk = document.createTreeWalker(part, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT)
     for (let n; (n = walk.nextNode());) {
       if (n.nodeType === 3) {

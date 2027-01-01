@@ -22,10 +22,10 @@ for (const mode of ['light', 'dark']) {
   const frames = await t.run(() => {
     const e = document.querySelector('article [data-tl=main] p.tl-split span.s[data-g="1"]')
     e.scrollIntoView({ block: 'center' })
-    ttsHi({ el: e })
-    const all = hlBox.filter((b) => b.classList.contains('hlf'))
-    const mates = all.filter((b) => b.classList.contains('hlf2'))
-    return [all.length - mates.length, mates.length, !!mates[0]?.querySelector('.hfr') && !mates[0].querySelector('.hfr').getAttribute('stroke-dasharray')]
+    readOn(e)
+    const all = [...document.querySelectorAll('.ra-over')]
+    const mates = all.filter((b) => b.classList.contains('ra-two'))
+    return [all.length - mates.length, mates.length, !!mates[0]?.querySelector('.ra-line1') && !mates[0].querySelector('.ra-line1').getAttribute('stroke-dasharray')]
   })
   check(
     mode + 'Frame',
@@ -34,6 +34,6 @@ for (const mode of ['light', 'dark']) {
     ([own, mates, solid]) => own > 0 && mates > 0 && solid
   )
   await t.shot(`highlight-both-columns-${mode}`)
-  await t.run(() => void ttsHi(null))
+  await t.run(() => void RA.close())
 }
 done()

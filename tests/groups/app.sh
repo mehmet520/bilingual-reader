@@ -179,8 +179,8 @@ app_disk_image() {
 
 app_microsoft_voices() {
   if online "Microsoft's voice list"; then
-    r=$("$PY" "$K/tests/microsoft_voices_test.py" "$OKUMA_READER/languages.json")
-    [[ "$r" == ok* ]] && pass "every voice of languages.json is in Microsoft's list (${r#ok } voices there)" || fail "voices: $r"
+    r=$("$PY" "$K/tests/microsoft_voices_test.py" "$OKUMA_READER/../../sesli-okuma-modulu/assets/recording-voices.json")
+    [[ "$r" == ok* ]] && pass "every voice recorded audio can ask for is in Microsoft's list (${r#ok } voices there)" || fail "voices: $r"
   fi
 }
 

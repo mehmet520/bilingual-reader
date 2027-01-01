@@ -24,6 +24,8 @@ READER = os.environ.get("OKUMA_READER") or _first(os.path.join(HERE, "bilingual-
                 os.path.join(HERE, "vendor", "bilingual-reader", "scripts"))
 # The page core beside it: its rule where a sentence ends (page_sentences.py), a file written whole or not at all (whole_file.py)
 CORE = os.path.normpath(os.path.join(READER, "..", "..", "sayfa-cekirdegi", "scripts"))
+# The recording of the page's audio (reader_audio.py, the read-aloud module)
+AUDIO = os.path.normpath(os.path.join(READER, "..", "..", "sesli-okuma-modulu", "scripts"))
 OCR = _first(os.path.join(HERE, "bin", "ocr"), os.path.join(HOME, ".agent-skills", "icerik-cikarma", "scripts", "ocr"))
 APPLE_TEXT = os.path.join(HERE, "bin", "apple-text")
 # The log stays outside the app: writing into the bundle would break its signature

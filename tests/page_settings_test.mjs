@@ -70,7 +70,7 @@ const inForce = (colors) => {
     colors: b.contains(colors),
     serif: b.contains('serif'),
     marks: b.contains('marks'),
-    reading: [SET.get('toolbar'), ttsOn, contOn(), gapS(), repN()],
+    reading: [SET.get('toolbar'), SET.get('readAloud'), SET.get('continuous'), SET.get('pause') ? SET.get('pauseLength') : 0, SET.get('repeat') ? 1 + SET.get('repeatTimes') : 1],
     lookup: LOOKUP,
     langs: TL.get().main + '/' + TL.get().second
   }
@@ -126,9 +126,9 @@ bound.push(await t.soon(langs, (v) => v.endsWith('-')), await t.soon(shown, fals
 await t.run(click, 'two')
 bound.push(await t.soon(langs, 'trde'))
 await t.run(() => void SET.open('audio'))
-await t.when(() => !!byId('pGapOn').closest('.spm-item').offsetHeight)
+await t.when(() => !!document.querySelector('.spm-item[data-key=pause]')?.offsetHeight)
 bound.push(await t.run(shown, 'pauseLength'))
-await t.run(click, 'pGapOn')
+await t.run(() => document.querySelector('.spm-item[data-key=pause] input').click())
 bound.push(await t.soon(shown, true, 'pauseLength'))
 await t.run(() => {
   SET.close()
@@ -154,7 +154,7 @@ const look = await t.run(async () => {
   for (const tab of document.querySelectorAll('.spm-tabs [role=tab]')) {
     tab.click()
     await drawn()
-    for (const e of document.querySelectorAll('.spm-panel .brset :is(button,select)')) {
+    for (const e of document.querySelectorAll('.spm-panel :is(.ra-rows, .tp-palettes) :is(button,select)')) {
       if (!e.offsetWidth) continue
       n++
       const b = e.getBoundingClientRect()
@@ -164,14 +164,14 @@ const look = await t.run(async () => {
       if (/outset|inset/.test(getComputedStyle(e).borderTopStyle)) bad.push((e.id || e.className) + ' default look')
       if (e.matches('.ctl button') && (text.left < b.left + 1 || text.right > b.right - 1)) bad.push(e.id + ' cut')
     }
-    const voice = byId('pVoice')
+    const voice = document.querySelector('[data-key=raVoice] select')
     if (voice && voice.offsetWidth) {
       const first = voice.options[0]
       const was = first.textContent
       first.textContent = 'Automatic (a voice with a long name · high quality)'
       voice.selectedIndex = 0
       await drawn()
-      if (voice.scrollHeight > voice.clientHeight + 1) bad.push('pVoice cut')
+      if (voice.scrollHeight > voice.clientHeight + 1) bad.push('voice cut')
       first.textContent = was
     }
   }
@@ -188,13 +188,13 @@ const segments = async () => {
   SET.open('appearance')
   document.querySelector('.tp-more').open = true
   await settled()
-  for (const e of document.querySelectorAll('.spm-panel :is(.brset, .tp-palettes) *')) {
+  for (const e of document.querySelectorAll('.spm-panel .tp-palettes *')) {
     const s = getComputedStyle(e)
     const line = parseFloat(s.borderTopWidth) > 0 && !(parseFloat(s.borderLeftWidth) > 0)
     if (e.offsetWidth && line && parseFloat(s.borderTopLeftRadius) > 0)
       bad.push('separator with round ends ' + (e.id || e.className || e.textContent.slice(0, 20)))
   }
-  for (const g of document.querySelectorAll('.spm-panel :is(.brset, .tp-more) [role=radiogroup]')) {
+  for (const g of document.querySelectorAll('.spm-panel .tp-more [role=radiogroup]')) {
     const c = getComputedStyle(g)
     const parts = [...g.querySelectorAll('[role=radio]')]
     const first = parts[0]

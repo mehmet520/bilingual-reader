@@ -1,6 +1,6 @@
 // Voices.swift - the voice catalog from voice_catalog.py: choosable Mac and Microsoft voices per language and what Auto picks.
-// The rules (male first; Microsoft male -> female -> Mac; Mac only Premium/Enhanced) live in bilingual-reader's
-// reader_audio.py; the window shows their result and never decides itself.
+// The rules (male first; Microsoft male -> female -> Mac; Mac only Premium/Enhanced) live in the read-aloud
+// module's reader_audio.py; the window shows their result and never decides itself.
 import Foundation
 
 struct MacVoice: Decodable, Hashable { let name: String; let locale: String; let quality: String; let gender: String }

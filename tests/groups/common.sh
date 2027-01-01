@@ -79,7 +79,7 @@ need_browser() {
   if [ -z "$BROWSER_OK" ]; then
     local d; d=$(tmp_folder); printf 'Ein Satz. Noch einer.\n' > "$d/p.txt"
     OKUMA_HEDEF="$d" B "$d/p.txt" >/dev/null 2>&1
-    BROWSER_MSG=$(node "$OKUMA_READER/audio_texts.mjs" "$(find "$d" -name '*.html' | head -1)" 2>&1 | tail -1)
+    BROWSER_MSG=$(node "$OKUMA_READER/../../sesli-okuma-modulu/scripts/audio_texts.mjs" "$(find "$d" -name '*.html' | head -1)" 2>&1 | tail -1)
     case "$BROWSER_MSG" in '{'*) BROWSER_OK=1;; *) BROWSER_OK=0;; esac; drop "$d"
   fi
   [ "$BROWSER_OK" = 1 ] && return 0
@@ -107,7 +107,7 @@ build_helpers() {
     && pass "helpers built from the repository (bin/apple-text, bin/ocr)" || fail "helpers could not be built (swiftc, SDK $sdk)"
   probe_ocr
   # every page script of the skill parses (a syntax error stopped recorded audio without a clear message)
-  for f in "$OKUMA_READER"/*.mjs "$OKUMA_READER"/../assets/page/*.js; do
+  for f in "$OKUMA_READER"/*.mjs "$OKUMA_READER"/../assets/page/*.js "$OKUMA_READER"/../../sesli-okuma-modulu/scripts/*.mjs; do
     [ ! -e "$f" ] || node --check "$f" 2>/dev/null || bad="$bad $(basename "$f")"
   done
   [ -z "$bad" ] && pass "the skill's .mjs scripts parse (node --check)" || fail "syntax error in:$bad"

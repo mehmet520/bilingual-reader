@@ -45,7 +45,7 @@ const review = await t.run(
   (sel) => {
     byId('review').click()
     document.querySelector(sel).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
-    return { flags: [...flags], reads: !!speakingEl, on: byId('review').getAttribute('aria-checked') }
+    return { flags: [...flags], reads: !!readingEl(), on: byId('review').getAttribute('aria-checked') }
   },
   sentence(1, 1)
 )
