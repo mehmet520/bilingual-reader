@@ -2,7 +2,7 @@
 Markdown bold, inline code and in a list item; an English phrase inside a Turkish sentence stays Turkish (it is not a
 sentence of its own) unless it is set off by quotes, bold or code: then it gets its own span and the page reads the
 sentence in parts, each with its own voice (checked with what the page reads, through audio_texts.mjs in Edge/Chrome,
-the same texts the recorded audio takes). Usage: python3 own_lang_test.py <project folder>"""
+the same texts the recorded audio takes). A paragraph in Arabic inside the Turkish text is recorded with that text (--audio-langs tr), under its own language. Usage: python3 own_lang_test.py <project folder>"""
 import glob, json, os, shutil, subprocess, sys, tempfile
 K = sys.argv[1]
 sys.path.insert(0, K)
@@ -41,6 +41,19 @@ except ValueError:
 want_en = ["All rights reserved, viewing only"]
 if got.get("en") != want_en or not any(x == "Öneri:" for x in got.get("tr", [])) or not any(x == "ve ayrıca lisans dosyası." for x in got.get("tr", [])):
     bad.append("read in parts: %s %s" % (json.dumps(got, ensure_ascii=False)[:300], r.stderr[-200:]))
+# Recorded audio of the Turkish text alone (--audio-langs tr): a paragraph in Arabic that stands in it is recorded too, for an Arabic voice; the German text is not
+TR, AR = "Bugün hava çok güzel ve biz dışarıda kalıyoruz.", "اللهم إني أسألك العفو والعافية في الدنيا والآخرة"
+open(T + "/b.md", "w").write(TR + "\n\n" + AR + "\n")
+subprocess.run([sys.executable, os.path.join(K, "make_reader.py"), T + "/b.md", "--hedef", T + "/p", "--source-lang", "tr", "--langs", "de", "--engine", "mock", "--fallback", "none"],
+               env=env, capture_output=True)
+page = (glob.glob(T + "/p/*.html") + glob.glob(T + "/p/*/*.html") or [""])[0]
+r = subprocess.run(["node", os.path.join(READER, "../../sesli-okuma-modulu/scripts/audio_texts.mjs"), page, "tr"], capture_output=True, text=True, timeout=120)
+try:
+    got = {k: v for k, v in json.loads(r.stdout).items() if k != "_ayah"}
+except ValueError:
+    got = {}
+if sorted(got) != ["ar", "tr"] or AR not in got["ar"] or TR not in got["tr"]:
+    bad.append("to record of the Turkish text: %s %s" % (json.dumps(got, ensure_ascii=False)[:300], r.stderr[-200:]))
 shutil.rmtree(T)
-print("own-language sentences and runs: %d cases, read in parts" % len(cases) if not bad else "; ".join(bad))
+print("own-language sentences and runs: %d cases, read in parts, a paragraph in another language recorded with its text" % len(cases) if not bad else "; ".join(bad))
 sys.exit(1 if bad else 0)
