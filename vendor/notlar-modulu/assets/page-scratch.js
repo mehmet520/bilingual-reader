@@ -1489,7 +1489,14 @@ var PageScratch = (function () {
           return;
         }
         // ⇧ Enter: a line break inside the paragraph, said by us: Safari takes it for Enter and makes a new paragraph
-        if (e.key === 'Enter' && e.shiftKey && !e.altKey && !e.isComposing && t.classList && t.classList.contains('psc-ed')) {
+        if (
+          e.key === 'Enter' &&
+          e.shiftKey &&
+          !e.altKey &&
+          !e.isComposing &&
+          t.classList &&
+          t.classList.contains('psc-ed')
+        ) {
           e.preventDefault();
           document.execCommand('insertLineBreak');
           return;
@@ -1547,6 +1554,7 @@ var PageScratch = (function () {
       var bottom = page ? innerHeight : sc.getBoundingClientRect().bottom,
         over = b.bottom + 3 * lh - bottom;
       if (over > 0) {
+        PC.places.ownScroll(300);
         if (page) window.scrollBy(0, over);
         else sc.scrollTop += over;
       }
@@ -1762,6 +1770,7 @@ var PageScratch = (function () {
         }
         e2.focus();
         placeAt(nx, 0);
+        PC.places.ownScroll(300);
         nx.scrollIntoView({ block: 'nearest' });
         keepCaret();
       }

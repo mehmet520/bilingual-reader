@@ -1513,6 +1513,7 @@ var PageNotes = (function () {
       var b = r.getBoundingClientRect(),
         hd = document.querySelector(cfg.bar || 'header'),
         top = hd ? Math.max(0, hd.getBoundingClientRect().bottom) : 0;
+      PC.places.ownScroll(300);
       window.scrollBy({ top: b.top - top - (innerHeight - top) / 3, behavior: 'instant' });
       flash(id);
       drawMarks();
@@ -1563,6 +1564,7 @@ var PageNotes = (function () {
         winSide = 'sheet';
         var lb = ranges[id] && lineBox(ranges[id]),
           sh = dlg.getBoundingClientRect();
+        PC.places.ownScroll(300);
         if (lb && lb.bottom > sh.top - 12) window.scrollBy({ top: lb.bottom - (sh.top - 24), behavior: 'instant' });
         else if (lb && lb.top < 60) window.scrollBy({ top: lb.top - 80, behavior: 'instant' });
         return;
@@ -1616,6 +1618,7 @@ var PageNotes = (function () {
         // not enough room below: the page goes up as far as the paragraph stays in sight, the window with it
         var by = Math.min(y + dh - innerHeight + 16, b.top - top - 8),
           y0 = scrollY;
+        PC.places.ownScroll(300);
         if (by > 0) window.scrollBy({ top: by, behavior: 'instant' });
         y = Math.max(top + 4, Math.min(y - (scrollY - y0), innerHeight - dh - 8));
         dlg.style.top = Math.round(y) + 'px';
@@ -2665,6 +2668,7 @@ var PageNotes = (function () {
       var m2 = markOf(n.id);
       if (m2) {
         m2.focus({ preventScroll: true });
+        PC.places.ownScroll(300);
         if (m2.scrollIntoView) m2.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         if (was) preview(m2, 'key');
       } // the preview follows the icon
@@ -2955,6 +2959,7 @@ var PageNotes = (function () {
       winSide = side;
       winManual = manual;
       sideLabel();
+      PC.places.ownScroll(300);
       window.scrollTo({ top: y, behavior: 'instant' });
       ta = dlg.querySelector('textarea');
       ta.setSelectionRange(sel[0], sel[1]);
