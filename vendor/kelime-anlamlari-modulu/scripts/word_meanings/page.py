@@ -22,7 +22,8 @@ def version():
 
 def files():
     """{"css", "js", "text"}: word-meanings.css, word-meanings.js, word-meanings-text.json"""
-    return {k: (ASSETS / n).read_text(encoding="utf-8") for k, n in
+    import page_core  # puts the parts of the script in their places
+    return {k: page_core.joined(ASSETS / n) for k, n in
             (("css", "word-meanings.css"), ("js", "word-meanings.js"), ("text", "word-meanings-text.json"))}
 
 

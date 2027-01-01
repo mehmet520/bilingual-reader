@@ -41,7 +41,7 @@ ITALIC = (re.compile(r"(?<![*\w])\*(?![\s*])([^*\n]+?)(?<![\s*])\*(?![*\w])"), r
 
 
 # Quran verse: [surah:verse] or [surah:first-last] at the start of a paragraph is not shown;
-# it becomes <p data-ayah>; that paragraph is not split into sentences and its audio uses the reciter's verse recordings (reader_audio.quran_fetch).
+# it becomes <p data-ayah>; that paragraph is not split into sentences and its audio uses the reciter's verse recordings (recording/quran.py of the read-aloud module).
 _AY = r"\d{1,3}:\d{1,3}(?:-\d{1,3}|:\d{1,3}-\d{0,3})?"
 AYAH = re.compile(rf"^\[({_AY}(?:,{_AY})*)\](?!\()\s*")
 

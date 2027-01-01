@@ -18,7 +18,7 @@ def version():
 def files():
     """{file name: its text}; SystemExit with the folder named when one is missing"""
     try:
-        return {n: (ASSETS / n).read_text(encoding="utf-8") for n in FILES}
+        return {n: page_core.joined(ASSETS / n) for n in FILES}
     except OSError as e:
         raise SystemExit("The theme module is missing: %s (%s). It comes from the tema-modulu skill." % (ASSETS, e.strerror))
 

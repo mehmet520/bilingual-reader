@@ -27,6 +27,7 @@
 ["{name} opens with the question in its input field: check it and press Enter.", "{name} açılıyor, soru yazma alanında: bakın ve Enter'a basın.", "{name} öffnet sich, die Frage steht im Eingabefeld: prüfen und Enter drücken."],
 ["{name} opens and sends the question at once.", "{name} açılıyor ve soruyu hemen gönderiyor.", "{name} öffnet sich und sendet die Frage sofort."],
 ["{name} opens with the question; if it was not sent, check it and press Enter.", "{name} soruyla açılıyor; gönderilmediyse bakın ve Enter'a basın.", "{name} öffnet sich mit der Frage; wurde sie nicht gesendet, prüfen und Enter drücken."],
+["It is copied too: {v} pastes it.", "Ayrıca kopyalandı: {v} ile yapıştırılır.", "Auch kopiert: {v} fügt sie ein."],
 ["Copied. {name} opens: paste the question with {v} and press Enter.", "Kopyalandı. {name} açılıyor: soruyu {v} ile yapıştırın ve Enter'a basın.", "Kopiert. {name} öffnet sich: die Frage mit {v} einfügen und Enter drücken."],
 ["Select some text first.", "Önce bir metin seçin.", "Markiere zuerst einen Text."],
 ["Ask AI about this place", "Bu yeri YZ'ye sor", "KI zu dieser Stelle fragen"],

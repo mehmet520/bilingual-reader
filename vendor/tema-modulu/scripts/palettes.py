@@ -24,10 +24,10 @@ def text_rows():
 
 def head(layer=None):
     """<style> and <script> for a page's <head>, after theme_head.head(). layer: the cascade layer of the CSS (theme_head.head)"""
-    js = page_core.tight_js((ASSETS / "palettes.js").read_text(encoding="utf-8"))
+    js = page_core.tight_js(page_core.joined(ASSETS / "palettes.js"))
     js += "\nif(!ThemeEditor.palettes.TEXT.length)ThemeEditor.palettes.TEXT.push.apply(ThemeEditor.palettes.TEXT," + json.dumps(text_rows(), ensure_ascii=False, separators=(",", ":")) + ");"
     js = re.sub(r"</(script)", r"<\\/\1", js, flags=re.I)
-    css = page_core.tight_css((ASSETS / "palettes.css").read_text(encoding="utf-8"))
+    css = page_core.tight_css(page_core.joined(ASSETS / "palettes.css"))
     return page_core.head() + "<style>" + ("@layer %s{%s}" % (layer, css) if layer else css) + "</style><script>" + js + "</script>"
 
 

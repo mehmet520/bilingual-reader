@@ -24,10 +24,10 @@ def version():
 def head(math=True, frame=False):
     """The page core's block, then <style> and <script> of the module for a page's <head>; code comments left out, "</script" escaped.
     math=False: without the words for formulas (a page that has none); frame=True: with the framed shape for mark: 'frame'"""
-    js = page_core.tight_js("\n".join(_read(f) for f in (["read-aloud-math.js"] if math else []) + (["read-aloud-frame.js"] if frame else []) + ["read-aloud.js"]))
+    js = page_core.tight_js("\n".join(page_core.joined(ASSETS / f) for f in (["read-aloud-math.js"] if math else []) + (["read-aloud-frame.js"] if frame else []) + ["read-aloud.js"]))
     if math:
         js += "\nObject.assign(ReadAloudMath.WORDS," + _json("read-aloud-math.json") + ");"
     js += "\nif(!ReadAloud.TEXT.length)ReadAloud.TEXT.push.apply(ReadAloud.TEXT," + _json("read-aloud-text.json") + ");Object.assign(ReadAloud.VOICES," + _json("read-aloud-voices.json") + ");"
     js = re.sub(r"</(script)", r"<\\/\1", js, flags=re.I)
-    css = page_core.tight_css(_read("read-aloud.css"))
+    css = page_core.tight_css(page_core.joined(ASSETS / "read-aloud.css"))
     return page_core.head() + "<style data-read-aloud>" + css + "</style><script data-read-aloud>" + js + "</script>"

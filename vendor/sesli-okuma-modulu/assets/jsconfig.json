@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "lib": [
+      "ESNext",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "checkJs": false
+  },
+  "include": [
+    "read-aloud.js",
+    "read-aloud",
+    "read-aloud-math.js",
+    "read-aloud-frame.js"
+  ]
+}

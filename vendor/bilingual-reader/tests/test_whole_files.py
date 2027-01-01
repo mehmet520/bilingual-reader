@@ -6,7 +6,8 @@ import asyncio, json, os, pathlib, resource, shutil, signal, subprocess, sys, te
 S = pathlib.Path(__file__).resolve().parents[1] / "scripts"
 sys.path[:0] = [str(S), str(S.parents[1] / "sesli-okuma-modulu" / "scripts")]
 sys.dont_write_bytecode = True
-import reader_audio as A  # noqa: E402
+from recording.cache import _index, _save_index, _whole  # noqa: E402
+from recording.microsoft import edge_fetch  # noqa: E402
 
 T = pathlib.Path(os.path.realpath(tempfile.mkdtemp(prefix="whole-page-")))
 TMP = T / "tmp"
@@ -86,11 +87,11 @@ try:
     # the audio cache: its list, and a recording that breaks off while it comes from the net
     cache = T / "cache"
     cache.mkdir()
-    A._save_index(cache, {"a": 1})
+    _save_index(cache, {"a": 1})
     was = resource.getrlimit(resource.RLIMIT_FSIZE)
     resource.setrlimit(resource.RLIMIT_FSIZE, (1000, was[1]))
     try:
-        for job in (lambda: A._save_index(cache, {"a": "x" * 5000}), lambda: A._whole(cache / "b.mp3", b"x" * 5000)):
+        for job in (lambda: _save_index(cache, {"a": "x" * 5000}), lambda: _whole(cache / "b.mp3", b"x" * 5000)):
             try:
                 job()
                 check("the cache on a full disk is an error", False)
@@ -98,7 +99,7 @@ try:
                 pass
     finally:
         resource.setrlimit(resource.RLIMIT_FSIZE, was)
-    check("the cache on a full disk", A._index(cache) == {"a": 1} and os.listdir(cache) == ["index.json"], os.listdir(cache))
+    check("the cache on a full disk", _index(cache) == {"a": 1} and os.listdir(cache) == ["index.json"], os.listdir(cache))
 
     class Net:
         class Communicate:
@@ -111,7 +112,7 @@ try:
 
     sleep, asyncio.sleep = asyncio.sleep, lambda s, *a: sleep(0)     # the pauses before it is asked again
     try:
-        A.edge_fetch(Net, "de-DE-X", [(0, "Ein Satz.")], cache, T, {"cache": 0, "net": 0})
+        edge_fetch(Net, "de-DE-X", [(0, "Ein Satz.")], cache, T, {"cache": 0, "net": 0})
     except OSError:
         pass
     finally:

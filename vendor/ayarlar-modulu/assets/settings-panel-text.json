@@ -65,6 +65,7 @@
 ["Removes 1 item this browser keeps for this file (settings for this file, marks, reading position). The file itself does not change.", "Bu tarayıcının bu dosya için tuttuğu 1 kaydı siler (bu dosyanın ayarları, işaretler, okuma yeri). Dosyanın kendisi değişmez.", "Löscht 1 Eintrag, den dieser Browser für diese Datei speichert (Einstellungen dieser Datei, Markierungen, Leseposition). Die Datei selbst ändert sich nicht."],
 ["Removes {n} items this browser keeps for this file (settings for this file, marks, reading position). The file itself does not change.", "Bu tarayıcının bu dosya için tuttuğu {n} kaydı siler (bu dosyanın ayarları, işaretler, okuma yeri). Dosyanın kendisi değişmez.", "Löscht {n} Einträge, die dieser Browser für diese Datei speichert (Einstellungen dieser Datei, Markierungen, Leseposition). Die Datei selbst ändert sich nicht."],
 ["Clear Data", "Verileri Sil", "Daten löschen"],
+["“{name}” did not work: {why}", "“{name}” yapılamadı: {why}", "„{name}“ hat nicht geklappt: {why}"],
 ["This file's browser data was removed.", "Bu dosyanın tarayıcı verileri silindi.", "Die Browserdaten dieser Datei wurden gelöscht."],
 ["This browser keeps nothing for this file.", "Bu tarayıcı bu dosya için bir şey tutmuyor.", "Dieser Browser speichert nichts für diese Datei."],
 ["Keyboard Shortcuts", "Klavye Kısayolları", "Tastaturkurzbefehle"],

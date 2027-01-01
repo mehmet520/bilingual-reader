@@ -844,3 +844,23 @@
 .spm-lw > .spm-l {
   flex: 0 1 auto;
 }
+
+/* Clear This File's Browser Data…: what the reader may do first stands at the left, neither filled nor red; on a phone the buttons share the width of their lines */
+.spm-clear .spm-clearact {
+  margin-inline-end: auto;
+}
+.spm-clear .pc-dlgb button[aria-disabled='true'] {
+  border-style: dashed;
+  color: var(--pc-muted);
+  cursor: default;
+}
+.spm-clear .spm-clearerr {
+  margin: 8px 0 0;
+  color: var(--pc-bad);
+}
+@media (max-width: 480px) {
+  .spm-clear .pc-dlgb button {
+    flex: 1 1 auto;
+    margin: 0;
+  }
+}

@@ -21,8 +21,8 @@ def version():
 
 def head():
     """The page core's block, then <style> and <script> for a page's <head>: code comments left out, "</script" escaped"""
-    js = page_core.tight_js((ASSETS / "settings-panel.js").read_text(encoding="utf-8"))
+    js = page_core.tight_js(page_core.joined(ASSETS / "settings-panel.js"))
     js += "\nSettingsPanel.TEXT.push.apply(SettingsPanel.TEXT," + json.dumps(text_rows(), ensure_ascii=False, separators=(",", ":")) + ");"
     js = re.sub(r"</(script)", r"<\\/\1", js, flags=re.I)
-    css = page_core.tight_css((ASSETS / "settings-panel.css").read_text(encoding="utf-8"))
+    css = page_core.tight_css(page_core.joined(ASSETS / "settings-panel.css"))
     return page_core.head() + "<style>" + css + "</style><script>" + js + "</script>"
