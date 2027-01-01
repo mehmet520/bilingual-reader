@@ -41,7 +41,8 @@ A double-click on a word opens its meaning, the sentence it stands in and an exa
 - **Read-aloud** with the browser's voices, or with recorded audio (Mac or Microsoft voices) that keeps playing with the
   screen locked.
 - **Shortcuts and Services:** make a reading file from Finder or from selected text without opening the window.
-- **Rebuild:** give a reading file back to the app to add a language or audio, or to fix its text; on the page,
+- **Rebuild:** give a reading file back to the app to add a language or audio, or to fix its text. Opened in the same browser, the new file goes on with the notes,
+  read marks, picked words and corrections of the earlier one; on the page,
   **⋯ More > Open in Bilingual Reader** opens it in the app directly.
 - **Corrections on the page:** flag a wrong place (**F**, ⚑ beside marked words or in the player) with a reason and a note, or correct the sentence or its
   translation where it stands; change, delete, merge or split sentences (⌘ click selects several). **Apply in Bilingual Reader** makes a new file: flagged
