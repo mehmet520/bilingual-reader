@@ -1,21 +1,17 @@
 """auto.py - Auto: the model is chosen by trying. Model names change with every version and a listed model may be closed to new users, busy or slow;
 so the newest models that fit the rules are asked one short question at once, the first that answers is taken, and the answer is remembered for a day."""
-import json
-import os
 import re
 import threading
 import time
 
+from . import learnt
 from .engine import Request
 from .errors import APITimeoutError, BadReplyError, Cancelled, EngineError, NotFoundError
-from .files import write_whole
 
-DAY = 86400
 PROBE_SECONDS = 30
 # When no model answered, the first of these codes that came is told
 WEIGHT = ("no_key", "wrong_key", "keychain", "timeout", "not_running", "network", "limit", "unavailable", "http", "no_model")
 PROBE = "Translate into Turkish. Answer with the translation only: Guten Morgen."
-DEFAULT_CACHE = os.path.join(os.path.expanduser("~"), "Library", "Caches", "ai-engines", "models.json")
 
 
 class Auto:
@@ -114,35 +110,15 @@ class Auto:
         self.model = self.chain[0]
         return True
 
-    # remembered for a day --------------------------------------------------------------------------------------------------
-    def _file(self):
-        return self.run.auto_cache or DEFAULT_CACHE
-
+    # remembered for a day (learnt.py) ------------------------------------------------------------------------------------
     def _place(self):
         return self.p["id"] + "|" + self.url + ("|" + " ".join(self.config["prefer"]) if self.config.get("prefer") else "")
 
     def recall(self):
-        try:
-            with open(self._file(), encoding="utf-8") as f:
-                d = json.load(f).get(self._place(), {})
-            return d.get("models", []) if time.time() - d.get("t", 0) < DAY else []
-        except (OSError, ValueError, AttributeError):
-            return []
+        return learnt.get(self.run.auto_cache, self._place()).get("models", [])
 
     def remember(self):
-        f = self._file()
-        try:
-            os.makedirs(os.path.dirname(f), exist_ok=True)
-            try:
-                with open(f, encoding="utf-8") as x:
-                    d = json.load(x)
-            except (OSError, ValueError):
-                d = {}
-            d = {k: v for k, v in d.items() if time.time() - v.get("t", 0) < DAY}
-            d[self._place()] = {"t": self.probe_time or d.get(self._place(), {}).get("t", time.time()), "models": list(self.chain)}
-            write_whole(f, json.dumps(d))
-        except OSError:
-            pass
+        learnt.put(self.run.auto_cache, self._place(), {"models": list(self.chain)}, self.probe_time)
 
     def probe_rows(self):
         """For a Test button: the models that answered (fastest first, seconds), then the others with the reason"""
