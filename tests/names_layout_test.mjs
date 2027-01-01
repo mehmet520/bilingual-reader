@@ -65,7 +65,7 @@ const commands = await t.run(() => {
   return out
 })
 check('cmds', '⋯ More has every command once, in the template’s order; what this file has not is not there, what needs the app says so', commands, {
-  menu: 'print,app,corrections,cards,scratch,timer,ask,send,copy-ai,answers,keys,how,clear',
+  menu: 'print,app,corrections,cards,scratch,files,timer,ask,send,copy-ai,answers,keys,how,clear',
   'without audio': true,
   'needs the app': true,
   'reset to default': 0
