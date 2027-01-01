@@ -16,6 +16,7 @@ from . import keys
 from .api import PROVIDERS
 from .engines import Engines
 from .errors import EngineError
+from .files import stoppable
 
 SERVICES = ("bilingual-reader-{id}", "Dosya-Adlandirma-{Name}", "ai-engines-{id}")
 
@@ -40,6 +41,7 @@ def main(argv=None):
         if name == "test":
             p.add_argument("--all", action="store_true")
     o = ap.parse_args(argv)
+    stoppable()                                              # a stop (SIGTERM, a closed Terminal window) ends the engine's program too
     if o.cmd == "key":
         if o.engine not in PROVIDERS:
             ap.error("no provider named " + o.engine)

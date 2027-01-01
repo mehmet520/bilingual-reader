@@ -1,4 +1,4 @@
-"""engine_faults_test.py - what went wrong with the engines before they came from the shared module ai_engines, one check each: no request leaves this
+"""engine_faults_test.py - what once went wrong with the engines, one check each: no request leaves this
 computer, no key is read. Prints "ok <what>" or "FAIL <what>: <detail>". Usage: engine_faults_test.py <repo>"""
 import email.utils, http.server, json, os, sys, tempfile, threading, time
 
@@ -117,6 +117,33 @@ except Exception as x:
 check("an answer cut off at its output limit is told as that, not as bad JSON", seen == ["truncated"], seen)
 answer[0] = None
 
+# what is no text is no translation: it was written into the file and the cache as "None", "False", "{'error': 'quota'}"
+def wrong(values, more=None):
+    """the first answer has these in the place of the texts"""
+    left = [1]
+    return lambda b: (200, {"choices": [{"finish_reason": "stop", "message": {"content": json.dumps({"s": more or [{"id": str(n + 1), "t": v} for n, v in enumerate(values)]})}}]}, {}) if left and left.pop() else None
+
+
+short = [{"id": str(n), "t": t} for n, t in enumerate(("Hallo.", "Danke.", "Ja.", "Nein."), 1)]
+want = {str(n): "[x] " + t for n, t in enumerate(("Hallo.", "Danke.", "Ja.", "Nein."), 1)}
+cache = TD.Cache(os.path.join(T, "cache.sqlite")); getattr(E, "forget", lambda: None)(); asked.clear()
+answer[0] = wrong([None, False, {"error": "quota"}, ["wrong"]])
+done, by, missing = TD.translate_items(short, "de", "tr", [E.make("api:groq")], cache, lambda e: None, "tr")
+kept = sorted(x[0] for x in cache.db.execute("select v from t"))
+check("an answer with null, false, an error object or a list in the place of a text: asked again, nothing of it kept", done == want and kept == sorted(want.values()) and len(asked) == 2, (done, kept, len(asked)))
+def p(s, ids=("1", "2", "3")):
+    try:
+        return E.parse_reply(json.dumps({"s": s}), ids)
+    except KeyError as x:                            # the whole answer was thrown away for one bad entry
+        return repr(x)
+
+
+got = [p([{"id": "1", "t": "a"}, {"id": "1", "t": "b"}, {"id": 2, "t": "c"}]), p([{"id": "9", "t": "a"}, {"id": "2", "t": "b"}, {"t": "c"}, {"id": None, "t": "d"}]),
+       p([{"id": "1", "t": "a"}, "b", {"id": "3", "t": "c"}]), p([{"id": "3", "t": "a"}, "b", {"id": "1", "t": "c"}])]
+check("ids: one that comes twice, was not asked for or is missing is asked again; a plain string counts only among entries at their own place",
+      got == [{"2": "c"}, {"2": "b"}, {"1": "a", "2": "b", "3": "c"}, {"3": "a", "1": "c"}], got)
+answer[0] = None
+
 # Ollama
 r, n = translate("api:ollama")
 b = asked[-1]["body"] if asked else {}
@@ -151,6 +178,7 @@ check("Claude works without the user's own rules, skills and hooks (--safe-mode,
 os.environ["OKUMA_CODEX_PATH"] = fake("codex", '''cat > /dev/null
 echo '{"type":"thread.started","thread_id":"t-1"}'
 echo '{"type":"item.completed","item":{"type":"agent_message","text":"Merhaba arkadaşlar, önce Git nedir, ona bakalım."}}'
+echo '{"type":"turn.completed","usage":{}}'
 ''')
 getattr(E, "forget", lambda: None)()
 r, rep = P.punctuate(["merhaba arkadaşlar önce git nedir ona bakalım"], "tr", "codex")

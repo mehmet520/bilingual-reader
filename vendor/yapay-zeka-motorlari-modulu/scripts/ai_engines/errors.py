@@ -21,7 +21,8 @@ class AuthenticationError(EngineError):
 
 
 class NotInstalledError(EngineError):
-    """missing (no program, or the model on this Mac is off), not_running (no server at the address), no_url, unreachable (the SSH computer)"""
+    """missing (no program, or the model on this Mac is off), outdated (the program is too old), not_running (no server at the address), no_url, unreachable (the
+    SSH computer)"""
     default = "missing"
 
 
@@ -76,6 +77,6 @@ class Cancelled(EngineError):
 
 
 # An engine with one of these errors cannot answer the next question of this run either: it is not asked again
-PERMANENT = {"no_key", "wrong_key", "login", "keychain", "missing", "not_running", "no_url", "unreachable", "no_model", "not_local"}
+PERMANENT = {"no_key", "wrong_key", "login", "keychain", "missing", "outdated", "not_running", "no_url", "unreachable", "no_model", "not_local"}
 # The answer itself is bad: asked once more, the engine stays in use
 BAD_REPLY = {"bad_json", "truncated", "empty"}

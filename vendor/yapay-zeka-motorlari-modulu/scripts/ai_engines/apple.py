@@ -4,9 +4,9 @@ import json
 import os
 import subprocess
 
-from .cli import finish
 from .engine import Engine, Reply
 from .errors import (BadReplyError, ContextWindowExceededError, EngineError, NotInstalledError, NotSupportedError, RateLimitError)
+from .programs import finish
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KINDS = {"missing": NotInstalledError, "unsupported": NotSupportedError, "too_long": ContextWindowExceededError, "refused": BadReplyError, "limit": RateLimitError}
@@ -40,7 +40,7 @@ class AppleModel(Engine):
         if not os.access(self.helper, os.X_OK):
             raise NotInstalledError(f"{self.label}: the program apple-model is missing ({self.helper})", "missing")
         rc, out, err = finish(self, req, [self.helper, "ask"], json.dumps({"system": req.system, "prompt": req.prompt, "lang": self.config.get("lang") or ""},
-                                                                      ensure_ascii=False), None, None)
+                                                                      ensure_ascii=False))
         try:
             d = json.loads(out)
         except ValueError:

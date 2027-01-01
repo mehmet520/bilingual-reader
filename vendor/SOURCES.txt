@@ -13,6 +13,7 @@ sayfa-cekirdegi/assets
 sayfa-cekirdegi/scripts/page_core.py
 sayfa-cekirdegi/scripts/page_sentences.py
 sayfa-cekirdegi/scripts/whole_file.py
+sayfa-cekirdegi/scripts/run_group.py
 sayfa-cekirdegi/scripts/address_check.py
 sayfa-cekirdegi/tests/browser.mjs
 sayfa-cekirdegi/VERSION

@@ -136,27 +136,26 @@ def payload(items, before=(), after=()):
 
 
 def parse_reply(text, ids=None):
-    """Model reply -> {id: text}. Accepts a ```json fence and leading/trailing prose around one JSON object.
-    ids: the ids asked for, in order. An item given as a plain string instead of {"id", "t"} (Groq, 11.12.2026:
-    "'/s/3' ... expected object, but got string") is taken by its place when the list has exactly one entry per id."""
-    t = (text or "").strip()
-    t = re.sub(r"^```(?:json)?\s*|\s*```$", "", t)
-    if not t.startswith("{"):
-        a, b = t.find("{"), t.rfind("}")
-        t = t[a:b + 1] if a >= 0 and b > a else t
-    d = json.loads(t)
-    if not isinstance(d, dict):                       # e.g. a bare list or a string: a bad answer, asked again
-        raise ValueError("the reply is not a JSON object")
+    """Model reply -> {id: text}. Accepts a ```json fence and leading/trailing prose around one JSON object. Only what is certain is taken: a text that is a text
+    (null, false, an error object or a list is none), an id that was asked for and comes once. What is left out is asked for again by the caller.
+    ids: the ids asked for, in order. An item given as a plain string instead of {"id", "t"} (Groq, 11.12.2026: "'/s/3' ... expected object, but got
+    string") is taken by its place when the list has exactly one entry per id and every other entry stands at its own place."""
+    d = AI.parse_json(text)                           # ValueError: no JSON object, a bad answer, asked again
     s = d.get("s", d.get("items", []))
     if not isinstance(s, list):
         raise ValueError("the reply has no list of items")
-    out = {}
+    asked = [str(i) for i in ids] if ids else None
+    named = [str(x["id"]) if isinstance(x, dict) and isinstance(x.get("id"), (str, int)) and not isinstance(x["id"], bool) else None for x in s]
+    in_place = asked and len(s) == len(asked) and all(n in (None, a) for n, a in zip(named, asked))
+    out, twice = {}, set()
     for k, x in enumerate(s):
-        if isinstance(x, dict):
-            out[str(x["id"])] = str(x["t"])
-        elif isinstance(x, str) and ids and len(s) == len(ids) and str(ids[k]) not in out:
-            out[str(ids[k])] = x
-    return out
+        name, t = (asked[k], x) if isinstance(x, str) and in_place else (named[k], x.get("t") if isinstance(x, dict) else None)
+        if name is None or not isinstance(t, str) or (asked and name not in asked):
+            continue
+        if name in out:
+            twice.add(name)
+        out[name] = t
+    return {k: t for k, t in out.items() if k not in twice}
 
 
 def engine_errors(translate):
@@ -307,8 +306,9 @@ class Translator:
 
     @engine_errors
     def translate(self, src, tgt, items, before=(), after=()):
+        ids = [i["id"] for i in items]
         if not self.talk:
-            return parse_reply(self.engine.ask(payload(items, before, after), system=instructions(src, tgt), schema=SCHEMA).text, [i["id"] for i in items])
+            return parse_reply(self.engine.ask(payload(items, before, after), system=instructions(src, tgt), schema=SCHEMA).text, ids)
         last = self.lang_pair
 
         def request(new):                                       # new: the conversation starts (also again, after it broke off)
@@ -321,9 +321,9 @@ class Translator:
             reply = self.talk.ask(request).text
             self.lang_pair = (src, tgt)
             try:
-                return parse_reply(reply)
+                return parse_reply(reply, ids)
             except ValueError:
-                return parse_reply(self.talk.ask("Your last reply was not valid JSON. Send only the JSON object for the same items.").text)
+                return parse_reply(self.talk.ask("Your last reply was not valid JSON. Send only the JSON object for the same items.").text, ids)
         except EngineError:
             self.close()                                        # the next question starts a new conversation, with the instructions
             raise

@@ -7,12 +7,17 @@ import urllib.parse
 
 from . import http, images, keys
 from .auto import Auto
-from .engine import Engine, Reply, Usage
+from .engine import Engine, Reply, Request, Usage
 from .errors import AuthenticationError, BadReplyError, EngineError, NotFoundError, NotInstalledError
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(HERE, "providers.json"), encoding="utf-8") as _f:
     PROVIDERS = {p["id"]: p for p in json.load(_f)}
+
+
+# How an answer ends when it is whole (OpenAI: stop, Anthropic: end_turn, stop_sequence; other servers: eos, nothing). Any other end (length, max_tokens,
+# model_context_window_exceeded …) means that something is missing
+WHOLE = (None, "", "stop", "eos", "eos_token", "stop_sequence", "end_turn")
 
 
 class APIEngine(Auto, Engine):
@@ -46,6 +51,9 @@ class APIEngine(Auto, Engine):
         if not d["local"] and self.p["id"] == "custom":
             d["to"] = urllib.parse.urlsplit(self.url).hostname or self.label
         return d
+
+    def _secrets(self):
+        return [k for k in (self._key, *self._tried) if k]
 
     # the key --------------------------------------------------------------------------------------------------------------
     def key(self):
@@ -91,17 +99,15 @@ class APIEngine(Auto, Engine):
                 raise
 
     def _error(self, e):
-        err = http.error_of(e.status, e.headers, e.text, self.label, self.model)
-        err.args = (keys.hide(str(err), self._key),)
-        err.provider_message = keys.hide(err.provider_message, self._key)
-        return err
+        return self._clean(http.error_of(e.status, e.headers, e.text, self.label, self.model))
 
     def models(self, req=None):
         """The model names the server offers: GET {base}/models. Gemini names them "models/gemini-…"; the prefix is dropped."""
         if not self.url:
             raise NotInstalledError(f"No address for {self.label}", "no_url", engine=self.name)
+        self._stays_here()
         try:
-            d = self._call(req, self.url + "/models", None, self._headers(), timeout=min(30, self._left(req) if req else 30))
+            d = self._call(req or Request(""), self.url + "/models", None, self._headers(), timeout=30)
         except http.HTTPFailure as e:
             raise self._error(e)
         rows = d.get("data", []) if isinstance(d, dict) else []
@@ -115,6 +121,7 @@ class APIEngine(Auto, Engine):
         if self.auto and self.model == "auto":
             self.auto_models(req)
         while True:
+            self._stays_here()                               # with the model it uses now: Auto may have chosen another one
             try:
                 return self._one(req)
             except http.HTTPFailure as e:
@@ -175,9 +182,10 @@ class OpenAICompatible(APIEngine):
             raise
         try:
             c = d["choices"][0]
-            u = d.get("usage") or {}
-            return Reply(c["message"].get("content") or "", model=self.model, usage=Usage(u.get("prompt_tokens"), u.get("completion_tokens")),
-                         truncated=c.get("finish_reason") == "length")
+            u, text, end = d.get("usage") or {}, c["message"].get("content") or "", c.get("finish_reason")
+            if end == "content_filter" or (c["message"].get("refusal") and not text):
+                raise BadReplyError(f"{self.label}: the answer was filtered or declined", "refused")
+            return Reply(text, model=self.model, usage=Usage(u.get("prompt_tokens"), u.get("completion_tokens")), truncated=end not in WHOLE)
         except (KeyError, IndexError, TypeError, AttributeError) as e:
             raise EngineError(f"{self.label}: unexpected answer ({type(e).__name__}: {e})", "http")
 
@@ -211,7 +219,7 @@ class Anthropic(APIEngine):
         if stop == "schema_enforcement_failed":
             raise BadReplyError(f"{self.label}: the answer did not match the expected JSON", "bad_json")
         text = "".join(b.get("text", "") for b in d.get("content") or [] if b.get("type") == "text")
-        return Reply(text, model=self.model, usage=Usage(u.get("input_tokens"), u.get("output_tokens")), truncated=stop == "max_tokens")
+        return Reply(text, model=self.model, usage=Usage(u.get("input_tokens"), u.get("output_tokens")), truncated=stop not in WHOLE)
 
 
 class Ollama(APIEngine):
@@ -241,9 +249,14 @@ class Ollama(APIEngine):
     def _root(self):
         return self.base
 
+    def auto_fits(self, model):
+        """Auto never takes a model that runs on Ollama's servers: who wants one names it"""
+        return not cloud_model(model)
+
     def models(self, req=None):
+        self._stays_here()
         try:
-            d = self._call(req, self.base + "/api/tags", None, {}, timeout=min(30, self._left(req) if req else 30))
+            d = self._call(req or Request(""), self.base + "/api/tags", None, {}, timeout=30)
         except http.HTTPFailure as e:
             raise self._error(e)
         return sorted({m["name"] for m in d.get("models", []) if isinstance(m, dict) and m.get("name")})
@@ -264,7 +277,7 @@ class Ollama(APIEngine):
         d = self._adapted(req, "/api/chat", body, [("think", r"think"), ("format", r"format|schema|grammar")])
         try:
             return Reply(d["message"].get("content") or "", model=self.model, usage=Usage(d.get("prompt_eval_count"), d.get("eval_count")),
-                         truncated=d.get("done_reason") == "length")
+                         truncated=d.get("done_reason") not in WHOLE)
         except (KeyError, TypeError, AttributeError) as e:
             raise EngineError(f"{self.label}: unexpected answer ({type(e).__name__}: {e})", "http")
 

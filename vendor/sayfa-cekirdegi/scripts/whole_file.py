@@ -32,8 +32,10 @@ def whole(path):
         os.close(fd)
         yield tmp
         fd = os.open(tmp, os.O_RDONLY)
-        os.fsync(fd)
-        os.close(fd)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
         if os.path.exists(path):
             _as_before(path, tmp)
         else:  # mkstemp makes a file only its owner can read: a new file gets the rights any new file has
