@@ -113,7 +113,7 @@ function openTools(t) {
 // the shared modules' instances (made in modules.js, once the page's own code is there): Contents, Find, Print…, sticky notes, the
 // Scratchpad, the AI bridge, the timer
 // What is no part of a text for every module (a note's quote, Ask AI, a word's sentence): the term glosses and, between the sentences, the lines of the second language
-PC.textRules({ skip: '.gl,.ilc' });
+PC.textRules({ skip: '.gl,' + TwoLanguages.SKIP });
 let CP = null,
   FIND = null,
   PRN = null,

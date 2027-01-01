@@ -7,7 +7,7 @@ var ReadingView =
   window.ReadingView ||
   (function () {
     'use strict';
-    var VERSION = '1.1.0';
+    var VERSION = '1.1.1';
     var TEXT = []; // [[en, tr, de]], from reading-view-text.json
     var PC = window.PageCore;
     var P = PC.places;
@@ -333,6 +333,7 @@ var ReadingView =
         unpin();
         stamp();
         holdBar();
+        if (bar && o.scroll === false) showNow(); // the caller scrolls itself and measures the bar: it stands there already, not on its way
         if (single() || s.el === el) setCur(s, o.by || 'go');
         reveal(el);
         var start = el === s.el;

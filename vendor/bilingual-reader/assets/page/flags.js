@@ -1,6 +1,6 @@
 // Flags on a wrong translation: one paragraph or sentence (toggleFlag, flipFlag), the list in Translation Issues with Copy Flagged, the copy with its flags and
 // the ways into the app, and Check Translations (REVIEW: a click flags). The click in both modes, flagging and editing, is taken here.
-// Uses: storage.js, two-languages.js (blockOf), copies.js. Used by: edit-text.js (flagKey), modules.js (Ask AI), about.js (flagEls).
+// Uses: storage.js, two-languages.js (TL), copies.js. Used by: edit-text.js (flagKey), modules.js (Ask AI), about.js (flagEls).
 
 // Wrong translation flag (⚑): F or the button in the menu flags the paragraph of the selected text or on the reading line;
 // "Copy flagged" copies every flagged paragraph with all its languages, to paste into an AI and fix. The first line names the skill,
@@ -28,8 +28,8 @@ try {
   }
 } catch (e) {}
 function flagKey(el) {
-  const x = blockOf(el);
-  return x ? x.a.id + ':' + x.p : null;
+  const x = TL.textOf(el);
+  return x ? x.section + ':' + x.key : null;
 }
 // A flag clears itself when fixed: when it is set a short hash of the paragraph's text in all languages
 // (FNV-1a) is stored (FK('flagh')); when the page opens and the text has changed (the AI fixed it, the file was rebuilt) the flag silently clears.
@@ -46,7 +46,7 @@ function flagHash(k) {
       const e = v.querySelector('[data-p="' + p + '"]');
       if (!e) return '';
       const c = e.cloneNode(true);
-      c.querySelectorAll('.gl,.ilc').forEach((g) => g.remove());
+      c.querySelectorAll('.gl').forEach((g) => g.remove());
       return v.dataset.v + ':' + c.textContent.replace(/\s+/g, ' ').trim();
     })
     .join('\n');
@@ -127,25 +127,20 @@ function drawFlags() {
 }
 // A sentence flag (Check Translations: "<article>:<block>.<sentence>") marks that sentence once the page has split it, else its paragraph
 function flagEls(k) {
-  const [id, pp] = k.split(':'),
-    [p, s] = (pp || '').split('.'),
-    a = document.getElementById(id);
-  if (!a) return [];
+  const [key, s] = k.split('.'),
+    L = LANGS.map((l) => paraOf(key, l)).filter(Boolean);
   if (s != null) {
-    const x = [...a.querySelectorAll('.v [data-p="' + p + '"]>.s[data-s="' + s + '"]')];
+    const x = L.flatMap((e) => sp(e).filter((y) => y.dataset.s === s));
     if (x.length) return x;
   }
-  return [...a.querySelectorAll('.v [data-p="' + p + '"],.ilc[data-ilp="' + p + '"]')];
+  // under each sentence the sentences of the second language stand in the other paragraph: they carry its mark too
+  return [...new Set(L.flatMap((e) => [e, ...TL.parts(e)]))];
 }
 function toggleFlag() {
   const s = getSelection(),
     n = s.rangeCount && !s.isCollapsed ? s.anchorNode : null;
-  let el = n && (n.nodeType === 1 ? n : n.parentElement).closest('main .ilc,main .v [data-p]');
-  if (!el) {
-    const an = topAnchor();
-    el = an && an.el;
-  }
-  const k = flagKey(el);
+  const at = n && TL.textOf(n) ? n : PC.places.atLine()?.el,
+    k = flagKey(at);
   if (!k) {
     note(T('Select a paragraph first.'));
     return;
@@ -178,7 +173,7 @@ function showFlags() {
     const li = document.createElement('li'),
       b = document.createElement('a');
     b.href = '#' + id;
-    const t = cleanText(e);
+    const t = e.matches('.s') ? cleanText(e) : paraText(e);
     b.textContent = titleOf(a) + ' · ' + (t.length > 90 ? t.slice(0, 90) + '…' : t);
     b.addEventListener('click', (ev) => {
       ev.preventDefault();
@@ -206,9 +201,9 @@ function flagText() {
       a = document.getElementById(id);
     if (!a) return;
     out.push('## ' + titleOf(a) + ' · block ' + (+p + 1) + (s != null ? ' · sentence ' + (+s + 1) : ''));
-    a.querySelectorAll(':scope>.v').forEach((v) => {
-      const e = v.querySelector('[data-p="' + p + '"]');
-      if (e) out.push(v.dataset.v.toUpperCase() + (v.dataset.v === LANGS[0] ? ' (source)' : '') + ': ' + cleanText(e));
+    LANGS.forEach((l) => {
+      const e = TL.unit(a, p, l);
+      if (e) out.push(l.toUpperCase() + (l === LANGS[0] ? ' (source)' : '') + ': ' + paraText(e));
     });
     out.push('');
   });
@@ -286,7 +281,8 @@ let REVIEW = false;
 function sKey(el) {
   const k = flagKey(el),
     s = el && el.closest && el.closest('.s[data-s]');
-  return k && s && !s.classList.contains('ilc') ? k + '.' + s.dataset.s : k;
+  // a line of the second language under a sentence stands for its paragraph
+  return k && s && !s.classList.contains('tl-sub') ? k + '.' + s.dataset.s : k;
 }
 function setFlag(k, on, el) {
   if (!k) return;
@@ -306,14 +302,7 @@ function flipFlag(k, el) {
 }
 function paraKeys(arts) {
   const out = [];
-  arts.forEach(
-    (a) =>
-      a &&
-      a.querySelectorAll(':scope>.v[data-v="' + LANGS[0] + '"] [data-p]').forEach((e) => {
-        const k = flagKey(e);
-        if (k) out.push(k);
-      })
-  );
+  arts.forEach((a) => a && TL.units(a, LANGS[0]).forEach((e) => out.push(flagKey(e))));
   return out;
 }
 function flagMany(ks) {
@@ -332,8 +321,8 @@ function setReview(on) {
   REVIEW = on;
   if (on && EDITING) setEditing(false);
   if (on) {
-    needS();
-    flags.forEach((k) => flagEls(k).forEach((e) => e.classList.add('flagged')));
+    TL.sentences(true);
+    drawFlags();
   }
   document.body.classList.toggle('review', on);
   swSet('review', on);
@@ -356,8 +345,8 @@ document.addEventListener(
   'click',
   (e) => {
     if (!REVIEW && !EDITING) return;
-    if (e.target.closest('a,button,input,textarea,header,nav,.tabs,[data-rv],#player,#edbox')) return;
-    const el = e.target.closest('main .s,main .ilc,main .v [data-p]');
+    if (e.target.closest('a,button,input,textarea,header,nav,.tl-bar,[data-rv],#player,#edbox')) return;
+    const el = e.target.closest('main .s,main .v [data-p]');
     if (!el || String(getSelection()).trim()) return;
     e.preventDefault();
     e.stopPropagation();

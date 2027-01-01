@@ -26,9 +26,6 @@
       display: none;
     }
   }
-  article.sbs > .wall {
-    grid-column: 1/-1;
-  }
   .wall :is(.wallbtn, .wundo, .wallapp),
   .wlist button {
     border-color: var(--outline);

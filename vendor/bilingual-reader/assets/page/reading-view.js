@@ -1,5 +1,5 @@
 // The texts of the file (TEXTS, titleOf, textOf, textNow) and the reading view module (RV, okuma-duzeni-modulu): View > Single Page or Continuous Scroll, the
-// place read last, Mark as Read, the toolbar that moves away, progress, Skip to Text, next and previous text. Uses: settings.js, two-languages.js (align),
+// place read last, Mark as Read, the toolbar that moves away, progress, Skip to Text, next and previous text. Uses: settings.js, two-languages.js (TL),
 // read-aloud.js. Used by every file that goes to a place (goToBlock) or asks which text is read. opening.js starts it, once the languages are laid out.
 
 // A text is an article with words in it; an item without a text (a quiz, a discussion) is none
@@ -20,20 +20,24 @@ function textOf(n) {
 const onePage = () => RV.view() === 'single';
 // The text being read: the one shown in Single Page, else the one at the reading line
 function textNow() {
-  const an = onePage() ? null : topAnchor();
-  return (an && textOf(an.el)) || RV.section()?.el || TEXTS[0];
+  const at = onePage() ? null : PC.places.atLine();
+  return (at && textOf(at.el)) || RV.section()?.el || TEXTS[0];
 }
 
 // A paragraph's name in a kept place: text and number, the same in every language, so the place is found again after a language change
-const placeKey = (e) => {
-  const p = e.matches('.ilc') ? e.dataset.ilp : e.matches('.v [data-p]') ? e.dataset.p : null;
-  return p == null ? null : e.closest('article')?.id + ':' + p;
-};
+const placeKey = (e) => (e.matches('.v [data-p]') ? e.closest('article').id + ':' + e.dataset.p : null);
 const placeEl = (k) => {
-  const [id, p] = k.split(':');
-  const at = (v) => byId(id)?.querySelector(v + ' [data-p="' + p + '"]');
-  return at('.v.on') || at('.v'); // before the languages are laid out no column is the one shown
+  const [id, p] = k.split(':'),
+    at = (v) => byId(id)?.querySelector(v + ' [data-p="' + p + '"]');
+  return at('[data-tl=main]') || at('.v'); // before the languages are laid out no one is the main one
 };
+// the place being read (PC.places): the letters at the reading line, in the main language's column
+PC.places.line({
+  bar: 'header',
+  scope: 'main',
+  blocks: 'h1,h2,h3,h4,h5,h6,p,li,pre',
+  accept: (el) => !el.closest('[data-tl=second],.hidden'),
+});
 const RV = ReadingView.create({
   key: 'reading-page',
   page: WEBF ? PAGE : undefined,
@@ -82,14 +86,11 @@ RV.reveal('main .wpan', (p) => openList(p));
 document.querySelectorAll('main h2.lesson,main section.module').forEach((e) => {
   if (!TEXTS.some((a) => e.contains(a) || lessonOf(a) === e)) e.classList.add('no-text');
 });
-// the two columns of a text are measured once it is shown
-RV.on('view', () => {
-  if (onePage()) align(RV.section().el);
-  else document.querySelectorAll('article.sbs').forEach(align);
-});
+// two scripts side by side are brought to one line once their text is shown
+RV.on('view', () => TL.fit(onePage() ? RV.section().el : null));
 RV.on('section', (e) => {
   if (onePage()) {
-    align(e.section.el);
+    TL.fit(e.section.el);
     // the reader went to another text while this one was read aloud; ▶ reads from the start of the new one
     if (e.by === 'go' && e.was && TS.st === 'play') pauseSpeak();
   }

@@ -30,19 +30,12 @@
     true
   );
 }
-// the counterpart in the other language shown: the sentence group (mates), else the sentence with the same number (data-s)
-// in the same paragraph, else the paragraph (a translation without sentence marks)
+// the counterpart in the other language shown: of the sentence (mates), else of its paragraph
 function matchOf(el) {
   const m = mates(el);
   if (m.length) return m;
-  const p = el.closest('[data-p]'),
-    a = el.closest('article'),
-    v = el.closest('.v');
-  if (!p || !a) return [];
-  const f = (q) => [...a.querySelectorAll('.v.on ' + q + ',.v.side ' + q)].filter((x) => x.closest('.v') !== v),
-    P = '[data-p="' + p.dataset.p + '"]';
-  const s = el !== p && el.dataset.s != null ? f(P + ' span.s[data-s="' + el.dataset.s + '"]') : [];
-  return s.length ? s : f(P);
+  const x = TL.textOf(el);
+  return x ? mates(x.unit) : [];
 }
 // H-52: on a Mac, iPhone or iPad the modifier is written ⌥ (Option-click), elsewhere Alt+
 function macKeys() {
@@ -53,8 +46,7 @@ function macKeys() {
 }
 macKeys();
 RELANG.push(macKeys);
-// H-32, H-36: the interface is marked with the interface language; language buttons and options with their own language,
-// Arabic script right to left (dir) as well as by CSS
+// H-32: the interface is marked with the interface language (each text and language button with its own: the two-languages module)
 {
   const ui = [
       'header',
@@ -66,8 +58,6 @@ RELANG.push(macKeys);
       '#sv-how',
       '#sv-answers',
       '#player',
-      '.tabs',
-      '.tabs2',
       '#edbox',
       '#edsel',
       '.wpop',
@@ -75,15 +65,6 @@ RELANG.push(macKeys);
     mark = () => document.querySelectorAll(ui.join(',')).forEach((e) => e.setAttribute('lang', UIL));
   mark();
   RELANG.push(mark);
-  document.querySelectorAll('.tabs button[data-v],.tabs2 button[data-v]').forEach((b) => {
-    const l = b.dataset.v || b.value;
-    if (!l) return;
-    b.lang = l;
-    if (RTL.has(l)) b.dir = 'rtl';
-  });
-  document.querySelectorAll('.v[lang],.ilc[lang]').forEach((v) => {
-    if (RTL.has(v.lang)) v.dir = 'rtl';
-  });
 }
 // H-02: on/off settings are switches with a fixed name; the state is aria-checked only
 function swSet(id, on) {
@@ -99,7 +80,7 @@ function selMarks() {
   const on = document.body.classList.contains('marks');
   document
     .querySelectorAll(
-      '.tabs button,.tabs2 button,[role=radio]:not(.spm-tile):not(.tp-row):not(.aib-seg *):not(.pnt-colg *):not(.spm-seg *):not(.te-seg *)'
+      '[role=radio]:not(.tl-b):not(.spm-tile):not(.tp-row):not(.aib-seg *):not(.pnt-colg *):not(.spm-seg *):not(.te-seg *)'
     )
     .forEach((b) => {
       const sel = b.getAttribute('aria-pressed') === 'true' || b.getAttribute('aria-checked') === 'true';
@@ -136,8 +117,8 @@ selMarks();
 document.addEventListener(
   'keydown',
   (e) => {
-    const r = e.target.closest?.(':is(.tabs,.tabs2,#pSleep) [role=radio]'),
-      g = r && r.closest('.tabs,.tabs2,#pSleep');
+    const r = e.target.closest?.('#pSleep [role=radio]'),
+      g = r && r.closest('#pSleep');
     if (!g || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
     const all = [...g.querySelectorAll('[role=radio]')].filter((x) => x.offsetParent !== null && !x.disabled),
       i = all.indexOf(r),

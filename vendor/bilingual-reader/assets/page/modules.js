@@ -93,7 +93,7 @@ CP = ContentsPanel.create({
   keepDefault: true,
   narrowAt: 860,
   // side by side the two columns together keep 900 px (about 45 letters a line each at the normal size); without that room the contents open over the text
-  minText: () => (document.body.classList.contains('sbs') ? 900 : 320),
+  minText: () => (TL.get().second && TL.get().layout === 'side' ? 900 : 320),
   read: RV.isRead,
   current: RV.current,
   count: (id) => (FIND ? FIND.count(id) : 0),
@@ -176,7 +176,7 @@ FIND = PageFind.create({
   container: 'header',
   bar: 'header',
   scope: 'main',
-  skip: '.v:not(.on):not(.side),.tabs,.tabs2,[data-rv],.wallb,.wacts',
+  skip: '[data-tl=off],.tl-bar,[data-rv],.wallb,.wacts',
   revealable: 'main article,main .wpan,main section.module,main h2.lesson',
   reveal: openText,
   settings: SET,
@@ -236,40 +236,33 @@ PRN.on('before', () => {
   preparePrint();
   const f = [...document.querySelectorAll('main>p.muted:not(#src-top)')].pop();
   if (f) f.parentElement.append(f);
-}).on('after', clearRows); // the source line stays last, under the notes and the AI's answers
-// after the range is taken: the rows built for print move the text at the reading line
+}); // the source line stays last, under the notes and the AI's answers
 
 // ---- Ask AI (yapay-zeka-koprusu-modulu): a place is the paragraph (in the language marked) with the same paragraph in the other
 // languages; the record's extra fields name the text language and the paragraph key (bilingual-reader skill)
 function aiPar(x) {
-  const el = x && x.el && (x.el.nodeType === 1 ? x.el : x.el.parentElement);
-  return el && el.closest('main .ilc,main .v [data-p]');
+  return (x && x.el && TL.textOf(x.el)) || null;
 }
 function aiLang(x) {
-  return blockOf(aiPar(x))?.v || '';
+  return aiPar(x)?.lang || '';
 }
 function aiPlace(x) {
   const p = aiPar(x);
   if (!p) return null;
-  const a = p.closest('article'),
-    k = flagKey(p),
-    l = aiLang(x),
-    pk = blockOf(p)?.p;
-  const others = a
-    ? [...a.querySelectorAll(':scope>.v')]
-        .filter((v) => v.dataset.v !== l)
-        .map((v) => [v.dataset.v, v.querySelector('[data-p="' + pk + '"]')])
-        .filter((y) => y[1])
-    : [];
+  const a = p.text,
+    l = p.lang,
+    others = LANGS.filter((v) => v !== l)
+      .map((v) => [v, TL.unit(a, p.key, v)])
+      .filter((y) => y[1]);
   return {
-    place: a ? titleOf(a) : '',
-    anchor: a ? a.id : '',
-    context: cleanText(wmEl(wmKey(p)) || p),
+    place: titleOf(a),
+    anchor: a.id,
+    context: paraText(p.unit),
     context_label: T('the paragraph'),
-    extra: { text_language: l, reader_level: levelOf(l) || null, paragraph: k || '' },
+    extra: { text_language: l, reader_level: levelOf(l) || null, paragraph: flagKey(p.unit) || '' },
     sections: others.map(([v, e]) => ({
       label: T('Translation ({l})', { l: langName(v) }),
-      text: cleanText(e),
+      text: paraText(e),
       fence: true,
     })),
   };
@@ -335,8 +328,8 @@ AI = AiBridge.create({
   lang: () => UIL,
   subfolders: ['notes'],
   current: () => {
-    const an = topAnchor();
-    return an && an.el;
+    const at = PC.places.atLine();
+    return at && at.el;
   },
   placeOf: aiPlace,
   beforeOpen: () => PC.panels.closeOthers(null),
@@ -405,7 +398,7 @@ NOTES = PageNotes.create({
   print: PRN,
   ai: AI,
   selectionButton: false,
-  skip: '.tabs,.tabs2,[data-rv],.wall',
+  skip: '.tl-bar,[data-rv],.wall',
   reveal: openText,
 });
 SCR = PageScratch.create({
