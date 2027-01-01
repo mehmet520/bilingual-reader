@@ -39,11 +39,20 @@ function only(sec, els) {
   );
 }
 // the part is the range itself (the reader stands in the section AI Answers): it prints whole, whatever its checkbox says
+// It is, when a chosen section holds nothing else: a tip inside a section of text is not the range
 function isRange(E, els) {
   return (
     !!els.length &&
-    E.some(function (x) {
-      return only(x, els);
+    (E.chosen || []).some(function (sec) {
+      var mine = sec.filter(function (x) {
+        return only(x, els);
+      });
+      return (
+        mine.length > 0 &&
+        sec.every(function (x) {
+          return mine.indexOf(x) >= 0 || /^(H[1-6]|P)$/.test(x.tagName);
+        })
+      );
     })
   );
 }

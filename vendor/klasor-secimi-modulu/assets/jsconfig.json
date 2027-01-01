@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "lib": [
+      "ESNext",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "checkJs": false
+  },
+  "include": [
+    "folder-choice.js",
+    "chosen-folder.js",
+    "folder-choice"
+  ]
+}

@@ -10,7 +10,7 @@
 // Its topics stand in page-print/, one file each; they are put in here (sayfa-cekirdegi/scripts/page_core.py, joined) and share the scope they stand in.
 var PagePrint = (function () {
   'use strict';
-  var VERSION = '1.11.3';
+  var VERSION = '1.12.0';
   var TEXT = []; // [[en, tr, de]] (page-print-text.json, pushed by head() or the host)
   var PC = window.PageCore,
     esc = PC.esc,
@@ -34,3 +34,4 @@ var PagePrint = (function () {
 
   return { create: create, TEXT: TEXT, version: VERSION };
 })();
+// @part page-print/declaration.js  what the page set-up (sayfa-kurulumu-modulu) has to know

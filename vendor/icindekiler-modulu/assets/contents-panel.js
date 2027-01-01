@@ -9,7 +9,7 @@
 // Its topics stand in contents-panel/, one file each; they are put in here (sayfa-cekirdegi/scripts/page_core.py, joined) and share the scope they stand in.
 var ContentsPanel = (function () {
   'use strict';
-  var VERSION = '1.8.2';
+  var VERSION = '1.9.0';
   var TEXT = []; // [[en, tr, de]] (contents-panel-text.json, pushed by head() or the host)
   // @part contents-panel/icons.js        the drawings of the buttons
   var PC = window.PageCore,

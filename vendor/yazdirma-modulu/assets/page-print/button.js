@@ -52,7 +52,7 @@ if (cfg.keyP !== false && PC.keys.info)
     function () {
       return mt('Print…');
     },
-    { owner: 'yazdirma-modulu' }
+    { id: 'print', owner: 'yazdirma-modulu' }
   );
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireButton);
 else wireButton();

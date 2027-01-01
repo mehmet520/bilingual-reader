@@ -56,7 +56,8 @@
     contrast: ratio,
     oklch: lch,
     fit: fit,
-    VERSION: '1.6.6',
-    version: '1.6.6',
+    VERSION: '1.7.0',
+    version: '1.7.0',
   };
 })(typeof window !== 'undefined' ? window : this);
+// @part theme-editor/declaration.js  what the page set-up (sayfa-kurulumu-modulu) has to know

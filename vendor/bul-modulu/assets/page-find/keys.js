@@ -9,21 +9,21 @@ if (PC.keys.info) {
     function () {
       return mt('Next Match');
     },
-    { owner: 'bul-modulu' }
+    { id: 'find.next', owner: 'bul-modulu' }
   );
   PC.keys.info(
     PC.combo('shift', 'Enter'),
     function () {
       return mt('Previous Match');
     },
-    { owner: 'bul-modulu' }
+    { id: 'find.previous', owner: 'bul-modulu' }
   );
   PC.keys.info(
     PC.combo('mod', 'G') + ' · ' + PC.combo('shift+mod', 'G'),
     function () {
       return mt('Next Match') + ' · ' + mt('Previous Match');
     },
-    { owner: 'bul-modulu' }
+    { id: 'find.step', owner: 'bul-modulu' }
   );
 }
 // ⌘ G / ⇧ ⌘ G (Ctrl+G, F3 elsewhere): next / previous match while the bar is open (Apple HIG, Safari, Chrome; Claude L3)

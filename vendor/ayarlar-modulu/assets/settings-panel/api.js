@@ -9,6 +9,7 @@ var api = {
     return set(k, v, 'api');
   },
   values: values,
+  printLook: printLook,
   look: look, // {size, font, …}: the look of the text by its names
   on: on,
   open: open,

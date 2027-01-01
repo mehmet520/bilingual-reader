@@ -9,7 +9,7 @@
 // brings it). No network. API: the skill's README.md; rules: arayuz-tasarimi ui-template.md §6.
 var PageFind = (function () {
   'use strict';
-  var VERSION = '1.5.1';
+  var VERSION = '1.5.2';
   // @part page-find/module.js      what the module shares: the texts, the icons, the page core's helpers, how marks are drawn
   // @part page-find/matching.js    when a word is found: letters with and without marks, capitals, white space, formulas
 

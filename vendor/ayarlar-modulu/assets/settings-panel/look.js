@@ -129,6 +129,18 @@ function showLook() {
   if ('font' in v) root.setAttribute('data-font', v.font);
   if ('width' in v) root.setAttribute('data-width', v.width);
 }
+// for paper the normal size, whatever the reader has chosen for the screen; who prints puts the style of <html> back afterwards (the print module does)
+function printLook() {
+  if (!lookKeys.size) return;
+  var n = dflt(byKey[lookKeys.size]);
+  if (byKey[lookKeys.size].unit === '%') root.style.setProperty('--text-scale', String(n / 100));
+  else root.style.setProperty('--text-size', n + 'px');
+  if (lookKeys.arabicSize)
+    root.style.setProperty(
+      '--arabic-size',
+      Math.round((byKey[lookKeys.size].unit === '%' ? (LOOK.size.default * n) / 100 : n) * 1.3) + 'px'
+    );
+}
 function startLook(L) {
   if (Array.isArray(L))
     L = L.reduce(function (o, name) {

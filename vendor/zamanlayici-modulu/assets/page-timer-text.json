@@ -1,5 +1,6 @@
 [
- [
+ ["Timer in ⋯ counts down, measures time or runs Pomodoro rounds; while it runs, its time stands in the toolbar.", "⋯ menüsündeki Zamanlayıcı geri sayar, süre tutar ya da Pomodoro turlarını yürütür; çalışırken süre araç çubuğunda durur.", "Der Timer in ⋯ zählt herunter, misst die Zeit oder führt durch Pomodoro-Runden; solange er läuft, steht die Zeit in der Symbolleiste."],
+[
   "Timer",
   "Zamanlayıcı",
   "Timer"

@@ -1,5 +1,7 @@
 [
-  ["Single Page", "Tek Sayfa", "Einzelseite"],
+  ["Single Page in Settings > Appearance shows one section at a time; the links at its end, {key:next} and {key:previous} go to the next and the previous one.", "Ayarlar > Görünüm’deki Tek Sayfa bölümleri birer birer gösterir; bölümün sonundaki bağlantılar, {key:next} ve {key:previous} sonraki ve önceki bölüme götürür.", "Einzelseite unter Einstellungen > Erscheinungsbild zeigt jeweils einen Abschnitt; die Links an seinem Ende, {key:next} und {key:previous} führen zum nächsten und zum vorigen."],
+["The page opens where you stopped reading; Mark as Read at the end of a section puts ✓ into the contents.", "Sayfa okumayı bıraktığınız yerde açılır; bölümün sonundaki Okundu Olarak İşaretle içindekilere ✓ koyar.", "Die Seite öffnet sich dort, wo du aufgehört hast; Als gelesen markieren am Ende eines Abschnitts setzt ✓ in den Inhalt."],
+["Single Page", "Tek Sayfa", "Einzelseite"],
   ["Continuous Scroll", "Sürekli Kaydır", "Kontinuierlich scrollen"],
   ["View", "Görüntü", "Ansicht"],
   ["Shows one section at a time or all of them one after the other", "Bir seferde bir bölümü ya da bütün bölümleri art arda gösterir", "Zeigt immer einen Abschnitt oder alle nacheinander"],

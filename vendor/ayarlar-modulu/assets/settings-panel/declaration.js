@@ -14,6 +14,8 @@ PageCore.module({
       themes: !paper,
       shortcuts: paper ? false : undefined,
       look: page.look,
+      // the text has another size or font now: who measured it looks again
+      onLook: () => page.tell('text'),
       showShortcuts: () => keys.show(),
       onReset: () => page.tell('reset'),
       ...options,

@@ -18,6 +18,8 @@ function reveal(el) {
       return !x.hidden && getComputedStyle(x).display !== 'none';
     });
   });
+  // the hidden places the page has named to the page core
+  if (PC.reveal) PC.reveal(el, { scroll: false });
 }
 function goTo(y) {
   P.ownScroll(300);

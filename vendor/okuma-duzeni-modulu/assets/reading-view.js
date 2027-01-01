@@ -8,7 +8,7 @@ var ReadingView =
   window.ReadingView ||
   (function () {
     'use strict';
-    var VERSION = '1.4.0';
+    var VERSION = '1.5.0';
     // @part reading-view/module.js         the page core, measures, keys
 
     // @part reading-view/elements.js       small questions to an element
@@ -39,3 +39,4 @@ var ReadingView =
     return { create: create, TEXT: TEXT, VERSION: VERSION, version: VERSION };
   })();
 window.ReadingView = ReadingView;
+// @part reading-view/declaration.js  what the page set-up (sayfa-kurulumu-modulu) has to know

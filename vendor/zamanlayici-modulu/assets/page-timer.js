@@ -12,7 +12,7 @@
 // API: the skill's README.md. Rules: arayuz-tasarimi skill, references/ui-template.md §1, §10.2, §10.8, §10.10, §10.13, §10.16.
 var PageTimer = (function () {
   'use strict';
-  var VERSION = '1.4.0';
+  var VERSION = '1.5.0';
   // @part page-timer/module.js             the page core, the four kinds, small helpers
   // @part page-timer/time-text.js          seconds and times of day as text
 
@@ -51,3 +51,4 @@ var PageTimer = (function () {
   return { create: create, TEXT: TEXT, version: VERSION };
 })();
 window.PageTimer = PageTimer;
+// @part page-timer/declaration.js  what the page set-up (sayfa-kurulumu-modulu) has to know

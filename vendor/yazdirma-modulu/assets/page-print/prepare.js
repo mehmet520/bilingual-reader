@@ -1,6 +1,5 @@
 // prepare.js - the page made ready for print, and put back
 
-var expandSel = cfg.expand || '';
 function prepare() {
   if (prepared) return api;
   var undo = [];
@@ -96,6 +95,8 @@ function prepare() {
       d.open = false;
     });
   });
+  // a selector, or a function giving it: the page's hidden places may have been named after this module was made
+  var expandSel = typeof cfg.expand === 'function' ? cfg.expand() : cfg.expand;
   if (expandSel)
     document.querySelectorAll(expandSel).forEach(function (e) {
       if (e.closest('.prn-off')) return;

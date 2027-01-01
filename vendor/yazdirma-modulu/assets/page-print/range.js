@@ -126,5 +126,22 @@ function rangeEls(v) {
   out = out.filter(function (e) {
     return e && e.isConnected;
   });
+  out.chosen = chosenSecs(ids, l);
   return out.length ? out : null;
+}
+// the elements of each chosen section, a list each; of one that only groups others: theirs
+function chosenSecs(ids, l) {
+  return l
+    .filter(function (x) {
+      return ids.indexOf(x.id) >= 0;
+    })
+    .reduce(function add(all, x) {
+      var els = secEls(x);
+      if (els.length) return all.concat([els]);
+      return l
+        .filter(function (y) {
+          return y.parent === x.id && y !== x;
+        })
+        .reduce(add, all);
+    }, []);
 }
