@@ -6,8 +6,9 @@ the same texts the recorded audio takes). Usage: python3 own_lang_test.py <proje
 import glob, json, os, subprocess, sys, tempfile
 K = sys.argv[1]
 sys.path.insert(0, K)
-import make_reader as M
-sys.path.insert(0, M.READER)
+from app_paths import READER
+from source_language import block_langs
+sys.path.insert(0, READER)
 from reader_page import render_blocks, blocks_of
 TR1, TR2 = "Bu bir Türkçe cümledir ve oldukça uzundur.", "Sonra yine Türkçe devam ediyoruz burada."
 cases = {"plain": (f"{TR1} This is a short English sentence in the middle. {TR2}", True),
@@ -20,7 +21,7 @@ cases = {"plain": (f"{TR1} This is a short English sentence in the middle. {TR2}
          "short run": (f'{TR1} Öneri: "Set up later" ile geçilir ve sonra yapılır. {TR2}', False)}
 bad = []
 for name, (body, want) in cases.items():
-    bl = M.block_langs("# Başlık\n\n## Bölüm\n\n" + body + "\n", "tr")
+    bl = block_langs("# Başlık\n\n## Bölüm\n\n" + body + "\n", "tr")
     e = next(iter(next(iter(bl.values())).values())) if bl else {}
     b = blocks_of(body)
     got = 'span lang="en" class="ol"' in render_blocks(b, [x["s"] for x in b], langs=e and {"0": e}, lang="tr")
@@ -32,7 +33,7 @@ env = dict(os.environ, OKUMA_SESSIZ="1", OKUMA_NO_LOG="1", OKUMA_SETTINGS=T + "/
 subprocess.run([sys.executable, os.path.join(K, "make_reader.py"), T + "/a.md", "--hedef", T + "/o", "--langs", "", "--audio", "none"],
                env=env, capture_output=True)
 page = (glob.glob(T + "/o/*.html") + glob.glob(T + "/o/*/*.html") or [""])[0]   # reading file only, or a folder
-r = subprocess.run(["node", os.path.join(M.READER, "audio_texts.mjs"), page, "tr"], capture_output=True, text=True, timeout=120)
+r = subprocess.run(["node", os.path.join(READER, "audio_texts.mjs"), page, "tr"], capture_output=True, text=True, timeout=120)
 try:
     got = json.loads(r.stdout)
 except ValueError:

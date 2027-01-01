@@ -100,7 +100,9 @@ if [ $SYNC = 1 ]; then
   printf '%s\n' "agent-skills $(git -C "$SKLIVE" rev-parse --short HEAD 2>/dev/null || echo unknown) $([ -z "$st" ] && echo committed || echo "with changes")" \
     "${P[@]}" > "$V/SOURCES.txt"
 fi
-cp "$K"/{make_reader,app_paths,components,translate_doc,translate_engines,punctuate,boundaries,retranslate,translation_check,page_edits,level_source,reader_cards,reader_words,web_source,browser_page,youtube_source,voice_catalog}.py \
+# the worker: make_reader.py and its parts (docs: each file's first lines), then the engines, sources and lists they use
+cp "$K"/{make_reader,job_options,job_sources,reading_file,rebuild_file,word_lists,page_history,output_place,source_language,pdf_source,image_source,text_source,worker_base}.py \
+  "$K"/{app_paths,components,translate_doc,translate_engines,punctuate,boundaries,retranslate,translation_check,page_edits,level_source,reader_cards,reader_words,web_source,browser_page,youtube_source,voice_catalog}.py \
   "$K/messages.json" "$K/api_presets.json" "$K/downloads.json" "$S/"
 [ "$K/bin/apple-text" -nt "$K/apple_text.swift" ] || /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK" -o "$K/bin/apple-text" "$K/apple_text.swift"
 [ "$K/bin/ocr" -nt "$V/icerik-cikarma/ocr.swift" ] || /usr/bin/swiftc -O -parse-as-library -target arm64-apple-macos26.0 -sdk "$SDK" -o "$K/bin/ocr" "$V/icerik-cikarma/ocr.swift"

@@ -197,8 +197,11 @@ grep -q "^FEHLER .*: in der Datei wurde kein lesbarer Text gefunden$" <<<"$r_de"
   && pass "message language: --ui-lang de and tr, OKUMA_UI_LANG=de, English when forced" || fail "message language: $r_de | $r_tr | $out | $r_env"
 "$PY" - "$K" <<'PY' && pass "every message of make_reader.py has German and Turkish in messages.json, with the same placeholders" || fail "messages.json incomplete"
 import json, re, sys
-k = sys.argv[1]; src = open(k + "/make_reader.py", encoding="utf-8").read(); msgs = json.load(open(k + "/messages.json", encoding="utf-8"))
-used = set(re.findall(r'\b_\("((?:[^"\\]|\\.)*)"\)', src))
+import glob
+k = sys.argv[1]; msgs = json.load(open(k + "/messages.json", encoding="utf-8"))
+# make_reader.py and its parts: every file that takes its messages from worker_base.py
+parts = [s for s in (open(f, encoding="utf-8").read() for f in glob.glob(k + "/*.py")) if re.search(r"^def _\(|^from worker_base import .*\b_\b", s, re.M)]
+used = {m for s in parts for m in re.findall(r'\b_\("((?:[^"\\]|\\.)*)"\)', s)}
 ph = lambda t: sorted(re.findall(r"%[sd]", t))
 bad = [m for m in used if m not in msgs or any(not msgs[m].get(l) or ph(msgs[m][l]) != ph(m) for l in ("de", "tr"))]
 print("\n".join(bad)); sys.exit(0 if used and not bad else 1)
@@ -231,10 +234,10 @@ mkdir -p "$T/k81/fake"; printf 'import os, sys\nif __name__ == "__main__":\n    
 printf '# Baslik\n\nBir iki uc dort bes alti.\n' > "$T/k81/deneme.md"
 "$PY" - "$K" "$T/k81" <<'PY' && pass "make_reader.py gives the skill its message language (READER_UI_LANG=tr)" || fail "READER_UI_LANG not passed"
 import os, sys
-sys.path[:0] = [sys.argv[1], os.environ["OKUMA_READER"]]; import make_reader as M
-M.READER, M.UI_LANG = os.path.join(sys.argv[2], "fake"), "tr"
+sys.path[:0] = [sys.argv[1], os.environ["OKUMA_READER"]]; import app_paths, reading_file, worker_base
+app_paths.READER, worker_base.UI_LANG = os.path.join(sys.argv[2], "fake"), "tr"
 try:
-    M.make_reading_file(os.path.join(sys.argv[2], "deneme.md"), os.path.join(sys.argv[2], "out")); sys.exit(1)
+    reading_file.make_reading_file(os.path.join(sys.argv[2], "deneme.md"), os.path.join(sys.argv[2], "out")); sys.exit(1)
 except RuntimeError as e:
     sys.exit(0 if str(e) == "build_reader.py: tr" else print(e) or 1)
 PY
@@ -356,17 +359,16 @@ echo "9) a failed build leaves no empty folder"
 mkdir -p "$T/k9/fake" "$T/k9/out"; printf 'import sys\nif __name__ == "__main__":\n    sys.exit(1)\n' > "$T/k9/fake/build_reader.py"; printf '# Baslik\n\nBir iki uc dort bes alti.\n' > "$T/k9/deneme.md"
 "$PY" - "$K" "$T/k9" <<'PY' && pass "build_reader failed: the new empty folder was removed" || fail "empty folder left"
 import sys, os
-sys.path[:0] = [sys.argv[1], os.environ["OKUMA_READER"]]; import make_reader as M
-M.READER = os.path.join(sys.argv[2], "fake")
+sys.path[:0] = [sys.argv[1], os.environ["OKUMA_READER"]]; import app_paths, reading_file
+app_paths.READER = os.path.join(sys.argv[2], "fake")
 try:
-    M.make_reading_file(os.path.join(sys.argv[2], "deneme.md"), os.path.join(sys.argv[2], "out")); sys.exit(1)
+    reading_file.make_reading_file(os.path.join(sys.argv[2], "deneme.md"), os.path.join(sys.argv[2], "out")); sys.exit(1)
 except RuntimeError:
     sys.exit(0 if not os.listdir(os.path.join(sys.argv[2], "out")) else 1)
 PY
 echo "9b) copied YouTube transcript"
 "$PY" - "$K" <<'PY' && pass "transcript: times and their readings dropped, lines became sentences (joined, multi-line, Turkish); agenda unchanged" || fail "YouTube transcript not cleaned"
-import sys; sys.path.insert(0, sys.argv[1]); import make_reader as M
-y = M.yt_transcript
+import sys; sys.path.insert(0, sys.argv[1]); from text_source import yt_transcript as y
 ok = y("Başlık burada.\n0:099 SekundenHoca Efendiyi tanıdıktan\n0:1717 Sekundensonra ömrü geçmiş.\n1:051 Minute, 5 SekundenÖnce İzmir.\n") == "Başlık burada. Hoca Efendiyi tanıdıktan sonra ömrü geçmiş. Önce İzmir.\n"
 ok &= y("0:00\n0 seconds\nHello and welcome\nto this video.\n0:05\n5 seconds\nToday we talk\n1:05\n1 minute, 5 seconds\nabout git.\n") == "Hello and welcome to this video. Today we talk about git.\n"
 ok &= y("0:12\n12 saniye\nmerhaba\n1:03\n1 dakika 3 saniye\nbugün başlıyoruz.\n2:00\n2 dakika\n5 dakika sonra bitti.\n") == "merhaba bugün başlıyoruz. 5 dakika sonra bitti.\n"
@@ -401,10 +403,10 @@ sips -s format heic "$T9/es.png" --out "$T9/es-kopya.heic" >/dev/null 2>&1
 d=$(ls -d "$T9"/o1/*/ 2>/dev/null | head -1)
 [ -s "$d/es.md" ] && [ "$(awk 'BEGIN{RS=""}END{print NR}' "$d/es.md")" = 3 ] && grep -q '^Cómo escribir una carta$' "$d/es.md" && pass "PNG: Spanish detected, a heading and two paragraphs" || fail "PNG: $(ls "$d" 2>&1 | head -3)"
 "$PY" - "$K" "$T9" <<'PY' && pass "Arabic and Turkish lines in one image: both in the right script, separate paragraphs; HEIC read" || fail "Arabic/HEIC OCR"
-import sys; sys.path.insert(0, sys.argv[1]); import make_reader as M
-p = M.image_paragraphs(sys.argv[2] + "/ar.png")
+import sys; sys.path.insert(0, sys.argv[1]); from image_source import image_paragraphs
+p = image_paragraphs(sys.argv[2] + "/ar.png")
 ok = len(p) == 3 and "نستعينك" in p[1] and "Senden yardım dileriz" in p[2]
-ok &= M.image_paragraphs(sys.argv[2] + "/es-kopya.heic")[0] == "Cómo escribir una carta"
+ok &= image_paragraphs(sys.argv[2] + "/es-kopya.heic")[0] == "Cómo escribir una carta"
 sys.exit(0 if ok else 1)
 PY
 cp "$T9/es.png" "$T9/pano.png"

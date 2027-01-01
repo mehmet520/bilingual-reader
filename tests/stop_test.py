@@ -60,14 +60,14 @@ def main(a, at):
     return 3 if at == "fail" else r.returncode
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:], os.environ.get("STOP_IN")))
-globals().update(runpy.run_path(REAL))          # imported by make_reader.py: the real one's functions
+globals().update(runpy.run_path(REAL))          # imported by the worker: the real one's functions
 ''' % os.path.join(READER, "build_reader.py"))
 # make_reader.py with a wait where the finished file goes to its place. copy: another disk (no rename from the temporary folder), the copy is there but not in
 # its place; placed: right after the file has its name
-open(T + "/run.py", "w").write('''import errno, os, sys, time
+open(T + "/run.py", "w").write('''import errno, os, shutil, sys, time
 sys.path.insert(0, %r)
 import make_reader as M
-at, rename, copytree, copy2, OUT = os.environ.get("STOP_IN"), os.rename, M.shutil.copytree, M.shutil.copy2, os.environ["STOP_OUT"]
+at, rename, copytree, copy2, OUT = os.environ.get("STOP_IN"), os.rename, shutil.copytree, shutil.copy2, os.environ["STOP_OUT"]
 def wait():
     open(os.environ["STOP_FLAG"], "w").close(); time.sleep(60 if at == "copy" else 1.5)
 def moved(a, b, *x, **y):
@@ -83,7 +83,7 @@ def slow(f):
         return r
     return g
 os.rename = moved
-M.shutil.copytree, M.shutil.copy2 = slow(copytree), slow(copy2)
+shutil.copytree, shutil.copy2 = slow(copytree), slow(copy2)
 sys.exit(M.main(sys.argv[1:]))
 ''' % K)
 

@@ -6,7 +6,9 @@ glossary was applied. Usage: python3 breaks_test.py <repo>  -> "N checks" or the
 import json, os, re, shutil, subprocess, sys, tempfile
 K = sys.argv[1]
 sys.path.insert(0, K)
-import app_paths, boundaries, make_reader as MR
+import app_paths, boundaries
+from pdf_source import pdf_md
+from worker_base import OPTIONS
 sys.path.insert(0, app_paths.READER)
 from glossary import Glossary
 
@@ -31,8 +33,8 @@ try:
                "Hüzünümü ve kederimi başkasına değil, yalnızca Sana şikâyet ediyorum, Rabbim!\n")
         open(os.path.join(T, "p.typ"), "w").write(src)
         subprocess.run([typst, "compile", os.path.join(T, "p.typ"), os.path.join(T, "p.pdf")], check=True, capture_output=True)
-        MR.PICTURE_TEXT = False
-        md = MR.pdf_md(os.path.join(T, "p.pdf"))[0]
+        OPTIONS["picture_text"] = False
+        md = pdf_md(os.path.join(T, "p.pdf"))[0]
         paras = [p for p in md.split("\n\n") if p.strip() and not p.startswith("#")]
         ok(len(paras) == 3, "3 paragraphs from the layout, got %d: %r" % (len(paras), paras))
         ok(all(re.search(r"[.!]$", p) for p in paras), "every paragraph ends a sentence: %r" % paras)
