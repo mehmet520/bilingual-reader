@@ -36,7 +36,10 @@ function show(p) {
   e.focus({ preventScroll: true });
   const r = boxOf(at);
   const low = bar ? bar.getBoundingClientRect().top : innerHeight;
-  if (r && (r.top < 80 || r.bottom > low - 8)) e.scrollIntoView({ block: 'center' });
+  if (r && (r.top < 80 || r.bottom > low - 8)) {
+    PC.places.ownScroll(300); // the page scrolls, not the reader: the top bar stays as it is
+    e.scrollIntoView({ block: 'center' });
+  }
   drawBar();
 }
 function leave() {

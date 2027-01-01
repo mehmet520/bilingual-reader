@@ -277,12 +277,12 @@ AI = AiBridge.create({
   folder: {
     description: () =>
       T(
-        'Your questions to the AI, its answers and your notes are kept here, each in its own sub-folder (ai, output, notes).'
+        'Your questions to the AI, its answers, your notes, and your read marks, words and corrections are kept here, each in its own sub-folder (ai, output, notes, data).'
       ),
   },
   root: () => document.querySelector('main'),
   lang: () => UIL,
-  subfolders: ['notes'],
+  subfolders: ['notes', 'data'],
   current: () => {
     const at = PC.places.atLine();
     return at && at.el;
@@ -342,6 +342,10 @@ LANGS.forEach((l) =>
   })
 );
 
+// ---- what the reader makes, in the folder and in a backup (saving.js)
+startSaving();
+const FILES = { open: () => saving().open() };
+
 // ---- sticky notes and the Scratchpad (notlar-modulu): their buttons near the marked text are in the AI bridge's row (above); the
 // notes file goes into the folder chosen in Settings > AI (notes/<title>_my notes.md)
 NOTES = PageNotes.create({
@@ -353,6 +357,7 @@ NOTES = PageNotes.create({
   contents: CP,
   print: PRN,
   ai: AI,
+  files: FILES,
   selectionButton: false,
   skip: '.tl-bar,[data-rv],.wall',
   reveal: openText,
@@ -364,6 +369,7 @@ SCR = PageScratch.create({
   settings: SET,
   contents: CP,
   ai: AI,
+  files: FILES,
 });
 
 // ---- Corrections (metin-duzeltme-modulu): its list is a view of this panel, its words on paper a part of Print…

@@ -242,6 +242,8 @@
   flex-direction: column;
   min-height: 0;
   padding: 10px 14px 12px;
+  overflow-y: auto; /* a low window: its last row stays inside it */
+  overscroll-behavior: contain;
 }
 .pnt-bar {
   display: flex;

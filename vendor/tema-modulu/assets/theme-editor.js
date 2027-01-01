@@ -33,6 +33,7 @@
           el.removeEventListener(h[0], h[1]);
         });
         HS = [];
+        deafen();
         pend = null;
         el.innerHTML = '';
         el.classList.remove('te');
@@ -55,7 +56,7 @@
     contrast: ratio,
     oklch: lch,
     fit: fit,
-    VERSION: '1.6.4',
-    version: '1.6.4',
+    VERSION: '1.6.6',
+    version: '1.6.6',
   };
 })(typeof window !== 'undefined' ? window : this);

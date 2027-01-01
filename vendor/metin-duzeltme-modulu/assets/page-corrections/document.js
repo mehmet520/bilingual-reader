@@ -6,6 +6,7 @@ function part() {
     id: 'corrections',
     order: 3,
     title: (l) => PC.T(TEXT, 'Corrections', null, l),
+    named: (n, l) => PC.T(TEXT, n === 1 ? '1 correction or flag' : '{n} corrections and flags', { n: n }, l),
     md: () =>
       listed()
         .map(

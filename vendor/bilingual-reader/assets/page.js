@@ -23,4 +23,5 @@
 // @part page/corrections.js       Corrections and flags (the corrections module)
 // @part page/corrections-sent.js   Where they go: the app, a copy, the clipboard
 // @part page/corrections-former.js  The flags and text changes of versions before 1.3
+// @part page/saving.js            What the reader makes here, in the chosen folder and in a backup
 // @part page/modules.js           The shared page modules

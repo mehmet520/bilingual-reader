@@ -15,6 +15,7 @@ var PL =
         subfolders: SUBS,
         lang: lang,
         page: cfg.folderPage,
+        description: (cfg.folder || {}).description, // the same words when another module of the page opens the window
         kept: {
           key: SK + 'downloads:' + key,
           get: function () {

@@ -21,6 +21,7 @@ var RV = {
   },
   isRead: isRead,
   markRead: markRead,
+  part: part,
   reveal: function (sel, open) {
     REV.push([sel, open]);
   },

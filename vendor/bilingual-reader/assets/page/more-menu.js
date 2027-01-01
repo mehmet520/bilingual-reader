@@ -6,7 +6,7 @@ const MORE = PC.menu('#morebtn', {
   id: 'moremenu',
   label: inUI('More'),
   title: inUI(
-    "Opens Print, Corrections, Word Cards, the Scratchpad, Ask AI, the timer, Keyboard Shortcuts, How This Page Works and Clear This File's Browser Data"
+    "Opens Print, Corrections, Word Cards, the Scratchpad, Saving and Backup, Ask AI, the timer, Keyboard Shortcuts, How This Page Works and Clear This File's Browser Data"
   ),
   before: () => AI && AI.capture(), // the marked text, before the click may take it away
   items: [
@@ -65,6 +65,14 @@ const MORE = PC.menu('#morebtn', {
       title: inUI('Opens the Scratchpad: notes in tabs; marked text goes in with its place'),
       key: 'scratchpad',
       run: () => SCR.open(),
+    },
+    {
+      id: 'files',
+      group: 1,
+      order: 1,
+      label: () => saving().label(),
+      title: () => saving().title(),
+      run: () => saving().open(),
     },
     // items whose text was not collected (quizzes, discussions); only in a file that has some
     {

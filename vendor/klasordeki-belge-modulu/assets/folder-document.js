@@ -235,6 +235,26 @@ var FolderDocument = (function () {
     let own = null;
     let common = memory({});
     let settling = false;
+    // what has stood on this page since it was opened, as hashes: {part: {unit: {hash: true}}}, also what came from another tab of this browser
+    let shown = {};
+    let noting = 0;
+    function note() {
+      clearTimeout(noting);
+      noting = 0;
+      const now = collect();
+      Object.keys(now).forEach((p) => {
+        const of = (shown[p] = shown[p] || {});
+        Object.keys(now[p]).forEach((u) => {
+          const list = (of[u] = of[u] || {});
+          const h = DM.print(now[p][u]);
+          delete list[h]; // the latest last
+          list[h] = true;
+          const names = Object.keys(list);
+          if (names.length > 50) delete list[names[0]];
+        });
+      });
+    }
+    const noteSoon = (ms) => (noting = noting || setTimeout(note, ms));
     function read() {
       if (unkept) return st;
       const s = rec.load();
@@ -250,7 +270,8 @@ var FolderDocument = (function () {
           const r = DM.seen(
             { base: own.base[p], known: own.known[p] },
             { base: common.base[p], known: common.known[p] },
-            now[p]
+            now[p],
+            shown[p]
           );
           mix.base[p] = r.base;
           mix.known[p] = r.known;
@@ -1071,12 +1092,15 @@ var FolderDocument = (function () {
       const name = st.file.endsWith(cfg.suffix) ? st.file.slice(0, -cfg.suffix.length) + o.suffix : stem() + o.suffix;
       const text = o.text({ name: name, document: st.file });
       const d = await place.sub(o.sub, true);
-      await FC.update(d, name, (old) => (text == null || (old === null && !text) ? null : text));
+      await FC.update(d, name, (old) =>
+        text == null || (old === null && (!text || (o.empty && o.empty()))) ? null : text
+      );
     }
 
     // ---- when
     function changed() {
       written = true;
+      noteSoon(250);
       clearTimeout(timer);
       const s = place.state();
       if (s === 'paused') G.paused();
@@ -1112,6 +1136,7 @@ var FolderDocument = (function () {
       else if (timer || (place.state() === 'live' && Object.keys(missing()).length)) sync();
     });
     addEventListener('focus', back);
+    addEventListener('storage', () => noteSoon(0)); // after the page has taken what another tab wrote, before the reader can change it
     addEventListener('pagehide', () => {
       if (timer) sync();
     });
@@ -1150,6 +1175,7 @@ var FolderDocument = (function () {
       looks.forEach(clearTimeout);
       timer = 0;
       st = blank();
+      shown = {};
       own = null;
       common = memory({});
       unkept = false;
@@ -1291,7 +1317,11 @@ var FolderDocument = (function () {
           st.clash = st.clash.concat(Object.assign({}, entry, { filed: undefined }));
           st.settled = undefined;
           keep();
-          if (which === 'theirs') P(entry.p).apply({ [entry.u]: was === undefined ? null : was }, 'undo');
+          if (which === 'theirs') {
+            const now = obj(P(entry.p).units())[entry.u];
+            if (PC.laid.alike(now, entry.x)) P(entry.p).apply({ [entry.u]: was === undefined ? null : was }, 'undo');
+            else if (was !== undefined && !PC.laid.alike(now, was)) api.differs(entry.p, entry.u, was); // written on since: both stay
+          }
           changed();
         };
       },
@@ -1414,6 +1444,14 @@ var FolderDocument = (function () {
         st.empty = empty || undefined;
         keep();
       },
+    };
+    // a document that belongs with this one and is made only when something needs it (the Scratchpad all pages of a folder share): a backup that has
+    // something for it puts it there. companion(name, make) says how it is made, companion(name) makes it
+    const companions = {};
+    api.companion = (n, make) => {
+      if (!make) return companions[n] ? companions[n]() : null;
+      companions[n] = make;
+      return api;
     };
     G.docs.push(api);
     // the folder is known already (another module asked for it first): after the parts are registered

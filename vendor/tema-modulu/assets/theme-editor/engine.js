@@ -34,7 +34,8 @@ function create(preset, saved, opts) {
   // At most 8 %: next to black a small visible step is a large OKLCH step (Night: #000000 -> #131313 is 18.7 %), which on a
   // lighter page would set the panel far apart and leave the coloured text little room. The preset itself keeps its own card.
   var dL = lch(P[CM])[0] - lch(P.paper)[0],
-    dir = dL < -1e-4 ? -1 : 1,
+    dir0 = dL < -1e-4 ? -1 : 1,
+    dir = dir0,
     gap0 = Math.min(0.08, Math.abs(dL));
   var S, tok;
   function reset() {
@@ -47,12 +48,18 @@ function create(preset, saved, opts) {
       problem: null,
     };
     tok = Object.assign({}, P);
+    dir = dir0;
   }
-  reset();
-  if (saved && saved.seeds) {
+  // an edit as it was stored, or none
+  function load(saved) {
+    reset();
+    if (!saved || !saved.seeds) return;
     S = Object.assign(S, JSON.parse(JSON.stringify(saved)), { problem: null });
     tok = Object.assign({}, P, saved.t || {});
+    var d = lch(S.seeds.card)[0] - lch(S.seeds.page)[0];
+    if (Math.abs(d) > 1e-4) dir = d < 0 ? -1 : 1; // the reader may have put the card on the other side of the page
   }
+  load(saved);
 
   // card = page hue, chroma scaled as in the preset, lightness + gap (at most white); page from card the other way round
   var kC = Math.max(0.2, Math.min(1.5, lch(P[CM])[1] / Math.max(lch(P.paper)[1], 0.004)));
@@ -322,6 +329,7 @@ function create(preset, saved, opts) {
       solve(null);
     }, // derive every token from the current colours (presets: lift pairs to their targets)
     reset: reset,
+    load: load,
     tokens: function () {
       return Object.assign({}, tok);
     }, // without extraInk, which is not a token
