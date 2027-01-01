@@ -157,18 +157,15 @@ await cancel()
 const read = async (n) => {
   await t.run((n) => void showText(TEXTS[n], true, true), n)
   await t.when((n) => SP.cur === TEXTS[n] && TEXTS.every((a) => a === SP.cur || !a.checkVisibility()), n)
-  await t.sleep(200) // the notes look for their places again a moment after the text changes, and no state of the page says that they have: printed at once, the note of
-  // the text before stood on the paper with its text (1 run of 20 on a slow machine)
 }
 await t.run(() => void setView('single'))
 await read(1)
-// reads something of the page as it is on paper
+// reads something of the page as it is on paper: prepared and read in one go, as the browser prints it (with frames in between the page drew its list of notes
+// again, and the notes left out were back: 3 runs of 12 on a slow machine)
 const printed = async (f, ...values) => {
-  await t.run(() => void PRN.prepare())
   await t.paper(true)
-  const v = await t.run(f, ...values)
+  const v = await t.js(`(()=>{PRN.prepare();try{return (${f})(...${JSON.stringify(values)})}finally{PRN.restore()}})()`)
   await t.paper(false)
-  await t.run(() => void PRN.restore())
   return v
 }
 const has = (...words) => words.map((w) => +document.querySelector('main').innerText.includes(w)).join('')
