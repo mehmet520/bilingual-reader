@@ -84,7 +84,7 @@ pipeline_colors() {
   h=$(find "$T10/col" -name '*.html' | head -1); h0=$(find "$T10/s1" -name '*.html' | head -1)
   pal=$("$PY" "$K/tests/page_colors_test.py" "$OKUMA_READER" "$K/src/app/PageColors.swift")
   grep -q '<style id="reader-colors">@layer base{:root{--c0:#123456}' "$h" && grep -q -- '--ra-frame-width:3px' "$h" && grep -q -- '--ra-frame-style:dotted' "$h" \
-    && ! grep -q 'id="reader-colors"' "$h0" && [ "$pal" = same ] \
+    && [ -s "$h0" ] && ! grep -q 'id="reader-colors"' "$h0" && [ "$pal" = same ] \
     && grep -q '<script id="colorDefaults" type="application/json">{"light": \["#123456", "#f5cba3"' "$h" \
     && pass "reading page colours: --colors goes into the page and is its default for the page's own colour settings, a page without it keeps its own; the \
 app's defaults are the page's" \
@@ -104,7 +104,7 @@ app's defaults are the page's" \
   C "$T10/ses.txt" --hedef "$T10/palf" --langs de --engine mock --fallback none --colors "$PALC" --palettes "$PALJ" >/dev/null
   hpal=$(find "$T10/palf" -name '*.html' | head -1)
   grep -q '<script id="palettes" type="application/json">\[{"id": "pastel", "name": "Pastel"' "$hpal" && grep -q '"id": "warm", "name": "Warm"' "$hpal" \
-    && ! grep -q 'id="palettes"' "$h0" \
+    && [ -s "$h0" ] && ! grep -q 'id="palettes"' "$h0" \
     && pass "--palettes: the app's palettes go into the reading file (a browser takes each of them once); a file without them has none" \
     || fail "--palettes: $(grep -o '<script id="palettes"[^<]*' "$hpal" | head -c 200)"
 }

@@ -2,13 +2,13 @@
 
 # the app, built once for the tests that need it
 A11="$MADE/Bilingual-Reader.app"; R11="$A11/Contents/Resources"
-SDK11="$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.*.sdk 2>/dev/null | sort -V | tail -1)"
-[ -n "$SDK11" ] || SDK11="$(xcrun --show-sdk-path)"
+SDK11="$(macos_sdk)"
 
 app_build() {
-  bash "$K/build_app.sh" "$MADE" >/dev/null 2>&1 && [ -x "$A11/Contents/MacOS/Bilingual-Reader" ] \
-    && pass "app built (Command Line Tools, SDK $(basename "$SDK11"))" || fail "app not built"
-  [ -s "$R11/THIRD_PARTY_LICENSES" ] && ! ls "$R11/scripts/bilingual-reader/scripts/fonts" | grep -qi hamdullah \
+  bash "$K/build_app.sh" "$MADE" > "$T/build.log" 2>&1 && [ -x "$A11/Contents/MacOS/Bilingual-Reader" ] \
+    && pass "app built (Command Line Tools, SDK $(basename "$SDK11"))" || fail "app not built: $(tail -c 700 "$T/build.log")"
+  [ -s "$R11/THIRD_PARTY_LICENSES" ] && ls "$R11/scripts/bilingual-reader/scripts/fonts" | grep -qi amiri \
+    && ! ls "$R11/scripts/bilingual-reader/scripts/fonts" | grep -qi hamdullah \
     && [ -e "$R11/scripts/bilingual-reader/scripts/from_html.py" ] \
     && [ -s "$R11/scripts/tema-modulu/assets/themes.css" ] && [ -s "$R11/scripts/tema-modulu/assets/theme-editor.js" ] \
     && [ -s "$R11/scripts/tema-modulu/assets/language-colors.css" ] \
@@ -31,6 +31,14 @@ app_build() {
     || fail "app contents or signature"
   r=$("$PY" "$K/tests/bundle_modules_test.py" "$K" "$R11/scripts") \
     && pass "the app carries every Python file the worker imports ($r)" || fail "a Python file of the worker is not in the app: $r"
+}
+
+app_sdk() {
+  # a Mac that has only Xcode: no SDK 26 of the Command Line Tools, and the build goes on with the one xcode-select names
+  r=$(CLT_SDKS="$T/none" /bin/bash -euo pipefail -c '. "$1/scripts/sdk.sh"; SDK="$(macos_sdk)"; echo "$SDK"' _ "$K" 2>&1)
+  own=$(grep -rl "SDKs/MacOSX26" "$K/build_app.sh" "$K/install.sh" "$K/scripts" "$K/tests/render.sh" "$K/tests/groups" | grep -v "groups/app.sh")
+  [ -n "$r" ] && [ -d "$r" ] && [ "$r" = "$(xcrun --show-sdk-path)" ] && [ -z "$own" ] \
+    && pass "without the Command Line Tools' SDK 26 the build takes Xcode's; every script asks scripts/sdk.sh" || fail "SDK: '$r'; scripts with a search of their own: $own"
 }
 
 app_alone() {
@@ -77,7 +85,7 @@ app_texts() {
   for l in de tr; do plutil -lint "$K/src/app/Resources/$l.lproj/Localizable.strings" >/dev/null && pass "$l interface texts valid" || fail "$l .strings"; done
   missing=$("$PY" "$K/tests/app_texts_test.py" "$K")
   [ "${missing%% *}" = checked ] && [ "${missing#checked }" -gt 100 ] 2>/dev/null \
-    && pass "every interface text has German and Turkish (${missing#checked } texts)" || fail "translation missing: $missing"
+    && pass "every interface text has German and Turkish, every row of the tables is used (${missing#checked } texts)" || fail "interface texts: $missing"
 }
 
 app_window_commands() {
@@ -207,6 +215,7 @@ app_window() {
 group app "11) window app (build, worker link, Stop, texts in three languages)"
 piece app app_build 55 - app_build
 piece app app_alone 16 app_build,probe_browser,probe_ocr app_alone
+piece app app_sdk 1 - app_sdk
 piece app app_minimum 1 app_build app_minimum
 piece app app_texts 1 - app_texts
 piece app app_window 22 - app_window

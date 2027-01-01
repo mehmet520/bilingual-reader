@@ -1,4 +1,5 @@
 # common.sh - what every piece of test_all.sh uses: counting, running the worker, and what this Mac has (probed once, before the pieces)
+. "$K/scripts/sdk.sh"
 
 # -- counting. A check is one pass or one fail; what cannot run here is a skip with its reason, never a pass
 pass() { PASSED=$((PASSED+1)); echo "  ✓ $1$(took)"; }
@@ -23,7 +24,11 @@ could_not_run() { [ "$1" = 77 ] || return 1; local w="${2##*$'\n'}"; skip "${w#s
 page_test() {
   local ok=$1 name=$2 out last; shift 2
   out=$("$@" 2>&1); last=${out##*$'\n'}
-  if grep -q '"ok":true' <<<"$last"; then pass "$ok"; return; fi
+  if grep -q '"ok":true' <<<"$last"; then
+    pass "$ok"
+    grep -q '"leftOut"' <<<"$last" && info "left out in this browser: $(sed 's/.*"leftOut":\[\([^]]*\)\].*/\1/' <<<"$last" | cut -c1-300)"
+    return 0
+  fi
   grep -q '✗' <<<"$out" && out=${out%$'\n'*} || out=$(tail -c 1500 <<<"$out")     # it ended early: what it said last
   fail "$name: $out"
 }
@@ -44,8 +49,9 @@ html_of() { echo "$1" | grep '"event": "file_done"' | "$PY" -c 'import json,sys;
 swift_program() {
   local out=$1 dir made; shift; dir=$(tmp_folder)
   (cd "$dir" && /usr/bin/swiftc -c -Onone -enable-batch-mode -j"$NCPU" -module-name "$(basename "$out")" -target arm64-apple-macos26.0 -sdk "$SDK11" "$@" \
-    && /usr/bin/swiftc -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$out" ./*.o) >/dev/null 2>&1
-  made=$?; drop "$dir"; return $made
+    && /usr/bin/swiftc -target arm64-apple-macos26.0 -sdk "$SDK11" -o "$out" ./*.o) >"$dir/said" 2>&1
+  made=$?; [ $made = 0 ] || fail "$(basename "$out") could not be built: $(grep -m 3 'error:' "$dir/said" || tail -c 500 "$dir/said")"
+  drop "$dir"; return $made
 }
 
 # -- what this Mac has: a check asks with need_… or online; "no" counts it as skipped
@@ -53,18 +59,32 @@ online() { [ $OFFLINE = 0 ] && return 0; skip "--offline" "$1"; return 1; }
 need_ocr() { [ -e "$MADE/ocr" ] && return 0; skip "no text recognition here" "$1"; return 1; }
 # Mac voices (recorded audio with --audio mac): a runner may have no German or Turkish voice installed
 # the worker records only with a high-quality voice (voice_catalog.py auto_mac); a basic voice listed by say does not count
+has_voice() {
+  local list; list=$("$PY" "$K/voice_catalog.py" list 2>&1)
+  "$PY" -c 'import json,sys
+try: voices = json.loads(sys.argv[2])
+except ValueError: sys.exit(2)
+sys.exit(0 if (voices.get(sys.argv[1]) or {}).get("auto_mac") else 1)' "${1%%_*}" "$list"
+}
 need_voice() {
-  "$PY" "$K/voice_catalog.py" list 2>/dev/null \
-    | "$PY" -c 'import json,sys; sys.exit(0 if (json.load(sys.stdin).get(sys.argv[1]) or {}).get("auto_mac") else 1)' "${1%%_*}" && return 0
-  skip "no high-quality ${1%%_*} Mac voice here" "$2"; return 1
+  has_voice "$1"
+  case $? in
+    0) return 0;;
+    1) skip "no high-quality ${1%%_*} Mac voice here" "$2";;
+    *) fail "voice_catalog.py gave no list of voices, not tested: $2";;
+  esac
+  return 1
 }
 # The hidden browser of recorded audio (audio_texts.mjs): probed once on a tiny page by the piece probe_browser; when it can't open a page here the
-# tests that need it are skipped with the browser's own message
+# tests that need it are skipped with the browser's own message. Only GitHub's Mac may have a browser that can't; on any other Mac with Edge and Node.js that is a failure
 probe_browser() {
-  local d said; d=$(tmp_folder); printf 'Ein Satz. Noch einer.\n' > "$d/p.txt"
+  local d said
+  have_edge && command -v node >/dev/null || { echo "no Microsoft Edge or no Node.js" > "$MADE/browser"; return 0; }
+  d=$(tmp_folder); printf 'Ein Satz. Noch einer.\n' > "$d/p.txt"
   OKUMA_HEDEF="$d" B "$d/p.txt" >/dev/null 2>&1
   said=$(node "$OKUMA_READER/../../sesli-okuma-modulu/scripts/audio_texts.mjs" "$(find "$d" -name '*.html' | head -1)" 2>&1 | tail -1)
   printf '%s\n' "$said" > "$MADE/browser"; drop "$d"
+  case "$said" in '{'*) ;; *) [ -n "${GITHUB_ACTIONS:-}" ] || fail "the hidden browser of recorded audio could not read a page here: ${said:0:300}";; esac
 }
 need_browser() {
   local said; said=$(cat "$MADE/browser")
@@ -111,10 +131,10 @@ probe_ocr() {
 parse_scripts() {
   local f bad=""
   # every page script of the skill parses (a syntax error stopped recorded audio without a clear message)
-  for f in "$OKUMA_READER"/*.mjs "$OKUMA_READER"/../assets/page/*.js "$OKUMA_READER"/../../sesli-okuma-modulu/scripts/*.mjs; do
-    [ ! -e "$f" ] || node --check "$f" 2>/dev/null || bad="$bad $(basename "$f")"
+  for f in "$OKUMA_READER"/../assets/page/*.js "$OKUMA_READER"/../../sesli-okuma-modulu/scripts/*.mjs; do
+    node --check "$f" 2>/dev/null || bad="$bad $(basename "$f")"     # a folder without one gives its pattern here, a file that is not there
   done
-  [ -z "$bad" ] && pass "the skill's .mjs scripts parse (node --check)" || fail "syntax error in:$bad"
+  [ -z "$bad" ] && pass "the page's scripts and the one that reads its texts for a recording parse (node --check)" || fail "syntax error in:$bad"
 }
 
 # -- before the pieces
@@ -122,14 +142,10 @@ build_helpers() {
   echo "0) helpers (built once, before the pieces)"
   # bin/ is not in the repository: the helpers are built here from their sources, as build_app.sh does (a clean checkout
   # had none, and every language-detection and OCR test failed for that reason)
-  local sdk
-  sdk="$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.*.sdk 2>/dev/null | sort -V | tail -1)"; [ -n "$sdk" ] || sdk="$(xcrun --show-sdk-path)"
-  mkdir -p "$K/bin"
-  [ "$K/bin/apple-text" -nt "$K/apple_text.swift" ] \
-    || /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$sdk" -o "$K/bin/apple-text" "$K/apple_text.swift" 2>/dev/null
-  [ "$K/bin/apple-model" -nt "$K/vendor/yapay-zeka-motorlari-modulu/scripts/apple_model.swift" ] \
-    || /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$sdk" -o "$K/bin/apple-model" "$K/vendor/yapay-zeka-motorlari-modulu/scripts/apple_model.swift" 2>/dev/null
-  bash "$K/scripts/build_ocr.sh" 2>/dev/null
-  [ -x "$K/bin/apple-text" ] && [ -x "$K/bin/apple-model" ] && [ -x "$K/bin/ocr" ] \
-    && pass "helpers built from the repository (bin/apple-text, bin/apple-model, bin/ocr)" || fail "helpers could not be built (swiftc, SDK $sdk)"
+  local sdk said; sdk="$(macos_sdk)"; mkdir -p "$K/bin"
+  # a helper that is there from an earlier build does not stand for one that can no longer be built
+  helper() { [ "$K/bin/$1" -nt "$2" ] || /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$sdk" -o "$K/bin/$1" "$2"; }
+  said=$( { helper apple-text "$K/apple_text.swift" && helper apple-model "$K/vendor/yapay-zeka-motorlari-modulu/scripts/apple_model.swift" \
+    && bash "$K/scripts/build_ocr.sh"; } 2>&1 ) && [ -x "$K/bin/apple-text" ] && [ -x "$K/bin/apple-model" ] && [ -x "$K/bin/ocr" ] \
+    && pass "helpers built from the repository (bin/apple-text, bin/apple-model, bin/ocr)" || fail "helpers could not be built (swiftc, SDK $sdk): $(tail -c 700 <<<"$said")"
 }

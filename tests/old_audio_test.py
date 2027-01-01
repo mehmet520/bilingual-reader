@@ -15,7 +15,12 @@ r0 = subprocess.run([sys.executable, R + "/build_reader.py", T + "/s", "--out-di
 page = T + "/o/probe.html"
 aud = lambda p: dict(re.findall(r'<script type="text/plain" id="aud-([a-z]+)">([^<]*)</script>', open(p).read())) if os.path.exists(p) else {}
 if "de" not in aud(page):
-    shutil.rmtree(T); print("skipped: no Mac voice recorded German here"); sys.exit(77)   # 77: it could not run here (test_all.sh counts it as skipped)
+    # 77: it could not run here (test_all.sh counts it as skipped). With a voice that records, no recording is a failure
+    shutil.rmtree(T)
+    voices = json.loads(subprocess.run([sys.executable, os.path.join(K, "voice_catalog.py"), "list"], capture_output=True, text=True, check=True).stdout)
+    if (voices.get("de") or {}).get("auto_mac"):
+        print("a German voice is here, but nothing was recorded: %s" % (r0.stderr or r0.stdout)[-400:]); sys.exit(1)
+    print("skipped: no Mac voice recorded German here"); sys.exit(77)
 mr = lambda *a: subprocess.run([sys.executable, os.path.join(K, "make_reader.py"), page, "--langs", "tr", "--engine", "mock", "--fallback", "none",
                                 "--json", *a], capture_output=True, text=True, env=env, timeout=600)
 r1 = mr("--audio", "mac", "--audio-langs", "de"); r2 = mr()

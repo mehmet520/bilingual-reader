@@ -11,8 +11,12 @@ list_samples
 need_pdf() { [ -n "$PDFS" ] && return 0; skip "no sample PDFs (typst, Ghostscript)" "$1"; return 1; }
 
 formats_samples() {
-  bash "$K/make_samples.sh" "$SAMPLES" >/dev/null 2>&1
-  list_samples; [ -n "$PDFS" ] || info "typst or Ghostscript missing: no sample PDFs, their tests are skipped"
+  bash "$K/make_samples.sh" "$SAMPLES" > "$T/samples.log" 2>&1
+  list_samples
+  if [ -z "$PDFS" ]; then
+    if command -v typst >/dev/null && command -v gs >/dev/null; then fail "typst and Ghostscript are here, but the sample PDFs were not made: $(tail -c 400 "$T/samples.log")"
+    else info "typst or Ghostscript missing: no sample PDFs, their tests are skipped"; fi
+  fi
   n=$(ls "$SAMPLES" | grep -cE '\.(md|txt|docx|pdf)$'); [ "$n" = $(echo $SRCS | wc -w | tr -d ' ') ] && pass "$n sample files made" || fail "number of samples $n"
   (cd "$SAMPLES" && /sbin/md5 -q $SRCS | /sbin/md5 -q) > "$MADE/samples.md5"
 }
@@ -69,7 +73,8 @@ formats_structure() {
     fi; fi
   grep -Eq '(<span>)?Source file:(</span>)? notlar\.md' "$O/notlar/notlar.html" && pass "source file name in the footer" || fail "footer"
   # in the text only: the page's scripts hold {{…}} placeholders of their own (the AI bridge's answer file template)
-  ! sed -n '/<main /,/<\/main>/p' "$O/kaynak/kaynak.html" | grep -q '{{' && ! grep -q 'class="gl"' "$O/kaynak/kaynak.html" \
+  text=$(sed -n '/<main /,/<\/main>/p' "$O/kaynak/kaynak.html")
+  grep -q 'data-p=' <<<"$text" && ! grep -q '{{' <<<"$text" && ! grep -q 'class="gl"' <<<"$text" \
     && pass "no term equivalents added (text as is)" || fail "term equivalents added"
 }
 
@@ -119,10 +124,14 @@ formats_errors() {
     && pass "message language: --ui-lang de and tr, OKUMA_UI_LANG=de, English when forced" || fail "message language: $r_de | $r_tr | $out | $r_env"
   "$PY" "$K/tests/worker_messages_test.py" "$K" \
     && pass "every message of make_reader.py has German and Turkish in messages.json, with the same placeholders" || fail "messages.json incomplete"
-  /usr/bin/sips -s format pdf "$K/make_samples.sh" --out "$T/o/x.pdf" >/dev/null 2>&1 || cp /dev/null "$T/o/x.pdf"
-  out=$(B "$T/o/x.pdf"); [ $? = 1 ] && pass "broken PDF: error, exit 1 ($(echo "$out" | cut -c1-60)…)" || fail "broken PDF: $out"
+  # the first half of a real PDF, as a download that broke off leaves it
+  /usr/bin/sips -s format pdf "$K/src/app/Resources/MenuBarIcon@2x.png" --out "$T/o/whole.pdf" >/dev/null 2>&1
+  head -c $(($(wc -c < "$T/o/whole.pdf") / 2)) "$T/o/whole.pdf" > "$T/o/x.pdf"
+  out=$(B "$T/o/x.pdf"); c=$?
+  [ "$(head -c 5 "$T/o/x.pdf")" = "%PDF-" ] && [ $c = 1 ] && grep -q "^ERROR .*x.pdf: the file can't be read; it may be damaged or not complete" <<<"$out" \
+    && pass "broken PDF: the message says that it may be damaged, exit 1" || fail "broken PDF: exit $c, $(head -c 5 "$T/o/x.pdf"), $out"
   out=$(B "$SAMPLES/notlar.md" "$T/o/z.xyz")
-  [ $? = 1 ] && [ -s "$O/notlar/notlar.html" ] && pass "several files: one fails, the other is still made" || fail "several files: $out"
+  [ $? = 1 ] && [ -s "$O/notlar/notlar.html" ] && grep -q "is not supported" <<<"$out" && pass "several files: one fails, the other is still made" || fail "several files: $out"
   printf 'Merhaba d\xfcnya, bu bir Windows-1252 metnidir ve T\xfcrk\xe7e harfleri vard\xfdr.\n' > "$T/o/eski.txt"
   B "$T/o/eski.txt" >/dev/null && [ -s "$O/eski/eski.html" ] && pass "non-UTF-8 txt (cp1252) read" || fail "cp1252 txt"
 
@@ -144,11 +153,14 @@ formats_errors() {
 formats_missing_components() {
   echo "4b) missing components (OKUMA_HIDE_TOOLS acts as if they were missing)"
   export OKUMA_TOOLS="$T/no-tools"                # an empty tools folder: hidden components stay hidden
-  r=$(OKUMA_HIDE_TOOLS=pandoc B "$SAMPLES/belge.docx" --events); r2='{"event": "missing", "component": "poppler"}'
-  need_pdf "missing Poppler" && r2=$(OKUMA_HIDE_TOOLS=poppler B "$SAMPLES/metin.pdf" --events)
-  grep -q '{"event": "missing", "component": "pandoc"}' <<<"$r" && grep -q '{"event": "missing", "component": "poppler"}' <<<"$r2" \
+  r=$(OKUMA_HIDE_TOOLS=pandoc B "$SAMPLES/belge.docx" --events)
+  grep -q '{"event": "missing", "component": "pandoc"}' <<<"$r" \
     && grep -q 'pandoc is missing (needed for .docx files). Install it in Settings > Components.' <<<"$r" \
-    && pass "missing pandoc and Poppler: a \"missing\" event for the window, the error names Components" || fail "missing event: $r | $r2"
+    && pass "missing pandoc: a \"missing\" event for the window, the error names Components" || fail "missing pandoc: $r"
+  if need_pdf "missing Poppler"; then
+    r=$(OKUMA_HIDE_TOOLS=poppler B "$SAMPLES/metin.pdf" --events)
+    grep -q '{"event": "missing", "component": "poppler"}' <<<"$r" && pass "missing Poppler: the same event" || fail "missing Poppler: $r"
+  fi
   r=$(OKUMA_HIDE_TOOLS=node,browser B "$SAMPLES/mektup.txt" --hedef "$T/m1" --langs de --engine mock --fallback none --audio mac --events)
   grep -q '"component": "node"' <<<"$r" && grep -q '"component": "browser"' <<<"$r" && [ ! -e "$T/m1/mektup/mektup.html" ] \
     && pass "recorded audio without Node.js and a browser: the window is asked first (two events, no file yet)" || fail "audio missing: $r"
@@ -222,9 +234,9 @@ formats_services() {
   echo "6) services (the shortcuts are the app's own NSServices)"
   "$PY" "$K/tests/services_test.py" "$K" \
     && pass "three services: build_app.sh messages = Services.swift handlers, German and Turkish menu names" || fail "services declaration"
-  "$PY" "$K/tests/service_keys_test.py" \
-    && pass "this Mac: ⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T and ⌃ ⌥ ⌘ R each bound to one Bilingual Reader service only" \
-    || skip "the default keys are not written on this Mac yet: open the app once" "the keys of the three services"
+  r=$("$PY" "$K/tests/service_keys_test.py" 2>&1); c=$?
+  could_not_run $c "$r" "the keys of the three services on this Mac" \
+    || { [ $c = 0 ] && pass "this Mac: ⌃ ⌥ ⇧ R, ⌃ ⌥ ⇧ T and ⌃ ⌥ ⌘ R belong to no service but Bilingual Reader's ($r)" || fail "the keys of the services on this Mac: $r"; }
   [ ! -e "$HOME/Library/Services/Okuma-Dosyasi.workflow" ] && [ ! -e "$HOME/Library/Services/Okuma-Dosyasi-Metin.workflow" ] && bash -n "$K/install.sh" \
     && pass "the old Automator workflows are gone; install.sh is valid" || fail "old workflows still installed"
 }

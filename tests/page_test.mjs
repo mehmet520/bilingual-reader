@@ -475,6 +475,7 @@ function parting(f) {
 }
 // the end of a test: each failed check with its sentence, the expected and the given value; the last line is for the programs that read the result
 export function done() {
+  if (!passed.length && !failed.length) failed.push({ name: 'none', sentence: 'the test makes at least one check', expected: '1 or more', got: '0' })
   check('errors', 'no error of the page that nothing caught', errors.slice(0, 3), [])
   for (const f of failed) console.log(`✗ ${f.name}: ${f.sentence}\n    expected ${cut(f.expected)}\n    got      ${cut(f.got)}${parting(f)}`)
   console.log(JSON.stringify({ ok: !failed.length, failed: failed.map((f) => f.name), ...(leftOut.length ? { leftOut } : {}), passed }))

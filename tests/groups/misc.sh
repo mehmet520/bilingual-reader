@@ -20,9 +20,14 @@ misc_youtube() {
   "$PY" "$K/tests/punctuation_test.py" "$K" \
     && pass "YouTube link recognized; punctuation moves only marks and capitals, changed words stay; punctuated captions skipped" \
     || fail "YouTube/punctuation unit test"
-  r=$("$PY" "$K/youtube_source.py" info "https://youtu.be/jNQXAC9IVRw" 2>/dev/null)
+  online "YouTube info (title, caption type)" || return 0
+  r=$("$PY" "$K/youtube_source.py" info "https://youtu.be/jNQXAC9IVRw" 2>"$T/youtube.err")
+  # a skip only for what the program itself reports as the network's or YouTube's refusal; no JSON, or any other error, is a failure
+  refused='"error": ".*(getaddrinfo|resolve host|timed out|[Nn]etwork is unreachable|Connection (reset|refused|aborted)|No route to host|SSL|HTTP Error (403|429|5[0-9][0-9])|Sign in to confirm)'
   if [[ "$r" == *'"captions": "manual"'* && "$r" == *'"title": "Me at the zoo"'* ]]; then pass "YouTube info read (title, caption type)"
-  else skip "no answer from YouTube: ${r:0:120}" "YouTube info (title, caption type)"; fi
+  elif [[ "$r" == *'"missing": "yt-dlp"'* ]]; then skip "yt-dlp is not here" "YouTube info (title, caption type)"
+  elif [[ "$r" == '{'* ]] && grep -qE "$refused" <<<"$r"; then skip "no answer from YouTube: ${r:0:200}" "YouTube info (title, caption type)"
+  else fail "YouTube info: ${r:0:400} $(tail -c 300 "$T/youtube.err")"; fi
 }
 
 misc_slow_picture() {
@@ -73,23 +78,27 @@ Turkish from Windows is right; a password is called so ($r)" || fail "documents 
 misc_engines() {
   echo "10a) engines: OpenAI-compatible against a mock server, Claude and Codex with fake programs (no internet, no quota)"
   local eo erc l
-  eo=$("$PY" "$K/tests/$1.py" "$K" 2>/dev/null); erc=$?
+  eo=$("$PY" "$K/tests/$1.py" "$K" 2>"$T/engines.err"); erc=$?
   while IFS= read -r l; do case "$l" in "ok "*) pass "${l#ok }";; "FAIL "*) fail "${l#FAIL }";; esac; done <<<"$eo"
   # a checker that ended early (crash, exception) is a failure, not fewer passes
   [ $erc = 0 ] && grep -q '^ok ' <<<"$eo" \
-    && pass "$1.py ran to its end ($(grep -c '^ok ' <<<"$eo") checks)" || fail "$1.py ended early (exit $erc): $(tail -3 <<<"$eo")"
+    && pass "$1.py ran to its end ($(grep -c '^ok ' <<<"$eo") checks)" || fail "$1.py ended early (exit $erc): $(tail -3 <<<"$eo") $(tail -c 500 "$T/engines.err")"
 }
 
 misc_audio_report() {
-  if command -v node >/dev/null && [ -x "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" ]; then
-    T133="$(tmp_folder)"; printf 'Ein kurzer Satz.\n' > "$T133/w.txt"
-    r=$("$PY" "$K/make_reader.py" --metin "$T133/w.txt" --hedef "$T133/o" --langs "" --audio mac --events 2>/dev/null)
-    rep=$(grep -o '"event": "warning", "code": "audio_skipped"' <<<"$r" | head -1)
-    h=$(html_of "$r")
-    { [ -s "$h" ] && grep -q 'id="audmap"' "$h" && [ -z "$rep" ]; } || { [ -n "$rep" ]; } \
-      && pass "recorded audio: made, or a warning names the languages without it (${rep:+warning}${rep:-recorded})" || fail "audio report: $r"
-    drop "$T133"
-  fi
+  need_browser "recorded audio of a job, and its warning" || return 0
+  T133="$(tmp_folder)"; printf 'Ein kurzer Satz.\n' > "$T133/w.txt"
+  r=$("$PY" "$K/make_reader.py" --metin "$T133/w.txt" --hedef "$T133/o" --langs "" --audio mac --events 2>"$T/audio.err")
+  h=$(html_of "$r"); has_voice de_DE; voice=$?
+  # the page is there in both cases; with a German voice it has the recording and no warning is given, without one the warning names German
+  if [ $voice = 0 ]; then
+    [ -s "$h" ] && grep -q 'id="aud-de"' "$h" && grep -q 'id="audmap"' "$h" && ! grep -q '"code": "audio_skipped"' <<<"$r" \
+      && pass "recorded audio: in the page, no warning" || fail "recorded audio: $r $(tail -c 400 "$T/audio.err")"
+  elif [ $voice = 1 ]; then
+    [ -s "$h" ] && ! grep -q 'id="aud-' "$h" && grep -q '"code": "audio_skipped", "langs": \["de"\]' <<<"$r" \
+      && pass "recorded audio without a German voice: the page is made, the warning names German" || fail "recorded audio without a voice: $r $(tail -c 400 "$T/audio.err")"
+  else fail "voice_catalog.py gave no list of voices"; fi
+  drop "$T133"
 }
 
 misc_arabic_font() {
@@ -123,5 +132,5 @@ piece misc pictures 15 probe_ocr misc_pictures
 piece misc documents 10 probe_ocr misc_documents
 piece misc engines 15 - misc_engines engines_test
 piece misc engine_faults 15 - misc_engines engine_faults_test
-piece misc audio_report 8 - misc_audio_report
+piece misc audio_report 8 probe_browser misc_audio_report
 piece misc arabic_font 8 - misc_arabic_font
