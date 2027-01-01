@@ -21,6 +21,8 @@ import json, os, queue, re, shlex, shutil, subprocess, sys, tempfile, threading,
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 import app_paths  # noqa: E402
+sys.path.insert(0, app_paths.CORE)
+from whole_file import whole, write_whole  # noqa: E402
 LANG_NAME = {x["code"]: x["name"]["en"] for x in app_paths.languages()}
 PROMPT_VERSION = 1
 
@@ -760,8 +762,12 @@ def codex_home():
     ours = os.path.join(home, "auth.json")
     if os.path.isfile(ours) and not os.path.islink(ours):
         if not os.path.exists(real) or os.path.getmtime(ours) > os.path.getmtime(real):
-            tmp = real + ".bilingual-reader.tmp"
-            shutil.copy2(ours, tmp); os.replace(tmp, real)
+            mask = os.umask(0o077)                                 # only the user may read it, also when there was no login file before
+            try:
+                with whole(real) as tmp:
+                    shutil.copyfile(ours, tmp)
+            finally:
+                os.umask(mask)
         os.remove(ours)
     if os.path.islink(ours) and os.readlink(ours) != real:
         os.remove(ours)
@@ -938,9 +944,7 @@ def auto_remember(e, chain):
         except (OSError, ValueError):
             d = {}
         d[_auto_key(e)] = {"t": getattr(e, "probe_t", None) or d.get(_auto_key(e), {}).get("t", time.time()), "models": list(chain)}
-        with open(f + ".tmp", "w") as out:
-            json.dump(d, out)
-        os.replace(f + ".tmp", f)
+        write_whole(f, json.dumps(d))
     except OSError:
         pass
 

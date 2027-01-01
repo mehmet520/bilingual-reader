@@ -50,7 +50,7 @@ open(FAKE + "/build_reader.py", "w").write('''import os, runpy, subprocess, sys,
 REAL = %r
 def main(a, at):
     at = at if "--out-dir" in a else None       # not the check of the structure before it
-    if at in ("page", "audio", "fail"):         # the page first, as the real one writes it before the audio
+    if at in ("page", "audio", "fail"):         # the page first: a job stopped with a page in its folder
         for name, value in (("--audio", 0), ("local", 0), ("--voice", 1), ("--audio-langs", 1), ("--old-audio", 1)):
             while name in a:
                 i = a.index(name); del a[i:i + 1 + value]
