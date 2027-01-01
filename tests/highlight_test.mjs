@@ -18,15 +18,7 @@ const light = (c) => {
 const contrast = (a, b) => Math.round(((Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05)) * 10) / 10
 
 // the palette "Test" with these values chosen; without values Original
-const choose = (values) =>
-  t.run((o) => {
-    if (!Object.keys(o).length) return palSelect('original')
-    let p = PALS.find((p) => p.id === 't')
-    if (!p) PALS.push((p = { id: 't', name: 'Test' }))
-    Object.assign(p, pvals(CF), o)
-    palWrite()
-    palSelect('t')
-  }, values)
+const choose = (values) => t.run((values) => void choosePalette(values), values)
 // one sentence of colour c (several sentences in its paragraph: drawn as boxes) highlighted: its fill, contrast and frame
 const measure = async (c) => {
   const there = await t.run((c) => {
@@ -132,47 +124,53 @@ await t.run(() => {
     input.value = value
     input.dispatchEvent(new Event(type))
   }
-  const swatch = (i) => byId('sws').children[i].querySelector('input')
-  palSelect('original')
-  byId('palbox').open = true
-  palK = 'light'
-  palShow()
-  set(swatch(0), '#123456', 'input')
-  palMove('light', 0, 11)
-  byId('palmode').querySelector('[data-k="dark"]').click()
+  SET.open('appearance')
+  const list = document.querySelector('.tp-palettes')
+  const swatch = (i) => list.querySelectorAll('.tp-slot .tp-col')[i]
+  const value = (name) => list.querySelector(`.tp-fields [id$="f-${name}"]`)
+  const style = value('style')
+  PAL.select('original')
+  list.querySelector('.tp-more').open = true
+  list.querySelector('.tp-seg [data-k="light"]').click()
+  set(swatch(0), '#d6ebff', 'input')
+  for (let i = 0; i < 11; i++) swatch(i).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true, bubbles: true }))
+  list.querySelector('.tp-seg [data-k="dark"]').click()
   set(swatch(1), '#222244', 'input')
-  byId('hiOp').value = 100
-  set(byId('hiFill'), '#ff0000', 'input')
-  set(byId('hiS'), 'dashed', 'change')
+  set(value('fill'), '#ffcc00', 'input')
+  set(value('fill-o'), 100, 'input')
+  set(style, [...style.options].findIndex((o) => o.textContent === 'Dashed'), 'change')
+  SET.close()
 })
 const changed = {
   'last colour': await color('--c11'),
   fill: await color('--spf'),
-  dark: await t.run(() => eff().dark[1]),
-  palette: await t.run(() => palById(palSel()).name),
-  'Original as it was': await t.run(() => palById('original').light[0] === CF.light[0] && palById('original').fill === 'auto')
+  dark: await t.run(() => PAL.current().dark[1]),
+  palette: await t.run(() => PAL.current().name),
+  style: await t.run(() => PAL.current().style)
 }
 await t.reload()
 const editor = { changed, 'after a reload': [await color('--c11'), await color('--spf')] }
-const copy = await t.run(() => palSel())
-await t.run(() => void palSelect('original'))
-editor.Original = [await color('--c0'), await t.run(() => eff().fill), await t.run(() => byId('palDel').disabled)]
-await t.run((copy) => void palSelect(copy), copy)
-editor['the copy again'] = [await color('--c11'), await t.run(() => eff().fill)]
+const copy = await t.run(() => PAL.current().id)
+await t.run(() => {
+  SET.open('appearance')
+  PAL.select('original')
+})
+editor.Original = [await color('--c0'), await t.run(() => PAL.current().fill), await t.run(() => document.querySelector('.tp-palettes [data-act=remove]').disabled)]
+await t.run((copy) => void PAL.select(copy), copy)
+editor['the copy again'] = [await color('--c11'), await t.run(() => PAL.current().fill)]
 check('editor', 'a changed colour, its new place and the highlight are kept in “Original copy” for this file; Original stays as it is', editor, {
-  changed: { 'last colour': '#123456', fill: '#ff0000ff', dark: '#222244', palette: 'Original copy', 'Original as it was': true },
-  'after a reload': ['#123456', '#ff0000ff'],
+  changed: { 'last colour': '#d6ebff', fill: '#ffcc00ff', dark: '#222244', palette: 'Original copy', style: 'dashed' },
+  'after a reload': ['#d6ebff', '#ffcc00ff'],
   Original: [original, 'auto', true],
-  'the copy again': ['#123456', '#ff0000ff']
+  'the copy again': ['#d6ebff', '#ffcc00ff']
 })
 if (SHOTS) {
   await t.run(() => {
     setCol('s')
-    byId('menubtn').click()
-    byId('palbox').open = true
-    palK = 'dark'
-    palShow()
-    byId('palbox').scrollIntoView({ block: 'center' })
+    SET.open('appearance')
+    document.querySelector('.tp-more').open = true
+    document.querySelector('.tp-seg [data-k="dark"]').click()
+    document.querySelector('.tp-more').scrollIntoView({ block: 'center' })
   })
   await settle()
   await t.shot('page-edit-colours')
@@ -181,7 +179,7 @@ if (SHOTS) {
     const e = [...document.querySelectorAll('.v.on span.s[data-c="3"]')][1]
     e.scrollIntoView({ block: 'center' })
     ttsHi({ el: e })
-    byId('pHi').scrollIntoView({ block: 'center' })
+    document.querySelector('.tp-fields').scrollIntoView({ block: 'center' })
   })
   await settle()
   await t.shot('page-highlight-settings')
@@ -191,23 +189,26 @@ if (SHOTS) {
   })
 }
 const animation = await t.run(() => {
-  const choice = byId('hiAn')
+  SET.open('appearance')
+  const choice = document.querySelector('.tp-fields [id$="f-anim"]')
   const has = (name) => document.body.classList.contains(name)
-  const kept = () => JSON.parse(localStorage.getItem('palettes')).find((p) => p.id === palSel()).anim
-  const set = (v) => {
-    choice.value = v
+  const kept = () => JSON.parse(localStorage.getItem('palettes')).find((p) => p.id === PAL.current().id).anim
+  const shown = () => choice.options[choice.selectedIndex].textContent
+  const set = (name) => {
+    choice.selectedIndex = [...choice.options].findIndex((o) => o.textContent === name)
     choice.dispatchEvent(new Event('change'))
   }
-  const out = { first: [has('hla-fade'), choice.value] }
-  set('none')
+  const out = { first: [has('hla-fade'), shown()] }
+  set('None')
   out.none = [has('hla-none'), kept()]
-  set('wipe')
+  set('Wipe')
   out.wipe = kept()
-  set('fade')
+  set('Fade In')
   out.choices = choice.options.length
+  SET.close()
   return out
 })
-const ANIMATIONS = { first: [true, 'fade'], none: [true, false], wipe: 'wipe', choices: 6 }
+const ANIMATIONS = { first: [true, 'Fade In'], none: [true, false], wipe: 'wipe', choices: 6 }
 check('anim', 'the highlight fades in at first; None stops it, another animation is kept by its name', animation, ANIMATIONS)
 const marks = await t.run(() => {
   ttsHi(null)
@@ -230,14 +231,16 @@ check(
   (v) => v.on[0] && v.on[1] > 0 && !v.off[0] && v.off[1] === 0
 )
 const themes = await t.run(() => {
-  palSelect('original')
+  PAL.select('original')
   const was = root.dataset.theme
   const e = document.querySelector('.v.on p[data-p] span.s[data-c]')
   const out = {}
   for (const theme of [...PageCore.THEMES.light, ...PageCore.THEMES.dark]) {
     root.dataset.theme = theme
-    const text = cssRgb(getComputedStyle(e).color)
-    out[theme] = Math.min(...[...Array(12).keys()].map((i) => Math.round(ctr(text, cssRgb(cv('--c' + i))) * 100) / 100))
+    PAL.refresh() // the palette follows the theme before the next drawing; here it is read at once
+    const text = getComputedStyle(e).color
+    const color = (i) => getComputedStyle(root).getPropertyValue('--c' + i).trim()
+    out[theme] = Math.min(...[...Array(12).keys()].map((i) => Math.round(contrastOf(text, color(i)) * 100) / 100))
   }
   if (was) root.dataset.theme = was
   else delete root.dataset.theme

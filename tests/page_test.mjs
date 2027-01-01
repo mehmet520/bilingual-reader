@@ -110,7 +110,7 @@ export const [WIDTH, HEIGHT] = (process.env.SIZE || '1280,900').split(',').map(N
 
 // -- the page
 
-// these three are in every page of a test
+// these are in every page of a test
 const IN_PAGE = () => {
   window.drawn = () =>
     new Promise((r) => {
@@ -127,6 +127,23 @@ const IN_PAGE = () => {
     const end = performance.now() + ms
     while (!f() && performance.now() < end) await new Promise((r) => setTimeout(r, 20))
     return f()
+  }
+  // a colour as the browser writes it ("rgb(1, 2, 3)") as #rrggbb, and the contrast of two of them
+  window.hexOf = (c) => {
+    if (c.startsWith('#')) return c.slice(0, 7)
+    const parts = c.match(/[\d.]+/g).slice(0, 3)
+    return '#' + parts.map((v) => Math.round(c.startsWith('color(') ? v * 255 : v).toString(16).padStart(2, '0')).join('')
+  }
+  window.contrastOf = (a, b) => ThemeEditor.contrast(hexOf(a), hexOf(b))
+  // the palette "Test" with these values (the rest is Original's) is chosen; without values Original
+  window.choosePalette = (values) => {
+    PAL.select('original')
+    if (!Object.keys(values).length) return
+    const { id, name, locked, ...original } = PAL.current()
+    const there = PAL.list().find((p) => p.name === 'Test')
+    if (there) PAL.select(there.id)
+    else PAL.rename(PAL.duplicate(), 'Test')
+    PAL.edit((p) => Object.assign(p, original, values))
   }
 }
 

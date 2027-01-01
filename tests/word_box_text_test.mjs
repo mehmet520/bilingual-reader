@@ -200,33 +200,25 @@ const highlighted = await t.run(() => {
     const v = s.match(/[\d.]+/g).map(Number)
     return s.startsWith('color(') ? v.slice(0, 3).map((x) => x * 255) : v.slice(0, 3)
   }
-  const highlight = (o) => {
-    let p = PALS.find((p) => p.id === 't')
-    if (!p) PALS.push((p = { id: 't', name: 'Test' }))
-    Object.assign(p, pvals(CF), o)
-    palWrite()
-    palSelect('t')
-  }
   const bad = []
   for (const theme of ['ivory', 'night', 'quiet'])
     for (const fill of ['auto', '#1b2433', '#fff3b0']) {
       root.dataset.theme = theme
-      highlight({ fill })
-      spText()
+      choosePalette({ fill })
       ttsHi({ el: s })
       const text = rgb(getComputedStyle(s).color)
-      const f = fillHex(eff())
-      const alpha = f.length > 7 ? parseInt(f.slice(7, 9), 16) / 255 : 1
-      const ground = cssRgb(cv('--bg')).map((v, i) => Math.round(hexRgb(f)[i] * alpha + v * (1 - alpha)))
+      const page = getComputedStyle(root).getPropertyValue('--bg').trim()
+      const ground = ThemeEditor.palettes.over(PAL.shown().values.fill, page)
       for (const e of s.querySelectorAll('*')) {
         if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue
         const c = rgb(getComputedStyle(e).color)
-        if (c.join() !== text.join() || ctr(c, ground) < 7) bad.push(`${theme} ${fill} ${e.className} ${ctr(c, ground).toFixed(2)}`)
+        const ratio = contrastOf(`rgb(${c})`, ground)
+        if (c.join() !== text.join() || ratio < 7) bad.push(`${theme} ${fill} ${e.className} ${ratio.toFixed(2)}`)
       }
     }
   ttsHi(null)
   gloss.remove()
-  palSelect('original')
+  PAL.select('original')
   delete root.dataset.theme
   return bad.slice(0, 5)
 })

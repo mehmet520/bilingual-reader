@@ -37,21 +37,22 @@ const view = await t.run(() => {
 })
 check('view', 'View offers Single Page, then Continuous Scroll, which is the default', view, ['Single Page,Continuous Scroll', 'seamless'])
 await t.run(() => {
-  byId('hiOp').value = 40
-  byId('hiOp').dispatchEvent(new Event('input', { bubbles: true }))
+  const slider = document.querySelector('.tp-rng input')
+  slider.value = 40
+  slider.dispatchEvent(new Event('input', { bubbles: true }))
 })
-const opacity = [await t.run(() => byId('hiOpV').textContent)]
-await t.run(() => void palSelect('original'))
-opacity.push(await t.soon(() => byId('hiOpV').textContent === byId('hiOp').value + ' %', true))
-check('opacity', 'the number beside Opacity follows the slider and the palette', opacity, ['40 %', true])
-await openTab('appearance', '#palMore')
-const menuOpen = () => !byId('palMenu').hidden
-const press = () => t.run(() => byId('palMore').click())
+const opacity = [await t.run(() => document.querySelector('.tp-rng output').textContent)]
+await t.run(() => void PAL.select('original'))
+opacity.push(await t.soon(() => document.querySelector('.tp-rng output').textContent === document.querySelector('.tp-rng input').value + '%', true))
+check('opacity', 'the number beside Opacity follows the slider and the palette', opacity, ['40%', true])
+await openTab('appearance', '.tp-palettes [data-act=more]')
+const menuOpen = () => !document.querySelector('.tp-menu').hidden
+const press = () => t.run(() => document.querySelector('.tp-palettes [data-act=more]').click())
 await press()
 const menu = [await t.soon(menuOpen, true)]
 await press()
 menu.push(await t.soon(menuOpen, false))
-await t.run(() => byId('palMore').scrollIntoView({ block: 'center' }))
+await t.run(() => document.querySelector('.tp-palettes [data-act=more]').scrollIntoView({ block: 'center' }))
 await press()
 await t.when(menuOpen)
 await t.press(
@@ -60,7 +61,7 @@ await t.press(
     return [r.left + 5, r.top + 5]
   }))
 )
-menu.push(await t.soon(menuOpen, false), await t.run(() => [byId('palMore').getAttribute('aria-expanded'), SET.isOpen()]))
+menu.push(await t.soon(menuOpen, false), await t.run(() => [document.querySelector('.tp-palettes [data-act=more]').getAttribute('aria-expanded'), SET.isOpen()]))
 await t.run(() => void SET.close())
 check('menu', 'the palettes’ ⋯ menu closes with its button and with a click elsewhere in Settings, which stays open', menu, [
   true,
@@ -168,11 +169,11 @@ const areas = (sel) => {
   })
   return [all.length, ...bad]
 }
-await openTab('appearance', '#palbox')
-await t.run(() => void (byId('palbox').open = true))
+await openTab('appearance', '.tp-more')
+await t.run(() => void (document.querySelector('.tp-more').open = true))
 await settle()
-const touch = [await t.run(areas, '.palbar>button,#palbox .swon,#palbox .sw input,#palbox summary,#palbox select')]
-await t.run(() => void (byId('palbox').open = false))
+const touch = [await t.run(areas, '.tp-bar>button,.tp-slot .tp-on,.tp-slot .tp-col,.tp-more summary,.tp-more select')]
+await t.run(() => void (document.querySelector('.tp-more').open = false))
 await openTab('audio', '#pVoice')
 await settle()
 touch.push(await t.run(areas, '#pVoice,#pVreset'))
@@ -187,7 +188,7 @@ await checkSoon(
 
 // -- On / Off under the colours of Edit Colors: the text in the middle and inside its button, in every language, on a touch screen and on a computer
 const switches = () => {
-  const all = [...document.querySelectorAll('#palbox .swon')].map((b) => {
+  const all = [...document.querySelectorAll('.tp-slot .tp-on')].map((b) => {
     const r = document.createRange()
     r.selectNodeContents(b)
     const [text, x] = [r.getBoundingClientRect(), b.getBoundingClientRect()]
@@ -206,11 +207,11 @@ for (const width of [390, 1280]) {
       SET.set('uiLang', lang)
       SET.set('marks', true)
       SET.open('appearance')
-      byId('palbox').open = true
+      document.querySelector('.tp-more').open = true
     }, lang)
-    await t.when((lang) => UIL === lang && !!document.querySelector('.swon')?.checkVisibility(), lang)
+    await t.when((lang) => UIL === lang && !!document.querySelector('.tp-on')?.checkVisibility(), lang)
     await t.run(() => {
-      const second = document.querySelectorAll('.swon')[1]
+      const second = document.querySelectorAll('.tp-on')[1]
       if (second.getAttribute('aria-checked') === 'true') second.click() // both texts are there: On and Off
     })
     await settle()

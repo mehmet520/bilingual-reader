@@ -39,9 +39,9 @@ const NAMES = {
   '#pSleep [data-m=end]': 'End of Text',
   '#mFlags span span': 'Translation Issues',
   '.spm-reset': 'Reset All Settings…',
-  '#palL': 'Color Palettes',
-  '#palDup': 'Duplicate Palette',
-  '#palRen': 'Rename…',
+  '.tp-palettes > .tp-h': 'Color Palettes',
+  '.tp-palettes [data-act=duplicate]': 'Duplicate Palette',
+  '.tp-palettes [data-act=rename]': 'Rename…',
   '#mPrint': 'Print…',
   '#mScratch': 'Scratchpad'
 }
@@ -87,7 +87,7 @@ const sizes = await t.run(() => {
     'headings, times the text': [times('article h2'), times('article h3')],
     'language buttons': [height('article>.tabs button'), font('article>.tabs button')],
     'title px': font('header strong'),
-    'heights: menu, list, button': [height('#menubtn'), height('#lay'), height('#palAdd')],
+    'heights: menu, list, button': [height('#menubtn'), height('#lay'), height('.tp-palettes [data-act=add]')],
     'list px': font('#lay')
   }
 })
@@ -117,7 +117,7 @@ const fingers = (sels) =>
         ]
       })
   )
-const reached = await t.run(fingers, ['#palAdd']) // the controls in Settings with the panel open, the others with it closed
+const reached = await t.run(fingers, ['.tp-palettes [data-act=add]']) // the controls in Settings with the panel open, the others with it closed
 await t.run(() => {
   SET.close()
   setTts(true)
@@ -206,34 +206,39 @@ await checkSoon(t, 'clearData', 'Clear This File’s Browser Data… forgets the
 // -- colours
 const palettes = await t.run(() => ({
   'buttons of before': ['palfac', 'palsave', 'hiMine'].filter((id) => byId(id)),
-  chosen: [palSel(), byId('palList').querySelector('[aria-checked=true]').dataset.id],
-  'remove off': byId('palDel').disabled
+  chosen: [PAL.current().id, document.querySelector('.tp-list [aria-checked=true]').dataset.id],
+  'remove off': document.querySelector('.tp-palettes [data-act=remove]').disabled
 }))
 check('levels', 'palettes in place of Set as Default and Restore Original; Original is chosen and cannot be removed', palettes, {
   'buttons of before': [],
   chosen: ['original', 'original'],
   'remove off': true
 })
-const animation = await t.run(() => [
-  byId('hiAn').localName,
-  [...byId('hiAn').options].map((o) => o.value).join(),
-  byId('hiAn').value,
-  document.body.classList.contains('hla-fade')
+const animation = await t.run(() => {
+  const choice = document.querySelector('.tp-fields [id$="f-anim"]')
+  const names = [...choice.options].map((o) => o.textContent)
+  return [choice.localName, names.join(), names[choice.selectedIndex], document.body.classList.contains('hla-fade')]
+})
+check('anim', 'the highlight’s animation is a choice of six, Fade In at first', animation, [
+  'select',
+  'Fade In,Pulse Once,Underline Sweep,Wipe,Glow,None',
+  'Fade In',
+  true
 ])
-check('anim', 'the highlight’s animation is a choice of six, Fade In at first', animation, ['select', 'fade,pulse,sweep,wipe,glow,none', 'fade', true])
 await openTab('appearance')
-await click('#palbox summary')
-await checkSoon(t, 'palOpen', 'Edit Colors… opens and Settings stays', () => [byId('palbox').open, SET.isOpen()], [true, true])
+const editor = () => [document.querySelector('.tp-more').open, SET.isOpen()]
+await click('.tp-more summary')
+await checkSoon(t, 'palOpen', 'Edit Colors… opens and Settings stays', editor, [true, true])
 await settle()
 await shot('appearance')
-await click('#palbox .swon')
+await click('.tp-slot .tp-on')
 await settle()
 check('swonKeepsOpen', 'On / Off of a colour is drawn again on a click, and Settings stays open', await open(), true)
-await click('#palbox .swon')
-await click('#palmode [data-k="dark"]')
-await settle() // the swatches are drawn again
-await click('#palbox summary')
-await checkSoon(t, 'palCloseKeepsOpen', 'Edit Colors… closes and Settings stays', () => [byId('palbox').open, SET.isOpen()], [false, true])
+await click('.tp-slot .tp-on')
+await click('.tp-seg [data-k="dark"]')
+await settle()
+await click('.tp-more summary')
+await checkSoon(t, 'palCloseKeepsOpen', 'Edit Colors… closes and Settings stays', editor, [false, true])
 await t.run(() => void SET.close())
 
 // -- the display language in place: the texts equal a fresh page's in that language

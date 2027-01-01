@@ -19,7 +19,7 @@ const settings = await t.run(() => {
     button: [byId('menubtn').getAttribute('aria-label'), there(byId('menubtn'), 'svg')],
     'commands in it': ['#brprint', '#mFlags', '#resetfile', '#keylist'].filter((s) => there(panel, s)),
     'in ⋯ More': there(byId('moremenu'), '#mPrint') && there(byId('moremenu'), '#resetfile'),
-    'highlight under the colours': there(byId('palbox'), '#pHi'),
+    'highlight under the colours': there(document.querySelector('.tp-more'), '.tp-fields'),
     'voice under Audio': there(byId('bs-voice'), '#pVoice'),
     'player’s ⚙': [byId('pSet').getAttribute('aria-label'), byId('pSet').innerHTML.includes('i-gear')]
   }
@@ -224,34 +224,22 @@ const swiped = await t.run(() => {
 check('swipe', 'Single Page: a swipe changes the text', swiped, true)
 
 // -- colours on and off: 3 and 7 off are skipped; two stay on; Original has them all on
-await t.run(() => {
-  // the palette "Test" with these values chosen; without values Original
-  window.choose = (o) => {
-    if (!Object.keys(o).length) return palSelect('original')
-    let p = PALS.find((p) => p.id === 't')
-    if (!p) PALS.push((p = { id: 't', name: 'Test' }))
-    Object.assign(p, pvals(CF), o)
-    palWrite()
-    palSelect('t')
-  }
-})
 const off = await t.run(() => {
   setCol('p')
-  choose({ off: [2, 6] })
+  choosePalette({ off: [2, 6] })
   const used = [...document.querySelectorAll('.v.on p[data-p]')].map((p) => +p.dataset.c)
-  choose({ off: [0, 1, 2, 3, 4, 5, 6, 7, 8] })
-  palShow()
-  const press = (i) => byId('sws').children[i].querySelector('.swon').click()
+  choosePalette({ off: [0, 1, 2, 3, 4, 5, 6, 7, 8] })
+  const press = (i) => document.querySelectorAll('.tp-slot .tp-on')[i].click()
   press(9)
-  const ten = eff().off.length
+  const ten = PAL.current().off.length
   press(10)
-  const still = eff().off.length
-  palSelect('original')
+  const still = PAL.current().off.length
+  PAL.select('original')
   return {
     used: used.filter((c) => c === 2 || c === 6),
     'off after one more': ten,
     'off after the last but one': still,
-    'off in Original': (eff().off || []).length
+    'off in Original': PAL.current().off.length
   }
 })
 check('colOff', 'colours that are off are not used; two always stay on; Original has all of them', off, {
@@ -265,7 +253,7 @@ check('colOff', 'colours that are off are not used; two always stay on; Original
 const frame = async (layout, width) => {
   setLay(layout)
   setCol('s')
-  choose({ width, style: 'solid', frame: '#d01060' })
+  choosePalette({ width, style: 'solid', frame: '#d01060' })
   await settled()
   const e = [...document.querySelectorAll('.v.on p[data-p] span.s')].find((x) => x.getClientRects().length >= 2)
   if (!e) return { missing: 'no sentence over two lines' }
@@ -333,7 +321,7 @@ await t.when(() => !matchMedia('(prefers-reduced-motion: reduce)').matches)
 const fade = await t.run(() => {
   setLay('sbs')
   setCol('s')
-  choose({})
+  choosePalette({})
   ttsHi({ el: document.querySelector('.v.on p.sm span.s') })
   const own = hlBox.find((b) => b.classList.contains('hlf') && !b.classList.contains('hlf2'))
   const mate = hlBox.find((b) => b.classList.contains('hlf2'))

@@ -57,9 +57,8 @@ await asked('edit', () => {
   byId('edclear').click()
 })
 await t.run(() => void delete EDITS['x'])
-await t.run(() => void palDup())
-await t.when(() => palById(palSel())?.name === 'Original copy')
-await asked('palette', () => void palRemove())
+await t.run(() => void PAL.duplicate())
+await asked('palette', () => document.querySelector('.tp-palettes [data-act=remove]').click())
 await t.run(() => {
   WC.add({ w: 'A', lang: 'de', s: 'a' })
   WC.open()

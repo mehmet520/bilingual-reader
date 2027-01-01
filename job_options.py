@@ -95,8 +95,8 @@ WITH_VALUE = {
     "--api-url": (any_value, environment("OKUMA_API_URL")),
     "--api-model": (any_value, environment("OKUMA_API_MODEL")),
     "--codex-host": (any_value, environment("OKUMA_CODEX_HOST")),
-    # Settings > Reading Page: {"light": [12 colours], "dark": [...], "fill", "frame", "width", "style"} (reader_page.colors_css), and the app's palettes
-    # [{"id", "name", "light", ...}], embedded: a browser without palettes takes them once (reader_page.palettes_json)
+    # Settings > Reading Page: {"light": [12 colours], "dark": [...], "fill", "frame", "width", "style"} (reader_page.color_head, the theme module's palettes.py), and the app's palettes
+    # [{"id", "name", "light", ...}], embedded: a browser takes each of them once
     "--colors": (any_value, environment("READER_COLORS")),
     "--palettes": (any_value, environment("READER_PALETTES")),
     "--layout": (one_of("file", "folder"), of_job("layout")),

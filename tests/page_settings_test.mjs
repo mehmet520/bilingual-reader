@@ -186,15 +186,15 @@ const segments = async () => {
   const touch = matchMedia('(pointer:coarse)').matches
   let n = 0
   SET.open('appearance')
-  byId('palbox').open = true
+  document.querySelector('.tp-more').open = true
   await settled()
-  for (const e of document.querySelectorAll('.spm-panel .brset *')) {
+  for (const e of document.querySelectorAll('.spm-panel :is(.brset, .tp-palettes) *')) {
     const s = getComputedStyle(e)
     const line = parseFloat(s.borderTopWidth) > 0 && !(parseFloat(s.borderLeftWidth) > 0)
     if (e.offsetWidth && line && parseFloat(s.borderTopLeftRadius) > 0)
       bad.push('separator with round ends ' + (e.id || e.className || e.textContent.slice(0, 20)))
   }
-  for (const g of document.querySelectorAll('.spm-panel .brset [role=radiogroup]:not(#palList)')) {
+  for (const g of document.querySelectorAll('.spm-panel :is(.brset, .tp-more) [role=radiogroup]')) {
     const c = getComputedStyle(g)
     const parts = [...g.querySelectorAll('[role=radio]')]
     const first = parts[0]
@@ -219,7 +219,7 @@ const segments = async () => {
       if (touch && !(answers(-21) && answers(21))) bad.push(id + ' touch area ' + b.textContent)
     }
   }
-  byId('palbox').open = false
+  document.querySelector('.tp-more').open = false
   SET.close()
   return [n, touch, bad]
 }

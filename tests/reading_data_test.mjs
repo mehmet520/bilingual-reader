@@ -347,8 +347,7 @@ await t.run(
   (text, key) => {
     document.querySelector(`#${text} .readbtn`).click()
     flipFlag(key)
-    PALS.push(Object.assign({ id: palNewId(), name: 'Noch offen' }, pvals(CF)))
-    palWrite()
+    PAL.rename(PAL.duplicate(), 'Noch offen')
     SET.open('general')
     document.querySelector('.spm-reset').click()
   },
@@ -363,7 +362,7 @@ const made = (text, edited, flagged) => ({
   edit: cleanText(srcEl(edited)).trim().startsWith('Noch nicht gesichert.'),
   read: read.has(text),
   flag: flags.has(flagged),
-  palette: PALS.some((p) => p.name === 'Noch offen')
+  palette: PAL.list().some((p) => p.name === 'Noch offen')
 })
 const MADE = [T1, T1 + ':0', T1 + ':1']
 const reset = [await t.run(made, ...MADE)]
@@ -373,7 +372,7 @@ await t.run((text) => {
   saveEdits()
   markRead(text, true)
   saveFlags()
-  palWrite()
+  PAL.remove(PAL.duplicate()) // writes the palettes
 }, T2)
 await t.anew(LESSON)
 reset.push(await t.run(made, ...MADE))

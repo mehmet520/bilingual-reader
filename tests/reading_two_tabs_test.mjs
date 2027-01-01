@@ -209,13 +209,13 @@ check('full', 'with a full storage the change stays on the page and a notice say
 
 // -- palettes: one made in each tab; a colour changed in one tab and the name in the other; a name being typed while the other tab adds one
 const duplicate = (name) => {
-  palSelect('original')
-  palDup()
-  const box = document.querySelector('.pren')
+  PAL.select('original')
+  document.querySelector('.tp-palettes [data-act=add]').click()
+  const box = document.querySelector('.tp-ren')
   box.value = name
   box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
 }
-const has = (name) => PALS.some((p) => p.name === name)
+const has = (name) => PAL.list().some((p) => p.name === name)
 const names = () =>
   JSON.parse(localStorage.getItem('palettes'))
     .map((p) => p.name)
@@ -230,29 +230,28 @@ await A.when(has, 'Aus B')
 await level('palettes')
 await deaf(false)
 const palettes = { 'one of each': await A.run(names) }
-const id = await A.run(() => PALS.find((p) => p.name === 'Aus A')?.id)
+const id = await A.run(() => PAL.list().find((p) => p.name === 'Aus A')?.id)
 await deaf(true)
 await A.run((id) => {
-  palById(id).light[0] = '#0a0b0c'
-  palWrite()
+  PAL.select(id)
+  PAL.edit((p) => void (p.light[0] = '#0a0b0c'))
 }, id)
 await level('palettes')
 await B.run((id) => {
-  palById(id).name = 'Neuer Name'
-  palWrite()
+  PAL.rename(id, 'Neuer Name')
 }, id)
 await A.when(has, 'Neuer Name')
-palettes['colour and name'] = await A.run((id) => [palById(id).name, palById(id).light[0]], id)
+palettes['colour and name'] = await A.run((id) => [PAL.current().id === id && PAL.current().name, PAL.current().light[0]], id)
 await deaf(false)
 await B.front()
 await B.run((id) => {
-  palSelect(id)
-  palRename()
-  document.querySelector('.pren').value = 'Getippt'
+  PAL.select(id)
+  document.querySelector('.tp-palettes [data-act=rename]').click()
+  document.querySelector('.tp-ren').value = 'Getippt'
 }, id)
 await A.run(duplicate, 'Aus A 2')
 await B.when(has, 'Aus A 2')
-await B.run(() => void document.querySelector('.pren')?.blur())
+await B.run(() => void document.querySelector('.tp-ren')?.blur())
 await A.when(has, 'Getippt')
 palettes['a name being typed'] = await A.run(names)
 check('tabPals', 'palettes made or changed in two tabs are all kept, and a name being typed is not lost', palettes, {

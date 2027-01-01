@@ -34,7 +34,7 @@ await t.run(() => {
   SET.set('uiLang', 'en')
   document.querySelector('.wm-tip button')?.click()
 })
-const ticks = await t.run(() => TICKS.filter((x) => /hiOp|textContent!==/.test(x)))
+const ticks = await t.run(() => TICKS.filter((x) => /textContent!==/.test(x)))
 check('ticks', 'no timer of the page runs all the time to compare its own numbers', ticks, [])
 
 // the whole page is watched only while a part of it is lent to the side panel or to Print…

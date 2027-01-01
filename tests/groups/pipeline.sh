@@ -74,7 +74,7 @@ pipeline_audio_langs() {
 }
 
 pipeline_colors() {
-  # Settings > Reading Page: --colors reaches the page (reader_page.colors_css); without it the page has only its own colours;
+  # Settings > Reading Page: --colors reaches the page (reader_page.color_head); without it the page has only its own colours;
   # the app's default colours are the page's own (PageColors.swift = reader_page.py)
   C "$T10/ses.txt" --hedef "$T10/col" --langs de --engine mock --fallback none --colors '{"light": ["#123456"], "style": "dotted", "width": 3}' >/dev/null
   h=$(find "$T10/col" -name '*.html' | head -1); h0=$(find "$T10/s1" -name '*.html' | head -1)
@@ -101,7 +101,7 @@ app's defaults are the page's" \
   hpal=$(find "$T10/palf" -name '*.html' | head -1)
   grep -q '<script id="palettes" type="application/json">\[{"id": "pastel", "name": "Pastel"' "$hpal" && grep -q '"id": "warm", "name": "Warm"' "$hpal" \
     && ! grep -q 'id="palettes"' "$h0" \
-    && pass "--palettes: the app's palettes go into the reading file (a browser without palettes takes them once); a file without them has none" \
+    && pass "--palettes: the app's palettes go into the reading file (a browser takes each of them once); a file without them has none" \
     || fail "--palettes: $(grep -o '<script id="palettes"[^<]*' "$hpal" | head -c 200)"
 }
 

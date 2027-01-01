@@ -1,5 +1,5 @@
 // PageColors.swift - Settings > Reading Page: the colours of new reading pages (the worker gets them as --colors,
-// the skill's reader_page.colors_css writes them into the page). Reading files made earlier keep theirs.
+// the reading page's color_head (reader_page.py) writes them into the page). Reading files made earlier keep theirs.
 // Palette: a named set of them (ÖNERİ-290; Original, the colours below, is locked; the app ships Pastel, High Contrast, Warm).
 import Foundation
 
@@ -46,7 +46,7 @@ struct PageColors: Codable, Equatable {
 
 
 extension PageColors {
-  /// From the reading page's format (reader_page.color_defaults): "auto" fill, frame and text are the page's own
+  /// From the reading page's format (palettes.defaults of the theme module): "auto" fill, frame and text are the page's own
   init(page o: [String: Any]) {
     self.init()
     if let l = o["light"] as? [String], l.count == 12 { light = l }
@@ -106,7 +106,7 @@ struct Palette: Codable, Equatable, Identifiable {
     guard let a = try? JSONSerialization.jsonObject(with: Data(shippedJSON.utf8)) as? [[String: Any]] else { return [] }
     return a.compactMap { o in (o["id"] as? String).map { Palette(id: $0, name: nil, colors: PageColors(page: o)) } }
   }()
-  /// For the reading file: id, name and every colour key (reader_page.palettes_json)
+  /// For the reading file: id, name and every colour key (palettes.shipped of the theme module)
   var page: [String: Any] { var o = colors.page; o["id"] = id; o["name"] = title; return o }
 }
 

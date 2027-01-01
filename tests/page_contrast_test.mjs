@@ -41,15 +41,13 @@ const paragraphs = async (themes) => {
 const dark = await t.run(paragraphs, ['night', 'quiet'])
 check('dark', 'text on the paragraph colours of Night and Quiet: at least 7.2:1', dark, (v) => v.length === 2 && v.every((x) => x >= 7.2 && x < 99))
 
-// ✎ Edit Theme measures the text on the sentence colours in the tone it has on screen (not the theme's text colour, which never stands there)
-const measured = async (themes) => {
-  const hex = (c) =>
-    '#' +
-    rgba(c)
-      .slice(0, 3)
-      .map((v) => v.toString(16).padStart(2, '0'))
-      .join('')
+// ✎ Edit Theme finds the theme readable, and a theme whose text the reader changes there keeps the coloured paragraphs readable: the palette follows
+const edited = async (themes) => {
   const out = []
+  const colored = () => {
+    const all = [...document.querySelectorAll('main .v.on [data-p][data-c]')].map((p) => getComputedStyle(p))
+    return Math.min(...all.map((c) => contrastOf(c.color, c.backgroundColor)))
+  }
   SET.set('coloring', 'p')
   for (const id of themes) {
     SET.set('theme', Object.assign({}, SET.get('theme'), { mode: 'dark', dark: id }))
@@ -57,20 +55,25 @@ const measured = async (themes) => {
     SET.open('appearance')
     document.querySelector('.spm-tedit').click()
     await settled()
-    const own = themeEditor(id, {})
-    const ink = (own.extraInk || getComputedStyle(root).getPropertyValue('--ink').trim()).toLowerCase()
-    const onScreen = hex(getComputedStyle(document.querySelector('main .v.on [data-c]')).color)
-    out.push([id, document.querySelector('.te-cr li .te-v').classList.contains('te-ok'), ink === onScreen])
+    const readable = document.querySelector('.te-cr li .te-v').classList.contains('te-ok')
+    const text = document.querySelector('.te input[type=color][data-k=text]')
+    text.value = '#b9b9bd'
+    text.dispatchEvent(new Event('input', { bubbles: true }))
+    await waitFor(() => getComputedStyle(root).getPropertyValue('--ink').trim() === '#b9b9bd')
+    await settled()
+    out.push([id, readable, document.querySelector('.te-alert') === null, colored() >= 7])
+    document.querySelector('.te-reset').click()
     document.querySelector('.spm-tedit').click()
     SET.close()
   }
   return out
 }
-const inks = await t.run(measured, ['night', 'quiet', 'gray'])
-check('themeInk', '✎ Edit Theme measures the text in the tone it has on screen and finds it readable (theme, readable, same tone)', inks, [
-  ['night', true, true],
-  ['quiet', true, true],
-  ['gray', true, true]
+const inks = await t.run(edited, ['night', 'quiet', 'gray'])
+const INKS = 'Edit Theme finds the theme readable; with another text colour it is still accepted and the coloured paragraphs read 7:1'
+check('themeInk', INKS + ' (theme, readable, accepted, paragraphs)', inks, [
+  ['night', true, true, true],
+  ['quiet', true, true, true],
+  ['gray', true, true, true]
 ])
 
 // .flash: every 100 ms of its animation
