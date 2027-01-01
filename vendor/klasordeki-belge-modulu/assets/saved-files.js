@@ -72,6 +72,20 @@ var SavedFiles = (function () {
     const list = () => docs.flatMap((d) => d.conflicts().map((c) => Object.assign(c, { doc: d })));
     if (!list().length) return PC.notify(T('Nothing is left to compare.'), { lang: lang() });
     let rows = list();
+    // both texts of a place as they are shown: another tab, the file or the reader may change them while the window is open
+    const sign = (c) => JSON.stringify([c.doc.key, c.part.id, c.unit, shown(c.part, c.mine), shown(c.part, c.theirs)]);
+    const where = (c) => JSON.stringify([c.doc.key, c.part.id, c.unit]);
+    const since = new Set(); // the places whose text changed while the window was open
+    function look() {
+      const now = list();
+      if (now.map(sign).join() === rows.map(sign).join()) return;
+      const was = new Set(rows.map(sign));
+      const known = new Set(rows.map(where));
+      now.forEach((c) => !was.has(sign(c)) && known.has(where(c)) && since.add(where(c)));
+      rows = now;
+      if (rows.length) w.redraw();
+      else w.close();
+    }
     // where this page's text stands, and where the other one came from: each under its own text
     const here = (c) =>
       c.mine === undefined
@@ -145,11 +159,14 @@ var SavedFiles = (function () {
     const w = live(
       {
         title: () => T('Changed here and elsewhere'),
+        onClose: () => clearInterval(timer),
         className: 'fd-wide',
         buttons: () => [['close', T('Close')]],
         run: (what, b) => {
           const c = rows[+b.dataset.i];
           if (!c) return;
+          // a text that is another one than the window shows was neither chosen nor given up: shown first
+          if (!list().some((x) => sign(x) === sign(c))) return look();
           const undo = c.doc.settle(c.entry, what);
           if (what === 'theirs')
             PC.notify(T('The other text is on this page now: {what}', { what: c.label }), { lang: lang(), undo: undo });
@@ -168,7 +185,13 @@ var SavedFiles = (function () {
             (c, i) =>
               '<section class="fd-c"><h3>' +
               esc(c.label) +
-              '</h3><div class="fd-pair">' +
+              '</h3>' +
+              (since.has(where(c))
+                ? '<p class="pc-hint" role="status">' +
+                  esc(T('This text changed while the window was open. Here it is as it is now.')) +
+                  '</p>'
+                : '') +
+              '<div class="fd-pair">' +
               side(
                 T('On this page'),
                 shown(c.part, c.mine),
@@ -191,6 +214,7 @@ var SavedFiles = (function () {
           )
           .join('')
     );
+    const timer = setInterval(look, 500);
     return w;
   }
 
@@ -355,12 +379,29 @@ var SavedFiles = (function () {
       i.addEventListener('change', async () => {
         const f = i.files[0];
         i.remove();
-        if (f) question(backup.read(await f.text()), f.name);
+        if (!f) return;
+        let t;
+        try {
+          t = await f.text();
+        } catch (e) {
+          const why = (e && e.message) || String(e);
+          PC.notify(
+            T('{name} could not be read ({why}). Nothing on this page was changed.', { name: f.name, why: why }),
+            {
+              stay: true,
+              lang: lang(),
+              action: { label: T('Choose File…'), run: pick },
+            }
+          );
+          return;
+        }
+        question(backup.read(t), f.name);
       });
       i.addEventListener('cancel', () => i.remove());
       document.body.appendChild(i);
       i.click();
     }
+    const leftOut = (x) => T('{what}: {n}', x);
     function question(f, name) {
       const no = (s, v) => PC.notify(T(s, v), { stay: true, lang: lang() });
       if (f.none) return no('{name} is no backup of this page and none of its files.', { name: name });
@@ -386,14 +427,15 @@ var SavedFiles = (function () {
         esc(small) +
         '</span></span></label>';
       const draw = () => {
-        const away = sum('away');
-        const list = f.parts.map(
-          (x) =>
-            '<li>' +
-            esc(named(x.part, x.n, lang())) +
-            (x.n && !x.add && !x.differ ? ' <span class="fd-n">' + esc(T('the same as here')) + '</span>' : '') +
-            '</li>'
-        );
+        const list = f.parts
+          .filter((x) => x.n)
+          .map(
+            (x) =>
+              '<li>' +
+              esc(named(x.part, x.n, lang())) +
+              (x.n && !x.add && !x.differ ? ' <span class="fd-n">' + esc(T('the same as here')) + '</span>' : '') +
+              '</li>'
+          );
         return (
           '<p>' +
           esc(
@@ -403,6 +445,28 @@ var SavedFiles = (function () {
           ) +
           '</p><ul class="pc-list">' +
           list.join('') +
+          (f.others.length
+            ? '<li>' +
+              esc(
+                f.others.length === 1
+                  ? T('1 other text for Compare…')
+                  : T('{n} other texts for Compare…', { n: f.others.length })
+              ) +
+              '</li>'
+            : '') +
+          (list.length || f.left.length || f.others.length
+            ? ''
+            : '<li>' + esc(T('Nothing: the page was empty.')) + '</li>') +
+          f.left
+            .map(
+              (x) =>
+                '<li>' +
+                esc(leftOut(x)) +
+                ' <span class="fd-n">' +
+                esc(T('no place on this page, left out')) +
+                '</span></li>'
+            )
+            .join('') +
           '</ul>' +
           '<div role="radiogroup" aria-label="' +
           esc(T('How to restore')) +
@@ -426,7 +490,13 @@ var SavedFiles = (function () {
               add: sum('add'),
               differ: sum('differ'),
               gone: sum('gone'),
-            }),
+            }) +
+              (f.missing.length
+                ? ' ' +
+                  T('The backup does not say what was there, so it stays: {list}.', {
+                    list: f.missing.map(leftOut).join(', '),
+                  })
+                : ''),
             pick.how === 'replace'
           ) +
           '</div>' +
@@ -438,13 +508,6 @@ var SavedFiles = (function () {
                 T('They apply to the other pages in this browser as well.'),
                 pick.settings
               )
-            : '') +
-          (away
-            ? '<p class="pc-hint">' +
-              esc(
-                T('{n} entries of the file have no place in this version of the page and are left out.', { n: away })
-              ) +
-              '</p>'
             : '')
         );
       };
@@ -471,7 +534,19 @@ var SavedFiles = (function () {
                   ? ' ' + T('1 place differs: Compare… shows both texts.')
                   : r.differ
                     ? ' ' + T('{n} places differ: Compare… shows both texts.', { n: r.differ })
-                    : ''),
+                    : '') +
+                (pick.how === 'replace' && f.missing.length
+                  ? ' ' +
+                    T('The backup does not say what was there, so it stays: {list}.', {
+                      list: f.missing.map(leftOut).join(', '),
+                    })
+                  : '') +
+                (r.left.length
+                  ? ' ' +
+                    T('Left out, because this page has no place for it: {list}.', {
+                      list: r.left.map(leftOut).join(', '),
+                    })
+                  : ''),
               {
                 stay: true,
                 lang: lang(),

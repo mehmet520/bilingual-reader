@@ -153,10 +153,10 @@ function howHtml() {
         'The palette chosen, flags, read marks, the reading position and the languages shown apply only to this reading file; the palettes themselves, the theme, the text size and the read-aloud settings apply to every reading file opened in this browser.'
       ),
       T(
-        "Settings and reading data are kept only in this browser; with an online voice the text read goes to that voice's service."
+        "Settings are kept in this browser. So is what you make here: notes, read marks, words and corrections; with a folder chosen in Saving and Backup… (⋯ More) it is also in files there, and your other browsers with that folder have it too. With an online voice the text read goes to that voice's service."
       ),
       T(
-        'Sticky notes keep a note at a place: → Sticky Note near the marked text, S, or the + beside a line; the Scratchpad (⋯ More, ⇧ S) holds notes in tabs. Both stay in this browser and, with a folder chosen in Settings > AI, in its notes folder.'
+        'Sticky notes keep a note at a place: → Sticky Note near the marked text, S, or the + beside a line; the Scratchpad (⋯ More, ⇧ S) holds notes in tabs.'
       ),
       T(
         'Ask AI… (A, ✦ near the marked text, or ⌥ pressed and let go with text marked) saves the place with the paragraph and its translation for an AI, with your question; Ask … puts it into the input field of the AI service chosen in Settings > AI. G gives the place to that service at once, without the window.'

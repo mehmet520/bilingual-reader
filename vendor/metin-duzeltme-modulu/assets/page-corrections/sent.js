@@ -52,4 +52,5 @@ const output = () => ({
   sub: 'ai',
   suffix: '_corrections.json',
   text: () => JSON.stringify(payload(), null, 1) + '\n',
+  empty: () => !Object.keys(items).length, // no file is made for nothing
 });

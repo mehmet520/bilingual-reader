@@ -25,6 +25,7 @@ const WC = window.WordCards
       key: FK('cards'),
       t: T,
       settings: SET,
+      onChange: (items, e) => dataChanged(e || {}),
     })
   : null;
 const CARDS = WC ? WC.items : [];
@@ -129,7 +130,10 @@ var WM = WordMeanings.create({
   langsOrder: 'ui-first',
   uiLang: () => UIL, // several explanation languages: the display language's first
   edits: FK('wordEdits'), // the key in store: the module reads and writes the text itself
-  onEdit: () => drawApply(),
+  onEdit: (e) => {
+    drawApply();
+    dataChanged(e || {});
+  },
   firstNote: true, // the first page with word meanings in this browser: how to open them, a line at the bottom until its ×
   // ↩ Go to the Sentence in the lists: a text hidden by Single Page shows first, the sentence is marked as after a language change
   reveal: (el) => {

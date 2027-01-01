@@ -261,7 +261,7 @@ PALETTES = _module("tema-modulu", "palettes")
 _PAGE_MODULES = (("ayarlar-modulu", "settings_panel"), ("icindekiler-modulu", "contents_panel"), ("bul-modulu", "page_find"),
                  ("yazdirma-modulu", "page_print"), ("notlar-modulu", "page_notes"), ("zamanlayici-modulu", "page_timer"),
                  ("okuma-duzeni-modulu", "reading_view"), ("iki-dilli-duzen-modulu", "two_languages"),
-                 ("metin-duzeltme-modulu", "page_corrections"))
+                 ("metin-duzeltme-modulu", "page_corrections"), ("klasordeki-belge-modulu", "folder_document"))
 _READ = lambda: _module("sesli-okuma-modulu", "read_aloud").head(frame=True)   # reading aloud, the sentence in a frame
 _sys.path.insert(0, str(HERE.parent.parent / "yapay-zeka-koprusu-modulu" / "scripts"))
 from ai_bridge import page as AIB  # noqa: E402

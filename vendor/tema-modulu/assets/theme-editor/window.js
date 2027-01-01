@@ -6,7 +6,8 @@ var el = cfg.el,
   id = cfg.themeId || DEFAULTS[cfg.dark ? 'dark' : 'light'];
 var file = cfg.themesFile || '~/.agent-skills/tema-modulu/assets/themes.css';
 var script = cfg.script || '~/.agent-skills/tema-modulu/scripts/apply_theme.py';
-var E = create(cfg.preset, readStore(key)[id], { profile: cfg.profile, extra: cfg.extra, extraInk: cfg.extraInk }),
+var ENG = { profile: cfg.profile, extra: cfg.extra, extraInk: cfg.extraInk };
+var E = create(cfg.preset, readStore(key)[id], ENG),
   uid = 'te' + Math.random().toString(36).slice(2, 7);
 var RD = E.profile === 'reader',
   LY = LAYERS.filter(function (k) {
@@ -132,20 +133,78 @@ var q = function (s) {
     return [].slice.call(el.querySelectorAll(s));
   };
 var kept = true; // whether the last edit reached the storage (full or blocked: the line under the buttons says so)
+// the edit as it is stored, undefined while the theme is the preset
+function editOf(E) {
+  var st = E.state();
+  return Object.keys(E.changed()).length
+    ? {
+        seeds: st.seeds,
+        locks: st.locks,
+        gap: st.gap,
+        semantic: st.semantic,
+        boxTouched: st.boxTouched,
+        t: E.tokens(),
+      }
+    : undefined;
+}
 function persist() {
+  if (E.state().problem) return;
   var o = readStore(key),
-    st = E.state(),
-    ch = E.changed();
-  if (st.problem) return;
-  if (Object.keys(ch).length)
-    o[id] = {
-      seeds: st.seeds,
-      locks: st.locks,
-      gap: st.gap,
-      semantic: st.semantic,
-      boxTouched: st.boxTouched,
-      t: E.tokens(),
-    };
+    e = editOf(E);
+  if (e) o[id] = e;
   else delete o[id];
+  known = textOf(e);
   kept = writeStore(key, o);
+}
+
+// The same theme may be open in another tab. What the reader does here is one change of the theme as it is stored now, never the whole theme as this window had it:
+// the window takes a new state as soon as it hears of it and looks again before each change
+var known = textOf(readStore(key)[id]), // the stored edit this window shows
+  acts = []; // {name, f(engine), from: the stored edit it was made on}: the changes made here, the newest last
+function textOf(e) {
+  return e ? JSON.stringify(e) : '';
+}
+function fresh() {
+  var e = readStore(key)[id];
+  if (textOf(e) === known) return false;
+  known = textOf(e);
+  E.load(e);
+  return true;
+}
+function act(name, f) {
+  fresh();
+  var last = acts[acts.length - 1];
+  // dragging in the colour picker is one change
+  if (last && last.name === name) last.f = f;
+  else acts.push({ name: name, f: f, from: known });
+  if (acts.length > 40) acts.shift();
+  f(E);
+  paint();
+}
+// both tabs changed the theme in the same moment: the changes made here since then, once more, on the other tab's edit
+function joined(mine, was, theirs) {
+  var i = acts.length - 1;
+  while (i >= 0 && acts[i].from !== textOf(was)) i--;
+  while (i > 0 && acts[i - 1].from === textOf(was)) i--;
+  if (i < 0) return mine;
+  var X = create(cfg.preset, theirs, ENG);
+  acts.slice(i).forEach(function (a) {
+    a.f(X);
+  });
+  return X.state().problem ? mine : editOf(X);
+}
+function heard() {
+  if (fresh()) paint(true);
+}
+var record = recordOf(key);
+if (record) {
+  record.join[id] = joined;
+  record.heard.push(heard);
+}
+function deafen() {
+  if (!record) return;
+  if (record.join[id] === joined) delete record.join[id];
+  record.heard = record.heard.filter(function (f) {
+    return f !== heard;
+  });
 }

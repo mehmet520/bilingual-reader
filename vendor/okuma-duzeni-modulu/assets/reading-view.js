@@ -8,7 +8,7 @@ var ReadingView =
   window.ReadingView ||
   (function () {
     'use strict';
-    var VERSION = '1.3.0';
+    var VERSION = '1.4.0';
     // @part reading-view/module.js         the page core, measures, keys
 
     // @part reading-view/elements.js       small questions to an element
@@ -22,6 +22,7 @@ var ReadingView =
       // @part reading-view/going.js          a section or a place is brought under the toolbar
       // @part reading-view/place.js          the place the reader left
       // @part reading-view/read-marks.js     Mark as Read
+      // @part reading-view/document.js       the read marks in the page's file
       // @part reading-view/former.js         the records of earlier versions
       // @part reading-view/section-end.js    what stands at the end of a section
       // @part reading-view/view.js           Single Page and Continuous Scroll

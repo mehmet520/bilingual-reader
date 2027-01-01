@@ -79,9 +79,9 @@ await t.run(() => void AI.chooseFolder())
 await checkSoon(
   t,
   'folder',
-  'the folder window asks where the page keeps its files and says which: questions to the AI, its answers, notes; no file line',
+  'the folder window asks where the page keeps its files and says which: questions to the AI, its answers, notes, read marks, words and corrections; no file line',
   folderWindow,
-  (v) => v[0] === 'Where should this page keep its files?' && /questions to the AI, its answers and your notes/.test(v[1]) && v[2] === true
+  (v) => v[0] === 'Where should this page keep its files?' && /questions to the AI, its answers, your notes, and your read marks, words and corrections/.test(v[1]) && v[2] === true
 )
 await t.run(() => document.querySelector('dialog.fc .fc-c').click())
 await t.when(() => !document.querySelector('dialog[open]'))

@@ -15,7 +15,7 @@
 // a time are the page core's (sayfa-cekirdegi). One global: PageNotes; needs PageCore and NotesFile (head() brings them). No network.
 var PageNotes = (function () {
   'use strict';
-  var VERSION = '3.1.0';
+  var VERSION = '3.1.1';
   var PC = window.PageCore,
     TEXT = NotesFile.TEXT;
   // the sticky note of note apps: a square with a folded corner and lines; the same picture in light and dark. The note colours (Apple

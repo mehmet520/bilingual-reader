@@ -37,6 +37,14 @@ const SET = SettingsPanel.create({
   resetNote:
     'Your palettes, read marks, corrections and flags, the reading position, sticky notes and the Scratchpad stay.',
   onReset: () => resetRun(false),
+  // what would be deleted can be saved first
+  clearActions: () => [
+    {
+      label: T('Back Up First…'),
+      title: T('Saves everything you made on this page in one file before it is removed from this browser'),
+      run: () => saving().backUp(),
+    },
+  ],
   onClearPage: () => {
     resetRun(true);
     if (AI) AI.forgetFolder();

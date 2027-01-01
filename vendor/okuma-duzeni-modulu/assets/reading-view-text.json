@@ -23,6 +23,7 @@
   ["Reading progress", "Okuma ilerlemesi", "Lesefortschritt"],
   ["{n}%", "%{n}", "{n} %"],
   ["{i} of {n}", "{i} / {n}", "{i} von {n}"],
+  ["Sections read", "Okunan bölümler", "Gelesene Abschnitte"],
   ["1 read mark", "1 okundu işareti", "1 Gelesen-Markierung"],
   ["{n} read marks", "{n} okundu işareti", "{n} Gelesen-Markierungen"],
   ["the reading position", "okuma yeri", "die Leseposition"],

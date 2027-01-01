@@ -317,14 +317,15 @@ var DocumentMerge = (function () {
 
   // What one open copy of the page has seen of the file: own, and stored, what the browser's storage says, written by whichever open copy was last at the
   // file ({base, known} of one part). Another tab's memory counts here only where this page agrees with it: a unit this page never showed would else look
-  // deleted here, and an older text newer than the file's
-  function seen(own, stored, mine) {
+  // deleted here, and an older text newer than the file's. shown: {unit: {hash: true}}, what has stood on this page since it was opened, also when it came
+  // from another tab: a text the reader saw here and took away is deleted, though the other tab was the one that wrote it into the file
+  function seen(own, stored, mine, shown) {
     const out = { base: {}, known: {} };
     unitNames(own.base, stored.base).forEach((u) => {
       const s = obj(stored.base)[u];
       const o = obj(own.base)[u];
       const M = obj(mine)[u];
-      const agreed = M === undefined ? !s : !!s && s.h === print(M);
+      const agreed = M === undefined ? !s || !!obj(obj(shown)[u])[s.h] : !!s && s.h === print(M);
       if (agreed ? s : o) out.base[u] = agreed ? s : o;
     });
     unitNames(own.known, stored.known).forEach((u) => {

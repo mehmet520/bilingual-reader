@@ -14,12 +14,62 @@ function b64(s) {
 function readStore(key) {
   try {
     var o = JSON.parse(localStorage.getItem(key) || 'null');
-    return o && typeof o === 'object' ? o : {};
+    if (!whole(o)) return {};
+    Object.keys(o).forEach(function (id) {
+      if (!whole(o[id])) delete o[id]; // broken: put aside when it is written (recordOf)
+    });
+    return o;
   } catch (e) {
     return {};
   }
 }
+// {themeId: edit} under a key that every page of the tool has: written as a record of the page core, so that an edit another open page made in the same moment stays
+// too. One theme edited in both: the open window lays its own changes on the other page's edit (join: {themeId: f(mine, was, theirs)}, window.js); else this page's
+// stays. heard: who is told that the stored edits are others now. Without the page core (a page with the editor alone) the text is written as it is
+var RECORDS = {};
+function whole(x) {
+  return !!x && typeof x === 'object' && !Array.isArray(x);
+}
+function recordOf(key) {
+  var PC = root.PageCore;
+  if (RECORDS[key] || !PC || !PC.record || !PC.laid) return RECORDS[key];
+  var r = { edits: {}, join: {}, heard: [] };
+  r.rec = PC.record(key, {
+    valid: whole,
+    mend: function (v, lost) {
+      Object.keys(v).forEach(function (id) {
+        if (whole(v[id])) return;
+        delete v[id];
+        lost();
+      });
+      return v;
+    },
+    value: function () {
+      return Object.keys(r.edits).length ? r.edits : null;
+    },
+    merge: function (theirs, was) {
+      r.edits = PC.laid(r.edits, was || {}, theirs, function (id, m, w, t) {
+        return r.join[id] ? r.join[id](m, w, t) : m;
+      });
+    },
+    changed: function () {
+      r.heard.slice().forEach(function (f) {
+        f();
+      });
+    },
+    clear: function (was) {
+      r.edits = PC.laid(r.edits, was || {}, {});
+    },
+  });
+  r.edits = r.rec.load() || {};
+  return (RECORDS[key] = r);
+}
 function writeStore(key, o) {
+  var r = recordOf(key);
+  if (r) {
+    r.edits = o;
+    return r.rec.save();
+  }
   try {
     if (Object.keys(o).length) localStorage.setItem(key, JSON.stringify(o));
     else localStorage.removeItem(key);

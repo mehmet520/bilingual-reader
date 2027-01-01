@@ -82,7 +82,9 @@
 ["Settings and themes too", "Ayarlar ve temalar da", "Auch Einstellungen und Farbschemata"],
 ["They apply to the other pages in this browser as well.", "Bu tarayıcıdaki öteki sayfalar için de geçerli olur.", "Das gilt auch für die anderen Seiten in diesem Browser."],
 ["the same as here", "buradakiyle aynı", "wie hier"],
-["{n} entries of the file have no place in this version of the page and are left out.", "Dosyadaki {n} kaydın sayfanın bu sürümünde yeri yok, alınmaz.", "{n} Einträge der Datei haben in dieser Version der Seite keinen Platz und bleiben weg."],
+["no place on this page, left out", "bu sayfada yeri yok, alınmaz", "kein Platz auf dieser Seite, bleibt weg"],
+["Left out, because this page has no place for it: {list}.", "Bu sayfada yeri olmadığı için alınmadı: {list}.", "Weggelassen, weil diese Seite keinen Platz dafür hat: {list}."],
+["{what}: {n}", "{what}: {n}", "{what}: {n}"],
 ["“{file}”, saved {date}, has:", "“{file}” ({date} tarihinde kaydedildi) içinde şunlar var:", "„{file}“, gespeichert am {date}, enthält:"],
 ["“{file}” has:", "“{file}” içinde şunlar var:", "„{file}“ enthält:"],
 ["Restored from the backup: {n}.", "Yedekten geri yüklendi: {n}.", "Aus dem Backup wiederhergestellt: {n}."],
@@ -98,5 +100,12 @@
 ["In “{file}”, under the text of this page", "“{file}” dosyasında, bu sayfadaki metnin altında", "In „{file}“, unter dem Text dieser Seite"],
 ["Changed in the file {file} and now on this page: {what}", "{file} dosyasında değiştirildi ve sayfaya alındı: {what}", "In der Datei {file} geändert und jetzt auf dieser Seite: {what}"],
 ["Deleted in the file {file} and now here too: {what}", "{file} dosyasında silindi, burada da silindi: {what}", "In der Datei {file} gelöscht und jetzt auch hier: {what}"],
-["This page goes on with {file}. Other files of it in this folder are left as they are: {list}", "Bu sayfa {file} dosyasıyla sürüyor. Bu klasördeki öteki dosyaları olduğu gibi kaldı: {list}", "Diese Seite macht mit {file} weiter. Andere Dateien von ihr in diesem Ordner bleiben, wie sie sind: {list}"]
+["This page goes on with {file}. Other files of it in this folder are left as they are: {list}", "Bu sayfa {file} dosyasıyla sürüyor. Bu klasördeki öteki dosyaları olduğu gibi kaldı: {list}", "Diese Seite macht mit {file} weiter. Andere Dateien von ihr in diesem Ordner bleiben, wie sie sind: {list}"],
+["This text changed while the window was open. Here it is as it is now.", "Bu metin pencere açıkken değişti. Burada şimdiki hâli duruyor.", "Dieser Text hat sich geändert, während das Fenster offen war. Hier steht er, wie er jetzt ist."],
+["{name} could not be read ({why}). Nothing on this page was changed.", "{name} okunamadı ({why}). Bu sayfada hiçbir şey değişmedi.", "{name} konnte nicht gelesen werden ({why}). Auf dieser Seite wurde nichts geändert."],
+["Choose File…", "Dosya Seç…", "Datei wählen …"],
+["1 other text for Compare…", "Karşılaştır… için 1 öteki metin", "1 anderer Text für „Vergleichen …“"],
+["{n} other texts for Compare…", "Karşılaştır… için {n} öteki metin", "{n} andere Texte für „Vergleichen …“"],
+["Nothing: the page was empty.", "Hiçbir şey: sayfa boştu.", "Nichts: Die Seite war leer."],
+["The backup does not say what was there, so it stays: {list}.", "Yedekte karşılığı olmadığı için olduğu gibi kalır: {list}.", "Das Backup sagt nicht, was dort stand, darum bleibt es: {list}."]
 ]

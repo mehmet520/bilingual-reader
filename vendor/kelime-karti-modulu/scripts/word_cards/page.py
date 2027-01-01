@@ -20,6 +20,6 @@ def text_rows():
 def head():
     """<style> and <script> for the page's <head>: the Word Cards list's style and WordCards; code comments left out, "</script" escaped"""
     css = page_core.tight_css((ASSETS / "word-cards.css").read_text(encoding="utf-8"))
-    js = page_core.tight_js((ASSETS / "word-cards.js").read_text(encoding="utf-8"))
+    js = page_core.tight_js(page_core.joined(ASSETS / "word-cards.js"))
     js += "\nWordCards.TEXT.push.apply(WordCards.TEXT," + json.dumps(text_rows(), ensure_ascii=False, separators=(",", ":")) + ");"   # its strings with it (Gemini 33)
     return "<style>" + css + "</style><script>" + re.sub(r"</(script)", r"<\\/\1", js, flags=re.I) + "</script>"

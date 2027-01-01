@@ -143,6 +143,7 @@ function startCorrections() {
     },
     settings: SET,
     contents: CP,
+    doc: DATA, // saving.js
     contentsRow: false, // ⋯ More opens the view
     print: PRN,
     reveal: openText,

@@ -1,6 +1,7 @@
 // paint.js - the window shows the theme as it stands
 
-function paint() {
+// taken: the state came from the storage, there is nothing to store
+function paint(taken) {
   var st = E.state(),
     t = E.tokens(),
     m = E.measure();
@@ -94,7 +95,7 @@ function paint() {
   q('.te-save').disabled = !!p;
   q('.te-stored').hidden = !Object.keys(E.changed()).length || !!p;
   if (!q('.te-savebox').hidden) saveBox(false);
-  persist();
+  if (!taken) persist();
   q('.te-stored').textContent = kept ? L.stored : L.notKept;
   if (cfg.onChange) cfg.onChange(Object.keys(E.changed()).length || p ? t : null, { problem: p, measure: m });
 }

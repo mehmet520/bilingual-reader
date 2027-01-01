@@ -9,9 +9,15 @@ function flush() {
   var p = pend;
   pend = null;
   if (!p) return;
-  if (p.k) E.set(p.k, p.v);
-  else E.setGap(p.v);
-  paint();
+  act(p.k || 'gap', function (E) {
+    if (p.k) E.set(p.k, p.v);
+    else E.setGap(p.v);
+  });
+}
+function semantic(v) {
+  act('semantic', function (E) {
+    E.setSemantic(v);
+  });
 }
 var HS = [],
   on = function (t, f) {
@@ -36,8 +42,7 @@ on('keydown', function (e) {
   e.stopPropagation();
   var bs = qa('.te-seg [role=radio]'),
     n = bs[(bs.indexOf(b) + d + bs.length) % bs.length];
-  E.setSemantic(n.dataset.sem);
-  paint();
+  semantic(n.dataset.sem);
   var f = q('.te-seg [data-sem="' + n.dataset.sem + '"]');
   if (f) f.focus();
 });
@@ -45,30 +50,32 @@ on('change', function (e) {
   if (e.target.classList.contains('te-hex')) {
     var v = e.target.value.trim();
     if (/^[0-9a-f]{6}$/i.test(v)) v = '#' + v;
-    E.set(e.target.dataset.k, v);
-    paint();
+    var k = e.target.dataset.k;
+    act(k, function (E) {
+      E.set(k, v);
+    });
   }
 });
 on('click', function (e) {
   var b = e.target.closest('button');
   if (!b || !el.contains(b)) return;
   if (b.classList.contains('te-lock')) {
-    var k = b.dataset.k;
-    E.lock(k, !E.state().locks[k]);
-    paint();
+    var k = b.dataset.k,
+      shut = b.getAttribute('aria-pressed') !== 'true';
+    act('lock ' + k, function (E) {
+      E.lock(k, shut);
+    });
   } else if (b.parentNode.classList.contains('te-seg')) {
-    E.setSemantic(b.dataset.sem);
-    paint();
+    semantic(b.dataset.sem);
   } else if (b.classList.contains('te-apply')) {
-    E.applySuggestion();
-    paint();
+    act('suggestion', function (E) {
+      E.applySuggestion();
+    });
   } else if (b.classList.contains('te-reset')) {
-    E.reset();
-    var o = readStore(key);
-    delete o[id];
-    writeStore(key, o);
     q('.te-savebox').hidden = true;
-    paint();
+    act('reset', function (E) {
+      E.reset();
+    });
   } else if (b.classList.contains('te-save')) saveBox(true);
   else if (b.classList.contains('te-copy')) saveBox(true);
   else if (b.classList.contains('te-x')) {

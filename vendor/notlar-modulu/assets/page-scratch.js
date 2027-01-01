@@ -1971,6 +1971,11 @@ var PageScratch = (function () {
     };
     section(pads.page);
     if (at !== pads.page) section(at);
+    // a backup may have notes for the folder's pad while this page shows its own
+    file.doc().companion('folder-notes', function () {
+      section(pads.folder);
+      return file.folderDoc();
+    });
     return api;
   }
   return { create: create, toHtml: toHtml, toMd: toMd, version: VERSION };

@@ -50,6 +50,7 @@ printf '%s\t%s\t%s\n' quiz-document "$S/quiz-modulu" "\"$N\" tests/test_quiz_doc
 printf '%s\t%s\t%s\n' quiz-backup "$S/quiz-modulu" "\"$N\" tests/test_quiz_backup.mjs"
 printf '%s\t%s\t%s\n' ayarlar-look "$S/ayarlar-modulu" "\"$N\" tests/test_look.mjs"
 printf '%s\t%s\t%s\n' tema-palettes "$S/tema-modulu" "\"$N\" tests/test_palettes.mjs"
+printf '%s\t%s\t%s\n' tema-store "$S/tema-modulu" "\"$N\" tests/test_theme_store.mjs"
 printf '%s\t%s\t%s\n' basics-edge "$S/sayfa-cekirdegi" "\"$N\" tests/test_basics.mjs"   # a few checks of every module, the same in two engines
 printf '%s\t%s\t%s\n' basics-webkit "$S/sayfa-cekirdegi" "ENGINE=webkit \"$N\" tests/test_basics.mjs"   # the engine of Safari: what fails there and is known stands in its last line
 printf '%s\t%s\t%s\n' cekirdek-browser "$S/sayfa-cekirdegi" "\"$N\" tests/test_browser.mjs"
