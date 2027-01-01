@@ -15,6 +15,7 @@
 //   realNow()      inside js(): the real performance.now, to measure how fast something is or to keep the page busy (a loop that waits for Date.now() never ends)
 //   sleep(ms)      real time that the page's clock goes along with: only where the browser itself needs it
 //   browser({clock: false}) keeps the real clock: tick(ms) then really waits. browser({local: true}): pages the test itself serves (http://127.0.0.1) are reached.
+// ENGINE=webkit: the same test in the engine of Safari, without Safari (webkit.mjs, macOS); what it cannot do there stands in that file; WEBKIT there, for a check that differs
 // EDGE_RATE=6: the page's processor six times slower; EDGE_MOTION=reduce: Reduce Motion on (off otherwise, whatever the machine says); EDGE_LIMIT: seconds a test may
 // take (600). The browser and the folders go with the test, however it ends (an error, the limit, Ctrl C, SIGTERM, SIGKILL): keeper().
 import { spawn, spawnSync } from 'node:child_process'
@@ -23,6 +24,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 export const PYTHON = process.env.PYTHON || (existsSync('/Users/myilm/Agent-Works/00_Ortak/python3') ? '/Users/myilm/Agent-Works/00_Ortak/python3' : 'python3')
 export const RATE = +(process.env.EDGE_RATE || 1)   // a limit for how long something may really take (realNow) is multiplied by it
+export const WEBKIT = process.env.ENGINE === 'webkit'
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 // the time of every page whose clock stands still; owed: what is still to pass; others: the tab that has had it already
 const tabs = new Set(); let time = Date.now(), owed = 0, others = null
@@ -137,25 +139,26 @@ function keeper (pid, folders) {
 const AWAKE = ['--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding']
 const LIMIT = +(process.env.EDGE_LIMIT || 600)
 // size: the page's own, set in the page before it loads (a window is as large as the screen and the browser's bars let it be); clock: see above; args: more switches;
-// env: more environment variables; dirs: the test's own temporary folders, removed at the end
-export async function browser ({ size = '1100,770', clock = true, local = false, args = [], env = {}, dirs = [] } = {}) {
+// named: see webkit.mjs; env: more environment variables; dirs: the test's own temporary folders, removed at the end
+export async function browser ({ size = '1100,770', clock = true, local = false, named = false, args = [], env = {}, dirs = [] } = {}) {
   const exe = [process.env.CHROME, '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     '/usr/bin/google-chrome', '/usr/bin/chromium'].find((p) => p && existsSync(p))
   const stop = (why) => { console.log(JSON.stringify({ ok: false, failed: [why] })); process.exit(1) }
   const prof = mkdtempSync(join(tmpdir(), 'pc-tabs-')); let br = null
   process.on('exit', () => { try { process.kill(-br.pid, 'SIGKILL') } catch {}; spawnSync('/bin/rm', ['-rf', prof, ...dirs]) })
-  if (!exe) stop('no Edge or Chrome')
-  br = spawn(exe, ['--headless=new', '--disable-component-update', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--use-mock-keychain', '--no-first-run', '--window-size=800,600', ...AWAKE, '--host-resolver-rules=MAP * ~NOTFOUND' + (local ? ' , EXCLUDE 127.0.0.1' : ''), ...args, 'about:blank'], { stdio: 'ignore', detached: true, env: { ...process.env, ...env } })
+  const kit = WEBKIT ? await (await import('./webkit.mjs')).start({ local, env, named, dark: args.includes('--force-dark-mode') }).catch((e) => stop(e.message)) : null
+  if (!exe && !kit) stop('no Edge or Chrome')
+  br = kit || spawn(exe, ['--headless=new', '--disable-component-update', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--use-mock-keychain', '--no-first-run', '--window-size=800,600', ...AWAKE, '--host-resolver-rules=MAP * ~NOTFOUND' + (local ? ' , EXCLUDE 127.0.0.1' : ''), ...args, 'about:blank'], { stdio: 'ignore', detached: true, env: { ...process.env, ...env } })
   keeper(br.pid, [prof, ...dirs])
   setTimeout(() => stop(`the test did not end in ${LIMIT} s`), LIMIT * 1000).unref()
-  let port = 0
+  let port = kit ? -1 : 0
   for (let i = 0; i < 600 && !port; i++) { try { port = +readFileSync(join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]; await fetch(`http://127.0.0.1:${port}/json`) } catch { port = 0; await wait(50) } }
   if (!port) stop('the browser did not start')
   const [width, height] = size.split(',').map(Number), VIEW = ['Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }]
   const tick = async (ms) => { if (!clock) return wait(ms); owed += ms; if (ms > 100) await pass() }
   const tab = async (url, { init = '', onEvent } = {}) => {   // init: a script of the test's, put into every new document before the page's own; onEvent: gets every event of the page (later too: on(function))
-    const t = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json(), ws = new WebSocket(t.webSocketDebuggerUrl), pend = new Map(), errors = [], heard = onEvent ? [onEvent] : []; let id = 0, script = null
-    await new Promise((r) => (ws.onopen = r))
+    const ws = kit ? await kit.connect() : new WebSocket((await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json()).webSocketDebuggerUrl), pend = new Map(), errors = [], heard = onEvent ? [onEvent] : []; let id = 0, script = null
+    if (!kit) await new Promise((r) => (ws.onopen = r))
     ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) { pend.get(d.id)?.(d); pend.delete(d.id) } else for (const f of heard) f(d)
       if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text) }
     ws.onclose = () => stop('the browser ended before the test')

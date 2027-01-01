@@ -1,4 +1,4 @@
-agent-skills fa14b1d committed
+agent-skills caa01c7 committed
 bilingual-reader/scripts
 bilingual-reader/assets
 bilingual-reader/tests
