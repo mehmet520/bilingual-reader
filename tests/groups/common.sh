@@ -113,8 +113,7 @@ build_helpers() {
     || /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$sdk" -o "$K/bin/apple-text" "$K/apple_text.swift" 2>/dev/null
   [ "$K/bin/apple-model" -nt "$K/vendor/yapay-zeka-motorlari-modulu/scripts/apple_model.swift" ] \
     || /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$sdk" -o "$K/bin/apple-model" "$K/vendor/yapay-zeka-motorlari-modulu/scripts/apple_model.swift" 2>/dev/null
-  [ "$K/bin/ocr" -nt "$K/vendor/icerik-cikarma/ocr.swift" ] \
-    || /usr/bin/swiftc -O -parse-as-library -target arm64-apple-macos26.0 -sdk "$sdk" -o "$K/bin/ocr" "$K/vendor/icerik-cikarma/ocr.swift" 2>/dev/null
+  bash "$K/scripts/build_ocr.sh" 2>/dev/null
   [ -x "$K/bin/apple-text" ] && [ -x "$K/bin/apple-model" ] && [ -x "$K/bin/ocr" ] \
     && pass "helpers built from the repository (bin/apple-text, bin/apple-model, bin/ocr)" || fail "helpers could not be built (swiftc, SDK $sdk)"
 }

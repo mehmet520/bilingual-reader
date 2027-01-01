@@ -54,7 +54,7 @@ cp "$K"/{make_reader,job_options,job_sources,reading_file,rebuild_file,word_list
   "$K"/{app_paths,components,translate_doc,translate_engines,punctuate,boundaries,retranslate,translation_check,page_edits,text_patch,level_source,reader_cards,reader_words,web_source,browser_page,youtube_source,voice_catalog}.py \
   "$K/messages.json" "$K/downloads.json" "$S/"
 [ "$K/bin/apple-text" -nt "$K/apple_text.swift" ] || /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK" -o "$K/bin/apple-text" "$K/apple_text.swift"
-[ "$K/bin/ocr" -nt "$V/icerik-cikarma/ocr.swift" ] || /usr/bin/swiftc -O -parse-as-library -target arm64-apple-macos26.0 -sdk "$SDK" -o "$K/bin/ocr" "$V/icerik-cikarma/ocr.swift"
+bash "$K/scripts/build_ocr.sh"
 AM="$V/yapay-zeka-motorlari-modulu/scripts/apple_model.swift"     # Apple's model on this Mac (ai_engines)
 [ "$K/bin/apple-model" -nt "$AM" ] || /usr/bin/swiftc -O -target arm64-apple-macos26.0 -sdk "$SDK" -o "$K/bin/apple-model" "$AM"
 cp "$K/bin/apple-text" "$K/bin/apple-model" "$K/bin/ocr" "$S/bin/"
