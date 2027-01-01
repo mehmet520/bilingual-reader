@@ -205,6 +205,8 @@
 "Login required – run `codex login` once in Terminal and sign in" = "Oturum gerekli – Terminal'de bir kez `codex login` çalıştırıp oturum açın";
 "No %@ key in the Keychain. Add it in Settings > Translation." = "Anahtar Zinciri'nde %@ anahtarı yok. Ayarlar > Çeviri'de ekleyin.";
 "No model chosen for %@. Choose one in Settings > Translation." = "%@ için model seçilmedi. Ayarlar > Çeviri'de seçin.";
+"This model runs on Ollama's servers: the text is sent there. Start Ollama first." = "Bu model Ollama'nın sunucularında çalışır: metin oraya gönderilir. Önce Ollama'yı başlatın.";
+"The server is on another computer: the text is sent to %@." = "Sunucu başka bir bilgisayarda: metin şuraya gönderilir: %@.";
 "Not installed" = "Kurulu değil";
 "Provider" = "Sağlayıcı";
 "Sends one tiny request with this provider, URL, model and key" = "Bu sağlayıcı, adres, model ve anahtarla çok küçük bir istek gönderir";

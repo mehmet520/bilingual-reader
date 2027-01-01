@@ -14,7 +14,7 @@ struct APIProviderList: View {
       } label: {
         HStack {
           Text(p.id == "custom" ? L("Custom") : p.name)
-          if p.isLocal { Text(L("on this Mac")).font(.caption).foregroundStyle(Color.subtle) }
+          if p.isLocal && s.apiIsLocal(for: p.id) { Text(L("on this Mac")).font(.caption).foregroundStyle(Color.subtle) }
           Spacer()
           if s.configured(p) {
             Label(L("Active"), systemImage: "checkmark.circle.fill").foregroundStyle(Color.okGreen)
@@ -35,6 +35,16 @@ struct APIProviderList: View {
       }
       .frame(width: 560, height: 520)
     }
+  }
+}
+
+extension Store {
+  /// The chosen provider: a local server keeps the text here, unless its model runs on Ollama's servers ("gpt-oss:120b-cloud") or its address is another computer
+  var whereTextGoes: String {
+    if !preset.isLocal { return L("The text is sent to this provider. The key stays in the Keychain.") }
+    if apiIsLocal { return LF("%@ runs on this computer: the text stays here. Start it and load a model first.", preset.name) }
+    if apiModelInCloud(for: apiPreset) { return L("This model runs on Ollama's servers: the text is sent there. Start Ollama first.") }
+    return LF("The server is on another computer: the text is sent to %@.", URL(string: apiURL)?.host ?? apiURL)
   }
 }
 
@@ -60,8 +70,7 @@ struct APIProviderSection: View {
     } header: {
       Text(L("API Providers (OpenAI-Compatible)"))
     } footer: {
-      Notes([s.preset.isLocal ? LF("%@ runs on this computer: the text stays here. Start it and load a model first.", s.preset.name)
-                              : L("The text is sent to this provider. The key stays in the Keychain."),
+      Notes([s.whereTextGoes,
              L("Every provider you set up is its own engine: in the window and in the engine order."),
              s.apiModel == "auto" ? L("Auto tries the newest models at the start of a job and takes the first that answers; it remembers the answer for a day. A model that fails during the job hands over to the next one.") : ""])
     }
