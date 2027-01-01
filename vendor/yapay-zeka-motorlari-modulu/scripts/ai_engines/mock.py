@@ -43,14 +43,10 @@ class Mock(Engine):
         cut = False
         for kind, value in self.faults(len(self.calls)):
             if kind == "slow":
-                left = self._left(req)
-                end = time.monotonic() + min(value, left)
-                while time.monotonic() < end:
-                    if self.run.stop and self.run.stop():
-                        raise E.Cancelled("stopped")
-                    time.sleep(min(0.05, max(0, end - time.monotonic())))
-                if value > left:
-                    raise E.APITimeoutError("Mock did not answer in time")
+                bounds, end = self._request(req), time.monotonic() + value
+                while (left := end - time.monotonic()) > 0:
+                    bounds.check()
+                    time.sleep(min(0.05, left))
             elif kind == "limit":
                 raise E.RateLimitError("Mock limit reached", retry_after=value)
             elif kind == "badjson":

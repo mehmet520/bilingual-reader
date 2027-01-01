@@ -6,7 +6,10 @@ import re
 import time
 
 from . import http
-from .errors import BAD_REPLY, PERMANENT, APIConnectionError, APITimeoutError, BadReplyError, Cancelled, EngineError, InternalServerError, NotSupportedError, RateLimitError
+from .bounds import Bounds
+from .errors import (BAD_REPLY, PERMANENT, APIConnectionError, APITimeoutError, BadReplyError, Cancelled, EngineError, InternalServerError, NotSupportedError,
+                     RateLimitError)
+from .keys import hide
 
 RETRIES = 2                       # a passing error (a broken connection, 5xx): as the official SDKs
 LIMIT_WAITS = 3                   # a limit: waits in one question
@@ -46,10 +49,9 @@ def parse_json(text):
 
 
 class Request:
-    def __init__(self, prompt, system="", schema=None, images=(), max_tokens=None, timeout=None, deadline=None):
+    def __init__(self, prompt, system="", schema=None, images=(), max_tokens=None, timeout=None, bounds=None):
         self.prompt, self.system, self.schema, self.images = prompt, system or "", schema, list(images or ())
-        self.max_tokens, self.timeout = max_tokens, timeout
-        self.end = None if deadline is None else time.monotonic() + deadline
+        self.max_tokens, self.timeout, self.bounds = max_tokens, timeout, bounds or Bounds()
 
 
 class Engine:
@@ -91,15 +93,19 @@ class Engine:
         return Questions(self, system)
 
     def ask(self, prompt, *, system="", schema=None, images=(), max_tokens=None, timeout=None, deadline=None, allow_truncated=False):
-        """One question -> Reply; EngineError when there is no answer. timeout: of one request; deadline: seconds for everything, waits included.
-        Only this engine is asked (Engines.ask goes on to the next one)"""
-        req = Request(prompt, system, schema, images, max_tokens, timeout, deadline)
+        """One question -> Reply; EngineError when there is no answer. timeout: of one request; deadline: seconds for everything, waits included (or the Bounds of the
+        question this one belongs to). Only this engine is asked (Engines.ask goes on to the next one)"""
+        req = Request(prompt, system, schema, images, max_tokens, timeout, Bounds.of(deadline, self.run.stop))
         return self._asked(lambda: self._send(req), req, allow_truncated)
 
     # one question, with waits and retries -----------------------------------------------------------------------------
     def _asked(self, send, req, allow_truncated=False):
-        self._may_ask(req)
         t0, waits, tries = time.monotonic(), 0, 0
+        try:
+            self._may_ask(req)
+        except EngineError as e:
+            e.engine = e.engine or self.name
+            raise
         while True:
             try:
                 r = send()
@@ -110,19 +116,19 @@ class Engine:
                 break
             except EngineError as e:
                 e.engine = e.engine or self.name
-                if isinstance(e, RateLimitError) and not self.no_wait and waits < LIMIT_WAITS:
+                self._clean(e)
+                if isinstance(e, RateLimitError) and not self.no_wait:
                     s = NO_HINT if e.retry_after is None else e.retry_after
-                    self.run.rest[self.identity] = time.monotonic() + s
-                    if s <= self.run.max_wait and not (req.end and time.monotonic() + s > req.end):
+                    self.run.rest[self.identity] = time.monotonic() + s        # also of the last one: the next question waits for it
+                    if waits < LIMIT_WAITS and self._worth_waiting(s, req):
                         waits += 1
-                        self._wait(s)
-                        self.run.rest.pop(self.identity, None)
+                        self._wait(s, req)
                         continue
                 elif isinstance(e, (InternalServerError, APIConnectionError)) and not isinstance(e, APITimeoutError) and not self.no_wait and tries < RETRIES:
                     s = e.retry_after if e.retry_after is not None else min(8, 0.5 * 2 ** tries) * (1 + random.random() / 4)
-                    if s <= self.run.max_wait and not (req.end and time.monotonic() + s > req.end):
+                    if self._worth_waiting(s, req):
                         tries += 1
-                        self._pause(s)
+                        self._pause(s, req)
                         continue
                 if e.code in PERMANENT:
                     self.run.down[self.identity] = e
@@ -139,25 +145,46 @@ class Engine:
         """What a remembered error belongs to: this engine at this place with this model"""
         return "|".join((self.name, self.config.get("url") or self.config.get("host") or "", self.config.get("model") or ""))
 
-    def _may_ask(self, req):
-        if self.run.stop and self.run.stop():
-            raise Cancelled("stopped")
+    def _secrets(self):
+        """What must not stand in an error, an event or a log"""
+        return ()
+
+    def _clean(self, e):
+        """The error without a key: a provider may quote it. Every error of this engine goes through here"""
+        for k in self._secrets():
+            e.args = tuple(hide(a, k) if isinstance(a, str) else a for a in e.args)
+            e.provider_message = hide(e.provider_message, k)
+        return e
+
+    def _stays_here(self):
+        """Raises when only this Mac is allowed and the engine, with the model it uses now, is elsewhere"""
         if self.run.local_only and not self.local:
             raise NotSupportedError(f"{self.label} is not on this Mac; only engines on this Mac are allowed", "not_local", engine=self.name)
+
+    def _worth_waiting(self, seconds, req):
+        return seconds <= self.run.max_wait and seconds < req.bounds.left()
+
+    def _may_ask(self, req):
+        try:
+            req.bounds.check()
+        except APITimeoutError:
+            raise APITimeoutError(f"{self.label} was not asked: the time is over", engine=self.name)
+        self._stays_here()
         if req.images and self.supports("images") is False:
             raise NotSupportedError(f"{self.label} can't read images", engine=self.name)
         down = self.run.down.get(self.identity)
         if down and not self.no_wait:
             raise type(down)(str(down), down.code, engine=self.name, status=down.status, provider_message=down.provider_message)
         left = self.run.rest.get(self.identity, 0) - time.monotonic()
-        if left > self.run.max_wait and not self.no_wait:                       # its quota is used up: not asked until the time it named
-            raise RateLimitError(f"{self.label} limit reached", engine=self.name, retry_after=left)
+        if left > 0 and not self.no_wait:                    # its quota is used up until the time it named: waited for, or the next engine
+            if not self._worth_waiting(left, req):
+                raise RateLimitError(f"{self.label} limit reached", engine=self.name, retry_after=left)
+            self._wait(left, req)
 
-    def _pause(self, seconds):
+    def _pause(self, seconds, req):
         end = time.monotonic() + seconds
         while (left := end - time.monotonic()) > 0:
-            if self.run.stop and self.run.stop():
-                raise Cancelled("stopped")
+            req.bounds.check()
             to = self.run.leave() if self.run.leave else None
             if to:
                 e = Cancelled(f"waiting for the limit stopped; {to} takes over", "skip", engine=self.name)
@@ -165,28 +192,22 @@ class Engine:
                 raise e
             time.sleep(min(0.2, left))
 
-    def _wait(self, seconds):
+    def _wait(self, seconds, req):
         """Waits for a limit: the host is told (event "waiting"); its leave() may name the engine that goes on instead"""
         self.run.tell({"event": "waiting", "engine": self.label, "name": self.name, "seconds": seconds, "reason": "limit"})
-        self._pause(seconds)
+        self._pause(seconds, req)
 
-    def _left(self, req):
-        """The timeout of the next request: the engine's own, or what is left until the deadline"""
-        t = req.timeout or self.timeout
-        if req.end is None:
-            return t
-        left = req.end - time.monotonic()
-        if left <= 0.3:
-            raise APITimeoutError(f"{self.label} did not answer in time", engine=self.name)
-        return min(t, left)
+    def _request(self, req, timeout=None):
+        """The bounds of one request: the engine's own time limit, and no longer than the question has left"""
+        return req.bounds.within(timeout or req.timeout or self.timeout)
 
     def _call(self, req, url, body=None, headers=None, timeout=None):
         """http.call with this engine's name in its errors; HTTPFailure comes through"""
         try:
-            return http.call(url, body, headers, timeout=timeout or self._left(req), app=self.run.app, stop=self.run.stop)
+            return http.call(url, body, headers, bounds=self._request(req, timeout), app=self.run.app)
+        except Cancelled:
+            raise
         except EngineError as e:
-            if isinstance(e, Cancelled):
-                raise
             raise type(e)(f"{self.label}: {e}", e.code, engine=self.name)
 
     def _send(self, req):
