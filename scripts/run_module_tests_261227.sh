@@ -85,6 +85,8 @@ printf '%s\t%s\t%s\n' sayfa-kurulumu "$S/sayfa-kurulumu-modulu" "\"$N\" tests/te
 printf '%s\t%s\t%s\n' sayfa-kurulumu-py "$S/sayfa-kurulumu-modulu" "\"$P\" tests/test_page_setup.py"
 printf '%s\t%s\t%s\n' cekirdek-reveal "$S/sayfa-cekirdegi" "\"$N\" tests/test_reveal.mjs"
 printf '%s\t%s\t%s\n' cekirdek-selection "$S/sayfa-cekirdegi" "\"$N\" tests/test_selection.mjs"
+printf '%s\t%s\t%s\n' klasordeki-marks "$S/klasordeki-belge-modulu" "\"$N\" tests/test_marks.mjs"
+printf '%s\t%s\t%s\n' notlar-by-hand "$S/notlar-modulu" "\"$N\" tests/test_by_hand.mjs"
 printf '%s\t%s\t%s\n' module-names "$S/sayfa-cekirdegi" "\"$N\" scripts/check_script.mjs names"   # a name nobody declares, in the joined script of every module (ESLint)
 printf '%s\t%s\t%s\n' kelime-karti-page "$S/kelime-karti-modulu" "\"$N\" tests/test_word_cards_page.mjs"
 printf '%s\t%s\t%s\n' kelime-anlamlari-test_word_meanings "$S/kelime-anlamlari-modulu" "\"$P\" tests/test_word_meanings.py"
