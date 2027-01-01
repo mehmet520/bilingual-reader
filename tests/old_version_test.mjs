@@ -94,6 +94,52 @@ for (const [from, to, C, name] of [
   }
 check('choices', 'every setting kept for all files is the same in a file of version 1.2 and in a new one, and stays', [wrong, asked > 60], [[], true])
 
+// -- the voice and the speed of each language: one choice for the files of both versions, in both directions, open or opened again. 1.2's own code sets the speed
+const spoken = () => {
+  const c = JSON.parse(localStorage.getItem('read-aloud.voices') || '{}').de || {}
+  return [c.rate, c.voice]
+}
+const spokenOld = () => [rateOf('de'), store.get('ttsVoice:de')]
+const aloud = {}
+await OLD.run(() => {
+  setRate(0.8)
+  store.set('ttsVoice:de', 'voice:one')
+})
+await again(NEW)
+aloud['from 1.2'] = await NEW.run(spoken)
+await NEW.run(() => void RA.rate(1.5))
+aloud['a speed from the new one'] = [await OLD.run(spokenOld), await NEW.run(spoken)]
+await OLD.run(() => setRate(0.9))
+if (WEBKIT) await NEW.run(() => void dispatchEvent(new Event('focus'))) // it looks when the reader comes back to it
+aloud['from 1.2 again, the new one open'] = await NEW.soon(spoken, [0.9, 'voice:one'])
+await OLD.run(() => store.set('ttsVoice:de', ''))
+await again(NEW)
+aloud['Automatic in 1.2'] = await NEW.run(spoken)
+check('aloud', 'the voice and the speed chosen in one file are those of the other one', aloud, {
+  'from 1.2': [0.8, 'voice:one'],
+  'a speed from the new one': [[1.5, 'voice:one'], [1.5, 'voice:one']],
+  'from 1.2 again, the new one open': [0.9, 'voice:one'],
+  'Automatic in 1.2': [0.9, null]
+})
+// a file made again at its old place: the voice chosen instead of its recording, and the sentence read last, as 1.2 kept them for that file
+await NEW.run(() => {
+  localStorage.setItem(FK('voice:de'), 'voice:two')
+  localStorage.setItem(FK('ttsPos'), JSON.stringify({ a: 'a0-0', l: 'de', p: '1', k: 1, d: 0 }))
+  for (const k of Object.keys(localStorage)) if (/[.](recordedVoice|readPlace)$/.test(k)) localStorage.removeItem(k)
+})
+await again(NEW)
+const fileChoices = () => {
+  const of = (name) => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith(name))) || 'null')
+  quietVoice()
+  RA.start()
+  return [of('.recordedVoice'), RA.state().unit?.text]
+}
+check('aloudFile', 'the voice chosen instead of a file’s recording and the sentence read last are taken over from 1.2', await NEW.run(fileChoices), [
+  { de: 'voice:two' },
+  'Danach essen wir zusammen.'
+])
+await NEW.run(() => RA.close())
+
 // -- the layout while both are open, and what the pages show
 const showsOld = () => (document.body.classList.contains('sbs') ? 'side' : document.querySelector('article.il-s') ? 'sentence' : document.querySelector('article.il') ? 'paragraph' : '')
 const layouts = {}
