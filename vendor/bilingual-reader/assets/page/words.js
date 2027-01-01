@@ -107,7 +107,7 @@ function pairOf(el) {
   // the other paragraph is not split: its sentence at the same place when both have as many sentences, never the whole paragraph
   const host = ic || el.closest('[data-p]'),
     mn = [...host.querySelectorAll(':scope>.s[data-s]')],
-    P = sents(cleanText(op), langOf(op));
+    P = PC.sentences.cut(cleanText(op), langOf(op));
   return out(P.length === mn.length ? P[mn.indexOf(s)] || '' : '');
 }
 // A word as a whole word in a text ("Haus" not in "Krankenhaus")
@@ -194,7 +194,7 @@ function meaningOf(w, host) {
   return WM.entry(w, host);
 }
 // The one sentence a word stands in and its translation, for the word box, the list rows and Word Cards alike: the page's
-// sentence span, or in a paragraph not split yet the same cuts (sents: Intl.Segmenter with the abbreviation rule)
+// sentence span, or in a paragraph not split yet the same cuts
 // -> [sentence, its translation, the translation's language]; a word found in no sentence gives no sentence, never the paragraph
 function sentOf(unit, w) {
   const one = (x) => {
@@ -204,11 +204,11 @@ function sentOf(unit, w) {
   if (unit.matches?.('.s[data-s]')) return one(unit);
   const sp = [...unit.querySelectorAll(':scope>.s[data-s]')].find((x) => hasWord(cleanText(x), w));
   if (sp) return one(sp);
-  const S = sents(cleanText(unit), langOf(unit)),
+  const S = PC.sentences.cut(cleanText(unit), langOf(unit)),
     i = S.findIndex((x) => hasWord(x, w));
   if (i < 0) return ['', '', ''];
   const pr = pairOf(unit),
-    P = pr.t ? sents(pr.t, pr.l || langOf(unit)) : [];
+    P = pr.t ? PC.sentences.cut(pr.t, pr.l || langOf(unit)) : [];
   return [S[i], P.length === S.length ? P[i] : '', pr.l];
 }
 // A term gloss's meanings, each with its own language ((<span lang="en">accessibility</span> – <span lang="tr">erişilebilirlik</span>)):

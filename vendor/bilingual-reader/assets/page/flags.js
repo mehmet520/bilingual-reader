@@ -17,10 +17,15 @@ const flags = new Set(),
     changed: drawFlags,
   });
 laidSet(flags, [], FLAGREC.load());
-// A copy saved with its flags (Save Copy with Flags…) carries them in buildinfo: they come back when this browser has none for the file
+// A copy saved with its flags (Save Copy with Flags…) carries them in buildinfo: they come back when this browser has none for the file. flagWords: the
+// sentences' first words
+const COPIED = {};
 try {
   const bi = JSON.parse(document.getElementById('buildinfo')?.textContent || '{}');
-  if (Array.isArray(bi.flags) && !store.get(FK('flags'))) bi.flags.forEach((k) => flags.add(k));
+  if (Array.isArray(bi.flags) && !store.get(FK('flags'))) {
+    bi.flags.forEach((k) => flags.add(k));
+    Object.entries(bi.flagWords || {}).forEach(([k, w]) => isStr(w) && (COPIED[k] = w));
+  }
 } catch (e) {}
 function flagKey(el) {
   const x = blockOf(el);
@@ -29,6 +34,7 @@ function flagKey(el) {
 // A flag clears itself when fixed: when it is set a short hash of the paragraph's text in all languages
 // (FNV-1a) is stored (FK('flagh')); when the page opens and the text has changed (the AI fixed it, the file was rebuilt) the flag silently clears.
 // Old flags without a hash get one on the first opening. Term glosses (.gl) are not part of the hash: a glossary change does not clear a flag.
+// A flag on a sentence keeps its first 60 letters too ("hash|words"): its number follows the rule that cuts the text, and a changed rule gives another one
 function flagHash(k) {
   const [id, pp] = k.split(':'),
     p = (pp || '').split('.')[0],
@@ -63,6 +69,30 @@ const flagH = {},
     clear: (w) => refill(flagH, laid(flagH, w || {}, {})),
   });
 refill(flagH, HASHREC.load() || {});
+const wordsOf = (k) => (flagH[k] || '').split('|').slice(1).join('|') || COPIED[k] || '';
+// el: the sentence; without it the one the page shows for the key
+function flagMark(k, el) {
+  const h = flagHash(k);
+  if (!/\.\d+$/.test(k)) return h;
+  const e = el || flagEls(k)[0],
+    w = e && e.classList.contains('s') ? cleanText(e).slice(0, 60) : '';
+  return w ? h + '|' + w : h;
+}
+// the flag on a sentence stands at the sentence with its words; one without words (an earlier version's) becomes its paragraph's: which sentence it meant is not
+// known any more. A sentence that is not in the file is one written with Edit Text: its flag stays as it is
+function flagPlace(k) {
+  const m = k.match(/^(.+):(.+)\.(\d+)$/);
+  if (!m) return k;
+  const a = ORIG.querySelector('[id="' + m[1] + '"]'),
+    w = wordsOf(k);
+  if (!w) return m[1] + ':' + m[2];
+  const n = [...(a ? a.querySelectorAll(':scope>.v') : [])].map((v) => {
+    const e = v.querySelector('[data-p="' + m[2] + '"]');
+    return e ? sentenceAt(sentencesOf(e, v.lang), w, +m[3]) : -1;
+  });
+  const i = n.includes(+m[3]) ? +m[3] : n.find((x) => x >= 0);
+  return i == null ? k : m[1] + ':' + m[2] + '.' + i;
+}
 function saveFlags(quiet) {
   for (const k in flagH) if (!flags.has(k)) delete flagH[k];
   FLAGREC.save(quiet);
@@ -76,12 +106,20 @@ function drawFlags() {
 {
   let ch = 0;
   [...flags].forEach((k) => {
-    const h = flagHash(k);
-    if (!(k in flagH)) {
-      flagH[k] = h;
-      ch = 1;
-    } else if (flagH[k] !== h) {
+    const h = flagHash(k),
+      w = wordsOf(k);
+    if (k in flagH && flagH[k].split('|')[0] !== h) {
       flags.delete(k);
+      ch = 1;
+      return;
+    }
+    const to = flagPlace(k);
+    if (to !== k) {
+      flags.delete(k);
+      flags.add(to);
+    }
+    if (to !== k || !(k in flagH)) {
+      flagH[to] = w && to.includes('.') ? h + '|' + w : h;
       ch = 1;
     }
   });
@@ -115,7 +153,7 @@ function toggleFlag() {
   const on = !flags.has(k);
   if (on) {
     flags.add(k);
-    flagH[k] = flagHash(k);
+    flagH[k] = flagMark(k);
   } else flags.delete(k);
   flagEls(k).forEach((e) => e.classList.toggle('flagged', on));
   saveFlags();
@@ -219,6 +257,8 @@ document.getElementById('flagsave').addEventListener('click', () => {
     d = JSON.parse(bi.textContent) || {};
   } catch (e) {}
   d.flags = [...flags];
+  const words = d.flags.map((k) => [k, wordsOf(k)]).filter((x) => x[1]);
+  d.flagWords = words.length ? Object.fromEntries(words) : undefined; // only sentence flags have words
   bi.textContent = JSON.stringify(d).replace(/<\//g, '<\\/');
   const f =
       new URLSearchParams(location.search).get('f') ||
@@ -251,18 +291,18 @@ function sKey(el) {
     s = el && el.closest && el.closest('.s[data-s]');
   return k && s && !s.classList.contains('ilc') ? k + '.' + s.dataset.s : k;
 }
-function setFlag(k, on) {
+function setFlag(k, on, el) {
   if (!k) return;
   if (on) {
     flags.add(k);
-    flagH[k] = flagHash(k);
+    flagH[k] = flagMark(k, el);
   } else flags.delete(k);
   flagEls(k).forEach((e) => e.classList.toggle('flagged', on));
 }
-function flipFlag(k) {
+function flipFlag(k, el) {
   if (!k) return;
   const on = !flags.has(k);
-  setFlag(k, on);
+  setFlag(k, on, el && el.closest('.s[data-s]'));
   saveFlags();
   showFlags();
   note(T(on ? '⚑ Flagged' : 'Flag removed'));
@@ -313,7 +353,7 @@ byId('pFlag').addEventListener('click', () => {
     note(T('Nothing is being read.'));
     return;
   }
-  flipFlag(sKey(speakingEl));
+  flipFlag(sKey(speakingEl), speakingEl);
 });
 // before the read-aloud click (capture): in these modes a click flags or edits
 document.addEventListener(
@@ -328,7 +368,7 @@ document.addEventListener(
     if (EDITING) {
       if (e.metaKey || e.ctrlKey || e.shiftKey || COARSE) selPick(el, e.shiftKey);
       else openEdit(el);
-    } else flipFlag(sKey(el));
+    } else flipFlag(sKey(el), el);
   },
   true
 );

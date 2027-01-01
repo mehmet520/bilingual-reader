@@ -10,6 +10,8 @@ import argparse, html, json, pathlib, re, sys, tempfile, unicodedata
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from reader_messages import msg  # noqa: E402
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "sayfa-cekirdegi" / "scripts"))
+import page_sentences  # noqa: E402
 
 TR = str.maketrans("çğıöşüÇĞİÖŞÜäßÄ", "cgiosuCGIOSUasA")
 
@@ -20,8 +22,6 @@ def slug(title):
     return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")[:60] or "reader"
 
 
-# Sentence end: a capital letter or digit; in Spanish also ¿ ¡ and Á É Í Ó Ú Ñ, in Dutch a sentence starting with 's / 't ('s Morgens)
-SENT = re.compile(r'(?<=[.!?])["“”»\')]*\s+(?=["“„»(¿¡]?[A-ZÄÖÜÇĞİŞÁÉÍÓÚÑ0-9]|\'[st] )')
 TIME = re.compile(r"(\d+):(\d\d):(\d\d)[.,](\d+)\s*-->\s*(\d+):(\d\d):(\d\d)[.,](\d+)")
 
 
@@ -45,14 +45,14 @@ def cues(text):
     return [(a, b, " ".join(t)) for a, b, t in out if t]
 
 
-def paragraphs_from_cues(cs, pause=2.5, per=5, maxlen=700):
+def paragraphs_from_cues(cs, pause=2.5, per=5, maxlen=700, lang=""):
     text, breaks, prev_end = "", set(), None
     for a, b, t in cs:
         if prev_end is not None and a - prev_end >= pause:
             breaks.add(len(text))
         text += (" " if text else "") + t
         prev_end = b
-    sents, pos, out, cur = SENT.split(text), 0, [], []
+    sents, pos, out, cur = [text[a:z] for a, z in page_sentences.sentences(text, lang)], 0, [], []
     for s in sents:
         start = text.find(s, pos)
         if cur and (any(pos <= k <= start for k in breaks) or len(cur) >= per or sum(map(len, cur)) > maxlen):
@@ -81,7 +81,7 @@ def main():
     dest = a.dest.expanduser()
     dest.mkdir(parents=True, exist_ok=True)
     if a.input.suffix.lower() in (".vtt", ".srt"):
-        paras = paragraphs_from_cues(cues(raw))
+        paras = paragraphs_from_cues(cues(raw), lang=a.lang)
         md = f"## {a.title}\n\n" + "\n\n".join(paras) + "\n"
         note = msg("If the captions have no punctuation, sentence splitting does not work; the agent fixes the punctuation first.")
     else:

@@ -1,6 +1,6 @@
 // Takes the sentences to record for read-aloud from the page itself (build_reader.py --audio): the page splits sentences with the browser's
-// sentence splitter (Intl.Segmenter); instead of imitating the same splitter in Python the texts are taken in a headless Edge/Chrome
-// with the page's unitsOf() function, so the recorded sentence is exactly the sentence read.
+// sentences (the page core's rule, its line breaks, its paragraphs in parts); instead of imitating all of it in Python the texts are taken in a headless
+// Edge/Chrome with the page's unitsOf() function, so the recorded sentence is exactly the sentence read.
 // Usage: node audio_texts.mjs <html file> [tr,de]  ->  stdout: {"en": ["sentence", ...], ...} (in page order)
 // The second argument lists the tabs to record (all if missing). Each sentence of a recorded tab goes under its own language's key (unitsOf lang:
 // the sentence's, else the block's, else the tab's language): a sentence in a secondary language of the source is recorded with its own voice, that language need not be chosen separately.

@@ -1,62 +1,26 @@
 # sentences.py - the sentences a listed word stands in, and their translations ("sents" in the data; README.md section 2): the word box shows
 # them under the word's meaning and a word card takes them. Only the sentences with a listed word are translated, never the whole page.
-#   split_sentences(texts, lang) -> [[sentence]]            the page part cuts by the same rule (word-meanings.js cutText); tests/fixtures/sentences.json
-#                                                            holds both to one result
+#   split_sentences(texts, lang) -> [[sentence]]            by the page core's rule, as the page part cuts (word-meanings.js cutText)
 #   read_texts(html, skip) -> {key: text}                   what the reader reads in every element with data-wm-key, a formula as $TeX$
 #   needed(data, segments) -> [{"k", "s", "lang", "to"}]    the sentences wanted, in the segments' order
 #   translate(data, segments, ask, names) -> report         the missing ones asked; kept: those whose sentence is the same
-import json, re, unicodedata
+import json, re
 from html.parser import HTMLParser
 
+import page_sentences                                    # the page core's (its folder is put on the path by this package)
 from word_entry import langs_of
 from word_entry.entry import _str
 from word_entry.lang import LANG_NAME
 from word_entry.text import stands_in
 
 FORMULA = re.compile(r"\$\$(?:\\.|[^$\\])+\$\$|\$(?:\\.|[^$\\])+\$", re.S)
-TOK = "\ue100"
-ENDS, OPEN = ".!?…؟。！？", "\"„“«‚‘'([¿¡" + TOK
-_L = r"[^\W\d_]"
-ABBR = re.compile(r"(?:^|[\s(])(?:%s\.\s?%s\.|(?:Dr|Prof|Hr|Fr|Mr|Mrs|St|vgl|bzw)\.)$" % (_L, _L))
-ABBR_NO = re.compile(r"(?:^|[\s(])(?:Abb|Fig|Nr|No|Gl|Eq|Kap|Tab|Bd|Art|Aufg|S|pp?|ca)\.$")
 SENT_MARK = "Translate each sentence below"
 BATCH = 30
 
 
-def _opens(c):
-    return c in OPEN or c in "0123456789" or unicodedata.category(c) in ("Lu", "Lt", "Lo")
-
-
-def _split(t):
-    parts, a = [], 0
-    for m in re.finditer(r"\s+", t):
-        i, j = m.span()
-        if i == a or j >= len(t) or t[i - 1] not in ENDS or not _opens(t[j]) or (t[i - 1] == "…" and (i < 2 or t[i - 2].isspace())):
-            continue                                       # " … " is an omission inside a sentence, "word…" may end one
-        parts.append(t[a:i]); a = j
-    parts.append(t[a:])
-    out = []
-    for s in parts:
-        p = out[-1] if out else ""
-        if p and (ABBR.search(p) or (s[:1] in "0123456789" and ABBR_NO.search(p))
-                  or (re.search(r"(?:^|[\s(])%s\.$" % _L, p) and p[-2].islower() and re.match(_L + r"\.(?:\s|$)", s))):
-            out[-1] = p + " " + s
-        else:
-            out.append(s)
-    return out
-
-
 def split_sentences(texts, lang=""):
-    """The sentences of each text, for any script: a sentence ends at . ! ? … ؟ 。 ！ ？ followed by a space and a capital, a letter of a script without
-    capitals, a digit, an opening quote or bracket or a formula ($…$, never cut inside); not inside or after an abbreviation (z. B., d. h., e.g., Dr.,
-    Abb. 1). A single letter does end one ("a charge moving with v. The …"). -> [[sentence]] per text, white space as one space"""
-    out = []
-    for t in texts:
-        f = []
-        t = FORMULA.sub(lambda m: (f.append(m.group(0)), TOK)[1], (t or "").strip())
-        it = iter(f)
-        out.append([re.sub(r"\s+", " ", x).strip() for x in (re.sub(TOK, lambda m: next(it), s) for s in _split(t)) if x.strip()])
-    return out
+    """The sentences of each text by the page core's rule (sayfa-cekirdegi page_sentences.py); a formula ($…$) is never cut -> [[sentence]]"""
+    return page_sentences.split_sentences(texts, lang, tex=True)
 
 
 def formulas(t):
@@ -137,7 +101,7 @@ def read_texts(html, skip=()):
     page leaves out with PageCore.textRules). -> {key: text}; a page builder gives it to its segments as "read" """
     p = _Read(skip); p.feed(html); p.close()
     def text(x):
-        t = re.sub(r"(?<=[^\W_])\0+(?=[^\W_])|(?<=[%s])\0+(?=[^\W_])" % re.escape(ENDS), " ", "".join(x)).replace("\0", "")
+        t = re.sub(r"(?<=[^\W_])\0+(?=[^\W_])|(?<=[%s])\0+(?=[^\W_])" % re.escape(page_sentences.ENDS), " ", "".join(x)).replace("\0", "")
         return re.sub(r"\s+", " ", t).strip()
     return {k: text(v) for k, v in p.out.items()}
 

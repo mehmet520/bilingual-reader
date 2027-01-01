@@ -5,6 +5,9 @@
 import os as _os, sys as _sys
 
 _CORE = _os.path.normpath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "..", "..", "..", "kelime-verisi", "scripts"))
+_PAGE = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))), "sayfa-cekirdegi", "scripts")
+if _PAGE not in _sys.path:
+    _sys.path.insert(0, _PAGE)                                   # page_sentences.py: where a sentence ends
 if _os.path.isdir(_CORE) and _CORE not in _sys.path:
     _sys.path.insert(0, _CORE)
 from .rules import (ABBR_KNOWN, ABBR_RULE, ALL_FUNCTION_WORDS, EXAMPLE_WORDS, EXPLAIN_WORDS, FUNCTION_WORDS, KINDS, MARK, MEANING_WORDS, PER_SENTENCE, POSITIONS, RANGES,

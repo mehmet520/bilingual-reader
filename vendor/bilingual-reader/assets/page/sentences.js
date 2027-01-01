@@ -1,65 +1,16 @@
-// Cutting a text into sentences: the browser's sentence rules with the abbreviations of languages.json and the long Arabic sentence (segCuts, sents), the
-// sentence elements .s in the page (ensureSentences, needS, sp) and an element's plain text and language (cleanText, langOf).
-// Uses: colors.js's cSet (a sentence gets its colour number), two-languages.js's sideOf, reading-place.js. translate_doc.py cuts by the same rule.
+// The sentence elements .s in the page (ensureSentences, needS, sp), what sentences a paragraph is cut into (sentencesOf) and an element's plain text and
+// language (cleanText, langOf). Where a sentence ends says the page core (PC.sentences); the translation (translate_doc.py) cuts by the same rule.
+// Uses: colors.js's cSet (a sentence gets its colour number), two-languages.js's sideOf, reading-place.js.
 
 // Circled numbers (①-⑳, ⓪, ❶-➓) show on the page but are not read aloud
 const NUMS = /[\u2460-\u2473\u24EA-\u24FF\u2776-\u2793]/g;
 const cleanText = (e) => PC.plainText(e, { skip: '.gl,.ilc' }).replace(NUMS, '').replace(/\s+/g, ' ').trim();
 const langOf = (e) =>
   ((e && e.closest('span[lang],[data-p][lang],.ilc[lang],.v[lang]')?.lang) || root.dataset.lang || 'en').slice(0, 2);
-// Splits text into sentences (selection, a paragraph that could not be split): Intl.Segmenter, else punctuation
-function sents(t, l) {
-  t = t.replace(/\s+/g, ' ').trim();
-  if (!t) return [];
-  if (!window.Intl || !Intl.Segmenter) return t.split(/(?<=[.!?…])\s+/).filter(Boolean);
-  const c = [0, ...segCuts(t, l), t.length];
-  return c
-    .slice(1)
-    .map((e, i) => t.slice(c[i], e).trim())
-    .filter(Boolean);
-}
 const sp = (x) => [...x.querySelectorAll(':scope>.s:not(.ilc)')];
 
-// Sentences: the browser's sentence splitter (Intl.Segmenter). A paragraph is split only if it splits into the same number of sentences in every language
-// and no boundary falls inside an inner element such as a link or bold text; otherwise it stays a paragraph.
-const SEG = {};
-const segOf = (l) => SEG[l] || (SEG[l] = new Intl.Segmenter(l, { granularity: 'sentence' }));
-// Long Arabic sentence: Arabic has few full stops, the browser counts a paragraph as one sentence (measured in a long Arabic document:
-// 127 of 381 paragraphs longer than 400 characters, the longest 2,059). A sentence over 300 characters is split at ، ؛ : and pause marks;
-// a part has at least 120 characters. A verse paragraph is split the same way; only with an embedded recording it stays whole (ayWhole).
-const LONG = 300,
-  PIECE = 120,
-  CLAUSE = /[،؛:ۖ-ۜ]\s*/g;
-// Abbreviations: Intl.Segmenter ends a sentence after "z. B." or "Fr." before a capital ("Man kann z. | B. unter …"); a cut whose text
-// ends in an abbreviation of the language (languages.json "abbr") or in a single letter with a dot is not a sentence end. Python
-// (translate_doc.repair) uses the same list and rule, so the page and the translation count the same sentences. The rule
-// for a single letter holds for Latin letters only ("z. B."); Arabic letters count only when listed (د. أ. ص.), so a year
-// marker م. or هـ. at the end of a sentence still ends it. ، and ؛ never end a sentence, ؟ does (the browser's rules).
-const ABBR = __ABBR__;
-function abbrEnd(s, l) {
-  const m = s.replace(/\s+$/, '').match(/(\S+)\.$/);
-  if (!m) return false;
-  const w = m[1].replace(/^[("„“«]+/, '');
-  return /^\p{Script=Latin}$/u.test(w) || (ABBR[l.slice(0, 2)] || []).includes(w.toLowerCase());
-}
-function segCuts(t, l) {
-  const c = [];
-  if (!window.Intl || !Intl.Segmenter) return c;
-  for (const g of segOf(l).segment(t)) {
-    if (g.index > 0 && !abbrEnd(t.slice(0, g.index), l)) c.push(g.index);
-    if (RTL.has(l) && g.segment.length > LONG) {
-      let last = 0;
-      for (const m of g.segment.matchAll(CLAUSE)) {
-        const k = m.index + m[0].length;
-        if (k - last >= PIECE && g.segment.slice(k).trim().length >= PIECE / 2) {
-          c.push(g.index + k);
-          last = k;
-        }
-      }
-    }
-  }
-  return c;
-}
+// A paragraph is split only if it splits into the same number of sentences in every language and no boundary falls inside an inner element such as a link or
+// bold text; otherwise it stays a paragraph. A verse paragraph is split like any other; only with an embedded recording it stays whole (ayWhole)
 function ayWhole(b) {
   if (!b.dataset.ayah) return false;
   if (window.AYAH_WHOLE) return true;
@@ -116,7 +67,11 @@ function brCuts(e) {
 }
 function cutsOf(e, lang) {
   const br = brCuts(e),
-    cuts = br.length ? br : segCuts(e.textContent, lang);
+    cuts = br.length
+      ? br
+      : PC.sentences(e.textContent, lang)
+          .slice(1)
+          .map((r) => r[0]);
   if (cuts.length) splitAt(e, cuts);
   const ok = [];
   let off = 0;
@@ -129,6 +84,24 @@ function cutsOf(e, lang) {
     off += len;
   }
   return ok.length === cuts.length ? ok : null;
+}
+// the sentences of a paragraph as its .s elements will hold them (e may stand in ORIG), for a place that is kept with the sentence's words
+function sentencesOf(e, lang) {
+  if (!brCuts(e).length) return PC.sentences.cut(cleanText(e), lang);
+  const c = e.cloneNode(true);
+  c.querySelectorAll('br').forEach((b) => b.replaceWith('\n'));
+  c.querySelectorAll('.gl,.ilc').forEach((x) => x.remove());
+  return c.textContent
+    .split('\n')
+    .map((t) => t.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+}
+// which of these sentences begins with the kept words; cut by another rule meanwhile it may be longer, shorter or begin later. near: where it was -> its number, or -1
+function sentenceAt(list, words, near) {
+  const ix = (ok) =>
+    list.flatMap((x, i) => (ok(x) ? [i] : [])).sort((a, b) => Math.abs(a - near) - Math.abs(b - near))[0] ?? -1;
+  const ways = [(x) => x.startsWith(words), (x) => x.length > 3 && words.startsWith(x), (x) => x.includes(words)];
+  return ways.reduce((n, w) => (n >= 0 ? n : ix(w)), -1);
 }
 function wrapS(e, ok) {
   const starts = new Set();

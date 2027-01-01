@@ -196,7 +196,8 @@ function unitsOf(b) {
         ? P.map((p) => ({ el: x, b, text: p.text, lang: p.lang }))
         : [{ el: x, b, text: cleanText(x), lang: sLang(x, l) }];
     }).filter((u) => u.text && sayable(u.text));
-  return sents(cleanText(b), l)
+  return PC.sentences
+    .cut(cleanText(b), l)
     .filter(sayable)
     .map((text) => ({ el: b, b, text, lang: l }));
 }
@@ -789,7 +790,7 @@ function ttsOther() {
           L = S.map((e) => ({ el: e, text: cleanText(e), lang: l }));
           const j = S.findIndex((e) => e.dataset.g === G);
           if (j >= 0) i = j;
-        } else L = sents(cleanText(t), l).map((text) => ({ el: t, text, lang: l }));
+        } else L = PC.sentences.cut(cleanText(t), l).map((text) => ({ el: t, text, lang: l }));
         ns = { L, i };
       }
     }
@@ -869,7 +870,7 @@ function startAt(el, toEnd, click) {
     if (S.length) {
       L = S.map((x) => ({ el: x, text: cleanText(x), lang: l }));
       i = Math.max(0, S.indexOf(el));
-    } else L = sents(cleanText(ic), l).map((text) => ({ el: ic, text, lang: l }));
+    } else L = PC.sentences.cut(cleanText(ic), l).map((text) => ({ el: ic, text, lang: l }));
     TS.src = { L, i, lim: !cont && S.length && el !== ic };
     if (click) TS.lastUnit = S.length && el !== ic ? 's' : 'b';
   } else {
@@ -961,7 +962,7 @@ function readSel() {
     return;
   }
   TS.follow = false;
-  TS.src = { L: sents(i.t, i.l).map((text) => ({ el: null, text, lang: i.l })), i: 0 };
+  TS.src = { L: PC.sentences.cut(i.t, i.l).map((text) => ({ el: null, text, lang: i.l })), i: 0 };
   begin(TS.src, false);
   TS.src.unit = 'all';
   ttsPlay();
@@ -1136,7 +1137,7 @@ TTSH = {
         L = S.map((x) => ({ el: x, text: cleanText(x), lang: l }));
         const j = S.findIndex((x) => x.dataset.g === o.g);
         if (j >= 0) i = j;
-      } else L = sents(cleanText(ic), l).map((text) => ({ el: ic, text, lang: l }));
+      } else L = PC.sentences.cut(cleanText(ic), l).map((text) => ({ el: ic, text, lang: l }));
       s.L = L;
       s.i = Math.min(i, L.length - 1);
       s.st = { i: s.i };

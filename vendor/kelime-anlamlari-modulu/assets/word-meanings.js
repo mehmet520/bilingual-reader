@@ -524,19 +524,10 @@ var WordMeanings = (function () {
       return true;
     };
     // The sentence a word stands in, for a host without its own (cfg.sentence(unit, word) -> [sentence, translation, its lang])
-    var ABBR = /(?:^|[\s(])(?:\p{L}\.\s?\p{L}\.|(?:Dr|Prof|Hr|Fr|Mr|Mrs|St|vgl|bzw)\.)$/u, ABBRNO = /(?:^|[\s(])(?:Abb|Fig|Nr|No|Gl|Eq|Kap|Tab|Bd|Art|Aufg|S|pp?|ca)\.$/u;
-    // one rule with the Python part's split_sentences (tests/fixtures/sentences.json holds both to one result); a formula stands as one character (\ue100) and is never cut
-    var OPENS = /^[\p{Lu}\p{Lt}\p{Lo}\d"„“«‚‘'(\[¿¡\ue100]/u;
-    function cutText(t) {
-      // no end inside or after an abbreviation: "z. B. Das", "Dr. Schober", "Abb. 1"; a single letter ends a sentence as a rule ("a charge moving with v. The …"); " … " is an omission
-      var P = [], a = 0, L = []; t = String(t).trim();
-      t.replace(/\s+/g, function (g, i) { var b = i + g.length; if (/[.!?…؟。！？]/.test(t[i - 1]) && OPENS.test(t.slice(b, b + 2)) && !(t[i - 1] === '…' && /^\s?$/.test(t[i - 2] || ''))) { P.push(t.slice(a, i)); a = b; } return g; });
-      P.push(t.slice(a));
-      P.forEach(function (s) { var p = L[L.length - 1]; if (p && (ABBR.test(p) || (/^\d/.test(s) && ABBRNO.test(p)) || (/(?:^|[\s(])\p{Ll}\.$/u.test(p) && /^\p{L}\.(?:\s|$)/u.test(s)))) L[L.length - 1] = p + ' ' + s; else L.push(s); });
-      return L.map(function (s) { return s.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
-    }
+    // the page core's rule (PageCore.sentences), the same as the Python part's; a formula stands as one character (\ue100) and is never cut
+    function cutText(t, l) { return window.PageCore.sentences.cut(t, l || D.src || ''); }
     wm.sentences = cutText;
-    var sentIn = function (t, w) { return cutText(t).find(function (s) { return hasWord(s, w); }) || ''; };   // the sentence of a text a word stands in, on one line (the box and the lists take the same one)
+    var sentIn = function (t, w, l) { return cutText(t, l).find(function (s) { return hasWord(s, w); }) || ''; };   // the sentence of a text a word stands in, on one line (the box and the lists take the same one)
     // the sentence in the page, and its translation from the data ("sents": {segment key: [{s, t: {language: text}}]}, $TeX$ for a formula) in the first explanation
     // language that has one: compared by its words, in any order (a page may show a term and its equivalent the other way round), and by the number of formulas; each formula of the translation as the page writes it, or no translation
     var FORM = /\$\$(?:\\[\s\S]|[^$\\])+\$\$|\$(?:\\[\s\S]|[^$\\])+\$/g;
@@ -557,7 +548,7 @@ var WordMeanings = (function () {
     var sentence = cfg.sentence || function (unit, w, at) {
       var F = [], n = 0, before = 0;
       if (at && at.node && unit.contains(at.node)) { var R = document.createRange(); R.setStart(unit, 0); R.setEnd(at.node, at.i || 0); before = countWord(window.PageCore.readText(R, {formula: function () { return '\ue100'; }}).replace(/\s+/g, ' '), w); }
-      var L = cutText(window.PageCore.readText(unit, {formula: function (line, tex) { F.push([line, tex]); return '\ue100'; }}));
+      var L = cutText(window.PageCore.readText(unit, {formula: function (line, tex) { F.push([line, tex]); return '\ue100'; }}), langAt(unit));
       for (var i = 0; i < L.length; i++) {
         var c = L[i].split('\ue100').length - 1, f = F.slice(n, n + c), q = 0, tr; n += c;
         var has = countWord(L[i], w); if (has && before >= has) { before -= has; continue; }
@@ -673,7 +664,7 @@ var WordMeanings = (function () {
     // here, as everywhere) or sentence, key ("~…"), el: the element on the page, line: the word's rectangle in the window}
     wm.openAt = function (q) {
       if (!q || !q.word || (cfg.canOpen && !cfg.canOpen(q.el))) return false;
-      var s = q.sentence || sentIn(String(q.text || ''), q.word), e = ownEntry(q.word, s); if (!e && !reqOn) return false; wm.box();
+      var s = q.sentence || sentIn(String(q.text || ''), q.word, q.lang), e = ownEntry(q.word, s); if (!e && !reqOn) return false; wm.box();
       wm.fill({word: q.word, wordLang: q.lang || '', entry: e, sentence: s, key: q.key});
       wm.current.unit = q.el; wm.current.key = q.key; syncActs(); PP.el.setAttribute('lang', uiLang());
       var L = q.line || q.el.getBoundingClientRect(); PP.show(q.el, {x: (L.left + L.right) / 2, line: L, block: L}, 'dblclick'); return true;
@@ -854,7 +845,7 @@ var WordMeanings = (function () {
     // text it stands in
     wm.rowItem = function (x) {
       var e = x.e, w = e.w, lang = (segLang(x.k) || D.src || '').slice(0, 2), t = e.s && !hasWord(textOf(x.k), w) ? e.s : textOf(x.k), p = elOf(x.k), S = p && !(e.s && t === e.s) ? sentence(p, w) || [] : [];
-      var it = {w: w, lang: lang, s: clean(S[0]) || sentIn(t, w) || clean(t).replace(/\s+/g, ' ').slice(0, 300)};
+      var it = {w: w, lang: lang, s: clean(S[0]) || sentIn(t, w, lang) || clean(t).replace(/\s+/g, ' ').slice(0, 300)};
       if (S[1]) { it.t = clean(S[1]); if (S[2]) it.tl = String(S[2]).slice(0, 2); }   // the sentence's translation: the host's (cfg.sentence) or the data's ("sents")
       if (e.l) it.l = e.l; if (e.k === 'term') it.k = 'term'; if (e.x) it.x = clean(e.x);
       var m = wm.meaningText(e, lang); if (m) it.m = m;

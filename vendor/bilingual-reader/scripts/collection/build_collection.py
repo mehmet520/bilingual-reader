@@ -22,6 +22,7 @@ sys.path.insert(0, str(SCRIPTS))
 from reader_page import LANG_NAME, blocks_of, new_page_id, page, page_id_of, paragraphs, render_blocks  # noqa: E402
 from build_reader import out_dir  # noqa: E402
 from prepare_source import slug  # noqa: E402
+import page_sentences  # noqa: E402  (prepare_source puts its folder on the path)
 from reader_messages import msg  # noqa: E402
 
 ORDER = ("de", "tr", "en", "es", "nl", "ar")  # order in the menu; source language first
@@ -31,7 +32,6 @@ TYPE = {"supplement": "Reading", "lecture": "Video", "ungradedAssignment": "Prac
 HEAD = re.compile(r"^(Kaynak|Alındı|Çeviri|Übersetzung|Dil):")
 NOTE = re.compile(r"^<!--")  # our own notes added while collecting: not shown
 IMG = re.compile(r"!\[([^\]]*)\]\((\S+?)\)")
-SENT = re.compile(r'(?<=[.!?])["“”»\')]*\s+(?=["“„»(]?[A-ZÄÖÜÇĞİŞ0-9])')
 
 
 def body_of(p):
@@ -47,8 +47,8 @@ def source_hash(blocks):
     return hashlib.sha1(json.dumps([b["s"] for b in blocks], ensure_ascii=False).encode()).hexdigest()[:12]
 
 
-def sentences(text):
-    return [s for s in SENT.split(re.sub(r"\s+", " ", text).strip()) if s]
+def sentences(text, lang=""):
+    return page_sentences.split_sentences([text], lang)[0]
 
 
 def break_fractions(text):
@@ -61,10 +61,10 @@ def break_fractions(text):
     return out
 
 
-def split_aligned(text, fractions, ref=None):
+def split_aligned(text, fractions, ref=None, lang=""):
     """Splits text at sentence ends nearest to the given positions; every language gets the same number of paragraphs.
     ref=(number of sentences, cut points): with the same number of sentences the cuts are at the same sentences."""
-    sents = sentences(text)
+    sents = sentences(text, lang)
     if ref and ref[0] == len(sents):
         bounds = [0] + ref[1] + [len(sents)]
         return [" ".join(sents[a:b]) for a, b in zip(bounds, bounds[1:])]
@@ -212,14 +212,14 @@ def main():
                      if (T / l / f.name).is_file()]
             # Paragraph limits from the agent's translation (the transcript itself is often one block); else from the source text
             texts = {v[0]: body_of(v[3])[0] for v in vers}
-            ref_text = next((texts[v[0]] for v in vers[1:] if v[0] in tl and break_fractions(texts[v[0]])),
-                            texts[sl])
+            ref_lang = next((v[0] for v in vers[1:] if v[0] in tl and break_fractions(texts[v[0]])), sl)
+            ref_text = texts[ref_lang]
             fractions = break_fractions(ref_text)
-            parts = split_aligned(ref_text, fractions)
-            ref = (len(sentences(ref_text)), [sum(len(sentences(x)) for x in parts[:k]) for k in range(1, len(parts))])
+            parts = split_aligned(ref_text, fractions, lang=ref_lang)
+            ref = (len(sentences(ref_text, ref_lang)), [sum(len(sentences(x, ref_lang)) for x in parts[:k]) for k in range(1, len(parts))])
             tabs, divs, n_par = [], [], set()
             for code, lang, name, _ in vers:
-                parts = split_aligned(glossed([texts[code]], lang)[0], fractions, ref)
+                parts = split_aligned(glossed([texts[code]], lang)[0], fractions, ref, lang)
                 n_par.add(len(parts))
                 tabs.append(f'<button type="button" data-v="{code}" aria-pressed="false">{html.escape(name)}</button>')
                 divs.append(f'<div class="v" data-v="{code}" lang="{lang}">{paragraphs(parts)}</div>')

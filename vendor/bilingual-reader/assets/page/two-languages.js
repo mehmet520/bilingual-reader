@@ -1,5 +1,5 @@
 // Two languages on screen: the main language (setLang) and the second one (setSide) beside it, under each paragraph or under each sentence (setLay, sideOf),
-// sentence groups that belong together (alignS, data-g), blocks of equal height (align), the line copies .ilc and the block an element stands in (blockOf), the language buttons and keys.
+// sentence groups that belong together (data-g), blocks of equal height (align), the line copies .ilc and the block an element stands in (blockOf), the language buttons and keys.
 // Uses: sentences.js, colors.js (cSet), reading-place.js. Gives TTSH: read-aloud.js follows a change of the column.
 
 // buildinfo "layout" (side, paragraph, sentence: the names of the two-languages module): what this file opens with. The reader's choice then belongs to this file alone
@@ -153,7 +153,7 @@ function sideOf(a) {
     if (k2.length && !k2.some((b) => b.tabIndex === 0)) k2[0].tabIndex = 0;
   }
   // sm: this paragraph's sentences match those in the other language one to one (every split paragraph when one language shows)
-  // If the sentence counts differ (the translation split a sentence in two) sentences are grouped by length (alignS);
+  // If the sentence counts differ (the translation split a sentence in two) sentences are grouped by length (PC.sentences.align);
   // a group has the same colour in the left and right language and shows together in the under-each-other mode.
   on?.querySelectorAll('p[data-p],li[data-p]').forEach((x) => {
     const p = +x.dataset.p,
@@ -172,9 +172,9 @@ function sideOf(a) {
     const gs =
       L.length === Rr.length
         ? L.map(() => [1, 1])
-        : alignS(
-            L.map((t) => t.textContent.length),
-            Rr.map((t) => t.textContent.length)
+        : PC.sentences.align(
+            L.map((t) => t.textContent),
+            Rr.map((t) => t.textContent)
           );
     let i = 0,
       j = 0;
@@ -227,51 +227,6 @@ function labelSide(a) {
   a.querySelectorAll('.ilc[data-lab]').forEach((x) => x.removeAttribute('data-lab'));
   const f = a.querySelector('.v.on .ilc');
   if (f) f.dataset.lab = (f.lang || '').toUpperCase();
-}
-// Sentence alignment (like the Gale-Church method, simplified): matches left and right sentence lengths in groups of 1-1, 1-2, 2-1, 1-3, 3-1, 2-2
-// and picks the path with the smallest proportional length difference. Result [[left count, right count], ...].
-function alignS(a, b) {
-  const n = a.length,
-    m = b.length,
-    sum = (x) => x.reduce((u, v) => u + v, 0),
-    ra = sum(b) / Math.max(1, sum(a));
-  const D = [...Array(n + 1)].map(() => Array(m + 1).fill(Infinity)),
-    P = [...Array(n + 1)].map(() => Array(m + 1).fill(null));
-  D[0][0] = 0;
-  for (let i = 0; i <= n; i++)
-    for (let j = 0; j <= m; j++) {
-      if (D[i][j] === Infinity) continue;
-      for (const [di, dj] of [
-        [1, 1],
-        [1, 2],
-        [2, 1],
-        [1, 3],
-        [3, 1],
-        [2, 2],
-      ]) {
-        const I = i + di,
-          J = j + dj;
-        if (I > n || J > m) continue;
-        const la = sum(a.slice(i, I)) * ra,
-          lb = sum(b.slice(j, J)),
-          c = D[i][j] + Math.abs(la - lb) / (la + lb + 1) + (di === 1 && dj === 1 ? 0 : 0.15);
-        if (c < D[I][J]) {
-          D[I][J] = c;
-          P[I][J] = [i, j];
-        }
-      }
-    }
-  if (D[n][m] === Infinity) return [[n, m]];
-  const g = [];
-  let i = n,
-    j = m;
-  while (i || j) {
-    const [pi, pj] = P[i][j];
-    g.unshift([i - pi, j - pj]);
-    i = pi;
-    j = pj;
-  }
-  return g;
 }
 function ilc(o, p, sec) {
   const k = o.cloneNode(true);

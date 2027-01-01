@@ -317,8 +317,7 @@ LOCALE = {x["code"]: x["locale"] for x in LANG_TABLE}
 VLOC = {c: ([l.lower()] + (["en-us"] if c == "en" else [])) for c, l in LOCALE.items() if c != "ar"}
 AI_QUESTIONS = json.loads((HERE / "ai_questions.json").read_text(encoding="utf-8"))   # the ready questions of Ask AI
 JS = (JS.replace("__LNAME__", json.dumps(LANG_NAME, ensure_ascii=False)).replace("__AIQ__", json.dumps(AI_QUESTIONS, ensure_ascii=False, separators=(",", ":"))).replace("__NOVELTY__", json.dumps(sorted(NOVELTY))).replace("__KEY_OF__", json.dumps(KEY_OF))
-      .replace("__LOCALE__", json.dumps(LOCALE)).replace("__VLOC__", json.dumps(VLOC)).replace("__RTL__", json.dumps(RTL))
-      .replace("__ABBR__", json.dumps({x["code"]: sorted({a.lower() for a in x.get("abbr", [])}) for x in LANG_TABLE if x.get("abbr")}, ensure_ascii=False)))
+      .replace("__LOCALE__", json.dumps(LOCALE)).replace("__VLOC__", json.dumps(VLOC)).replace("__RTL__", json.dumps(RTL)))
 # The comments and the formatter's spaces stay in those files, not in every page (about 120 of 370 KB). tests/ui_text_test.py looks for what would
 # break here: a text over several lines in the JavaScript
 def _tight(css):

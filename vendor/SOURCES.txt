@@ -1,4 +1,4 @@
-agent-skills 3a63778 committed
+agent-skills 556be09 committed
 bilingual-reader/scripts
 bilingual-reader/assets
 bilingual-reader/tests
@@ -8,6 +8,7 @@ arac-gelistirme/scripts/make_dmg.sh
 arac-gelistirme/scripts/dmg-background.tiff
 sayfa-cekirdegi/assets
 sayfa-cekirdegi/scripts/page_core.py
+sayfa-cekirdegi/scripts/page_sentences.py
 sayfa-cekirdegi/scripts/address_check.py
 sayfa-cekirdegi/VERSION
 tema-modulu/assets

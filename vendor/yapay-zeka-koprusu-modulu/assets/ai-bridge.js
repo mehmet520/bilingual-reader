@@ -9,7 +9,7 @@
 // (klasor-secimi-modulu) for the folder; both come with its head(); no network. README.md of the skill: API and hooks.
 var AiBridge = (function () {
   'use strict';
-  var VERSION = '1.15.1';
+  var VERSION = '1.15.2';
   var TEXT = [];          // [[en, tr, de]] interface strings (ai-bridge-text.json)
   var PROMPTS = {};       // {en: {preamble, chatintro, ...}, tr, de} (ai-bridge-prompts.json)
   var SETS = {};          // the question sets of the page: {general, shared, science …} (question-sets/*.json; head() puts in general and the ones the page asks for)
@@ -571,26 +571,22 @@ var AiBridge = (function () {
     // x.kind, what is marked: 'word', 'phrase' (a few words of a sentence), 'sentence' (a whole one, most of it or more than 8 words) or 'paragraph'
     // (several sentences, or nothing marked: the block at the reading line). The tool's when(x), name(x), text(x) read it; a tool may set its own
     function withKind(x) { if (x && !x.kind) { try { x.kind = kindOf(x); } catch (e) { x.kind = x.text ? 'sentence' : 'paragraph'; } } return x; }
-    function parts(t, l, by) {
-      if (!window.Intl || !Intl.Segmenter) return t.split(by === 'word' ? /[^\p{L}\p{N}'’-]+/u : /(?<=[.!?…])\s+/).filter(function (p) { return /[\p{L}\p{N}]/u.test(p); });
-      var g; try { g = new Intl.Segmenter(l, {granularity: by}); } catch (e) { g = new Intl.Segmenter('en', {granularity: by}); }
-      return Array.from(g.segment(t)).filter(function (p) { return by === 'word' ? p.isWordLike : true; }).map(function (p) { return p.segment; });
+    function words(t, l) {   // how many
+      if (!window.Intl || !Intl.Segmenter) return t.split(/[^\p{L}\p{N}'’-]+/u).filter(function (p) { return /[\p{L}\p{N}]/u.test(p); }).length;
+      var g; try { g = new Intl.Segmenter(l, {granularity: 'word'}); } catch (e) { g = new Intl.Segmenter('en', {granularity: 'word'}); }
+      return Array.from(g.segment(t)).filter(function (p) { return p.isWordLike; }).length;
     }
     function sentences(t, l) {
-      return parts(t, l, 'sentence').reduce(function (o, p) {   // "z. B.", "Dr.", "Nr. 5" end no sentence
-        var last = o[o.length - 1];
-        if (last && (/(^|[\s(„“"])(\p{L}\.\s*)+$/u.test(last) || /(^|\s)(bzw|usw|ca|vgl|Nr|Abb|Kap|Dr|Prof|Mr|Mrs|Ms|vs|etc|Fig|No)\.\s*$/.test(last) || !/[\p{L}\p{N}]/u.test(p))) o[o.length - 1] += p; else o.push(p);
-        return o;
-      }, []).filter(function (p) { return /[\p{L}\p{N}]/u.test(p); });
+      return PageCore.sentences.cut(t, l).filter(function (p) { return /[\p{L}\p{N}]/u.test(p); });
     }
     function kindOf(x) {
       var t = flat(x.text || ''); if (!t) return 'paragraph';
-      var le = x.el && x.el.closest && x.el.closest('[lang]'), l = (le && le.lang) || lang(), n = parts(t, l, 'word').length;
+      var le = x.el && x.el.closest && x.el.closest('[lang]'), l = (le && le.lang) || lang(), n = words(t, l);
       if (n <= 1) return 'word';
       if (sentences(t, l).length > 1) return 'paragraph';
       if (n > 8 || (n > 2 && /[.!?…]["'”“’»)\]]*$/.test(t))) return 'sentence';
       var bl = x.el && x.el.closest && x.el.closest('p,li,dd,dt,blockquote,td,th,figcaption'), whole = bl ? sentences(flat(textOf(bl)), l).filter(function (s) { return s.indexOf(t) >= 0; })[0] : '';
-      var m = whole ? parts(whole, l, 'word').length : 0;
+      var m = whole ? words(whole, l) : 0;
       return m > 2 && n / m >= 0.7 ? 'sentence' : 'phrase';
     }
     // a menu click may clear the selection: the host calls capture() when its menu opens, ask() then takes it (one minute)

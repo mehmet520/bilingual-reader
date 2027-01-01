@@ -1,5 +1,5 @@
 // What is said about the file only on request: How This Page Works (howHtml), who translated and checked it, its language level (buildinfo) and the second
-// engine's check in Translation Issues. Uses: flags.js (flagEls). Shown by: modules.js (the Contents panel's views).
+// engine's check in Translation Issues. Uses: flags.js (flagEls), sentences.js. Shown by: modules.js (the Contents panel's views).
 
 // The second engine's check is a step of making the file: nothing marks the text; How This Page Works says who translated and
 // checked it, and Translation Issues lists each correction (closed until opened)
@@ -78,6 +78,20 @@ function mainLine() {
     { e: MAINTR.t, c: MAINTR.c, d }
   );
 }
+// where a correction stands: the sentence of its language with its text (the number in the key counts the sentences as they were cut then), else the paragraph
+function issueEl(x) {
+  needS();
+  const [id, pp] = x.k.split(':'),
+    [p, n] = (pp || '').split('.'),
+    a = document.getElementById(id),
+    v = a && a.querySelector(':scope>.v[data-v="' + (x.lang || '') + '"] [data-p="' + p + '"]'),
+    L = v ? sp(v) : [],
+    texts = L.map(cleanText),
+    at = [x.after, x.before]
+      .filter(Boolean)
+      .reduce((i, t) => (i >= 0 ? i : sentenceAt(texts, t.trim().slice(0, 60), +n || 0)), -1);
+  return L[at] || v || flagEls(id + ':' + p)[0];
+}
 function showCheck() {
   const box = byId('ckinfo');
   if (!CK || !box) return;
@@ -87,12 +101,12 @@ function showCheck() {
   L.textContent = '';
   (CK.items || []).forEach((x) => {
     const li = document.createElement('li'),
-      b = document.createElement('a'),
-      e = flagEls(x.k)[0];
+      b = document.createElement('a');
     b.href = '#';
     b.textContent = (x.lang || '').toUpperCase() + ' · ' + x.problem;
     b.addEventListener('click', (ev) => {
       ev.preventDefault();
+      const e = issueEl(x);
       if (!e) return;
       const a = e.closest('article');
       if (SP.on && SP.cur !== a) showText(a, true);
