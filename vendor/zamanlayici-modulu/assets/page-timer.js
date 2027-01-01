@@ -494,6 +494,7 @@ var PageTimer = (function () {
         localStorage.setItem(K, raw);
         lastRaw = raw;
         keptNote = false;
+        PC.stored();
         return true;
       } catch (e) {}
       if (started() && !keptNote) {
@@ -658,22 +659,16 @@ var PageTimer = (function () {
     }
 
     // ---- only one tab rings: the tab of the last Start, Resume or added time; a tab that closes gives it up, another one takes it
-    var bc = null,
-      heard = false;
-    try {
-      bc = new BroadcastChannel('ptm:' + K);
-      bc.onmessage = function (m) {
-        var d = m.data || {};
-        if (d.q === 'ringer?' && ringer()) bc.postMessage({ a: TAB });
+    var heard = false,
+      others = PC.tabs('timer:' + K, function (d) {
+        d = d || {};
+        if (d.q === 'ringer?' && ringer()) others.say({ a: TAB });
         if (d.a) heard = true;
         if (d.gone && st.ringer === d.gone)
           setTimeout(function () {
             if (st.ringer === d.gone) claim(true);
           }, Math.random() * 120);
-      };
-    } catch (e) {
-      bc = null;
-    }
+      });
     // force: the tab named as the ringer did not answer (closed without pagehide); else only while no tab is named
     function claim(force) {
       if (!st.start || ringer() || (st.ringer && !force)) return;
@@ -683,25 +678,22 @@ var PageTimer = (function () {
     }
     function claimIfAlone() {
       if (!st.start || ringer()) return;
-      if (!st.ringer || !bc) {
+      if (!st.ringer) {
         claim(true);
         return;
       }
       heard = false;
-      bc.postMessage({ q: 'ringer?' });
+      others.say({ q: 'ringer?' });
       setTimeout(function () {
         if (!heard) claim(true);
       }, 300);
     }
-    // the other tabs hear it on the BroadcastChannel (one of them takes over), and the record says it when nothing else wrote it since
+    // the other tabs hear it (one of them takes over), and the record says it when nothing else wrote it since
     // (another tab, a reset elsewhere): the release never overwrites a newer state. Both, because a page that goes away may lose one
     // of them (measured: the storage path alone failed in 2 of 5 test runs)
     addEventListener('pagehide', function () {
       if (!ringer() || !st.start) return;
-      if (bc)
-        try {
-          bc.postMessage({ gone: TAB });
-        } catch (e) {}
+      others.say({ gone: TAB });
       var cur = null;
       try {
         cur = localStorage.getItem(K);
@@ -810,7 +802,8 @@ var PageTimer = (function () {
           var c = audio();
           if (c && c.state === 'running') chime(c, c.currentTime + 0.02, []);
         }
-        if (!saveQuiet()) return;
+        // another tab that came to the same end first has written it: taken over, and shown here all the same
+        if (!saveQuiet() && (status() !== 'ended' || chimeKey() !== key)) return;
       }
       chimeFor = null;
       nodes = []; // the chime that plays now is not stopped by what follows
@@ -1791,15 +1784,18 @@ var PageTimer = (function () {
           claim(false);
         }, Math.random() * 120);
     }
-    addEventListener('storage', function (e) {
-      if (e.key !== K && e.key !== null) return;
-      if (e.key === null || e.newValue == null) {
-        clearAll();
+    PC.onStored(function (e) {
+      if (e && e.key !== K && e.key !== null) return;
+      var raw = null;
+      try {
+        raw = e ? (e.key === null ? null : e.newValue) : localStorage.getItem(K);
+      } catch (x) {
         return;
       }
-      if (e.newValue === lastRaw) return;
-      var o = parse(e.newValue);
-      if (o) adopt(o, e.newValue);
+      if (raw === lastRaw) return;
+      if (raw == null) return clearAll();
+      var o = parse(raw);
+      if (o) adopt(o, raw);
     });
 
     // ---- Clear This File's Browser Data… (the page core's 'clear' event): the timer as on a new page, in memory too, without saving

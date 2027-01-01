@@ -29,6 +29,8 @@ const TL = TwoLanguages.create({
   second: (main) => (main === 'tr' ? 'de' : 'tr'),
   layout: OPENS || 'side',
   rememberLayout: OPENS ? 'page' : 'tool',
+  // the layout is one choice for all reading files of this browser: those made with version 1.2 and earlier know it by these names
+  layoutNames: { side: 'sbs', paragraph: 'p', sentence: 's' },
   // from a window of 700 px on: the contents beside the text go away for two columns (CP's minText)
   room: () => innerWidth,
   // a text without the language chosen shows English, else the first one it has

@@ -306,6 +306,7 @@ var PageBackup = (function () {
           if (k in own && !PC.laid.alike(own[k], rows[k])) cfg.settings.set(k, rows[k]);
         });
       }
+      PC.stored();
       if (cfg.onShared) cfg.onShared();
     }
 

@@ -7,11 +7,10 @@
 // API and embedding: the skill's README.md.
 var TwoLanguages = (function () {
   'use strict';
-  var VERSION = '1.2.0';
+  var VERSION = '1.2.1';
   var TEXT = []; // [[en, tr, de]] (two-languages-text.json, pushed by head() or the host)
   var PC = window.PageCore;
   var LAYOUTS = ['side', 'paragraph', 'sentence'];
-  var OLD = { sbs: 'side', p: 'paragraph', s: 'sentence' }; // the names Bilingual Reader stored before the module
   var NAME = { side: 'Side by Side', paragraph: 'Under Each Paragraph', sentence: 'Under Each Sentence' };
   var RTL = /^(?:ar|fa|he|ur|ps|yi|dv|ckb|sd|ug)(?:-|$)/;
   var SUB = '.tl-sub'; // a sentence of the second language inside a paragraph of the first
@@ -1375,7 +1374,7 @@ var TwoLanguages = (function () {
     }
     function wished(o) {
       var x = { main: state.main, second: state.second, layout: state.layout },
-        l = OLD[o.layout] || o.layout;
+        l = o.layout;
       if (layouts.indexOf(l) >= 0) x.layout = l;
       if (known(o.main)) {
         if (o.second === undefined && o.main === x.second) x.second = x.main; // the second language becomes the main one: the two change places
@@ -1541,6 +1540,7 @@ var TwoLanguages = (function () {
           group: cfg.layoutGroup,
           scope: cfg.rememberLayout === 'page' ? 'page' : undefined,
           default: firstLayout(),
+          storedAs: cfg.layoutNames,
           options: function () {
             return layouts.map(function (x) {
               var room = offered().indexOf(x) >= 0;
@@ -1557,7 +1557,6 @@ var TwoLanguages = (function () {
             );
           },
         });
-        carryLayout();
       }
       if (terms)
         row(ROW.terms, 'switch', 'Terms in the other language', {
@@ -1603,22 +1602,8 @@ var TwoLanguages = (function () {
         terms: SP.get(ROW.terms) !== false,
       };
     }
-    // a layout stored under Bilingual Reader's older names
-    function carryLayout() {
-      var get =
-          (cfg.store && cfg.store.get) ||
-          function (k) {
-            return localStorage.getItem(k);
-          },
-        v = null;
-      try {
-        v = JSON.parse(get(SP.storageKey(ROW.layout)));
-      } catch (e) {}
-      if (typeof v === 'string' && OLD[v] && layouts.indexOf(OLD[v]) >= 0) SP.set(ROW.layout, OLD[v]);
-    }
     function firstLayout() {
-      var l = OLD[cfg.layout] || cfg.layout;
-      return layouts.indexOf(l) >= 0 ? l : layouts[0];
+      return layouts.indexOf(cfg.layout) >= 0 ? cfg.layout : layouts[0];
     }
     // Differentiate without color: ✓ on the chosen language button
     function marks() {
