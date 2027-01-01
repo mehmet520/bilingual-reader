@@ -157,6 +157,8 @@ await cancel()
 const read = async (n) => {
   await t.run((n) => void showText(TEXTS[n], true, true), n)
   await t.when((n) => SP.cur === TEXTS[n] && TEXTS.every((a) => a === SP.cur || !a.checkVisibility()), n)
+  await t.sleep(200) // the notes look for their places again a moment after the text changes, and no state of the page says that they have: printed at once, the note of
+  // the text before stood on the paper with its text (1 run of 20 on a slow machine)
 }
 await t.run(() => void setView('single'))
 await read(1)

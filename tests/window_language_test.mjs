@@ -31,7 +31,7 @@ const texts = (sel) => {
       if (own && !n.parentElement.closest('.v,textarea,pre,blockquote,option,[translate=no]')) out.push(n.nodeValue.trim())
     } else if (n.getClientRects().length) for (const a of ['title', 'aria-label', 'placeholder']) if (n.getAttribute(a)) out.push(a + ': ' + n.getAttribute(a))
   }
-  return out
+  return out.map((x) => x.replace(/\d{1,2}:\d{2}/g, '[time]')) // a note's time: the minute may change between the two looks
 }
 const open = async ([command, sel]) => {
   await t.js(`void (${command})`)

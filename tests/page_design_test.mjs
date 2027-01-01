@@ -327,6 +327,9 @@ check(
   frames,
   {}
 )
+// (with Reduce Motion nothing fades: this check asks for motion itself, whatever the run has)
+await t.cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] })
+await t.when(() => !matchMedia('(prefers-reduced-motion: reduce)').matches)
 const fade = await t.run(() => {
   setLay('sbs')
   setCol('s')
