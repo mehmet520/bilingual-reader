@@ -1,6 +1,7 @@
 """page_edits_test.py - the page's sentence edits written into the Markdown (page_edits.py, text_patch.py): only the changed words change, in
 every kind of block and with every kind of mark; an edit whose text is not there any more is not written somewhere else, it is found at the
-one other place with its text, or reported. The mock engine translates. Usage: python3 page_edits_test.py <repo>"""
+one other place with its text, or reported. The same for a flagged paragraph translated again (retranslate.py) and a sentence the second engine
+corrects (translation_check.py): it goes into its own paragraph, also when an earlier one reads the same. The mock engine translates. Usage: python3 page_edits_test.py <repo>"""
 import json, os, shutil, sys, tempfile
 K = sys.argv[1]
 sys.path.insert(0, K)
@@ -92,6 +93,8 @@ eq(one(LIST, ["One item.", "Two."], ("One item.", [0]), ("2.", [1], 1)), LIST.re
 eq(one(LIST, ["It is red."], k="a0-0:1"), "- **One** item. Two.\n- [Three](u).", "a list line deleted")
 NUM = "1. One.\n2. Two.\n3. **Three**."
 eq(one(NUM, ["Two."], k="a0-0:1"), "1. One.\n2. **Three**.", "a numbered line deleted: the numbers go on")
+got, rep, _, _ = run([edit("a0-0:0", ["One."]), edit("a0-0:2", ["Three."]), edit("a0-0:3", ["Four."], ("4.", [0], 1))], en=HEAD + "1. One.\n2. Two.\n3. Three.\n4. Four.\n")
+eq(got, [HEAD + "1. Two.\n2. 4.\n"], "two numbered lines deleted and one changed in one go")
 eq(one("### A *small* heading", ["A small heading"], ("A big heading", [0], 1)), "### A *big* heading", "a heading")
 eq(one("> A **quote** is here. Yes.", ["A quote is here.", "Yes."], ("A quote is here.", [0]), ("No.", [1], 1)), "> A **quote** is here. No.", "a quote")
 TAB = "| **Name** | Wert |\n| --- | --- |\n| a | [b](u) |"
@@ -135,9 +138,43 @@ eq(tr, HEAD + "O kırmızı.\n", "a deleted sentence goes in the translation")
 eq(tr, HEAD + "[tr] " + MD.replace("It is red", "[tr] It is blue") + "\n", "another number of sentences: the paragraph is translated again, with its marks")
 (en, tr), _, _, _ = run([edit("a0-0:0", T3, (T3[0] + " " + T3[1], [0, 1]), (T3[2], [2])), edit("a0-0:1", ["Last one."])], en=HEAD + three + "\n\nLast one.\n", tr=HEAD + "Bir **var**. İki var. Üç var.\n\nSon.\n")
 eq((en, tr), (HEAD + three + "\n", HEAD + "Bir **var**. İki var. Üç var.\n"), "a merge needs no translation; a deleted paragraph goes in every language")
+# --- a flagged paragraph translated again, and the second engine's correction: two paragraphs that read the same
+import retranslate as RT
+import translation_check as TC
+
+
+def files(what, **mds):
+    """The texts after what(folder) was run on them, and what it gave back"""
+    d = tempfile.mkdtemp(prefix="page-edits-test-")
+    try:
+        for l, t in mds.items():
+            open(os.path.join(d, l + ".md"), "w", encoding="utf-8").write(t)
+        try:
+            r = what(d)
+        except RuntimeError as e:
+            r = str(e)
+        return [open(os.path.join(d, l + ".md"), encoding="utf-8").read() for l in mds] + [r]
+    finally:
+        shutil.rmtree(d)
+
+
+again = lambda *keys: lambda d: RT.splice(d, list(keys), "en", ["tr"], ["mock"])
+en, tr, r = files(again("a0-0:1"), en=HEAD + "Open it.\n\nOpen up.\n\nEnd.\n", tr=HEAD + "Aç.\n\nAç.\n\nSon.\n")
+eq((tr, r), (HEAD + "Aç.\n\n[tr] Open up.\n\nSon.\n", 1), "the second of two equal translations is flagged: the second changes")
+en, tr, r = files(again("a0-0:1", "a0-0:0"), en=HEAD + "- Open it.\n- Open up.\n", tr=HEAD + "- Aç.\n- Aç.\n")
+eq((tr, r), (HEAD + "- [tr] Open it.\n- [tr] Open up.\n", 2), "both flagged, in a list")
+en, tr, r = files(again("a0-0:0"), en=HEAD + "[13:28] First line\\\nsecond **line**.\n\nEnd.\n", tr=HEAD + "[13:28] Bir\\\niki.\n\nSon.\n")
+eq((tr, r), (HEAD + "[13:28] [tr] First line second **line**.\n\nSon.\n", 1), "a paragraph of two lines with a verse mark")
+en, tr, r = files(again("a0-0:1", "a0-0:0"), en=HEAD + "One.\n\n```\na = 1\nb = 2\n```\n", tr=HEAD + "Bir.\n\n```\na = 1\nb = 2\n```\n")
+eq((tr, r), (HEAD + "[tr] One.\n\n```\na = 1\nb = 2\n```\n", 1), "flagged code stays as it is")
+check = lambda keys: lambda d: TC.check(d, "en", ["tr"], ["mock"], "mock", keys)
+en, tr, r = files(check(["a0-0:1"]), en=HEAD + "Open it.\n\nIt is WRONG.\n", tr=HEAD + "O WRONG.\n\nO WRONG.\n")
+eq((tr, r["corrected"], r["failed"]), (HEAD + "O WRONG.\n\n[tr] It is right.\n", 1, []), "the second engine corrects the second of two equal translations")
+en, tr, r = files(check(None), en=HEAD + "It is good.\\\nIt is WRONG.\n", tr=HEAD + "O **iyi** [bir](u) şey.\\\nO WRONG.\n")
+eq((tr, r["corrected"]), (HEAD + "O **iyi** [bir](u) şey.\\\n[tr] It is right.\n", 1), "the sentence beside a corrected one keeps its line break")
 # --- the message in the interface language
 for l, t in (("de", "nicht gefunden"), ("tr", "bulunamadı")):
     os.environ["READER_UI_LANG"] = l
     eq(t in run([blue], en=HEAD + "X.\n")[1], True, "the error in " + l)
-print("\n".join("FAIL: " + x for x in failed) or "%d checks" % n if not failed else "%d of %d checks failed" % (len(failed), n))
+print("\n".join(["FAIL: " + x for x in failed] + ["%d of %d checks failed" % (len(failed), n)]) if failed else "%d checks" % n)
 sys.exit(1 if failed else 0)

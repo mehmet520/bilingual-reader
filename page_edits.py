@@ -9,7 +9,7 @@
 # language. Recorded audio of unchanged text is kept by the rebuild (old_audio: matched by text).
 #   apply(folder, edits, src, langs, engines, emit, claude_host) -> {"paragraphs", "translated", "removed", "moved", "skipped"}
 #   edits afterwards: only those applied, each with the key it was applied at
-import json, os, re
+import json, os
 
 import retranslate as R
 import text_patch as P
@@ -42,84 +42,9 @@ def load(s):
     return out
 
 
-def blocks(md):
-    """Every block of the text in order: [(key, block of blocks_of, first line, end line)]; the lines are None for a block that stands
-    in the file otherwise than it is read (nothing is written there)"""
-    from build_reader import parse
-    from reader_page import blocks_of
-    lines, arts = R._articles(md)
-    secs, out = parse(md), []
-    for si, ai, lo, hi in arts:
-        at = lo
-        for p, b in enumerate(blocks_of("\n".join(secs[si][1][ai][1]))):
-            r = next(filter(None, (_lines_of(lines, i, hi, b) for i in range(at, hi))), None)
-            if r:
-                at = r[1]
-            out.append(("a%d-%d:%d" % (si, ai, p), b) + (r or (None, None)))
-    return out
-
-
-MARK = {"h": r"#{1,6}\s+", "li": r"(?:-|\d{1,3}[.)])\s+", "q": r">\s*", "p": ""}      # what stands before a block's text
-
-
-def _lines_of(lines, i, hi, b):
-    """(first, end line) when the block begins in line i"""
-    from reader_page import li_heading
-    if b["t"] == "pre":
-        if lines[i].strip() != "```":
-            return None
-        e = next((k for k in range(i + 1, hi) if lines[k].strip() == "```"), hi)
-        return (i, min(e + 1, hi)) if "\n".join(lines[i + 1:e]).strip("\n") == b["s"] else None
-    m = re.match(r"\s*" + MARK[b["t"]], lines[i])
-    if not m or not lines[i].strip():
-        return None
-    text = ""
-    for k in range(i, hi):
-        s = (lines[k][m.end():] if k == i else re.sub(r"^\s*>", "", lines[k]) if b["t"] == "q" else lines[k]).strip()
-        if b["t"] == "p" and s.endswith("\\"):
-            text += s[:-1].rstrip() + "\n"
-        else:
-            text += s + " "
-        t = text.rstrip(" \n")
-        if b["s"] in (t, li_heading(t) if b["t"] == "li" else t):
-            return i, k + 1
-        if not b["s"].startswith(t) and b["t"] != "li" or not s:
-            return None
-    return None
-
-
-def _write(md, key, text):
-    """md with the block at key showing `text` (Markdown; "": the block goes), or None when that would touch another block"""
-    all_ = blocks(md)
-    n = next((i for i, x in enumerate(all_) if x[0] == key), None)
-    if n is None or all_[n][2] is None:
-        return None
-    _, b, i, e = all_[n]
-    lines = md.split("\n")
-    if text:
-        pre = re.match(r"\s*" + MARK.get(b["t"], ""), lines[i]).group(0)
-        new = [lines[i]] + text.split("\n") + [lines[e - 1]] if b["t"] == "pre" else \
-              (pre + text.replace("\n", "\\\n" if b["t"] == "p" else " ")).split("\n")
-    else:
-        new = []
-        if e < len(lines) and not lines[e].strip() and (i == 0 or not lines[i - 1].strip()):
-            e += 1                                    # the blank line after it
-        if b.get("ol"):                               # the numbers after it move up: a gap would end the list
-            for k, c, a, _ in all_[n + 1:]:
-                if c.get("list") != b["list"] or k.split(":")[0] != key.split(":")[0] or a is None:
-                    break
-                lines[a] = re.sub(r"\d+", str(c["n"] - 1), lines[a], count=1)
-    done = "\n".join(lines[:i] + new + lines[e:])
-    was = [x[1]["s"] for x in all_]
-    now = [x[1]["s"] for x in blocks(done)]
-    want = was[:n] + ([now[n]] if text and n < len(now) else []) + was[n + 1:]
-    ends = lambda a, c: a == c or a.endswith(c)       # the last line left of a numbered list is a paragraph "1. …"
-    return done if len(now) == len(want) and all(map(ends, now, want)) and (not text or P.squeeze(P.shown(now[n])) == P.squeeze(P.shown(text))) else None
-
-
 def _find(edits, md):
     """Each edit's key in this text: [(edit, key)] and the edits whose text is not there, or in several places"""
-    all_ = blocks(md)
+    all_ = R.blocks(md)
     ok = [(k, b, P.Shown(b["s"], b["t"] == "pre")) for k, b, i, _ in all_ if i is not None]
     found, lost, taken = [], [], set()
     for e in edits:
@@ -148,21 +73,22 @@ def apply(folder, edits, src, langs, engines, emit=lambda e: None, claude_host=N
     mds = {l: rd(l) for l in [src] + [l for l in langs if l != src and os.path.isfile(os.path.join(folder, l + ".md"))]}
     targets = [l for l in mds if l != src]
     found, lost = _find(edits, mds[src])
-    texts = {l: {k: b for k, b, i, _ in blocks(t) if i is not None} for l, t in mds.items()}
-    place = lambda k: tuple(map(int, R.KEY.match(k).groups()[:3]))
-    jobs, rep = [], {"paragraphs": 0, "translated": 0, "removed": 0, "moved": 0, "skipped": 0}
+    texts = {l: {k: b for k, b, i, _ in R.blocks(t) if i is not None} for l, t in mds.items()}
+    jobs, tried, rep = [], [], {"paragraphs": 0, "translated": 0, "removed": 0, "moved": 0, "skipped": 0}
     for e, k in found:
         b = texts[src][k]
         e["new"] = [n for n in e["new"] if n["t"].strip()]
-        text = "" if not e["new"] else P.patch(b["s"], e["old"], e["new"], b["t"] == "pre")
-        # tried on its own first: an edit that would not stay in its paragraph (a new text beginning with "- ") stops before anything is translated
-        if text is None or any(k not in texts[l] for l in targets) or _write(mds[src], k, text) is None:
+        tried.append((e, k, b, "" if not e["new"] else P.patch(b["s"], e["old"], e["new"], b["t"] == "pre")))
+    # tried in the source first: an edit that would not stay in its paragraph (a new text beginning with "- ") stops before anything is translated
+    fit = all(t is not None for *_x, t in tried) and R.write(mds[src], {k: t for _e, k, _b, t in tried}) is not None
+    for e, k, b, text in tried:
+        if text is None or any(k not in texts[l] for l in targets) or not fit and R.write(mds[src], {k: text}) is None:
             lost.append(e); continue
         plan = {}                                     # {lang: (its sentences, {index in new: Markdown to translate}) or the whole paragraph's}
         if text and b["t"] != "pre":
             cut = P.pieces(b["s"], e["old"], e["new"])
             tr = {i: cut[i] or n["t"].strip() for i, n in enumerate(e["new"]) if n.get("changed") or not n.get("from")}
-            full = re.sub(r" ?" + P.GLOSS.pattern, "", P.VERSE.sub("", text)).replace("\n", " ")
+            full = P.plain(text)
             for l in targets:
                 ts = _sentences([texts[l][k]["s"].replace("\n", " ")], l)[0]
                 fits = len(ts) == len(e["old"]) and P.same(texts[l][k]["s"], [P.shown(t) for t in ts])
@@ -185,23 +111,22 @@ def apply(folder, edits, src, langs, engines, emit=lambda e: None, claude_host=N
             if len(got) != len(todo):
                 raise RuntimeError("the edited sentences came back as %d paragraphs in %s, not %d" % (len(got), l, len(todo)))
             done[l] = dict(zip(todo, got))
-    # later blocks first: a removed block does not shift the keys of the ones still to come
-    for e, k, text, plan in sorted(jobs, key=lambda j: place(j[1]), reverse=True):
-        for l in mds:
+    for l in mds:
+        new = {}
+        for e, k, text, plan in jobs:
             s, x = texts[l][k]["s"], plan.get(l)
-            if not text or l == src:
-                new = text
-            elif x is None:                           # code: the same in every language
-                new = text
+            if not text or l == src or x is None:     # taken out, the source, or code: the same in every language
+                new[k] = text
             elif isinstance(x, str):
-                v = P.VERSE.match(s)
-                new = (v.group(0) if v else "") + done[l][x]
+                new[k] = P.lead(s) + done[l][x]
             else:
-                new = P.put(s, x[0], e["new"], {i: done[l][t] for i, t in x[1].items()})
-            t = None if new is None else _write(mds[l], k, new)
-            if t is None:
-                raise RuntimeError("edited paragraph %s could not be placed in %s" % (k, l))
-            mds[l] = t
+                new[k] = P.put(s, x[0], e["new"], {i: done[l][t] for i, t in x[1].items()})
+        t = R.write(mds[l], new)
+        if t is None:
+            bad = next((k for k in new if R.write(mds[l], {k: new[k]}) is None), jobs[0][1])
+            raise RuntimeError("edited paragraph %s could not be placed in %s" % (bad, l))
+        mds[l] = t
+    for e, k, text, _plan in jobs:
         rep["paragraphs"] += 1
         rep["removed"] += 0 if text else 1
         rep["moved"] += k != e["k"]

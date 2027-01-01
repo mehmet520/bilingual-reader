@@ -9,6 +9,7 @@
 #   pieces(md, old, new)          -> the new Markdown of each new sentence (to translate it), or None for one that cannot be cut out
 #   put(md, old, new, texts)      -> the same change in a translation: md its Markdown, old its sentences as Markdown, texts {index in new:
 #                                    the new translation}; the other sentences stay
+#   plain(md), lead(md)           -> the Markdown to translate: one line, without term marks and the verse mark at its start; that mark
 # old: the sentences as shown; new: [{"t": text, "from": [indexes in old], "changed": bool}] in their order.
 import difflib, re
 
@@ -210,6 +211,15 @@ def same(md, old, literal=False):
     return Shown(md, literal).spans(old) is not None
 
 
+def lead(md):
+    m = VERSE.match(md)
+    return m.group(0) if m else ""
+
+
+def plain(md):
+    return re.sub(r" ?" + GLOSS.pattern, "", md[len(lead(md)):]).replace("\n", " ").strip()
+
+
 def patch(md, old, new, literal=False):
     s = Shown(md, literal)
     spans = s.spans(old)
@@ -224,7 +234,7 @@ def pieces(md, old, new):
     spans, out = s.spans([x["t"] for x in new]), []
     for a, b in spans or []:
         r = s.source(a, b)
-        out.append(re.sub(r" ?" + GLOSS.pattern, "", done[slice(*r)]).replace("\n", " ").strip() if r else None)
+        out.append(plain(done[slice(*r)]) if r else None)
     return out or [None] * len(new)
 
 
