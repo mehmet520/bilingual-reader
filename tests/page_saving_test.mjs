@@ -131,6 +131,15 @@ await t.sleep(7000)
 await t.run(() => void dispatchEvent(new Event('focus')))
 await checkSoon(t, 'by hand', 'a note corrected in the notes file is so on the page', () => NOTES.notes().map((n) => n.text), ['first note, in the editor'])
 
+// -- the setting of the folder says what is in it
+await t.run(() => void SET.open('ai'))
+await t.frames()
+await checkSoon(t, 'folder setting', 'Settings > AI says that the notes and what is read and corrected stand in the folder too, not the questions alone', () => {
+  const row = document.querySelector('.spm-panel .aib-fname')?.closest('[title]')
+  return ['ai', 'output', 'notes', 'data'].map((n) => (row ? row.title : '').includes(n))
+}, [true, true, true, true])
+await t.run(() => void SET.close())
+
 // -- ⋯ More, the window, a backup and the way back
 await t.run(() => void more('files'))
 await t.frames()
