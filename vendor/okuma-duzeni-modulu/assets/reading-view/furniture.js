@@ -44,7 +44,17 @@ function furniture() {
     jump.addEventListener('focusin', showNow); // in a narrow window the two go with the bar
     document.body.appendChild(jump);
     root.classList.add('rv-jumps');
+    if (scope && typeof ResizeObserver !== 'undefined') new ResizeObserver(keepClear).observe(scope);
   }
+}
+// where the text ends close to ↑ ↓, the link to the next section stands 24 px away from them (a narrow window: the style sheet keeps room below it)
+function keepClear() {
+  var p = cur && cur.nav;
+  if (!jump || !p) return;
+  var a = p.getBoundingClientRect(),
+    b = jump.getBoundingClientRect(),
+    gap = getComputedStyle(p).direction === 'rtl' ? a.left - b.right : b.left - a.right;
+  p.style.setProperty('--rv-clear', (a.width && b.width && innerWidth > 900 ? Math.min(72, Math.max(0, 24 - gap)) : 0) + 'px');
 }
 function label() {
   if (skip) skip.textContent = mt('Skip to Text');

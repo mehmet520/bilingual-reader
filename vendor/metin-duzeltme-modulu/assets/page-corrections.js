@@ -9,7 +9,7 @@ var PageCorrections =
   window.PageCorrections ||
   (function () {
     'use strict';
-    const VERSION = '1.1.1';
+    const VERSION = '1.1.2';
     // @part page-corrections/module.js        the version, the signs, the reasons of a flag
     // @part page-corrections/sound.js         checks a record that comes from the storage or a file
 

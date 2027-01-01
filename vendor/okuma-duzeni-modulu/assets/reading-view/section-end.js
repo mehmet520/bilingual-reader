@@ -6,7 +6,7 @@ function foot() {
     if (cfg.marks !== false && !s.row) {
       s.row = make('div', 'rv-read pc-hits');
       s.row.setAttribute('data-rv', '');
-      s.row.appendChild(make('span', 'rv-state')).setAttribute('role', 'status');
+      s.row.appendChild(make('span', 'rv-state'));
       s.row.appendChild(make('button', 'rv-mark pc-hit')).addEventListener('click', function () {
         markRead(s.id, !isRead(s.id));
       });
@@ -54,5 +54,6 @@ function fillPager(n, s) {
 }
 function pagers() {
   if (cur && cur.nav) fillPager(cur.nav, cur);
+  keepClear();
   if (topNav && cur) fillPager(topNav, cur);
 }

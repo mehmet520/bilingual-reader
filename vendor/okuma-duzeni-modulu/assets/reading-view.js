@@ -8,7 +8,7 @@ var ReadingView =
   window.ReadingView ||
   (function () {
     'use strict';
-    var VERSION = '1.1.6';
+    var VERSION = '1.2.0';
     // @part reading-view/module.js         the page core, measures, keys
 
     // @part reading-view/elements.js       small questions to an element

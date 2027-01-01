@@ -42,7 +42,7 @@ function trapTab(box, e) {
       )
     )
     .filter(function (x) {
-      return !x.disabled && x.tabIndex >= 0 && x.getClientRects().length;
+      return !x.disabled && x.tabIndex >= 0 && seen(x);
     });
   if (!fs.length) return false;
   var k = fs.indexOf(document.activeElement);

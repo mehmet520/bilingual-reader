@@ -235,7 +235,7 @@
   color: var(--te-on-accent);
 }
 /* states keep the colours of a pair that is measured (text >= 7:1): hover and focus add a ring, disabled uses the panel's own
-   background with the muted text and a dashed border (never faded text) */
+   background with the muted text and a paler frame (never faded text; a dashed frame means something to fill or to come back to) */
 .te .te-btn:hover:not(:disabled) {
   box-shadow: inset 0 0 0 2px var(--te-accent);
 }
@@ -245,7 +245,7 @@
 .te .te-btn:disabled {
   background: var(--te-bg);
   color: var(--te-muted);
-  border: 1px dashed var(--te-line);
+  border: 1px solid color-mix(in srgb, var(--te-line) 45%, transparent);
   cursor: not-allowed;
   opacity: 1;
 }

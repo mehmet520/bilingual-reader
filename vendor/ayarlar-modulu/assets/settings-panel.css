@@ -8,7 +8,7 @@
   --spm-box: var(--code, light-dark(#e3e3e4, #2c2c2e));
   --spm-fg: var(--ink, var(--fg, light-dark(#1d1d1f, #ececf1)));
   --spm-muted: var(--muted, light-dark(#43443f, #b9b9c0));
-  --spm-line: var(--line, var(--rule, light-dark(#949495, #77777c)));
+  --spm-line: var(--line, var(--rule, light-dark(#8d8d8e, #77777c)));
   --spm-outline: var(--outline, var(--accent, light-dark(#646466, #a4a4aa)));
   --spm-accent: var(--accent, light-dark(#1b4780, #a9c7f5));
   --spm-on: var(--paper, var(--bg, light-dark(#fff, #000)));
@@ -850,7 +850,8 @@
   margin-inline-end: auto;
 }
 .spm-clear .pc-dlgb button[aria-disabled='true'] {
-  border-style: dashed;
+  border-color: color-mix(in srgb, var(--pc-outline) 45%, transparent);
+  background: none;
   color: var(--pc-muted);
   cursor: default;
 }

@@ -5,7 +5,7 @@
   --tp-fg: var(--ink, var(--fg, light-dark(#1d1d1f, #ececf1)));
   --tp-sel: var(--side, var(--tint, light-dark(#ededee, #2a2a2c)));
   --tp-muted: var(--muted, light-dark(#43443f, #b9b9c0));
-  --tp-line: var(--line, var(--rule, light-dark(#949495, #77777c)));
+  --tp-line: var(--line, var(--rule, light-dark(#8d8d8e, #77777c)));
   --tp-outline: var(--outline, var(--accent, light-dark(#646466, #a4a4aa)));
   --tp-accent: var(--accent, light-dark(#1b4780, #a9c7f5));
   --tp-focus: var(--focus, var(--tp-accent));

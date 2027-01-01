@@ -8,6 +8,8 @@
   ["Mark as Read", "Okundu Olarak İşaretle", "Als gelesen markieren"],
   ["Mark as Unread", "Okunmadı Olarak İşaretle", "Als ungelesen markieren"],
   ["✓ Read", "✓ Okundu", "✓ Gelesen"],
+  ["Marked as read", "Okundu olarak işaretlendi", "Als gelesen markiert"],
+  ["Marked as unread", "Okunmadı olarak işaretlendi", "Als ungelesen markiert"],
   ["Marks this section as read: ✓ here and in the contents", "Bu bölümü okundu sayar: ✓ burada ve içindekilerde görünür", "Markiert diesen Abschnitt als gelesen: ✓ hier und im Inhalt"],
   ["Takes the mark off this section", "Bu bölümün işaretini kaldırır", "Entfernt die Markierung von diesem Abschnitt"],
   ["Previous and next", "Önceki ve sonraki", "Zurück und weiter"],
@@ -20,12 +22,12 @@
   ["View: Single Page or Continuous Scroll", "Görüntü: Tek Sayfa ya da Sürekli Kaydır", "Ansicht: Einzelseite oder Kontinuierlich scrollen"],
   ["Skip to Text", "Metne Geç", "Zum Text springen"],
   ["Reading progress", "Okuma ilerlemesi", "Lesefortschritt"],
-  ["{n} %", "%{n}", "{n} %"],
+  ["{n}%", "%{n}", "{n} %"],
   ["{i} of {n}", "{i} / {n}", "{i} von {n}"],
   ["1 read mark", "1 okundu işareti", "1 Gelesen-Markierung"],
   ["{n} read marks", "{n} okundu işareti", "{n} Gelesen-Markierungen"],
   ["the reading position", "okuma yeri", "die Leseposition"],
   ["read marks", "okundu işaretleri", "Gelesen-Markierungen"],
-  ["Always show toolbar: on", "Araç çubuğu hep görünür: açık", "Symbolleiste immer einblenden: ein"],
-  ["Always show toolbar: off", "Araç çubuğu hep görünür: kapalı", "Symbolleiste immer einblenden: aus"]
+  ["Always show toolbar: on", "Araç çubuğunu her zaman göster: açık", "Symbolleiste immer einblenden: ein"],
+  ["Always show toolbar: off", "Araç çubuğunu her zaman göster: kapalı", "Symbolleiste immer einblenden: aus"]
 ]
