@@ -81,6 +81,10 @@ printf '%s\t%s\t%s\n' module-address "$S/sayfa-cekirdegi" "\"$P\" tests/test_add
 printf '%s\t%s\t%s\n' module-touch "$S/sayfa-cekirdegi" "\"$N\" tests/test_touch.mjs"
 printf '%s\t%s\t%s\n' module-own-scroll "$S/sayfa-cekirdegi" "\"$P\" tests/test_own_scroll.py"
 printf '%s\t%s\t%s\n' module-parts "$S/sayfa-cekirdegi" "\"$P\" tests/test_parts.py"
+printf '%s\t%s\t%s\n' sayfa-kurulumu "$S/sayfa-kurulumu-modulu" "\"$N\" tests/test_page_setup.mjs"
+printf '%s\t%s\t%s\n' sayfa-kurulumu-py "$S/sayfa-kurulumu-modulu" "\"$P\" tests/test_page_setup.py"
+printf '%s\t%s\t%s\n' cekirdek-reveal "$S/sayfa-cekirdegi" "\"$N\" tests/test_reveal.mjs"
+printf '%s\t%s\t%s\n' cekirdek-selection "$S/sayfa-cekirdegi" "\"$N\" tests/test_selection.mjs"
 printf '%s\t%s\t%s\n' module-names "$S/sayfa-cekirdegi" "\"$N\" scripts/check_script.mjs names"   # a name nobody declares, in the joined script of every module (ESLint)
 printf '%s\t%s\t%s\n' kelime-karti-page "$S/kelime-karti-modulu" "\"$N\" tests/test_word_cards_page.mjs"
 printf '%s\t%s\t%s\n' kelime-anlamlari-test_word_meanings "$S/kelime-anlamlari-modulu" "\"$P\" tests/test_word_meanings.py"
