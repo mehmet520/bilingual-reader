@@ -21,7 +21,7 @@ def text_rows():
 
 def head():
     """<style> and <script> for a page's <head>: code comments left out, "</script" escaped"""
-    js = "\n".join(l for l in (ASSETS / "folder-choice.js").read_text(encoding="utf-8").split("\n") if not l.lstrip().startswith("//"))
+    js = "\n".join(l for f in ("folder-choice.js", "chosen-folder.js") for l in (ASSETS / f).read_text(encoding="utf-8").split("\n") if not l.lstrip().startswith("//"))
     js += "\nFolderChoice.TEXT.push.apply(FolderChoice.TEXT," + json.dumps(text_rows(), ensure_ascii=False, separators=(",", ":")) + ");"
     js = re.sub(r"</(script)", r"<\\/\1", js, flags=re.I)
     css = re.sub(r"/\*.*?\*/", "", (ASSETS / "folder-choice.css").read_text(encoding="utf-8"), flags=re.S)

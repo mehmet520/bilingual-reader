@@ -1,37 +1,52 @@
-// The place being read: the text block at the reading line (topAnchor), a change of the layout that keeps it there (keep, langKeep) and the short flash that
-// shows it (flashPair). quiet(): the page scrolls itself. Uses: read-aloud.js's TS (the sentence being read goes first). Used by every file that changes the layout.
+// The place being read, in the words the page's files know: topAnchor and keep are a thin bridge to the page core (PC.places: the letters at the reading line
+// stay where they are); here is what is this page's: the same paragraph in the other language, and the flash that shows it (flashPair, langKeep).
+// Uses: read-aloud.js's TS (the sentence being read goes first). Used by every file that changes the layout.
 
-// When the language changes the paragraph at the top of the screen stays in place: find it first, change, then scroll to the same paragraph.
-// Reading line: the first third of the area below the top bar (above the middle of the screen, where the eye usually is).
-// The first visible text block (paragraph, heading, list line, code) that crosses the line or lies below it counts.
-const BLOCKS = 'main h1,main h2,article h3,article h4,article h5,article h6,article p,article li,article pre';
+PC.places.line({
+  bar: 'header',
+  scope: 'main',
+  blocks: 'h1,h2,h3,h4,h5,h6,p,li,pre',
+  // the other language's column does not count, a line of it under a paragraph (.ilc) does
+  accept: (el) => !el.closest('.v:not(.on),.hidden'),
+});
+// {a: the text, p: its paragraph's number or null, il: a line of the second language, el, top, line, ratio, at: the core's place}
 function topAnchor() {
-  const hb = document.querySelector('header').getBoundingClientRect().bottom;
-  const y = hb + (innerHeight - hb) / 3;
-  for (const el of document.querySelectorAll(BLOCKS)) {
-    if (el.closest('.v:not(.on),.hidden')) continue;
-    const r = el.getBoundingClientRect();
-    if (!r.height || r.bottom <= y) continue;
-    if (el.tagName === 'P' && el.closest('li')) continue;
-    const il = el.classList.contains('ilc');
-    const p = il ? el.dataset.ilp : el.closest('.v [data-p]')?.dataset.p;
-    const a = el.closest('article') || nextArticle(el);
-    return { a, p: p ?? null, il, el, top: r.top, line: y, ratio: r.top < y ? (y - r.top) / r.height : 0 };
-  }
-  return null;
+  const at = PC.places.atLine();
+  if (!at) return null;
+  const el = at.el.closest('.ilc,.v [data-p]') || at.el,
+    il = el.classList.contains('ilc'),
+    p = il ? el.dataset.ilp : el.dataset.p;
+  return {
+    a: el.closest('article') || textOf(el),
+    p: p ?? null,
+    il,
+    el,
+    top: at.y,
+    line: at.line,
+    ratio: at.ratio,
+    at,
+  };
 }
-function nextArticle(el) {
-  let n = el;
-  while (n && !(n.tagName === 'ARTICLE' && !n.classList.contains('hidden') && !n.classList.contains('sp-off')))
-    n = n.nextElementSibling || n.parentElement?.nextElementSibling;
-  return n || null;
+// The paragraph that stands for an anchor now: the same one, or its counterpart in the language shown
+function anchorNow(x) {
+  if (x.p === null || !x.a) return null;
+  return (
+    (x.il && x.a.querySelector('.v.on .ilc[data-ilp="' + x.p + '"]')) ||
+    x.a.querySelector('.v.on [data-p="' + x.p + '"]')
+  );
+}
+function keep(anchor, change, noFlash) {
+  if (!anchor) return change();
+  PC.places.keep(change, {
+    at: anchor.at,
+    to: () => {
+      const el = anchorNow(anchor);
+      return el && el !== anchor.el ? { el, ratio: anchor.ratio } : null;
+    },
+  });
+  if (anchor.p !== null && !noFlash) flashPair(anchor.a, anchor.p);
 }
 
-// Scrolling done by the page itself (language, text size, window size) does not hide the top bar: the user should see the result
-let quietUntil = 0;
-function quiet() {
-  quietUntil = Date.now() + 500;
-}
 // Flash on language change: the target is chosen in one function: while audio plays the paragraph being read,
 // else the paragraph on the reading line. On a language change the target is not searched again but matched by data-p; exactly two elements flash (left and right
 // paragraph with the same number; on a narrow screen the paragraph and the second-language line under it), the previous flash is cleared.
@@ -76,31 +91,8 @@ function langKeep(change) {
   if (T && T.reading) {
     const e =
       T.a.querySelector(':scope>.v.on [data-p="' + T.p + '"]') || T.a.querySelector('.ilc[data-ilp="' + T.p + '"]');
-    if (e) {
-      const r = e.getBoundingClientRect();
-      an = { a: T.a, p: T.p, il: false, el: e, top: r.top, line: r.top, ratio: 0 };
-    }
+    if (e) an = { a: T.a, p: T.p, il: false, el: e, ratio: 0, at: e };
   }
   keep(an || null, change, true);
   if (T && T.p != null) flashPair(T.a, T.p);
 }
-function keep(anchor, change, noFlash) {
-  quiet();
-  change();
-  if (!anchor) return;
-  let t = anchor.el;
-  if (anchor.p !== null && anchor.a) {
-    t =
-      (anchor.il && anchor.a.querySelector('.v.on .ilc[data-ilp="' + anchor.p + '"]')) ||
-      anchor.a.querySelector('.v.on [data-p="' + anchor.p + '"]') ||
-      anchor.a;
-  }
-  // If the block overflows the top of the screen keep the ratio of the line being read (the block height changes between languages)
-  const r = t.getBoundingClientRect();
-  window.scrollBy(0, anchor.ratio ? r.top - (anchor.line - anchor.ratio * r.height) : r.top - anchor.top);
-  if (anchor.p !== null && !noFlash) flashPair(anchor.a, anchor.p);
-}
-
-// When the window size changes the block being read stays in place: the block found at the last scroll (lastAn) is brought back
-let lastAn = null,
-  resizing = false;

@@ -108,10 +108,7 @@ function showCheck() {
       ev.preventDefault();
       const e = issueEl(x);
       if (!e) return;
-      const a = e.closest('article');
-      if (SP.on && SP.cur !== a) showText(a, true);
-      e.scrollIntoView({ block: 'center' });
-      e.classList.add('flash');
+      goToBlock(e);
     });
     li.appendChild(b);
     [

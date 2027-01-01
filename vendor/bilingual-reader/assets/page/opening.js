@@ -14,34 +14,14 @@ if (col) setCol(col);
 setTts(ttsOn);
 flags.forEach((k) => flagEls(k).forEach((e) => e.classList.add('flagged')));
 showFlags();
-if (TEXTS.length > 1) {
-  document.querySelector('main').prepend(pgTop);
-  const h = location.hash && document.getElementById(PC.safeDecode(location.hash.slice(1)));
-  const s = document.getElementById(store.get(FK('spText')) || '');
-  SP.cur = (h && textOf(h)) || (TEXTS.includes(s) ? s : TEXTS[0]);
-  if (SET.get('view') === 'single') setView('single', true);
-}
-// Resume where it stopped: if the address does not point to a place the last block read is brought to the reading line
-if (!location.hash) {
-  try {
-    const p = JSON.parse(store.get(FK('pos')) || 'null');
-    const a = p && document.getElementById(p.a);
-    if (a && !(SP.on && a !== SP.cur)) {
-      const t = (p.p !== null && a.querySelector('.v.on [data-p="' + p.p + '"]')) || a;
-      const hb = document.querySelector('header').getBoundingClientRect().bottom;
-      scrollBy(0, t.getBoundingClientRect().top - (hb + (innerHeight - hb) / 3));
-    }
-  } catch (e) {}
-}
 setFont();
-showPosition();
+// the view, and the line read last (or the place the address names)
+RV.start();
 
 // texts the page makes itself, again in the new display language
 RELANG.push(() => {
-  if (SP.on) spMark();
   fillVoices(true);
   ui();
   showFlags();
   if (typeof sleepUi === 'function') sleepUi();
-  dispatchEvent(new Event('scroll'));
 });

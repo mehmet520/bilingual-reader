@@ -9,7 +9,7 @@
 // (klasor-secimi-modulu) for the folder; both come with its head(); no network. README.md of the skill: API and hooks.
 var AiBridge = (function () {
   'use strict';
-  var VERSION = '1.15.2';
+  var VERSION = '1.16.0';
   var TEXT = [];          // [[en, tr, de]] interface strings (ai-bridge-text.json)
   var PROMPTS = {};       // {en: {preamble, chatintro, ...}, tr, de} (ai-bridge-prompts.json)
   var SETS = {};          // the question sets of the page: {general, shared, science …} (question-sets/*.json; head() puts in general and the ones the page asks for)
@@ -432,7 +432,12 @@ var AiBridge = (function () {
     // folder, Downloads, another folder). Each page has its own folder (template § 7); several pages may choose the same one.
     var FC = window.FolderChoice, SUBS = ['ai', 'output'].concat(cfg.subfolders || []);
     var key = cfg.folderKey || 'ai:' + pageInfo().file, OWED = 'deleted:' + pageInfo().file;
-    var F = {state: 'wait', dir: null};
+    // the folder itself (chosen, paused, left) is the folder choice module's (FolderChoice.folder): every module of the page that writes into it shares it. A folder
+    // that is gone counts as live here, as before: the write that fails says so
+    var PL = FC && FC.folder ? FC.folder({key: key, subfolders: SUBS, lang: lang, page: cfg.folderPage,
+      kept: {key: SK + 'downloads:' + key, get: function () { return get('downloads:' + key, '') === '1'; }, set: function (on) { store.set('downloads:' + key, on ? '1' : null); }},
+      inside: function (f) { note(T('“{f}” is a folder this page makes inside the chosen folder. Choose the folder above it.', {f: f}), [{label: T('Choose Folder…'), run: chooseFolder}, {label: T('Not Now')}]); }}) : null;
+    var F = {get state() { var s = PL ? PL.state() : 'none'; return s === 'missing' ? 'live' : s; }, get dir() { return PL ? PL.dir() : null; }};
     var folderHooks = [];
     function emit() { renderSettings(); B.reload(); if (cfg.onFolder) cfg.onFolder(B.folder()); folderHooks.forEach(function (f) { try { f(B.folder()); } catch (e) { console.error(e); } }); }
     // for another module that keeps a file of the page in the same folder (the word meanings module's word requests):
@@ -457,7 +462,7 @@ var AiBridge = (function () {
     };
     // one write after the other, also across open pages; every file is read and written by the folder choice module (its put gives up a failed write)
     function inTurn(job) { return FC.inTurn('ai-bridge-questions', job); }
-    function denied(e, dir) { var no = FC.kindOf(e) === 'paused'; if (no && dir === F.dir && F.state === 'live') { F.state = 'paused'; emit(); } return no; }   // the access ended: saving is paused, the page says so
+    function denied(e, dir) { var no = FC.kindOf(e) === 'paused'; if (no && dir === F.dir) PL.trouble(e); return no; }   // the access ended: saving is paused, the page says so
     // the same file into Downloads, for the reader's own click only (Downloads chosen, or a browser without the folder window: the page cannot write there by
     // itself). -> the file's name; the browser numbers a second one ("… (1).json")
     B.downloadFile = function (o) { var n = base() + o.suffix; PageCore.download(n, new Blob([o.text(n)], {type: o.type || 'application/json;charset=utf-8'})); return n; };
@@ -465,20 +470,14 @@ var AiBridge = (function () {
     // questions and answers live in the chosen folder's files (ai/, output/) and stay
     // (its key is named to the page core, else no Clear… removed it; a folder key the tool shares between pages is not this page's; Gemini 37)
     if (!cfg.store && PageCore.pageKeys) PageCore.pageKeys.add(function () { return (cfg.folderKey ? [] : [SK + 'downloads:' + key]).concat(SK + OWED); });
-    if (window.PageCore && PageCore.onClear) PageCore.onClear(function (info) { if (info.keys && info.keys.indexOf(SK + 'downloads:' + key) < 0) return; if (F.state === 'downloads') { F.state = 'none'; F.dir = null; } emit(); });
+    if (window.PageCore && PageCore.onClear) PageCore.onClear(function (info) { if (info.keys && info.keys.indexOf(SK + 'downloads:' + key) < 0) return; emit(); });
     B.folder = function () {
       return {state: F.state, name: F.dir ? F.dir.name : '', handle: F.state === 'live' ? F.dir : null,
         sub: function (n, make) { return F.dir.getDirectoryHandle(n, {create: !!make}); }};
     };
-    B.ready = (function () {
-      if (get('downloads:' + key, '') === '1') { F.state = 'downloads'; return Promise.resolve(); }
-      if (!FC || !FC.supported()) { F.state = 'none'; return Promise.resolve(); }
-      return FC.db.get(key).then(function (h) {
-        if (!h) { F.state = 'none'; return; }
-        F.dir = h;
-        return (h.queryPermission ? h.queryPermission({mode: 'readwrite'}) : Promise.resolve('granted')).then(function (s) { F.state = s === 'granted' ? 'live' : 'paused'; });
-      }).catch(function () { F.state = 'none'; });
-    })().then(function () { setTimeout(emit, 0); });
+    B.place = PL;   // for the page's other modules (the folder document module)
+    B.ready = Promise.resolve(PL && PL.ready).then(function () { setTimeout(emit, 0); });
+    if (PL) PL.on(function (why) { if (why !== 'restored') emit(); });
     // the folder window (klasor-secimi-modulu) asks a general question and lists the sub-folders the page makes; the host says what
     // it keeps there (cfg.folder: {title, description}, each a text or a function of nothing), a call may give its own
     // (chooseFolder({title, description}): e.g. a host's own command that uses the same folder for another purpose)
@@ -491,22 +490,14 @@ var AiBridge = (function () {
       var say = function (n, dflt) { var x = o[n] || hf[n]; return typeof x === 'string' ? x : function () { return val(x) || dflt(); }; };
       var title = say('title', function () { return T('Where should this page keep its files?'); });
       var desc = say('description', function () { return T('The page keeps its files in sub-folders here: {list}.', {list: SUBS.join(', ')}); });
-      return FC.choose({key: key, title: title, description: desc, ongoing: true, lang: lang, page: cfg.folderPage ? cfg.folderPage() : undefined}).then(function (t) {
-        if (!t) return false;
-        if (t.kind === 'downloads') { store.set('downloads:' + key, '1'); F.state = 'downloads'; F.dir = null; emit(); return true; }
-        if (SUBS.indexOf(t.name) >= 0) {   // a sub-folder of an earlier choice: the page wants the folder above it
-          FC.db.set(key, null); note(T('“{f}” is a folder this page makes inside the chosen folder. Choose the folder above it.', {f: t.name}), [{label: T('Choose Folder…'), run: chooseFolder}, {label: T('Not Now')}]);
-          return false;
-        }
-        store.set('downloads:' + key, null); F.dir = t.handle; F.state = 'live'; emit(); return true;
-      });
+      return PL.choose({title: title, description: desc});
     }
     function resume() {
       if (!F.dir) return chooseFolder();
-      return F.dir.requestPermission({mode: 'readwrite'}).then(function (r) { if (r === 'granted') { F.state = 'live'; emit(); return true; } return false; }, function () { return false; });
+      return PL.resume();
     }
     // the page no longer uses the folder (a host's "Clear …" that keeps the files in it: nothing empty is written over them afterwards)
-    B.forgetFolder = function () { store.set('downloads:' + key, null); F.state = 'none'; F.dir = null; emit(); return FC ? Promise.resolve(FC.db.set(key, null)).then(function () { return true; }, function () { return false; }) : Promise.resolve(false); };
+    B.forgetFolder = function () { return PL ? PL.forget() : Promise.resolve(false); };
     B.chooseFolder = chooseFolder; B.resume = resume;
 
     function putIn(d, name, text) { return FC.put(d, name, text); }

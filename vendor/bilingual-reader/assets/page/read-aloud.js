@@ -33,7 +33,7 @@ setRow('audio:order', {
   type: 'switch',
   default: false,
   label: 'Read to the end of the document',
-  showIf: (get) => manyTexts() && get('view') === 'single',
+  showIf: (get) => TEXTS.length > 1 && get('view') === 'single',
   tip: 'Reads on into the next sections up to the end of the document in View Single Page; off: stops at the end of the section shown',
 });
 setRow('audio:gap', {
@@ -260,7 +260,7 @@ function ttsStep(d, auto, s = TS.src) {
   const b = blkStep(s.b, d);
   if (!b) return false;
   // Single page: continuous reading and repeat only on the page on screen; at the end of the page it stops or repeats from the start
-  if (auto && SP.on && !SET.get('toDocumentEnd') && b.closest('article') !== s.b.closest('article')) {
+  if (auto && onePage() && !SET.get('toDocumentEnd') && b.closest('article') !== s.b.closest('article')) {
     s.pgEnd = 1;
     return false;
   }
@@ -1189,7 +1189,7 @@ SET.on('readAloud', (on) => {
 let clickT = 0;
 document.addEventListener('click', (e) => {
   if (e.target.closest('.cpm-panel')) manualScroll(e);
-  if (e.target.closest('a,button,header,.cpm-panel,.tabs,.readrow,#player')) return;
+  if (e.target.closest('a,button,header,.cpm-panel,.tabs,[data-rv],#player')) return;
   if (e.detail > 1) {
     clearTimeout(clickT);
     return;

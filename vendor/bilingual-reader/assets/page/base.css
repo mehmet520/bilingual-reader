@@ -35,16 +35,6 @@
   * {
     box-sizing: border-box;
   }
-  /* scroll-margin instead of scroll-padding: scroll-padding on html scrolled the page when the list in the top bar got focus */
-  section,
-  article {
-    scroll-margin-top: calc(var(--hh, 56px) - 12px);
-  }
-  body.single article,
-  .pager,
-  .pager button {
-    scroll-margin-top: calc(var(--hh, 56px) + 8px);
-  }
   body {
     margin: 0;
     background: var(--bg);
@@ -174,25 +164,6 @@
    at most 60 % of the screen; topic and option names bold in blue (--ibname: >= 7:1 on every theme's background) */
   :root {
     --ibname: #083d99;
-  }
-  /* Skip to Text: shown when it gets the focus */
-  .skip {
-    position: fixed;
-    left: 8px;
-    top: -60px;
-    z-index: 50;
-    padding: 4px 10px;
-    background: var(--bg);
-    color: var(--fg);
-    border: 2px solid var(--accent);
-    border-radius: var(--r-m);
-    font-size: var(--fs-body);
-  }
-  .skip:focus {
-    top: 8px;
-  }
-  main:focus {
-    outline: none;
   }
 }
 

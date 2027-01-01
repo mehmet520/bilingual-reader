@@ -6,7 +6,7 @@
 // needs PageCore (its head() brings it). No network. README.md of the skill: API and embedding; the pattern: arayuz-tasarimi ui-template.md ("Kaydetme yeri").
 var FolderChoice = (function () {
   'use strict';
-  var VERSION = '1.10.0';
+  var VERSION = '1.11.0';
   var TEXT = [];                         // [[en, tr, de]] (folder-choice-text.json, set by the host or by head())
   var PC = window.PageCore, N = 0;
   function langOf(o) { var l = o && o.lang; return (typeof l === 'function' ? l() : l) || PC.lang(); }

@@ -68,8 +68,6 @@ RELANG.push(macKeys);
       '#player',
       '.tabs',
       '.tabs2',
-      '.readbtn',
-      '.pager',
       '#edbox',
       '#edsel',
       '.wpop',

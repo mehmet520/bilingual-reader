@@ -1,64 +1,139 @@
-// The ⋯ More menu: opening, arrow keys and the commands that belong to no other file. The entries whose text changes (moreSync) and those of the shared
-// modules are in modules.js. Uses: PC.panels, PC.lightDismiss.
+// ⋯ More: the page core's menu (PC.menu) with the commands of this page. An entry is {id, group, label, title, key, run, hidden}; groups have a line between
+// them. The timer adds its own (modules.js). Uses: the files and modules the commands belong to, when one is run.
 
-// ⋯ More (ÖNERİ-283): a menu of commands (arrow keys move, Esc closes and returns to ⋯): Print… (the print module's window), Open in
-// Bilingual Reader, Save Copy Without Audio…, the page's lists (Translation Issues, Word Cards), the Scratchpad, Ask AI…, Ask <service>…,
-// Copy for the AI, AI Answers, the timer, Hide Empty Items, Keyboard Shortcuts, How This Page Works and, last, Clear This File's Browser
-// Data…; one panel at a time (the page core's register) and a click outside only closes it (light dismiss)
-const moreBtn = document.getElementById('morebtn'),
-  moreM = document.getElementById('moremenu');
-function moreClose() {
-  moreOpen(false);
-}
-function moreOpen(o) {
-  if (o) {
-    PC.panels.closeOthers(moreClose);
-    if (window.moreSync) moreSync();
-  }
-  moreM.hidden = !o;
-  moreBtn.setAttribute('aria-expanded', String(o));
-  if (o) moreM.querySelector('[role=menuitem]:not([hidden])').focus();
-}
-PC.panels.add(moreClose);
-PC.lightDismiss(moreM, moreClose, { inside: moreBtn, eat: true });
-moreBtn.addEventListener('click', () => moreOpen(moreM.hidden));
-moreM.addEventListener('keydown', (e) => {
-  const it = [...moreM.querySelectorAll('[role=menuitem]:not([hidden])')],
-    i = it.indexOf(document.activeElement);
-  const d = { ArrowDown: 1, ArrowUp: -1, Home: -99, End: 99 }[e.key];
-  if (d) {
-    e.preventDefault();
-    e.stopPropagation();
-    it[d === -99 ? 0 : d === 99 ? it.length - 1 : (i + d + it.length) % it.length].focus();
-  } else if (e.key === 'Escape') {
-    e.preventDefault();
-    e.stopPropagation();
-    moreOpen(false);
-    moreBtn.focus();
-  } else if (e.key === 'Tab') moreOpen(false);
-});
-moreM.addEventListener('click', (e) => {
-  if (e.target.closest('[role=menuitem]')) moreOpen(false);
-});
-// Open in Bilingual Reader: the app on this Mac takes this file as its source (bilingual-reader://; the browser asks once);
-// only for a file opened from disk
-if (location.protocol === 'file:') {
-  const b = document.getElementById('mApp');
-  b.hidden = false;
-  b.addEventListener('click', () => {
-    location.href = 'bilingual-reader://open?file=' + encodeURIComponent(PC.safeDecode(location.pathname));
-  });
-}
-document.getElementById('mFlags').addEventListener('click', () => CP.show('flags'));
-document.getElementById('mCards').addEventListener('click', () => WC.open());
-document.getElementById('mKeys').addEventListener('click', () => SET.showShortcuts());
-document.getElementById('mHow').addEventListener('click', () => CP.show('how'));
-// The Contents panel also shows Translation Issues, Word Cards, Keyboard Shortcuts, How This Page Works and AI Answers (ÖNERİ-288,
-// Apple Books "Notes and Highlights"): views of the contents module, "‹ Contents" goes back (made in modules.js)
-// Hidden if there is no element without text (general texts)
-if (!document.querySelector('article.empty')) document.getElementById('empty').hidden = true;
-document.getElementById('empty').addEventListener('click', (e) => {
-  const h = document.body.classList.toggle('hide-empty');
-  document.querySelectorAll('article.empty').forEach((a) => a.classList.toggle('hidden', h));
-  e.target.textContent = T(h ? 'Show Empty Items' : 'Hide Empty Items');
+const inUI = (s) => () => T(s); // a text in the display language at the moment the menu opens
+const MORE = PC.menu('#morebtn', {
+  id: 'moremenu',
+  label: inUI('More'),
+  title: inUI(
+    "Opens Print, Translation Issues, Word Cards, the Scratchpad, Ask AI, the timer, Keyboard Shortcuts, How This Page Works and Clear This File's Browser Data"
+  ),
+  before: () => AI && AI.capture(), // the marked text, before the click may take it away
+  items: [
+    {
+      id: 'print',
+      group: 0,
+      label: inUI('Print…'),
+      title: inUI("Chooses what to print, then opens the browser's print window; Save as PDF is there"),
+      shortcut: PC.combo('mod', 'P'),
+      run: () => PRN.open(),
+    },
+    // the app on this Mac takes this file as its source (bilingual-reader://; the browser asks once); only for a file opened from disk
+    {
+      id: 'app',
+      group: 0,
+      label: inUI('Open in Bilingual Reader'),
+      title: inUI(
+        'Opens this reading file in Bilingual Reader to change its languages, engines or audio; needs the app on this Mac'
+      ),
+      hidden: location.protocol !== 'file:',
+      run: () => {
+        location.href = 'bilingual-reader://open?file=' + encodeURIComponent(PC.safeDecode(location.pathname));
+      },
+    },
+    {
+      id: 'no-audio',
+      group: 0,
+      label: inUI('Save Copy Without Audio…'),
+      title: inUI(
+        'Saves a copy of this file without the recorded audio (much smaller). The copy reads aloud with the voices of the device. On iPad: choose “Save to Files”.'
+      ),
+      hidden: !PRISTINE,
+      run: saveWithoutAudio,
+    },
+    {
+      id: 'flags',
+      group: 1,
+      label: () => T('Translation Issues') + ' (' + flags.size + ')',
+      title: inUI(
+        'Collects the paragraphs you flagged as badly translated, so you can copy them for an AI to fix (F flags a paragraph)'
+      ),
+      run: () => CP.show('flags'),
+    },
+    {
+      id: 'cards',
+      group: 1,
+      label: () => (WC ? WC.label() : ''),
+      title: inUI('Looks up words on the page and collects them for your word cards'),
+      hidden: () => !WC,
+      run: () => WC.open(),
+    },
+    {
+      id: 'scratch',
+      group: 1,
+      label: inUI('Scratchpad'),
+      title: inUI('Opens the Scratchpad: notes in tabs; marked text goes in with its place'),
+      key: 'scratchpad',
+      run: () => SCR.open(),
+    },
+    // items whose text was not collected (quizzes, discussions); only in a file that has some
+    {
+      id: 'empty',
+      group: 1,
+      order: 2,
+      label: () => T(document.body.classList.contains('hide-empty') ? 'Show Empty Items' : 'Hide Empty Items'),
+      title: inUI('Hides or shows items whose text was not collected, e.g. quizzes, exercises, discussions'),
+      hidden: !document.querySelector('article.empty'),
+      run: () => {
+        const h = document.body.classList.toggle('hide-empty');
+        document.querySelectorAll('article.empty').forEach((a) => a.classList.toggle('hidden', h));
+      },
+    },
+    {
+      id: 'ask',
+      group: 2,
+      label: inUI('Ask AI…'),
+      title: () =>
+        T(
+          'Saves the marked text (or the paragraph being read) with your question for the AI: ai-question.md in the chosen folder and the clipboard ({k})',
+          { k: PC.keys.shown('reader.ask') }
+        ),
+      key: 'reader.ask',
+      run: () => AI.ask('save'),
+    },
+    {
+      id: 'send',
+      group: 2,
+      label: () => T('Ask {name}…', { name: svcName() }),
+      title: () =>
+        T('Puts your question, the place and the marked text into the input field of {name}; you send it ({k})', {
+          name: svcName(),
+          k: PC.keys.shown('reader.send'),
+        }),
+      key: 'reader.send',
+      run: () => AI.ask('send'),
+    },
+    {
+      id: 'copy-ai',
+      group: 2,
+      label: inUI('Copy for the AI'),
+      title: inUI('Copies the marked text (or the paragraph being read) with its place, for pasting into any chat'),
+      run: () => AI.ask('copy'),
+    },
+    {
+      id: 'answers',
+      group: 2,
+      label: () => T('AI Answers') + (AI && AI.answers && AI.answers().length ? ' (' + AI.answers().length + ')' : ''),
+      title: inUI('Lists the questions the AI answered for this page; needs a folder chosen in Settings > AI'),
+      run: () => CP.show('answers'),
+    },
+    {
+      id: 'keys',
+      group: 3,
+      label: inUI('Keyboard Shortcuts'),
+      title: inUI('Lists every key of this page and what it does (?)'),
+      key: 'shortcutList',
+      run: () => SET.showShortcuts(),
+    },
+    { id: 'how', group: 3, label: inUI('How This Page Works'), run: () => CP.show('how') },
+    {
+      id: 'clear',
+      group: 4,
+      label: inUI("Clear This File's Browser Data…"),
+      title: inUI(
+        'Removes everything this browser keeps for this reading file: settings for this file, palette choice, read marks, reading position, flags, word cards, text edits, list changes, sticky notes and the Scratchpad. The file itself does not change'
+      ),
+      run: () => SET.confirmClearPage(),
+    },
+  ],
 });

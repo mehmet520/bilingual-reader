@@ -35,4 +35,3 @@ function resetRun(file) {
   });
   lsDel(resetKeysAll(file));
 }
-byId('resetfile').addEventListener('click', () => SET.confirmClearPage());

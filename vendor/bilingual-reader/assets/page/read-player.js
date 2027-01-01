@@ -86,7 +86,7 @@ function uiEnd() {
 }
 byId('pAgain')?.addEventListener('click', () => {
   byId('pEnd').hidden = true;
-  const a = (SP.on && SP.cur) || document.querySelector('main article');
+  const a = (onePage() && textNow()) || document.querySelector('main article');
   const p = a && a.querySelector('.v.on [data-p]');
   if (p) p.scrollIntoView({ block: 'center' });
   fromHere();

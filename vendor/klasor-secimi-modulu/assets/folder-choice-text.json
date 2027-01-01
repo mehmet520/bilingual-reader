@@ -18,5 +18,9 @@
  ["{name} has no {file}: it is not this page's folder. Save there anyway?", "{name} içinde {file} yok: bu sayfanın klasörü değil. Yine de oraya kaydedilsin mi?", "{name} enthält {file} nicht: Es ist nicht der Ordner dieser Seite. Trotzdem dort speichern?"],
  ["Downloads itself cannot be chosen there (Chrome and Edge do not allow it): choose “Downloads” above, or a folder inside it.", "İndirilenler klasörünün kendisi orada seçilemez (Chrome ve Edge izin vermiyor): yukarıdaki “İndirilenler”i ya da içindeki bir klasörü seçin.", "Den Download-Ordner selbst kannst du dort nicht wählen (Chrome und Edge erlauben es nicht): Wähle oben „Downloads“ oder einen Ordner darin."],
  ["The page cannot write there by itself: a file goes into Downloads only when you save it with a button.", "Sayfa oraya kendiliğinden yazamaz: bir dosya İndirilenler'e yalnız siz bir düğmeyle kaydedince gider.", "Die Seite kann dort nicht von selbst schreiben: Eine Datei kommt nur in den Download-Ordner, wenn du sie mit einer Schaltfläche speicherst."],
- ["Uses the chosen place for this page", "Seçilen yeri bu sayfa için kullanır", "Verwendet den gewählten Ort für diese Seite"]
+ ["Uses the chosen place for this page", "Seçilen yeri bu sayfa için kullanır", "Verwendet den gewählten Ort für diese Seite"],
+ ["Where should this page keep its files?", "Bu sayfa dosyalarını hangi klasörde saklasın?", "Wo soll diese Seite ihre Dateien speichern?"],
+ ["The page keeps its files in sub-folders here: {list}.", "Sayfa dosyalarını bu klasörün alt klasörlerinde saklar: {list}.", "Die Seite speichert ihre Dateien hier in Unterordnern: {list}."],
+ ["“{f}” is a folder this page makes inside the chosen folder. Choose the folder above it.", "“{f}”, bu sayfanın seçilen klasörün içinde açtığı bir klasör. Onun üstündeki klasörü seçin.", "„{f}“ ist ein Ordner, den diese Seite im gewählten Ordner anlegt. Wähle den Ordner darüber."],
+ ["Choose Folder…", "Klasör Seç…", "Ordner wählen …"]
 ]

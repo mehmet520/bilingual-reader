@@ -271,7 +271,8 @@ def _module(skill, name):
 PCORE = _module("sayfa-cekirdegi", "page_core")
 PALETTES = _module("tema-modulu", "palettes")
 _PAGE_MODULES = (("ayarlar-modulu", "settings_panel"), ("icindekiler-modulu", "contents_panel"), ("bul-modulu", "page_find"),
-                 ("yazdirma-modulu", "page_print"), ("notlar-modulu", "page_notes"), ("zamanlayici-modulu", "page_timer"))
+                 ("yazdirma-modulu", "page_print"), ("notlar-modulu", "page_notes"), ("zamanlayici-modulu", "page_timer"),
+                 ("okuma-duzeni-modulu", "reading_view"))
 _sys.path.insert(0, str(HERE.parent.parent / "yapay-zeka-koprusu-modulu" / "scripts"))
 from ai_bridge import page as AIB  # noqa: E402
 
@@ -299,11 +300,11 @@ def paragraphs(parts):
 # here in this order. The JavaScript is one script: a function may be used before its file, a const or let only after it; what runs at once runs in this order
 PAGE_FILES = HERE.parent / "assets" / "page"
 CSS_FILES = ("base.css", "controls.css", "colors.css", "two-languages.css", "text.css", "top-bar.css", "panels.css",
-             "single-page.css", "words.css", "flags.css", "edit-text.css", "read-aloud.css", "accessibility.css", "print.css")
-JS_FILES = ("copies.js", "base.js", "storage.js", "display-language.js", "settings.js", "reading-place.js", "sentences.js",
-            "colors.js", "two-languages.js", "text-look.js", "top-bar.js", "read-marks.js", "keys.js", "print.js",
+             "words.css", "flags.css", "edit-text.css", "read-aloud.css", "accessibility.css", "print.css")
+JS_FILES = ("copies.js", "base.js", "storage.js", "display-language.js", "settings.js", "reading-place.js", "reading-view.js", "sentences.js",
+            "colors.js", "two-languages.js", "text-look.js", "top-bar.js", "keys.js", "print.js",
             "more-menu.js", "read-aloud.js", "read-voices.js", "read-recorded.js", "read-highlight.js", "read-player.js",
-            "flags.js", "about.js", "edit-text.js", "words.js", "single-page.js", "opening.js", "accessibility.js", "reset.js",
+            "flags.js", "about.js", "edit-text.js", "words.js", "opening.js", "accessibility.js", "reset.js",
             "modules.js")
 
 
@@ -515,27 +516,13 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
     head = ('<!doctype html>\n<html lang="' + lang + '" data-langs="' + " ".join(langs) + '"' + (' data-arabic' if has_ar else '') + '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
             + (f'<meta name="page-id" content="{page_id}">\n' if page_id else '') + '<title>' + html.escape(title) + '</title><style>' + CSS + '</style>' + PCORE.dedupe(module_heads() + WMP.head() + (WCP.head() if WCP else '') + theme_head() + PALETTES.head()) + color_head()
             + ar_font + '<script id="ui18n" type="application/json">' + ui_json(langs) + '</script></head>\n')
-    bar = ('<body>' + SPRITE + '<div id="prog" role="progressbar" aria-label="Position in the file" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div><header>'
+    bar = ('<body>' + SPRITE + '<header>'
            '<button id="navbtn" type="button"></button>\n'
            '<div class="ttl"><strong>' + html.escape(heading) + '</strong><span id="hpos" class="muted" aria-live="off"></span></div>\n'
            '<button id="findbtn" type="button"></button><button id="menubtn" type="button"></button>'
-           '<button id="morebtn" type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false" aria-controls="moremenu" title="Opens Print, Translation Issues, Word Cards, the Scratchpad, Ask AI, the timer, Keyboard Shortcuts, How This Page Works and Clear This File\'s Browser Data">' + ic("ellipsis") + '</button>\n')
-    # ⋯ More (ÖNERİ-283): the commands; Save as PDF… opens its own small dialog, Translation Issues, Keyboard Shortcuts and
-    # How This Page Works open in the side panel (where Contents opens)
-    more = ('<div id="moremenu" role="menu" aria-label="More" hidden>'
-            '<button id="mPrint" type="button" role="menuitem" title="Chooses what to print, then opens the browser\'s print window; Save as PDF is there">Print…</button>'
-            '<button id="mApp" type="button" role="menuitem" title="Opens this reading file in Bilingual Reader to change its languages, engines or audio; needs the app on this Mac" hidden>Open in Bilingual Reader</button>'
-            '<button id="mNoAud" type="button" role="menuitem" hidden title="Saves a copy of this file without the recorded audio (much smaller). The copy reads aloud with the voices of the device. On iPad: choose “Save to Files”.">Save Copy Without Audio…</button>'
-            '<button id="mFlags" type="button" role="menuitem" title="Collects the paragraphs you flagged as badly translated, so you can copy them for an AI to fix (F flags a paragraph)"><span><span>Translation Issues</span> (<span id="flagn">0</span>)</span></button>'
-            '<button id="mCards" type="button" role="menuitem" title="Looks up words on the page and collects them for your word cards">Word Cards</button>'
-            '<button id="mScratch" type="button" role="menuitem" title="Opens the Scratchpad: notes in tabs; marked text goes in with its place">Scratchpad</button>'
-            '<button id="mAsk" type="button" role="menuitem">Ask AI…</button><button id="mSend" type="button" role="menuitem"></button><button id="mCopyAi" type="button" role="menuitem">Copy for the AI</button>'
-            '<button id="mAnswers" type="button" role="menuitem" title="Lists the questions the AI answered for this page; needs a folder chosen in Settings > AI">AI Answers</button>'
-            '<button id="empty" type="button" role="menuitem" title="Hides or shows items whose text was not collected, e.g. quizzes, exercises, discussions">Hide Empty Items</button>'
-            '<button id="mKeys" type="button" role="menuitem" title="Lists every key of this page and what it does (?)">Keyboard Shortcuts</button>'
-            '<button id="mHow" type="button" role="menuitem">How This Page Works</button><div class="msep" role="separator"></div>'
-            '<button id="resetfile" type="button" role="menuitem" title="Removes everything this browser keeps for this reading file: settings for this file, palette choice, read marks, reading position, flags, word cards, text edits, list changes, sticky notes and the Scratchpad. The file itself does not change">Clear This File\'s Browser Data…</button></div>\n'
-            '<div id="brprint" class="brprint" hidden><label>Orientation <select id="pdforient"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>'
+           '<button id="morebtn" type="button">' + ic("ellipsis") + '</button>\n')
+    # Print…'s own rows (paper size, orientation), kept here until its window takes them
+    prows = ('<div id="brprint" class="brprint" hidden><label>Orientation <select id="pdforient"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>'
             '<label>Paper size <select id="pdfsize"><option value="A4">A4</option><option value="A5">A5</option></select></label>'
             '</div>\n')
     # ⚙ Settings is the settings module's panel (ayarlar-modulu); the page's own controls stay these elements, kept here until the
@@ -544,7 +531,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
              '<div class="brset" id="bs-voice"><label class="spm-l" id="pVoiceL" for="pVoice">Voice</label><select id="pVoice"></select><button id="pVreset" class="spm-sb" type="button" aria-label="Reload the voice list" title="Reloads the voice list and brings back voices hidden after failing twice">↺</button></div>'
              '<div class="brset" id="bs-sleep"><span class="spm-l">Sleep Timer</span><div class="spm-seg spm-seg3" id="pSleep" role="radiogroup" aria-label="Sleep timer"><button type="button" role="radio" data-m="0" title="Keeps reading until you stop it">Off</button><button type="button" role="radio" data-m="15" title="Pauses reading after 15 minutes, at the end of a sentence; ▶ goes on from there">15 min</button><button type="button" role="radio" data-m="30" title="Pauses reading after 30 minutes, at the end of a sentence; ▶ goes on from there">30 min</button><button type="button" role="radio" data-m="end" title="Pauses reading at the end of the text being read; ▶ goes on with the next text">End of Text</button></div><span id="pSleepT" class="muted" role="status"></span></div>'
              '</div>\n')
-    tools = brset + more + '</header>\n'
+    tools = brset + prows + '</header>\n'
     player = ('<div id="player" role="region" aria-label="Read aloud player"><div id="pprog" role="slider" tabindex="0" aria-label="Position in the text" aria-valuemin="1" title="Goes to a sentence: click or tap on the line"><span id="pprogf"></span></div><div class="pr"><span class="tp">'
               '<button id="pPrev" class="tb" type="button" aria-label="Previous sentence" title="Goes back one sentence (←); ↑ goes back one paragraph">' + ic("prev") + '</button>'
               '<button id="pPlay" class="tb" type="button" aria-label="Play" title="Plays or pauses (Space bar while reading). After a pause, play goes on where it stopped, even after scrolling (a device voice repeats that sentence from its start). After Stop, or nothing read yet: from the sentence at the reading line. Key R reads from the reading line, Alt+click from a sentence.">' + ic("play") + '</button>'
@@ -560,7 +547,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
               '<button id="pSet" class="tb" type="button" aria-label="Audio settings" title="Opens voice, continuous reading, pause, repeat and sleep timer settings">' + ic("gear") + '</button></span></div></div>')
     # the Contents panel is the contents module's (icindekiler-modulu): its tree is read from this list; Translation Issues, Word
     # Cards, Keyboard Shortcuts and How This Page Works are its other views (these sections, mounted when shown)
-    body = ('<a id="skip" class="skip" href="#main">Skip to Text</a><div class="wrap"><div id="brviews" hidden><ol id="toc">' + toc + '</ol>'
+    body = ('<div class="wrap"><div id="brviews" hidden><ol id="toc">' + toc + '</ol>'
             '<section id="sv-flags" class="sv" hidden><p class="muted">Paragraphs flagged as badly translated in this file. Copy them and paste them to the AI to fix; a flag clears itself when the text changes.</p>'
             '<div class="lv"><button id="review" class="sw" type="button" role="switch" aria-checked="false" title="Flags a clicked or tapped sentence instead of reading it aloud; ⚑ in the player flags the sentence being read">Check translations</button>'
             '<button id="flagtext" type="button" title="Flags every paragraph of the text on screen">Flag This Text</button><button id="flagall" type="button" title="Flags every paragraph of the document">Flag All</button></div>'
@@ -574,7 +561,7 @@ def page(title, heading, toc, main, footer="", lang="en", langs=DEFAULT_LANGS, a
             '<div class="lv"><button id="edit" class="sw" type="button" role="switch" aria-checked="false" title="Opens a clicked sentence of the original language for editing">Edit text</button></div><p id="edcount" class="muted"></p>'
             '<div class="lv"><button id="edapp" type="button" title="Opens Bilingual Reader on this Mac with the changes; it makes a new reading file">Apply in Bilingual Reader</button>'
             '<button id="edsave" type="button" title="Saves a copy of this file with the changes inside; open it in Bilingual Reader on any Mac to apply them">Save Copy with Changes…</button><button id="edclear" type="button">Discard Changes</button></div></section>'
-            '</div><main id="main" tabindex="-1">' + main + '\n'
+            '</div><main id="main">' + main + '\n'
             + footer + '\n</main></div>'
             '<dialog id="edbox" aria-labelledby="edT"><h2 id="edT">Edit Sentence</h2><textarea id="edtext" rows="4" aria-labelledby="edT"></textarea>'
             '<ol id="edlist"></ol><p class="muted edone">Split at Cursor makes two sentences where the cursor is (a period is added when the first part has no end mark).</p>'

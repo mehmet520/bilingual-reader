@@ -1,0 +1,188 @@
+/* reading-view.css - the reading view: the toolbar that moves away, the progress line under it, what stands at a section's end, Skip to
+   Text. Colours: the host's tokens of the shared theme set (tema-modulu) or Bilingual Reader's, else its own light and dark values.
+   Sizes: web-uygulama-standartlari.md §2; the touch areas of 44 px are the page core's (pc-hit, pc-hits). */
+.rv-bar,
+.rv-line,
+.rv-read,
+.rv-pager,
+.rv-skip,
+.rv-jump {
+  --rv-bg: var(--surface, var(--bg, light-dark(#fff, #1c1c1e)));
+  --rv-fg: var(--ink, var(--fg, light-dark(#1d1d1f, #ececf1)));
+  --rv-muted: var(--muted, light-dark(#43443f, #b9b9c0));
+  --rv-outline: var(--outline, var(--accent, light-dark(#646466, #a4a4aa)));
+  --rv-accent: var(--accent, light-dark(#1b4780, #a9c7f5));
+  --rv-focus: var(--focus, var(--rv-accent));
+  --rv-font: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif);
+}
+@media screen {
+  .rv-off {
+    display: none !important;
+  }
+}
+/* the bar lies over the text and only moves (its buttons stay Tab stops: the focus brings it back); its height in the page's flow is kept
+   by reading-view.js. The progress line hangs under it and stays at the window's edge when it is gone */
+.rv-bar {
+  position: sticky;
+  top: 0;
+}
+.rv-bar-hidden .rv-bar {
+  transform: translateY(-100%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rv-bar {
+    transition: transform 0.2s;
+  }
+}
+.rv-line {
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 3px;
+  pointer-events: none;
+}
+.rv-line > span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--rv-accent);
+}
+.rv-read,
+.rv-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0 0;
+  font: 13px/1.35 var(--rv-font);
+  color: var(--rv-fg);
+}
+.rv-state:empty {
+  display: none;
+}
+.rv-state {
+  color: var(--rv-muted);
+  font-weight: 600;
+}
+.rv-mark {
+  min-height: 28px;
+  margin: 0;
+  padding: 2px 12px;
+  color: var(--rv-fg);
+  background: var(--rv-bg);
+  border: 1px solid var(--rv-outline);
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+/* in Continuous Scroll the next section follows anyway */
+.rv-pager {
+  display: none;
+  justify-content: space-between;
+}
+.rv-single .rv-pager {
+  display: flex;
+}
+.rv-topnav {
+  margin: 0 0 16px;
+}
+.rv-pager a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  max-width: 45%;
+  color: var(--link, var(--rv-accent));
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.rv-pager a:hover {
+  text-decoration: underline;
+}
+.rv-pager a[hidden] {
+  display: none;
+}
+.rv-next {
+  margin-inline-start: auto;
+  text-align: end;
+}
+.rv-count {
+  color: var(--rv-muted);
+  font-variant-numeric: tabular-nums;
+}
+.rv-topnav .rv-count {
+  order: 1;
+}
+.rv-topnav .rv-next {
+  order: 2;
+  margin-inline-start: 0;
+}
+.rv-skip {
+  position: fixed;
+  left: 8px;
+  top: -80px;
+  z-index: 1001;
+  padding: 8px 12px;
+  color: var(--rv-bg);
+  background: var(--rv-fg);
+  border-radius: 8px;
+  font: 600 14px/1.3 var(--rv-font);
+  text-decoration: none;
+}
+.rv-skip:focus {
+  top: 8px;
+}
+.rv-jump {
+  position: fixed;
+  inset-inline-end: 12px;
+  bottom: calc(max(16px, 12px + var(--bar-bottom, 0px)) + env(safe-area-inset-bottom));
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rv-jump button {
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  color: var(--rv-fg);
+  background: var(--rv-bg);
+  border: 1px solid var(--rv-outline);
+  border-radius: 16px;
+  font: 600 15px/1 var(--rv-font);
+  cursor: pointer;
+}
+:is(.rv-read, .rv-pager, .rv-skip, .rv-jump) :focus-visible,
+.rv-skip:focus-visible {
+  outline: 2px solid var(--rv-focus);
+  outline-offset: 2px;
+}
+/* a narrow window: the end of a section can be scrolled above the two buttons */
+@media (max-width: 900px) {
+  .rv-jumps .rv-pager:not(.rv-topnav) {
+    margin-bottom: calc(112px + var(--bar-bottom, 0px));
+  }
+  .rv-bar-hidden .rv-jump {
+    translate: 0 calc(100% + 40px + var(--bar-bottom, 0px));
+  }
+}
+@media (pointer: coarse) {
+  .rv-jump {
+    gap: 16px;
+  }
+}
+@media print {
+  .rv-read,
+  .rv-pager,
+  .rv-line,
+  .rv-skip,
+  .rv-jump {
+    display: none !important;
+  }
+  .rv-bar {
+    position: static;
+    margin: 0 !important;
+    transform: none !important;
+  }
+}

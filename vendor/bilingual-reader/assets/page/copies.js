@@ -59,21 +59,17 @@ function saveCopy(name, html) {
     })
     .catch((e) => note(T('Not saved: {e}', { e: (e && e.message) || e }), true));
 }
-if (PRISTINE) {
-  const b = document.getElementById('mNoAud');
-  b.hidden = false;
-  b.addEventListener('click', () => {
-    const n = noAudioName(),
-      h = noAudioHtml();
-    if (IOS && navigator.canShare) {
-      const f = new File([h], n, { type: 'text/html' });
-      if (navigator.canShare({ files: [f] })) {
-        navigator.share({ files: [f] }).catch((e) => {
-          if (e.name !== 'AbortError') saveCopy(n, h);
-        });
-        return;
-      }
+function saveWithoutAudio() {
+  const n = noAudioName(),
+    h = noAudioHtml();
+  if (IOS && navigator.canShare) {
+    const f = new File([h], n, { type: 'text/html' });
+    if (navigator.canShare({ files: [f] })) {
+      navigator.share({ files: [f] }).catch((e) => {
+        if (e.name !== 'AbortError') saveCopy(n, h);
+      });
+      return;
     }
-    saveCopy(n, h);
-  });
+  }
+  saveCopy(n, h);
 }

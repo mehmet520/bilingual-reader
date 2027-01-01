@@ -73,8 +73,12 @@
 }
 .pc-menu kbd {
   flex: none;
+  min-width: 0;
+  padding: 0;
   padding-inline-start: 16px;
   color: var(--pc-muted);
+  background: none;
+  border: 0;
   font: inherit;
   font-weight: 600;
 }

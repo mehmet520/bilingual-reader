@@ -1,5 +1,5 @@
 // The shared page modules, made when the page's own code is there: Contents with its views, Find, Print…, Ask AI, sticky notes and the Scratchpad, the
-// timer; the page's own elements in Settings; the ⋯ entries whose text changes (moreSync). Must stay the last file.
+// timer; the page's own elements in Settings. Must stay the last file.
 
 // ---- ⚙ Settings: the page's own elements in custom rows (#brset: the voice, the sleep timer), the palettes' row, the Words tab's content (the word meanings module's)
 {
@@ -94,24 +94,16 @@ CP = ContentsPanel.create({
   narrowAt: 860,
   // side by side the two columns together keep 900 px (about 45 letters a line each at the normal size); without that room the contents open over the text
   minText: () => (document.body.classList.contains('sbs') ? 900 : 320),
-  read: (id) => read.has(id),
-  current: () => {
-    const a = SP.on ? SP.cur : (lastAn && lastAn.a) || null;
-    return a ? a.id : curText;
-  },
+  read: RV.isRead,
+  current: RV.current,
   count: (id) => (FIND ? FIND.count(id) : 0),
   countLabel: { en: '{n} found', tr: '{n} bulundu', de: '{n} gefunden' },
   // Single Page: a text is shown first, a closed word list opens; the module then brings it under the bar (the bar does not hide)
   onNavigate: (id) => {
-    hold();
-    const t = document.getElementById(id);
-    if (!t) return false;
-    if (t.closest('.wpan')) openList(t);
-    const a = textOf(t);
-    if (SP.on && a && a !== SP.cur) showText(a, false, true);
+    const t = byId(id);
+    if (t) RV.show(t, { scroll: false });
     return false;
   },
-  busy: () => !byId('moremenu').hidden,
 });
 // Keep Open was this page's own key: carried over once
 SET.migrate({ navKeep: (raw) => (raw === '0' ? { contentsKeep: false } : raw === '1' ? { contentsKeep: true } : {}) });
@@ -167,7 +159,6 @@ CP.addView({
   },
 });
 if (WC) WC.addView(CP, { buttons: [CARDAPP] });
-else byId('mCards').hidden = true;
 
 // Find (ÖNERİ-251) is the find module (bul-modulu): 🔍 or / opens its bar as a row of the
 // top bar; every match in the languages shown, "3 / 35", Enter / ⇧ Enter, Esc; accents and capitals do not matter (Turkish İ/ı too).
@@ -185,19 +176,11 @@ FIND = PageFind.create({
   container: 'header',
   bar: 'header',
   scope: 'main',
-  skip: '.v:not(.on):not(.side),.tabs,.tabs2,.pager,.readrow,.wallb,.wacts',
+  skip: '.v:not(.on):not(.side),.tabs,.tabs2,[data-rv],.wallb,.wacts',
   revealable: 'main article,main .wpan,main section.module,main h2.lesson',
-  reveal: (el) => {
-    openList(el);
-    const a = textOf(el);
-    if (SP.on && a && a !== SP.cur) {
-      showText(a, false, false);
-      hold();
-    }
-  },
+  reveal: openText,
   settings: SET,
   contents: CP,
-  busy: () => !byId('moremenu').hidden,
 });
 // the word lists are drawn when the find bar opens (a closed list is drawn only when it opens): their words are found too
 document.addEventListener('focusin', (e) => {
@@ -224,10 +207,10 @@ PRN = PagePrint.create({
             T(
               'Decides whether the print holds only the text you are reading, with its headings, or the whole file; until you choose it follows View, then your choice stays for this file and also applies to ⌘ P.'
             ),
-          default: () => (SP.on ? 'this' : 'all'),
+          default: () => (onePage() ? 'this' : 'all'),
           names: { this: 'This Text', all: 'All Texts', some: 'Selected Texts…' },
           sections: printSections,
-          current: () => (SP.on ? SP.cur : textAt())?.id,
+          current: () => textNow()?.id,
           with: 'main>.muted',
         }
       : null,
@@ -255,7 +238,6 @@ PRN.on('before', () => {
   if (f) f.parentElement.append(f);
 }).on('after', clearRows); // the source line stays last, under the notes and the AI's answers
 // after the range is taken: the rows built for print move the text at the reading line
-byId('mPrint').addEventListener('click', () => PRN.open());
 
 // ---- Ask AI (yapay-zeka-koprusu-modulu): a place is the paragraph (in the language marked) with the same paragraph in the other
 // languages; the record's extra fields name the text language and the paragraph key (bilingual-reader skill)
@@ -342,9 +324,6 @@ AI = AiBridge.create({
   },
   preambleExtra: aiAbout,
   chatExtra: (l) => aiAbout(l).join(' '),
-  onAnswers: () => {
-    if (window.moreSync) moreSync();
-  },
   // the folder window says what this page keeps there (the module's title stays general)
   folder: {
     description: () =>
@@ -378,10 +357,7 @@ AI = AiBridge.create({
     CP.show('ai-answer');
   },
   goTo: (anchor) => {
-    const a = document.getElementById(anchor);
-    if (!a) return;
-    if (SP.on && TEXTS.includes(a)) showText(a, true, true);
-    else a.scrollIntoView({ block: 'start' });
+    RV.show(anchor);
   },
 });
 SET.tab({
@@ -416,11 +392,6 @@ LANGS.forEach((l) =>
       ),
   })
 );
-byId('mAsk').addEventListener('click', () => AI.ask('save'));
-byId('mSend').addEventListener('click', () => AI.ask('send'));
-byId('mCopyAi').addEventListener('click', () => AI.ask('copy'));
-byId('mAnswers').addEventListener('click', () => CP.show('answers'));
-moreBtn.addEventListener('pointerdown', () => AI.capture()); // the marked text, before the menu's click may take it away
 
 // ---- sticky notes and the Scratchpad (notlar-modulu): their buttons near the marked text are in the AI bridge's row (above); the
 // notes file goes into the folder chosen in Settings > AI (notes/<title>_my notes.md)
@@ -434,11 +405,8 @@ NOTES = PageNotes.create({
   print: PRN,
   ai: AI,
   selectionButton: false,
-  skip: '.tabs,.tabs2,.pager,.readrow,.wall',
-  reveal: (el) => {
-    const a = textOf(el);
-    if (SP.on && a && a !== SP.cur) showText(a, false, false);
-  },
+  skip: '.tabs,.tabs2,[data-rv],.wall',
+  reveal: openText,
 });
 SCR = PageScratch.create({
   key: 'reading-page',
@@ -448,56 +416,19 @@ SCR = PageScratch.create({
   contents: CP,
   ai: AI,
 });
-byId('mScratch').addEventListener('click', () => SCR.open());
 
 // ---- the timer (zamanlayici-modulu): Countdown, Stopwatch and Pomodoro (Exam divides its time among tasks, a reading file has none); its chip left of 🔍 while it runs, Timer in ⋯ More
-{
-  const mb = document.createElement('button');
-  mb.type = 'button';
-  mb.id = 'mTimer';
-  mb.setAttribute('role', 'menuitem');
-  byId('empty').before(mb);
-  TMR = PageTimer.create({
-    key: 'reading-page',
-    page: WEBF ? PAGE : undefined,
-    settings: SET,
-    modes: ['down', 'up', 'pomo'],
-    mountChip: (c) => byId('findbtn').before(c),
-    menuItem: (it) => {
-      const s = () => {
-        mb.textContent = it.label();
-        mb.title = it.title();
-      };
-      s();
-      mb.addEventListener('click', () => it.run());
-      RELANG.push(s);
-      mb.sync = s;
-    },
-    returnFocus: '#morebtn',
-  });
-}
-// the ⋯ entries that change: the AI service's name, the timer's state, the answers' number
-window.moreSync = () => {
-  byId('mSend').textContent = T('Ask {name}…', { name: svcName() });
-  byId('mSend').title = T(
-    'Puts your question, the place and the marked text into the input field of {name}; you send it ({k})',
-    { name: svcName(), k: PC.keys.shown('reader.send') }
-  );
-  byId('mAsk').title = T(
-    'Saves the marked text (or the paragraph being read) with your question for the AI: ai-question.md in the chosen folder and the clipboard ({k})',
-    { k: PC.keys.shown('reader.ask') }
-  );
-  if (WC) byId('mCards').textContent = WC.label();
-  byId('mCopyAi').title = T(
-    'Copies the marked text (or the paragraph being read) with its place, for pasting into any chat'
-  );
-  const n = AI.answers ? AI.answers().length : 0;
-  byId('mAnswers').textContent = T('AI Answers') + (n ? ' (' + n + ')' : '');
-  const tb = byId('mTimer');
-  if (tb && tb.sync) tb.sync();
-};
+TMR = PageTimer.create({
+  key: 'reading-page',
+  page: WEBF ? PAGE : undefined,
+  settings: SET,
+  modes: ['down', 'up', 'pomo'],
+  mountChip: (c) => byId('findbtn').before(c),
+  menuItem: (it) =>
+    MORE.add({ id: 'timer', group: 1, order: 1, label: it.label, title: it.title, key: 'timer', run: it.run }),
+  returnFocus: '#morebtn',
+});
 
-textKeys();
 setKey('a', () => AI.ask('save'), 'ask', 'Ask AI…');
 setKey(
   'g',
@@ -505,7 +436,3 @@ setKey(
   'send',
   () => T('Ask {name}…', { name: svcName() })
 );
-// the ⋯ entries that change are written at once and again in a new display language (not only when the menu opens)
-moreSync();
-RELANG.push(() => moreSync());
-onScroll();

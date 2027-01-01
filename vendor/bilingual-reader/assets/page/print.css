@@ -8,12 +8,8 @@
       print-color-adjust: exact !important;
     }
     header,
-    #prog,
-    .skip,
     .tabs,
     .src,
-    .readrow,
-    .pager,
     main::after,
     #player,
     #edsel,

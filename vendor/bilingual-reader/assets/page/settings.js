@@ -35,10 +35,6 @@ const SET = SettingsPanel.create({
   texts: Object.keys(I18N).map((k) => [k, I18N[k].tr || k, I18N[k].de || k]),
   pagePrefixes: [FK('')],
   resetNote: 'Your palettes, read marks, flags, the reading position, sticky notes and the Scratchpad stay.',
-  busy: () => {
-    const m = document.getElementById('moremenu');
-    return !!m && !m.hidden;
-  },
   onReset: () => resetRun(false),
   onClearPage: () => {
     resetRun(true);
@@ -65,10 +61,9 @@ UIL = SET.lang();
 // read and the sleep timer are the page's own elements (custom rows): a list that is edited in place, a list that follows the language read, a
 // state of the reading going on now
 const twoOn = (get) => LANGS.length > 1 && get('two');
-// The order of the panel: its tabs and groups. The rows stand in the file of their topic, which adds them with setRow; here only the two that come first in a group
-// several topics share
-const manyTexts = () => document.querySelectorAll('main article:not(.empty)').length > 1,
-  setRow = (group, o) => SET.row(Object.assign({ group }, o));
+// The order of the panel: its tabs and groups. The rows stand in the file of their topic, which adds them with setRow; here only one that comes first in a
+// group several topics share
+const setRow = (group, o) => SET.row(Object.assign({ group }, o));
 // a choice kept under an older name, taken over once: SET.migrate({old: was.on('row')}) for '0' │ other, off: '1' │ other, num: a number above 0, val: as it is
 const was = {
   on: (k) => (raw) => ({ [k]: raw !== '0' }),
@@ -86,21 +81,6 @@ const setKey = (k, fn, id, label) =>
 SET.group({ id: 'appearance:view', tab: 'appearance' });
 SET.group({ id: 'appearance:text', tab: 'appearance' });
 SET.group({ id: 'appearance:color', tab: 'appearance' });
-setRow('appearance:view', {
-  key: 'view',
-  id: 'view',
-  type: 'segmented',
-  scope: 'page',
-  default: 'seamless',
-  options: [
-    ['single', 'Single Page'],
-    ['seamless', 'Continuous Scroll'],
-  ],
-  label: 'View',
-  showIf: manyTexts,
-  wrap: true,
-  tip: 'Decides whether you scroll through all texts at once or read one text at a time; one at a time, the ← → buttons and keys, swiping, the contents and N / P change the text.',
-});
 setRow('appearance:color', {
   key: 'marks',
   id: 'marks',
@@ -124,7 +104,7 @@ SET.tab({
 SET.tab({ id: 'words', label: () => T('Words') });
 SET.group({ id: 'words:lookup', tab: 'words' });
 SET.group({ id: 'languages:reader', tab: 'languages' });
-SET.migrate({ marks: was.on('marks'), [FK('view')]: was.val('view') });
+SET.migrate({ marks: was.on('marks') });
 // The player's ⚙ and the repeat counter open its Audio tab
 function openTools(t) {
   SET.open(t);

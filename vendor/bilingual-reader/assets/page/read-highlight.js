@@ -245,7 +245,7 @@ function ttsHi(x) {
     hlDraw();
     return;
   }
-  spFollow(speakingEl);
+  readingInto(speakingEl);
   speakingEl.classList.add('speaking');
   hlEls = [speakingEl, ...mates(speakingEl)];
   hlEls.slice(1).forEach((e) => e.classList.add('speaking2'));
@@ -263,7 +263,7 @@ function ttsFollow(el) {
     top = hb + 8,
     bot = innerHeight - playerH() - 8;
   if (r.height < bot - top ? r.top >= top && r.bottom <= bot : r.bottom > top + 40 && r.top < bot - 40) return;
-  quiet();
+  PC.places.ownScroll(500);
   window.scrollBy(0, r.top - (hb + (bot - hb) / 3));
 }
 function onScreen(el) {
@@ -275,7 +275,7 @@ function onScreen(el) {
 
 // Follow: on when playing starts; it turns off when the user scrolls (wheel, touch, keyboard, scroll bar)
 // and the page does not scroll when the sentence being read changes. It turns on again: (a) the button/key of the language already shown in the column while playing
-// (refocus), (b) when the user scrolls the sentence being read onto the screen. The program's own scrolling (quiet) does not count as user scrolling.
+// (refocus), (b) when the user scrolls the sentence being read onto the screen. The program's own scrolling (PC.places.ownScroll) does not count as user scrolling.
 function userScrolled() {
   if (TS.st === 'idle' || !speakingEl) return;
   const v = onScreen(speakingEl);
@@ -312,7 +312,7 @@ const manualScroll = (e) => {
 addEventListener(
   'scroll',
   () => {
-    if (Date.now() >= quietUntil && Date.now() - (TS.uT || 0) < 1500) userScrolled();
+    if (!PC.places.ownScroll() && Date.now() - (TS.uT || 0) < 1500) userScrolled();
   },
   { passive: true }
 );
@@ -325,7 +325,7 @@ function refocus() {
   const a = b.closest('article'),
     p = ic ? ic.dataset.ilp : b.dataset.p,
     hb = Math.max(0, document.querySelector('header').getBoundingClientRect().bottom);
-  quiet();
+  PC.places.ownScroll(500);
   window.scrollBy(0, b.getBoundingClientRect().top - (hb + (innerHeight - hb) / 3));
   TS.follow = true;
   TS.wasVis = true;

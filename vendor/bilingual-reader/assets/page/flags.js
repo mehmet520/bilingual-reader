@@ -162,7 +162,6 @@ function toggleFlag() {
 }
 function showFlags() {
   document.getElementById('flagcopy').textContent = T('Copy Flagged ({n})', { n: flags.size });
-  document.getElementById('flagn').textContent = flags.size;
   document.getElementById('flagcopy').disabled =
     document.getElementById('flagclear').disabled =
     document.getElementById('flagsave').disabled =
@@ -183,9 +182,7 @@ function showFlags() {
     b.textContent = titleOf(a) + ' · ' + (t.length > 90 ? t.slice(0, 90) + '…' : t);
     b.addEventListener('click', (ev) => {
       ev.preventDefault();
-      if (SP.on && SP.cur !== a) showText(a, true);
-      e.scrollIntoView({ block: 'center' });
-      e.classList.add('flash');
+      goToBlock(e);
     });
     li.appendChild(b);
     L.appendChild(li);
@@ -344,8 +341,7 @@ function setReview(on) {
 }
 byId('review').addEventListener('click', () => setReview(!REVIEW));
 byId('flagtext').addEventListener('click', () => {
-  const a = (SP.on && SP.cur) || topAnchor()?.el?.closest('article');
-  if (a) flagMany(paraKeys([a]));
+  flagMany(paraKeys([textNow()]));
 });
 byId('flagall').addEventListener('click', () => flagMany(paraKeys(TEXTS)));
 byId('pFlag').addEventListener('click', () => {
@@ -360,7 +356,7 @@ document.addEventListener(
   'click',
   (e) => {
     if (!REVIEW && !EDITING) return;
-    if (e.target.closest('a,button,input,textarea,header,nav,.tabs,.readrow,#player,#edbox')) return;
+    if (e.target.closest('a,button,input,textarea,header,nav,.tabs,[data-rv],#player,#edbox')) return;
     const el = e.target.closest('main .s,main .ilc,main .v [data-p]');
     if (!el || String(getSelection()).trim()) return;
     e.preventDefault();

@@ -462,7 +462,6 @@ function cycleLay() {
 document.addEventListener('click', (e) => {
   const b = e.target.closest('.tabs button');
   if (!b) return;
-  quiet();
   const v = b.dataset.v,
     L = root.dataset.lang,
     R = root.dataset.side || '';

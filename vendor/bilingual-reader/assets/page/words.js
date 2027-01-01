@@ -25,9 +25,6 @@ const WC = window.WordCards
       key: FK('cards'),
       t: T,
       settings: SET,
-      onChange: () => {
-        if (window.moreSync) moreSync();
-      },
     })
   : null;
 const CARDS = WC ? WC.items : [];
@@ -168,8 +165,7 @@ var WM = WordMeanings.create({
   firstNote: true, // the first page with word meanings in this browser: how to open them, a line at the bottom until its ×
   // ↩ Go to the Sentence in the lists: a text hidden by Single Page shows first, the sentence is marked as after a language change
   reveal: (el) => {
-    const a = textOf(el);
-    if (SP.on && a && a !== SP.cur) showText(a, true);
+    openText(el);
   },
   place: (p, w) => [...p.querySelectorAll('.s[data-s]')].find((x) => hasWord(cleanText(x), w)) || p,
   foundClass: 'flash',

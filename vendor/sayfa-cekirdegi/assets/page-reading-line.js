@@ -120,16 +120,23 @@
       return r.height ? r.top : null;
     }
     r = x.getClientRects();
+    // letters at the beginning of a line have an empty box at the end of the line above, too
+    for (i = 0; i < r.length; i++) if (r[i].height && r[i].width) return r[i].top;
     for (i = 0; i < r.length; i++) if (r[i].height) return r[i].top;
     return null;
   }
 
   // a change may take the paragraph out of the page and put it back, or wrap its sentences: a Range does not live through that. So its letters
   // are also known by their number in the block; they are looked for there, the nearest ones with the same words
+  // without what the tool says is no part of the text (PC.textRules: lines of the other language put between the sentences)
+  function letters(el) {
+    var skip = PC.textRules().skip;
+    return PC.textNodes(el, skip && !el.closest(skip) ? { skip: skip } : {});
+  }
   function number(at) {
     var n = 0;
     if (!at || !at.range || at.text) return at;
-    PC.textNodes(at.el, {}).some(function (t) {
+    letters(at.el).some(function (t) {
       if (t === at.range.startContainer) return true;
       n += t.nodeValue.length;
       return false;
@@ -142,7 +149,7 @@
     var nodes, s, i, best, r;
     if (!at.text || !at.el.isConnected) return null;
     if (at.range && at.range.startContainer.isConnected && String(at.range).slice(0, 24) === at.text) return at.range;
-    nodes = PC.textNodes(at.el, {});
+    nodes = letters(at.el);
     s = nodes.map((t) => t.nodeValue).join('');
     for (i = s.indexOf(at.text), best = -1; i >= 0; i = s.indexOf(at.text, i + 1))
       if (best < 0 || Math.abs(i - at.n) < Math.abs(best - at.n)) best = i;
@@ -194,8 +201,13 @@
   // brings a place back to its height: what to() gives, else the same letters, else the same part of the same block
   function settle(at, to) {
     var x = to ? to(at) : null;
-    var y = x ? topOf(x.el ? x.range || x.el : x) : null;
+    var part = x && x.el && !x.range && x.ratio != null;
+    var y = x && !part ? topOf(x.el ? x.range || x.el : x) : null;
     var r;
+    if (part && drawn(x.el)) {
+      r = x.el.getBoundingClientRect();
+      y = r.top + x.ratio * r.height - (at.line - at.y);
+    }
     if (y === null) y = topOf(at.text ? lettersAgain(at) : at.range);
     if (y === null && at.el.isConnected && drawn(at.el)) {
       r = at.el.getBoundingClientRect();
@@ -236,7 +248,7 @@
   }
 
   // keep(change, {at, to}) -> what change() gives. at: an element, a Range or what atLine() gave; to(at): asked after the change for what
-  // stands at that height now (the same sentence in the other language)
+  // stands at that height now (the same sentence in the other language): an element, a Range, or {el, ratio}, the same part of that block
   function keep(change, o) {
     var at, out, to;
     o = o || {};

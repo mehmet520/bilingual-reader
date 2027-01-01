@@ -1,4 +1,4 @@
-/* The top bar, the progress line and the ⋯ More menu. With top-bar.js and more-menu.js. */
+/* The top bar: its title and buttons. That it moves away, and the progress line under it, are the reading view module's. With top-bar.js. */
 
 @layer base {
   header {
@@ -79,32 +79,6 @@
     font-size: var(--fs-ui-m);
     cursor: pointer;
   }
-  /* Progress bar and contents: the text being read is highlighted, texts read are marked, modules fold */
-  #prog {
-    position: fixed;
-    left: 0;
-    top: 0;
-    height: 3px;
-    width: 0;
-    background: var(--hlmark);
-    z-index: 7;
-  }
-  /* The hidden top bar is also invisible: otherwise the browser scrolled the page to its list when it got focus */
-  header {
-    transition:
-      transform 0.2s,
-      visibility 0s;
-  }
-  body.hdr-hidden header {
-    transform: translateY(-100%);
-    visibility: hidden;
-    transition:
-      transform 0.2s,
-      visibility 0s 0.2s;
-  }
-  button#menubtn[aria-expanded='true'] {
-    background: var(--line);
-  }
   .keys {
     font-size: var(--fs-body);
     letter-spacing: 0.05em;
@@ -123,10 +97,6 @@
     -webkit-line-clamp: 2;
     line-clamp: 2;
     text-overflow: ellipsis;
-  }
-  /* H-37 the hidden bar is only moved, not made invisible: its buttons keep their tab stop */
-  body.hdr-hidden header {
-    visibility: visible !important;
   }
   /* H-43 safe areas (notch, home indicator) */
   header {
@@ -196,59 +166,23 @@
   #hpos {
     font-size: var(--fs-caption);
   }
-  /* ⋯ More menu and the Save as PDF dialog (ÖNERİ-283): small panels under the toolbar's right end */
-  #moremenu {
-    position: absolute;
-    right: 8px;
-    top: calc(100% + 4px);
-    z-index: 9;
-    display: flex;
-    flex-direction: column;
-    min-width: 240px;
-    max-width: calc(100vw - 16px);
-    padding: 6px;
-    background: var(--bg);
-    color: var(--fg);
-    border: 1px solid var(--line);
-    border-radius: var(--r-l);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
-    text-align: left;
+}
+/* the end of a text, above the two columns' grid; the progress line in the colour of the highlight */
+@layer base {
+  article.sbs > :is(.rv-read, .rv-pager) {
+    grid-column: 1/-1;
   }
-  #moremenu[hidden] {
-    display: none;
-  }
-  header #moremenu button {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    min-height: var(--ctl-h);
-    padding: 4px 10px;
-    border: 0;
-    border-radius: var(--r-s);
-    background: none;
-    color: var(--fg);
-    font: inherit;
-    font-size: var(--ui-fs);
-    text-align: left;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-  header #moremenu button:hover,
-  header #moremenu button:focus-visible {
-    background: var(--code);
-  }
-  header #moremenu button:focus-visible,
   .wall ol li:focus-visible {
     outline: 2px solid var(--fg);
     outline-offset: -2px;
   }
-  header #moremenu button[hidden] {
-    display: none;
+  /* Single Page: what has no text to read is out of sight too; on paper it is the print module's choice */
+  @media screen {
+    .rv-single :is(article.empty, .no-text) {
+      display: none;
+    }
   }
-  #moremenu .msep {
-    height: 1px;
-    margin: 4px 6px;
-    background: var(--line);
-  }
+}
+header .rv-line > span {
+  background: var(--hlmark);
 }

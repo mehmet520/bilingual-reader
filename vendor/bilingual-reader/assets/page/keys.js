@@ -1,6 +1,6 @@
 // Keys: the keys that are no single keys (the listener here), what Esc closes first (anyOpen) and the list in Keyboard Shortcuts (keyGroups). A single key is
 // registered in the file of its topic (setKey, settings.js), as 'reader.<name>' in the page core's registry.
-// Uses: two-languages.js (langKey, KEYS), single-page.js, read-aloud.js, read-player.js (ttsKey).
+// Uses: two-languages.js (langKey, KEYS), reading-view.js, read-aloud.js, read-player.js (ttsKey).
 
 // Shortcuts (ÖNERİ-254): a language's letter (T, D, E, I Spanish, L Dutch, B Arabic) or its number (1-9, menu order) makes it the main
 // language of all texts; ⇧ + the letter or number makes it the second language (on if it was off). Choosing the other column's
@@ -9,7 +9,7 @@
 // translation flag, X the other column, H the toolbar, + / - text size, < > speech speed (ÖNERİ-304), A / G Ask AI. They are names in
 // the page core's registry (setKey, in the file of their topic); the shared modules bring / Find, ? Keyboard Shortcuts, "," Settings,
 // C Contents, S / ⇧ S sticky note / Scratchpad, Z / ⇧ Z the timer. Here only the keys that are not single keys of the registry: with
-// reading on (playing or paused) space play/pause, ← → sentence; ↑ ↓ paragraph while playing (ttsKey); ← → in Single Page; ⇧ + a digit
+// reading on (playing or paused) space play/pause, ← → sentence; ↑ ↓ paragraph while playing (ttsKey); ⇧ + a digit
 // (its character depends on the keyboard layout: matched by the key's code); Esc stops reading when nothing else was open.
 let escOpen = false;
 addEventListener(
@@ -33,11 +33,6 @@ document.addEventListener('keydown', (e) => {
     return;
   const k = e.key.toLowerCase();
   if (ttsKey(e, k)) return;
-  if (SP.on && (k === 'arrowleft' || k === 'arrowright')) {
-    e.preventDefault();
-    goText(k === 'arrowright' ? 1 : -1);
-    return;
-  }
   const dig = e.shiftKey && /^Digit[1-9]$/.test(e.code || '') ? e.code.slice(5) : null;
   if (dig && LANGS.length > 1 && PC.keys.enabled() !== false) {
     const v = KEYS[dig];
@@ -61,7 +56,7 @@ function anyOpen() {
     (!!CP && CP.state() === 'peek') ||
     (!!FIND && FIND.isOpen()) ||
     (!!PRN && PRN.isOpen()) ||
-    !byId('moremenu').hidden ||
+    q('[role=menu]:not([hidden])') ||
     q('dialog[open]') ||
     q('.ptm-panel:not([hidden])') ||
     q('[popover]:popover-open')
@@ -98,7 +93,7 @@ function keyGroups() {
     rows: [
       ...(many
         ? [
-            [T('Next / Previous Text'), ['reader.next', 'reader.previous'], T('goes to the next or previous text')],
+            [T('Next / Previous Text'), ['next', 'previous'], T('goes to the next or previous text')],
             [T('Single Page'), [W('←'), W('→')], T('previous or next text while not reading aloud')],
           ]
         : []),
@@ -120,7 +115,7 @@ function keyGroups() {
           ]
         : []),
       [T('Contents'), 'contents', T('shows or hides the list of texts')],
-      [T('Always show toolbar'), 'reader.toolbar', T('shows or hides the toolbar')],
+      [T('Always show toolbar'), 'toolbar', T('keeps the toolbar in sight while you scroll down, or lets it go')],
       [T('Flag Translation'), 'reader.flag', T('marks the paragraph at the reading line as badly translated')],
       [T('Keyboard Shortcuts'), 'shortcutList', T('opens this list')],
     ],

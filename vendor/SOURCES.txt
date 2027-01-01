@@ -1,4 +1,4 @@
-agent-skills 974c4c6 committed
+agent-skills 43b0692 committed
 bilingual-reader/scripts
 bilingual-reader/assets
 bilingual-reader/tests
@@ -41,6 +41,9 @@ notlar-modulu/VERSION
 zamanlayici-modulu/assets
 zamanlayici-modulu/scripts/page_timer.py
 zamanlayici-modulu/VERSION
+okuma-duzeni-modulu/assets
+okuma-duzeni-modulu/scripts/reading_view.py
+okuma-duzeni-modulu/VERSION
 klasor-secimi-modulu/assets
 klasor-secimi-modulu/scripts/folder_choice.py
 klasor-secimi-modulu/VERSION

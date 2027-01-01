@@ -1,5 +1,5 @@
 // Printing: the two columns laid out row by row for the print (preparePrint, clearRows), orientation and paper size, and the texts as sections for the range
-// of the print module (printSections). Uses: single-page.js (TEXTS, titleOf, lessonOf). The print module's window is made in modules.js.
+// of the print module (printSections). Uses: reading-view.js (TEXTS, titleOf, lessonOf). The print module's window is made in modules.js.
 
 // PDF: in print the side by side view is laid out row by row (the same block of both languages in each row); the on-screen height matching
 // was invalid at the print width.

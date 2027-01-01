@@ -54,8 +54,6 @@
   .brset :is(button, select, summary, input:not([type='checkbox']):not([type='range']):not([type='color'])),
   header :is(button, select, input),
   :is(.tabs, .tabs2) button,
-  .readbtn,
-  .pager button,
   #player :is(button, select) {
     min-height: var(--ctl-h);
     font-size: var(--ui-fs);
@@ -63,8 +61,6 @@
   }
   .brset :is(button, summary):not(.ctl button):not([role='tab']):not([role='radio']),
   :is(.tabs, .tabs2) button,
-  .readbtn,
-  .pager button,
   #player select {
     padding: 3px 10px;
     border-radius: var(--r-m);

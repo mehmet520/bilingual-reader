@@ -616,8 +616,8 @@
   }
   /* H-40 the read-aloud options fit on a phone: the player at most the screen below the bar, the options scroll inside */
   #player {
-    max-height: calc(100vh - var(--hh, 53px) - 8px);
-    max-height: calc(100dvh - var(--hh, 53px) - 8px);
+    max-height: calc(100vh - var(--rv-bar, 53px) - 8px);
+    max-height: calc(100dvh - var(--rv-bar, 53px) - 8px);
     display: none;
     flex-direction: column;
   }
