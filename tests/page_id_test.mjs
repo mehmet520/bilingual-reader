@@ -1,6 +1,7 @@
 // page_id_test.mjs - the lasting id of a reading file (<meta name="page-id">, buildinfo "page_id", meta.json "page_id" in the folder layout): a file made for the
 // first time gets one, another file another one; made again (both layouts), translated again, with Edit Text applied and in the copies saved from the page it stays;
 // a file made before it had one gets one when it is made again; build_reader.py over its own file keeps it. Mock engine, headless Edge (edge.mjs).
+// A page that opens in a layout of its own (settings "layout") keeps that too when it is made again.
 // Usage: node page_id_test.mjs <repo>   -> last line JSON {"ok": bool, ...}
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
@@ -36,6 +37,10 @@ const o1 = again('file', old, 'o1', '--langs', 'tr'); out.old = [id(old), id(o1)
 const s = join(T, 'src'); mkdirSync(s); writeFileSync(join(s, 'de.md'), '# Titel\n\nEin Satz.\n'); const plain = JSON.stringify({ title: 'Titel', source_lang: 'de', name: 't' })
 const build = () => { spawnSync(PY, [join(READER, 'build_reader.py'), s, '--out-dir', join(T, 'b')], { encoding: 'utf8' }); return id(files(join(T, 'b'))[0]) }
 writeFileSync(join(s, 'meta.json'), plain); out.built = [build(), JSON.parse(readFileSync(join(s, 'meta.json'), 'utf8')).page_id]; writeFileSync(join(s, 'meta.json'), plain); out.built.push(build())
+// a page that opens with the translation under each sentence
+writeFileSync(join(s, 'tr.md'), '# Titel\n\nBir cümle.\n'); writeFileSync(join(s, 'meta.json'), JSON.stringify({ title: 'Titel', source_lang: 'de', name: 'l', settings: { layout: 'sentence' } }))
+spawnSync(PY, [join(READER, 'build_reader.py'), s, '--out-dir', join(T, 'l')], { encoding: 'utf8' }); const layoutOf = (f) => f ? JSON.parse(readFileSync(f, 'utf8').match(/id="buildinfo">([^]*?)<\/script>/)[1]).layout : 'no file'
+const L = files(join(T, 'l'))[0]; out.layout = [layoutOf(L), layoutOf(again('file', L, 'l2', '--langs', 'tr'))]
 // the copies saved from the page: with flags, with changes, without audio (only a file with recorded audio offers it)
 const W = join(T, 'audio.html'); writeFileSync(W, readFileSync(F, 'utf8').replace('<script type="application/json" id="buildinfo"', () => '<script id="audmap" type="application/json">{}</script><script type="text/plain" id="aud-de">QUJD</script><script type="application/json" id="buildinfo"'))
 const { js, go } = await openEdge({ clean: [T] }); await go(W)
@@ -44,5 +49,5 @@ const copies = await js(`(async()=>{const o=[noAudioHtml()],was=saveCopy;saveCop
 out.copies = Array.isArray(copies) ? copies.map(idOf) : copies
 const same = (L, x) => L.every((y) => y === x)
 const checks = { first: /^[a-z0-9]{10}$/.test(A) && /^[a-z0-9]{10}$/.test(B) && A !== B && out.first[2] === B, again: same(out.again, A), againFolder: same(out.againFolder, B), retranslated: out.retranslated === A,
-  edited: out.edited[0] === A && out.edited[1], old: out.old[0] === 'none' && /^[a-z0-9]{10}$/.test(out.old[1]) && out.old[1] !== A && out.old[2] === out.old[1], built: /^[a-z0-9]{10}$/.test(out.built[0]) && same(out.built, out.built[0]), copies: out.copies.length === 3 && same(out.copies, A) }
+  edited: out.edited[0] === A && out.edited[1], old: out.old[0] === 'none' && /^[a-z0-9]{10}$/.test(out.old[1]) && out.old[1] !== A && out.old[2] === out.old[1], built: /^[a-z0-9]{10}$/.test(out.built[0]) && same(out.built, out.built[0]), layout: same(out.layout, 'sentence'), copies: out.copies.length === 3 && same(out.copies, A) }
 report(out, Object.keys(checks).filter((k) => !checks[k]))

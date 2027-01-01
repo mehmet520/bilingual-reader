@@ -3,7 +3,7 @@
 For each palette and theme: text on each of the 12 sentence colours that are on (>= 7), text on the read-aloud highlight
 (Auto or the chosen colour; >= 7), the highlight's frame against the sentence colours and the page background (>= 4.5).
 Usage: palette_contrast.py <reader_page.py> <palettes.json | Swift file with shippedJSON> [--json]"""
-import glob, json, os, re, sys
+import json, os, re, sys
 
 def rgb(h): h = h.lstrip('#'); return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
 def lum(c):
@@ -28,15 +28,16 @@ def load_theme_set(reader_py):
 
 
 def page_css(reader_py):
-    """The reading page's own style: the files of assets/page/ beside reader_page.py's folder (one a topic; the colours are in colors.css)."""
-    d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(reader_py))), "assets", "page")
-    return "\n".join(open(f, encoding="utf-8").read() for f in sorted(glob.glob(os.path.join(d, "*.css"))))
+    """The reading page's own style as reader_page.py joins it from assets/page/: no comments, no space around { } ; and after a property's colon."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(reader_py)))
+    import reader_page
+    return reader_page.CSS
 
 
 def themes(css):
     """theme -> {bg, fg (text on colour), dark, hl, hlmark, spfa}"""
     # every plain :root block (the colours, and the type scale and sizes in their own block)
-    root = dict(re.findall(r"--([\w-]+):([^;}]+)", ";".join(re.findall(r"^:root\{([^}]*)\}", css, re.M))))
+    root = dict(re.findall(r"--([\w-]+):([^;}]+)", ";".join(re.findall(r"(?<=[{}]):root\{([^}]*)\}", css))))
     out = {}
     for t in LIGHT + DARK:
         v = dict(root)
