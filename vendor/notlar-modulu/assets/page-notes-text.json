@@ -134,5 +134,6 @@
 ["Put Window Under the Paragraph", "Pencereyi Paragrafın Altına Al", "Fenster unter den Absatz setzen"],
 ["Put Window Beside the Paragraph", "Pencereyi Paragrafın Yanına Al", "Fenster neben den Absatz setzen"],
 ["Prints your sticky notes with the text they stand at", "Yapışkan notlarınızı, bağlı oldukları metinle birlikte yazdırır", "Druckt deine Haftnotizen mit dem Text, bei dem sie stehen"],
-["Saved in Downloads as {name}. Later notes are kept in this browser only, until you save again.", "İndirilenler'e {name} olarak kaydedildi. Sonraki notlar, yeniden kaydedene kadar yalnız bu tarayıcıda durur.", "Im Download-Ordner als {name} gespeichert. Spätere Notizen bleiben nur in diesem Browser, bis du erneut speicherst."]
+["Saved in Downloads as {name}. Later notes are kept in this browser only, until you save again.", "İndirilenler'e {name} olarak kaydedildi. Sonraki notlar, yeniden kaydedene kadar yalnız bu tarayıcıda durur.", "Im Download-Ordner als {name} gespeichert. Spätere Notizen bleiben nur in diesem Browser, bis du erneut speicherst."],
+["A note was changed here and in another browser or tab. Both texts are kept; the other one is now a note of its own: {names}", "Bir not hem burada hem başka bir tarayıcıda ya da sekmede değiştirildi. İki metin de duruyor; öteki artık ayrı bir not: {names}", "Eine Notiz wurde hier und in einem anderen Browser oder Tab geändert. Beide Texte bleiben; der andere ist jetzt eine eigene Notiz: {names}"]
 ]

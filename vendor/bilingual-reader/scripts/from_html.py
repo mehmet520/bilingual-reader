@@ -12,6 +12,8 @@ from reader_messages import msg  # noqa: E402
 
 LANG_BLOCK = re.compile(r'<div class="v" data-v="([a-z]{2,3})"[^>]*>(.*?)</div>', re.S)
 PART = re.compile(r'<section class="module"[^>]*>\s*<h[12][^>]*>(.*?)</h[12]>|<article class="item"[^>]*>\s*<h[23]>(.*?)</h[23]>(.*?)</article>', re.S)
+# a verse's mark is not shown, it stands in its paragraph's tag: it goes back to the start of that paragraph's text, [13:28] ...
+VERSE = re.compile(r'(<p\b[^>]*\bdata-ayah="([\w:,-]+)"[^>]*>)')
 TERM = re.compile(r' ?<span class="gl"[^>]*>\((?:[^<]|<span[^>]*>[^<]*</span>)*\)</span>')
 
 
@@ -56,7 +58,7 @@ def languages_md(src, out):
         if m.group(1) is not None:
             parts.append(("<h1>%s</h1>" % m.group(1), {}))
             continue
-        v = {l: old_levels(TERM.sub("" if l in ("en", "de", "tr") else term_mark, inner)) for l, inner in LANG_BLOCK.findall(m.group(3))}
+        v = {l: VERSE.sub(r"\1[\2] ", old_levels(TERM.sub("" if l in ("en", "de", "tr") else term_mark, inner))) for l, inner in LANG_BLOCK.findall(m.group(3))}
         langs += [x for x in v if x not in langs]
         parts.append(("<h2>%s</h2>" % m.group(2), v))
     if not langs:
@@ -122,33 +124,12 @@ def meta_of(text, stem):
     return meta
 
 
-def ayah_back(text, lang, md):
-    """Writes the verse mark hidden in the page (<p data-ayah="13:28">) back to the start of the .md paragraph: [13:28] ..."""
-    m = re.search(rf'<div class="v" data-v="{lang}"[^>]*>(.*?)</div>', text, re.S)
-    marks = re.findall(r'<p data-p="\d+" data-ayah="([\w:,-]+)">(.*?)</p>', m.group(1), re.S) if m else []
-    if not marks:
-        return
-    lines = md.read_text().splitlines()
-    for spec, inner in marks:
-        # The whole text first, else the first 20 letters; a line already marked is skipped (two paragraphs may start alike)
-        full = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", inner))).strip()
-        free = [i for i, ln in enumerate(lines) if ln.strip() and not ln.lstrip().startswith("[")]
-        hit = next((i for i in free if lines[i].strip() == full), None)
-        if hit is None:
-            hit = next((i for i in free if full and lines[i].strip().startswith(full[:20])), None)
-        if hit is not None:
-            lines[hit] = f"[{spec}] " + lines[hit].strip()
-    md.write_text("\n".join(lines) + "\n")
-
-
 def extract(src, out):
     """reading file -> out/<lang>.md for every language + out/meta.json; returns (languages, meta)"""
     src, out = pathlib.Path(src).expanduser().resolve(), pathlib.Path(out).expanduser().resolve()
     text = src.read_text(encoding="utf-8")
     out.mkdir(parents=True, exist_ok=True)
     langs = languages_md(src, out)
-    for l in langs:
-        ayah_back(text, l, out / f"{l}.md")
     meta = meta_of(text, src.stem)
     (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
     return langs, meta

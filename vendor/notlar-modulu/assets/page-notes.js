@@ -15,7 +15,7 @@
 // a time are the page core's (sayfa-cekirdegi). One global: PageNotes; needs PageCore and NotesDoc (head() brings both). No network.
 var PageNotes = (function () {
   'use strict';
-  var VERSION = '2.15.2';
+  var VERSION = '2.16.0';
   var PC = window.PageCore, TEXT = NotesDoc.TEXT;
   // the sticky note of note apps: a square with a folded corner and lines; the same picture in light and dark. The note colours (Apple
   // Notes, Acrobat's note colours): [fill, fold, outline]; the outline keeps 3:1 on every light page, the fill on every dark one (the
@@ -54,19 +54,36 @@ var PageNotes = (function () {
       remove: function (k) { try { localStorage.removeItem(k); return true; } catch (e) { return false; } }
     };
     var mt = PC.texts(TEXT, cfg), lang = mt.lang;
-    var clearing = false, deleted = {}, notes = [], ranges = {}, layer = null, fly = null, plus = null, dlg = null, lists = [];
+    var clearing = false, notes = [], ranges = {}, layer = null, fly = null, plus = null, dlg = null, lists = [];
     var OWNSKIP = '[data-notes-skip], .pnt-layer, .pnt-list, .psc-panel' + (cfg.skip ? ', ' + cfg.skip : ''), SKIP = PC.FURNITURE + ', ' + OWNSKIP;   // the page's furniture is the core's list
     function scopeEl() { return (typeof cfg.scope === 'string' ? document.querySelector(cfg.scope) : cfg.scope) || document.querySelector('main') || document.body; }
     function dateStr(t) { try { return new Date(t).toLocaleString(lang(), {dateStyle: 'medium', timeStyle: 'short'}); } catch (e) { return new Date(t).toISOString(); } }
 
-    // ---- in the browser: {v: 2, notes, deleted: {id: time}} (an array of version 1 is read too), kept by the page core's record: another open
+    // ---- a note's version (NotesDoc.version): v says which browser changed its text last and when, h is the hash of that text (another one:
+    // a page of an earlier version or a person changed the text and not the version, counted as the browser "~"); the colour and the icon's
+    // place go by the time (updated). gone: the deleted notes {id: {at, v, h, w}}, old: only its time is known, draft: it never had a text;
+    // seen: the texts the browser's storage last had (for two open copies); last: the hashes of the texts the notes file last had
+    var V = NotesDoc.version, hash = NotesDoc.hash, ME = V.who(P), gone = {}, seen = {}, last = {};
+    function textOf(n) { return String(n.text || ''); }
+    function stamp(n) { return Math.max(Date.now(), (n.updated || 0) + 1); }   // later than the change before, also when the other browser's clock is ahead
+    function setText(n, t) { if (!n.v) n.was = hash(textOf(n)); n.text = t; V.touch(n, ME); n.h = hash(t); n.updated = stamp(n); }
+    function bury(n, draft) { if (!n.v) n.was = hash(textOf(n)); V.touch(n, ME); gone[n.id] = {at: Date.now(), v: n.v, h: last[n.id] || hash(textOf(n)), w: n.was}; if (draft) gone[n.id].draft = true; }
+    function kind(n) { return {v: n.v, was: n.was, h: hash(textOf(n)), at: n.updated || 0}; }
+    function byTime(m, v) { if (!m.v && v && v['~'] != null) { m.v = {'~': m.updated || 0}; m.h = hash(textOf(m)); } }   // a note of an earlier version this page met before
+    function setSeen() { seen = {}; notes.forEach(function (n) { seen[n.id] = textOf(n); }); }
+    function storedNames(o) {
+      var g = Array.isArray(o) ? {} : V.names(o.deleted, o.gone), was = !Array.isArray(o) && o.gone || {};
+      Object.keys(g).forEach(function (id) { if (!was[id] || was[id].old) g[id].old = true; else if (was[id].draft) g[id].draft = true; }); return g;
+    }
+
+    // ---- in the browser: {v: 2, notes, deleted: {id: time}, gone} (an array of version 1 is read too), kept by the page core's record: another open
     // copy's change is merged before a write, a full storage is said once with the notes to download (Codex 1), stored text that cannot be
     // read is kept aside, not overwritten
     // a stored value without its broken notes (null, no quoted text): the sound ones stay
     function mend(o, lost) {
       var a = (Array.isArray(o) ? o : o.notes).filter(function (n) { if (n && (typeof n.quote === 'string' || typeof n.quote === 'number') && sane(n)) return true; lost(); return false; });
       if (Array.isArray(o)) return a;
-      o.notes = a; if (o.deleted != null && (typeof o.deleted !== 'object' || Array.isArray(o.deleted))) delete o.deleted; return o;
+      o.notes = a; if (o.deleted != null && (typeof o.deleted !== 'object' || Array.isArray(o.deleted))) delete o.deleted; if (o.gone != null && (typeof o.gone !== 'object' || Array.isArray(o.gone))) delete o.gone; return o;
     }
     // a note from outside (the storage, a file) in the form the page works with: its id goes into the page's HTML and selectors (Gemini 46)
     function sane(n) {
@@ -76,30 +93,34 @@ var PageNotes = (function () {
       if (!/^[\w-]{1,64}$/.test(n.id)) n.id = 'n-' + NotesDoc.hash(n.id || (n.quote + n.text));   // the same note gets the same id each time
       if (n.color && !Object.prototype.hasOwnProperty.call(COLORS, n.color)) delete n.color;
       if (n.icon && typeof n.icon !== 'object') delete n.icon;
+      ['was', 'h'].forEach(function (k) { if (n[k] != null && typeof n[k] !== 'string') delete n[k]; });
+      if (n.v != null) { if (typeof n.v === 'object' && !Array.isArray(n.v)) n.v = V.join(n.v); else delete n.v; }
+      if (n.v && n.h !== hash(textOf(n))) { n.v['~'] = Math.max(n.updated || 0, (n.v['~'] || 0) + 1); n.h = hash(textOf(n)); }
       return n;
     }
     var rec = PC.record(KEY, {store: store, page: true,
       valid: function (o) { return typeof o === 'object' && (Array.isArray(o) || Array.isArray(o.notes)); }, mend: mend,
       unreadable: function () { setTimeout(function () { PC.notify(mt('Some sticky notes stored in this browser could not be read; they were kept aside.'), {stay: true, lang: lang()}); }, 0); },
-      value: function () { return notes.length || Object.keys(deleted).length ? {v: 2, notes: notes, deleted: deleted} : null; },
-      merge: function (o) { mergeIn(Array.isArray(o) ? o : o.notes, Array.isArray(o) ? {} : o.deleted); },
+      value: function () { var t = {}; Object.keys(gone).forEach(function (id) { t[id] = gone[id].at; }); return notes.length || Object.keys(gone).length ? {v: 2, notes: notes, deleted: t, gone: gone} : null; },
+      merge: function (o) { mergeIn(Array.isArray(o) ? o : o.notes, storedNames(o), 'tab'); },
       clear: function (was) { var w = {}; (Array.isArray(was) ? was : was && was.notes || []).forEach(function (n) { w[n.id] = n.updated || 0; }); emptied(function (n) { return w[n.id] !== (n.updated || 0); }); },
       changed: function () { resolveAll(); drawLists(); if (CP && CP.refresh) CP.refresh(); },
       failed: function () { PC.notify(mt('These notes could not be kept in this browser (its storage is full or blocked). Download them, or choose a folder.'), {stay: true, lang: lang(), action: {label: mt('Download'), run: download}}); }});
     (function () {
       var o = rec.load(); if (!o) return;
-      if (!Array.isArray(o)) deleted = o.deleted || {};
+      gone = storedNames(o);
       notes = (Array.isArray(o) ? o : o.notes || []).map(sane).filter(function (n) {   // a note left as an empty draft (the page closed while its window was open) is not kept
         if (!n) return false; if (n.draft && String(n.text || '').trim()) delete n.draft; return !n.draft; });
+      setSeen();
     })();
-    function saveLocal() { return clearing || rec.save(); }
+    function saveLocal() { if (clearing) return true; var ok = rec.save(); if (ok) setSeen(); return ok; }
     // the notes leave memory and the page (Clear This File's Browser Data…, here or in another open copy), the open window closes without saving:
     // else the next save wrote them back (the user's report 28.12.2026); keep(n): notes written here since stay
     function emptied(keep) {
       clearing = true;
-      var gone = notes.filter(function (n) { return !keep || !keep(n); });
-      try { if (cur && gone.some(function (n) { return n.id === cur.id; })) { cur.finish('clear', true); if (dlg && dlg.open) dlg.close('clear'); } } catch (e) { console.error(e); }
-      notes = notes.filter(function (n) { return gone.indexOf(n) < 0; }); gone.forEach(function (n) { delete ranges[n.id]; }); deleted = {}; clearing = false;
+      var out = notes.filter(function (n) { return !keep || !keep(n); });
+      try { if (cur && out.some(function (n) { return n.id === cur.id; })) { cur.finish('clear', true); if (dlg && dlg.open) dlg.close('clear'); } } catch (e) { console.error(e); }
+      notes = notes.filter(function (n) { return out.indexOf(n) < 0; }); out.forEach(function (n) { delete ranges[n.id]; }); gone = {}; seen = {}; last = {}; clearing = false;
       doc.recheck(); if (PV) PV.close('gone');
     }
     function save() {
@@ -108,24 +129,62 @@ var PageNotes = (function () {
       drawLists(); if (CP && CP.refresh) CP.refresh();
       if (cfg.onChange) try { cfg.onChange(notes); } catch (e) { console.error(e); }
     }
-    // another open copy of this page changed the notes: both copies' notes kept, the newer text of a note wins, a deletion holds (Codex 3)
-    // load: from a file the reader chose: a note deleted here comes back (Gemini 39)
-    function mergeIn(list, del, load) {
-      var r = {added: 0, skipped: 0};
-      Object.keys(del || {}).forEach(function (id) { if (!deleted[id] || del[id] > deleted[id]) deleted[id] = del[id]; });
+    // the notes of another open copy (how: 'tab'), of the notes file ('file') or of a file the reader chose ('load': a note deleted here comes
+    // back, Gemini 39) taken in; names: the notes deleted there. A text changed only there comes in, one changed in both stays and the other
+    // becomes a note of its own beside it, said once; a deletion holds for the text it knew, never for one changed since (Codex 3)
+    function mergeIn(list, names, how) {
+      var r = {added: 0, skipped: 0}, both = [], tab = how === 'tab';
+      if (how !== 'load') Object.keys(names || {}).forEach(function (id) {
+        var n = byId(id); if (n) { byTime(n, names[id].v); if (!V.knew(names[id], kind(n))) return; notes.splice(notes.indexOf(n), 1); delete ranges[id]; }
+        var g = V.joinNames(gone[id], names[id]); if ((!gone[id] || gone[id].old) && names[id].old) g.old = true; if (names[id].draft && !n) g.draft = true; gone[id] = g;
+      });
       (Array.isArray(list) ? list : []).forEach(function (m) {
         if (!m || !m.id || !m.quote || !sane(m)) return;
-        var n = byId(m.id);
-        if (load && deleted[m.id]) { delete deleted[m.id]; m.updated = Date.now(); }
-        if (deleted[m.id] && deleted[m.id] >= (m.updated || 0)) { r.skipped++; return; }
+        if (!tab) delete m.draft;
+        var n = byId(m.id), g = gone[m.id]; if (tab) seen0[m.id] = textOf(m); else if (how === 'file') last[m.id] = hash(textOf(m));
+        if (g && how === 'load') { m.v = V.join(m.v, g.v); V.touch(m, ME); m.h = hash(textOf(m)); m.updated = stamp(m); delete gone[m.id]; }
+        else if (g) {
+          byTime(m, g.v);
+          if (V.knew(g, kind(m))) { if (g.old && !tab) gone[m.id] = {at: g.at, v: m.v, h: hash(textOf(m))}; r.skipped++; return; }   // now its text is known: the file may name it
+          delete gone[m.id];
+        }
         if (!n) {
-          var same = notes.filter(function (x) { return x.quote === m.quote && x.anchor === m.anchor && (x.text || '') === (m.text || ''); })[0];
-          if (same) { r.skipped++; return; }
-          notes.push(m); r.added++;
-        } else if ((m.updated || 0) > (n.updated || 0)) { for (var k in m) n[k] = m[k]; r.added++; } else r.skipped++;
+          if (beside(m)) { r.skipped++; return; }
+          if (!tab && !m.v) { m.v = {'~': m.updated || 0}; m.h = hash(textOf(m)); }
+          notes.push(m); r.added++; return;
+        }
+        if (textOf(m) === textOf(n)) { if (m.v || n.v) n.v = V.join(n.v, m.v); else if (!tab) n.v = {'~': Math.max(n.updated || 0, m.updated || 0)}; if (n.v) n.h = hash(textOf(n)); r.skipped++; }
+        else {
+          byTime(m, n.v); var w = tab ? (textOf(m) === seen[m.id] ? 'mine' : textOf(n) === seen[m.id] ? 'theirs' : 'both') : V.later(kind(n), kind(m));
+          if (w === 'both') {   // an empty text is no second note
+            if (!textOf(n).trim()) w = 'theirs';
+            else { if (textOf(m).trim() && !beside(m)) both.push(secondOf(m, tab ? 'another tab' : 'from the notes file')); n.v = V.join(n.v, m.v); n.h = hash(textOf(n)); r.added++; }
+          }
+          if (w === 'theirs') { n.text = textOf(m); if (m.v || n.v) { n.v = V.join(n.v, m.v); n.h = hash(n.text); } if (m.was) n.was = m.was; r.added++; } else if (w === 'mine') r.skipped++;
+        }
+        if ((m.updated || 0) > (n.updated || 0)) {   // the colour, the icon's place: the later one
+          Object.keys(m).forEach(function (k) { if (['text', 'v', 'h', 'was', 'lost', 'draft'].indexOf(k) < 0) n[k] = m[k]; });
+          ['color', 'icon'].forEach(function (k) { if (!(k in m)) delete n[k]; });
+        }
       });
-      notes = notes.filter(function (n) { return !(deleted[n.id] && deleted[n.id] >= (n.updated || 0)); });
+      if (tab) Object.keys(seen0).forEach(function (id) { seen[id] = seen0[id]; }); seen0 = {};
+      both.forEach(function (c) { notes.push(c); delete gone[c.id]; });
+      if (both.length) V.bothKept(both.map(function (c) { return c.place; }), lang());
+      winFollows();
       return r;
+    }
+    var seen0 = {};
+    function beside(m) { return notes.some(function (x) { return x.quote === m.quote && x.anchor === m.anchor && textOf(x) === textOf(m); }); }   // the same text at the same place
+    function secondOf(m, from) {   // the other text as a note of its own; its id is the same in every browser that makes it
+      var c = Object.assign({}, m, {id: 'n-' + hash(m.id + '|' + textOf(m)), place: (m.place || mt('Note')) + ' (' + mt(from) + ')', updated: Date.now(), h: hash(textOf(m)), v: {}});
+      ['icon', 'was', 'draft'].forEach(function (k) { delete c[k]; }); V.touch(c, ME); return c;
+    }
+    // the open window's note changed from outside: the window shows the new text (closing it wrote the old one back), a deleted note's window closes
+    function winFollows() {
+      if (!cur || cur.done || !dlg || !dlg.open) return;
+      var n = byId(cur.id), ta = dlg.querySelector('textarea');
+      if (!n) { clearing = true; try { cur.finish('clear', true); dlg.close('clear'); } finally { clearing = false; } return; }
+      if (ta.value !== textOf(n)) { var at = [ta.selectionStart, ta.selectionEnd]; ta.value = textOf(n); ta.setSelectionRange(at[0], at[1]); }
     }
     function kept() { return sorted().filter(function (n) { return !(n.draft && !String(n.text || '').trim()); }); }   // without an empty draft
     function placesMd() {
@@ -134,8 +193,10 @@ var PageNotes = (function () {
           + (n.text && n.text.trim() ? '\n\n' + n.text.trim() : '') + '\n\n<sub>' + dateStr(n.updated || n.created) + (n.anchor ? ' · #' + n.anchor : '') + '</sub>';
       }).join('\n\n');
     }
-    doc.section({id: 'notes', order: 1, title: function (l) { return PC.T(TEXT, 'Sticky Notes', null, l); }, md: function () { return placesMd(); }, data: function () { return notes.filter(function (n) { return !(n.draft && !String(n.text || '').trim()); }); },
-      merge: function (list, load) { var r = mergeIn(list, {}, load); if (r.added) { saveLocal(); resolveAll(); drawLists(); if (CP && CP.refresh) CP.refresh(); } return r; }});
+    doc.section({id: 'notes', order: 1, title: function (l) { return PC.T(TEXT, 'Sticky Notes', null, l); }, md: function () { return placesMd(); }, data: function () { return notes.filter(function (n) { return !(n.draft && !String(n.text || '').trim()); }).map(function (n) { if (!n.draft) return n; var c = Object.assign({}, n); delete c.draft; return c; }); },   // its window still open here: no draft elsewhere
+      names: function () { var o = {}; Object.keys(gone).forEach(function (id) { if (!gone[id].old && !gone[id].draft) o[id] = gone[id]; }); return o; },
+      wrote: function (list) { list.forEach(function (n) { last[n.id] = hash(textOf(n)); }); },
+      merge: function (list, load, names) { var was = JSON.stringify([notes, gone]), r = mergeIn(list, names, load ? 'load' : 'file'); if (JSON.stringify([notes, gone]) !== was) { saveLocal(); resolveAll(); drawLists(); if (CP && CP.refresh) CP.refresh(); } return r; }});
     doc.parts.notes = true; doc.parts.toScratch = function (r) { return toScratch(r); };   // the scratch pad's ⇧ S uses the place notes' place names
     doc.onState(function () { drawLists(); });
     function download() { PC.download(doc.fileName(), doc.markdown()); }   // the core's helper (ÖNERİ-523)
@@ -238,7 +299,8 @@ var PageNotes = (function () {
       range = range || selRange(); if (!range) return null;
       range = PC.wholeFormulas(range); var f = quote || findText(range).slice(0, 400), pl = placeOf(range, f), q = readText(range).slice(0, 400) || f;
       var now = Date.now(), n = {id: 'n' + now.toString(36) + Math.random().toString(36).slice(2, 5), quote: q, find: f === q ? undefined : f, text: text || '', before: pl.before, after: pl.after,
-        anchor: pl.anchor, offset: pl.offset, place: pl.place, created: now, updated: now, lost: false};
+        anchor: pl.anchor, offset: pl.offset, place: pl.place, created: now, updated: now, lost: false, v: {}};
+      n.v[ME] = now; n.h = hash(n.text);
       var lc = store.get(COLK); if (lc && lc !== 'yellow' && COLORS[lc]) n.color = lc;
       n.draft = true; notes.push(n); ranges[n.id] = pl.range;   // a draft until it is closed with text: an empty one is never kept
       try { getSelection().removeAllRanges(); } catch (e) {}
@@ -411,7 +473,7 @@ var PageNotes = (function () {
     }
     var OWN = '.pnt-dlg, .psc-panel, .spm-panel, .cpm-panel, .pc-ns, .pnt-fly, .pnt-plus, .fnd-bar, dialog';
     function setIcon(n, cx, cy) {   // cx, cy: the icon's new centre in the window
-      n.icon = iconSpecAt(cx, cy); n.updated = Date.now(); save(); drawMarks();
+      n.icon = iconSpecAt(cx, cy); n.updated = stamp(n); save(); drawMarks();
     }
     function iconSpecAt(cx, cy) {   // the place of an icon whose centre is let go at a window point (see iconAt)
       if (layer) layer.style.visibility = 'hidden';
@@ -436,13 +498,13 @@ var PageNotes = (function () {
       var q = pathOf(e), r = e.getBoundingClientRect();
       return {id: q[0], path: q[1], ox: Math.round(cx - r.left), oy: Math.round(cy - r.top)};
     }
-    function resetIcon(id) { var n = byId(id); if (!n || !n.icon) return; delete n.icon; n.updated = Date.now(); save(); drawMarks(); }
+    function resetIcon(id) { var n = byId(id); if (!n || !n.icon) return; delete n.icon; n.updated = stamp(n); save(); drawMarks(); }
     // Reset All Icon Positions (at the top of the Sticky Notes list): every moved icon back beside its note's place; Undo brings the
     // positions back (ui-template §10.11)
     function resetIcons() {
       var was = notes.filter(function (n) { return n.icon; }).map(function (n) { return [n, n.icon]; }); if (!was.length) return 0;
-      was.forEach(function (w) { delete w[0].icon; w[0].updated = Date.now(); }); save(); drawMarks(); drawLists();
-      PC.notify(mt('Icon positions reset ({n})', {n: was.length}), {lang: lang(), undo: function () { was.forEach(function (w) { if (notes.indexOf(w[0]) >= 0) { w[0].icon = w[1]; w[0].updated = Date.now(); } }); save(); drawMarks(); drawLists(); }});
+      was.forEach(function (w) { delete w[0].icon; w[0].updated = stamp(w[0]); }); save(); drawMarks(); drawLists();
+      PC.notify(mt('Icon positions reset ({n})', {n: was.length}), {lang: lang(), undo: function () { was.forEach(function (w) { if (notes.indexOf(w[0]) >= 0) { w[0].icon = w[1]; w[0].updated = stamp(w[0]); } }); save(); drawMarks(); drawLists(); }});
       return was.length;
     }
     var slots = [];   // the icons of the last drawing, [left, top] in page coordinates: the "+" takes the next free place
@@ -620,7 +682,7 @@ var PageNotes = (function () {
       var me = cur = {id: id, done: false, pick: null, finish: function (why, quiet) {   // the window's closing work, once
         if (me.done) return; me.done = true;
         clearTimeout(ta._t);
-        if (ta.value !== n.text) { n.text = ta.value; n.updated = Date.now(); }
+        if (ta.value !== textOf(n)) setText(n, ta.value);
         if (n.draft && !n.text.trim() && why !== 'delete') drop(id);   // a new note closed empty, however it was closed (another note, N, a panel): gone
         else {
           delete n.draft;
@@ -632,7 +694,7 @@ var PageNotes = (function () {
         focusEl(markOf(id) || (back && back.isConnected && back !== document.body && !dlg.contains(back) ? back : null) || blkEl);
       }};
       var pick = me.pick = function (b) {   // a note colour: chosen at once (ui-template §10.4: no OK), the icon follows; new notes start in it
-        n.color = b.dataset.c === 'yellow' ? undefined : b.dataset.c; if (!n.color) delete n.color; n.updated = Date.now(); saveLocal(); doc.schedule();
+        n.color = b.dataset.c === 'yellow' ? undefined : b.dataset.c; if (!n.color) delete n.color; n.updated = stamp(n); saveLocal(); doc.schedule();
         dlg.querySelectorAll('.pnt-col').forEach(function (x) { var on = x === b; x.setAttribute('aria-checked', String(on)); x.tabIndex = on ? 0 : -1; });
         dlg.querySelector('.pnt-dic').innerHTML = icon('note', b.dataset.c); dlg.querySelector('.pnt-dt').textContent = titleText(id); store.set(COLK, b.dataset.c); drawMarks(); drawLists();
       };
@@ -644,7 +706,7 @@ var PageNotes = (function () {
         });
       });
       var rb = dlg.querySelector('.pnt-reset'); if (rb) rb.addEventListener('click', function () { resetIcon(id); rb.remove(); ta.focus({preventScroll: true}); });
-      ta.addEventListener('input', function () { n.text = ta.value; n.updated = Date.now(); saveLocal(); doc.schedule(); clearTimeout(ta._t); ta._t = setTimeout(function () { drawLists(); drawMarks(); }, 300); });
+      ta.addEventListener('input', function () { setText(n, ta.value); saveLocal(); doc.schedule(); clearTimeout(ta._t); ta._t = setTimeout(function () { drawLists(); drawMarks(); }, 300); });
       var mv = {el: dlg, minW: 260, minH: 200, move: function (b, how) {   // the core's dragBox (ÖNERİ-523)
         if (how === 'move') winManual = true;
         var L = Math.max(4 - b.w + 80, Math.min(b.x, document.documentElement.clientWidth - 80)), T = Math.max(0, Math.min(b.y, innerHeight - 40));
@@ -693,12 +755,12 @@ var PageNotes = (function () {
     function closeWin() { if (dlg && dlg.open) dlg.close('panel'); }
     PC.panels.add(closeWin);
     function byId(id) { for (var i = 0; i < notes.length; i++) if (notes[i].id === id) return notes[i]; return null; }
-    function drop(id) { var n = byId(id); if (!n) return; notes.splice(notes.indexOf(n), 1); delete ranges[id]; deleted[id] = Date.now(); save(); drawMarks(); }
+    function drop(id) { var n = byId(id); if (!n) return; notes.splice(notes.indexOf(n), 1); delete ranges[id]; bury(n, n.v && n.v[ME] === n.created); save(); drawMarks(); }
     function remove(id) {
       var n = byId(id); if (!n) return;
-      var at = notes.indexOf(n); notes.splice(at, 1); var r = ranges[id]; delete ranges[id]; deleted[id] = Date.now();
+      var at = notes.indexOf(n); notes.splice(at, 1); var r = ranges[id]; delete ranges[id]; bury(n);
       save(); drawMarks();
-      PC.notify(mt('Note deleted'), {lang: lang(), undo: function () { delete deleted[id]; n.updated = Date.now(); notes.splice(Math.min(at, notes.length), 0, n); ranges[id] = r || resolve(n); n.lost = !ranges[id]; save(); drawMarks();
+      PC.notify(mt('Note deleted'), {lang: lang(), undo: function () { n.v = V.join(n.v, (gone[id] || {}).v); V.touch(n, ME); delete gone[id]; n.updated = stamp(n); notes.splice(Math.min(at, notes.length), 0, n); ranges[id] = r || resolve(n); n.lost = !ranges[id]; save(); drawMarks();
         var mk = markOf(id); if (mk) mk.focus({preventScroll: true}); }});   // the focus on the note brought back (the review's L9)
     }
 
