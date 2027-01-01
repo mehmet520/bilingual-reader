@@ -33,7 +33,6 @@
 "The text is sent to Anthropic (Claude runs on %@). Best quality, slowest: about %d s." = "Der Text geht an Anthropic (Claude läuft auf %@). Beste Qualität, am langsamsten: etwa %d s.";
 "this Mac" = "diesem Mac";
 "The text stays on this Mac. About %d s." = "Der Text bleibt auf diesem Mac. Etwa %d s.";
-"Language pack missing: %@. Download it in Settings > Translation." = "Sprachpaket fehlt: %@. In Einstellungen > Übersetzung laden.";
 "Next to the Source File" = "Neben der Quelldatei";
 "Next to the Source File (No File: %@)" = "Neben der Quelldatei (ohne Datei: %@)";
 "Downloads" = "Downloads";
@@ -203,8 +202,17 @@
 "Install…" = "Installieren …";
 "Login required – run `%@` once in Terminal and sign in" = "Anmeldung nötig – führe einmal `%@` im Terminal aus und melde dich an";
 "Login required – run `codex login` once in Terminal and sign in" = "Anmeldung nötig – führe einmal `codex login` im Terminal aus und melde dich an";
-"No %@ key in the Keychain. Add it in Settings > Translation." = "Kein %@-Schlüssel im Schlüsselbund. Füge ihn unter Einstellungen > Übersetzung hinzu.";
-"No model chosen for %@. Choose one in Settings > Translation." = "Kein Modell für %@ gewählt. Wähle eines unter Einstellungen > Übersetzung.";
+"no key saved" = "kein Schlüssel gesichert";
+"no server address" = "keine Serveradresse";
+"no model chosen" = "kein Modell gewählt";
+"not installed" = "nicht installiert";
+"not signed in" = "nicht angemeldet";
+"language pack not downloaded" = "Sprachpaket nicht geladen";
+"does not translate this language pair" = "übersetzt dieses Sprachpaar nicht";
+"%@: %@." = "%@: %@.";
+"No engine can translate yet (%@)." = "Noch kann keine Engine übersetzen (%@).";
+"%@ translates (%@)." = "%@ übersetzt (%@).";
+"Apple can't take over (%@): its language pack is not downloaded." = "Apple kann nicht übernehmen (%@): Das Sprachpaket ist nicht geladen.";
 "Accessibility" = "Bedienungshilfen";
 "Device Control and Data Access" = "Gerätesteuerung und Datenzugriff";
 "Accessibility or System & App Protection Override" = "Bedienungshilfen oder Umgehen von Schutzfunktionen für System und Apps";

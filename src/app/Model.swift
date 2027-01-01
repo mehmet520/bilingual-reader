@@ -60,7 +60,7 @@ final class Model: ObservableObject {
   @Published var output = "source" { didSet { choicesChanged() } }
   /// "Use These Settings for the Shortcuts" was pressed and nothing changed since: the window says it was saved
   @Published var savedAsDefaults = false
-  @Published var appleReady: [String: Bool] = [:]   // target -> pack installed (for the current source)
+  @Published var applePairs: [String: LanguageAvailability.Status] = [:]   // target -> Apple's language pack from the source: installed, supported (to download), unsupported
   @Published var apiReady = false             // the API engine's provider has its key, URL and model
   @Published var ytURL = ""                    // YouTube link in the clipboard or the text box
   @Published var webURL = ""                   // a link to a web page (not YouTube): its main text is the source (web_source.py)
@@ -304,15 +304,16 @@ final class Model: ObservableObject {
     targets.sort { (allLangs.firstIndex(of: $0) ?? Int.max) < (allLangs.firstIndex(of: $1) ?? Int.max) }
   }
 
+  var applePairsFixed = false                     // the off-screen renderer and the tests set the packs themselves
   func checkApple() {
     let src = source, tg = targets
-    guard !src.isEmpty else { return }
+    guard !src.isEmpty else { if !applePairs.isEmpty { applePairs = [:] }; return }
     Task { @MainActor in
-      var r: [String: Bool] = [:]
+      var r: [String: LanguageAvailability.Status] = [:]
       for t in tg {
-        r[t] = await LanguageAvailability().status(from: Locale.Language(identifier: src), to: Locale.Language(identifier: t)) == .installed
+        r[t] = await LanguageAvailability().status(from: Locale.Language(identifier: src), to: Locale.Language(identifier: t))
       }
-      if src == self.source { self.appleReady = r }
+      if src == self.source && !self.applePairsFixed { self.applePairs = r }
     }
   }
 
@@ -355,7 +356,7 @@ final class Model: ObservableObject {
   var translationSeconds: Int {
     if targets.isEmpty { return 1 }                  // source only: no translation
     let batches = Double(sentencesEstimate) / 20.0 * Double(targets.count)
-    switch engine {
+    switch firstTranslator {
     case "claude": return Int(10 + batches * 4)
     case "codex": return Int(5 + batches * 2.5)     // 4-6 s per call of 60 sentences (measured)
     case "apple": return Int(1 + batches * 0.5)

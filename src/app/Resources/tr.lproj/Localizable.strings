@@ -33,7 +33,6 @@
 "The text is sent to Anthropic (Claude runs on %@). Best quality, slowest: about %d s." = "Metin Anthropic'e gider (Claude %@ üzerinde çalışır). En iyi kalite, en yavaş: yaklaşık %d sn.";
 "this Mac" = "bu Mac";
 "The text stays on this Mac. About %d s." = "Metin bu Mac'te kalır. Yaklaşık %d sn.";
-"Language pack missing: %@. Download it in Settings > Translation." = "Dil paketi eksik: %@. Ayarlar > Çeviri'den indirin.";
 "Next to the Source File" = "Kaynak Dosyanın Yanında";
 "Next to the Source File (No File: %@)" = "Kaynak Dosyanın Yanında (dosya yoksa %@)";
 "Downloads" = "İndirilenler";
@@ -203,8 +202,17 @@
 "Install…" = "Kur…";
 "Login required – run `%@` once in Terminal and sign in" = "Oturum gerekli – Terminal'de bir kez `%@` çalıştırıp oturum açın";
 "Login required – run `codex login` once in Terminal and sign in" = "Oturum gerekli – Terminal'de bir kez `codex login` çalıştırıp oturum açın";
-"No %@ key in the Keychain. Add it in Settings > Translation." = "Anahtar Zinciri'nde %@ anahtarı yok. Ayarlar > Çeviri'de ekleyin.";
-"No model chosen for %@. Choose one in Settings > Translation." = "%@ için model seçilmedi. Ayarlar > Çeviri'de seçin.";
+"no key saved" = "kayıtlı anahtar yok";
+"no server address" = "sunucu adresi yok";
+"no model chosen" = "model seçilmemiş";
+"not installed" = "kurulu değil";
+"not signed in" = "oturum açılmamış";
+"language pack not downloaded" = "dil paketi indirilmemiş";
+"does not translate this language pair" = "bu dil çiftini çevirmiyor";
+"%@: %@." = "%@: %@.";
+"No engine can translate yet (%@)." = "Henüz hiçbir motor çeviremez (%@).";
+"%@ translates (%@)." = "%@ çevirir (%@).";
+"Apple can't take over (%@): its language pack is not downloaded." = "Apple devralamaz (%@): dil paketi indirilmemiş.";
 "Accessibility" = "Erişilebilirlik";
 "Device Control and Data Access" = "Aygıt Denetimi ve Veri Erişimi";
 "Accessibility or System & App Protection Override" = "Erişilebilirlik ya da Sistem ve Uygulama Korumasını Geçersiz Kılma";

@@ -437,7 +437,9 @@ enum Keychain {
   /// Keys another tool of the user (File Namer) keeps: read when the app's own entry is missing; the worker copies such a
   /// key once into the app's entry (translate_engines.py LEGACY)
   static let legacy = ["bilingual-reader-groq": "Dosya-Adlandirma-Groq", "bilingual-reader-gemini": "Dosya-Adlandirma-Gemini"]
+  static var fixed: Set<String>?                   // the off-screen renderer and the tests: these entries are there, the Keychain is not asked
   static func hasKey(service: String) -> Bool {
+    if let fixed { return fixed.contains(service) }
     let found = { (s: String) -> Bool in
       let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: s,
                               kSecReturnAttributes as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
