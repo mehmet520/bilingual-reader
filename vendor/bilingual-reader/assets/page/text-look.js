@@ -1,4 +1,4 @@
-// The look of the text: text size, Arabic text size, line spacing and the font. Uses: settings.js, reading-place.js (keep), two-languages.js (align).
+// The look of the text: text size, Arabic text size, line spacing and the font. Uses: settings.js, two-languages.js (hold, TL.fit).
 
 const FS0 = parseInt(getComputedStyle(root).getPropertyValue('--fs')) || 17;
 setRow('appearance:text', {
@@ -74,9 +74,9 @@ function sizes() {
 }
 ['textSize', 'arabicSize', 'lineSpacing'].forEach((k) =>
   SET.on(k, () =>
-    keep(topAnchor(), () => {
+    hold(() => {
       sizes();
-      document.querySelectorAll('article.sbs').forEach(align);
+      TL.fit();
     })
   )
 );
@@ -86,9 +86,9 @@ function setFont() {
   document.body.classList.toggle('serif', SET.get('font') === 'serif');
 }
 SET.on('font', () =>
-  keep(topAnchor(), () => {
+  hold(() => {
     setFont();
-    document.querySelectorAll('article.sbs').forEach(align);
+    TL.fit();
   })
 );
 setKey('+', () => fontStep(1), 'bigger', 'Larger text');

@@ -80,12 +80,10 @@ function mainLine() {
 }
 // where a correction stands: the sentence of its language with its text (the number in the key counts the sentences as they were cut then), else the paragraph
 function issueEl(x) {
-  needS();
   const [id, pp] = x.k.split(':'),
     [p, n] = (pp || '').split('.'),
-    a = document.getElementById(id),
-    v = a && a.querySelector(':scope>.v[data-v="' + (x.lang || '') + '"] [data-p="' + p + '"]'),
-    L = v ? sp(v) : [],
+    v = paraOf(id + ':' + p, x.lang || LANGS[0]),
+    L = v ? TL.cuts(v, true) : [],
     texts = L.map(cleanText),
     at = [x.after, x.before]
       .filter(Boolean)

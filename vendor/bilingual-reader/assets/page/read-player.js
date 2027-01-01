@@ -78,7 +78,7 @@ function sayEnd(s) {
 function uiEnd() {
   if (TS.st === 'play') byId('pEnd').hidden = true;
   const o = byId('pOther'),
-    v = root.dataset.side;
+    v = TL.get().second;
   if (o) {
     o.hidden = !v;
     o.querySelector('.pol').textContent = v ? ' ' + otherLang().toUpperCase() : '';
@@ -87,7 +87,7 @@ function uiEnd() {
 byId('pAgain')?.addEventListener('click', () => {
   byId('pEnd').hidden = true;
   const a = (onePage() && textNow()) || document.querySelector('main article');
-  const p = a && a.querySelector('.v.on [data-p]');
+  const p = a && TL.units(a)[0];
   if (p) p.scrollIntoView({ block: 'center' });
   fromHere();
 });
@@ -95,23 +95,23 @@ byId('pAgain')?.addEventListener('click', () => {
 // ÖNERİ-257: the player shows where reading is in the text being read: "12 / 38 · −3:40" (time left only with recorded audio)
 // and a thin line along its top edge; a click or tap on the line goes to that sentence.
 const PU = { v: null, n: -1, U: null };
-function textUnits(v) {
-  if (PU.v === v && PU.U && PU.sd === sentDone) return PU.U;
+function textUnits(c) {
+  const v = c.text.id + '@' + c.lang;
+  if (PU.v === v && PU.U) return PU.U;
   const U = [];
-  blocksOf(v).forEach((b) => {
+  blocksOf(c).forEach((b) => {
     if (b.tagName === 'PRE') return;
     unitsOf(b).forEach((u, k) => U.push({ b, k, u }));
   });
   PU.v = v;
   PU.U = U;
-  PU.sd = sentDone;
   return U;
 }
 function progNow() {
   const x = ttsCur(),
     s = TS.src;
   if (!x || !s || s.L || !s.b || !s.b.isConnected) return null;
-  const v = s.b.closest('.v');
+  const v = TL.textOf(s.b);
   if (!v) return null;
   const U = textUnits(v);
   const i = U.findIndex((o) => o.b === s.b && o.k === s.k);

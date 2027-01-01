@@ -1,4 +1,4 @@
-/* Printing looks like the screen: what is left out and the two languages row by row. Last file. With print.js. */
+/* Printing looks like the screen: what is left out. Last file. With print.js; the two languages on paper are the two-languages module's. */
 
 @layer base {
   /* Print ("Save as PDF") looks like the screen: colours, theme, text size and line height are kept. */
@@ -8,7 +8,6 @@
       print-color-adjust: exact !important;
     }
     header,
-    .tabs,
     .src,
     main::after,
     #player,
@@ -25,34 +24,7 @@
     main {
       max-width: none;
       padding: 0;
-    }
-    .v {
-      display: none !important;
-    }
-    .v.on:not(.prn-off) {
-      display: block !important;
-    }
-    article.sbs {
-      display: block;
-    }
-    .v [data-p] {
-      min-height: 0 !important;
-    }
-    article.printing > .v {
-      display: none !important;
-    }
-    .rows .row {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      column-gap: 5mm;
-      break-inside: avoid;
-    }
-    .rows .cell + .cell {
-      border-left: 1px solid #ccc;
-      padding-left: 3mm;
-    }
-    .rows .cell > * {
-      margin-top: 0;
+      --tl-columns: 6mm;
     }
     section.module + section.module :is(h1, h2.modh) {
       break-before: page;
@@ -84,12 +56,8 @@
   @media print {
     svg.hlb,
     svg.hlf,
-    svg.mtf,
-    .tall {
+    svg.mtf {
       display: none;
-    }
-    .ilc[data-lab]::before {
-      content: none;
     }
   }
   @media print and (min-width: 700px) and (max-width: 1199px) {

@@ -1,0 +1,265 @@
+/* two-languages.css - two languages of one text (iki-dilli-duzen-modulu): side by side, under each paragraph or sentence, the language buttons. Colours:
+   the host's tokens of the shared theme set (tema-modulu: --paper, --ink, --muted, --line, --outline, --accent, --focus) or Bilingual Reader's (--bg, --fg,
+   --hl), else its own light and dark values (light-dark(), so the host's color-scheme decides). Measures a page may set: --tl-columns (the space between
+   the columns, 28px), --tl-indent (the second language under the text, 12px), --tl-small (its size there, .92em). */
+.tl-v,
+.tl-bar,
+.tl-seg,
+.tl-under,
+.tl-sub,
+.tl-flash {
+  --tl-page: var(--paper, var(--bg, light-dark(#fbfaf7, #000)));
+  --tl-fg: var(--ink, var(--fg, light-dark(#1d1d1f, #ececf1)));
+  --tl-muted: var(--muted, light-dark(#43443f, #b9b9c0));
+  --tl-line: var(--line, light-dark(#949495, #77777c));
+  --tl-outline: var(--outline, light-dark(#646466, #a4a4aa));
+  --tl-accent: var(--accent, light-dark(#1b4780, #a9c7f5));
+  --tl-focus: var(--focus, var(--tl-accent));
+  --tl-font: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif);
+}
+/* one language, or the versions whose paragraphs stand under the other's */
+.tl-v[data-tl='off'] {
+  display: none !important;
+}
+
+/* ---- side by side: both versions, and the lists and quotations in them, take the rows of one grid, so that a paragraph and its counterpart share a row. The
+   space above a row is what the margins give in running text (two margins fall together there, in a grid they do not) */
+.tl-side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: var(--tl-columns, 28px);
+}
+.tl-side > * {
+  grid-column: 1 / -1;
+}
+.tl-cell {
+  grid-row: var(--tl-at);
+}
+.tl-side > .tl-v[data-tl='main'] {
+  grid-column: 1;
+}
+.tl-side > .tl-v[data-tl='second'] {
+  grid-column: 2;
+  position: relative;
+}
+.tl-side > .tl-v[data-tl='second']::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: calc(var(--tl-columns, 28px) / -2);
+  border-left: 1px solid var(--tl-line);
+}
+[dir='rtl'] > .tl-side > .tl-v[data-tl='second']::before {
+  left: auto;
+  right: calc(var(--tl-columns, 28px) / -2);
+}
+.tl-box,
+.tl-lines {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: subgrid;
+  row-gap: 0;
+}
+.tl-box .tl-cell {
+  margin-block: var(--tl-gap, 0) 0;
+  min-width: 0;
+}
+hr.tl-cell {
+  margin-inline: 0; /* the browser's own is auto: in a grid a rule without width */
+}
+.tl-low :is(p, li, dt, dd, h1, h2, h3, h4, h5, h6) {
+  padding-top: var(--tl-base);
+}
+.tl-lines > .tl-s > br:last-child,
+.tl-sent > .tl-s > br:last-child {
+  display: none;
+}
+
+/* ---- under the text: indented, a little smaller, a line at its beginning */
+.tl-under {
+  margin-block: -0.4em 1em;
+  padding-inline-start: var(--tl-indent, 12px);
+  border-inline-start: 3px solid var(--tl-line);
+}
+.tl-under:not(h1, h2, h3, h4, h5, h6, tr),
+.tl-sub {
+  font-size: var(--tl-small, 0.92em);
+}
+li.tl-under {
+  list-style: none;
+  counter-increment: list-item 0;
+  margin-block: 0.15em 0.6em;
+  margin-inline-start: calc(-1 * var(--tl-indent, 12px));
+}
+li > .tl-under {
+  margin-block: 0.15em 0.6em;
+}
+tr.tl-under {
+  border-inline-start: 0;
+  font-size: var(--tl-small, 0.92em);
+}
+tr.tl-under > :first-child {
+  border-inline-start: 3px solid var(--tl-line);
+}
+.tl-sent > .tl-s {
+  display: block;
+}
+.tl-sub {
+  margin-block: 0.15em 0.6em;
+  padding-inline-start: var(--tl-indent, 12px);
+  border-inline-start: 3px solid var(--tl-line);
+  text-align: start;
+}
+.tl-sent > .tl-sub:last-child {
+  margin-block-end: 0.3em;
+}
+/* a word or a name in both languages: the second in brackets */
+.tl-in::before {
+  content: ' (';
+}
+.tl-in::after {
+  content: ')';
+}
+/* the first line of the second language in a text says which language it is */
+[data-tl-label]:not(tr)::before {
+  content: attr(data-tl-label);
+  display: inline-block;
+  margin-inline-end: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--tl-outline);
+  border-radius: 4px;
+  color: var(--tl-muted);
+  font: 700 11px/1.45 var(--tl-font);
+  vertical-align: 0.1em;
+}
+
+/* ---- a term's other language in brackets */
+html[data-tl-terms='off'] .tl-br {
+  display: none;
+}
+
+/* ---- the sentence being read shows itself for a moment after a change, in both languages */
+@keyframes tl-flash {
+  from {
+    background-color: light-dark(var(--hl, #ffe58a), color-mix(in srgb, var(--hl, #ffd54a) 27%, var(--tl-page)));
+  }
+  to {
+    background-color: transparent;
+  }
+}
+@keyframes tl-still {
+  from,
+  to {
+    outline: 2px solid var(--tl-focus);
+  }
+}
+.tl-flash {
+  animation: tl-flash 1.6s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tl-flash {
+    animation: tl-still 1.6s step-end;
+    outline-offset: 2px;
+  }
+}
+
+/* ---- the language buttons */
+.tl-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: var(--tl-columns, 28px);
+  margin: 6px 0 10px;
+}
+.tl-bar[data-how='side'] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.tl-half {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.tl-bar:not([data-how='side']) > .tl-half + .tl-half {
+  display: none;
+}
+.tl-all {
+  color: var(--tl-muted);
+  font: 13px/1.4 var(--tl-font);
+}
+.tl-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 100%;
+}
+.tl-b {
+  min-height: 28px;
+  margin: 0;
+  padding: 3px 12px;
+  border: 1px solid var(--tl-outline);
+  border-radius: 8px;
+  background: var(--tl-page);
+  color: var(--tl-fg);
+  font: 600 13px/1.4 var(--tl-font);
+  cursor: pointer;
+}
+.tl-b:lang(ar) {
+  font-size: 15px;
+  line-height: 1.2;
+}
+.tl-b[aria-checked='true'] {
+  border-color: var(--tl-accent);
+  background: var(--tl-accent);
+  color: var(--tl-page);
+}
+.tl-b:focus-visible {
+  outline: 2px solid var(--tl-focus);
+  outline-offset: 2px;
+}
+.tl-marks .tl-b[aria-checked='true']::after {
+  content: ' ✓';
+  content: ' ✓' / '';
+}
+@media (pointer: coarse) {
+  .tl-seg {
+    column-gap: 10px;
+  }
+  .tl-b {
+    min-width: 44px;
+  }
+}
+@media (forced-colors: active) {
+  .tl-b[aria-checked='true'] {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+
+/* ---- print: as on the screen, without the buttons; a paragraph and its counterpart stay on one page, a heading with what follows it */
+@media print {
+  .tl-bar,
+  .tl-c,
+  [data-tl-label]::before {
+    display: none !important;
+  }
+  .tl-box .tl-cell:not(.tl-box),
+  .tl-under,
+  .tl-sent > .tl-s {
+    break-inside: avoid;
+  }
+  .tl-under,
+  .tl-sub {
+    break-before: avoid;
+  }
+  :is(h1, h2, h3, h4, h5, h6).tl-cell {
+    break-after: avoid;
+  }
+  .tl-flash {
+    animation: none;
+  }
+  html[data-tl-terms='off'] .tl-br {
+    display: inline;
+  }
+}

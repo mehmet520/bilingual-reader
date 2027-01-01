@@ -272,7 +272,7 @@ PCORE = _module("sayfa-cekirdegi", "page_core")
 PALETTES = _module("tema-modulu", "palettes")
 _PAGE_MODULES = (("ayarlar-modulu", "settings_panel"), ("icindekiler-modulu", "contents_panel"), ("bul-modulu", "page_find"),
                  ("yazdirma-modulu", "page_print"), ("notlar-modulu", "page_notes"), ("zamanlayici-modulu", "page_timer"),
-                 ("okuma-duzeni-modulu", "reading_view"))
+                 ("okuma-duzeni-modulu", "reading_view"), ("iki-dilli-duzen-modulu", "two_languages"))
 _sys.path.insert(0, str(HERE.parent.parent / "yapay-zeka-koprusu-modulu" / "scripts"))
 from ai_bridge import page as AIB  # noqa: E402
 
@@ -301,7 +301,7 @@ def paragraphs(parts):
 PAGE_FILES = HERE.parent / "assets" / "page"
 CSS_FILES = ("base.css", "controls.css", "colors.css", "two-languages.css", "text.css", "top-bar.css", "panels.css",
              "words.css", "flags.css", "edit-text.css", "read-aloud.css", "accessibility.css", "print.css")
-JS_FILES = ("copies.js", "base.js", "storage.js", "display-language.js", "settings.js", "reading-place.js", "reading-view.js", "sentences.js",
+JS_FILES = ("copies.js", "base.js", "storage.js", "display-language.js", "settings.js", "reading-view.js", "sentences.js",
             "colors.js", "two-languages.js", "text-look.js", "top-bar.js", "keys.js", "print.js",
             "more-menu.js", "read-aloud.js", "read-voices.js", "read-recorded.js", "read-highlight.js", "read-player.js",
             "flags.js", "about.js", "edit-text.js", "words.js", "opening.js", "accessibility.js", "reset.js",
@@ -319,7 +319,7 @@ LOCALE = {x["code"]: x["locale"] for x in LANG_TABLE}
 VLOC = {c: ([l.lower()] + (["en-us"] if c == "en" else [])) for c, l in LOCALE.items() if c != "ar"}
 HIGHLIGHT = json.loads((PAGE_FILES / "highlight-fields.json").read_text(encoding="utf-8"))   # the values of the read-aloud highlight a palette holds
 AI_QUESTIONS = json.loads((HERE / "ai_questions.json").read_text(encoding="utf-8"))   # the ready questions of Ask AI
-JS = (JS.replace("__LNAME__", json.dumps(LANG_NAME, ensure_ascii=False)).replace("__AIQ__", json.dumps(AI_QUESTIONS, ensure_ascii=False, separators=(",", ":"))).replace("__NOVELTY__", json.dumps(sorted(NOVELTY))).replace("__KEY_OF__", json.dumps(KEY_OF))
+JS = (JS.replace("__LNAME__", json.dumps(LANG_NAME, ensure_ascii=False)).replace("__AIQ__", json.dumps(AI_QUESTIONS, ensure_ascii=False, separators=(",", ":"))).replace("__NOVELTY__", json.dumps(sorted(NOVELTY)))
       .replace("__LOCALE__", json.dumps(LOCALE)).replace("__VLOC__", json.dumps(VLOC)).replace("__RTL__", json.dumps(RTL))
       .replace("__HIGHLIGHT__", json.dumps(HIGHLIGHT, ensure_ascii=False, separators=(",", ":"))))
 # The comments and the formatter's spaces stay in those files, not in every page (about 120 of 370 KB). tests/ui_text_test.py looks for what would

@@ -132,7 +132,7 @@ def main():
             title = art[0] or sec[0] or meta.get("title", "")
             blks = blocks_of("\n".join(art[1]))
             heads = {i for i, b in enumerate(blks) if b["t"] in ("h", "pre")}
-            tabs, divs = [], []
+            divs = []
             for l in langs:
                 if l != sl and not ok.get((l, si, ai)):
                     continue
@@ -140,7 +140,6 @@ def main():
                 texts = [b["s"] for b in lb]
                 if gloss and l in ("en", "de", "tr"):
                     texts = gloss.gloss(texts, l, heads)
-                tabs.append(f'<button type="button" data-v="{l}" role="radio" aria-checked="false">{LANGS[l]}</button>')
                 divs.append(f'<div class="v" data-v="{l}" lang="{l}">'
                             f'{render_blocks(lb, texts, langs=own.get(f"{si}-{ai}") if l == sl else None, lang=l, top=not sec[0])}</div>')
             anchor = f"a{si}-{ai}"
@@ -155,7 +154,7 @@ def main():
                 toc += [f'<li class="wl" id="toc-{a}"><a href="#{a}"><span>{n}</span></a></li>' for a, n in wtoc]
             hl = 3 if sec[0] else 2          # J-24: without a module heading the text title is h2
             body.append(f'<article class="item" id="{anchor}"><h{hl}>{html.escape(title)}</h{hl}>'
-                        f'<div class="tabs" role="radiogroup" aria-label="Language">{"".join(tabs)}</div>{"".join(divs)}{wlist}</article>')
+                        f'{"".join(divs)}{wlist}</article>')
         if sec[0]:
             toc.append("</ol></li>")
             body.append("</section>")

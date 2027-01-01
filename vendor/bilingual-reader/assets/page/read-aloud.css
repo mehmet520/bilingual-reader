@@ -44,8 +44,7 @@
     gap: 10px;
   }
   /* With read-aloud on a sentence can be clicked; the block being read has a frame. The wrong-translation flag at the start of a paragraph (not in print) */
-  body.tts main .v [data-p],
-  body.tts main .ilc {
+  body.tts main .v [data-p] {
     cursor: pointer;
   }
   .speaking {

@@ -144,12 +144,9 @@
   [data-c='11'] {
     --cbg: var(--c11);
   }
-  body.col-p :is(.v, .cell) [data-p][data-c],
-  body.col-p :is(.v, .cell) .ilc:not(.s)[data-c],
-  body.col-s :is(.v, .cell) .sm > .s[data-c],
-  body.col-s :is(.v, .cell) .s.ilc[data-c],
-  body.col-s :is(.v, .cell) [data-p][data-c]:not(.sm),
-  body.col-s :is(.v, .cell) .ilc:not(.s):not(.sm)[data-c] {
+  body.col-p .v [data-p][data-c],
+  body.col-s .v .tl-split > .s[data-c],
+  body.col-s .v [data-p][data-c]:not(.tl-split) {
     background: var(--cbg);
     box-shadow: 0 0 0 3px var(--cbg);
     border-radius: 3px;

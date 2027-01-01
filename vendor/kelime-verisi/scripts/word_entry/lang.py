@@ -1,13 +1,10 @@
 # lang.py - languages: their English names (LANG_NAME) and an entry's dictionary forms (lemmatize with the vendored simplemma,
 # forms: the forms a list is searched with).
-import os, sys
-
 LANG_NAME = {"de": "German", "en": "English", "tr": "Turkish", "es": "Spanish", "nl": "Dutch", "ar": "Arabic", "fr": "French",
              "it": "Italian", "pt": "Portuguese", "pl": "Polish", "ru": "Russian", "uk": "Ukrainian", "fa": "Persian", "ur": "Urdu",
              "ps": "Pashto", "ja": "Japanese", "zh": "Chinese", "ko": "Korean", "el": "Greek", "sv": "Swedish"}
 
 
-_LEMMA = None
 ARTICLES = {"de": ("der ", "die ", "das ", "sich "), "en": ("to ",), "nl": ("de ", "het ", "zich "), "es": ("el ", "la ", "los ", "las ")}
 # the words a word card's heading may start with that are not its word, per language (articles, "to", reflexive pronouns): a card's
 # identity is its heading without them ("die Spannung" = "Spannung"; kelime-karti-modulu); French l' and d' are prefixes
@@ -18,15 +15,9 @@ HEAD_PREFIXES = {"fr": ("l'", "d'", "l’", "d’")}
 
 def lemmatize(word, lang):
     """simplemma's dictionary form (vendored, offline), or the word when the language has no data"""
-    global _LEMMA
-    if _LEMMA is None:
-        here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_vendor")
-        if here not in sys.path:
-            sys.path.insert(0, here)
-        import simplemma
-        _LEMMA = simplemma
+    from . import dictionary                            # only here: most users of the word entry look up no form
     try:
-        return _LEMMA.lemmatize(word, lang=lang)
+        return dictionary.lemmatize(word, lang)
     except (ValueError, KeyError):
         return word
 

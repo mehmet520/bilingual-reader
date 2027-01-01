@@ -24,6 +24,9 @@
     .flash {
       animation: flash 1.6s !important;
     }
+    .tl-flash {
+      animation: tl-still 1.6s !important;
+    }
     @keyframes flash {
       from,
       to {
@@ -42,7 +45,6 @@
     }
   }
   @media (forced-colors: active) {
-    :is(.tabs, .tabs2) button[aria-pressed='true'],
     [role='radio'][aria-checked='true'],
     [role='switch'][aria-checked='true'] {
       forced-color-adjust: none;
@@ -52,10 +54,6 @@
   }
   /* H-42 touch screens: 48 px targets and 16 px text (iPhone does not zoom) */
   @media (pointer: coarse) {
-    :is(.tabs, .tabs2) button {
-      min-height: var(--hit-l);
-      font-size: var(--fs-ui-l);
-    }
     input[type='range'] {
       min-height: var(--hit-l);
     }

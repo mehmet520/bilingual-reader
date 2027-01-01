@@ -1,51 +1,9 @@
-// Printing: the two columns laid out row by row for the print (preparePrint, clearRows), orientation and paper size, and the texts as sections for the range
-// of the print module (printSections). Uses: reading-view.js (TEXTS, titleOf, lessonOf). The print module's window is made in modules.js.
+// Printing: orientation and paper size (preparePrint), and the texts as sections for the range of the print module (printSections). The two columns print as they stand on
+// the screen (the two-languages module). Uses: reading-view.js (TEXTS, titleOf, lessonOf). The print module's window is made in modules.js.
 
-// PDF: in print the side by side view is laid out row by row (the same block of both languages in each row); the on-screen height matching
-// was invalid at the print width.
-function buildRows() {
-  document.querySelectorAll('article.sbs').forEach((a) => {
-    const on = a.querySelector('.v.on'),
-      sd = a.querySelector('.v.side');
-    if (!on || !sd || on.closest('.prn-off')) return; // a text outside the range chosen (the last one may stay for its word lists)
-    const box = document.createElement('div');
-    box.className = 'rows';
-    on.querySelectorAll('[data-p]').forEach((e) => {
-      const o = sd.querySelector('[data-p="' + e.dataset.p + '"]');
-      const row = document.createElement('div');
-      row.className = 'row';
-      [e, o].forEach((x, i) => {
-        const c = document.createElement('div');
-        c.className = 'cell';
-        c.lang = (i ? sd : on).lang;
-        if (x) {
-          let k = x.cloneNode(true);
-          k.style.minHeight = '';
-          k.classList.remove('flash');
-          if (x.tagName === 'LI') {
-            const ul = document.createElement(x.parentElement && x.parentElement.tagName === 'OL' ? 'ol' : 'ul');
-            ul.appendChild(k);
-            k = ul;
-          }
-          c.appendChild(k);
-        }
-        row.appendChild(c);
-      });
-      box.appendChild(row);
-    });
-    [...a.querySelectorAll(':scope>.v')].pop().after(box);
-    a.classList.add('printing');
-  });
-} // where the text stands: the word lists follow it
-function clearRows() {
-  document.querySelectorAll('.rows').forEach((r) => r.remove());
-  document.querySelectorAll('article.printing').forEach((a) => a.classList.remove('printing'));
-}
 const pageStyle = document.createElement('style');
 document.head.appendChild(pageStyle);
 function preparePrint() {
-  clearRows();
-  if (document.body.classList.contains('sbs')) buildRows();
   const size = document.getElementById('pdfsize').value,
     o = document.getElementById('pdforient').value;
   pageStyle.textContent =
