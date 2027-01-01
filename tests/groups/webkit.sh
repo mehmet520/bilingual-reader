@@ -11,3 +11,4 @@ piece webkit webkit_phone 5 probe_webkit,german in_webkit page_engine "Safari’
 piece webkit webkit_print 7 probe_webkit,german in_webkit page_print "Safari’s engine: Print… with the choice applied in print, a dark page printed light, This Text, All Texts and Selected Texts"
 piece webkit webkit_word_box 7 probe_webkit,two_words in_webkit word_box_open "Safari’s engine: a double-click, hover and ⌥ open the word's box, Esc and a click outside close it; where it stands"
 piece webkit webkit_corrections 6 probe_webkit in_webkit page_check_edit "Safari’s engine: sentences changed, split, merged and deleted, flags, made again by the app's worker"
+piece webkit webkit_take_over 12 probe_webkit in_webkit take_over "Safari’s engine: a file made again goes on with what the reader made in the earlier one, of this version or 1.2"

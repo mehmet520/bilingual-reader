@@ -52,7 +52,7 @@ class _Page(html.parser.HTMLParser):
                 text.append(data)
 
 
-def _stamp(text):
+def stamp(text):
     h, b = 0x811c9dc5, text.encode("utf-16-le", "surrogatepass")
     for i in range(0, len(b), 2):
         h = (h ^ (b[i] | b[i + 1] << 8)) * 16777619 & 0xffffffff
@@ -69,7 +69,7 @@ def stamps(page):
         p.feed(re.sub(r"<(script|style)\b.*?</\1>", "", f.read(), flags=re.S))       # no texts; the recorded audio is most of the file
     p.close()
     line = lambda s: SPACE.sub(" ", s).strip(" ")
-    return {"%s:%s" % (a, k): _stamp("\n".join(l + ":" + line(t[k]) if k in t else "" for l, t in versions))
+    return {"%s:%s" % (a, k): stamp("\n".join(l + ":" + line(t[k]) if k in t else "" for l, t in versions))
             for a, versions in p.articles.items() for k in dict.fromkeys(k for _, t in versions for k in t)}
 
 
