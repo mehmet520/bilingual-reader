@@ -64,7 +64,7 @@ const GIVES = {
   word: async () => {
     WC.clear()
     const e = await openAt('schwierige', 1)
-    const box = [wmKey(e), WM.part('w').textContent, WM.part('m')?.textContent || '', /Add Meaning/.test(document.querySelector('.wpop').innerText)]
+    const box = [wmKey(e), WM.boxPart('w').textContent, WM.boxPart('m')?.textContent || '', /Add Meaning/.test(document.querySelector('.wpop').innerText)]
     const sentence = sentOf(e.closest('.s[data-s],[data-p]'), 'schwierige')
     byId('wadd').click()
     await waitFor(() => WC.items.length > 0)

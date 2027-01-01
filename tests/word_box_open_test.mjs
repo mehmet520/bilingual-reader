@@ -5,7 +5,7 @@ import { TWO_WORDS, check, checkSoon, done, openPage, openWord, wordAt } from '.
 
 const t = await openPage({ source: TWO_WORDS, name: 'a.txt', words: true, args: ['--level', 'B1', '--word-show', 'dblclick'], width: 1100, height: 800 })
 const isOpen = () => WM.isOpen()
-const openedWord = () => [WM.isOpen(), WM.part('w').textContent]
+const openedWord = () => [WM.isOpen(), WM.boxPart('w').textContent]
 
 check('defaultOn', 'Look Up Words is on from the start', await t.run(() => LOOKUP === true && byId('lookup').checked), true)
 await t.shot('word-meanings-note')
@@ -40,9 +40,9 @@ await checkSoon(
   'a double-click opens the box with the word and the focus in it; the mock has no meaning for it and no translated sentence; a marked word has its meaning',
   () => [
     WM.isOpen(),
-    WM.part('w').textContent,
-    WM.part('m').textContent,
-    WM.part('t').textContent,
+    WM.boxPart('w').textContent,
+    WM.boxPart('m').textContent,
+    WM.boxPart('t').textContent,
     document.activeElement === WM.box(),
     meaningOf('schwierige', document.querySelector('main .v[data-v="de"] p[data-p="0"]'))?.m
   ],
@@ -59,7 +59,7 @@ close.push(
   await t.run(() => {
     const press = { bubbles: true, isPrimary: true, button: 0 }
     for (const type of ['pointerdown', 'pointerup']) document.querySelector('header').dispatchEvent(new PointerEvent(type, press))
-    return [WM.isOpen(), !!WM.part('close')]
+    return [WM.isOpen(), !!WM.boxPart('close')]
   })
 )
 check('close', 'Esc closes the box and the focus is back in the sentence; a press outside closes it; it has a × for touch', close, [false, true, [false, true]])
@@ -85,7 +85,7 @@ const second = await t.still(wordAt, 'gemeinsam', 1)
 await t.point(...first)
 await t.sleep(200) // the pointer has not rested long enough
 const hover = { 'after 200 ms': await t.run(isOpen) }
-hover.rested = await t.soon(() => [...[WM.isOpen(), WM.part('w').textContent], document.activeElement === WM.box()], [true, 'schwierige', false])
+hover.rested = await t.soon(() => [...[WM.isOpen(), WM.boxPart('w').textContent], document.activeElement === WM.box()], [true, 'schwierige', false])
 const box = await t.still(() => {
   const b = WM.box().getBoundingClientRect()
   return [b.left + b.width / 2, b.top + b.height / 2]
@@ -193,7 +193,7 @@ const position = await t.run(async () => {
     return [WM.box().getBoundingClientRect(), b]
   }
   const [under] = await open()
-  const auto = { below: Math.round(under.top - sentence.getBoundingClientRect().bottom), example: WM.part('x').textContent }
+  const auto = { below: Math.round(under.top - sentence.getBoundingClientRect().bottom), example: WM.boxPart('x').textContent }
   WM.close()
   const choice = byId('wpos')
   choice.value = 'above'
