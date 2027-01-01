@@ -2,6 +2,7 @@
 // tab that is still open, as another file or as a copy that is opened again, and would stand empty without it.
 //   var f = PageCore.former('readMarks', {by: 'my-tool@/a/page.html', page: true});   null: there is none, or this state of it was taken before
 //   f.text   what stands there; f.was: with whole, what stood there when it was taken last
+//   gone: true   a record that was taken and is gone or empty now is told too, with text '': for a key that both versions go on using
 //   f.took()   this state is taken: call it when the new record has been kept (a full storage: not called, so it is read again at the next opening)
 // by: whose it becomes, a tool's key or, for a record of one page, the tool's key with the page. whole: keep the text itself instead of its hash, for a list that goes on growing (was).
 // page: true, or a function of the text that says whether the record is this page's: Clear This File's Browser Data… then removes it too, else it came back. store: as for PageCore.record
@@ -11,6 +12,7 @@
   const local = {
     get: (k) => localStorage.getItem(k),
     set: (k, v) => localStorage.setItem(k, v),
+    remove: (k) => localStorage.removeItem(k),
   };
   const named = new Set();
   function hash(t) {
@@ -37,13 +39,15 @@
     }
     const text = get(key);
     const was = get(mark);
-    if (text === null || was === (o.whole ? text : hash(text))) return null;
+    const now = text === null || o.whole ? text : hash(text);
+    if (was === now || (text === null && !o.gone)) return null;
     return {
-      text,
+      text: text || '',
       was: o.whole ? was : null,
       took() {
         try {
-          S.set(mark, o.whole ? text : hash(text));
+          if (now === null && S.remove) S.remove(mark);
+          else S.set(mark, now || '');
         } catch (e) {}
       },
     };

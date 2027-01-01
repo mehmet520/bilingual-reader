@@ -11,6 +11,10 @@ A reading file with German on the left and the Turkish translation on the right:
 
 ![A reading file with two languages side by side](assets/screenshots/reading-file.png)
 
+A double-click on a word opens its meaning, the sentence it stands in and an example:
+
+![The meaning of a word in a box over the text](assets/screenshots/word-meaning.png)
+
 ## Features
 
 - **Sources:** a file (`.md`, `.txt`, `.docx`, `.pdf`, an image), the clipboard, typed text, a YouTube link or a web page link.
@@ -29,6 +33,9 @@ A reading file with German on the left and the Turkish translation on the right:
 - **Several translation engines** in one ordered list: if the first one fails or is too slow, the next one takes over.
 - **One self-contained HTML file** that works offline in any browser: language tabs, side by side or one under the
   other, contents, find, sticky notes and a Scratchpad, Ask AI with ready questions for a language learner, a timer, light and dark themes, colour palettes, Print… (Save as PDF from there).
+  It opens at the line read last; a list of its few single keys opens with **?**.
+- **Saving and backup:** notes, read marks, words, corrections and flags stay in the browser and, in Chrome and Edge, in files of a folder you choose;
+  a note changed in its file comes into the page. **⋯ More > Saving and Backup…** saves all of it in one file and brings it back, in any browser.
 - **Read-aloud** with the browser's voices, or with recorded audio (Mac or Microsoft voices) that keeps playing with the
   screen locked.
 - **Shortcuts and Services:** make a reading file from Finder or from selected text without opening the window.
@@ -172,13 +179,14 @@ export OKUMA_PYTHON="$(brew --prefix python@3.14)/bin/python3.14"
 
 bash test_all.sh             # prints a time per group and "Passed: N   Failed: 0   Skipped: N"
 bash test_all.sh --offline   # skips the tests that need the internet
-bash test_all.sh --serial    # one after another (default: as many side by side as this Mac has room for; -j N for another number)
-bash test_all.sh --only pages1,py   # only these groups, or single pieces of them
+bash test_all.sh --serial    # one test after another (default: as many side by side as this Mac's cores and memory allow; -j N for another number)
+bash test_all.sh --only pages1,py   # only these groups, or single tests of them
 ```
 
-What this Mac lacks is printed as "skipped" with the reason and counted; a skipped test never counts as passed, and a piece that checks nothing has failed.
-The suite runs in eight groups (formats, misc, pipeline, pages1, pages2, webkit, app, py), each made of pieces that run side by side with a temporary folder,
-browser profiles and browser ports of their own.
+What this Mac lacks is printed as "skipped" with the reason and counted; a skipped test never counts as passed, and a test that checks nothing has failed.
+The suite has eight groups (formats, misc, pipeline, pages1, pages2, webkit, app, py) of about a hundred tests that run by themselves. Each has its own temporary
+folder, browser profile and browser port, so they run side by side; the log is printed group by group. The group webkit opens the page in the engine of Safari;
+`ENGINE=webkit bash test_all.sh --only pages1,pages2` runs all page tests there.
 
 ## License
 

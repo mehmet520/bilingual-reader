@@ -107,7 +107,7 @@ function setRate(r) {
   const l = langNow(),
     a = AU.el;
   CHOICE[l] = Object.assign({}, CHOICE[l], { rate: r });
-  recV.save();
+  keepChoice();
   if (!speed.hidden) speedDraw();
   ui();
   PC.say(mt('Speed') + ' ' + num(r) + '×');

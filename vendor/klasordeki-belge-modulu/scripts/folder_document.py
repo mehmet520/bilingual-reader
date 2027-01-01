@@ -26,7 +26,7 @@ def version():
 def head(folder=True):
     """<style> and <script> for a page's <head>: code comments left out, "</script" escaped. folder=False: the page brings the folder choice module itself
     (another module's head() did); the page core comes with it. Several heads in one page: page_core.dedupe() keeps the first of each module"""
-    js = page_core.tight_js("\n".join((ASSETS / f).read_text(encoding="utf-8") for f in FILES))
+    js = page_core.tight_js("\n".join(page_core.joined(ASSETS / f) for f in FILES))
     js += "\nFolderDocument.VERSION = FolderDocument.version = " + json.dumps(version()) + ";"
     js += "\nFolderDocument.TEXT.push.apply(FolderDocument.TEXT," + json.dumps(text_rows(), ensure_ascii=False, separators=(",", ":")) + ");"
     js = re.sub(r"</(script)", r"<\\/\1", js, flags=re.I)

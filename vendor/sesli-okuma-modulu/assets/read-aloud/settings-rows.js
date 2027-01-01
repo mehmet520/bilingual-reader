@@ -15,6 +15,17 @@ if (SP && SP.row) {
   SP.tab({
     id: tab,
     label: L('Audio'),
+    // Reset All Settings…: the keys go, and what this page holds of them too (the page is not loaded again)
+    resetKeys: ['read-aloud.voices', 'read-aloud.broken', (cfg.key || 'read-aloud') + '@' + page + '.recordedVoice'],
+    onReset: () => {
+      CHOICE = {};
+      BROKEN = {};
+      RECCHOICE = {};
+      FAILS = {};
+      S.skip.clear();
+      voicesDraw();
+      ui();
+    },
     info: () => [
       [
         mt('Voice and speed'),

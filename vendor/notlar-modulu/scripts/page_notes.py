@@ -22,7 +22,7 @@ def version():
 
 
 def _js(name):
-    return page_core.tight_js((ASSETS / name).read_text(encoding="utf-8"))
+    return page_core.tight_js(page_core.joined(ASSETS / name))
 
 
 def head(parts=("notes", "scratch")):
